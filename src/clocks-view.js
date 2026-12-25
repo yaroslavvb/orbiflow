@@ -578,6 +578,8 @@ export function createClocksView(deps) {
       holdAt(paused ? at ?? CLOCK_PERIOD / 2 : null);
     },
     pausedAt: () => held,
+    /** How far a scroll reaches from its middle, by the measure of the plane; 0: there is none. */
+    reach: () => (on && set ? set.r : 0),
     /** The scrolls' own time now, in seconds: the held one where they stand (what the pencil's copies that run backwards come by: fluid-loop.js). */
     time: () => time(),
     seek: (t) => { holdAt(t); if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },

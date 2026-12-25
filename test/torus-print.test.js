@@ -244,6 +244,15 @@ test('a print that the Pattern lays on its globe copy by copy has no light on it
   }
 });
 
+test('the disc is told whether the picture that it is laid for is of the closed figure or of what lies open', () => {
+  // (the tile of 532 is a sixtieth of the ball, and is painted from as near as it is seen: sphere-gl.js, discSight. Until Fri 25 Dec 2026 the closed ball was as well, at one large pass more with the first picture of the page)
+  for (const sig of ['532', '3333']) {
+    const { print, said } = atTheEnd(sig, { chart: 'disc' }), asides = () => said.disc.filter(([what]) => what === 'aside').map(([, opens]) => opens);
+    assert.ok(asides().length > 0 && asides().every((opens) => opens === false), `${sig}, closed: ${asides()}`);
+    said.disc.length = 0; print.unfold({ t: 0.5, tile: 0 }); print.paint(); print.unfold({ t: 0, tile: 0.2 }); print.paint(); assert.ok(asides().length > 0 && asides().every((opens) => opens === true), `${sig}, open: ${asides()}`);
+  }
+});
+
 /** How wide a strand is in such a picture, by the lines of the program and what it is told (chain-gl-shaders.js, RIBBON_WIDTH_GLSL): a place where the plane's unit has K px -> of each of its passes half its width, px, and how much of its ink is there. */
 function strandIn({ G, look = 'mail', ...more }) {
   const told = {}, names = ['uRib2', 'uWmax', 'uPass', 'uPen', 'uLinePen', 'uThin'], u = Object.fromEntries(names.map((n) => [n, n])), prog = { prog: {}, u }, poly = Object.assign(Array.from({ length: 9 }, (_, i) => [0.2 * Math.cos(i), 0.2 * Math.sin(i), Math.hypot(1, 0.2)]), look === 'edge' ? { look, rib: 0.011, wmax: 1.25 } : { fine: true, rib: 0.075 });
@@ -279,13 +288,15 @@ test('a line in a finer part of the picture that an open tile wears is as wide o
 });
 
 test('the finer parts lie side by side in one texture on the card, which gives way to the next ones when all of those are there, and each is given back', () => {
-  const made = new Set(), laid = [], gl = { TEXTURE0: 100, TEXTURE_2D: 1, RGBA8: 2, RGBA: 3, UNSIGNED_BYTE: 4, LINEAR: 5, LINEAR_MIPMAP_LINEAR: 6, CLAMP_TO_EDGE: 7, canvas: { addEventListener: (type, fn) => { lose = fn; } }, isContextLost: () => false, createTexture: () => { const t = {}; made.add(t); return t; }, deleteTexture: (t) => { assert.ok(made.delete(t)); }, activeTexture() {}, bindTexture: (_t, t) => { bound = t; }, texImage2D: (...a) => { bound.size = [a[3], a[4]]; }, texStorage2D: (_t, _n, _f, w, h) => { bound.size = [w, h]; }, texParameteri() {}, pixelStorei() {}, texSubImage2D: (_t, _l, x, y) => laid.push([bound, x, y]), generateMipmap: () => { bound.whole = true; } };
+  const made = new Set(), laid = [], gl = { TEXTURE0: 100, TEXTURE_2D: 1, RGBA8: 2, RGBA: 3, UNSIGNED_BYTE: 4, LINEAR: 5, LINEAR_MIPMAP_LINEAR: 6, CLAMP_TO_EDGE: 7, canvas: { addEventListener: (type, fn) => { lose = fn; } }, isContextLost: () => false, createTexture: () => { const t = {}; made.add(t); return t; }, deleteTexture: (t) => { assert.ok(made.delete(t)); }, activeTexture() {}, bindTexture: (_t, t) => { bound = t; }, texImage2D: (...a) => { bound.size = [a[3], a[4]]; }, texStorage2D: (_t, _n, _f, w, h) => { bound.size = [w, h]; }, texParameteri() {}, texParameterf: (_t, what, v) => { if (what === 21) bound.slant = v; }, getExtension: (name) => (name === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 21, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 22 } : null), getParameter: (what) => (what === 22 ? 16 : 4096), pixelStorei() {}, texSubImage2D: (_t, _l, x, y) => laid.push([bound, x, y]), generateMipmap: () => { bound.whole = true; } };
   let bound = null, lose = null; const tiles = createFinerTiles(gl), part = { width: 300 }, put = (n) => { for (let k = 0; k < n; k++) tiles.put(k, part, n); };
   assert.equal(tiles.grid, null); put(5); assert.equal(tiles.grid, null, 'not before they are all there'); tiles.wear();
   assert.deepEqual([tiles.grid, laid.map(([, x, y]) => [x, y])], [[3, 2], [[0, 0], [300, 0], [600, 0], [0, 300], [300, 300]]]);
   tiles.bind(); const [first] = laid[0]; assert.ok(bound === first && first.whole && made.size === 1);
+  // (the equidistant picture that ooo wears is drawn out three times as far one way as the other. That is read slantwise, and its parts were not until Fri 25 Dec 2026: they came out softer than what they lie over)
+  assert.equal(first.slant, 8, 'read slantwise, as the picture under them is');
   put(1); tiles.bind(); assert.ok(bound === first && made.size === 2, 'the ones before are worn meanwhile'); tiles.wear(); tiles.bind(); assert.ok(bound !== first && made.size === 1 && !made.has(first)); assert.deepEqual(tiles.grid, [1, 1]);
-  put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(); assert.deepEqual([made.size, tiles.grid], [0, null]);
+  put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(false); assert.deepEqual([made.size, tiles.grid], [1, [1, 1]], 'those that a finger broke off alone'); put(2); tiles.drop(); assert.deepEqual([made.size, tiles.grid], [0, null]);
   // (one of another size among them: the card would take it for none, and what it is read for would be black)
   put(1); tiles.wear(); const { grid } = tiles; tiles.put(0, part, 2); tiles.put(1, { width: 500 }, 2); tiles.wear(); assert.ok(tiles.grid === grid && made.size === 1, 'the ones before stay');
   tiles.drop();

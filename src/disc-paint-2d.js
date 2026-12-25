@@ -113,7 +113,7 @@ export function createDiscPaint2D() {
   // the deeper. A funnel's entry is { c, n, f }: its cuff's line with n towards the pattern, f its feature.
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL } = p;
+    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL, finer = 1 } = p;
     const funnelArt = new Map();
     if (!funnels) return funnelArt;
     // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
@@ -247,7 +247,7 @@ export function createDiscPaint2D() {
       const on = selC.has(f);
       ctx.fillStyle = o.colors[f];
       ctx.globalAlpha = (dark ? 0.16 : 0.1) * (on ? 2 : 1); ctx.fill(g.area);
-      ctx.strokeStyle = o.colors[f]; ctx.lineWidth = 1;
+      ctx.strokeStyle = o.colors[f]; ctx.lineWidth = finer;
       for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); ctx.stroke(g.levels[j]); }
       ctx.globalAlpha = 1;
     }
@@ -1012,8 +1012,9 @@ export function createDiscPaint2D() {
   }
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
+  // (finer: a part of a picture that the Surface wears has so many px to one of that picture's, disc.js, setPart. The Kagome's of 33f, which this painter draws, went from 10 px to 4 as its parts came: found Fri 25 Dec 2026)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, Rpx, dark, isFluid, isDomainGL, selC, funnels, marksOff, over, usedGL } = p;
+    const { o, G, Rpx, dark, isFluid, isDomainGL, selC, funnels, marksOff, over, usedGL, finer = 1 } = p;
     if (usedGL) {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
@@ -1027,7 +1028,7 @@ export function createDiscPaint2D() {
       if (isFluid && marksOff && !selC.has(f)) continue;
       if (selC.has(f)) { ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff); }
       if (isFluid) ctx.globalAlpha = 0.65;
-      ctx.lineWidth = isFluid ? 1.25 : 1.6; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
+      ctx.lineWidth = (isFluid ? 1.25 : 1.6) * finer; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
       if (isFluid) ctx.globalAlpha = 1;
     }
     if (!marksOff && !over && funnels && funnels.length) {

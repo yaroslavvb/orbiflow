@@ -45,7 +45,8 @@ export function createFineTiles(gl) {
 
 /**
  * The finer parts of the picture that what lies open wears, side by side in one texture, which the pass reads at FINE_UNIT too (no picture has both). Those that are worn stay until the next are all there:
- *   put(k, canvas, n)   the k-th of n, all as large as the first (one that is not, and there are none);   wear()  they take the place of the ones before;   bind();   drop()   the card has its room back
+ *   put(k, canvas, n)   the k-th of n, all as large as the first (one that is not, and there are none);   wear()  they take the place of the ones before;   bind();   drop()   the card has its room back;   drop(false)   of those that are
+ *                        not all there yet
  *   grid                 [how many stand beside one another, how many one over another], null where none are worn
  */
 export function createFinerTiles(gl) {
@@ -61,14 +62,15 @@ export function createFinerTiles(gl) {
       if (!k) {
         next = free(next);
         const across = Math.ceil(Math.sqrt(n)), grid = [across, Math.ceil(n / across)];
-        at(null, () => { next = { grid, side, tex: createTex2D(gl, grid[0] * side, grid[1] * side, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR) }; });
+        // (read slantwise too, as the picture under them is: the equidistant picture of ooo is drawn out three times as far one way as the other, and there its parts came out softer than that. Found Fri 25 Dec 2026)
+        at(null, () => { next = { grid, side, tex: createTex2D(gl, grid[0] * side, grid[1] * side, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR) }; setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8); });
       }
       if (next && next.side !== side) next = free(next);
       if (next) at(next.tex, () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, (k % next.grid[0]) * side, Math.floor(k / next.grid[0]) * side, gl.RGBA, gl.UNSIGNED_BYTE, canvas); });
     },
     wear() { if (!next) return; at(next.tex, () => gl.generateMipmap(gl.TEXTURE_2D)); free(worn); worn = next; next = null; },
     bind() { at(worn.tex); },
-    drop() { worn = free(worn); next = free(next); },
+    drop(all = true) { if (all) worn = free(worn); next = free(next); },
     get grid() { return worn?.grid ?? null; },
   };
 }

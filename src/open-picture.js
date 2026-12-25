@@ -20,8 +20,8 @@
 //        frame      what the stage is told of it (torus-print.js, updateRoll). parts: the finer parts that are worn;  partsIn: { cell, view, size }, where they are parts of another picture than the one that is worn: that one's
 //                   cell, how the tile's own places are seen in it, and its side, px;  partsMuch: how much there is of them (1 where that is not said)
 //        pane       { width, height, openW }, CSS px, and density: the screen's px to one of them;   size: the side of the picture it wears, px
-//   finerParts(frame, pane, { size, now })   -> [{ at, k, turn, room, mid, by }], the finest first: none where the picture is fine enough, and frame.parts itself where those do
-//        now        what is seen on the stage as they are looked for, where that is another picture as yet: a sightOf of it
+//   finerParts(frame, pane, { size, now, ends })   -> [{ at, k, turn, room, mid, by, ends }], the finest first: none where the picture is fine enough, and frame.parts itself where those do
+//        now        what is seen on the stage as they are looked for, where that is another picture as yet: a sightOf of it;   ends: where all of them end, if that is known by then: beyond that no place asks for one
 //        at, k      the place that the part has in its middle, of the painted picture's side (0..1, from the upper left corner), and how many times finer it is painted
 //        turn       and turned by how much, with the clock, for the picture lies turned on the screen and a part is square;   room: so much of what is painted then is kept, each way
 //        mid, by    for the card: the same place in the picture as it is worn, and from there (by columns) to the part, of its own side
@@ -111,8 +111,11 @@ export function roundPicture(shape, tile, by = null) {
 const SOFT = 1.3, FINE = 1.15, MOST = 1.6, SEVERAL = 4, LARGEST = 2048;
 /** The places of the pane that are asked stand so far apart, CSS px. */
 const APART = 44;
-/** And where one covers so many, at zoom 1, the pattern stands on edge: at the rim of a globe's picture. No part is fine enough there, and what is seen of it is a hair wide. */
-const STEEP = 6;
+/**
+ * And where one covers so many, at zoom 1, the pattern stands on edge: at the rim of a globe's picture (STEEP). No part is fine enough there, and what is seen of it is a hair wide. In the disc nothing stands so: such a place is only far from
+ * the picture's middle, and until Fri 25 Dec 2026 the far corner of ooo, slid to the middle of the pane, was asked for no part and stayed a smear, 24 px of the screen to one. There it ends where the card's digits do (DEEP).
+ */
+const STEEP = 6, DEEP = 60;
 /** No more parts than this: of the largest, 22 MB to each on the card. */
 export const PARTS = 6;
 /** By a part's border what lies under it comes in again, from here on and all of it there, of the part's side from its middle (gl3-printed.js, finely): so no place lies there that is seen as the part is chosen. */
@@ -149,22 +152,27 @@ function tileOf(flat, kappa) {
 }
 /** Which copy of the tile lies at a place of the picture, and which place of the tile: (y) -> { i, x } or null, y a place of the tile's own plane as that lies there. The copies that came first lie over the others. */
 function copyAt({ copies, flat }, kappa, made) {
-  const plane = PLANES[kappa], { lies, reach } = tileOf(flat, kappa), out = [];
-  for (let i = 0; i < copies.count; i++) { const M = i ? copies.at(i, made) : I3; if (M) out.push({ i, back: inv3(M), mid: plane.unit(apply(M, [0, 0, 1])) }); if (!made) break; }
+  const plane = PLANES[kappa], { lies, reach } = tileOf(flat, kappa), out = [], far = 1.05 * reach, chord = kappa > 0 ? 2 * Math.sinh(far / 2) : kappa < 0 ? 2 * Math.sin(Math.min(Math.PI, far) / 2) : far;
+  for (let i = 0; i < copies.count; i++) { const M = i ? copies.at(i, made) : I3; if (M) out.push({ i, M, back: null, mid: plane.unit(apply(M, [0, 0, 1])) }); if (!made) break; }
   const placeOf = (back, y) => {
     const q = apply(back, y), d = kappa ? q[2] * q[2] + kappa * (-q[0] * q[0] - q[1] * q[1]) : 0;
     if (!kappa) return [q[0] / q[2], q[1] / q[2], 1];
     if (!(d > 0) || (kappa > 0 && !(q[2] > 0))) return null;
     const k = 1 / Math.sqrt(d); return q.map((v) => v * k);
   };
+  // (some thousand places are asked in one turn of the page: so by the square of the chord to a copy's middle, with no root and no logarithm, and first the copy that lay at the place before this one, if it is at rest: no two of those lie over
+  // each other. Until Fri 25 Dec 2026 that turn took 35 to 112 ms of 4∗3 at every rest)
+  const landed = made < 1 ? copies.landed?.(made) ?? 1 : copies.count; let last = null;
+  function liesOn(it, y) {
+    const { i, mid } = it, dx = mid[0] - y[0], dy = mid[1] - y[1], dz = mid[2] - y[2];
+    if (dx * dx + dy * dy - kappa * dz * dz > chord * chord) return null;
+    const back = (it.back ??= inv3(it.M)), x = placeOf(back, y);
+    return x && lies(...(kappa > 0 ? [x[0] / x[2], x[1] / x[2]] : plane.flat(x))) ? { i, x, back } : null;
+  }
   return Object.assign((y) => {
-    for (const { i, back, mid } of out) {
-      if (plane.dist(mid, y) > 1.05 * reach) continue;
-      const x = placeOf(back, y);
-      if (!x) continue;
-      const [u, v] = kappa > 0 ? [x[0] / x[2], x[1] / x[2]] : plane.flat(x);
-      if (lies(u, v)) return { i, x, back };
-    }
+    const again = last && liesOn(last, y);
+    if (again) return again;
+    for (const it of out) { const at = liesOn(it, y); if (at) { last = it.i < landed ? it : null; return at; } }
     return null;
   }, { placeOf });
 }
@@ -254,18 +262,21 @@ function nearestTo(c, cell) {
 /** The place s as it lies about `at` once the picture is turned back by that angle. (With the clock: down is the picture's second way) */
 const turned = (at, by) => { const c = Math.cos(by), n = Math.sin(by); return ([x, y]) => [c * (x - at[0]) + n * (y - at[1]), c * (y - at[1]) - n * (x - at[0])]; };
 
-export function finerParts(frame, pane, { size, now = null }) {
-  const { cell } = frame, look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny), places = [];
+/** Does a place of the picture lie past where its finer parts begin to give way to it (ends[0]), or have (ends[1])? */
+const isPast = ({ s }, end) => end !== undefined && Math.hypot(s[0] - 0.5, s[1] - 0.5) > end;
+
+export function finerParts(frame, pane, { size, now = null, ends = null }) {
+  const { cell } = frame, steep = (frame.shape.kappa > 0 ? DEEP : STEEP) * Math.max(1, frame.zoom), look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny), places = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
     const at = [-1 + (2 * i) / nx, -1 + (2 * j) / ny], p = look(...at);
     if (!p) continue;
     const had = now ? now(...at)?.seen ?? Infinity : p.seen;
-    if (p.soft > (had < 0.95 * p.soft ? FINE : SOFT) && p.soft < STEEP * Math.max(1, frame.zoom)) places.push({ ...p, had, ij: [i, j] });
+    if (!isPast(p, ends?.[1]) && p.soft > (had < 0.95 * p.soft ? FINE : SOFT) && p.soft < steep) places.push({ ...p, had, ij: [i, j] });
   }
   if (!places.length) return places;
   // (those that are worn may do. That is asked at places three times as close: a picture of the plane's repeat goes on beside itself and its parts with it, and where a hand has slid it a strip between two of them, no wider than those places
   // stand apart, was soft and stayed so. Found Fri 25 Dec 2026)
-  const does = (gx, gy) => { const p = look(gx, gy); return !p || p.seen < 1.001 * MOST || p.soft <= SOFT || p.soft >= STEEP * Math.max(1, frame.zoom); }, all = (n, fn) => { for (let i = 0; i <= n; i++) if (!fn(-1 + (2 * i) / n)) return false; return true; };
+  const last = (ends ?? frame.parts?.[0]?.ends)?.[0], does = (gx, gy) => { const p = look(gx, gy); return !p || p.seen < 1.001 * MOST || isPast(p, last) || p.soft <= SOFT || p.soft >= steep; }, all = (n, fn) => { for (let i = 0; i <= n; i++) if (!fn(-1 + (2 * i) / n)) return false; return true; };
   if (frame.parts && all(3 * nx, (gx) => all(3 * ny, (gy) => does(gx, gy)))) return frame.parts;
   /** Is the place p seen well in that part? needs: so many times finer it is to be there. */
   const holds = ({ at, k, turn }) => { const near = nearestTo(at, cell), as = turned(at, turn), least = WORN[0] / k; return ({ s, needs }) => needs < 1.001 * k && as(near(s)).every((v) => Math.abs(v) < 1.001 * least); };
@@ -329,7 +340,7 @@ export function finerParts(frame, pane, { size, now = null }) {
   for (const least of [1, FINE, SOFT, MOST]) if (plan.left.length) plan = planned(MOST, least, PARTS);
   // (one part has all of what is painted for it. Of several each keeps what is seen, and a border: they lie side by side in one texture)
   const parts = plan.parts.sort((a, b) => b.k - a.k), room = parts.length > 1 ? Math.min(1, Math.max(...parts.map(({ k, half }) => (FREE * half * k) / WORN[0]))) : 1, sides = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = sides;
-  return parts.map(({ at, k, turn }) => { const as = turned([0, 0], turn); return { at, k, turn, room, mid: unlaid(sides, at), by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room) }; });
+  return parts.map(({ at, k, turn }) => { const as = turned([0, 0], turn); return { at, k, turn, room, mid: unlaid(sides, at), by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room), ...(ends && { ends }) }; });
 }
 
 /**
