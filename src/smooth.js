@@ -53,6 +53,24 @@ function evalCatmullE2(p0, p1, p2, p3, u) {
   return [b1x + u * (b2x - b1x), b1y + u * (b2y - b1y), 1];
 }
 
+/**
+ * Has a picture been brought nearer than it opens? Then its strands are asked whether their pieces show; at zoom 1 and out from there every strip is what it has always been. In the half-plane they always are: it has
+ * no zoom, and at its top a copy is four times as large as in the middle of the disc.
+ */
+export const isNearer = (zoom, straight) => straight || zoom > 1.02;
+/** No place of a drawn curve is to be farther than this from the true one, in the picture's own pixels. */
+export const FINE_PX = 0.25;
+/**
+ * The pieces of a strand for the copies that are so large that one sees those of every picture: as fine as FINE_PX asks where a unit of the plane has `px` pixels, in steps of a doubling. (Until Fri 25 Dec 2026 the
+ * outline of a stone of 3333 or ∗237 was a polygon as soon as a zoom had brought it near, and with the open tile painted as sharp as the screen its corners were what one saw.) One is kept for a strand, in `kept`,
+ * until it is too coarse, or was made for a zoom eight times as near: its copies in the other colour, which are drawn by themselves, may be a good deal smaller in the same picture.
+ * make(within, was): the pieces, none of them farther than `within` from the curve; `was`: what is let go for them.
+ */
+export function finerKept(kept, px, make) {
+  const step = Math.ceil(Math.log2(px));
+  if (!kept.fine || step > kept.step || step < kept.step - 2) { kept.fine = make(FINE_PX / 2 ** step, kept.fine); kept.step = step; }
+  return kept.fine;
+}
 /** A piece of a curve may be halved so many times for a picture brought nearer: into sixteen. */
 const HALVINGS = 4;
 /**

@@ -1,13 +1,13 @@
 // The curves of a print are made of straight pieces, and brought near one saw them: the outline of a stone of 3333 or ∗237 was a polygon with corners of ten degrees (found Fri 25 Dec 2026).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawRibbonsLayer, FINE_PX } from '../src/chain-gl-ribbons.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { chartGeom } from '../src/chart.js';
 import { tx } from '../src/hyp.js';
 import { makeModel } from '../src/model.js';
 import { collars, rims } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
-import { subdivideE2, subdivideH2 } from '../src/smooth.js';
+import { FINE_PX, subdivideE2, subdivideH2 } from '../src/smooth.js';
 import { subdivideSphereSmooth } from '../src/sphere-cube-faces.js';
 import { pick } from '../tools/lib/devices.mjs';
 

@@ -6,16 +6,13 @@ import { deepPixelScale } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
+import { FINE_PX } from './smooth.js';
 import { radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
 
-/** From here on a picture has been brought nearer than it opens, and its strands are asked whether their pieces show. At zoom 1 and out from there every strip is what it has always been. */
-export const NEARER = 1.02;
-/** No place of a drawn curve is to be farther than this from the true one, in the picture's own pixels (chain-gl.js, finerStrip). */
-export const FINE_PX = 0.25;
 /**
  * How many px the plane's unit has where a copy is drawn largest: at its nearest place to the middle of a round picture, and at the farthest too of a radial one, the equal-area view of which grows outward; at
  * its highest in the half-plane and in the band, but no larger than the picture has any. Of the deep camera's window, which shows next to nothing of the plane, the largest there is.

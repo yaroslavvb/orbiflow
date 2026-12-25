@@ -68,7 +68,7 @@ function exposureOf(motion, onBall) {
 }
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
-/** A field is sharp from however near it is looked at, so its lines are laid as round as for a picture so many times nearer than its own pixels (chain-gl-ribbons.js, FINE_PX). */
+/** A field is sharp from however near it is looked at, so its lines are laid as round as for a picture so many times nearer than its own pixels (smooth.js, FINE_PX). */
 const FIELD_NEARER = 8;
 
 // ---- WebGL2 Pass Factory ----

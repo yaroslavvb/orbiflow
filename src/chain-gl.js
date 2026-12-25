@@ -3,7 +3,7 @@
 
 import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
-import { subdivideH2, subdivideE2 } from './smooth.js';
+import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
@@ -38,7 +38,6 @@ import {
 } from './chain-gl-geom.js';
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
-import { FINE_PX, NEARER } from './chain-gl-ribbons.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
@@ -1214,20 +1213,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   /** How far the pieces of a strand's finest strip of all pictures stand off its curve, in the plane's unit: asked once a picture has been brought nearer. */
   function standsOff(entry, poly, isEuclid) { return (entry.off ??= entry.collapsed ? 0 : (isEuclid ? subdivideE2 : subdivideH2)(poly, { within: 0 }).off); }
-  /**
-   * The strip of a strand for the copies that are so large that one sees that one's pieces: finer, in steps of a doubling, so that no place of it stands more than FINE_PX of the picture's own pixels from the
-   * curve, where a unit of the plane has `px` of them. (Until Fri 25 Dec 2026 the outline of a stone of 3333 or ∗237 was a polygon as soon as a zoom had brought it near: his word is that nothing be blurry,
-   * and with the open tile painted as sharp as the screen its corners were what one saw.) One is kept for a strand, until it is too coarse, or made for a zoom eight times as near: its copies in the other colour, which
-   * are drawn by themselves, may be a good deal smaller in the same picture.
-   */
+  /** The strip of a strand for the copies that are so large that one sees that one's pieces: where a unit of the plane has `px` of the picture's pixels (smooth.js, finerKept). */
   function finerStrip(entry, poly, isEuclid, px) {
-    const step = Math.ceil(Math.log2(px));
-    if (!entry.fine || step > entry.step || step < entry.step - 2) {
-      recycleStrip(entry.fine);
-      entry.fine = createStripVao((isEuclid ? subdivideE2 : subdivideH2)(poly, { within: FINE_PX / 2 ** step }).pts);
-      entry.step = step;
-    }
-    return entry.fine;
+    return finerKept(entry, px, (within, was) => { recycleStrip(was); return createStripVao((isEuclid ? subdivideE2 : subdivideH2)(poly, { within }).pts); });
   }
 
   function getFillPolyEntry(poly, isEuclid = false) {
@@ -1318,7 +1306,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
-      nearer: zoom * finer > NEARER ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
+      nearer: isNearer(zoom * finer, G.chartId === UHP_ID) ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
     });
@@ -1430,6 +1418,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       wholeBands: !!opts.wholeBands, px: null, finer: 1, folded: false, noCuffs: !!opts.noCuffs, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
     });
     renderSceneContent(layerCtx, sceneParams);
+    // (a cell's picture is made once, and finer than the pane that asks for the same strands next may want them: it makes its own)
+    if (opts.nearer) for (const entry of polyCache.values()) { recycleStrip(entry.fine); entry.fine = null; }
 
     unbindAll();
     return true;
