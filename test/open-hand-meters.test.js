@@ -4,28 +4,35 @@
 // sight. So the meters judged the wrong picture: of 110 pictures of an even slide, all well exposed, they counted 110 as severe ghosts, on each of the four surfaces tried in Chromium that evening, by
 // px of a pane that nobody saw; and with the stage's own shutter switched off they counted no other number. How far a hand has taken what is in sight is the stage's to say (gl3.js, slid).
 //
-// The class: a slide, a run, a zoom and a turn on the disc, the plane and the globe; the shutter on and off; a hand that holds still; a picture that leaps; one slid out of the pane.
+// The class: a slide, a run, a zoom and a turn on the disc, the plane and the globe; the shutter on and off; a hand that holds still, one that sets out and one that stops; a picture that leaps, one that comes home at a stroke, one
+// brought so near that a piece of it fills the pane, and one that is not drawn at all. What the page makes of all this by its own lines is in open-hand-meters-page.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProxyMockGl } from './_gl-mock.js';
 import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
-import { shapeOf } from './_open-helpers.js';
+import { CELL, shapeOf } from './_open-helpers.js';
 import { withPage } from './support/page-of.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageStage } from '../src/page-stage.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
-import { backTo, farthest, printFrame } from '../src/printed-unfold.js';
+import { backTo, eyeLeft, farthest, printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { between, moved } from '../src/open-hand.js';
 import { PLANES, mul } from '../src/three-planes.js';
 import { posedAs } from '../src/gl3-model.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { torusSheet } from '../src/torus-unfold.js';
+import { skinPrint } from '../src/skin-print.js';
 import { torusCell } from '../src/torus-print.js';
+import { createSurfaceGhosts, ghostExposureFields } from '../src/surface-ghost.js';
 import { createSurfaceQuality } from '../src/surface-quality.js';
 import { createFidelityTracker } from '../src/fidelity.js';
+import { createFrameTravel } from '../src/frame-travel.js';
+import { createCanvasProbes } from '../src/meter-probes.js';
+import { createPanDrift } from '../src/pan-drift.js';
+import { createPrintMeter } from '../src/fidelity-printed.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { throughCollector } from './support/visual-report.js';
@@ -39,26 +46,29 @@ const S0 = { zoom: 1, off: [0, 0] };
 
 /** The page's stage with a surface laid open on it, on a card that keeps nothing. show(hand, more): it lies so from now on; turns(n): so many turns of the loop -> what the stage says after each. */
 function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
-  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), gl = createProxyMockGl(), pacer = createMotionPacer({ rate: '60hz', shutter });
+  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), gl = createProxyMockGl(), pacer = createMotionPacer({ rate: '60hz', shutter }), pane = { width: W, height: H };
   const canvas = {
     width: 0, height: 0, style: {}, parentElement: null, setAttribute() {}, setPointerCapture() {}, releasePointerCapture() {}, addEventListener() {},
-    getContext: (k) => (k === 'webgl2' ? gl : null), getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }),
+    getContext: (k) => (k === 'webgl2' ? gl : null), getBoundingClientRect: () => ({ left: 0, top: 0, ...pane }),
   };
   gl.canvas = canvas;
-  const globals = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) } });
+  const panel = { left: null }, globals = swapGlobals({
+    window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    document: { documentElement: { classList: { contains: (c) => c === 'bleed' && panel.left !== null } }, getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: panel.left, width: 300 }) }), createElement: () => ({ getContext: () => null, style: {} }) },
+  });
   t.after(() => { clock.uninstall(); globals.restore(); });
   const page = createPageState(), parts = { loop: { fstate: {} }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => null } };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
-  const model = makeModel(parseSignature(sig)), shape = sig === 'o' ? torusSheet(model, torusCell(model, 'weave')) : shapeOf(model), kappa = shape.kappa ?? 0;
+  const model = makeModel(parseSignature(sig)), shape = sig === 'o' ? torusSheet(model, torusCell(model, 'weave')) : sig === '**' ? printedUnfold(model, CELL) : shapeOf(model), kappa = shape.kappa ?? 0;
   const stood = { zoom: 1, off: [0, 0], goes: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
   let hand = null;
   const show = (next = hand, more = {}) => { hand = next; stage.setTorusUnfold({ t: 0, tile, zoom: 1, off: [0, 0], cell: null, cellScale: 1, lit: 1, ...more, hand, shape }); };
   stage.setPose(posedAs(shape.id, [0, 0, 0], 1));
   show();
-  const turns = (n, act = () => {}) => Array.from({ length: n }, (_, i) => { clock.tick(FRAME); act(i); stage.tick(clock.now(), pacer.step(clock.now(), { policy: 'catch' })); return { ...stage.blurInfo(), slid: stage.slid() }; });
+  const turns = (n, act = () => {}) => Array.from({ length: n }, (_, i) => { clock.tick(FRAME); act(i); stage.tick(clock.now(), pacer.step(clock.now(), { policy: 'catch' })); return { ...stage.blurInfo(), slid: stage.slid(), shaping: stage.loopState(clock.now()).shaping }; });
   // (its first picture makes the figure, and its second goes through every pass with no way to go: gl3.js, warming)
   turns(6); show(); turns(6);
-  return { stage, kappa, shape, stood, show, turns, by: (M) => show(moved(hand, M, stood)) };
+  return { stage, kappa, shape, stood, show, turns, by: (M) => show(moved(hand, M, stood)), sized: (width, height = H, beside = null) => { Object.assign(pane, { width, height }); panel.left = beside; stage.invalidateRect(); } };
 }
 /** The longest way that a place of the pane has gone between two pictures, CSS px: by a row of places every ten px. */
 function longest(way) {
@@ -83,9 +93,11 @@ test('how far a flat picture goes is told by the places of it that the pane show
       assert.ok(px <= far * 1.03 && px >= far * 0.86, `${what} of ${kappa}, ${pole}, ${zoom} times as near, its middle at ${shift}: ${px} of ${far}`);
     }
   }
+  // (and no place of a disc goes farther than that is wide, where the numbers of two motions give out too: from nineteen units on the steps came out 9,000 px long, or endless)
+  for (const pole of [1, 0]) for (let d = 12; d < 24; d++) for (const a of [0.3, 1, 2]) { const at = (x) => frame(1, pole, 1, [0, 0], mul(turn(a), slide(1, x))), px = (farthest(backTo(at(d), at(d + 0.05))) * W) / 2; assert.ok(px <= 0.94 * H + 1e-6, `${d} units away: ${px} px`); }
 });
 
-for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how far a hand takes the open tile of ${sig} is said by the stage, its shutter open or not, and it is nowhere where the hand holds still`, (t) => {
+for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05], ['**', 0.05], ['o', 0.05]]) test(`how far a hand takes the open tile of ${sig} is said by the stage, its shutter open or not, and it is nowhere where the hand holds still`, (t) => {
   for (const shutter of [2, 0]) {
     const S = openStage(t, sig, { shutter }), M = slide(S.kappa, d), at = (hand, zoom = 1) => printFrame({ shape: S.shape, t: 0, tile: 1e-9, zoom, off: [0, 0], cellScale: 1, hand }, W, H);
     assert.deepEqual([S.stage.slid().stepPx, S.stage.slid().zoomPx], [0, 0], 'nobody has touched it');
@@ -94,15 +106,21 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how
       const px = longest(backTo(at(was), at(was = moved(was, M, S.stood))));
       assert.ok(px > 6 && Math.abs(x.slid.stepPx - px) < 0.14 * px && x.slid.zoomPx === 0, `picture ${i}: ${x.slid.stepPx} of ${px}`);
       assert.ok(Math.abs(x.slid.wentPx - x.slid.stepPx) < 1e-6, 'and nothing else moves it');
-      assert.equal(x.screenFixed && x.blurActive, shutter > 0, 'it is exposed where the shutter is on');
-      // (one moment as fine as the canvas, while the gather has taps for all of the way)
+      assert.equal(x.screenFixed && x.blurActive, shutter > 0, 'it is exposed where the shutter is on'); assert.equal(x.shaping, false, 'and no way of Unfold\'s own goes on');
+      assert.ok(shutter ? Math.abs(x.slid.openPx - x.steps * x.slid.stepPx) < 0.06 * x.slid.openPx : x.slid.openPx === 0, `picture ${i}: open for ${x.slid.openPx} px, of ${x.steps} steps of ${x.slid.stepPx}`);
+      // (the Pattern is seen in it through what is left of the eye's own way, in the hyperbolic plane alone)
+      if (S.kappa > 0) x.slid.throughEye.forEach((v, k) => assert.ok(Math.abs(v - eyeLeft(S.shape, S.shape.camera(1e-9))[k]) < 1e-9)); else assert.equal(x.slid.throughEye, null);
+      // (one moment as fine as the canvas, while the gather has taps for all of the way. Each is spread along it, and of the strip between two mirrors they counted as one sample each until that night)
       if (shutter) assert.ok(x.moments >= 1 && x.taps >= 12 && x.samples === x.moments * x.taps && x.steps >= 1 && (x.moments > 1 || !x.small), `each of its moments is spread along the way: ${JSON.stringify(x)}`);
     }
     // (the last of them was a sharp one already, where the shutter is off, and no other is drawn while the hand holds still)
     const { draws } = S.stage.blurInfo();
-    for (const x of S.turns(6)) assert.ok(shutter ? x.slid.stepPx === 0 && x.slid.wentPx < 1e-6 && !x.blurActive : x.draws === draws, `the hand holds still: ${JSON.stringify(x)}`);
+    for (const x of S.turns(6)) assert.ok(shutter ? x.slid.stepPx === 0 && x.slid.openPx === 0 && x.slid.wentPx < 1e-6 && !x.blurActive : x.draws === draws, `the hand holds still: ${JSON.stringify(x)}`);
     let zoom = 1;
     for (const x of S.turns(4, () => S.show(undefined, { zoom: (zoom *= 1.05) }))) assert.ok(x.slid.zoomPx > 15 && x.slid.stepPx > 10, `it is brought nearer: ${JSON.stringify(x.slid)}`);
+    // (a fast one: the shutter is open for one step of the first picture, and then for two of each. To the page's tracker that was one pace, and the light of the second picture a pop: at a phone's size at every third start)
+    S.turns(4);
+    if (shutter) { const [first, , third] = S.turns(3, () => S.by(slide(S.kappa, 4 * d))).map((x) => x.slid.openPx / x.slid.stepPx); assert.ok(Math.abs(first - 1) < 0.03 && third > 1.85, `open for ${first} steps, and then for ${third}`); }
     // (and what is no hand's: the tile stands elsewhere at a stroke)
     S.turns(4);
     const [leapt] = S.turns(1, () => S.show(undefined, { zoom, off: [0.02, 0] }));
@@ -110,27 +128,59 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how
   }
 });
 
-test('the pane may be of one colour once a hand has slid the tile\'s middle out of it, or brought it so near that one piece of the print fills it, and nowhere else', (t) => {
-  // (the gap between the Pebbles of 3333 fills the pane at twelve times, and the meter said that the picture had vanished)
+test('one piece of the print may fill the pane once a hand has brought what lies open so near, and at no other time', (t) => {
+  // (the gap between the Pebbles of 3333 fills the pane at twelve times, and the meter said that the picture had vanished. It held its tongue after any slide as well, for as long as the picture lay so: where the stage drew nothing any more nobody said it)
   for (const sig of ['3333', '442', '532']) {
-    const S = openStage(t, sig), hand = moved(null, slide(S.kappa, 0.05), S0), bare = (part, zoom) => { S.show(part, { zoom }); return S.turns(2).at(-1).slid.bare; };
-    assert.deepEqual([bare(null, 1), bare(hand, 1), bare(hand, 2), bare(hand, 7), bare(moved(null, slide(S.kappa, S.kappa < 0 ? 1.4 : S.kappa ? 3 : 12), S0), 1), bare(null, 7)], [false, false, false, true, true, false], sig);
+    const S = openStage(t, sig), hand = moved(null, slide(S.kappa, 0.05), S0), far = moved(null, slide(S.kappa, S.kappa < 0 ? 1.4 : 3), S0), one = (part, zoom) => { S.show(part, { zoom }); return S.turns(2).at(-1).slid.onePiece; };
+    assert.deepEqual([one(null, 1), one(hand, 1), one(hand, 2), one(hand, 7), one(far, 1), one(null, 7)], [false, false, false, true, false, false], sig);
   }
 });
 
-test('and it lies away once a hand has slid all of it out of the pane, and not before', (t) => {
+test('how far a hand takes it is told wherever it has it, and nothing is told where the numbers have run out', (t) => {
   for (const sig of ['3333', '442', '532', 'o']) {
-    const S = openStage(t, sig), M = slide(S.kappa, 0.25), away = () => S.turns(1)[0].slid.away;
-    assert.equal(away(), false, sig);
-    S.by(M); assert.equal(away(), false, `${sig}, by a quarter of the plane's unit`);
-    // (on the globe three of it are half the way round)
-    const n = S.kappa < 0 ? 12 : 40;
-    for (let i = 1; i < n; i++) S.by(M);
-    assert.equal(away(), true, `${sig}, ${n / 4} of it away`);
-    assert.ok(S.stage.slid().stepPx <= 2 * Math.min(W, H), 'and no place of a disc has gone farther than it is wide');
-    // (one flick toward the disc's rim takes it 17 units away. Under Plain the picture was said to leap by the width of the disc there, five times in a row)
-    if (S.kappa > 0) for (const x of S.turns(32, () => S.by(M)).slice(-4)) assert.deepEqual([x.slid.stepPx, x.slid.wentPx, x.slid.away, x.blurActive], [0, 0, true, false], 'nothing is told of it where its numbers have run out, and it is drawn sharp');
+    const S = openStage(t, sig), M = slide(S.kappa, 0.25), all = S.turns(S.kappa > 0 ? 40 : 24, () => S.by(M));
+    // (no place of a disc has gone farther than it is wide)
+    for (const [i, { slid, blurActive }] of all.entries()) assert.ok(slid.stepPx > 1 && slid.stepPx <= 2 * Math.min(W, H) && Math.abs(slid.wentPx - slid.stepPx) < 1e-3 && blurActive, `${sig}, picture ${i}: ${JSON.stringify(slid)}`);
+    // (from fifteen units of the hyperbolic plane on: under Plain the picture was said to leap by the width of the disc, five times in a row. A hand is held nearer now: open-wall.js)
+    if (S.kappa > 0) for (const { slid, blurActive } of S.turns(32, () => S.by(M)).slice(-4)) assert.deepEqual([slid.stepPx, slid.wentPx, slid.openPx, blurActive], [0, 0, 0, false], 'it is drawn sharp there');
   }
+});
+
+test('the stage answers for the picture that is there, whatever it has been told since', (t) => {
+  // (with Unfold shut, or folding up, and the next picture not drawn yet, it was asked how a shape that it no longer had lay in the pane, and threw)
+  for (const sig of ['3333', '442', '532', '**', 'o']) for (const since of [(S) => S.stage.setTorusUnfold(null), (S) => S.show(null, { t: 0.4, tile: 0 }), (S) => S.show(null, { zoom: 9 })]) {
+    const S = openStage(t, sig, { tile: 0.4 }), told = () => { const { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye } = S.stage.slid(), worn = S.stage.printSampling(); return { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye, camera: worn.lies.camera, hand: worn.frame.hand, id: worn.frame.shape.id, size: [worn.size, worn.high] }; };
+    S.stage.setTorusTile({ width: 1120, height: 2520 });
+    S.turns(3, () => S.by(slide(S.kappa, 0.05)));
+    const was = told();
+    assert.ok(was.stepPx > 3 && was.hand, sig); assert.deepEqual(was.size, [1120, 2520], 'and the picture that it wears is as large as it is, one way and the other');
+    since(S);
+    assert.deepEqual(told(), was, sig);
+  }
+});
+
+test('in a pane that has another size since the picture before a hand has taken what lies open nowhere: that is another picture, and no ghost of the last', (t) => {
+  // (a phone that was turned, or a panel that went, under a hand that slid: one severe ghost each time. Walks by lot found it)
+  const S = openStage(t, '442'), go = () => S.turns(1, () => S.by(slide(0, 0.05)))[0];
+  assert.ok(go().slid.stepPx > 6);
+  S.sized(700);
+  const { slid, blurActive } = go();
+  assert.deepEqual([slid.stepPx, slid.wentPx, blurActive], [0, 0, false]);
+  assert.ok(go().slid.stepPx > 4, 'and the next one goes on');
+  // (nor has it leapt where the pane is as wide and not as high, where a panel stands beside it now, or where another surface lies there)
+  const stands = () => { S.show(); return S.turns(1)[0].slid.wentPx; };
+  S.turns(4); assert.equal(stands(), 0);
+  S.sized(700, 500); assert.equal(stands(), 0); assert.equal(stands(), 0);
+  S.sized(700, 500, 520); assert.equal(stands(), 0);
+  const other = shapeOf(makeModel(parseSignature('632')));
+  S.stage.setTorusUnfold({ t: 0, tile: 0.3, zoom: 1.4, off: [0.2, 0], cell: null, cellScale: 1, lit: 1, hand: null, shape: other }); assert.equal(S.turns(1)[0].slid.wentPx, 0);
+});
+
+test('a print that is a rule has no texels, on what lies open as on a closed figure', (t) => {
+  const S = openStage(t, '3333'), rule = skinPrint(makeModel(parseSignature('3333')), 'quotient', { dark: true });
+  S.stage.setTorusTile({ width: 2048, height: 2048 }); S.by(slide(1, 0.05)); S.turns(2);
+  assert.ok(S.stage.printSampling().lies);
+  S.stage.setSkin(rule); S.turns(1); assert.equal(S.stage.printSampling(), null);
 });
 
 test('at the end of Unfold, where the stage has the edges alone and the Pattern itself is brought nearer, nothing is thrown and nothing is a hand\'s', (t) => {
@@ -189,7 +239,7 @@ const EXPOSED = { blurActive: true, moments: 6, taps: 12, samples: 72, steps: 1.
  * So many pictures under a hand: the Pattern's view goes by `px` of its own pane each, out of sight, and what lies open by `slid` (null: nothing lies open, the closed figure is up). at the end: how the Pattern has it there.
  * -> { ghost, anomalies, steps: what a drag's cadence was told, camera: and what the episode was, of each picture }
  */
-function hand({ frames = 40, px = 12, slid = { stepPx: 20, zoomPx: 0, wentPx: 20, away: false }, blur = EXPOSED, end = false, drew = true, holding = true } = {}) {
+function hand({ frames = 40, both = false, px = 12, slid = { stepPx: 20, zoomPx: 0, wentPx: 20 }, blur = EXPOSED, end = false, drew = true, holding = true } = {}) {
   const camAcc = createCameraAccumulator(), model = { kind: 'E', st: { key: '442', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, steps = [], camera = [];
   const fstate = { didMove: true, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, fluidRunning: false, fluidShutNow: false, drewNonFluid2: false, drewSurface3: false, fastCollar: false, inLodStill: false, hasConsumedInputSeq: false };
   const pf = createPageFidelity(withPage({
@@ -204,7 +254,7 @@ function hand({ frames = 40, px = 12, slid = { stepPx: 20, zoomPx: 0, wentPx: 20
     getStage: () => ({ camera: () => ({ q: [0, 0, 0, 1], zoom: 1, margin: 1.02 }), rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ screenFixed: !!slid, ...blur }), slid: () => slid, loopState: () => ({ animating: holding, shaping: false }) }),
     getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null, getPlayCtrl: () => ({ getPlay: () => null, isPrintPaused: () => false }), getFluidInitStats: () => ({ isMobile: false, isPhone: false }), getFstate: () => fstate,
     getLodGov: () => ({ drsTier: 0, velEma: 0.4, lod: 0, justRestored: false }), getGlide: () => null, getPendingSlide: () => null, getSlideUntil: () => 0, getSlideSettleFrames: () => 0, decSlideSettleFrames: () => {}, getFrameDrawCount: () => 10,
-    getLastFrameBlurred: () => true, getLastWheelAt: () => -1e9, isInTick: () => false, isShown2: () => end, isShown3: () => !end, fluidy: () => false, activeChart: () => 'plane', isRosette: () => false, getPatZoom: () => 1, getUhpAngle: () => 0,
+    getLastFrameBlurred: () => true, getLastWheelAt: () => -1e9, isInTick: () => false, isShown2: () => end || both, isShown3: () => !end, fluidy: () => false, activeChart: () => 'plane', isRosette: () => false, getPatZoom: () => 1, getUhpAngle: () => 0,
     getRiemannView: () => null, getUnfView: () => ({ isOpen: () => true, onTorus: () => true, pos: () => 0.5 }), getZipView: () => null, getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }), fitMain: () => {}, request: () => {},
   }));
   const sample = pf.fidelity.sampleDragCadence;
@@ -230,8 +280,20 @@ test('of an even slide of what lies open no picture is a ghost, and every one is
   // (moments that are not spread along the way leave as many pictures of it)
   const sparse = hand({ blur: { ...EXPOSED, moments: 4, samples: 4, steps: 1 } });
   assert.ok(sparse.ghost.ghostFrames >= 38, `four sharp moments, five px apart: ${sparse.ghost.ghostFrames}`);
-  const still = hand({ px: 0, slid: { stepPx: 0, zoomPx: 0, wentPx: 0, away: false }, blur: SHARP });
+  const still = hand({ px: 0, slid: { stepPx: 0, zoomPx: 0, wentPx: 0 }, blur: SHARP });
   assert.equal(still.ghost.samples, 0, 'a hand that holds still');
+  // (its exposure is told as the turned figure's is: by how many samples lie along a step)
+  const snap = { blurActive: true, blurTaps: 32, blurSamples: 192, blurSteps: 2 }, flat = ghostExposureFields({ ...snap, paneKey: 'flat' }, 120);
+  assert.deepEqual([flat.blurTaps, flat.blurSteps, flat.blurBox], [96, 2, true]); assert.deepEqual(flat, ghostExposureFields({ ...snap, paneKey: 'gl3' }, 120));
+});
+
+test('the eye of the closed figure may stand elsewhere once what lay open folds up, and that is no turn that anybody saw', () => {
+  const ghosts = [], eye = { q: [0, 0, 0, 1], slid: null }, stage = { camera: () => ({ q: eye.q, zoom: 1, margin: 1.02 }), rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ screenFixed: !!eye.slid, ...SHARP }), slid: () => eye.slid };
+  const G = createSurfaceGhosts({ c3El: { width: 1600, height: 1200 }, meter: { syncMon: { drawHz: () => 60 } }, tell: { ghost: (g) => ghosts.push(g.stepPx) }, guests: { canvas: () => ({}), view: () => null }, getStage: () => stage, isShown3: () => true });
+  const at = (i, q, slid) => { Object.assign(eye, { q, slid }); G.frame(1000 + i * FRAME); }, turned = [0, Math.sin(0.2), 0, Math.cos(0.2)];
+  at(0, [0, 0, 0, 1], { stepPx: 0, zoomPx: 0 }); at(1, [0, 0, 0, 1], { stepPx: 14, zoomPx: 0 }); assert.deepEqual(ghosts.splice(0), [14]);
+  at(2, turned, null); assert.deepEqual(ghosts, []);
+  at(3, [0, 0, 0, 1], null); assert.equal(ghosts.length, 1, 'and from then on a turn is one again');
 });
 
 test('at the end, and with the closed figure up, the Pattern\'s own way is counted as ever', () => {
@@ -239,11 +301,26 @@ test('at the end, and with the closed figure up, the Pattern\'s own way is count
   assert.deepEqual([end.ghost.samples, end.ghost.ghostFrames, end.ghost.shutterCoveredFrames], [40, 0, 40]);
   assert.ok(Math.abs(end.steps.at(-1) - 12) < 0.01, `${end.steps.at(-1)} px of its own pane`);
   assert.ok(Math.abs(hand({ slid: null }).steps.at(-1) - 12) < 0.01);
+  // (and where the scissors have the Pattern in sight beside what lies open the hand's way is told in that, which it is)
+  assert.ok(Math.abs(hand({ both: true }).steps.at(-1) - 12) < 0.01);
 });
 
 test('a drag\'s rhythm on what lies open goes by the way of the picture in sight, and by none where the stage drew no picture', () => {
   assert.deepEqual([...new Set(hand().steps)], [20]);
   assert.deepEqual([...new Set(hand({ drew: false }).steps)], [0]);
+});
+
+test('the rhythm of a drag and the time to its first picture go by the step of the picture in sight, and the Pattern that turns behind it has no part in them', () => {
+  const first = [], beats = [], travel = createFrameTravel({
+    page: { hand: { lastWheelAt: -1e9 }, view: {} }, tell: { pop() {} }, activeChart: () => 'plane', isRosette: () => false, getSkipLog: () => ({ noteCameraFrame: (...v) => first.push(v) }),
+    meter: { fidelity: { pops: () => 0, sampleDragCadence: (c) => { beats.push([c.drew, c.stepPx, c.turnPx]); return null; } }, noteDragCadenceFrame() {} },
+  });
+  for (const [slid, shown2Now] of [[{ stepPx: 0 }, false], [{ stepPx: 17 }, false], [null, true], [null, false]]) {
+    const f = { t: 1, dtMs: FRAME, slid, shown2Now, fstate: { didMove: true, zoomChanged: false }, camMotion: { zoomRatio: 1, turnPx: 80, shiftUv: [0, 0] }, stepPx: 60, fidSnap: { E: [1, 0.1, 0, 0] }, isFluidNow: false, activeDraw: true, holdingNow: true, slidingNow: false, box: null, disc: { moving: () => false }, playCtrl: { getPlay: () => null } };
+    travel.measureTravel(f); travel.sampleDrag(f);
+  }
+  assert.deepEqual(first, [[0, 0], [17, 0], [80, 0.1]], 'and a closed figure has none');
+  assert.deepEqual(beats, [[true, 0, 0], [true, 17, 0], [true, 80, 80], [false, 80, 80]]);
 });
 
 /** The look at the Surface: what its probe is told of a picture, and the pops that need no look. */
@@ -256,24 +333,57 @@ function lookAt() {
     guests: { active: () => false, view: (k) => (k === 'unf' ? { onTorus: () => true, pos: () => at } : null) },
     meter: { fidelity: { observeSurfaceAlias() {}, noteLocalFigurePop: (d) => popped.push(d) }, clearSurfaceProbe() {}, maybeScheduleSurfaceProbe: (c) => told.push(c) },
   });
-  const look = (slid, { held = false, moves = false, way = at, fluid = false } = {}) => {
-    animating = held; at = way; if (moves) page.view.m.st.view = [1];
-    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, bare: false, ...slid } }, null);
+  const look = (slid, { held = false, moves = false, nearer = false, way = at, fluid = false } = {}) => {
+    animating = held; at = way; if (moves) page.view.m.st.view = [1]; if (nearer) page.view.patZoom *= 1.1;
+    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, openPx: 2 * slid.stepPx, onePiece: false, ...slid } }, null);
     return told.pop();
   };
   look(null);
-  return { look, popped };
+  return { look, popped, rest: quality.rest };
 }
 
 test('the look at what lies open is told how far the hand took it, and a picture that stands under a hand is one at rest', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
-  const { look } = lookAt(), said = (c) => { assert.ok(c.flat, 'and that it lies flat'); return [c.moving, c.stepPx, c.zooming, c.alive, c.mayBeEmpty()]; };
+  const { look, popped } = lookAt(), said = (c) => { assert.ok(c.flat, 'and that it lies flat'); return [c.moving, c.stepPx, c.zooming, c.alive, c.flat.onePiece]; };
+  assert.deepEqual(look({ stepPx: 10 }, { moves: true }).flat, { gonePx: 10, openPx: 20, onePiece: false }, 'how far it has gone in all, and how far while the shutter was open');
   assert.deepEqual(said(look({ stepPx: 31 }, { held: true, moves: true })), [true, 31, false, false, false], 'the first of a drag');
   assert.deepEqual(said(look({ stepPx: 0.02 }, { moves: true })), [true, 0.02, false, false, false], 'the last of its run');
   assert.deepEqual(said(look({ stepPx: 0 }, { held: true })), [false, 0, false, false, false], 'the sharp one after it, with the hand still down');
   assert.deepEqual(said(look({ stepPx: 40, zoomPx: 22 }, { moves: true })), [true, 40, true, false, false]);
   assert.deepEqual(said(look({ stepPx: 9 }, { moves: true, way: 0.6 })), [true, 9, false, true, false], 'the way goes on under the hand: nobody says how far the copies went');
-  assert.deepEqual(said(look({ stepPx: 0, bare: true }, { fluid: true })), [false, 0, false, true, true]);
+  assert.deepEqual(said(look({ stepPx: 0, onePiece: true }, { fluid: true })), [false, 0, false, true, true]);
+  // (from one look to the next the page knows how far it went, however many pictures lie between them: 10 px, 31, 0.02 and 40, and all of its way where Unfold goes on under the hand)
+  assert.ok(Math.abs(look({ stepPx: 9, wentPx: 60 }, { moves: true, way: 0.7 }).flat.gonePx - 150.02) < 1e-9);
+  // (little motion asked for: it is home at a stroke, and no hand has a part in it any more. To the meter it stood, and was another picture)
+  assert.deepEqual(said(look({ stepPx: 0, wentPx: 310 }, { moves: true, way: 0.7 })), [true, 310, false, false, false]);
+  assert.deepEqual(said(look({ stepPx: 0, wentPx: 0 }, { moves: true, way: 0.7 })), [false, 0, false, false, false], 'the Pattern has another name for the place where it stands');
+  assert.deepEqual(said(look({ stepPx: 0, wentPx: 60 }, { moves: true, way: 0.8 })), [true, 0, false, true, false], 'the way of Unfold alone, as it sets out from the end: nobody says how far the copies went');
+  assert.deepEqual(popped, []); assert.equal(look(null).flat, null, 'a figure that is turned has none of this');
+});
+
+test('the look at a figure\'s handles waits till the hand rests', (t) => {
+  const asked = t.mock.method(globalThis, 'setTimeout', () => 1), { look, rest } = lookAt();
+  rest(); asked.mock.resetCalls(); look({ stepPx: 12 }, { moves: true }); assert.equal(asked.mock.callCount(), 0); look({ stepPx: 0 }); assert.equal(asked.mock.callCount(), 1);
+});
+
+test('the donut under a flow is as sharp as its open tile is seen, by a picture that is as long as its sides are, and any other print is asked in the same way', (t) => {
+  // (its picture is 1120 texels by 2520, and the page said one pixel to a texel, sharp, at any zoom)
+  const S = openStage(t, 'o'), said = [], c3El = { width: 3410, height: 2052 }, m = { kind: 'E', st: { key: 'o', view: turn(0) } };
+  const quality = createSurfaceQuality({ page: { view: { m } }, c3El, getStage: () => S.stage, guests: { active: () => false }, meter: { fidelity: { sampleMetrics: (x) => said.push(x.ppt) } } });
+  const ppt = (kind, [width, height], zoom = 1) => { S.stage.setTorusTile({ width, height }); S.show(moved(null, slide(0, 0.05), S0), { zoom }); S.turns(2); quality.sample({ stage: S.stage, m, print: { kind, torusMode: 'paint' }, fluid: null }); return said.pop(); };
+  // (so many px of the canvas the whole picture is wide where the tile is seen, and so many high: by one that has so few texels one way that they are the larger there)
+  const near = (a, b) => assert.ok(Math.abs(a / b - 1) < 1e-3, `${a}, and not ${b}`), wide = 10 * ppt('jets', [10, 1e6]), high = 10 * ppt('jets', [1e6, 10]);
+  assert.ok(wide > 300 && high > 300, `${wide} by ${high}`);
+  for (const [w, h] of [[1120, 1120], [1120, 2520], [2520, 1120]]) for (const kind of ['jets', 'weave']) { near(ppt(kind, [w, h]), Math.max(wide / w, high / h)); near(ppt(kind, [w, h], 5), 5 * Math.max(wide / w, high / h)); }
+  // (and each side by its own: of a tile whose repeat is three times as long one way, on the screen that is a third)
+  for (const [w, h] of [[1120, 2520], [2520, 1120], [500, 2520]]) { ppt('jets', [w, h]); const s = S.stage.printSampling(); near(createPrintMeter()({ ...s, frame: { shape: { view: mul([1, 0, 0, 0, 3, 0, 0, 0, 1], s.frame.shape.view) } } }, c3El.width, c3El.height).ppt, Math.max(wide / w, high / 3 / h)); }
+  // (and with no hand it is one, as before)
+  S.show(null); S.turns(2); quality.sample({ stage: S.stage, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null });
+  assert.equal(said.pop(), 1);
+  // (nor is the donut asked as it folds up, where its own meter has nothing to say: that is no flat picture)
+  const folds = { torusSampling: () => null, printSampling: () => ({ vp: new Float64Array(16), corners: new Float32Array(36), stride: 12, size: 1120, get frame() { assert.fail('it is not to be read'); } }) };
+  quality.sample({ stage: folds, m, print: { kind: 'jets', torusMode: 'paint' }, fluid: null }); assert.equal(said.pop(), 1);
+  assert.equal(S.stage.printSampling(), null, 'where no hand has touched it nothing is said of it');
 });
 
 test('a slide that is stopped at once is no step of colour: what lies open flat is judged as the pattern\'s own lines, and what has another colour in the next picture is one', () => {
@@ -304,34 +414,57 @@ test('what lies open and goes some px though nothing has moved it is a pop; unde
   const { look, popped } = lookAt(), still = { stepPx: 0, wentPx: 0 };
   look(still); look({ stepPx: 0, wentPx: 1.5 }); look({ stepPx: 25 }, { moves: true }); look({ stepPx: 0, wentPx: 60 }, { way: 0.7 }); look(still);
   assert.deepEqual(popped, []);
-  look({ stepPx: 0, wentPx: 9 }); look(still);
+  look({ stepPx: 0, wentPx: 30 }, { nearer: true }); assert.deepEqual(popped, [], 'it was brought nearer at a stroke');
+  look({ stepPx: 0, wentPx: 2.5 }); look(still);
   look({ stepPx: 9 }, { held: true });                     // (the hand's part changed, and the Pattern did not)
-  assert.deepEqual(popped.map((p) => [p.channel, p.px, p.source]), [['layout', 9, 'surface'], ['layout', 9, 'surface']]);
+  assert.deepEqual(popped.map((p) => [p.channel, p.px, p.source]), [['layout', 2.5, 'surface'], ['layout', 9, 'surface']]);
   look(null); look({ stepPx: 0, wentPx: 80 });
   assert.equal(popped.length, 2, 'the first picture of it has nothing before it');
 });
 
-test('from the hand\'s first event to the picture that it moved: on what lies open as on the Pattern, and never where the hand turns a figure', async (t) => {
+/** An episode of a Surface that lies open, or is a closed figure. event(type, at, x, late, more): the browser's, heard `late` ms after; draw(at, px): a picture that went so far. */
+function episodeOf(t, takes) {
+  let time = 2200, frames = 0;
+  const target = new EventTarget(), log = createSkipLogger({
+    now: () => 10_000 + time, perfNow: () => time, getSync: () => ({ frames, skips: 0 }), getFidelity: () => ({ pops: 0 }), getView: () => ({ sig: '3333', chart: 'uhp', kind: 'H', print: 'jets', mode: 'unfold' }),
+    storage: null, sessionStorage: null, attachLifecycle: false, visitDwellMs: 0, batchDelayMs: 0, idleFlushDelayMs: 0,
+  });
+  t.after(() => log.close());
+  log.attachGestureCapture({ surfaceEl: target, getSurfaceRect: () => ({ left: 0, top: 0, width: 936, height: 864 }), slidesOpen: takes });
+  log.onViewChange('init');
+  const event = (type, at, x = 300, late = 0, more = {}) => { time = at + late; const ev = Object.assign(new Event(type), { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: 280, deltaX: 12, deltaY: 0, ...more }); Object.defineProperty(ev, 'timeStamp', { value: at }); target.dispatchEvent(ev); };
+  const draw = (at, px) => { time = at; if (px === undefined) return; frames++; log.noteFrameRendered(null, { pane: 'surface' }); log.noteCameraFrame(px); };
+  return { log, event, draw, camera: (px) => log.noteCameraFrame(px) };
+}
+
+test('from the hand\'s first event to the picture that it moved: on what lies open as on the Pattern, and never of an event that moves nothing there', async (t) => {
   for (const open of [true, false]) {
-    let time = 2200, frames = 0;
-    const target = new EventTarget(), log = createSkipLogger({
-      now: () => 10_000 + time, perfNow: () => time, getSync: () => ({ frames, skips: 0 }), getFidelity: () => ({ pops: 0 }), getView: () => ({ sig: '3333', chart: 'uhp', kind: 'H', print: 'jets', mode: 'unfold' }),
-      storage: null, sessionStorage: null, attachLifecycle: false, visitDwellMs: 0, batchDelayMs: 0, idleFlushDelayMs: 0,
-    });
-    t.after(() => log.close());
-    log.attachGestureCapture({ surfaceEl: target, getSurfaceRect: () => ({ left: 0, top: 0, width: 936, height: 864 }), slidesOpen: () => open });
-    log.onViewChange('init');
-    const event = (type, at, x = 300, late = 0, more = {}) => { time = at + late; const ev = Object.assign(new Event(type), { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: 280, deltaX: 12, deltaY: 0, ...more }); Object.defineProperty(ev, 'timeStamp', { value: at }); target.dispatchEvent(ev); };
-    const draw = (at, px) => { time = at; frames++; log.noteFrameRendered(null, { pane: 'surface' }); if (px !== null) log.noteCameraFrame(px); };
-    event('pointerdown', 2300); event('pointermove', 2320, 303, 4); draw(2330, open ? 0 : null); event('pointermove', 2340, 330, 5); draw(2352, open ? 24 : null); event('pointerup', 2400, 330);
-    event('wheel', 2600, 300, 2); draw(2616, open ? 11 : null);
+    const asked = new Set(), { log, event, draw } = episodeOf(t, (ev) => { asked.add(ev.type); return open; });
+    // (the picture is told whether a hand had moved it or not. Until Fri 25 Dec 2026 the closed figure was told of none here, and no time could have come out whatever was timed)
+    event('pointerdown', 2300); event('pointermove', 2320, 303, 4); draw(2330, 0); event('pointermove', 2340, 330, 5); draw(2352, 24); event('pointerup', 2400, 330);
+    event('wheel', 2600, 300, 2); draw(2616, 11);
     // (two fingers: from the first move of either, once both are down, on the row of the second)
     const finger = (n) => ({ pointerId: 4 + n, pointerType: 'touch' });
-    event('pointerdown', 3000, 300, 0, finger(1)); event('pointerdown', 3010, 500, 0, finger(2)); event('pointermove', 3020, 290, 3, finger(1)); draw(3040, open ? 9 : null);
-    event('pointermove', 3050, 520, 3, finger(2)); draw(3056, open ? 9 : null); event('pointerup', 3100, 290, 0, finger(1)); event('pointerup', 3110, 520, 0, finger(2));
+    event('pointerdown', 3000, 300, 0, finger(1)); event('pointerdown', 3010, 500, 0, finger(2)); event('pointermove', 3020, 290, 3, finger(1)); draw(3040, 9);
+    event('pointermove', 3050, 520, 3, finger(2)); draw(3056, 9); event('pointerup', 3100, 290, 0, finger(1)); event('pointerup', 3110, 520, 0, finger(2));
     const report = log.flush('manual'), kept = throughCollector ? throughCollector(report) : report, [drag, wheel] = ['surface-drag', 'wheel'].map((op) => report.trace.find((s) => s.op === op));
     assert.deepEqual([drag.ms, drag.actualMs, wheel.ms, wheel.actualMs], open ? [4, 32, 2, 16] : [undefined, undefined, undefined, undefined]);
     assert.deepEqual(report.trace.filter((s) => s.ptr === 'touch').map((s) => [s.op, s.actualMs, s.touchPair]), [['surface-drag', undefined, undefined], ['surface-drag', open ? 20 : undefined, undefined]]);
+    assert.deepEqual([...asked].sort(), ['pointerdown', 'pointermove', 'wheel'], 'each is asked by itself: the end of a swipe that has turned the figure moves nothing on the tile');
     if (open) assert.equal((kept.trace || kept.raw?.trace || report.trace).find((s) => s.op === 'surface-drag').actualMs, 32, 'and the collector keeps it');
   }
+});
+
+test('that time goes into the next report where the picture comes after this one, a press ends the one that waits, and the smallest slide that moved the picture is kept', (t) => {
+  const { log, event, draw, camera } = episodeOf(t, () => true);
+  event('pointerdown', 2300); event('pointermove', 2320, 330, 4); event('pointerup', 2400, 330);
+  const first = log.flush('marker'); assert.equal(first.trace.find((s) => s.op === 'surface-drag').actualMs, undefined);
+  draw(2440, 12);
+  const [late] = log.flush('marker').trace.filter((s) => s.op === 'pointer-motion'); assert.deepEqual([late.kind, late.target, late.actualMs, late.ms], ['surface-drag', 'surface', 120, 4]);
+  // (a hand that comes down catches what the wheel had still to go)
+  event('wheel', 2600, 300, 2); event('pointerdown', 2610); draw(2626, 11); event('pointerup', 2700);
+  assert.equal(log.flush('marker').trace.find((s) => s.op === 'wheel').actualMs, undefined);
+  // (six px, and no frame counted as yet)
+  event('pointerdown', 3000); event('pointermove', 3016, 306, 2); camera(6); event('pointerup', 3040, 306);
+  const small = log.flush('periodic'); assert.ok(small, 'the report is kept'); assert.ok(small.trace.find((s) => s.op === 'surface-drag').actualMs > 0);
 });

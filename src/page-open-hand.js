@@ -13,6 +13,7 @@
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
 //   stoodBy(stand)  the ball is stood for another chart, by stand()
 //   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
+//   takes(ev)       will this pointer's or wheel's event have hold of what lies open? For the episode, which hears it first (skip-log-capture.js)
 //
 // What the hand does is done to the Pattern itself, which stands behind this stage as it will at the end: its view, its zoom and its middle. The hand's px are told to it in the picture as it is seen here, which is
 // larger and higher up as yet (disc.js, seenAs).
@@ -329,9 +330,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage3El.addEventListener(type, pointer, { capture: true });
 
   // (a swipe on a trackpad is the picture's that it began on: what still runs on of one that turned the figure does not slide the tile, nor one that slid it the way back, or the figure as that folds up)
+  const isNew = (ev) => ev.timeStamp - wheelAt > WHEEL.gap;
   stage3El.addEventListener('wheel', (ev) => {
     if (ev.target !== canvas) return;
-    if (ev.timeStamp - wheelAt > WHEEL.gap) held = began = free();
+    if (isNew(ev)) held = began = free();
     wheelAt = ev.timeStamp;
     if (began && !has()) { ev.preventDefault(); ev.stopPropagation(); return; }
     if (!held || !has()) return;
@@ -354,5 +356,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
-  return { on, has, step, moved, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore };
+  function takes(ev) {
+    if (ev.type === 'wheel') return isNew(ev) ? free() : held && has();
+    return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
+  }
+
+  return { on, has, step, moved, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes };
 }

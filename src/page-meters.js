@@ -35,7 +35,7 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
     },
     getDisc: () => parts.disc,
     getFluid: () => parts.fluid,
-    slidesOpen: () => !!parts.openHand?.on(),
+    slidesOpen: (ev) => !!parts.openHand?.takes(ev),
     isDrawPainting: () => print.kind === 'draw' && parts.copies.drawUi.isPainting(),
     getChainGl: () => chainGlOf(parts.disc),
     getClocksView: () => parts.copies?.clocksView,

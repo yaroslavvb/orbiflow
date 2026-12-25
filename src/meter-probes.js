@@ -62,6 +62,9 @@ function groundOf(el) {
   return '';
 }
 
+/** Has each pixel of a look that colour, [r, g, b]? Where it is the one that the picture was laid on nothing is drawn there. */
+const isAllOf = (pixels, color) => { for (let i = 0; i < pixels.length; i += 4) for (let k = 0; k < 3; k++) if (Math.abs(pixels[i + k] - color[k]) > 2) return false; return true; };
+
 /** The pixels of a WebGL canvas, whose colours are already times their alpha, on the opaque colour [r, g, b]. */
 function layOn(pixels, ground) {
   for (let i = 0; i < pixels.length; i += 4) {
@@ -122,8 +125,8 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   const discRim = createDiscRimTracker();
   let lastRimRef = -Infinity, lastRimRead = -Infinity;
   let probe2dCtx = null, probe3dCtx = null;
-  // What the look that is still to be taken, after the frame, will be told: the pattern's and the surface's.
-  let pending2dProbeCtx = null, pendingSurfaceProbeCtx = null;
+  // What the look that is still to be taken, after the frame, will be told: the pattern's; and who is to be told of the surface's.
+  let pending2dProbeCtx = null, pendingSurfaceProbe = null;
   const timers = { tail: 0, post: 0, ahead: 0 };
   let looksAhead = 0;
   const readied = new Set();
@@ -141,7 +144,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
 
   // Looks go in strips, and the last of a motion may wait for one that does not come. Where no frame asks for them any more this does.
   let lookedAt = -Infinity;
-  const isWaiting = () => Boolean(pending2dProbeCtx || pendingSurfaceProbeCtx || deps.getDisc()?.hasGlProbePending?.());
+  const isWaiting = () => Boolean(pending2dProbeCtx || pendingSurfaceProbe || deps.getDisc()?.hasGlProbePending?.());
   function lookSoon() {
     lookedAt = performance.now();
     probeAfterFrame();
@@ -161,7 +164,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   }
   function clearSurfaceProbe() {
     line.length = 0;
-    pendingSurfaceProbeCtx = null;
+    pendingSurfaceProbe = null;
   }
   /** Another view: the looks that wait are of the one before it. */
   function viewChanged() {
@@ -191,7 +194,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   function reset() {
     for (const k of Object.keys(timers)) clearProbeTimer(k);
     pending2dProbeCtx = null;
-    pendingSurfaceProbeCtx = null;
+    pendingSurfaceProbe = null;
   }
 
   const isSurfaceGuestNow = () => !!deps.isSurfaceGuestActive?.();
@@ -201,13 +204,12 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
 
   function runNonFluidProbe() {
     if (inFrame(deps)) return false;
-    if (pendingSurfaceProbeCtx && probe3dCtx) {
-      const ctx3d = pendingSurfaceProbeCtx;
+    if (pendingSurfaceProbe && probe3dCtx) {
+      const tell = pendingSurfaceProbe;
       clearSurfaceProbe();
       if (isSurfaceGuestNow()) return false;
       try {
-        const img3 = probe3dCtx.getImageData(0, 0, 32, 32);
-        sample(img3.data, 32, 32, { source: 'surface', isHyperbolicDisc: false, flipY: false, ...ctx3d });
+        tell(probe3dCtx.getImageData(0, 0, 32, 32).data);
         return true;
       } catch { /* ignore */ }
     }
@@ -397,20 +399,19 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const nowMs = performance.now(), moving = !!ctx.moving, turned = moving !== surfaceMoved;
     surfaceMoved = moving;
     if (!surfaceRuns.due(nowMs, { moving, known: wantNonFluidProbe || !!ctx.force || turned, dear: true })) return false;
-    const dark = !!deps.isDark?.();
+    const dark = !!deps.isDark?.(), ground = dark ? [23, 34, 32] : [243, 250, 248];
     const paint = (g) => { g.fillStyle = dark ? '#000000' : '#f3faf8'; g.fillRect(0, 0, 32, 32); shrink(g, c3El); };
     const meta = {
       source: 'surface', moving, motionOnset: turned && moving, restSnap: turned && !moving, picture: surfaceRuns.picture,
       stepPx: ctx.stepPx, zooming: !!ctx.zooming, sliding: !!ctx.sliding, alive: !!ctx.alive, t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-      flat: !!ctx.flat, skipBlank: !!ctx.mayBeEmpty?.(),
+      ...(ctx.flat && { flat: true, gonePx: ctx.flat.gonePx, openPx: ctx.flat.openPx }),
     };
-    const here = inTurn(), got = (pixels) => here(() => {
-      if (!onlySurfaceShown() || isSurfaceGuestNow()) return;
-      sample(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta });
-    });
+    // (one piece of what lies open may fill the pane, as the black between the Pebbles does, and the pane is of one colour then. It is blank all the same where it has the ground that the look laid it on, and nothing over that)
+    const tell = (pixels) => sample(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta, ...(ctx.flat?.onePiece && { skipBlank: !isAllOf(pixels, ground) }) });
+    const here = inTurn(), got = (pixels) => here(() => { if (onlySurfaceShown() && !isSurfaceGuestNow()) tell(pixels); });
     let asked;
     try {
-      asked = looker.lookAt(c3El, dark ? [23, 34, 32] : [243, 250, 248], got, null, surfaceRuns.last) || looker.look(paint, got, surfaceRuns.last);
+      asked = looker.lookAt(c3El, ground, got, null, surfaceRuns.last) || looker.look(paint, got, surfaceRuns.last);
       if (!asked) {
         if (!probe3dCtx) ({ ctx: probe3dCtx } = makeProbeCanvas(32, true));
         if (!probe3dCtx) return false;
@@ -418,7 +419,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       }
     } catch { return false; }
     wantNonFluidProbe = false;
-    if (!asked) pendingSurfaceProbeCtx = meta;
+    if (!asked) pendingSurfaceProbe = tell;
     lookSoon();
     return true;
   }
