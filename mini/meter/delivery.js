@@ -34,7 +34,6 @@ function transport(env, allowed) {
             delay = 1500;
           })
           .catch(() => {
-            if (!allowed()) return;
             queue = [...episodes, ...queue].slice(-32);
             delay = Math.min(60000, delay * 2);
             schedule();

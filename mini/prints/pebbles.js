@@ -1,7 +1,7 @@
 // Stones that lie close together, a few kinds to a surface and every copy of each. A point
 // of the picture belongs to the nearest one.
 import { homeOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, near, range, times } from '../math.js';
+import { ORIGIN, TIP, apply, dot, near, placeOf, range, times } from '../math.js';
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
@@ -16,7 +16,7 @@ function placesOf(scene, radius) {
   const corners = vertices.filter((v) => !v.ideal);
   const feet = walls.map((w) => G.mix(center, apply(w.outward, center), 0.5));
   const spiral = range(300).map((i) => apply(world, G.polar(radius * Math.sqrt(i / 300), 2.4 * i)));
-  return [...corners, ...feet, ...spiral].map((p) => apply(homeOf(scene, G.lift(p)), ORIGIN));
+  return [...corners, ...feet, ...spiral].map((p) => placeOf(homeOf(scene, G.lift(p))));
 }
 
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
@@ -73,7 +73,7 @@ function stonesOf(scene) {
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
   // place each time that is far from every stone, as long as there are inks.
-  const eye = apply(homeOf(scene, scene.opening), ORIGIN);
+  const eye = placeOf(homeOf(scene, scene.opening));
   const outward = range(inner.length).sort((i, j) => G.dist(eye, inner[i]) - G.dist(eye, inner[j]));
   while (lined && kinds.length < inks) {
     const p = inner[outward.find((i) => depths[i] > 2.2)];

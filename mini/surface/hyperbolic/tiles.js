@@ -1,8 +1,8 @@
 // The pairs of pants as Quotient paints them, each in a hue of its own. Flags go from the
 // middle of a sheet to its corners and to the middles of its sides.
-import { apply, compose, mul, transpose } from '../../math.js';
+import { apply, compose, mul, range, transpose } from '../../math.js';
 import { mirrored, rays, reflecting } from '../tiles.js';
-import { H, inverse } from './plane.js';
+import { H, dual, inverse } from './plane.js';
 
 // Color the graph of the pieces greedily, preferring the least-used colors.
 function coloring(pieces) {
@@ -10,13 +10,13 @@ function coloring(pieces) {
   const uses = (hue) => hues.filter((h) => h === hue).length;
   for (const { ends } of pieces) {
     const taken = ends.map((e) => hues[e.bridge?.piece.id]);
-    const free = [0, 1, 2, 3, 4, 5].filter((h) => !taken.includes(h));
+    const free = range(6).filter((h) => !taken.includes(h));
     hues.push(free.sort((a, b) => uses(a) - uses(b))[0]);
   }
   return hues;
 }
 
-// Half the strip across a waist, from one mirror to the next. It has no end.
+// What lies on one side of a waist, between two lines across it. It goes on without an end.
 export function strip(frame, width) {
   const end = [Math.cosh(width), 0, -Math.sinh(width)];
   const sides = [[0, -1, 0], [-1, 0, 0], end].map((line) => reflecting(H, line));
@@ -41,7 +41,7 @@ export function tilesOf(pieces, base) {
   const pose = (piece) => H.lift(piece.center);
   function tile(piece, hand) {
     const sides = piece.sides.map((side) => {
-      const line = apply(transpose(pose(piece)), H.dual(side));
+      const line = apply(transpose(pose(piece)), dual(side));
       const steps = piece[hand].filter(({ over }) => over === side);
       const step = steps.find((s) => s.hand === hand) ?? steps[0];
       if (!step) return { line };

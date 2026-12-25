@@ -13,11 +13,11 @@
     right: 41px;
   }
   > p {
-    margin: 30px 0 -24px;
+    margin: 30px 0 4px;
     font-size: 12px;
   }
 }
-#play-card {
+p[hidden] + #play-card {
   margin-top: 28px;
 }
 .card button {
@@ -26,14 +26,8 @@
   font-size: 12.5px;
 }
 
-/* A row: its name, the control and, of a slider, the value. Under a slider stands
-   a key for each of its stops, where the middle of the thumb would be. */
-.line {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
-  align-items: center;
-  gap: 0 8px;
-}
+/* The line of a slider has its value too, and under it a key for each of its stops, where the
+   middle of the thumb would be. */
 .slider {
   grid-template-columns: 46px minmax(0, 1fr) 50px;
   input {
@@ -74,7 +68,6 @@
   }
 }
 .options {
-  flex-wrap: wrap;
   gap: 5px;
 }
 .dial {
@@ -104,7 +97,6 @@
   font-weight: 600;
 }
 #charts {
-  flex-wrap: wrap;
   margin-right: 34px;
   button {
     width: calc(var(--target) - 2px);

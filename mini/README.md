@@ -65,14 +65,14 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
-| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read. [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
+| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says how they push and what they lay, [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [walk.js](prints/jets/walk.js) finds the ink in it, [ink.js](prints/jets/ink.js) keeps that, [film.js](prints/jets/film.js) lets time run backwards, [atlas.js](prints/jets/atlas.js) has the pages and [fluid.js](prints/jets/fluid.js) joins them |
 | Links, and what a bare address opens | [link.js](viewer/link.js), [landing.js](landing.js) |
-| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
+| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [menus.js](ui/menus.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
 | What is measured and reported | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js) and [delivery.js](meter/delivery.js) for the report |
 
 ## To add one

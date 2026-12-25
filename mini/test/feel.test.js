@@ -403,7 +403,7 @@ function playing(chart, link = '&play=1') {
     clientHeight: ipad.height,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
   });
-  const app = viewer(canvas, { configure: () => true }, { rebuilt() {}, changed() {} });
+  const app = viewer(canvas, { configure() {}, choose: () => 1 }, () => {});
   app.open();
   let now = 0;
   const { G } = app.state.scene;
@@ -414,7 +414,7 @@ function playing(chart, link = '&play=1') {
       now += 1000 / 120;
       const middle = under([0, 0]);
       const back = app.eye.pose();
-      const picture = app.step(now, { at: now, dt: 1 / 120 }, () => 1);
+      const picture = app.step(now, { at: now, dt: 1 / 120 });
       app.told();
       const z = chart.fromModel(apply(G.inverse(app.eye.pose().matrix), middle));
       const crossed = app.eye.pose().copy !== back.copy;

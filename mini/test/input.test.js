@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { trail } from '../input/trail.js';
-import { apply, mul, total } from '../math.js';
+import { ORIGIN, mul, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
 import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
@@ -56,7 +56,7 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
       const before = eye.pose().course;
       send('wheel', { deltaX, deltaY });
       step(8);
-      return G.dist(G.origin, apply(mul(G.inverse(before), eye.pose().course), G.origin));
+      return G.dist(ORIGIN, placeOf(mul(G.inverse(before), eye.pose().course)));
     }
     close(way(162, 2) / way(40.5, 0.5), 4, id, 0.02);
     close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);

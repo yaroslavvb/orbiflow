@@ -28395,3 +28395,41 @@ By principle:
 By principle: 5, a reload and a copied link open the same view on both hosts.
 
 **Waiting for his look** · on the laptop: change something in [the space](https://spacesheep.dev/@yaroslavvb/orbiflow-mini), wait for the picture to rest, copy the address and open it elsewhere.
+
+### 2. A start with time reversal that plays at once
+
+**The class.** What anybody sees first, on every device, and with it how fast any view of Mini opens.
+
+**Built.** The bare address opens `*642` as in his screenshot: two colors, and a clock that the third mirror moves by a half and turns round. A view where time turns round begins with a solve. That one had 60 pictures under the bar. Now its flow is solved beforehand. The film of it is a picture of 89 kB, `mini/landing.webp`, which the page brings along, and only its ink is left to lay. That fits into the first picture, so there is no bar.
+
+- **It cannot go stale unseen.** `npm test` in `mini/` knows a mark of the fluid and fails after any change of it, and `node tools/mini-landing.mjs` makes a new picture in half a minute. If a browser cannot read the picture the start is solved like any other view.
+- **Every other view opens sooner too.** The graphics card builds all shaders of a view side by side, where each had waited for the one before.
+
+| First visit, in Chrome on the busy mini | before | now |
+| --- | ---: | ---: |
+| The start of before, without a reversal | 2.5 s | |
+| The start with time reversal | 4.3 s | 0.9 to 1.0 s |
+| `ooo` | 1.7 s | 0.9 s |
+| `*442` with a clock of four ticks that turns round | 4.0 and 6.7 s | 2.9 and 4.4 s |
+
+On a later visit the start took 0.8 s and now takes 0.5 s, with the reversal. In the mini's WebKit, under a heavy load, the start with the reversal took 11.7 s and now takes 4.2 s.
+
+**How it was checked.** The start from its picture beside the same start solved in full, at five moments: 3 to 4 levels of 255 apart, and no difference to the eye. The flow in the picture is 4.9 % off. Without a graphics card the page says so, and with a broken picture it solves. Tried in Chrome and in WebKit, at 60 and at 120 pictures a second.
+
+**Not tried:** his iPads, his phones and Safari on his laptop.
+
+### 3. Another pass for beauty
+
+**How.** Three fresh readers went through a third of the code each and wrote down every place where they had to stop. Most of what they found had a reason once, and the reason had gone.
+
+- **The Jets.** The solver, the film, the walk and the sheets of ink are a module each. A shader says itself what carries the flow, where it was put together from pieces of text. One rule makes the winds in every view. A sheet gets another size when it is next drawn on, without steps in between.
+- **The surfaces.** One walk finds where the pieces of a wide surface lie. A row of a table names its tiles, and no longer a call that somebody else makes later. A funnel has a letter of its own. "Mark" and "group" mean one thing each.
+- **The interface.** A card is made when it opens, like a menu. The page's start no longer hands four things on that others can settle. What is chosen among some keys is said once. What a hand lets go of has a module, as in the full app.
+
+The new start took some 75 lines, and this pass gave them back: 9,438 lines are 9,439 now.
+
+**How it was checked.** 36 views of every print and most charts are the same as before to the last bit, but for those where time turns round, which are at most 1 level of 255 apart. Of 433 surfaces every number was compared: walls, names, words, places and pieces are the same, and half turns in five very large typed surfaces now go the other way round, which is the same turn. 85 stills of the panels, at five sizes, are the same. Mini's 165 unit tests, those beside the full app, and the six browser probes: views where time turns round (12), exposures (21), the prints, the Jets, the hand and the view.
+
+By principle: 0, every surface, print, chart and panel is compared and not the start alone; 5, links open as before, and a link to a reversal by its old name does too.
+
+**Waiting for his look** · on any device: open [the space](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) or [the page](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) with no address behind it.

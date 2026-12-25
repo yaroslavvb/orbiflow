@@ -1,7 +1,7 @@
 // From the glued pieces to the faces of the cell. A generator of the group is a loop in
-// the gluing graph, which goes out by one route and comes back by the chosen one. The
-// two sheets of a piece are two vertices of that graph, even for one pair of pants. A
-// final reflection accounts for a doubled boundary.
+// the gluing graph, out to a sheet by a new way and back by the one on which it was reached
+// first. The two sheets of a piece are two vertices of that graph, even for one pair of pants.
+// A final reflection accounts for a doubled boundary.
 import { apply, flip, minus, sum, times } from '../../math.js';
 import { tooLarge } from '../signature.js';
 import { innermost } from './pieces.js';
@@ -17,8 +17,8 @@ export function basepoint(pieces) {
     pieces.find((p) => p.core) ??
     solid[0];
   const { center, vertices, flat } = piece;
-  // These barycentric weights are part of the saved-view convention.
-  // An asymmetric basepoint avoids nontrivial stabilizers.
+  // Links count on these weights, for the cell of this point puts the generators of a tc in order,
+  // and a camera stands in it. The point is off every mirror and cone, so that no motion keeps it.
   const toward = (p) => minus(p, center);
   const [x, y, z] = times(0.137, toward(vertices[0]));
   const b = vertices[Math.floor(vertices.length / 2)];

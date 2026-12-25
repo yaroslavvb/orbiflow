@@ -6,7 +6,7 @@
 //   rays    from the middle to corners and to the middles of sides, each with the tone that
 //           follows it counterclockwise, 1 for light and −1 for deep
 // And the entry is the motion from the cell to the first tile.
-import { apply, cross, range, sum, unit } from '../math.js';
+import { apply, cross, range, unit } from '../math.js';
 
 export const rays = (local, light, deep) =>
   [light, deep].flatMap((points, i) => points.map((p) => [...unit(apply(local, p).slice(0, 2)), i ? -1 : 1]));
@@ -18,7 +18,7 @@ export const reflecting = (G, line, to = 0) => ({ line, to, motion: G.reflect(li
 export function mirrored(G, corners, orders = []) {
   const { length } = corners;
   const at = (i) => corners[i % length];
-  const local = G.inverse(G.lift(G.norm(corners.reduce(sum))));
+  const local = G.inverse(G.lift(G.middle(corners)));
   const lines = corners.map((p, i) => {
     const line = cross(apply(local, p), apply(local, at(i + 1)));
     return unit(line, -Math.sign(line[2]) * Math.sqrt(G.form(line, line)));

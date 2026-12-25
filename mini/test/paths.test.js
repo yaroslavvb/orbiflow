@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
-import { I3, ORIGIN, apply, det, dot, mul } from '../math.js';
+import { I3, apply, det, dot, mul, placeOf } from '../math.js';
 import { motionTitle, namesOf, placeName } from '../names.js';
 import { surface } from '../surface.js';
 import { along, close, same } from './kit.js';
@@ -18,13 +18,13 @@ test('each generator has a path that runs through it once in a period', () => {
       assert.ok(path, sig + ' ' + name);
       if (!what.flip) close(along(path, PERIOD), matrix, sig + ' ' + name, 1e-6);
       if (what.type !== 'mirror') continue;
-      const center = apply(path.frame, ORIGIN);
+      const center = placeOf(path.frame);
       const q = apply(along(path, 0.5), center);
       assert.ok(!same(q, center, 1e-6) && same(apply(matrix, q), q, 1e-6), sig);
     }
     for (const path of paths) {
       const { id, frame } = path;
-      const center = apply(frame, ORIGIN);
+      const center = placeOf(frame);
       const motion = (seconds) => along(path, seconds);
       const label = sig + ' ' + id;
       close([det(frame)], [1], label, 1e-6);
@@ -52,7 +52,7 @@ test('named paths centre on their features and distinguish repeated orders', () 
     if (sig !== '*642') continue;
     for (const { id, frame } of paths.filter((p) => p.id.startsWith('orbit.')))
       assert.ok(
-        vertices.some((v) => same(apply(frame, ORIGIN), v, 1e-6)),
+        vertices.some((v) => same(placeOf(frame), v, 1e-6)),
         id,
       );
   }

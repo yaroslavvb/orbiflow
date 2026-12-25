@@ -33,7 +33,7 @@ export function placesOf(scene) {
       : scene.features;
   let corners = 0;
   let cuts = 0;
-  function mark({ kind, number, order }) {
+  function idAndLabel({ kind, number, order }) {
     if (kind === 'corner') return ['k' + corners++, '∗' + orderText(order)];
     if (kind === 'cone') return ['f' + number, 'PQRSTUVWXYZ'[number % 11] + orderText(order)];
     const end = { port: '-', round: '+' }[kind] ?? (sig === 'ff' ? '-+'[number] : '');
@@ -44,14 +44,13 @@ export function placesOf(scene) {
     .filter((f) => f.kind !== 'free')
     .map((f) => {
       const { kind, order, number, home } = f;
-      const [id, label] = mark(f);
+      const [id, label] = idAndLabel(f);
       const point = inside(pointOf(home, order), scene.walls);
-      // See a cone or corner from inside the cell. Flipping the heading rather
-      // than the normal keeps a cusp on the right of its horocycle.
-      const isPoint = kind === 'cone' || kind === 'corner';
-      const frame = isPoint ? mul(home, flip(G.hand(home), 1)) : f.frame;
-      const generator = [...generators.keys()].findLast(
-        (i) => !(isPoint && generators[i].what.type === 'mirror') && keeps(generators[i], { kind, point }),
+      // Only a cone and a corner have an order. See one from inside the cell. Flipping the heading
+      // rather than the normal keeps a cusp on the right of its horocycle.
+      const frame = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
+      const generator = generators.findLastIndex(
+        (g) => !(order && g.what.type === 'mirror') && keeps(g, { kind, point }),
       );
       return { id, kind, order, label, color: COLORS[number % COLORS.length], frame, point, generator };
     });

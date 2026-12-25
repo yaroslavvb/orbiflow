@@ -55,16 +55,16 @@ export function trail(kept = 100) {
 
 // A way goes across and down in pixels, by an angle and in log scale. How far that takes a
 // point out in a corner of the screen.
-export const still = [0, 0, 0, 0];
+export const none = [0, 0, 0, 0];
 export const pixels = ([x, y, angle, zoom]) => Math.hypot(x, y, 800 * angle, 800 * zoom);
 
 // The picture comes after the hand through two stages, and each holds back a part of the
 // way. So the picture starts, stops and turns round softly, and its steps are even where
 // the reports of the hand are not.
 export function follower() {
-  let stages = [still, still]; // the way that is still to go
+  let stages = [none, none]; // the way that is still to go
   const left = () => sum(...stages);
-  const clear = () => (stages = [still, still]);
+  const clear = () => (stages = [none, none]);
   return {
     left,
     clear,

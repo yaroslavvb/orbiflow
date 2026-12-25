@@ -8,9 +8,8 @@ import { decode, encode, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
 
-// The display gets every new state. Call rebuilt when it has built new shaders for one,
-// and changed when the controls have to catch up.
-export function viewer(canvas, display, { rebuilt, changed }) {
+// The display gets every new state. Call changed when the controls have to catch up.
+export function viewer(canvas, display, changed) {
   const state = {};
   const eye = camera(canvas, state, happened);
   const hand = input(canvas, state, eye, { reset, aim });
@@ -22,12 +21,11 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   }
   const link = () => encode(state, eye.pose());
 
-  // The address follows the view once it comes to rest, here and after a slider. The browser
-  // redraws its own bar for each new address, which would show in a moving picture. An
+  // The address follows once the view has come to rest, after a hand as after a slider. The
+  // browser redraws its own bar for each new address, which would show in a moving picture. An
   // address that could not be opened stays for the user to correct, until they
   // choose something else.
-  let moved = 0;
-  let stale; // whether the address is behind
+  let moved = Infinity; // when the view last did, until the address has followed it
   let complaint = '';
   function save() {
     if (complaint || location.hash === link()) return;
@@ -41,7 +39,7 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   // Replace the view only when its surface, constraints and shader all work.
   function adopt(patch) {
     const next = update(state, patch);
-    if (display.configure(next)) rebuilt();
+    display.configure(next);
     const { scene, chart, tc } = state;
     Object.assign(state, next);
     const assigned = tc?.shifts !== next.tc.shifts;
@@ -72,7 +70,6 @@ export function viewer(canvas, display, { rebuilt, changed }) {
         }
       complaint = `${message} Showing ${state.scene.sig} with its current settings. The incoming link is unchanged.`;
     }
-    return complaint;
   }
   const show = () => changed(complaint);
 
@@ -85,7 +82,6 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   function reset(zoom) {
     hand.stop();
     eye.reset({ frame: state.place?.frame, dir: state.dir, zoom });
-    save();
   }
   function follow(dir) {
     change({ dir, placeId: null });
@@ -98,7 +94,6 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   function lookAt(placeId) {
     change({ placeId });
     reset();
-    show();
   }
   function preview(generator) {
     state.preview = generator;
@@ -108,28 +103,21 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   // at which the browser gets round to calling us would shake it.
   let id = 0;
   let time = 0;
-  function step(now, beat, choose) {
+  function step(now, beat) {
     const delta = state.paused ? 0 : beat.dt;
     time = (time + delta) % PERIOD; // every copy has come round by then
     const chosen = action; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
     const instants = delta && state.print.instants;
-    const shot = eye.expose(beat.dt, choose, { navigating, instants });
-    if (chosen || navigating) [moved, stale] = [now, true];
-    else if (stale && now - moved > 220) {
+    const shot = eye.expose(beat.dt, display.choose, { navigating, instants });
+    if (chosen || navigating) moved = now;
+    else if (now - moved > 220) {
       save();
-      stale = false;
+      moved = Infinity;
     }
-    return pictureOf(state, shot, {
-      id: ++id,
-      now,
-      beat,
-      delta,
-      time,
-      zoom: eye.pose().zoom,
-      hash: link(),
-      action: action || (state.playing ? 'play' : 'ambient'),
-    });
+    const { zoom } = eye.pose();
+    const what = action || (state.playing ? 'play' : 'ambient');
+    return pictureOf(state, shot, { id: ++id, now, beat, delta, time, zoom, hash: link(), action: what });
   }
   // The account has the picture, and with it the action.
   function told() {

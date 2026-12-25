@@ -35,10 +35,12 @@ test('its print is drawn beside the others', async (t) => {
   prints.push(print);
   t.after(() => prints.pop());
   const { canvas } = screen();
-  const display = renderer(canvas, compute());
+  let built = 0;
+  const display = renderer(canvas, compute(), () => built++);
   const state = load('#k=*642&print=' + print.id);
-  assert.ok(display.configure(state));
+  display.configure(state);
   display.draw(picture(state));
+  assert.equal(built, 1);
 });
 
 test('its chart says its map four times', () => {

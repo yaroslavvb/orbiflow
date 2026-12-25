@@ -2,12 +2,12 @@
 // exposure, or a few, and spread their light over the way of the view.
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
-import { apply, compose, I3, mul, transpose } from './math.js';
+import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { maxInstants } from './shutter.js';
+import { counting, maxInstants } from './shutter.js';
 
 // From so many pixels a picture on, at 120 of them a second on a dense screen, the passes
 // before the last one draw half as many pixels, or a flick would take longer than there is
@@ -99,7 +99,7 @@ const pictureGLSL = `
 // The walls and the cameras as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
 function halfway({ G, walls, center }, views) {
-  const eye = apply(views[0].matrix, G.origin);
+  const eye = placeOf(views[0].matrix);
   const base = G.lift(G.mix(center, eye, 0.5));
   const back = G.inverse(base);
   return {
@@ -110,7 +110,7 @@ function halfway({ G, walls, center }, views) {
   };
 }
 
-export function renderer(canvas, run) {
+export function renderer(canvas, run, rebuilt) {
   const watch = stopwatch(gpu(canvas).gl);
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
@@ -149,7 +149,7 @@ export function renderer(canvas, run) {
     current.display?.dispose();
     if (restart) current.memory?.dispose();
     current = next;
-    return true;
+    rebuilt();
   }
 
   // Give what the record cannot know before: how far a solve is, the sizes, and the
@@ -172,7 +172,7 @@ export function renderer(canvas, run) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     // More passes spread the light over the way, from short steps to long ones.
-    const passes = smear?.(close / dpr) ?? [];
+    const passes = smear(close / dpr);
     const sheets = passes.length ? display.offscreen(fine) : [];
     const show = (target) =>
       current.pass(target, {
@@ -211,5 +211,5 @@ export function renderer(canvas, run) {
     }
     current.warm = true;
   }
-  return { configure, draw, poll: watch.poll };
+  return { configure, draw, choose: counting(run), poll: watch.poll };
 }

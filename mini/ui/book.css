@@ -157,7 +157,7 @@
     }
   }
   /* What is lit: a sign, the tab in front and the surface on the page. */
-  :is(span.sign, button.sign, button[aria-pressed='true'], button[aria-selected='true']) {
+  :is(.sign, button[aria-pressed='true'], button[aria-selected='true']) {
     background: linear-gradient(145deg, hsl(var(--hue) 84% 75%), hsl(calc(var(--hue) + 14) 84% 62%));
     box-shadow: 0 2.5px 0 hsl(var(--hue) 84% 36%);
     color: hsl(var(--hue) 70% 7%);

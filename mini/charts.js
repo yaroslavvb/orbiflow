@@ -44,7 +44,18 @@ const stereographic = {
     const k = 2 / (1 + x * x + y * y);
     return [k * x, k * y, k - 1];
   },
+  fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
   glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
+  backGLSL: 'return p.xy/(1.+p.z);',
+};
+// The half of a ball that faces us.
+const globe = {
+  kind: 'S',
+  ...discEdge,
+  toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
+  fromModel: (p) => (p[2] >= 0 ? p.slice(0, 2) : null),
+  glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
+  backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
 };
 
 // A radial chart has a law for the distance d shown at radius r, given by d(r) and
@@ -235,16 +246,8 @@ export const charts = [
     ...discEdge,
     centered: true,
     inset: 0.02,
-    toModel([x, y]) {
-      const [u, v, w] = apply(transpose(tilt), [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]);
-      return [(4.2 * u) / (1 + w), (4.2 * v) / (1 + w), 1];
-    },
-    fromModel([x, y]) {
-      const [u, v] = [x / 4.2, y / 4.2];
-      const k = 2 / (1 + u * u + v * v);
-      const [X, Y, Z] = apply(tilt, [k * u, k * v, k - 1]);
-      return Z >= 0 ? [X, Y] : null;
-    },
+    toModel: (z) => [...times(4.2, stereographic.fromModel(apply(transpose(tilt), globe.toModel(z)))), 1],
+    fromModel: ([x, y]) => globe.fromModel(apply(tilt, stereographic.toModel([x / 4.2, y / 4.2]))),
     glsl: `vec3 p = vec3(z,sqrt(max(0.,1.-dot(z,z))))*${tiltGLSL};
       return vec3(4.2*p.xy/(1.+p.z),1.);`,
     backGLSL: `vec2 u = p.xy/4.2;
@@ -252,24 +255,8 @@ export const charts = [
       vec3 seen = ${tiltGLSL}*vec3(k*u,k-1.);
       return seen.z > 0. ? seen.xy : vec2(2.);`,
   },
-  {
-    id: 'globe',
-    name: '3D globe',
-    kind: 'S',
-    ...discEdge,
-    toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
-    fromModel: (p) => (p[2] >= 0 ? p.slice(0, 2) : null),
-    glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
-    backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
-  },
-  {
-    id: 'stereo',
-    name: 'Stereographic',
-    ...stereographic,
-    ...infinite,
-    fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
-    backGLSL: 'return p.xy/(1.+p.z);',
-  },
+  { id: 'globe', name: '3D globe', ...globe },
+  { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
   {
     id: 'peirce',
     name: 'Peirce quincuncial',
