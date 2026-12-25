@@ -13,20 +13,20 @@ import { PLANES, apply, mul } from '../../../src/three-planes.js';
 //   no address is written while it moves, and nothing goes wrong.
 const HELD = 1.5, E = encodeURIComponent;
 
-/** What the check has of its own on the page: the frame that the stage was last told, the addresses that were written, the hands, and what is seen round a place. */
+/** What the check has of its own on the page: the frame that the stage was last told, the addresses that were written too soon, the hands, and what is seen round a place. */
 export const prepare = (page) => page.evaluate(() => {
-  const O = window.orbiflow, S = O.stage, D = window.__step, H = (window.__hand = { told: null, wrote: 0 }), tell = S.setTorusUnfold, write = history.replaceState;
+  const O = window.orbiflow, S = O.stage, D = window.__step, H = (window.__hand = { told: null, down: false, soon: 0 }), tell = S.setTorusUnfold, write = history.replaceState;
   S.setTorusUnfold = (f) => { H.told = f; return tell(f); };
-  history.replaceState = function (...a) { H.wrote++; return write.apply(this, a); };
+  history.replaceState = function (...a) { if (H.down || O.disc.moving()) H.soon++; return write.apply(this, a); };
   const box = () => S.canvas.getBoundingClientRect();
   // (where the picture has its middle with no hand in it. On the plane a hand takes that along)
   H.middle = () => { const b = box(), o = S.spot([0, 0]); if (o && !H.told?.hand) H.mid = [b.left + o.x, b.top + o.y]; return H.mid; };
-  // (spots: where the stage has three places of the flat picture, px of the window. by: what the hand has done, as the stage was told it)
+  // (spots: where the stage has three places of the flat picture, px of the window. by: what the hand has done with the Pattern, as the stage was told it; eye: where the eye's own way has the tile by now, and goes: where the Pattern had it)
   H.stands = () => {
     const b = box(), f = H.told, kind = O.model().kind, spots = [[0, 0], [1, 0], [0, 1]].map((p) => S.spot(p)).map((s) => s && [b.left + s.x, b.top + s.y]);
-    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view), j: O.unfold.state().j };
+    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), eye: kind === 'H' && f?.shape?.goes ? [f.shape.camera(f.tile), f.shape.goes].map((M) => Array.from(M)) : null, spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view) };
   };
-  const send = (el, type, [x, y], more) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...more }));
+  const send = (el, type, [x, y], more) => { H.down = type !== 'pointerup'; el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...more })); };
   /** One pointer along `way`, a place in each frame; then held for so many. */
   H.stroke = async (way, { mouse = false, hold = 0, up = true } = {}) => {
     const el = document.elementFromPoint(...way[0]), more = mouse ? { pointerType: 'mouse', pointerId: 1 } : {};
@@ -83,7 +83,8 @@ export const prepare = (page) => page.evaluate(() => {
 });
 export const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 export const hand = (page, what, ...a) => page.evaluate(([what, a]) => window.__hand[what](...a), [what, a]);
-export const stands = (page) => hand(page, 'stands');
+/** (by, from here on: what has become of the picture as it is seen. In the hyperbolic plane that is the Pattern through the rest of the eye's own way: printed-unfold.js, eyeLeft) */
+export const stands = async (page) => { const s = await hand(page, 'stands'); return s.eye ? { ...s, by: mul(mul(s.eye[0], PLANES[1].inv(s.eye[1])), s.by) } : s; };
 const unfold = (page, what, ...a) => page.evaluate(([what, a]) => { window.orbiflow.unfold[what](...a); }, [what, a]);
 /** The way of Unfold at that place, all of its opening made, and the picture at rest there. */
 export async function lies(page, j) {
@@ -131,7 +132,7 @@ const HANDS = {
     await page.evaluate(([from, way]) => window.__hand.two(from, way), [from, way]);
     const now = await stands(page), off = apart(pxOf(now, place), [from[0] + way[0], from[1] + way[1]]), nearer = now.zoom / was.zoom;
     await page.evaluate(() => window.__step.frame(window.__hand.lift).then(() => 0));
-    return off <= HELD && nearer > 1.2 ? '' : `the place between them is ${off.toFixed(1)} px off, and it is ${nearer.toFixed(2)} times nearer`;
+    return off <= HELD && Math.abs(nearer - 68 / 46) < 0.05 ? '' : `the place between them is ${off.toFixed(1)} px off, and it is ${nearer.toFixed(2)} times nearer, not ${(68 / 46).toFixed(2)}`;
   },
   /** (the picture's middle goes as far as the fingers go: along a disc, over a globe's round, or straight on) */
   async trackpad(page) {
@@ -196,12 +197,11 @@ async function goThrough(rows) {
         await lies(page, j);
         const before = await stands(page), where = `${name} at ${j}, ${by}`;
         if (pictured && !i) await take(page, 'lies');
-        const n0 = await page.evaluate(() => window.__hand.wrote), wrong = await HANDS[by](page, still);
+        const wrong = await HANDS[by](page, still);
         if (wrong) bad.push(`${where}: ${wrong}`);
         said.push(where);
-        // (every stroke ends with half a second and more of rest, after which the address is due: once, and not before)
-        const n = (await page.evaluate(() => window.__hand.wrote)) - n0;
-        if (n > 3) wrote.push(`${where}: ${n} times`);
+        const soon = await page.evaluate(() => { const { soon } = window.__hand; window.__hand.soon = 0; return soon; });
+        if (soon) wrote.push(`${where}: ${soon} times`);
         if (i || j === 1) continue;
         if (touch) await page.evaluate(() => { const [x, y] = window.__hand.middle(); document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 2 })); });
         else await page.keyboard.press('0');
@@ -238,11 +238,13 @@ section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of 
   ['ooo', 'print=jets', 'laptop', [[0.78, 'notch'], [0.5, 'keys']]],
 ]), 25);
 
-section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the plane: 442, 22∞, o and ∗∗', () => goThrough([
+section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the plane: 442, 22∞, o, ∗∗ and a rosette', () => goThrough([
   ['442', 'print=pebbles', 'pixel-10', [[0.5, 'two fingers'], [0.95, 'finger']]],
   ['22i', 'print=quotient', 'laptop', [[0.62, 'trackpad'], [0.78, 'mouse']]],
   ['o', 'coat=plane', 'laptop', [[0.5, 'notch'], [1, 'mouse']]],
   ['**', 'print=jets', 'ipad-chrome', [[0.78, 'finger'], [0.5, 'two fingers']]],
+  // (a hand turns it about its point, and brings it nearer: nothing slides it)
+  ['5.', 'print=weave', 'laptop', [[0.62, 'notch'], [0.5, 'keys']]],
 ]), 25);
 
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the globe: 532, 33 and ×', () => goThrough([

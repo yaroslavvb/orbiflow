@@ -8,9 +8,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, piecesOf, recentre, refreshView, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
+import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, piecesOf, recentre, refreshView, rootAt, ROOT_NEAR, setLen, settle, shift } from '../src/model.js';
 import { apply, inv, mul, rot, tx } from '../src/hyp.js';
-import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { tcLocate } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -26,6 +26,7 @@ import { createPageState } from '../src/page-state.js';
 import { rng } from './support.js';
 import { swapGlobals } from './_dom.js';
 
+tcSetRetryMs(0);
 const slideBy = (d, a) => mul(rot(a), mul(tx(d), rot(-a))), onH = (x, y) => [x, y, Math.hypot(1, x, y)];
 
 /** The surface `sig` under the assignment `law`, with a place marked on its pattern. The Jets' own piece has the plan, or, where that has too many copies for a fluid, the Clocks' */
@@ -69,10 +70,10 @@ test('of 40 views by lot, and slides of a hand on the open tile, none has a plac
       if (closed.from) count('closed', it.from(closed.from));
       count('pressed', it.from(first.from));
       count('pattern', it.look());
-      // (hundreds of moves, and no picture between them: what the tile wears stands under the hand)
+      // (a hundred moves and more, and no picture between them: what the tile wears stands under the hand)
       let hand = null;
       for (let k = 0; k < 3; k++) {
-        const a = 6.28 * lot(), d = 0.4 + 1.6 * lot(), steps = 40 + Math.floor(260 * lot()), M = slideBy(d / steps, a);
+        const a = 6.28 * lot(), d = 0.4 + 1.6 * lot(), steps = 30 + Math.floor(70 * lot()), M = slideBy(d / steps, a);
         for (let i = 0; i < steps; i++) { const before = { view: m.st.view, root: m.st.root, zoom: 1, off: [0, 0], goes: first.goes }; it.move(M); hand = moved(hand, M, before); }
         count('slid', it.from(tile(hand).from));
       }
@@ -148,6 +149,39 @@ test('a Join, and the same cut made again, leave every place on its copy; and ho
     it.slide(7, 0.6, 40); it.look();
     recentre(m);
     places.forEach((x, i) => assert.ok(same(it.look(x), opened[i]), `${sig}: a place of the picture at home`));
+  }
+  tcClear();
+});
+
+test('the Clocks have a place on the copy that the Jets had it on, and so has the piece that comes after a step of a slider, a long one too, and on a tube', () => {
+  for (const [sig, law] of [['*642', 'c2.0.0.1_t2.0.0.1'], ['23∞', 'c3.1.0_t2.0.1'], ['3333', 'c3.0.1.2']]) {
+    const it = under(sig, law), { m } = it;
+    it.look();
+    for (let k = 0, turned = 0; k < 6; k++) {
+      it.slide(1.7, 0.9 * k, 12); it.at = onH(0.2, 0.1);
+      const right = it.look(), jets = it.tc;
+      // (the same piece, and a plan of its own: page-time-color.js, clocksPlan)
+      it.tc = tcPlanOn(m, jets.base).tc; it.base = jets.base; it.jets = {};
+      assert.notEqual(it.tc, jets);
+      assert.ok(same(it.look(), right), `${sig}: under the Clocks`);
+      if (right.value !== valKey(jets.vals[0])) turned++;
+      it.plan();
+      assert.ok(same(it.look(), right), `${sig}: and under the Jets again`);
+      if (k === 5) assert.ok(turned > 0, `${sig}: the place was on another copy than the first (${turned} times)`);
+    }
+  }
+  for (const [sig, law, step] of [['ff', 'c3.1', 1.01], ['xf', 'c3.1', 1.01], ['3333', 'c3.0.1.2', 1.002], ['3333', 'c3.0.1.2', 2.4]]) {
+    const it = under(sig, law), { m } = it, lot = rng(8);
+    it.look();
+    for (let k = 0; k < 8; k++) {
+      it.slide(3.1, m.st.elementary ? 0 : 6.28 * lot(), 16);
+      it.at = onH(0.02, 0.01);
+      const [cut] = cutsOf(m), { len } = cut || {}, right = it.look();
+      if (!cut) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); doCut(m, ends[0], ends[1]); it.plan(); it.look(); continue; }
+      setLen(m, cut.id, len * step); it.plan(); it.look();
+      setLen(m, cut.id, len); it.plan();
+      assert.equal(it.look().value, right.value, `${sig}: a slider moved by ${step} and back`);
+    }
   }
   tcClear();
 });

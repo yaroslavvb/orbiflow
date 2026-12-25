@@ -37,7 +37,8 @@ export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); 
  * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Null off the hyperbolic plane.
  */
 function tcLinkOf(model) {
-  if (!(model && model.kind === 'H' && model.st && !model.st.elementary && Array.isArray(model.st.pants))) return null;
+  if (!(model && model.kind === 'H' && model.st)) return null;
+  if (model.st.elementary || !Array.isArray(model.st.pants)) return { st: model.st };
   const geo = model.geo || geometry(model.st);
   return { st: model.st, frames: geo.M, pantsKey: model.st.pants.map((pp) => pp.map(keyOf).join(',')).join(';') };
 }

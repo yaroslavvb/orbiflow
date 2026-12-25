@@ -569,7 +569,7 @@ export function cuspDepth(m) {
 
 export function settle(m) {
   if (m.kind !== 'H' || m.st.elementary) return;
-  const was = m.geo.M;
+  const was = m.geo?.M;
   reroot(m.st, m.geo); standAt(m, m.st.view);
   tcToldAnew(m.st, was, m.geo.M);
 }
