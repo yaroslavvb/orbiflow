@@ -92,9 +92,9 @@ test('a slider that comes back to its number under the Clocks finds every place 
       // (the Jets' piece was made at this very number, and nothing has made another: they are drawn by it again)
       it.take('jets');
       assert.equal(it.fluid.getDomain().tc, held, `${says}: the Jets have the piece they had`);
+      assert.equal(it.look(), right, `${says}, ${n}: and each place on the copy that the Clocks had it on`);
       it.take('clocks');
     }
-    assert.ok(it.look());
   }
   assert.ok(turned > 20, `${turned} of 48 views stood on another copy than the first`);
 });

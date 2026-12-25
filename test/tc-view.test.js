@@ -220,20 +220,38 @@ test('the offsets go with a slider however long its steps are: one, five and for
 });
 
 test('every generator of a surface is known by the names of the tiles it leads over, a half turn and a mirror that lay the tile on its own spot too', () => {
-  for (const sig of ['3333', 'o3', 'ooo', '*3232', '22*3', '22*2', '22*∞', '22f', '2f2', 'f22', '3*33', '3*22', '4*22', 'x*3', '2*33', 'xxx', '*2323']) {
-    const m = makeModel(sig), lot = rng(4);
+  for (const sig of ['3333', 'o3', 'ooo', 'oooo', 'ooof', '*3232', '22*3', '22*2', '22*∞', '22f', '2f2', 'f22', '3*33', '3*22', '4*22', 'x*3', '2*33', 'xxx', '*2323']) {
+    // (long handles have generators that lead ten units out, and are known to four places there)
+    const m = makeModel(sig), lot = rng(4), most = sig.startsWith('ooo') ? 3.4 : 2.6;
     for (let n = 0; n < 4; n++) {
-      if (n) for (const { id } of cutsOf(m)) { setLen(m, id, 0.7 + 2.6 * lot()); setTw(m, id, lot() - 0.5); }
+      if (n) for (const { id } of cutsOf(m)) { setLen(m, id, 0.6 + most * lot()); setTw(m, id, lot() - 0.5); }
       const base = baseFluidDomain(m), { C0, C0inv, domPants: y } = base;
       for (const { M, what } of tcGroup(base).std) {
         const G = mul(mul(C0inv, M), C0), way = wayTo(m.geo, y, G), says = `${sig}: a ${what.type}${what.order ? ' of ' + what.order : ''} that leads ${Math.acosh(Math.max(1, G[8])).toFixed(1)} away`;
         assert.ok(way, says);
         let T = I3, at = { y, par: 0 };
         for (const via of way) { at = stepOf(m.geo, at.y, at.par, via); T = mul(T, at.M); }
-        assert.ok(at.y === y && matDiff(T, G) < 1e-2 * G[8], `${says}, by ${JSON.stringify(way)}`);
+        assert.ok(at.y === y && matDiff(T, G) < 1e-3 * G[8], `${says}, by ${JSON.stringify(way)}`);
       }
     }
   }
+});
+
+test('and so is a motion that leads far, though its last digits put the tile beside its spot, and a mirror image differs from it by no more than those', () => {
+  let far = 0;
+  for (const sig of ['22f', '22*3', '2f2', '3*33', '3333', 'o3']) {
+    const m = makeModel(sig), { C0, C0inv, domPants: y } = baseFluidDomain(m), std = tcGroup(baseFluidDomain(m)).std.map(({ M }) => mul(mul(C0inv, M), C0)), all = [I3];
+    for (let i = 0; i < all.length && all.length < 260; i++) for (const g of std) { const G = mul(all[i], g); if (G[8] < 2e4 && !all.some((A) => matDiff(A, G) < 1e-6 * G[8])) all.push(G); }
+    for (const G of all.filter((A) => A[8] > 300).slice(0, 40)) for (const asked of [G, mul(rot(4e-5), G)]) {
+      const way = wayTo(m.geo, y, asked), says = `${sig}: ${Math.acosh(G[8]).toFixed(1)} away${asked === G ? '' : ', to four places'}`;
+      assert.ok(way, says);
+      let T = I3, at = { y, par: 0 };
+      for (const via of way) { at = stepOf(m.geo, at.y, at.par, via); T = mul(T, at.M); }
+      assert.ok(matDiff(T, G) < 1e-6 * G[8], `${says}: it is another motion, ${(matDiff(T, G) / G[8]).toExponential(1)} off`);
+      far++;
+    }
+  }
+  assert.ok(far > 200, `${far} far motions`);
 });
 
 test('by whichever tile near the middle a view is told, a place is on the copy that it was on: as Play tells a lap anew, as a hand comes home, and after the half-plane has looked for its turn', () => {

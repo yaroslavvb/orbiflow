@@ -1534,8 +1534,9 @@ export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(),
  * pants stood in it, told from the tile before (geo.M); `geo`: the surface, told from the one now.
  */
 export function tcToldAnew(st, was, geo) {
-  const list = standings.get(st), next = new Map(), step = { was, now: geo.M, geo };
+  const list = standings.get(st);
   if (!list) return;
+  const next = new Map(), step = { was, now: geo.M, geo };
   for (const [uid, one] of list) next.set(uid, { ...one, vi: toldOn(one, step) });
   // (an address has said where it stands, and no plan has looked by it yet: the first is told of what came between)
   if (!list.size) {
@@ -1560,8 +1561,9 @@ function toldOn({ tc, vi, by }, { was, now, geo }) {
  * piece can be laid over the last one whatever the picture does until then (linkOf).
  */
 export function tcCutAnew(st, M, next, N) {
-  const list = standings.get(st), told = new Map(), y = next.root;
+  const list = standings.get(st);
   if (!list) return;
+  const told = new Map(), y = next.root;
   for (const [uid, one] of list) {
     const { y: was, P, laid } = one.by || { y: one.tc.base.domPants, P: I3, laid: last?.uid === uid ? last.laid : null };
     told.set(uid, { ...one, by: { y, P: mul3(mul3(P, invIso('H', M[was])), N[y]), laid } });

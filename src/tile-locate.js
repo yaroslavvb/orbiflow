@@ -1,6 +1,6 @@
 // tile-locate.js — which tile of a surface (tree.js) holds a point, walking from one to the next.
 
-import { FLIP_X, I3, apply, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
+import { FLIP_X, I3, apply, flipOf, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
 import { TileSet } from './tile-set.js';
 
 /** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
@@ -105,22 +105,22 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
  * pattern carries it, in that frame: by these the motion is known when a slider has given the surface another shape. The walk
  * takes the tile nearest to there first, and a generator's is found among the first ten. Null where it is not come to.
  *
- * Two motions may lay the tile on one spot. A pair of pants with two cone points of order 2 is a segment, and on its spot lies
- * its mirror image too: the walk goes on to the tile itself. And a collar's top pair is turned over in its own mirror, which has a
- * name of its own. (Until Fri 25 Dec 2026 the walk ended at the first that came: no half turn of 22∗3 was found and no mirror of
+ * More than one motion may lay the tile on one spot. A pair of pants with two cone points of order 2 is a segment, and there lies
+ * its mirror image too, which has the other hand. And a collar's top pair is turned over in its own mirror, which has a name of
+ * its own. (Until Fri 25 Dec 2026 the walk ended at the first tile on the spot: no half turn of 22∗3 was found and no mirror of
  * 3∗33, and after one long step of a slider the two half turns of 22∗3 had changed places)
  */
 export function wayTo(geo, y, G, max = 300) {
-  const { hex } = geo, goal = apply(G, hex[y].centre), seen = new TileSet(256), open = [{ y, par: 0, M: I3, d: -mdot(hex[y].centre, goal), up: null, via: null }];
+  const { hex } = geo, goal = apply(G, hex[y].centre), hand = flipOf(G), isTop = geo.st.pants[y].some((e) => e.twin), seen = new TileSet(256), open = [{ y, par: 0, M: I3, d: -mdot(hex[y].centre, goal), up: null, via: null }];
   seen.add(y, 0, hex[y].centre);
   for (let n = 0; open.length && n < max; n++) {
     let k = 0;
     for (let i = 1; i < open.length; i++) if (open[i].d < open[k].d) k = i;
     const t = open[k], last = open.pop();
     if (last !== t) open[k] = last;
-    if (t.y === y && t.d < 1.001) {
-      // (a generator that leads far is known to four places)
-      const is = (M) => matDiff(M, G) <= 1e-2 * G[8], turned = !is(t.M) && is(mul(t.M, FLIP_X));
+    if (t.y === y) {
+      // (a motion that leads far is known to four places: it may put the tile beside its spot)
+      const is = (M) => flipOf(M) === hand && matDiff(M, G) <= 1e-2 * G[8], turned = isTop && !is(t.M) && is(mul(t.M, FLIP_X));
       if (turned || is(t.M)) {
         const way = turned ? [{ flip: 1 }] : [];
         for (let s = t; s.up; s = s.up) way.push(s.via);
