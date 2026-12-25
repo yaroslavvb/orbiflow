@@ -28938,12 +28938,38 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 
 ### First: a quick zoom on a ball no longer goes black
 
-**What was wrong.** Under the Clocks, the Scrolls and Draw on a ball, in every one of its charts, up to half of the pictures of a quick pinch showed nothing, not even the ground. The shutter of a zoom reads two pictures. It never let go of the second one, and the next picture was laid into that same one: a card refuses to draw into what a shader has hold of. It came with the motion blur of the zoom (`2a032562`, live from Thu 24 Dec, 20:06) and shows from 48 moments of exposure on, so at the laptop's size and not at the iPad's or a phone's.
+**What was wrong.** Under the Clocks, the Scrolls and Draw on a ball, in every one of its charts, up to half of the pictures of a quick pinch showed nothing, not even the ground. The shutter of a zoom reads two pictures. It never let go of the second one, and the next picture was laid into that same one: a card refuses to draw into what a shader has hold of. It came with the motion blur of the zoom (`2a032562`, live from Thu 24 Dec, 20:06) and shows from 48 moments of exposure on: at the laptop's size and, as a second reader found, at the iPad's, worst in Safari's engine; not at a phone's.
 
 **Built.** The shutter lets go of its second picture at the end of each zoom ([`src/clocks-shutter-gl.js`](src/clocks-shutter-gl.js)).
 
-**How it was checked.** A test draws zooms and turns one after another in all six charts of a ball, on a card that notes what it would refuse, and fails without the mend. In Chrome on the mini's own card, four balls zoomed quickly in and out at the laptop's size: 47 black pictures of 512 before, none of 477 after; at the iPad's size none before or after.
+**How it was checked.** A test draws zooms and turns one after another in all six charts of a ball, on a card that notes what it would refuse, and fails without the mend. In Chrome on the mini's own card, four balls zoomed quickly in and out at the laptop's size: 47 black pictures of 512 before, none of 477 after. In this Mac's own WebKit at the iPad's size, three balls: 45 black of 73 before, none of 73 after. (My first look at the iPad's size, in Chrome, had seen none there. The second reader's quicker zoom did.)
 
-**Not tried.** His laptop's own card, and Safari.
+**Not tried.** His laptop's own card, and his iPad.
 
-**Waiting for his look** on the laptop: [432 in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=432&print=scrolls), pinched quickly in and out.
+**Waiting for his look** on the laptop and the iPad: [432 in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=432&print=scrolls), pinched quickly in and out.
+
+### Every key of the row has one place
+
+> I need a better location for the cut button, so I can always activate it
+
+(n-1224-110313, Thu 24 Dec, 11:03, on the iPad. For Unfold it was answered that day, Hub #549. His note of 15:10 on Orbiflow Mini, n-1224-151039, met the same fault: View had moved into the place of Time + Color.)
+
+**Class.** A press on a place he remembers is a press on the key he remembers. Every key of the row under the picture and the two on it, in every state that brings a key or takes one away: both tabs, each step of Unfold and Zip it up, the scissors on and off, every print, every kind of surface, every screen.
+
+**What was wrong.** A key that was not offered was taken out of the row, and the others closed up. On the closed Surface the layers stood where the views stand in the Pattern, and the scissors where the colors do. With Unfold open the views and the layers stood the other way round. On a surface that opens cut, as `∗2222`, the views stood where the layers stand on others. Under Draw the key that pauses stood in the pencil's place, so a second press there stopped the picture.
+
+**Built** ([`page.css`](src/page.css), [`page.template.html`](src/page.template.html)).
+
+- The row is the scissors, the layers, the views, the colors and the ⓘ, each at one place and one width. What is not offered goes out of sight and leaves its place empty: two places on the closed Surface, one with Unfold open, three under Zip it up.
+- The scissors stand at the left of the layers. In the Pattern they are seen only while the cutting is on (his word of Fri 4 Dec, 14:18). That place is our choice: he asked for a better one and named none.
+- Pause and the pencil have one place each on the picture, under every print.
+
+**The price.** In the laptop's window in Spacesheep's frame, and on a phone on its side, the keys are 35 px wide where four of them had been 38: there is no more room for five.
+
+**How it was checked.** A new browser section looks at the nine screens in 21 states: where one key was seen no other ever stands. It fails on the page before, and where either half of the change is taken back. The same held at 26 other window sizes and layouts. Of 130 browser sections that name or press one of these keys, what fails also fails on clean main, in the same words, and so do six unit tests. Stills at the laptop, the iPad and the Pixel 10 in both themes. Checks that had asked whether a key has a box ask now whether it is seen.
+
+By principle: 0, every key and every state, not the scissors under Unfold alone; 7, the furniture holds still.
+
+**Not tried.** His iPad, his phones, Safari.
+
+**Waiting for his look** · the iPad in Chrome: [`3333` on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=band&print=quotient&tab=surface): go to and fro between the two tabs, press Unfold, then the scissors.
