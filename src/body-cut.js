@@ -28,6 +28,7 @@
 //                          number of the cut body, so with standAt it goes with its piece; x is where it is on the closed body. eye, up: where the eye is, as two
 //                          vectors square to each other; the home eye if nothing is said. was: what it said last, where he turns the body: a name stays where it stands until
 //                          another place is better by far
+//   pointsOfEnd(cut, y, i)     -> [point, …]     the rim of the end i of the pants y, in turn (a mirror's, a cross-cap's, a funnel's waist), or the point it ends in
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
 //   arcsOn(cut)                -> [{ c, line, along }]    the arcs across a plate that are shown: the points of each in turn, on the mesh; along: it runs along a mirror's side. Nothing opens along them
 //   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
@@ -301,7 +302,7 @@ export function standAt({ X }, { D }, apart, out = new Float32Array(X.length)) {
 // ---- names, numbers, and what a point belongs to ------------------------------------------------------------------------
 
 /** The rim of any end of the surface that has one (a mirror, a cross-cap, a funnel's waist), or the point it ends in: the points' numbers. */
-function pointsOfEnd(cut, y, i) {
+export function pointsOfEnd(cut, y, i) {
   const { ref: { st, geo } } = cut, H = geo.hex[y], E = H.end[i];
   // (where the sheet lies on the side of its mirror image, that has the points: the funnel of f∗2345 had no name under the scissors until Thu 24 Dec 2026)
   if (E.kind === 'cuff') {

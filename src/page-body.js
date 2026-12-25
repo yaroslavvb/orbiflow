@@ -23,6 +23,8 @@ import { rayAt } from './gl3-pick.js';
 import { CORNER_BEAD } from './gl3-mesh.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 import { alongEdge, edgesOf, edgeStats } from './cut-band-edge.js';
+import { withLights } from './body-lit.js';
+import { keyOf } from './tree.js';
 
 /** Pieces apart are seen with so much more room round them. */
 const ROOM = 1.05;
@@ -87,7 +89,7 @@ export function createPageBody({ page, parts }) {
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     const figure = figureOf(m);
     if (figure && dec) tried(null, () => figure.cutAs(m));
@@ -118,6 +120,8 @@ export function createPageBody({ page, parts }) {
     figure.choose(page.choice.active);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
+    // (and what is chosen is lit on the shape too: body-lit.js)
+    figure.light?.(m, decomposing ? [...sel.map(keyOf), ...(page.choice.active === null ? [] : ['c' + page.choice.active])] : []);
     return poses.pose;
   }
   function named(figure) {
@@ -130,6 +134,8 @@ export function createPageBody({ page, parts }) {
       pieces: [], tubes: [],
       /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */
       marks: (cam) => figure.marks(back(cam.f.map((v) => -v))).map((q) => ({ ...q, x: out(q.x), at: out(q.at), end: q.number && !q.whole ? null : endOf(q) })),
+      /** A word for the lines of what is chosen: with another one the stage lays them anew. */
+      get lit() { return figure.lit ?? ''; },
       /** What hides them: the figure itself, coarse. */
       shade() {
         if (step !== figure.step) {
