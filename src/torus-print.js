@@ -791,7 +791,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const had = cell, anew = waits;
       waits = false;
       worn = as; cell = as.cell;
-      if (cell !== had && hand && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
+      // (and once more as the last of a hand is gone: the picture is read where it lies by the Pattern's own view then)
+      if (cell !== had && (hand || had?.seen) && shape && !cell.disc) shape = printedNow(page.view.m, cell, hand);
       if (anew || cell !== had || shown !== standing()) updateRoll();
       drawnAt++;
       onPaint();
