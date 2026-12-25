@@ -119,7 +119,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   function draw() {
     if (page.print.torusMode !== 'paint') { print.follow(); return; }
     let drew = false;
-    print.through(() => { if (print.ruled) page.pane.dirty2 = false; else if (page.pane.dirty2) { page.pane.dirty2 = false; drew = true; said.draws++; disc.setChart(print.chart() || ask.activeChart()); } }, (standing) => standing());
+    print.through(() => { if (print.ruled) page.pane.dirty2 = false; else if (page.pane.dirty2) { page.pane.dirty2 = false; drew = true; said.draws++; said.view = page.view.m.st.view.slice(); disc.setChart(print.chart() || ask.activeChart()); } }, (standing) => standing());
     print.paint(drew);
   }
   function send(type, pointerId, [x, y], more) {

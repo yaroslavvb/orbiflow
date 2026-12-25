@@ -44,6 +44,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     try { return act(); } finally {
       before = null;
       if (on() && (page.view.patZoom !== was.zoom || disc.placed().off.some((v, i) => v !== was.off[i]))) { stirred = true; print().movedBy(null, was); }
+      // (as a hand lets go, the page may tell the pattern from another tile, nearer to the middle: the same picture by another name, and what the tile wears is drawn by that)
+      if (on() && !print().told) { stirred = true; print().stoodAnew(); }
       if (stirred) { stirred = false; print().layAnew(); }
     }
   }

@@ -7,7 +7,7 @@ import { farOf } from '../src/open-hand.js';
 import { torusCell } from '../src/torus-print.js';
 import { apply, mul } from '../src/three-planes.js';
 import { inv3 } from '../src/gl-math.js';
-import { rot } from '../src/hyp.js';
+import { inv, rot } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 
@@ -35,9 +35,35 @@ test('a print that stands is not drawn again under a hand on the flat tile, and 
     const drawn = S.said.draws - had.draws;
     // (a print that is a rule, and Plain, have no picture at all)
     if (how.kind === 'quotient' || how.mode) assert.equal(drawn, 0, says);
-    else if (tile <= till) { assert.deepEqual([drawn, S.said.asked - had.asked], [0, 0], `${says}: it is painted again`); assert.equal(S.told.cell, worn, says); } else assert.ok(drawn >= 18, `${says}: it is painted ${drawn} times in 20 steps`);
+    else if (tile <= till) { assert.deepEqual([drawn, S.said.asked - had.asked], [0, 0], `${says}: it is painted again`); assert.equal(S.told.cell, worn, says); }
+    // (and the pattern's own picture stands under a hand: on the plane, where it goes on without end, once for all, and in the disc for a third of its radius. A rosette's does not go on, and the globe's is a cap of it)
+    else if (!S.m.st.rosette && S.m.kind !== 'S') assert.ok(drawn <= (S.m.kind === 'H' ? 5 : 2), `${says}: it is painted ${drawn} times in 20 steps`);
+    else assert.ok(drawn >= 18, `${says}: it is painted ${drawn} times in 20 steps`);
     // (nor as it runs on, or is brought nearer: once at the most, where the page reads the tile off another copy)
     if (tile <= till) { S.say('pointerup', 1, B); S.frames(60); notches(S, 2, B); assert.ok(S.said.draws - had.draws <= 2, `${says}: ${S.said.draws - had.draws} times more as it is brought nearer`); }
+  }
+  tcClear();
+});
+
+test('what the copies read while that picture stands is what lies there: it is read where the tile lay as it was drawn', () => {
+  for (const [sig, how] of [['3333', {}], ['*237', { chart: 'klein' }], ['*238c', {}], ['oo', {}], ['442', {}], ['22i', {}], ['o', {}], ['**', {}], ['442', { kind: 'scrolls', tc: 'c2.1.0.1' }]]) for (const tile of [0.6, 0.9]) for (const px of [2, 9, 16]) {
+    const S = sheet(sig, tile, how), says = `${sig} ${how.kind ?? ''} at ${tile}, ${px} px a step`, places = [[0, 0], [0.2, 0.1], [-0.3, 0.4]].map(([x, y]) => (S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : [x, y, 1]));
+    // (told.cell is the picture that is worn, and said.view the view that the last one was drawn from: they are one, for here none comes late. home: the tile's place then, for the page may tell the pattern from
+    // another tile since)
+    let home = null, drawn = -1;
+    const look = () => {
+      const { shape, cell } = S.told; if (S.said.draws !== drawn) ({ draws: drawn } = S.said, { home } = shape);
+      // (the first step wears the pattern as it goes, and any copy is as good there)
+      if (!cell.seen) return;
+      const back = S.m.kind === 'H' ? inv(S.said.view) : inv3(S.said.view), eye = cell.home ? mul(S.said.view, cell.home) : null;
+      for (const p of places) { const q = apply(shape.view, p), there = apply(back, eye ? apply(eye, q) : q), lies = apply(home, p); there.forEach((v, i) => assert.ok(Math.abs(v / there[2] - lies[i] / lies[2]) < 1e-4, `${says}: it reads ${there}, and ${lies} lies there`)); }
+    };
+    S.say('pointerdown', 1, A); S.frames();
+    for (let k = 1; k <= 20; k++) { S.say('pointermove', 1, at(-60 + px * k, 40 - 0.4 * px * k)); S.frames(); if (S.said.view) look(); }
+    assert.ok(S.told.cell.seen, `${says}: it stands`);
+    // at rest it is drawn once more where it had been drawn too small, and let go of with the hand's part
+    S.say('pointerup', 1, at(-60 + 20 * px, 40 - 8 * px)); S.frames(); for (let n = 0; n < 600 && S.disc.moving(); n++) S.frames(); S.frames(3); const { draws } = S.said; S.print.rested(); S.frames(3); look();
+    assert.ok(S.said.draws - draws <= 1, says);
   }
   tcClear();
 });
@@ -100,7 +126,7 @@ test('o that two fingers turn is turned once, and its tile is the one that it wa
   corners.map(S.at).forEach((q, i) => { const [x, y] = [was[i][0] - mid[0], was[i][1] - mid[1]]; assert.ok(apart(q, [mid[0] + y, mid[1] - x]) < 0.5, `corner ${i} is at ${q.map((v) => v.toFixed(1))}, and a quarter turn takes it to ${[mid[0] + y, mid[1] - x].map((v) => v.toFixed(1))}`); });
   // and the Pattern with it
   assert.ok(Math.abs(Math.atan2(S.m.st.view[3], S.m.st.view[0]) - Math.PI / 2) < 0.01);
-  assert.equal(S.told.cell.key, torusCell(S.m, 'pebbles').key, 'its picture is of the pattern as it stands');
+  assert.ok(S.told.cell.seen && S.told.cell.key !== torusCell(S.m, 'pebbles').key, 'its picture is the one that was there as the hand came');
 });
 
 test('where another picture lies on every copy the tile wears its own place, and is painted anew no oftener than the page tells its view from another tile', () => {
