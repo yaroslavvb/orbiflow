@@ -12,11 +12,11 @@ import { readFileSync } from 'node:fs';
 
 import { makeModel, pan, shift, fence, settle, setLen, cutsOf } from '../src/model.js';
 import { mul, rot, tx } from '../src/hyp.js';
-import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, domainShapeKey, shapeOfKey, tcAddressText, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { countOpen, wordText } from '../src/tc-group.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
-import { tcSet, tcClear } from '../src/tc-store.js';
+import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { createPlayIso } from '../src/play-iso.js';
@@ -129,6 +129,42 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
   const kept = held.tc.base;
   held = null;
   assert.equal(own.tcBase(), kept);
+  tcClear();
+});
+
+test('under the Clocks the piece follows a slider, whatever the fluid still holds of the surface, and the offsets are said in its generators; under the Jets it is the fluid\'s own, a step behind', () => {
+  // (the page opens with the fluid's piece made under the Clocks too, and nothing brings that up while they are on. The Clocks stood on it for good, two of the card's mirrors had no name, and
+  //  the address opened as "No solution found")
+  for (const [sig, law, to] of [['*3232', 't2.r0.r0.0.0', 4], ['*3232', 'c2.1.1.0.0', 4], ['o3', 'c3.1.0', 3]]) {
+    const m = makeModel(sig), page = createPageState(), none = () => {}, [{ id, len }] = cutsOf(m);
+    tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    page.view.m = m; page.print.kind = 'clocks';
+    const held = buildFluidDomain(m);
+    let flows = false;
+    const parts = { fluid: { getDomain: () => held, getDomainKey: () => held.key, loopProblem: () => '' }, disc: null, printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } };
+    const own = createPageTimeColor({ page, ask: { fluidy: () => flows }, parts, dom: { $: () => null } });
+    assert.equal(own.scrollBase(), held.tc.base, `${sig}: the surface as the fluid has it`);
+    for (let k = 1; k <= 24; k++) {
+      setLen(m, id, len + ((to - len) * k) / 24);
+      const base = own.scrollBase();
+      assert.equal(shapeOfKey(base.key), shapeOfKey(domainShapeKey(m)), `${sig}: the ${k}th step`);
+      assert.ok(own.clocksPlan(m, base)?.tc, `${sig} under ${law}: it holds after ${k} steps`);
+      const anew = baseFluidDomain(m);
+      assert.deepEqual(tcGroup(base).std.map((g) => g.M), tcGroup(anew).std.map((g) => g.M), `${sig}: the ${k}th step`);
+      assert.deepEqual(namesFor(m, base, tcGenSets(base)), namesFor(m, anew, tcGenSets(anew)), `${sig}: its generators are named as when it is opened in that shape`);
+    }
+    // (what the address says by now, on the page that it opens)
+    const said = tcAddressText(m), again = makeModel(sig);
+    setLen(again, cutsOf(again)[0].id, to);
+    tcClear(); tcSet({ ...tcParse(said), sig: tcSigOf(again) });
+    assert.ok(tcPlanOn(again, baseFluidDomain(again))?.tc, `${sig} at ${to} under ${said}, which was ${law}`);
+    tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    setLen(m, id, len); flows = true;
+    const behind = buildFluidDomain(m);
+    parts.fluid.getDomain = () => behind; parts.fluid.getDomainKey = () => behind.key;
+    setLen(m, id, len * 1.02);
+    assert.equal(own.tcBase(), behind.tc.base, `${sig}: under the Jets`);
+  }
   tcClear();
 });
 
