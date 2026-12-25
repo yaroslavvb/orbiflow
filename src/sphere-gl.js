@@ -15,7 +15,7 @@
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markRefScale } from './marks.js';
-import { createSheetLut, LUT_SPECS, SPHERE_CHART_IDS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
+import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf } from './gl-utils.js';
 import { nowMs } from './browser.js';
@@ -1772,8 +1772,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     render,
     warmMarks,
     warmPipelines,
-    /** The programs of the flat chart that is up, asked for before the first picture that needs them. */
-    prepareChart: (chart) => { const id = SPHERE_CHART_IDS[chart]; if (id) programsOf(id).ask(); },   // (the globe itself has none of its own)
+    /**
+     * The programs of the flat charts, asked for before the first picture that needs them: of all of them, for each is one press away,
+     * whichever is up. (Until Fri 25 Dec 2026 of the one that was up, and the globe has none. The marks have them made too; with those off
+     * the first picture of a chart was the canvas's painter's, with bands twice as wide on 33, and jumped to this one's a moment later)
+     */
+    prepareChart: () => { flat.ask(); sheets.ask(); },
     invalidate,
     dispose,
     get faceSize() { return lastFaceSize; },
