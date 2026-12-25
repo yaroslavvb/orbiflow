@@ -46,25 +46,30 @@ function rowOf(dev, row) {
   }
 }
 
+/** Two frames of the ball's fluid are one step of it, for a film, up to this long each, in seconds: a step carries a twelfth of a second at most (fluid-sphere-step.js). */
+export const FILMED_FRAME_MOST = 1 / 24;
+
 /**
  * The sphere's step under a zoom window that covers it: every how many frames its whole grid steps, with how many
  * pressure turns, over what time and with which advection. A tablet or a touch laptop (tabletTouchS, which the
  * window's step reads too) pays less there.
+ * (Not of BASE: `filmed`, a film of the whole ball is kept, "Time + Color" with a time reversal. A film of a starved fluid is dim and
+ * slow beside the window's own ink, so nothing is left out of it: the grid sits out one short frame at most, and then steps with
+ * home's pressure turns over that frame's time, `waitedS`, and its own.)
  */
 export function sphereStep(dev, s, out) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { childCoveredS, sphereChildDeep, forceStep, kItersS, dt, stepOpts, kAdvS, filmed } = s, ctx = s;
+  const { childCoveredS, sphereChildDeep, forceStep, kItersS, dt, stepOpts, kAdvS, filmed, waitedS } = s, ctx = s;
   const tabletTouchS = !isPhone && (gpuClass === 'tablet_high' || isTouch);
   const tabletSphereCadence = tabletTouchS && childCoveredS;
-  // (not of BASE: `filmed`, a film of the whole ball is kept, "Time + Color" with a time reversal: every second frame, with home's pressure)
-  const parentStepPeriod = filmed && childCoveredS ? 2 : tabletSphereCadence
+  const parentStepPeriod = tabletSphereCadence
     ? ((sphereChildDeep || ctx.gpuHot) ? 6 : 4)
     : (sphereChildDeep ? 4 : (childCoveredS ? 2 : 1));
-  const runParentSphereStep = !childCoveredS || (ctx.stepCount % parentStepPeriod) === 0 || forceStep;
+  const runParentSphereStep = !childCoveredS || (filmed ? waitedS > 0 || dt > FILMED_FRAME_MOST : (ctx.stepCount % parentStepPeriod) === 0) || forceStep;
   const parentSphereIters = filmed ? kItersS : (sphereChildDeep || tabletSphereCadence)
     ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 4)
     : (childCoveredS ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 6) : kItersS);
-  const parentSphereDt = childCoveredS ? Math.min(1 / 15, dt * parentStepPeriod) : dt;
+  const parentSphereDt = filmed ? dt + waitedS : childCoveredS ? Math.min(1 / 15, dt * parentStepPeriod) : dt;
   const parentAdvS = (tabletSphereCadence || (childCoveredS && ctx.gpuHot)) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
   out.tabletTouchS = tabletTouchS;
   out.tabletSphereCadence = tabletSphereCadence;
@@ -363,7 +368,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:593,614-623',
     dev: 'devNow',
     when: 'frame',
-    reads: ['childCoveredS', 'sphereChildDeep', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'stepCount', 'filmed'],
+    reads: ['childCoveredS', 'sphereChildDeep', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'stepCount', 'filmed', 'waitedS'],
     edges: {
       childCoveredS: [false, true],
       sphereChildDeep: [false, true],
@@ -374,7 +379,7 @@ export const LEVERS = Object.freeze({
       kAdvS: ['maccormack', 'semilag', undefined],
       gpuHot: [false, true],
       stepCount: [0, 1, 2, 3, 4, 5, 6, 7],
-      filmed: [false],                     // (not of BASE: with a film the period is 2 and the turns are home's: test/fluid-sphere-turn.test.js)
+      filmed: [false], waitedS: [0],       // (not of BASE: the cells with a film have a test of their own, test/plan-fluid-step.test.js)
     },
     odd: 'the period 1 (617) is chosen only where the window does not cover the sphere, and there neither the test of 618 nor the time step of 622 reads it; and the 10 that stands for a pressure count the knob did not give (620, 621) is under a cap of 4 or 6 wherever it stands: neither decides anything. The reader: a phone is no tabletTouchS, so under a covering window it steps the whole grid every 2nd frame with 6 turns where an iPad steps it every 4th with 4 (in the 2D step the phone is the weaker device)',
   },

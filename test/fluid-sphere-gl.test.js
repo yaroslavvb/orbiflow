@@ -28,7 +28,8 @@ import {
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { TENT_PASS1_FS, TENT_PASS2_FS } from '../src/fluid-sphere-shaders.js';
 import { fluidGroundGLSL } from '../src/fluid-shaders-common.js';
-import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, tcSigOf } from '../src/fluid-domain.js';
+import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -1517,5 +1518,103 @@ test('all five spherical charts expose radial zoom through DISPLAY_FS, adapt tap
     }), true);
     assert.equal(seen.get('uZoomLogDelta') || 0, 0, `${chart}: no zoom leaks into next rotation`);
   }
+  solver.destroy();
+});
+
+// ---- the film of a ball ("Time + Color" with a time reversal, fluid-turn-gl.js): its places in a step and in a picture
+
+/** The ball `sig` under the assignment `text`. */
+function pieceUnder(sig, text) {
+  const m = makeModel(parseSignature(sig));
+  tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+  try { return { m, d: buildFluidDomain(m) }; } finally { tcClear(); }
+}
+/** What a card is given to draw with, one entry for each run of draws by one program, and what `film` is asked, in their order; and the numbers of each program. */
+function watchDraws(gl) {
+  const order = [], numbers = {}, { useProgram, drawArrays, uniform1f } = gl;
+  let tag = '';
+  gl.useProgram = (p) => { tag = (p && p.tag) || ''; useProgram(p); };
+  gl.drawArrays = (...a) => { if (order[order.length - 1] !== tag) order.push(tag); drawArrays(...a); };
+  gl.uniform1f = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1f(loc, v); };
+  return { order, numbers, film: { flow() { order.push('the film\'s flow'); return true; }, keep() { order.push('a picture for the film'); return true; } } };
+}
+
+test('a step with a film of the ball: the film\'s flow after the hand\'s pull and before the curl, a picture for the film after the last of the ink, and no eddies of noise', () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' });
+  const { order, numbers, film } = watchDraws(gl);
+  // (2∗3 under a reversal and an offset beside it: the forward half has its hand. The hand's program has no name here, and draws once there is a period to pull to)
+  const { d } = pieceUnder('2*3', 't2.r0.1');
+  assert.ok(d.tc.turn && d.tc.hold.list.length, 'the hand and the film are both asked for');
+  solver.setDomain(d, { preserve: false });
+  let clock = 0;
+  const step = (more) => { order.length = 0; clock += 1 / 60; assert.equal(solver.step({ dt: 1 / 60, splats: starterSplats(d, 2), holdClock: clock, ...more }), true); return order.slice(); };
+  for (let i = 0; i < 400; i++) step({ film });
+  const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['CURL_FS', 'VORTICITY_FS', 'DIVERGENCE_FS', 'PRESSURE_FS', 'GRAD_SUB_FS', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
+  assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', 'the film\'s flow', ...flow, ...ink, 'a picture for the film']);
+  assert.equal(numbers.VORTICITY_FS.uCalm, 1);
+  // (a step that the chart's pace takes in two parts: the film is asked once)
+  order.length = 0; solver.step({ dt: 1 / 15, film, chart: 'stereo', dyeAdvect: 'semilag' });
+  assert.equal(order.filter((x) => x === 'CURL_FS').length, 2);
+  assert.deepEqual(order.filter((x) => /film/.test(x)), ['the film\'s flow', 'a picture for the film']);
+  assert.equal(order[order.length - 1], 'a picture for the film');
+
+  // under a reversal alone there is no hand, and the eddies are left out for the film's sake; with no film they are there
+  const alone = pieceUnder('432', 'c2.1.0_t2.r0.0').d;
+  assert.equal(alone.tc.hold, null);
+  solver.setDomain(alone, { preserve: false });
+  const own = step({ film: null });
+  assert.equal(numbers.VORTICITY_FS.uCalm, 0);
+  assert.ok(!own.some((x) => /film/.test(x)));
+  assert.deepEqual(step({ film }).filter((x) => !/film/.test(x)), own, 'and not a pass of the step is another for the film');
+  assert.equal(numbers.VORTICITY_FS.uCalm, 1);
+  solver.destroy();
+});
+
+test('a step that is put off asks nothing of the film, and the one after it has its time and its splats, at 30 pictures a second too', () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { isPhone: true, isTouch: true, gpuClass: 'mobile_mid' });
+  const { order, numbers, film } = watchDraws(gl), { d } = pieceUnder('432', 'c2.1.0_t2.r0.0');
+  solver.setDomain(d, { preserve: false });
+  const packets = (n) => Array.from({ length: n }, () => starterSplats(d, 1)[0]), counted = [], count = gl.uniform1i;
+  gl.uniform1i = (loc, v) => { if (loc && loc.name === 'uPktCount') counted.push(v); count(loc, v); };
+  const two = (dt, opts, n = 6) => { counted.length = 0; order.length = 0; solver.step({ dt, tier: 1, splats: packets(n), ...opts }); const first = order.length; solver.step({ dt, tier: 1, splats: packets(n), ...opts }); return first; };
+  solver.step({ dt: 1 / 60, tier: 1, film });                                      // (at level 1 a phone puts off every second step: this one is taken)
+  for (const [dt, most] of [[1 / 60, 1 / 30], [1 / 30, 1 / 15], [1 / 20, 1 / 12]]) {
+    assert.equal(two(dt, { film }), 0, 'the step that is put off draws nothing and asks nothing');
+    assert.ok(Math.abs(numbers.ADVECT_VEL_FS.uDt - most) < 1e-9, `pictures of ${dt.toFixed(3)} s: the step carries ${numbers.ADVECT_VEL_FS.uDt.toFixed(4)} s`);
+  }
+  two(1 / 60, { film }, 40);
+  assert.equal(counted.reduce((a, n) => a + n, 0) / 2, 80, 'all the splats of both are laid, on the flow and on the ink');
+  // (without a film as before: a twentieth of a second at most, and 32 of the splats that were put off)
+  two(1 / 30, {}, 40);
+  assert.ok(Math.abs(numbers.ADVECT_VEL_FS.uDt - 1 / 20) < 1e-9);
+  assert.equal(counted.reduce((a, n) => a + n, 0) / 2, 72);
+  solver.destroy();
+});
+
+test('the picture of the ball reads the cube it is handed, at rest and under both shutters, and the fluid\'s own where it is handed none', () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' });
+  const bound = [], read = [], { activeTexture, bindTexture, uniform1i, drawArrays } = gl;
+  let unit = 0, at = {};
+  gl.activeTexture = (u) => { unit = u - gl.TEXTURE0; activeTexture(u); };
+  gl.bindTexture = (target, tex) => { if (target === gl.TEXTURE_CUBE_MAP) bound[unit] = tex; bindTexture(target, tex); };
+  gl.uniform1i = (loc, v) => { if (loc && loc.name === 'uDyeCube') at.unit = v; uniform1i(loc, v); };
+  gl.drawArrays = (...a) => { if (at.unit !== undefined) read.push(bound[at.unit]); at = {}; drawArrays(...a); };
+  const { m, d } = pieceUnder('432', 'c2.1.0_t2.r0.0');
+  solver.setDomain(d, { preserve: false });
+  const turned = (a) => ({ view: [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], peircePan: [0, 0] });
+  const film = { id: 'the ink with a film in it' }, shown = { attach(u) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_CUBE_MAP, film); return u; } };
+  const PICTURES = [
+    ['at rest', {}, 1], ['a short turn, in one pass', { picToDom: turned(0.012), before: turned(0), nTaps: 6, open: 1 }, 1],
+    ['a long turn, in two', { picToDom: turned(0.2), before: turned(0), nTaps: 8, open: 1 }, 2],
+    ['a zoom', { picToDom: turned(0), before: { ...turned(0), zoomLogDelta: 0.05 }, nTaps: 8, open: 1 }, 1],
+    ...['stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator'].map((chart) => [chart, { chart }, 1]),
+  ];
+  for (const [what, opts, passes] of PICTURES) for (const own of [false, true]) {
+    read.length = 0;
+    assert.equal(solver.render({ wPx: 900, hPx: 900, W: 900, H: 900, cx: 450, cy: 450, Rpx: 400, dark: true, jets: true, picToDom: picToDomMatrix(m, d), ...opts, ...(own ? null : { shown }) }), true);
+    assert.equal(read.length, passes, `${what}: ${read.length} passes read the ink`);
+    assert.ok(read.every((tex) => tex === (own ? solver.dyeTex() : film)), `${what}: ${own ? 'the fluid\'s own ink' : 'the cube that was handed in'}`);
+  }
+  assert.notEqual(solver.dyeTex(), film, 'and what the engine gives out as its ink is never the picture');
   solver.destroy();
 });

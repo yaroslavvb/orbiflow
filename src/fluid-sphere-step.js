@@ -8,6 +8,8 @@ import { resolveViscosityTuning } from './fluid-quality.js';
 import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 
 const PRESSURE_OMEGA = 0.85;
+/** The flow is carried this many seconds in one step at the most, before the chart's pace. */
+const STEP_MOST_S = 1 / 12;
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseIters`: the pressure's iterations at rest; `hand`: fluid-sphere-hand.js. */
 export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, programs, folds, laySplats, hand, setPassState }) {
@@ -46,12 +48,19 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     return stepCadence(devNow, cadenceFacts, cadenceOut);
   }
 
-  /** Put this step off, where the cadence says so: its time and its splats are kept for the next. */
+  /** Put this step off, where the cadence says so: its time and its splats are kept for the next, for a film of the ball all of them. */
   function holdBack(dt, splats) {
+    const most = ask.film ? Infinity : 32;
     held.dt = Math.min(1 / 20, held.dt + dt);
     if (splats && splats.length) {
-      for (let i = 0; i < splats.length && held.splats.length < 32; i++) held.splats.push(splats[i]);
+      for (let i = 0; i < splats.length && held.splats.length < most; i++) held.splats.push(splats[i]);
     }
+  }
+  /** How long this step is, with what was put off before it: a twentieth of a second at most, and for a film as much as a step carries. */
+  function takeTime(dt) {
+    const all = held.dt > 0 ? Math.min(ask.film ? STEP_MOST_S : 1 / 20, dt + held.dt) : dt;
+    held.dt = 0;
+    return all;
   }
   /** The splats of this step with those that were put off. */
   function takeSplats(splats) {
@@ -115,7 +124,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform1f(u.uCurlStrength, now.curl);
     gl.uniform1f(u.uDt, now.dt);
     if (u.uTime != null) gl.uniform1f(u.uTime, simTime);
-    // (under an assignment that costs something the eddies of noise are left out: they have neither its period nor its symmetry)
+    // (under an assignment that costs something, and while a film is kept, the eddies of noise are left out: they have neither its period nor its symmetry)
     if (u.uCalm != null) gl.uniform1f(u.uCalm, now.calm ? 1 : 0);
     passVel(vorticityP);
   }
@@ -251,9 +260,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       return true;
     }
     if (!surrogateActive) held.tick = 0;
-    const effDt = held.dt > 0 ? Math.min(1 / 20, dt + held.dt) : dt;
-    held.dt = 0;
-    const effSplats = takeSplats(splats);
+    const effDt = takeTime(dt), effSplats = takeSplats(splats);
 
     const mrtW = now.mrtW = formats.mrtWidth(), dyeMrtW = now.dyeMrtW = formats.dyeMrtWidth(mrtW);
     now.fuse = ask.useFuse !== undefined ? !!ask.useFuse : flag('fluid.fusePasses') !== false;
@@ -267,18 +274,18 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     const pace = sphereChartPace(ball.chart);
     // Clamp effDt (1/12) before scaling by pace so staggered tablet parent steps match child total advection,
     // then substep semi-Lagrangian PDE passes when pace pushes advDt past 1/12 so coarse stereo/peirce stay matched.
-    const advDt = Math.min(1 / 12, effDt) * pace;
+    const advDt = Math.min(STEP_MOST_S, effDt) * pace;
     const nSub = now.semilag && advDt > 1 / 12 + 1e-6 ? Math.ceil(advDt * 12) : 1;
     now.dt = advDt / nSub;
     now.sim = programs.sim(mrtW);
     now.dye = programs.dye(dyeMrtW);
     setPassState();
     if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace);
-    now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate);
-    // (the film run backwards, fluid-turn-gl.js: its flow in the copies that run backwards, before the pressure. The eddies of noise
-    //  have neither its period nor its symmetry, and are left out as under the hand)
+    // (what "Time + Color" asks of the flow, before the pressure: the hand's pull, and in the copies that run backwards the film's own flow,
+    //  fluid-turn-gl.js. Under either the eddies of noise are left out: stirFlow)
     const { film } = ask;
-    if (film) { now.calm = true; if (film.flow()) setPassState(); }
+    now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;
+    if (film?.flow()) setPassState();
     readFades(effDt / nSub);
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
 
@@ -289,7 +296,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       carryFlow();
       carryInk();
     }
-    if (film) film.keep();
+    film?.keep();
 
     // A cadence hold above also returns true. Count only the pass
     // that used effDt, including its capped catch-up on resumption.

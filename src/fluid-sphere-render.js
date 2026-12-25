@@ -92,8 +92,9 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     return dyeFaceRes(dev, renderFacts);
   }
 
-  /** The finest side the ink's faces have on this device for the sphere that is on: the globe's at rest, at the full level. */
-  const finestDyeRes = () => dyeFaceRes(dev, { curLowTier: false, tier: 0, G: ball.groupSize, Gs: { chartId: GLOBE_ID }, wPx: 1e4, BASE_DYE_RES: baseDyeRes });
+  const finestFacts = { curLowTier: false, tier: 0, G: 1, Gs: { chartId: GLOBE_ID }, wPx: 1e4, BASE_DYE_RES: baseDyeRes };
+  /** The finest side the ink's faces ever have on this device, for the sphere that is on: the globe's on a large picture at the full level. */
+  const finestDyeRes = () => { finestFacts.G = ball.groupSize; return dyeFaceRes(dev, finestFacts); };
 
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
@@ -134,7 +135,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     f.darkMode = fluidDarkMode(f.dark, f.jets);
   }
 
-  /** The ink that is shown: the fluid's own, or the picture with the film in it that the caller made for this frame (as large as the ink). */
+  /** The ink that is shown: the fluid's own, or, handed in for this frame, the picture of it with a film (as large as the ink: fitInk, fluid-sphere-gl.js). */
   const shownInk = () => f.shown || ball.dyeCube.read;
 
   /** What a pass onto the screen is told of the view. `light`: its moments are averaged in linear light. */

@@ -378,9 +378,10 @@ vec3 sphereHome(vec3 p, out vec3 r0, out vec3 r1, out vec3 r2) {
 }
 `;
 
-// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink runs forwards, as the ball's does. What the window shows is
-// that ink and the film's, each side's own over the other's (TURN_OVER_GLSL): the film's layer and the mark are read on the
-// ball's page, at the window's place brought home.
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the ball's is. What the
+// window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL). The film's layer and the mark are
+// pictures of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it. (uWinHalf is half
+// the window, uHalf half the page.)
 export const SPHERE_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
@@ -396,9 +397,8 @@ out vec4 o;
 void main() {
   vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
   if (!(uGain > 0.0)) { o = ink; return; }
-  vec3 r0, r1, r2;
-  vec2 uv = pageUv(pageAt(sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2)));
-  vec2 m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
+  vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
+  vec2 uv = pageUv(pageAt(home)), m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
   if (uFlip > 0.5) m.x = 1.0 - m.x;
   o = turnOver(ink, max(sampleDyeCrispS(uLayer, uv, uLayerRes), vec4(0.0)), m.x, m.y, uGain);
 }`;
