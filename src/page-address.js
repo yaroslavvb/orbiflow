@@ -130,6 +130,9 @@ function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, de
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
   if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];
+  // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
+  const inks = m.st.colorPerm?.join('');
+  if (inks && inks !== '012') words.push('dp=' + inks);
   if (Math.abs(patZoom - 1) > 5e-4) words.push('z=' + r3(patZoom));
   // Pointer zoom can move the chart on screen even at 1×. Save that
   // displacement in units of the unzoomed radius, independent of device size.
@@ -193,7 +196,7 @@ const KAPPA = { H: 1, E: 0, S: -1 };
  * The Pattern as it stood before a hand slid what Unfold has laid open, which is how an address tells it then: which copy of the tile lies open goes by that, and so does the way of the eye. A build that
  * does not know the hand's word opens the same way as without a hand.
  */
-const asBefore = (state) => { const { m, hand } = state; return hand ? { ...state, m: { ...m, st: { ...m.st, view: hand.view, root: hand.root } }, patZoom: hand.zoom, viewOffset: hand.off } : state; };
+const asBefore = (state) => { const { m, hand } = state; return hand ? { ...state, m: { ...m, st: { ...m.st, view: hand.view, root: hand.root, colorPerm: hand.perm } }, patZoom: hand.zoom, viewOffset: hand.off } : state; };
 
 /** From so far on, in the hyperbolic plane, a hand's way needs all the places of the surface's Lengths (model.js, encode). */
 const LONG_WAY = 4;
@@ -230,6 +233,7 @@ export function lookOf(hash, model, opts) {
     zoom: Number.isFinite(zv) && zv > 0 ? zv : 1,                             // (its chart's own ends: page-load.js, openZoom)
     viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0],
     deep,
+    inks3: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: model.kind === 'E' ? ballOf(q.get('ball')) : null,
     named: prints.includes(q.get('print')),
