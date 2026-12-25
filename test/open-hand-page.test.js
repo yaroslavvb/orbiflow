@@ -55,8 +55,8 @@ const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), says = i
 const drag = ([x0, y0], [x1, y1], n = 12) => [{ act: 'down', x: x0, y: y0, type: 'mouse' }, ...Array.from({ length: n }, (_, k) => ({ act: 'move', x: x0 + ((x1 - x0) * (k + 1)) / n, y: y0 + ((y1 - y0) * (k + 1)) / n, type: 'mouse' })), says, ...rest(14), says, { act: 'up', x: x1, y: y1, type: 'mouse' }];
 const wheel = ([x, y], n) => Array.from({ length: n }, () => [{ act: 'wheel', x, y, dx: 0, dy: -100, notch: true }, ...rest(5)]).flat();
 /** Play it, and hand over what the page said at each `says`. */
-async function walk(address, steps) {
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a hand on the open tile', device: 'laptop', address: `#${address}&tab=surface`, theme: 'dark', steps: [...rest(50), inPage(LISTEN), ...rest(3), ...steps.flat(Infinity)] } });
+async function walk(address, steps, device = 'laptop') {
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a hand on the open tile', device, address: `#${address}&tab=surface`, theme: 'dark', steps: [...rest(50), inPage(LISTEN), ...rest(3), ...steps.flat(Infinity)] } });
   assert.equal(fell, undefined);
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   return lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
@@ -132,4 +132,32 @@ test('the copy that lies open at a link with a hand in it is the one that lay op
     const { by, eye } = await opened(more);
     assert.ok(by && Math.acosh(by[8]) > 1.5, `${more}: ${by}`); goes.forEach((v, i) => assert.ok(Math.abs(eye[1][i] - v) < 1e-6, `${more}: ${eye[1]}, and it was ${goes}`));
   }
+});
+
+// ---- what the page's meters say of it (surface-ghost.js, surface-quality.js, skip-log-capture.js), by all the lines that lie between them and the hand
+// (there are no pixels in Node: every look finds a blank picture, and that is not asked here)
+const METERS = (o) => { const { ppt, grade, ghost, events, anomalies } = o.fidelity.get(); return JSON.stringify({ ppt, grade, ghosts: ghost.ghostFrames, looked: ghost.samples, moved: ghost.movingFrames, step: ghost.stepPx, pops: events.map((e) => e.channel || e.kind), said: anomalies.map((a) => a.kind).filter((k) => !/blank|vanish/.test(k)) }); };
+const EPISODE = (o) => { const { trace, diagnostics } = o.skipLog.flush('manual'); return JSON.stringify({ trace, panDrift: diagnostics.panDrift ?? null, releaseTurn: diagnostics.releaseTurn ?? null }); };
+const asked = (fn) => inPage(fn), forget = run('o.fidelity.reset(); o.skipLog.flush("marker"); return 0;');
+
+test('the page counts a hand on the open tile by the picture that it moves: its way and its exposure, the time to the first picture, its drift, its release and how sharp it is', async () => {
+  const swipes = (n, dx) => Array.from({ length: n }, () => ({ act: 'wheel', x: 0.46, y: 0.46, dx, dy: 3 })), step = (e, op) => e.trace.find((s) => s.op === op);
+  for (const address of ['k=oo&print=weave', 'k=o&print=jets', 'k=532&print=jets']) {
+    // (it lets go while it moves, to the right and then back, and goes nowhere near what would stop its run: open-wall.js)
+    const stroke = (way) => { const at = (act, k) => ({ act, x: 0.47 + way * 0.004 * k, y: 0.46 + way * 0.002 * k, type: 'mouse' }); return [at('down', 0), ...Array.from({ length: 8 }, (_, k) => at('move', k + 1)), at('up', 8)]; };
+    const [slid, episode, shut, wheeled, , nearer] = await walk(`${address}&unf=0.5`, [forget, stroke(1), rest(60), asked(METERS), asked(EPISODE), run('o.motion.set({ shutter: 0 })'), forget, stroke(-1), rest(10), asked(METERS), run('o.motion.set({ shutter: 2 })'), rest(60), forget, swipes(6, 9), rest(40), asked(EPISODE), says, wheel([0.46, 0.46], 12), rest(60), asked(METERS)]);
+    assert.ok(slid.looked > 15 && slid.moved > 10 && slid.step > 3, `${address}: ${JSON.stringify(slid)}`); assert.deepEqual([slid.ghosts, slid.pops, slid.said], [0, [], []], address);
+    assert.ok(shut.ghosts > 5, `${address}, its shutter shut: ${JSON.stringify(shut)}, and open ${JSON.stringify(slid)}`);
+    const { ms, actualMs, target } = step(episode, 'surface-drag') ?? {}, pan = step(wheeled, 'wheel');
+    assert.ok(target === undefined && ms >= 0 && actualMs >= ms && actualMs < 60, `${address}: a drag has its time, ${JSON.stringify(step(episode, 'surface-drag'))}`); assert.ok(pan?.ms >= 0 && pan.actualMs < 60, `${address}: and a swipe, ${JSON.stringify(pan)}`);
+    assert.ok(episode.panDrift.samples > 5 && !episode.panDrift.flagged && episode.panDrift.maxErrorPx < 0.1, `${address}: ${JSON.stringify(episode.panDrift)}`);
+    assert.ok(episode.releaseTurn?.samples === 1 && !episode.releaseTurn.flagged && episode.releaseTurn.beforePx > 2, `${address}: ${JSON.stringify(episode.releaseTurn)}`);
+    assert.ok(slid.ppt !== 1 && slid.ppt < 2.5 && nearer.ppt > 4 * slid.ppt && slid.grade !== 'blurry' && nearer.grade === 'blurry', `${address}: ${slid.ppt} px to a texel, ${slid.grade}; brought nearer ${nearer.ppt}, ${nearer.grade}`);
+  }
+  // (the end of a swipe that has turned the figure moves nothing on the tile, and a key a second later stopped its clock)
+  const [turned] = await walk('k=3333&print=quotient&unf=0.45', [forget, swipes(10, 9), run('o.unfold.to(0.55)'), swipes(12, 6), rest(60), { act: 'key', key: '+' }, rest(40), asked(EPISODE)]);
+  assert.deepEqual([step(turned, 'wheel').events > 20, step(turned, 'wheel').actualMs], [true, undefined], JSON.stringify(step(turned, 'wheel')));
+  // (and the Clocks that the Pattern paints for the tile, out of sight, now one tile of them and now the whole disc, are no pops of theirs)
+  const [clocks] = await walk('k=333&print=clocks&unf=0.97', [forget, run('o.unfold.to(0.9)'), rest(60), run('o.unfold.to(0.7)'), rest(60), run('o.unfold.to(0.97)'), rest(60), asked(METERS)], 'pixel-9');
+  assert.deepEqual(clocks.pops, []);
 });
