@@ -1359,9 +1359,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js); null: nothing does.
    *   stepPx, zoomPx  how far a hand took it since the frame before, and how far of that by a zoom, CSS px, whether the shutter was open or not
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, and what should have moved nothing
-   *   away            a hand has slid all of it out of the pane;  aside: the tile's own middle at the least, and what is left there may be next to nothing
+   *   away            a hand has slid all of it out of the pane
+   *   bare            the pane may rightly be of one colour: a hand has slid the tile's own middle out of it at the least, or has brought it so many times nearer that one piece of the print, or its ground, fills the pane
    */
-  const GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, aside: true });
+  const GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, bare: true }), ONE_PIECE = 3;
   S.slid = () => {
     if (!last?.lay) return null;
     if (farOut(last.lay) || farOut(ref?.lay)) return GONE;
@@ -1375,7 +1376,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         return way ? (farthest(way) * rectW) / 2 : 0;
       },
       get away() { return !!lay.hand && !isInPane(lay.lies, torusUnfold.shape, torusUnfold.tile); },
-      get aside() { return !!lay.hand && !hasMiddle(lay.lies); },
+      get bare() { return !!lay.hand && (lay.zoom > ONE_PIECE * lay.hand.zoom || !hasMiddle(lay.lies)); },
     };
   };
   /**
