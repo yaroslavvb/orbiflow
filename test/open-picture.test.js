@@ -173,7 +173,7 @@ test('what the card shows at a place of the pane is what the page takes it to, b
   // and the page the finest)
   // (once all of the plane is there a hand may slide it as far as it likes)
   const FAR = { fenced: false }; let parted = 0, laid = 0;
-  for (const [sig, how, tiles] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
+  for (const [sig, how, tiles] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]], ['23f', {}, [0.4, 0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
     const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
     notches(S, 5, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
     // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
