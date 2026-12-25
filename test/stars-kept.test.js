@@ -4,7 +4,7 @@
 // 11,900 tiles there. What must not come of a shorter list is another picture: so each place that shows is asked for the tile it lies in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, shift, settle, rootAt, featuresOf, standAt, ROOT_NEAR } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, setLen, setTw, shift, settle, rootAt, featuresOf, standAt, ROOT_NEAR } from '../src/model.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPageLod } from '../src/page-lod.js';
 import { scene, setUhpViewport, protoStats } from '../src/pattern.js';
@@ -17,7 +17,7 @@ import { pantsOf } from '../src/pants-print.js';
 import { starsOf, Stars } from '../src/stars-kept.js';
 import { sheetOf, starSheetsOf } from '../src/tile-sheet.js';
 import { cusped, funnelled } from '../src/tree.js';
-import { I3, apply, det, dist, matDiff, mul, rot, tx } from '../src/hyp.js';
+import { I3, apply, det, dist, inv, matDiff, mdot, mul, rot, tx } from '../src/hyp.js';
 import { sampleHypSeg } from '../src/hyp-pieces.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
@@ -33,9 +33,10 @@ const HYPERBOLIC = precoded().filter((sig) => { const p = parseSignature(sig), m
 /** (a toss that is the same on every run) */
 const tosses = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
-/** The page as far as the scene's builder asks it, in the Quotient with the group's marks off, on a picture of W by H px. */
-function quotient(sig, chart, { width: W, height: H } = IPAD, { zoom = 1, print = subtilingOf, marks = false, page: more = {} } = {}) {
+/** The page as far as the scene's builder asks it, in the Quotient with the group's marks off and its cuts twisted by `tw`, on a picture of W by H px. */
+function quotient(sig, chart, { width: W, height: H } = IPAD, { zoom = 1, print = subtilingOf, marks = false, tw = 0, page: more = {} } = {}) {
   const m = makeModel(parseSignature(sig));
+  if (tw) for (const { id } of cutsOf(m)) setTw(m, id, tw);
   if (chart === 'band') standOnBand(m);
   const feats = featuresOf(m), G = chartGeom(chart, W, H, 0.3, zoom), collar = print(m);
   const disc = { Rpx: () => G.Rpx, radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), chainGL: yes, hasChainGL: yes, rect: () => ({ width: W, height: H }), cellScale: 1 };
@@ -312,8 +313,8 @@ test('with the group\'s marks shown the tiles are kept all the same, and the mar
 
 test('the mirrors and the lines over the print go as far to the edge as it does, and to the corners: on ∗642 they had ended 6 px before it, and then 6.6 from the middle, and left a dark strip and four dark notches there', () => {
   const near = (c) => c.map((v) => Math.round(1e4 * v)).join(' '), half = (a, b) => { const s = [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; return [s[0] / s[2], s[1] / s[2]]; };
-  for (const [sig, chart, atLeast] of [['*642', 'band', 6000], ['*642', 'uhp', 3000], ['*238', 'band', 9000], ['3*22', 'band', 1000], ['o2', 'band', 100], ['23×', 'band', 100]]) {
-    const v = quotient(sig, chart, IPAD, { marks: true }), { G, W } = v, S = mul(rot(0.9), mul(tx(0.08), rot(-0.9)));
+  for (const [sig, chart, atLeast, tw] of [['*642', 'band', 6000], ['*642', 'uhp', 3000], ['*238', 'band', 9000], ['3*22', 'band', 1000], ['o2', 'band', 100], ['o2', 'band', 100, 0.25], ['o3', 'band', 100, -0.4], ['23×', 'band', 100]]) {
+    const v = quotient(sig, chart, IPAD, { marks: true, tw }), { G, W } = v, S = mul(rot(0.9), mul(tx(0.08), rot(-0.9)));
     v.make(false);
     for (let k = 0; k < 12; k++) v.step(S);
     const sc = v.make(true), end = 1.05 * sc.tiles.leastPx, segs = [...sc.segs], lines = sc.lines, whole = scene(v.m, sc.tiles.reach + 0.3, { cache: false }), at = new Map(), said = `${sig} on the ${chart}`;
@@ -337,6 +338,31 @@ test('the mirrors and the lines over the print go as far to the edge as it does,
       assert.ok(known.has(near(l.n)) || lines.some((q) => Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) > 1 - 1e-6 && Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) < 1 + 1e-6), `${said}: a line is not listed that comes to ${(G.S / Math.max(1, Math.abs(l.n[1]))).toFixed(1)} px a unit`);
     }
     assert.ok(asked > atLeast, `${said}: ${asked} stretches and lines`);
+  }
+  setUhpViewport(null);
+});
+
+// (Until 24 Dec 2026 a hand of 24 pictures over o2, its handle twisted by a quarter, saw 53 of its lines go out and 53 come in: marks-kept.test.js, the closed line of a handle.)
+test('under a hand no line of a handle with a Twist goes out of the picture or comes into it but over its edge', () => {
+  const out = [0, 0, 0];
+  /** The most px that a unit has at any place of the line that the picture shows. (4.8 from the middle and farther there are 40 at none.) */
+  const shows = ({ G, W, H }, [a, b, c]) => { if (Math.abs(c) > 60) return 0; const w = Math.sqrt(1 + c * c), h = Math.hypot(a, b); let most = 0; for (let k = -36; k <= 36; k++) { const ch = Math.cosh(k / 6), sh = Math.sinh(k / 6); projectInto(G, [(ch * a * c) / w - (sh * b) / h, (ch * b * c) / w + (sh * a) / h, ch * w], out); if (out[0] >= 0 && out[0] <= W && out[1] >= 0 && out[1] <= H && out[2] > most) most = out[2]; } return most; };
+  for (const [sig, chart, tw] of [['o2', 'band', 0.25], ['o3', 'uhp', -0.4], ['oo', 'band', 0.3], ['o22', 'uhp', 0.5]]) {
+    const v = quotient(sig, chart, IPAD, { marks: true, tw }), of = (list, n) => list.some((q) => Math.abs(Math.abs(mdot(q, n)) - 1) < 1e-5), said = `${sig} on the ${chart}, twisted by ${tw}`;
+    let was = null, through = 0;
+    for (let k = 0; k <= 24; k++) {
+      const S = mul(rot(0.8 + 0.5 * Math.floor(k / 12)), mul(tx(20 / v.G.S), rot(-0.8 - 0.5 * Math.floor(k / 12)))), back = inv(S);
+      if (k) v.step(S);
+      const sc = v.make(true), now = sc.lines.map((l) => [...l.n]);
+      assert.ok(sc.tiles instanceof Stars, said);
+      // (told where a unit has 40 px and more, so that the edge has no say)
+      if (was) {
+        for (const n of was.map((l) => apply(S, l))) if (shows(v, n) > 45) { through++; assert.ok(of(now, n), `${said}, picture ${k}: a line went out that runs through it`); }
+        for (const n of now) if (shows(v, n) > 45 && shows(v, apply(back, n)) > 45) assert.ok(of(was, apply(back, n)), `${said}, picture ${k}: a line came in that ran through the last one`);
+      }
+      was = now;
+    }
+    assert.ok(through > 150, `${said}: ${through} lines`);
   }
   setUhpViewport(null);
 });

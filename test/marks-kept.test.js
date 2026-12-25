@@ -4,25 +4,33 @@
 // Jets on the iPad: "it was really slow".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
-import { setLength } from '../src/tree.js';
+import { makeModel, decode, parseSignature, featuresOf, refresh, shift, settle, standAt, rootAt, cuspDepth, ROOT_NEAR } from '../src/model.js';
+import { setLength, setTwist } from '../src/tree.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPagePick } from '../src/page-pick.js';
-import { FUNNEL, LINE, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
+import { FUNNEL, LINE, endLine, getSceneMeta, protoStats, scene, setUhpViewport, tileFunnel, tileLine } from '../src/pattern.js';
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
 import { MARK_SHAPE_MIN, MARK_UNIT, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
-import { ORIGIN, apply, det, dist, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { ORIGIN, apply, det, dist, footOf, inv, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { locate } from '../src/tile-locate.js';
+import { precoded } from '../tools/jets-list.mjs';
 import { pick } from '../tools/lib/devices.mjs';
 
 const no = () => false, yes = () => true, noop = () => {};
 const { width: W, height: H } = pick('ipad-chrome')[0].viewport;
 
-/** The page as far as the scene's builder asks it, with the Jets on this surface (its cuts all `len` long) and the group's marks over them. */
-function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, deps = {} } = {}) {
-  const m = makeModel(parseSignature(sig));
-  if (len) { for (const id of Object.keys(m.st.cuts)) setLength(m.st, Number(id), len); refresh(m); }
+/** That surface (or the one at that address) with its cuts all `len` long and twisted by `tw` (0: as they open). */
+function shaped(sig, len, tw = 0) {
+  const m = /=/.test(sig) ? decode(sig) : makeModel(parseSignature(sig));
+  for (const id of Object.keys(m.st?.cuts || {}).map(Number)) { if (len) setLength(m.st, id, len); if (tw) setTwist(m.st, id, tw); }
+  if (m.geo && (len || tw)) refresh(m);
+  return m;
+}
+/** The page as far as the scene's builder asks it, with the Jets on this surface (shaped) and the group's marks over them. */
+function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, tw = 0, deps = {} } = {}) {
+  const m = shaped(sig, len, tw);
   const feats = featuresOf(m), G = chartGeom(chart, W, H, 0, zoom), fluid = print === 'jets';
   const disc = { Rpx: () => G.Rpx, radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), chainGL: yes, hasChainGL: yes, rect: () => ({ width: W, height: H }), cellScale: 1 };
   const page = {
@@ -48,7 +56,7 @@ function jetsOver(sig, chart, { zoom = 1, print = 'jets', len = 0, deps = {} } =
     step(d, dir) { shift(m, mul(rot(dir), mul(tx(d), rot(-dir)))); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true, false); },
     /** All that stands in the same view, on a page that knows nothing yet. */
     fromNothing() {
-      const other = jetsOver(sig, chart, { zoom, print, len, deps });
+      const other = jetsOver(sig, chart, { zoom, print, len, tw, deps });
       other.m.st.root = m.st.root; standAt(other.m, m.st.view.slice());
       return other.make(false, true);
     },
@@ -113,14 +121,14 @@ function beside(v, sc, when) {
   return all;
 }
 
-// (every kind of mark: cone points and corners, mirrors whole and in stretches, crosscaps, handles' axes, cusps on the rim and
+// (every kind of mark: cone points and corners, mirrors whole and in stretches, crosscaps, handles' axes, with a Twist too, cusps on the rim and
 // between mirrors, open funnels and halves of them)
-const VIEWS = ['433', '*642', '4*3', '23×', '222∞', '*23∞', 'of', '22f', 'oo'].map((s) => [s, 'disc']).concat([['433', 'band'], ['*238', 'band'], ['222∞', 'band'], ['*642', 'uhp'], ['23×', 'uhp'], ['*23∞', 'uhp'], ['433', 'klein'], ['*642', 'klein'], ['2223', 'log']]);
+const VIEWS = ['433', '*642', '4*3', '23×', '222∞', '*23∞', 'of', '22f', 'oo'].map((s) => [s, 'disc']).concat([['433', 'band'], ['*238', 'band'], ['222∞', 'band'], ['*642', 'uhp'], ['23×', 'uhp'], ['*23∞', 'uhp'], ['433', 'klein'], ['*642', 'klein'], ['2223', 'log'], ['o2', 'disc', 0.25], ['oo', 'band', 0.3], ['o3', 'uhp', -0.4]]);
 
 test('the marks over the moving Jets stand where a scene walked from nothing has them, none missing and none beside them', () => {
   let marks = 0, segs = 0, lines = 0, ideal = 0;
-  for (const [sig, chart] of VIEWS) {
-    const v = jetsOver(sig, chart);
+  for (const [sig, chart, tw] of VIEWS) {
+    const v = jetsOver(sig, chart, { tw });
     beside(v, v.make(false, false), 'at rest');
     for (let k = 1; k <= 45; k++) {
       const sc = v.step(0.12, 0.4 + 2.4 * Math.floor(k / 14));
@@ -174,7 +182,7 @@ test('the arrows of a cut and of a cuff point the same way along it whichever co
     const m = makeModel(parseSignature(sig)), meta = getSceneMeta(m.geo, m.st), ways = new Map();
     let again = 0;
     for (const t of scene(m, 3.2, { cache: false }).tiles) for (const em of meta[t.y].lineEnds || []) {
-      const n = apply(t.M, em.n), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
+      const n = apply(t.M, endLine(em, t.par)), l = (em.kind === FUNNEL ? tileFunnel : tileLine)(em, t.M, t.par, det(t.M) < 0 ? -1 : 1, n);
       if (em.kind === LINE && !l.cross && !l.trans) continue;                                                    // (the others have no arrows)
       const side = Math.sign(n.find((x) => Math.abs(x) > 1e-6)), at = `${l.loop ? 'handle ' : ''}${l.c} ${n.map((x) => Math.round(x * side * 1e4) || 0)}`, way = side * l.orient;
       if (ways.has(at)) { again++; assert.equal(way, ways.get(at), `${sig}: two copies on the line ${at} point its arrows opposite ways`); }
@@ -196,6 +204,41 @@ test('the arrows of a cut and of a cuff point the same way along it whichever co
     }
     assert.ok(looked > 1500, `${sig} on the ${chart}: ${looked} lines followed`);
   }
+});
+
+// (Until 24 Dec 2026 the back of a pair of pants had this line where its front has it. Under a Twist that is no line of the surface, and another for every back: on o2 at a
+// quarter of a turn the band had 119 lines in a picture where 27 belong, and they went out and came in with the copies that told them. And where the two ends of a handle are on
+// two pairs of pants, as in the last of these, neither had one of the surface's.)
+test('the closed line of a handle is one of the surface, whatever its Twist: a motion of the surface takes it along itself, and every copy that it crosses tells it so, front or back, its arrows one way and its dashes in step', () => {
+  let asked = 0, lines = 0;
+  for (const sig of precoded().filter((s) => /o/.test(s)).concat('o×', '3o×', 'k=oo&p=abC.cAB&c=2_0_1_o0/2.3_0_2_o1/1.8_0_0')) for (const [len, tw] of [[0, 0], [0, 0.25], [1.2, -0.5], [3.4, 0.4]]) {
+    const m = shaped(sig, len, tw), said = `${sig}, its cuts ${len || 'as they open'}, twisted by ${tw}`;
+    if (m.kind !== 'H' || m.st.elementary) continue;
+    const { geo } = m, meta = getSceneMeta(geo, m.st), { tiles } = scene(m, 4.8, { cache: false }), told = ({ y, par, M }) => (meta[y].lineEnds || []).filter((em) => em.isLoop).map((em) => tileLine(em, M, par, det(M) < 0 ? -1 : 1, apply(M, endLine(em, par))));
+    const seen = new Map();
+    for (const t of tiles) for (const l of told(t)) {
+      if (Math.abs(l.n[2]) > Math.sinh(2)) continue;
+      const side = Math.sign(l.n.find((x) => Math.abs(x) > 1e-6)), key = l.n.map((x) => Math.round(1e4 * side * x) || 0).join(' '), was = seen.get(key), foot = footOf(l.n);
+      if (was) {
+        const steps = (hypLinePhase(was.n, l.dashOrigin, 0).s0 - hypLinePhase(was.n, was.dashOrigin, 0).s0) / l.loopLen;
+        assert.ok(l.orient * side === was.orient * was.side && Math.abs(steps - Math.round(steps)) < 1e-4, `${said}: two copies on a line tell other arrows, or dashes ${steps.toFixed(3)} lengths apart`);
+        continue;
+      }
+      seen.set(key, { ...l, side });
+      // (what takes the copy to another of its kind is a motion of the surface)
+      assert.ok(tiles.some((q) => { if (q === t || q.y !== t.y || q.par !== t.par) return false; const S = mul(q.M, inv(t.M)), n = apply(S, l.n), s = Math.sign(mdot(n, l.n)); return Math.hypot(n[0] - s * l.n[0], n[1] - s * l.n[1]) < 1e-4 && Math.abs(dist(foot, apply(S, foot)) - l.loopLen) < 1e-4; }), `${said}: no motion of the surface goes along the line that a ${t.par ? 'back' : 'front'} tells`);
+      // (the places of it that are near the middle, each on the tile that it lies on)
+      const h = Math.hypot(l.n[0], l.n[1]);
+      for (let k = -12; k <= 12; k++) {
+        const s = k / 6.1, p = unitPt([foot[0] * Math.cosh(s) - (l.n[1] / h) * Math.sinh(s), foot[1] * Math.cosh(s) + (l.n[0] / h) * Math.sinh(s), foot[2] * Math.cosh(s)]), on = locate(geo, p);
+        if (!on) continue;
+        asked++;
+        assert.ok(told(on).some((q) => Math.abs(Math.abs(mdot(q.n, l.n)) - 1) < 1e-6), `${said}: the ${on.par ? 'back' : 'front'} of the pants ${on.y} does not tell a line that crosses it`);
+      }
+    }
+    lines += seen.size;
+  }
+  assert.ok(asked > 2500 && lines > 100, `${asked} places on ${lines} lines`);
 });
 
 test('a mark goes on turned as it was from picture to picture: in Klein\'s disc its polygon lies otherwise by which of the copies round it tells its frame', () => {
