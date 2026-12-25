@@ -2,7 +2,7 @@
 // stands is, and lies where the pattern is by then; the stage is told of every step, and the disc is laid for the next picture only when the hand's call is over.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, drag, notches, openSheet, twoFingers } from './_open-hand-helpers.js';
+import { apart, clock, drag, notches, openSheet, twoFingers } from './_open-hand-helpers.js';
 import { loop } from '../src/loop.js';
 import { scene } from '../src/pattern.js';
 import { farOf } from '../src/open-hand.js';
@@ -632,6 +632,23 @@ test('that the folding painter drew the picture is said of its finer parts, and 
     const S = sheet(sig, 0.9, { size: [1200, 800], apart: true, kind }); S.disc.renderPath = () => 'domain-gl'; S.disc.widerAt = () => 1; S.wake(); go(S, 4); nearer(S, go, 9); stands(S, go, 40);
     const parts = S.said.apart.filter(({ finer }) => finer > 1); assert.ok(S.told.parts?.length && parts.length && parts.every(({ folded }) => folded), `${sig}: ${parts.length} parts`); assert.equal(S.said.apart.at(-1).folded, false, `${sig}: and the picture, that is shown again`);
     for (const tile of [0.8, 0.55, 0.3, 0]) { S.way(0, tile); go(S, 3); assert.deepEqual([S.disc.folded, S.disc.finer], [false, 1], `${sig}, back at ${tile}`); }
+  }
+});
+
+test('which finer parts there are to be is thought out in short turns of the page, and anew where a finger has moved the picture meanwhile', (t) => {
+  // (in one turn it was 12 to 20 ms on the mini, a third of a second after each rest: a finger that came down then waited for it. Found Fri 25 Dec 2026)
+  t.mock.timers.enable({ apis: ['setTimeout'] }); const { afterPicture } = loop, turns = []; loop.afterPicture = (key, fn, ...more) => (key === 'finer parts' ? turns.push(fn) : afterPicture(key, fn, ...more)); t.after(() => { loop.afterPicture = afterPicture; });
+  // (a clock that goes on by half a millisecond whenever it is looked at in such a turn)
+  let at = clock.now, goes = 0; Object.defineProperty(clock, 'now', { configurable: true, get: () => (at += goes), set: (v) => { at = v; } }); t.after(() => { Object.defineProperty(clock, 'now', { configurable: true, writable: true, value: at }); });
+  for (const [sig, tile] of [['3333', 0], ['ooo', 0.24], ['532', 0]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true }), film = []; let painted = 0; const own = S.parts.stage.setPart; S.parts.stage.setPart = (k, picture, ...a) => { painted += !!picture; return own(k, picture, ...a); };
+    const go = (n) => { for (let i = 0; i < n; i++) { S.frames(1); t.mock.timers.tick(17); const fn = turns.shift(); if (!fn) continue; const t0 = at, was = painted; goes = 1 / 2; const more = fn(5); goes = 0; film.push([at - t0, painted - was, S.said.apart.length]); if (more) turns.unshift(fn); } };
+    S.wake(); go(4); for (let k = 0; k < 9; k++) { S.say('wheel', 0, [560, 440], { deltaX: 0, deltaY: -4.000244, deltaMode: 0, wheelDeltaY: 120 }); go(4); }
+    // (until it thinks, and a finger comes down in the middle of that, slides it on and is lifted)
+    for (let i = 0; film.length < 2 && i < 200; i++) go(1); assert.ok(film.length === 2 && !painted, `${sig}: ${film.length} turns, ${painted} parts painted`);
+    S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 10; k++) { S.say('pointermove', 1, [600 + 9 * k, 440]); go(1); } go(10); S.say('pointerup', 1, [690, 440]); assert.equal(painted, 0, `${sig}: painted under the hand`); go(120);
+    const long = film.map(([ms]) => ms), thinks = film.filter(([, n]) => !n).length, { parts } = S.told; assert.ok(thinks >= 5 && Math.max(...long) < 8, `${sig}: ${thinks} turns of thinking, the longest ${Math.max(...long).toFixed(1)} ms`);
+    assert.ok(parts?.length === painted && !S.told.partsIn, `${sig}: ${painted} painted, ${parts?.length} worn`); const look = sightOf(S.told, PANE, 2048); for (let x = -0.95; x < 1; x += 0.1) for (let y = -0.95; y < 1; y += 0.1) { const p = look(x, y); assert.ok(!p || p.seen < 1.75, `${sig}: ${p?.seen} px of the screen to one, for where the finger has left it`); }
   }
 });
 

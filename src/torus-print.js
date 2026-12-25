@@ -31,7 +31,8 @@ import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
 import { poincareOf, poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
-import { endsOf, finerParts, roundPicture, sightOf } from './open-picture.js';
+import { endsOf, finerPartsInSteps, roundPicture, sightOf } from './open-picture.js';
+import { createRest } from './in-steps.js';
 import { CLOCK_WHOLE } from './clocks.js';
 import { inv3, mul3, smooth } from './gl-math.js';
 import { carried, goneBefore, moved } from './open-hand.js';
@@ -844,6 +845,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     partsTimer.unref?.();
   }
   const isIt = (as) => (held ? held.as === as : !!worn && !relaid);
+  /** Which parts there are to be is thought out for no longer than so many ms in one turn of the page: a finger that comes down then waits for that. (Fri 25 Dec 2026: it was 12 to 20 ms on the mini in one, where the live page had 4) */
+  const THINKS = 4;
   /** One turn of the page's spare time, a part in each. true: there is more to do. */
   function paintParts() {
     // (something has changed since this turn was asked for, and it is asked for again: partsSoon)
@@ -854,20 +857,26 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a picture that is on its way asks for its parts itself, as it is worn)
     if (busy() || page.pane.dirty2 || onWay || !isIt(laid)) { breakOff(); if (!onWay) partsSoon(120); return false; }
     settled = true;
-    if (coming?.as !== laid) {
-      // (of the picture that is worn, by the name that the page has for it now; or of the one that waits)
-      const of = held ? laid.cell : cell, was = cell, stood = shown, now = [of, hand, zoom, journey.tile, tile.width, pane.width, pane.height, pane.openW];
+    // (of the picture that is worn, by the name that the page has for it now; or of the one that waits)
+    const now = [held ? laid.cell : cell, hand, zoom, journey.tile, tile.width, pane.width, pane.height, pane.openW], asked = now.every((v, i) => v === askedOf[i]);
+    if (coming?.as !== laid || (coming.steps && !asked)) {
+      const [of] = now, was = cell, stood = shown;
       // (asked and answered: there may be more of them wanted than there are to be)
-      if (now.every((v, i) => v === askedOf[i])) return false;
+      if (asked) return false;
       askedOf = now;
       cell = of; shown = standing();
       const frame = toTell(), as = { ...pane, density: screenDensity() };
       cell = was; shown = stood;
       // (those that are worn may do for it as they are: but not where they are parts of another picture, or something in the print is another, or its lines are of another width by now)
       if (parts && (parts.old || frame.partsIn || parts.pen !== `${laid.pen}`)) frame.parts = frame.partsIn = null;
-      const list = finerParts(frame, as, { size: tile.width, now: sightOf(told, as, wornSize), ends: scrollEnds(laid) });
-      if (list.length && list === frame.parts) return false;
-      coming = { as: laid, of, list, done: 0, pen: laid.folded && list.length ? foldedPen(laid, list) : laid.pen };
+      coming = { as: laid, of, done: 0, worn: frame.parts, steps: finerPartsInSteps(frame, as, { size: tile.width, now: sightOf(told, as, wornSize), ends: scrollEnds(laid) }, createRest()) };
+    }
+    if (coming.steps) {
+      const until = nowMs() + THINKS; let step; do step = coming.steps.next(); while (!step.done && nowMs() < until);
+      if (!step.done) return true;
+      const list = step.value;
+      if (list.length && list === coming.worn) { coming = null; return false; }
+      coming = { as: laid, of: coming.of, list, done: 0, pen: laid.folded && list.length ? foldedPen(laid, list) : laid.pen };
       if (list.length) return true;
     }
     const { as, of, list } = coming, k = coming.done++, last = coming.done >= list.length;
