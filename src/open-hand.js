@@ -1,7 +1,6 @@
 // open-hand.js — what a hand has done with a surface that lies open. Pure: no DOM, no GL.
 //
-// From the flat tile on the picture is as flat as the Pattern is, and a hand on it is the Pattern's own (page-open-hand.js): a drag slides it. Asked on Thu 24 Dec 2026 whether a drag
-// there should slide the picture, as it does at the end, he said: "Slide it". Until then it moved nothing.
+// From the flat tile on the picture is as flat as the Pattern is, and a hand on it is the Pattern's own: a drag slides it (page-open-hand.js, with his word for it).
 //
 // The opening has a way of its own for the eye, from the tile in the middle to where he has the Pattern (open-unfold.js, camera). What a hand does comes after that and stays while the way
 // goes on: at every place of it the picture is the one that would have been there, moved by the hand's part. The Pattern's own view is moved with it, and as far (page-camera.js), so at the end the two
@@ -31,23 +30,26 @@ export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by 
 
 export const carried = (hand, M) => ({ ...hand, by: mul(mul(M, hand.by), PLANES[1].inv(M)), goes: mul(M, hand.goes), view: mul(M, hand.view) });
 
-const NEAR = 1e-9;
-export const isNone = (hand, now) => !hand || (hand.by.every((v, i) => Math.abs(v - I3[i]) < NEAR) && Math.abs(hand.zoom - now.zoom) < NEAR && hand.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR));
+const NEAR = 1e-9, near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < NEAR);
+export const isNone = (hand, now) => !hand || (near(hand.by, I3) && near([hand.zoom, ...hand.off], [now.zoom, ...now.off]));
 
-export const farOf = (hand, kappa) => (hand ? (kappa ? PLANES[kappa].dist([0, 0, 1], [hand.by[2], hand.by[5], hand.by[8]]) : Math.hypot(hand.by[2], hand.by[5])) : 0);
+export const farOf = (hand, kappa) => (hand ? PLANES[kappa].dist([0, 0, 1], [hand.by[2], hand.by[5], hand.by[8]]) : 0);
+
+/** x → { zoom, off }: how the Pattern stands a share x of the way from a to b, and at b to the last digit. It is brought nearer about one place, which stays where it is. */
+const placing = (a, b) => (x) => {
+  const k = b.zoom / a.zoom, by = k ** x, u = Math.abs(k - 1) < NEAR ? x : (by - 1) / (k - 1);
+  return x === 1 ? { zoom: b.zoom, off: b.off } : { zoom: a.zoom * by, off: a.off.map((v, i) => v + u * (b.off[i] - v)) };
+};
 
 /** (On the globe every motion is a turn) */
 export const wayOf = (hand, kappa) => { const { kind, angle } = kindOf(PLANES[kappa], hand.by); return (kappa < 0 ? 0 : farOf(hand, kappa)) + (kind === 'turn' ? angle : 0); };
 
 export function lessOf(hand, kappa, now) {
-  const plane = PLANES[kappa], way = partWay(plane, hand.by), k = hand.zoom / now.zoom, same = Math.abs(k - 1) < 1e-9;
+  const plane = PLANES[kappa], way = partWay(plane, hand.by), placed = placing(now, hand), k = hand.zoom / now.zoom, same = Math.abs(k - 1) < NEAR;
   // (the place about which it was brought nearer stays where it is on the way back. On the plane the pattern has been slid for that, and in the hyperbolic one its middle has moved in the pane)
   const left = (s) => (kappa || same ? 1 - s : s < 1 ? (k ** (1 - s) - 1) / (k - 1) : 0);
   // (and at its end all is what it was to the last digit: a zoom of 1 less a hair is no zoom along the half-plane's line any more, page-camera.js, zoomPattern)
-  return (s, from = 0) => {
-    const u = same ? s : (k ** s - 1) / (k - 1);
-    return { by: way(left(s)), step: plane.inv(way(left(from) - left(s))), zoom: s < 1 ? now.zoom * k ** s : hand.zoom, off: s < 1 ? now.off.map((v, i) => v + u * (hand.off[i] - v)) : hand.off };
-  };
+  return (s, from = 0) => ({ by: way(left(s)), step: plane.inv(way(left(from) - left(s))), ...placed(s) });
 }
 
 export function between(was, now, kappa) {
@@ -55,12 +57,11 @@ export function between(was, now, kappa) {
   // picture. Nor is there one at the end, where the Pattern itself is brought nearer: it threw there, with every zoom)
   const { hand } = now;
   if (!hand) return null;
-  const plane = PLANES[kappa], M = mul(hand.by, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
+  const plane = PLANES[kappa], M = mul(hand.by, plane.inv(was.hand?.by ?? I3)), placed = placing(now, was);
   // (the same part is no motion, whatever its numbers say: from eleven units away on they gave another than none, the picture at rest was smeared for ever, and its address was never written)
-  if (stood && (was.hand === hand || M.every((v, i) => Math.abs(v - I3[i]) < NEAR))) return null;
+  if (isNone({ ...was, by: was.hand === hand ? I3 : M }, now)) return null;
   const { zoom, off, goes } = hand, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
-  // (it was brought nearer about one place, which stood still)
-  return (x) => { const by = k ** x, u = Math.abs(k - 1) < 1e-9 ? x : (by - 1) / (k - 1); return { hand: { zoom, off, goes, by: mul(back(x), now.hand.by) }, zoom: now.zoom * by, off: now.off.map((v, i) => v + u * (was.off[i] - v)) }; };
+  return (x) => ({ hand: { zoom, off, goes, by: mul(back(x), hand.by) }, ...placed(x) });
 }
 
 // ---- in an address

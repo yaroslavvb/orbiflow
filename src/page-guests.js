@@ -174,7 +174,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,
           // (none while a hand moves the Pattern at the end: its edges go with it, a drawing a step, and nothing else is asked of the card then)
-          seams: () => ((parts.print.lent() || parts.openHand.on()) && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
+          seams: () => (parts.openHand.has() && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.openHand.unroll(journey);
@@ -209,7 +209,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           },
           theme: () => stage.theme,
           // (at the end the Pattern itself stands there, and is what a key brings nearer, or home)
-          zoomBy: (k) => { if (parts.print.lent() || parts.openHand.on()) parts.openHand.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
+          zoomBy: (k) => { if (parts.openHand.has()) parts.openHand.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
           resetView: () => parts.layout.resetFigure(),
         },
         onChange: () => {

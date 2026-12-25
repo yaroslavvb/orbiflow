@@ -65,7 +65,7 @@ export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
   const { patZoomMin } = ask;
   // (a hand on the open tile of Unfold and its copies is on a disc, on the globe or on the plane, whichever chart he has the Pattern in: page-open-hand.js)
-  const onSheet = () => !!page.hand.onSheet, chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
+  const onSheet = () => disc.isElsewhere(), chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
   const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
   // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf)
@@ -83,13 +83,13 @@ export function createPageCamera({ page, ask, parts }) {
   // ---- what every move tells
 
   /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js). */
-  const tell = (M) => parts.openHand?.moved(M);
+  const tell = (M) => parts.openHand.moved(M);
 
   /** Under a hand on the open tile the picture that this wears is another only once the copies fill it: until then it is not drawn for a step, but the stage is (torus-print.js, steady). */
-  const stands = () => { if (!parts.loop.torusPrint?.steady) return false; page.pane.scStale = true; request(); return true; };
+  const stageAlone = () => { if (!parts.loop.torusPrint.steady) return false; page.pane.scStale = true; request(); return true; };
   /** The pattern moved: it is drawn again (its marks' canvas is left alone under a fluid that has the picture to itself). */
   function markPatternDirty() {
-    if (stands()) return;
+    if (stageAlone()) return;
     if (parts.loop.isFluidBare()) { fluid.setNeedsRender(true); page.pane.scStale = true; }
     else { fluid.markDirty(); page.pane.dirty2 = true; }
     request();
@@ -170,15 +170,18 @@ export function createPageCamera({ page, ask, parts }) {
       if (h) turnPattern(P, rosetteTurn(h.x - P[0], h.y - P[1], dx, dy, h.r, ROSETTE_GRIP_PX / disc.scaleE), false, true);
     }
   }
-  /** Turn the plane by a about p. */
-  function rotatePlane(a, p, rotation) {
-    const c = rotation ? rotation[0] : Math.cos(a), s = rotation ? rotation[1] : Math.sin(a), [px, py] = p;
-    const tx = px - c * px + s * py, ty = py - s * px - c * py;
-    const at = (q) => [c * q[0] - s * q[1] + tx, s * q[0] + c * q[1] + ty, 1];
+  /** The plane goes by the motion M. */
+  function carryPlane(M) {
+    const at = (q) => [M[0] * q[0] + M[1] * q[1] + M[2], M[3] * q[0] + M[4] * q[1] + M[5], 1];
     carryMarksFlat(at);
-    page.view.m.st.view = mul([c, -s, tx, s, c, ty, 0, 0, 1], page.view.m.st.view); page.view.moves++;
-    exposeFlat(c, s, tx, ty);
+    page.view.m.st.view = mul(M, page.view.m.st.view); page.view.moves++;
+    exposeFlat(M[0], M[3], M[2], M[5]);
     disc.carryFlatBy(at); page.view.movedAt = performance.now();
+  }
+  /** Turn the plane by a about p. */
+  function rotatePlane(a, [px, py], rotation) {
+    const [c, s] = rotation ?? [Math.cos(a), Math.sin(a)];
+    carryPlane([c, -s, px - c * px + s * py, s, c, py - s * px - c * py, 0, 0, 1]);
   }
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
@@ -411,11 +414,7 @@ export function createPageCamera({ page, ask, parts }) {
     const { kind } = page.view.m;
     if (kind === 'H') { for (const S of stridesOf(M)) moveStep({ S, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
     if (kind === 'S') { turnPattern([0, 0, 1], 1, true, false, M); return; }
-    const { st } = page.view.m, at = (q) => [M[0] * q[0] + M[1] * q[1] + M[2], M[3] * q[0] + M[4] * q[1] + M[5], 1];
-    carryMarksFlat(at);
-    st.view = mul(M, st.view); page.view.moves++;
-    exposeFlat(M[0], M[3], M[2], M[5]);
-    disc.carryFlatBy(at); page.view.movedAt = performance.now();
+    carryPlane(M);
     markPatternDirty();
   }
 
@@ -439,7 +438,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** The pattern is drawn again at its new size. (A fluid that has the picture to itself draws alone, where the rim it stands in is still good.) */
   function markZoomDirty() {
-    if (stands()) return;
+    if (stageAlone()) return;
     const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
     if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
     if (alone) fluid.setNeedsRender(true); else fluid.markDirty();

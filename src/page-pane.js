@@ -216,21 +216,15 @@ export function createPaneBridge(deps) {
     }
   }
 
-  /** Sync companion view B after settle(m); compute from m.st.view delta so B never absorbs an unpushed frame move. */
-  function settleAll() {
-    const m = page.view.m;
-    if (!m || !m.st || !m.st.view) return;
-    const before = m.st.view.slice();
-    settle(m);
-    if (api.on && api.B && !sameMat9(m.st.view, before)) api.B = mul(api.B, mul(inv(before), m.st.view));
-  }
-
-  /** The picture stands there by the name that it had before a hand (model.js, nameView): the companion's own goes with it, as at a settle. */
-  function nameAgain(name) {
+  /** The surface is told from another tile by what `act` does, and stands where it stood; so does the companion's view B, by the change of m.st.view alone, so that it never absorbs an unpushed move of the frame. */
+  function renamed(act) {
     const m = page.view.m, before = m.st.view.slice();
-    nameView(m, name);
+    act(m);
     if (api.on && api.B && !sameMat9(m.st.view, before)) api.B = mul(api.B, mul(inv(before), m.st.view));
   }
+  const settleAll = () => { if (page.view.m?.st?.view) renamed(settle); };
+  /** The name that it had before a hand (model.js, nameView). */
+  const nameAgain = (name) => renamed((m) => nameView(m, name));
 
   const api = {
     pane,

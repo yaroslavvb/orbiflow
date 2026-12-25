@@ -10,6 +10,8 @@ export { isSheetChart } from './sphere-chart.js';
 
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
+/** Does Unfold lay a surface out in this one: the two discs, the globe, the plane? A Pattern in any other comes up at the end round what lies there (torus-print.js, endOf). */
+export const unfoldsOnto = (chart) => ['disc', 'klein', 'globe', 'plane'].includes(chart);
 /** Is it one of the two charts that lay the sphere out flat in a disc, the projective one and Lambert's? */
 export const flatSphereDisc = (chart) => chart === 'projdisc' || chart === 'lambert';
 /** … or its globe: a chart of the sphere whose picture ends at a circle. */

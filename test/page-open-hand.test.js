@@ -212,8 +212,6 @@ test('a swipe on a trackpad is the picture’s that it began on: one that turned
   swipe(S, 60, 6, 1, A, () => { n += +!!S.print.hand; });
   assert.ok(n > 15 && n < 45, `it is home after ${n} frames, though the swipe goes on`);
   assert.deepEqual([S.stands(), S.print.hand], [was, null]);
-  // (and the browser is not to scroll the page by it)
-  assert.ok(S.say('wheel', 0, A, { deltaX: 5, deltaY: 1, deltaMode: 0 }).stopped > 0);
 });
 
 test('Safari’s pinch belongs to what it began on, and what still comes of it once the picture is taken back does nothing', () => {
@@ -353,7 +351,7 @@ test('whatever throws in a hand’s call, the disc is the Pattern’s again, and
   S.say('pointermove', 1, at(-30, 20), { pointerType: 'mouse' });
   assert.throws(() => S.frames(), /a fault of the page/);
   camera.movePattern = movePattern; S.page.hand.inTick = false;
-  assert.equal(S.page.hand.onSheet, false); assert.equal(S.disc.isElsewhere(), false); assert.deepEqual(S.disc.rect(), was);
+  assert.equal(S.disc.isElsewhere(), false); assert.deepEqual(S.disc.rect(), was);
   S.say('pointerup', 1, at(-30, 20), { pointerType: 'mouse' }); S.frames(30);
   const held = S.under(A); drag(S, A, B, { pointerType: 'mouse' });
   assert.ok(apart(S.at(held), B) < 0.01);

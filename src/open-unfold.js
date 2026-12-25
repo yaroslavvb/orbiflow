@@ -7,12 +7,13 @@
 //   makeOpen(model, pole)              in steps (in-steps.js): all that takes long. pole: on a hyperbolic surface, which disc it opens into (disc-pole.js): 1 Poincaré's, 0 Klein's
 //   makeSome(model, ms, pole)          so many ms of it, for the surface as it is now -> is there more to make
 //   openOf(model, pole)                what was made; null where the surface has none; undefined while it is not made
-//   openShape(model, w, same, pole)    the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. same: is the pattern the same in every copy of the
+//   openShape(model, w, same, pole, hand)  the shape for the printed pass, of the closed one `w` (printed-unfold.js), or null. hand: what a hand has done with it since it lay flat (open-hand.js), or null. same: is the pattern the same in every copy of the
 //        tile (torus-print.js, alike)? true, false, or asked of each motion that carries one to another. As those of printed-unfold.js, and
 //        alike     the answer, for all the copies
 //        pole      the disc it opens into
 //        opens     it opens in its own figure's place: centre, out (gl3-printed.js, `sizeOf`)
 //        near      from a place of the tile to where it lies in the pattern as that is looked at; seenIn(cell): to where it lies in the picture that the cell tells of
+//        goes      the same as near but for what a hand has done: there the eye's own way over the copies ends
 //        tall      how far the open tile goes down and up from its middle in the picture (printed-unfold.js, clearOf)
 //        from, wide, reach   where a picture of the tile alone is seen from, and how far the tile reaches in it; broad: and in the disc it opens into
 //        side      1 the front of its triangles is the figure's outside, 2 its inside; faces: on a surface with one side, which of them are outside as it is shut (open-faces.js);   turns: copies of it come over a mirror, or slid along one, and show the other

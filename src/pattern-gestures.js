@@ -296,7 +296,7 @@ const createBurstBuffer = (minStallMs) => {
 export function attachPatternGestures(
   canvas,
   D,
-  { getRect, getWheelRect, invalidateRect, getRpx, getCx, getCy, geom, sphereGeom = null, euclidGeom = null, scaleAt },
+  { getRect, getWheelRect, invalidateRect, getRpx, getCx, getCy, geom, sphereGeom = null, euclidGeom = null, scaleAt, isElsewhere = () => false },
   {
     onTap = () => {},
     onPan = () => {},
@@ -417,7 +417,7 @@ export function attachPatternGestures(
   // and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
   const placeNow = ([x, y]) => { const at = D.toPoint(x, y); return at && coordAt(at, x, y); };
   const retell = () => {
-    if (!pend?.px || !D.isElsewhere?.()) return;
+    if (!pend?.px || !isElsewhere()) return;
     const from = placeNow(pend.px[0]), to = placeNow(pend.px[1]);
     if (from && to) Object.assign(pend, { from, to: D.lockY ? [to[0], from[1]] : to });
   };
@@ -632,7 +632,7 @@ export function attachPatternGestures(
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
     // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
-    const here = !!last && !!D.isElsewhere?.();
+    const here = !!last && isElsewhere();
     if (here) { last.z = placeNow([last.x, last.y]) ?? last.z; retell(); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
@@ -1633,9 +1633,9 @@ export function attachPatternGestures(
   /** Does a move that the hand has asked for wait for a frame that makes it? */
   const waiting = () => !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  // (carried: the page takes the picture somewhere by itself, frame by frame: page-open-hand.js, the way back)
-  D.carried = false;
-  D.moving = () => D.carried || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
+  // (carried: does the page take the picture somewhere by itself, frame by frame? page-open-hand.js, the way back)
+  D.carried = () => false;
+  D.moving = () => D.carried() || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.tracker.runs > 0;
   /**
@@ -1843,7 +1843,7 @@ export function attachPatternGestures(
   D.wall = null;
   /** Every pointer that is down on the picture is let go of, and a pinch too, with nothing of it running on: what they hold goes to another stage, and none of them would be heard to lift here. */
   D.letGo = () => {
-    for (const [pointerId, p] of [...pts]) up({ type: 'pointercancel', pointerId, pointerType: p.type || 'touch', clientX: p.x, clientY: p.y, timeStamp: performance.now(), target: canvas, preventDefault() {} });
+    for (const [pointerId, { x, y }] of [...pts]) up({ type: 'pointercancel', pointerId, clientX: x, clientY: y });
     gForget();
   };
   /** For the checks: are two fingers holding the picture? */
