@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { makeModel, pan } from '../src/model.js';
+import { cutsOf, decode, encode, makeModel, pan, refresh, setLen, setTw } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName, KIND_WORDS } from '../src/gen-names.js';
@@ -31,6 +31,9 @@ import { surface } from '../mini/surface.js';
 function namesAt(sig, move = null) {
   const m = makeModel(sig);
   if (move) move(m);
+  return namesIn(m);
+}
+function namesIn(m) {
   const d = baseFluidDomain(m), grp = tcGroup(d), sets = tcGenSets(d);
   const namer = createGenNamer(m, d, grp.p0);
   const named = (sets && sets.length ? sets : [grp.std]).map((set) => namesOf(namer, set));
@@ -135,6 +138,16 @@ test('a name is the surface\'s and not the view\'s: it is the same wherever the 
   for (const [sig, , sets] of TABLE) {
     const m0 = makeModel(sig), list = m0.kind === 'E' && m0.st.frieze ? moves.F : moves[m0.kind];
     list.forEach((move, i) => assert.deepEqual(namesAt(sig, move).labels, sets, `${sig}: after move ${i + 1}`));
+  }
+});
+
+test('and in the page that the surface\'s own address opens; and on a torus of any sides and twist the slide round its waist is o', () => {
+  for (const [sig, , sets] of TABLE) assert.deepEqual(namesIn(decode(encode(makeModel(sig)))).labels, sets, sig);
+  for (const [len, tw] of [[1.5, 0], [1.3, 0], [1.41421, 0.1], [1.2, 0.5], [1.9, 0], [0.9, 0.25]]) {
+    const { labels: [names], grp } = namesAt('o', (m) => { const [{ id }] = cutsOf(m); setLen(m, id, len, true); setTw(m, id, tw, true); refresh(m); });
+    assert.deepEqual([...names].sort(), ['Translation', 'o'], `sides ${len}, twist ${tw}`);
+    const goes = grp.std[names.indexOf('o')].what.length;
+    assert.ok(Math.abs(goes - len) < 1e-9, `sides ${len}, twist ${tw}: o goes ${goes}`);
   }
 });
 
