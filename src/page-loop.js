@@ -16,6 +16,8 @@ import { createTorusPrint } from './torus-print.js';
 import { lastExposed } from './pane-report.js';
 import { isMotif } from './motifs.js';
 import { usesScrollLayout } from './print-kinds.js';
+import { jetStyleToken } from './jet-style.js';
+import { tcUid } from './tc-store.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
 import { ask, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
@@ -103,6 +105,9 @@ export function createPageLoop(deps) {
   // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
   // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf).
   const coat = { apart: '', px: null };
+  // What the Jets and the Fluid show, in a word: their settings, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
+  let ran = 0;
+  const flowWord = () => [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), ran].join('|');
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)
@@ -112,7 +117,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.() });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => (fluidy() ? flowWord() : '') });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -387,7 +392,10 @@ export function createPageLoop(deps) {
     torusPrint.follow();
     renderSurface(ctx);
   }, { order: 30, perfSpan: false });
-  loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
+  loop.registerStage('fluid.step', (ctx) => {
+    if (fstate.fluidRunning) ran++;
+    asSeen(() => stepFluid(ctx));
+  }, { order: 40, perfSpan: false });
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
   // The pattern stands while a fluid that was put on is awaited (renderPattern), and what is lit over it stands too. When a
   // motion is over it is drawn sharp with the pattern and not before: a hand that holds still for a moment has the last

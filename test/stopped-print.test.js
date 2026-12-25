@@ -1,0 +1,90 @@
+// stopped-print.test.js — a print that is stopped, on the whole built page in Node (tools/lib/page-twin/): the page comes to rest under every one that it
+// has, as the Pattern and on the Surface, and what the Surface wears is the print as it is.
+// Until Fri 25 Dec 2026 five did not rest. The Clocks and Draw asked for a frame at every refresh of the screen (test/draw-own-motion.test.js has the two by
+// themselves). And a figure at rest is read off several sharp pictures of its print (fine-coat.js), until the print is another one. The page draws a flow in
+// every frame, whatever that is for, and each time was another picture to the figure: under the Jets, the Fluid and the Ripples the sharp ones were painted,
+// thrown away in the frame that showed them and painted again, about four times a second. What makes a flow another picture is that it has run, or that its
+// look was changed (page-loop.js, flowWord). After each of those it has to be painted anew, or the figure wears an old one.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
+import { PRINTS } from '../src/print-kinds.js';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let dir = '';
+/** The page of this tree, built for this file. */
+function builtPage() {
+  if (dir) return path.join(dir, 'index.html');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stopped-print-'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(build.status, 0, build.stderr);
+  return path.join(dir, 'index.html');
+}
+after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
+
+const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js }), mark = (words) => ({ act: 'mark', words });
+const COAT = run('const { on, painted, pictures } = o.motion.coat(); return `${on ? "sharp" : "soft"} ${painted} of ${pictures}`');
+/** `n` frames, and what the figure is read off in each. */
+const looks = (n) => Array.from({ length: n }, () => COAT);
+const STOP = 'o.setPrintPaused(true)', GO = 'o.setPrintPaused(false)', FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)';
+
+/** The print stopped on the Surface, and then each part, [name, steps]: → how much was painted of the flow in it, and what the figure was read off, one entry for each stretch. */
+async function parts(address, device, list) {
+  const steps = [...rest(50), run(STOP), ...rest(110), ...list.flatMap(([name, part]) => [mark(name), ...part])];
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a flow that is stopped', device, address: `${address}&tab=surface`, theme: 'dark', steps } });
+  assert.equal(fell, undefined);
+  assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
+  const begins = [...list.map(([name]) => lines.indexOf(`-- ${name}`)), lines.findIndex((l) => l === '> the page is left')];
+  return Object.fromEntries(list.map(([name], i) => {
+    const part = lines.slice(begins[i], begins[i + 1]), said = part.filter((l) => /^ {2}gives "(sharp|soft) /.test(l)).map((l) => l.slice(9, -1));
+    return [name, { drawn: part.filter((l) => l.startsWith(`paint ${FLUID} `) || l.startsWith(`paint ${RIPPLES} `)).length, said: said.filter((s, k) => s !== said[k - 1]) }];
+  }));
+}
+
+test('whatever print is stopped, the page asks for no frame: every one that it has, as the Pattern and on the Surface', async () => {
+  const file = builtPage(), stands = (p) => [run(`o.setPrint(${JSON.stringify(p)})`), ...rest(80), mark(p), run('return "as " + o.state().print'), ...rest(20), mark(`${p}, over`)];
+  await Promise.all(['', '&tab=surface'].map(async (tab) => {
+    const { lines, fell } = await playApart({ file, walk: { id: 'each print stopped', device: 'laptop', address: `#k=3333&print=chain${tab}`, theme: 'dark', steps: [...rest(40), run(STOP), ...rest(120), ...PRINTS.flatMap(stands)] } });   // (what one press can ask is made meanwhile: page-copies.js, prepareAhead)
+    assert.equal(fell, undefined);
+    const parts = PRINTS.map((p) => lines.slice(lines.indexOf(`-- ${p}`), lines.indexOf(`-- ${p}, over`)));
+    PRINTS.forEach((p, i) => assert.ok(parts[i].includes(`  gives "as ${p}"`), `${p}: it is the print`));
+    assert.deepEqual(PRINTS.filter((p, i) => parts[i].some((l) => /^frame \d+ runs/.test(l))), [], `${tab ? 'on the Surface' : 'as the Pattern'}: nobody asks for a frame`);
+  }));
+});
+
+test('a flow that is stopped on the Surface comes to rest: the Jets and the Fluid sharp, in Chrome and in the browser of an iPad, and the Ripples as they are', async () => {
+  for (const [address, device] of [['#k=3333&print=jets', 'laptop'], ['#k=23i&print=fluid', 'ipad-chrome'], ['#k=2223&print=waves', 'laptop']]) {
+    const { left } = await parts(address, device, [['left', looks(60)]]), words = `${address}, ${device}`;
+    assert.equal(left.said.length, 1, `${words}: ${left.said.slice(0, 6).join(', ')}`);
+    // (the Ripples' rings are so many px wide in every picture: from nearer by they would be thinner, by half on 3333, all at once)
+    assert.match(left.said[0], address.includes('waves') ? /^soft 0 of 0$/ : /^sharp ([1-9]\d*) of \1$/, words);
+    assert.equal(left.drawn, 0, `${words}: the flow is not drawn`);
+  }
+});
+
+test('it stays sharp as Unfold opens it, and is painted anew when it has run or has another look', async () => {
+  const until = 60, UNFOLD = [run('o.unfold.open(0)'), ...looks(12), ...[0.1, 0.2, 0.3, 0.4].flatMap((j) => [run(`o.unfold.to(${j})`), ...looks(14)])];
+  const jets = await parts('#k=3333&print=jets', 'laptop', [
+    ['Unfold', UNFOLD], ['shut', [run('o.unfold.close()'), ...rest(100)]],
+    // (their style with every number of its own, which is then the same in either look)
+    ['another style', [run("o.jetStyle('kick')"), ...looks(until)]], ['another look', [run("o.setJetsLook('fill')"), ...looks(until)]],
+    ['colours', [run("o.tc('c2.1')"), ...looks(20)]], ['no colours', [run("o.tc('')"), ...looks(until)]],
+    ['it has run', [run(GO), ...looks(20), run(STOP), ...looks(until)]],
+    // (at the end of Unfold the Pattern itself stands there, and nothing on the stage hears of what it does)
+    ['the end of Unfold', [run('o.unfold.open(0)'), ...rest(20), run('o.unfold.to(1)'), ...rest(60), run(GO), ...rest(30), run(STOP), ...rest(20), run('o.unfold.to(0.3)'), ...looks(4), run('o.unfold.close()'), ...looks(130)]],
+  ]);
+  assert.deepEqual(jets.Unfold.said.map((s) => s.split(' ')[0]), ['sharp'], 'from the press of Unfold on');
+  for (const name of ['another style', 'another look', 'no colours', 'it has run', 'the end of Unfold']) {
+    const { said } = jets[name];
+    assert.match(said.at(-1), /^sharp (\d+) of \1$/, `${name}: sharp again`);
+    assert.ok(said.some((s) => s.startsWith('soft 0 of ')), `${name}: painted anew (${said.join(', ')})`);
+  }
+  assert.match(jets.colours.said.at(-1), /^soft 0 /, 'with an assignment no two copies are alike, and the figure is read off the one picture');
+});
