@@ -51,7 +51,7 @@ import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
-import { wallOf } from './open-wall.js';
+import { isInSight, wallOf } from './open-wall.js';
 import { exposureSteps } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -1346,7 +1346,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * Fifteen units of the hyperbolic plane away and more (their cosh is told here) two motions have no digit left to tell a third by, and the way between two pictures came out ten times too long. What lies so far out is drawn sharp, and the
-   * meters are told nothing of its way. (One flick took a tile there until the night of Thu 24 Dec 2026. A hand is held nearer by now: open-wall.js)
+   * meters are told nothing of its way. (One flick took a tile there until the night of Thu 24 Dec 2026. A hand goes no farther than eleven by now: page-open-hand.js)
    */
   const FAR_OUT = 1e6, farOut = (frame) => frame?.hand?.by[8] > FAR_OUT;
   /**
@@ -1366,6 +1366,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    *   openPx          how far it went while that was open, CSS px: 0 of a sharp picture. (As a hand sets out it is open for one step, and then for two)
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, what goes home at a stroke, and what should have moved nothing
    *   onePiece        a hand has brought it so many times nearer that one piece of the print, or its ground, may fill the pane, or a part of that
+   *   inSight()       and has not taken it out of the pane, or to the rim of the disc where it is a speck. (It is asked of a picture that has been looked at, some ms later)
    *   throughEye      the motion that takes a place of the Pattern to where it is seen (printed-unfold.js, eyeLeft); null: none
    */
   const ONE_PIECE = 3, inNumbers = ({ x, y, shift, camera }) => [x, y, ...shift, ...camera];
@@ -1374,7 +1375,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
     const { lay, w, h } = last, { hand, zoom, shape } = lay.frame, was = ref?.lay?.frame.shape.mesh === shape.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW && !farOut(lay.frame) && !farOut(ref.lay.frame) ? ref.lay.lies : null;
     return {
-      stepPx: slid?.step ?? 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0, openPx: smeared ? (lastFar * rectW) / w : 0, onePiece: !!hand && zoom > ONE_PIECE * hand.zoom, throughEye: lay.lies.left,
+      stepPx: slid?.step ?? 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0, openPx: smeared ? (lastFar * rectW) / w : 0, onePiece: !!hand && zoom > ONE_PIECE * hand.zoom, inSight: () => !hand || isInSight(shape, lay.frame.tile, lay.lies), throughEye: lay.lies.left,
       get wentPx() {
         // (a print that plays there asks this of every picture, and mostly nothing has moved)
         const now = inNumbers(lay.lies), way = !was || inNumbers(was).every((v, i) => v === now[i]) ? null : backTo(was, lay.lies);

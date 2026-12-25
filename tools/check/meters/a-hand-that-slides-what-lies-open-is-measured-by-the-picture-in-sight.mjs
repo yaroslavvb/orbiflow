@@ -3,7 +3,7 @@ import { stepped } from '../helpers/stepped.mjs';
 
 // ---- His answer of Thu 24 Dec 2026, 22:32, "Slide it": from the flat tile of Unfold on a hand slides the picture, as it does at the end. The hand is the Pattern's own there, and the Pattern stands behind the
 // stage, out of sight. The meters went by it: of 110 pictures of an even slide, all well exposed, 110 were severe ghosts. The class: the disc, the plane and the globe, the tile alone, its copies, and Plain to
-// its very end, on the laptop and on a phone; an even slide, its run, one that stops at once, a zoom, a deep one, the way home, that way at a stroke where little motion is asked for, and the way back, and at the
+// its very end, on the laptop and on a phone; an even slide, its run, one that stops at once, one that ends out of sight, a zoom, a deep one, the way home, that way at a stroke where little motion is asked for, and the way back, and at the
 // end the Pattern's own hand; and in each the faults that have to be counted, a shutter that stays shut, a picture that leaps, and a stage that draws nothing any more.
 section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): a hand that slides what lies open is measured by the picture in sight: no ghost, no pop and no blank screen where there is none, and each where there is', async () => {
   const err0 = errors.length, wrong = [], unseen = [];
@@ -52,6 +52,13 @@ section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): a hand that slides w
         await go(9, () => { x += 45 * s; pointer('pointermove', 1); }); await go(26); add(out.stops, read());
         pointer('pointerup', 0); await go(4);
       }
+      // (what is held goes where the hand takes it, out of the pane too: page-open-hand.js. Nothing is to be seen then, and that is no blank screen)
+      if (open && !plain) {
+        await home(); O.fidelity.reset();
+        const across = (t) => { x = box.left + box.width * (0.94 - 0.91 * t); y = box.top + box.height * 0.5; };
+        across(0); pointer('pointerdown', 1); await go(24, (i) => { across((i + 1) / 24); pointer('pointermove', 1); }); await go(rest); out.held = read();
+        await go(24, (i) => { across(1 - (i + 1) / 24); pointer('pointermove', 1); }); await go(20); pointer('pointerup', 0); await go(40); out.fetched = read();
+      }
       // (once a hand had slid it, no pane was blank any more, though the stage drew nothing)
       if (open) out.gone = await drawsNothing();
       await home(); O.fidelity.reset();
@@ -81,7 +88,7 @@ section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): a hand that slides w
       }
     }
   }
-  ok(wrong.length === 0, 'an even slide, its run, the way home, by itself and at a stroke, a slide that stops at once, a zoom, a deep one and the way back: every picture is exposed, and none is a ghost, a pop, a drift or a blank screen', wrong.join('; '));
+  ok(wrong.length === 0, 'an even slide, its run, the way home, by itself and at a stroke, a slide that stops at once, one that ends out of sight, a zoom, a deep one and the way back: every picture is exposed, and none is a ghost, a pop, a drift or a blank screen', wrong.join('; '));
   ok(unseen.length === 0, 'with the shutter shut each of them is a ghost, a picture that leaps by a dozen px under a still hand is one pop, and one with nothing drawn on it is blank, whatever a hand has done before', unseen.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 });

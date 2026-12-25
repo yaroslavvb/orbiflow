@@ -97,10 +97,13 @@ test('one piece may fill the pane, and the page says that it is blank all the sa
       const probes = createCanvasProbes({
         looker: { lookAt: (el, ground, got) => { assert.deepEqual(ground, GROUND[dark ? 'dark' : 'light']); got(show.pixels); return true; } }, isShown2: () => false, isShown3: () => true, getC3El: () => ({ width: 900, height: 700 }), isDark: () => dark, isInTick: () => false, getDisc: () => null,
       }, { fidelity: createFidelityTracker(), sample: (p, w, h, o) => said.push(o), readBack() {}, printKind: () => '', isMobile: () => false, isIdleMobile: () => false });
+      let sight = true;
       const look = (pixels, flat) => { show.pixels = pixels; said.length = 0; probes.viewChanged(); assert.equal(probes.maybeScheduleSurfaceProbe({ drawn: true, moving: true, stepPx: 9, t: 1, force: true, flat }), true); return said[0]; };
-      const one = lookOf(() => (dark ? BLACK : [255, 255, 255])), nothing = lookOf(() => GROUND[dark ? 'dark' : 'light']), flat = (onePiece) => ({ gonePx: 70, openPx: 18, onePiece });
+      const one = lookOf(() => (dark ? BLACK : [255, 255, 255])), nothing = lookOf(() => GROUND[dark ? 'dark' : 'light']), flat = (onePiece) => ({ gonePx: 70, openPx: 18, onePiece, inSight: () => sight });
       assert.equal(look(one, flat(true)).skipBlank, true); assert.equal(look(nothing, flat(true)).skipBlank, false, 'the page\'s own ground, and nothing on it');
       assert.ok(!look(one, flat(false)).skipBlank && !look(one, null).skipBlank && !look(one, undefined).skipBlank);
+      // (a hand that holds it may have taken it out of the pane, and then nothing is drawn there of right)
+      sight = false; assert.equal(look(nothing, flat(true)).skipBlank, true); assert.equal(look(nothing, flat(false)).skipBlank, true); sight = true; assert.equal(look(nothing, flat(false)).skipBlank, false);
       // (and what the tracker is told with a look at what lies open, and of a figure that is turned)
       const { flat: lies, gonePx, openPx, stepPx, moving } = look(one, flat(false));
       assert.deepEqual([lies, gonePx, openPx, stepPx, moving], [true, 70, 18, 9, true]);

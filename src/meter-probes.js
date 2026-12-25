@@ -406,8 +406,10 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       stepPx: ctx.stepPx, zooming: !!ctx.zooming, sliding: !!ctx.sliding, alive: !!ctx.alive, t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
       ...(ctx.flat && { flat: true, gonePx: ctx.flat.gonePx, openPx: ctx.flat.openPx }),
     };
-    // (one piece of what lies open may fill the pane, as the black between the Pebbles does, and the pane is of one colour then. It is blank all the same where it has the ground that the look laid it on, and nothing over that)
-    const tell = (pixels) => sample(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta, ...(ctx.flat?.onePiece && { skipBlank: !isAllOf(pixels, ground) }) });
+    // (one piece of what lies open may fill the pane, as the black between the Pebbles does, and the pane is of one colour then. It is blank all the same where it has the ground that the look laid it on, and nothing over that:
+    // unless the hand that holds it has taken it out of sight)
+    const mayBeBlank = (pixels) => !ctx.flat.inSight() || (ctx.flat.onePiece && !isAllOf(pixels, ground));
+    const tell = (pixels) => sample(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta, ...(ctx.flat && { skipBlank: mayBeBlank(pixels) }) });
     const here = inTurn(), got = (pixels) => here(() => { if (onlySurfaceShown() && !isSurfaceGuestNow()) tell(pixels); });
     let asked;
     try {
