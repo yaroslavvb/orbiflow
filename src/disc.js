@@ -1104,7 +1104,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
       canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,
       sphereChart: D.sphereChart, peircePan: o.peircePan || D.peircePan, zoom: o.zoom || D.zoom,
-      motion: f.effMotion, isPhone: phoneForGlobeDraw(), worn: !!aside,
+      worn: !!aside, motion: f.effMotion, isPhone: phoneForGlobeDraw(),
     });
     if (!drewSphereGL) return false;
     countSphereGL(o, f);

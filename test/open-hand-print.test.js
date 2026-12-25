@@ -321,6 +321,24 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
   }
 });
 
+test('where something in the print changes the picture and its finer parts give way to the new ones in one frame; under a slider, which changes it in every frame, the picture goes with that and the parts come when it is over', (t) => {
+  const go = withTurns(t);
+  for (const [sig, tile] of [['3333', 0], ['532', 0], ['3333', 0.9]]) {
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true }), says = `${sig} at ${tile}`, { stage } = S.parts, frames = []; let calls = [];
+    for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); return own(...a); }; }
+    S.page.pane.dirty2 = true; go(S, 4); notches(S, 9, [560, 440]); stands(S, go, 40); const had = S.told.parts; assert.ok(had?.length, says);
+    const film = (n, each = () => {}) => { frames.length = 0; for (let i = 0; i < n; i++) { each(i); calls = []; go(S, 1); frames.push([calls, S.told.parts]); } };
+    film(30, (i) => { if (!i) S.page.pane.dirty2 = true; });
+    const at = frames.findIndex(([c]) => c.includes('setTorusTile')); assert.ok(at >= 0 && at < 12, `${says}: the new picture is there in frame ${at}`);
+    assert.deepEqual(frames[at][0].filter((c) => c !== 'setPart'), ['wearParts', 'setTorusTile'], `${says}: with its parts`); frames.forEach(([c, parts], i) => assert.ok(parts && (i <= at || !c.includes('setTorusTile')), `${says}, frame ${i}: ${c}`)); assert.ok(S.told.parts !== had, `${says}: they are painted anew`);
+    // (one that is drawn slowly makes a new picture in every third frame)
+    for (const each of [1, 3]) {
+      film(24, (i) => { S.page.pane.dirty2 = i % each === 0; }); assert.ok(frames.slice(2 * each).every(([c, parts], i) => c.includes('setTorusTile') === (i % each === 0) && !parts), `${says}: a slider is seen in each of its pictures, one in ${each}, and waits for nothing`);
+      film(40); assert.ok(S.told.parts?.length, `${says}: and once it stands the parts are there`);
+    }
+  }
+});
+
 test('nothing is painted finer of a print that runs, nor of one that is a rule, nor of the bare figure, nor where no hand has been', (t) => {
   const go = withTurns(t);
   for (const [how, n] of [[{ kind: 'jets' }, 9], [{ kind: 'clocks' }, 9], [{ kind: 'quotient' }, 9], [{ mode: 'plane' }, 9], [{}, 0]]) {
