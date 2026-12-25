@@ -15,6 +15,7 @@ import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createPageWeave } from '../src/page-weave.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
+import { deepProjectInto, deepUnproject, encodeDeepUrlParams, parseDeepUrlParams } from '../src/hyp-deep-zoom.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
@@ -309,4 +310,35 @@ test('the page\'s own camera tells the meter of a slide in the coordinates that 
       assert.ok(maxErrorPx < 0.05 && !told.length, `${at}: exact slides are told ${maxErrorPx} px off`);
     } finally { pic.end(); }
   }
+});
+
+// (six decimals of the view whatever the zoom: at a million times a page opened at its own address 130 to 300 px beside the place that had been on the screen, and at 66 million times thousands. Found Fri 25 Dec 2026)
+test('an address says where a deep picture stands to less than half a px, in every chart, far inside and by the rim, up to a thousand million times; and it is no longer than that asks', () => {
+  const [W, H] = [1705, 1026], R = 0.94 * H / 2, seen = new Map();
+  for (const sig of ['*642', '3333', 'oo', '234567', 'ooooooo']) for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [dx, dy] of [[0, 0], [205, 82], [0.6 * R, 0.8 * R], [0, R]]) {
+    const pic = picture(sig, chart, W, H);
+    try {
+      pic.camera.movePattern([0, 0], [-0.1, 0.55], false, true);
+      while (pic.z() < 1e9) {
+        pic.camera.zoomPattern(2.3, W / 2 + dx, H / 2 + dy, Math.log(2.3));
+        const d = pic.disc.deep(), V = pic.m.st.view;
+        if (!d) continue;
+        const words = encodeDeepUrlParams(d, V, null, d.vRefPx), { dm } = parseDeepUrlParams(new URLSearchParams(words.join('&'))), gone = mul(dm, inv(V)), s = [0, 0, 0];
+        for (const [x, y] of [[0.5, 0.5], [0.3, 0.4], [0.7, 0.65], [0.5, 0.2]]) {
+          const q = deepUnproject(d, W, H, x * W, y * H);
+          if (!q) continue;
+          deepProjectInto(d, W, H, apply(gone, q.p), s);
+          assert.ok(Math.hypot(s[0] - x * W, s[1] - y * H) < 0.5, `${sig}, ${chart}, about ${dx},${dy} at ${pic.z().toExponential(1)} times (camera ${d.mode}): the place lies ${Math.hypot(s[0] - x * W, s[1] - y * H).toFixed(1)} px off by ${words.join('&')}`);
+        }
+        const places = Math.max(...words.find((w) => w.startsWith('dm=')).split('_').map((w) => (w.split('.')[1] ?? '').length));
+        if (pic.z() < 200) assert.ok(places <= 7, `${sig}, ${chart} at ${pic.z().toFixed(0)} times: ${places} decimals`);
+        seen.set(chart + d.mode, Math.max(places, seen.get(chart + d.mode) ?? 0));
+        for (const w of encodeDeepUrlParams(d, V, null, d.vRefPx, true)) assert.match(w, /^[a-z]+=[A-Za-z0-9_.-]+$/, 'letters that an address passes on as they are');
+      }
+    } finally { pic.end(); }
+  }
+  assert.equal(seen.size, 8, `${[...seen]}: both cameras of every chart`);
+  // (by the rim a length of the surface stays as large as it is, however far one goes in: but for the way along the rim of Klein's disc)
+  for (const by of ['disc1', 'band4', 'uhp1']) assert.ok(seen.get(by) <= 7, `${[...seen]}`);
+  assert.ok(seen.get('disc2') >= 12 && Math.max(...seen.values()) <= 14, `${[...seen]}`);
 });
