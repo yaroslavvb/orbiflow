@@ -244,6 +244,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     letGo(look, card);
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
+    if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
     page.view.m = model;
 
     // the picture

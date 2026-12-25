@@ -187,6 +187,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)
     parts.pane.panePush();
+    // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js)
+    parts.loop.camAcc.resetFidelity();
   }
   /** (On the way back it is told as it stands when that is over; and at the very end the Pattern has all of it) */
   function part() {
