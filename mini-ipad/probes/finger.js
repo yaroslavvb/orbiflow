@@ -21,7 +21,7 @@ addEventListener('load', () => {
   requestAnimationFrame(function beat(now) {
     const p = mini.frame();
     if (p && p.id !== id && now - last < 300)
-      pictures.push([p.id, p.now, +p.step.toFixed(2), +p.exposure.pixels.toFixed(1), p.exposure.instants, p.beat.hz]);
+      pictures.push([p.id, p.now, +p.step.toFixed(2), +p.exposure.pixels.toFixed(1), 1, p.beat.hz]);
     id = p?.id;
     if (touched < 8000) return requestAnimationFrame(beat);
     for (let i = 0; i < reports.length; i += 200) probe.say({ reports: reports.slice(i, i + 200) });

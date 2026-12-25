@@ -1,7 +1,6 @@
-// Another pass over a moving picture. The first one has drawn an instant from the middle of
-// its exposure, or a few. Spread the light of every point over its way, so that nothing is
-// left to see between two instants. A point goes with the motion of the model, so it follows
-// the arcs of the chart, faster here and slower there.
+// Another pass over a moving picture. The first one has drawn the instant in the middle of
+// its exposure. Spread the light of every point over its way. A point goes with the motion of
+// the model, so it follows the arcs of the chart, faster here and slower there.
 //
 // One pass takes the light of five places on the way, this one and two to either side. The
 // next takes that of five such means, further apart, and so on. See shutter.js.

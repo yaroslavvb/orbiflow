@@ -108,8 +108,7 @@ export function viewer(canvas, display, changed) {
     time = (time + delta) % PERIOD; // every copy has come round by then
     const chosen = action; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
-    const instants = delta && state.print.instants;
-    const shot = eye.expose(beat.dt, display.choose, { navigating, instants });
+    const shot = eye.expose(beat.dt, navigating);
     if (chosen || navigating) moved = now;
     else if (now - moved > 220) {
       save();

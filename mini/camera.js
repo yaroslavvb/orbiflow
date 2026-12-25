@@ -188,16 +188,14 @@ export function camera(canvas, state, changed) {
   }
 
   // Take the step to the next picture, by the hand or along the path, and expose it.
-  // When the view stands still the pattern itself may move, and says how many
-  // instants show that.
-  function expose(dt, choose, { navigating, instants } = {}) {
+  function expose(dt, navigating) {
     const { scene, chart } = state;
     if (state.playing) playOn(dt, navigating);
     else play.clear();
     const { G } = scene;
     const step = move ? travel(G, view(move.at(0)), view(move.at(1)), chart, size) : 0;
     const start = pose;
-    blur.record({ at: move?.at ?? (() => start), pixels: step, dt, instants });
+    blur.record({ at: move?.at ?? (() => start), pixels: step, dt });
     if (move) {
       const crossed = move.end.copy !== pose.copy;
       pose = move.end;
@@ -211,7 +209,7 @@ export function camera(canvas, state, changed) {
       changed(move.action);
       move = null;
     }
-    const { poses, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size), choose);
+    const { middle, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size));
     // A pass takes light from other places of the way. There the model stood elsewhere behind
     // the lens. Where the lens itself was another, a lens as far off on the other side shows
     // what was seen there where it is now.
@@ -232,10 +230,10 @@ export function camera(canvas, state, changed) {
     // How long a thousandth of the radius is in the middle of the chart.
     const near = G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
     return {
-      views: poses.map(view),
+      views: [view(middle)],
       step,
       smear: (close) => passes(close).map(pass),
-      exposure: { instants: poses.length, pixels },
+      exposure: { pixels },
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,
     };

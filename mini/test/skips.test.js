@@ -54,7 +54,7 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.drawn({ now, beat, work, active: picture.active, exposure: { instants: 1 } });
+    meter.drawn({ now, beat, work, active: picture.active });
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh

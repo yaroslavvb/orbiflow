@@ -48,7 +48,7 @@ test('a camera and an assignment go round through the same link, and a usual val
   const state = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
   const { eye } = stand(state);
   eye.turn([0.3, 0.2, 1], 1);
-  eye.expose(1 / 60, () => 1);
+  eye.expose(1 / 60);
   const { matrix } = eye.pose();
   const link = encode(state, eye.pose());
   close(decode(link).pose.matrix, matrix, link);
@@ -113,7 +113,7 @@ function open(hash, { configure = () => {} } = {}) {
   globalThis.location = { hash, search: '' };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
-  const app = viewer(canvas, { configure, choose: () => 1 }, (complaint) => told.push(complaint));
+  const app = viewer(canvas, { configure }, (complaint) => told.push(complaint));
   app.open();
   app.show();
   let now = 1000;

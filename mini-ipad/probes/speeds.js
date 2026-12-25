@@ -38,7 +38,6 @@ addEventListener('load', async () => {
       name,
       step: of((p) => p.step, 0.5, 1),
       blur: of((p) => p.exposure.pixels, 0.5)[0],
-      instants: of((p) => p.exposure.instants, 0, 0.5, 1),
       wide: of((p) => p.gpu.renderW ?? 0, 0, 1),
       script: of((p) => p.cpuMs, 0.5, 0.95, 1),
       handed: of((p) => p.taken?.ms ?? 0, 0.5, 0.95, 1),

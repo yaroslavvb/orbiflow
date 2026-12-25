@@ -55,9 +55,12 @@ test('its shutter gives more light near the present', () => {
   const [, curve] = readme.match(/`shutter\((\(x, soft\) => [^`]+)\)`/);
   const lens = shutter(Function('return ' + curve)());
   lens.record({ at: (t) => ({ t }), pixels: 9, dt: 1 / 60 });
-  const { poses } = lens.expose({}, 1, 900, () => 4);
-  const light = poses.map((p) => p.light);
-  assert.deepEqual(light, [0.875, 0.625, 0.375, 0.125]);
+  // Beside the light in the middle.
+  const [{ share }] = lens.expose({}, 1, 900).passes(2);
+  close(
+    share,
+    [0.9, 0.7, 0.3, 0.1].map((x) => x / 0.5),
+  );
 });
 
 test('its allowance picks as fine a flow as it says', () => {

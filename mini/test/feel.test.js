@@ -417,7 +417,7 @@ function playing(chart, link = '&play=1') {
     clientHeight: ipad.height,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
   });
-  const app = viewer(canvas, { configure() {}, choose: () => 1 }, () => {});
+  const app = viewer(canvas, { configure() {} }, () => {});
   app.open();
   let now = 0;
   const { G } = app.state.scene;

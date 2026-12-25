@@ -59,7 +59,7 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
   // The first picture also builds what a moving one needs: three passes more.
   display.draw({ ...moving, smear: () => [] });
   assert.equal(drawn(), 4);
-  // One pass draws the instants. On this screen a CSS pixel has two.
+  // One pass draws the picture. On this screen a CSS pixel has two.
   const [pass] = moving.smear(0.01);
   for (const count of [0, 1, 2, 5]) {
     const before = drawn();
@@ -76,8 +76,10 @@ test('a picture that is on the screen already is not drawn again', () => {
     display.configure(state);
     const shot = { ...picture(state, false), delta: 0, active: false, ...change };
     return [1, 2, 3].map(() => {
-      const before = drawn();
+      const [before, { work }] = [drawn(), shot];
       display.draw(shot);
+      // The line of numbers goes on with the work of the picture that is there.
+      if (drawn() === before && work) assert.equal(shot.work, work);
       return drawn() - before;
     });
   }
@@ -92,7 +94,10 @@ test('a picture that is on the screen already is not drawn again', () => {
   ])
     assert.deepEqual(count(quotient, change), [1, 0, 0]);
   assert.deepEqual(count(quotient, { active: true }), [1, 1, 1]);
-  assert.deepEqual(count(quotient), [1, 0, 0]);
+  assert.deepEqual(count(quotient, { now: 5100 }), [1, 0, 0]);
+  assert.deepEqual(count(quotient, { now: 5900 }), [0, 0, 0]);
+  // Once a second it is, for a browser may lose it while the page is out of sight.
+  assert.deepEqual(count(quotient, { now: 6000 }), [1, 0, 0]);
   assert.deepEqual(count(update(quotient, { chart: 'klein' })), [4, 0, 0]);
   // A paused launch of the jets takes all of its steps in one picture, and then nothing is new.
   const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { view: { paused: true } });

@@ -120,7 +120,10 @@ await probe(async (open) => {
 
   // Up a cusp the triangles get narrower than their lines, and a pixel is far from its own cell.
   const quotientOf = (scene) => (frame, pixel) => painted(pieceAt(scene, frame), pixel);
+  // A surface with few walls after one with many shares its program, and must have nothing left of it.
+  const after = ['o', '*442', '2222', '*632', '222', '*222', 'iii', '*642'].map((sig) => ({ sig }));
   for (const view of [
+    ...after,
     { sig: 'ooo', chart: 'band' },
     { sig: '2*32' },
     { sig: 'fff' },
@@ -170,7 +173,7 @@ await probe(async (open) => {
     };
   };
   for (const view of [
-    { sig: '*642' },
+    ...after,
     { sig: '*642', chart: 'klein' },
     { sig: '2223' },
     { sig: 'iiii' },
