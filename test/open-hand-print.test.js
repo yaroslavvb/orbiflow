@@ -9,10 +9,11 @@ import { farOf } from '../src/open-hand.js';
 import { sheetOnScreen } from '../src/gl3-printed.js';
 import { locate } from '../src/tile-locate.js';
 import { torusCell } from '../src/torus-print.js';
-import { PLANES, apply, mul } from '../src/three-planes.js';
+import { PLANES, apply, mul, sameView } from '../src/three-planes.js';
 import { inv3 } from '../src/gl-math.js';
 import { inv, rot } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { settle } from '../src/model.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(90, -30);
@@ -266,6 +267,27 @@ test('the Pattern’s painter is not warmed on the resting tile while a hand is 
   assert.ok(S.disc.moving()); assert.equal(S.said.draws, 0);
   S.frames(200); S.way(0, 0); S.frames(5);
   assert.equal(S.said.draws, 2, 'and when it rests they are');
+});
+
+test('Time + Color put on while a hand is far out: the copies have looks of their own then, and the picture is painted by the tile’s own name from there on', () => {
+  // (where all tiles are alike a far picture goes by the name that the page has for the place, and keeps it while the page tells the pattern from another tile: that is another copy, and with an assignment it has other colours)
+  const S = sheet('3333', 0.94, { kind: 'scrolls' });
+  const slide = (a, b) => { drag(S, a, b, { moves: 10, stay: 4 })(); S.frames(40); settle(S.m); S.print.stoodAnew(); S.print.layAnew(); S.frames(3); };
+  for (let n = 0; n < 3; n++) slide(at(-420, 0), at(200, 90));
+  S.print.rested(); S.frames(3);
+  assert.ok(S.told.shape.alike() && S.told.hand.by[8] > 100 && S.said.view[8] < 30, 'alike, far out, and painted from near by');
+  tcSet({ ...tcParse('c2.1.0.0.1'), sig: tcSigOf(S.m) }); S.page.pane.dirty2 = true; S.frames(4);
+  let named = 0, root = S.m.st.view;
+  for (let n = 0; n < 12; n++) {
+    slide(at(0, 0), at(n % 2 ? 30 : -20, 25));
+    if (!sameView(root, S.m.st.view)) named++;
+    root = S.m.st.view;
+    const { shape } = S.told, E = mul(mul(S.said.view, shape.home), inv3(shape.view));
+    assert.ok(!shape.alike(), 'each copy has a look of its own');
+    assert.ok(E[8] < 1 + 1e-6 && Math.abs(E[1]) < 1e-3, `after ${n + 1} strokes the tile lies ${Math.acosh(Math.max(1, E[8])).toFixed(2)} from where it is read`);
+  }
+  assert.ok(named > 3, `the page has named the place anew ${named} times`);
+  tcClear();
 });
 
 test('a picture of the tile, drawn from a place of its own between two steps of a hand, leaves the Pattern its own marks', () => {

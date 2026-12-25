@@ -426,6 +426,12 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 
 `AGENTS.md` has the invariants and the commands. These are the ways a measurement went wrong.
 
+- **With the page's clock turned by hand (`steppedInit`), take two stills and keep the second.** The browser shows a canvas
+  when it is asked for a picture, and the first one after frames that nobody looked at is an older one. Two stills in a row
+  then differ, and the page seems to leap (Fri 25 Dec 2026).
+- **When a picture leaps, draw over it where the page's own numbers have its corners.** Four probes that compared whole
+  pictures and logged what the stage was told said no more than that a fifth of the pane had changed. With the corners
+  marked it was seen at once that the edges stood and the print had leapt, so that the painter was wrong and not the hand.
 - **The line at the top is his instrument.** 4 Dec: *"if the jerks are real and detected, they should also be
   shown as counted in the meter, this is my sanity check that you are counting the right thing."* Read
   `orbiflow.sync.get()` before judging smoothness by eye, and after any change to what a frame does.
