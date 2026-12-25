@@ -3638,7 +3638,7 @@ test("the page's own meter, its logger, the collector and the daily tracker call
     const ep = slim(await read(path), { app: { split: 'one' } });
     assert.deepEqual([ep.pops, ep.popRule], [1, fidelity.get().popRule], path);
   }
-  assert.equal(fidelity.get().popRule, 2);
+  assert.equal(fidelity.get().popRule, 3);
 });
 
 test('a selection that holds both counts of pops says so, and gives each rule its own numbers', async () => {

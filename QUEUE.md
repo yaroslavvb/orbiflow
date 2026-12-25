@@ -974,11 +974,12 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 
 ### 53. What the new pop meter still misses
 
-`REQUESTS.md`, Wed 23 Dec 2026, 22:53 (`popRule: 2`). Of 288 steps put in on purpose it finds 92.
+`REQUESTS.md`, Wed 23 Dec 2026, 22:53 (`popRule: 2` and 3). Of 288 steps put in on purpose it finds 92.
 
 - **A motion's first and last blurred picture.** A look averages the values as the screen stores them, and a blur averages light, so a step there cannot be told from the blur. A look measured in linear light could. The pinch on Riemann's sphere, the first blurred picture of the Weave under a wheel and a finger's stop are lost there.
 - **Unfold's slider.** The Surface is looked at in three pictures of eleven, so most steps are missed, and most of the false pops that are left come from there.
 - **Steps the same way at every second or third picture.**
+- **Very fine patterns of the Jets**, as a flat one 1,000 times in on Riemann's sphere. The meter looks at a picture of the fluid in twelve places for every 13 px, and there a whole cell has 36. So what it says of them hangs on where those places fall.
 - **The one blank picture** in which a drawing context is lost.
 - **Pops in the last 400 ms** before a change of view, which are lost or fall into the next episode.
 - To watch: in Safari a look costs the script about twice what it did under the Ripples and on the Surface (19 ms a second), and the Commas' thin lines give a false pop now and then.
