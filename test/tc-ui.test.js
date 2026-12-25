@@ -157,12 +157,13 @@ test('the page: the key in the bar, before the ⓘ, with no mark on it, the card
   const html = read('src/page.template.html'), css = read('src/page.css'), page = pageSrc(), ui = uiSrc();
   assert.doesNotMatch(html, /print-multi|multi-check|Multiscale/, 'the Multiscale box is gone from the page');
   // (a key of its own: Sat 12 Dec 2026, 21:31, "another button ... and use a single icon"; its place & no green dot:
-  //  Sun 13 Dec, 08:20 / 12:54 & Mon 14 Dec, 14:24, "layers, views, colors, and then information", "get rid of the green dot")
+  //  Sun 13 Dec, 08:20 / 12:54 & Mon 14 Dec, 14:24, "layers, views, colors, and then information", "get rid of the green dot".
+  //  The scissors stand before those four since Thu 24 Dec, 11:03, "I need a better location for the cut button")
   assert.match(html, /<button class="btn-icon print-tc" type="button" id="print-tc" aria-haspopup="dialog" aria-expanded="false" aria-controls="tc-pop" aria-label="Time \+ Color" title="Time \+ Color" hidden><svg [^>]*>(?:(?!<svg).)*<\/svg><\/button>/, 'one drawing');
   const bar = html.slice(html.indexOf('<div class="win-bar">'), html.indexOf('id="print-menu"')), keys = [...bar.matchAll(/<button class="btn-icon[^"]*" type="button" id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ['print-pick', 'views-key', 'print-tc', 'dec', 'info-btn'], 'the layers, the views, the colors, the scissors while something is cut, and the information');
+  assert.deepEqual(keys, ['dec', 'print-pick', 'views-key', 'print-tc', 'info-btn'], 'the scissors, the layers, the views, the colors and the information');
   assert.doesNotMatch(css, /\.print-tc[^{]*::(before|after)/, 'no green dot on it');
-  assert.match(css, /\.work\[data-main="pattern"\] \.print-tc\[hidden\] \{ display: inline-grid !important; visibility: hidden; \}/, 'its slot is kept under a print that takes no assignment');
+  assert.match(css, /^\.win-bar \.print-tc\[hidden\] \{ display: inline-grid !important; visibility: hidden; \}/m, 'its place is kept under a print that takes no assignment, on both tabs');
   assert.doesNotMatch(ui, /printTcEl\.dataset\.on/, 'syncTimeColorKey sets no green-dot marker');
   assert.match(html, /<label class="print-visc-lab" for="visc-range" title="Viscosity"><svg class="print-visc-ico"[^>]*>.*?<\/svg><span class="jsr">Viscosity<\/span><\/label>/);
   const at = (s) => html.indexOf(s);

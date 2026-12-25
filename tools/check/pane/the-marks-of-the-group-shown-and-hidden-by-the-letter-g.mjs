@@ -17,7 +17,7 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
   /** The bar as it stands, and what the page says of the marks. */
   const key = (pg) => pg.evaluate(() => {
     const s = window.orbiflow.state();
-    const kids = [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.getBoundingClientRect().width > 0), ids = kids.filter((el) => el.id !== 'print-tc').map((el) => el.id || 'tabs');
+    const kids = [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.checkVisibility({ visibilityProperty: true })), ids = kids.filter((el) => el.id !== 'print-tc').map((el) => el.id || 'tabs');
     const mids = kids.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
     return { on: s.marksOn, there: !!document.getElementById('marks-btn') || !!document.querySelector('.marks-art, .marks-strike'), order: ids.join(' '), line: Math.max(...mids) - Math.min(...mids) < 3,
       inside: kids.every((el) => { const q = el.getBoundingClientRect(); return q.left >= 0 && q.right <= window.innerWidth + 0.5; }), word: ((s.address.match(/[#&]marks=[01]/) || [''])[0]).slice(1), address: s.address,
@@ -231,7 +231,8 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
     const c = await key(P);
     await go(P, 'k=*2223', '*2223');
     const d = await key(P);
-    ok(a.order === 'tabs print-pick views-key info-btn' && a.line && a.inside && !a.there && a.on && da.shapes >= 4 && !b.on && none(db) && s.main === 'surface' && !s.on && !s1.on && !c.on && d.order === 'tabs print-pick views-key dec info-btn' && d.line && d.inside && d.on,
+    // (the scissors stood before the ⓘ until his note of Thu 24 Dec 2026, 11:03, "I need a better location for the cut button": they are the first of the icons since)
+    ok(a.order === 'tabs print-pick views-key info-btn' && a.line && a.inside && !a.there && a.on && da.shapes >= 4 && !b.on && none(db) && s.main === 'surface' && !s.on && !s1.on && !c.on && d.order === 'tabs dec print-pick views-key info-btn' && d.line && d.inside && d.on,
       'on a phone the bar has no key for the marks either: one line, the print, the views\' key and the ⓘ. With a keyboard attached the letter hides them there too; under the Surface\'s tab, where the pattern is out of sight, it does nothing; with the scissors on the bar is still one line',
       `(${a.order}; G: ${b.on ? 'ON' : 'off'}; G under the Surface's tab: ${s1.on ? 'ON' : 'off'}; with the scissors: ${d.order})`);
     await ctx.close();

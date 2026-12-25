@@ -270,7 +270,7 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
     await rest(P).catch(() => {});
     const name = sig + (view ? ' ' + view : '');
     if (view) { await P.evaluate((v) => window.orbiflow.setChart(v), view); await rest(P).catch(() => {}); }
-    const keyThere = await P.evaluate(() => { const k = document.getElementById('views-key'); const r = k ? k.getBoundingClientRect() : null; return !!r && r.width > 0 && r.height > 0; });
+    const keyThere = await P.evaluate(() => !!document.getElementById('views-key')?.checkVisibility({ visibilityProperty: true }));
     if (!keyThere) { holdBad.push(name + ': no views\' key'); await ctx.close(); continue; }
     await P.click('#views-key');
     await waitFrames(P, 6);

@@ -43,10 +43,11 @@ async function openHash(page, hash) {
   await page.waitForFunction(() => !!window.orbiflow?.state?.());
 }
 
+// (a key that is not offered keeps its place out of sight since Thu 24 Dec 2026, his note of 11:03: it has a box, and is not seen)
 async function openCut(page) {
   await page.evaluate(() => {
     const dec = document.getElementById('dec');
-    if (!dec || dec.offsetParent === null) document.getElementById('tab-surface')?.click();
+    if (!dec?.checkVisibility({ visibilityProperty: true })) document.getElementById('tab-surface')?.click();
   });
   await page.locator('#dec').click();
   await page.waitForFunction(() => window.orbiflow.state().dec === true);
@@ -55,7 +56,7 @@ async function openCut(page) {
 async function pickPrintMenu(page, kind) {
   await page.evaluate(() => {
     const pickBtn = document.getElementById('print-pick');
-    if (!pickBtn || pickBtn.offsetParent === null) document.getElementById('tab-pattern')?.click();
+    if (!pickBtn?.checkVisibility({ visibilityProperty: true })) document.getElementById('tab-pattern')?.click();
   });
   const opt = page.locator(`#print-menu .print-opt[data-print="${kind}"]`);
   const more = (await opt.getAttribute('data-more')) === '1' && (await opt.getAttribute('aria-checked')) !== 'true';

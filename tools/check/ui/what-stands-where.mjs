@@ -7,13 +7,14 @@ import { section, ok, waitFrames, aboutRest, open, state, rest } from '../harnes
 // area. Maybe instead of the area, mention some interesting facts about it, where it came up".
 section('his notes of the evening of Thu 3 Dec 2026: what stands where', async () => {
   const seen = (pg, sel) => pg.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }, sel);
-  const bar = (pg) => pg.evaluate(() => [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.getBoundingClientRect().width > 0 && el.id !== 'print-tc').map((el) => el.id || 'tabs').join(' '));
+  // (the keys that are seen: one that is not offered leaves its place empty since his note of Thu 24 Dec 2026, 11:03, and the scissors stand before the others)
+  const bar = (pg) => pg.evaluate(() => [...document.querySelectorAll('.win-bar .tabs, .win-bar .btn-icon')].filter((el) => el.checkVisibility({ visibilityProperty: true }) && el.id !== 'print-tc').map((el) => el.id || 'tabs').join(' '));
   { const { ctx: xc, page: P } = await open({ viewport: { width: 448, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=o33', true, true);
     await rest(P);
     const b0 = await bar(P), p0 = await seen(P, '#print-pick');
     await P.tap('#tab-surface'); await rest(P);
     const b1 = await bar(P), p1 = await seen(P, '#print-pick'), z1 = await seen(P, '#unf-open');
-    ok(p0 && b0 === 'tabs print-pick views-key info-btn' && p1 && b1 === 'tabs print-pick dec info-btn', 'a phone: the list of prints is in the bar while the pattern is the picture, and while the Surface is (his note of Tue 22 Dec 2026, 12:23: "I don\'t see the pattern selector in the 3D view"); the scissors are in it while the Surface is the picture, and gone from it while the pattern is', `(${b0} / ${b1})`);
+    ok(p0 && b0 === 'tabs print-pick views-key info-btn' && p1 && b1 === 'tabs dec print-pick info-btn', 'a phone: the list of prints is in the bar while the pattern is the picture, and while the Surface is (his note of Tue 22 Dec 2026, 12:23: "I don\'t see the pattern selector in the 3D view"); the scissors are in it while the Surface is the picture, and gone from it while the pattern is', `(${b0} / ${b1})`);
     await P.tap('#dec'); await rest(P);
     const z2 = await seen(P, '#unf-open'), d2 = (await state(P)).dec;
     await P.tap('#dec'); await rest(P);

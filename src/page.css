@@ -195,13 +195,11 @@ html.no-topline .fps-row { display: none; }
 /* "Time + Color": a key of the bar, before the ⓘ (his notes of Sun 13 Dec 2026, 08:20 and 12:54, and Mon 14 Dec,
    14:24: "layers, views, colors, and then information"; "the green dot is unnecessary. It attracts too much attention").
    No mark stands on it while an assignment is on: the picture shows it and the key's name says which. Under a print
-   that takes no assignment the key is hidden yet keeps its slot in the Pattern bar so the prints' and views' keys do
-   not shift under the finger (Principle 7). */
+   that takes no assignment the key is hidden and keeps its place (the row of keys, below). */
 .print-tc .tc-arc1 { stroke: var(--tc1); } .print-tc .tc-arc2 { stroke: var(--tc2); } .print-tc .tc-arc3 { stroke: var(--tc3); }
 .win-bar .print-tc[data-none="1"][aria-expanded="false"] { opacity: 0.4; cursor: default; }
 .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc1, .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc2, .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc3 { stroke: currentColor; }
-.work[data-main="pattern"] .print-tc[hidden] { display: inline-grid !important; visibility: hidden; }
-@media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] .print-tc[hidden] { display: inline-grid !important; visibility: hidden; } }
+.win-bar .print-tc[hidden] { display: inline-grid !important; visibility: hidden; }
 /* Leave the slider being adjusted over the picture and keep every row in place. */
 .print-menu.tuning { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; overflow: visible; }
 .print-menu.tuning .print-opt { visibility: hidden; }
@@ -213,7 +211,7 @@ html.no-topline .fps-row { display: none; }
 /* Only the bare o borrows the pattern stage as a texture source.
    It stays outside the viewport, inert, with its own painter visibility. */
 /* (Zip it up wears no print. Its key goes as the view opens, and not when the patch has come, for which the painted figure stands a moment longer) */
-#work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { display: inline-grid; }
+#work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { visibility: visible; }
 .work[data-torus="tiled"] #stage3 > #labels3, .work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { opacity: 0; }
 /* (the Pattern in another chart than the one it unfolded onto: it comes up from the ground round the stage's last picture, and that goes from before it, and torus-print.js empties the stage then.
    Until Thu 24 Dec 2026 it was there at a stroke, and filled the pane round a disc or a globe that still stood) */
@@ -227,21 +225,22 @@ html.no-topline .fps-row { display: none; }
 /* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
 .work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
-.work[data-main="surface"] #print-pick, .work[data-main="surface"] #print-tc { display: none; }
-@media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #print-pick, .work[data-main="surface"][data-dec="1"] #print-tc { display: inline-grid; } }
+/* The row of keys: the scissors, the layers, the views, the colors, the ⓘ. Each has one place, on both tabs, at every step of Unfold and Zip it up, with the scissors on or off, on every surface: what is
+   not offered goes out of sight and leaves its place empty, or a press on a place he remembers would be a press on another key (principle 7). His notes: "layers, views, colors, and then information" (Sun
+   13 Dec 2026, 08:20); "the color and time icon should be next to the information icon" (Mon 14 Dec, 14:24); "the cut button disappears and is replaced by the layers. I need a better location for the cut
+   button, so I can always activate it" (Thu 24 Dec, 11:03). Until that night the layers stood where the views had been as the Surface came, and the scissors where the colors had. */
+.work[data-main="surface"] #print-pick, .work[data-main="surface"] #print-tc { visibility: hidden; }
+@media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #print-pick, .work[data-main="surface"][data-dec="1"] #print-tc:not([hidden]) { visibility: visible; } }
 
 /* The views' key and its list: a drawing and a name to a row, 44 px of it under a mouse too (of the key that stepped
    through the views he said "it's kind of hard to click": Fri 4 Dec 2026, 10:50) */
-.work[data-main="surface"] #views-key, #work[data-kind="B"] #views-key { display: none; }
+.work[data-main="surface"] #views-key, #work[data-kind="B"] #views-key { visibility: hidden; }
 #views-key .views-keyic { display: none; }
 #views-key .views-keyic:not(:empty) { display: grid; place-items: center; }
 #views-key .views-keyic:not(:empty) + .views-q { display: none; }
 #views-key .views-keypic-now { display: block; width: 21px; height: 21px; }
-@media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #views-key { display: inline-grid; } }
-.work[data-main="surface"][data-kind="H"] .win-bar[data-guest="unf"] #views-key { display: inline-grid; }
-/* (the views come in at the left of the row as Unfold opens, and no key that stood there moves or goes. His note of Thu 24 Dec 2026, 11:03, on 3333: "When I start unfolding, the cut button disappears
-   and is replaced by the layers. I need a better location for the cut button, so I can always activate it") */
-.work[data-main="surface"][data-dec="0"] .win-bar > :is(#print-pick, #print-tc, #dec, #info-btn) { order: 1; }
+@media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #views-key { visibility: visible; } }
+.work[data-main="surface"][data-kind="H"] .win-bar[data-guest="unf"] #views-key { visibility: visible; }
 .views-note { --views-flip: up; position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; box-sizing: border-box; width: min(224px, calc(100% - 12px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .views-head { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .views-rows { display: flex; flex-direction: column; gap: 2px; }
@@ -327,7 +326,7 @@ html.no-topline .fps-row { display: none; }
 .key-note { position: fixed; left: 0; top: 0; z-index: 46; box-sizing: border-box; width: max-content; max-width: calc(100vw - 12px); padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 9px; background: var(--ground); color: var(--ink); font-size: 12.5px; line-height: 1.25; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.16); pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity 0.16s ease, transform 0.16s ease; }
 .key-note[data-on="1"] { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .key-note { transition: none; } }
-.work[data-main="pattern"]:not([data-dec="1"]) #dec { display: none; }
+.work[data-main="pattern"]:not([data-dec="1"]) #dec { visibility: hidden; }
 @media (max-width: 480px) {
   .win-bar { flex-wrap: wrap; gap: 6px 5px; padding: 6px 5px; }
   .win-bar .head-gap { display: none; }
@@ -414,7 +413,7 @@ html.no-topline .fps-row { display: none; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
     html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
-    html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-pick, html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-tc, html:not(.toy) .work[data-main="surface"][data-dec="1"] #views-key { display: none; }
+    html:not(.toy) .work[data-main="surface"][data-dec="1"] :is(#print-pick, #print-tc, #views-key) { visibility: hidden; }
   }
   html:not(.toy).full .app > .fps-row { position: fixed; left: max(var(--pad), env(safe-area-inset-left, 0px)); top: env(safe-area-inset-top, 0px); width: min(300px, 60vw); }
 }
@@ -513,7 +512,9 @@ html.no-topline .fps-row { display: none; }
 .btn-icon.on-stage.anim-pause .ic-anim { position: absolute; will-change: opacity; pointer-events: none; }
 .btn-icon.on-stage.anim-pause .anim-stop, .btn-icon.on-stage.anim-pause[aria-pressed="true"] .anim-play { opacity: 1; }
 .btn-icon.on-stage.anim-pause .anim-play, .btn-icon.on-stage.anim-pause[aria-pressed="true"] .anim-stop { opacity: 0.001; }
-.stage-disc:not([data-print="fluid"]):not([data-print="jets"]):not([data-print="clocks"]) .draw-toggle { display: none; }
+/* (out of sight it leaves its place empty, so the key that pauses stands at one place in every print) */
+.stage-tools .draw-toggle[hidden] { display: inline-grid !important; visibility: hidden; }
+.stage-disc:not([data-print="fluid"]):not([data-print="jets"]):not([data-print="clocks"]) .draw-toggle { visibility: hidden; }
 @media (pointer: coarse) { .btn-icon.on-stage.draw-toggle, .btn-icon.on-stage.anim-pause { width: 36px; height: 36px; } }
 
 /* Draw (draw-ui.js, draw-view.js): the print he draws with his own hand, and its bar. His words, Sat 12 Dec 2026,
@@ -1582,7 +1583,8 @@ html.jet-lab { overflow: hidden; scrollbar-gutter: auto; }
 .jet-lab body { background: #141b1e; display: grid; grid-template-columns: minmax(0, 1fr) 318px; height: 100dvh; }
 .jet-lab .app, .jet-lab #work, .jet-lab #win { display: contents; }
 .jet-lab .app > :not(#work), .jet-lab #work > :not(#win), .jet-lab #win > :not(#slot-main),
-.jet-lab #stage2 > :not(canvas, .stage-tools), .jet-lab #draw-btn, .jet-lab #jet-style-toggle { display: none; }
+.jet-lab #stage2 > :not(canvas, .stage-tools), .jet-lab #jet-style-toggle { display: none; }
+.jet-lab #draw-btn { display: none !important; }
 html.jet-lab .app #slot-main { position: relative; inset: auto; grid-area: 1 / 1; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; }
 .jet-lab #slot-main > .stage > canvas { border-radius: 0; }
 .jet-lab #jet-style { grid-area: 1 / 2; align-self: center; border: none; padding: 8px; font-size: 14px; --accent: #8bf8ce; --on-accent: #12221c; }

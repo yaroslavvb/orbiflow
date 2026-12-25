@@ -21,9 +21,11 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     //  12 Dec 2026, 21:31: "another button ... to the left of the layer": Time + Color has a key of its own under the
     //  Jets, the Clocks and the Scrolls, and there are five again. The tabs and the five give way together, and the tabs
     //  are as wide beside three keys as beside five, so that they stay where they are from pane to pane and from print to
-    //  print.)
+    //  print. With the scissors off the four that were left widened to 38 px, and each came to stand elsewhere, until his
+    //  note of Thu 24 Dec 2026, 11:03: "I need a better location for the cut button, so I can always activate it". Since
+    //  then a key that is not offered leaves its place empty, and the others stand where they stood and as wide.)
     const tabsAs = (g, q) => Math.abs(g.tabs.w - q.tabs.w) < 0.6 && Math.abs(g.tabs.l - q.tabs.l) < 0.6 && g.tab.every((t) => t >= 34 - 0.6);
-    const own = (g) => g.keys.every((k) => Math.abs(k.w - 38) < 0.6);
+    const asIn = (g, q) => g.keys.every((k) => { const was = q.keys.find((x) => x.id === k.id); return !!was && Math.abs(k.l - was.l) < 0.6 && Math.abs(k.w - was.w) < 0.6; });
     for (const [w, h] of [[880, 448], [667, 375]]) {
       const { ctx, page } = await openBare(phone(w, h), CUT);
       await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page);
@@ -37,13 +39,12 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
       await page.evaluate(() => document.querySelector('main.app').style.removeProperty('--side-w')); await rest(page);
       await page.evaluate(() => window.orbiflow.setDecompose(false)); await rest(page);
       const off = await bar(page);
-      ok(off.side && !off.dec && off.keys.length === 4 && fits(off) && off.tabIn && own(off) && tabsAs(off, on), `${w} by ${h}, the scissors off: the four keys are at their own size (38 px), and the tabs where they were and as wide`, `(${says(off)})`);
+      ok(off.side && !off.dec && off.keys.length === 4 && fits(off) && off.tabIn && asIn(off, on) && tabsAs(off, on), `${w} by ${h}, the scissors off: the four keys stand where they stood and as wide, and so do the tabs`, `(${says(off)})`);
       // (a print that takes no Time + Color has a key less, and the tabs and the other keys stand still)
       await page.evaluate(() => window.orbiflow.setPrint('chain')); await rest(page);
       await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page);
       const bare = await bar(page);
-      const asUnderJets = bare.keys.every((k) => { const q = on.keys.find((x) => x.id === k.id); return !!q && Math.abs(k.l - q.l) < 0.6 && Math.abs(k.w - q.w) < 0.6; });
-      ok(bare.side && bare.dec && bare.keys.length === 4 && fits(bare) && bare.tabIn && asUnderJets && tabsAs(bare, on), `${w} by ${h}, under the Chains, which have no Time + Color, the scissors on: the other four keys, the ⓘ too, stand where they stand under the Jets and as wide, and so do the tabs`, `(${says(bare)})`);
+      ok(bare.side && bare.dec && bare.keys.length === 4 && fits(bare) && bare.tabIn && asIn(bare, on) && tabsAs(bare, on), `${w} by ${h}, under the Chains, which have no Time + Color, the scissors on: the other four keys, the ⓘ too, stand where they stand under the Jets and as wide, and so do the tabs`, `(${says(bare)})`);
       await ctx.close();
     }
     {
@@ -53,7 +54,7 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
       ok(on.side && on.dec && on.keys.length === 5 && fits(on) && on.tab.every((t) => t >= 34 - 0.6) && on.keys.every((k) => k.w >= 35 - 0.6), 'a tablet on its side, 1180 by 820, the scissors on: the two tabs and all five keys have room, no key narrower than 35 px', `(${says(on)})`);
       await page.evaluate(() => window.orbiflow.setDecompose(false)); await rest(page);
       const off = await bar(page);
-      ok(off.side && !off.dec && off.keys.length === 4 && fits(off) && own(off) && tabsAs(off, on), 'and with the scissors off its four keys are at their own size (38 px), and the tabs stand where they were, as wide', `(${says(off)})`);
+      ok(off.side && !off.dec && off.keys.length === 4 && fits(off) && asIn(off, on) && tabsAs(off, on), 'and with the scissors off its four keys and the tabs stand where they were, as wide', `(${says(off)})`);
       await ctx.close();
     }
   }

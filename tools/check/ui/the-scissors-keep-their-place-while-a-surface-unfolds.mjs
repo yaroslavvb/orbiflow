@@ -10,7 +10,7 @@ section('his note of Thu 24 Dec 2026, 11:03: the scissors keep their place while
     const { ctx: xc, page: P } = await open(contextOf(device), 'k=3333&print=quotient&tab=surface&sv=figure', true, true);
     await rest(P);
     const press = (sel) => (device.touch ? P.tap(sel) : P.click(sel));
-    const row = () => P.evaluate(() => Object.fromEntries([...document.querySelectorAll('.win-bar .btn-icon')].map((el) => [el.id, el.getBoundingClientRect()]).filter(([, r]) => r.width > 0).map(([id, r]) => { const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [id, { x: r.left, y: r.top, own: !!at && !!at.closest('#' + id) }]; })));
+    const row = () => P.evaluate(() => Object.fromEntries([...document.querySelectorAll('.win-bar .btn-icon')].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => [el.id, el.getBoundingClientRect()]).map(([id, r]) => { const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [id, { x: r.left, y: r.top, own: !!at && !!at.closest('#' + id) }]; })));
     const at = async (j) => { await P.evaluate((j) => window.orbiflow.unfold.open(j), j); await P.waitForFunction((j) => { const u = window.orbiflow.unfold.state(); return u.open && Math.abs(u.j - j) < 1e-6; }, j, { timeout: 30000 }); await rest(P); };
     const was = await row();
     const same = async (name) => { const now = await row(); for (const id of Object.keys(was)) if (!now[id] || !now[id].own || Math.hypot(now[id].x - was[id].x, now[id].y - was[id].y) > 1) moved.push(`${device.id}, ${name}: ${id} ${now[id] ? `at ${now[id].x.toFixed(0)}, ${now[id].y.toFixed(0)}, was at ${was[id].x.toFixed(0)}, ${was[id].y.toFixed(0)}` : 'is gone'}`); };

@@ -15,10 +15,10 @@ section('Fluid print', async () => {
     // second button said before his notes of Fri 4 Dec 2026, 20:17 and 22:37, made the two one)
     const b = document.getElementById('draw-btn');
     const st2 = document.getElementById('stage2');
-    const cs = getComputedStyle(b), r = b.getBoundingClientRect();
+    const r = b.getBoundingClientRect();
     return {
       hidden: b.hidden,
-      display: cs.display,
+      seen: b.checkVisibility({ visibilityProperty: true }),
       dataPrint: st2.dataset.print || '',
       dataFluidMode: st2.dataset.fluidMode || '',
       drawPressed: b.getAttribute('aria-pressed'),
@@ -31,7 +31,7 @@ section('Fluid print', async () => {
   });
 
   const fb0 = await barState();
-  ok(fb0.hidden && fb0.display === 'none' && !fb0.old, 'on chain, the pencil is hidden, and there is no bar of Draw and Pan on the page', `(${fb0.hidden}, ${fb0.display})`);
+  ok(fb0.hidden && !fb0.seen && !fb0.old, 'on chain, the pencil is hidden, and there is no bar of Draw and Pan on the page', `(${fb0.hidden}, ${fb0.seen ? 'seen' : 'out of sight'})`);
 
   await pickPrint(F, 'fluid');
   await F.waitForFunction(() => window.orbiflow.state().print === 'fluid' && window.orbiflow.fluid().ready && window.orbiflow.fluid().active && !window.orbiflow.state().moving);
@@ -41,7 +41,7 @@ section('Fluid print', async () => {
   ok(
     stF.print === 'fluid' && stF.fluidMode === 'draw' && stF.fluidActive === true
     && /&print=fluid(&|$)/.test(stF.address)
-    && !fbF.hidden && fbF.display !== 'none'
+    && !fbF.hidden && fbF.seen
     && fbF.dataPrint === 'fluid' && fbF.dataFluidMode === 'draw'
     && fbF.drawPressed === 'true' && fbF.panPressed === 'false'
     && fbF.icon && fbF.size[0] >= 28 && fbF.size[0] <= 40 && fbF.size[1] >= 28 && fbF.size[1] <= 40 && /^Drawing: a drag paints\./.test(fbF.label),
@@ -55,7 +55,7 @@ section('Fluid print', async () => {
     await F.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, p);
     await waitFrames(F, 2);
     const fb = await barState();
-    if (!(fb.hidden && fb.display === 'none')) { allHidden = false; hidWhy += ` ${p}:hidden=${fb.hidden},display=${fb.display}`; }
+    if (!(fb.hidden && !fb.seen)) { allHidden = false; hidWhy += ` ${p}:hidden=${fb.hidden},seen=${fb.seen}`; }
   }
   ok(allHidden, 'switching to chain, commas, weave, or pebbles hides the pencil', hidWhy);
 
@@ -184,7 +184,7 @@ section('Fluid print', async () => {
         const cut = cutEl && cutEl.getClientRects().length ? cutEl.getBoundingClientRect() : null;
         const overlap = (a, q) => !!(q && a.left < q.right - 0.5 && a.right > q.left + 0.5 && a.top < q.bottom - 0.5 && a.bottom > q.top + 0.5);
         return {
-          vis: getComputedStyle(document.getElementById('draw-btn')).display !== 'none' && fb.width >= 32 && fb.height >= 32,
+          vis: document.getElementById('draw-btn').checkVisibility({ visibilityProperty: true }) && fb.width >= 32 && fb.height >= 32,
           inside: fb.left >= st2.left - 0.5 && fb.right <= st2.right + 0.5 && fb.top >= st2.top - 0.5 && fb.bottom <= st2.bottom + 0.5,
           noCut: !overlap(fb, cut),
           noChart: !overlap(fb, cb),

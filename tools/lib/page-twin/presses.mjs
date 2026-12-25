@@ -2,11 +2,11 @@
 // opens its <details>, a <label> hands the press on.
 import { world } from './world.mjs';
 import { Event, FocusEvent, PointerEvent, tell } from './events.mjs';
-import { boxOf, isShown } from './layout.mjs';
+import { boxOf, isSeen } from './layout.mjs';
 
 export function canFocus(el) {
   const { attrs_: attributes, localName } = el;
-  if (!isShown(el) || attributes.has('disabled')) return false;
+  if (!isSeen(el) || attributes.has('disabled')) return false;
   if (localName === 'a') return attributes.has('href') || attributes.has('tabindex');
   return /^(button|input|select|textarea|summary)$/.test(localName) || attributes.has('tabindex');
 }

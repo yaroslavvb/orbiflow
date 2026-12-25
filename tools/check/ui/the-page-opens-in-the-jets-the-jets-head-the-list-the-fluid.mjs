@@ -109,7 +109,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const { ctx: fc, page: F } = await open(desk, 'k=3333&print=fluid', true, true);
     await F.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'fluid' && fl.ready && fl.active; }, null, { timeout: 20000 }).catch(() => null);
     const s = await state(F), l = await listOf(F);
-    const pencil = await F.evaluate(() => { const el = document.getElementById('draw-btn'); return !!el && el.getBoundingClientRect().width > 0; });
+    const pencil = await F.evaluate(() => !!document.getElementById('draw-btn')?.checkVisibility({ visibilityProperty: true }));
     await pickPrint(F, 'jets'); const j = await jetsUp(F);
     const l2 = await listOf(F);
     const { ctx: gc, page: G } = await open(desk, '', true, true);

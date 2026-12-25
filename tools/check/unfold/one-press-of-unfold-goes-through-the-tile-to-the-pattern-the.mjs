@@ -57,7 +57,7 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   const dec = () => P.evaluate(() => {
     const b = document.getElementById('dec'), n = document.getElementById('key-note'), cs = getComputedStyle(b), r = b.getBoundingClientRect(), nr = n ? n.getBoundingClientRect() : null;
     const on = nr ? [...document.querySelectorAll('button, input')].filter((e) => { const k = e.getBoundingClientRect(); return e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && k.width > 3 && k.left < nr.right - 1 && k.right > nr.left + 1 && k.top < nr.bottom - 1 && k.bottom > nr.top + 1; }).map((e) => e.id || e.className) : [];
-    return { none: b.dataset.none, off: b.getAttribute('aria-disabled'), pressed: b.getAttribute('aria-pressed'), opacity: Number(cs.opacity), title: b.title, seen: r.width > 0 && cs.display !== 'none', dec: !!window.orbiflow.state().dec,
+    return { none: b.dataset.none, off: b.getAttribute('aria-disabled'), pressed: b.getAttribute('aria-pressed'), opacity: Number(cs.opacity), title: b.title, seen: b.checkVisibility({ visibilityProperty: true }), dec: !!window.orbiflow.state().dec,
       note: n ? { text: n.textContent, lit: n.dataset.on, opacity: Number(getComputedStyle(n).opacity), gap: Math.max(r.top - nr.bottom, nr.top - r.bottom), on, inside: nr.left >= 0 && nr.top >= 0 && nr.right <= innerWidth && nr.bottom <= innerHeight, right: Math.abs(nr.right - r.right) } : null };
   });
   const d0 = await dec();

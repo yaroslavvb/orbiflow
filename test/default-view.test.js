@@ -140,7 +140,7 @@ test('default boot preserves printExplicit=false, clears tc on switch, and respe
     assert.ok(!/(^|&)tc=/.test(st33x.address), `tc cleared on switch to 33x (${st33x.address})`);
     await page.evaluate(() => {
       const dec = document.getElementById('dec');
-      if (!dec || dec.offsetParent === null) document.getElementById('tab-surface')?.click();
+      if (!dec?.checkVisibility({ visibilityProperty: true })) document.getElementById('tab-surface')?.click();
     });
     await page.locator('#dec').click();
     await page.waitForFunction(() => window.orbiflow.state().dec === true);
@@ -155,7 +155,7 @@ test('default boot preserves printExplicit=false, clears tc on switch, and respe
 
     await page.evaluate(() => {
       const dec = document.getElementById('dec');
-      if (!dec || dec.offsetParent === null) document.getElementById('tab-surface')?.click();
+      if (!dec?.checkVisibility({ visibilityProperty: true })) document.getElementById('tab-surface')?.click();
     });
     await page.locator('#dec').click();
     await page.waitForFunction(() => window.orbiflow.state().dec === true);

@@ -194,10 +194,10 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   //  "I need a better location for the cut button, so I can always activate it". A press of it folds the surface up
   //  first: the-scissors-keep-their-place-while-a-surface-unfolds.mjs. The scissors put on by the page itself, as an
   //  address that names a cut does, shut the view at once and take the box)
-  const keyStays = await P.evaluate(() => { const k = document.getElementById('dec'); return getComputedStyle(k).display !== 'none' && k.getAttribute('aria-pressed') !== 'true'; });
+  const keyStays = await P.evaluate(() => { const k = document.getElementById('dec'); return k.checkVisibility({ visibilityProperty: true }) && k.getAttribute('aria-pressed') !== 'true'; });
   await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3);
   const cut = await who(), c1 = await gvCorner(P);
-  const keyBack = await P.evaluate(() => getComputedStyle(document.getElementById('dec')).display !== 'none');
+  const keyBack = await P.evaluate(() => document.getElementById('dec').checkVisibility({ visibilityProperty: true }));
   await P.evaluate(() => window.orbiflow.unfold.open(0.5)); await waitFrames(P, 2);
   const again = await who();
   ok(keyStays && keyBack && !cut.unf && cut.dec === '1' && !/unf=/.test(cut.address) && !c1.unf && again.unf && again.dec === '0' && again.main === 'surface', 'the scissors\' key is there while it is open, and not on; the scissors put on by the page shut it and take the box (with them on the key is not on the figure), and their key is there again; a view that is opened puts the scissors away', `(${again.address})`);
