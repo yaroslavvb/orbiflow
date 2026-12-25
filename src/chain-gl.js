@@ -38,6 +38,7 @@ import {
 } from './chain-gl-geom.js';
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
+import { FINE_PX, NEARER } from './chain-gl-ribbons.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
@@ -137,7 +138,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
-  let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
+  let emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
@@ -214,7 +215,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!active) { glCanvas.style.visibility = ''; active = true; }
   }
 
-  let instBuf = new Float32Array(256 * 9), loInstBuf = new Float32Array(256 * 9), midInstBuf = new Float32Array(256 * 9), tinyInstBuf = new Float32Array(256 * 9);
+  let instBuf = new Float32Array(256 * 9), fineInstBuf = new Float32Array(256 * 9), loInstBuf = new Float32Array(256 * 9), midInstBuf = new Float32Array(256 * 9), tinyInstBuf = new Float32Array(256 * 9);
   let coneBuf = new Float32Array(256 * CONE_FLOATS), funnelBuf = new Float32Array(64 * 16), lineBuf = new Float32Array(128 * LINE_FLOATS);
   let flatBuf = new Float32Array(24), weaveBuf = new Float32Array(256 * WEAVE_FLOATS), kagomeVtxBuf = new Float32Array(4096 * 3);
   const kagEnx = new Float64Array(200), kagEny = new Float64Array(200), kagCells = createKagomeCells();
@@ -240,6 +241,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const need = count * 9;
     if (need <= instBuf.length) return;
     instBuf = growBuf(instBuf, need, false, instVbo, 'instBuf');
+    fineInstBuf = growBuf(fineInstBuf, need, false, fineInstVbo, 'fineInstBuf');
     loInstBuf = growBuf(loInstBuf, need, false, loInstVbo, 'loInstBuf');
     midInstBuf = growBuf(midInstBuf, need, false, midInstVbo, 'midInstBuf');
     tinyInstBuf = growBuf(tinyInstBuf, need, false, tinyInstVbo, 'tinyInstBuf');
@@ -253,14 +255,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const layerCtx = {
     gl,
-    instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+    instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
     _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
-    _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0 },
+    _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
     ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
-    getPolyEntry, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
+    getPolyEntry, standsOff, finerStrip, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
     strandWmaxPad: (poly, zWmax) => (poly.wmax || 11) * zWmax,
@@ -269,9 +271,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function syncLayerCtxResources() {
     Object.assign(layerCtx, {
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, sheetFillP, sheetLineP,
-      emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
+      emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
       lineVbo, lineVao, lineStripVao, lineLongVao, flatVbo, flatVao, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao,
-      instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+      instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     });
   }
 
@@ -758,6 +760,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     instVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, instBuf.byteLength);
     sheetInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, 4);
     layerCtx.sheets.forget();
+    fineInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, fineInstBuf.byteLength);
     loInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, loInstBuf.byteLength);
     midInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, midInstBuf.byteLength);
     tinyInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, tinyInstBuf.byteLength);
@@ -1082,7 +1085,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     else { safeDel(gl, 'deleteVertexArray', slot.vao); safeDel(gl, 'deleteBuffer', slot.vbo); }
   }
 
-  function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); }
+  function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); recycleStrip(entry.fine); }
   function freeFill({ slot }) {
     if (slot) { safeDel(gl, 'deleteVertexArray', slot.vao); safeDel(gl, 'deleteBuffer', slot.vbo); }
   }
@@ -1209,6 +1212,24 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return entry;
   }
 
+  /** How far the pieces of a strand's finest strip of all pictures stand off its curve, in the plane's unit: asked once a picture has been brought nearer. */
+  function standsOff(entry, poly, isEuclid) { return (entry.off ??= entry.collapsed ? 0 : (isEuclid ? subdivideE2 : subdivideH2)(poly, { within: 0 }).off); }
+  /**
+   * The strip of a strand for the copies that are so large that one sees that one's pieces: finer, in steps of a doubling, so that no place of it stands more than FINE_PX of the picture's own pixels from the
+   * curve, where a unit of the plane has `px` of them. (Until Fri 25 Dec 2026 the outline of a stone of 3333 or ∗237 was a polygon as soon as a zoom had brought it near: his word is that nothing be blurry,
+   * and with the open tile painted as sharp as the screen its corners were what one saw.) One is kept for a strand, until it is too coarse, or made for a zoom eight times as near: its copies in the other colour, which
+   * are drawn by themselves, may be a good deal smaller in the same picture.
+   */
+  function finerStrip(entry, poly, isEuclid, px) {
+    const step = Math.ceil(Math.log2(px));
+    if (!entry.fine || step > entry.step || step < entry.step - 2) {
+      recycleStrip(entry.fine);
+      entry.fine = createStripVao((isEuclid ? subdivideE2 : subdivideH2)(poly, { within: FINE_PX / 2 ** step }).pts);
+      entry.step = step;
+    }
+    return entry.fine;
+  }
+
   function getFillPolyEntry(poly, isEuclid = false) {
     let entry = fillPolyCache.get(poly);
     if (entry) return entry;
@@ -1297,7 +1318,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
-      scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
+      nearer: zoom * finer > NEARER ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
     });
@@ -1402,7 +1423,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ideal: opts.ideal !== undefined ? opts.ideal : (scOpt && scOpt.ideal) || null,
       sceneIdeal: opts.sceneIdeal || (scOpt && scOpt.ideal) || opts.ideal || null,
       weave: opts.weave || null, woven: !!opts.woven, gap: opts.gap ?? 0.5, levelGap: opts.levelGap || 0, commas: opts.commas || null,
-      scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
+      nearer: opts.nearer || 0, scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,

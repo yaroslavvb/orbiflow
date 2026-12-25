@@ -4,6 +4,7 @@
 import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_BADGE_R } from './marks.js';
 import { apply3, cross3, dot3, mix3, norm3 } from './gl-math.js';
 import { earClip2D, signedArea2 } from './chain-gl-geom.js';
+import { halve } from './smooth.js';
 import { isFlipT3 } from './sphere-draw.js';
 
 const TAU = 2 * Math.PI;
@@ -57,12 +58,19 @@ const RIBBON_CLIP = 0.30;
 // dot(C, F) >= cos(min(pi, acos(0.28) + ang)).
 const ACOS_FACE_CLIP = Math.acos(0.28);
 
+/** How far q lies from the great circle through a and b, in radians. */
+function offArc(a, b, q) {
+  const n = cross3(a, b), l = Math.hypot(...n);
+  return l > 1e-9 ? Math.abs(dot3(n, q)) / l : 0;
+}
+
 /**
  * Smoothly subdivide a polyline/polygon on S^2 using 4-point spherical Catmull-Rom Hermite
  * interpolation while preserving genuine corners (> ~35 deg turn). Keeps curves razor-smooth
  * even at z = 8 (> 10,000 px virtual globe diameter) without faceting RING_N = 72 chords.
+ * `within`: a piece that stands farther than that from the curve, in radians, is halved until it does not (smooth.js, halve); 0: they are as they are.
  */
-export function subdivideSphereSmooth(pts, closed, maxChord = 0.020) {
+export function subdivideSphereSmooth(pts, closed, maxChord = 0.020, within = 0) {
   if (!pts || pts.length < 2) return pts;
   const srcLen = pts.length;
   const segCount = closed ? srcLen : srcLen - 1;
@@ -89,7 +97,7 @@ export function subdivideSphereSmooth(pts, closed, maxChord = 0.020) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
     const ch = Math.hypot(dx, dy, dz);
     const steps = ch > maxChord ? Math.min(14, Math.ceil(ch / maxChord)) : 1;
-    if (steps <= 1) {
+    if (steps <= 1 && !(within > 0)) {
       sub.push(a);
       continue;
     }
@@ -135,18 +143,23 @@ export function subdivideSphereSmooth(pts, closed, maxChord = 0.020) {
     const d2 = m2x * b[0] + m2y * b[1] + m2z * b[2];
     m2x -= d2 * b[0]; m2y -= d2 * b[1]; m2z -= d2 * b[2];
 
-    sub.push(a);
-    for (let s = 1; s < steps; s++) {
-      const t = s / steps, t2 = t * t, t3 = t2 * t;
+    const at = (t) => {
+      const t2 = t * t, t3 = t2 * t;
       const h00 = 2 * t3 - 3 * t2 + 1;
       const h10 = t3 - 2 * t2 + t;
       const h01 = -2 * t3 + 3 * t2;
       const h11 = t3 - t2;
-      sub.push(norm3([
+      return norm3([
         h00 * a[0] + h10 * m1x + h01 * b[0] + h11 * m2x,
         h00 * a[1] + h10 * m1y + h01 * b[1] + h11 * m2y,
         h00 * a[2] + h10 * m1z + h01 * b[2] + h11 * m2z,
-      ]));
+      ]);
+    };
+    for (let s = 0, q = a; s < steps; s++) {
+      const next = s + 1 < steps ? at((s + 1) / steps) : b;
+      sub.push(q);
+      if (within > 0) halve(sub, [], at, offArc, within, q, next, s / steps, (s + 1) / steps);
+      q = next;
     }
   }
   if (!closed) sub.push(pts[srcLen - 1]);
@@ -176,9 +189,9 @@ export function subdivideSphereQuadratic(pts, steps = 5) {
  * and bounding spherical cap (cx,cy,cz,ang) ONCE for a polyline on S^2.
  * Orthogonal transforms T in O(3) map both p and n linearly with zero re-subdivision or trig!
  */
-export function buildBaseRibbon(pts, closed) {
+export function buildBaseRibbon(pts, closed, within = 0) {
   if (!pts || pts.length < 2) return null;
-  const sub = subdivideSphereSmooth(pts, closed, 0.020);
+  const sub = subdivideSphereSmooth(pts, closed, 0.020, within);
   const m = sub.length;
   if (m < 2) return null;
 

@@ -390,7 +390,8 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     lines: params.lines, segs: params.segs, glides: params.glides, ideal: params.ideal, sceneIdeal: params.sceneIdeal || params.ideal,
     weave: params.weave, woven: params.woven, gap: params.gap, levelGap: params.levelGap, commas: params.commas,
     scaleE, zoom, scene: params.scene || null, model: params.model || null, view: params.view || null,
-    lod: params.lod || 0, sceneR: params.sceneR || 0,
+    // (nearer: 0 where the picture stands as it opens, or from farther off; else how many times nearer than its own pixels it is looked at: 1, and more for a field)
+    lod: params.lod || 0, sceneR: params.sceneR || 0, nearer: params.nearer || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
     fluidMarks, submitted: false, generatorLine: null,
     drawGround: !fluidMarks && params.drawGround !== false, drawCones: !!params.drawCones,
