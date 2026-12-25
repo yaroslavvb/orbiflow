@@ -220,9 +220,8 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     `("${x0.problem}"; on the picture: "${x0.loop}"; ${x0.clocksIndex} kind)`);
   await shut(c7);
 
-  // ---- the Jets: each copy's nozzles run their round their own way. Where the fluid itself is run backwards (his
-  // ask of Sat 19 Dec 2026, 22:57, in a section of its own: "the Jets' fluid runs backwards") the page has nothing to warn
-  // of; on a surface where it is not yet, a sphere, the page says that only the sources follow the reversal.
+  // ---- the Jets: each copy's nozzles run their round their own way. The fluid itself is run backwards too (his ask of
+  // Sat 19 Dec 2026, 22:57, in a section of its own: "the Jets' fluid runs backwards"), and the page has nothing to warn of.
   const jetsSay = (pg) => pg.evaluate(() => {
     const t = window.orbiflow.tc(), s = window.orbiflow.jets(), w = document.getElementById('tc-warning'), key = document.getElementById('print-tc');
     const r = w.getBoundingClientRect();
@@ -244,15 +243,27 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   const j1 = await card(J);
   ok(onSwitch(j1) === 'BFB' && !j1.stripBox && j1.turnings.length === 8 && j1.rev === '101', 'under the Jets the card has the same switches and no reversals row (n-1220-090028)', `(${onSwitch(j1)}; ${j1.turnings.length} ways)`);
   await shut(c8);
-  const { ctx: c8s, page: JS } = await open(desk, 'k=*532&print=jets&tc=t2.r0.r0.r0', true, true);
-  await settled(JS);
-  await until(JS, () => !!window.orbiflow.tc().info.loopProblem && window.orbiflow.jets().jets.length > 0);
-  const sph = await jetsSay(JS);
-  const WARN = 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
-  ok(sph.problem === '' && sph.index === 2 && sph.jets > 0 && sph.back === sph.jets / 2 && sph.loop === WARN && sph.warn === WARN && sph.shown && sph.role === 'status' && sph.keyName.includes(WARN),
-    'on a sphere (∗532, every mirror turning time round), where the fluid is not run backwards yet, half the nozzles run their round backwards and the page says on the picture that only the sources follow the time reversal; the key\'s name carries the same sentence',
-    `(${sph.text}: ${sph.index} kinds, ${sph.back} of ${sph.jets} jets backwards; "${sph.warn}", ${sph.shown ? 'in sight' : 'not in sight'}; the key: "${sph.keyName}")`);
-  await shut(c8s);
+  // On a ball, a strip and a rosette the page said until Thu 24 Dec 2026 "Only the sources follow the time reversal. The
+  // fluid does not run backwards on this surface yet." (his note of Tue 22 Dec, 20:23, of 432 on the globe: "so it failed to
+  // solve it"). A strip's and a rosette's flow is still held to no offset, and that is said where there is one.
+  const OFFSETS = 'Only the sources follow the offsets. Flow feedback is unavailable here.', saidBad = [], saidAll = [];
+  for (const [what, hash, want] of [
+    ['his view, 432 with its two colours', 'k=432&print=jets&tc=c2.1.0_t2.r0.0', ''], ['∗532, every mirror turning time round', 'k=*532&print=jets&tc=t2.r0.r0.r0', ''],
+    ['a strip, ∗∞∞', 'k=*∞∞&print=jets&tc=t2.r0', ''], ['a rosette, ∗4•', 'k=*4.&print=jets&tc=t2.r0.r0', ''],
+    ['a strip with an offset beside the reversal, 22∞', 'k=22∞&print=jets&tc=t2.r0.1', OFFSETS], ['a rosette with one, ∗4•', 'k=*4.&print=jets&tc=t2.r0.1', OFFSETS],
+  ]) {
+    const { ctx, page: P } = await open(desk, hash, true, true);
+    await settled(P);
+    await until(P, () => window.orbiflow.tc().index > 1 && window.orbiflow.jets().jets.length > 0);
+    const say = await jetsSay(P), line = `${what} (${say.text}): ${say.index} kinds, ${say.back} of ${say.jets} jets backwards; "${say.warn}", ${say.shown ? 'in sight' : 'not in sight'}; the key: "${say.keyName}"`;
+    saidAll.push(line);
+    if (!(say.problem === '' && say.jets > 0 && say.back === say.jets / 2 && say.loop === want && say.warn === want && say.shown === (want !== '')
+      && (want ? say.role === 'status' && say.keyName.includes(want) : !/Only the sources/.test(say.keyName)))) saidBad.push(line);
+    await shut(ctx);
+  }
+  ok(saidBad.length === 0,
+    'on a ball, a strip and a rosette, where the fluid runs backwards too, half the nozzles run their round backwards and the page warns of nothing, on the picture or in the key\'s name; where a strip or a rosette has an offset beside the reversal, both say that the sources alone follow the offsets, and nothing more',
+    saidBad.length ? saidBad.join(' | ') : saidAll.join(' | '));
 
   // ---- his touch screens: the card fits each, with the row and the switches in it, and a finger works them
   for (const id of ['pixel-10', 'pixel-9', 'pixel-10-frame', 'ipad-chrome']) {

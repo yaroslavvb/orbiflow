@@ -1,4 +1,5 @@
-// tc-turn.js — the film run backwards ("Time + Color" with a time reversal): its times and its colours. Pure.
+// tc-turn.js — the film run backwards ("Time + Color" with a time reversal): its times, its colours, the seam between it and
+// the fluid, the page it is kept on for a ball, and the pace of its solve. Pure.
 //
 // A value of the assignment may turn time round (tc-kernel.js). The law then asks of a copy g · piece whose value
 // turns it:     ink(g x, s) = σ(g) · ink(x, τ(g) − s),

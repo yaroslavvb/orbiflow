@@ -68,7 +68,7 @@ function turnings(sig) {
 }
 /** All of them on the catalogue's surfaces of one family. */
 const family = (cat) => FAMOUS.entries.filter((e) => e.cat === cat).flatMap((e) => turnings(e.ascii));
-const BALLS = family('spherical'), STRIPS = family('friezes'), ROUNDS = family('rosettes');
+const BALLS = family('spherical'), STRIPS = family('friezes'), ROSETTES = family('rosettes');
 /** Of each surface the first way alone. */
 const firsts = (list) => list.filter(([sig], i) => i === list.findIndex((c) => c[0] === sig));
 // (balls, strips and rosettes with offsets and colours beside the reversal: his own view of 432, note n-1222-202326, first; and
@@ -78,6 +78,8 @@ const BESIDE = [
   ['22i', 't2.r0.1'], ['*ii', 't4.r1.0'], ['*22i', 'c2.0.1.0_t2.r0.0.r1'], ['*4.', 't2.r0.1'], ['6.', 'c2.1_t2.r0'], ['*5.', 't2.r1.r1'],
 ];
 
+const CATALOGUE = [...BALLS, ...STRIPS, ...ROSETTES, ...BESIDE];
+
 // surface, assignment: flat tori, closed hyperbolic pieces, pieces with a cusp or a funnel (`fff` and `o∞` have a
 // frame of their own); one of each kind where the turn moves the colours too; and the balls, the strips and the rosettes
 const CASES = [
@@ -86,10 +88,10 @@ const CASES = [
   ['632', 't2.r0'], ['442', 't2.r0'],
   ['*642', 't4.r1.0.r2'], ['*642', 'c2.1.1.1_t2.r0.r0.r0'], ['*3232', 't2.r0.r0.0.0'], ['o2', 't2.r0'], ['2223', 't2.0.0.r0'], ['22222', 't2.r0'],
   ['23∞', 't2.0.r0'], ['*∞∞∞', 't2.r0.r0.r0'], ['fff', 't2.r0'], ['o∞', 't2.r0'], ['of', 't2.r0'],
-  ...BALLS, ...STRIPS, ...ROUNDS, ...BESIDE,
+  ...CATALOGUE,
 ];
 test('the lists of the catalogue have their balls, strips and rosettes with a reversal', () => {
-  assert.ok(BALLS.length >= 50 && STRIPS.length >= 20 && ROUNDS.length >= 15, `${BALLS.length} ways on balls, ${STRIPS.length} on strips, ${ROUNDS.length} on rosettes`);
+  assert.ok(BALLS.length >= 50 && STRIPS.length >= 20 && ROSETTES.length >= 15, `${BALLS.length} ways on balls, ${STRIPS.length} on strips, ${ROSETTES.length} on rosettes`);
 });
 
 for (const [sig, text] of CASES) {
@@ -386,12 +388,11 @@ function stepFrom(kind, x, th, r) {
 }
 // (his two views of that day first; then the kinds. Of the catalogue's balls, strips and rosettes each surface comes once
 // for the rays, which take long, and with every way of turning time round where the mark is held to its slope)
-const ENDED = [...BALLS, ...STRIPS, ...ROUNDS, ...BESIDE];
-const SEAM_KINDS = [['*632', 'g1_c2.0.1_t2.0.r0'], ['442', 't2.0.r0'], ...CASES.filter((c) => !ENDED.includes(c))];
+const SEAM_KINDS = [['*632', 'g1_c2.0.1_t2.0.r0'], ['442', 't2.0.r0'], ...CASES.filter((c) => !CATALOGUE.includes(c))];
 
 test('the seam: the distance the mark goes by is the distance to where a copy\'s way of time changes', () => {
   let tried = 0;
-  for (const [sig, text] of [...SEAM_KINDS, ...firsts(BALLS), ...firsts(STRIPS), ...firsts(ROUNDS), ...BESIDE]) {
+  for (const [sig, text] of [...SEAM_KINDS, ...firsts(BALLS), ...firsts(STRIPS), ...firsts(ROSETTES), ...BESIDE]) {
     const { d } = lay(sig, text), turn = turnFor(d);
     const { kind } = turn, s0 = turnSeams(turn, 0);
     assert.ok(s0 && s0.n > 0 && s0.depth > 0 && s0.n <= TURN_SEAM_MAX, `${sig} ${text}: it has a seam, with a depth`);
@@ -446,7 +447,7 @@ function markPlace(d, turn, N) {
 const gapOf = (kind, x, y) => { const v = sub3(x, y); return kind === 'E' ? Math.hypot(v[0], v[1]) : kind === 'S' ? 2 * Math.asin(0.5 * len3(v)) : 2 * Math.asinh(0.5 * Math.sqrt(Math.max(0, v[0] * v[0] + v[1] * v[1] - v[2] * v[2]))); };
 
 test('the seam: the mark has no step anywhere on the grid, on any piece', () => {
-  for (const [sig, text] of [...SEAM_KINDS, ...ENDED]) {
+  for (const [sig, text] of [...SEAM_KINDS, ...CATALOGUE]) {
     const { d } = lay(sig, text), turn = turnFor(d), N = turn.ends || d.kind === 'S' ? 48 : 96, s0 = turnSeams(turn, 0);
     const zone = turnZone(s0, 0.06 * s0.depth), reach = turnReach(s0, zone), seams = turnSeams(turn, Math.max(zone, reach));
     assert.ok(zone > 0 && reach >= zone, `${sig} ${text}: a zone and a reach`);
