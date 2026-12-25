@@ -78,7 +78,8 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const moving = !!(fstate.didMove || zoomActiveGlobal), wheelKind = disc.wheelKind?.() || '', popsBefore = fidelity.pops();
     const dragCadRes = fidelity.sampleDragCadence({
       drew: !!(activeDraw && (shown2Now || slid)),
-      holding: holdingNow, moving, wheeling: wheelActiveNow, wheelKind,
+      // (a swipe that comes to the wall of what lies open is stopped dead there, and goes on: that is where its rhythm ends, and no break of it)
+      holding: holdingNow, moving, wheeling: wheelActiveNow && !f.walled, wheelKind,
       playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
       sliding: slidingNow, zooming: zoomActiveGlobal,
       stepPx: stepPxCombined, turnPx,
