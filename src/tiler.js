@@ -2,7 +2,7 @@
 // view are walked to (tile-walk.js finds them all afresh).
 
 import { I3, mul, mulInto, inv, invInto, tidy, det } from './hyp.js';
-import { sameMat9 } from './gl-math.js';
+import { inv3, sameMat9 } from './gl-math.js';
 import { TileSet } from './tile-set.js';
 import { elementaryTiles, rootTile, geoMaxHexR, bandWindow, normalizeUhpFrustum, NO_FRUSTUM, uhpPointInFrustum, uhpFrustumCovers, uhpFrustumEqual, coshGapRow, coshGapLe, fillZLim } from './tile-walk.js';
 import { cusped } from './tree.js';
@@ -370,7 +370,9 @@ export function createIncrementalTiler() {
     }
     if (standsAsSaid(geo)) return geo.cam;
     if (geo.st.root !== prevRoot || !prevRootM) return 'the view was set anew';
-    mulInto(stepMat, geo.st.view, invInto(_inv, prevRootM));
+    // (by the whole inverse, and not by the short one of a true motion: the view that an open tile's picture is drawn from is the plain product of all that a hand has done, open-hand.js. Told from a tile six units off, the
+    // step from one such picture to the next was wrong by three in ten thousand of the plane's unit, and that many px on the screen at a zoom of 16. Found Fri 25 Dec 2026)
+    mulInto(stepMat, geo.st.view, inv3(prevRootM));
     if (!(stepMat[8] <= Math.cosh(1.2) && det(stepMat) > 0)) return 'the view jumped';
     const cam = tidy(mul(stepMat, prevCam));
     geo.cam = cam.slice();

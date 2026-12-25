@@ -103,7 +103,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   // ---- what only hears of a hand. (With the Jets a drag over the Pattern paints them)
   Object.assign(parts, {
     url: quiet({ touch: () => { said.url++; } }), cuts: quiet(), words: quiet(), views: quiet(), timeColor: quiet(), pick: quiet(), printMenu: quiet(), body: quiet(), places: quiet({ wayHome: () => { said.reset++; } }), pacer: createMotionPacer({ rate: '60hz', shutter: 2 }),
-    copies: quiet({ painting: () => page.print.kind === 'jets' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m) },
+    copies: quiet({ painting: () => page.print.kind === 'fluid' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m) },
     layout: quiet({ both: no, redrawAll: () => { page.pane.dirty2 = true; } }), meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
     play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, asked: () => null, syncGo: noop },
   });

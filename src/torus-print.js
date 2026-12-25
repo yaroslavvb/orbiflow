@@ -6,7 +6,7 @@ import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { I3, PLANES, kindOf, sameView } from './three-planes.js';
-import { nameView, refreshView } from './model.js';
+import { comeBack, nameView, refreshView } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
@@ -32,7 +32,7 @@ import { poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
 import { roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
-import { carried, moved } from './open-hand.js';
+import { carried, goneBefore, moved } from './open-hand.js';
 import { createFineCoat } from './fine-coat.js';
 import { turnsInk } from './pebbles.js';
 import { torusSheet } from './torus-unfold.js';
@@ -315,7 +315,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!from) return flat() ? standing(draw) : draw();
     const m = page.view.m, { st } = m, was = st.view;
     st.view = from; refreshView(m);
-    try { return standing(draw); } finally { st.view = was; refreshView(m); }
+    try { return standing(draw); } finally { st.view = was; refreshView(m); comeBack(m); }
   }
   /**
    * How the Pattern stands in its pane, for the sheet to come to lie on it: how near it is, and where its middle is (disc.js, placed). meets: does it? The stage unfolds onto the two discs, the plane
@@ -356,7 +356,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!frame && isShut() && journey) changes();
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
     // (the donut's tile keeps the hand's part from there, but where it is to stand folded at once: it lay flat in the middle of the pane, and leapt to that place as it came to lie there)
+    const had = hand;
     if (!frame || (journey?.tile === 1 && frame.tile < 1)) hand = frame?.t === 0 && hand && isDonut() ? goesOn() : null;
+    // (∗∗ rolls out as it lies, and lay for the hand: shut and opened again it went to where it had been before that, and the Pattern leapt there at the end by as much. Found by a walk by lot, Fri 25 Dec 2026)
+    if (had && !hand && shape && !cell?.disc) shape = printedNow(page.view.m, cell);
     journey = frame;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);
@@ -620,6 +623,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
+  /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
+  function stoodBy(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
   /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
   function inPattern(p) { if (!(shown?.kappa > 0) || !flat()) return p; const [x, y] = apply(inv(eyeLeft(shown, shown.camera(told.tile))), p); return [x, y, Math.hypot(1, x, y)]; }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
@@ -845,7 +850,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, stoodBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },

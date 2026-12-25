@@ -90,9 +90,11 @@ test('on the open tile a hand is on a disc, on the plane or on the globe, whiche
       const there = places(D); places(S).forEach((px, i) => assert.ok(Math.hypot(px[0] - there[i][0], px[1] - there[i][1]) < 1e-6, `${says}: a place stands at ${px}, and in ${own} at ${there[i]}`));
     }
   }
-  // (and no nearer than a chart's own numbers go: the deep camera, past 16 times, is the Pattern's alone)
-  const N = openSheet('3333', { tile: 0.9 }); notches(N, 40, A);
-  assert.ok(N.page.view.patZoom <= 16 + 1e-9 && N.page.view.patZoom > 12 && !N.disc.placed().deep, `${N.page.view.patZoom}`);
+  // (and no nearer than a chart's own numbers go: the deep camera, past 16 times, is the Pattern's alone, and so is what the ball has past the plane's 8)
+  for (const [sig, chart, most] of [['3333', 'disc', 16], ['442', 'plane', 8], ['442', 'riemann', 8]]) {
+    const N = openSheet(sig, { tile: 0.9, chart }); notches(N, 40, A);
+    assert.ok(N.page.view.patZoom <= most + 1e-9 && N.page.view.patZoom > 0.75 * most && !N.disc.placed().deep, `${sig} in ${chart}: ${N.page.view.patZoom}`);
+  }
 });
 
 test('past 16 times the Pattern keeps its deep camera while the tile only lies open. A hand there puts it aside, and gives it back', () => {
@@ -203,6 +205,28 @@ test('where another chart brings the Pattern back out of a cusp under a hand, th
   }
 });
 
+test('another chart taken while what lies open is slid: at home the Pattern is as though no hand had been there, and the tile does not leap as it comes there', () => {
+  // (the band was levelled, and taken leave of, by the Pattern as it lay slid: its line was not level at home, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot,
+  // Fri 25 Dec 2026)
+  const P = [0.1, 0.05, Math.hypot(1, 0.1, 0.05)];
+  for (const sig of ['3333', '*642', 'o3', 'of']) for (const before of [false, true]) for (const [from, to] of [['disc', 'band'], ['klein', 'band'], ['band', 'disc'], ['band', 'uhp'], ['disc', 'uhp'], ['disc', 'klein'], ['uhp', 'equi']]) {
+    const [S, N] = [0, 1].map(() => { const T = openSheet(sig, { tile: 0.8, chart: from }); if (before) { T.parts.camera.carryBy(slide(1.1, 0)); T.parts.print.syncTorus(true, true, true); T.frames(2); } return T; }), says = `${sig}${before ? ', slid before' : ''}, ${from} to ${to}`;
+    drag(S, A, B)(); S.frames(60); const [was, stood] = [S, N].map((T) => T.at(P)); S.parts.charts.setChart(to); N.parts.charts.setChart(to); S.frames(1); N.frames(1);
+    if (px(N, P, stood) < 1e-6) assert.ok(px(S, P, was) < 1e-6, `${says}: it leaps by ${px(S, P, was)} px as the chart is taken, and with no hand not at all`);
+    S.parts.openHand.comeBack(); const steps = []; for (let last = S.at(P); S.print.hand && steps.length < 90;) { S.frames(); steps.push(px(S, P, last)); last = S.at(P); }
+    assert.ok(steps.length > 10 && steps.at(-1) < 3, `${says}: px a picture ${steps.map((v) => v.toFixed(0)).join(' ')}`);
+    S.stands().view.forEach((v, i) => assert.ok(Math.abs(v - N.stands().view[i]) < 1e-6, `${says}: home the Pattern stands at ${S.stands().view}, and with no hand at ${N.stands().view}`)); assert.ok(Math.abs(S.page.view.uhpAngle - N.page.view.uhpAngle) < 1e-6, `${says}: turned by ${S.page.view.uhpAngle}, and by ${N.page.view.uhpAngle}`);
+  }
+});
+
+test('another chart taken with no hand there: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {
+  for (const [sig, from, to, zoom, off] of [['3333', 'disc', 'klein', 1.5, [0.3, -0.2]], ['3333', 'klein', 'band', 1.5, [0.3, -0.2]], ['442', 'riemann', 'plane', 5, [-1.4, 0.8]], ['22i', 'riemann', 'ring', 5, [0.5, 0]]]) {
+    const S = openSheet(sig, { tile: 0.98, chart: from, zoom, off }), says = `${sig}, ${from} to ${to}`; S.parts.charts.setChart(to); S.frames(2);
+    assert.deepEqual([S.told.zoom, S.told.off], [S.stands().zoom, [0, 0]], says);
+    const held = S.under(A); drag(S, A, at(-40, 40)); assert.ok(px(S, held, at(-40, 40)) < 0.05 || sig === '22i', `${says}: what a finger holds is ${px(S, held, at(-40, 40))} px off`);
+  }
+});
+
 test('the companion pane goes with a picture that is named anew, and the list of what is printed is made anew where a hand has slid it', () => {
   // (as in the first test here: told from a tile that is not the nearest any more)
   const S = openSheet('3333', { tile: 0.4, ready: (m) => shift(m, slide(1.9, 0.9)) }), { pane } = S.parts, { st } = S.m, first = { view: st.view.slice(), root: st.root }, there = (B) => mul(B, PLANES[1].inv(S.m.st.view));
@@ -253,5 +277,24 @@ test('where the print of each copy begins is reckoned once, and kept while a han
     assert.equal(draw(before, null, other).filter((x) => first.includes(x)).length, 0, `${sig}: another rule`);
     const again = draw(before, null), away = { ...before, home: mul(before.home, before.copies.at(3, 1)) };
     assert.equal(draw(away, null).filter((x) => again.includes(x)).length, 0, `${sig}: another place`);
+  }
+});
+
+test('a strip that a hand has slid along has tiles which its opening had not planned, and in a print that is a rule each of them has a beginning', () => {
+  // (the stage asked the planned ones for the place of such a tile, there was none, and it threw in every picture: 22∞, ∗22∞ and ∗∞∞ in the Quotient, from 0.9 of Unfold on. Nor was an address written any more.
+  // Found on the built page, Fri 25 Dec 2026, 02:33)
+  const gl = new Proxy({ createBuffer: () => ({}), createVertexArray: () => ({}) }, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) });
+  for (const sig of ['22i', '*22i', '*ii', 'ii', '2*i']) for (const off of [0.7, -3.1, 9.4]) {
+    const m = makeModel(parseSignature(sig)), pass = createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (o, k) => String(k) }) }, 3), before = shapeOf(m), begun = [];
+    const wear = { on: true, rule: skinPrint(m, 'quotient', { dark: true }), look() {}, rim() {}, from: (u, { at: from }) => begun.push(from) }, S = [1, 0, off, 0, 1, 0, 0, 0, 1];
+    m.st.view = mul(S, m.st.view);
+    const hand = moved(null, S, { zoom: 1, off: [0, 0], goes: before.goes }), shape = openShape(m, printedUnfold(m, CELL), true, 1, hand);
+    const draw = () => { begun.length = 0; pass({ shape, t: 0, tile: 0.95, zoom: 1, cellScale: 1, hand, view: m.st.view, cell: CELL }, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, 1000, 800, () => {}, 1000, { wear, px: 2 }); return begun.slice(); };
+    const first = draw(), says = `${sig}, ${off} along`;
+    assert.ok(first.length > before.copies.count, `${says}: ${first.length} tiles, and ${before.copies.count} were planned`);
+    assert.ok(first.every(Boolean), says);
+    // (and what is reckoned for them is kept, as it is for the others. The first of the list is the sheet under them, which goes with the picture)
+    const kept = draw().filter((x) => first.includes(x)).length;
+    assert.ok(kept >= first.length - 1, `${says}: ${first.length - kept} are reckoned anew`);
   }
 });

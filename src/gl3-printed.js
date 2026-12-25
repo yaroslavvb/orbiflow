@@ -559,7 +559,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   const restedOn = staying(), beyondOn = staying();
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
-  const dressed = { uv: null, rule: null, made: null }, landed = { copies: null, uv: null, home: null, rule: null, starts: [] };
+  const dressed = { uv: null, rule: null, made: null }, landed = { copies: null, uv: null, home: null, rule: null, starts: [], beside: null };
   function dress(m, shape, rule) {
     if (shape.partsOf) return shape.partsOf(rule);
     if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
@@ -578,12 +578,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     feed(3, tinted.at);
     return true;
   }
-  /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as the rule, the copies and the tile's own place stand, wherever the copy is on its way. */
-  function landing(shape, rule, i) {
+  /**
+   * Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as the rule, the copies and the tile's own place stand, wherever the copy is on its way.
+   * g: where one lies that the opening had not planned, for a hand has slid the plane to there.
+   */
+  function landing(shape, rule, i, g) {
     // (a slide makes the shape anew at each step, and none of this is another by it)
     const home = shape.home ?? I3, { copies, flat: { uv } } = shape;
-    if (landed.copies !== copies || landed.uv !== uv || landed.rule !== rule || !sameView(landed.home, home)) Object.assign(landed, { copies, uv, home, rule, starts: [] });
-    return landed.starts[i] ??= skinStart(rule, product(home, copies.at(i, 1)), middleOf(rule.kappa, uv));
+    if (landed.copies !== copies || landed.uv !== uv || landed.rule !== rule || !sameView(landed.home, home)) Object.assign(landed, { copies, uv, home, rule, starts: [], beside: new WeakMap() });
+    const from = (at) => skinStart(rule, product(home, at), middleOf(rule.kappa, uv)), { starts, beside } = landed;
+    if (i < copies.count) return starts[i] ??= from(copies.at(i, 1));
+    if (!beside.has(g)) beside.set(g, from(g));
+    return beside.get(g);
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
@@ -829,7 +835,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
         upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i), undefined, single);
+        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i, copies.at(i, 1)), undefined, single);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }

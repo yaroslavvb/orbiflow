@@ -16,8 +16,8 @@ import { createPageCamera, stridesOf } from '../src/page-camera.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { createDisc } from '../src/disc.js';
-import { makeOpen } from '../src/open-unfold.js';
-import { printFrame } from '../src/printed-unfold.js';
+import { makeOpen, openShape } from '../src/open-unfold.js';
+import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcCopyWord, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
@@ -98,7 +98,9 @@ test('an address has the Pattern as it stood before the hand, and what that did 
     m.st.view = mul(by, m.st.view);
     if (m.kind === 'H') { refreshView(m); settle(m); }
     const with_ = addressOf(m, { ...now, hand });
-    assert.equal(with_.replace(/&hand=[^&]*/, ''), away, `${sig}: all else is as it was before`);
+    // (its Lengths have more places: the next test)
+    const rest = (words) => words.replace(/&(hand|c|e)=[^&]*/g, '');
+    assert.equal(rest(with_), rest(away), `${sig}: all else is as it was before`);
     assert.deepEqual(['v', 'z', 'pan'].map((w) => wordOf(with_, w)), ['v', 'z', 'pan'].map((w) => wordOf(before, w)), sig);
     assert.match(with_, /&unf=0\.62&hand=[^&]+$/, sig);
     assert.equal(/&hand=/.test(before + away), false, `${sig}: none, or one that has come to nothing, has no word`);
@@ -117,11 +119,30 @@ test('an address has the Pattern as it stood before the hand, and what that did 
   assert.equal(lookOf('#k=23&hand=1_2_0', makeModel('23'), OPTS).hand, null);
 });
 
-test('a long way off from the tile of before the picture is the same: its Lengths have all their places then', () => {
+test('with a hand\'s word the Lengths are told to the last digit, and without it in five places', () => {
+  const by = { H: tx(0.6), E: flat(0, 0.4, 0), S: quatToMat3([0.1, 0, 0, 1]) };
+  for (const sig of ['3333', '22222', '*2223', 'oo', 'xxx', '23i', '2222', 'o', '**', '22i', '532']) {
+    const m = makeModel(sig); if (sig === 'o' || sig === '2222') m.st.tw = 0.1234567890123; if (m.kind === 'H') Object.values(m.st.cuts).forEach((c) => { if (c.mir === undefined && c.cross === undefined) c.tw = -1 / 7; });
+    const told = (x) => (x.kind === 'H' ? Object.values(x.st.cuts).map((c) => [c.len, c.tw]) : [x.st.len, x.st.tw]), words = addressOf(m, { hand: { by: by[m.kind], view: m.st.view, root: m.st.root, ...STILL, now: STILL } });
+    assert.match(words, /&hand=/, sig); assert.deepEqual(told(decode(words)), told(m), words);
+    assert.ok(!/\.\d{6}/.test((/&[ce]=[^&]*/.exec(addressOf(m)) ?? [''])[0]), `${sig}: ${addressOf(m)}`);
+  }
+});
+
+test('the copies come in the same order in the page that such a link opens, also those that are equally near', () => {
+  // (their last digits tell them apart. With five places 3333, which has the most of them, had another copy on its way at every fifth look, and with ten the same)
+  const list = (m) => { whole(makeOpen(m)); return openShape(m, printedUnfold(m), true, 1, null).copies; };
+  for (const sig of ['3333', '22222', '*2223']) {
+    const m = makeModel(sig), a = list(m), b = list(decode(addressOf(m, { hand: { by: tx(0.6), view: m.st.view, root: m.st.root, ...STILL, now: STILL } })));
+    assert.equal(a.count, b.count);
+    for (const share of [0.25, 0.5, 0.7, 0.85]) for (let i = 0; i < a.count; i++) { const g = a.at(i, share), h = b.at(i, share); assert.ok(!g === !h && (!g || g.every((v, k) => Math.abs(v - h[k]) < 1e-6 * (1 + Math.abs(v)))), `${sig}: copy ${i} at ${share}`); }
+  }
+});
+
+test('a long way off from the tile of before the picture is the same, too', () => {
   // (in five places a tile eight units away lay a px beside its place in the picture, and one twelve away twenty-eight)
   const m = makeModel('3333'), id = Object.keys(m.st.cuts)[0], words = addressOf(m, { hand: { by: tx(12), view: m.st.view, root: m.st.root, ...STILL, now: STILL } }), few = decode(addressOf(m)), all = decode(words);
-  assert.ok(Math.abs(all.st.cuts[id].len - m.st.cuts[id].len) < 1e-10, words);
-  for (const hand of [null, { by: tx(2.9), view: m.st.view, root: m.st.root, ...STILL, now: STILL }]) assert.match(addressOf(m, { hand }), new RegExp(`c=${Math.round(m.st.cuts[id].len * 1e5) / 1e5}_`), 'and five where it is no long way');
+  assert.equal(all.st.cuts[id].len, m.st.cuts[id].len, words);
   let least = Infinity, most = 0;
   for (let k = 0; k < 12; k++) {
     const goes = (x) => { const y = decode(encode(x, true)); for (const S of stridesOf(far(k / 2, 12, 0.7))) { y.st.view = mul(S, y.st.view); refreshView(y); settle(y); } return y; };
