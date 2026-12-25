@@ -89,8 +89,9 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
     markEdges();
-    // (the commas are drawn by a pane of their own, page-pane.js. Back from the end it is as large as the picture that the figure wears, and nothing else asks for its drawing: the figure stood white there)
-    if (previous === 'tiled' && mode === 'paint' && print.kind === 'commas') parts.pane.paneBuild(false, true);
+    // (the commas are drawn by a pane of their own, page-pane.js. Back from the end it is as large as the picture that the figure wears, and nothing else asks for its drawing: the figure stood white there.
+    // Any other print has no such pane, and nothing is made for it)
+    if (previous === 'tiled' && mode === 'paint') parts.pane.paneBuild(false, true);
     if (mode === 'paint' || mode === 'plane') makeOpening();
     parts.layout.invalidateLayouts();
     parts.printMenu.syncPrintUI();

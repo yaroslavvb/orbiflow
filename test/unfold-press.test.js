@@ -99,16 +99,16 @@ test('a picture that the figure reads is never smeared as a zoom, however near t
   const { disc, draw } = discOf(t);
   for (const chart of ['disc', 'klein']) {
     disc.setChart(chart); disc.setZoom(1); draw(chart);
-    disc.setZoom(1.22);
+    disc.setZoomAbout(1.22);
     assert.equal(draw(chart), true, `${chart}: a wheel`);
     // (at the place where the figure goes over from the tile's own picture to the Pattern's the disc is laid 1.6 to 3 times nearer or farther at one stroke, and the picture after that was smeared from the
     // middle outward: 109 levels over 22 % of the pane on *642 in Pebbles, 137 over 20 % on 222222 in Kagome)
     disc.putAside();
-    for (const zoom of [2.4, 0.9, 1.6]) { disc.setZoom(zoom); assert.equal(draw(chart), false, `${chart}: laid ${zoom} times as near for the figure`); }
+    for (const lay of ['setZoom', 'setZoomAbout']) for (const zoom of [2.4, 0.9, 1.6]) { disc[lay](zoom); assert.equal(draw(chart), false, `${chart}: laid ${zoom} times as near for the figure, by ${lay}`); }
     // The disc is the Pattern's again.
     disc.takeBack(1);
     assert.equal(draw(chart), false, `${chart}: from the figure's zoom to the Pattern's is no zoom either`);
-    disc.setZoom(1.22);
+    disc.setZoomAbout(1.22);
     assert.equal(draw(chart), true, `${chart}: and the next one is`);
   }
 });
@@ -127,7 +127,7 @@ function pageAtTheEnd(t, sig = '*642') {
     disc: { setChart() {}, takeBack() { did.push('the disc is the Pattern\'s'); } }, fluid: {}, guests: { unfNow: () => ({ busy: () => false }), guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} },
     meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} },
     play: { syncAnimPause() {} }, surfaceViews: { front: () => printedShape(page.view.m) }, body: { take: () => false, toCome: () => null, makeAhead() {} }, loop: { torusPrint },
-    layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() {} }, printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: () => true },
+    layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() {} }, pane: { paneBuild() {} }, printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: () => true },
   };
   const ask = { paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc', radialRefused: () => false, isKind: () => true, fluidy: () => true, marksOn: () => false };
   const slotMain = { insertBefore() { did.push('the Pattern comes into the pane'); } }, slotSmall = { append() { did.push('the Pattern leaves the pane'); } };

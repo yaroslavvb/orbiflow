@@ -497,7 +497,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.takeBack = (zoom) => {
     const was = aside;
     aside = null;
-    drawn = { ...drawn, zoom: 0 };                                            // (the last picture was the figure's: from its zoom to the Pattern's is no step of a zoom)
     if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
     if (!deepState) D.setZoom(zoom);
   };
