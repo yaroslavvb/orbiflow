@@ -772,6 +772,14 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   - The plain product of many motions keeps twelve digits at eight units. Made a true motion again at each step it kept three.
   - From twelve units on the way between two motions has no digits: it came out twice too long at 14 and nineteen times at
     15. Do not let a hand go there (`src/open-wall.js` stops it at seven).
+  - **The card has seven digits, and `cosh 7` is 548.** What is told from a tile seven units off and seen by an eye that undoes
+    that is off by up to a tenth of the radius. Three faults of one kind were found in one hour, each by a picture and none by
+    a test, for the page's own numbers were right: the edges of the copies flew apart as splinters, and Plain's tiles with
+    them; the print lay 40 px beside its tile while the hand slid and leapt there as it rested; copies on their way read their
+    ink at the rim of the picture and were a blur. So tell the card where a thing stands from where the picture stands
+    (`src/open-landed.js`, `createStand`), paint from near the tile that the pattern is told from (`src/torus-print.js`,
+    `drawnFrom`), and read where the picture is finest (`src/open-picture.js`, `inkOf`). A test can have it: do the card's
+    arithmetic with `Math.fround` on what it is handed, as `test/open-plain.test.js` does.
 
 ## 5. Adding a print
 

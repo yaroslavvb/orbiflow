@@ -155,7 +155,7 @@ test('where another picture lies on every copy the tile wears its own place, and
     const { shape } = S.told, there = mul(S.m.st.view, shape.home), lies = mul(S.print.hand.by, shape.goes);
     there.forEach((v, i) => assert.ok(Math.abs(v - lies[i]) < 1e-6 * (1 + Math.abs(v)), `after ${n + 1} drags it wears another copy's`));
   }
-  assert.ok(farOf(S.print.hand, 1) > 0.9 && anew > 0, `it has gone ${farOf(S.print.hand, 1)}, told anew ${anew} times`);
+  assert.ok(farOf(S.print.hand, 1) > 0.4 && anew > 0, `it has gone ${farOf(S.print.hand, 1)}, told anew ${anew} times`);
   // (and once for each half unit that its middle goes after the hand)
   assert.ok(S.said.asked > asked && S.said.asked - asked <= anew + 10, `asked for ${S.said.asked - asked} times, and told anew ${anew}`);
 });

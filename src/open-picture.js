@@ -7,6 +7,7 @@
 //
 //   roundPicture(shape, tile, by)   shape: as it opens (open-unfold.js), in the disc or on the globe; tile: how much of the copies' way is made; by: how a hand has turned the globe (open-hand.js)
 //        -> { chart, zoom, from, cell }, as the stage is laid for it (torus-print.js, layOut). from: the view that it is seen from; cell.seen: how the tile's own places are seen there
+//   inkOf(view, copies)             of copies in the hyperbolic plane that are all alike, where the one lies that is nearest the middle of the picture: each may be read there. view: how the tile's own places are seen in it
 //
 // And whatever picture it wears, a hand may bring it so near that one of the picture's px covers four and eight of the screen's. Then, once it rests, the parts of that picture that the pane shows are painted once
 // more, each so many times finer (torus-print.js, paintParts), and read in its place where they reach (gl3-printed.js, finely). They are parts of the same picture, by the same painter: nothing in it lies elsewhere or is of
@@ -69,6 +70,16 @@ function asideOf({ near, goes, camera }, tile, far) {
   if (!off) return HERE;
   const turns = Math.ceil((2 * Math.PI * Math.sinh(off)) / STEP), a = (2 * Math.PI * Math.round((Math.atan2(eye[5], eye[2]) * turns) / (2 * Math.PI))) / turns;
   return { seen: plane.toOrigin([Math.sinh(off) * Math.cos(a), Math.sinh(off) * Math.sin(a), Math.cosh(off)]), off };
+}
+
+/**
+ * In the picture of the pattern the middle is finest, and by the rim a tile has a few pixels. With no hand the tile itself lies nearest the middle. A hand slides it to the rim, and copies that were read there were a blur, and
+ * grey in the Jets (3333 and oo, four units out, while the last copies come: found Fri 25 Dec 2026).
+ */
+export function inkOf(view, copies) {
+  let own = copies.at(0, 1), least = view[8];
+  for (let i = 1; i < copies.count; i++) { const M = copies.at(i, 1), high = view[6] * M[2] + view[7] * M[5] + view[8] * M[8]; if (high < least - 1e-6) { least = high; own = M; } }
+  return own;
 }
 
 export function roundPicture(shape, tile, by = null) {
@@ -152,7 +163,8 @@ const linear = ([a, b, c, d], [x, y]) => [a * x + c * y, b * x + d * y];
 /** Where the places of the pane are read, in the picture as it is painted: (gx, gy), of the pane from its middle (-1..1, up) -> { s, soft, wide, turn }: the place there; how many of the screen's px one of the picture's covers; how much of its side a px of the screen has; and which way a row of the screen goes there. null: nothing lies there */
 export function sightOf(frame, { width, height, openW, density }, size) {
   const { shape, cell, tile } = frame, f = printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
-  const own = shape.alike?.() ? shape.view : null, on = f.full ? null : copyAt(shape, kappa, made), sides = unsheared(cell), back = f.full ? f.read : plane.inv(f.camera);
+  // (where all copies are alike they are all read off one of them: gl3-printed.js, tiles)
+  const { copies } = shape, ink = shape.alike?.() ? (frame.hand && kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, on = f.full ? null : copyAt(shape, kappa, made), sides = unsheared(cell), back = f.full ? f.read : plane.inv(f.camera);
   /** (of the whole sheet the place where it is read, and else the one of the tile's own plane) */
   const there = (gx, gy) => {
     const u = (gx - f.shift[0]) / f.x, v = (gy - f.shift[1]) / f.y, s = u * u + v * v;
@@ -170,7 +182,7 @@ export function sightOf(frame, { width, height, openW, density }, size) {
   return (gx, gy) => {
     const y = there(gx, gy), at = y && !f.full ? on(y) : null;
     if (!y || !(f.full || at)) return null;
-    const M = at && (own ?? mul(shape.view, shape.copies.at(at.i, 1))), of = (p) => { const x = p && at ? on.placeOf(at.back, p) : p; return x && read(M ? apply(M, x) : x); };
+    const M = at && mul(shape.view, ink ?? copies.at(at.i, 1)), of = (p) => { const x = p && at ? on.placeOf(at.back, p) : p; return x && read(M ? apply(M, x) : x); };
     // (by a step of the screen's px each way: the shorter of the two ways that a px can be in the picture, and the longer)
     const px = 2 / (width * density), py = 2 / (height * density), s = of(y), a = of(there(gx + px, gy)), b = of(there(gx, gy + py)) ?? of(there(gx, gy - py));
     if (!s || !a || !b) return null;

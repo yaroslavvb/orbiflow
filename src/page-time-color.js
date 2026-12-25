@@ -43,8 +43,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     const m = page.view.m;
     if (!m || m.kind === 'B') return null;
     // (a slider's new length is there at once, and the geometry with the next picture: until then the piece is the last one.
-    //  The card's timer asks in between. A piece made then was one of the old geometry, and was kept for the new length: the
-    //  card's generators had no names, Fri 25 Dec 2026)
+    //  The card's timer and the Surface ask in between. A piece made then was one of the old geometry, and was kept for the
+    //  new length: the card's generators had no names, and after a Cut Draw stood a step behind the slider, Fri 25 Dec 2026)
     if (isGeoStale(m)) return tcBaseMemo.of === m ? tcBaseMemo.base : null;
     const d = tcFluidDomain(), own = d && (d.tc ? d.tc.base : d);
     if (own) { if (tcBaseMemo.base !== own) tcBaseMemo = { of: m, shape: shapeOfKey(own.key), base: own }; return own; }
