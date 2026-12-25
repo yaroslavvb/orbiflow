@@ -49,7 +49,7 @@ import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
-import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
+import { backTo, clearOf, farthest, hasMiddle, isInPane, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
 import { exposureSteps } from './exposure.js';
 import { createRailPass } from './open-rims.js';
@@ -1351,13 +1351,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js); null: nothing does.
    *   stepPx, zoomPx  how far a hand took it since the frame before, and how far of that by a zoom, CSS px, whether the shutter was open or not
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, and what should have moved nothing
-   *   away            a hand has it where none of its sides is to be seen in the pane
+   *   away            a hand has slid all of it out of the pane;  aside: the tile's own middle at the least, and what is left there may be next to nothing
    */
-  S.slid = () => (last?.lay ? {
-    stepPx: slid ? slid.gone(1) : 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
-    get wentPx() { const { lay, w, h } = last, was = ref?.lay, way = was?.mesh === lay.mesh && ref.w === w && ref.h === h ? backTo(was.lies, lay.lies) : null; return way ? (farthest(way) * rectW) / 2 : 0; },
-    get away() { return !!last.lay.hand && !S.seams()?.outline; },
-  } : null);
+  S.slid = () => {
+    if (!last?.lay) return null;
+    const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h ? ref.lay.lies : null;
+    return {
+      stepPx: slid ? slid.gone(1) : 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
+      get wentPx() { const way = backTo(was, lay.lies); return way ? (farthest(way) * rectW) / 2 : 0; },
+      get away() { return !!lay.hand && !isInPane(lay.lies, torusUnfold.shape, torusUnfold.tile); },
+      get aside() { return !!lay.hand && !hasMiddle(lay.lies); },
+    };
+  };
   /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js), and has as many moments as for a turn of the figure. What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.

@@ -22,6 +22,8 @@ import { between, moved } from '../src/open-hand.js';
 import { PLANES, mul } from '../src/three-planes.js';
 import { posedAs } from '../src/gl3-model.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { torusSheet } from '../src/torus-unfold.js';
+import { torusCell } from '../src/torus-print.js';
 import { createSurfaceQuality } from '../src/surface-quality.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { throughCollector } from './support/visual-report.js';
@@ -43,7 +45,7 @@ function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
   t.after(() => { clock.uninstall(); globals.restore(); });
   const page = createPageState(), parts = { loop: { fstate: {} }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => null } };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
-  const shape = shapeOf(makeModel(parseSignature(sig))), kappa = shape.kappa ?? 0;
+  const model = makeModel(parseSignature(sig)), shape = sig === 'o' ? torusSheet(model, torusCell(model, 'weave')) : shapeOf(model), kappa = shape.kappa ?? 0;
   const stood = { zoom: 1, off: [0, 0], goes: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
   let hand = null;
   const show = (next = hand, more = {}) => { hand = next; stage.setTorusUnfold({ t: 0, tile, zoom: 1, off: [0, 0], cell: null, cellScale: 1, lit: 1, ...more, hand, shape }); };
@@ -103,19 +105,25 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05]]) test(`how
   }
 });
 
-test('and it lies away once a hand has slid all of its sides out of the pane, and not before', (t) => {
-  for (const sig of ['3333', '442', '532']) {
+test('and it lies away once a hand has slid all of it out of the pane, and not before', (t) => {
+  for (const sig of ['3333', '442', '532', 'o']) {
     const S = openStage(t, sig), M = slide(S.kappa, 0.25), away = () => S.turns(1)[0].slid.away;
     assert.equal(away(), false, sig);
-    S.by(M); assert.equal(away(), false, `${sig}, by a quarter of the disc's radius`);
-    for (let i = 0; i < 20; i++) S.by(M);
-    assert.equal(away(), true, `${sig}, five times that radius away`);
+    S.by(M); assert.equal(away(), false, `${sig}, by a quarter of the plane's unit`);
+    // (on the globe three of it are half the way round)
+    const n = S.kappa < 0 ? 12 : 40;
+    for (let i = 1; i < n; i++) S.by(M);
+    assert.equal(away(), true, `${sig}, ${n / 4} of it away`);
+    assert.ok(S.stage.slid().stepPx <= 2 * Math.min(W, H), 'and no place of a disc has gone farther than it is wide');
   }
 });
 
 test('at the end of Unfold, where the stage has the edges alone and the Pattern itself is brought nearer, nothing is thrown and nothing is a hand\'s', (t) => {
   // (with every zoom there, till that evening, the stage threw in the middle of the page's frame, and neither the edges nor the Pattern were drawn)
-  assert.equal(between({ hand: null, zoom: 1, off: [0, 0] }, { hand: null, zoom: 1.1, off: [0.1, 0] }, 1), null);
+  const none = { hand: null, zoom: 1, off: [0, 0] };
+  assert.equal(between(none, { ...none, zoom: 1.1, off: [0.1, 0] }, 1), null);
+  // (and as the way sets out from there the hand's part is dropped, and the picture stands: it was smeared along all that the hand had done)
+  assert.equal(between({ ...none, hand: moved(null, slide(1, 0.6), { zoom: 1, off: [0, 0] }) }, none, 1), null);
   for (const sig of ['3333', '442', '532']) {
     const S = openStage(t, sig, { tile: 1 });
     let zoom = 1;
@@ -198,7 +206,7 @@ function lookAt() {
   });
   const look = (slid, { held = false, moves = false, way = at, fluid = false } = {}) => {
     animating = held; at = way; if (moves) page.view.m.st.view = [1];
-    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, away: false, ...slid } }, null);
+    quality.look({ t: 1, m: page.view.m, stage, shown2Now: false, fstate: { fluidRunning: fluid }, slidingNow: false, slid: slid && { zoomPx: 0, wentPx: slid.stepPx, aside: false, ...slid } }, null);
     return told.pop();
   };
   look(null);
@@ -207,13 +215,13 @@ function lookAt() {
 
 test('the look at what lies open is told how far the hand took it, and a picture that stands under a hand is one at rest', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
-  const { look } = lookAt(), said = (c) => [c.moving, c.stepPx, c.zooming, c.alive, c.isAway()];
+  const { look } = lookAt(), said = (c) => [c.moving, c.stepPx, c.zooming, c.alive, c.mayBeEmpty()];
   assert.deepEqual(said(look({ stepPx: 31 }, { held: true, moves: true })), [true, 31, false, false, false], 'the first of a drag');
   assert.deepEqual(said(look({ stepPx: 0.02 }, { moves: true })), [true, 0.02, false, false, false], 'the last of its run');
   assert.deepEqual(said(look({ stepPx: 0 }, { held: true })), [false, 0, false, false, false], 'the sharp one after it, with the hand still down');
   assert.deepEqual(said(look({ stepPx: 40, zoomPx: 22 }, { moves: true })), [true, 40, true, false, false]);
   assert.deepEqual(said(look({ stepPx: 9 }, { moves: true, way: 0.6 })), [true, 9, false, true, false], 'the way goes on under the hand: nobody says how far the copies went');
-  assert.deepEqual(said(look({ stepPx: 0, away: true }, { fluid: true })), [false, 0, false, true, true]);
+  assert.deepEqual(said(look({ stepPx: 0, aside: true }, { fluid: true })), [false, 0, false, true, true]);
 });
 
 test('what lies open and goes some px though nothing has moved it is a pop; under a hand, on the way, or by less than two px it is none', (t) => {

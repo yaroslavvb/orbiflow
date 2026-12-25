@@ -192,22 +192,53 @@ export function printedUnfold(model, cell, hand = null) {
 }
 
 /**
- * Of the places of a picture that the pane shows, the longest way that one has gone since an earlier one (backTo's), of half the pane's width: told by five rows of five over the pane, or over as much of it as the
- * disc or the globe takes up, as the Pattern's own is (chain-gl-geom.js, discMaxTravelPx). (Until the last hour of Thu 24 Dec 2026 it was told by places of the disc, wherever those lay: of a tile brought
- * twenty times nearer they went 500 px, far outside the pane)
+ * The places that a flat picture is asked at: five rows of five over the pane, or over as much of it as the disc or the globe takes up, as the Pattern's own is (chain-gl-geom.js, discMaxTravelPx). size, middle: the picture's unit and
+ * its middle, of half the pane. f(x, y, s): of each place, in that unit, and s = x² + y². True where f was for one of them.
  */
 const RIM = 0.96;
-export function farthest({ back, now, then, kappa, pole }) {
-  const box = [0, 1].map((k) => (kappa ? [Math.max(-1, now[k + 2] - RIM * now[k]), Math.min(1, now[k + 2] + RIM * now[k])] : [-1, 1]));
-  let far = 0;
+function atPlaces(kappa, size, middle, f) {
+  const box = [0, 1].map((k) => (kappa ? [Math.max(-1, middle[k] - RIM * size[k]), Math.min(1, middle[k] + RIM * size[k])] : [-1, 1]));
   for (let i = 0; i < 25; i++) {
-    const [x, y] = [i % 5, Math.floor(i / 5)].map((j, k) => (box[k][0] + (j / 4) * (box[k][1] - box[k][0]) - now[k + 2]) / now[k]), s = x * x + y * y;
-    if (kappa && s > RIM * RIM + 1e-6) continue;
-    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1);
-    const k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1, dx = x * now[0] + now[2] - (q[0] / k) * then[0] - then[2], dy = y * now[1] + now[3] - (q[1] / k) * then[1] - then[3];
-    far = Math.max(far, Math.hypot(dx, dy * now[0] / now[1]));
+    const [x, y] = [i % 5, Math.floor(i / 5)].map((j, k) => (box[k][0] + (j / 4) * (box[k][1] - box[k][0]) - middle[k]) / size[k]), s = x * x + y * y;
+    if (!(kappa && s > RIM * RIM + 1e-6) && f(x, y, s)) return true;
   }
+  return false;
+}
+/**
+ * Of the places of a picture that the pane shows, the longest way that one has gone since an earlier one (backTo's), of half the pane's width. (Until the last hour of Thu 24 Dec 2026 it was told by places of the
+ * disc, wherever those lay: of a tile brought twenty times nearer they went 500 px, far outside the pane)
+ */
+export function farthest({ back, now, then, kappa, pole }) {
+  let far = 0;
+  atPlaces(kappa, now, now.slice(2), (x, y, s) => {
+    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1), k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1;
+    // (no place of a disc has come from beyond its rim: one that seems to has come so far that its numbers have run out)
+    const out = kappa ? Math.max(1, Math.hypot(q[0] / k, q[1] / k)) : 1, dx = x * now[0] + now[2] - (q[0] / k / out) * then[0] - then[2], dy = y * now[1] + now[3] - (q[1] / k / out) * then[1] - then[3], d = Math.hypot(dx, dy * now[0] / now[1]);
+    if (d > far) far = d;
+  });
   return far;
+}
+const reaches = new WeakMap();
+/** How far from its middle the tile goes, or the copies that are out by now. (Those of the plane are taken to go on for ever, as the pattern does that comes up between them) */
+function reachOf({ kappa = 0, reach, uv, copies }, tile) {
+  if (tile > 1e-6) return tile < LANDS[kappa] && copies.far ? copies.far(tile / LANDS[kappa]) : Infinity;
+  if (reach === undefined && !reaches.has(uv)) { let far = 0; for (let i = 0; i < uv.length; i += 2) far = Math.max(far, Math.hypot(uv[i], uv[i + 1])); reaches.set(uv, far); }
+  return reach ?? reaches.get(uv);
+}
+/** Does the pane show anything of the tile, or of the copies that are out, where they lie so? (A place of the pane, of those above, lies within their reach) lies: their frame (printFrame) */
+export function isInPane({ kappa, pole, camera, x, y, shift }, shape, tile) {
+  const reach = reachOf(shape, tile);
+  if (reach === Infinity) return true;
+  const back = kappa < 0 ? transpose3(camera) : kappa ? inv(camera) : inversePlane(camera);
+  return atPlaces(kappa, [x, y], shift, (u, v, s) => {
+    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * u, 2 * v, 1 + s] : [u, v, 1])) : mulAt(back, u, v, kappa ? Math.sqrt(1 - s) : 1);
+    return kappa > 0 ? q[2] <= Math.cosh(reach) * (pole ? 1 - s : Math.sqrt(1 - s)) : kappa ? q[2] >= Math.cos(Math.min(Math.PI, reach)) : Math.hypot(q[0], q[1]) <= reach;
+  });
+}
+/** And does the tile's own middle stand in the pane, no nearer to the rim than where the tile is a third as large as in the middle? */
+export function hasMiddle({ kappa, pole, camera: M, x, y, shift }) {
+  const k = kappa > 0 ? M[8] + pole : 1, u = M[2] / k, v = M[5] / k;
+  return Math.abs(u * x + shift[0]) < 1 && Math.abs(v * y + shift[1]) < 1 && (!kappa || (u * u + v * v < 0.66 && !(kappa < 0 && M[8] < 0)));
 }
 const mulAt = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
 const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
