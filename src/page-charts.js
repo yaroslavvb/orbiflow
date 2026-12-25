@@ -163,7 +163,7 @@ export function createPageCharts({ page, ask, parts }) {
     page.view.sphereChart = chart;
     disc.setChart(chart);
     // (Lee's triangle and Mercator's strip have the ball stand by its own axes; the others have it as the hand left it)
-    if (isKind('S')) { standSphere(page.view.m.st, chart); disc.setPeircePan(page.view.m.st.peircePan); }
+    if (isKind('S')) { parts.openHand.stoodBy(() => standSphere(page.view.m.st, chart)); disc.setPeircePan(page.view.m.st.peircePan); }
   }
   function takeEuclidChart(chart) {
     const sub = flatSubtype();
