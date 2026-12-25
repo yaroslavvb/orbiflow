@@ -14,9 +14,7 @@ export default `
   // Where the picture has what a pixel showed at another place, and how far that is from the
   // edge of the chart.
   vec3 spotAt(vec2 here, vec3 point, mat3 turn, vec3 there) {
-    vec2 z = here;
-    if (turn != mat3(1.)) z = fromModel(turn*point,here,point); // it takes long on the square and the triangle
-    vec2 spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
+    vec2 z = fromModel(turn*point,here,point), spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
     return vec3(spot.x,1.-spot.y,chartEdge(z));
   }
   void main() {

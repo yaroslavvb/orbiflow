@@ -331,22 +331,6 @@ test('the iPad shows a picture that comes late by less than its own time', () =>
   assert.ok(lost(0.32, (i) => i % 6) > 5);
 });
 
-test('a rest before every late picture leaves nothing to count, as behind another window', () => {
-  const said = [];
-  const meter = account(true, (picture) => said.push(picture), tolerance);
-  const T = 1000 / 60;
-  let refresh = 0;
-  for (let i = 0; i < 60; i++) {
-    const covered = i > 30 && i < 40;
-    if (covered) meter.rest();
-    refresh += covered ? 7 : 1;
-    const beat = { refresh, div: 1, hz: 60, drawHz: 60, nominalMs: T };
-    meter.handed(beat, 1);
-    meter.drawn({ now: refresh * T, beat, active: true, work: { answered: true } });
-  }
-  assert.deepEqual([lostIn(said), said.at(-1).skips, said.at(-1).fps], [0, 0, 60]);
-});
-
 test('a graphics card that never answers does not hold the account up', () => {
   const said = [];
   const meter = account(true, (picture) => said.push(picture), tolerance);

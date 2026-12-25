@@ -55,8 +55,7 @@ export function shutter(curve = trapezoid) {
   //
   // A view that moves needs only the instant in the middle, and the last of the passes that
   // follow takes the other places from that. Those before it spread the light around a place,
-  // each over five that are five times as close, until they are `close` enough. Only the widest
-  // of them has soft ends if the exposure has, over places three times as close.
+  // each over five that are three or five times as close, until they are `close` enough.
   function expose(pose, open, side, choose) {
     const [now] = moves;
     if (!open || !(now?.pixels || now?.instants))
@@ -86,9 +85,9 @@ export function shutter(curve = trapezoid) {
         const part = Math.min(1, way / close - 1) ** 2 / middle.light;
         list.push({ to: middle, from, share: from.map(({ light }) => part * light) });
       }
-      for (let apart = way / parts, soft = fades; apart > close; soft = false) {
-        apart /= soft ? 3 : 5;
-        const share = soft ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
+      const share = fades ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
+      for (let apart = way / parts; apart > close;) {
+        apart /= fades ? 3 : 5;
         const from = [poseAt(way / 2 - 2 * apart, 'pixels')];
         list.unshift({ to: poseAt(way / 2, 'pixels'), from, share });
       }

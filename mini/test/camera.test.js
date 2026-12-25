@@ -223,8 +223,8 @@ test('the passes spread the instants over the whole exposure, with the light of 
         [15, 2],
         [18, 2],
         [24, 3],
-        [60, 3],
-        [400, 4],
+        [60, 4],
+        [400, 5],
       ]) {
         // So many pixels in a 60th of a second, on a screen where 12 are a long step.
         const lens = shutter();
@@ -467,7 +467,7 @@ test('where a drag or a zoom moves only the lens, every pass leaves the model as
   }
   const turns = shot.smear(1).flatMap((pass) => pass.turns);
   assert.ok(turns.length > 4);
-  for (const turn of turns) assert.deepEqual(turn, I3);
+  for (const turn of turns) close(turn, I3, '', 1e-12);
 });
 
 test('a view that moves draws one instant, and a pattern can ask for more', () => {

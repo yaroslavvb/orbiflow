@@ -78,6 +78,7 @@ export const glsl = `
 // plane round some places, as a square of complex numbers does. So take the steps in the
 // square about the nearest of them, where the map is smooth.
 export const newtonGLSL = (fold) => `${fold}
+    if (distance(p,q) < 1e-9) return z; // only the lens has moved, as in every drag
     vec2 w = z-fold;
     for (int i = 0; i < 2; i++) {
       vec3 dx = dFdx(q), dy = dFdy(q), d = p-q;

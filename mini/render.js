@@ -115,7 +115,8 @@ function halfway({ G, sides, center }, views) {
 
 export function renderer(canvas, run, rebuilt) {
   const programs = {}; // all that the page has had built, by their text
-  const watch = stopwatch(gpu(canvas).gl);
+  const { gl, offscreen } = gpu(canvas); // the sheets between two passes, which serve every view
+  const watch = stopwatch(gl);
   let current = {};
   let fine = 1; // the size of the passes before the last one, beside that of the canvas
   // Another chart replaces only the shaders of the display. Another assignment of
@@ -134,7 +135,6 @@ export function renderer(canvas, run, rebuilt) {
     try {
       const next = {
         ...inputs,
-        display,
         memory,
         pass: display.pass(code.join('\n'), values),
         smear: display.pass([...looking, smearGLSL].join('\n')),
@@ -143,11 +143,9 @@ export function renderer(canvas, run, rebuilt) {
       // A shader that fails leaves the last view alone.
       memory.build();
       display.build();
-      current.display?.dispose();
       if (restart) current.memory?.dispose();
       current = next;
     } catch (error) {
-      display.dispose();
       if (restart) memory.dispose();
       throw error;
     }
@@ -161,7 +159,7 @@ export function renderer(canvas, run, rebuilt) {
   }
   function paint(picture) {
     const { views, size, time, delta, smear } = picture;
-    const { scene, display, simulation } = current;
+    const { scene, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
     // Not to and fro at every other picture of a hand that goes at about that speed.
     fine = dpr > 1 && picture.step > (fine < 1 ? 0.7 : 1) * swift ? coarse : 1;
@@ -170,7 +168,7 @@ export function renderer(canvas, run, rebuilt) {
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
+    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
     Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too.
     const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr]);
@@ -178,7 +176,7 @@ export function renderer(canvas, run, rebuilt) {
     current.still = still;
     // More passes spread the light over the way, from short steps to long ones.
     const passes = smear(close / dpr);
-    const sheets = passes.length ? display.offscreen(fine) : [];
+    const sheets = passes.length ? offscreen(fine) : [];
     const show = (target) =>
       current.pass(target, {
         ...uniforms,
@@ -203,17 +201,15 @@ export function renderer(canvas, run, rebuilt) {
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
-  // pixel does.
+  // pixel does. The smaller sheets, for a flick, are made here too.
   function warm(show, uniforms, { center, radius }, size) {
     const lens = [...center, radius];
     const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
     const pixel = { width: 1, height: 1 };
-    for (const fine of pictureHz > 60 ? [1, coarse] : [1]) {
-      const [one, two] = current.display.offscreen(fine);
-      show({ ...one, ...pixel });
-      current.smear({ ...two, ...pixel }, { ...still, light: one, more: 1 });
-      current.smear(pixel, { ...still, light: two, more: 0 });
-    }
+    const [[one, two]] = [1, coarse].map(offscreen);
+    show({ ...one, ...pixel });
+    current.smear({ ...two, ...pixel }, { ...still, light: one, more: 1 });
+    current.smear(pixel, { ...still, light: two, more: 0 });
     current.warm = true;
   }
   return { configure, draw, choose: counting(run), poll: watch.poll };

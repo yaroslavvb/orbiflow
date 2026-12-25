@@ -56,12 +56,8 @@ canvas.addEventListener('webglcontextlost', () => {
 const schedule = handover(draw, account.handed);
 let picture;
 let spare; // whether the page had time left in the last beat
-const onMac = /Macintosh.*Chrome/.test(navigator.userAgent);
 function tick(now) {
   requestAnimationFrame(tick);
-  // Chrome on a Mac calls a window behind another one eight times a second, and tells it only a second
-  // later that it is hidden. Nobody sees what is late there. Such a window never has the focus.
-  if (onMac && now - picture?.now > 75 && !document.hasFocus()) account.rest();
   const beat = pacer.step(now, spare);
   spare = display.poll(beat.refresh) && picture?.cpuMs < 8;
   schedule(now, beat);

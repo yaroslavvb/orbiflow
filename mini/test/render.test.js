@@ -120,7 +120,13 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   const jets = load('#k=*642&print=jets');
   const [, all, built] = configure(jets);
   assert.ok(built > 10);
+  // The first picture makes the sheets between two passes. They stay with the page, take the size of
+  // the canvas, and give back the last.
+  const moving = picture(jets);
+  display.draw(moving);
   const first = held();
+  display.draw({ ...moving, size: [300, 200] });
+  assert.deepEqual(held(), first);
   assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0, 0]);
   const chart = update(jets, { chart: 'klein' });
   assert.deepEqual(configure(chart), [true, 0, 2]);
@@ -134,12 +140,6 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   assert.throws(() => display.configure({ ...clocks, print }), /broken/);
   assert.deepEqual(held(), kept);
   assert.deepEqual(configure(clocks), [false, 0, 0]);
-  // The light between two passes takes the size of the canvas, and gives back the last.
-  const moving = picture(clocks);
-  display.draw(moving);
-  const drawn = held();
-  display.draw({ ...moving, size: [300, 200] });
-  assert.deepEqual(held(), drawn);
   // Whatever is out of use has been given back, and the programs are still there.
   assert.deepEqual(configure(jets), [true, all, 0]);
   assert.deepEqual(held(), first);
