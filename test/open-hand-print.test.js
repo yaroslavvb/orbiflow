@@ -54,14 +54,14 @@ test('what the copies read while that picture stands is what lies there: it is r
     const S = sheet(sig, tile, how), says = `${sig} ${how.kind ?? ''} at ${tile}, ${px} px a step`, places = [[0, 0], [0.2, 0.1], [-0.3, 0.4]].map(([x, y]) => (S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : [x, y, 1]));
     // (seven units away, where the wall is, the numbers have four digits left: 6e-5 on one machine and 1.4e-4 on another)
     // (told.cell is the picture that is worn, and said.view the view that the last one was drawn from: they are one, for here none comes late. home: the tile's place then, for the page may tell the pattern from
-    // another tile since)
-    let home = null, drawn = -1;
+    // another tile since. Far out, where all tiles are alike, it is drawn as the page tells the pattern then: the tile's place by that name is as good, and open-hand-meets.test.js holds the two to be one pattern)
+    let homes = [], drawn = -1;
     const look = () => {
-      const { shape, cell } = S.told; if (S.said.draws !== drawn) ({ draws: drawn } = S.said, { home } = shape);
+      const { shape, cell } = S.told; if (S.said.draws !== drawn) { ({ draws: drawn } = S.said); homes = [shape.home, ...(S.m.kind === 'H' && shape.alike() ? [mul(inv(S.m.st.view), shape.near)] : [])]; }
       // (the first step wears the pattern as it goes, and any copy is as good there)
       if (!cell.seen) return;
       const back = S.m.kind === 'H' ? inv(S.said.view) : inv3(S.said.view), eye = cell.home ? mul(S.said.view, cell.home) : null;
-      for (const p of places) { const q = apply(shape.view, p), there = apply(back, eye ? apply(eye, q) : q), lies = apply(home, p); there.forEach((v, i) => assert.ok(Math.abs(v / there[2] - lies[i] / lies[2]) < 1e-3, `${says}: it reads ${there}, and ${lies} lies there`)); }
+      for (const p of places) { const q = apply(shape.view, p), there = apply(back, eye ? apply(eye, q) : q), lies = homes.map((home) => apply(home, p)); assert.ok(lies.some((l) => there.every((v, i) => Math.abs(v / there[2] - l[i] / l[2]) < 1e-3)), `${says}: it reads ${there}, and ${lies.join(' or ')} lies there`); }
     };
     S.say('pointerdown', 1, A); S.frames();
     for (let k = 1; k <= 20; k++) { S.say('pointermove', 1, at(-60 + px * k, 40 - 0.4 * px * k)); S.frames(); if (S.said.view) look(); }
