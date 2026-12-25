@@ -178,8 +178,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     stage.setCuff(on, still || !page.figure.cuffSet);
     redrawAll();
     parts.copies?.drawUi.sync();   // (Draw's bar: the page is laid out anew, and the bar has another place)
-    // (nor in the place of a choice of his, and Plain is one)
-    if (on && !page.choice.printExplicit && !print.unpainted && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+    if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
       parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
     if (!quiet) { parts.url.address(); if (on) parts.chrome.reveal($('bench')); }

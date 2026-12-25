@@ -161,7 +161,7 @@ export function createPageCuts({ page, ask, parts }) {
     parts.meters.getSkipLog()?.recordAction('slide');
     finishMoves();
     page.hand.glide = null;
-    if (!page.choice.printExplicit && !print.unpainted && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+    if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
       parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
     if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
