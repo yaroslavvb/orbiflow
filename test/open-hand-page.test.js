@@ -124,3 +124,12 @@ test('the link of a tile that he has slid opens on the same picture, and home th
     assert.equal(!!home.deep, near > 16 && chart === 'disc', address); if (was.deep) for (const k of ['h0Px', 'logScalePx', 'vRefPx']) assert.ok(Math.abs(home.deep[k] / was.deep[k] - 1) < 1e-5, `${address}: ${k} ${home.deep[k]}, and it was ${was.deep[k]}`);
   }
 });
+
+test('the copy that lies open at a link with a hand in it is the one that lay open before the hand, however near he has the Pattern', async () => {
+  // (from sixteen times on it was the one nearest to where the hand had gone, 80 px aside. A walk by lot found it, Fri 25 Dec 2026)
+  const opened = async (more) => (await walk(`k=*237&print=pebbles&chart=klein&unf=0.785${more}`, [says]))[0], [, goes] = (await opened('')).eye;
+  for (const more of ['&hand=0_1.7_0', '&z=90&hand=0_1.7_0']) {
+    const { by, eye } = await opened(more);
+    assert.ok(by && Math.acosh(by[8]) > 1.5, `${more}: ${by}`); goes.forEach((v, i) => assert.ok(Math.abs(eye[1][i] - v) < 1e-6, `${more}: ${eye[1]}, and it was ${goes}`));
+  }
+});
