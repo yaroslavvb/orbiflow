@@ -12,6 +12,7 @@ import { request, later, soon } from './loop.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
+import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcUid, tcInfo } from './tc-store.js';
 import { tcGroup } from './tc-kernel.js';
@@ -28,20 +29,27 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   // The surface's own piece for the fluid, whatever assignment is on: the fluid's own where it is this surface's, else the
   // last one of this shape, else built here once. (Kept by the shape: a piece's key has the assignment's number in it, and
   // until 23 Dec 2026 every press on a chip built the same piece again, 5 ms of it on ∗642 and 12 on ∗237 on an Intel Mac.)
-  let tcBaseMemo = { shape: '', base: null };
+  let tcBaseMemo = { of: null, shape: '', base: null };
   const tcFluidDomain = () => {
     const d = fluid && fluid.getDomain ? fluid.getDomain() : null;
     if (!d || !page.view.m || page.view.m.kind === 'B' || d.kind !== page.view.m.kind) return null;
     if (fluid.getDomainKey() === domainShapeKey(page.view.m)) return d;
-    // (a slider is moving and the fluid's piece is a frame or two behind: its generators are the ones the offsets are said in)
-    return d.tc && d.tc.sig === tcSigOf(page.view.m) && d.tc.uid === tcUid() ? d : null;
+    // (a slider is moving and the fluid's piece is a frame or two behind: its generators are the ones the offsets are said in.
+    //  Under a print with no fluid nothing brings it up again. Until Fri 25 Dec 2026 the Clocks under an assignment were left
+    //  on the piece of the slider's first step: o3 at a length of 3 had the scrolls of 2, and its address the offsets of those)
+    return fluidy() && d.tc && d.tc.sig === tcSigOf(page.view.m) && d.tc.uid === tcUid() ? d : null;
   };
   function tcBase() {
-    if (!page.view.m || page.view.m.kind === 'B') return null;
+    const m = page.view.m;
+    if (!m || m.kind === 'B') return null;
+    // (a slider's new length is there at once, and the geometry with the next picture: until then the piece is the last one.
+    //  The card's timer asks in between. A piece made then was one of the old geometry, and was kept for the new length: the
+    //  card's generators had no names, Fri 25 Dec 2026)
+    if (isGeoStale(m)) return tcBaseMemo.of === m ? tcBaseMemo.base : null;
     const d = tcFluidDomain(), own = d && (d.tc ? d.tc.base : d);
-    if (own) { if (tcBaseMemo.base !== own) tcBaseMemo = { shape: shapeOfKey(own.key), base: own }; return own; }
-    const shape = shapeOfKey(domainShapeKey(page.view.m));
-    if (tcBaseMemo.shape !== shape) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { /* it has none */ } tcBaseMemo = { shape, base }; }
+    if (own) { if (tcBaseMemo.base !== own) tcBaseMemo = { of: m, shape: shapeOfKey(own.key), base: own }; return own; }
+    const shape = shapeOfKey(domainShapeKey(m));
+    if (tcBaseMemo.shape !== shape) { let base = null; try { base = baseFluidDomain(m); } catch { /* it has none */ } tcBaseMemo = { of: m, shape, base }; }
     return tcBaseMemo.base;
   }
   // (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
@@ -102,10 +110,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   function scrollBase() {
     const frame = print.scrollFrame;
     if (!frame && (!isRosette(page.view.m) || rosetteFlows(page.view.m))) return tcBase();
-    const shape = shapeOfKey(domainShapeKey(page.view.m));
+    const own = tcBase(), shape = shapeOfKey(own ? own.key : domainShapeKey(page.view.m));
     if (scrollMemo?.shape !== shape || scrollMemo.frame !== frame) {
-      const base = scrollLayoutDomain(page.view.m, frame, tcBase());
-      scrollMemo = { shape, frame, base: base && tcGroup(base) ? base : tcBase() };
+      const base = scrollLayoutDomain(page.view.m, frame, own);
+      scrollMemo = { shape, frame, base: base && tcGroup(base) ? base : own };
     }
     return scrollMemo.base;
   }
