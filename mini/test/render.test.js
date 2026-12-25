@@ -29,6 +29,28 @@ test('every shader has a value for each uniform that it reads, and none that is 
     for (const print of prints) if (!print.create) show(`#k=${sig}&print=${print.id}`, false);
 });
 
+test('most surfaces find all programs of the jets built already', () => {
+  const { canvas, live } = screen();
+  const display = renderer(canvas, compute(), () => {});
+  const built = catalog.map((sig) => {
+    const { Program: known = 0 } = live();
+    display.configure(load(`#k=${sig}&print=jets`));
+    return live().Program - known;
+  });
+  assert.ok(built[0] > 10);
+  assert.ok(built.filter((n) => !n).length > 0.6 * catalog.length, `${built}`);
+});
+
+test('the walls to spare are zeros, or a program would keep those of the surface before', () => {
+  for (const sig of catalog) {
+    const { scene, tc } = load('#k=' + sig);
+    const count = Number(scene.glsl.match(/WALLS = (\d+)/)[1]);
+    const { walls } = scene.uniforms(tc);
+    assert.equal(walls.length, 3 * count, sig);
+    assert.ok(walls.slice(3 * scene.walls.length).every((x) => x === 0));
+  }
+});
+
 test('the passes of an exposure follow the first one, down to two pixels of the screen', () => {
   const { canvas, drawn } = screen();
   const display = renderer(canvas, compute(), () => {});
@@ -48,41 +70,79 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
   }
 });
 
+test('a picture that is on the screen already is not drawn again', () => {
+  const { canvas, drawn } = screen();
+  const display = renderer(canvas, compute(), () => {});
+  function count(state, change = {}) {
+    display.configure(state);
+    const shot = { ...picture(state, false), delta: 0, active: false, ...change };
+    return [1, 2, 3].map(() => {
+      const before = drawn();
+      display.draw(shot);
+      return drawn() - before;
+    });
+  }
+  const quotient = load('#k=*642&print=quotient');
+  // The first picture of a chart also builds what a moving one needs.
+  assert.deepEqual(count(quotient), [4, 0, 0]);
+  const { uniforms, views } = picture(quotient, false);
+  for (const change of [
+    { uniforms: { ...uniforms, highlight: 2 } },
+    { views: views.map((v) => ({ ...v, radius: 2 * v.radius })) },
+    { size: [300, 200] },
+  ])
+    assert.deepEqual(count(quotient, change), [1, 0, 0]);
+  assert.deepEqual(count(quotient, { active: true }), [1, 1, 1]);
+  assert.deepEqual(count(quotient), [1, 0, 0]);
+  assert.deepEqual(count(update(quotient, { chart: 'klein' })), [4, 0, 0]);
+  // A paused launch of the jets takes all of its steps in one picture, and then nothing is new.
+  const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { view: { paused: true } });
+  assert.ok(launch > 100);
+  assert.deepEqual(rest, [0, 0]);
+});
+
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
   let changed;
   const display = renderer(canvas, compute(), () => (changed = true));
+  // A program stays for the next view that has the same. All else goes with its view.
+  const held = () => {
+    const { Program, Shader, ...rest } = live();
+    return rest;
+  };
+  // Whether the view changed, what was made for it, and how many programs, of two shaders each.
   const configure = (state) => {
-    const before = made();
+    const [before, { Program: known = 0 }] = [made(), live()];
     changed = false;
     display.configure(state);
-    return [changed, made() - before];
+    const built = live().Program - known;
+    return [changed, made() - before - 3 * built, built];
   };
   const jets = load('#k=*642&print=jets');
-  const [, all] = configure(jets);
-  const held = live();
-  assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0]);
+  const [, all, built] = configure(jets);
+  assert.ok(built > 10);
+  const first = held();
+  assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0, 0]);
   const chart = update(jets, { chart: 'klein' });
-  const [, few] = configure(chart);
-  assert.ok(few > 0 && few < 10 && all > 4 * few, `${few} and ${all}`);
+  assert.deepEqual(configure(chart), [true, 0, 2]);
   // Two inks have pages of their own, and so a neighbor lookup of their own.
-  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })), [true, all + 2]);
+  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })).slice(0, 2), [true, all + 2]);
 
   const clocks = update(chart, { print: 'clocks' });
   configure(clocks);
-  const kept = live();
+  const kept = held();
   const print = { ...jets.print, id: 'none', glsl: 'broken' };
   assert.throws(() => display.configure({ ...clocks, print }), /broken/);
-  assert.deepEqual(live(), kept);
-  assert.deepEqual(configure(clocks), [false, 0]);
+  assert.deepEqual(held(), kept);
+  assert.deepEqual(configure(clocks), [false, 0, 0]);
   // The light between two passes takes the size of the canvas, and gives back the last.
   const moving = picture(clocks);
   display.draw(moving);
-  const drawn = live();
+  const drawn = held();
   display.draw({ ...moving, size: [300, 200] });
-  assert.deepEqual(live(), drawn);
-  // Whatever is out of use has been given back.
-  configure(jets);
-  assert.deepEqual(live(), held);
-  assert.ok(total(Object.values(held)) < 200);
+  assert.deepEqual(held(), drawn);
+  // Whatever is out of use has been given back, and the programs are still there.
+  assert.deepEqual(configure(jets), [true, all, 0]);
+  assert.deepEqual(held(), first);
+  assert.ok(total(Object.values(first)) < 200);
 });

@@ -117,7 +117,7 @@ export default {
   },
   glsl: `
     ${colorsGLSL('stoneInk', COLORS)}
-    uniform vec4 stones[${spare} + MAX_WALLS];
+    uniform vec4 stones[${spare} + WALLS];
     uniform int stoneCount;
     uniform float across;
 

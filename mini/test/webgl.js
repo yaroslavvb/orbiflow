@@ -33,8 +33,8 @@ function uniformsOf(source) {
   // Only a compiler knows which of two functions with one name is meant.
   const reached = new Set(['main']);
   for (const word of reached) if (reads[word]?.length === 1) reads[word][0].forEach((w) => reached.add(w));
-  const [, walls, tiles] = code.match(/int MAX_WALLS = (\d+), TILES = (\d+)/) ?? [];
-  const sizeOf = Function('text', 'MAX_WALLS', 'TILES', 'max', 'return eval(text)');
+  const [, walls, tiles] = code.match(/int WALLS = (\d+), TILES = (\d+)/) ?? [];
+  const sizeOf = Function('text', 'WALLS', 'TILES', 'max', 'return eval(text)');
   return [...code.matchAll(/uniform (\w+) ([^;]+);/g)]
     .flatMap(([, type, names]) =>
       [...names.matchAll(/(\w+)(?:\[([^\]]+)\])?/g)].map(([, name, size]) => ({

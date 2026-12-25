@@ -5,6 +5,13 @@ import { gcd } from '../../math.js';
 
 // A touch screen goes with a smaller graphics card.
 export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+export const most = touch ? 1280 : 2048; // texels across a sheet of ink, or up
+// The texels of the ink are squares. As many up as across would be up to 2.6 times too many on a
+// long page. A page has an even number, for a shader takes its slopes from two by two of them.
+function squares({ span }, side, size) {
+  const texels = span.map((w) => Math.min(most, (size * w) / Math.max(...span)));
+  return texels.map((n, i) => 2 * side[i] * Math.round(n / side[0] / 2));
+}
 
 // The clocks that the copies of a cell can have. The delays of those that run forwards are whole
 // ticks, and those of the others whole ticks from the first of them. Such a tick can span several of
@@ -47,12 +54,14 @@ export const atlasGLSL = `
 const seams = `
   void main() {
     vec2 z = fromPage(fract(uv*side));
+    // Three pages take two rows of two, and one place is left over.
+    bool lost = pageId(uv) >= phases*float(planes);
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
-    bool lost = curvature < 0. && dot(z,z) > 3.8;
+    lost = lost || curvature < 0. && dot(z,z) > 3.8;
     // Nothing looks far beyond a wall either, and half of a page can lie there.
     vec3 p = lift(z);
-    for (int i = 0; i < wallCount; i++) lost = lost || dot(walls[i],p) > .05*(span.x+span.y)*conformal(z);
+    for (int i = 0; i < WALLS; i++) lost = lost || dot(walls[i],p) > .05*(span.x+span.y)*conformal(z);
     if (lost) { result = vec4(0.); return; }
     // The derivative of stereographic projection in the x direction.
     vec3 dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
@@ -120,24 +129,23 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
   const bake = gpu.pass(code + seams, constants);
 
   // What makes sheets with the pages for so many inks. Their lookup has so many texels to a page,
-  // across and up, and a sheet is as wide unless it is told a width. An address rounded to half
-  // floats would act like a steady current.
+  // across and up, and so has a sheet that is not told a size. An address rounded to half floats
+  // would act like a steady current.
   function sheetsOf(planes, across, up = across) {
     const side = sideOf(planes);
     const lookup = gpu.field(side[0] * across, side[1] * up, { format: 'RGBA32F' });
     const pages = { side, flowSide: sideOf(1), planes, divisions, phases, first: first / m, lookup };
     bake(lookup, pages);
-    return ({ width = lookup.width, ...options } = {}, old) => {
-      const height = (width * lookup.height) / lookup.width;
+    return ({ size, ...options } = {}, old) => {
+      const [width, height] = size ? squares(scene, side, size) : [lookup.width, lookup.height];
       const layout = { ...pages, dx: [1 / width, 0], dy: [0, 1 / height] };
       return { ...gpu.field(width, height, options, old), layout };
     };
   }
-  // A pass that fills a sheet with an expression of p. The same words share a program.
-  const programs = {};
+  // A pass that fills a sheet with an expression of p.
   function pass(expression) {
-    programs[expression] ??= gpu.pass(code + texels + functions + evaluate(expression), constants);
-    return (target, inputs) => programs[expression](target, { ...inputs, ...target.layout });
+    const fill = gpu.pass(code + texels + functions + evaluate(expression), constants);
+    return (target, inputs) => fill(target, { ...inputs, ...target.layout });
   }
   return { sideOf, sheetsOf, pass };
 }

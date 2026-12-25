@@ -6,7 +6,6 @@ import { young } from '../../clock.js';
 import { range } from '../../math.js';
 import { touch } from './atlas.js';
 import { coarse } from './far.js';
-import { pressureOf } from './pressure.js';
 
 // The flow keeps one grid. Its texel is what makes the fluid thick, and a small cell looks best
 // in a thick one, on the hyperbolic plane only with a clock. A page has a whole number of texels.
@@ -19,7 +18,7 @@ export function flowSize({ scene: { kind, cost }, side }) {
   return side * Math.floor(Math.min(texels, 480 / side));
 }
 
-export const flowGLSL = (span) => `
+export const flowGLSL = `
   uniform sampler2D velocity;
   uniform float dt, seconds; // a step and the time
   // What the flow loses by the second, and how far it spreads, in areas of a texel.
@@ -50,11 +49,7 @@ export const flowGLSL = (span) => `
   vec2 moved(vec2 p) {
     vec2 middle = p-drift(wind(p),p,.5*dt), q = p-drift(wind(middle),middle,dt);
     return exp(-DRAG*dt)*times(along(fromPage(fract(q*side)),fromPage(fract(p*side))),smoothed(q));
-  }
-  ${pressureOf(span)}
-  // The pressure half way, and the flow without its divergence with the whole of it.
-  vec3 press(vec2 p) { return vec3(flow(p),early(p).z); }
-  vec3 freed(vec2 p) { vec3 all = late(p); return vec3((flux(p)-all.xy)/scale(p),all.z); }`;
+  }`;
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its
 // nozzle in less than a 60th of a second. In the middle of each stretch a film gets a shot of it.

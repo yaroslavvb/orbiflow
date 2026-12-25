@@ -1,6 +1,7 @@
 // Jets of ink from every feature of the surface, in a fluid that carries them away.
 import { AGE } from '../clock.js';
 import { flowOf } from '../landing.js';
+import { room } from '../math.js';
 import { INKS, palette } from '../palette.js';
 import { atlasGLSL } from './jets/atlas.js';
 import { fluid } from './jets/fluid.js';
@@ -26,7 +27,7 @@ const jetsGLSL = (jets, copies) => `
   // ink in the palette, and its rhythm the number that sets its clock. A copy of it has
   // a place with a direction, the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
-  uniform int slots[${jets}], rhythms[${jets}], owners[${copies}];
+  uniform int slots[${jets}], rhythms[${jets}], owners[${copies}], copyCount;
 
   // The square of the distance from p to a place. This measure and the heading
   // below are the same for a jet and its image, seen from both sides of a wall.
@@ -58,7 +59,7 @@ const jetsGLSL = (jets, copies) => `
   // nothing is seen of one, and no more than four are ever so near.
   vec4 nearby(vec2 p) {
     vec4 list = vec4(0.);
-    for (int i = 0; i < ${copies}; i++) {
+    for (int i = 0; i < copyCount; i++) {
       float reach = 2.7*jets[owners[i]].x+.5*length(texel())*scale(p);
       if (square(p,places[i].xy) < reach*reach) list = vec4(float(i+1),list.xyz);
     }
@@ -129,8 +130,9 @@ function sourceOf(scene, tc) {
     places: copies.flatMap((c) => c.place),
     copies: copies.flatMap((c) => c.copy),
     owners: copies.map((c) => c.owner),
+    copyCount: copies.length,
   };
-  return { glsl: jetsGLSL(jets.length, copies.length), uniforms };
+  return { glsl: jetsGLSL(room(jets.length, 12), room(copies.length, 24)), uniforms };
 }
 
 export default {
@@ -155,7 +157,8 @@ export default {
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
       float width = inradius*s.pixel / conformal(fromPage(s.uv));
-      float lod = log2(max(1.,width*float(textureSize(dye,0).x)/(side.x*sqrt(span.x*span.y))));
+      vec2 texels = vec2(textureSize(dye,0))/(side*span);
+      float lod = log2(max(1.,width*sqrt(texels.x*texels.y)));
       // Every page holds the same amount. Add their colors and keep one amount.
       vec4 sharp = vec4(0.), soft = vec4(0.);
       for (int i = 0; i < planes; i++) {

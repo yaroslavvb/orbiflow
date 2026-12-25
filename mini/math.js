@@ -6,6 +6,8 @@ export const mod = (x, n) => ((x % n) + n) % n;
 export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const total = (list) => list.reduce((a, b) => a + b, 0);
+// The room for a list in a shader. It goes up in steps, so that most surfaces share a program.
+export const room = (n, step) => step * Math.ceil(Math.max(n, 1) / step);
 
 // Points are columns, transforms are row-major, and a line is the covector
 // that vanishes on it. One projective convention covers the plane z = 1, the

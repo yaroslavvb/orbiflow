@@ -5,7 +5,7 @@ import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
+import { I3, apply, bearingOf, clamp, compose, minus, mix, mul, near, placeOf, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -15,8 +15,10 @@ function openingOf(scene, v) {
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
 }
 
-// Where the point q of the model that one view shows is in another.
-const turnOf = (G, view, other) => mul(G.inverse(other.matrix), view.matrix);
+// Where the point q of the model that one view shows is in another. It is where it was if only
+// the lens has moved.
+const turnOf = (G, { matrix }, other) =>
+  near(matrix, other.matrix, 1e-12) ? I3 : mul(G.inverse(other.matrix), matrix);
 // How many pixels the picture went from one view to the next, at one of the fastest points
 // of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
 // go over all of the map.

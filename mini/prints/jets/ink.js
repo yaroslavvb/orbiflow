@@ -3,20 +3,18 @@
 // and the ink of now is found by a walk back to it. Where time turns round, the ink that is going to
 // be caught is found by a walk ahead.
 import { clamp, mod, range } from '../../math.js';
-import { touch } from './atlas.js';
+import { most, touch } from './atlas.js';
 import { reach } from './walk.js';
 
-const most = touch ? 1280 : 2048; // texels across a sheet of ink
-
-// The sheet of ink follows the view, with a texel to a pixel up to a limit. It
-// gives way to a coarser one only when that is enough by a margin. A page has an even number
-// of texels, for a shader takes its slopes from two by two of them.
-export function inkSize({ side, pixels, present }) {
+// The sheet of ink follows the view, with a texel to a pixel, across a page and up, each up to a
+// limit. It gives way to a coarser one only when that is enough by a margin. Its size counts the
+// texels along the longer side.
+const sizes = [640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096, 5120];
+export function inkSize({ scene: { span }, side, pixels, present }) {
   const least = side > 1 ? 1024 : 640;
-  const fit = (texels) =>
-    [640, 800, 1024, 1280, 1600, 2048].find((size) => size >= clamp(texels, least, most));
-  const size = clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
-  return size - (size % (2 * side));
+  const limit = Math.min((most * Math.max(...span)) / Math.min(...span), sizes.at(-1));
+  const fit = (texels) => sizes.find((size) => size >= clamp(texels, least, limit));
+  return clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
 }
 
 export const inkGLSL = `
@@ -45,10 +43,10 @@ export const inkGLSL = `
 // before the walk gets too long. A sheet gets another size when it is next drawn on.
 export function flowing({ scene, run, pass, inkSheet, winds }, size) {
   const laid = pass('laid(p,0.)');
-  let [dye, kept] = range(2).map(() => inkSheet({ width: size, mipmaps: true }));
+  let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
   let since = 0;
   function draw(now, size) {
-    dye = inkSheet({ width: size, mipmaps: true }, dye);
+    dye = inkSheet({ size, mipmaps: true }, dye);
     const inputs = { dye, kept, ...winds.around(now, since) };
     run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => laid(dye, inputs));
     return dye;
@@ -71,14 +69,14 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
 export function filmed({ film, pause, shape: [columns, rows], ...context }) {
   const { scene, run, pass, inkSheet, winds } = context;
   const count = Math.ceil(film.tick / pause);
-  const texels = Math.min(most, Math.sqrt(((touch ? 12e6 : 40e6) / count) * (columns / rows)));
-  const width = 2 * columns * Math.floor(texels / columns / 2);
+  const long = Math.max(...scene.span) / Math.min(...scene.span);
+  const size = Math.sqrt(((touch ? 12e6 : 40e6) / count) * (columns / rows) * long);
   // Eight bits do for a look, but they would never let the last of an ink fade.
-  const sheet = () => inkSheet({ width, format: 'SRGB8_ALPHA8' });
+  const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
   const [copy, meet, spread] = ['read(kept,p)', 'meet(p)', 'spread(p)'].map(pass);
-  const [strong, spare] = range(2).map(() => inkSheet({ width: 64 * columns, format: 'RG16F' }));
-  const ink = flowing(context, width);
+  const [strong, spare] = range(2).map(() => inkSheet({ size: 64 * columns, format: 'RG16F' }));
+  const ink = flowing(context, size);
   let dye;
   // The newest sheet from which a walk leads to a moment, on whatever tick: how long the way
   // is, and how far the clocks of its pages are ahead. No way is less than the least.
@@ -91,11 +89,11 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
   return {
     keep(now) {
       reel.push({ ...reel.shift(), time: now });
-      copy(reel.at(-1).sheet, { kept: ink.keep(now, width) });
+      copy(reel.at(-1).sheet, { kept: ink.keep(now, size) });
     },
     release: ink.release,
     show(now, size) {
-      dye = inkSheet({ width: size, mipmaps: true }, dye);
+      dye = inkSheet({ size, mipmaps: true }, dye);
       // Without a least way ahead a picture would now and then be a copy of two sheets, and softer.
       const [kept, later] = [last(now, 0), last(film.mirror - now, 1e-6)];
       const clocks = [kept.ahead, film.sum(later.ahead)];

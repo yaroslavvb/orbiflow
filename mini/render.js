@@ -9,11 +9,11 @@ import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
 import { counting, maxInstants } from './shutter.js';
 
-// From so many pixels a picture on, at 120 of them a second on a dense screen, the passes
-// before the last one draw half as many pixels, or a flick would take longer than there is
-// time. The blur is then far longer than such a pixel. What they show is as wide as in the
-// whole picture, so nothing gets darker or thinner.
-const swift = pictureHz > 60 ? 25 : Infinity;
+// From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
+// many pixels, or a flick would take longer than there is time. The blur is then far longer than
+// such a pixel. What they show is as wide as in the whole picture, so nothing gets darker or
+// thinner.
+const swift = 3000 / pictureHz;
 const coarse = 0.7;
 // How many pixels of the screen two places on the way of a point may be apart in the end.
 // With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
@@ -54,12 +54,15 @@ const sampleGLSL = `
 // A float has seven digits, too few for a point far out. So what folds is the frame that
 // stands at the pixel. From one instant to the next a point hardly moves in the cell, and
 // folds on from there. One that has gone far starts anew, before its rounding grows.
-const pictureGLSL = `
+//
+// Most prints ask for one instant, and a shader that knows it is faster. On its way to the
+// screen that one is not made light and back.
+const pictureGLSL = (most) => `
   uniform int count;
   uniform mat3 base; // what the numbers of the walls and the cameras are seen from
-  uniform vec4 camera[${maxInstants}], copies[${maxInstants}];
-  uniform vec3 lens[${maxInstants}];
-  uniform vec2 instants[${maxInstants}];
+  uniform vec4 camera[${most}], copies[${most}];
+  uniform vec3 lens[${most}];
+  uniform vec2 instants[${most}];
   uniform int more; // another pass follows, and takes light
   uniform float fine; // the size of this picture beside that of the screen
   vec4 frame, way, last = vec4(0.);
@@ -90,6 +93,7 @@ const pictureGLSL = `
     return min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
   }
   void main() {
+    if (${most} == 1) { vec3 color = shade(0); result = vec4(more == 1 ? lightOf(color) : color,1.); return; }
     vec4 light = vec4(0.);
     for (int i = 0; i < count; i++) light += instants[i].x*vec4(lightOf(shade(i)),1.);
     light /= light.a;
@@ -111,6 +115,7 @@ function halfway({ G, walls, center }, views) {
 }
 
 export function renderer(canvas, run, rebuilt) {
+  const programs = {}; // all that the page has had built, by their text
   const watch = stopwatch(gpu(canvas).gl);
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
@@ -121,20 +126,19 @@ export function renderer(canvas, run, rebuilt) {
     const changed = (...keys) => keys.some((k) => inputs[k] !== current[k]);
     const restart = changed('scene', 'print', 'shifts');
     if (!restart && !changed('chart')) return;
-    const display = gpu(canvas);
-    const memory = restart ? gpu(canvas) : current.memory;
+    const display = gpu(canvas, programs);
+    const memory = restart ? gpu(canvas, programs) : current.memory;
     const looking = [scene.glsl, chartGLSL(chart), lensGLSL];
+    const instants = pictureGLSL(print.instants ? maxInstants : 1);
+    const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
+    const code = [...looking, sampleGLSL, print.glsl, marks.glsl(scene), instants];
     let next;
     try {
       next = {
         ...inputs,
         display,
         memory,
-        pass: display.pass([...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL].join('\n'), {
-          ...scene.uniforms(tc),
-          ...print.uniforms?.(scene, tc),
-          ...marks.uniforms(scene),
-        }),
+        pass: display.pass(code.join('\n'), values),
         smear: display.pass([...looking, smearGLSL].join('\n')),
         simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
       };
@@ -167,10 +171,16 @@ export function renderer(canvas, run, rebuilt) {
     small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
+    const { grid, solved, anew, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
+    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
+    const done = { solved, gpu: { ...grid, renderW, renderH } };
+    // At rest the picture that is on the screen stays there, and the card can rest too.
+    const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr]);
+    if (still && still === current.still && !anew) return done;
+    current.still = still;
     // More passes spread the light over the way, from short steps to long ones.
     const passes = smear(close / dpr);
     const sheets = passes.length ? display.offscreen(fine) : [];
@@ -195,19 +205,20 @@ export function renderer(canvas, run, rebuilt) {
       const more = target ? 1 : 0;
       current.smear(target, { ...picture.uniforms, ...pass, size, light: sheets[i % 2], more });
     });
-    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
-    return { solved, gpu: { ...grid, renderW, renderH } };
+    return done;
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
-  // a tenth of a second. Do that with the first picture and not under the first touch.
+  // a tenth of a second. Do that with the first picture and not under the first touch. One
+  // pixel does.
   function warm(show, uniforms, { center, radius }, size) {
     const lens = [...center, radius];
     const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
-    for (const fine of swift < Infinity ? [1, coarse] : [1]) {
+    const pixel = { width: 1, height: 1 };
+    for (const fine of pictureHz > 60 ? [1, coarse] : [1]) {
       const [one, two] = current.display.offscreen(fine);
-      show(one);
-      current.smear(two, { ...still, light: one, more: 1 });
-      current.smear(null, { ...still, light: two, more: 0 });
+      show({ ...one, ...pixel });
+      current.smear({ ...two, ...pixel }, { ...still, light: one, more: 1 });
+      current.smear(pixel, { ...still, light: two, more: 0 });
     }
     current.warm = true;
   }
