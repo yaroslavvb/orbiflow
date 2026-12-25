@@ -446,8 +446,8 @@ function scheduleRestRedraw(delayMs, overlay = false) {
   restTimer = setTimeout(() => {
     restTimer = 0;
     // (since Fri 25 Dec 2026: only once it has rested. A hand slides the open tile with no picture that would set the timer anew)
-    const now = performance.now(), movedAt = getMovedAt();
-    if (now - movedAt < NAME_REST) { scheduleRestRedraw(untilRest(now, movedAt), overlay); return; }
+    const now = performance.now();
+    if (now - getMovedAt() < NAME_REST) { scheduleRestRedraw(untilRest(now, getMovedAt()), overlay); return; }
     setDirty2(true);
     if (overlay) fluid.setOverlayDirty(true);
     request();

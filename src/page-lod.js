@@ -64,8 +64,8 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     clearTimeout(restTimer);
     restTimer = setTimeout(() => {
       restTimer = 0;
-      const now = performance.now(), { movedAt } = page.view;
-      if (now - movedAt < NAME_REST) scheduleRestRedraw(untilRest(now, movedAt), overlay); else drawAgain(overlay);
+      const now = performance.now();
+      if (now - page.view.movedAt < NAME_REST) scheduleRestRedraw(untilRest(now, page.view.movedAt), overlay); else drawAgain(overlay);
     }, delayMs);
   }
   function finishRestTimer(restNow, tNow, fluidOn) {
