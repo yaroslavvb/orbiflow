@@ -387,6 +387,8 @@ const GATHERS = 0.5;
  * show on it, but one colour, which the copies have together. Until Thu 24 Dec 2026 it stood so round ∗237, a tenth of the radius wide, with no tile and no edge in it, for a third of a second.
  */
 const RUNS_OUT = 0.74;
+/** So deep the outer copies lie, behind all that the opening had planned, and what lies behind them: what is past the waists of the funnels (its depth alone), and the ring. */
+const OUTERMOST = 0.9995, PAST = 0.9998, RING = 0.9999;
 /**
  * How much of the closed figure is there still. The figure that the scissors cut (body-figure.js) has its outside's colour all round under Plain, and the open tile of a surface with one side
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
@@ -709,10 +711,10 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       const ground = shape.ground?.(Math.min(made, 1 - 1e-6)), bare = ground && shape.beyond?.(f.mid);
       if (bare) {
         // (its depth alone, and all that lies deeper is not seen there)
-        gl.colorMask(false, false, false, false); layBeyond(bare, 0.9998); gl.colorMask(true, true, true, true);
+        gl.colorMask(false, false, false, false); layBeyond(bare, PAST); gl.colorMask(true, true, true, true);
       }
       gl.depthMask(deep);
-      if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
+      if (ground) { gl.bindVertexArray(vao); upload(ground, tile); lay(ground, I3, I3, RING, () => skinStart(wear.rule, shape.home)); }
       tiles(made, copies);
     }
     /** What lies beyond the waists, in one colour and with no print, so deep. */
@@ -727,17 +729,19 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     function tiles(made, copies = shape.copies) {
       // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
       // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
-      const own = plain ? I3 : shape.alike?.() ? copies.at(0, 1) : null;
+      const own = plain ? I3 : shape.alike?.() ? copies.at(0, 1) : null, planned = shape.copies.count;
+      // (how deep they lie is told among those that the opening had planned, as their edges tell it: open-edges.js, depthOf. The others lie behind them all)
+      const deep = (i) => (i < planned ? layerOf(i, planned) : OUTERMOST);
       motif(+!!shape.comma);
       // (what has come to rest: before all that is on its way, and behind its own edges. Not where a copy has a print of its own, which lies nowhere else in the picture: a picture of the one tile, and Plain's motif)
       const still = plain || frame.cell?.own ? null : shape.landed?.at(made);
-      if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, (still.count - 0.75)/copies.count, () => skinStart(wear.rule, shape.home), still.indices); }
+      if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, deep(still.count - 0.75), () => skinStart(wear.rule, shape.home), still.indices); }
       gl.bindVertexArray(vao);
       upload(shape.flat, t);
-      const planned = shape.copies.count, resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? planned : shape.copies.landed?.(made) ?? 0;
+      const resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? planned : shape.copies.landed?.(made) ?? 0;
       if (resting) {
         // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
-        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: (to - 0.75)/copies.count, side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: deep(to - 0.75), side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
         rest(0, resting, frame.gone > 0 ? frame.gone : 0);
         if (soon > 0 && copies.count > planned) {
           if (soon < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
@@ -754,7 +758,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
         upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        lay(m, placement, own ?? copies.at(i, 1), layerOf(i, copies.count), () => landing(shape, wear.rule, i), undefined, single);
+        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i), undefined, single);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }

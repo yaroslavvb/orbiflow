@@ -9,14 +9,16 @@ import { createPlainPass } from '../src/open-plain.js';
 import { torusCell } from '../src/torus-print.js';
 import { torusSheet } from '../src/torus-unfold.js';
 import { det } from '../src/three-planes.js';
+import { depthOf } from '../src/open-edges.js';
 
 /** A card that notes what is drawn: `ones`, the copies by themselves, by how deep each lies; `many`, [how many copies, from which on] of each draw of them together. */
 function card() {
-  const out = { ones: 0, many: [], rows: null };
-  let from = 0;
+  const out = { ones: 0, many: [], rows: null, deep: [] };
+  let from = 0, depth = 0;
   const own = {
     createBuffer: () => ({}), createVertexArray: () => ({}),
-    drawElements: () => { out.ones++; }, drawElementsInstanced: (mode, n, type, at, count) => { out.many.push([count, from]); },
+    drawElements: () => { out.ones++; }, drawElementsInstanced: (mode, n, type, at, count) => { out.many.push([count, from]); out.deep.push(depth); },
+    uniform1f: (slot, v) => { if (slot === 'uDepth') depth = v; },
     bufferData: (to, data) => { if (data instanceof Float32Array && data.length % 10 === 0) out.rows = data; },
     vertexAttribPointer: (i, size, type, norm, stride, at) => { if (stride === 40 && i === 1) from = at / 40; },
   };
@@ -44,6 +46,22 @@ test('at the end, and as they come, the copies at rest under Plain are one draw'
         // triangles there are thinner than its numbers are fine)
         for (let i = 0; i < whole.count; i++) assert.equal(out.rows[10 * i + 9], Math.sign(det(whole.at(i, 1))), `${name}: the side of copy ${i}`);
       } else assert.ok(drawn > 0 && drawn <= whole.count, `${name} at ${tile}: ${drawn}`);
+    }
+  }
+});
+
+test('while the last copies come those that the opening had not planned come up behind them, and every edge is seen before its copy', () => {
+  // (Thu 24 Dec 2026: the copies were as deep as so many among all twelve hundred, and their edges as so many among the seven hundred planned. The outer ones had none then for a tenth of the way)
+  for (const name of ['*237', '*642', '237']) {
+    const { m, shape } = surface(name), { gl, out, program } = card(), draw = createPrintPass(gl, program(), 3, null, createPlainPass(gl, program())), planned = shape.copies.count;
+    for (const tile of [0.6, 0.76, 0.79]) {
+      out.many = []; out.deep = [];
+      draw({ shape, t: 0, tile, plain: true, zoom: 1, view: m.st.view, cell: null }, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, 1400, 1300, () => {}, 1400, { theme: THEME, px: 2 });
+      const [[rested], outer] = out.many, [at, behind] = out.deep;
+      assert.ok(rested > 20 && rested <= planned, `${name} at ${tile}: ${rested} at rest`);
+      assert.ok(at > depthOf(rested - 1, planned, false) && at < depthOf(rested + 1, planned, false), `${name} at ${tile}: ${rested} copies at rest lie ${at} deep, and the last one's edges ${depthOf(rested - 1, planned, false)}`);
+      if (tile < 0.74) assert.equal(outer, undefined, `${name}: none of the others as yet`);
+      else assert.ok(outer[1] === planned && planned + outer[0] === shape.whole(null).count && behind > depthOf(planned - 1, planned, false) && behind < 0.9998, `${name} at ${tile}: ${outer} come up ${behind} deep`);
     }
   }
 });
