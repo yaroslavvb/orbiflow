@@ -22,6 +22,7 @@ import { cusped } from './tree.js';
 import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
+import { isHalfPlane } from './plan-pattern.js';
 
 /** The charts that an address asks for, before any surface is up. */
 export function chartsFromAddress(page, href) {
@@ -202,7 +203,7 @@ export function createPageCharts({ page, ask, parts }) {
     disc.stop();
     if (!slid || kind !== 'H') return;
     if (chart === 'band') openBand();
-    if (chart === 'uhp') disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));
+    if (isHalfPlane(chart)) disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));
   }
 
   function setChart(kind, quiet = false) {
