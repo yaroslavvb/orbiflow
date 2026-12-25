@@ -7,6 +7,7 @@ import { el } from './elements.js';
 export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
   let offered;
   let doubt;
+  let late;
   const field = el('input#symbol.grow', {
     ariaLabel: 'Orbifold signature',
     title: 'Cones 2–99 or i, mirrors s or *, handles o, crosscaps x, funnels f',
@@ -32,7 +33,12 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
       if (offered && key === 'Backspace') field.setSelectionRange(40, 40);
       offered = false;
     },
-    oninput: typed,
+    // A surface can hold the page up. Letters that came meanwhile go first, and only the name
+    // that they make opens.
+    oninput() {
+      clearTimeout(late);
+      late = setTimeout(typed, 50);
+    },
     onblur: settle,
   });
 
@@ -43,6 +49,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
     if (message) doubt = setTimeout(complain, 1000);
   }
   function typed() {
+    late = clearTimeout(late);
     try {
       change({ sig: field.value.trim() });
       fault('');
@@ -51,6 +58,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
     }
   }
   function settle() {
+    if (late) typed();
     fault('');
     error('');
     field.value = typeset(state.scene.sig);
@@ -58,6 +66,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
   }
   function onsubmit(event) {
     event.preventDefault();
+    if (late) typed();
     if (field.validity.valid) settle();
     else complain();
   }
