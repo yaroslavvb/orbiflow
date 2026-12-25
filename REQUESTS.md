@@ -28486,6 +28486,7 @@ By principle: 0, every surface, print, chart and panel is compared and not the s
 - While a Twist is under his hand a thin line runs across that cut, straight at Twist 0 and aslant by the Twist, and a bead stands on either rim: his note of Tue 1 Dec, now on every cut and not on a handle alone.
 - Under Plain a surface is one shape before the scissors, under them and after them, with its tips, bells and bands in their colours. The scissors no longer take Plain off, and the print that stands on a shape when they are put away is the one that unfolds.
 - Past the waist of a funnel nothing of the pattern is drawn while a surface opens, and the ring at a funnel's neck is smooth.
+- Half way through the copies the Jets, the Clocks and the Scrolls go over from the tile's own picture to the Pattern's, and the two lie on each other. In the first build of that evening (`a5dc414`, live from 19:30) all of `∗237` in the Jets was seen twice there for a third of a second: the picture of before stood still while the view drew back under it.
 
 **How it was built.** Helpers built the parts side by side, each in a folder of its own: the closed shapes, the cross-caps, the cuts, the mirrors with corners, the opening itself, Plain. Readers who had not written them tried to break them, and what they found was mended. Last, four helpers asked some eighty old browser checks of the new shapes, and four more held the shape that is cut beside the live page, for what it had lost: a tap on the very tip of a point, the line of a Twist, Plain's colours, the light about what is chosen, the names of six funnels, two of the telemetry's meters. All of that is back.
 
@@ -28495,6 +28496,7 @@ By principle: 0, every surface, print, chart and panel is compared and not the s
 - *In Node, the whole page.* 1,481 random walks on the sizes of the laptop, the iPad and the Pixel 10; the scissors on every name, with two ends chosen, cut, slid and joined; eighteen names of prints on eleven surfaces of eleven kinds, each opened, brought to its end and back.
 - *By eye.* Films of all the surfaces in the Quotient, and of others in the Jets, Pebbles, Kagome, Chain, Clocks, Ripples, Plain, Klein's disc, the Pants and the commas, on the laptop's, the iPad's and the phones' sizes, dark and light; the Cut button pressed on some thirty surfaces; and eight surfaces in WebKit, the engine of his iPad.
 - *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The sections of the Scrolls, the fluid and the Ripples ran on the tree of the morning, and those four of them that this work had broken, on the light ground, again in the afternoon.
+- *The second build of the evening* (the Jets, Clocks and Scrolls that were seen twice): the change-over looked at picture by picture, on a clock of its own, on `∗237`, in Klein's disc, on `442`, `532` and `oo`, on the way there and back, and in WebKit; the sections of Unfold (410 of 413, and the three fail on a clean main under the same load or pass beside it) and of the shapes in space (107 of 107) once more; 101 random walks among the prints that change over.
 - *Unit tests.* The whole suite of 539 files on the tree of 17:07: 16 files with a failure, 14 of them on a clean main as well, one that pinned old words and was brought up, and one of timing that passes alone. The 89 files that touch what changed after that: all pass.
 
 By principle:
@@ -28521,6 +28523,7 @@ By principle:
 - Surfaces with nine cross-caps and more have no unfolding.
 - The commas, which only an address brings now, are drawn by a pane of their own. On a wide window it stands in the window's middle, and the disc's lines in the middle of the room beside the column; and under the scissors a closed surface wears the lines and the names without the commas. Both were so before.
 - Under the scissors the small name plates of the Pattern show on the tips of `2222` in the Pebbles, for the pane beside the shape and the shape itself share one picture. That was so before too.
+- On an iPad the Jets on a shape are softer under the scissors than without them: the shape reads the small pane's picture, which has 1,160 px across now where it had 668. More would cost that machine 6 to 8 ms in every picture.
 
 **His to decide.**
 
