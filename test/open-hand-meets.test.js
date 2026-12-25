@@ -8,6 +8,8 @@ import { createPanDrift } from '../src/pan-drift.js';
 import { scene } from '../src/pattern.js';
 import { settle } from '../src/model.js';
 import { inv3 } from '../src/gl-math.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { tcSigOf } from '../src/fluid-domain.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(60, 0);
 const home = (S, most = 80) => { let n = 0; while (S.print.hand && n < most) { S.frames(); n++; } return n; };
@@ -59,6 +61,19 @@ test('another print under a slid tile has its own copy lie open at once, and not
     const steps = []; for (let last = spots.map((p) => S.at(p)); S.print.hand && steps.length < 80;) { S.frames(); const now = spots.map((p) => S.at(p)); steps.push(Math.max(...now.map((q, i) => apart(q, last[i])))); last = now; }
     assert.ok(steps.length > 10 && steps.at(-1) < 3 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`);
   }
+});
+
+test('and so it is where Time + Color is put on under a slid tile, or taken off', () => {
+  // (its copies have looks of their own then, and another one of them is the tile. That came with the last picture of the way home, up to 300 px off)
+  for (const [sig, words] of [['442', 't4.1.1'], ['532', 't2.0.1'], ['2222', 'c2.0.0.1_t2.0.0.1'], ['*442', 'c2.1.0'], ['333', 't3.1.1'], ['632', 't6.1.2'], ['3333', 'c2.0.0.1_t2.0.0.1']]) for (const on of [true, false]) try {
+    const S = openSheet(sig, { tile: 0.6, kind: 'scrolls', ready: (m) => { if (!on) tcSet({ ...tcParse(words), sig: tcSigOf(m) }); } }), says = `${sig}, ${words} ${on ? 'put on' : 'taken off'}`, was = S.told.shape.alike();
+    drag(S, A, B)(); S.frames(80);
+    if (on) tcSet({ ...tcParse(words), sig: tcSigOf(S.m) }); else tcClear();
+    S.wake(); S.frames(6); S.parts.openHand.comeBack();
+    const steps = []; for (let last = S.at([0, 0, 1]); S.print.hand && steps.length < 80;) { S.frames(); const now = S.at([0, 0, 1]); steps.push(apart(now, last)); last = now; }
+    assert.ok(was === on && S.told.shape.alike() !== on, `${says}: its copies have looks of their own, or have none any more`);
+    assert.ok(steps.length > 10 && steps.at(-1) < 3 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`);
+  } finally { tcClear(); }
 });
 
 test('a zoom of Riemann’s sphere that is nearer than the plane goes is put aside by a hand, and given back', () => {
@@ -148,6 +163,25 @@ test('Safari’s two fingers are no hand of their own while fingers are down, an
   S.say('gesturestart', 0, at(0, 0), turned(0)); for (let k = 1; k <= 5; k++) { S.say('gesturechange', 0, at(0, 0), turned(k)); S.frames(); }
   assert.ok(S.print.hand && S.disc.hasHand(), 'a trackpad’s two');
   S.say('pointerleave', 1, at(0, 0)); S.frames(240); assert.equal(S.disc.hasHand(), false);
+  // (nor where the fingers came down before the tile lay flat, and have it only from their next move on: a hand was left then that never lifted, with every other test of it passing)
+  const Q = openSheet('3333', { t: 0.4 }), [C, D] = [at(-60, 40), at(60, 0)];
+  Q.say('pointerdown', 1, C); Q.say('pointerdown', 2, D); Q.frames(); Q.way(0, 0); Q.frames();
+  Q.say('gesturestart', 0, at(0, 0), turned(0));
+  for (let k = 1; k <= 6; k++) { Q.say('pointermove', 1, [C[0] - 2 * k, C[1]]); Q.say('pointermove', 2, [D[0] + 3 * k, D[1]]); Q.say('gesturechange', 0, at(0, 0), turned(k)); Q.frames(); }
+  assert.ok(Q.print.hand && Q.disc.hasHand(), 'the pointers have it');
+  Q.say('pointerup', 1, [C[0] - 12, C[1]]); Q.say('gestureend', 0, at(0, 0), turned(6)); Q.say('pointerup', 2, [D[0] + 18, D[1]]); Q.frames(200);
+  assert.deepEqual([Q.disc.hasHand(), Q.disc.moving()], [false, false]);
+});
+
+test('nothing but a hand that comes down on it keeps the picture from coming home: no second button of a mouse, and no finger that was down before and goes on', () => {
+  // (each of the two has a line of its own in page-open-hand.js, which could be taken out with every test passing)
+  for (const [says, meanwhile] of [['a second button', (S, i) => { if (i === 4) S.say('pointerdown', 1, at(0, 0), { pointerType: 'mouse', button: 2, buttons: 2 }); }], ['a finger that goes on', (S, i) => S.say('pointermove', 2, at(130 - 3 * i, -30))]]) {
+    const S = openSheet('3333', { tile: 0.8 }), finger = says.includes('finger'), lift = drag(S, at(-60, 40), at(130, -30), { id: 2 });
+    if (!finger) { lift(); S.frames(90); }
+    S.parts.openHand.comeBack(); let n = 0;
+    while (S.print.hand && n < 90) { n++; meanwhile(S, n); S.frames(); }
+    assert.ok(n < 45, `${says}: ${n} pictures`);
+  }
 });
 
 test('the stage moves the tile alone from the hand’s first touch on: it is told of its copies’ way, and not of a figure that lies flat', () => {
@@ -164,7 +198,7 @@ test('the Pattern has the marks of its own place, though the picture of the tile
     let painted = 0;
     S.disc.setChart = (...v) => { painted++; assert.ok(far() < 1e-6, `${sig} at ${tile}: in the picture of the tile`); return setChart(...v); };
     for (const [from, to] of [[A, B], [at(40, -20), at(-40, -60)], [A, at(-120, 80)]]) {
-      drag(S, from, to)(); S.frames(60); S.page.pane.dirty2 = true; S.frames(2);
+      drag(S, from, to)(); S.frames(60); S.wake(); S.frames(2);
       drag(S, from, [from[0] + 30, from[1] - 40])(); S.frames(60);
       assert.ok(far() < 1e-6, `${sig} at ${tile}: ${far()} from where the hand has left it`);
     }
@@ -179,7 +213,7 @@ test('what a tile far out reads is painted from near the tile that the pattern i
     const S = openSheet(sig, { tile: 0.94, chart }), { setChart } = S.disc, says = `${sig}${chart ? ` in ${chart}` : ''}`, asPlace = ({ p }) => [p[0], p[1], p[2]];
     let from = null, marks = [], own = null, far = 0;
     S.disc.setChart = (...v) => { if (!S.m.st.view.every((x, i) => x === S.pageView[i])) { from = S.m.st.view.slice(); const s = scene(S.m, 3); marks = [...(s.cones || []), ...(s.corners || [])].map(asPlace).filter((p) => p[2] < 5); } return setChart(...v); };
-    const paint = () => { S.pageView = S.m.st.view.slice(); S.page.pane.dirty2 = true; S.frames(2); };
+    const paint = () => { S.pageView = S.m.st.view.slice(); S.wake(); S.frames(2); };
     S.pageView = S.m.st.view.slice();
     for (let n = 0; n < 4; n++) {
       drag(S, at(-420, 0), at(200, 120), { moves: 12, stay: 6 })(); S.frames(40); settle(S.m); S.print.stoodAnew(); S.print.rested(); paint();
@@ -187,8 +221,9 @@ test('what a tile far out reads is painted from near the tile that the pattern i
       far = Math.max(far, hand.by[8]);
       if (hand.by[8] > 40) assert.ok(from[8] < 30, `${says}: painted from ${Math.acosh(from[8]).toFixed(1)} units off`);
       // (each mark of the picture, as a place of the tile that it lies on)
-      const places = marks.map((p) => { const q = apply(inv3(read), p); let best = null; for (let i = 0; i < copies.count; i++) { const t = apply(PLANES[1].inv(copies.at(i, 1)), q); if (!best || t[2] < best[2]) best = t; } return best; });
-      own ??= places;
+      const onEach = marks.map((p) => { const q = apply(inv3(read), p); let best = [[0, 0, Infinity]]; for (let i = 0; i < copies.count; i++) { const t = apply(PLANES[1].inv(copies.at(i, 1)), q), more = t[2] - best[0][2]; if (more < -1e-6) best = [t]; else if (more < 1e-6) best.push(t); } return best; }), places = onEach.map((all) => all[0]);
+      // (one on the side between two copies is a place of each, and which of them is the nearer goes by the last digit)
+      own ??= onEach.flat();
       for (const p of places) assert.ok(own.some((q) => PLANES[1].dist(p, q) < 2e-3), `${says}: a mark of the picture lies where the tile has none, ${Math.min(...own.map((q) => PLANES[1].dist(p, q))).toFixed(3)} off`);
       if (sig !== 'oo') assert.ok(places.length > 3, `${says}: ${places.length} marks`);
     }

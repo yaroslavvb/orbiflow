@@ -11,7 +11,7 @@
 //   the middle, and another one was the tile after the first pixel of a drag. And a hand that has gone a tile's width has the view told from another one, whose copy another picture may lie on. And of `o` the
 //   two sides of the tile, `basis`, which torus-unfold.js reads off the Pattern as that stands)
 //
-//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
+//   moved(hand, M, now, kappa)  the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
 //   carried(hand, M)          the Pattern itself has gone by M, and no hand has done it (another chart of the hyperbolic plane was taken): what the hand did stays as it is seen on the tile
 //   goneBefore(hand, M)       the Pattern as it stood before the hand goes by M, and what lies slid stays where it is
 //   isNone(hand, now)         has it come to nothing?
@@ -23,11 +23,13 @@
 
 import { I3, PLANES, kindOf, mul, partWay } from './three-planes.js';
 import { fine, quatToMat3, turnToken } from './sphere.js';
-import { rot, tx } from './hyp.js';
+import { rot, tidy, tx } from './hyp.js';
 import { wrapPi } from './gl-math.js';
 
-// (by: the plain product of the motions. Made a true motion again at each step it lost digits far out, 3 in a thousand at eight units, where the product has twelve good ones)
-export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
+// (by: the plain product of the motions. Made a true motion again at each step it lost digits far out, 3 in a thousand at eight units, where the product has twelve good ones. But what such a way out and back has left of
+// error is taken off near by, by the cosh of four units: the next way out had it larger by the square of its own length, and a mouse that went from rim to rim of the disc a dozen times had none of its digits left)
+const NEARBY = 27, trued = (M, kappa) => (kappa > 0 && M[8] < NEARBY ? tidy(M) : M);
+export const moved = (hand, M, now, kappa = 0) => ({ ...(hand ?? now), by: trued(mul(M, hand?.by ?? I3), kappa) });
 
 export const carried = (hand, M) => ({ ...hand, by: mul(mul(M, hand.by), PLANES[1].inv(M)), goes: mul(M, hand.goes), view: mul(M, hand.view) });
 

@@ -84,8 +84,6 @@ export function createPanDrift({ emit, now = () => performance.now(),
     } else if (kind === 'E') {
       step.before = m.st.view;
     } else step.excluded = true; // Includes tubes, where whole turns wrap to the same view.
-    // At the wall of what Unfold has laid open the hand goes on and the picture stays (open-wall.js): that is no drift. Until Fri 25 Dec 2026 a stroke that ended there told of one.
-    if (disc.wall && !(disc.wall.room > 1)) step.excluded = true;
     return step;
   }
 

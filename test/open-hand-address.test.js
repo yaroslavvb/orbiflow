@@ -16,6 +16,7 @@ import { createPageCamera, stridesOf } from '../src/page-camera.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
 import { createTorusPrint } from '../src/torus-print.js';
 import { createDisc } from '../src/disc.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { makeOpen, openShape } from '../src/open-unfold.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
@@ -80,11 +81,11 @@ test('words that say no such thing are no hand\'s part', () => {
 // ---- the address
 
 const EYE = { az: -0.32, el: 0.2, zoom: 1, roll: 0 }, OPTS = { prints: ['quotient', 'chain', 'scrolls'], eye0: EYE, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
-function addressOf(m, { hand = null, unfPos = 0.62, zoom = 1, off = [0, 0], print = 'chain' } = {}) {
+function addressOf(m, { hand = null, unfPos = 0.62, zoom = 1, off = [0, 0], print = 'chain', ...more } = {}) {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   return fullAddress({
     m, viewOf, fresh: { key: '', v: '', g: '' }, L: build(viewOf()), chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: print, theta: [] }, marksOn: true, marksDefault: true, waveInks: 'kind',
-    patZoom: zoom, viewOffset: off, stageView: EYE, eye0: EYE, sel: [], mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: false, zipPos: null, unfPos, hand, playPath: null,
+    patZoom: zoom, viewOffset: off, stageView: EYE, eye0: EYE, sel: [], mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: false, zipPos: null, unfPos, hand, playPath: null, ...more,
   });
 }
 const wordOf = (address, name) => new URLSearchParams(address).get(name);
@@ -130,13 +131,44 @@ test('with a hand\'s word the Lengths are told to the last digit, and without it
   }
 });
 
-test('the copies come in the same order in the page that such a link opens, also those that are equally near', () => {
-  // (their last digits tell them apart. With five places 3333, which has the most of them, had another copy on its way at every fifth look, and with ten the same)
-  const list = (m) => { whole(makeOpen(m)); return openShape(m, printedUnfold(m), true, 1, null).copies; };
-  for (const sig of ['3333', '22222', '*2223']) {
-    const m = makeModel(sig), a = list(m), b = list(decode(addressOf(m, { hand: { by: tx(0.6), view: m.st.view, root: m.st.root, ...STILL, now: STILL } })));
-    assert.equal(a.count, b.count);
-    for (const share of [0.25, 0.5, 0.7, 0.85]) for (let i = 0; i < a.count; i++) { const g = a.at(i, share), h = b.at(i, share); assert.ok(!g === !h && (!g || g.every((v, k) => Math.abs(v - h[k]) < 1e-6 * (1 + Math.abs(v)))), `${sig}: copy ${i} at ${share}`); }
+test('and so are the place on the way, how near the Pattern was before the hand, and its deep camera: with a hand all that is seen begins from there', () => {
+  // (how far a hand may take the picture goes by the copies that are out. In three places of unf= one that stood at that wall was brought in by 34 px as the link opened, and wrote another hand= than it had. Found Fri 25 Dec 2026)
+  const m = makeModel('3333'), hand = { by: tx(0.6), view: m.st.view, root: m.st.root, ...STILL, now: STILL };
+  for (const unfPos of [0.5, 0.565, 0.56451, 0.6237812345678901, 0.99996]) {
+    const words = addressOf(m, { hand, unfPos }), few = addressOf(m, { unfPos });
+    assert.equal(lookOf('#' + words, m, OPTS).unf, unfPos, words);
+    assert.equal(wordOf(few, 'unf'), unfPos > 0.9995 ? String(unfPos) : String(Math.round(1000 * unfPos) / 1000), few);
+  }
+  const zoom = 1.2345678, near = addressOf(m, { zoom, hand: { ...hand, zoom, now: { zoom, off: [0, 0] } } });
+  assert.equal(lookOf('#' + near, m, OPTS).zoom, zoom, near); assert.equal(wordOf(addressOf(m, { zoom }), 'z'), '1.235');
+  // past sixteen times the view is told by the deep camera's own words
+  const deep = { mode: 1, chartId: 0, nx: Math.sin(0.123456789), ny: Math.cos(0.123456789), h0Px: 12345.678, kap: 1e-4, vRefPx: 400, logZ: Math.log(30.123456789), logScalePx: 9.42 }, view = mul(far(1.1, 2.3, 0.4), m.st.view);
+  const told = addressOf({ ...m, st: { ...m.st, view } }, { hand: { ...hand, view, own: { ...STILL, deep } } }), read = lookOf('#' + told, m, OPTS).deep;
+  read.dm.forEach((v, i) => assert.ok(Math.abs(v - view[i]) < 1e-9, told)); assert.ok(Math.abs(read.logZ - deep.logZ) < 1e-9 && Math.abs(read.da - 0.123456789) < 1e-9 && Math.abs(read.dr * 400 - deep.h0Px) < 1e-6, told);
+  // and v= as those words have it, or it was another in its last digits at each reopening
+  for (const slid of [true, false]) {
+    const say = (v) => { const own = { ...STILL, deep }, n = { ...m, st: { ...m.st, view: v } }; return addressOf(n, slid ? { hand: { ...hand, view: v, own } } : { off: [0, 0], deepZoom: deep, deepView: v }); };
+    const once = say(view), again = say(lookOf('#' + once, m, OPTS).deep.dm);
+    assert.match(once, /&dm=/); assert.equal(again, once, slid ? 'with a hand' : 'with none');
+  }
+});
+
+test('the copies come in the same order in the page that a link opens, also those that are equally near, and about a 2-fold point the same way round', async () => {
+  // (their last digits told them apart, and which way round half a turn goes. So a link with its Lengths in five places had every seventh copy of 2223 on its way elsewhere; and one with all their digits every second of
+  // 22222 and every third of 237, where the Pattern had been slid before Unfold was pressed. Found Fri 25 Dec 2026)
+  const slid = (m, n) => { for (let k = 0; k < n; k++) { m.st.view = mul(far(k + 0.3, 0.9, -k), m.st.view); refreshView(m); settle(m); } return m; };
+  let pages = 0;
+  /** The copies as a page of its own has them: what it has made of an opening is kept there for the next look. */
+  const inPage = async (m) => { const { makeOpen, openShape } = await import(`../src/open-unfold.js?page=${++pages}`); whole(makeOpen(m)); return openShape(m, printedUnfold(m), true, 1, null).copies; };
+  for (const sig of ['3333', '22222', '*2223', '2223', '237', 'ooo', '*642', '2222', '532']) {
+    const m = makeModel(sig), kappa = KAPPA[m.kind], by = kappa > 0 ? tx(0.6) : kappa ? quatToMat3([0.1, 0, 0, 1]) : flat(0, 0.4, 0), a = await inPage(m), hand = { by, view: m.st.view, root: m.st.root, ...STILL, now: STILL }, ways = { 'with a hand': decode(addressOf(m, { hand })), 'with none': decode(addressOf(m)) };
+    if (kappa > 0) for (const n of [3, 7]) ways[`slid ${n} times before`] = slid(makeModel(sig), n);
+    for (const [what, page] of Object.entries(ways)) {
+      const b = await inPage(page); let other = 0;
+      assert.equal(a.count, b.count, `${sig}, ${what}`);
+      for (const share of [0.25, 0.5, 0.7, 0.85]) for (let i = 0; i < a.count; i++) { const g = a.at(i, share), h = b.at(i, share); if (!g !== !h || (g && g.some((v, k) => Math.abs(v - h[k]) > 1e-3 * (1 + Math.abs(v))))) other++; }
+      assert.equal(other, 0, `${sig}, ${what}: ${other} of ${4 * a.count}`);
+    }
   }
 });
 
@@ -167,7 +199,7 @@ function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 
   const stage = { setTorusUnfold: (f) => told.push(f), setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => card, side: () => 700, sheetSeen: () => null };
   const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true }), pushed = [];
   const pane = { pane: none, on: false, settleAll: () => settle(m), panePush: () => pushed.push(m.st.view.slice()), nameAgain: (name) => nameView(m, name) }, clampPatZoom = (z) => Math.max(0.35, z);
-  const parts = { disc, stage, fluid: none, pane, loop: { torusPrint: print, camAcc: none, beforePan: noop, isFluidBare: () => false, isBareFluidRimCurrent: () => false }, url: none, cuts: none, charts: none, play: null, meters: { governor: none }, print: { lent: () => false }, aim: { aims: () => false, aim: {}, aimKept: noop, aimNow: noop } };
+  const parts = { disc, stage, fluid: none, pane, loop: { torusPrint: print, camAcc: createCameraAccumulator(), beforePan: noop, isFluidBare: () => false, isBareFluidRimCurrent: () => false }, url: none, cuts: none, charts: none, play: null, meters: { governor: none }, print: { lent: () => false }, aim: { aims: () => false, aim: {}, aimKept: noop, aimNow: noop } };
   const ask = { activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => 32, clampPatZoom };
   parts.camera = createPageCamera({ page, ask, parts });
   parts.openHand = createPageOpenHand({ page, ask, parts, dom: { $: canvas, stage3El: { addEventListener: noop } } });
@@ -176,7 +208,7 @@ function pageAt(t, { m, print: kind = 'chain', tile = 0.24, zoom = 1, off = [0, 
   const paint = () => { print.paint(); print.paint(); };
   parts.openHand.unroll({ t: 0, tile });
   if (first) paint();
-  return { m, page, print, disc, hand: parts.openHand, told, paint, pushed, address: () => addressOf(m, { hand: parts.openHand.part(), zoom: page.view.patZoom, off: disc.placed().off, print: kind }), now: () => told.at(-1) };
+  return { m, page, print, disc, hand: parts.openHand, camAcc: parts.loop.camAcc, told, paint, pushed, address: () => addressOf(m, { hand: parts.openHand.part(), zoom: page.view.patZoom, off: disc.placed().off, print: kind }), now: () => told.at(-1) };
 }
 /** The same page at what an address says, before anything is drawn, as src/page-load.js has it. */
 function openedAt(t, words, more = {}) {
@@ -268,6 +300,30 @@ test('with Time + Color the Pattern is told from the tile of before as its first
     tcStandOn(q.m.st, '1.2.0_0');
     q.hand.put({ by, zoom: null, off: null });
     assert.deepEqual([tcStanding(q.m.st), q.hand.part().stood].map((list) => tcCopyWord(list, tc)), ['1.2.0_0', '1.2.0_0'], 'it stands on that one still, and the address says so again');
+  }
+});
+
+test('what an address puts to the open tile is no travel to the meters, and no nearer than a hand can bring it', (t) => {
+  // (the way that the view had been put went to the first picture of the next stroke, as one leap)
+  const still = createCameraAccumulator().fid;
+  for (const sig of ['3333', '442']) {
+    const p = pageAt(t, { m: makeModel(sig), first: false }), [one, two] = SLID[p.m.kind];
+    p.hand.put({ by: one, zoom: null, off: null });
+    assert.deepEqual([p.camAcc.fid.H, p.camAcc.fid.E], [still.H, still.E], sig);
+    p.disc.stop(); p.hand.put({ by: two, zoom: 500, off: [0, 0] });
+    assert.ok(p.print.hand && p.page.view.patZoom > 5 && p.page.view.patZoom < 16.01, `${sig}: asked for 500 times it is ${p.page.view.patZoom} times nearer`);
+    p.hand.put({ by: I3, zoom: 0.001, off: [0, 0] });
+    assert.equal(p.page.view.patZoom, 0.35, `${sig}: nor farther`);
+  }
+});
+
+test('a thumb that is drawn back from where a link opened takes the picture home as after a hand', (t) => {
+  // (how far the copies were out is counted from when a hand last did anything, and that is when the link was opened)
+  for (const sig of ['3333', '442', '532']) for (const [from, to, back] of [[0.34, 0.27, true], [0.34, 0.3, false], [0.7, 0.6, false]]) {
+    const a = pageAt(t, { m: makeModel(sig), tile: from }); a.hand.put({ by: SLID[a.m.kind][0], zoom: null, off: null });
+    const p = openedAt(t, a.address(), { tile: from }); p.paint();
+    p.hand.unroll({ t: 0, tile: to });
+    assert.equal(p.hand.part().by === I3, back, `${sig}: from ${from} to ${to}`);
   }
 });
 

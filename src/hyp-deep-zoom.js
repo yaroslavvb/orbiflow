@@ -816,16 +816,16 @@ export function bindDeepUniforms(gl, u, G) {
   return !!d;
 }
 
-/** Serialize deep camera state for URL hash sharing (`lz`, `dr`, `da`, `dm`, `dp`). */
-export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400) {
+/** Serialize deep camera state for URL hash sharing (`lz`, `dr`, `da`, `dm`, `dp`). exact: with ten places, for an open tile that a hand has slid lies by this view (page-address.js; in six it lay a px aside at 30 times). */
+export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400, exact = false) {
   if (!d) return [];
-  const r6 = (v) => String(Math.round(v * 1e6) / 1e6);
-  const parts = ['lz=' + r6(d.logZ)];
-  parts.push('dr=' + r6(d.h0Px / Math.max(1, baseUnit)));
-  parts.push('da=' + r6(Math.atan2(d.nx, d.ny)));
-  if (d.mode === 2) parts.push('ls=' + r6(d.logScalePx - Math.log(Math.max(1, baseUnit))));
+  const places = exact ? 1e10 : 1e6, told = (v) => String(Math.round(v * places) / places);
+  const parts = ['lz=' + told(d.logZ)];
+  parts.push('dr=' + told(d.h0Px / Math.max(1, baseUnit)));
+  parts.push('da=' + told(Math.atan2(d.nx, d.ny)));
+  if (d.mode === 2) parts.push('ls=' + told(d.logScalePx - Math.log(Math.max(1, baseUnit))));
   if (stView && stView.length === 9) {
-    parts.push('dm=' + stView.map((x) => r6(x)).join('_'));
+    parts.push('dm=' + stView.map((x) => told(x)).join('_'));
   }
   if (colorPerm && colorPerm.length === 3 && (colorPerm[0] !== 0 || colorPerm[1] !== 1 || colorPerm[2] !== 2)) {
     parts.push('dp=' + colorPerm.join(''));

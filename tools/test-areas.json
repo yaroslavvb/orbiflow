@@ -934,9 +934,9 @@
     "sec:59a045d849d4": ["model"],
     "sec:e2f4e529f8a0": ["model"],
     "sec:b1b28ef644d6": ["unfold"],
-    "sec:7db7c74d9b6e": ["motion"],
-    "sec:cc6159672250": ["motion"],
-    "sec:02366ee6b8c6": ["motion"],
+    "sec:7db7c74d9b6e": ["motion", "pane", "sphere3d", "ui"],
+    "sec:cc6159672250": ["motion", "pane", "sphere3d", "ui"],
+    "sec:02366ee6b8c6": ["motion", "pane", "sphere3d", "ui"],
     "sec:fcf1470c1258": ["unfold"]
   },
   "retired": {},

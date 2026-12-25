@@ -5,7 +5,7 @@
 //                                 later: one that is not made yet is only begun
 //   parts.body.toCome()           the figure that the surface needs and has not, in steps (in-steps.js); null where there is none to be made
 //   parts.body.changed(before, joined)  a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
-//   parts.body.has()              is the surface shown on such a figure?
+//   parts.body.has()              is the surface shown on such a figure?   parts.body.isScissors()  and is it there from the scissors alone, so that a page which opens without them has another?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
@@ -97,8 +97,10 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (!opened.has(key)) opened.set(key, cutsOf(makeModel(sigOf(m))));
     return opened.get(key) !== cutsOf(m);
   }
-  /** Is the surface to be shown on a figure that it has not? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
-  const lacks = (m, { tab, dec }, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) || (!!page.print?.unpainted && ownInPlain(m)) : dec && !look && parts.layout.both());
+  /** Is the surface to be shown on such a figure? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
+  const needs = (m, { tab, dec }, look) => (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) || (!!page.print?.unpainted && ownInPlain(m)) : dec && !look && parts.layout.both());
+  /** ... and has it none? */
+  const lacks = (m, how, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && needs(m, how, look);
   const laid = () => ({ tab: page.layout.mainTab, dec: page.layout.decomposing });
   function toCome() {
     const m = page.view.m;
@@ -216,5 +218,6 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
-  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has: () => !!figureOf(page.view.m) };
+  const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
+  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors };
 }

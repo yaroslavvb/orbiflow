@@ -139,7 +139,7 @@ export function createPlayLaps({ deps }) {
    * Pebbles of the torus, which have colours by the row and the column, the whole picture changed its colours there)
    */
   const slidesOf = (m) => planeSublatticeVectors(m, m.euclid ? modelOfEuclid(m.st) : modelOfFlat(m.st), deps.page.print.kind);
-  /** How many laps, each [dx, dy] of the picture, make such a slide; 1 where none of the first forty numbers does. */
+  /** How many laps, each [dx, dy] of the picture, make such a slide; 0 where none of the first forty numbers does. */
   function lapsThatKeep(m, dx, dy) {
     const [v1, v2] = slidesOf(m), V = m.st.view;
     if (!v1) return 1;
@@ -147,7 +147,7 @@ export function createPlayLaps({ deps }) {
     const w = v2 || [-v1[1], v1[0]], area = v1[0] * w[1] - v1[1] * w[0], a = (x * w[1] - y * w[0]) / area, b = (v1[0] * y - v1[1] * x) / area;
     const isWhole = (v) => Math.abs(v - Math.round(v)) < 1e-4;
     for (let n = 1; n <= 40; n++) if (isWhole(n * a) && (!v2 || isWhole(n * b))) return n;
-    return 1;
+    return 0;
   }
 
   /** Far out along a closed heading the picture is moved back by whole laps of it. */
@@ -159,7 +159,11 @@ export function createPlayLaps({ deps }) {
     // made 442 hop between equivalent copies on every single frame.
     const proj = vx * q.t[0] + vy * q.t[1];
     if (!(Math.abs(proj) > 32)) return;
-    const keep = lapsThatKeep(m, q.t[0] * q.len, q.t[1] * q.len), stepLaps = keep * Math.floor(Math.max(Math.ceil(4 / q.len), Math.floor(Math.abs(proj) / q.len)) / keep);
+    const keep = lapsThatKeep(m, q.t[0] * q.len, q.t[1] * q.len);
+    // (seven colours in eight parts of the period come back with the 56th lap alone. Until Fri 25 Dec 2026 it went by one lap
+    // then, and changed them all each time)
+    if (!keep) { hopCells(q, m); return; }
+    const stepLaps = keep * Math.floor(Math.max(Math.ceil(4 / q.len), Math.floor(Math.abs(proj) / q.len)) / keep);
     if (!stepLaps) return;
     const d = (proj >= 0 ? -1 : 1) * stepLaps * q.len;
     pan(m, [0, 0], [q.t[0] * d, q.t[1] * d]);
@@ -167,20 +171,22 @@ export function createPlayLaps({ deps }) {
     q.laps += stepLaps;
   }
 
-  /** Far out along any other heading, by whole cells of the lattice. */
+  /** Far out along any other heading, by the nearest of those slides. */
   function hopCells(q, m) {
     const vx = m.st.view[2], vy = m.st.view[5];
     if (!(Math.hypot(vx, vy) > 32)) return;
     const [v1, v2] = slidesOf(m), V = m.st.view;
-    if (!v1 || !v2) return;
-    const e1x = V[0] * v1[0] + V[1] * v1[1], e1y = V[3] * v1[0] + V[4] * v1[1];
-    const e2x = V[0] * v2[0] + V[1] * v2[1], e2y = V[3] * v2[0] + V[4] * v2[1];
+    if (!v1) return;
+    // (a strip has slides one way alone)
+    const w = v2 || [-v1[1], v1[0]], e1x = V[0] * v1[0] + V[1] * v1[1], e1y = V[3] * v1[0] + V[4] * v1[1];
+    const e2x = V[0] * w[0] + V[1] * w[1], e2y = V[3] * w[0] + V[4] * w[1];
     const area = e1x * e2y - e1y * e2x;
     if (!(Math.abs(area) > 1e-9)) return;
     const a = Math.round((vx * e2y - vy * e2x) / area);
-    const b = Math.round((e1x * vy - e1y * vx) / area);
+    const b = v2 ? Math.round((e1x * vy - e1y * vx) / area) : 0;
     if (!a && !b) return;
     pan(m, [0, 0], [-(a * e1x + b * e2x), -(a * e1y + b * e2y)]);
+    if (deps.isFrieze(m)) m.st.view[5] = 0;
     q.laps += Math.abs(a) + Math.abs(b);
   }
 
