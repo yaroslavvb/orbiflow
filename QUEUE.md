@@ -1031,8 +1031,15 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 - **By the rim of the disc two copies of an open tile that lie at one depth show through one another as dots**: `2∗32` in the
   Pebbles at `unf=0.86`, three and a half times nearer (`src/gl3-printed.js`, `tiles`).
 
+- **The first picture of the Jets at the very end of Unfold is sharp while all of it still moves**, under a hand and with Play
+  alike (`3333`, `xxx`): `measureHypFlow` (`src/fluid-display-hyp-shut.js`) blurs only where it has the camera of the picture before,
+  and the pass that paints the open tile leaves it none. Read off the code by the meters' reader, and counted as a ghost by the page.
+- **As the copies fold in again under the thumb, what comes in by itself turns round from one picture to the next**: the Weave of
+  `332` at 0.74 goes 4 px a picture one way and then 6 the other. Its nearest copy becomes another one, it seems (`src/open-wall.js`).
+
 **Done when** a link to the donut has the colours of the page that made it, in a test on the built page; a stone of `∗237` at
-eight times is round to half a pixel; and the third is not to be seen in stills of ten surfaces at that place.
+eight times is round to half a pixel; the third is not to be seen in stills of ten surfaces at that place; and the page counts no
+ghost and no jerk in the last two.
 
 ## Waits on his word
 

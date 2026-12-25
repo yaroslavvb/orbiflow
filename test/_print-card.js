@@ -67,8 +67,9 @@ export function besideThePage(told, pane, size, { nx = 24, ny = 16 } = {}) {
   const resting = cell.own || !shape.landed || meshOff(f.camera, (f.x * pane.width * pane.density) / 2) ? 0 : shape.landed.at(Math.min(1, tile / LANDS[1])).count;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
     const gx = -1 + (2 * i + 1) / nx, gy = -1 + (2 * j + 1) / ny, p = look(gx, gy); if (!p) continue;
-    // (the same place of the picture, and as fine. Where a part has all of it that is measured in the part itself, by the px beside it: the part may be one of an earlier picture, whose px has another size there)
-    const shows = (d) => { const s = d.shows(gx, gy); return !!s && Math.hypot(s.at[0] - p.worn[0], s.at[1] - p.worn[1]) < 1e-5 && Math.abs(fineness(d, s, gx, gy, p.soft) / p.seen - 1) < 1e-4; };
+    // (the same place of the picture, to a tenth of a px of it, and as fine to a hundredth: six units from the tile the two reckonings are a thirtieth of a px apart, and which of 384 places is over a tighter bound goes by the machine. Where a part
+    // has all of it that is measured in the part itself, by the px beside it: the part may be one of an earlier picture, whose px has another size there)
+    const shows = (d) => { const s = d.shows(gx, gy); return !!s && Math.hypot(s.at[0] - p.worn[0], s.at[1] - p.worn[1]) < 0.1 / size && Math.abs(fineness(d, s, gx, gy, p.soft) / p.seen - 1) < 1e-2; };
     const y = mesh.x(gx, gy), lies = !mesh.sheet && Array.from({ length: resting }, (_, n) => n).some((n) => plane.dist(plane.unit(apply(copies.at(n, 1), O)), y) < 1.05 * reach);
     const which = (mesh.sheet || lies) && shows(mesh) ? 'rest' : (resting ? ways : draws).some((d) => (d.sheet || plane.dist(O, d.x(gx, gy)) < 1.05 * reach) && shows(d)) ? 'way' : null;
     if (which) got[which]++; else got.none ??= `the pane's place ${gx.toFixed(2)}, ${gy.toFixed(2)} is taken to be read at ${p.worn.map((c) => c.toFixed(3))}, ${p.seen.toFixed(2)} px to one, and nothing that is drawn there is`;
