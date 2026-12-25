@@ -102,7 +102,7 @@ export function createDrawView(deps) {
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   function holdAt(t) {
     if (t != null) held = Number(t) || 0;
-    else if (held !== null) { t0 = clock() - held * 1000; held = null; }
+    else if (held !== null) { t0 = clock() - held * 1000; held = null; goOn(); }
   }
 
   /** The piece, the assignment and the frames as they are now (no walk): null where the print has nothing to stand on. */
@@ -417,6 +417,7 @@ export function createDrawView(deps) {
     }
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
     baked = nowMs(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + opts.soft; shownKey = '';
+    goOn();
     return true;
   }
 
@@ -441,8 +442,11 @@ export function createDrawView(deps) {
         else endOwnMotion();
       }
     } else endOwnMotion();
-    raf = reqTick(tick);
+    goOn();
+    if (!raf) endOwnMotion();
   };
+  // (the loop goes on while the print's time runs, and while a picture of it that went through a shutter waits for the sharp one: clocks-view.js)
+  const goOn = () => { if (on && !raf && (held === null || baked > 0)) raf = reqTick(tick); };
   function setOn(want) {
     want = !!want;
     if (want === on) return;
@@ -502,6 +506,7 @@ export function createDrawView(deps) {
       clear(pr, true);
       shutter.hide(); lines.hide();
       baked = nowMs(); bakedNow = true; own = false; canvasFrames++;
+      goOn();
       return true;
     },
     /**
@@ -519,6 +524,7 @@ export function createDrawView(deps) {
       clear(pr, true);
       shutter.hide(); lines.hide();
       baked = nowMs(); bakedNow = true; own = false; chipFrames++;
+      goOn();
       return true;
     },
     /** Whether a moving frame is laid by the chip where it can be: 'auto', or 'off' for a check. */
