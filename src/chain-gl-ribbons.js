@@ -2,7 +2,7 @@
 // fills, the discs at a cusp, and the bands and lines of a field.
 
 import { scaleMax } from './chart.js';
-import { deepCornerRadius, deepPixelScale, deepProjectInto } from './hyp-deep-zoom.js';
+import { deepPixelScale, deepProjectInto, deepUnproject } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
@@ -30,11 +30,20 @@ export function largestPx(G, p, { maxR, maxScaleMul }) {
 }
 
 /**
- * Does the outline of a copy come into the window of the deep camera, which shows next to nothing of the plane and is handed every copy all the same? By how far its points lie from the camera's middle (`within`: cosh
- * of the window's own reach). By the copy's size alone nearly every copy did, and all the strands of 222222 were made finer for a window that shows two of them (Fri 25 Dec 2026).
+ * The circle about the window of the deep camera, `more` units wider: its middle p, and cosh of its radius. It shows next to nothing of the plane and is handed every copy all the same. null: the rim comes into it.
  */
-const comesInto = (poly, T, within) => poly.some((q) => T[6] * q[0] + T[7] * q[1] + T[8] * q[2] <= within);
+function windowOf({ deep, W, H }, more) {
+  const [p, ...ends] = [[0.5, 0.5], [0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => deepUnproject(deep, W, H, x * W, y * H)?.p);
+  return p && ends.every(Boolean) ? { p, within: Math.cosh(more + Math.max(...ends.map((q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]))))) } : null;
+}
+/** Does the outline of a copy come into it? (By the copy's size alone nearly every copy did, and all the strands of 222222 were made finer for a window that shows two of them. Fri 25 Dec 2026) */
+function comesInto(poly, T, { p: [x, y, z], within }) {
+  const a = z * T[6] - x * T[0] - y * T[3], b = z * T[7] - x * T[1] - y * T[4], c = z * T[8] - x * T[2] - y * T[5];
+  return poly.some((q) => a * q[0] + b * q[1] + c * q[2] <= within);
+}
 
+/** Where a unit of the plane has fewer of the picture's pixels than this, no strand's pieces stand off by FINE_PX: they are cut to a thousandth of the unit or so (smooth.js, sagTarget). */
+const LEAST_ASKED = 60;
 /** A stone's fill has the pieces of its line's coarser strip and ends under the line, a px and a half wide: so far inside of the line's middle it may, CSS px at zoom 1. */
 const FILL_SHORT = 0.4;
 /**
@@ -148,8 +157,8 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
     const euPad = isEuclid ? scaleE * entry.maxExtent + 20 : 0;
     const cullPad = 24, matG = isUhp ? G : null;
     // (at the top of the half-plane a stone is four to six times as large as in the disc and its line no wider, and as the line went round the curve and the fill along its old pieces, ground showed between the two: the
-    // orange stone of 2223, Fri 25 Dec 2026. So a copy whose line would not hide how the fill is cut has a finer one. The line has the same points, and has been asked how far its pieces stand off)
-    const off = frame.nearer && line && !isEuclid ? ctx.standsOff(ctx.getPolyEntry(line), line, false) : 0;
+    // orange stone of 2223, Fri 25 Dec 2026. So a copy whose line would not hide how the fill is cut has a finer one. The line has the same points, and has told how far its pieces stand off if any copy of it has the finer strip)
+    const lined = frame.nearer && line && !isEuclid ? ctx.getPolyEntry(line) : null, off = lined && (frame.noLines ? ctx.standsOff(lined, line, false) : lined.off);
     let count = 0, near = null, finePx = 0;
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
@@ -170,7 +179,8 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
         }
         if (off > 0) {
           const k = largestPx(G, [T[2], T[5], T[8]], entry), short = fillShort(frame, k);
-          if (off * k > short) { (near ??= []).push(T); finePx = Math.max(finePx, (k * FINE_PX) / short); continue; }
+          // (in the half-plane as fine at once as its top wants it: a hand brings the copies up there, and each step would be another mesh)
+          if (off * k > short) { (near ??= []).push(T); finePx = Math.max(finePx, ((isUhp ? G.y0 : k) * FINE_PX) / short); continue; }
         }
         writeInstMat3(instBuf, count++, T, matG);
       }
@@ -190,10 +200,16 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
   const { isEuclid, isDisc, isUhp, isKlein, scaleE, zWmax, levelGap, G, W, H } = frame;
   const { instBuf, loInstBuf, midInstBuf, tinyInstBuf, fineInstBuf } = ctx;
   let tinyCount = 0, midCount = 0, loCount = 0, hiCount = 0, fineCount = 0, finePx = 0;
-  // (how many of the picture's pixels a unit may have before one sees the pieces of the strand's strip)
-  const off = frame.nearer ? ctx.standsOff(entry, poly, isEuclid) : 0, most = off > 0 ? FINE_PX / off : Infinity, seenAt = frame.fboDpr * frame.nearer;
-  // (as far as the deep camera's window goes, and the longest piece of the outline)
-  const within = G.deep && most < Infinity ? Math.cosh(deepCornerRadius(G.deep, W, H) + Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul))) : 0;
+  const seenAt = frame.fboDpr * frame.nearer;
+  let off = seenAt ? -1 : 0;
+  /** Does one see the pieces of the strand's strip where a unit has so many of the picture's pixels? How far they stand off is asked at the first copy in sight that is as large as that takes for any strand. */
+  const piecesShow = (px) => {
+    if (!off || px < LEAST_ASKED) return false;
+    if (off < 0) off = ctx.standsOff(entry, poly, isEuclid);
+    return off * px > FINE_PX;
+  };
+  // (wider by the way from any place of the outline to the nearest of its points: half its longest piece, and a little)
+  const sight = G.deep && seenAt ? windowOf(G, 0.6 * Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul))) : null;
   const padWmax = ctx.strandWmaxPad(poly, zWmax);
   const euPad = isEuclid ? scaleE * entry.maxExtent + padWmax + 4 : 0;
   const cullPad = padWmax + 12;
@@ -216,7 +232,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
           if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
         }
         bucket = entry.hi && scaleE >= 10 ? 3 : 2;
-        if (scaleE * seenAt > most) { bucket = 4; finePx = scaleE * seenAt; }
+        if (piecesShow(scaleE * seenAt)) { bucket = 4; finePx = scaleE * seenAt; }
       } else {
         const k0 = cullHypBall(frame, entry, T, 1.04, cullPad);
         if (k0 < 0) continue;
@@ -230,9 +246,9 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
           if (entry.tiny && radPx <= 12) bucket = 0;
           else if (entry.mid && radPx <= 36) bucket = 1;
         }
-        if (most < Infinity && bucket > 1 && (!within || comesInto(poly, T, within))) {
+        if (off && bucket > 1 && (!sight || comesInto(poly, T, sight))) {
           const px = largestPx(G, [T[2], T[5], T[8]], entry) * seenAt;
-          if (px > most) { bucket = 4; finePx = Math.max(finePx, px); }
+          if (piecesShow(px)) { bucket = 4; finePx = Math.max(finePx, px); }
         }
       }
       const matG = isUhp ? G : null;

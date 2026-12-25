@@ -9,7 +9,7 @@ import { edgeAt } from '../src/clocks-ball-gl.js';
 import { SCROLLS } from '../src/clocks.js';
 import { isFrieze } from '../src/euclid-chart.js';
 import { flatFit } from '../src/euclid-rosette.js';
-import { apply, mul, toOrigin, tx, ty } from '../src/hyp.js';
+import { apply, fromDisc, inv, mul, toDisc, tx, ty } from '../src/hyp.js';
 import { deepProjectInto, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
@@ -24,12 +24,12 @@ import { createMockGl } from './_gl-mock.js';
 import { glsl } from './_glsl.js';
 
 const PLANES = { H: ['3333', '*237', '2223', '23i', 'o2', '2'.repeat(17)], E: ['442', 'o', '*442', '2222', 'ii', '22i'], S: ['532', '*532', 'x', '*33'] };
-/** The strands of a print, their fills aside, with the fill that each lies round where it has one. */
+/** The strands of a print, their fills aside. */
 function strandsOf(m, print) {
   const got = print === 'chain' ? (m.kind === 'H' ? rims(m, {}, 1.08) : collars(m, 1.08, {})) : printOf(m, {}, print), out = [];
   for (const g of Object.values(got).filter(Boolean)) {
     const list = g.pts ? [Object.assign(g.pts.slice(), { open: g.open, prev: g.prev, next: g.next })] : g.strands ? [...g] : [g];
-    list.forEach((p, i) => { if (p && p.length > 2 && p.look !== 'fill') out.push(Object.assign(p, { round: list[i - 1]?.look === 'fill' ? list[i - 1] : null })); });
+    out.push(...list.filter((p) => p && p.length > 2 && p.look !== 'fill'));
   }
   return out;
 }
@@ -250,15 +250,20 @@ test("past the zoom at which the deep camera takes over Klein's disc has its lin
 });
 
 test('deep in a zoom the outlines that cross the window have the finer strip, and those of the stones around it do not', (t) => {
-  const { draw, strips } = painter(t), m = makeModel('222222'), stones = Object.values(printOf(m, {}, 'pebbles')), lineOf = (got) => got.find((p) => p.look === 'edge');
-  const W = 1180, H = 820, zoom = 21.7, scalePx = 193 * zoom, reach = Math.hypot(W, H) / 2 / scalePx, copies = scene(m, 4).cones;
-  // (the window's middle on the outline of a stone, as a pointer that follows an edge has it)
-  const home = copies.find((c) => c.f === 0), way = toOrigin(apply(home.T, lineOf(stones[0])[5])), byF = stones.map((_, f) => copies.filter((c) => c.f === f).map(({ T }) => ({ f, T: mul(way, T), p: apply(mul(way, T), [0, 0, 1]) })));
-  const within = (far) => stones.filter((got, f) => byF[f].some(({ T }) => lineOf(got).some((q) => apply(T, q)[2] <= Math.cosh(far)))).length;
-  draw(stones, { W, H, byF });
-  draw(stones, { W, H, zoom, byF, deep: { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-4, vRefPx: 400, logZ: Math.log(zoom), logScalePx: Math.log(scalePx), scalePx } });
-  assert.ok(within(reach) >= 1 && within(reach + 0.2) < stones.length, `${within(reach)} and ${within(reach + 0.2)} outlines of ${stones.length}`);
-  assert.ok(strips.length >= within(reach) && strips.length <= within(reach + 0.2), `${strips.length} finer strips`);
+  const { draw, strips } = painter(t), stones = Object.values(printOf(makeModel('222222'), {}, 'pebbles')), lineOf = (got) => got.find((p) => p.look === 'edge'), W = 1180, H = 820, copies = scene(makeModel('222222'), 4).cones;
+  // (the window's middle on the outline of a stone, as a pointer that follows an edge has it: near the rim, by the camera's measure, and far from it)
+  const middle = apply(copies.find((c) => c.f === 0).T, lineOf(stones[0])[5]), [u, v] = toDisc(middle), far = (p, q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]));
+  for (const zoom of [21.7, 150]) {
+    const G = chartGeom('disc', W, H, 0, zoom); G.cx = W / 2 - u * G.Rpx; G.cy = H / 2 + v * G.Rpx;
+    const { deep, T_enter } = enterDeepFromChart(G, W, H, Math.log(zoom)), byF = stones.map((_, f) => copies.filter((c) => c.f === f).map((c) => { const T = mul(inv(T_enter), c.T); return { f, T, p: apply(T, [0, 0, 1]) }; }));
+    const reach = Math.max(...[0, W].flatMap((x) => [0, H].map((y) => far(middle, fromDisc((x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx)))));
+    const within = (r) => stones.filter((got, f) => copies.some((c) => c.f === f && lineOf(got).some((q) => far(middle, apply(c.T, q)) <= r))).length;
+    assert.equal(deep.mode, zoom < 100 ? 1 : 2);
+    draw(stones, { W, H, byF });
+    draw(stones, { W, H, zoom, byF, deep });
+    assert.ok(within(reach) >= 1 && within(reach + 0.2) < stones.length, `at ${zoom} ${within(reach)} and ${within(reach + 0.2)} outlines of ${stones.length}`);
+    assert.ok(strips.length >= within(reach) && strips.length <= within(reach + 0.2), `at ${zoom} ${strips.length} finer strips, and ${within(reach)} outlines in the window`);
+  }
 });
 
 test('a strand keeps the pieces it was cut into until they are too coarse, or finer than the picture wants by a good deal', () => {
