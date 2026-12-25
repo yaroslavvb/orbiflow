@@ -142,7 +142,9 @@ test('what a hand holds may be taken out of the pane, and the stage says so: a p
     const S = openStage(t, sig), at = (d, tile = 0) => { S.show(d ? moved(null, mul(turn(dir), mul(slide(S.kappa, d), turn(-dir))), S0) : null, { tile }); return S.turns(2).at(-1).slid.inSight(); };
     assert.deepEqual([at(0), at(still), at(out), at(20)], [true, true, false, S.kappa < 0 ? at(20) : false], `${sig}, toward ${dir}`);
     // (some of its copies lie where it was, and once they are all out the plane has no end)
-    assert.equal(at(out, 0.9), true, sig);
+    assert.equal(at(out, 0.9), true, sig); if (!S.kappa) assert.equal(at(40, 1 - 1e-9), true, sig);
+    // (and there some places of the pane lie on it still, two and more, but no twentieth)
+    if (!dir && /^(3333|442)$/.test(sig)) assert.equal(at(sig === '442' ? 4.1 : 2.8), false, sig);
   }
 });
 
@@ -158,12 +160,12 @@ test('how far a hand takes it is told wherever it has it, and nothing is told wh
 
 test('the stage answers for the picture that is there, whatever it has been told since', (t) => {
   // (with Unfold shut, or folding up, and the next picture not drawn yet, it was asked how a shape that it no longer had lay in the pane, and threw)
-  for (const sig of ['3333', '442', '532', '**', 'o']) for (const since of [(S) => S.stage.setTorusUnfold(null), (S) => S.show(null, { t: 0.4, tile: 0 }), (S) => S.show(null, { zoom: 9 })]) {
-    const S = openStage(t, sig, { tile: 0.4 }), told = () => { const { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye } = S.stage.slid(), worn = S.stage.printSampling(); return { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye, camera: worn.lies.camera, hand: worn.frame.hand, id: worn.frame.shape.id, size: [worn.size, worn.high] }; };
+  for (const sig of ['3333', '442', '532', '**', 'o']) for (const since of [(S) => S.stage.setTorusUnfold(null), (S) => S.show(null, { t: 0.4, tile: 0 }), (S) => S.show(null, { zoom: 9 }), (S) => S.show(moved(null, slide(S.kappa, S.kappa < 0 ? 1.3 : 15), S0), { tile: 0 })]) {
+    const S = openStage(t, sig, { tile: 0.4 }), told = () => { const { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye, inSight } = S.stage.slid(), worn = S.stage.printSampling(); return { stepPx, zoomPx, openPx, wentPx, onePiece, throughEye, sight: inSight(), camera: worn.lies.camera, hand: worn.frame.hand, id: worn.frame.shape.id, size: [worn.size, worn.high] }; };
     S.stage.setTorusTile({ width: 1120, height: S.kappa ? 1120 : 2520 });
     S.turns(3, () => S.by(slide(S.kappa, 0.05)));
     const was = told();
-    assert.ok(was.stepPx > 3 && was.hand, sig); assert.deepEqual(was.size, [1120, S.kappa ? 1120 : 2520], 'and the picture that it wears is as large as it is, one way and the other');
+    assert.ok(was.stepPx > 3 && was.hand && was.sight, sig); assert.deepEqual(was.size, [1120, S.kappa ? 1120 : 2520], 'and the picture that it wears is as large as it is, one way and the other');
     since(S);
     assert.deepEqual(told(), was, sig);
   }
