@@ -1447,10 +1447,10 @@ export function attachPatternGestures(
       if (!run.w && !run.z) return endRun();
       return true;
     }
-    // (the picture is another stage's, and has a place there that it goes no farther than: near that the run slows down, and ends at it. wall: page-open-hand.js)
+    // (the picture is another stage's, and there is a place that it goes no farther than: before that the run slows down, and ends at it. wall: page-open-hand.js)
     if (D.wall) {
-      const { room, out } = D.wall, away = run.vx * out[0] + run.vy * out[1], most = Math.max(0, room) / BRAKES;
-      if (away > most) { if (most < RUN_END) return endRun(); run.vx *= most / away; run.vy *= most / away; }
+      const far = BRAKES * Math.hypot(run.vx, run.vy), room = D.wall.room(BRAKES * run.vx, BRAKES * run.vy);
+      if (room < far) { if (room < BRAKES * RUN_END) return endRun(); run.vx *= room / far; run.vy *= room / far; }
     }
     const speed = Math.hypot(run.vx, run.vy);
     // Advance only part of the glide while it catches up. Clipping the
@@ -1839,7 +1839,7 @@ export function attachPatternGestures(
     gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
     wayEnds();
   };
-  /** How much farther the picture may go, px, and which way that is: { room, out }; null: as far as it likes (page-open-hand.js, onSheet). */
+  /** How much farther the picture may run on by itself: { room(x, y) }, so many px of that way (open-wall.js, wallOf); null: as far as it likes (page-open-hand.js, onSheet). */
   D.wall = null;
   /** Every pointer that is down on the picture is let go of, and a pinch too, with nothing of it running on: what they hold goes to another stage, and none of them would be heard to lift here. */
   D.letGo = () => {

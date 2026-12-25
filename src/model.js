@@ -26,7 +26,7 @@ import {
   panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
 } from './sphere.js';
 import { defaultBad, featuresBad, piecesBad, badDiagram } from './bad.js';
-import { tcStandAgain, tcStanding, tcToldAnew } from './tc-kernel.js';
+import { tcCutAnew, tcStandAgain, tcStanding, tcToldAnew } from './tc-kernel.js';
 
 export { parseSignature, orderText, COLORS, badDiagram };
 
@@ -370,11 +370,12 @@ export function preview(m, x, y) {
   } catch (e) { return { ok: false, why: e.message.replace(/^carve: /, '') }; }
 }
 
-/** The surface is told by another state, and its view as it was. (A Join, and a cut that was made before, leave it on its tile: the copies are counted on) */
-function takeState(m, st) {
-  tcStandAgain(st, tcStanding(m.st));
+/** The surface is told by another state, and its view as it was. (A Join, and a cut that was made before, leave the pairs of pants as they are: the copies are counted on. `fresh`: a cut that has made others) */
+function takeState(m, st, fresh = false) {
+  const { st: was, geo } = m;
   m.st = st;
   refresh(m);
+  if (fresh && m.kind === 'H' && geo) tcCutAnew(was, geo.M, st, m.geo.M); else tcStandAgain(st, tcStanding(was));
 }
 /** Make the cut. Returns { id, fresh }; throws with a reason when it cannot be made. */
 export function doCut(m, x, y) {
@@ -382,7 +383,7 @@ export function doCut(m, x, y) {
     throw new Error('doCut: ' + canCutM(m, x, y).why);
   }
   const r = m.kind === 'E' ? cutFlat(m.st, x, y) : cut(m.st, x, y);
-  takeState(m, r.st);
+  takeState(m, r.st, r.fresh);
   return { id: r.id, fresh: r.fresh };
 }
 
@@ -463,7 +464,26 @@ export function nameView(m, { view, root, perm }) {
   const was = m.kind === 'H' && m.geo ? m.geo.M : null;
   if (m.kind === 'H') { m.st.root = root; if (perm) m.st.colorPerm = perm.slice(); if (m.geo) m.geo._originRel = null; }
   standAt(m, view.slice());
-  if (was) tcToldAnew(m.st, was, m.geo.M);
+  if (was) tcToldAnew(m.st, was, m.geo);
+}
+/**
+ * What `act` finds while the view stands as `name` says, in another picture than the one of now; and then all is as it was, the copy that it stood on with it (tc-kernel.js). By nameView alone, there and back, that was counted on
+ * from the one picture to the other: beside a slid tile, as another print or another chart was taken, all the colours changed in half of the views (Fri 25 Dec 2026).
+ */
+export function whileNamed(m, name, act) {
+  const { st } = m, { view, root, colorPerm } = st, stood = tcStanding(st);
+  // (where the tile lists expect the picture, and where its middle was last found)
+  const { _expectedView, _expectedRoot, _originRel } = m.geo || {};
+  nameView(m, name);
+  try { return act(); } finally {
+    // (the view itself and no copy of it: the open figure takes another one for a picture that has moved, and is laid anew, torus-print.js, standShape)
+    st.view = view;
+    if (m.kind === 'H') st.root = root;
+    if (st.colorPerm !== colorPerm) st.colorPerm = colorPerm;
+    refreshView(m);
+    if (m.geo) Object.assign(m.geo, { _expectedView, _expectedRoot, _originRel });
+    tcStandAgain(st, stood);
+  }
 }
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
@@ -488,7 +508,7 @@ const applyHyperMotion = (m, S) => {
   if (!m.st.view.every(Number.isFinite)) { m.st.view = was; return false; }
   refreshView(m);
   // (a tube's view is told by whole turns round it: tree.js, tubeView)
-  if (m.st.elementary) tcToldAnew(m.st, [mul(S, was)], m.geo.M);
+  if (m.st.elementary) tcToldAnew(m.st, [mul(S, was)], m.geo);
   advanceCam(m, S);
   return true;
 };
@@ -581,7 +601,7 @@ export function settle(m) {
   if (m.kind !== 'H' || m.st.elementary) return;
   const was = m.geo?.M;
   reroot(m.st, m.geo); standAt(m, m.st.view);
-  tcToldAnew(m.st, was, m.geo.M);
+  tcToldAnew(m.st, was, m.geo);
 }
 
 /** Re-express the current view from `root`/`view` if it locates the same tile within `eps` (prevents exponential play drift). */
@@ -593,7 +613,7 @@ export function restand(m, view, root, eps = 1e-4) {
     const wrap = (v) => reroot({ ...st, view: v.slice() }).view;
     if (!(matDiff(wrap(st.view), wrap(view)) < eps)) return false;
     st.view = view.slice(); refreshView(m);
-    tcToldAnew(st, M, m.geo.M);
+    tcToldAnew(st, M, m.geo);
     expectView(m);
     return true;
   }
@@ -604,7 +624,7 @@ export function restand(m, view, root, eps = 1e-4) {
   const same = (q) => q.y === was.root && q.par === 0 && matDiff(q.M, was.view) < eps;
   if (!locate(m.geo, at, null, 4000, same, 1e-7, true)) { st.view = was.view; st.root = was.root; st.colorPerm = was.colorPerm; refreshView(m); m.geo._originRel = was.hint; return false; }
   if (st.colorSym === 'star238c') advanceStar238cPerm(st, m.geo, was.view, st.view);
-  tcToldAnew(st, M, m.geo.M);
+  tcToldAnew(st, M, m.geo);
   expectView(m);
   return true;
 }

@@ -171,9 +171,9 @@ function copyAt({ copies, flat }, kappa, made) {
 
 /**
  * A picture of the pattern's repeat is worn as a square, and painted as it lies in the plane (torus-print.js, cellOf): from the one to the other, about the middle of each, by columns; none where the two are one. cell.fit: so much
- * of the painted picture's side a unit of the plane has.
+ * of the painted picture's side a unit of the plane has; a flow has none, for it paints the square itself.
  */
-const unsheared = ({ basis, fit }) => (basis ? basis.map((v) => v * fit) : null);
+const unsheared = ({ basis, fit }) => (basis && fit ? basis.map((v) => v * fit) : null);
 const linear = ([a, b, c, d], [x, y]) => [a * x + c * y, b * x + d * y];
 const unlaid = ([a, b, c, d], [u, v]) => { const det = a * d - b * c, x = u - 0.5, y = v - 0.5; return [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det]; };
 /** A picture of the repeat begins again beside itself, along each of its sides. Not across a strip, nor round a rosette. */
@@ -200,9 +200,9 @@ const NONE = Object.freeze({ much: 0, k: 0 });
 /**
  * What is read at a place of the pane (gx, gy), which is told from its middle (-1..1, up) -> { s, worn, soft, wide, turn, seen }: the place in the picture as it is painted, and the same in it as it is worn; how many of the screen's px
  * one of the picture's covers; how much of its side a px of the screen has; which way a row of the screen goes there; and how many of the screen's px one px of what is seen there covers, with the finer parts. null: nothing of the
- * picture is seen there. lies: how the sheet lies, where that is known
+ * picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
  */
-export function sightOf(frame, { width, height, openW, density, lies = null }, size) {
+export function sightOf(frame, { width, height, openW, density, lies = null }, size, high = size) {
   const { shape, cell, tile, parts, partsIn, partsMuch = 1 } = frame, f = lies ?? printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
   // (as the card has them: gl3-printed.js, tiles. In the disc the copies that have come to rest are read where they lie; of those on their way, where all are alike, each off one and the same)
   const { copies } = shape, rest = cell.own || meshOff(f.camera, (f.x * width * density) / 2) ? 0 : shape.landed?.at(made).count ?? 0, on = f.full ? null : copyAt(shape, kappa, made), back = plane.inv(f.camera);
@@ -212,7 +212,7 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
     return kappa && s >= 0.9999 ? null : apply(back, kappa > 0 ? plane.lift(...(pole ? [u, v] : ((k) => [u * k, v * k])(1 / (1 + Math.sqrt(1 - s))))) : kappa ? [u, v, Math.sqrt(1 - s)] : [u, v, 1]);
   };
   /** Where such a place is read in a picture, as its cell has it, and what the three beside it say of its px there. view: how the tile's own places are seen in it */
-  function pictured(cell, view, size) {
+  function pictured(cell, view, size, high) {
     const ink = shape.alike?.() ? (frame.hand && kappa > 0 ? inkOf(view, copies) : copies.at(0, 1)) : null, sides = unsheared(cell);
     /** (as the pass reads it: gl3-printed.js, sampleAt) */
     const read = (q) => {
@@ -228,11 +228,11 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
       // (by a step of the screen's px each way: the shorter of the two ways that a px can be in the picture, and the longer)
       const s = of(y), a = of(right), b = of(up) ?? of(down);
       if (!s || !a || !b) return null;
-      const ax = a[0] - s[0], ay = a[1] - s[1], bx = b[0] - s[0], by = b[1] - s[1], sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx, root = Math.sqrt(Math.max(0, sum * sum - 4 * det * det));
-      return { s, worn: sides ? unlaid(sides, s) : s, soft: 1 / (size * Math.sqrt(Math.max(1e-30, (sum - root) / 2))), wide: Math.sqrt((sum + root) / 2), turn: Math.atan2(ay, ax) };
+      const [ax, ay, bx, by] = [a, b].flatMap((p) => [size * (p[0] - s[0]), high * (p[1] - s[1])]), sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx, root = Math.sqrt(Math.max(0, sum * sum - 4 * det * det));
+      return { s, worn: sides ? unlaid(sides, s) : s, soft: 1 / Math.sqrt(Math.max(1e-24, (sum - root) / 2)), wide: Math.sqrt((sum + root) / 2) / size, turn: Math.atan2(ay, ax) };
     };
   }
-  const own = pictured(cell, shape.view, size), other = parts && partsIn ? pictured(partsIn.cell, partsIn.view, partsIn.size) : null, px = 2 / (width * density), py = 2 / (height * density);
+  const own = pictured(cell, shape.view, size, high), other = parts && partsIn ? pictured(partsIn.cell, partsIn.view, partsIn.size, partsIn.size) : null, px = 2 / (width * density), py = 2 / (height * density);
   return (gx, gy) => {
     const y = placeAt(gx, gy), at = y && on ? on(y) : null;
     if (!y || (on && !at)) return null;

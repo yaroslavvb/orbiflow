@@ -6,7 +6,7 @@ import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { I3, PLANES, kindOf, sameView } from './three-planes.js';
-import { comeBack, nameView, refreshView } from './model.js';
+import { comeBack, refreshView, whileNamed } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
@@ -284,7 +284,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
-  let opened = null, hand = null;
+  // (oneBy: were the copies alike as the last picture came? paint)
+  let opened = null, hand = null, oneBy = true;
   function opening() {
     const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
     if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole || opened.hand !== hand) {
@@ -537,15 +538,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     drawnAt++;
   }
   /**
-   * Another print may have another copy lie open (the Kagome's bands have other colours in some), or a repeat of another size: what a hand has done goes on from those that this one has, as the Pattern stood
-   * before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
+   * Another print, or another assignment, may have another copy lie open (the Kagome's bands have other colours in some), or a repeat of another size: what a hand has done goes on from those that this one has, as
+   * the Pattern stood before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
    */
   function toldFor(part) {
-    const model = page.view.m, { st } = model, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() };
-    nameView(model, part);
-    const { basis = part.basis } = (st.key === 'o' && periodCell(model, page.print.kind)) || {}, of = opensOnStage(printedShape(model)) && printedNow(model, cell), open = of && openShape(model, of, alike(model), poleOf(page.view.chartKind));
-    nameView(model, now);
-    return { ...part, basis, goes: open?.goes ?? part.goes };
+    const model = page.view.m, { key } = model.st;
+    return whileNamed(model, part, () => {
+      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind)) : of);
+      return { ...part, basis, goes: open?.goes ?? part.goes };
+    });
   }
   /** The figure of now, or its print, put on the stage from the start. wearing: it is the same figure in the same print, and the stage is to keep the picture that it wears until the next is drawn. */
   function reset(mode, patZoom, wearing = false) {
@@ -575,6 +576,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (cell && painted) {
       if (isDiscShape(id) && (!isPainted(id) || (shape.figure && !own)) && !rule) standNear();
       if (lay(true)) { worn = laid; cell = laid.cell; }
+      // (the strip of ∗∗ is read by its cell, and under a hand that is another by now: with another print the picture lay half a repeat beside its tile until the hand moved again)
+      if (cell.seen && shape && !cell.disc) shape = printedNow(model, cell, hand);
     }
     updateRoll();
     // (a rule, or none: no picture is to come that would say so)
@@ -638,7 +641,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** Does what the tile wears stand, whatever a hand does with the tile and its copies? It is a picture of the one tile, seen from a place of its own: it is drawn once, and not again for every step. */
   const steady = () => flat() && !rule && owns() && !!laid?.from;
   /** The picture has gone by the motion M, or, without one, the Pattern has been brought nearer. before: how that stood as this hand began (page-open-hand.js, standsNow);  left: on the way back, what is left of the hand's motion */
-  function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }); stoodAnew(); }
+  function movedBy(M, before, left = null) { const { goes, basis } = laidOpen(); hand = left ? { ...hand, by: left } : moved(hand, M ?? I3, { ...before, goes, basis }, shape?.kappa ?? 0); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
   /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
@@ -661,8 +664,16 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { by, zoom, off, view: mul(PLANES[0].inv(by), view), root, goes: I3, basis };
   }
   const isDonut = () => page.view.m.st.key === 'o';
-  /** And it is back where it would have been. */
-  function letGo() { if (hand) { hand = null; stoodAnew(); } }
+  /**
+   * And it is back where it would have been. (The donut has the two sides of its tile from the repeat that its print was laid for, under the hand as often as not. A picture comes with one of its own; in a print that is a
+   * rule and under Plain none does, and until Fri 25 Dec 2026 the tile stayed turned there when two fingers' turn had gone home: by all of it in the page that a link opened, with its edges across the print)
+   */
+  function letGo() {
+    if (!hand) return;
+    hand = null;
+    if (isDonut() && (rule || plain())) { cell = periodCell(page.view.m, page.print.kind) ?? cell; if (rule) dress(); }
+    stoodAnew();
+  }
   function stoodAnew() {
     settled = false; slidAt = nowMs();
     const model = page.view.m;
@@ -879,6 +890,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       onCellChange?.();
       return;
     }
+    // (an assignment has come, or gone, and another copy of the tile lies open by it. Until Fri 25 Dec 2026 a hand's part went on from the one before: that leapt by 270 px on 442 as it came home, and a link had it there)
+    const by = alike(page.view.m);
+    if (hand && by !== oneBy) { hand = toldFor(hand); stoodAnew(); }
+    oneBy = by;
     // A slide of the pattern moves the disc under the coat: read it from where it stands now, in this same frame.
     // (The picture that has just been drawn stands as the stage was laid for it, whatever is laid for the next.)
     let as = laid;

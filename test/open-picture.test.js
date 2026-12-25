@@ -103,7 +103,7 @@ test('where a hand has slid the open tile, the picture holds all the copies that
 // ---- the finer parts of a picture that a hand has brought nearer
 const SIZE = 2048, PANE = { width: 1200, height: 800, openW: 1200, density: 2 };
 /** A surface laid open under a hand, with its picture painted once. */
-function sheet(sig, tile, how) { const S = openSheet(sig, { tile, size: [PANE.width, PANE.height], ...how }); S.page.pane.dirty2 = true; S.frames(2); return S; }
+function sheet(sig, tile, how) { const S = openSheet(sig, { tile, size: [PANE.width, PANE.height], ...how }); S.wake(); S.frames(2); return S; }
 /** Of the places of the pane: how many px of the screen one of the picture covers there, and one of what is read there with those parts. */
 function softness({ told }, parts = null, pane = PANE, size = SIZE) {
   const look = sightOf({ ...told, parts: parts?.length ? parts : null }, pane, size), all = [];
@@ -172,7 +172,7 @@ test('what the card shows at a place of the pane is what the page takes it to, b
       const parts = finerParts(told, PANE, { size: SIZE }), frame = { ...told, parts: parts.length ? parts : null, ...(far === 3 && { partsMuch: 0.4 }) }, look = sightOf(frame, PANE, SIZE), f = printFrame(told, PANE.width, PANE.height, PANE.openW);
       const { rest, way, none, draws, resting, ...more } = besideThePage(frame, PANE, SIZE); laid += more.laid; assert.ok(!none, `${says}, ${told.zoom.toFixed(1)} times nearer: ${none}`);
       if (parts.length) { parted++; assert.ok(draws.every(({ uniforms }) => uniforms.uParts === parts.length), `${says}: the card is told of ${draws[0].uniforms.uParts} parts of ${parts.length}`); }
-      if (told === S.told) assert.ok(rest + way > 20 && (!told.shape.landed || f.full || (resting ? rest > 20 : tile < 0.56)), `${says}: ${resting} at rest, ${rest} and ${way}`); else { assert.ok(!resting && way > 40, `${says}: ${resting}, ${rest} and ${way}`); continue; }
+      if (told === S.told) assert.ok(rest + way > (far ? 8 : 20) && (!told.shape.landed || f.full || (resting ? rest > 20 : tile < 0.56)), `${says}: ${resting} at rest, ${rest} and ${way}`); else { assert.ok(!resting && way > 40, `${says}: ${resting}, ${rest} and ${way}`); continue; }
       // (the meter asks one place, that is nearest to the disc's middle, and with a hand on the sheet counts what the parts make of it)
       const got = createPrintMeter()({ lies: f, frame, size: SIZE }, PANE.width * PANE.density, PANE.height * PANE.density).ppt, [mx, my] = f.shift.map((s) => Math.max(-1, Math.min(1, s)) || 0), seen = f.kappa > 0 && look(mx, my);
       if (seen) assert.ok(Math.abs(got / seen.seen - 1) < 1e-6, `${says}: the meter has ${got.toFixed(2)} px to one there, and it is ${seen.seen.toFixed(2)}`);

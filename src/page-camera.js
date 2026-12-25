@@ -31,6 +31,7 @@ import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { straightRim, isSheetChart } from './chart-kinds.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
+import { PLANES, partWay } from './three-planes.js';
 
 const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
@@ -367,8 +368,12 @@ export function createPageCamera({ page, ask, parts }) {
    *   aiming   the step is its own aim
    */
   function moveStep(step, halved = 0, batch = false, aiming = false, sample = null) {
-    const S = step && step.S, m = page.view.m;
-    if (!S || !S.every(Number.isFinite) || (step.mid && !step.mid.every(Number.isFinite))) return false;
+    const own = step && step.S, m = page.view.m;
+    if (!own || !own.every(Number.isFinite) || (step.mid && !step.mid.every(Number.isFinite))) return false;
+    // (what Unfold has laid open is told from where it lay before the hand, however far that is by now. A long step at once took the digits from that, and so did one that is no motion to its last digits: one finger that goes
+    // over the disc makes ten units, and by the rim the straight step has nine digits left)
+    if (onSheet() && own[8] > Math.cosh(STRIDE) && !step.part) return inStrides(step, batch, aiming, sample);
+    const S = onSheet() ? tidy(own) : own;
     const cuspWas = cuspDepth(m), funnelWas = funnelDepth(m), takeBack = keepView();
     carryMarks(S);
     disc.carry(S); page.view.movedAt = performance.now();
@@ -379,7 +384,8 @@ export function createPageCamera({ page, ask, parts }) {
     // Capture the applied pose before standing() can replace the root frame.
     if (sample) sample.after = m.geo.M?.[sample.root];
     if (!standing()) { takeBack(S); return false; }
-    if (tooDeep(step, cuspWas, funnelWas)) {
+    // (or farther than a hand may go on what Unfold has laid open: until Fri 25 Dec 2026 a finger that went round by the disc's rim took all digits from the numbers)
+    if (tooDeep(step, cuspWas, funnelWas) || parts.openHand.isTooFar(S)) {
       takeBack(S);
       if (sample) sample.excluded = true; // Depth limit deliberately shortens this motion.
       return halved < 3 && moveStep(halfOf(step), halved + 1, batch);
@@ -395,6 +401,13 @@ export function createPageCamera({ page, ask, parts }) {
     if (!batch && !page.hand.inTick) parts.pane.panePush(true);
     markPatternDirty();
     return true;
+  }
+
+  /** A long step of a hand on what Unfold has laid open, a stride at a time; one that goes too deep, or too far, is the last of them. (The meter of the drift takes none of it: the picture stands on another tile after each) */
+  function inStrides({ S, mid, allowExcursion }, batch, aiming, sample) {
+    if (sample) sample.excluded = true;
+    const all = stridesOf(S), last = all.length - 1;
+    return all.every((S, i) => moveStep({ S, part: partWay(PLANES[1], S), mid: i < last ? undefined : mid, allowExcursion }, 0, batch || i < last, aiming));
   }
 
   /** Is the middle on the surface? The view is brought back to a tile near the middle when it has gone far from its own. */

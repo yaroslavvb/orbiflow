@@ -513,8 +513,9 @@ export function createSkipLogger(deps = {}) {
     return readUhpFold(fid.uhpFold);
   }
 
-  function releaseEvidence(frames, panes = measuredPanes ?? startPanes) {
-    if (!(frames > 0) || !showsPattern(panes)) return null;
+  // (what Unfold has laid open has the pattern's own hand, and the reading is of the picture in sight: scene-meters.js, watchRelease)
+  function releaseEvidence(frames, view, panes = measuredPanes ?? startPanes) {
+    if (!(frames > 0) || !(showsPattern(panes) || (panes === 'surface' && view?.mode === 'unfold'))) return null;
     return readReleaseTurn(deps.releaseTurn?.snapshot());
   }
 
@@ -533,7 +534,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function hasPendingVisualEvidence(fid, frames, reset = false, view = boundView ?? currentView,
-      turn = releaseEvidence(frames), wrap = wrapEvidence(frames, view), seams = seamEvidence(view),
+      turn = releaseEvidence(frames, view), wrap = wrapEvidence(frames, view), seams = seamEvidence(view),
       pole = poleEvidence(view, frames)) {
     // A settled tile can be just a single draw. Keep negative trials too.
     if (seams || pole) return true;
@@ -955,7 +956,7 @@ export function createSkipLogger(deps = {}) {
     const hasActionsOrTrace = actions.length > 0 || episodeTrace.length > 0 || episodeSwipes.length > 0 || episodeTierEvents.length > 0 || deltaPops > 0;
     // The live UI can already show the next view when leaving a tab.
     const visiblePanes = measuredPanes ?? (viewOverride ? startPanes : readPanes());
-    const turn = releaseEvidence(deltaFrames, visiblePanes);
+    const turn = releaseEvidence(deltaFrames, view, visiblePanes);
     const wrap = wrapEvidence(deltaFrames, view, visiblePanes);
     const seams = seamEvidence(view);
     const pole = poleEvidence(view, deltaFrames, visiblePanes);

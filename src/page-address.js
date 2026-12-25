@@ -122,20 +122,22 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
   return words;
 }
 
-/** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
-function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home) {
+/** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. exact: beside a hand's word, for what that has done begins from there. */
+function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
+  // (past 16 times the view is told by the deep camera's own words, and v= as those have it: until Fri 25 Dec 2026 it was another in its last digits at each reopening)
+  const deep = deepZoom && encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepZoom.vRefPx, exact), read = deep && parseDeepUrlParams(new URLSearchParams(deep.join('&')))?.dm;
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
-  const words = [], v = viewToken(m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
+  const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
   // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
-  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepZoom.vRefPx)];
+  if (deep) return [...words, ...deep];
   // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
   const inks = m.st.colorPerm?.join('');
   if (inks && inks !== '012') words.push('dp=' + inks);
-  if (Math.abs(patZoom - 1) > 5e-4) words.push('z=' + r3(patZoom));
+  if (Math.abs(patZoom - 1) > (exact ? 5e-8 : 5e-4)) words.push('z=' + (exact ? fine(patZoom) : r3(patZoom)));
   // Pointer zoom can move the chart on screen even at 1×. Save that
   // displacement in units of the unzoomed radius, independent of device size.
   const pan = viewOffset?.map(fine).join('_');
@@ -171,7 +173,8 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   if (unfPos !== null && unfPos !== undefined) {
     // Only the endpoint fills a closed pattern. Don't reopen a partial layer as a whole disc.
     const at = r3(unfPos);
-    words.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
+    // (and beside a hand's word the place is told to its last digit, as the Lengths are. How far a hand may take the picture goes by what lies open there: in three places a picture that stood at that wall was brought in by 34 px)
+    words.push('unf=' + (slid || (at === '1' && unfPos < 1) ? unfPos : at));
     if (slid) words.push('hand=' + slid);                                  // (and what a hand has done with the picture that lies open: open-hand.js)
   }
   return words;
@@ -210,7 +213,7 @@ export function fullAddress(state) {
   const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
-    base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome),
+    base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
     ...figureWords(state, tok, home.g), ...panelWords(state, tok, slid), ...playWords(state),
   ].join('&');
 }

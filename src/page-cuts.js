@@ -218,6 +218,7 @@ export function createPageCuts({ page, ask, parts }) {
     settleSlide();
     if (page.choice.sel.length !== 2) return;
     letGo();
+    parts.timeColor.countOn();
     const [x, y] = page.choice.sel, before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
     const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
     const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? parts.timeColor.scrollBase() : null;
@@ -226,6 +227,8 @@ export function createPageCuts({ page, ask, parts }) {
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
     parts.body.changed(before);
     if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase());
+    // (the scrolls' next piece is made here, before the Jets' is, which has another middle: each scroll has the colour of its copy, and that is the one it had only where the two pieces have one middle)
+    parts.timeColor.countOn();
     try { print.theta = retie(before, page.view.m, print.theta); } catch { /* keep the angles */ }
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planCut(page.figure.L, viewOf(), { x: keyOf(x), y: keyOf(y), id: r.id, toward: stage.eye ? stage.eye() : null }); page.figure.phaseAt = 0;

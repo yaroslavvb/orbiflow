@@ -132,6 +132,20 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
   tcClear();
 });
 
+test('while a slider\'s number is not in the picture yet, the piece that is given is the last one of this surface, and never another surface\'s', () => {
+  const page = createPageState(), none = () => {}, parts = { fluid: null, disc: null, printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } };
+  const own = createPageTimeColor({ page, ask: { fluidy: () => false }, parts, dom: { $: () => null } }), open = (sig) => (page.view.m = makeModel(sig)), pull = (m, by) => { const [{ id, len }] = cutsOf(m); setLen(m, id, len * by, true); };
+  const first = open('o3'), base = own.tcBase();
+  pull(first, 1.1);
+  assert.equal(own.tcBase(), base, 'the last one of o3');
+  // (another one is opened, and its slider pulled before anybody has asked for its piece)
+  const second = open('*3232');
+  pull(second, 1.1);
+  assert.equal(own.tcBase(), null, 'there is none of ∗3232 yet');
+  refresh(second);
+  assert.equal(shapeOfKey(own.tcBase().key), shapeOfKey(domainShapeKey(second)));
+});
+
 test('under the Clocks the piece follows a slider, whatever the fluid still holds of the surface, and the offsets are said in its generators; under the Jets it is the fluid\'s own, a step behind', () => {
   // (the page opens with the fluid's piece made under the Clocks too, and nothing brings that up while they are on. The Clocks stood on it for good, two of the card's mirrors had no name, and
   //  the address opened as "No solution found")
