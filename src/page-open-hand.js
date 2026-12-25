@@ -35,6 +35,8 @@ const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 const FEW = 0.35, SWING = 0.06;
 /** Out of sight by so much of the plane's own unit, and with no hand on it, the picture comes in. It sets off softly and comes to rest softly, and is the fastest after so long, ms. */
 const BEYOND = 1e-3, IN = 60;
+/** But from far out it gathers pace by no more than that, px in an ms each ms, and goes no faster than a strong flick, px in an ms: from seven units off it set off as if it had been struck, a hundred px in a picture. */
+const GATHERS = 0.029, FASTEST = 3;
 /** So far, of the plane's own unit: nothing of the tile is to be seen there, and a little farther on the numbers give out. */
 const FARTHEST = 11;
 /** The hand rests, ms after the picture last moved. */
@@ -258,11 +260,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   /** As a spring has it that comes to rest and does not swing: so it goes on evenly too where the copies go in meanwhile, the one by the disc's rim by half a unit in one picture. */
   function stepIn(t) {
-    const far = home || disc.hasHand() ? 0 : over();
+    const { over: far, px } = (!home && !disc.hasHand() && wall()) || { over: 0 };
     if (!(far > BEYOND)) { strays = pace = 0; return false; }
-    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17)), pull = pace + far / IN, less = Math.exp(-ms / IN);
-    under(() => { stirred = true; }, calmMotion() ? 0 : (far + pull * ms) * less);
-    pace = (pace - (pull * ms) / IN) * less;
+    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17)), pull = pace + far / IN, less = Math.exp(-ms / IN), least = far - ms * Math.min(FASTEST / px, (GATHERS * ms) / px - pace), next = (far + pull * ms) * less, held = next < least;
+    under(() => { stirred = true; }, calmMotion() ? 0 : held ? least : next);
+    pace = held ? (least - far) / ms : (pace - (pull * ms) / IN) * less;
     strays = t;
     return true;
   }

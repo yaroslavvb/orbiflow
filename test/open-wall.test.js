@@ -120,6 +120,24 @@ test('what is thrown, slid on a trackpad or let go of out of sight comes to rest
   assert.ok(met > 100, `${met} came to the end of the room that they have`);
 });
 
+test('what is let go of far out sets off softly, and comes in no faster than a strong flick goes', () => {
+  // (from seven units off it set off with 44, 96 and 131 px a picture, and the meter of the page counted a pop of it)
+  for (const [sig, tile, chart, moves] of [['3333', 0.9, 'disc', 8], ['3333', 0, 'disc', 8], ['*237', 0, 'klein', 6], ['ooo', 0.3, 'klein', 6], ['442', 0, null, 3], ['532', 0.1, null, 4]]) {
+    const S = openSheet(sig, { tile, chart, size: [1000, 1000] }), { mid, r } = S.picture(), R = 0.95 * Math.min(r || 420, 420), wall = () => S.parts.stage.sheetSeen().wall, says = `${sig} at ${tile}`; let lift = null;
+    // (two strokes from side to side, the second before the picture is home)
+    for (const a of [1.13, 1.2]) { lift?.(); lift = drag(S, [mid[0] - R * Math.cos(a), mid[1] - R * Math.sin(a)], [mid[0] + R * Math.cos(a), mid[1] + R * Math.sin(a)], { moves, stay: 14 }); }
+    let was = wall(), pace = 0, most = 0, n = 0; assert.ok(was.over * was.px > 300, `${says}: ${(was.over * was.px).toFixed(0)} px out of sight`);
+    lift();
+    for (; n < 90; n++) {
+      S.frames(); const now = wall(), goes = (was.over - now.over) * now.px;
+      assert.ok(goes - pace < 9 && goes > -0.01, `${says}: ${pace.toFixed(0)} px in a picture, and ${goes.toFixed(0)} in the next`);
+      most = Math.max(most, goes); pace = goes; was = now;
+      if (n > 2 && !S.disc.moving()) break;
+    }
+    assert.ok(most > 40 && most < 51 && n < 70 && was.over < 2e-3, `${says}: ${most.toFixed(0)} px in a picture at the most, ${n} pictures, ${was.over} out of sight`);
+  }
+});
+
 test('how much farther it may go some way is told in px of the picture’s middle: so far it is in sight, and a little farther on it is not', () => {
   // (in the hyperbolic plane on 3333, whose tile lies in the middle of the Pattern: a finger takes that along a straight line, and a middle beside it along a bent one. And before its copies lie there: between two of them
   // a straight way may lead out and in again)

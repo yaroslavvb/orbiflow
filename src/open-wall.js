@@ -113,7 +113,7 @@ function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
  *   pane       what is clear of it, { middle, half }, of its half width and its half height;   px: that half width
  *   given      so far beyond it may stand: as it stood before the hand did anything, for that comes in by and by (page-open-hand.js, stepIn)
  *   back       the motion that is wanting, in the Pattern's own frame, the shortest; null where nothing is. So what is slid on against the wall goes along it
- *   over       how far it stands beyond that, in the plane's own unit
+ *   over       how far it stands beyond that, in the plane's own unit;   px: so many px such a unit has in the picture's middle
  *   room       so many px of the way (x, y) on the screen it may still go, as they are in the picture's middle; Infinity: all of it. For what runs on
  */
 export function wallOf(shape, tile, now, own, pane, given = 0) {
@@ -134,19 +134,19 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
     if (plane.dist(mid, to) > most + LEAST) to = onWay(plane, mid, to, most);
     return { is, to, over: to === is ? 0 : plane.dist(is, to) };
   }
-  const { is, to, over } = staysAt(place);
+  const { is, to, over } = staysAt(place), px = now.x * scale * (kappa > 0 && now.pole ? 0.5 : 1) * (pane.px ?? 1);
   // (as far as it is in sight all round the place where it stands, and so on from there)
   function room(x, y) {
-    const long = Math.hypot(x, y), unit = now.x * scale * (kappa > 0 && now.pole ? 0.5 : 1) * (pane.px ?? 1), end = apply(plane.inv(plane.toOrigin(here.at)), (([far, on]) => [(-x / long) * on(1), (y / long) * on(1), far(1)])(ALONG[kappa])), ahead = placeAt(now.camera, end);
+    const long = Math.hypot(x, y), end = apply(plane.inv(plane.toOrigin(here.at)), (([far, on]) => [(-x / long) * on(1), (y / long) * on(1), far(1)])(ALONG[kappa])), ahead = placeAt(now.camera, end);
     let gone = 0;
-    for (let i = 0; i < 40 && gone * unit < long; i++) {
+    for (let i = 0; i < 40 && gone * px < long; i++) {
       const p = gone ? onWay(plane, place, ahead, gone) : place, free = Math.min(letsBe() - from(p).away, most - plane.dist(mid, p));
-      if (!(free * unit > 0.5)) break;
+      if (!(free * px > 0.5)) break;
       gone += free;
     }
-    return gone * unit < long ? gone * unit : Infinity;
+    return gone * px < long ? gone * px : Infinity;
   }
-  const wall = { back: null, over, room };
+  const wall = { back: null, over, px, room };
   if (!(over > given + LEAST)) return wall;
   const [stays, stands] = [given > 0 ? onWay(plane, to, is, given) : to, is].map((p) => apply(now.camera, p));
   // (in the hyperbolic plane the Pattern's places are past the rest of the eye's own way; and each is made a place again to the last digit: by what was wanting to that the hand's part and the Pattern parted, a px in
