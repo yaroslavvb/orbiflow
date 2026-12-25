@@ -7,6 +7,7 @@
 // whose tile has the pane's middle on its side, a drag one way did nothing)
 //
 //   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way
+//   isInSight(shape, tile, now)                 does the pane show as much of what is open as anybody would see?
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply } from './three-planes.js';
@@ -154,6 +155,22 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
   const [p0, p1] = [stays, stands].map((q) => plane.unit(now.left ? apply(plane.inv(now.left), q) : q));
   wall.back = kappa ? straight(plane, p0, p1) : [1, 0, (p1[0] - p0[0]) / now.step, 0, 1, strip ? 0 : (p1[1] - p0[1]) / now.step, 0, 0, 1];
   return wall;
+}
+/**
+ * Of sixteen rows of sixteen places of the pane two at the least lie on the tile, or on a copy that is out. now: the frame of the picture (printed-unfold.js, printFrame)
+ * (A hand that holds it may take it out of the pane, or to the rim of the disc, where it is a speck. What sees nothing there sees nothing wrong: meter-probes.js)
+ */
+export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
+  const plane = PLANES[kappa], all = LANDS[kappa], { copies, lines, backs } = tileOf(shape, plane), count = copies.landed(kappa ? Math.min(1, tile / all) : tile), home = plane.inv(camera);
+  if (!kappa && tile >= all) return true;
+  let seen = 0;
+  for (let i = 0; i < 256; i++) {
+    const u = (((i % 16) + 0.5) / 8 - 1 - shift[0]) / x, v = ((Math.floor(i / 16) + 0.5) / 8 - 1 - shift[1]) / y, s = u * u + v * v;
+    if (kappa && s >= 1) continue;
+    const place = apply(home, kappa < 0 ? [u, v, Math.sqrt(1 - s)] : pole || !kappa ? plane.lift(u, v) : plane.unit([u, v, 1]));
+    for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) { if (++seen > 1) return true; break; } }
+  }
+  return false;
 }
 /** So little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const LEAST = 1e-5;

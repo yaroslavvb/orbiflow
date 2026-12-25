@@ -4,6 +4,7 @@
 
 import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
+import { tcTakeUp } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
@@ -286,6 +287,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !buildFluidDomain(m))) {
       clearDeferredDomain();
       lastSeenDomainKey = nextKey;
+      if (loop.fluidDomain?.tc) tcTakeUp(loop.fluidDomain.tc);
       return loop.fluidDomain;
     }
 

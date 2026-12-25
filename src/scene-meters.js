@@ -86,15 +86,17 @@ export function createSceneMeters({
     ringWrap.frame(null);
   }
 
-  /** A turn that a hand let go: a frame that a plain pan drew is looked at, any other ends it. */
+  /**
+   * A turn that a hand let go: a frame that a plain pan drew is looked at, any other ends it. On what Unfold has laid open the hand is the
+   * Pattern's own, and is looked at in the picture that is in sight: the disc is told where that lies while it is asked (disc.js, seenAs).
+   */
   function watchRelease(f) {
-    const { t, m, disc, fstate } = f;
-    if (isLogging() && f.shown2Now && f.activeDraw && fstate.didMove &&
-        !fstate.zoomChanged && !f.slidingNow && !f.glide && !f.playCtrl.getPlay()) {
-      releaseTurn.frame(t, disc.panPhase?.(), m, disc, activeChart(), f.box, f.fidSnap);
-    } else {
-      releaseTurn.idle(t);
-    }
+    const { t, m, disc, stage, slid, fstate } = f;
+    if (!(isLogging() && (f.shown2Now || slid) && f.activeDraw && fstate.didMove &&
+        !fstate.zoomChanged && !f.slidingNow && !f.glide && !f.playCtrl.getPlay())) { releaseTurn.idle(t); return; }
+    const look = (chart, box) => releaseTurn.frame(t, disc.panPhase?.(), m, disc, chart, box, f.fidSnap, slid?.throughEye);
+    const seen = slid ? stage.sheetSeen?.() : null;
+    if (seen) disc.seenAs({ ...seen, zoom: f.patZoom }, () => look('open', seen)); else look(activeChart(), f.box);
   }
 
   let pausedDyeWrites = null;

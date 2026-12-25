@@ -13,11 +13,13 @@
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
 //   stoodBy(stand)  the ball is stood for another chart, by stand()
 //   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
+//   takes(ev)       will this pointer's or wheel's event have hold of what lies open? For the episode, which hears it first (skip-log-capture.js)
 //
 // What the hand does is done to the Pattern itself, which stands behind this stage as it will at the end: its view, its zoom and its middle. The hand's px are told to it in the picture as it is seen here, which is
 // larger and higher up as yet (disc.js, seenAs).
 
 import { request } from './loop.js';
+import { whileNamed } from './model.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -109,6 +111,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     print().stoodAnew();
   }
   const placedBefore = () => (print().hand ? aside ?? print().hand : null);
+  /**
+   * With Time + Color, which copy the Pattern stands on told from the tile of before the hand: so it stood there, under whatever assignment is on now. (Kept as the hand came, it said nothing of one that was put on beside the slid
+   * tile, and the link opened in other colours: Fri 25 Dec 2026)
+   */
+  const stoodThen = ({ by, ...name }) => (kappaOf() > 0 ? whileNamed(page.view.m, { ...name, view: mul(by, name.view) }, () => tcStanding(page.view.m.st)) : null);
   function giveBack() {
     if (!aside) return;
     const { deep, log, zoom, off, ...name } = aside;
@@ -140,10 +147,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function turns(find) {
     const { hand } = print();
     if (!hand || !told || !on() || kappaOf() <= 0) return false;
-    const now = standsNow(), gone = page.view.gone;
-    page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
-    const M = find();
-    page.view.gone = gone; parts.pane.nameAgain(now);
+    const gone = page.view.gone;
+    page.view.gone = mul(PLANES[1].inv(hand.by), gone);
+    const M = whileNamed(page.view.m, hand, find);
+    page.view.gone = gone;
     if (M) print().wentBefore(M);
     return true;
   }
@@ -178,8 +185,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       held = false;
       const { hand } = print();
       const now = { zoom: page.view.patZoom, off: disc.placed().off }, kappa = kappaOf(), less = lessOf(hand, kappa, now);
-      // (at once where it has gone nowhere, or where nobody has seen it as yet)
-      if (isNone(hand, now) || !on() || calmMotion()) { goTo(less(1)); isBack(); return 0; }
+      // (at once where it has gone nowhere, or where nobody has seen it as yet. And where little motion is asked for, and then another picture is no pop, as with the Pattern's own way home: page-places.js, goHome)
+      const unseen = isNone(hand, now) || !on(), calm = !unseen && calmMotion();
+      if (calm) parts.meters.fidelity.suppress(450);
+      if (unseen || calm) { goTo(less(1)); isBack(); return 0; }
       const s = Math.min(BACK_MOST, BACK + BACK_FAR * wayOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
       home = { at: nowMs(), ms: 1000 * s, less, gone: 0 };
       request();
@@ -210,7 +219,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (the end of Unfold came first: the Pattern itself stands there now, and has what is left of the way at once)
       const { hand } = print();
       home = null;
-      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
+      // (it is stood in another picture, and has the copy that it stood on there)
+      if (hand && told?.tile === 1) { const stood = stoodThen(hand); parts.pane.nameAgain(hand); tcStandAgain(page.view.m.st, stood); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
       return false;
     }
     const s = (t - home.at) / home.ms, gone = smooth(s);
@@ -309,7 +319,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function part() {
     const { hand } = print();
     if (!hand || !(told?.tile < 1)) return null;
-    return { ...hand, own: aside ?? hand, ...(home ? { by: I3, now: hand } : { now: { zoom: page.view.patZoom, off: disc.placed().off } }) };
+    return { ...hand, stood: stoodThen(hand), own: aside ?? hand, ...(home ? { by: I3, now: hand } : { now: { zoom: page.view.patZoom, off: disc.placed().off } }) };
   }
 
   // ---- the pointers, the wheel and Safari's two fingers on the stage's canvas. The stage hears them too, and does nothing with them while the picture is flat (gl3.js).
@@ -349,9 +359,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage3El.addEventListener(type, pointer, { capture: true });
 
   // (a swipe on a trackpad is the picture's that it began on: what still runs on of one that turned the figure does not slide the tile, nor one that slid it the way back, or the figure as that folds up)
+  const isNew = (ev) => ev.timeStamp - wheelAt > WHEEL.gap;
   stage3El.addEventListener('wheel', (ev) => {
     if (ev.target !== canvas) return;
-    if (ev.timeStamp - wheelAt > WHEEL.gap) held = began = free();
+    if (isNew(ev)) held = began = free();
     wheelAt = ev.timeStamp;
     if (began && !has()) { ev.preventDefault(); ev.stopPropagation(); return; }
     if (!held || !has()) return;
@@ -375,5 +386,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
-  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore };
+  function takes(ev) {
+    if (ev.type === 'wheel') return isNew(ev) ? free() : held && has();
+    return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
+  }
+
+  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes };
 }

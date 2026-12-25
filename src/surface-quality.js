@@ -52,8 +52,9 @@ export function createSurfaceQuality({
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
     const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
-    const worn = !printedFluid && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
-    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && printMeter(worn, canvasW, canvasH));
+    // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
+    const worn = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
+    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter(worn, canvasW, canvasH));
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
     // The hidden Pattern canvas supplies the solver's grid sizes. The
     // visible Surface supplies the display size and texel magnification.
@@ -66,13 +67,19 @@ export function createSurfaceQuality({
 
   /** What lies open, flat, and goes so many CSS px in one picture though nothing has moved it, has leapt: a pop, which no look at 32 px of the picture would tell. */
   const LEAP_PX = 2;
-  let stood = null;
-  /** What moves it is a move or a zoom of the Pattern, by a hand, its run, a key or on the way back (page-open-hand.js), or the way of Unfold. */
-  function watchLeap(t, slid, ownWay) {
-    const was = stood, view = page.view.m?.st?.view, zoom = page.view.patZoom;
+  let stood = null, gone = 0;                  // (gone: how far it has gone in all, CSS px. From one look of the meter to the next that is known, however many pictures lie between them)
+  /**
+   * How far what lies open went in this picture, CSS px. What moves it is a move or a zoom of the Pattern, by a hand, its run, a key or on the way back (page-open-hand.js), or the way of Unfold. (With little motion asked for it is home
+   * at a stroke, and no hand has a part in it any more: until Fri 25 Dec 2026 that was a picture at rest to the meter, and another one: 16 pops in 24 ways home)
+   */
+  function wayOf(t, slid, ownWay) {
+    const was = stood, view = page.view.m?.st?.view, zoom = page.view.patZoom, moved = !!was && (was.view !== view || was.zoom !== zoom);
     stood = slid && { view, zoom };
-    if (!was || !slid || ownWay || was.view !== view || was.zoom !== zoom || slid.away || !(slid.wentPx > LEAP_PX)) return;
-    fidelity.noteLocalFigurePop({ t, channel: 'layout', score: slid.wentPx, thresh: LEAP_PX, px: slid.wentPx, source: 'surface' });
+    if (!slid) return 0;
+    if (was && !moved && !ownWay && slid.wentPx > LEAP_PX) fidelity.noteLocalFigurePop({ t, channel: 'layout', score: slid.wentPx, thresh: LEAP_PX, px: slid.wentPx, source: 'surface' });
+    const px = slid.stepPx || (moved && !ownWay ? slid.wentPx : 0);
+    gone += ownWay ? slid.wentPx : px;
+    return px;
   }
 
   let journey = null;
@@ -98,16 +105,15 @@ export function createSurfaceQuality({
     // through Unfold, played or under its slider, was looked at as one at rest is, twice a second, and judged as one. A fifth of all the
     // pops that his devices counted from 22 Dec on came of it)
     // (and where it lies open flat no eye turns it, though a hand is down on it: the hand slides it, and stands still)
-    const does = stage?.loopState?.(t), turning = !slid && !!does?.animating, ownWay = isUnfolding() || !!does?.shaping, slides = slid?.stepPx > 0, moving = ownWay || turning || slides;
-    watchLeap(t, slid, ownWay);
+    const does = stage?.loopState?.(t), turning = !slid && !!does?.animating, ownWay = isUnfolding() || !!does?.shaping, way = wayOf(t, slid, ownWay), slides = way > 0, moving = ownWay || turning || slides;
     if (!(turning || slides) && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
     fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
       stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
     if (!shown2Now) {
       // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went. Nor does anybody where Unfold goes on under a hand that slides it)
-      const { stepPx, zoomPx } = slid ?? step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
+      const { stepPx, zoomPx } = slid ? { stepPx: way, zoomPx: slid.zoomPx } : step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
       maybeScheduleSurfaceProbe({
-        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: !!slid, mayBeEmpty: () => !!slid?.bare,
+        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: slid && { gonePx: gone, openPx: slid.openPx, onePiece: slid.onePiece, inSight: slid.inSight },
       });
     }
   }

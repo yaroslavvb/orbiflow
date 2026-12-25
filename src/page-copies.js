@@ -92,10 +92,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     ...asked, canvas: $('clocks'),
     onFrame: ownFrame(() => clocksView), onPaneFrame: paneFrame,
     shutterFrames: () => parts.pacer.getConfig().shutter, getTier: () => parts.meters.governor.tier,
-    // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
+    // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse. Not while Unfold has the surface lying open in front of it: this pane is out of sight then, and
+    // paints now the one tile and now the whole of the disc for that to wear. Until Fri 25 Dec 2026 each such change could be a pop of 20 to 60 px)
     copyCheck: (aligned, eligible) => parts.meters.fidelity.noteCopyCheck(aligned, eligible),
     layoutCheck: checked => parts.meters.fidelity.noteLayoutCheck(checked),
     pop: (d) => {
+      if (parts.loop.torusPrint.flat) return;
       if (d.kind === 'local-figure-pop') parts.meters.fidelity.noteLocalFigurePop({ ...d, source: print.kind });
       else parts.meters.fidelity.noteTransition(print.kind + '-copies', {
         abrupt: true, score: Math.min(1, 0.25 + (d.px || 0) / 40), source: print.kind,

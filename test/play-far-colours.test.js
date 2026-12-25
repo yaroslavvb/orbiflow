@@ -1,6 +1,6 @@
 // Play on a flat surface goes on without end, and every 32 units of its way the view is moved back, so that no copy of the pattern is ever far off (play-laps.js). Under "Time + Color" that was
 // by slides of the bare pattern until Fri 25 Dec 2026, and the whole picture changed its colours there: on 442 with every other lap late or of another colour at each of them. Found as the copies of an open
-// tile were counted (test/tc-view.test.js).
+// tile were counted (test/tc-view.test.js). Where a lap comes back only after more than forty of them it went by one lap all the same, until a second reader of that found it the same day.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
@@ -16,7 +16,9 @@ const PLACES = [[0.1, 0.1], [0.5, -0.3], [-0.4, 0.6], [0.8, 0.7], [-0.7, -0.6], 
 
 test('far out along its way the view is brought near again by a slide that leaves every place its colour and its time', () => {
   let far = 0;
-  for (const [sig, law] of [['442', 'c2.1.0'], ['442', 'c4.1.1'], ['*442', 'c2.1.0.0'], ['632', 'c3.1.2'], ['o', 'c3.1.0'], ['o', 'c2.0.1_t2.1.0'], ['2222', 'c2.1.0.0'], ['333', 'c3.1.0'], ['22*', 't2.1.0.0'], ['xx', 'c2.1.0'], ['*2222', 'c2.1.0.0.0'], ['∞∞', 'c3.1']]) {
+  for (const [sig, law] of [['442', 'c2.1.0'], ['442', 'c4.1.1'], ['*442', 'c2.1.0.0'], ['632', 'c3.1.2'], ['o', 'c3.1.0'], ['o', 'c2.0.1_t2.1.0'], ['2222', 'c2.1.0.0'], ['333', 'c3.1.0'], ['22*', 't2.1.0.0'], ['xx', 'c2.1.0'], ['*2222', 'c2.1.0.0.0'], ['∞∞', 'c3.1'],
+    // (and laws whose slides come back only after 42, 56 and 60 of them)
+    ['o', 'c7.1.1_t8.1.1'], ['o', 'c7.1.1_t6.1.1'], ['∞∞', 'c7.1_t8.1'], ['∞∞', 'c5.1_t12.1']]) {
     const m = makeModel(sig), lat = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st);
     tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
     const plan = tcPlanOn(m, baseFluidDomain(m));

@@ -574,9 +574,11 @@ A drag on the Surface (`surface-drag`) turns the figure and has neither
 time. Where Unfold has laid the surface open flat, a hand slides the
 picture instead (his word of Thu 24 Dec 2026; in an older build it moved
 nothing there): only then does the step carry `ms` and `actualMs`. Of two
-fingers there the second one's step has them, without a `touchPair`. Ghosts,
-pops and `ghostStepPx` of such an episode are of the picture that slides,
-not of the hidden Pattern.
+fingers there the second one's step has them, without a `touchPair`. An event
+that moves nothing there, as the end of a swipe that has turned the figure,
+has neither. Ghosts, pops, `ghostStepPx`, `panDrift` and `releaseTurn` of such
+an episode are of the picture that slides, not of the hidden Pattern. A
+release direction change there raises no alert: that asks for a visible Pattern.
 
 Compact reads return `wheelTiming` when the trace has a usable wheel or zoom
 batch. Each entry groups batches by pane (`target`) and motion (`route`).

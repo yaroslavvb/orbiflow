@@ -11,7 +11,7 @@
 //        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels. W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
-//        or, of one that lies open and that a hand has slid or brought nearer: { lies, frame, size }, how it lies in the pane (printed-unfold.js, printFrame)
+//        or, of one that lies open and that a hand has slid or brought nearer: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels
 //
 // Pure: no DOM, no GL.
 
@@ -23,7 +23,7 @@ import { PLANES } from './three-planes.js';
  * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel covers, whichever
  * way it is drawn out most, at the place of the pane that is nearest the middle of the disc or the globe. (Where a copy lies there that is read off the tile's own ink, as much as in the middle of the tile)
  */
-function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size }, W) {
+function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size, high = size }, W) {
   const plane = PLANES[kappa], { reach = 0, lens = 1, pole: worn = 1, even = false } = cell || {}, home = plane.inv(camera);
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
@@ -31,7 +31,8 @@ function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, c
   /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
   const read = (a, b) => {
     const p = plane.flat(apply(M, seen(a, b))), r = Math.hypot(...p);
-    const k = !kappa ? size : 0.47 * size * lens * (worn ? 1 : 2 / (1 + r * r)) * (reach > 0 && r > 1e-6 ? (2 * Math.atanh(Math.min(0.99999, r))) / reach / r : 1) * (even ? 1 / Math.sqrt(1 + r * r) : 1);
+    if (!kappa) return [p[0] * size, p[1] * high];
+    const k = 0.47 * size * lens * (worn ? 1 : 2 / (1 + r * r)) * (reach > 0 && r > 1e-6 ? (2 * Math.atanh(Math.min(0.99999, r))) / reach / r : 1) * (even ? 1 / Math.sqrt(1 + r * r) : 1);
     return p.map((c) => c * k);
   };
   // (by two small steps from there: the shorter of the two ways that a step of one pixel can be in the picture)

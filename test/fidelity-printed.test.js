@@ -108,4 +108,8 @@ test('what lies open is as sharp as it is seen: brought nearer a texel covers as
     }
     assert.equal(read({ lies: lie(shape), frame: { shape, cell: cells[0] }, size: 0 }, W, H), null, 'a print that is a rule has no texels');
   }
+  // (where a zoom about another place has brought the disc's middle out of the pane it is read at the place that is nearest to that. A copy lies there, by so much smaller than the tile in the middle, and as finely printed)
+  const shape = shapeOf(makeModel('237')), at = (off) => { const lies = printFrame({ shape, t: 0, tile: 1e-9, zoom: 1, off: [off, 0], cellScale: 1, hand: { by: I, zoom: 1, off: [0, 0] } }, W / 2, H / 2); return { ppt: read({ lies, frame: { shape, cell: { lens: 1.6 } }, size: 2000 }, W, H).ppt, u: Math.min(0.65, Math.max(0, (-1 - lies.shift[0]) / lies.x)) }; };
+  const middle = at(0), beside = at(-3); assert.deepEqual([middle.u, beside.u], [0, 0.65]);
+  assert.ok(Math.abs(beside.ppt / middle.ppt / (1 - 0.65 ** 2) - 1) < 0.02, `${beside.ppt} of ${middle.ppt}`);
 });

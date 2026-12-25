@@ -3,7 +3,7 @@
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
-import { journeyLayout, journeyStops, stateOf, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
+import { journeyLayout, journeyOf, journeyStops, stateOf, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { requestBeat, requestFrame, cancelFrame } from './ahead.js';
@@ -697,10 +697,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (whole && !fades(whole)) { place = whole; gather = g; }
     }
   }
+  /** How a journey that the stage draws is laid out, as the Pattern stands now. */
+  const tripNow = () => { const { copies = 3, more = 0 } = ofStage(id) || {}; return journeyLayout(scene.duration, copies, more); };
   /** The journey from there, and the scrubber's stops. */
   function layScene() {
     if (scene.printed) {
-      const { copies = 3, more = 0 } = ofStage(id) || {}, trip = journeyLayout(scene.duration, copies, more);
+      const trip = tripNow();
       trip.exactPattern = true;
       L = { lay: trip, stops: journeyStops(trip, scene.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
       points = []; crossNow = null; shownFrame = null;
@@ -872,6 +874,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     wearAnew() { if (open && sheetUp() && host.wear && (worn || host.wear(id))) { due.print = true; settle(); } },
     /** Where the scrubber stands, 0 .. 1 (0 the page's figure, 1 the pattern). */
     pos: () => (timeline ? timeline.get() : 0),
+    /**
+     * And where a page that opens on this same picture has it, for the address. The way to the end is laid out as Unfold opens, by how far the Pattern has to go there (journey.js, `more`), and he may have slid that since: until
+     * Fri 25 Dec 2026 the copies stood further on their way in a link than he had them, by a tenth of it on ooo.
+     */
+    posAnew() {
+      const j = api.pos();
+      if (!open || making || !scene?.printed || j >= 1) return j;
+      const { t, tile } = stateOf(lay, j), there = journeyOf(tripNow(), t, tile);
+      return Math.abs(there - j) < 1e-9 ? j : there;
+    },
     /** Is a play under way (the address waits for it to rest)? */
     busy: () => !!(making || (timeline && (timeline.isPlaying() || route.length || holdTimer))),
     to(j) { if (open) setJourney(j); },

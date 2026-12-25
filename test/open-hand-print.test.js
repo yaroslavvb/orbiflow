@@ -138,6 +138,43 @@ test('o that two fingers turn is turned once, and its tile is the one that it wa
   assert.ok(S.told.cell.seen && S.told.cell.key !== torusCell(S.m, 'pebbles').key, 'its picture is the one that was there as the hand came');
 });
 
+test('home again from two fingers’ turn the tile of o stands as it stood, in a print that is a rule and under Plain too; and so it does in the page that a link opened, or where he has taken another print under the hand', () => {
+  // (in the Quotient nothing is painted that would have said so: by a turn of 46 degrees it stayed turned by three, and in the link's page by all of them, as long as Unfold stood open. And so it did under Plain, where that was
+  // taken while it was turned. Found Fri 25 Dec 2026)
+  const MODES = { quotient: {}, pebbles: {}, chain: {}, plain: { mode: 'plane' } }, close = (a, b, say) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${say}: ${a}, and not ${b}`));
+  for (const [name, how] of Object.entries(MODES)) for (const tile of [0, 0.5]) for (const then of ['', 'link', 'plain', 'quotient', 'pebbles']) {
+    const says = `${name} at ${tile}${then && `, then ${then}`}`, take = (S) => { if (!then || then === 'link') return; S.page.print.unpainted = then === 'plain'; if (then !== 'plain') S.page.print.kind = then; S.parts.print.syncTorus(true, true, true); S.frames(3); };
+    // (another print may have a repeat of another size: with no hand it is the one to come to)
+    const [N, S] = [0, 1].map(() => sheet('o', tile, { kind: how.mode ? 'quotient' : name, ...how })); take(N);
+    if (then === 'link') {
+      // (as page-load.js has it: the hand's part is put, and then the print is laid on the figure once more)
+      S.parts.openHand.put({ by: mul(rot(0.8), [1, 0, 0.3, 0, 1, -0.2, 0, 0, 1]), zoom: null, off: null });
+      S.parts.print.syncTorus(true, true, true); S.frames(3);
+    } else { twoFingers(S, [at(-90, 0), at(90, 0)], [at(-60, -70), at(70, 60)])(); S.frames(60); take(S); }
+    assert.ok(Math.abs(Math.atan2(S.m.st.view[3], S.m.st.view[0])) > 0.5 && S.print.hand, says);
+    close(S.told.shape.basis, N.told.shape.basis, `${says}: under the hand the sides of its tile are its own`);
+    S.parts.openHand.comeBack(); S.frames(80);
+    assert.equal(S.print.hand, null, says);
+    close(S.told.shape.basis, N.told.shape.basis, `${says}: home, the sides of its tile`); close(S.told.cell.home, N.told.cell.home, `${says}: and the repeat that the closed one wears as it folds up`);
+  }
+});
+
+test('another print, or an assignment, under a strip that a hand has slid: its picture lies on the tile, at once and once it is home', () => {
+  // (the strip of ∗∗ is read by its repeat, and that was laid by the hand after the strip had been: the chainmail stood half a repeat beside its tile until the hand moved again. Found Fri 25 Dec 2026)
+  /** How far the print lies beside its tile, of the pattern's repeat: a place of the tile told by its own way into the pattern, and by the picture's. */
+  const beside = ({ told: { cell, shape } }) => { const N = mul(inv3(cell.home), shape.home); return Math.max(...[[0.1, 0.2, 1], [-0.3, 0.15, 1], [0.4, -0.25, 1]].flatMap((p) => { const a = apply(N, p), b = apply(shape.view, p); return [0, 1].map((i) => { const x = a[i] / a[2] - b[i] / b[2]; return Math.abs(x - Math.round(x)); }); })); };
+  for (const sig of ['**', 'o']) for (const [from, to, tc, then] of [['pebbles', 'chain', '', ''], ['quotient', 'pebbles', '', ''], ['scrolls', 'clocks', 'c2.1.0', 'c2.1.0'], ['scrolls', 'scrolls', '', 'c2.1.0'], ['scrolls', 'scrolls', 'c2.1.0', '']]) for (const tile of [0, 0.7]) {
+    const S = sheet(sig, tile, { kind: from, tc }), says = `${sig}, ${from} ${tc} to ${to} ${then} at ${tile}`;
+    drag(S, at(-60, 0), at(100, 30))(); S.frames(60);
+    S.page.print.kind = to; tcClear(); if (then) tcSet({ ...tcParse(then), sig: tcSigOf(S.m) });
+    if (from === to) S.page.pane.dirty2 = true; else S.parts.print.syncTorus(true, true, true);
+    for (let k = 0; k < 4; k++) { S.frames(); assert.ok(beside(S) < 1e-6, `${says}: picture ${k + 1} lies ${beside(S)} of a repeat beside its tile`); }
+    S.parts.openHand.comeBack(); S.frames(80);
+    assert.ok(!S.print.hand && beside(S) < 1e-6, `${says}: home it lies ${beside(S)} beside it`);
+  }
+  tcClear();
+});
+
 test('where another picture lies on every copy the tile wears its own place, and is painted anew no oftener than the page tells its view from another tile', () => {
   // (∗238c: the picture is made in the colours of the tile that the view is told from)
   const S = sheet('*238c', 0.5), { asked } = S.said;

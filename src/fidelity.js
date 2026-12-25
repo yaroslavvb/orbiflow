@@ -35,6 +35,8 @@ const LOOKS_AFTER = 3, LOOK_WAITS_MS = 400, LOOKS_KEPT = 8, LOOK_THROUGH_MS = 80
 // times what neighbours show of it (explainedByMotion). And from so many px a picture on, a step is believed the less the faster
 // it goes: one picture has little to do with the one before it then.
 const EVEN_SPARE = 2.5, MOTION_SPARE = 1.5, FAR_PX = 120;
+// Two looks at what lies open flat are of one place while it has gone no farther than so between them.
+const ONE_PLACE_PX = 4;
 // What is still the shutter: a blur averages light, and a look is the mean of the values as they are stored, by which a line spread
 // over ten times its width is three times as light as the line itself. So a picture that goes further than the one before it, and
 // has a longer blur, reads lighter, and fuller of ink and colour, where its light is the same to a thousandth (237's Weave as a
@@ -544,7 +546,7 @@ export function createFidelityTracker({
       if (st.lumaStd >= 0.03) { prevValidLumaStd = st.lumaStd; hadValidFrame = true; }
     }
 
-    if (!onDisc(meta) && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
+    if (!onDisc(meta) && !opts.skipBlank && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
       if (++partialBlankStreak >= 3 && nowT >= suppressUntil) {
         recordAnomaly('partial-blank', { t: nowT, topBlackFrac: Number.isFinite(st.topBlackFrac) ? +st.topBlackFrac.toFixed(3) : 0, botBlackFrac: Number.isFinite(st.botBlackFrac) ? +st.botBlackFrac.toFixed(3) : 0, lumaStd: +st.lumaStd.toFixed(4), source: srcOut });
       }
@@ -670,10 +672,11 @@ export function createFidelityTracker({
     // How many pictures the pane drew from that look to this one: what the two panes' own count says, or else the time.
     const ms = was ? nowT - was.t : 0, n = meta?.picture;
     const pictures = n > was?.meta?.picture ? n - was.meta.picture : Math.max(1, Math.round(ms / PICTURE_MS));
-    // (over a gap the picture went on at about the mean of the two paces it was seen at)
-    const px = pictures > 1 ? 0.5 * (stepPx + was.speedPx) * pictures : stepPx;
+    // (over a gap the picture went on at about the mean of the two paces it was seen at. How far what lies open flat has gone meanwhile its stage says: the open tile sets out slowly for home and comes there slowly, and of its two
+    // looks, 100 px apart, the meter thought that they were of one place)
+    const between = meta?.gonePx - was?.meta?.gonePx, px = between >= 0 ? between : pictures > 1 ? 0.5 * (stepPx + was.speedPx) * pictures : stepPx;
     looks.push({
-      ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
+      ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
       ms, pictures, px, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
       nearZoom: nowT - lastZoomAt <= 450,
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
@@ -729,8 +732,11 @@ export function createFidelityTracker({
     return s * Math.max(0, Math.min(s * d, next ? s * (next[k] - looks[i - 1][k]) : Infinity, before ? s * (looks[i][k] - before[k]) : Infinity));
   }
 
-  /** What part of a measure the shutter may have changed at look `i`, that went at another pace than the look before it (see SHUTTER). */
-  const byShutter = (i) => Math.min(SHUTTER_MOST, SHUTTER * Math.abs(Math.log((looks[i].speedPx + SHUTTER_FROM_PX) / (looks[i - 1].speedPx + SHUTTER_FROM_PX))))
+  /**
+   * What part of a measure the shutter may have changed at look `i`, that went at another pace than the look before it (see SHUTTER). (Of what lies open flat its stage says how far it went while the shutter was open: for one step as a
+   * hand sets out, and then for two, at one pace. On a phone that was a step of the light at every third start, Fri 25 Dec 2026)
+   */
+  const byShutter = (i) => Math.min(SHUTTER_MOST, SHUTTER * Math.abs(Math.log((looks[i].openPx + SHUTTER_FROM_PX) / (looks[i - 1].openPx + SHUTTER_FROM_PX))))
     * (looks[i].srcName === 'surface' && !looks[i].meta?.flat ? OF_SURFACE : 1);
 
   /**
@@ -739,7 +745,7 @@ export function createFidelityTracker({
    */
   function unblurred(i, d, kx, ky = null) {
     const l = looks[i], was = looks[i - 1], of = (x) => (ky ? Math.hypot(x[kx], x[ky]) : Math.abs(x[kx]));
-    if (!d || (kx === 'lumaMean' && d * (l.speedPx - was.speedPx) < 0)) return d;
+    if (!d || (kx === 'lumaMean' && d * (l.openPx - was.openPx) < 0)) return d;
     return Math.sign(d) * Math.max(0, Math.abs(d) - byShutter(i) * Math.max(of(l), of(was)));
   }
 
@@ -812,11 +818,13 @@ export function createFidelityTracker({
     const past = (d, abs, floor, before, rel) => Math.min(Math.abs(d) / abs, (Math.abs(d) / Math.max(floor, before)) / rel);
     const considerChange = (kind, times, rel, d) => consider(kind, times * rel, rel, d);
 
+    // (what lies open flat, and has gone on over a gap: the pane shows another place of it by now, and may have more of one piece in it, or none)
+    const elsewhere = st.pictures > 2 && meta?.gonePx >= 0 && st.px > ONE_PLACE_PX;
     // (a picture may also run out by its motion, as the Commas do that are zoomed until their ground fills the pane)
-    const ranOut = st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd;
+    const ranOut = (st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd) || meta?.onePiece || elsewhere;
     const abruptBlankPop = was.lumaStd >= 0.05 && st.lumaStd < 0.015 && !ranOut && !(was.inkMass < MIN_INK_STEP) && (!isFluid || !meta?.zooming)
       && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && was.lumaMean >= 0.08));
-    const partialBlankPop = !onDisc(meta) && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
+    const partialBlankPop = !onDisc(meta) && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
 
     // (the Clocks and the Scrolls stand on the stage's own ground, which must hold the same black or white while the pane's
     // shutter is on and as it comes on and goes off: n-1212-194952, "*532's black areas get blacker while moving")
@@ -839,7 +847,7 @@ export function createFidelityTracker({
       // (the Clocks are small figures apart from one another: when the pane's shutter comes on or goes off, they cover more of
       // the picture or less, and are softer or sharper, as a blur must make them. Their light and colour it leaves as they were)
       const shutterTurn = clocksShutterTurn(srcName, was.renderPath, st.renderPath);
-      if (!isFluid && !shutterTurn && (both('fgCov') || both('inkMass'))) {
+      if (!isFluid && !shutterTurn && !(elsewhere && meta.onePiece) && (both('fgCov') || both('inkMass'))) {
         const denseFullBleed = srcName === 'pebbles' || ((was.fgCov ?? 0) >= 0.85 && (st.fgCov ?? 0) >= 0.85);
         if (!denseFullBleed || (Math.abs(rFg) >= 0.12 && Math.abs(rSat) >= 0.04)) {
           const minRelFg = close ? 0.14 : 0.16, minRelInk = close ? 0.18 : 0.24, dInk = rest('inkMass');
@@ -858,7 +866,7 @@ export function createFidelityTracker({
         const bySat = both('satMean') ? past(rSat, close ? 0.020 : 0.024, 0.06, was.satMean, minRelSat) : 0;
         const dOpp = both('rgMean') && both('ybMean') ? unblurred(i, unexplained(i, fields.dOpp, 'rgMean', 'ybMean'), 'rgMean', 'ybMean') : 0, byOpp = dOpp / minOpp;
         // (a block of the picture is told apart from its motion only where there is none)
-        const stands = !st.moved || (samePace && meta?.stepPx < 0.05 && !st.self && !meta.sliding && !meta.zooming);
+        const stands = !st.moved || (samePace && meta?.stepPx < 0.05 && !st.self && !meta.sliding && !meta.zooming && !(meta.gonePx >= 0 && st.px > ONE_PLACE_PX));
         const byBlk = stands && blkColorDelta >= minBlk ? blkChromaDelta / minBlk : 0;
         const signC = fields.dSat !== 0 ? fields.dSat : dRg + dYb;
         if (byBlk >= bySat && byBlk >= byOpp && byBlk > 0) consider('chroma-pop', blkChromaDelta, minBlk, signC);
@@ -1102,7 +1110,7 @@ export function createFidelityTracker({
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
-      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat),
+      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat), gonePx: opts.gonePx, openPx: opts.openPx, onePiece: Boolean(opts.skipBlank),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
       drsScale: opts.drsScale, stepPx: opts.stepPx, picture: opts.picture, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
     };

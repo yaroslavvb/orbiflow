@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { makeModel, setLen, setTw, rangeOf, pan, settle } from '../src/model.js';
 import { buildFluidDomain, baseFluidDomain, tcSigOf, foldPoint, tangentBasis, tcSetRetryMs, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcGet, tcInfo, tcText, tcUid, tcImages, tcRewrite, tcListen } from '../src/tc-store.js';
-import { tcGroup, tcGens, tcRows, tcLocate, tcWallWords } from '../src/tc-kernel.js';
+import { tcGroup, tcGens, tcRows, tcLocate, tcWallWords, tcStanding } from '../src/tc-kernel.js';
 import { buildJets } from '../src/jets.js';
 import { apply3, mul3, invIso, offsetsOpen, offsetsWith, offsetsNear, valKey, smallerSets } from '../src/tc-group.js';
 import { toDisc, mul, inv } from '../src/hyp.js';
@@ -198,6 +198,9 @@ test('a slider on the surfaces with a cusp or a funnel: the jets keep their colo
   assert.ok(moved >= 300 && came >= 3, `pieces with a middle of their own: ${moved}; sliders on which that came or went: ${came}`);
 });
 
+/** The number of the copy that the view of the model stands on, by the plan of its piece. */
+const copyOf = (m, { tc }) => tcStanding(m.st).get(tc.uid).vi;
+
 test('through the picture: what stands at a place of the screen keeps its colour and its time, on whichever copy the middle stands', () => {
   // (the page draws each frame through its own frame from the picture to the fluid's piece, picToDomMatrix, which
   // keeps count of the copy the middle of the view stands on. The picture is slid until the middle stands on another
@@ -218,8 +221,8 @@ test('through the picture: what stands at a place of the screen keeps its colour
     // (no farther than it takes: the page holds the middle of the view still under a slider, and this test does not,
     // so a picture slid far would be carried far by every step of the slider)
     let slid = 0;
-    for (; slid < 40 && d0.tc.track.vi === 0; slid++) { pan(mdl, [0, 0], [0.07, slid % 2 ? 0.05 : -0.02]); settle(mdl); picToDomMatrix(mdl, d0); }
-    assert.ok(d0.tc.track.vi !== 0, `${sig}: the picture was slid until its middle stood on another copy (${slid} steps)`);
+    for (; slid < 40 && copyOf(mdl, d0) === 0; slid++) { pan(mdl, [0, 0], [0.07, slid % 2 ? 0.05 : -0.02]); settle(mdl); picToDomMatrix(mdl, d0); }
+    assert.ok(copyOf(mdl, d0) !== 0, `${sig}: the picture was slid until its middle stood on another copy (${slid} steps)`);
     let p0 = pairs(d0, buildJets(mdl, d0)), missed = 0, wrong = 0, copies = new Set();
     // (small steps: the page holds the middle of the view still under a slider and this test does not, so a jet is
     // carried some way across the picture by each)
@@ -234,7 +237,7 @@ test('through the picture: what stands at a place of the screen keeps its colour
       const d = buildFluidDomain(mdl);
       assert.ok(d && d.tc && d.tc.prev, `${sig} at ${(s / steps).toFixed(3)}: the piece is laid over the last one`);
       const A = mul(Pold, inv(picOwn(mdl, d))), ps = pairs(d, buildJets(mdl, d));
-      copies.add(valKey(d.tc.vals[d.tc.track.vi]));
+      copies.add(valKey(d.tc.vals[copyOf(mdl, d)]));
       for (const p of ps) {
         // (of the last frame's jets of the same feature, the nearest by place and heading has this jet's colour and
         // time: one of another colour or time is not nearer. A step carries a jet out from the middle a good way
