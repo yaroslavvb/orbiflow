@@ -38,21 +38,25 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // (before: how that stood as what is under way began, for the first motion of a hand. null: nothing is, and what moves the Pattern then is no hand)
   let before = null, stirred = false;
   const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), zoom: page.view.patZoom, off: disc.placed().off }; };
-  function under(act) {
+  function under(act, given = over()) {
     if (before) return act();
     const was = before = standsNow();
     try { return act(); } finally {
       if (on() && (page.view.patZoom !== was.zoom || disc.placed().off.some((v, i) => v !== was.off[i]))) { stirred = true; print().movedBy(null, was); }
-      if (stirred && !home) keepIn();
+      if (stirred && !home) keepIn(given);
       before = null;
       if (stirred) { stirred = false; print().layAnew(); }
     }
   }
-  /** What lies open stays in sight: as far as a hand has taken it beyond that, it is brought in again. (A rosette stands about its point, which nothing slides) */
-  function keepIn() {
-    const back = on() && !isRosette(page.view.m) && stage.sheetSeen()?.wall?.back;
+  /**
+   * What lies open stays in sight (open-hand.js, wallOf): as far as a hand has taken it beyond that, it is brought in again. given: how far beyond it stood already, as it does on its way home from among copies that are in
+   * by now. A hand that takes hold of it there has it where it is, and only no farther. (A rosette stands about its point, which nothing slides)
+   */
+  function keepIn(given) {
+    const back = on() && !isRosette(page.view.m) && stage.sheetSeen(given)?.wall?.back;
     if (back) parts.camera.carryBy(back);
   }
+  const over = () => (print().hand && on() ? stage.sheetSeen()?.wall?.over ?? 0 : 0);
   /** What a hand does, done where the picture is seen. */
   function onSheet(act) {
     if (!on()) return act();
@@ -69,8 +73,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
     if (before) { stirred = true; print().movedBy(M, before); } else print().carriedBy(M, kappaOf());
   }
-  /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. */
-  function chartTaken() { const { hand } = print(); if (hand) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); }
+  /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (At the end it is the Pattern's own affair: the stage was told of the closed figure there, which stood over it) */
+  function chartTaken() { const { hand } = print(); if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); }
   const zoomBy = (log) => { goHome(null); return onSheet(() => disc.zoomBy(log)); };
 
   // ---- the way back
@@ -128,10 +132,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return { ...journey, t: 0, tile: 0 };
   }
   function unroll(journey) {
+    const given = over();
     told = journey;
     print().unfold(shownOf(journey));
-    // (as the copies go in again there is less that a hand may have slid, and the picture comes with them)
-    if (!home && !before && print().hand && on()) under(() => { stirred = true; });
+    // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them)
+    if (!home && !before && print().hand && on()) under(() => { stirred = true; }, given);
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
     if (mine.size && (!journey || journey.t > 0) && !on()) letGo();
     putWanted();

@@ -95,17 +95,17 @@ const slid = (kappa, a, s) => {
 test('what lies open stays in sight, however far a hand goes: the middle of the pane has the tile under it, or its copies as they come', () => {
   for (const name of ['3333', '*237', 'ooo', '237i', '442', '22i', 'o', '**', '532', 'x', '33']) {
     const shapeWith = openShapeOf(name), bare = shapeWith(null), kappa = bare.kappa ?? 0, now = { ...NOW, goes: bare.goes, basis: bare.basis }, level = name === '22i';
-    for (const tile of [1e-9, 0.2, 0.6, 0.95]) for (const a of level ? [0, Math.PI] : [0, 2.2, 4]) {
+    for (const tile of [1e-9, 0.2, 0.6, 0.95]) for (const a of level ? [0, Math.PI] : [0.3, 3.6]) {
       const own = frameOf(bare, tile), where = `${name} at ${tile.toFixed(2)}, ${a.toFixed(1)}`;
       let hand = null, met = 0;
-      for (let i = 0; i < 16; i++) {
-        const got = push(shapeWith, hand, slid(kappa, a, 0.75), tile, now, own);
+      for (let i = 0; i < 10; i++) {
+        const got = push(shapeWith, hand, slid(kappa, a, 1.2), tile, now, own);
         if (got.wall.back) met++;
         hand = got.hand;
-        assert.ok(hand.by.every(Number.isFinite) && (kappa <= 0 || hand.by[8] < Math.cosh(10 + 4)), `${where}: ${i} steps on, its numbers are ${hand.by.map((v) => v.toPrecision(3))}`);
+        assert.ok(hand.by.every(Number.isFinite) && (kappa <= 0 || hand.by[8] < Math.cosh(7 + 4)), `${where}: ${i} steps on, its numbers are ${hand.by.map((v) => v.toPrecision(3))}`);
         assert.equal(wallOf(shapeWith(hand), tile, frameOf(shapeWith(hand), tile, hand), own).back, null, `${where}: ${i} steps on, once brought in it is in`);
       }
-      if (tile < 0.5) assert.ok(met > 0, `${where}: sixteen steps, and it has met no wall`);
+      if (tile < 0.5) assert.ok(met > 0, `${where}: ten steps, and it has met no wall`);
       // (a hand that turns back has the picture at once)
       const back = push(shapeWith, hand, slid(kappa, a + Math.PI, kappa ? 0.1 : 0.2), tile, now, own);
       if (kappa >= 0) assert.equal(back.wall.back, null, `${where}: a hand that turns back is held`);
@@ -133,4 +133,18 @@ test('as the copies go in again the picture comes in with them by little at a ti
     assert.ok(most < (kappa ? 0.2 : 0.5), `${name}: by ${most.toFixed(3)} at one of two hundred steps`);
     if (!kappa) { let far = null; for (let i = 0; i < 100; i++) { const got = push(shapeWith, far, slid(0, 0.7, 5), 1, now, frameOf(bare, 1)); assert.equal(got.wall.back, null); far = got.hand; } }
   }
+});
+
+// (On its way home from among copies that are in by now the picture is beyond the wall: a wheel that came then took it there at a stroke, 300 px. And a frieze's tile stands higher in the pane than its strip's own line:
+// the wall had moved the strip down, and the Pattern, which goes along that line alone, had not gone with it)
+test('a hand that takes hold beyond the wall has the picture where it is, and takes it no farther; and a frieze is brought in along its strip alone', () => {
+  const shapeWith = openShapeOf('3333'), bare = shapeWith(null), now = { ...NOW, goes: bare.goes }, own = frameOf(bare, 1e-9), wallFor = (hand, given = 0) => wallOf(shapeWith(hand), 1e-9, frameOf(shapeWith(hand), 1e-9, hand), own, given);
+  const hand = moved(null, slid(1, 0.7, 3), now, 1), { over } = wallFor(hand);
+  assert.ok(over > 1, `it stands ${over} beyond`);
+  assert.equal(wallFor(hand, over).back, null);
+  assert.equal(wallFor(moved(hand, slid(1, 0.7 + Math.PI, 0.3), now, 1), over).back, null, 'nearer');
+  const on = moved(hand, slid(1, 0.7, 0.3), now, 1), { back } = wallFor(on, over);
+  assert.ok(Math.abs(PLANES[1].dist([0, 0, 1], apply(back, [0, 0, 1])) - 0.3) < 0.02, 'and what goes farther is taken back');
+  const strip = openShapeOf('22i'), flat = strip(null), far = moved(null, slid(0, 0, 9), { ...NOW, goes: flat.goes }, 0), wall = wallOf(strip(far), 1e-9, frameOf(strip(far), 1e-9, far), frameOf(flat, 1e-9));
+  assert.ok(wall.back[2] < -3 && wall.back[5] === 0, `the frieze is brought in by ${wall.back[2]}, ${wall.back[5]}`);
 });

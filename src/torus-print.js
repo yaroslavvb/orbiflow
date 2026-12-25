@@ -327,9 +327,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     shown = standing();
     // (a closed figure whose opening is not to be had stands closed)
     const way = shown && !shown.opens && !shown.copies ? null : journey;
-    const frame = { t: 1, tile: 0, ...way, cell, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
+    const frame = { t: 1, tile: 0, ...way, cell, zoom, off, hand: way?.t === 0 ? hand : null, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || onGlobe(page.print.kind)) };
     // (the tile alone is drawn as its copies are, from the hand's first touch on: the mesh that folds is only turned in the picture)
-    if (hand && !frame.tile && !frame.t) frame.tile = FIRST;
+    if (frame.hand && !frame.tile) frame.tile = FIRST;
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
     // (Plain, and nothing to open yet: the bare figure stands there, though the page has given the stage the one that opens, from the press of Unfold on)
