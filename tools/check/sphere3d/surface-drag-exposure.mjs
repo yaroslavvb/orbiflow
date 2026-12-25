@@ -87,10 +87,10 @@ section('Surface drag follows the full camera arc on printed and ordinary figure
   }
 }, 9);
 
-// The viewer can still turn the saved camera for the return journey. Once
-// flat, the printed mesh no longer follows that camera. Freeze time to verify
-// that the two views have identical pixels, then turn with actual touch events.
-section('Flat printed tiles stay fixed during camera turns', async () => {
+// From the flat tile on a hand slides the picture, as it does at the end (his word of Thu 24 Dec 2026, 22:32: "Slide it"), and that is exposed along the way of each place of it. The stage's own eye still
+// turns nothing there: two views of it have the same pixels, with time held still. Until that evening a hand moved nothing either. And back at the figure, once the picture has come home, the hand turns that
+// again and there is nothing left of the slide.
+section('Flat printed tiles go with a hand, exposed, and no eye turns them; and at the figure a hand turns that again', async () => {
   for (const hash of ['k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&sv=double', 'k=**&e=2&sv=cylinder']) {
     const { page, ctx } = await stepped(hash + '&tab=surface&print=jets&unf=0.6', 'pixel-10');
     try {
@@ -110,10 +110,14 @@ section('Flat printed tiles stay fixed during camera turns', async () => {
           buttons: type === 'pointerup' ? 0 : 1, button: 0,
           clientX: b.left + b.width/2 + 9*j, clientY: b.top + b.height/2 + 12*j,
         }));
+        // (how far a hand has brought the picture, and how the closed figure is seen)
+        const slid = () => { const h = f.unfold.state().hand; return h ? Math.hypot(h.by[2], h.by[5]) : 0; };
+        const eye = () => JSON.stringify(S.view);
         const rows = [];
         for (const j of [0.5, 0.6, 0.95, 0.1]) {
           f.unfold.to(j);
-          await D.frames(15);
+          // (from among its copies the picture comes home before the tile folds up)
+          await D.frames(j < 0.5 ? 75 : 15);
           const A = { ...S.view }, a = grab(A), b = grab({ ...A, az: A.az + 0.75, el: 0.25 });
           let changed = 0, visible = 0;
           for (let i = 0; i < a.length; i += 4) {
@@ -122,18 +126,21 @@ section('Flat printed tiles stay fixed during camera turns', async () => {
           }
           await D.frames(3);
           f.fidelity.reset();
+          const was = slid(), looked = eye();
           await D.frame(() => event('pointerdown', 0));
           for (let i = 1; i <= 4; ++i) await D.frame(() => event('pointermove', i));
           const info = S.blurInfo(), g = f.fidelity.get().ghost;
-          rows.push({ j, changed, visible, samples: info.samples, moving: g.movingFrames, flagged: g.ghostFrames });
+          rows.push({ j, changed, visible, samples: info.samples, moving: g.movingFrames, slid: slid() - was, turned: eye() !== looked });
+          // (held still before it is let go: the next place begins with a picture at rest)
+          await D.frames(20);
           await D.frame(() => event('pointerup', 4));
         }
         return rows;
       });
-      ok(rows.every(r => r.visible > 1000 && (r.j < 0.5
-        ? r.changed > 100 && r.samples > 6 && r.moving > 0
-        : r.changed === 0 && !r.samples && !r.moving && !r.flagged)),
-        hash + ' only the 3D camera-dependent view needs exposure', JSON.stringify(rows));
+      ok(rows.every(r => r.visible > 1000 && r.samples > 1 && r.moving > 0 && (r.j < 0.5
+        ? r.changed > 100 && r.samples > 6 && r.turned && r.slid === 0
+        : r.changed === 0 && !r.turned && r.slid > 0.05)),
+        hash + ' goes with the hand from the tile on, and turns only as the figure', JSON.stringify(rows));
     } finally { await ctx.close(); }
   }
-}, 12);
+}, 12, { id: 'sec:fcf1470c1258' });
