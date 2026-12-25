@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { makeModel, pan, shift, fence, settle, setLen, cutsOf } from '../src/model.js';
+import { makeModel, pan, refresh, shift, fence, settle, setLen, cutsOf } from '../src/model.js';
 import { mul, rot, tx } from '../src/hyp.js';
 import { baseFluidDomain, buildFluidDomain, domainShapeKey, shapeOfKey, tcAddressText, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from '../src/tc-kernel.js';
@@ -135,21 +135,27 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
 test('under the Clocks the piece follows a slider, whatever the fluid still holds of the surface, and the offsets are said in its generators; under the Jets it is the fluid\'s own, a step behind', () => {
   // (the page opens with the fluid's piece made under the Clocks too, and nothing brings that up while they are on. The Clocks stood on it for good, two of the card's mirrors had no name, and
   //  the address opened as "No solution found")
-  for (const [sig, law, to] of [['*3232', 't2.r0.r0.0.0', 4], ['*3232', 'c2.1.1.0.0', 4], ['o3', 'c3.1.0', 3]]) {
+  for (const [sig, law, to, frame = null] of [['*3232', 't2.r0.r0.0.0', 4], ['*3232', 'c2.1.1.0.0', 4], ['o3', 'c3.1.0', 3], ['o3', 'c3.1.0', 3, [0.1, 0.05, 0.3, 1]]]) {
     const m = makeModel(sig), page = createPageState(), none = () => {}, [{ id, len }] = cutsOf(m);
+    page.print.scrollFrame = frame;   // (after a Cut the scrolls stand by a frame of their own: scroll-frame.js)
     tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
     page.view.m = m; page.print.kind = 'clocks';
     const held = buildFluidDomain(m);
     let flows = false;
     const parts = { fluid: { getDomain: () => held, getDomainKey: () => held.key, loopProblem: () => '' }, disc: null, printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } };
     const own = createPageTimeColor({ page, ask: { fluidy: () => flows }, parts, dom: { $: () => null } });
-    assert.equal(own.scrollBase(), held.tc.base, `${sig}: the surface as the fluid has it`);
+    if (!frame) assert.equal(own.scrollBase(), held.tc.base, `${sig}: the surface as the fluid has it`);
     for (let k = 1; k <= 24; k++) {
-      setLen(m, id, len + ((to - len) * k) / 24);
+      // (a slider's new length is there at once and the geometry with the next picture. The card's timer asks in between: a piece made then was one of the old shape, kept for the new)
+      const last = own.scrollBase();
+      setLen(m, id, len + ((to - len) * k) / 24, true);
+      assert.equal(own.scrollBase(), last, `${sig}: the ${k}th step is not in the picture yet`);
+      refresh(m);
       const base = own.scrollBase();
       assert.equal(shapeOfKey(base.key), shapeOfKey(domainShapeKey(m)), `${sig}: the ${k}th step`);
       assert.ok(own.clocksPlan(m, base)?.tc, `${sig} under ${law}: it holds after ${k} steps`);
       const anew = baseFluidDomain(m);
+      if (frame) { assert.notDeepEqual(base.C0, baseFluidDomain(m).C0, `${sig}: the scrolls' own frame`); continue; }
       assert.deepEqual(tcGroup(base).std.map((g) => g.M), tcGroup(anew).std.map((g) => g.M), `${sig}: the ${k}th step`);
       assert.deepEqual(namesFor(m, base, tcGenSets(base)), namesFor(m, anew, tcGenSets(anew)), `${sig}: its generators are named as when it is opened in that shape`);
     }
