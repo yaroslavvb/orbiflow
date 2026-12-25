@@ -378,7 +378,7 @@ await probe(async (open) => {
   assert.deepEqual(await card(), ['1', '0']);
   await desk.mouse.move(...center);
   await desk.mouse.wheel(0, -120);
-  await has(() => document.querySelector('#zoom').valueAsNumber > 0.2);
+  await has(() => document.querySelector('#zoom').valueAsNumber > 0.19);
   await desk.keyboard.down('Shift');
   await desk.mouse.wheel(0, 100);
   await desk.keyboard.up('Shift');
@@ -405,6 +405,17 @@ await probe(async (open) => {
     ['disc', 'log', 'band', 'klein'],
   );
   await desk.click('[data-chart="disc"]');
+  // Time + Color goes with the prints that stand still. The keys beside it keep their places, or a
+  // press where View stood would open Layers.
+  const places = () => desk.locator('#layers, #view').evaluateAll((keys) => keys.map((k) => k.offsetLeft));
+  const stand = await places();
+  const seen = new Set();
+  for (const { id: print } of prints) {
+    await desk.evaluate((id) => mini.change({ print: id }), print);
+    seen.add(await desk.isVisible('#tc'));
+    assert.deepEqual(await places(), stand, print);
+  }
+  assert.equal(seen.size, 2);
   // From the endless squares of Peirce to the globe, wherever the hand has gone.
   await desk.evaluate(() => mini.change({ sig: '*532', chart: 'peirce', print: 'quotient' }));
   await desk.mouse.move(...center);

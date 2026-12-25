@@ -9,6 +9,48 @@ import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
 import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
 
+// One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
+const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
+
+test('a notch of a mouse zooms, whatever a browser makes of it, and two fingers slide', () => {
+  const { eye, step, send } = stand(load('#k=*642&paused=1'));
+  const after = (event) => {
+    const { zoom, matrix } = eye.pose();
+    step(60);
+    send('wheel', { deltaX: 0, ...event });
+    step(60);
+    const now = eye.pose();
+    return [Math.log(now.zoom / zoom), String(now.matrix) !== String(matrix)];
+  };
+  const one = after(notch)[0];
+  close(one, 0.14, 'Chrome on a Mac', 1e-3);
+  for (const [name, event, notches] of [
+    ['a quick turn on a Mac', { deltaY: 40.0024, wheelDeltaY: -120 }, -1],
+    ['Windows', { deltaY: -100, wheelDeltaY: 120 }, 1],
+    ['Windows, magnified', { deltaY: 80, wheelDeltaY: -120 }, -1],
+    ['a fine wheel', { deltaY: -12.5, wheelDeltaY: 15 }, 1 / 8],
+    ['Firefox', { deltaMode: 1, deltaY: 3, wheelDeltaY: -120 }, -1],
+    ['nine notches at once', { deltaY: -36.0022, wheelDeltaY: 1080 }, 3],
+  ])
+    close(after(event)[0], notches * one, name, 1e-3);
+  // Fingers have three counts to a pixel, also where these make whole notches.
+  for (const deltaY of [0.25, 1.5, 40, -80, 120, -400]) {
+    const [zoomed, slid] = after({ deltaY, wheelDeltaY: Math.trunc(-3 * deltaY) });
+    close(zoomed, 0, String(deltaY));
+    assert.ok(slid, String(deltaY));
+  }
+});
+
+test('with Shift a notch turns by 15 degrees, also where it comes sideways', () => {
+  for (const event of [notch, { deltaX: -4.000244140625, wheelDeltaX: 120 }]) {
+    const { eye, step, send } = stand(load('#k=*642&paused=1'));
+    const { turned } = eye.view();
+    send('wheel', { ...event, shiftKey: true });
+    step(60);
+    close(Math.abs(eye.view().turned - turned), Math.PI / 12, JSON.stringify(event), 1e-3);
+  }
+});
+
 test('wheel and trackpad actions stay distinct across all projections', () => {
   for (const chart of charts) {
     const { id } = chart;
@@ -19,7 +61,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     assert.notDeepEqual(eye.pose(), start, id);
     close(eye.pose().zoom, start.zoom);
     step(10);
-    send('wheel', { deltaY: -120 });
+    send('wheel', notch);
     step(45);
     assert.ok(eye.pose().zoom > start.zoom, id);
     const zoomed = eye.pose();
@@ -66,8 +108,8 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
 test('a card knows where a glide will end, and a new start forgets the turns', () => {
   const state = load('#k=*642&paused=1');
   const { eye, hand, step, send } = stand(state);
-  send('wheel', { deltaY: -240 });
-  send('wheel', { deltaY: 260, shiftKey: true });
+  send('wheel', { deltaY: -8.00048828125, wheelDeltaY: 240 });
+  send('wheel', { deltaY: 260, wheelDeltaY: -780, shiftKey: true });
   hand.turnBy(0.25);
   const { zoom, turned } = hand.goal();
   assert.ok(zoom > 1.2 && Math.abs(turned) > 0.5);
@@ -178,7 +220,7 @@ test('a press takes over from a pinch on a trackpad, and one whose end got lost 
   };
   const zoomed = (send, step, eye) => {
     const { zoom } = eye.view();
-    send('wheel', { deltaY: -120 });
+    send('wheel', notch);
     step(200);
     assert.ok(eye.view().zoom > zoom);
   };

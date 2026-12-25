@@ -28730,3 +28730,32 @@ By principle:
 **Not tried.** His iPad, his phones, and Safari itself. Play on these charts was not measured.
 
 **Waiting for his look** · the iPad in Chrome, flicked up and down: [642 on the band](https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936), then [237 there](https://yaroslavvb.github.io/orbiflow/#k=237&chart=band&print=quotient&marks=0) and [∗642 with its mirrors](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&marks=1). And the lines of a twisted handle: [o2 with a quarter of a turn](https://yaroslavvb.github.io/orbiflow/#k=o2&p=aA0&c=1.5_0.3_1_o0&print=quotient&marks=1).
+
+## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
+
+> Feedback to OrbiFlow Mini. The scroll wheel on the mouse should … zoom in instead of the current behavior, which scrolls. So basically, OrbiFlow Mini user interface should match the full.
+
+(12:10. Again at 15:12: "The mouse wheel should zoom in instead of scrolling up and down".)
+
+> Feedback for Orbiflow Mini. It looks like, some of the views like, pebbles and quotient, they're hard-coded to band, but I want to keep the original choice so I can … be able to select how I view them. This is under 642 on Orbiflow Mini.
+
+(15:10.)
+
+**Telemetry**
+
+- 12:10: Chrome on a Mac, Mini build `adeef51f`, on Spacesheep: `iii`, `*642` and `*2222` in the Jets, with a wheel. Nearest episode 41146.
+- 15:10: Chrome on a Mac, Mini build `f668ca03`, on Spacesheep: `*642`. In order: the Clocks, the Pebbles, the Jets and the Clocks on the disc, then the Band chosen for the Jets, then the Quotient, the Clocks and the Jets on the band, four times to and fro, and the Quotient again. No view was chosen after the band. Nearest episode 41509.
+- 15:12: the same page, `ooo`, a wheel. Nearest episode 41520.
+
+**Class.** 1. What the wheel of a mouse does, as every browser tells of it, with and without Shift. 2. A key keeps its place: every key of the toolbar, over every print.
+
+**Built.**
+
+- **A notch zooms**, by 15 %, about the place under the pointer, and with Shift it turns by 15°, as in the full app. Mini knew a wheel by the size of its step in pixels, and Chrome on a Mac makes four pixels of a notch, so it was taken for two fingers. It goes by the older count now, 120 to a notch, that every browser still gives; two fingers have three of it to a pixel.
+- **View and Layers keep their places.** No print is tied to the band. But the Pebbles and the Quotient stand still, so Time + Color has nothing to offer there; its key went away and the two beside it moved into its place. A press where View had stood opened Layers, and no view could be chosen. The place stays empty now, as in the full app.
+
+**How it was checked.** Two new unit tests send the notch of Chrome on a Mac (slow and quick), of Windows (also magnified), of Firefox and of a fine wheel, and the steps of two fingers, 40 pixels among them. The browser probe of Mini's view looks where the keys stand over all four prints, and fails on the page before.
+
+**Not tried.** A real mouse; Safari, which tells of a mouse as of two fingers, so there a wheel slides the picture in Mini as in the full app; Firefox itself.
+
+**Waiting for his look** on the laptop: [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient&chart=band): turn the wheel over the picture, then press View, the second of the three keys, and choose the disc.

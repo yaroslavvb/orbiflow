@@ -8,15 +8,24 @@ import { follower, none, pixels, trail } from './trail.js';
 
 const turnPerPixel = Math.PI / 520;
 
-// A modifier decides first. Once the fingers start a slide, its momentum
-// packets can have perfectly round pixel values too, so they stay a slide.
-// Otherwise a line or page unit or a multiple of a common mouse notch is a
-// wheel, and small and fractional deltas are more likely two fingers.
+// How many notches of a mouse's wheel an event is, up counting as more, and 0 for two fingers.
+// Browsers still give the older count of 120 to a notch, however many pixels they make of one: 4 in
+// Chrome on a Mac, 100 on Windows. Two fingers have three of it to a pixel, but for the rounding. A
+// quick notch on a Mac can be 40.0024 pixels, so where the count is whole the fingers' is exact.
+// With Shift a wheel can come sideways.
+function notches(e) {
+  const way = e.deltaY || !e.shiftKey ? 'Y' : 'X';
+  const count = e['wheelDelta' + way] ?? 0;
+  const slack = count % 120 ? Math.max(1.5, Math.abs(count) / 20) : 0;
+  const fingers = !e.deltaMode && Math.abs(count + 3 * e['delta' + way]) <= slack;
+  return fingers ? 0 : clamp(count / 120, -3, 3);
+}
+// A modifier decides first. Once the fingers start a slide, its momentum packets can look like
+// anything, so they stay a slide. Whatever goes sideways is one too.
 function wheelAction(e, sliding) {
   if (e.ctrlKey || e.metaKey || e.altKey) return 'zoom';
   if (e.shiftKey) return 'turn';
-  if (sliding || e.deltaX) return 'pan';
-  return e.deltaMode || [50, 53, 80, 120, 125].some((n) => e.deltaY % n === 0) ? 'zoom' : 'pan';
+  return sliding || e.deltaX || !notches(e) ? 'pan' : 'zoom';
 }
 
 export function wheel(canvas, emit, touch, midpoint) {
@@ -57,10 +66,10 @@ export function wheel(canvas, emit, touch, midpoint) {
     const action = wheelAction(e, sliding);
     slideEnd = action === 'pan' ? t + 120 : 0;
     pivot = locate(canvas, e);
-    if (action === 'turn') ask((y || x) * turnPerPixel, 0);
+    const turned = e.ctrlKey && !e.deltaMode ? 0 : notches(e); // a pinch comes as small steps with Ctrl
+    if (action === 'turn') ask(turned ? (-turned * Math.PI) / 12 : (y || x) * turnPerPixel, 0);
     else if (action === 'zoom') {
-      const speed = e.ctrlKey && !e.deltaMode ? 0.01 : 0.002; // a pinch comes as small steps with Ctrl
-      ask(0, clamp(-(y || x) * speed, -0.7, 0.7));
+      ask(0, turned ? 0.14 * turned : clamp(-(y || x) * (e.ctrlKey ? 0.01 : 0.002), -0.7, 0.7));
     } else {
       // The fingers went the way of the first event in the time before it.
       const { place } = slide.marks().at(-1);

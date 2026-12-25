@@ -1,19 +1,19 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,439 lines in 97 files** on 24 December 2026, about 1,380 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 310,000 characters, 119,000 of them the picture that the landing plays from.
+The whole viewer has **9,450 lines in 97 files** on 24 December 2026, about 1,380 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 310,000 characters, 119,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
 | A symbol, its cell and its group: `surface`, `catalog` | 21 | 1,784 |
 | Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 427 |
 | Time + Color: `time-color` | 5 | 262 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,838 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,847 |
 | Prints and inks: `prints`, `palette`, `compute` | 16 | 1,425 |
 | Renderer: `render` | 5 | 550 |
 | Account of the skips, and the report: `meter` | 5 | 485 |
 | State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 430 |
-| Controls and styles: `ui` | 18 | 2,238 |
-| **Viewer** | **97** | **9,439** |
+| Controls and styles: `ui` | 18 | 2,240 |
+| **Viewer** | **97** | **9,450** |
 
 The build script adds 53 lines and `test/` about 4,500. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -59,5 +59,6 @@ The build script adds 53 lines and `test/` about 4,500. Package metadata, docume
 | 24 Dec 2026 | 9,436 | | Plain Navier and Stokes in the Jets of every view. No swirl is added, and the pressure reaches from cell to cell everywhere. The fluid is as thick at any speed and in every direction, and the mouths of the jets do not flicker |
 | 24 Dec 2026 | 9,438 | | A link keeps the view on Spacesheep too, also that of a surface with a star in its symbol |
 | 24 Dec 2026 | 9,439 | 90,750 | A start with time that runs backwards, whose flow was solved beforehand and comes along as a picture, so that it plays at once. All shaders of a view are built side by side, and every view opens in about half the time. That took some 75 lines, and a pass for simplicity gave them back: the solver, the film, the walk and the sheets of ink of the Jets are a module each, one walk finds where the pieces of a wide surface lie, and a card is made when it opens |
+| 24 Dec 2026 | 9,450 | | A notch of a mouse's wheel zooms, or turns with Shift, whatever a browser makes of it, and the keys of the toolbar keep their places over a print that stands still |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.
