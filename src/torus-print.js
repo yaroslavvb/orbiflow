@@ -473,18 +473,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    *
    * Where all the copies are alike the tile keeps one place in the pattern, whichever the page tells that from, and a hand takes the view as far from there as it goes itself. The painters on the card have seven digits: from
    * eight units off the Pebbles of oo lay 40 px beside their tiles, until the hand had rested and they leapt (found Fri 25 Dec 2026). So from NAMED on (the cosh of it) it is told as the page tells the pattern now, from a tile
-   * near the middle: the same picture, for as long as that has the same root.
+   * near the middle: the same picture, for as long as that has the same root, the surface its shape and no copy a look of its own.
    */
   let lying = null, lately = null;
   const seenBy = (model, view) => ({ ...model, st: { ...model.st, view } });
   function drawnFrom(s) {
     if (!hand || !s?.near || s.kappa < 0 || page.view.m.st.rosette) { lying = lately = null; return {}; }
     const far = (was) => (s.kappa ? Math.acosh(Math.max(1, mul(s.near, inv(was))[8])) : 0), step = lately ? far(lately) : 0, { st } = page.view.m;
-    const there = (seen) => { const from = mul(seen, s.from); return s.kappa && s.alike() && from[8] > NAMED ? { seen, root: st.root, from: mul(mul(seen, inv3(s.near)), st.view) } : { seen, from }; };
+    const there = (seen) => { const from = mul(seen, s.from); return s.kappa && s.alike() && from[8] > NAMED ? { seen, root: st.root, of: s.copies, from: mul(mul(seen, inv3(s.near)), st.view) } : { seen, from }; };
     lately = s.near;
     if (!lying || far(lying.seen) > Math.min(STANDS_MOST, Math.max(STANDS, STANDS_STEPS * step))) lying = there(s.near);
     // (the same view to its last digit, for the picture goes by those; and another one where the page tells the pattern from another tile by now)
-    const now = lying.root !== undefined && lying.root === st.root ? lying : there(lying.seen);
+    const now = lying.of === s.copies && lying.root === st.root && s.alike() ? lying : there(lying.seen);
     if (!sameView(now.from, lying.from)) lying = now;
     return lying;
   }
