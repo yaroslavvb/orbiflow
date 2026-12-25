@@ -105,7 +105,7 @@ export function createSurfaceQuality({
       stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
     if (!shown2Now) {
       // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went. Nor does anybody where Unfold goes on under a hand that slides it)
-      const { stepPx, zoomPx } = slid ?? step ?? {}, zooming = zoomPx > 0.1, bySelf = slid ? ownWay : moving && !(stepPx > 0.05) && !zooming && !slidingNow;
+      const { stepPx, zoomPx } = slid ?? step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
       maybeScheduleSurfaceProbe({
         moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), mayBeEmpty: () => !!slid?.aside,
       });

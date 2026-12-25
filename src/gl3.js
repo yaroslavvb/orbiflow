@@ -1365,7 +1365,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
     return {
       stepPx: slid?.step ?? 0, zoomPx: slid ? (slid.nearer * Math.min(rectW, rectH)) / 2 : 0,
-      get wentPx() { const way = backTo(was, lay.lies); return way ? (farthest(way) * rectW) / 2 : 0; },
+      get wentPx() {
+        // (a print that plays there asks this of every picture, and mostly nothing has moved)
+        const all = ({ x, y, shift, camera }) => [x, y, ...shift, ...camera], now = all(lay.lies), way = !was || all(was).every((v, i) => v === now[i]) ? null : backTo(was, lay.lies);
+        return way ? (farthest(way) * rectW) / 2 : 0;
+      },
       get away() { return !!lay.hand && !isInPane(lay.lies, torusUnfold.shape, torusUnfold.tile); },
       get aside() { return !!lay.hand && !hasMiddle(lay.lies); },
     };
