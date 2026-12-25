@@ -28,7 +28,7 @@ import { I3, PLANES, apply, det, mul, onto } from './three-planes.js';
 import { carried, middleOfPlaces, openSheet } from './open-sheet.js';
 import { wayOf } from './open-glue.js';
 import { turnsOf, unbendOf } from './unbend.js';
-import { finer } from './open-fine.js';
+import { finer, settled } from './open-fine.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaSought } from './open-comma.js';
@@ -390,6 +390,8 @@ export function* openParts(figure, { pole = 1, sheet = null, rest = createRest()
         // (in triangles as it lies in the picture that it opens into)
         const line = ring && (round ? metBy(plane, ringAt, sides) : ringAt);
         tile = line ? { uv: Float32Array.from(line.flatMap((p) => plane.flat(p))), tri: Uint16Array.from(earsOf(line.map(seen))) } : { uv, tri };
+        // (in Klein's disc a straight side stays one in every copy, and so in the plane)
+        if (line && plane.kappa > 0 && pole === 1) tile = settled(tile);
         // (a tile that goes half round the globe is as light as its own mesh)
         if (round) tile = finer(plane, tile, CHORD, n) ?? finer(plane, { uv, tri }, CHORD, 65535) ?? { uv, tri };
       }

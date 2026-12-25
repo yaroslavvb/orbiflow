@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
-import { apply } from '../src/three-planes.js';
+import { apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
+import { opening, shapeOf } from './_open-helpers.js';
 
 const made = (name, pole = 1) => { const model = makeModel(parseSignature(name)); whole(makeOpen(model, pole)); return openOf(model, pole); };
 /** Where a place of Poincaré's disc is seen when it is moved by M, which may be no motion of the disc (three-planes.js, partWay), px of a disc of radius 450. */
@@ -24,7 +25,8 @@ function over(o, { uv, tri }, co) {
 const areas = ({ uv, tri }) => { let all = 0, least = Infinity; for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [2 * tri[t], 2 * tri[t + 1], 2 * tri[t + 2]], s = ((uv[b] - uv[a]) * (uv[c + 1] - uv[a + 1]) - (uv[b + 1] - uv[a + 1]) * (uv[c] - uv[a])) / 2; all += s; least = Math.min(least, s); } return [all, least]; };
 
 test('a copy that turns over a mirror is drawn no wider than it is seen, however upright it stands', () => {
-  for (const [name, once] of [['*iiii', 8], ['*iii', 7], ['*222222', 10], ['*2223', 0.5]]) {
+  // (∗∞∞∞ went 7 px out until the light tile's own triangles were chosen for all of its copies: settled, below)
+  for (const [name, once] of [['*iiii', 8], ['*iii', 2], ['*222222', 10], ['*2223', 0.5]]) {
     const o = made(name), wide = (tile) => Math.max(...[0.02, 0.05, 0.2, 0.6].map((co) => over(o, tile, co)));
     assert.ok(wide(o.flat) > once, `${name}: in the light tile's own triangles it goes ${wide(o.flat).toFixed(1)} px out`);
     assert.ok(wide(o.fine()) < 1, `${name}: ${wide(o.fine()).toFixed(1)} px`);
@@ -48,4 +50,26 @@ test('it is the same tile, in a few hundred triangles with no gap between them',
 
 test('where nothing turns over a mirror in Poincaré\'s disc there is none', () => {
   for (const [name, pole] of [['oo', 1], ['3333', 1], ['22', 1], ['*642', 0]]) assert.equal(made(name, pole).fine(), null, `${name}, disc ${pole}`);
+});
+
+test('in the disc no triangle of the light tile turns over in any of its copies, where they lie at the end', () => {
+  // (Thu 24 Dec 2026: under Plain a sliver of sand lay beyond the red mirror of a teal copy, on ∗|∗|∗, 2f∗, 22∗2 and ∗2∗: a long thin triangle beside a side of the tile, which is bent another way there)
+  for (const name of ['*|*|*', '2f*', '*2*', '22*2', 'o2', '4*3', '23x', '3333', 'oo']) {
+    const { model, o } = opening(name), shape = shapeOf(model), V = shape.camera(1), { uv, tri } = o.flat, copies = shape.whole(null);
+    let over = 0;
+    for (let c = 0; c < copies.count; c++) {
+      const M = mul(V, copies.at(c, 1)), P = [];
+      for (let i = 0; i < uv.length; i += 2) { const r = uv[i] ** 2 + uv[i + 1] ** 2, q = apply(M, [2 * uv[i], 2 * uv[i + 1], 1 + r]), k = q[2] + 1 - r; P.push([q[0] / k, q[1] / k]); }
+      let sum = 0, all = 0;
+      for (let t = 0; t < tri.length; t += 3) { const [a, b, d] = [P[tri[t]], P[tri[t + 1]], P[tri[t + 2]]], v = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]); sum += v; all += Math.abs(v); }
+      over = Math.max(over, all - Math.abs(sum));
+    }
+    // (less than a square pixel of a disc whose radius is a thousand)
+    assert.ok(over < 1e-6, `${name}: ${over} of the picture's square lies twice`);
+    // and its border is what it was: each stretch of it is a side of one triangle
+    const has = new Set(), n = uv.length / 2;
+    for (let i = 0; i < tri.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = tri[i + a], q = tri[i + b]; has.add(p < q ? `${p},${q}` : `${q},${p}`); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; assert.ok(has.has(i < j ? `${i},${j}` : `${j},${i}`), `${name}: the border between ${i} and ${j}`); }
+    assert.equal(tri.length / 3, n - 2);
+  }
 });
