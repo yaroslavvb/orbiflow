@@ -1098,6 +1098,18 @@ export function quatToMat3(q) {
   ]);
 }
 
+/** A turn as an address has it, four numbers. They have not quite the length 1 as they are written, and read back and written again the last digit of one could be another: they are written so that they come back as they are. */
+export function turnToken(R) {
+  let text = '';
+  for (let k = 0; k < 8; k++) {
+    const was = text;
+    text = mat3ToQuat(R).map(fine).join('_');
+    if (text === was) break;
+    R = quatToMat3(text.split('_').map(Number));
+  }
+  return text;
+}
+
 export function viewTokenSphere(st) {
   if (!st || !st.view || !st.view.every(Number.isFinite)) return '';
   const q = mat3ToQuat(st.view);

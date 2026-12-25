@@ -562,10 +562,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // ---- a hand on the open tile and its copies (page-open-hand.js): what it does is the Pattern's, which is moved for it, and what stands here goes with that (open-hand.js)
   /** Do they lie there for one? From the flat tile on, until the Pattern itself stands there, which never comes under Plain. (The sheet of paper has a hand of its own) */
   const flat = () => !!journey && journey.t === 0 && page.print.torusMode !== 'tiled' && !!shown?.goes;
+  /** What lies open there, seen as yet or not: as an address opens the way there the first picture of its print has still to come, and the closed figure stands on the stage until then. null: nothing does. */
+  const laidOpen = () => (!journey || journey.t || page.print.torusMode === 'tiled' ? null : shown?.goes ? shown : !shape ? donut() : opensOnStage(shape.id) ? opening() : null);
   /** Does what the tile wears stand, whatever a hand does with the tile and its copies? It is a picture of the one tile, seen from a place of its own: it is drawn once, and not again for every step. */
   const steady = () => flat() && !rule && owns() && !!laid?.from && !laid.cell.even;
   /** The picture has gone by the motion M, or, without one, the Pattern has been brought nearer. before: how that stood as this hand began (page-open-hand.js, standsNow) */
-  function movedBy(M, before) { hand = moved(hand, M ?? I3, { ...before, goes: shown.goes, basis: shown.basis }); stoodAnew(); }
+  function movedBy(M, before) { const { goes, basis } = laidOpen(); hand = moved(hand, M ?? I3, { ...before, goes, basis }); stoodAnew(); }
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M, kappa) { if (hand) { hand = carried(hand, M, kappa); stoodAnew(); } }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
@@ -767,7 +769,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     nearer: () => endOf().zoom,
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, stoodAnew, layAnew, letGo,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, stoodAnew, layAnew, letGo,
     get steady() { return steady(); },
     /**
      * What the page's own figure wears, for Unfold's sheet of paper to wear it too: null where another drawing is in front, or none is painted, or where its sheet is not Unfold's own (skin-cross.js). `key` changes with anything of it.

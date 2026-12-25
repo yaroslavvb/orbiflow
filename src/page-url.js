@@ -43,7 +43,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       decomposing: page.layout.decomposing, aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
-      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null,
+      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null, hand: parts.guests.unfNow() ? parts.openHand.part() : null,
       playPath: parts.play.getPath(), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
@@ -74,8 +74,9 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function touch() { touchedAt = performance.now(); if (!addrTimer) askAgain(REST_MS); }
   /** Whatever waits is written here: once the pattern rests, the figure too, and the hand has changed nothing for REST_MS (the pause between two strokes of a scroll is no rest). */
   function onceStill() {
-    const now = performance.now(), figureTurns = parts.layout.shown3() && parts.stage.wheeling();
-    const ms = Math.max(patternMoves(now), figureTurns ? REST_MS : 0, touchedAt + REST_MS - now);
+    // (and a play of Unfold goes on under a hand that slides what lies open, and while that comes back before the tile folds up)
+    const now = performance.now(), moves3 = parts.layout.shown3() && (parts.stage.wheeling() || parts.guests.unfNow()?.busy());
+    const ms = Math.max(patternMoves(now), moves3 ? REST_MS : 0, touchedAt + REST_MS - now);
     if (ms > 0) askAgain(ms); else write();
   }
   function flush() { if (page.view.m) write(); }
