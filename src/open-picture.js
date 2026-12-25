@@ -263,7 +263,10 @@ export function finerParts(frame, pane, { size, now = null }) {
     if (p.soft > (had < 0.95 * p.soft ? FINE : SOFT) && p.soft < STEEP * Math.max(1, frame.zoom)) places.push({ ...p, had, ij: [i, j] });
   }
   if (!places.length) return places;
-  if (frame.parts && places.every(({ seen }) => seen < 1.001 * MOST)) return frame.parts;
+  // (those that are worn may do. That is asked at places three times as close: a picture of the plane's repeat goes on beside itself and its parts with it, and where a hand has slid it a strip between two of them, no wider than those places
+  // stand apart, was soft and stayed so. Found Fri 25 Dec 2026)
+  const does = (gx, gy) => { const p = look(gx, gy); return !p || p.seen < 1.001 * MOST || p.soft <= SOFT || p.soft >= STEEP * Math.max(1, frame.zoom); }, all = (n, fn) => { for (let i = 0; i <= n; i++) if (!fn(-1 + (2 * i) / n)) return false; return true; };
+  if (frame.parts && all(3 * nx, (gx) => all(3 * ny, (gy) => does(gx, gy)))) return frame.parts;
   /** Is the place p seen well in that part? needs: so many times finer it is to be there. */
   const holds = ({ at, k, turn }) => { const near = nearestTo(at, cell), as = turned(at, turn), least = WORN[0] / k; return ({ s, needs }) => needs < 1.001 * k && as(near(s)).every((v) => Math.abs(v) < 1.001 * least); };
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */

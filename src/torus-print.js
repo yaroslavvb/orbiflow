@@ -873,7 +873,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { ...part, from: mul([1, 0, -x / unit, 0, 1, y / unit, 0, 0, 1], from) };
   }
   // (the card lost all that it had, as in a tab that has long been out of sight, and has none of them any more. Until Fri 25 Dec 2026 nobody said so here: they were taken to be worn still, and what they had been painted for stayed soft)
-  stage.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } fine.behind(); });
+  stage?.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } fine.behind(); });
   // (they are painted once the pieces of a cut stand, too: each takes some milliseconds of a frame)
   const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: () => updateRoll(), inSight: () => page.layout.decomposing });
   /** The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). */

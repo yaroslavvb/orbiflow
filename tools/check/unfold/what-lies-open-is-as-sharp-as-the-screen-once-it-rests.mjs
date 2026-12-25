@@ -89,7 +89,7 @@ async function goThrough(rows) {
 }
 
 section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): what a hand has brought nearer on the open tile and its copies is as sharp as the screen once it rests, on the disc, the plane and the globe', () => goThrough([
-  ['3333', 'print=pebbles', 0.5, 'near', 20], ['3333', 'print=chain', 0.86, 'near', 20], ['442', 'print=pebbles', 0.75, 'near', 34], ['532', 'print=weave', 0.5, 'near', 20], ['532', 'print=pebbles', 0.8, 'near', 34],
+  ['3333', 'print=pebbles', 0.5, 'near', 20], ['3333', 'print=chain', 0.86, 'near', 20], ['442', 'print=pebbles', 0.75, 'near', 34], ['532', 'print=weave', 0.5, 'near', 20], ['532', 'print=weave', 0.8, 'near', 24],
   // (the line at a funnel's waist lies over the bands, there too)
   ['23f', 'print=chain', 0.86, 'near', 20],
 ]), 30);

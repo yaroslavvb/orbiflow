@@ -134,6 +134,15 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
     assert.ok(worn, `${says}: something was painted finer in the end`);
   }
   assert.ok(fine > 0.6 * asked, `as fine as the screen itself, or nearly, ${fine} times of ${asked}`);
+  // A picture of the plane's repeat goes on beside itself, and its parts with it: slid on, a strip between two of them 25 px high lay across the pane, of 1.9 px of the screen to one, and all the places that were asked lay beside it
+  for (const [sig, tile, width, height, size] of [['442', 0.95, 1376, 838, 1160], ['**', 0.95, 1376, 838, 1160], ['o', 0.75, 432, 438, 896]]) {
+    const pane = { width, height, openW: width, density: 2 }, S = sheet(sig, tile, { size: [width, height], fenced: false }); let worn = null, soft = 0;
+    notches(S, 8, [0.4 * width, 0.45 * height]); for (const [dx, dy] of [[0, 0], [-260, 90], [40, -200], [170, 25], [-90, -140]]) {
+      if (dx || dy) { const at = [0.5 * width, 0.5 * height], k = Math.min(1, width / 900); drag(S, at, [at[0] + k * dx, at[1] + k * dy])(); S.frames(150); }
+      worn = finerParts({ ...S.told, parts: worn }, pane, { size }); const look = sightOf({ ...S.told, parts: worn }, pane, size); for (let i = 0; i < 40; i++) for (let j = 0; j < 160; j++) for (const at of [[-1 + (i + 0.5) / 20, -1 + (j + 0.5) / 80], [-1 + (j + 0.5) / 80, -1 + (i + 0.5) / 20]]) soft += look(...at)?.seen > 1.7;
+    }
+    assert.ok(worn.length && soft < 64, `${sig} on ${width} by ${height}, slid on four times: ${soft} of 64000 places are soft`);
+  }
   // The picture of three handles' tile is coarser in the pane's middle than at its edges, and so the pane is cut into pieces of several sizes: with equal ones a px of that covered 1.55 of the screen's on his laptop, and 1.52 on his iPad
   for (const [width, height, size] of [[1705, 1026, SIZE], [1376, 838, 1160]]) {
     const pane = { width, height, openW: width, density: 2 }, S = sheet('ooo', 0, { size: [width, height] }); notches(S, 9, [0.47 * width, 0.55 * height]);
