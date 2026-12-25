@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChainGL } from '../src/chain-gl.js';
 import { GROUND_FS, RIBBON_VS } from '../src/chain-gl-shaders.js';
+import { SHEET_LINE_VS } from '../src/chain-gl-sheets.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { chartGeom, project } from '../src/chart.js';
 import { edgeAt } from '../src/clocks-ball-gl.js';
@@ -224,11 +225,7 @@ test('the pane tells its painter when a slider moves, and whether another pictur
 });
 
 test("past the zoom at which the deep camera takes over Klein's disc has its lines and bands still, as wide as before, and either disc its ground", () => {
-  const W = 1180, H = 820, across = RIBBON_VS.replace('void main() {', `float across(vec3 pCurr, vec2 PCurr, vec2 bn, float kCurr) {
-    ${RIBBON_VS.match(/float kWidth = kCurr;[\s\S]*?(?=\n *float halfW)/)[0]}
-    return kWidth;
-  }
-  void main() {`);
+  const W = 1180, H = 820;
   for (const [chart, id] of [['disc', 0], ['klein', 2]]) for (const [u, v] of [[0.1, 0], [0.5, 0.3], [-0.2, 0.93], [0.97, -0.1]]) {
     // (the window's middle at that place of the disc, twenty times nearer)
     const G = chartGeom(chart, W, H, 0, 20); G.cx = W / 2 - u * G.Rpx; G.cy = H / 2 + v * G.Rpx;
@@ -236,12 +233,12 @@ test("past the zoom at which the deep camera takes over Klein's disc has its lin
     const inside = Math.hypot(u, v) < 1, ground = glsl(GROUND_FS, { ...uniforms, uRpx: 1, uUhp: [0, 0, 1, 0], uInvPxScale: [0.5, 0.5], uOpaqueRim: 0, uGround: [0, 0, 0], gl_FragCoord: [W, H, 0, 1] })('main');
     assert.equal(!!ground, inside, `${chart}, the pane about ${u}, ${v}: its middle has the ground`);
     if (id !== 2) continue;
-    const wide = glsl(across, { ...uniforms, uRpx: 1 }), plain = glsl(across, { ...uniforms, uRpx: G.Rpx, uDeepAxis: [0, 1, 0, 0] });
-    for (const p of [[0, 0, 1], apply(ty(0.05), [0, 0, 1]), apply(tx(0.08), [0, 0, 1])]) {
-      const [x, y, k] = deepProjectInto(deep, W, H, p, [0, 0, 0]), q = apply(T_enter, p), at = project(G, q);
+    // (the ribbons and the lines of the sheets, each by its own program)
+    for (const source of [RIBBON_VS, SHEET_LINE_VS]) for (const p of [[0, 0, 1], apply(ty(0.05), [0, 0, 1]), apply(tx(0.08), [0, 0, 1])]) {
+      const wide = glsl(source, { ...uniforms, uRpx: 1 }), plain = glsl(source, { ...uniforms, uRpx: G.Rpx, uDeepAxis: [0, 1, 0, 0] }), [x, y, k] = deepProjectInto(deep, W, H, p, [0, 0, 0]), q = apply(T_enter, p), at = project(G, q);
       if (!(x > 0 && x < W && y > 0 && y < H)) continue;
       for (const bn of [[1, 0], [0, 1], [0.6, 0.8], [0.8, -0.6]]) {
-        const now = wide('across', p, [x, y], bn, k), was = plain('across', q, at, bn, at[2]);
+        const now = wide('acrossPx', p, [x, y], bn, k), was = plain('acrossPx', q, at, bn, at[2]);
         // (far from the rim the deep camera draws the disc with one scale for every way, which is that along the radius)
         assert.ok(deep.mode === 2 ? Math.abs(now - k) < 1e-9 * k && now > 100 : Math.abs(now / was - 1) < 0.01, `about ${u}, ${v}, across ${bn}: ${now} px to the unit, and ${was} before`);
       }

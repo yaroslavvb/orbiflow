@@ -168,6 +168,28 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
   vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade;
 }`;
 
+/**
+ * How many px the plane's unit has across a ribbon or a line at a corner of its strip: p the place of the plane, P where it stands on the screen, bn the way across there, k the scale that proj tells. In Klein's disc and in a
+ * radial view a unit has one scale along the radius and another across it, and a line the one that its normal makes of the two. (Both the ribbons and the lines of the sheets, chain-gl-sheets.js, go by it. Each had it for itself
+ * until Fri 25 Dec 2026, and in both every line of Klein's disc was gone past 16 times: in the deep camera's window uRpx is 1)
+ */
+export const ACROSS_PX_GLSL = `
+float acrossPx(vec3 p, vec2 P, vec2 bn, float k) {
+  if (uChart == 2 && uDeepAxis.z > 0.5) return deepKleinAcross(P, uSize, bn, k);
+  if (uChart == 2) {
+    float invZ = 1.0 / max(1.0, p.z);
+    vec2 q = p.xy * invZ;
+    float qt = q.x * bn.y + q.y * bn.x;
+    return (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
+  }
+  float sh = length(p.xy);
+  if (uChart == 5 && sh > 1e-6) {
+    float rho = asinh(sh), along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh, bnr = dot(bn, vec2(p.x, -p.y) / sh);
+    return sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
+  }
+  return k;
+}`;
+
 // (in a radial view a unit has one scale along the radius and another across it. radialWay: at the place q the two, in the
 //  rim's radii, and the unit way straight off the line with the normal n, told by its part along the radius and across it.
 //  So many units off the line are so many px as the two scales make of that way.)
@@ -261,7 +283,7 @@ out float vCapPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec3 pCurr = T * aCurr;
@@ -274,28 +296,8 @@ ${STRIP_WAYS_GLSL}
   vec2 n1 = vec2(-u1.y, u1.x), n2 = vec2(-u2.y, u2.x);
   vec2 sumN = n1 + n2;
 ${STRIP_MITER_GLSL}
-  float kWidth = kCurr;
-  if (uChart == 2 && uDeepAxis.z > 0.5) kWidth = deepKleinAcross(PCurr, uSize, bn, kCurr);
-  else if (uChart == 2) {
-    float invZ = 1.0 / max(1.0, pCurr.z);
-    vec2 q = pCurr.xy * invZ;
-    float qt = q.x * bn.y + q.y * bn.x;
-    kWidth = (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
-  }
-  if (uChart == 5) {
-    // (a radial view: across a ribbon that runs round the middle a unit has the radius's scale, across one that runs
-    //  along the radius the other's, and between the two as its normal stands)
-    float sh = length(pCurr.xy);
-    if (sh > 1e-6) {
-      float rho = asinh(sh);
-      float along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh;
-      float bnr = dot(bn, vec2(pCurr.x, -pCurr.y) / sh);
-      kWidth = sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
-    }
-  }
-
   float halfW, aaPad;
-  ribbonWidthAndVis(kWidth, dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
   vec2 tangent = aMeta.y > 0.5 ? u2 : u1;
   vec2 pos = PCurr + bn * (aMeta.x * aaPad * miter) + tangent * (aMeta.z * aaPad);
 

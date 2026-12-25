@@ -801,7 +801,7 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
 }
 /**
  * How many px the plane's unit has at the place pos of Klein's disc along the way bn on the screen, k the mean of the two scales there (deepProject): R w^2 toward the rim and R w along it, w = sqrt(1 - r^2). Far from
- * the rim (2) the camera has one for every way. (Until Fri 25 Dec 2026 a line's width was taken by the zoom-1 rule with a radius of one px, and past 16 times every line and band of that disc was gone)
+ * the rim (2) the camera has one for every way.
  */
 float deepKleinAcross(vec2 pos, vec2 sizePx, vec2 bn, float k) {
   float kap = uDeepRim.y;
