@@ -10,7 +10,7 @@ import { edgeAt } from '../src/clocks-ball-gl.js';
 import { SCROLLS } from '../src/clocks.js';
 import { isFrieze } from '../src/euclid-chart.js';
 import { flatFit } from '../src/euclid-rosette.js';
-import { apply, fromDisc, inv, mul, toDisc, tx, ty } from '../src/hyp.js';
+import { apply, fromDisc, fromOrigin, inv, mul, toDisc, tx, ty } from '../src/hyp.js';
 import { deepProjectInto, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
@@ -99,7 +99,7 @@ function painter(t) {
     draw(collar, { chart = 'disc', zoom = 1, W = 1376, H = 894, dpr = 2, T = tx(0), scaleE, ...more } = {}) {
       const { cx, cy, Rpx } = chartGeom(chart, W, H, 0, zoom);
       strips.length = fills.length = 0;
-      assert.ok(chain.render({ ...told(collar, T), W, H, dpr, cx, cy, Rpx, zoom, chart, ...(scaleE ? { kind: 'E', scaleE, magnify: true } : { kind: 'H' }), ground: '#000000', edge: '#111817', ink: '#dddddd', selC: new Set(), selK: new Set(), motion: null, ...more }));
+      assert.ok(chain.render({ ...told(collar, T), W, H, dpr, cx, cy, Rpx, zoom, chart, ...(scaleE ? { kind: 'E', scaleE, magnify: true } : { kind: 'H' }), ground: '#000000', edge: '#111817', ink: '#dddddd', ribbon: 0.075, selC: new Set(), selK: new Set(), motion: null, ...more }));
     },
     /** The picture of a cell without its lines, `size` px, for the moving half-plane. */
     bake(collar, size) { fills.length = 0; assert.ok(chain.renderToFbo({}, size, size, { ...told(collar, tx(0)), W: size, H: size, cx: size / 2, cy: size / 2, Rpx: size / 2, noLines: true, nearer: 1 })); },
@@ -261,6 +261,17 @@ test('deep in a zoom the outlines that cross the window have the finer strip, an
     assert.ok(within(reach) >= 1 && within(reach + 0.2) < stones.length, `at ${zoom} ${within(reach)} and ${within(reach + 0.2)} outlines of ${stones.length}`);
     assert.ok(strips.length >= within(reach) && strips.length <= within(reach + 0.2), `at ${zoom} ${strips.length} finer strips, and ${within(reach)} outlines in the window`);
   }
+  // (and a band whose middle line passes beside the window: its edge is in it. A ring about a cone, seen from a little outside of it, and the window's reach at 150 times)
+  const longest = (p) => Math.max(...p.map((q, i) => far(q, p[(i + 1) % p.length]))), rings = Object.values(printOf(makeModel('238'), {}, 'rings')).flatMap((g) => (g.strands ? [...g] : [g])), ring = rings.reduce((a, b) => (longest(b) < longest(a) ? b : a));
+  // (the half of the band is 5.5 px at zoom 1, and its border a third of that beyond it)
+  const beside = 0.6 * Math.max(0.035, longest(ring)) + 0.003, half = (1.34 * 5.5 * 150) / 28905, [x, y] = ring[3], at = (r) => { const k = Math.sinh(r) / Math.hypot(x, y); return [x * k, y * k, Math.cosh(r)]; };
+  let r = Math.asinh(Math.hypot(x, y)); while (Math.min(...ring.map((q) => far(at(r), q))) < Math.hypot(W, H) / 2 / 28905 + beside) r += 0.0005;
+  const T = inv(fromOrigin(at(r)));
+  assert.ok(beside < half, `its middle line ${beside} beside the window, and its edge at ${half}`);
+  const deep = { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-5, vRefPx: 385, logZ: Math.log(150), logScalePx: Math.log(28905), scalePx: 28905 };
+  draw([ring], { W, H, T });
+  draw([ring], { W, H, zoom: 150, T, deep });
+  assert.equal(strips.length, 1, 'the ring whose edge is in the window');
 });
 
 test('a strand keeps the pieces it was cut into until they are too coarse, or finer than the picture wants by a good deal', () => {

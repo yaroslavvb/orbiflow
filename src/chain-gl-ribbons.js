@@ -208,8 +208,8 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
     if (off < 0) off = ctx.standsOff(entry, poly, isEuclid);
     return off * px > FINE_PX;
   };
-  // (wider by the way from any place of the outline to the nearest of its points: half its longest piece, and a little)
-  const sight = G.deep && seenAt ? windowOf(G, 0.6 * Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul))) : null;
+  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it)
+  const sight = G.deep && seenAt ? windowOf(G, 0.6 * Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || frame.ribbon)) : null;
   const padWmax = ctx.strandWmaxPad(poly, zWmax);
   const euPad = isEuclid ? scaleE * entry.maxExtent + padWmax + 4 : 0;
   const cullPad = padWmax + 12;
