@@ -1528,10 +1528,12 @@ export const tcStanding = (st) => standings.get(st) || null;
 export function tcStandAgain(st, list) { if (list) standings.set(st, list); else standings.delete(st); }
 
 /**
- * That copy in an address (page-address.js, `copy=`): its value, for the plan `tc` (null: the Jets' piece is still to be made), and '' for the one that the surface opens on. A view is told from whatever tile its middle is on,
+ * That copy in an address (page-address.js, `copy=`): its value, for the plan `now` (null: the Jets' piece is still to be made, and the plan that another print had of this assignment says it), and '' for the one that the
+ * surface opens on. A view is told from whatever tile its middle is on,
  * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
  */
-export function tcCopyWord(list, tc) {
+export function tcCopyWord(list, now) {
+  const tc = now ?? list?.get(tcUid())?.tc;
   // (a flat surface and a round one have none: they are told from one tile)
   const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;
   return value ? value.replace('|', '_') : '';
