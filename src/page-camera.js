@@ -26,7 +26,7 @@ import { transpose3, wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
-import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
+import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { straightRim, isSheetChart } from './chart-kinds.js';
@@ -52,10 +52,11 @@ function halfOf(step) {
 
 export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
-  const { lockedRosette, patZoomMin, clampPatZoom } = ask;
+  const { patZoomMin, clampPatZoom } = ask;
   // (a hand on the open tile of Unfold and its copies is on a disc, on the globe or on the plane, whichever chart he has the Pattern in: page-open-hand.js)
   const onSheet = () => !!page.hand.onSheet, chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
   const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
+  const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
   // (and the deep camera is the Pattern's alone)
   const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax());
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
@@ -73,8 +74,11 @@ export function createPageCamera({ page, ask, parts }) {
   /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js). */
   const tell = (M) => parts.openHand?.moved(M);
 
+  /** Under a hand on the open tile the picture that this wears is another only once the copies fill it: until then it is not drawn for a step, but the stage is (torus-print.js, steady). */
+  const stands = () => { if (!parts.loop.torusPrint?.steady) return false; page.pane.scStale = true; request(); return true; };
   /** The pattern moved: it is drawn again (its marks' canvas is left alone under a fluid that has the picture to itself). */
   function markPatternDirty() {
+    if (stands()) return;
     if (parts.loop.isFluidBare()) { fluid.setNeedsRender(true); page.pane.scStale = true; }
     else { fluid.markDirty(); page.pane.dirty2 = true; }
     request();
@@ -321,7 +325,7 @@ export function createPageCamera({ page, ask, parts }) {
   /** On the band: how far its line lies under the middle now, or that it has to be looked up again. */
   function followBand(step, S) {
     if (step.depthAt) page.view.bandDepth = step.depthAt(step.frac || 1);
-    else if (!page.view.bandLost && chartKind() === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
+    else if (!page.view.bandLost && page.view.chartKind === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
       const c = Math.cosh(page.view.bandDepth), s = Math.sinh(page.view.bandDepth), n = apply(S, [0, c, -s]);
       page.view.bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
     }
@@ -421,6 +425,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** The pattern is drawn again at its new size. (A fluid that has the picture to itself draws alone, where the rim it stands in is still good.) */
   function markZoomDirty() {
+    if (stands()) return;
     const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
     if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
     if (alone) fluid.setNeedsRender(true); else fluid.markDirty();
@@ -611,7 +616,7 @@ export function createPageCamera({ page, ask, parts }) {
   function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, asked = false) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
-    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play) return zoomAlongAxis(factor);
+    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet()) return zoomAlongAxis(factor);
     if (play && play.kind === 'go') x = y = NaN;                                // (Play has the picture by its middle)
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
     if (m && m.kind === 'H' && by !== 0) {

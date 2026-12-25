@@ -128,7 +128,7 @@ export function createPageCharts({ page, ask, parts }) {
    * The deep camera is of the chart it was gone into (hyp-deep-zoom.js). The next one, `chart`, opens on the place that stood
    * in the middle of the picture, as large there as it was, or as near to that as a zoom without the deep camera comes.
    */
-  function leaveDeep(chart) {
+  function leaveDeep(chart = page.view.chartKind) {
     const { deep } = disc.placed();
     if (!deep) return;
     const { width, height } = disc.rect(), { T, scale } = deepMiddle(deep, width, height);
@@ -149,7 +149,7 @@ export function createPageCharts({ page, ask, parts }) {
     for (let k = 0; k < 3; k++) {
       const C = fence(page.view.m);
       if (!C) break;
-      if (Array.isArray(C)) { const { clocksCam } = parts.camera; page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); }
+      if (Array.isArray(C)) { const { clocksCam } = parts.camera; page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); parts.openHand?.moved(C); }
       parts.pane.settleAll();
     }
     forgetCam(page.view.m);
@@ -192,6 +192,19 @@ export function createPageCharts({ page, ask, parts }) {
     H: { has: isHypChart, named: (kind) => kind, now: () => page.view.chartKind, take: takeHypChart },
   };
 
+  /**
+   * The Pattern comes to the end of Unfold, in its own chart (page-print.js). What a hand on the copies had still to go was told there on the disc, the globe or the plane, and means another way in any
+   * other chart. slid: a hand has moved it there, as a disc is moved: the band stands on its line again, and the half-plane has its cusp at the top.
+   */
+  function afterSheet(slid) {
+    const { kind } = page.view.m, chart = FAMILY[kind]?.now();
+    if (['disc', 'klein', 'globe', 'plane'].includes(chart)) return;
+    disc.stop();
+    if (!slid || kind !== 'H') return;
+    if (chart === 'band') openBand();
+    if (chart === 'uhp') disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));
+  }
+
   function setChart(kind, quiet = false) {
     const geometry = Object.keys(FAMILY).find((k) => FAMILY[k].has(kind)), hyp = geometry === 'H';
     if (!geometry || radialRefused(kind)) return;
@@ -202,7 +215,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
-    if (changed) disc.setViewOffset(0, 0);
+    if (changed) { disc.setViewOffset(0, 0); parts.openHand?.chartTaken(); }
     if (changed && isKind('E')) keepZoomWithin();
     parts.views.syncChartUI();
     parts.play.syncGo();
@@ -233,6 +246,6 @@ export function createPageCharts({ page, ask, parts }) {
 
   return {
     openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
-    whyNotView, setChart, stepView,
+    whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

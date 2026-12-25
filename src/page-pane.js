@@ -1,6 +1,6 @@
 // page-pane.js — Companion Poincaré pane ("Two features, two handles") bridge extracted from page.js.
 
-import { settle, sigText } from './model.js';
+import { nameView, settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { apply, mul, inv, dist } from './hyp.js';
@@ -225,6 +225,13 @@ export function createPaneBridge(deps) {
     if (api.on && api.B && !sameMat9(m.st.view, before)) api.B = mul(api.B, mul(inv(before), m.st.view));
   }
 
+  /** The picture stands there by the name that it had before a hand (model.js, nameView): the companion's own goes with it, as at a settle. */
+  function nameAgain(name) {
+    const m = page.view.m, before = m.st.view.slice();
+    nameView(m, name);
+    if (api.on && api.B && !sameMat9(m.st.view, before)) api.B = mul(api.B, mul(inv(before), m.st.view));
+  }
+
   const api = {
     pane,
     on: false,
@@ -243,6 +250,7 @@ export function createPaneBridge(deps) {
     paneSync,
     panePush,
     settleAll,
+    nameAgain,
   };
   return api;
 }

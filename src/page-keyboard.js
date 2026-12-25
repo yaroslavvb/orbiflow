@@ -26,8 +26,10 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const bookOpen = () => catalog.famous.isOpen();
   /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
   const seesPattern = () => shown2() || parts.print?.lent();
+  /** What Unfold has laid open has them: the picture on it is the Pattern's, and so are the keys (page-open-hand.js). */
+  const onSheet = () => !!parts.openHand?.on();
   /** The figure has the keys, and not the pattern. */
-  const onFigure = () => !parts.print?.lent() && shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
+  const onFigure = () => !parts.print?.lent() && !onSheet() && shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface'));
   /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
 
@@ -81,12 +83,12 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
 
   /** What a key does to the picture that has the keys: nearer, farther, or back to the view that it opens with. */
   function whatPictureDoes(key) {
-    const figure = onFigure();
-    if (!figure && !seesPattern()) return null;
+    const figure = onFigure(), sheet = onSheet() && parts.openHand, nearer = (by) => () => (figure ? stage.zoomBy?.(by) : (sheet || disc).zoomBy(Math.log(by)));
+    if (!figure && !sheet && !seesPattern()) return null;
     // (a figure that cannot be drawn, with no WebGL, has no zoomBy)
-    if (key === '+' || key === '=') return () => (figure ? stage.zoomBy?.(1.2) : disc.zoomBy(Math.log(1.2)));
-    if (key === '-' || key === '_') return () => (figure ? stage.zoomBy?.(1 / 1.2) : disc.zoomBy(-Math.log(1.2)));
-    if (key === '0' || key === 'Home') return () => (figure ? resetFigure() : parts.places.wayHome());
+    if (key === '+' || key === '=') return nearer(1.2);
+    if (key === '-' || key === '_') return nearer(1 / 1.2);
+    if (key === '0' || key === 'Home') return () => (figure || sheet ? resetFigure() : parts.places.wayHome());
     return null;
   }
 

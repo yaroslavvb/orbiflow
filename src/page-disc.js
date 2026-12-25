@@ -34,8 +34,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       parts.pane.settleAll();
       if (!page.hand.inTick) parts.pane.panePush(false);
       page.hand.probedSlideId = null;
-      parts.fluid.setOverlayDirty(true);
-      page.pane.dirty2 = true;
+      if (!parts.loop.torusPrint?.steady) { parts.fluid.setOverlayDirty(true); page.pane.dirty2 = true; }
       request();
       parts.url.touch();
     },

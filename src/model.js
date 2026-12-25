@@ -443,6 +443,11 @@ export function standAt(m, view) {
   refreshView(m);
   if (m.geo) expectView(m);
 }
+/** The picture that stands there by another name: its view is told from the tile `root`, and on *238c in that one's colours. (Both name one picture, as after a hand has gone and come back: open-hand.js) */
+export function nameView(m, { view, root, perm }) {
+  if (m.kind === 'H') { m.st.root = root; if (perm) m.st.colorPerm = perm.slice(); if (m.geo) m.geo._originRel = null; }
+  standAt(m, view.slice());
+}
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
 export const ROOT_NEAR = Math.cosh(2.2);

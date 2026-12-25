@@ -33,7 +33,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getUhpAngle: () => page.view.uhpAngle,
     getRiemannView: () => page.view.riemannView,
     getCellScale: () => parts.disc.cellScale,
-    getMotionShutter: () => parts.pacer.getConfig().shutter,
+    // (what lies open under Unfold is exposed by the stage: torus-print.js, through)
+    getMotionShutter: () => (parts.loop?.torusPrint?.flat ? 0 : parts.pacer.getConfig().shutter),
     isDark: parts.theme.isDark,
     getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
     isShown2: () => parts.layout.patternNeeded(),

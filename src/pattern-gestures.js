@@ -617,6 +617,8 @@ export function attachPatternGestures(
       return;
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
+    // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
+    if (last && D.isElsewhere?.()) { const q = D.toPoint(last.x, last.y); if (q) last.z = coordAt(q, last.x, last.y); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
     if (last && now) {
@@ -1816,6 +1818,11 @@ export function attachPatternGestures(
     if (twin) { twin.mask = 0; twin.solo = 0; }
     gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
     wayEnds();
+  };
+  /** Every pointer that is down on the picture is let go of, and a pinch too, with nothing of it running on: what they hold goes to another stage, and none of them would be heard to lift here. */
+  D.letGo = () => {
+    for (const [pointerId, p] of [...pts]) up({ type: 'pointercancel', pointerId, pointerType: p.type || 'touch', clientX: p.x, clientY: p.y, timeStamp: performance.now(), target: canvas, preventDefault() {} });
+    gForget();
   };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;

@@ -114,7 +114,7 @@ export function createPlayController(deps) {
   /** The slide that goes on, set aside as it stands. */
   function waitNow() {
     finishMotion(state.play);
-    state.held = { q: state.play, ...asked() };
+    state.held = { q: state.play, gone: deps.page.view.gone, ...asked() };
     state.play = null;
   }
 
@@ -127,6 +127,9 @@ export function createPlayController(deps) {
     if (!h.q) { goOn(true, h.until, h.speed); return; }
     const q = state.play = h.q;
     q.rise = 0; q.coast = null; q.lastS = null;                              // (it stood still: it takes up its pace as any start does)
+    // (a hand has slid the hyperbolic plane meanwhile, on what Unfold has laid open: the line of its way is another place of the pattern by now, and one is chosen anew, as after any hand.
+    //  A flat or a round slide sees that by itself: play-carry.js, carryPlay)
+    if (q.kind === 'go' && deps.page.view.m.kind === 'H' && h.gone && h.gone !== deps.page.view.gone) Object.assign(q, { resync: true, why: 'hand', slipped: true });
     watchMotion(q, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
     syncGo();
     deps.request();

@@ -5,7 +5,7 @@
 // Now the picture is of what there is to see by then: so much of the pattern as the copies on their way will land on. It takes in more as the eye goes back. On the globe the first few
 // copies have it round the middle of them all, and later it has in its middle what the eye has.
 //
-//   roundPicture(shape, tile)   shape: as it opens (open-unfold.js), in the disc or on the globe; tile: how much of the copies' way is made
+//   roundPicture(shape, tile, by)   shape: as it opens (open-unfold.js), in the disc or on the globe; tile: how much of the copies' way is made; by: how a hand has turned the globe (open-hand.js)
 //        -> { chart, zoom, from, cell }, as the stage is laid for it (torus-print.js, layOut). from: the view that it is seen from; cell.seen: how the tile's own places are seen there
 
 import { LANDS } from './printed-unfold.js';
@@ -41,12 +41,12 @@ function capOf(copies, made) {
   return kept.get(n);
 }
 
-export function roundPicture(shape, tile) {
+export function roundPicture(shape, tile, by = null) {
   const { kappa, wide, from, copies } = shape, ball = kappa < 0, made = Math.min(1, tile / LANDS[kappa] + SOON), far = tile > 0 ? copies.far(made) : 2 * (ball ? Math.atan(wide) : Math.atanh(wide));
   if (!ball) { const lens = lensOf(Math.tanh(far / 2)); return { chart: 'disc', zoom: lens, from, cell: { disc: true, seen: I3, lens } }; }
   // The globe is in the equal-area picture, which has its back too: a copy on its way there shows its ink in front. The picture's middle is what is in the middle now. Round the point
   // behind it the picture is torn, and its painters leave out what reaches over that: with the tile's own middle there, half a scroll was gone from the second copy of x.
-  const eye = shape.camera(tile), reach = Math.min(Math.PI, far + Math.acos(Math.max(-1, Math.min(1, eye[8])))), cap = tile > 0 ? capOf(copies, made) : null, less = !!cap && cap.far < reach;
+  const way = shape.camera(tile), eye = by ? mul(by, way) : way, reach = Math.min(Math.PI, far + Math.acos(Math.max(-1, Math.min(1, eye[8])))), cap = tile > 0 ? capOf(copies, made) : null, less = !!cap && cap.far < reach;
   const seen = less ? PLANES[-1].toOrigin(cap.mid) : eye, lens = lensOf(Math.sin((less ? cap.far : reach) / 2));
   return { chart: 'lambert', zoom: lens, from: mul(seen, from), cell: { disc: true, ball: true, even: true, seen, lens } };
 }

@@ -346,13 +346,15 @@ function beyondAt(o, mid) {
 export function openShape(model, w, same = true, pole = 1, hand = null) {
   const o = openOf(model, pole);
   if (!o || !w) return null;
-  const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, home = homeOf(o, model, w);
-  if (!home) return null;
+  const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, own = homeOf(o, model, w);
+  if (!own) return null;
   // (the tile is carried onto the copy that has least to go: of those that have the print as the tile has it)
-  const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
+  const back = o.plane.inv(own), keeps = typeof same === 'function' ? (g) => same(mul(mul(own, g), back)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
   // (goes: how the tile lies in the pattern where the eye's own way ends. Where a hand has moved the picture on that way, that is the pattern as it stood before the hand: open-hand.js)
-  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, goes = hand ? hand.goes : H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(goes) : S ? turnOn(goes) : Math.atan2(goes[3], goes[0]);
+  const V = mul(st.view, own), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, goes = hand ? hand.goes : H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(goes) : S ? turnOn(goes) : Math.atan2(goes[3], goes[0]);
   const near = hand ? mul(hand.by, goes) : goes;
+  // (home: the tile's own place in the pattern with the view taken off. Where another picture lies on every copy, that is the copy which is open: after a hand the page may stand on another one)
+  const home = hand && !one ? mul(o.plane.inv(st.view), near) : own, from = home === own ? back : o.plane.inv(home);
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, goes, alike: () => one,
     flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),

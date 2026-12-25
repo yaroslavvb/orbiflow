@@ -5,6 +5,7 @@
 import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
 import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
+import { sameView } from './three-planes.js';
 import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
 import { LANDS, printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
@@ -555,7 +556,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   const restedOn = staying(), beyondOn = staying();
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
-  const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
+  const dressed = { uv: null, rule: null, made: null }, landed = { copies: null, uv: null, home: null, rule: null, starts: [] };
   function dress(m, shape, rule) {
     if (shape.partsOf) return shape.partsOf(rule);
     if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
@@ -576,8 +577,10 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
   function landing(shape, rule, i) {
-    if (landed.shape !== shape || landed.rule !== rule) Object.assign(landed, { shape, rule, starts: [] });
-    return landed.starts[i] ??= skinStart(rule, product(shape.home ?? I3, shape.copies.at(i, 1)), middleOf(rule.kappa, shape.flat.uv));
+    // (a slide makes the shape anew at each step, and none of this is another by it)
+    const home = shape.home ?? I3, { copies, flat: { uv } } = shape;
+    if (landed.copies !== copies || landed.uv !== uv || landed.rule !== rule || !sameView(landed.home, home)) Object.assign(landed, { copies, uv, home, rule, starts: [] });
+    return landed.starts[i] ??= skinStart(rule, product(home, copies.at(i, 1)), middleOf(rule.kappa, uv));
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.

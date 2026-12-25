@@ -985,6 +985,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
           }
           return { n, of: list.length, far, faintest: n ? faintest : 0, whole: !!T.whole, capped: !!T.capped };
         },
+        // (hand: what a hand has done with the open picture: open-hand.js)
+        hand: (scene.printed && host.hand?.()) || null,
         view: scene.printed ? host.camera() : R ? R.getView() : null, stats: own ? { triangles: own.triangles } : !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
         // (blur: the shutter's word on the frame shown: render3d.js, R.blurInfo; marksSmeared: the marks that frame drew over their ways)
         blur: exposure(), marksSmeared,

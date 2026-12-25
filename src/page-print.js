@@ -37,6 +37,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
   function lend(on) {
     if (on === onLoan) return;
     onLoan = on;
+    // (a pointer that is down on it is not heard to lift once it has gone from here, and held the Pattern for ever)
+    if (!on) disc.letGo?.();
     if (on) slotMain.insertBefore(stage2, stage3El); else slotSmall.append(stage2);
   }
   /** Has the stage the edges to show over the Pattern, or its last picture on its way out? (page.css) */
@@ -86,6 +88,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       disc.setChart(activeChart(), page.view.uhpAngle);
       disc.takeBack(page.view.patZoom);
     }
+    if (mode === 'tiled') parts.charts.afterSheet?.(!!parts.loop.torusPrint.hand);
     if (mode) parts.cuts.ensureGeoFresh();
     parts.loop.torusPrint.reset(mode, page.view.patZoom);
     markEdges();

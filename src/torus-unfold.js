@@ -115,8 +115,9 @@ let kept = null, told = null;
 /** hand: what a hand has done with it since it lay flat (open-hand.js). The tile stands in the middle of the picture at the end, and a hand moves it from there with its print. */
 export function torusSheet(model, cell, hand = null) {
   if (!cell?.basis) return null;
-  const word = cell.basis.map((v) => v.toFixed(9)).join();
-  if (kept?.word !== word) kept = { word, sheet: sheetOf(cell.basis) };
+  // (two fingers turn the tile, and what it is made of stays: it is turned once, and not by its own sides too)
+  const basis = hand?.basis ?? cell.basis, word = basis.map((v) => v.toFixed(9)).join();
+  if (kept?.word !== word) kept = { word, sheet: { ...sheetOf(basis), basis } };
   // (a slide of the pattern moves the print over it, and nothing else)
   if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view || told.hand !== hand) {
     const by = hand?.by ?? I3;

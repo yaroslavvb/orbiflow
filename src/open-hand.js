@@ -7,10 +7,13 @@
 // goes on: at every place of it the picture is the one that would have been there, moved by the hand's part. The Pattern's own view is moved with it, and as far (page-camera.js), so at the end the two
 // are one. As the way goes back the picture comes to where it would have been, before the tile folds up.
 //
-//   A hand's part is { by, zoom, off, goes }: the motion that the picture has made under it, in the frame of the picture; and how the Pattern stood before it: its zoom, its middle in the pane, and where the
-//   tile lay in it that is open here. (The tile is told, and not looked for again: on 3333 several copies of it are as near the middle, and another one was the tile after the first pixel of a drag)
+//   A hand's part is { by, zoom, off, view, root, perm, goes }: the motion that the picture has made under it, in the frame of the picture; and how the Pattern stood before it: its zoom, its middle in the pane,
+//   its view, told from the tile `root` (and in what colours, on *238c), and where the tile lay in it that is open here. (The tile is told, and not looked for again: on 3333 several copies of it are as near
+//   the middle, and another one was the tile after the first pixel of a drag. And a hand that has gone a tile's width has the view told from another one, whose copy another picture may lie on. And of `o` the
+//   two sides of the tile, `basis`, which torus-unfold.js reads off the Pattern as that stands)
 //
-//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, goes }, how the Pattern stands as the hand comes
+//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
+//   carried(hand, M, kappa)   the Pattern itself has gone by M, and no hand has done it: it stood so before the hand, and what that did stays as it is
 //   isNone(hand, now)         has it come to nothing?
 //   lessOf(hand, kappa, now)  s → { by, zoom, off }: where the picture and the Pattern stand when a share s of it is taken back
 //   farOf(hand, kappa)        how far the picture has gone under it, in the plane's own unit
@@ -19,6 +22,11 @@
 import { I3, PLANES, mul, partWay } from './three-planes.js';
 
 export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
+
+export function carried(hand, M, kappa) {
+  const plane = PLANES[kappa], C = mul(mul(plane.inv(hand.by), M), hand.by);
+  return { ...hand, goes: mul(C, hand.goes), view: mul(C, hand.view) };
+}
 
 const NEAR = 1e-9;
 export const isNone = (hand, now) => !hand || (hand.by.every((v, i) => Math.abs(v - I3[i]) < NEAR) && Math.abs(hand.zoom - now.zoom) < NEAR && hand.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR));
