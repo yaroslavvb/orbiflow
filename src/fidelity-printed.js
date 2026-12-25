@@ -21,6 +21,9 @@ import { sightOf } from './open-picture.js';
 import { isDiscShape } from './printed-shapes.js';
 import { PLANES } from './three-planes.js';
 
+/** Places of a pane, those nearest its middle first. */
+const FROM_MIDDLE = Array.from({ length: 23 * 23 }, (_, i) => [((i % 23) - 11) / 11.5, (Math.floor(i / 23) - 11) / 11.5]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+
 /**
  * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel covers, whichever
  * way it is drawn out most, at the place of the pane that is nearest the middle of the disc or the globe. (Where a copy lies there that is read off the tile's own ink, as much as in the middle of the tile)
@@ -32,8 +35,11 @@ function openPpt({ lies, frame, size, high = size }, W, H) {
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
   // (which of the copies lies there, and which place of the picture that is read at. Until Fri 25 Dec 2026 every one was taken to be as sharp as the middle of the tile)
-  const spot = cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size, high)(u * x + shift[0], v * y + shift[1]) : null;
+  const look = cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size, high) : null, spot = look?.(u * x + shift[0], v * y + shift[1]);
   if (spot) return spot.seen;
+  // (and where a hand has slid the tile from there and no copy has come, at the place nearest to the pane's middle that has any of it. Until Fri 25 Dec 2026 it was a place beside the tile, which wears nothing: 19 px of the screen to one
+  // of ooo, whose picture was crisp)
+  if (look && frame.hand) { for (const at of FROM_MIDDLE) { const there = look(...at); if (there) return there.seen; } return 0; }
   const M = mul(shape.view, kappa && shape.alike?.() && plane.dist([0, 0, 1], apply(home, there)) > shape.reach ? plane.toOrigin(there) : home);
   /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
   const read = (a, b) => {

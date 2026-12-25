@@ -490,7 +490,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.viewOffset = () => [viewOffX, viewOffY];
   /** How the Pattern stands in its pane, also while that is put aside: { off, deep }, viewOffset's and deep's. */
   D.placed = () => aside ?? { off: [viewOffX, viewOffY], deep: deepState };
-  D.putAside = () => {
+  // (opens: the picture is of what lies open, whose tile has little of the ball. That is painted from as near as it is seen: sphere-gl.js, discSight. A closed figure's is painted as it was before)
+  let opens = false;
+  D.putAside = (open = false) => {
+    opens = open;
     if (aside) return;
     aside = D.placed();
     viewOffX = viewOffY = 0;
@@ -1106,7 +1109,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
       canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,
       sphereChart: D.sphereChart, peircePan: o.peircePan || D.peircePan, zoom: o.zoom || D.zoom,
-      worn: !!aside, motion: f.effMotion, isPhone: phoneForGlobeDraw(),
+      worn: !!aside && opens, motion: f.effMotion, isPhone: phoneForGlobeDraw(),
     });
     if (!drewSphereGL) return false;
     countSphereGL(o, f);
@@ -1750,7 +1753,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
 
     if (!glDrewCones) drew.markStats = { n: {}, big: {}, dots: 0 };
     const p2d = {
-      o, G, W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom,
+      o, G, W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, finer: D.finer,
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
       baseS: G.SBase || G.S, baseR: G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,

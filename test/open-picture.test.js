@@ -211,4 +211,38 @@ test('a picture of the plane\'s repeat begins again beside itself, and so do its
   const part = { at: [0.9, 0.5], k: 4, turn: 0, room: 1, mid: [0.98, 0.5], by: [4, 0, 0, 4] }, cell = { inverse: [1, 0, 0, 1], basis: [1, 0, 0, 1] };
   for (const [at, more, k] of [[[0.98, 0.5], {}, 4], [[0.05, 0.5], {}, 4], [[0.87, 0.5], {}, 4], [[0.5, 0.5], {}, 0], [[3.98, -1.5], {}, 4], [[41.98, -36.5], {}, 4], [[0.98, 0.63], {}, 0], [[0.05, 0.5], { ends: [1, 0] }, 0], [[0.98, 1.5], { ends: [1, 0] }, 4]]) assert.equal(partsAt([part], { ...cell, ...more }, at).k, k, `${at} ${JSON.stringify(more)}`);
   assert.equal(partsAt([part], { disc: true }, [0.05, 0.5]).k, 0, 'nor in the disc');
+  // (which of them has all of a place is told with the repeat that it lies in there: between two repeats of one part a strip may lie, as between two parts)
+  const one = (at, list = [part]) => partsAt(list, cell, at).one, other = { ...part, mid: [0.5, 0.5] }; assert.ok(one([0.98, 0.5]) > 0 && one([0.98, 0.5]) === one([0.95, 0.52]) && one([0.5, 0.5]) === 0);
+  assert.equal(new Set([one([0.98, 0.5]), one([1.98, 0.5]), one([0.98, 1.5]), one([-0.02, 0.5]), one([0.5, 0.5], [part, other])]).size, 5);
+});
+
+test('the far corner of a large tile, slid to the middle of the pane, is painted as fine as the rest of it', () => {
+  // (a px of the picture covers there six times what it does in the picture's middle, and more. Until Fri 25 Dec 2026 such a place was taken for one on edge at the rim of a globe: no part was painted for it, and of 94 surfaces 27 had a smear there)
+  let far = 0;
+  for (const [sig, n] of [['ooo', 3], ['ooo', 7], ['o2222', 7], ['oo', 7], ['222222', 9], ['*iii', 7]]) {
+    const S = sheet(sig, 0, { fenced: false }), mid = [40 + PANE.width / 2, 60 + PANE.height / 2]; notches(S, n, mid); const { uv } = S.told.shape.flat, { lift } = PLANES[1]; let corner = [0, 0, 1]; for (let i = 0; i < uv.length; i += 2) { const q = lift(uv[i], uv[i + 1]); if (q[2] > corner[2] && q[2] < 60) corner = q; }
+    for (let k = 0; k < 8; k++) { const p = S.at(corner), d = [mid[0] - p[0], mid[1] - p[1]], l = Math.hypot(...d), s = Math.min(1, 420 / l); if (l < 40) break; drag(S, mid.map((v, c) => v - (d[c] * s) / 2), mid.map((v, c) => v + (d[c] * s) / 2), { moves: 8, stay: 4 })(); S.frames(40); } S.frames(60);
+    const parts = finerParts({ ...S.told, parts: null }, PANE, { size: SIZE }), all = softness(S, parts), over = partOf(all, ([, seen]) => seen > 1.7); far += partOf(all, ([own]) => own > 6 * S.told.zoom) > 0.05;
+    assert.ok(all.length > 40 && over < 0.05, `${sig}, ${S.told.zoom.toFixed(1)} times nearer: ${(100 * over).toFixed(0)} % of what is seen is soft, one px to ${Math.max(...all.map(([, seen]) => seen)).toFixed(1)}; ${parts.length} parts`);
+  }
+  assert.ok(far >= 3, `${far} of them so far out`);
+});
+
+test('where its finer parts are known to end none is painted beyond that, and it is asked for by no place there', () => {
+  const S = sheet('3333', 0.95); notches(S, 6, [560, 440]); const bare = { ...S.told, parts: null }, any = finerParts(bare, PANE, { size: SIZE }), look = sightOf(bare, PANE, SIZE), out = (p) => Math.hypot(p.s[0] - 0.5, p.s[1] - 0.5);
+  const farthest = Math.max(...Array.from({ length: 40 * 26 }, (_, i) => look(-1 + (i % 40) / 19.5, -1 + Math.floor(i / 40) / 12.5)).filter(Boolean).map(out)), ends = [0.5 * farthest, 0.6 * farthest], some = finerParts(bare, PANE, { size: SIZE, ends }), worn = sightOf({ ...bare, parts: some }, PANE, SIZE); assert.ok(any.length && any.every((part) => !('ends' in part)));
+  assert.ok(some.length && some.every((part) => part.ends === ends), 'each is told where it ends');
+  let inside = 0, beyond = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 26; j++) { const p = worn(-1 + i / 19.5, -1 + j / 12.5); if (!p) continue; if (out(p) < ends[0]) { inside++; assert.ok(p.seen < 1.7, `${p.seen}`); } else if (out(p) > ends[1]) { beyond++; assert.equal(p.seen, p.soft); } }
+  assert.ok(inside > 50 && beyond > 50, `${inside} places within, ${beyond} beyond`); assert.equal(finerParts({ ...bare, parts: some }, PANE, { size: SIZE, ends }), some, 'and those that are worn do, though what lies beyond is soft');
+  assert.deepEqual(finerParts(bare, PANE, { size: SIZE, ends: [0, 1e-9] }), []);
+});
+
+test('whether the finer parts that are worn still do is asked closely only where a strip can lie between them, and not all over the pane', () => {
+  // (six thousand places three times as close as those that a part is chosen for, in one turn of the page at every rest: 40 ms of a lab machine on 4∗3, and a finger that came down then waited. Found Fri 25 Dec 2026)
+  for (const [sig, tile, n, most] of [['237', 0.94, 7, 0.3], ['*iii', 0.7, 6, 0.4], ['532', 0.6, 9, 0.6], ['442', 0.95, 12, 0.4]]) {
+    const pane = { width: 1376, height: 894, openW: 1376, density: 2 }, S = sheet(sig, tile, { size: [1376, 894] }); notches(S, n, [590, 430]); S.frames(60); S.print.rested(); S.frames(3); const bare = { ...S.told, parts: null, partsIn: null }, parts = finerParts(bare, pane, { size: SIZE }); let reads = 0;
+    const cell = Object.create(Object.getPrototypeOf(bare.cell), { ...Object.getOwnPropertyDescriptors(bare.cell), pole: { get: () => { reads++; return bare.cell.pole; }, enumerable: true } }), look = sightOf({ ...bare, cell }, pane, SIZE), nx = Math.ceil(1376 / 44), ny = Math.ceil(894 / 44);
+    for (let i = 0; i <= 3 * nx; i++) for (let j = 0; j <= 3 * ny; j++) look(-1 + (2 * i) / nx / 3, -1 + (2 * j) / ny / 3); const all = reads; reads = 0;
+    const now = finerParts({ ...bare, cell, parts }, pane, { size: SIZE }); assert.ok(parts.length && now === parts, `${sig}: ${parts.length} parts, and they do`); assert.ok(S.m.kind === 'E' || (all > 5000 && reads < most * all), `${sig}: ${reads} places are read, of ${all}`);
+  }
 });

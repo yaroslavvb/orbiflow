@@ -517,6 +517,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       entry.tinted = !!(bakeOpts.funnels && bakeOpts.funnels.length);
       if (uhp) bakeOpts = { ...bakeOpts, wholeBands: true };
       if (wantCuffs && (entry.cuffs = packCuffs(bakeOpts, entry.isSrgb))) bakeOpts = { ...bakeOpts, noCuffs: true };
+      // (nor its bands: they are all from the field, and the atlas is there for the funnel's tint alone. Stretched nine times its own looked out from under them, a saw along every edge of 33f: found Fri 25 Dec 2026)
+      if (wantCuffs) bakeOpts = { ...bakeOpts, collar: [] };
     }
     // (what has lines under it has no ground of its own: the shader puts that under them both)
     if (wantLines && (entry.lines = bakeLines(bakeOpts, fieldLinesOf(bakeOpts)))) bakeOpts = { ...bakeOpts, noLines: true, drawGround: !entry.lines.under };
