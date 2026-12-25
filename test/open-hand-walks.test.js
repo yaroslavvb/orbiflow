@@ -124,6 +124,30 @@ test('what lies open stays in sight, however far a hand goes: the middle of the 
   }
 });
 
+// (Brought in toward the tile's middle, which on ∗442 and ∗632 lies on a side of it, the picture leapt there by eighteen times the hand's step: 360 px for 20)
+test('a hand that pushes against the wall goes on along it, and the picture never goes farther than the hand', () => {
+  let seed = 7;
+  const lot = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const name of ['*442', '*632', '*532', '3333', '*237', '23i', 'o']) {
+    const shapeWith = openShapeOf(name), bare = shapeWith(null), kappa = bare.kappa ?? 0, plane = PLANES[kappa], now = { ...NOW, goes: bare.goes, basis: bare.basis };
+    for (const tile of [1e-9, 0.3]) {
+      const own = frameOf(bare, tile);
+      let met = 0, most = 0;
+      for (let k = 0; k < 6; k++) {
+        let hand = null, a = 6.283 * lot();
+        for (let i = 0; i < 40; i++) {
+          a += 0.5 * (lot() - 0.5);
+          const was = hand?.by ?? I3, got = push(shapeWith, hand, slid(kappa, a, 0.08), tile, now, own);
+          hand = got.hand;
+          if (!got.wall.back) continue;
+          met++; most = Math.max(most, plane.dist([0, 0, 1], plane.unit(apply(mul(hand.by, plane.inv(was)), [0, 0, 1]))) / 0.08);
+        }
+      }
+      assert.ok(met > (tile < 0.1 ? 20 : 0) && most < 1.5, `${name} at ${tile.toFixed(1)}: ${met} times at the wall, and at the most ${most.toFixed(1)} times as far as the hand`);
+    }
+  }
+});
+
 test('as the copies go in again the picture comes in with them by little at a time, and at the end of the way there is no end to the plane', () => {
   for (const name of ['3333', '442', 'o', '**', '532']) {
     const shapeWith = openShapeOf(name), bare = shapeWith(null), kappa = bare.kappa ?? 0, now = { ...NOW, goes: bare.goes, basis: bare.basis };
