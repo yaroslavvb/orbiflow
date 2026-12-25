@@ -52,6 +52,19 @@ test('the rim of a chosen mirror, the seam of a cross-cap and the waist of a fun
   }
 });
 
+test('of a half funnel the waist is lit, from mirror to mirror, and neither of the mirrors', () => {
+  for (const sig of ['*|*|*', '*|*|*|*']) {
+    const { figure, names, choose } = shown(sig), before = figure.arcs().length, keys = Object.keys(names).filter((k) => k[0] === 'c');
+    assert.ok(keys.length > 2, sig);
+    for (const k of keys) {
+      choose(k);
+      const lines = figure.dashes();
+      assert.deepEqual([lines.length, figure.arcs().length], [1, before], `${sig} ${k}`);
+      assert.ok(lines[0].length > 5 && far(lines[0][0], lines[0].at(-1)) > 0.05 * figure.size, `${sig} ${k} is no ring`);
+    }
+  }
+});
+
 test('an end of a handle has its cuff and no more; with nothing chosen, or the scissors away, nothing is lit', () => {
   const { page, figure, choose, pose } = shown('o33');
   choose('c1-');

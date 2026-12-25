@@ -97,12 +97,16 @@ export function withLights(figure) {
   function waistOf(cut, key) {
     const end = cut.named?.find((q) => q.key === key && q.c !== undefined && !q.order), { st } = cut.ref;
     if (!end || !isFunnel(st, end.c)) return [];
-    const line = pointsOfEnd(cut, end.y, end.i).map((i) => [i, i, 0]);
-    return line.length > 2 ? [{ line, closed: !isHalfFunnel(st, end.c) }] : [];
+    const its = pointsOfEnd(cut, end.y, end.i), closed = !isHalfFunnel(st, end.c), gap = its.map((i, k) => far(of(cut.X, i), of(cut.X, its.at(k - 1))));
+    if (its.length < 3) return [];
+    // (that of a half funnel runs from mirror to mirror, and is told round the whole curve that it is a half of: it begins after the widest gap)
+    const first = closed ? 0 : gap.indexOf(Math.max(...gap));
+    return [{ line: its.map((_, k) => { const i = its[(first + k) % its.length]; return [i, i, 0]; }), closed }];
   }
   /** The rims of the chosen mirrors, and the seams of the chosen cross-caps: round the red line that is there, as the dashes of a cut along a mirror's side are. */
   function railsNow() {
-    const its = keys.filter((k) => /^c\d+$/.test(k));
+    // (a half funnel's name stands at the end of its waist, by a mirror that is not meant)
+    const its = keys.filter((k) => /^c\d+$/.test(k) && !isFunnel(figure.cut.ref.st, k.slice(1)));
     if (!its.length) return [];
     const { rails = [], seams = [] } = figure.record(model), { r, u, e } = standing(figure.stance), own = (p) => [r, u, e].map((a) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]), at = named(), out = [];
     const lines = [...rails, ...seams].map(({ points, closed }) => { const L = points.map(own); return closed ? [...L, L[0]] : L; });
