@@ -66,10 +66,10 @@ export function screen() {
     drawingBufferHeight: 1,
     getExtension: (name) => (name.includes('timer') ? null : {}),
     shaderSource: (shader, code) => (shader.code = code),
-    getShaderParameter: ({ code }) => !code.includes('broken'),
     getShaderInfoLog: () => 'broken',
-    attachShader: (program, { code }) => (program.uniforms = uniformsOf(code)),
-    getProgramParameter: ({ uniforms }, what) => (what === 'ACTIVE_UNIFORMS' ? uniforms.length : true),
+    attachShader: (program, { code }) =>
+      Object.assign(program, { uniforms: uniformsOf(code), whole: !code.includes('broken') }),
+    getProgramParameter: ({ uniforms, whole }, what) => (what === 'LINK_STATUS' ? whole : uniforms.length),
     getActiveUniform: ({ uniforms }, i) => uniforms[i],
     getUniformLocation: ({ uniforms }, name) => uniforms.find((u) => u.name === name),
     useProgram: (next) => (program = next),

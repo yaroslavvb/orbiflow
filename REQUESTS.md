@@ -27679,7 +27679,7 @@ By principle:
 
 **Tried and dropped.** The far pressure at every other step, and added to the pressure that is remembered: it runs away in corners where many cells of the two kinds meet. A stronger filter for ink that the flow has pressed: cleaner by a third, but softer by a third. A swirl added on purpose in reversed views: the plumes roll up by themselves there.
 
-**His to decide.** The views without a reversal keep their look, and part of it is not Navier and Stokes: a swirl is added, and the pressure reaches only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. Nothing of that is built.
+**His to decide, and his answer.** The views without a reversal kept their look, and part of it was not Navier and Stokes: a swirl was added, and the pressure reached only a few texels. With the fluid of the reversed views everywhere the curls get neater and the plumes shorter. He saw six views of both, and on Thu 24 Dec, about 09:40, he said: *"yes, plain Navier Stokes everywhere."* It is built, in the entry of Hub #565.
 
 **Not tried.** His iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
 
@@ -28386,3 +28386,274 @@ The pace starts nothing. A name in Time + Color still only aims Play.
 **Not tried.** His iPad and the app.
 
 **Waiting for his look** · in the iPad app when it is deployed again, and on the web: [`4∗3`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=4*3&print=jets), hold Play, press a point.
+
+## Thu 24 Dec 2026, about 09:40, typed · Orbiflow Mini: plain Navier and Stokes in every view of the Jets · Hub #565
+
+*"yes, plain Navier Stokes everywhere"*
+
+His answer to a question with a picture, six views of before and after: shall the views without a reversal get the plain fluid too? *"The curls get neater, but the plumes get shorter and it is no longer the look you chose on 21 December."* The wish is of the night before (Hub #562): *"I like the quality of fluid navier stokes."*
+
+**Class.** Every view of Mini's Jets: the 124 surfaces of its catalog, plain, with a clock and with a reversal. "Everywhere" was asked of Mini, so the full app keeps its fluid.
+
+**Built** ([how it works](mini/README.md#what-one-sample-means)). Nothing shapes a plume any more but its own momentum, the push of its jet, the pressure, a little thickness and a drag.
+
+- *The swirl is gone*, and so is the steady pull to the film in views with a clock.
+- *The pressure* reaches from cell to cell in every view.
+- *Momentum* is carried by the wind in the middle of the way, and what a look between two texels blurs is taken off. Before, a fast stream was up to six times as thick as a slow one, and with the true pressure the flowers in sharp corners choked at the start. The fluid is also as thick up as across now. On a long page it had been up to seven times thicker one way than the other.
+- *The pinwheels* about cones have less of a tilt the more jets they have, and their jets are no thinner than the others. With the old numbers the true fluid shut them into plain discs, or into a dot in a black disc (`2.3.11`, `2.4.9`).
+- *The mouths of the jets* no longer flicker. Every other picture looked at them in other places, on the page of before as well.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| The flow beside one that has all of its pressure, a second later: `*642`, `*532`, `o` | 88, 69, 76 % off | 19, 7, 13 % off |
+| A page of the pattern one lands on, beside what the next page showed a tick ago | 4.8 % off | .16 % off |
+| Two copies that run opposite ways, ten links | .001 to .13 % off | .001 to .010 % off |
+| Worst flicker at the mouths of `*642` and `*532`, 60 pictures a second | 4.7, 4.3 levels | .6, 1.8 levels |
+| Light of the picture at 6 and 12 s, all plain surfaces | 100, 100 | 98, 94 |
+| Work for the fluid of a picture, in software: `*642`, `*442`, `o` | 100 | 105, 100, 105 |
+| The same with a reversal, `*642`, `*442` | 100 | 95, 98 |
+| Lines of Mini | 9,438 | 9,436 |
+
+**What one sees.** Whole petals with a curl at each end, and none of the combs and crumbs of before. The plumes are shorter, so there is more black between the flowers of small cells, most of all where every mirror moves the clock ([`*642`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=t2.1.1.1)). Views with a reversal keep their character and are a little livelier.
+
+**How it was checked.** He was at his M5 all day, so all of it was drawn in software on the lab machines.
+
+- The pressure by itself, on noise in a fluid at rest, on all 559 links (plain, with a clock, with a reversal): it dies down on every one. On the page of before it grew in sharp corners, by 6 % a step on `*642` with a reversal at every mirror, and only the wind of the jets held it. Two changes of the coarse sheet cured that. It also dies down on typed surfaces with pages up to 63 times as long as wide.
+- The real flow with its jets for four seconds, on the same 559 links, with the rounding of a graphics card: the strength of none ever stands more than 27 % above its middle.
+- All plain surfaces beside the page of before, at 6 and 12 s, by their light and by eye. Reversed views, the first ten seconds of the pattern one lands on, and that at 120 pictures a second.
+- Beside a grid twice as fine, with twice the steps: the pictures of nine views.
+- The unit tests of Mini (163), those of the repository about Mini (25) and of the Motion Blur Lab (86), and 42 faults put in on purpose, all caught.
+- Mini's six browser checks in Chrome for Testing on a lab machine. With twelve reversed views, the film played backwards is .9 to 7.8 levels off and played forwards 40 to 58. The checks of the Jets and of the hand also at 120 pictures a second. Two of them had taken 60 for granted, and are mended.
+
+Six readers tried to break it. Four took the first version, each from a side of its own: the law and the stability, the eye, the physics, the code. Two came to the last one, for the change line by line and for some fifty views outside the catalog's own. They found the choked pinwheels, the black middle of the first seconds, the flicker, the thick fast streams, the growth in the corners, the uneven thickness and the black discs. All of that is mended.
+
+By principle:
+
+- 0. The class was every view of the Jets in Mini.
+- 1. The sweeps took their links from the catalog itself.
+- 3. The quality is the same at rest, under Play and in the hand.
+- 7. The look is new where he asked for it: the plain views. The colors, the places and the rhythm of the jets are as they were.
+- 8. The cost is above.
+- 10. How near the flow is to the right one, whether noise grows, and the flicker at the mouths are numbers now.
+- 11. The published page was the measure of before.
+
+**Tried and dropped.** One pass of the pressure in place of two: 11 lines less, but a little farther from the fine grid on flat patterns. A smaller circle for its far part: it runs away on some links. A finer grid in views with a clock: spikier petals than those he knows. Quicker jets, which would fill more of the black: that is another look, and his to ask for.
+
+**Not tried.** His Mac's graphics card and its times, his iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
+
+**Waiting for his look** · on the laptop: [the pattern one lands on](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1) · [`*642`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets) · [`*532`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=jets) · [`o`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&print=jets) · [`2223`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=2223&print=jets) · [`532`, a ball of pinwheels](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=532&print=jets).
+
+## Thu 24 Dec 2026, about 15:05, typed, with a screenshot · Orbiflow Mini: links that keep the view, a start with time reversal, and another pass for beauty · Hub #568
+
+*"Do another pass of refactoring for beauty, and also keep in mind that right now it seems to drop the current view, I want the current view saved, so I can copy-paste the URL to give to somebody else. https://spacesheep.dev/@yaroslavvb/orbiflow-mini . Also, I want the default starting view to be with time reversal, and maybe precompute something so that when somebody opens it, it plays quickly. The starting view should be special and precomputed, this doesn't count against the line limit, but overall, try to make sure that the line count are not too large, however, the main goal is simplicity and lack of redundancy."* The screenshot has `*642` in the Jets, its third mirror turning time round with an offset of a half.
+
+### 1. A copied link keeps the view
+
+**What was wrong.** Spacesheep keeps the address of the page in its frame in its own bar, but only one that is made of letters, digits and a few signs. A star is none of them, and Mini wrote `k=*642`. So the bar stood still on every surface with a mirror in its symbol, the one that Mini starts with among them. After a change from `3333` to `*442` it even held the surface of before. On GitHub Pages the address was right.
+
+**Class.** Every address that Mini writes, on both hosts: 124 surfaces, every setting, the hand, Play, and the link to the full app.
+
+**Built.** The star is written as `%2A`, which every browser reads as a star. Links with a star in them open as before.
+
+**How it was checked.** Tried on the live space first: of `*642`, `3333`, `*442` and `*532` the bar kept `3333` alone. A unit test holds the address of every surface of the catalog, with its camera, to the signs that Spacesheep takes, and so every setting. After the release the same four were tried again there.
+
+By principle: 5, a reload and a copied link open the same view on both hosts.
+
+**Waiting for his look** · on the laptop: change something in [the space](https://spacesheep.dev/@yaroslavvb/orbiflow-mini), wait for the picture to rest, copy the address and open it elsewhere.
+
+### 2. A start with time reversal that plays at once
+
+**The class.** What anybody sees first, on every device, and with it how fast any view of Mini opens.
+
+**Built.** The bare address opens `*642` as in his screenshot: two colors, and a clock that the third mirror moves by a half and turns round. A view where time turns round begins with a solve. That one had 60 pictures under the bar. Now its flow is solved beforehand. The film of it is a picture of 89 kB, `mini/landing.webp`, which the page brings along, and only its ink is left to lay. That fits into the first picture, so there is no bar.
+
+- **It cannot go stale unseen.** `npm test` in `mini/` knows a mark of the fluid and fails after any change of it, and `node tools/mini-landing.mjs` makes a new picture in half a minute. If a browser cannot read the picture the start is solved like any other view.
+- **Every other view opens sooner too.** The graphics card builds all shaders of a view side by side, where each had waited for the one before.
+
+| First visit, in Chrome on the busy mini | before | now |
+| --- | ---: | ---: |
+| The start of before, without a reversal | 2.5 s | |
+| The start with time reversal | 4.3 s | 0.9 to 1.0 s |
+| `ooo` | 1.7 s | 0.9 s |
+| `*442` with a clock of four ticks that turns round | 4.0 and 6.7 s | 2.9 and 4.4 s |
+
+On a later visit the start took 0.8 s and now takes 0.5 s, with the reversal. In the mini's WebKit, under a heavy load, the start with the reversal took 11.7 s and now takes 4.2 s.
+
+**How it was checked.** The start from its picture beside the same start solved in full, at five moments: 3 to 4 levels of 255 apart, and no difference to the eye. The flow in the picture is 4.9 % off. Without a graphics card the page says so, and with a broken picture it solves. Tried in Chrome and in WebKit, at 60 and at 120 pictures a second.
+
+**Not tried:** his iPads, his phones and Safari on his laptop.
+
+### 3. Another pass for beauty
+
+**How.** Three fresh readers went through a third of the code each and wrote down every place where they had to stop. Most of what they found had a reason once, and the reason had gone.
+
+- **The Jets.** The solver, the film, the walk and the sheets of ink are a module each. A shader says itself what carries the flow, where it was put together from pieces of text. One rule makes the winds in every view. A sheet gets another size when it is next drawn on, without steps in between.
+- **The surfaces.** One walk finds where the pieces of a wide surface lie. A row of a table names its tiles, and no longer a call that somebody else makes later. A funnel has a letter of its own. "Mark" and "group" mean one thing each.
+- **The interface.** A card is made when it opens, like a menu. The page's start no longer hands four things on that others can settle. What is chosen among some keys is said once. What a hand lets go of has a module, as in the full app.
+
+The new start took some 75 lines, and this pass gave them back: 9,438 lines are 9,439 now.
+
+**How it was checked.** 36 views of every print and most charts are the same as before to the last bit, but for those where time turns round, which are at most 1 level of 255 apart. Of 433 surfaces every number was compared: walls, names, words, places and pieces are the same, and half turns in five very large typed surfaces now go the other way round, which is the same turn. 85 stills of the panels, at five sizes, are the same. Mini's 165 unit tests, those beside the full app, and the six browser probes: views where time turns round (12), exposures (21), the prints, the Jets, the hand and the view.
+
+By principle: 0, every surface, print, chart and panel is compared and not the start alone; 5, links open as before, and a link to a reversal by its old name does too.
+
+**Waiting for his look** · on any device: open [the space](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) or [the page](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) with no address behind it.
+
+## Wed 23 Dec 2026, 22:45, 23:06 and 23:08, typed · Unfold and Cut on the surface's own shape, for every surface · Hub #549
+
+> Do a pass on unfolding visualizations in the full orbiflow app. I want to make sure that all catalog surfaces and all the surfaces I've opened and checked in my Chrome browsing history have consistent unfolding visualizations. Check my complaints for the common thing I didn't like, like blurriness. I want to make sure that the patterns are consistent and also maybe redo the unfolding animations to be more pretty. Just do that. Currently, I really like the shapes used for the Klein quartic and the double O and triple O. The unfolding process maybe is a little ugly there, so make it more beautiful.
+
+> One specific thing I'm curious about is if you can make it consistent with the Fenchel–Nielsen cuts. Right now, the workflow is that I visualize a shape, and then I click on a cut. Right now, if I'm looking at O's, the translation ones, it just jumps to a completely different shape. Maybe try to do a new implementation of the cut shaping for the few shapes with handles, and if it looks good, transfer to the rest. Basically, I kind of want more consistency. Right now, the Fenchel–Nielsen cut thing looks good, but it uses a different shape than default. Ideally, use the same shape, and the cut functionality works with it.
+
+> Also, I just noticed that o∗642 has no unfolding, so also check the completeness of the unfolding functionality and fill in the cases which are missing.
+
+**Class.** Every surface that has a closed shape, in every print, all the way from that shape to the pattern and back, in Poincaré's disc and in Klein's, in the plane and on the globe. And every cut that a hand can make, at any Length and Twist.
+
+**What was wrong.** One thing behind most of it: the page had three figures of a surface, and went from one to another. The Surface showed the shape that he likes. A press of Unfold put a sheet of paper in its place, folded by a formula of its own for each kind of surface, and 783 of the 7,686 kinds with up to five features had no such formula, `o∗642` among them. A press of the scissors put a third in its place, balls joined by tubes.
+
+**Built.**
+
+- **Unfold opens the shape that is there.** The shape is cut from the middle of its front along the edges of its tile. The petals come toward the eye and out, until the tile lies flat, seen from its inside. Then its copies come out from under it, one kind of edge after the other and the shortest first, each a little sooner than the one before is down, and the picture draws back for them in one pull. What he sees at the end is the Pattern itself, with the tile's coloured edges and the thin ones of the copies over it. `oo`, `ooo` and Klein's surface open like flowers. The closed shapes of these three, and of the pillows, are as they were.
+- **Every surface has it.** Of the 7,686 kinds none is without an unfolding but the five that can have none: `f∗`, `22f`, `ff`, `f×` and the bare plane. The sheet of paper is left for one case: sliders so far at their ends that a number of the pattern has no digit left (`×××` with all three Lengths at 7). Where a surface has no such sheet either, the key is gray then and says "No unfolding at these Lengths".
+- **One print, all the way.** What the closed shape wears is what each part of it wears when it lies in the pattern. No colour changes at the press, and none as the copies come. A round surface opens from its own shape and lands on the globe. Under Plain the shape opens bare, the outside teal and the inside sand.
+- **Cut works on the same shape.** The curves lie on the shape that he looks at. A cut opens a gap there and the pieces draw a little apart, Length and Twist slide the print on it, Join closes it, and Start over ends where he began. This is so for every surface that a hand can cut: the hyperbolic ones with their handles, cone points, cusps, cross-caps, mirrors and corners, and `2222`, the flat pillow. In the small pane beside the Pattern it is the same shape. Unfold opens a cut surface from the shape that is cut. An address brings a cut back where he made it, with every name at its own point.
+- **Sharp.** The Quotient and the Pants are worked out for each pixel of the shape and never blur. Kagome, Chain, Pebbles and Ripples are painted anew at the shape's own resolution a third of a second after it stands still, and are sharp while the shape opens. The Jets run on, so they are read off one picture, with a crisper reading than before.
+
+**His earlier words, and where they stand now.** Each was built for the surface that he named. The check was that it holds on every other.
+
+| His words | Now |
+|---|---|
+| `∗×` unfolded has teeth along the seam (n-1223-125022) | The edge runs smooth from the first moment, and on every surface. The teeth were corners of the shape's mesh, and slivers beside the cut |
+| `ooo` cut is drawn at a low quality (n-1223-193609) | It is cut on its own shape, in its own print |
+| "when I click unfold it teleports … make that the default for all surfaces" (n-1222-163746) | The first picture after the press is the one before it, on every surface |
+| the pattern is on the shape from the start (n-1217-142839, n-1222-122849, n-1219-130019) | on every surface, in every print |
+| blurry handles, blocky borders (n-1219-151116, n-1220-112257, n-1222-120255, n-1222-120402, n-1222-120451) | "Sharp", above |
+| one edge colour at a time, the smallest edges first (n-1211-230121, n-1211-114046); fewer crossings on `oooo` (n-1214-160818) | the rule for every surface |
+| open toward me (n-1220-201640), less turning (n-1212-181155, n-1222-120255) | every surface opens from its front; the tile goes to the copy of it that is nearest to how the picture stands |
+| a red line where a sheet passes through itself (n-1214-101442, n-1214-101459) | on every surface with a cross-cap, on the closed shape and as it opens |
+| Klein's disc in Unfold (n-1213-144039, n-1219-125537) | The tile opens into it. In the other charts of the disc the Pattern comes up round the last picture |
+| every seam in sight (n-1215-095544); edges out to the rim (n-1218-133216) | the same edges, from the first cut to the pattern |
+| `o` skips (n-1209-120505); `532` ghosts as it spins (n-1211-203154) | one figure drawn on the graphics card instead of two that fade; not measured on his devices yet |
+
+**What else he may see.**
+
+- `o` opens as a ring that straightens to a tube, and the tube to a sheet, as before, in the same look as the others.
+- A press of Unfold on a cut surface opens it as it is cut; the scissors' curves close first.
+- With the scissors on, a surface wears its print: `∗642` and `3∗4` stood bare, and so did `442` and `23∞` where he came to them from another surface with the scissors on. The round ones, which nobody can cut, do in the Quotient alone.
+- An open tile stands above the strip of keys. The strip hid its lowest corner, on a phone a ninth of it.
+- A cross-cap's leaves part first, and then the sheet lies down: `×××` and `××××` no longer crumple on their way.
+- At the end of Unfold the picture is the Pattern's own under his hand: a drag slides it, a wheel or a pinch brings it nearer, 0 and the target bring it home.
+- `oooo`, `oo3` and `ooooooo` offer more ready cuts under Pants.
+- Pebbles on `o` have four colours in the tile, as the Pattern has them.
+- `237`, `3333`, `22222` and the other cushions have the signs of their points from the start. They were the one closed shape without them.
+- Beside the Pattern, and in every print, the names stand at the points of the shape that is cut, and a tap on the point itself chooses it, not only a tap on its name.
+- The lines of an open tile are smeared by a fast turn as the rest of it is. They stood there as six sharp copies. And in every fast turn of the Surface a thin rim is as bright over the page's ground as over the figure: the smear adds up light, as the eye does (off by 0.95 of 255 where it was 3.64).
+- While a Twist is under his hand a thin line runs across that cut, straight at Twist 0 and aslant by the Twist, and a bead stands on either rim: his note of Tue 1 Dec, now on every cut and not on a handle alone.
+- Under Plain a surface is one shape before the scissors, under them and after them, with its tips, bells and bands in their colours. The scissors no longer take Plain off, and the print that stands on a shape when they are put away is the one that unfolds.
+- Past the waist of a funnel nothing of the pattern is drawn while a surface opens, and the ring at a funnel's neck is smooth.
+
+**How it was built.** Helpers built the parts side by side, each in a folder of its own: the closed shapes, the cross-caps, the cuts, the mirrors with corners, the opening itself, Plain. Readers who had not written them tried to break them, and what they found was mended. Last, four helpers asked some eighty old browser checks of the new shapes, and four more held the shape that is cut beside the live page, for what it had lost: a tap on the very tip of a point, the line of a Twist, Plain's colours, the light about what is chosen, the names of six funnels, two of the telemetry's meters. All of that is back.
+
+**How it was checked.**
+
+- *In Node, the geometry.* Every surface of the catalog and every one that he has opened, in both discs: each opens; sixty places of the picture lie on exactly one copy each; each side of the tile lies on the side that it is glued to; and the same with every slider at its ends. Every cut that is offered on `oo` (6), `ooo` (15), `oo3` (10), `oooo` (28), `ooooooo` (29) and Klein's surface (12) is made, and a thousand random chains of cuts, slides and joins. 627 surfaces that a random chain of cuts, slides and joins had changed were opened again from their addresses. How far the edge of the opening sheet strays from a smooth line was measured on all of them before and after: 1.23 thousandths of the figure in the mean, and 0.48 now.
+- *In Node, the whole page.* 1,481 random walks on the sizes of the laptop, the iPad and the Pixel 10; the scissors on every name, with two ends chosen, cut, slid and joined; eighteen names of prints on eleven surfaces of eleven kinds, each opened, brought to its end and back.
+- *By eye.* Films of all the surfaces in the Quotient, and of others in the Jets, Pebbles, Kagome, Chain, Clocks, Ripples, Plain, Klein's disc, the Pants and the commas, on the laptop's, the iPad's and the phones' sizes, dark and light; the Cut button pressed on some thirty surfaces; and eight surfaces in WebKit, the engine of his iPad.
+- *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The sections of the Scrolls, the fluid and the Ripples ran on the tree of the morning, and those four of them that this work had broken, on the light ground, again in the afternoon.
+- *Unit tests.* The whole suite of 539 files on the tree of 17:07: 16 files with a failure, 14 of them on a clean main as well, one that pinned old words and was brought up, and one of timing that passes alone. The 89 files that touch what changed after that: all pass.
+
+By principle:
+
+- 0 and 1. The lists were every surface of the catalog and every one that he has opened, in both discs. In Node: each opens, every place of the picture lies on exactly one copy, and each side of the tile lies on the side that it is glued to.
+- 2. At the end of Unfold the hand is the Pattern's: drag, wheel, pinch, the zoom keys, 0. A tap there starts no Play.
+- 4. An edge is as wide on the tile as on its copies, and a band of the print as in the Pattern.
+- 5. An address opens the place it names (`unf=0.5`), cut or not, and the print goes along.
+- 6. The key of the scissors is there while Unfold is open, and does something (the entry of n-1224-110313, below). A tap on a point's name chooses the point. Unfold's key is gray where a surface cannot open as it stands, before a press.
+- 7. Nothing leaps at the press, at the tile, at the end, on the way back or as Unfold is shut: 1,481 walks of random presses through the whole page.
+- 8. On the mini, headless: 2.6 to 3.6 ms of the page's own work for a picture while the copies come, and 5 to 31 drawings, where it was 4 and up to 700. An opening is made in 23 to 280 ms, in steps of 4 ms at most, before he asks for it where there is time. A press of Cut takes 2 to 33 ms. The page is 8 % larger to load.
+- 9. No new words on the page.
+- 10. The meters count the opening as before, and the one of the seams, made for his note on `∞∞∞` (n-1215-095544), looks at the edges that the stage draws now (`src/open-seams.js`): it had a sheet of paper to look at until then.
+- 11. The closed `oo`, `ooo`, Klein's surface and pillows are pinned by the sums of their meshes (`test/fixtures/figure-sums.json`).
+
+**Tried and dropped.** Opening a cut surface by the very mesh that is cut: that has the lines of the pattern a hair beside the creases of its sheet, and `×××` fell into one crumpled leaf (`src/body-open.js`). A round surface that wears a picture under the scissors: the picture is drawn there for the small pane and has one half of the globe, and the ball wore it torn.
+
+**Known and left.**
+
+- In a long session of cuts the print can jump at about one cut in thirty, and a Join followed within a second by another cut snaps. The more he cuts and slides in turn, the more the print is drawn out.
+- The band about a cut between two points of a low order (`23ff`, `22222222`, `234567`) shows corners when it is near. The page counts them.
+- Under Plain a hand moves nothing at the end of Unfold on the disc and the plane; the globe turns.
+- A change between Poincaré's and Klein's disc while a surface stands open is a jump, as before.
+- Surfaces with nine cross-caps and more have no unfolding.
+- The commas, which only an address brings now, are drawn by a pane of their own. On a wide window it stands in the window's middle, and the disc's lines in the middle of the room beside the column; and under the scissors a closed surface wears the lines and the names without the commas. Both were so before.
+
+**His to decide.**
+
+- At the flat tile and among its copies, should a drag turn the sheet in space, as it does now, or slide the picture, as at the end?
+- The Jets on a closed shape stand at its back, for it opens from the middle of its front: `oo`, `ooo` and `∞∞` look dark from the front until the streams have come round. It was so before. Bring them to the front, and the seams to the back?
+- Under Plain the scissors used to bring the Pebbles. They leave Plain now, as a choice of his. Is that right?
+- A pebble of two colours on a ball: on `×`, `2×`, `3×` and their like, and on `22`, `44`, `55` and `66`, a stone lies on its own copy, and the Pattern colours copies apart. One colour mends the ball, and puts stones of one colour side by side in places of the Pattern.
+
+**Not tried.** His iPads and his phones: the Pixel 9 did not answer that afternoon, and nothing here was seen on a real device. Nor Safari under a hand, a screen at 120 Hz, a real finger or pencil.
+
+**Waiting for his look** · the M5 and the iPad, in Chrome. Press Unfold on each: [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&tab=surface), [Klein's surface](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&tab=surface), [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&print=quotient&tab=surface), [`3333` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets&tab=surface), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface), and [`∗×`, his view of 23 December](https://yaroslavvb.github.io/orbiflow/#k=*x&e=2&print=quotient&eye=1.555_0.191_0.943_3.071&tab=surface). And the scissors on [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&dec=1&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&dec=1&print=quotient&tab=surface) and [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&dec=1&print=quotient&tab=surface): tap two ends, Cut, slide Twist, then Unfold.
+
+## Thu 24 Dec 2026, 11:03, spoken · n-1224-110313 · The scissors keep their place while a surface unfolds · Hub #549
+
+> Feedback for OrbiFlow. When I start unfolding, the cut button disappears and is replaced by the layers. I need a better location for the cut button, so I can always activate it
+
+**Telemetry**, 10:59 to 11:08 (66 episodes):
+
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `3333` · quotient · band, zoom 1,
+  picture 2752x1788 and 668x656; 14 episodes, 10 skips, 6 pops by the old count, soft, 56.6 fps (min1s
+  55.6)@120Hz(d2), i95=21.54/iWorst=51.98ms, workMax=29.82ms, hoMax=8.72ms, gpuQ=23.92ms, slowFrames=72,
+  onsetSkips=9, webkitLate=7, anomalies=12(draw-gap,webkit-late-start,pan-drift); print-menu, surface-turn, drag,
+  unfold, view
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `3333` · jets · band, zoom 1, picture
+  2237x1453 and 2752x1788; 2 episodes, 4 skips, 0 pops, blurry, 59.1 fps (min1s 57.1)@120Hz(d2),
+  i95=18.94/iWorst=35.02ms, workMax=24.96ms, hoMax=5.02ms, slowFrames=54, onsetSkips=3, webkitLate=10,
+  anomalies=4(webkit-late-start,draw-gap); catalog, ambient
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `*632` · jets · plane, zoom 1, picture
+  2752x1788 and 2237x1453; 6 episodes, 19 skips, 0 pops, soft, 59.5 fps (min1s 58.2)@120Hz(d2),
+  i95=18.38/iWorst=31.76ms, workMax=24ms, hoMax=5.94ms, slowFrames=42, onsetSkips=2, webkitLate=3,
+  anomalies=2(webkit-late-start); catalog, surface-turn, paint
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `3333` · quotient · log, zoom 1,
+  picture 2752x1788; 1 episode, 0 skips, 2 pops by the old count, 60.1 fps (min1s 59.9)@120Hz(d2),
+  i95=17.24/iWorst=18.04ms, workMax=9.94ms, hoMax=3.82ms, slowFrames=1; view
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `3333` · quotient · disc, zoom 1,
+  picture 2752x1788; 16 episodes, 7 skips, 11 pops by the old count, 59.3 fps (min1s 58)@120Hz(d2),
+  i95=18.3/iWorst=33.34ms, workMax=29.68ms, hoMax=9.56ms, gpuQ=16.3ms, slowFrames=14, onsetSkips=5, webkitLate=5,
+  anomalies=4(draw-gap,webkit-late-start); views-note, unfold, tab, view, surface-turn
+- iPad (M4) · Chrome 159 · GPU, build `6ff42da` (Orbiflow), on GitHub Pages: `××` · jets · plane, zoom 1, picture
+  2752x1788; 2 episodes, 2 skips, 0 pops, blurry, 58.7 fps (min1s 57.8)@120Hz(d2), i95=17.98/iWorst=35.56ms,
+  workMax=18.24ms, hoMax=4.64ms, slowFrames=6, onsetSkips=1, webkitLate=2, anomalies=2(webkit-late-start,draw-gap);
+  print-menu
+- and 9 more views
+- Episode 41010 · System CPU pressure unknown (unsupported) · 8 logical cores · 0/31 timers late (max 4 ms)
+- Episode 41010 · Solver · tier 0, 1 px/texel, visc 0.75
+- nearest to the note: episode 41010 on iPad (M4) · Chrome 159 · GPU, ended 11:03:31, `3333` · quotient · band, 0
+  skips and 4 pops by the old count in 417 frames, 59.9 fps (min1s 58.1)@120Hz(d2), i95=16.76/iWorst=33.14ms,
+  workMax=5.4ms, hoMax=5.52ms, slowFrames=1, onsetSkips=2. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&chart=band&print=quotient&marks=0&v=1_-2.0312970828_0.784307868_1.6724289204&eye=-0.068_0.365_1_0.193&sv=hyp-pillow&tab=surface&unf=0
+  . Replay: `node tools/repro-episode.mjs 41010`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?around=1798139010000&padSec=270&compact=1&limit=200`
+
+**Class.** The keys of the bar over the Surface, at every place of Unfold and Zip it up, on every device.
+
+**What was wrong.** The key was hidden while Unfold was open, after his word of Wed 9 Dec, 11:54 (*"When I'm doing the tiling and folding, the cutting thing should be turned off"*). The keys beside it moved up, so the layers came to stand where it had been.
+
+**Built** ([`page.css`](src/page.css), [`page-bar-keys.js`](src/page-bar-keys.js), [`unfoldview.js`](src/unfoldview.js)).
+
+- The scissors stay where they are, through all of Unfold and in Zip it up, and so do the layers, the colors and the ⓘ. The key of the views, which comes with an open Unfold, comes in at the left of them.
+- The cutting itself is still off there, as he asked on 9 December. A press of the scissors folds the surface up again from wherever it stands, in about a second, and then the scissors take it. A second press, or a hand that wants something else on the way, is heard at once.
+- With the Pattern in front the bar still has no scissors unless he is cutting. That is his word of Fri 4 Dec, 14:18 (*"when the cutting is not activated, the pattern should not have it normally"*).
+
+**How it was checked.**
+
+- 1 and 9. At all nine of his screens the key stands at the same pixels closed, half open, at the tile and at the pattern (`tools/check/ui/the-scissors-keep-their-place-while-a-surface-unfolds.mjs`).
+- 2 and 6. A press from the pattern, from the tile, and in the middle of the way; from a pattern that he has brought up to eleven times nearer, which goes home by small steps first; a second press; a hand on the rail on the way; the sheet of paper, where there is no such way back: it shuts at once (`test/unfold-fold-up.test.js`).
+- 7. The way back is the opening played back, with no leap at its end: the closed shape is the one that is cut.
+
+**Not tried.** His iPad.
+
+**Waiting for his look** · the iPad in Chrome: [his view, `3333` on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&chart=band&print=quotient&marks=0&v=1_-2.0312970828_0.784307868_1.6724289204&eye=-0.068_0.365_1_0.193&sv=hyp-pillow&tab=surface). Unfold, then the scissors.

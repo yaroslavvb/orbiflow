@@ -322,7 +322,7 @@ const stateApi = ({
       cuts: cutsOf(m),
       pieces: piecesOf(m),
       sel: page.choice.sel.map(keyOf),
-      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
+      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && (stage.wheeling() || stage.parting())),
       playWaits: play.isWaiting(),                                     // (Play is on and the pattern is out of sight)
       figureWaits,                                                     // (the Surface is in sight, and its figure's programs are still being made)
       address: fullAddress(),
@@ -379,6 +379,8 @@ const motionApi = ({
     set: (cfg) => { pacer.setConfig(cfg); stage.setMotion(cfg); page.pane.dirty2 = true; request(); return pacer.snapshot(); },
     blurInfo: () => (pane.on && pane.pane.state().glInfo ? pane.pane.state().glInfo : disc.blurInfo()),
     lod: () => ({ ...pageLoop.protoStats }),
+    /** The sharp pictures that the Surface wears at rest (fine-coat.js). */
+    coat: () => pageLoop.torusPrint.fine(),
   },
   latency: meter.latencyApi(),
   sync: meter.syncApi(),

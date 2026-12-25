@@ -119,8 +119,8 @@ export function account(ahead, book, tolerance) {
     while (waiting.length && (all || waiting[0].work.answered || waiting.length > 8)) {
       const picture = waiting.shift();
       picture.taken ??= { refresh: picture.beat.refresh + next, ms: 0 };
-      const { idle, ...stood } = follow(picture, arrival(picture, next, tolerance));
-      book(Object.assign(picture, stood, enter(picture, { idle, ...stood })));
+      const stood = follow(picture, arrival(picture, next, tolerance));
+      book(Object.assign(picture, stood, enter(picture, stood)));
     }
   }
   function drawn(picture) {

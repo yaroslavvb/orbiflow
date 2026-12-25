@@ -1,12 +1,11 @@
 // The menus of the toolbar. One is written anew each time it opens, so it shows the state of
 // that moment. A choice shuts it.
-import './sheets.css';
 import { prints } from '../prints.js';
 import { el } from './elements.js';
 import { icon } from './icons.js';
 import { hold } from './panels.js';
 
-export function sheets({ state }, choose, adjust) {
+export function menus({ state }, choose, adjust) {
   const choice = (kind, { id, name }, ...parts) =>
     el('button', ...parts, name, {
       ['data-' + kind]: id,

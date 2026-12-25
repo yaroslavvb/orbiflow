@@ -24,6 +24,7 @@
 //
 //   openUnfoldKey(sig)       the key of a signature (model.js, sigOf), or null: 'e:5.', 'e:*5.', 'e:*.', 'e:ii', 'e:2*i'
 //   canUnfoldOpen(key)       is it one of these
+//   isOpenKey(key)           the same, told by its form alone
 //   buildUnfoldOpen(key)     the scene, shaped as unfold-sph.js shapes its own, with its doors in scene.hyp.own
 //   openWorld(key)           the geometry alone, for tests
 
@@ -111,6 +112,11 @@ export function openUnfoldKey(sig) {
   }
   const key = name ? 'e:' + name : null;
   return key && KEY.test(key) && openWorld(key) ? key : null;
+}
+/** Is it the key of a rosette or a frieze, by its form alone? (To say it with a world is to make one: 100 kB of lists for 22∞'s. The page asks as each surface is taken up.) */
+export function isOpenKey(key) {
+  const m = typeof key === 'string' ? KEY.exec(key) : null, n = m && /\d+(?=\.$)/.exec(m[1]);
+  return !!m && !(n && !(Number(n[0]) >= 2 && Number(n[0]) <= ROSETTE_MOST));
 }
 export const canUnfoldOpen = (key) => typeof key === 'string' && key.charCodeAt(0) === 101 && key.charCodeAt(1) === 58 && KEY.test(key) && !!openWorld(key);
 

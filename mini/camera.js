@@ -5,7 +5,7 @@ import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, sum, times } from './math.js';
+import { apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -169,7 +169,7 @@ export function camera(canvas, state, changed) {
   // the hand it may be that of another copy.
   function bearing() {
     const course = followed === state.path && !carried ? pose.course : courseOf(state, pose);
-    const [x, y] = apply(headingOf(state, course)(0.001 * pose.way), ORIGIN);
+    const [x, y] = placeOf(headingOf(state, course)(0.001 * pose.way));
     return Math.hypot(x, y) < 1e-8 ? null : bearingOf([x, y]);
   }
 
@@ -241,7 +241,7 @@ export function camera(canvas, state, changed) {
     return {
       views: poses.map(view),
       step,
-      smear: passes ? (close) => passes(close).map(pass) : null,
+      smear: (close) => passes(close).map(pass),
       exposure: { instants: poses.length, pixels },
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,

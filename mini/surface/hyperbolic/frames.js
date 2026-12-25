@@ -1,24 +1,22 @@
 // The frames of a hyperbolic surface in its cell: the opening, the saved views
 // of the full app and the features. Each is known in the frame of a pair of
-// pants first, and then folded home.
-import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, mul, rotation, sum } from '../../math.js';
-import { descend } from './group.js';
+// pants first, and `at` folds it home.
+import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, placeOf, rotation } from '../../math.js';
 import { endNamed, placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
 
 const standing = (p, above) => H.frame(p, above, -TAU / 4);
 
-function defaultCamera(plan, pieces, home) {
+function defaultCamera(plan, pieces, root) {
   const { orders, corners, polygon } = plan;
-  const poses = placements(home, I3);
+  const poses = placements(root, I3);
   const list = polygon ? corners : orders;
   function point(i, ideal = polygon) {
     const end = endNamed(pieces, (polygon ? 'k' : 'f') + i);
-    const p = !end.cusp ? end.vertices[0] : ideal ? end.tip : apply(end.middle, ORIGIN);
+    const p = !end.cusp ? end.vertices[0] : ideal ? end.tip : placeOf(end.middle);
     return apply(poses.get(end.piece), p);
   }
   const points = list.map((_, i) => point(i));
-  const centroid = () => H.norm(points.reduce(sum));
   // From the right angle of a triangle look into its cusp.
   const square = list.indexOf(2);
   const cusp = list.indexOf(Infinity);
@@ -29,38 +27,35 @@ function defaultCamera(plan, pieces, home) {
     // and look toward its stronger neighbor. With only ideal corners
     // the sum of their null vectors gives the center.
     const peak = list.indexOf(Math.max(...list.filter(isFinite)));
-    if (peak < 0) return standing(centroid(), points[0]);
+    if (peak < 0) return standing(H.middle(points), points[0]);
     const next = (peak + 1) % list.length;
     return standing(points[peak], points.at(list.at(peak - 1) > list[next] ? peak - 1 : next));
   }
-  return H.lift(points.length ? centroid() : home.center);
+  return H.lift(points.length ? H.middle(points) : root.center);
 }
 
-export function views(plan, pieces, base, faces) {
-  const lift = (piece) => mul(base.map, inverse(placements(piece, I3).get(base.piece)));
-  const at = (piece, pose) => descend(mul(lift(piece), pose), faces);
-  let home = pieces[plan.root];
-  if (plan.doubled && home.flat) home = pieces.find((p) => !p.flat);
-  const opening = plan.tube ? base.map : at(home, defaultCamera(plan, pieces, home));
+export function views(plan, pieces, poses, at) {
+  let root = pieces[plan.root];
+  if (plan.doubled && root.flat) root = pieces.find((p) => !p.flat);
+  const opening = at(root, defaultCamera(plan, pieces, root));
 
   // A border or a crosscap can turn a view over.
   const twoSided = !(plan.rims.length + plan.cross);
 
-  // A saved view is the number of a piece with an angle, a distance and an
-  // angle. Invert these factors individually, preserving the camera hand.
+  // A saved view is the number of a piece with an angle, a distance and an angle.
   function savedView([index, a, d, b, ...rest], turned) {
     const piece = pieces[index];
     if (!piece || rest.length || (turned && twoSided)) return;
     if (![a, d, b].every(Number.isFinite) || d < 0 || d >= 40) return;
-    return at(piece, compose(flip(1, turned ? -1 : 1), rotation(-b), slide(-d), rotation(-a)));
+    return at(piece, inverse(compose(rotation(a), slide(d), rotation(b), flip(1, turned ? -1 : 1))));
   }
   // The same numbers for a camera, from the nearest piece.
   function viewOf(pose) {
     const turned = H.hand(pose) < 0;
     if (turned && twoSided) return;
     const found = pieces.map((piece, index) => {
-      const seen = compose(inverse(pose), lift(piece), flip(1, turned ? -1 : 1));
-      const p = apply(seen, ORIGIN);
+      const seen = compose(inverse(pose), poses.get(piece), flip(1, turned ? -1 : 1));
+      const p = placeOf(seen);
       const d = H.dist(ORIGIN, p);
       const a = d > 1e-9 ? azimuth(p) : 0;
       const [x, , , y] = compose(slide(-d), rotation(-a), seen);
@@ -83,14 +78,12 @@ function frameOf({ piece, kind, axis, middle, vertices: [p] }) {
 }
 
 // Place the features in the cell. Both ports of a handle are seen from the first.
-export function featuresOf({ features }, pieces, base, faces) {
-  const poses = placements(base.piece, base.map);
+export function featuresOf({ features }, pieces, at) {
   return features.flatMap((group, number) =>
     group.map(({ name }) => {
       const { kind, order, cut } = endNamed(pieces, name);
       const end = endNamed(pieces, name.replace(/p$/, 'm'));
-      const frame = descend(mul(poses.get(end.piece), frameOf(end)), faces);
-      return { number, kind, order, length: cut?.length, frame };
+      return { number, kind, order, length: cut?.length, frame: at(end.piece, frameOf(end)) };
     }),
   );
 }

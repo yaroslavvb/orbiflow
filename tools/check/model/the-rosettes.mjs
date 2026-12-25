@@ -175,11 +175,13 @@ section('the rosettes', async () => {
     const figureOf = async (text, sig) => {
       await type(text, sig);
       await mainTab(R, 'surface'); await waitFrames(R, 4);
+      // (the bare figure, as it stands under Plain: with a print on it there is no tube to be asked, since Thu 24 Dec 2026)
+      await R.evaluate(() => { window.__was = window.orbiflow.state().print; window.orbiflow.setPrint('plane'); }); await waitFrames(R, 6);
       const g = await R.evaluate(() => { const P = window.orbiflow.stage.pose, t = P.pieces[0].tube || {}, c = document.getElementById('c3'), r = c.getBoundingClientRect(); return { pieces: P.pieces.length, variant: t.variant, style: t.style, sinA: t.sinA, cones: (t.cones || []).length, w: r.width, h: r.height }; });
       await R.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(R, 4);
       g.cuts = await R.evaluate(() => /No cuts: a rosette is rigid\./.test(document.body.textContent));
       g.zip = await R.locator('#unf-open').isVisible();
-      await R.evaluate(() => window.orbiflow.setDecompose(false)); await waitFrames(R, 2);
+      await R.evaluate(() => { window.orbiflow.setDecompose(false); window.orbiflow.setPrint(window.__was); }); await waitFrames(R, 2);
       await mainTab(R, 'pattern');
       return g;
     };

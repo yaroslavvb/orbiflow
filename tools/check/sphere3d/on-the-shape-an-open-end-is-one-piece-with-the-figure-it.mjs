@@ -10,26 +10,35 @@ section('on the shape an open end is one piece with the figure it runs out of: n
   const err0 = errors.length, src = (f) => import(path.join(here, '..', 'src', f));
   const { build } = await src('figure-layout.js'), { pose } = await src('figure.js'), { makeModel, cutsOf, piecesOf } = await src('model.js'), { plateSheet, HORN_LEN } = await src('open-end.js'), { bandPoint, bandRim, cupOf, tubePlace, tubeRims } = await src('rim.js');
   // For every end of a figure the lines along its sheet, in the world: from 0.1 before the mouth to where it begins to fade,
-  // in its middle and a fifth of the way to either mirror (nearer to one, at the phone's size, its edge is in the pixel too)
+  // in its middle and a fifth of the way to either mirror (nearer to one, at the phone's size, its edge is in the pixel too).
+  // out: the way out of the sheet there, for an end of a tube. (Since Thu 24 Dec 2026 the corners of a tube's lower mirror begin half-way round from those of the upper one: rim.js, tubeRims. So the
+  // lower end of ∗∞∗∞ stands behind the tube, and its mouth is seen from the other side)
   const linesOf = (sig) => {
     const m = makeModel(sig), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, out = [];
-    const line = (f) => { for (const x of [-0.2, 0, 0.2]) out.push(Array.from({ length: 141 }, (_, k) => f(-0.1 + ((0.1 + 0.3 * HORN_LEN) * k) / 140, x))); };
+    const line = (f, way = null) => { for (const x of [-0.2, 0, 0.2]) out.push({ at: Array.from({ length: 141 }, (_, k) => f(-0.1 + ((0.1 + 0.3 * HORN_LEN) * k) / 140, x)), out: way }); };
     for (const p of pose(build(v), v).pieces) {
       const add = (q) => q.map((x, k) => x + p.c[k]);
       if (p.plate) { const sheet = plateSheet(p.plate); for (const h of p.plate.horns) line((z, x) => { const u = h.mouth[0] + h.dir[0] * z + h.side[0] * h.half * x, w = h.mouth[1] + h.dir[1] * z + h.side[1] * h.half * x; return add([-u, sheet(u, w), w]); }); }
       else if (p.tube && p.tube.variant === 'mobius') { const rim = bandRim(p.tube), P = bandPoint(p.tube); rim.far.forEach((far, i) => { if (far) line((z, x) => add(P(2 * (rim.mid(i) + x * rim.wide[i]), 1 + (rim.high + z) / p.tube.halfH))); }); }
-      else if (p.tube) { const { put } = tubePlace(p), R = p.tube.waistR; for (const { rim, way, foot } of tubeRims(p.tube)) rim.far.forEach((far, i) => { if (far) line((z, x) => { const a = rim.mid(i) + x * rim.wide[i]; return put([R * Math.cos(a), R * Math.sin(a), way * (foot + rim.high + z)]); }); }); }
+      else if (p.tube) { const { put } = tubePlace(p), R = p.tube.waistR; for (const { rim, way, foot } of tubeRims(p.tube)) rim.far.forEach((far, i) => { if (far) line((z, x) => { const a = rim.mid(i) + x * rim.wide[i]; return put([R * Math.cos(a), R * Math.sin(a), way * (foot + rim.high + z)]); }, put([Math.cos(rim.mid(i)), Math.sin(rim.mid(i)), 0]).map((v, k) => v - put([0, 0, 0])[k])); }); }
       else for (const e of p.ends) { if (e.kind !== 'crown') continue; const cup = cupOf(p, e), top = cup.body + cup.rim.high; cup.rim.far.forEach((far, i) => { if (far) line((z, x) => (z < 0 ? cup.at(1 + z / top, cup.rim.mid(i) + x * cup.rim.wide[i]) : cup.past(i, z, x * cup.rim.half[i]))); }); }
     }
     return out;
   };
-  // In the page: the colours along a line, one for each pixel it goes through
+  // In the page: the colours along a line, one for each pixel it goes through. One that is turned away from the eye is read with the figure turned half round
   const read = (P, lines) => P.evaluate((lines) => {
-    const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
-    S.expose({ ...S.view });
-    o.width = c.width; o.height = c.height; g.drawImage(c, 0, 0);
-    const k = c.width / c.getBoundingClientRect().width, d = g.getImageData(0, 0, o.width, o.height).data;
-    return lines.map((l) => { const out = []; let was = -1; for (const w of l) { const q = S.project(w), i = 4 * (Math.floor(q.y * k) * o.width + Math.floor(q.x * k)); if (i === was) continue; was = i; out.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); } return out; });
+    const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true }), home = { ...S.view }, eye = S.eye();
+    const behind = lines.map((l) => !!l.out && l.out.reduce((s, v, i) => s + v * eye[i], 0) < 0), all = [];
+    o.width = c.width; o.height = c.height;
+    for (const side of [false, true]) {
+      if (!behind.includes(side)) continue;
+      S.expose(side ? { ...home, az: home.az + Math.PI } : home);
+      g.clearRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0);
+      const k = c.width / c.getBoundingClientRect().width, d = g.getImageData(0, 0, o.width, o.height).data;
+      lines.forEach((l, n) => { if (behind[n] !== side) return; const out = (all[n] = []); let was = -1; for (const w of l.at) { const q = S.project(w), i = 4 * (Math.floor(q.y * k) * o.width + Math.floor(q.x * k)); if (i === was) continue; was = i; out.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); } });
+    }
+    S.expose(home);
+    return all;
   }, lines);
   const off = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), mean = (l) => [0, 1, 2].map((k) => l.reduce((t, q) => t + q[k], 0) / l.length);
   const LIST = ['*iii', '*iiii', '*iiiii', '*23i', '*2ii', '*i', '3*i', '2*ii', '*i|*|*', '22*i', '333*i', 'o*i', '*i*i', 'f*2i', '*ix'], bad = [], say = { line: 0, step: 0, n: 0 };
@@ -48,7 +57,8 @@ section('on the shape an open end is one piece with the figure it runs out of: n
     const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&coat=plane&print=commas&theme=' + colorScheme, true, true);
     if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
     for (const sig of LIST) {
-      await toFigure(P, sig, '&coat=plane');
+      // (dec=0: ∗∞∗∞ opens with the scissors on, and stands there as the shape that they cut, body-figure.js, and not as the figure whose lines these are)
+      await toFigure(P, sig, '&coat=plane&dec=0');
       const t = await turned(P);
       most.least = Math.min(most.least, t.cover, t.light); most.moments = Math.min(most.moments, t.moments);
       if (t.moments < 3 || Math.min(t.cover, t.light) < 0.9 || Math.max(t.cover, t.light) > 1.1) dim.push(`${device.name}, ${colorScheme}: ${sig}: ${(100 * t.cover).toFixed(0)} % of it, ${(100 * t.light).toFixed(0)} % of its light, in ${t.moments} moments`);

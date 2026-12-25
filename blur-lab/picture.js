@@ -215,6 +215,7 @@ export function painter(canvas) {
   const { gl } = view;
   const run = compute();
   const [crispen, collect, develop, put] = [crispGLSL, addGLSL, developGLSL, presentGLSL].map((code) => view.pass(code, {}));
+  view.build();
   let shown; // the surface, its fluid and the passes made for it
   let ink;
   let sheets = {};
@@ -233,6 +234,8 @@ export function painter(canvas) {
         sharp: passes.pass(looking + sharpGLSL.replace('PRINT', jets.glsl), constants),
         shutter: passes.pass(looking + shutterGLSL, constants),
       };
+      memory.build();
+      passes.build();
       shown?.memory.dispose();
       shown?.passes.dispose();
       shown = next;

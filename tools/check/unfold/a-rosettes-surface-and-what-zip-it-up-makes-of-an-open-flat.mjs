@@ -117,7 +117,8 @@ section('his note of Sat 5 Dec 2026, 22:54: a rosette\'s Surface, and what Zip i
   {
     await go('2*i', '2*∞');
     await waitFrames(P, 6);
-    const pose = await P.evaluate(() => { const t = window.orbiflow.stage.pose.pieces[0].tube || {}; return { style: t.style, foot: t.cones && t.cones[0] ? t.cones[0].base : null, halfH: t.halfH, waistR: t.waistR }; });
+    // (named: the bare figure in the one that wears its print, as this one does since Thu 24 Dec 2026)
+    const pose = await P.evaluate(() => { const stands = window.orbiflow.stage.pose, t = (stands.named ?? stands).pieces[0].tube || {}; return { style: t.style, foot: t.cones && t.cones[0] ? t.cones[0].base : null, halfH: t.halfH, waistR: t.waistR }; });
     // (the figure alone: on a wide window the title and the keys lie over the picture's corner)
     const bare = await P.addStyleTag({ content: 'main.app > .fps-row, main.app > .top, main.app > .ctrl-bar, .win-foot, main.app::after { visibility: hidden !important; }' });
     const shot = (await P.locator('#c3').screenshot()).toString('base64');

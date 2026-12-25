@@ -129,14 +129,15 @@ export function createPageCharts({ page, ask, parts }) {
    * in the middle of the picture, as large there as it was, or as near to that as a zoom without the deep camera comes.
    */
   function leaveDeep(chart) {
-    const deep = disc.deep();
+    const { deep } = disc.placed();
     if (!deep) return;
     const { width, height } = disc.rect(), { T, scale } = deepMiddle(deep, width, height);
     disc.setDeep(null);
     if (isKind('H')) { parts.camera.applyDeepShift(T); forgetCam(page.view.m); }
     page.view.patLogZoom = Math.max(0, Math.min(DEEP_ENTER_LOG_Z, Math.log(scale / chartGeom(chart, width, height).originScale)));
     page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
-    disc.setZoom(page.view.patZoom);
+    // (while Unfold is on its way the disc paints what the figure wears, as near as that wants it)
+    if (print.torusMode !== 'paint') disc.setZoom(page.view.patZoom);
   }
   /** The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now. */
   function keepZoomWithin() {
@@ -206,6 +207,8 @@ export function createPageCharts({ page, ask, parts }) {
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);
+    // (at the end of Unfold the Pattern itself stands there, and the edges of its tiles over it: torus-print.js)
+    if (print.torusMode === 'tiled') parts.print.syncTorus(true);
     if (page.view.m) { if (aimTilt() !== stood.tilt) { aim.top = aim.bot = false; } aimNow(true); }
     if (!changed && quiet) return;
     parts.meters.endStreak();

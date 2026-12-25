@@ -2,22 +2,6 @@
 import { describeIso } from '../motions.js';
 import { I3, apply, azimuth, clamp, cross, minus, mul, near, spaces, sum, transpose, unit } from '../math.js';
 
-// A feature of the surface is seen from a frame at its point.
-export const marker = (G) => (kind, point, order) => ({ kind, order, frame: G.lift(point) });
-
-// The mirrors in the sides of a triangle, or the rotations about its corners.
-export function triangular(G, corners, orders, mirrored) {
-  const [a, b, c] = corners;
-  const mark = marker(G);
-  return {
-    steps: mirrored
-      ? [G.mirror(a, b), G.mirror(a, c), G.mirror(b, c)]
-      : corners.map((p, i) => G.turn(p, orders[i])),
-    features: corners.map((p, i) => mark(mirrored ? 'corner' : 'cone', p, orders[i])),
-    tile: [corners, orders],
-  };
-}
-
 // A wall bisects the segment to a neighboring center. Its normal is a
 // covector, so an ordinary dot product works in all three geometries.
 function bisector({ G, center }, image) {
@@ -62,8 +46,8 @@ function facesOf(observer, generators) {
 }
 
 // Two neighboring walls meet where both covectors vanish, in a point that has the angle
-// between them. An ideal corner, on the rim of the disc, keeps its direction and gets a finite
-// stand-in for drawing. Beyond the rim the walls never meet and the cell is open.
+// between them. An ideal corner, on the rim of the disc, keeps its direction and stands eight units
+// out, so that it has a distance. Beyond the rim the walls never meet and the cell is open.
 function corner(G, a, b) {
   const p = unit(cross(a.normal, b.normal));
   const radius = G.curvature < 0 ? Math.hypot(p[0], p[1]) / p[2] : 0;
@@ -76,7 +60,8 @@ function corner(G, a, b) {
 // The cell of a center in the space G, with the frame that stands there, as
 // matrices from local to world coordinates and back. The walls are in the order
 // of the faces, each with a description of the motion outward to the neighbor and
-// the one inward, which folds a point back. Join them by going round the cell.
+// the one inward, which folds a point back. Going round the cell gives each its two corners, `from`
+// and `to`, or none where the cell is open.
 export function cellOf(G, { center, steps, faces }) {
   const world = G.lift(center);
   const local = G.inverse(world);

@@ -1,5 +1,5 @@
 // gl3-torus-tile.js — the pattern's tile as the torus wears it: a texture copied from the pane's canvas or from the
-// fluid.
+// fluid. And the sharp pictures of a figure at rest, one texture to each (fine-coat.js).
 
 import { createTex2D, setAnisotropy, slantExtOf } from './gl-utils.js';
 import { bytesOf } from './canvas-bytes.js';
@@ -7,7 +7,41 @@ import { bytesOf } from './canvas-bytes.js';
 // The shutter uses units 0 and 1. Keep the print on its own unit for every moment, including the sharp
 // frame. A transparent texel leaves the torus plain and the patch sampler complete on all other figures.
 export const TORUS_UNIT = 2;
+/** The sharp pictures', one at a time. */
+export const FINE_UNIT = 3;
 export const fluidTile = source => !!source?.classList?.contains('fluid-gl');
+
+/**
+ * The sharp pictures of a figure at rest: put(k, canvas) copies one, bind(k) has the pass read it at FINE_UNIT, drop() gives them all back. `sound`: they are
+ * all still there (a card that lost its context has none of them).
+ */
+export function createFineTiles(gl) {
+  let held = [];
+  const at = (f) => { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); try { f(); } finally { gl.activeTexture(gl.TEXTURE0); } };
+  gl.canvas.addEventListener('webglcontextlost', () => { held = []; });
+  return {
+    unit: FINE_UNIT,
+    put(k, canvas) {
+      if (gl.isContextLost()) return;
+      const { width: w, height: h } = canvas;
+      at(() => {
+        let it = held[k];
+        if (it && (it.w !== w || it.h !== h)) { gl.deleteTexture(it.tex); it = null; }
+        if (it) gl.bindTexture(gl.TEXTURE_2D, it.tex);
+        else {
+          it = held[k] = { w, h, tex: createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR) };
+          setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8);
+        }
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      });
+    },
+    bind(k) { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); gl.bindTexture(gl.TEXTURE_2D, held[k]?.tex ?? null); gl.activeTexture(gl.TEXTURE0); },
+    drop(from = 0) { for (const it of held.splice(from)) if (it) gl.deleteTexture(it.tex); },
+    sound: (n) => { for (let k = 0; k < n; k++) if (!held[k]) return false; return true; },
+  };
+}
 
 export function createTorusTile(gl, changed) {
   let source = null, tex = null, w = 0, h = 0;

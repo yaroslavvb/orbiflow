@@ -59,7 +59,7 @@ export function shutter(curve = trapezoid) {
   function expose(pose, open, side, choose) {
     const [now] = moves;
     if (!open || !(now?.pixels || now?.instants))
-      return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0 };
+      return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0, passes: () => [] };
     const step = Math.max(1 / 60, now.dt);
     const pixels = now.pixels && waySince(step);
     const before = waySince(2 * step) - pixels;

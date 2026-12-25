@@ -12,8 +12,7 @@ const hash =
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.
 // The fluid should carry it as one uninterrupted plume. Six times a second
-// the sheet on show is also the one that the next pictures are drawn from,
-// and the fluid takes its first step when it is made.
+// the sheet on show is also the one that the next pictures are drawn from.
 function sample({ uv, points, hz }) {
   const {
     gpu: { dyeRes: w },
@@ -23,7 +22,7 @@ function sample({ uv, points, hz }) {
         radius,
       },
     ],
-  } = draw(hz / 6 - 1);
+  } = draw(hz / 6);
   const gl = document.querySelector('canvas').getContext('webgl2');
   const program = gl.getParameter(gl.CURRENT_PROGRAM);
   gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));
@@ -62,8 +61,8 @@ function sample({ uv, points, hz }) {
 }
 
 // The share of the picture that is lit after some seconds, or a WebGL error.
-function lit(seconds) {
-  draw(60 * seconds);
+function lit({ seconds, hz }) {
+  draw(hz * seconds);
   const gl = document.querySelector('canvas').getContext('webgl2');
   const width = gl.drawingBufferWidth,
     height = gl.drawingBufferHeight;
@@ -90,7 +89,7 @@ await probe(async (open) => {
   assert.ok(stats.p95 < 8 && stats.max < 24, 'the mirror breaks the plume');
   for (const sig of ['iff', 'iif', 'of', '2f*', 'ff', 'iii', '33', '1']) {
     const page = await open('#k=' + sig + '&print=jets'),
-      share = await page.evaluate(lit, 4);
+      share = await page.evaluate(lit, { seconds: 4, hz });
     await page.close();
     console.log(sig, 'lit', share);
     assert.ok(share > 0.02 && share < 0.6, sig + ' stays dark or runs away');

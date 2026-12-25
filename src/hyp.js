@@ -128,6 +128,23 @@ export function triArea(a, b, c) {
   const d = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
   return 2 * Math.atan2(d, 1 - mdot(a, b) - mdot(b, c) - mdot(c, a));
 }
+/** Three places whose third numbers come to more than this together are too far out for the plain product (windOf). */
+const FAR_OUT = 3000;
+/**
+ * Which way round three places of a flat list run (x, y, z of the 0th, of the 1st, …): their determinant, twice the area of a small triangle with the sign that `triArea` has. The plain product is made of
+ * terms as large as the three heights multiplied, each about e to the distance: of a triangle a thirtieth wide it has no digit left at a distance of 13. So far out the first place is taken for the middle: the
+ * other two are told along the way to it and across, by v = height + the part along, whose terms do not cancel, and u = height − that part, which is (1 + across²) / v.
+ */
+export function windOf(P, i, j, k) {
+  const a = 3 * i, b = 3 * j, c = 3 * k, x = P[a], y = P[a + 1], z = P[a + 2];
+  if (z + P[b + 2] + P[c + 2] < FAR_OUT || !(x * x + y * y > 1)) {
+    const x1 = P[b] - x, y1 = P[b + 1] - y, z1 = P[b + 2] - z, x2 = P[c] - x, y2 = P[c + 1] - y, z2 = P[c + 2] - z;
+    return x * (y1 * z2 - z1 * y2) + y * (z1 * x2 - x1 * z2) + z * (x1 * y2 - y1 * x2);
+  }
+  const r = Math.sqrt(x * x + y * y), e = x / r, f = y / r, v = z + r;
+  const v1 = (P[b + 2] + e * P[b] + f * P[b + 1]) / v, s1 = e * P[b + 1] - f * P[b], v2 = (P[c + 2] + e * P[c] + f * P[c + 1]) / v, s2 = e * P[c + 1] - f * P[c];
+  return ((v1 - (1 + s1 * s1) / v1) * s2 - (v2 - (1 + s2 * s2) / v2) * s1) / 2;
+}
 /** The slide along the line from a to b that carries a to b (the identity if they are one point). */
 export function slide(a, b) {
   const d = dist(a, b);

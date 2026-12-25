@@ -106,12 +106,20 @@ svg {
 /* A group of keys. The arrows move inside it. */
 .keys {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .row {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* A name and what it is the name of. */
+.line {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
 }
 /* Takes the room its neighbors leave. */
 .grow {

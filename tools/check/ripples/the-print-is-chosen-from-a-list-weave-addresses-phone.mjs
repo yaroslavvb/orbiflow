@@ -1,6 +1,6 @@
 import { pick as pickDevices } from '../../lib/devices.mjs';
 import {
-  section, errors, ok, waitFrames, openBare, open, state, entryOf, checkedPrint, snap, diff, inked,
+  section, errors, ok, waitFrames, openBare, open, state, entryOf, openPrints, checkedPrint, rest, snap, diff, inked,
 } from '../harness.mjs';
 
 section('the print is chosen from a list: weave, addresses, phone', async () => {
@@ -76,5 +76,18 @@ section('the print is chosen from a list: weave, addresses, phone', async () => 
     const b = await Ph.locator('#print-pick').boundingBox(), wide = await Ph.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     ok(b && b.height >= 38 && b.x >= 0 && b.x + b.width <= 390 && wide && (await state(Ph)).print === 'ripples', 'at a phone\'s width the print button fits in the bar, 38 px high or more, and the page does not scroll sideways', b ? `(${Math.round(b.width)} by ${Math.round(b.height)} px)` : '');
     await pc.close();
+  }
+  {
+    // (what he has opened stays open till he puts it away. With the scissors on beside the pattern the shape that they cut is made in steps since Thu 24 Dec 2026, up to a second after the
+    // surface is typed, and as it came the list was shut under the hand, on six of these seven)
+    const { ctx: wc, page: W } = await open({ viewport: { width: 1280, height: 860 } }, 'k=3333&print=jets&dec=1', true), shut = [];
+    for (const sig of ['222*i', '33*2i', 'o*i', 'oo', '333*4', '23456', 'o234']) {
+      await rest(W); await W.fill('#custom-in', ''); await W.type('#custom-in', sig);
+      await W.waitForFunction((s) => window.orbiflow.state().sig === s, sig.replace(/i/g, '∞'));
+      await openPrints(W); await rest(W);
+      if ((await W.getAttribute('#print-pick', 'aria-expanded')) !== 'true') shut.push(sig); else await W.click('#print-pick');
+    }
+    ok(shut.length === 0, 'with the scissors on beside the pattern, the list of prints that is opened while a surface just typed is still being made stays open till it is put away', shut.length ? `(shut by itself on ${shut.join(', ')})` : '(seven surfaces)');
+    await wc.close();
   }
 }, 20, { solo: true });

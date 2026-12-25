@@ -5,7 +5,7 @@
 // does not.
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, dot, minus, mul, sum, times, transpose } from '../math.js';
+import { I3, ORIGIN, apply, compose, dot, minus, mul, placeOf, sum, times, transpose } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
 // Rounding stays as small as the change.
@@ -41,14 +41,14 @@ function settle({ G, walls }, view) {
   const line = lines.find(([along, , at]) => Math.hypot(along, at) < near);
   if (!line) return view;
   const onto = (p) => sum(p, times(-dot(line, p), G.dual(line)));
-  return mul(view, G.frame(G.norm(onto(G.origin)), onto(I3.slice(0, 3))));
+  return mul(view, G.frame(G.norm(onto(ORIGIN)), onto(I3.slice(0, 3))));
 }
 
 // How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
 // the hyperbolic plane has these. Play turns back at the fence, where there is little left
 // to see.
 export const depthOf = ({ G, center, reach }, matrix) =>
-  G.curvature < 0 ? G.dist(center, apply(matrix, ORIGIN)) - reach : 0;
+  G.curvature < 0 ? G.dist(center, placeOf(matrix)) - reach : 0;
 export const fence = 2;
 
 // Go along a path from cell to cell, both ways, until it runs through one as it did
@@ -65,7 +65,7 @@ function strandsOf(state) {
   const list = [start];
   // A line goes from fence to fence at most before it leaves a cell. A turn on the spot
   // takes a period.
-  const speed = G.dist(ORIGIN, apply(path.motion(1), ORIGIN));
+  const speed = G.dist(ORIGIN, placeOf(path.motion(1)));
   const longest = speed ? (2 * (reach + fence)) / speed : PERIOD;
   for (const way of [1, -1]) {
     const step = path.motion((way * longest) / 200);

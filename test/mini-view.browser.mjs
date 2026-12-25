@@ -322,7 +322,7 @@ await probe(async (open) => {
     );
   const middleOfAll = [across / 2, down / 2];
   await stands(center);
-  await desk.click('#full');
+  await desk.click('#bare');
   await stands(middleOfAll);
   await desk.keyboard.press('Escape');
   await stands(center);

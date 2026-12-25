@@ -14,7 +14,8 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     // (and over a fluid the pane is drawn where its own word for it says so: the painter that has the marks on a ball came after the
     //  first picture, and was asked for them only when something moved)
     onShadersReady: () => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
-    onTap: (p, unit) => { if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
+    // (at the end of Unfold a tap starts no Play: the figure's tab has no key that would stop it)
+    onTap: (p, unit) => { if (parts.print.lent()) return; if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();

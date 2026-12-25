@@ -3,8 +3,11 @@
 // its points: along which of two equal diagonals a sheet is cut, or which of two like ends comes first, the last digit of a sine decides, and that is another
 // one on another chip.
 //
-// test/fixtures/figure-sums.json has the lines of the code as it was before the figures were made faster (66cb0e6b, Wed 23 Dec 2026). A change that is meant
-// to change a figure writes them anew: node test/_figure-sums.js > test/fixtures/figure-sums.json
+// test/fixtures/figure-sums.json has the lines of the code as it was before the figures were made faster (66cb0e6b, Wed 23 Dec 2026); and those of 632, 442, 333
+// and 2222 as they are since Thu 24 Dec 2026, when these four became painted figures: the same balls, point for point, turned and as large as the page has the others.
+// The light of ×, 2×, 3×, ∗×, 22× and ××× is that of src/seam-light.js, of the same day; and the side of the pattern that 18 figures with a mirror or a cross-cap face the eye with is that of
+// src/skin-hand.js: the word alone, for the sums are the same.
+// A change that is meant to change a figure writes them anew: node test/_figure-sums.js > test/fixtures/figure-sums.json
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE, cross, dot, len, sub } from './_unfold-start-helpers.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -26,9 +29,9 @@ const lengthOf = (lines) => (lines || []).reduce((sum, { points }) => points.red
 export function figureSums(sig) {
   const m = makeModel(parseSignature(sig)), id = printedShape(m), s = id && id !== 'torus' ? printedUnfold(m, { inverse: [0.5, 0.11, -0.07, -0.5] }) : null;
   if (!s) return [id];
-  const painted = id.startsWith('painted'), k = { H: -1, E: 0, S: 1 }[m.kind], out = [id, s.front || '', s.mesh.at(1).tri.length / 3];
-  // (a sheet that opens is taken at three places of its way: shut, half open, flat; a painted figure stands shut)
-  for (const t of painted ? [1] : [1, 0.45, 0]) {
+  const painted = id.startsWith('painted'), opens = id === 'cylinder', k = { H: -1, E: 0, S: 1 }[m.kind], out = [id, s.front || '', s.mesh.at(1).tri.length / 3];
+  // (shut; and `**`, whose sheet opens by a way of its own, at two more places of it: half open, flat. How the others open is another sheet's work: test/open-way.test.js)
+  for (const t of opens ? [1, 0.45, 0] : [1]) {
     const { pos, norm, uv, tri, tile, fade } = s.mesh.at(t), at = (v) => pos.subarray(3 * v, 3 * v + 3);
     // (a point's place in the one tile that is printed, or in the flat picture; on the ball it is drawn in, for the picture of the far pole lies at infinity)
     const flat = (v) => { const from = tile || uv, x = from[2 * v], y = from[2 * v + 1], d = k > 0 ? 1 + x * x + y * y : 1; return [1, x / d, y / d]; };

@@ -5,7 +5,6 @@ import { MAXE } from './gl3-figure.js';
 import { PRINTED_FRAGMENT } from './gl3-printed.js';
 import { SKIN_GLSL } from './skin-shaders.js';
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
-import { ROLL_VERTEX } from './torus-unfold.js';
 import { GLSL_HEAD } from './gl-utils.js';
 
 export const VS_BALL = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
@@ -14,6 +13,7 @@ out vec3 vDir; out vec3 vWorld;
 void main() { vec3 d = uF * aPos; vDir = d; vWorld = uC + uR * d; gl_Position = uVP * vec4(vWorld, 1.0); }`;
 const FS_COMMON = `
 uniform vec3 uEye; uniform vec3 uFront; uniform vec3 uBack; uniform vec3 uLight;
+uniform float uGone;                                       // (how much of what is drawn is gone already: gl3.js, bareLeft)
 vec3 shade(vec3 base, vec3 n, vec3 world) {
   vec3 v = normalize(uEye - world);
   float wrap = 0.5 + 0.5 * dot(n, uLight);
@@ -68,32 +68,29 @@ void main() {
     base = mix(base, uCut, loopLine * 0.95);
   }
   vec3 n = gl_FrontFacing ? d : -d;
-  o = vec4(shade(base, n, vWorld), 1.0);
+  o = vec4(shade(base, n, vWorld), 1.0) * (1.0 - uGone);
 }`;
 export const VS_PATCH = `${GLSL_HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aT;
 uniform mat4 uVP;
 out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
-${ROLL_VERTEX}
 void main() {
   vN = aNrm; vWorld = aPos; vCol = aCol; vT = aT;
-  if (uTiles.x > 0.0) { vT = vec2(0.0, 6.0); gl_Position = unfoldCopy(vCol.rg); return; }
-  if (aT.y > 5.5 && uRoll.z > 0.0) unroll(vCol.rg, vWorld, vN);
   gl_Position = uVP * vec4(vWorld, 1.0);
 }`;
 // Use the same bounded reconstruction as the flat renderer when a texel
 // spans several screen pixels. Keep mip filtering on the receding rim.
+// (uCrisp: how much of that, 1 for the Jets on a closed figure and 0 for a picture that stands still, which comes as fine as it is seen: fine-coat.js)
 const TORUS_FRAGMENT = `
-uniform vec4 uTiles;
-uniform bool uFluidTile;
+uniform float uCrisp;
 vec4 torusInk(vec2 uv) {
   vec4 linearInk = texture(uTorus, uv);
-  if (!uFluidTile) return linearInk;
+  if (uCrisp <= 0.) return linearInk;
   vec2 res = vec2(textureSize(uTorus, 0));
   vec2 px = uv * res;
   float footprint = max(length(dFdx(px)), length(dFdy(px)));
   if (footprint >= 1.35) return linearInk;
 ${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr: '0.2' })}
-  return mix(resCol, linearInk, smoothstep(0.9, 1.35, footprint));
+  return mix(linearInk, resCol, uCrisp*(1. - smoothstep(0.9, 1.35, footprint)));
 }`;
 // (skinned: the torus wears a print that is a rule, skin-shaders.js. A program of its own, made when it first does: the
 // figure's own is made as the page opens)
@@ -106,10 +103,10 @@ vec4 torusSkin(vec2 uv) {
 }`;
 export const patchFragment = (printed, skinned = false) => `${GLSL_HEAD}in vec3 vN; in vec3 vWorld; in vec4 vCol; in vec2 vT; out vec4 o;
 uniform highp sampler2D uTorus;
-uniform vec4 uRoll;
+${printed ? 'uniform vec4 uRoll;' : ''}
 ${FS_COMMON}
-${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}${skinned ? TORUS_SKIN : ''}
-void main() {
+${TORUS_FRAGMENT}${printed ? PRINTED_FRAGMENT : ''}${skinned ? TORUS_SKIN : ''}
+void figure() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 base = gl_FrontFacing ? uFront : uBack;
@@ -122,9 +119,13 @@ void main() {
   if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
+    ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; vec3 cuff = uCuff.rgb; if (uTints != 0) { onCuff = true; cuff = tinted(cuff, true); } o = vec4(shade(cuff, n, vWorld), 1.)*uCuff.a; return; }' : ''}
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
-    bool front = ${printed ? '(uCopies || uSheet) ? uFrame.z < 0.5 && !uWithin : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
-    base = mix(front ? uFront : uBack, tile.rgb, tile.a);
+    bool front = ${printed ? 'uSide > 0 ? (uSheet || (uCopies && uMotif < 0.) || foreseen()) == (uSide == 1) : uCopies || uSheet || (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'gl_FrontFacing'};
+    base = front ? uFront : uBack;
+    ${printed ? 'if (uShutInk > 0.) base = mix(base, mix(uBack, uFront, clamp(gl_FrontFacing ? vPlace.x : vPlace.y, 0., 1.)), uShutInk);' : ''}
+    base = mix(base, tile.rgb, tile.a);
+    ${printed ? 'if (uTints != 0) base = tinted(base, front);' : ''}
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
     vec3 lit = mix(shade(base, n, vWorld), base, 0.25 * tile.a);
@@ -132,7 +133,7 @@ void main() {
     float edge = pow(1.0 - clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0), 2.5);
     float dark = 1.0 - smoothstep(0.07, 0.45, max(base.r, max(base.g, base.b)));
     lit += vec3(0.65, 0.83, 1.0) * tile.a * dark * (0.055 * max(dot(n, uLight), 0.0) + 0.21 * edge);
-    o = vec4(mix(lit, base, 1.0 - uRoll.y), 1.0)${printed ? '*printed*endLeft(vWorld)' : ''};
+    ${printed ? 'vec3 ink = openInk(base); o = vec4(paled(mix(lit, ink, 1.0 - uRoll.y)), 1.0)*printed*endLeft(vWorld);' : 'o = vec4(lit, 1.0);'}
     return;
   }
   else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }
@@ -146,11 +147,12 @@ void main() {
   }
   else base = mix(base, vCol.rgb, min(1.0, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55) * vCol.a));      // (a bell's vCol.a is above 1: gl3-mesh.js, BELL_IN)
   o = vec4(shade(base, n, vWorld), 1.0);
-}`;
+}
+void main() { figure(); o *= 1.0 - uGone; }`;
 export const VS_BEAD = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uC; uniform float uR;
 out vec3 vDir; out vec3 vWorld;
 void main() { vDir = aPos; vWorld = uC + uR * aPos; gl_Position = uVP * vec4(vWorld, 1.0); }`;
 export const FS_BEAD = `${GLSL_HEAD}in vec3 vDir; in vec3 vWorld; out vec4 o; uniform vec3 uCol;
 ${FS_COMMON}
-void main() { o = vec4(shade(uCol, normalize(vDir), vWorld), 1.0); }`;
+void main() { o = vec4(shade(uCol, normalize(vDir), vWorld), 1.0) * (1.0 - uGone); }`;

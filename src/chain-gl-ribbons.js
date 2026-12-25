@@ -5,6 +5,8 @@ import { scaleMax } from './chart.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
+import { radialDr } from './radial-chart.js';
+import { DISC_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
@@ -199,6 +201,20 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
+/** How many px the plane's unit has in the middle of a round picture; 0 of any other. */
+export const middleScale = ({ chartId, Rpx, rk, ra }) => (chartId === DISC_ID ? Rpx / 2 : chartId === RADIAL_ID ? Rpx * radialDr(rk, ra, 0) : 0);
+/** The light about the bands of a chosen end is so wide at the least, px. */
+const LIT_LEAST = 0.8;
+/**
+ * That light: `px` wide at every place of the picture, so that each copy of what is chosen is told from the others, by the rim as well. But in a picture that the Surface wears (frame.pxUnit) it is
+ * `px` wide in the middle, and farther out as much narrower as the bands themselves are: one width in every copy, as the pattern measures. A closed surface reads its print off several copies, and until
+ * Thu 24 Dec 2026 the light had a step there, or a row of teeth, wherever one of them met the next: Pebbles on oo with two ends chosen for Cut.
+ */
+function runLitPassList(ctx, frame, batches, look, px, mulAdd, [r, g, b, a]) {
+  const { ribbon } = frame, middle = frame.pxUnit > 0 ? 1 / frame.pxUnit : 0;
+  for (const q of batches) if (q.look === look) drawRibbonBatchPass(ctx, frame, q, middle ? LIT_LEAST : px, middle ? Math.max(mulAdd, (px * (frame.pen || 1)) / (2 * (q.poly.rib || ribbon) * middle)) : mulAdd, r, g, b, a, 0);
+}
+
 export const strandsOf = (got) => (got.strands ? got : [got]);
 const cosetColsOf = (got) => (Array.isArray(got.cosetColors) && got.cosetColors.length ? got.cosetColors : null);
 /** How far a strand goes from its tile's place, for the test of its size: 0 is no test (the plane). An open one is as long as it is drawn. */
@@ -283,9 +299,9 @@ export function drawRibbonsLayer(ctx, frame) {
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
       }
       if (batches.length && !tileMode && litBands.has(f)) {
-        runRibbonPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
-        runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
-        runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
+        runLitPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol);
+        runLitPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol);
+        runLitPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol);
       }
       drawFillStrandList(ctx, frame, groupFill, f, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter, tierTotals[3], cosetFilter);
       if (!batches.length) return;

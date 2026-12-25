@@ -96,10 +96,12 @@ export function startPageTelemetry(deps, host, given) {
 
   // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets and the Waves
   // flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
-  // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move).
+  // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move. What opens on the
+  // stage is no guest's picture there, and the stage's own loop knows nothing of it: the view says that it plays, and that
+  // it rests at the tile and goes on).
   const still = () => {
     const now = performance.now();
-    if (isMoving() || page.figure.phases.length > 0 || now - handAt() <= STILL_MS) return false;
+    if (isMoving() || page.figure.phases.length > 0 || guests.view('unf')?.busy?.() || now - handAt() <= STILL_MS) return false;
     if (now - meter.lastFrameAt() > STILL_MS) return true;
     if (!fluidy() || !getFluid().isRunning()) return false;
     return guests.active() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);

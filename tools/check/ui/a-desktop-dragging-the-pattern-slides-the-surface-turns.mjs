@@ -1,8 +1,9 @@
 import {
   section, ok, waitFrames, settled, open, state, pickPrint, checkedPrint, scissors, rest, pick, discAt, snap, diff, box,
-  inked, spikeDirs, turned, viewQ, setRange,
+  inked, viewQ, setRange, mainTab,
 } from '../harness.mjs';
 import { turnBy } from '../helpers/turn-by.mjs';
+import { shapeOf, watchShape, watched, stands, gapOf, turnedApart, movedBy, lookAt, lookedApart } from '../helpers/cut-shape.mjs';
 
 // ---- a desktop + dragging: the pattern slides, the surface turns
 section('a desktop + dragging: the pattern slides, the surface turns', async () => {
@@ -81,16 +82,20 @@ section('a desktop + dragging: the pattern slides, the surface turns', async () 
   ok(await page.evaluate(() => { const b = document.getElementById('cut'); return b.disabled && !b.classList.contains('flash') && getComputedStyle(b).boxShadow === 'none'; }), 'and Cut is plain again');
   await snap(page, 'before');
   await page.mouse.click(a[0], a[1]); await page.mouse.click(b[0], b[1]);
-  const dirs0 = await spikeDirs(page);
+  // (until Thu 24 Dec 2026 the figure that was cut was two balls on a neck, and these asked how each spike pointed. Now the page's own shape is cut, body-figure.js, and they ask how its cone points stand)
+  const before = await shapeOf(page);
+  await watchShape(page);
   await page.click('#cut');
-  ok((await state(page)).moving, 'the figure starts to come apart');
-  await page.waitForTimeout(500);
-  const dirsMid = await spikeDirs(page);
   await rest(page);
+  const { at: cut, seen } = await watched(page);
   {
+    // (how far the cone points have gone, of their whole way, picture by picture)
+    const far = seen.map((names) => turnedApart(before, cut, before.names, names)), whole = turnedApart(before, cut), share = far.map((w) => w.way / whole.way);
+    ok(whole.way > 0.02 && share[0] < 0.05 && share.some((v) => v > 0.05 && v < 0.95) && share.every((v, i) => !i || v > share[i - 1] - 0.01), 'the figure starts to come apart, and goes on by degrees until its two pieces stand', `(${share.filter((v) => v > 0.05 && v < 0.95).length} pictures of it on the way, of ${share.length})`);
     // his ask of 29 Nov: "excessive rotations ... rotate the corners less"
-    const t = Math.max(turned(dirs0, dirsMid), turned(dirs0, await spikeDirs(page)));
-    ok(t < 1e-4, 'Cut turns no cone point of the figure: the ball parts where the two stand', `(${t.toFixed(4)} degrees at most)`);
+    // (the balls went as they were, and the limit was 1e-4 of a degree. The shape's rims are rounded as they open, and what lies near goes along a little: 0.003 here, and 0.02 at the most on the surfaces tried)
+    const t = Math.max(whole.turn, ...far.map((w) => w.turn));
+    ok(t < 0.05 && whole.way < 0.1, 'Cut turns no cone point of the figure: it parts where the two stand', `(${t.toFixed(4)} degrees at most between two of one piece; each goes ${whole.way.toFixed(3)} of the figure's size)`);
   }
   st = await state(page);
   ok(st.cuts.length === 1 && st.pieces.length === 2 && st.sel.length === 0, 'one cut, two pieces, nothing chosen');
@@ -100,14 +105,28 @@ section('a desktop + dragging: the pattern slides, the surface turns', async () 
   ok(moved < 0.002, 'Cut does not move the pattern', `(${(moved * 100).toFixed(3)} % of its pixels differ${moved ? ', within ' + (await box(page)) : ''})`);
   ok((await page.locator('.card').count()) === 1 && (await page.locator('.card input[type=range]').count()) === 2, 'a card with a Length and a Twist');
   ok((await page.locator('.feat[data-cut]').count()) === 1, 'and a chip for the cut, as a feature');
-  ok(await page.evaluate(() => window.orbiflow.stage.pose.pieces.length === 2 && window.orbiflow.stage.pose.pieces.every((p) => p.ends.filter((e) => e.kind === 'neck').length === 1)), 'the figure is two pieces, each with an open neck');
+  {
+    const gap = gapOf(cut);
+    ok(cut.pieces.length === 2 && cut.pieces.every((p) => p.rims.length === 1) && gap > 0.05 && gap < 0.2 && Object.keys(cut.numbers).length === 1, 'the figure is two pieces, each with an open neck, and the number of the cut stands between them', `(${cut.pieces.map((p) => p.rims.length).join(' and ')} open; ${gap.toFixed(3)} of its size from one to the other)`);
+  }
   // sliders
   await setRange(page, 1, 0.2); await waitFrames(page, 2);
   st = await state(page);
   ok(Math.abs(st.cuts[0].tw - 0.2) < 1e-9, 'the Twist slider sets the twist');
   await snap(page, 'twisted');
   ok((await diff(page, 'after', 'twisted')) > 0.02, 'a twist changes the pattern');
-  ok(await page.evaluate(() => { const L = window.orbiflow.stage.pose.pieces; const a = L[0].F[1], b = L[1].F[1]; const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; return Math.abs(Math.acos(Math.max(-1, Math.min(1, d))) - 0.4 * Math.PI) < 1e-6; }), 'and turns the far piece of the figure by 0.2 of a turn');
+  {
+    // (it turned the far ball. On the page's own shape a slider moves the print, and the shape stands. Beside the Pattern the shape is bare: the print is looked at with the Surface in front)
+    const off = movedBy(cut, await stands(page));
+    // (each time once the line of the Twist has gone, 0.9 s after the hand: src/body-twist.js)
+    const look = async (name) => { await page.waitForTimeout(1100); await rest(page); await lookAt(page, name); };
+    await mainTab(page, 'surface'); await look('by .2');
+    await setRange(page, 1, 0); await look('by 0');
+    await setRange(page, 1, 0.2); await look('by .2 again');
+    const [slid, back] = [await lookedApart(page, 'by .2', 'by 0'), await lookedApart(page, 'by .2', 'by .2 again')];
+    ok(off < 1e-6 && slid > 0.02 && back < 0.002, 'and slides the print round the far piece of the figure, and no piece moves', `(${(100 * slid).toFixed(1)} % of the figure is another color, ${(100 * back).toFixed(2)} % with the twist as it was; the pieces go ${off.toExponential(0)} of its size)`);
+    await mainTab(page, 'pattern'); await rest(page);
+  }
   await setRange(page, 0, 3.4); await waitFrames(page, 2);
   ok(Math.abs((await state(page)).cuts[0].len - 3.4) < 1e-9, 'the Length slider sets the length');
   const addr = (await state(page)).address;

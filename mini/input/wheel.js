@@ -2,8 +2,9 @@
 // own momentum, so follow its trail. The picture comes after all of this softly, as it
 // does after a finger, and so it does after what a card asks for.
 import { clamp, minus, sum } from '../math.js';
-import { follower, pixels, still, trail } from './trail.js';
-import { glide, locate, reducedMotion, throwOf, wayOf } from './contacts.js';
+import { locate, reducedMotion } from './contacts.js';
+import { glide, throwOf, wayOf } from './release.js';
+import { follower, none, pixels, trail } from './trail.js';
 
 const turnPerPixel = Math.PI / 520;
 
@@ -25,9 +26,9 @@ export function wheel(canvas, emit, touch, midpoint) {
   const left = () => sum(asked, soft.left());
   const ask = (turn, zoom) => (asked = sum(asked, [0, 0, turn, zoom]));
   function stop() {
-    asked = still;
+    asked = none;
     soft.clear();
-    slide.start(0, still);
+    slide.start(0, none);
     pinch = coast = null;
     slideEnd = quietEnd = 0;
   }
@@ -123,9 +124,9 @@ export function wheel(canvas, emit, touch, midpoint) {
     const [from, to, took] = slide.read(now);
     const further = glide(coast, ms - took);
     const way = [asked, wayOf(from, to), further.way].reduce(sum);
-    [asked, coast] = [still, further.rest];
+    [asked, coast] = [none, further.rest];
     const shown = soft.step(way, ms, reducedMotion() ? 0 : 24);
-    if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true }, 'wheel');
+    if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true, source: 'wheel' });
     return !!coast || !soft.rests();
   }
   function zoomBy(logScale) {

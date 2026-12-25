@@ -209,6 +209,8 @@ let markUnitsFor = '', markUnitsCached = null, lastFrameReproj = false, geoWorke
 const isInLodStill = () => inLodStill;
 // (what the last picture was, as page-loop.js keeps it now: the two of these that draw2 leaves)
 const last = { set reproj(v) { lastFrameReproj = v; }, set dark(v) { lastDrawnDark = v; } };
+// (and the Pattern is drawn for itself here, and for no figure of the Surface: page-loop.js)
+const coat = { apart: '', px: null };
 const invalidateBareFluidRimKey = () => { bareFluidRimKey = ''; };
 
 // ── what stands for the page's own things ──
@@ -1361,7 +1363,7 @@ function drawPlane(f) {
   const { view, phase } = look;
   const painter = painterOf(f, look);
   note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter, painter.marksFolded); // ~
-  if (showAgain(f, look, painter, t1)) return;
+  if (!coat.apart && showAgain(f, look, painter, t1)) return;
   last.reproj = false;
   const linesPlan = ask(planLines(view, phase), answers);
   note('lines', linesPlan.useOnlyLines); // ~
@@ -1378,6 +1380,8 @@ function drawPlane(f) {
   const drawOpts = optionsOf(f, look, chosen, built, scNow, drawPlan);
   const scDrawn = paintPlane(f, look, scenePlan, drawPlan, drawOpts, t1);
   times.paint = performance.now() - t2;
+  // (a picture for the Surface alone, torus-print.js, paintFine: it is no frame of the page's, and nothing follows on it)
+  if (coat.apart) return;
   noteCosts(f, scDrawn);
   if (base.nonFluidDraw) fstate.drewNonFluid2 = true;
   finishRestTimer(phase.rest, performance.now(), base.fluidOn);
@@ -1405,7 +1409,7 @@ function lookOf(f, t1) {
     marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
     selected: sel.length, active: f.active, preview: f.pv, probe: f.probe,
     motion, pendingSlide, zoomChanged: fstate.zoomChanged, sliding: base.sliding, inLodStill: f.inLodStill, preRaw: f.preRaw, allowOnlyLines: f.allowOnlyLines,
-    hasFolding: !!disc.canUseDomainGL, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
+    hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
   };
   return { extraCorners, phase, box, chartNow, omitGen, anchorKey, view };
 }
@@ -1495,7 +1499,7 @@ function noScene({ m, times }, { chartNow, phase }, scenePlan) {
   page.pane.scStale = true;
   times.scene = 0;
   times.cones = 0;
-  tendTiler(planTiler(scenePlan, phase, false), chartNow);
+  if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
   return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0 };
 }
 
@@ -1503,7 +1507,7 @@ function walkScene({ preRaw, base }, { chartNow, phase }, scenePlan, t1) {
   perf.startSpan(spanScene);
   try {
     const built = buildSceneForCurrent(preRaw, base.sliding, phase.movingOverlay, scenePlan.useOnlyLines, scenePlan.marksAlone);
-    if (!built.marksAlone) tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);     // (the kept marks walk no tiles of the list)
+    if (!built.marksAlone && !coat.apart) tendTiler(planTiler(scenePlan, phase, !!built.onlyLines), chartNow, built.rBase);     // (the kept marks walk no tiles of the list)
     recordConesTiming(page.pane.sc, t1);
     return built;
   } finally {
@@ -1570,13 +1574,14 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     kind: m.kind, chart: chartNow, uhpAngle: turnOnDisc(f.uhpAngle), scene: sc, weave: bandGroups, woven: drawPlan.kagome,
     ...(m.kind === 'E' ? { euclidSubtype: f.subE || 'wallpaper', riemannView: f.riemannView, cellScale: disc.cellScale } : null),
     collar: base.wantCollar ? f.collars.inHand : [],
-    levelGap: drawPlan.ripples ? rippleStep(m) : 0,
+    // (the Surface shows its far places from nearer by than the picture has them: they keep their rings)
+    levelGap: drawPlan.ripples ? rippleStep(m) * (coat.px && coat.px[1] < 1 ? 4 : 1) : 0,
     commas,
     colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
     orders: ordersWith(feats, extraCorners),
     markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
     preview: drawPlan.preview ? f.pv : null,
-    names: feats.map((x) => (!drawPlan.named || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
+    names: feats.map((x) => (!drawPlan.named || coat.apart === 'plain' || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
     carryNames: drawPlan.carryNames,
     rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
     motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
@@ -1589,7 +1594,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
     captureSharp: drawPlan.captureSharp,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding,
+    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
   };
 }
 
@@ -1610,7 +1615,7 @@ function paintPlane(f, look, scenePlan, drawPlan, drawOpts, t1) {
 function paintWithScene(f, look, scenePlan, drawPlan, drawOpts, t1) {
   const built = buildSceneForCurrent(f.preRaw, f.base.sliding, look.phase.movingOverlay, scenePlan.useOnlyLines);
   const redraw = planRedraw(look.view, drawPlan, { onlyLinesUsed: !!built.onlyLines, markUnitsFor, markUnits: markUnitsCached });
-  tendTiler(redraw.tiler, look.chartNow, built.rBase);
+  if (!coat.apart) tendTiler(redraw.tiler, look.chartNow, built.rBase);
   const sc = page.pane.sc;
   recordConesTiming(sc, t1);
   if (redraw.makeMarkUnits) makeMarkUnits(f, look.extraCorners, sc);

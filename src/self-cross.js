@@ -26,6 +26,7 @@
 //                                         many points it has; they do not change as the sheet moves
 //   X.at(pos) -> [Float32Array(3k), ...]  the lines for these positions (x, y, z a point), each a run of k points;
 //                                         fresh arrays, the caller's to keep
+//   X.steps(pos, rest)                    the same in steps (in-steps.js), for a sheet that is asked beside the pictures: `pos` stays as it is until the last of them
 //   X.stats                               of the last call: tris, cells, asked (pairs of triangles looked at), pieces
 //                                         (of line), specks (lines left out as too small), hooks (points left off
 //                                         lines' ends), lines, length
@@ -255,9 +256,12 @@ export function createSelfCross(tri, n = 0, opts = {}) {
     return out;
   }
 
-  function at(pos) {
+  // (of the call that is under way: how many cells there are each way, and how near a plane is on it)
+  let nx = 1, ny = 1, nz = 1, tol = 0;
+  /** Every triangle put into the cells that it reaches into. false: there is nothing to ask. */
+  function sorted(pos) {
     segs = 0; stats.asked = 0; stats.cells = 0; stats.pieces = 0; stats.specks = 0; stats.hooks = 0; stats.lines = 0; stats.length = 0;
-    if (m < 2) return [];
+    if (m < 2) return false;
     // every triangle's box and normal, the sheet's box, and the mean width of a triangle's box
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, wide = 0, live = 0;
     for (let t = 0, o = 0; t < m; t++, o += 3) {
@@ -268,23 +272,23 @@ export function createSelfCross(tri, n = 0, opts = {}) {
       const lz = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz), hz = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
       lo[o] = lx; lo[o + 1] = ly; lo[o + 2] = lz; hi[o] = hx; hi[o + 1] = hy; hi[o + 2] = hz;
       const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      const px = uy * vz - uz * vy, py = uz * vx - ux * vz, pz = ux * vy - uy * vx, nl = Math.sqrt(px * px + py * py + pz * pz);
       // (a point that is no number, or a triangle with no area: it is left out)
       if (!(nl > 1e-300) || !(hx - lx >= 0 && hy - ly >= 0 && hz - lz >= 0)) { hi[o] = -Infinity; nrm[o] = nrm[o + 1] = nrm[o + 2] = 0; continue; }
-      nrm[o] = nx / nl; nrm[o + 1] = ny / nl; nrm[o + 2] = nz / nl;
+      nrm[o] = px / nl; nrm[o + 1] = py / nl; nrm[o + 2] = pz / nl;
       if (lx < x0) x0 = lx; if (ly < y0) y0 = ly; if (lz < z0) z0 = lz;
       if (hx > x1) x1 = hx; if (hy > y1) y1 = hy; if (hz > z1) z1 = hz;
       const w = hx - lx > hy - ly ? (hx - lx > hz - lz ? hx - lx : hz - lz) : (hy - ly > hz - lz ? hy - ly : hz - lz);
       wide += w; live++;
     }
-    if (live < 2) return [];
+    if (live < 2) return false;
     const size = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
-    if (!(size > 0)) return [];
-    const tol = CROSS_EPS * size;
+    if (!(size > 0)) return false;
+    tol = CROSS_EPS * size;
     // the cells: about two triangles wide; wider where that would be more cells than the triangles can fill, or
     // where a few large triangles would each lie in very many of them. Each cell is a chain of the triangles whose
     // boxes reach into it (head, next, whose).
-    let h = Math.max(cellWide * wide / live, size / 96, 1e-12), nx, ny, nz, total, cells;
+    let h = Math.max(cellWide * wide / live, size / 96, 1e-12), total, cells;
     for (;;) {
       nx = Math.max(1, Math.ceil((x1 - x0) / h)); ny = Math.max(1, Math.ceil((y1 - y0) / h)); nz = Math.max(1, Math.ceil((z1 - z0) / h));
       cells = nx * ny * nz; total = 0;
@@ -311,9 +315,13 @@ export function createSelfCross(tri, n = 0, opts = {}) {
     }
     stats.cells = cells;
     seen.fill(-1);
+    return true;
+  }
+  /** The triangles of one layer of cells asked two by two. */
+  function layer(pos, ck) {
     // (the arrays by local names: the cells' loop reads them some hundred thousand times)
     const H = head, N = next, W = whose, S = seen, T3 = tri, NR = nrm;
-    for (let ck = 0, c = 0; ck < nz; ck++) for (let cj = 0; cj < ny; cj++) for (let ci = 0; ci < nx; ci++, c++) {
+    for (let cj = 0, c = ck * nx * ny; cj < ny; cj++) for (let ci = 0; ci < nx; ci++, c++) {
       let it = H[c];
       if (it < 0 || N[it] < 0) continue;
       // the cell's triangles; whether they hang together corner to corner as ONE patch (in the mesh's own order
@@ -381,6 +389,9 @@ export function createSelfCross(tri, n = 0, opts = {}) {
         }
       }
     }
+  }
+  /** What the pieces are that were found. */
+  function told() {
     stats.pieces = segs;
     if (!segs) return [];
     const lines = join(4 * tol);
@@ -388,7 +399,9 @@ export function createSelfCross(tri, n = 0, opts = {}) {
     for (const l of lines) for (let i = 3; i < l.length; i += 3) stats.length += Math.hypot(l[i] - l[i - 3], l[i + 1] - l[i - 2], l[i + 2] - l[i - 1]);
     return lines;
   }
-  return { at, stats };
+  function at(pos) { if (!sorted(pos)) return []; for (let k = 0; k < nz; k++) layer(pos, k); return told(); }
+  function* steps(pos, rest) { if (!sorted(pos)) return []; for (let k = 0; k < nz; k++) { yield* rest(); layer(pos, k); } yield* rest(); return told(); }
+  return { at, steps, stats };
 }
 
 let WARM = null;

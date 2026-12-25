@@ -95,20 +95,22 @@ section('surface visualizer rotation and blur', async () => {
   await R3.context().close();
   await R.click('#reset3'); await rest(R);
   const i0 = await info();
-  const sh = await R.evaluate(async ([A, B, N]) => {
+  const smearOf = () => R.evaluate(async ([A, B, N]) => {
     const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
     o.width = c.width; o.height = c.height;
     const g = o.getContext('2d', { willReadFrequently: true });
-    const grab = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
+    // (over the page's own ground and added up as light, as it is seen: blur3.js, seen. Until Thu 24 Dec 2026 it was the mean of the screen's own numbers, over white)
+    const ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim(), grab = () => { g.fillStyle = ground; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
+    const light = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)), shown = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
     S.setMotion({ moments: 6 });
     S.expose(B); const sharp = grab().slice();
     S.expose(B, A); const smear = grab().slice(), fast = S.blurInfo();
     const acc = new Float32Array(sharp.length);
-    for (let k = 0; k < N; k++) { S.expose(S.viewBetween(A, B, (k + 0.5) / N)); const d = grab(); for (let i = 0; i < d.length; i++) acc[i] += d[i]; }
+    for (let k = 0; k < N; k++) { S.expose(S.viewBetween(A, B, (k + 0.5) / N)); const d = grab(); for (let i = 0; i < d.length; i++) acc[i] += light[d[i]]; }
     let eS = 0, eB = 0, n = 0;
     for (let i = 0; i < acc.length; i += 4) {
       let dS = 0, dB = 0;
-      for (let j = 0; j < 3; j++) { const t = acc[i + j] / N; dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
+      for (let j = 0; j < 3; j++) { const t = shown(acc[i + j] / N); dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
       if (dS > 6 || dB > 6) { n++; eS += dS / 3; eB += dB / 3; }
     }
     S.expose(S.viewBetween(A, B, 0.05), A); const slow = S.blurInfo();
@@ -116,8 +118,13 @@ section('surface visualizer rotation and blur', async () => {
     S.expose(A);
     return { fast, slow, none, n, sharpErr: eS / Math.max(1, n), smearErr: eB / Math.max(1, n) };
   }, [{ az: -0.32, el: 0.2, zoom: 1, roll: 0 }, { az: -0.44, el: 0.26, zoom: 1, roll: 0 }, 32]);
+  // (in its print, which the shape keeps under the scissors since Thu 24 Dec 2026, and then bare, as it stood here until then)
+  const worn = await smearOf();
+  await R.evaluate(() => window.orbiflow.setPrint('plane')); await rest(R);
+  const sh = await smearOf();
+  await R.evaluate(() => window.orbiflow.setPrint('chain')); await rest(R);
   ok(i0.ok && i0.many && !i0.blurActive && sh.fast.blurActive && sh.fast.moments === 6 && sh.fast.small && sh.slow.blurActive && sh.slow.moments === 1 && !sh.slow.small && !sh.none.blurActive, 'a turn is drawn as a shutter open for two frames saw it: a fast one in six moments, drawn small; a slow one in one moment, as fine as the canvas; one that goes less than a third of a pixel, not smeared at all', `(fast: ${sh.fast.travel.toFixed(1)} px in ${sh.fast.moments} moments of ${sh.fast.size.join(' x ')}; slow: ${sh.slow.travel.toFixed(1)} px in ${sh.slow.moments}; ${sh.none.travel.toFixed(2)} px: ${sh.none.blurActive ? 'smeared' : 'sharp'})`);
-  ok(sh.n > 2000 && sh.smearErr < 3 && sh.smearErr < sh.sharpErr / 5, 'and that picture is what the eye saw in that time: held against 32 sharp frames from within the exposure, added up, it is off by less than a fifth of what a sharp frame is off by', `(mean error ${sh.smearErr.toFixed(2)} of 255, where the sharp frame is off by ${sh.sharpErr.toFixed(2)}; ${sh.n} pixels compared)`);
+  ok(sh.n > 2000 && sh.smearErr < 3 && sh.smearErr < sh.sharpErr / 5 && worn.n > 2000 && worn.smearErr < 6 && worn.smearErr < worn.sharpErr / 5, 'and that picture is what the eye saw in that time: held against 32 sharp frames from within the exposure, their light added up, it is off by less than a fifth of what a sharp frame is off by, bare and in a print', `(${[['bare', sh], ['in its print', worn]].map(([what, x]) => `${what}: mean error ${x.smearErr.toFixed(2)} of 255, where the sharp frame is off by ${x.sharpErr.toFixed(2)}; ${x.n} pixels compared`).join('; ')})`);
   await R.mouse.move(rx, ry);
   const j0 = await info();
   let seen = 0;

@@ -3,7 +3,7 @@
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
-import { journeyLayout, journeyStops, stopOf, nextTarget, segmentSeconds, AT_STOP } from './vendor/folding/journey.js';
+import { journeyLayout, journeyStops, stateOf, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { requestBeat, requestFrame, cancelFrame } from './ahead.js';
@@ -83,22 +83,23 @@ export function scrubRest(onRest, beat = requestBeat, cancel = cancelFrame) {
 }
 const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this is a hand on the picture
 const SHUT_MS = 220;
+/**
+ * So long the way back takes when another key asks for the closed shape, s: the copies to the tile, and the tile to the shape; and first, where he has brought the Pattern nearer, so long home for each time that it is e times
+ * as near, but no longer than `most`. FEW: up to this share of the copies' way the tile does not wait for them.
+ */
+const BACK = { copies: 0.35, tile: 0.8, near: 0.35, most: 1.6 }, FEW = 0.2;
 const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+/** The two surfaces whose drawing the stage unrolls by a way of its own, where their print is drawn on it (host.torus), and each as what: { fold, shape, seconds }. */
+const DRAWINGS = { o: { fold: 'torus', shape: 'torus', seconds: 6 }, '**': { fold: 'cylinder', shape: 'cylinder', seconds: 6 } };
 /**
- * The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what: { fold, shape,
- * seconds }. His note of Tue 22 Dec 2026, 12:28: "I have the unfolding for the single torus and OO, but for the O it keeps the pattern while
- * unfolding, whereas for the triple O the pattern is not being used". Three handles open in their print since, and so do the hyperbolic
- * pillows (237, 3333, 2223 …), whose key is their cone points.
+ * And every other figure, which the stage opens where it stands and in the print it wears (open-unfold.js; host.own): cut from the middle of its front, or, where
+ * mirrors go all round it, laid flat as it is, which is no cut and takes no rest at the tile (routeToPattern).
  */
-const FLAT_PILLOW = { fold: 'pillow', shape: 'pillow', seconds: 6 };
-const DRAWINGS = {
-  o: { fold: 'torus', shape: 'torus', seconds: 6 }, 'h:oo': { fold: 'double', shape: 'double torus', seconds: 8 }, 'h:ooo': { fold: 'triple', shape: 'triple torus', seconds: 8 },
-  '**': { fold: 'cylinder', shape: 'cylinder', seconds: 6 }, '632': FLAT_PILLOW, '442': FLAT_PILLOW, '333': FLAT_PILLOW, '2222': FLAT_PILLOW,
-};
-const HYP_PILLOW = { fold: 'hyp-pillow', shape: 'pillow', seconds: 6 };
-const drawingOf = (key) => DRAWINGS[key] || (/^h:\d+(\.\d+){2,}$/.test(key) ? HYP_PILLOW : null);
+const OWN = { fold: 'petals', shape: 'surface', seconds: 6 }, OWN_TILE = { fold: 'disc', shape: 'surface', seconds: 2.4, whole: true };
+/** How long a piece of what is still to be made of it may take in one frame, ms. */
+const MAKE_MS = 8;
 const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.focus({ preventScroll: true }); } catch {} };
 
 /**
@@ -114,6 +115,8 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          frame while the view is open (null: its own again; shown: the page's figure is in sight and is to be
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
+ *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
+ *          nearer() -> how many times nearer than at home the Pattern stands at the end
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
@@ -124,6 +127,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let submitted = null;             // the line set that belongs to the renderer's current surface
   let lead = 'pattern';             // the way the last play went
   let route = [], leg = null;       // the legs still ahead of the play under way, and where the leg under way ends
+  let folded = null;                // what is to be done when the shape is closed again (foldUp)
   let loaded = null, paperKey = '', printKey = '', draws = 0, plays = 0, holdTimer = 0, eyeKey = '', eyeTurn = '', eyeOpen = 0, eyeJumps = 0, shownFrame = null, alpha = { guest: 1, page: 0 };
   let resting = false;                                       // (the rest at the tile, on the way to the pattern: holdTimer has its end)
   let frameT = 0, inFrame = false, wasPlaying = false, points = [], padFull = 0, feats = [], closing = false, endFade = null;
@@ -147,16 +151,27 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn();
     return hand && (turned || !(stepped || inFrame || timeline.isPlaying())) ? 'move' : undefined;
   };
+  /** What the stage itself opens of a surface now: { fold, shape, seconds }, its own figure's with `own` (copies: the seconds that they take; more: and those that the pattern then takes over its share, journey.js); null where the sheet of paper is to open. */
+  function ofStage(key) {
+    const own = host.own?.();
+    if (own) return { ...(own.whole ? OWN_TILE : OWN), own: true, ready: own.ready, copies: own.copies, more: own.more, told: own.told };
+    return (host.torus?.() && DRAWINGS[key]) || null;
+  }
+  const printedScene = (drawing) => ({ printed: true, own: !!drawing.own, whole: !!drawing.whole, drawing: drawing.fold, group: drawing, duration: drawing.seconds, cones: [], edges: [] });
+  /** Is the surface cut on its way to the tile? */
+  const isCut = () => scene.duration > 0 && !scene.whole;
   const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
   // (still to be made: it is taken to be able)
   const canDraw = () => scene?.printed || !R || R.ok !== false;
+  /** Has the stage the program that a surface opens with? (Closed, in its two colours, and as a donut in a print that is a rule, it is drawn with another: at the first press of a page load this one may still be on its way) */
+  const stageReady = () => host.canUnroll?.() !== false;
   const exposure = () => scene?.printed ? host.exposure?.() : R?.blurInfo?.() ?? null;
   const lookNow = () => pageLook((host.theme && host.theme()) || { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] }, !!isDark());
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
   const hypChartOf = () => normChart(host.chart ? host.chart() : 'disc');
   const isHypChartScene = (sc) => !!(sc && !sc.printed && sc.hyp && !sc.hyp.round && !sc.hyp.open);
-  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. */
-  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '');
+  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. (The page's own figure opens into Klein's disc where the Pattern stands in that, and else into Poincaré's) */
+  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : scene?.own && id.startsWith('h:') ? (hypChartOf() === 'klein' ? 'klein' : 'disc') : '');
   const leadName = () => (scene.printed ? scene.drawing : place ? place.kind : 'none');
   function syncPopChart(chart) {
     if (!els.pop) return;
@@ -194,12 +209,19 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (p.printKey !== printKey) { printKey = p.printKey; R.setStyle({ ...p.style, background: null }); }
     else R.setStyle(p.colours);
   }
+  /** So much of the box's height the strip of keys at its foot takes, with a hair over it. The page is asked for it once for a size of the box. (A strip that stands higher is not at its foot) */
+  let footShare = -1;
+  function footNow() {
+    if (footShare >= 0) return footShare;
+    const { h } = boxOf(), share = els.nav?.offsetTop > 0 ? Math.max(0, h - els.nav.offsetTop + 4) / h : 0;
+    return footShare = share < 0.4 ? share : 0;
+  }
   /**
    * How much wider than the picture the frame is where the picture is what widens it: The Folding's own room at
    * least, and enough for the picture, which stands in the middle of the box, to end above the strip at its foot.
    */
   function roomWanted() {
-    const { w, h } = boxOf(), { openW } = openCanvasBounds(els.canvas, w, h), foot = els.nav ? Math.max(0, h - els.nav.offsetTop + 4) : 0;
+    const { w, h } = boxOf(), { openW } = openCanvasBounds(els.canvas, w, h), foot = footNow() * h;
     const clear = h - 2 * foot > 40 ? Math.min(openW, h) / (h - 2 * foot) : ROOM_FOLDING;
     padFull = Math.max(ROOM_FOLDING, Math.min(2, clear)) / ROOM_PAGE;
     return padFull;
@@ -232,6 +254,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   // (awaitLoop).
   const due = { sheet: false, print: false, eye: false, told: 0 };      // (told: the time of the beat's step, whose picture onFrame is still to hear of)
   let held = false, promised = false, awaited = false;
+  let seamsAt = -1;                                                     // (the place of the way at which the stage's seams were looked at last)
   let drawn = { sheet: false, print: false };                           // (what the latest drawing was for)
   function settle() {
     if (held || !(due.sheet || due.print || due.eye)) return;
@@ -319,7 +342,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       // The stage owns both the mesh and the changing print. Leave it visible
       // for the whole journey, including a pause with the fluid still running.
       setAlpha(0, 1, 0);
-      host.unroll({ t: state.t, tile: state.tile });
+      host.unroll({ t: state.t, tile: state.tile, foot: footNow() });
       return;
     }
     // (a card that does not make the sheet's programs, which is known when they are taken up: the page's own figure stays, wherever the thumb stands)
@@ -389,13 +412,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     } catch (e) { if (typeof console !== 'undefined') console.error('Unfold: drawing ' + id, e); }
   }
   /** The tile as the labels name it: flat, or, of a surface of the sphere, on the globe. */
-  const tileWords = () => (scene && scene.hyp && scene.hyp.round ? 'tile on the globe' : 'flat tile');
+  const tileWords = () => (scene && (scene.hyp ? scene.hyp.round : scene.group.told?.geo === 's') ? 'tile on the globe' : 'flat tile');
   /** What is being done, for a screen reader (nothing of it is seen: the page's rule since Zip it up lost its words). */
   function say() {
     if (!els.cap || !scene) return;
-    const at = stopOf(lay, timeline.get());
-    let text = scene.printed ? (state.t === 0.5 && scene.drawing === 'torus' ? 'The tube.' : '') : state.w < 1 ? '' : wordsAt(scene, state);
-    if (!text) text = at === 'surface' ? 'The surface.' : at === 'tile' ? (scene.duration > 0 ? 'The ' + tileWords() + '.' : 'The tile, which is the surface.') : at === 'pattern' ? 'The pattern.' : state.w < 1 ? '' : state.t === 1 ? 'The surface, as a ' + scene.group.shape + '.' : '';
+    const at = stopOf(lay, timeline.get()), own = scene.own && !at && state.tile > 0 ? host.count?.() : null;
+    let text = own ? 'layer ' + own.layer + ' of ' + own.layers : scene.own ? (at || !(state.t < 1) ? '' : scene.whole ? 'The surface comes to lie as its tile.' : 'The surface opens along its seams.') : scene.printed ? (state.t === 0.5 && scene.drawing === 'torus' ? 'The tube.' : '') : state.w < 1 ? '' : wordsAt(scene, state);
+    if (!text) text = at === 'surface' ? 'The surface.' : at === 'tile' ? (isCut() ? 'The ' + tileWords() + '.' : 'The tile, which is the surface.') : at === 'pattern' ? 'The pattern.' : state.w < 1 ? '' : state.t === 1 ? 'The surface, as a ' + scene.group.shape + '.' : '';
     if (!canDraw()) text = 'This device does not draw it. ' + text;
     if (els.cap.textContent !== text) els.cap.textContent = text;
   }
@@ -467,12 +490,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     say();
     onChange();
   }
-  function startLeg(target, gather = 1) {
+  function startLeg(target, gather = 1, within = 0) {
     const j = timeline.get();
     const fillNow = lay.exactPattern && target === 1 && j < 1 && j >= 1 - AT_STOP;
     if (!fillNow && Math.abs(target - j) < 1e-9) return false;
     if (fillNow || still()) { timeline.set(target); onJourney(target); return false; }
-    timeline.setDuration(Math.max(0.2, segmentSeconds(lay, j, target, gather)) / Math.abs(target - j));
+    timeline.setDuration(Math.max(0.2, within || segmentSeconds(lay, j, target, gather)) / Math.abs(target - j));
     leg = target;
     plays++;
     scrub.clear();
@@ -491,14 +514,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         say();
         return;
       }
-      if (startLeg(nx.j, nx.gather)) { syncTransport(); return; }
+      if (startLeg(nx.j, nx.gather, nx.within)) { syncTransport(); return; }
     }
+    const then = folded;
     dropRoute();
     syncTransport();
     rest();
+    if (then) { api.close({ focus: false, now: true }); then(); }
   }
-  function dropRoute() { route = []; going = null; leg = null; }
-  function playRoute(pts, toward) { route = pts.slice(); going = toward; lead = toward; stepRoute(); }
+  function dropRoute() { route = []; going = null; leg = null; folded = null; }
+  function playRoute(pts, toward, then = null) { route = pts.slice(); going = toward; lead = toward; folded = then; stepRoute(); }
   function afterPlay() {
     if (!timeline || timeline.isPlaying()) return;
     if (leg !== null && Math.abs(timeline.get() - leg) < 1e-9) { stepRoute(); return; }
@@ -519,13 +544,13 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (dir === 'surface') {
       if (j <= AT_STOP) return;
       const pts = [];
-      if (j > a + AT_STOP) pts.push({ j: a, gather: scene.duration > 0 ? GATHER : KALEIDO_GATHER });
+      if (j > a + AT_STOP) pts.push({ j: a, gather: isCut() ? GATHER : KALEIDO_GATHER });
       if (a > 0) pts.push({ j: 0, gather: 1 });
       playRoute(pts, 'surface');
       return;
     }
     // (from the surface: on through the tile to the pattern, with a rest at the tile where the surface was cut)
-    playRoute(routeToPattern(lay, j, !!flag('unfold.through') && !still(), scene.duration > 0), 'pattern');
+    playRoute(routeToPattern(lay, j, !!flag('unfold.through') && !still(), isCut()), 'pattern');
   }
   const toggle = () => { if (!timeline) return; const wasResting = cancelHold(); if (timeline.isPlaying() || wasResting) pausePlay(wasResting); else playToward(restLead()); };
   /** A wait is over before its time: the one before the first play (with what is still to be made for it, at once), or the
@@ -609,7 +634,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     // (the thumb let go, or a key on the slider: the address follows where it rests)
     els.range.addEventListener('change', () => { if (!timeline.isPlaying()) rest(); });
     els.range.addEventListener('keyup', () => { if (!timeline.isPlaying()) rest(); });
-    const handOn = () => { if (cancelHold()) { dropRoute(); syncTransport(); } };
+    // (and in a play that goes on by itself: a press on the very place where a leg of it ends was taken for that end)
+    const handOn = () => { if (cancelHold() || folded) { dropRoute(); syncTransport(); } };
     els.scrub.addEventListener('pointerdown', handOn);
     wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });
     if (els.nav) {
@@ -635,7 +661,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     });
     help = createHelp(els.help, els.pop);
     // (the box changed its size: the renderer's canvas with it, and the room the strip asks for)
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!open || making) return; padFull = 0; if (!scene.printed) R.resize(); draw(); }).observe(els.canvas);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!open || making) return; padFull = 0; footShare = -1; if (!scene.printed) R.resize(); draw(); }).observe(els.canvas);
     // (the keyboard, while it is on the strip: on the picture it is the Surface's own, and so is every pointer)
     els.root.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -667,7 +693,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /** The journey from there, and the scrubber's stops. */
   function layScene() {
     if (scene.printed) {
-      const trip = journeyLayout(scene.duration, 3);
+      const { copies = 3, more = 0 } = ofStage(id) || {}, trip = journeyLayout(scene.duration, copies, more);
       trip.exactPattern = true;
       L = { lay: trip, stops: journeyStops(trip, scene.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
       points = []; crossNow = null; shownFrame = null;
@@ -680,6 +706,15 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     lay = L.lay;
     timeline.setStops(L.stops);
     els.scrub.style.setProperty('--a', String(lay.a));
+  }
+  /** What the surface is and how it opens, for the strip and its note. */
+  function tellScene() {
+    els.root.dataset.fold = scene.group.fold;
+    const own = scene.printed && scene.group.told;
+    els.root.dataset.geo = own ? own.geo : scene.hyp ? scene.hyp.geo || 'h' : id.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
+    els.root.dataset.far = (own ? own.far : scene.cones.some((c) => c.ideal)) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
+    els.root.dataset.open = (own ? own.endless : scene.hyp && (scene.hyp.open || scene.hyp.funnels)) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
+    els.range.setAttribute('aria-label', 'From the surface, through its ' + tileWords() + ', to the pattern');
   }
   /** The first leg's name and the chart, for the strip and its note. */
   function tellPlace() {
@@ -697,6 +732,15 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
    */
   function* comeUp(asked, goesOn) {
     let now = false;
+    if (scene.own) {
+      // (mostly made by now, in the page's spare time: page-print.js, makeOpening. Where there turns out to be none, the sheet of paper opens, and with none of that either the view goes away again)
+      while (host.makeOwn(now ? Infinity : MAKE_MS)) now = yield;
+      if (!ofStage(id)?.own) {
+        const paper = buildUnfold(id, { chart: hypChartOf() });
+        if (!paper) { api.close({ focus: false, now: true }); return; }
+        scene = paper; tellScene();
+      }
+    }
     if (!scene.printed) {
       ensureRenderer();
       if (R.gl && host.wear?.(id)) baker();
@@ -712,7 +756,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (!now && place) frameOverPattern(scene, place, roomWanted(), 0);
       while (!R.ready(now) || !(now || !bake || bake.ready())) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
       R.resize(); R.setMarkers([]);
-    }
+    } else while (!now && !stageReady()) now = (yield) || performance.now() - asked > PROGRAMS_WITHIN_MS;
     making = null;
     applyJourney(timeline.get());
     say();
@@ -721,14 +765,17 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /**
    * The view is shut: its picture gives way to the page's own figure, which comes up as it goes (shut part-way
    * through, one picture would else take the other's place at a stroke). The strip goes at once. The picture still
-   * follows the camera while it fades, as the stage eases back to the frame of its figure.
+   * follows the camera while it fades, as the stage eases back to the frame of its figure. What the stage itself had opened
+   * is off it at once: `last`, the last picture of it on a canvas of its own, fades over the closed figure (host.picture).
    */
-  function giveBack(now) {
+  function giveBack(now, last) {
     const under = (els.under || []).filter(Boolean), mine = [els.canvas, els.labels];
-    const done = () => { endFade = null; closing = false; if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
+    const done = () => { endFade = null; closing = false; last?.remove(); if (open) return; els.root.hidden = true; delete els.root.dataset.closing; for (const el of mine) if (el) el.style.opacity = ''; alpha = { guest: 1, page: 1 }; };
     closing = true;
     els.root.dataset.closing = '1';
-    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, { els: under, from: alpha.page, to: 1 }], now || still() || alpha.guest < 0.02 ? 0 : SHUT_MS, done);
+    if (last) { last.className = 'unf-last'; els.root.append(last); }
+    // (the page's own figure is left alone where it was in sight all the while: Zip it up, opened within this fade, hides it, and the end of the fade brought it back under the zipped ball)
+    endFade = fade([{ els: mine, from: alpha.guest, to: 0 }, ...(alpha.page < 1 ? [{ els: under, from: alpha.page, to: 1 }] : []), { els: [last], from: 1, to: 0 }], now || still() || (alpha.guest < 0.02 && !last) ? 0 : SHUT_MS, done);
   }
 
   const api = {
@@ -741,8 +788,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     open(key, { at = null, from = null } = {}) {
       const asked = performance.now();
       const chart = hypChartOf();
-      const drawing = drawingOf(key), printed = !!drawing && !!host.torus?.();
-      const next = printed ? { printed, drawing: drawing.fold, group: drawing, duration: drawing.seconds, cones: [], edges: [] }
+      const drawing = ofStage(key), printed = !!drawing;
+      const next = printed ? printedScene(drawing)
         : scene && !scene.printed && id === key && (scene.hyp?.chart || 'disc') === chart ? scene : buildUnfold(key, { chart });
       if (!next) return false;
       making?.drop(); making = null;
@@ -753,16 +800,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       closing = false; delete els.root.dataset.closing;
       if (scene?.printed && !printed) host.unroll(null);
       scene = next; id = key; back = from;
-      els.root.dataset.fold = scene.printed && /^h:o/.test(key) ? 'handle' : scene.group.fold;
-      els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : key.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
-      els.root.dataset.far = scene.cones.some((c) => c.ideal) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
-      els.root.dataset.open = scene.hyp && (scene.hyp.open || scene.hyp.funnels) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
-      els.range.setAttribute('aria-label', 'From the surface, through its ' + tileWords() + ', to the pattern');
+      tellScene();
       els.root.hidden = false; open = true;
       if (els.host) els.host.dataset.guest = 'unf';
-      if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: its scissors stand aside, page.css)
+      if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: page.css)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
-      padFull = 0;
+      padFull = 0; footShare = -1;
       forgetDrawn();
       dropRoute(); lead = 'pattern';
       const goesOn = at === null || at === undefined, trip = journeyLayout(scene.duration, 1);
@@ -771,7 +814,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       layStops();
       timeline.set(goesOn || !Number.isFinite(Number(at)) ? 0 : Math.max(0, Math.min(1, Number(at))));
       making = inTurns(comeUp(asked, goesOn));
-      if (printed || !goesOn) making.now();                                  // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
+      if ((printed && (drawing.ready || !drawing.own) && stageReady()) || !goesOn) making.now();   // (the stage draws a printed one, and has all it needs. And a place on the way is wanted as it is)
       else { syncTransport(); setAlpha(0, 1, 0); }
       onChange();
       focusQuiet(els.next);
@@ -792,13 +835,29 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (els.host && els.host.dataset.guest === 'unf') delete els.host.dataset.guest;
       if (els.bar && els.bar.dataset.guest === 'unf') delete els.bar.dataset.guest;
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
+      const last = scene.printed && !now && !still() && timeline.get() > 0 ? host.picture?.() ?? null : null;
       if (scene.printed) host.unroll(null);
-      giveBack(now);
+      giveBack(now, last);
       shownFrame = null;
       if (gather) { gather = null; host.figureAt(null); }
       if (host.frame) host.frame(null, true);
       onChange();
       if (focus) focusQuiet(back);
+    },
+    /** Folds up from where it stands, quickly, and is shut; `then` is done as the closed shape stands there. (At once where it stands so already, where a sheet of paper is open, and at a second press) */
+    foldUp(then) {
+      if (!open) { then(); return; }
+      const j = timeline.get(), a = lay?.a ?? 0;
+      if (folded || making || !scene.printed || still() || j <= AT_STOP) { api.close({ focus: false }); then(); return; }
+      cancelHold();
+      if (timeline.isPlaying()) pausePlay();
+      const { tile } = stateOf(lay, j), home = Math.max(0, (tile - ALL_OUT) / (1 - ALL_OUT)) * Math.abs(Math.log(host.nearer?.() || 1)), few = a > 0 && tile < FEW, legs = [];
+      // (first home, from wherever he has brought the Pattern: that all lies in the last of the way, where the copies are all out, and went by in four pictures)
+      if (home > 0.1) legs.push({ j: a + (lay.out ?? ALL_OUT) * (1 - a), within: Math.min(BACK.most, BACK.near * Math.max(1, home)) });
+      // (where hardly a copy is out yet, the shape begins to fold up at once)
+      if (j > a + AT_STOP && !few) legs.push({ j: a, within: BACK.copies });
+      if (a > 0) legs.push({ j: 0, within: BACK.tile * Math.max(0.4, few ? j / a : 1) });
+      playRoute(legs, 'surface', then);
     },
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,
@@ -830,6 +889,14 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       try { run(ctx); } finally { held = false; asked = (due.print || due.eye) && !timeline.isPlaying(); settle(); }
       return asked;
     },
+    /** The stage has drawn a picture of the figure that it opens (page-stage.js): the telemetry looks at its seams, as at those of a sheet of paper (onDraw). */
+    sawStage() {
+      if (!host.inspectSeams || !open || closing || making || !scene?.printed || state.t > 0 || els.root.hidden || help?.isOpen()) return;
+      const seams = host.seams?.(), at = Math.round(timeline.get() * 1000), sheet = at !== seamsAt;
+      if (!seams || seams.width < 32 || seams.height < 32) return;
+      seamsAt = at;
+      host.inspectSeams(Object.assign(seams, { phase: state.tile > 0 ? 3 : 2, at, now: performance.now(), still: !timeline.isPlaying(), sheet, print: true, staged: true }));
+    },
     /** Is the page's own figure alone in sight under the open view? (Then the meters ask the Surface what was drawn.) */
     clear: () => open && isClear(),
     getGpuMetrics() { return scene?.printed ? null : R?.getGpuMetrics?.(); },
@@ -840,8 +907,18 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (!open || !scene) return false;
       making?.now();
       const chart = normChart(nextChart);
-      const wantPrinted = !!(drawingOf(id) && host.torus?.());
+      const wantPrinted = !!ofStage(id);
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
+      if (scene.own && chartShown() !== els.root.dataset.chart) {
+        // (into the other disc, from the same place of the way)
+        host.makeOwn(Infinity);
+        layScene();
+        tellPlace();
+        applyJourney(timeline.get());
+        say();
+        onChange();
+        return true;
+      }
       if (!isHypChartScene(scene)) return false;
       if (chartShown() === chart) {
         els.root.dataset.chart = chart;
@@ -866,17 +943,18 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     /** For the checks: where it stands and what it shows. */
     state() {
       if (!scene || !lay || !timeline) return { open, id: '' };
-      const j = timeline.get(), T = scene.tiling, box = boxOf();
+      // (own: of a figure that the stage opens, what that has to say: open-count.js)
+      const j = timeline.get(), T = scene.tiling, box = boxOf(), own = (scene.printed && !making && host.count?.()) || null;
       const marks = markEls.filter((el) => el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { order: Number(el.dataset.order), mirror: el.dataset.mirror === '1', cls: Number(el.dataset.cls), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; });
       const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
       return {
-        open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: leadName(), fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!(holdTimer || making), resting, through: !!flag('unfold.through'), going, plays, draws,
+        open, id, own: !!scene.own, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, out: lay.out ?? ALL_OUT, lam: L.lam, lead: leadName(), fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!(holdTimer || making), resting, through: !!flag('unfold.through'), going, plays, draws,
         fold: els.fold ? word(els.fold.dataset.state) : '', next: word(els.next.dataset.state),
         foldOff: els.fold ? !!els.fold.disabled : true, foldQuiet: els.fold ? els.fold.hasAttribute('data-quiet') : true, nextQuiet: els.next.hasAttribute('data-quiet'),
         shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : chartShown(), seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsFor(scene, place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
-        print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: scene.printed ? 0 : scene.nonFinite, vertices: scene.n,
-        edges: scene.edges.length, mirrors: scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
-        copies: T ? T.copies.length : 0, shown: T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: T ? T.layers : 0,
+        print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: own ? own.bad : scene.printed ? 0 : scene.nonFinite, vertices: own ? own.points : scene.n,
+        edges: own ? own.sides : scene.edges.length, mirrors: own ? own.mirrors : scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
+        copies: own ? own.copies : T ? T.copies.length : 0, shown: own ? own.shown : T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: own ? own.layers : T ? T.layers : 0,
         frameRadius: R && loaded && loaded.frame ? loaded.frame.radius : 0, tileRadius: T ? T.radius : 0,
         frame: shownFrame ? { c: shownFrame.c.slice(), r: shownFrame.r } : null, home: place ? { c: place.home.c.slice(), r: place.home.r } : null, room: padFull,
         guest: alpha.guest, page: alpha.page, box: [box.w, box.h],
@@ -886,11 +964,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         // (solid: the sheet lets nothing show through it; stats.solid: the renderer drew it so, the nearest sheet alone, and sorted nothing; marksOf: the marks the surface has, seen or behind the sheet)
         solid: sheetIsSolid(scene), marksOf: points.length,
         // (the red line where the sheet passes through itself, as the last draw handed it to the renderer: how many lines, how long together in The Folding's units, the palest of them, and a few of its points for probe())
-        cross: crossNow || { lines: 0, length: 0, alpha: 0, at: [] },
+        cross: own ? own.cross : crossNow || { lines: 0, length: 0, alpha: 0, at: [] },
         // (the edges between the copies, as the last draw handed them to the renderer: how many, the palest, and how far
         //  out the farthest goes in the pattern's own disc of radius 1; whole: every edge of every copy is among them, out
         //  to the rim (tiling.js, OUTLINE_FAINT). Counted when asked for: a pattern has thousands)
         get outlines() {
+          if (own) return own.outlines;
           const T = submitted && submitted.tiling, list = T && Array.isArray(T.outlines) ? T.outlines : null;
           if (!list) return { n: 0, of: 0, far: 0, faintest: 0, whole: false, capped: false };
           let n = 0, far = 0, faintest = 1;
@@ -902,13 +981,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
           }
           return { n, of: list.length, far, faintest: n ? faintest : 0, whole: !!T.whole, capped: !!T.capped };
         },
-        view: scene.printed ? host.camera() : R ? R.getView() : null, stats: !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
+        view: scene.printed ? host.camera() : R ? R.getView() : null, stats: own ? { triangles: own.triangles } : !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
         // (blur: the shutter's word on the frame shown: render3d.js, R.blurInfo; marksSmeared: the marks that frame drew over their ways)
         blur: exposure(), marksSmeared,
       };
     },
-    /** For the checks: where the renderer sees a point of The Folding's world, and where the world's point it lies on is. */
-    probe(p) { return { screen: R ? R.project(p) : null, world: place ? place.toWorld(p) : null }; },
+    /** For the checks: where the renderer sees a point of The Folding's world, and where the world's point it lies on is; and, of a figure that the stage opens, where a place of the flat picture stands. */
+    probe(p) {
+      if (scene?.printed) { const at = host.spot?.(p); return { screen: at ? [at.x, at.y, 1] : null, world: null }; }
+      return { screen: R ? R.project(p) : null, world: place ? place.toWorld(p) : null };
+    },
   };
   return api;
 }

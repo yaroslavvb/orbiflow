@@ -1,11 +1,11 @@
 // How a hyperbolic surface is cut into pairs of pants. Each has three ends. An end is
 // a cone point f0, a mirror corner k0 or a side of a cut. The name of a cut says
-// what it bounds. o0 is the waist of a handle, with its ports o0m and o0p, m0 a
-// funnel or a plain mirror, h0 half a funnel and x0 a crosscap. Other cuts have
-// no name. A t marks the reflected end of a doubled collar.
+// what it bounds. o0 is the waist of a handle, with its ports o0m and o0p, u0 that of a
+// funnel, h0 of half a funnel, m0 a plain mirror and x0 a crosscap. Other cuts have no name.
+// A t marks the reflected end of a doubled collar.
 import { range } from '../../math.js';
 
-const kinds = { o: 'port', m: 'mirror', h: 'halfFunnel', x: 'cross' };
+const kinds = { o: 'port', u: 'funnel', h: 'halfFunnel', m: 'mirror', x: 'cross' };
 const points = (letter, kind, orders) =>
   orders.map((order, i) => ({ name: letter + i, kind, order, cusp: order === Infinity }));
 const sideOf = (end, side, kind = end.kind) => ({ ...end, name: end.name + side, side, kind });
@@ -29,13 +29,12 @@ function polygonLengths(orders) {
 
 // The parts and the cuts between them, as they are made. Their order, including the
 // choice at an odd split, is that of the full app, whose saved views count the pieces.
-function workshop(funnels) {
+function workshop() {
   const parts = [];
   const cuts = [];
   function cut(name = '', length = 2.4, twist = 0) {
-    const open = name[0] === 'm' && name.slice(1) < funnels;
     cuts.push({ name, length, twist });
-    return { name, kind: open ? 'funnel' : kinds[name[0]], cut: cuts.at(-1) };
+    return { name, kind: kinds[name[0]], cut: cuts.at(-1) };
   }
   // Trade a run of ends for one cut, with a pair of pants at each junction.
   const joiner = (ends, split, divide = (lo, hi) => hi - 1) =>
@@ -53,8 +52,8 @@ function workshop(funnels) {
     const row = n <= few;
     const split = (lo, hi) => cut('', length(lo, hi));
     const join = joiner(ends, split, row ? undefined : (lo, hi) => halve((lo + hi) / 2));
-    const marks = row ? [0, n - 2, n - 1, n] : [0, n / 3, (2 * n) / 3, n].map(Math.floor);
-    parts.push([0, 1, 2].map((i) => join(marks[i], marks[i + 1])));
+    const stops = row ? [0, n - 2, n - 1, n] : [0, n / 3, (2 * n) / 3, n].map(Math.floor);
+    parts.push([0, 1, 2].map((i) => join(stops[i], stops[i + 1])));
     return row ? 0 : parts.length - 1;
   }
   return { parts, cuts, cut, joiner, partition };
@@ -65,11 +64,13 @@ export function planFor(signature) {
   const units = orders.length + mirrors + handles + cross + funnels;
   // One polygon, or a crown around one other end, is half of its double.
   const doubled = halfFunnels > 0 || (corners.length > 0 && units + handles < 3);
-  const { parts, cuts, cut, joiner, partition } = workshop(funnels);
+  const { parts, cuts, cut, joiner, partition } = workshop();
   const cones = points('f', 'cone', orders);
   const turns = points('k', 'corner', corners);
   // The corners along each funnel, which has none, and each segment of a mirror.
   const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
+  // A rim without corners is the cut of a funnel or of a plain mirror.
+  const names = rims.map((rim, i) => (rim.length ? '' : (i < funnels ? 'u' : 'm') + i));
   // The default view starts from the piece numbered root.
   const plan = { ...signature, rims, doubled, parts, cuts, root: 0 };
 
@@ -94,15 +95,14 @@ export function planFor(signature) {
     plan.root = partition(cones, polygonLengths(orders), 8);
   } else if (doubled) {
     // The other end is the neck. Two crowns share the neck of the first.
-    const plain = rims.findIndex((rim) => !rim.length);
-    const neck = cones[0] ?? cut(cross ? 'x0' : plain < 0 ? '' : 'm' + plain);
+    const neck = cones[0] ?? cut(cross ? 'x0' : names.find(Boolean));
     rims.forEach((rim) => collar(rim, neck));
     plan.root = parts.findIndex(([, twin]) => twin.side === 't');
   } else if (units === 2 && !handles) {
     plan.tube = true;
   } else {
     const waists = range(handles).map((i) => cut('o' + i, 2));
-    const necks = rims.map((rim, i) => cut(rim.length ? '' : 'm' + i));
+    const necks = names.map((name) => cut(name));
     const caps = range(cross).map((i) => cut('x' + i));
     const ports = waists.map((waist) => [sideOf(waist, 'm'), sideOf(waist, 'p', 'round')]);
     // Of only two units, the last handle joins the other directly.

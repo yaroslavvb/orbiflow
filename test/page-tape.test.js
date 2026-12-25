@@ -96,7 +96,7 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const page = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   const bag = bagLiteralOf(page);
   assert.ok(bag && bag.startsWith('{') && bag.endsWith('}'), 'an object literal');
-  for (const key of ['getTimes: () => times', 'getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null)', 'getSphereChart: () => renderSphereChart()', 'flushSlide']) {
+  for (const key of ['getTimes: () => times', 'getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null', 'getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart()', 'flushSlide']) {
     assert.ok(bag.includes(key), `the bag holds ${key}`);
   }
   // a scanner that counts brackets in a string, a template, a comment or a regular expression closes too soon

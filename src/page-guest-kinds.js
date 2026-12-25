@@ -130,7 +130,7 @@ export function createGuestKinds({ key = null, swaps = {}, can = () => false, wh
       if (isOpen()) { close(); sync(); return { ok: true, why: '' }; }
       const k = guestKeys(view()).key;
       if (k.hidden) return { ok: false, why: '' };
-      if (k.why) return { ok: false, why: k.why };
+      if (k.why) { sync(); return { ok: false, why: k.why }; }
       const ok = open(k.kind) !== false && isOpen() === k.kind;
       sync();
       return { ok, why: '' };

@@ -4,12 +4,14 @@
 //
 //   const fig = createFigureMesh();
 //   fig.clear();                            nothing is laid
-//   fig.lay(pose, deco, th, { cuff, coarse, printed, tubeLines })
+//   fig.lay(pose, deco, th, { cuff, coarse, printed, bare, tubeLines })
 //                                           cuff: how far the handles' cuffs are out, 0 to 1; coarse: fewer sectors, while a slider goes on; printed: the
-//                                           printed sheet that stands in for its own drawing, if one does; tubeLines: takes the line of each half of a handle
+//                                           printed sheet that stands in for its own drawing, if one does; bare: that wears no print, and is cut; tubeLines: takes the line of each half of a handle
+//   fig.again(deco, th, { printed })        the same figure, but for the Twist under the hand: where what is laid anew begins, { pn, pi }, or null where nothing of it has changed
 //   fig.pverts, fig.pn                      the points, 12 numbers each (place, normal, colour, t, kind), and how many there are
 //   fig.pidx, fig.pi, fig.piSolid           the corners of the triangles, how many, and how many of them are the figure's own: the rest fade, and are drawn after it
 //   fig.faintEnds                           for each end that fades: where it is ({ at }), and which corners of the rest are its ({ from, n })
+//   fig.onRims                              the beads of the Twists of a figure that is cut, which are part of the mesh: { at, r }
 //   fig.balls, fig.beads                    what the balls' shader is told of each ball, and the beads: { c, r, col }
 //   fig.grids, fig.cutBands                 the sheets that hide what stands behind them (shadeOf), and the chosen necks' first rows (cut-band-jagged.js)
 
@@ -17,9 +19,16 @@ import { mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBead
 import { sub3 as sub, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smoothstep } from './gl-math.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { emitModel, SEAM } from './gl3-model.js';
-import { emitPrintedHull } from './gl3-printed.js';
+import { emitPrintedHull, standing } from './gl3-printed.js';
 import { leftAt } from './rim.js';
+import { layBare } from './body-tints.js';
 
+/** Half as thick as this the loop about two chosen ends is drawn, in radii of a figure that is cut: in the colour of what is chosen, which stands out from any print. */
+const LOOP = 0.015;
+/** The dash of a cut that runs along a mirror's side, in rails: so much of it is seen round the rail. */
+const ROUND_RAIL = 1.15;
+/** The line of a Twist is half as thick as this, and the beads on the rims are so large, on a handle and on a cut between two pieces, in radii of a figure that is cut: as large as on the bare one (tube, emitBall). */
+const TWIST_LINE = 0.0075, BEAD = 0.022, SMALL_BEAD = 0.016, BEAD_SECT = 12;
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
 
@@ -103,6 +112,8 @@ function neckRings(R, e, coarseMesh = false) {
 export function createFigureMesh() {
   let pverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0, linesFrom = -1, faintOn = false;
   const faint = [], faintEnds = [], grids = [], balls = [], beads = [], cutBands = [], ballDrawPool = [];
+  /** Where the last of the mesh begins, a Twist's line and beads (layTwists), and what of it is laid. */
+  let twistAt = null, onRims = [];
   const triPush = (a, b, c) => { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
   const room = (nv, ni) => {
     if ((pn + nv) * 12 > pverts.length) { const a = new Float32Array(Math.max(pverts.length * 2, (pn + nv) * 12)); a.set(pverts); pverts = a; }
@@ -315,13 +326,39 @@ export function createFigureMesh() {
     t.nearA = at(Math.min(0.45, mid * 0.5)); t.nearB = at(total - Math.min(0.45, mid * 0.5));
   }
 
+  /** The Twist of a shape that is cut (body-twist.js), told as the bare figure tells it (tube): the thin line while it is under the hand, and the bead on either rim of an open cut. */
+  function layTwists(printed, deco, th) {
+    const { figure } = printed, { lines, beads: on, word } = figure.twists(deco.twisting ?? null), { r, u, e } = standing(printed), world = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]);
+    const all = on.map((b) => { const port = b.key !== 'c' + b.c && deco.port ? deco.port(b.key) : null; return { ...b, r: (port ? BEAD : SMALL_BEAD) * figure.size * b.out, col: chosen(deco, b.key) ? th.hi : port ? port.color : th.ink }; });
+    const now = `${word}|${all.map((b) => b.col.join()).join('|')}|${th.hi}`;
+    if (now === twistAt.word) return false;
+    twistAt.word = now;
+    pn = twistAt.pn; pi = twistAt.pi; onRims = all.map((b) => ({ at: world(b.at), r: b.r }));
+    for (const { points, out } of lines) extrudeCurve(G, points.map(world), false, TWIST_LINE * figure.size * out, th.hi || th.ink, 8);
+    all.forEach((b, i) => emitBead(onRims[i].at, b.r, b.col));
+    return true;
+  }
+  /** A small ball, in the mesh. */
+  function emitBead(c, r, col) {
+    const { cs, sn } = sectorTable(BEAD_SECT), rows = BEAD_SECT / 2, base = pn, c4 = [col[0], col[1], col[2], 1];
+    room((rows + 1) * BEAD_SECT, rows * BEAD_SECT * 6);
+    for (let i = 0; i <= rows; i++) { const a = (Math.PI * i) / rows, z = Math.cos(a), w = Math.sin(a); for (let j = 0; j < BEAD_SECT; j++) { const n = [w * cs[j], w * sn[j], z]; put([c[0] + r * n[0], c[1] + r * n[1], c[2] + r * n[2]], n, c4, 0, 3); } }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < BEAD_SECT; j++) { const a = base + i * BEAD_SECT + j, b = base + i * BEAD_SECT + ((j + 1) % BEAD_SECT); triPush(a, a + BEAD_SECT, b); triPush(b, a + BEAD_SECT, b + BEAD_SECT); }
+  }
+  /** The figure stands as it was laid, but for the Twist under the hand: that is laid anew if it has changed. -> { pn, pi }: the points and the corners from which on the mesh is another now; or null. */
+  function again(deco, th, { printed }) {
+    if (!twistAt || !printed?.figure?.twists || !layTwists(printed, deco, th)) return null;
+    piSolid = pi;
+    return twistAt;
+  }
+
   function clear() {
     pverts ??= new Float32Array(12 * 4096); pidx ??= new Uint32Array(6 * 4096);
-    pn = 0; pi = 0; linesFrom = -1; faintOn = false;
+    pn = 0; pi = 0; linesFrom = -1; faintOn = false; twistAt = null; onRims = [];
     faint.length = faintEnds.length = grids.length = balls.length = beads.length = cutBands.length = 0;
   }
 
-  function lay(pose, deco, th, { cuff, coarse, printed, tubeLines }) {
+  function lay(pose, deco, th, { cuff, coarse, printed, bare = false, tubeLines }) {
     for (const p of pose.pieces) {
       if (p.shape === 'plate') emitPlate(G, p, deco, th, beads);
       else if (p.shape === 'tube') emitTube(G, p, deco, th, beads);
@@ -331,8 +368,18 @@ export function createFigureMesh() {
         // (the red lines of the page's own figure, painted: a mirror's rim, and where a cross-cap passes through itself. The print is drawn by a program of its own, these by the figure's)
         linesFrom = pi;
         const red = mirrorCol(th);
-        for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
-        for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
+        const left = (l) => (printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
+        // (bare: under Plain a figure that is cut has what the bare figure has there, a pane in a mirror's mouth and its beads: body-tints.js)
+        if (bare) layBare(G, printed, deco, th, left); else for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, left(l));
+        if (!bare) for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
+        // (what is told in the mesh's own units: the two rims of a strip that rolls up, mirror-cylinder.js; and the loop about two chosen ends, along which Cut would cut: body-figure.js)
+        const { r, u, e } = standing(printed), inWorld = (l) => l.map((p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]));
+        for (const l of printed.brims || []) extrudeCurve(G, inWorld(l), true, RAIL, red, 8);
+        for (const l of printed.figure?.dashes() ?? []) extrudeCurve(G, inWorld(l), false, LOOP * printed.figure.size, th.hi || th.ink, 8);
+        // (one that runs along a mirror's side goes round the rail: inside it, as thin as the others are, it was not to be seen at all)
+        for (const { c, lines, along } of printed.figure?.arcs() ?? []) for (const l of lines) extrudeCurve(G, inWorld(l), false, along ? ROUND_RAIL * RAIL : LOOP * printed.figure.size, chosen(deco, 'c' + c) ? th.hi || th.ink : th.cut || th.ink, 8);
+        // (and last, for they are laid anew by themselves: `again`)
+        if (printed.figure?.twists) { twistAt = { pn, pi, word: '' }; layTwists(printed, deco, th); }
       }
       else emitModel(G, p, deco, th, beads);
     }
@@ -343,7 +390,7 @@ export function createFigureMesh() {
   }
 
   return {
-    clear, lay, faintEnds, grids, balls, beads, cutBands,
-    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; },
+    clear, lay, again, faintEnds, grids, balls, beads, cutBands,
+    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; }, get onRims() { return onRims; },
   };
 }

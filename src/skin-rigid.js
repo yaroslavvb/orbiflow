@@ -10,6 +10,7 @@
 //   flatMap(model, scene, featOf, as)   -> { M: [a, b, x, c, d, y], steps, at } | null    the tile's (x, y) in the pattern's model coordinates; `as`: the
 //                                    answer for the same surface at another Length, to be followed, so that a slider stretches the print and never turns it
 //   roundMap(model, scene, featOf)   -> 3 x 3 | null    the tile's unit vectors in the sphere's own frame
+//   overIn(model, p)                 -> 3 x 3 | null    the motion of the pattern, on either, that turns it over and leaves the place p nearest where it is
 //   featOf(cls)   the page's feature (its number) that the class cls of the tile's marked points stands on, or undefined
 
 import { modelOfEuclid } from './euclid-model.js';
@@ -28,7 +29,10 @@ const whole = (x) => Math.abs(x - Math.round(x)) < EPS;
 function patternOf(model) {
   const d = flatDomain(model, '', false, null);
   if (!d || d.frieze || d.rosette) return null;
-  return { v1: d.e1, v2: d.e2, reps: d.syms.map(({ A, t }) => [A[0], A[1], t[0] * d.e1[0] + t[1] * d.e2[0], A[2], A[3], t[0] * d.e1[1] + t[1] * d.e2[1]]) };
+  // (the steps that 2222's own Length and Twist say, where the domain has the shortest two: those are others from one Length to the next, and at Length 2 and Twist 1/4 the print jumped
+  // on the figure, onto its own mirror image, which no tile of the pattern shows when it is laid open)
+  const [a, b, c, e] = d.gaussU || [1, 0, 0, 1], k = a * e - b * c, own = (x, y) => [x * d.e1[0] + y * d.e2[0], x * d.e1[1] + y * d.e2[1]];
+  return { v1: own(e / k, -c / k), v2: own(-b / k, a / k), reps: d.syms.map(({ A, t }) => [A[0], A[1], t[0] * d.e1[0] + t[1] * d.e2[0], A[2], A[3], t[0] * d.e1[1] + t[1] * d.e2[1]]) };
 }
 /** Is (x, y) a whole number of steps? */
 function isStep({ v1, v2 }, x, y) { const k = v1[0] * v2[1] - v1[1] * v2[0]; return whole((x * v2[1] - y * v2[0]) / k) && whole((v1[0] * y - v1[1] * x) / k); }
@@ -139,4 +143,17 @@ export function roundMap(model, scene, featOf = () => undefined) {
     best = { cost, R };
   }
   return best && best.R;
+}
+
+/** Of all the motions of the pattern that turn it over, a mirror, a glide or the sphere's middle, the one that leaves the place p of the pattern's own frame nearest where it is. (null on a strip and a rosette, whose tiles are laid out by skin-open.js) */
+export function overIn(model, p) {
+  let best = null, least = Infinity;
+  const take = (M, far) => { if (far < least - 1e-9) { least = far; best = M; } };
+  if (model.kind === 'S') { for (const M of sphereGroup(model.st).group) if (det(M) < 0) take(M, -dot3(p, apply(M, p))); return best; }
+  const P = patternOf(model);
+  for (const [a, b, x, c, d, y] of P?.reps ?? []) if (a * d - b * c < 0) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const u = x + i * P.v1[0] + j * P.v2[0], v = y + i * P.v1[1] + j * P.v2[1];
+    take([a, b, u, c, d, v, 0, 0, 1], Math.hypot(a * p[0] + b * p[1] + u - p[0], c * p[0] + d * p[1] + v - p[1]));
+  }
+  return best;
 }

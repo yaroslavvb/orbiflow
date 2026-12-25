@@ -77,7 +77,7 @@ export const peirceGLSL = `
 // steps of Newton's method, with the slopes from one pixel to the next. The map folds the
 // plane round some places, as a square of complex numbers does. So take the steps in the
 // square about the nearest of them, where the map is smooth.
-export const backGLSL = (fold) => `${fold}
+export const newtonGLSL = (fold) => `${fold}
     vec2 w = z-fold;
     for (int i = 0; i < 2; i++) {
       vec3 dx = dFdx(q), dy = dFdy(q), d = p-q;
@@ -95,6 +95,6 @@ export const backGLSL = (fold) => `${fold}
     }
     return z;`;
 // Peirce's are those with whole coordinates and an odd sum.
-export const peirceBackGLSL = backGLSL(`
+export const peirceBackGLSL = newtonGLSL(`
     vec2 odd = 2.*floor(vec2(z.x+z.y,z.x-z.y)*.5)+1.;
     vec2 fold = vec2(odd.x+odd.y,odd.x-odd.y)*.5;`);

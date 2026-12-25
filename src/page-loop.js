@@ -99,6 +99,9 @@ export function createPageLoop(deps) {
 
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
   const last = { blurred: false, reproj: false, dark: isDark() };
+  // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
+  // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf).
+  const coat = { apart: '', px: null };
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)
@@ -108,7 +111,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, busy });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.() });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -130,9 +133,9 @@ export function createPageLoop(deps) {
   });
   const answers = createPageAnswers({ page, disc, fluid, playCtrl, pageFidelity, marksOn, fluidHasStructuralOverlay });
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
-    fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
+    fstate, lodGov, last, coat, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
-  const { shot } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
+  const { shot, lay } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
   const getPhases = () => page.figure.phases, getMovedAt = () => page.view.movedAt;
@@ -354,18 +357,33 @@ export function createPageLoop(deps) {
   }
 
   /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
-  const asSeen = (draw) => torusPrint.through(draw, standing);
+  const asSeen = (draw) => { coat.px = torusPrint.px(); return torusPrint.through(draw, standing); };
   function standing(draw) {
     const { motion, didMove, zoomChanged, preScene } = fstate;
     fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;
     try { return camAcc.stood(draw); } finally { Object.assign(fstate, { motion, didMove, zoomChanged, preScene }); }
   }
 
+  /**
+   * The Pattern once more, as the stage is laid for it now, and outside of any frame: a picture that the Surface alone wears (plain: with no
+   * names), or what the stage showed before that. false: there is none to be had.
+   */
+  function drawApart(plain) {
+    if (!page.view.m || fluid.isAwaited?.() || coat.apart) return false;
+    let drawn = true;
+    const once = () => { if (fluidy() && fluid.hasDomain() && fluid.isActive()) drawn = fluid.drawAgain(); else draw2(null, null); };
+    coat.apart = plain ? 'plain' : 'again';
+    try { asSeen(plain ? () => disc.apart(once) : once); } finally { coat.apart = ''; }
+    return drawn;
+  }
+
   const paintingTorus = () => page.print.torusMode === 'paint';
   loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
   loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
   loop.registerStage('surface.render', (ctx) => {
-    if (!paintingTorus()) renderSurface(ctx);
+    if (paintingTorus()) return;
+    torusPrint.follow();
+    renderSurface(ctx);
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
   loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
@@ -399,7 +417,7 @@ export function createPageLoop(deps) {
     isBareFluidRimCurrent,
     fluidHasStructuralOverlay,
     draw2: (...how) => { if (!fluid.isAwaited?.()) asSeen(() => draw2(...how)); }, draw2In: draw2,
-    shot: (...how) => asSeen(() => shot(...how)),
+    shot: (...how) => asSeen(() => shot(...how)), lay: (...how) => asSeen(() => lay(...how)),
     invalidateBareFluidRimKey,
     invalidateMarkUnits,
     invalidateSphereCaches,

@@ -2,6 +2,7 @@
 // The display has one and so does the memory of a print. A field can go
 // earlier, when another takes its place.
 import { pictureHz } from '../clock.js';
+import { range } from '../math.js';
 
 const triangle = `#version 300 es
 out vec2 uv;
@@ -41,9 +42,11 @@ export function gpu(canvas) {
     gl['delete' + owned.get(object)](object);
     owned.delete(object);
   }
-  // A field has half floats unless it asks for something else. Not every device
-  // can filter full ones.
-  function field(width, height, { format = 'RGBA16F', mipmaps } = {}) {
+  // A field has half floats unless it asks for something else. Not every device can filter full
+  // ones. It takes the place of an old one, and is that one if it has the same size.
+  function field(width, height, { format = 'RGBA16F', mipmaps } = {}, old) {
+    if (old?.width === width && old.height === height) return old;
+    old?.release();
     const texture = own('Texture');
     const buffer = own('Framebuffer');
     const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
@@ -58,19 +61,26 @@ export function gpu(canvas) {
     const release = () => [buffer, texture].forEach(free);
     return { width, height, texture, buffer, release };
   }
-  // Two pictures between passes, so fine beside the canvas. They keep light, in the eight
-  // bits of a screen, and are made again when the canvas has another size.
+  // Two pictures between passes, so fine beside the canvas and of its size. They keep light, in
+  // the eight bits of a screen.
   const kept = {};
   function offscreen(fine) {
     const [width, height] = [canvas.width, canvas.height].map((n) => Math.round(fine * n));
-    const sheets = kept[fine];
-    if (sheets?.[0].width === width && sheets[0].height === height) return sheets;
-    sheets?.forEach((sheet) => sheet.release());
-    return (kept[fine] = [0, 1].map(() => field(width, height, { format: 'SRGB8_ALPHA8' })));
+    const sheet = (old) => field(width, height, { format: 'SRGB8_ALPHA8' }, old);
+    return (kept[fine] = [0, 1].map((i) => sheet(kept[fine]?.[i])));
   }
   function mipmap(field) {
     gl.bindTexture(T, field.texture);
     gl.generateMipmap(T);
+  }
+
+  // An image with a number to a pixel, and not a color.
+  function load(image) {
+    const numbers = field(image.naturalWidth, image.naturalHeight, { format: 'R8' });
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.bindTexture(T, numbers.texture);
+    gl.texSubImage2D(T, 0, 0, 0, gl.RED, gl.UNSIGNED_BYTE, image);
+    return numbers;
   }
 
   const floats = [gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
@@ -79,30 +89,41 @@ export function gpu(canvas) {
     const shader = own('Shader', type);
     gl.shaderSource(shader, code);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
+    return shader;
   }
-  // A pass fills a field, the picture between two passes or the canvas. It takes each
-  // uniform by name from the draw or its own constants. An empty list stays zero.
-  function pass(fragment, constants) {
-    const program = own('Program');
-    attach(program, gl.VERTEX_SHADER, triangle);
-    attach(program, gl.FRAGMENT_SHADER, preamble + fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-    // Ask the program once which uniforms it has. Those that the shader never reads
-    // are not among them.
-    const uniforms = Array.from({ length: gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) }, (_, i) => {
+  // The uniforms that a program reads, once it is built. Any that it never reads is not among them.
+  function uniformsOf(program, shader) {
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw Error(gl.getShaderInfoLog(shader) || gl.getProgramInfoLog(program));
+    return range(gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)).map((i) => {
       const { type, name } = gl.getActiveUniform(program, i);
       return { type, key: name.split('[')[0], at: gl.getUniformLocation(program, name) };
     });
-    return (target, values) => {
+  }
+  // A pass fills a field, the picture between two passes or the canvas. It takes each
+  // uniform by name from the draw or its own constants. An empty list stays zero.
+  //
+  // Programs are built side by side as long as nobody asks for one. So a view makes all of its
+  // passes and then calls build(), which fails if one of their shaders does. What was drawn
+  // before that waits until then.
+  const passes = [];
+  let waiting = [];
+  function pass(fragment, constants) {
+    const program = own('Program');
+    attach(program, gl.VERTEX_SHADER, triangle);
+    const shader = attach(program, gl.FRAGMENT_SHADER, preamble + fragment);
+    gl.linkProgram(program);
+    let uniforms;
+    const ready = () => (uniforms ??= uniformsOf(program, shader));
+    passes.push(ready);
+    function draw(target, values) {
       const { buffer = null, width, height } = target ?? canvas;
       gl.bindFramebuffer(F, buffer);
       gl.viewport(0, 0, width, height);
       gl.useProgram(program);
       let unit = 0;
-      for (const { type, key, at } of uniforms) {
+      for (const { type, key, at } of ready()) {
         const value = values[key] ?? constants[key];
         if (value == null) throw Error('Missing uniform ' + key);
         if (value.length === 0) continue;
@@ -114,10 +135,16 @@ export function gpu(canvas) {
         else gl[setterOf(type)](at, value.length ? value : [value]);
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
+    }
+    return (...how) => (waiting ? waiting.push(() => draw(...how)) : draw(...how));
+  }
+  function build() {
+    passes.forEach((ready) => ready());
+    waiting?.forEach((draw) => draw());
+    waiting = null;
   }
   function dispose() {
     [...owned.keys()].reverse().forEach(free);
   }
-  return { gl, pass, field, offscreen, mipmap, dispose };
+  return { gl, pass, build, field, load, offscreen, mipmap, dispose };
 }

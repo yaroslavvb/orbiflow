@@ -10,11 +10,17 @@ import { decode, encode, fullLink } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 import { close, load, stand } from './kit.js';
 
+// Spacesheep takes an address into its own bar only when it is made of these, and there a view
+// is copied from.
+const plain = /^#[\w.=%&/-]*$/;
+
 test('every surface of the catalog can be linked, revisited and seen in every print and chart', () => {
   for (const sig of catalog) {
     const state = load('#k=' + sig);
     const { scene } = state;
-    assert.deepEqual(load(encode(state)).scene.walls, scene.walls, sig);
+    const link = encode(state, stand(state).eye.pose());
+    assert.match(link, plain);
+    assert.deepEqual(load(link).scene.walls, scene.walls, sig);
     for (const { id } of state.charts) assert.equal(update(state, { chart: id }).chart.id, id);
     for (const print of prints) {
       const next = update(state, { print: print.id });
@@ -29,7 +35,9 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 test('every setting of a view survives its link', () => {
   const unusual = { print: 'clocks', chart: 'log', chartParam: 6.55, tc: 'c2.0.0.1', dir: 'mirror.1' };
   Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4, shutter: 35 });
-  const link = decode(encode(update(load('#k=*642'), unusual)));
+  const words = encode(update(load('#k=*642'), unusual));
+  assert.match(words, plain);
+  const link = decode(words);
   for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
   // The camera keeps its place in the pose, and a link of the full app has its own words for it.
   const others = ['sig', 'tuned', 'pose', 'v', 'zoom', 'pan'];
@@ -100,28 +108,21 @@ test('a reach follows the surface, until the user sets one', () => {
 });
 
 // A viewer without a page. It notes what it tells the page.
-function open(hash, { configure = () => true } = {}) {
+function open(hash, { configure = () => {} } = {}) {
   const told = [];
   globalThis.location = { hash, search: '' };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
-  const app = viewer(
-    canvas,
-    { configure },
-    {
-      rebuilt: () => told.push('rebuilt'),
-      changed: (complaint) => told.push(complaint),
-    },
-  );
-  const complaint = app.open();
+  const app = viewer(canvas, { configure, choose: () => 1 }, (complaint) => told.push(complaint));
+  app.open();
   app.show();
   let now = 1000;
   function step(ms) {
-    const picture = app.step((now += ms), { at: now, dt: 1 / 60 }, () => 1);
+    const picture = app.step((now += ms), { at: now, dt: 1 / 60 });
     app.told();
     return picture;
   }
-  return { app, complaint, told, step };
+  return { app, complaint: told[0], told, step };
 }
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {
@@ -140,14 +141,13 @@ test('a change moves the link and the address, and one that fails moves nothing'
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);
   }
-  assert.deepEqual(told, ['rebuilt', '', 'rebuilt', '']);
+  assert.deepEqual(told, ['', '']);
 });
 
 test('a graphics card that refuses a shader leaves the picture that it has', () => {
   let works = true;
   const configure = () => {
     if (!works) throw Error('No shader.');
-    return true;
   };
   const { app } = open('#k=*442', { configure });
   const link = app.link();

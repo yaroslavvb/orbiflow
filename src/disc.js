@@ -77,6 +77,9 @@ const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) &
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
+  // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
+  // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
+  let aside = null;
   let logZoom = 0;
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
   const baseCtx = canvas.getContext('2d');
@@ -436,6 +439,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   D.deep = () => deepState;
   D.setDeep = (d) => {
+    if (aside) { aside.deep = d || null; return; }
     deepState = d || null;
     if (d && Number.isFinite(d.logZ)) {
       logZoom = d.logZ;
@@ -478,7 +482,27 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return D.zoom;
   };
   D.viewOffset = () => [viewOffX, viewOffY];
+  /** How the Pattern stands in its pane, also while that is put aside: { off, deep }, viewOffset's and deep's. */
+  D.placed = () => aside ?? { off: [viewOffX, viewOffY], deep: deepState };
+  D.putAside = () => {
+    if (aside) return;
+    aside = D.placed();
+    viewOffX = viewOffY = 0;
+    zoomed = noZoom;
+    deepState = null;
+    bumpLayout();
+    syncUhpViewport();
+  };
+  /** The disc is the Pattern's again, in the chart that it is in now and so near. */
+  D.takeBack = (zoom) => {
+    const was = aside;
+    aside = null;
+    drawn = { ...drawn, zoom: 0 };                                            // (the last picture was the figure's: from its zoom to the Pattern's is no step of a zoom)
+    if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
+    if (!deepState) D.setZoom(zoom);
+  };
   D.setViewOffset = (ox = 0, oy = 0) => {
+    if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); return; }
     const off = hasViewOffset();
     const nx = off && Number.isFinite(ox) ? ox : 0;
     const ny = off && Number.isFinite(oy) ? oy : 0;
@@ -649,6 +673,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.settleNames = () => { tags.force = true; };
   /** Is a name still coming up or going? Is a pick still owed (the pattern has moved and not yet rested)? */
   D.fading = () => tags.list.some((t) => t.a !== t.goal);
+  let apart = false;
+  /** `draw`, for a picture that is no frame of the page's (torus-print.js, paintFine): the names, and what a frame goes by of the last one, are as they were when it is done. */
+  D.apart = (draw) => {
+    const { list, ...had } = tags, names = list.map((t) => ({ ...t }));
+    apart = true;
+    try { return draw(); } finally { apart = false; Object.assign(tags, had, { list: names }); }
+  };
   D.namesPending = () => !tags.picked || tags.force || tags.list.some((t) => t.a !== t.goal);
 
   /** What the last picture marked (for the checks): { n: { order: how many shapes }, big: { order: the largest, { x, y, r, ang } in CSS px }, dots }. */
@@ -691,7 +722,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * and `zoomAbout` is that point, CSS px from the middle: there the picture stands still, and everything goes away from it.
    */
   function withZoomStep(motion, shuts, kind, chartKey, model) {
-    const stepped = zoomStep(motion, shuts, kind, chartKey, model);
+    if (apart) return motion;
+    // (put aside, the disc is laid nearer or farther for the figure that reads it, and no hand has zoomed: until Thu 24 Dec 2026 the Pebbles and the Kagome were smeared from the middle outward for one
+    // picture, at the place of Unfold where the figure goes over from the tile's own picture to the Pattern's)
+    const stepped = aside ? motion : zoomStep(motion, shuts, kind, chartKey, model);
     // Advance the Cut meter on the same frame boundary, even when this
     // picture has no labels. Never compare across a change of surface.
     if (drawn.model !== model) labelTracker.reset();
@@ -1458,7 +1492,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: o.levelGap || 0,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
-        captureSharp: !!o.captureSharp,
+        captureSharp: !!o.captureSharp, px: o.px || null,
       };
       f.commonGLOpts = commonGLOpts;
       if (plan.folding) {

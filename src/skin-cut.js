@@ -1,18 +1,22 @@
 // skin-cut.js — the sheet of a painted figure (skin-sheet.js), its triangles cut finer where the map onto the pattern asks for it: along
 // the lines the map has a crease on, and across every edge that it draws out long. A new point lies on an edge of the sheet, flat
-// between its two ends, so that the figure's shape does not change. Pure: no DOM, no WebGL.
+// between its two ends, so that the figure's shape does not change. (Where the sheet has too few points for the figure it stands for, its new ones are put on the
+// figure: `onto`.) Pure: no DOM, no WebGL.
 //
 // (All in rows of numbers, a point's three together: a sheet has up to 50,000 points, and is made while his hand is at the keys.)
 //
-//   createSheet(scene, pos)  -> { cut(lines), refine(place, limit), done() }
+//   createSheet(scene, pos, onto)  -> { cut(lines), refine(place, limit), raise(limit), done() }
 
 import { FLIP_X, apply, dist } from './hyp.js';
 
 /** The numbers of A at the head of a row with room for `size`. */
 const row = (A, size, Row = A.constructor) => { const out = new Row(size); out.set(A); return out; };
 
-/** scene: Unfold's scene of a hyperbolic surface (its mesh: U each point in the cell's frame, X in the tile's, piece the leaf it is on); pos: where the figure has each point. */
-export function createSheet(scene, pos) {
+/**
+ * scene: Unfold's scene of a hyperbolic surface (its mesh: U each point in the cell's frame, X in the tile's, piece the leaf it is on); pos: where the figure has each point.
+ * onto(p, u, leaf): where the figure is, beside the place p, for the point u of the cell on that leaf; or none is given, and a new point stays where it is made.
+ */
+export function createSheet(scene, pos, onto = null) {
   const { mesh, handle } = scene.hyp;
   let n = mesh.piece.length, room = 2 * n, tri = new Uint32Array(mesh.tri);
   let U = row(mesh.U, 3 * room, Float64Array), X = row(mesh.X, 3 * room, Float64Array), at = row(pos, 3 * room, Float64Array), piece = row(mesh.piece, room, Int32Array), fade = mesh.fade ? row(mesh.fade, room, Float64Array) : null;
@@ -38,6 +42,8 @@ export function createSheet(scene, pos) {
     const x = u * A[3 * a] + w * A[3 * b], y = u * A[3 * a + 1] + w * A[3 * b + 1], z = u * A[3 * a + 2] + w * A[3 * b + 2], q = -(x * x + y * y - z * z), k = (z < 0 ? -1 : 1) / Math.sqrt(q > 1e-300 ? q : 1e-300);
     A[3 * v] = x * k; A[3 * v + 1] = y * k; A[3 * v + 2] = z * k;
   }
+  /** The point v is put on the figure. */
+  function put(v) { const p = onto([at[3 * v], at[3 * v + 1], at[3 * v + 2]], [U[3 * v], U[3 * v + 1], U[3 * v + 2]], piece[v]); for (let k = 0; k < 3; k++) at[3 * v + k] = p[k]; }
   /** The point t of the way from a to b (in the Klein picture, where the triangles are flat), once for every edge. */
   function between(a, b, t) {
     const low = Math.min(a, b), high = Math.max(a, b);
@@ -46,6 +52,7 @@ export function createSheet(scene, pos) {
     const v = n++, u = (1 - t) / U[3 * a + 2], w = t / U[3 * b + 2];
     piece[v] = leafOf(a, b); mix(U, v, a, u, b, w); mix(X, v, a, u, b, w);
     for (let k = 0; k < 3; k++) at[3 * v + k] = at[3 * a + k] + t * (at[3 * b + k] - at[3 * a + k]);
+    if (onto) put(v);
     if (fade) fade[v] = fade[a] + t * (fade[b] - fade[a]);
     far[v] = high; before[v] = last[low]; last[low] = v;
     return v;
@@ -57,6 +64,21 @@ export function createSheet(scene, pos) {
     last.fill(-1);
     for (let j = 0; j < tri.length; j += 3) each(tri[j], tri[j + 1], tri[j + 2], add);
     tri = out.subarray(0, m);
+  }
+
+  // (the triangle a b c, halved at m between a and b, and at l between b and c where that is a point)
+  const split = (a, b, c, m, l, add) => { add(a, m, c); if (l < 0) add(m, b, c); else { add(m, b, l); add(m, l, c); } };
+  /** Part every edge from a to b that isLong(a, b) at its middle, and the triangles beside it with it. */
+  function halve(isLong) {
+    const half = (a, b) => (isLong(a, b) ? between(a, b, 0.5) : -1);
+    pass((a, b, c, add) => {
+      const ab = half(a, b), bc = half(b, c), ca = half(c, a);
+      if (ab < 0 && bc < 0 && ca < 0) add(a, b, c);
+      else if (ab >= 0 && bc >= 0 && ca >= 0) { add(a, ab, ca); add(ab, b, bc); add(ca, bc, c); add(ab, bc, ca); }
+      else if (ab >= 0 && ca < 0) split(a, b, c, ab, bc, add);
+      else if (bc >= 0 && ab < 0) split(b, c, a, bc, ca, add);
+      else split(c, a, b, ca, ab, add);
+    });
   }
 
   return {
@@ -90,31 +112,27 @@ export function createSheet(scene, pos) {
       // (how long an edge is, its chord says without a logarithm; where that is as good as at the limit, the length itself is asked)
       const chord = 4 * Math.sinh(limit / 2) ** 2;
       let P = new Float64Array(3 * room), had = 0;
-      const half = (a, b) => {
+      const isLong = (a, b) => {
         const i = 3 * a, j = 3 * b, x = P[i] - P[j], y = P[i + 1] - P[j + 1], z = P[i + 2] - P[j + 2], c = x * x + y * y - z * z;
-        if (c < chord * (1 - 1e-9)) return -1;
-        if (!(c > chord * (1 + 1e-9))) {
-          for (let k = 0; k < 3; k++) { p[k] = P[i + k]; q[k] = P[j + k]; }
-          if (!(dist(p, q) > limit)) return -1;
-        }
-        return between(a, b, 0.5);
+        if (c < chord * (1 - 1e-9)) return false;
+        if (c > chord * (1 + 1e-9)) return true;
+        for (let k = 0; k < 3; k++) { p[k] = P[i + k]; q[k] = P[j + k]; }
+        return dist(p, q) > limit;
       };
-      // (the triangle a b c, halved at m between a and b, and at l between b and c where that is a point)
-      const split = (a, b, c, m, l, add) => { add(a, m, c); if (l < 0) add(m, b, c); else { add(m, b, l); add(m, l, c); } };
       for (let round = 0; round < 2 && n > had; round++) {
         if (P.length < 3 * n) P = row(P, 3 * room);
         for (let i = had; i < n; i++) { for (let k = 0; k < 3; k++) u[k] = U[3 * i + k]; place(u, piece[i], p); for (let k = 0; k < 3; k++) P[3 * i + k] = p[k]; }
         had = n;
-        pass((a, b, c, add) => {
-          const ab = half(a, b), bc = half(b, c), ca = half(c, a);
-          if (ab < 0 && bc < 0 && ca < 0) add(a, b, c);
-          else if (ab >= 0 && bc >= 0 && ca >= 0) { add(a, ab, ca); add(ab, b, bc); add(ca, bc, c); add(ab, bc, ca); }
-          else if (ab >= 0 && ca < 0) split(a, b, c, ab, bc, add);
-          else if (bc >= 0 && ab < 0) split(b, c, a, bc, ca, add);
-          else split(c, a, b, ca, ab, add);
-        });
+        halve(isLong);
       }
       return P.subarray(0, 3 * had);
+    },
+    /** Put every point on the figure, and halve every edge whose middle is farther than `limit` from it: four times over at the most. */
+    raise(limit) {
+      for (let v = 0; v < n; v++) put(v);
+      // (the middle of the edge on the cell is made in the row's first free place, and stays there for no longer than it is asked for)
+      const m = [0, 0, 0], isDeep = (a, b) => { if (n === room) makeRoom(); mix(U, n, a, 0.5 / U[3 * a + 2], b, 0.5 / U[3 * b + 2]); for (let k = 0; k < 3; k++) m[k] = (at[3 * a + k] + at[3 * b + k]) / 2; const p = onto(m, [U[3 * n], U[3 * n + 1], U[3 * n + 2]], leafOf(a, b)); return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > limit; };
+      for (let round = 0, had = -1; round < 4 && n !== had; round++) { had = n; halve(isDeep); }
     },
     /** The sheet as it is now: { U, piece, pos, tile (each point in the tile's flat picture), tri, fade }. */
     done() {

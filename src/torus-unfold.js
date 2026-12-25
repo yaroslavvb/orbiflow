@@ -1,175 +1,122 @@
-// Unfold the actual donut. The two duplicated edges of gl3-model's grid
-// are the cuts. Its (short, long) coordinates stay attached to the ink.
-// As in The Twist of O, straighten the centreline before opening the tube.
-// Keep the mesh resident. Only the bend, frame and number of repeats change.
+// torus-unfold.js — the donut of o as Unfold opens it, for the pass that draws a surface in its print (gl3-printed.js). Pure: no DOM, no GL.
+//
+// It opens as the donut is always drawn to open, and as The Twist of O has it: cut once across, its centreline straightens, which makes it a tube; cut along the side that faces the eye, the tube opens and lies flat.
+// Closed it is the stage's own drawing (gl3-model.js, emitTorus), whose grid this mesh has point for point, so the press changes nothing; its two cuts are the grid's two doubled edges. What it opens into
+// is one repeat of the print (torus-print.js, periodCell): where the copies have colours or times of their own that is more than one tile, for the donut wears no less.
+//
+// Until Thu 24 Dec 2026 the stage's own shader rolled it out, alone of all surfaces: it had no coloured edges, its copies came in another order, and the picture drew back to a third for them and then came
+// nearer again. Now it is a sheet among the others: the same edges (open-edges.js), the same copies (open-copies.js) and the same way of the eye (open-flat.js).
+//
+//   torusSheet(model, cell)   -> the shape for that pass, as `printedUnfold` tells the others, or null. cell: the repeat (torusCell). It is made when the donut begins to open, and kept while the repeat stands so
+//        mesh.at(t)    1 the donut, 0 flat; its frame has x to the right, y up and z to the eye that looks at the open tile
+//        out, start    how large the closed one is in the stage's world, and how it stands there
+//        side          2, the open tile shows the eye the donut's inside (1: where the page looks at the pattern from behind)
+//        uv            where its points lie in the plane, the tile's middle at 0, as the picture has it;   view, home: from there to the repeat, and to the pattern's home
+
 import { SHAPES, TORUS_R, TORUS_r } from './surface-shapes.js';
 import { meshOf } from './surface-mesh.js';
-import { axesOf, fromAxes, qconj, qmul, qpow } from './turn.js';
-import { REP_TIMING } from './vendor/folding/replicate.js';
-import { smoother as slide } from './vendor/zipper/geo/vec.js';
-import { flatFit } from './euclid-rosette.js';
+import { fromAxes } from './turn.js';
 import { lerp, smooth } from './gl-math.js';
+import { I3, PLANES } from './three-planes.js';
+import { openCopies, seamsOf, waysOf } from './open-copies.js';
+import { edgesOf } from './open-edges.js';
+import { commaIn } from './open-comma.js';
+import { flatCamera, flatCopies } from './open-flat.js';
+import { pictureOf, trimOf } from './open-unfold.js';
+import { inversePlane } from './printed-unfold.js';
+import { whole } from './in-steps.js';
 
-const TAU = Math.PI * 2;
+const TAU = 2 * Math.PI, [LONG, SHORT] = SHAPES.torus.charts()[0].n;
+const N = (LONG + 1) * (SHORT + 1), pointAt = (short, long) => short * (LONG + 1) + long;
+/** The stage frames the closed donut so that half the picture's height is so many times its radius (gl3.js). */
+const HALF = 0.99;
+/** The open tile reaches so far from the picture's middle at its corners, and is so wide or high at the most, in the picture's half heights: as the strip of ∗∗ does (mirror-cylinder.js). */
+const CORNER = 1, SIDE = 1.64;
 
-// The sides of this particular tile are two pairs of translations. Follow
-// The Folding's first two side pairings, then its breadth-first waves. Once
-// a complete square has landed its ink can all be drawn with one REPEAT
-// sampler. The last pullback then has no instance cost at deep zoom-out.
-const RADIUS = 3, SIDE = 2*RADIUS + 1;
-function translations() {
-  const { first, next, decay, min } = REP_TIMING;
-  const phases = [];
-  let time = 0;
-  for (let wave = 1; wave <= 2*RADIUS; wave++) {
-    for (const side of wave === 1 ? [0, 1] : [null]) {
-      const duration = wave === 1 ? first : Math.max(min, next*decay**(wave-2));
-      for (let x = -RADIUS; x <= RADIUS; x++) for (let y = -RADIUS; y <= RADIUS; y++) {
-        if (Math.abs(x) + Math.abs(y) !== wave) continue;
-        // Bring a copy out from a tile one translation nearer the origin.
-        const axis = Math.abs(x) >= Math.abs(y) ? 0 : 1;
-        if (side !== null && side !== axis) continue;
-        phases.push({ x, y, dx: axis ? 0 : Math.sign(x), dy: axis ? Math.sign(y) : 0, time, duration });
+/** An arc of so many turns, centred on what holds it, at the share v (−½ … ½) of its length, which is always that of a circle of this radius. The difference of cosines is a product of sines, so that it is as exact when it is nearly straight. */
+const sinc = (x) => (Math.abs(x) < 1e-4 ? 1 : Math.sin(x) / x);
+function arc(v, turns, radius) {
+  const d = TAU * v, h = (d * turns) / 2, edge = (Math.PI / 2) * sinc((Math.PI / 2) * turns), mid = (d / 2) * sinc(h);
+  return [radius * turns * (edge * edge - 2 * mid * mid), radius * d * sinc(2 * h)];
+}
+
+let still = null;
+/** The donut's own axes as the stage has it at rest, and how large it is there. */
+function atRest() {
+  if (still) return still;
+  const { place } = meshOf(SHAPES.torus), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(place), scale = Math.hypot(...axes[0]);
+  return (still = { scale, axes: axes.map((a) => a.map((v) => v / scale)) });
+}
+
+/** The mesh on its way, for the repeat with the sides a and b (y up), `size` times as large in the picture. The short way round the tube goes along a. */
+function rolling([ax, ay], [bx, by], size) {
+  const long = Math.hypot(ax, ay), A = [ax / long, ay / long], shear = A[0] * bx + A[1] * by, off = [bx - shear * A[0], by - shear * A[1]], rise = Math.hypot(...off), B = off.map((v) => v / rise);
+  // (the donut's outside looks away from the eye when the tile is flat; and to it, where the tile is told as its mirror image)
+  const outside = A[0] * B[1] - A[1] * B[0] > 0 ? -1 : 1;
+  const pos = new Float32Array(3 * N), norm = new Float32Array(3 * N), uv = new Float32Array(2 * N), tri = new Uint16Array(6 * LONG * SHORT);
+  for (let j = 0, k = 0; j <= SHORT; j++) for (let i = 0; i <= LONG; i++) {
+    const p = pointAt(j, i), u = j / SHORT - 0.5, v = i / LONG - 0.5;
+    uv[2 * p] = u * ax + v * bx; uv[2 * p + 1] = u * ay + v * by;
+    if (j === SHORT || i === LONG) continue;
+    const a = p + LONG + 1, b = p + 1;
+    tri.set(outside < 0 ? [p, a, b, b, a, a + 1] : [p, b, a, a, b, a + 1], k); k += 6;
+  }
+  const mesh = { pos, norm, uv, tri };
+  let last = -1;
+  function at(t) {
+    t = Math.max(0, Math.min(1, t));
+    if (t === last) return mesh;
+    last = t;
+    // (first the ring, all of it, and then the tube. As long as the ring is drawn out, all of it is as much smaller)
+    const bend = 1 - smooth(2 * (1 - t)), flat = smooth(1 - 2 * t), curl = 1 - flat, reach = bend > 0 ? Math.sin(Math.PI * Math.min(0.5, bend)) / bend : Math.PI, unit = 1 / (TORUS_r + TORUS_R * reach);
+    const major = lerp(unit * TORUS_R, (rise * size) / TAU, flat), minor = lerp(unit * TORUS_r, (long * size) / TAU, flat), slant = shear * size * flat;
+    const tube = Array.from({ length: SHORT + 1 }, (_, j) => { const u = j / SHORT - 0.5, turn = TAU * u * curl; return [...arc(u, curl, minor), Math.cos(turn), Math.sin(turn)]; });
+    for (let i = 0; i <= LONG; i++) {
+      const v = i / LONG - 0.5, [ringX, ringY] = arc(v, bend, major), turn = TAU * v * bend, c = Math.cos(turn), s = Math.sin(turn);
+      for (let j = 0; j <= SHORT; j++) {
+        const [x, y, nx, ny] = tube[j], k = 3 * pointAt(j, i), along = y + v * slant, up = ringY - x * s;
+        pos[k] = A[0] * along + B[0] * up; pos[k + 1] = A[1] * along + B[1] * up; pos[k + 2] = outside * (x * c - ringX);
+        norm[k] = A[0] * ny - B[0] * nx * s; norm[k + 1] = A[1] * ny - B[1] * nx * s; norm[k + 2] = outside * nx * c;
       }
-      time += duration;
     }
+    return mesh;
   }
-  return { phases, time };
-}
-const plan = translations();
-const LANDED = 0.8;
-
-// (u, v, depth) in clip order. A sliding copy is behind its parent and
-// carries its own local UVs. It is never a crop of stationary ink.
-export function tileCopies(tile, poses = new Float32Array(3*SIDE*SIDE)) {
-  const time = tile/LANDED * plan.time;
-  let n = 1;
-  poses[0] = poses[1] = poses[2] = 0;
-  for (const c of plan.phases) {
-    if (time <= c.time) break;
-    const remaining = 1 - slide((time - c.time)/c.duration);
-    poses[3*n] = c.x - remaining*c.dx;
-    poses[3*n+1] = c.y - remaining*c.dy;
-    poses[3*n+2] = remaining > 0 ? 0.5 : 0;
-    n++;
-  }
-  return { poses, n };
+  // (the donut's own x is the outside's way, its y goes down along b and its z back along a)
+  const { scale, axes: [X, Y, Z] } = atRest(), way = (k) => Y.map((y, i) => -B[k] * y - A[k] * Z[i]);
+  return { at, side: outside < 0 ? 2 : 1, start: fromAxes(way(0), way(1), X.map((x) => outside * x)), out: scale * (TORUS_R + TORUS_r) };
 }
 
-// Recover the turn and scale from the same Float32 mesh used at rest.
-// Compute them lazily, so the other surfaces never build the donut.
-let home;
-function closedFrame() {
-  if (home) return home;
-  const mesh = meshOf(SHAPES.torus);
-  const axes = [[1,0,0], [0,1,0], [0,0,1]].map(mesh.place);
-  const scale = Math.hypot(...axes[0]);
-  const start = qconj(fromAxes(...axes.map(a => a.map(v => v/scale))));
-  home = { start, scale };
-  return home;
-}
+const run = (n, point) => Array.from({ length: n + 1 }, (_, i) => point(i));
+/** Its border, as open-sheet.js tells that of a sheet, round the tile: the two sides that go along a, which the copies ±b come over, and the two that go along b. */
+const BORDER = [
+  { side: 0, mirror: -1, points: run(SHORT, (j) => pointAt(j, 0)) }, { side: 2, mirror: -1, points: run(LONG, (i) => pointAt(SHORT, i)) },
+  { side: 1, mirror: -1, points: run(SHORT, (j) => pointAt(SHORT - j, LONG)) }, { side: 3, mirror: -1, points: run(LONG, (i) => pointAt(0, LONG - i)) },
+].map((b) => ({ ...b, from: b.points[0] }));
+const CORNERS = BORDER.map((b) => b.from);
 
-// In the straight tube +U travels down -Z and +V along -Y. Turn those
-// directions onto the two axes of the actual period, including handedness.
-// The shear itself is applied in the sheet, before this rigid turn.
-export function rollFrame({ t, tile, cell, zoom, cellScale }, cam, width, height, openW = width) {
-  const [ax, ay, bx, by] = cell.basis;
-  const length = Math.hypot(ax, ay), shear = (ax*bx + ay*by)/length;
-  const det = ax*by - ay*bx, rise = Math.abs(det)/length;
-  const x = ax/length, y = -ay/length, sign = -Math.sign(det);
-  const face = fromAxes([0, sign*y, -x], [0, -sign*x, -y], [-sign, 0, 0]);
-  const { start, scale } = closedFrame();
-  const end = qmul(qconj(cam.q), face);
-  const open = smooth(2*(1-t)), flat = smooth(1-2*t);
-  const turn = qmul(qpow(qmul(end, qconj(start)), smooth(1-t)), start);
-  const {r, u, e} = axesOf(qconj(turn));
-
-  // Back away to keep the growing tube in frame. Then fit the parallelogram,
-  // leaving room for the transport strip. At the end one world unit of ink
-  // covers exactly as many CSS pixels as it does in the saved Pattern view.
-  const bend = 1-open;
-  const reach = bend > 0 ? Math.sin(Math.PI*Math.min(0.5, bend))/bend : Math.PI;
-  const fw = openW > 2 ? openW : width;
-  const fit = 0.78 * Math.min(fw/(Math.abs(ax)+Math.abs(bx)), height/(Math.abs(ay)+Math.abs(by)));
-  const unit = scale*(TORUS_r + TORUS_R)/(TORUS_r + TORUS_R*reach);
-  const final = flatFit(width, height, {cellScale}) * zoom;
-  // Make room for neighbours even when Pattern opens at a high zoom.
-  // Move the eye back to its saved scale after the first waves have landed.
-  const px = fit * Math.pow(1/3, smooth(tile/0.6)) * Math.pow(3*final/fit, smooth((tile-0.6)/0.4));
-  const world = px * 2*cam.dist/(height*cam.P[5]);
-  const [a,b,c,d] = cell.inverse;
-  // The flat mesh and each sliding tile are one period. When all copies
-  // land, continue the same lattice to cover the inverse-projected corners.
-  const copies = span => tile < LANDED ? 1 :
-    SIDE + Math.max(0, span/px + 1 - SIDE)*smooth((tile-LANDED)/(1-LANDED));
-  const extraX = Math.abs(fw / width - 1) * width * 0.5;
+const NO_REST = function* () {};
+/** All of it that goes by the repeat alone, and by how the picture is turned. */
+function sheetOf([ax, down, bx, below]) {
+  const a = [ax, -down], b = [bx, -below], plane = PLANES[0], corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [(u * a[0] + v * b[0]) / 2, (u * a[1] + v * b[1]) / 2, 1]);
+  const size = Math.min(CORNER / Math.max(...corners.map((c) => Math.hypot(c[0], c[1]))), SIDE / Math.max(Math.abs(a[0]) + Math.abs(b[0]), Math.abs(a[1]) + Math.abs(b[1])));
+  const slid = ([x, y], long) => [1, -1].map((s) => ({ g: [1, 0, s * x, 0, 1, s * y, 0, 0, 1], long }));
+  // (each side is as long as the other pair is apart, along itself)
+  const sides = [...slid(b, Math.hypot(...a)), ...slid(a, Math.hypot(...b))], ways = waysOf(plane, sides, [], corners), { at, ...stands } = rolling(a, b, size), { uv } = at(1);
+  const trim = whole(trimOf({ n: N, at: (t, pos) => pos.set(at(t).pos), unit: 1, shut: 1 / HALF }, stands.start, NO_REST));
+  const copiesTo = (far) => openCopies({ plane, sides, mirrors: [], ring: corners, reach: far }, NO_REST);
   return {
-    axes: [...r, ...u, ...e],
-    bend, curl: 1-flat,
-    major: lerp(unit*TORUS_R, rise*world/TAU, flat),
-    minor: lerp(unit*TORUS_r, length*world/TAU, flat),
-    shear: shear*world*flat,
-    tileAxes: [2*px*ax/width, -2*px*ay/height, 2*px*bx/width, -2*px*by/height],
-    across: copies(Math.abs(a)*(width + extraX) + Math.abs(c)*height),
-    along: copies(Math.abs(b)*(width + extraX) + Math.abs(d)*height),
+    id: 'torus', mesh: { at }, ...stands, leans: true, centre: [0, 0, 0], turn: 0, trim, uv, size,
+    copies: whole(flatCopies({ size, copiesTo })), camera: flatCamera(size, I3, 0), edges: edgesOf(BORDER, seamsOf(plane, sides, ways, corners), CORNERS), comma: commaIn(corners, [[0, 0]]),
+    flat: { uv: Float32Array.from(corners.flatMap((c) => [c[0], c[1]])), tri: Uint16Array.from(stands.side === 2 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) },
   };
 }
 
-// Centre both arcs on their bounding boxes. The difference of cosines is
-// written as a product of sines so the last nearly straight frames retain
-// precision. The zero-curvature limit is the flat coordinate itself.
-export const ROLL_VERTEX = `
-uniform mat3 uRollAxes;
-uniform vec4 uRoll; // remaining ring and tube turns, their radii
-uniform vec3 uLattice; // horizontal shear, extent in each direction
-uniform vec3 uRollCenter;
-uniform vec4 uTiles; // instancing enabled, repeated width and height
-uniform vec4 uTileAxes; // the two period vectors in clip space
-uniform vec3 uTilePose[${SIDE*SIDE}];
-vec4 unfoldCopy(out vec2 uv) {
-  vec3 pose = uTilePose[gl_InstanceID];
-  vec2 st = (vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5) * uTiles.yz;
-  uv = st + 0.5;
-  // Shared vertices of landed tiles do exactly the same arithmetic.
-  vec2 p = st + pose.xy;
-  return vec4(p.x*uTileAxes.xy + p.y*uTileAxes.zw + vec2(uTiles.w, 0.0), pose.z, 1.0);
-}
-float sinc(float x) { return abs(x) < 0.0001 ? 1.0 : sin(x)/x; }
-vec2 arc(float v, float turns, float radius) {
-  float d = 6.28318530718 * v, h = d*turns*0.5;
-  float edge = 1.57079632679 * sinc(1.57079632679*turns);
-  float mid = d*0.5*sinc(h);
-  return radius * vec2(turns*(edge*edge - 2.0*mid*mid), d*sinc(2.0*h));
-}
-void unroll(inout vec2 uv, out vec3 p, out vec3 n) {
-  vec2 st = (uv - 0.5)*uLattice.yz;
-  uv = st + 0.5;
-  vec2 ring = arc(st.y, uRoll.x, uRoll.z), tube = arc(st.x, uRoll.y, uRoll.w);
-  vec2 phase = 6.28318530718 * st.yx * uRoll.xy;
-  vec2 radial = vec2(cos(phase.x), sin(phase.x));
-  p = uRollCenter + uRollAxes * vec3(tube.x*radial - ring, -tube.y - st.y*uLattice.x);
-  n = uRollAxes * vec3(cos(phase.y)*radial, -sin(phase.y));
-}`;
-
-const poses = new Float32Array(3*SIDE*SIDE);
-export function setRollUniforms(gl, uniforms, journey, camera, width, height, openW = width) {
-  gl.uniform4f(uniforms.uTiles, 0, 0, 0, 0);
-  if (!journey || journey.t === 1 || !(width && height)) {
-    gl.uniform4f(uniforms.uRoll, 1, 1, 0, 0);
-    return 0;
-  }
-  const f = rollFrame(journey, camera, width, height, openW);
-  gl.uniform4f(uniforms.uRoll, f.bend, f.curl, f.major, f.minor);
-  if (journey.t === 0 && journey.tile > 0) {
-    const { n } = tileCopies(journey.tile < LANDED ? journey.tile : 0, poses);
-    const shiftX = (camera && camera.P ? -camera.P[8] : 0) * (1 - smooth((journey.tile - LANDED) / (1 - LANDED)));
-    gl.uniform4f(uniforms.uTiles, 1, f.across, f.along, shiftX);
-    gl.uniform4fv(uniforms.uTileAxes, f.tileAxes);
-    gl.uniform3fv(uniforms.uTilePose, poses, 0, 3*n);
-    return n;
-  }
-  gl.uniformMatrix3fv(uniforms.uRollAxes, false, f.axes);
-  gl.uniform3f(uniforms.uLattice, f.shear, f.across, f.along);
-  gl.uniform3fv(uniforms.uRollCenter, camera.tg);
-  return 0;
+let kept = null, told = null;
+export function torusSheet(model, cell) {
+  if (!cell?.basis) return null;
+  const word = cell.basis.map((v) => v.toFixed(9)).join();
+  if (kept?.word !== word) kept = { word, sheet: sheetOf(cell.basis) };
+  // (a slide of the pattern moves the print over it, and nothing else)
+  if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view) told = { sheet: kept.sheet, cell, seen: model.st.view, shape: { ...kept.sheet, view: pictureOf(cell), home: inversePlane(model.st.view) } };
+  return told.shape;
 }

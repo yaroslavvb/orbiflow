@@ -3,9 +3,10 @@
 //
 //   const names = createFigureNames(layer, fov);
 //                             layer: the element they stand in (none: nothing is written); fov: the eye's angle, up and down
-//   names.look(cam, width, height, opening)
+//   names.look(cam, width, height, opening, sheet)
 //                             the eye they are seen from, the canvas's size in css px, and the projection of the picture as
-//                             the shutter opened (null: a sharp frame)
+//                             the shutter opened (null: a sharp frame); sheet: the figure opens (Unfold), and its marks go with the
+//                             points they mark (gl3-printed.js, sheetOnScreen; null: it is shut)
 //   names.place(pose, deco, radius, shade, keepHidden)
 //                             every name and mark where it is seen now; radius: the figure's; shade: its sheets (gl3-mesh.js,
 //                             shadeOf); keepHidden: one that is seen no more is hidden, and not taken out of the page
@@ -15,7 +16,7 @@
 
 import { marked, markPath } from './marks.js';
 import { chosen, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
-import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm } from './gl-math.js';
+import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm, smooth, smoothstep } from './gl-math.js';
 import { conesOf, cornerFeats, cornerSpots, funnelSpots } from './rim.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 
@@ -32,6 +33,8 @@ const MARK_R = 6;
  *  so many css px at the most (at the phone's size the name past the upper end of ∗∞∞∞∞∞∞ was cut off by the top of its
  *  box). One whose place is further out than that goes out with it, as ever. */
 const MARK_NUDGE = 14;
+/** On a sheet that opens a mark comes to stand so many css px from its point, outward from the sheet's middle, when so much of the way is made; and one that stood behind the figure is seen from here to there. */
+const SHEET_OFF = 12, SHEET_WAY = 0.35, SHEET_SEEN = [0.3, 0.6];
 /** How far that is: for a place `x` of a thing `half` to either side of it, in a picture `size` wide. */
 export const nudgeIn = (x, half, size) => Math.max(-MARK_NUDGE, Math.min(MARK_NUDGE, x < half + 1 ? half + 1 - x : x > size - half - 1 ? size - half - 1 - x : 0));
 
@@ -87,7 +90,7 @@ const onCls = (deco, key) => (chosen(deco, key) ? 'is-on' : '');
 const LABEL_BLACK = [0, 0, 0];
 
 export function createFigureNames(layer, fov) {
-  let cam = null, width = 2, height = 2;
+  let cam = null, width = 2, height = 2, sheet = null;
   const labels = new Map();
   const wantLabels = new Set();
   const _projScratch = { x: 0, y: 0, w: 0 };
@@ -127,10 +130,11 @@ export function createFigureNames(layer, fov) {
   // sym: the order of a cone point, whose mark stands at its tip (marks.js: a lens, a triangle, a square ...),
   // before its name when the page names it (his note, Thu 3 Dec 2026: names only while cutting, and "use
   // crystallographic symbols ... to mark the location of those features")
-  function show(key, text, px, py, pz, cls, rgb, away, sym = 0, pickEnd = null) {
+  // (on: where it stands in the picture, where not at that place of the stage's world; left: how much there is of it)
+  function show(key, text, px, py, pz, cls, rgb, away, sym = 0, pickEnd = null, on = null, left = 1) {
     const n = marked(sym) ? sym : 0;
-    const q = projectInto(px, py, pz, _projScratch);
-    if (!q) return;
+    const q = on ? Object.assign(_projScratch, on) : projectInto(px, py, pz, _projScratch);
+    if (!q || left < 0.02) return;
     wantLabels.add(key);
     let el = labels.get(key);
     if (!el) {
@@ -165,7 +169,7 @@ export function createFigureNames(layer, fov) {
     const inX = nudgeIn(q.x, c.estW / 2, width), inY = nudgeIn(q.y, c.estH / 2, height);
     q.x += inX; q.y += inY;
     const qx = Math.round(q.x * 4) * 0.25, qy = Math.round(q.y * 4) * 0.25;
-    const q0 = smearVP ? projectStart(px, py, pz, _projStart) : null;
+    const q0 = smearVP && !on ? projectStart(px, py, pz, _projStart) : null;
     if (q0) { q0.x += inX; q0.y += inY; }
     const sdx = q0 ? q.x - q0.x : 0, sdy = q0 ? q.y - q0.y : 0, way = q0 ? Math.hypot(sdx, sdy) : 0;
     if (way >= MARK_SMEAR_MIN) {
@@ -188,7 +192,7 @@ export function createFigureNames(layer, fov) {
     // (a label whose end points away from the eye was faint, 0.28, and was seen through its own ball. Since his
     //  note of Fri 11 Dec 2026, 22:03, what stands behind the figure is not seen at all, `covered` below, and
     //  what is seen is seen whole. `away` still tells a press which of two labels is the nearer one's.)
-    const opNum = 1;
+    const opNum = left;
     if (Number.isNaN(c.opNum) || Math.abs(c.opNum - opNum) >= 0.02) { c.opNum = opNum; el.style.opacity = opNum === 1 ? '1' : String(opNum); }
   }
 
@@ -222,11 +226,21 @@ export function createFigureNames(layer, fov) {
     // And behind a sheet of the figure that is no ball (a plate, a tube, a crown's cup, a bell: `shade`). A mark is there
     // when the point it marks is seen; a name with no point of its own, when its own place is.
     const tubesNow = pose.tubes || [];
-    const covered = (px, py, pz, self, selfTube = -1) => labelCovered(ex, ey, ez, px, py, pz, pieces, tubesNow, self, selfTube);
-    const told = [], points = [];
+    // (of a sheet that opens every mark is told, with what is behind the figure as it was: that comes into sight)
+    let behindIt = false;
+    const covered = (px, py, pz, self, selfTube = -1) => { const c = labelCovered(ex, ey, ez, px, py, pz, pieces, tubesNow, self, selfTube); if (!sheet) return c; behindIt = c; return false; };
+    const told = [], points = [], unseen = [];
     const tell = (point, ...args) => {
+      const hid = behindIt;
+      behindIt = false;
       if (!args[1] && !marked(args[8])) return;                            // (no sign, and the page names nothing just now)
-      told.push(args); points.push(point || [args[2], args[3], args[4]]);
+      if (sheet && !point) return;
+      told.push(args); points.push(point || [args[2], args[3], args[4]]); unseen.push(hid);
+    };
+    /** Where a mark stands on the sheet as it opens: as far from its point as on the figure, and in a while outward from the sheet's middle. */
+    const onSheet = ([, , x, y, z], p) => {
+      const s = sheet.at(p), a = projectInto(x, y, z, {}), b = projectInto(p[0], p[1], p[2], {}), k = smooth(sheet.way / SHEET_WAY), dx = s.x - sheet.mid.x, dy = s.y - sheet.mid.y, l = Math.hypot(dx, dy) || 1;
+      return a && b ? { x: s.x + (1 - k) * (a.x - b.x) + (k * SHEET_OFF * dx) / l, y: s.y + (1 - k) * (a.y - b.y) + (k * SHEET_OFF * dy) / l, w: s.w } : null;
     };
     const corners = cornersNow(pose, looks);
     // The sign of every corner of a mirror (his rule for the marks, Thu 3 Dec 2026, "use crystallographic symbols ... to
@@ -307,6 +321,13 @@ export function createFigureNames(layer, fov) {
         }
       }
     }
+    // (a shape that is cut says itself where its ends and its cuts have their names: page-body.js)
+    for (const q of pose.marks?.(cam) ?? []) {
+      if (q.number) { tell(q.x, q.key, deco.cutNo ? deco.cutNo(q.c) : '', ...q.at, chosen(deco, 'c' + q.c) ? 'is-cut is-on' : 'is-cut', null, false, 0, q.end); continue; }
+      // (the corner of a crown has the sign of its order and no name, in the crown's color: cornerSigns)
+      const by = deco.port ? deco.port(q.order ? q.end.key : q.key) : null, who = by && q.order ? { ...by, name: '', order: q.order } : by;
+      if (who) tell(q.x, q.key, who.name, ...q.at, onCls(deco, q.end.key), who.color || LABEL_BLACK, false, who.order || 0, q.end);
+    }
     const tubes = pose.tubes || [];
     for (let ti = 0; ti < tubes.length; ti++) {
       const t = tubes[ti];
@@ -325,7 +346,12 @@ export function createFigureNames(layer, fov) {
       if (deco.cutNo && !covered(t.mid[0], t.mid[1], t.mid[2], -1, ti)) tell(null, 'w' + t.c, deco.cutNo(t.c), t.mid[0], t.mid[1], t.mid[2], 'is-cut', null, false);
     }
     const behind = shade && told.length ? hiddenBehind(shade.pos, shade.n, shade.tri, shade.m, cam.VP, points, CORNER_BEAD, shade.scratch || (shade.scratch = new Float32Array(3 * shade.n)), [(BEAD_SEEN * cam.P[0]) / cam.dist, (BEAD_SEEN * cam.P[5]) / cam.dist]) : null;
-    for (let i = 0; i < told.length; i++) if (!behind || !behind[i]) show(...told[i]);
+    for (let i = 0; i < told.length; i++) {
+      const hid = unseen[i] || !!(behind && behind[i]);
+      if (!sheet) { if (!hid) show(...told[i]); continue; }
+      const on = onSheet(told[i], points[i]);
+      if (on) show(...Array.from({ length: 10 }, (_, k) => told[i][k]), on, sheet.left * (hid ? smoothstep(...SHEET_SEEN, sheet.way) : 1));
+    }
     for (const [k, el] of labels) {
       if (!wantLabels.has(k)) {
         if (keepHidden) {
@@ -361,7 +387,7 @@ export function createFigureNames(layer, fov) {
 
   return {
     place, boxes, corners: cornersNow,
-    look(eye, w, h, opening) { cam = eye; width = w; height = h; smearVP = opening; },
+    look(eye, w, h, opening, opens = null) { cam = eye; width = w; height = h; smearVP = opening; sheet = opens; },
     info: () => ({ smeared: smearedMarks, longest: longestMark, min: MARK_SMEAR_MIN, size: MARK_SIZE, faintest: MARK_FAINTEST }),
   };
 }

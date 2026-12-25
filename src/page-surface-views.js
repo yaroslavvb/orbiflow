@@ -19,24 +19,33 @@
 //     place, painted or, with the print Plain, as it always was. So it has no tile, and brings no key where there was none.
 // The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
-import { sigOf } from './model.js';
+import { featuresOf, sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
-import { printedShape, movingShapes } from './printed-shapes.js';
+import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
 import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
+import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
-import { request } from './loop.js';
+import { afterPicture, request } from './loop.js';
+import { wordOf } from './body-figure.js';
 
 const KEY_PX = 26, TILE_PX = 64;
+/** Is the surface cut as it opens: by the same curves at the same Lengths and Twists, and with none of them shown that was not? (A cut of his own may be a curve that the surface had already and did not show.) */
+const shownIn = ({ st }) => Object.entries(st.cuts ?? {}).filter(([, x]) => x.vis).map(([c]) => c).join();
+const asItOpens = (m, { home, cuts }) => wordOf(m) === wordOf(home) && shownIn(m) === shownIn(home) && (!!m.st.cuts || !cuts.length);
+/** So much farther from a corner its name stands where that has a bead, in the stage's own unit. (The bead is 0.048 thick, gl3-mesh.js, CORNER_BEAD, and a name as wide as they come reached a hair into it. By all of that farther its sign was 75 px from its corner at the iPad's size) */
+const BEAD_ROOM = 0.02;
+/** The surface as it is cut when it opens: the shape that it is cut on is made for that (body-figure.js). */
+const homeOf = (m) => figureOf(m)?.home ?? m;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, foremost = () => '', isDark, redraw, changed, asCut = (pose) => pose, worked = () => false, bare = () => false, closes = () => {}, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
   let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
@@ -57,6 +66,8 @@ export function createSurfaceViews(deps) {
     const id = chosen.get(surfaceKey()) ?? printedShape(getModel());
     return id && list().some((d) => d.id === id) ? id : '';
   }
+  /** Which drawing is in front, of the one that is chosen: the page's own, whatever it is, while the scissors, Unfold or Zip it up work on that. */
+  const inFront = (id) => { const own = foremost(); return own ? (isPainted(own) ? '' : own) : figureOnly() ? '' : id; };
   const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
   /** The page's own figure as a printed shape: its id, whether the print is on it now or not; '' where it has none, and while the scissors or Zip it up are at work on it. */
   const coat = () => { const id = worked() ? '' : printedShape(getModel()); return isPainted(id) ? id : ''; };
@@ -65,7 +76,8 @@ export function createSurfaceViews(deps) {
   let paintedPose = null;
   /** The figure painted, where it stands: the same middle and the same frame. (named: the bare figure in it, which the marks of its cone points and corners stand by: gl3.js, paint) */
   function poseOfCoat(id) {
-    const s = wornShape(getModel());
+    // (one that is cut another way than it opens with stands where it stood before: the page's own shape is the same, page-body.js)
+    const s = wornShape(homeOf(getModel()));
     if (!s) return null;
     if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
     return paintedPose.pose;
@@ -181,16 +193,17 @@ export function createSurfaceViews(deps) {
    * same thing grown.
    */
   function drawing() {
-    const only = figureOnly(), id = only ? '' : now(), painted = id ? '' : coated(), anew = id !== shown;
+    const only = figureOnly() || !!foremost(), id = inFront(now()), painted = id ? '' : coated(), anew = id !== shown;
     // (the key stands aside while the figure is worked on, and takes its board with it: it does not come back open)
     if (only && open) close(false);
     // (another thing in front than at the last picture, whoever asked: a tile, the scissors, Zip it up closing. The
     // page is told before it is drawn, so that its meter of pops does not take the change for a fault)
-    if (anew || painted !== shownCoat) swapped();
+    if (anew || painted !== shownCoat) swapped(!anew && !!painted);
     shown = id; shownCoat = painted;
+    closes();
     syncKey();
     if (open) syncBoard();
-    return { pose: id ? poseOf(id) : painted ? poseOfCoat(painted) : null, anew };
+    return { pose: asCut(id ? poseOf(id) : painted ? poseOfCoat(painted) : null), anew };
   }
 
   if (key && board) {
@@ -223,7 +236,7 @@ export function createSurfaceViews(deps) {
         open,
         now: now(),
         // (front: what the next picture of the Surface shows, '' the figure; shown: what its last picture did)
-        front: figureOnly() ? '' : now(),
+        front: inFront(now()),
         shown,
         list: list().map((d) => ({ id: d.id, name: d.name })),
         figure: figureName(sigNow()),
@@ -234,7 +247,7 @@ export function createSurfaceViews(deps) {
 
   // Only set and load change the selection. Avoid reading the signature
   // on every telemetry sample. Cut and the guests keep the choice in sv=.
-  const front = () => (figureOnly() ? '' : selected) || coat() || 'figure';
+  const front = () => inFront(selected) || coat() || 'figure';
   function addressId(tab) {
     const id = now(), printedId = printedShape(getModel());
     if (!printedId || isPainted(printedId)) return id;
@@ -242,7 +255,9 @@ export function createSurfaceViews(deps) {
     if (id !== printedId) return id || 'figure';
     return tab === 'surface' ? id : '';
   }
-  return { now, front, coated, addressId, set, load, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  /** The surface has a drawing that it had not when it was taken up (page-body.js). */
+  const drawn = () => { selected = now(); };
+  return { now, front, coat, coated, addressId, set, load, drawn, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
@@ -252,19 +267,48 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
   // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
   // points to tap, and so stands bare)
-  // (and on a surface that opens with the scissors on the figure keeps it as well, till there is something of a cut to show on it: the loop about two chosen
-  // ends, or the figure on its way apart or together. His yes of Wed 23 Dec 2026)
-  const figureKeeps = () => page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m);
-  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps());
+  // (since his note of that night, 23:06, every closed shape that can be cut as it stands is: it comes apart along its cuts, in its print, with its names and its points to tap, and with
+  // the loop on it. What is left are the shapes that nobody can cut, 442 and 23∞: they keep their print as well, his yes of the same day, with two points chosen too. Till Thu 24 Dec 2026 they went
+  // bare at the second tap. A round one, 532 or ×, has it where the print is a rule: a picture is drawn for the small pane then, from where the Pattern stands, and has one half of the globe, while the
+  // tile that the ball wears may lie on the other: it was torn there)
+  const figureKeeps = () => !page.figure.phases.length && wornUnderScissors(page.view.m) && (page.view.m.kind !== 'S' || !!skinPrint(page.view.m, print.kind, { cut: print.cut, dark: true }));
+  const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && (parts.body.has() || (page.layout.mainTab === 'surface' && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps())));
+  /**
+   * Under Plain the bare figure comes back once the scissors are away. Until Thu 24 Dec 2026 the shape that is cut kept its place for good. While the rims still close the page draws every picture, to see when they have. Then that
+   * shape is let go, its last picture going over the bare one's, and the page stands as it did before the scissors, for Unfold too. (The next press of them finds another made ahead: page-body.js.) Only where the surface is as it
+   * opens, and bare is the shape he was looking at (page-body.js, ownInPlain): else the one that was cut stays.
+   */
+  function closes() {
+    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
+    if (!figure?.home || !isPainted(figure.id) || !rests()) return;
+    if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
+    afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
+  }
+  const beaded = new WeakMap();
+  /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */
+  function besideBeads(p) {
+    if (!print.unpainted || !p?.named?.marks) return p;
+    const ideal = new Set(featuresOf(page.view.m).filter((x) => x.kind === 'ideal-corner').map((x) => x.key));
+    const clear = (q) => { const d = Math.hypot(...q.at.map((v, i) => v - q.x[i])); return q.number || !(q.order || /^k/.test(q.key)) || ideal.has(q.key) || !(d > 0) ? q : { ...q, at: q.at.map((v, i) => v + (BEAD_ROOM / d) * (v - q.x[i])) }; };
+    if (!beaded.has(p)) beaded.set(p, { ...p, named: { ...p.named, marks: (cam) => p.named.marks(cam).map(clear) } });
+    return beaded.get(p);
+  }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
+    // and nothing opened)
+    foremost: () => (guests.unfNow()?.onTorus() ? printedShape(page.view.m) || '' : ''),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
-    bare: () => print.unpainted,
+    // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)
+    bare: () => print.unpainted && !parts.body.has() && !guests.unfNow()?.onTorus(),
+    closes,
     redraw: () => { parts.print.syncTorus(); meters.markViewSwitch(); page.pane.dirty3 = true; request(); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
-    swapped: () => {
+    // (toCut: the shape that is cut comes in the bare figure's place, as the scissors are taken up. The stage has the bare one's picture still)
+    swapped: (toCut) => {
+      if (toCut && print.unpainted && parts.body.has()) parts.stage.keepLast?.();
       // The scissors and the guest views can also change the drawing.
       meters.getSkipLog()?.onViewChange('surface-view');
       meters.fidelity.resetMetrics();

@@ -54,6 +54,7 @@ import { createPagePick } from './page-pick.js';
 import { createPageLayout, wholeWindow } from './page-layout.js';
 import { createPageGuests } from './page-guests.js';
 import { createPageWords } from './page-words.js';
+import { createPageBody } from './page-body.js';
 import { createPageCuts } from './page-cuts.js';
 import { createPagePlaces } from './page-places.js';
 import { createPageTimeColor } from './page-time-color.js';
@@ -175,6 +176,7 @@ parts.aim = createFunnelAim({
   page,
 });
 parts.words = createPageWords(all);
+parts.body = createPageBody(all);
 parts.print = createPagePrint(all);
 parts.cuts = createPageCuts(all);
 parts.layout = createPageLayout(all);
@@ -211,10 +213,12 @@ parts.places = createPagePlaces(all);
   parts.loop = createPageLoop({
     stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
     RGB, still, spans, finishChainGl,
-    getSphereChart: () => renderSphereChart(), getPatZoom: renderZoom,
+    // (a figure that opens may ask for another picture of the globe than the closed one's: torus-print.js, layOut)
+    getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart(), getPatZoom: renderZoom,
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
-    getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),
+    // (and at the end of Unfold the mirrors are drawn over the Pattern: torus-print.js, omits)
+    getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null,
     drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp),
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,

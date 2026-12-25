@@ -9,12 +9,17 @@ import { cusped } from './tree.js';
 import { tileHere } from './tile-locate.js';
 
 export const AHEAD_MARGIN = 0.3;
+/** Farther out than this (a cosh) the camera of a page is counted anew at the next walk, as the hand's own is (model.js, advanceCam). */
+const CAM_FAR = 50;
 
 /**
  * Incremental directional-frontier tiler. Maintains active tiles + boundary frontier in an anchor frame,
  * re-anchoring when relView[8] > cosh(3.0) or topology changes, evicting trailing tiles with hysteresis R + 0.15,
  * and seeding BFS only from leading-hemisphere boundary tiles.
  */
+/** Is the page's view the one that geo.cam was last said to be the camera of? */
+const standsAsSaid = (geo) => geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view);
+
 export function createIncrementalTiler() {
   let activeSet = new TileSet(1024);
   let active = [];
@@ -145,6 +150,16 @@ export function createIncrementalTiler() {
     const start = tileHere(geo) || rootTile(geo);
     walk(geo, start, R, max, needM, activeSet, active, uf);
     if (!geo.cam) geo.cam = I3.slice();
+    // (from here on geo.cam is where the tiles count the camera while the page's view is this one. That it was so for another view, before the page jumped here, is no longer true, and
+    // whoever goes by geo.cam is told so by the epoch. Until Thu 24 Dec 2026 a view that was left by a jump and come back to was taken for one that had not moved, and had the
+    // tiles of the place that the page had jumped to: the pictures that a figure wears are drawn each from a place of its own, torus-print.js)
+    // And it is counted from here: a view that goes out by a step and comes back by a jump, over and over, as from one of those pictures to the pane's own, took the camera a step farther each time and never back. After a
+    // dozen rests it stood so far out that its numbers had no digit left for where it stands to the tiles, and those were lost, or walked again beside themselves up to the last one there is room for: pictures of o∗642 with
+    // nothing on them (found the same day)
+    if (!relViewIn && (!standsAsSaid(geo) || geo.cam[8] > CAM_FAR)) {
+      geo._expectedView = geo.st.view.slice(); geo._expectedRoot = geo.st.root;
+      geo.cam = I3.slice(); geo.camEpoch = (geo.camEpoch || 0) + 1; geo.camPrev = null;
+    }
     anchorNo++;
     anchorCam = geo.cam.slice();
     prevCam = anchorCam.slice();
@@ -353,7 +368,7 @@ export function createIncrementalTiler() {
       if (ahead) ahead.cam = tidy(mul(ahead.cam, invP));
       prevEpoch = ep;
     }
-    if (geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view)) return geo.cam;
+    if (standsAsSaid(geo)) return geo.cam;
     if (geo.st.root !== prevRoot || !prevRootM) return 'the view was set anew';
     mulInto(stepMat, geo.st.view, invInto(_inv, prevRootM));
     if (!(stepMat[8] <= Math.cosh(1.2) && det(stepMat) > 0)) return 'the view jumped';

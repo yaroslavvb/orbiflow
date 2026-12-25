@@ -379,6 +379,43 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
   was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
   (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
+- **A name that is used and never declared passes a syntax check, the build and most tests.** The boot catches what an
+  address throws and opens the page's own surface, so for some hours of Thu 24 Dec 2026 every address of another surface
+  with `unf=` in it opened `∗642` without a word. `tools/undeclared.cjs` finds such names, and `test/undeclared.test.js`
+  asks it. The marks of a merge that was not ended are no fault of syntax either where they stand in a comment.
+- **Run the whole page in Node when its parts pass and the page does not.** The built page (`--no-minify`) on a stand-in
+  for the document and the card, as `tools/lib/page-tape.mjs` has one, opens an address in a second or two. So hundreds of
+  random walks through presses, prints and addresses fit into a quarter of an hour, where a browser takes half a minute for
+  one. It found work that never ended under an open Unfold, a leap at a second press of the key, and a link whose Pattern
+  came up out of the hand's reach. The readers of the code had seen none of the three.
+- **Look at the first picture beside the closed one.** Thirty films of surfaces that open had said that nothing changes
+  at the press. The colours of 23 did, and it showed only with the still of before the press in the same row.
+- **A guard is asked what one sees.** One that was to keep a tile from opening where its copies lie on one another
+  counted pairs of copies too near, and refused `oo` for two pairs that stood within the last pixel of the disc's rim.
+  It asks a hundred places of the picture on how many copies each lies. And the test before it had asked only whether
+  the numbers fit into a card: a tile with 294 of 400 places on no copy had passed.
+- **When a thing is replaced, list what the old one did, and look for each in the new one.** The shape that is cut took
+  the place of the bare figure on Thu 24 Dec 2026, and all that had been built for it passed. What it had lost was found
+  last, by the old browser checks and by a reader with the live page beside it: a tap on the very point of a cone, the
+  line of a handle's Twist, the colours of the tips under Plain, the names of six funnels, and two meters of the
+  telemetry that had gone silent. A silent meter reads as a page without faults.
+- **A check that finds nothing to measure must fail.** Thirty sections still asked for the balls and the tubes that were
+  gone. Some of them passed: the most that a point had turned was minus infinity, which is under any limit, and one had
+  looked for months at a figure that never changed, on a stage that was not in sight.
+- **A colour on its way is no colour to be read.** The pane's ground was given half a second to go over from one colour to
+  another, for one print, by a rule for the whole page. The Clocks, the Scrolls and Draw ask once what ground is behind
+  them, and by day they asked in that half second: they had a dark ground for good (`src/print-canvas.js`). Only the light
+  theme shows it.
+- **A solver can look right in every picture and be held up by the motion around it.** On Thu 24 Dec 2026 the far pressure of Mini's
+  Jets was live for nine hours while it grew by 6 % a step in sharp corners, and only the wind of the jets hid it. Run such a
+  part alone, on noise in a fluid at rest, with its drag, over every link of the catalog, and ask whether anything grows.
+  That took ten minutes for 559 links, and it threw out two versions that looked fine.
+- **A number that counts in texels has a direction where a texel is longer than wide.** Mini's fluid was up to seven times
+  thicker along a long page than across it, and no reader of the first round saw it. Ask of each blur, spread and
+  threshold what it is on the surface.
+- **Some cards cut a half float off where others round it.** Software drawing does, and so does the card of an M4 under OpenGL. A flow that
+  is only handed on lost up to 5 % of its strength in 240 passes, so of two versions the one with more passes looked
+  calmer and nearer to a reference that had more passes still. Compare fluids in full floats.
 
 ## 3. Measuring motion
 
@@ -641,6 +678,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **The truth of a motion is the mean, as light, of sharp pictures at the poses in between**, and the page can be put at each of them (`tools/check/pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs`). Three things made it lie at first: the wheel's tail goes on for forty pictures and has to run out before a pose is put back; the view, the slide of a map and the middle of the chart all have to be put back; and a picture must be read at the screen's own pixels and averaged as light. Read at half its size through a 2D canvas, a sharp thin line loses up to a tenth of its light, and a blurred one does not.
 - **What lies past the rim has to count for something.** Left out of the mean, it leaves the bright line of the rim alone in it, and a zoom drew a glowing band 10 px wide round the Ripples' disc.
 - **A probe's hand has to tremble.** Two fingers that slide always zoom a little too, in and out by turns, and turn by a third of a degree. A rule that asks whether there is a zoom, or which way it goes, then changes its answer from picture to picture: the Jets' blur was two steps long and one by turns, and the globe went from one shutter to the other. No check with a steady hand sees that. Four readers with hands of their own did (Thu 24 Dec 2026).
+- **A change of the document made in an event is on the screen one picture before the canvas that is drawn for it.** The
+  page draws after the browser has taken its picture (`src/ahead.js`), so a pane that changed its size at the press showed
+  the old drawing stretched for one picture. Make such a change in the same task as the drawing.
+- **A painter that is lent takes its own state along.** The disc paints what the figure wears, and for that while it has
+  to put its own offset and zoom aside (`placed`, `putAside`, `takeBack` in `src/disc.js`); else the Pattern stood
+  elsewhere when it came back.
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -678,6 +721,25 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   first triangle in its own frame, and take the next triangle as that matrix times one mirror
   (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
+- **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
+  hundreds, and only once a sweep asked all of them.
+  - Walk by each hexagon's own middle (`geo.hc[y].verts`, `geo.nb[y][par][k].Mc`). In a frame whose origin lies at the
+    distance d every step loses e^(2d) · 1e-16, and after a cut far out the walk found no way at all.
+  - A tile is known again by its middle within a share of its height (`TileSet.slack`). Within a fixed 1e-6 a far one was
+    listed twice, and within the thousandth that cured that, two steps of a cusp were one.
+  - Two long ways to one copy differ by more than any slack. Tell the motion exactly, from the group's own words, before
+    you ask whether the copy is there (`src/open-exact.js`).
+  - To find the nearest copy ask all of them. A walk from neighbour to neighbour stops where each neighbour is farther,
+    8.6 from the nearest one on `ooo`.
+  - A sheet that is told in one piece from a far corner has no digits at its other end. Lay it about its own middle.
+  - A turn that begins just where an arc begins may be passed over by the last digit. Give the comparison a hair of slack.
+  - A mesh is cut by lines, so a new point may fall on an edge that is there, and both sides of a waist have to choose the
+    same place for it.
+  - A hexagon with a mirror along its middle stands in the pattern in both hands. Its place is not enough: ask its hand too.
+  - Do not probe at the middle of a triangle, for on a symmetric surface it lies on a line of the pattern. Take weights
+    that nobody would choose, 0.4, 0.33 and 0.27.
+  - The root of a surface's tree changes under a hand that drags the pattern. What is numbered from it changes with it: go
+    by the root that the surface opens with (`homeRoot`).
 
 ## 5. Adding a print
 

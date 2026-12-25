@@ -26,7 +26,7 @@ uniform int uSkin;                    // the rule (skin-print.js, SKIN); 0: none
 uniform float uSkinK;                 // the geometry: 1, 0, -1
 uniform mat3 uSkinFrom, uSkinGroup;   // from the vectors of a picture to the frame the way begins in; from there to the group's triangle
 uniform vec4 uSkinDisc;               // the first of the two again, on the hyperbolic plane, as a motion of the disc (a, b) ...
-uniform bool uSkinOver;               // ... that turns it over first
+uniform int uSkinOver;                // 1: ... that turns it over first; 2: it is no motion (a copy on its way over a mirror, as a card turns: gl3-printed.js), and the vectors tell the place
 uniform ivec4 uSkinAt;                // the pair of pants there, whether it is turned over, whether it is the back (+ 2: an odd count of mirrors), mirrors to fold by
 uniform vec2 uSkinPx;                 // pixels to a CSS pixel; how many times its most a line may be wide
 uniform vec4 uSkinRim;                // the disc's rim: from where to where the pieces go into the ground (cosh of the way from the middle), half the line, px, and how much of it there is
@@ -36,6 +36,7 @@ ${SRGB_GLSL}
 vec3 skP, skX, skY;
 vec2 skFx, skFy;
 float skTone, skEdge, skThin, skInk, skOpen;
+vec3 skBeyond = vec3(0.);              // what the Pattern has where the print has come to its end, beyond an open funnel's waist (open-beyond.js)
 bool skBehind = false;                // the surface is seen from its other side: each piece has the tone of its mirror image, as in the pattern
 vec4 skT(int x, int y) { return uSkinTable[${WIDE}*y + x]; }
 /** The vector of a place of the picture: Poincare's disc, the plane, the sphere from its pole. */
@@ -46,8 +47,8 @@ vec3 skinLift(vec2 p) {
 }
 /** A place of a flat picture, told in the frame its way begins in. (Near the disc's rim a vector is long, and its last digits are a pixel; the disc's own motion keeps them.) */
 vec3 skinAt(vec2 p) {
-  if (uSkinK <= 0.) return skinLift(p)*uSkinFrom;
-  if (uSkinOver) p.y = -p.y;
+  if (uSkinK <= 0. || uSkinOver > 1) return skinLift(p)*uSkinFrom;
+  if (uSkinOver > 0) p.y = -p.y;
   vec2 a = uSkinDisc.xy, b = uSkinDisc.zw, n = vec2(a.x*p.x - a.y*p.y, a.x*p.y + a.y*p.x) + b, d = vec2(b.x*p.x + b.y*p.y + a.x, b.x*p.y - b.y*p.x - a.y);
   return skinLift(vec2(dot(n, d), n.y*d.x - n.x*d.y)/dot(d, d));
 }
@@ -148,7 +149,7 @@ int skWalk() {
     skMeet(a, s); skMeet(b, t); skDraw(a, s, ${LOOK.edge}); skDraw(b, t, ${LOOK.edge});
     break;
   }
-  if (rim >= 0) skEnd(skT(3 + rim, r).xyz, past - m.w, m.w > 0. ? ${LOOK.none} : ${LOOK.cut});
+  if (rim >= 0) { skEnd(skT(3 + rim, r).xyz, past - m.w, m.w > 0. ? ${LOOK.none} : ${LOOK.cut}); skBeyond = skT(${AT.end} + rim, r).rgb; }
   return int(m.x + .5);
 }
 #endif
@@ -185,6 +186,7 @@ void skTube() {
   vec3 waist = vec3(0., 1., 0.);
   skMeet(waist, skP.y); skDraw(waist, skP.y, ${LOOK.cut});
   skEnd(waist, abs(skP.y) - t.z, ${LOOK.none});
+  skBeyond = skT(skP.y > 0. ? ${AT.beyond + 1} : ${AT.beyond}, 1).rgb;
 }
 int skCells() {
   vec4 t = skT(10, 1), v = skT(11, 1), f = skT(12, 1);
@@ -231,16 +233,16 @@ vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
   c = mix(c, skT(${AT.ink}, 0).rgb, skInk);
   return vec4(linToSrgb(c), max(skOpen, max(skEdge, max(skThin, skInk))));
 }
-/** The colour c of a place r from the middle of Poincare's disc, whose rim is at 1, where a pixel is so large: with the ground coming through toward the rim and the line round it, and nothing beyond. */
-vec4 skinRim(vec3 c, float r, float pixel) {
+/** The colour c of a place r from the middle of a disc, whose rim is at 1, where a pixel is so large (in1: how far from the middle of Poincare's disc the place is): with the ground coming through toward the rim and the line round it, and nothing beyond. */
+vec4 skinRim(vec3 c, float r, float pixel, float in1) {
   float d = (r - 1.)/pixel, line = uSkinRim.w*clamp(uSkinRim.z - abs(d) + .5, 0., 1.);
-  c = mix(c, linToSrgb(skT(${AT.ground}, 1).rgb), uSkinRim.w*smoothstep(uSkinRim.x, uSkinRim.y, (1. + r*r)/max(1e-6, 1. - r*r)));
+  c = mix(c, linToSrgb(skT(${AT.ground}, 1).rgb), uSkinRim.w*smoothstep(uSkinRim.x, uSkinRim.y, (1. + in1*in1)/max(1e-6, 1. - in1*in1)));
   return vec4(mix(c, linToSrgb(skT(${AT.rim}, 1).rgb), line), max(clamp(.5 - d, 0., 1.), line));
 }`;
 
 export function createSkinWear(gl) {
   let rule = null, block = null, laid = null;
-  gl.canvas?.addEventListener?.('webglcontextlost', () => { block = laid = null; });
+  for (const what of ['webglcontextlost', 'webglcontextrestored']) gl.canvas?.addEventListener?.(what, () => { block = laid = null; });
   /** The table where the program reads it, written anew where another rule is worn. (With none worn the program reads no entry, but a program that has a block and finds no buffer there does not draw.) */
   function lay() {
     block ??= createGlBuffer(gl, gl.UNIFORM_BUFFER, 16 * WIDE * ROWS, gl.DYNAMIC_DRAW);
@@ -267,6 +269,7 @@ export function createSkinWear(gl) {
       gl.uniformMatrix3fv(u.uSkinGroup, false, start.R);
       gl.uniform4iv(u.uSkinAt, start.at);
       if (rule.kappa <= 0) return;
+      if (start.turning) { gl.uniform1i(u.uSkinOver, 2); return; }
       const [a, b, c, d, over] = start.disc ??= so21ToPSU(start.M);
       gl.uniform4f(u.uSkinDisc, a, b, c, d);
       gl.uniform1i(u.uSkinOver, over ? 1 : 0);

@@ -76,7 +76,7 @@ export function slider(id, read, update, stops = []) {
 
 // The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, small
 // arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The
-// wheel has the marks of a clock and a knob that begins at the top.
+// knob has the marks of a clock and begins at the top.
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
 const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
 const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
@@ -91,10 +91,10 @@ export function compass({ angle, inherited, ticks }) {
   const arrow = angle == null ? 'M0-22A22 22 0 1 0 19 11M23.5 3.5 19 11 12 8' : 'M-22 0H26M17-6l9 6-9 6';
   return rim + dots.join('') + turned(angle ?? 0, `<path stroke-width="3" ${look} d="${arrow}"/>`);
 }
-export function wheel({ angle }) {
+export function knob({ angle }) {
   const marks = range(12).map((i) => turned(30 * i, `<path d="M${i % 3 ? 35 : 32} 0H38"/>`));
-  const knob = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${spot(6.5)}</g>`;
-  return rim + marks.join('') + turned(angle + 90, knob);
+  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${spot(6.5)}</g>`;
+  return rim + marks.join('') + turned(angle + 90, hand);
 }
 
 // One circular control, to pick a bearing or, when relative, to turn by the angle that the
@@ -131,9 +131,6 @@ export function dial(id, title, face, read, move, relative = false) {
     }
     drag.angle = angle;
   }
-  function release(e) {
-    if (e.pointerId === drag?.id) drag = null;
-  }
   const ring = el('div.dial', {
     id,
     live,
@@ -150,6 +147,9 @@ export function dial(id, title, face, read, move, relative = false) {
     },
     onpointermove(e) {
       if (e.pointerId === drag?.id) follow(e);
+    },
+    onlostpointercapture(e) {
+      if (e.pointerId === drag?.id) drag = null;
     },
     onkeydown(e) {
       const n = e.shiftKey ? 5 : 1;
@@ -169,8 +169,5 @@ export function dial(id, title, face, read, move, relative = false) {
     },
     onwheel: notches((n) => nudge(5 * n)),
   });
-  // The card can shut under the finger, which then lifts somewhere else.
-  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    document.addEventListener(end, release);
   return ring;
 }

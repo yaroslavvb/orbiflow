@@ -22,12 +22,9 @@ export function el(selector, ...parts) {
     else if (typeof value === 'function') node.live.push(name === 'live' ? value : () => set(value()));
     else if (value !== undefined) set(value);
   }
-  function fill(content) {
-    if (content !== undefined) node.replaceChildren(...[content].flat());
-  }
   for (const part of parts) {
     if (part.constructor === Object) for (const name in part) take(name, part[name]);
-    else if (typeof part === 'function') node.live.push(() => fill(part()));
+    else if (typeof part === 'function') node.live.push(() => node.replaceChildren(...[part()].flat()));
     else node.append(part);
   }
   return node;
@@ -39,26 +36,21 @@ export function refresh(node) {
   for (const child of node.children) refresh(child);
 }
 
-// Content made from a list of the viewer, and made again only when another
-// list takes its place, so a chip keeps the focus through every other change.
-export function each(read, make) {
-  let shown;
-  return () => {
-    const list = read();
-    if (list === shown) return;
-    shown = list;
-    return make(list);
-  };
-}
-
-// Listeners that show something under a mouse or the keyboard focus, never under a touch.
-export const lit = (show) => ({
-  onpointerenter: ({ pointerType, buttons }) => pointerType !== 'touch' && !buttons && show(true),
-  onpointerleave: () => show(false),
-  onfocusin: ({ target }) => target.matches(':focus-visible') && show(true),
-  onfocusout: () => show(false),
+// Listeners that light up a generator in the picture, under a mouse or the keyboard focus, never
+// under a touch.
+export const lit = (preview, generator) => ({
+  onpointerenter: ({ pointerType, buttons }) => pointerType !== 'touch' && !buttons && preview(generator),
+  onpointerleave: () => preview(-1),
+  onfocusin: ({ target }) => target.matches(':focus-visible') && preview(generator),
+  onfocusout: () => preview(-1),
 });
 
+// One of some keys of which one is always chosen. Tab reaches that one, and the arrows the others.
+export const oneOf = (role, on) => ({
+  role,
+  [role === 'tab' ? 'ariaSelected' : 'ariaChecked']: on,
+  tabIndex: on ? 0 : -1,
+});
 // The key an arrow leads to from this one. A group of keys has no ends.
 const groups = '.keys, [role=radiogroup], [role=tablist]';
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };

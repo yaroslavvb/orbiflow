@@ -805,7 +805,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       els.root.hidden = false; open = true; closing = false;
       delete els.root.dataset.closing;
       if (els.host) els.host.dataset.guest = 'zip';
-      if (els.bar) els.bar.dataset.guest = 'zip';          // (the scissors are put away while it is open, as under Unfold)
+      if (els.bar) els.bar.dataset.guest = 'zip';          // (the bar under the picture, as under Unfold: page.css)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
       if (els.range) els.range.max = String(Math.max(1, N()));
       measure();

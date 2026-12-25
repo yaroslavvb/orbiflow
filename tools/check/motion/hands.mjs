@@ -1,3 +1,4 @@
+import { inColor, lookAt, lookedApart, movedBy, shapeOf } from '../helpers/cut-shape.mjs';
 import { section, ok, waitFrames, open, state, rest } from '../harness.mjs';
 import { middleOf } from '../helpers/middle-of.mjs';
 import { secondNoteHelpers } from '../helpers/second-note-helpers.mjs';
@@ -74,38 +75,64 @@ section('his notes of Fri 4 Dec 2026: hands', async () => {
     const can = await F.evaluate(() => { window.orbiflow.choose({ c: 1, s: 0 }); window.orbiflow.choose({ f: 0 }); const can = window.orbiflow.state().canCut; if (can) window.orbiflow.cut(); return can; });
     await rest(F); await F.waitForTimeout(400); await rest(F);
     const st = await state(F);
-    // (the frame, and all that is drawn, each point with how far it reaches: every piece's ball, the tip of every
-    // spike, the rim of every mouth, and the middle line of the handle's tube with its thickness. As outside() in
-    // test/hands.test.js.)
-    const shot = () => F.evaluate(() => {
-      const P = window.orbiflow.stage.pose, pts = [];
-      for (const p of P.pieces) {
-        pts.push([p.c[0], p.c[1], p.c[2], p.R]);
-        for (const e of p.ends) { if (e.tip) pts.push([e.tip[0], e.tip[1], e.tip[2], 0]); if (e.top) pts.push([e.top[0], e.top[1], e.top[2], 0]); if (e.rimC && Number.isFinite(e.rimR)) pts.push([e.rimC[0], e.rimC[1], e.rimC[2], e.rimR]); }
-      }
-      for (const t of P.tubes) for (const q of t.path) pts.push([q[0], q[1], q[2], t.rho]);
-      return { c: Array.from(P.centre), r: P.radius, pts };
-    });
+    // (the frame, and the shape that is cut, all of its points. Until Thu 24 Dec 2026 a Twist turned a ball about its neck, and this
+    // looked at every ball, tip and mouth of the bare figure: that it turned, and stayed inside the frame. It is the page's own
+    // shape now. A Twist slides the print on it, and the shape stands still.)
+    const shot = async () => ({ ...(await F.evaluate(() => { const P = window.orbiflow.stage.pose; return { c: Array.from(P.centre), r: P.radius }; })), shape: await shapeOf(F) });
     const setTw = (id, v, done) => F.evaluate(([id, v, done]) => { const el = document.getElementById('tw' + id); el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); if (done) el.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v, done]);
     const far3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     const swept = [];
     for (const c of st.cuts) {
       if (c.tw === undefined || !(await F.evaluate((id) => !!document.getElementById('tw' + id), c.id))) continue;
       await setTw(c.id, -0.5, false); await waitFrames(F, 2);
-      const f0 = await shot(); let swing = 0, travel = 0, moved = 0, out = -Infinity;
+      const f0 = await shot(); let swing = 0, travel = 0, moved = 0, out = -Infinity, slid = 0;
+      await lookAt(F, 'first');
       for (let i = 0; i <= 20; i++) {
         await setTw(c.id, -0.5 + i / 20, false); await waitFrames(F, 2);
         const f = await shot();
         swing = Math.max(swing, Math.abs(f.r - f0.r) / f0.r); travel = Math.max(travel, far3(f.c, f0.c));
-        if (f.pts.length !== f0.pts.length) { moved = NaN; break; }
-        f.pts.forEach((p, j) => { moved = Math.max(moved, far3(p, f0.pts[j])); out = Math.max(out, far3(p, f.c) + p[3] - f.r); });
+        if (!f.shape || !f0.shape) { moved = NaN; break; }
+        moved = Math.max(moved, movedBy(f0.shape, f.shape));
+        for (const p of f.shape.pieces) for (const x of p.its) out = Math.max(out, far3(x, f.c) - f.r);
+        if (i === 10) { await lookAt(F, 'half'); slid = await lookedApart(F, 'first', 'half'); }
       }
       await setTw(c.id, c.tw, true); await rest(F);
-      swept.push({ id: c.id, swing, travel, moved, out, r: f0.r });
+      swept.push({ id: c.id, swing, travel, moved, out, slid, r: f0.r });
     }
     ok(can && st.cuts.length === 2 && swept.length === 2 && swept.every((s) => s.swing < 1e-9 && s.travel < 1e-9), 'o33 with a cone point cut off the handle\'s end: while the Twist of either cut goes all its way the Surface\'s frame stands still, its size and its middle', `(${swept.map((s) => `cut ${s.id}: the size changes by ${(100 * s.swing).toFixed(4)} %, the middle moves ${s.travel.toExponential(1)}`).join('; ')})`);
-    ok(swept.length === 2 && swept.some((s) => s.moved > 0.3) && swept.every((s) => s.moved >= 0 && s.out < 0), '... while the figure itself turns in it, and all that is drawn of it keeps inside the frame at every Twist', `(${swept.map((s) => `cut ${s.id}: the figure moved ${s.moved.toFixed(2)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}`).join('; ')})`);
+    ok(swept.length === 2 && swept.every((s) => s.moved < 1e-3 && s.out < 0) && swept.some((s) => s.slid > 0.02), '... while the print slides on the shape that is cut; the shape itself keeps still, and inside the frame, at every Twist', `(${swept.map((s) => `cut ${s.id}: the shape moved ${s.moved.toFixed(4)}; the nearest it came to the frame's edge ${(-s.out).toFixed(2)} of ${s.r.toFixed(2)}; ${(100 * s.slid).toFixed(1)} % of its picture is another colour half way`).join('; ')})`);
+    // (his note of Tue 1 Dec 2026: "the twist on the handle should be a slight diagonal line ..., it should only appear when I'm adjusting the twist". The bare figure had it, and the shape that is cut
+    // had lost it until Thu 24 Dec 2026: on both cuts, the handle's waist and the one between two pieces)
+    const lined = [];
+    await F.waitForTimeout(1100); await rest(F);
+    for (const c of swept) {
+      const before = (await inColor(F, 'hi')).n;
+      await setTw(c.id, 0, false); await waitFrames(F, 3);
+      const straight = await inColor(F, 'hi');
+      await setTw(c.id, 0.3, false); await waitFrames(F, 3);
+      const aslant = await inColor(F, 'hi'), was = new Set(straight.its);
+      await setTw(c.id, 0.3, true); await F.waitForTimeout(300);
+      const still = (await inColor(F, 'hi')).n;
+      await F.waitForTimeout(1100); await rest(F);
+      // (a few pixels where two bands of the print meet are of nearly that color too)
+      lined.push({ id: c.id, before, straight: straight.n, aslant: aslant.n, moved: aslant.its.filter((q) => !was.has(q)).length / Math.max(1, aslant.n), still, after: (await inColor(F, 'hi')).n });
+    }
+    ok(lined.length === 2 && lined.every((l) => l.before < 40 && l.straight > 400 && l.aslant > 400 && l.moved > 0.4 && l.still > 400 && l.after < 40), '... and one thin line runs across the cut whose Twist is under the hand, goes aslant with the slider, and is gone 0.9 s after the hand', `(${lined.map((l) => `cut ${l.id}: ${l.before} px of its color before, ${l.straight} at Twist 0, ${l.aslant} at 0.3 (${(100 * l.moved).toFixed(0)} % of them elsewhere), ${l.still} 0.3 s after the hand, ${l.after} at rest`).join('; ')})`);
     await fc.close();
+    // the beads on the two rims, in the colors of the two ends: they meet at Twist 0, and stand off from each other by the Twist
+    const { ctx: bc, page: B } = await open(desk, 'k=o33&tab=surface&coat=plane', true);
+    await rest(B);
+    const ends = await B.evaluate(() => ['c1-', 'c1+'].map((k) => getComputedStyle(document.querySelector(`.feat[data-key="${k}"]`)).color.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255)));
+    const beads = async () => { const two = []; for (const e of ends) two.push(await inColor(B, e)); return { n: two.map((q) => q.n), apart: Math.hypot(two[0].at[0] - two[1].at[0], two[0].at[1] - two[1].at[1]) }; };
+    const scissors = async (on) => { await B.evaluate((on) => window.orbiflow.setDecompose(on), on); await B.waitForTimeout(1500); await rest(B); };
+    // (o33 opens with the scissors on)
+    await scissors(false);
+    const none = await beads();
+    await scissors(true);
+    const seen = [];
+    for (const v of [0, 0.15, 0.3]) { await B.evaluate((v) => { const el = document.querySelector('.card input[id^="tw"]'); el.value = String(v + 0.001); el.dispatchEvent(new Event('input', { bubbles: true })); el.value = String(v); for (const e of ['input', 'change']) el.dispatchEvent(new Event(e, { bubbles: true })); }, v); await waitFrames(B, 3); seen.push(await beads()); }
+    ok(none.n.every((n) => n < 10) && seen.every((q) => q.n.every((n) => n > 40)) && seen[1].apart > seen[0].apart + 3 && seen[2].apart > seen[1].apart + 3, 'the scissors put a bead on either rim of the handle, in the colors of its two ends; they stand off from each other by the Twist', `(${none.n.join(' and ')} px of them before the scissors; then, at the Twists 0, 0.15 and 0.3, ${seen.map((q) => `${q.n.join(' and ')} px, ${q.apart.toFixed(1)} px apart`).join('; ')})`);
+    await bc.close();
   }
 
   // -- two fingers in Draw (the Fluid print, an iPad's screen, real touches): they slide and turn the picture; one draws

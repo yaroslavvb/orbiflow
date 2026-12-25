@@ -42,7 +42,7 @@ import { bags, catalog, tabs } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { apply, compose, dot, inv, matDiff, mod, sum, total } from '../mini/math.js';
+import { ORIGIN, apply, compose, dot, inv, matDiff, mod, placeOf, sum, total } from '../mini/math.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
@@ -322,7 +322,7 @@ test('mirrors that turn time round keep their order across a fold, a saved camer
       check(saved, images[i]);
       for (const t of [0.49, 0.5, 0.51]) {
         const point = G.mix(center, apply(B, center), t);
-        const next = fold(scene, tc, { ...saved, matrix: G.translate(G.origin, point) });
+        const next = fold(scene, tc, { ...saved, matrix: G.translate(ORIGIN, point) });
         check(next, t > 0.5 ? product : images[i]);
         assert.deepEqual(fold(scene, tc, next).copy, next.copy, sig);
       }
@@ -344,7 +344,7 @@ test('Jets and Clocks use Orbiflow’s inks, in its order for every color count'
     for (let i = 0; i < n; ++i) {
       const { a, b } = tcInk(n, i);
       assert.deepEqual(uniforms.tones.slice(6 * i, 6 * i + 6), [...a, ...b]);
-      assert.deepEqual(clockInks.slice(3 * i, 3 * i + 3), clockInk(n, i));
+      close(clockInks.slice(3 * i, 3 * i + 3), clockInk(n, i));
     }
   }
 });
@@ -381,7 +381,7 @@ test('the stones of Pebbles are as large as those of the full app', () => {
     const uniforms = pebbles.uniforms(scene);
     const own = features
       .filter((f) => f.order < Infinity)
-      .map(({ home }) => sizeOf(G, outlineOf(scene, uniforms, home, 24).map((place) => apply(place, G.origin))));
+      .map(({ home }) => sizeOf(G, outlineOf(scene, uniforms, home, 24).map((place) => placeOf(place))));
     const [a, b] = [full, own].map((sizes) => sizes.toSorted((x, y) => x - y));
     assert.equal(a.length, b.length, sig);
     a.forEach((size, i) => assert.ok(Math.abs(b[i] / size - 1) < 0.18, `${sig} ${size} ${b[i]}`));

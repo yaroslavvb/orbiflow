@@ -3,12 +3,11 @@
 // a second simulation or step it just to draw another copy.
 import { isDiscShape, printedShape } from './printed-shapes.js';
 import { DOUBLE, doubleDomain } from './double-domain.js';
-import { createDoubleCopies, doublePairs } from './double-copies.js';
-import { createDoubleMesh, foldOf, handleTile } from './double-mesh.js';
-import { TRIPLE, tripleDomain, createTripleCopies, createTripleMesh, triplePairs } from './triple-domain.js';
-import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh, hypPillowFlat, hypPillowSteps } from './hyp-pillow-domain.js';
+import { doubleSteps } from './double-steps.js';
+import { bodyOf, createDoubleMesh } from './double-mesh.js';
+import { TRIPLE, tripleDomain, createTripleMesh, tripleSteps } from './triple-domain.js';
+import { hypPillowDomain, createHypPillowMesh, hypPillowSteps } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
-import { createPillow, pillowBody } from './unfold-pillow.js';
 import { isPainted, placesOf, wornShape } from './skin-sheet.js';
 import { keep } from './in-steps.js';
 import { makeModel, sigOf } from './model.js';
@@ -16,9 +15,10 @@ import { flatFit } from './euclid-rosette.js';
 import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
 import { tcEffective, tcGet } from './tc-store.js';
-import { wrapPi } from './gl-math.js';
-import { inv, mul, rot, tx, toOrigin } from './hyp.js';
+import { transpose3, wrapPi } from './gl-math.js';
+import { I3, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
+import { ALL_OUT } from './vendor/folding/journey.js';
 
 // ---- where the picture ends --------------------------------------------------------------------------------------------
 // The tile lies in the pattern as some motion V of the disc has it: turned about the middle, and slid from there. His note of
@@ -39,21 +39,24 @@ export function discView(V, s) {
   return mul(rot(angle), mul(tx(Math.asinh(Math.hypot(p[0], p[1])) * s), mul(rot(-angle), turn)));
 }
 
+/** Is it a motion still? (Two that carry the middle 9 and 12 off have a product with few digits left, and one whose place is on no plane any more was the nearest of all: the opened shape was gone from the stage) */
+const isMotion = (M) => M[8] > 0.999 && Math.abs(M[8] * M[8] - M[2] * M[2] - M[5] * M[5] - 1) < 0.01 * M[8];
 /** A radian of turn is worth so much slide. */
-const TURN_COST = 0.45;
+export const TURN_COST = 0.45;
 /**
  * The pattern looks the same from V and from V·g for every motion g of the surface's group: the tile lies in it once for every
  * copy. The one is taken that the open tile has least to go to: near the middle of the picture (where a print that is a texture
- * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours.
+ * is sharpest too), and turned little from how the figure stands (stand). steps: the motions onto the tile's neighbours; far: those that it is brought near by, if there are more. (A tile that a cut of
+ * his and a slider have drawn out has its own neighbours far off, and none of them nearer than it is: that of ooo cut about a and c, with its Length at 3, stood 8.6 from the picture's middle)
  */
-export function nearestCopy(V, steps, stand = 0) {
-  // down to the copy whose middle is nearest: each step takes the neighbour that comes nearest, while one does
+export function nearestCopy(V, steps, stand = 0, far = steps) {
+  // down to the copy whose middle is nearest: each step takes the one that comes nearest, while one does
   let near = V;
   for (let i = 0; i < 400; i++) {
     let next = near;
-    for (const s of steps) { const M = mul(near, s); if (M[8] < next[8] - 1e-9 * next[8]) next = M; }
+    for (const s of far) if (near[6] * s[2] + near[7] * s[5] + near[8] * s[8] < next[8] - 1e-9 * next[8]) { const M = mul(near, s); if (isMotion(M)) next = M; }
     if (next === near) break;
-    near = next;
+    near = tidy(next);
   }
   const cost = (M) => Math.acosh(Math.max(1, M[8])) + TURN_COST * Math.abs(wrapPi(turnIn(M) - stand));
   const most = Math.cosh(Math.acosh(Math.max(1, near[8])) + Math.PI * TURN_COST);
@@ -63,7 +66,7 @@ export function nearestCopy(V, steps, stand = 0) {
     const next = [];
     for (const M of ring) for (const s of steps) {
       const N = mul(M, s);
-      if (N[8] > most) continue;
+      if (N[8] > most || !isMotion(N)) continue;
       next.push(N);
       const c = cost(N);
       if (c < least - 1e-6) { least = c; best = N; }
@@ -86,7 +89,7 @@ export function nearestFlat(V, steps, [x, y], stand) {
   return near;
 }
 
-function inversePlane([a,b,x,c,d,y]) {
+export function inversePlane([a,b,x,c,d,y]) {
   const r = 1/(a*d-b*c);
   return [d*r, -b*r, (b*y-d*x)*r, -c*r, a*r, (c*x-a*y)*r, 0, 0, 1];
 }
@@ -97,24 +100,23 @@ function inversePlane([a,b,x,c,d,y]) {
  * by side; ooo with one hole below two, as its tile lies in the pattern from the page's own view. A pillow has none: it stands as
  * its tile lies there, whatever that is.
  */
-const across = (pairs) => pairs.map((p) => p.step);
 const DISC = {
-  double: { stand: 0, fold: DOUBLE, domainOf: doubleDomain, make: (m, d, pairs = doublePairs(m, d)) => ({ mesh: createDoubleMesh(d), steps: across(pairs), flat: () => handleTile(DOUBLE, d), copies: () => createDoubleCopies(m, d, pairs) }) },
-  triple: { stand: -Math.PI / 2, fold: TRIPLE, domainOf: tripleDomain, make: (m, d, pairs = triplePairs(m, d)) => ({ mesh: createTripleMesh(d), steps: across(pairs), flat: () => handleTile(TRIPLE, d), copies: () => createTripleCopies(m, d, pairs) }) },
-  'hyp-pillow': { stand: null, domainOf: hypPillowDomain, make: (m, d) => ({ mesh: createHypPillowMesh(d), steps: hypPillowSteps(d), flat: () => hypPillowFlat(d), copies: () => createHypPillowCopies(d) }) },
+  double: { stand: 0, family: DOUBLE, domainOf: doubleDomain, make: (m, d) => ({ mesh: createDoubleMesh(d), steps: doubleSteps(m, d) }) },
+  triple: { stand: -Math.PI / 2, family: TRIPLE, domainOf: tripleDomain, make: (m, d) => ({ mesh: createTripleMesh(d), steps: tripleSteps(m, d) }) },
+  'hyp-pillow': { stand: null, domainOf: hypPillowDomain, make: (m, d) => ({ mesh: createHypPillowMesh(d), steps: hypPillowSteps(d) }) },
 };
 /** The tile's own disc in the Pattern's world with the view taken off: what the pattern's view V is set before. */
 const homeOf = (domain) => inv(domain.view);
 
-/** What a surface's shape makes of itself, its mesh and its copies, is kept, of the last few of them: a slide of the pattern moves only the eye. */
+/** What a surface's shape makes of itself is kept, of the last few of them: a slide of the pattern moves only the eye. */
 const kept = new Map();
 // (shapeKey says how it is cut, and not of what orders its cone points are: 237 and 334 are cut alike)
 const keptAt = (id, { st }) => [id, st.orders, shapeKey(st)].join('|');
 function discOf(id, model, domain) {
   const key = keptAt(id, model);
   if (kept.has(key)) return kept.get(key);
-  const { mesh, steps, flat, copies } = DISC[id].make(model, domain);
-  let tile = null, tiles = null, { stand } = DISC[id];
+  const { mesh, steps } = DISC[id].make(model, domain);
+  let { stand } = DISC[id];
   if (stand === null) {
     // (as the page opens on the surface: model.js, home)
     const st = cloneState(model.st);
@@ -122,11 +124,11 @@ function discOf(id, model, domain) {
     centreView(st);
     stand = turnIn(nearestCopy(mul(st.view, homeOf(DISC[id].domainOf({ kind: 'H', st, geo: geometry(st) }))), steps));
   }
-  return keep(kept, key, { mesh, steps, stand, get flat() { return tile ??= flat(); }, get copies() { return tiles ??= copies(); } });
+  return keep(kept, key, { mesh, steps, stand });
 }
 
 /** Is the picture the same at every copy of the tile: no colours and no timing go with the motions (tc-store.js)? */
-function alike() {
+export function alike() {
   const a = tcEffective(tcGet());
   return a.n <= 1 && a.m <= 1;
 }
@@ -138,7 +140,7 @@ const GROUND = 0.8, RING = 128, RINGS = 6;
  * disc's own as the last of them land. The copies stop short of the rim (there is no end to them), and until Tue 22 Dec 2026 the rest
  * stood there at a stroke once they had all landed. made: the share of the copies that is made. -> { uv, tri }, or null before that.
  */
-function groundOf(copies, made) {
+export function groundOf(copies, made) {
   const s = (made - GROUND) / (1 - GROUND);
   if (!(s > 0) || !copies.cover) return null;
   const from = Math.max(0, copies.cover(made) - 0.4), to = copies.cover(made) + 9 * s ** 3, uv = new Float32Array(2 * (RING + 1) * (RINGS + 1)), tri = [];
@@ -150,22 +152,15 @@ function groundOf(copies, made) {
   return { uv, tri: Uint16Array.from(tri) };
 }
 
+/** The closed figure of one of them, worn as the pattern stands now. (How it opens is open-unfold.js's, by this shape) */
 function discUnfold(id, model) {
   const domain = DISC[id].domainOf(model);
   if (!domain) return null;
-  const made = discOf(id, model, domain), { st } = model, { stand } = made;
+  const { mesh, steps, stand } = discOf(id, model, domain), { st } = model;
   // (where a coloring tells the copies apart the figure wears the tile it is made of, wherever that one lies)
-  const V = mul(st.view, homeOf(domain)), view = alike() ? nearestCopy(V, made.steps, stand) : V;
-  return {
-    id, mesh: made.mesh, view, stand, turn: turnIn(view),
-    // (home: from this disc to the Pattern's world with the view taken off, at the copy that was taken)
-    home: mul(inv(st.view), view),
-    camera: (tile) => discView(view, ease((tile - 0.8) / 0.2)),
-    alike,
-    get copies() { return made.copies; },
-    get flat() { return made.flat; },
-    ground: (share) => groundOf(made.copies, share),
-  };
+  const V = mul(st.view, homeOf(domain)), view = alike() ? nearestCopy(V, steps, stand) : V;
+  // (home: from this disc to the Pattern's world with the view taken off, at the copy that was taken)
+  return { id, kappa: 1, mesh, view, camera: () => I3, stand, turn: turnIn(view), home: mul(inv(st.view), view) };
 }
 
 /**
@@ -175,9 +170,8 @@ function discUnfold(id, model) {
 export function* makeUnfold(model) {
   const id = printedShape(model), m = makeModel(sigOf(model));
   if (isPainted(id)) yield* placesOf(m);
-  else if (id === 'pillow') yield* pillowBody(m);
   else if (DISC[id] && !kept.has(keptAt(id, m))) {
-    if (DISC[id].fold) yield* foldOf(DISC[id].fold);
+    if (DISC[id].family) yield* bodyOf(DISC[id].family);
     yield;
     discOf(id, m, DISC[id].domainOf(m));
   }
@@ -187,36 +181,63 @@ export function printedUnfold(model, cell) {
   const id = printedShape(model);
   if (isPainted(id)) return wornShape(model, cell);
   if (DISC[id]) return discUnfold(id, model);
-  if (id !== 'cylinder' && id !== 'pillow') return null;
-  const [a,b,c,d] = cell.inverse;
+  if (id !== 'cylinder') return null;
+  const [a,b,c,d] = cell?.inverse ?? [1,0,0,1];
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
-  const seen = (shape) => ({ ...shape, home: mul(inversePlane(model.st.view), shape.view), view: mul([a,-c,0.5, b,-d,0.5, 0,0,1], shape.view) }), near = alike() ? nearestFlat : undefined;
-  if (id === 'pillow') return { id, ...seen(createPillow(model, near)) };
-  const cylinder = seen(createCylinder(model, near));
-  // Once flat, every strip copy is affine. Four corners suffice even
-  // during the projected half-turn about a mirror.
-  const { uv } = cylinder.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
-  const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...cylinder, flat };
+  const strip = createCylinder(model, alike() ? nearestFlat : undefined), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
+  return { id, ...strip, home, view };
+}
+
+const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
+/** Which place of the disc of that pole, as a vector, the middle of the pane shows then; null: its own middle. Where the pane shows the rim, and what is beyond it, a place some way inside. */
+function middleOf([x, y], zoom, pole = 1) {
+  if (!x && !y) return null;
+  const r = Math.hypot(x, y) / zoom, k = Math.min(1, (1 - 0.5 / Math.max(1, zoom)) / r) / zoom, p = [-x * k, y * k], q = p[0] ** 2 + p[1] ** 2;
+  return pole ? [2 * p[0] / (1 - q), 2 * p[1] / (1 - q), (1 + q) / (1 - q)] : [...p, 1].map((v) => v / Math.sqrt(1 - q));
+}
+/** By geometry, the share of the way that the copies have to come in: from there on the picture is one sheet of the whole print, which comes to stand as the Pattern has it. (On the globe they are the whole of it, and the last lands as the Pattern stands there) */
+export const LANDS = Object.freeze({ 1: ALL_OUT, 0: ALL_OUT, '-1': 1 });
+
+/**
+ * The strip of keys stands at the pane's foot, over the picture, and hid the lowest corner of an open tile. So a tile that goes down so far is drawn higher, as it opens, that all of it stands above the strip, and
+ * smaller where there is no room for that; and as the copies come it goes to where the Pattern has it. foot: what the strip takes, of the pane's height. The shape's `tall`: how far the tile goes down from its middle, and
+ * how far up, of half the picture (all of it where that is not known). -> { size, up: of half the pane's height }
+ */
+const AT_ITS_PLACE = 0.6, FREE = Object.freeze({ size: 1, up: 0 }), ALL = Object.freeze([1, 1]);
+export function clearOf({ t, tile, foot = 0, shape = null }, width, height, openW = width) {
+  // (all of the pane's height)
+  const half = 0.47*Math.min(openW > 2 ? openW : width, height)/height, [low, high] = (shape?.tall || ALL).map((v) => half*Math.min(1, v));
+  if (!(foot > 0) || low <= 0.5 - foot) return FREE;
+  const size = Math.min(1, (0.5 + half - foot)/(low + high)), much = tile > 0 ? 1 - ease(tile/AT_ITS_PLACE) : ease((1 - t)/0.7);
+  return { size: 1 + much*(size - 1), up: 2*much*Math.max(0, foot - 0.5 + size*low) };
 }
 
 // Read each copy where it will land, including its colour and time phase.
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
-export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, openW = width) {
-  const disc = isDiscShape(shape.id), full = tile >= 0.8;
-  const fw = openW > 2 ? openW : width;
-  const target = zoom * (disc ? 1 : flatFit(width, height, {cellScale})/(0.47*Math.min(fw, height)));
-  const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile-0.8)/0.2));
+// (cell: a picture of the one tile alone is never the whole print's. On the globe the last copies lie as they came, to the end: until Thu 24 Dec 2026 the sheet over them was read off that picture,
+// and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
+// the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
+// the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
+export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null, foot = 0 }, width, height, openW = width) {
+  const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
+  const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
+  const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
+  const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
-  const grown = tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / 0.8) : 1;
-  const camera = shape.camera(tile);
+  const clear = clearOf({ t, tile, foot, shape }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
+  const camera = shape.camera(tile, target);
   const shift = fw / width - 1;
-  const shiftX = disc ? shift : shift * (1 - ease((tile - 0.8) / 0.2));
-  return { disc, full, x: grown*scale/width, y: grown*scale/height, shiftX, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
-    read: full ? mul(shape.view, disc ? inv(camera) : inversePlane(camera)) : shape.view,
-    face: ease(1 - t/0.24), align: ease(1 - t/0.85) };
+  // (it goes there as it did under his hand: one place of the pane stands still)
+  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
+  // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(off, zoom, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+    read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
+    face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
+    // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:
+    // gl3-printed.js, sizeOf)
+    centre: (shape.out && shape.centre) || NOWHERE, out: shape.out || 0, trim: shape.trim ? shape.trim(t) : 1, rise: ease(1 - t), half: 0.94*clear.size*Math.min(fw, height)/height };
 }

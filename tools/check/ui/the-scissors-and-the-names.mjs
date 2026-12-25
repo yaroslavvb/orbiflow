@@ -6,6 +6,7 @@ import { section, ok, open, state, rest, discAt, named } from '../harness.mjs';
 // And his ask of Fri 4 Dec 2026: "the "cut" button should be hidden and only appear when the "Surface" tab is
 // active". The bar of the pattern is the print and the ⓘ, the bar of the Surface the scissors and the ⓘ. What goes
 // is the button, not the cutting: pressed on the Surface, it stays on when the pattern is looked at again.
+// (The bar of the Surface has the print's key too since the figure wears the print, 22 Dec 2026.)
 // And his note of the same day, 14:18: "if I activate cutting and switch back to pattern, there is no way to turn it
 // off from that view. So I think when I'm in the cutting view, it should appear in both the pattern and the surface
 // views. Whereas, when the cutting is not activated, the pattern should not have it normally." While the cutting is
@@ -27,7 +28,7 @@ section('the scissors and the names', async () => {
   ok((await namesUp()) === 0, 'until it is pressed the pattern carries no names');
   await P.tap('#tab-surface'); await rest(P);
   g = await barOf(P);
-  ok(g.main === 'surface' && g.end >= 0 && g.end < 12 && g.iEnd >= 0 && g.iEnd < 12 && g.after && g.last && g.order === 'tabs dec info-btn' && g.inBar && g.size[0] >= 30 && g.size[1] >= 36 && g.hit && g.svg && g.text === '' && !g.word && /^Cut the surface/.test(g.label) && g.pressed === 'false' && g.flow, 'a tap on the Surface tab brings a pair of scissors to the far end of the bar, the last of its icons but the ⓘ, which keeps the corner (the scissors, the ⓘ), with its name for a reader', `(${Math.round(g.end)} px from the ⓘ, which is ${Math.round(g.iEnd)} px from the bar's right; ${Math.round(g.size[0])} by ${Math.round(g.size[1])} px; the bar: ${g.order})`);
+  ok(g.main === 'surface' && g.end >= 0 && g.end < 12 && g.iEnd >= 0 && g.iEnd < 12 && g.after && g.last && g.order === 'tabs print-pick dec info-btn' && g.inBar && g.size[0] >= 30 && g.size[1] >= 36 && g.hit && g.svg && g.text === '' && !g.word && /^Cut the surface/.test(g.label) && g.pressed === 'false' && g.flow, 'a tap on the Surface tab brings a pair of scissors to the far end of the bar, the last of its icons but the ⓘ, which keeps the corner (the scissors, the ⓘ), with its name for a reader', `(${Math.round(g.end)} px from the ⓘ, which is ${Math.round(g.iEnd)} px from the bar's right; ${Math.round(g.size[0])} by ${Math.round(g.size[1])} px; the bar: ${g.order})`);
   ok((await named(P)) === '' && (await P.locator('#labels3 .fig-label.is-cut').count()) === 0, 'the figure carries no names yet either');
   await P.tap('#dec'); await rest(P);
   let st = await state(P);
@@ -47,7 +48,7 @@ section('the scissors and the names', async () => {
   const cutAddr = st.address;
   await P.tap('#tab-surface'); await rest(P);
   g = await barOf(P);
-  ok(g.order === 'tabs dec info-btn' && g.pressed === 'true' && g.last && g.hit, 'on the Surface tab again they stand in the bar, pressed');
+  ok(g.order === 'tabs print-pick dec info-btn' && g.pressed === 'true' && g.last && g.hit, 'on the Surface tab again they stand in the bar, pressed');
   await P.tap('#dec'); await rest(P);
   await P.tap('#tab-pattern'); await rest(P);
   st = await state(P);
@@ -76,7 +77,7 @@ section('the scissors and the names', async () => {
     const l0 = await barOf(L), s0 = await state(L), feats0 = await seen(L, '#feats'), card0 = (await seen(L, '.card .card-pick')) && (await seen(L, '.card .row'));
     await L.tap('#tab-surface'); await rest(L);
     const l1 = await barOf(L);
-    ok(s0.dec && s0.cuts.length === 1 && s0.main === 'pattern' && feats0 && card0 && l0.order === 'tabs print-pick views-key dec info-btn' && l0.pressed === 'true' && l0.hit && l1.order === 'tabs dec info-btn' && l1.pressed === 'true', 'a link that carries a cut opens on the pattern with the cutting on, its card and the features there, and the scissors in the bar, pressed; the Surface tab has them too', `(${cutAddr.slice(0, 44)}…: ${l0.order} / ${l1.order})`);
+    ok(s0.dec && s0.cuts.length === 1 && s0.main === 'pattern' && feats0 && card0 && l0.order === 'tabs print-pick views-key dec info-btn' && l0.pressed === 'true' && l0.hit && l1.order === 'tabs print-pick dec info-btn' && l1.pressed === 'true', 'a link that carries a cut opens on the pattern with the cutting on, its card and the features there, and the scissors in the bar, pressed; the Surface tab has them too', `(${cutAddr.slice(0, 44)}…: ${l0.order} / ${l1.order})`);
     await lc.close();
   }
   {
@@ -91,7 +92,7 @@ section('the scissors and the names', async () => {
     const b2 = await barOf(D), two2 = await twoUp(D);
     await D.click('#tab-pattern'); await rest(D);
     const b3 = await barOf(D), two3 = await twoUp(D);
-    ok(b0.order === 'tabs print-pick views-key info-btn' && b0.display === 'none' && b1.order === 'tabs dec info-btn' && b1.hit && b2.order === 'tabs print-pick views-key dec info-btn' && b2.pressed === 'true' && two2 && b3.order === 'tabs print-pick views-key dec info-btn' && b3.pressed === 'true' && b3.hit && b3.dec && two3 && b3.flow,
+    ok(b0.order === 'tabs print-pick views-key info-btn' && b0.display === 'none' && b1.order === 'tabs print-pick dec info-btn' && b1.hit && b2.order === 'tabs print-pick views-key dec info-btn' && b2.pressed === 'true' && two2 && b3.order === 'tabs print-pick views-key dec info-btn' && b3.pressed === 'true' && b3.hit && b3.dec && two3 && b3.flow,
       'a window 1280 px wide: the same. No scissors while the pattern is the main picture; with the Surface there they are in the bar, and pressed they bring the pattern beside it (and its print into the bar); the pattern made the main picture again, both pictures stay, with the cutting on, and the scissors stay too', `(${b0.order} / ${b1.order} / ${b2.order} / ${b3.order})`);
     await D.keyboard.press('ArrowRight');                                    // (the tab that was clicked has the focus: the arrow goes to the other tab)
     await D.waitForFunction(() => window.orbiflow.state().main === 'surface'); await rest(D);

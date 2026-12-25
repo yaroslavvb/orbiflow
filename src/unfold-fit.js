@@ -27,8 +27,9 @@ export function fit2(a, b) {
  * Like onto like (the same order), each once: the matching whose fit is best, and of equal fits the least turned. Of more
  * than six points, only the ways that keep their order round the middle, which is all that a sheet can do: one for each
  * step round. (A seventh cone point or corner used to have no matching, and the surface a fade of two shapes.)
+ * worst: how bad the fit may be.
  */
-export function bestMatch(src, dst) {
+export function bestMatch(src, dst, worst = FIT_WORST) {
   const n = src.length;
   if (n !== dst.length || n < 3) return null;
   let best = null;
@@ -47,7 +48,7 @@ export function bestMatch(src, dst) {
     const si = round(src), di = round(dst);
     for (let step = 0; step < n; step++) if (si.every((i, k) => src[i].order === dst[di[(k + step) % n]].order)) { si.forEach((i, k) => { perm[i] = di[(k + step) % n]; }); judge(); }
   }
-  return best && best.fit.err <= FIT_WORST ? best : null;
+  return best && best.fit.err <= worst ? best : null;
 }
 /** The unit quaternion [x, y, z, w] of the rotation whose columns are a, b, c (a right-handed orthonormal frame). */
 export function quatOfFrame(a, b, c) {

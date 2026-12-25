@@ -1,134 +1,131 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rollFrame, setRollUniforms, tileCopies } from '../src/torus-unfold.js';
+import { torusSheet } from '../src/torus-unfold.js';
 import { torusCell } from '../src/torus-print.js';
+import { printFrame } from '../src/printed-unfold.js';
 import { meshOf } from '../src/surface-mesh.js';
-import { SHAPES, TORUS_R, TORUS_r } from '../src/surface-shapes.js';
-import { makeModel } from '../src/model.js';
+import { SHAPES } from '../src/surface-shapes.js';
+import { makeModel, refreshView } from '../src/model.js';
 import { flatFit } from '../src/euclid-rosette.js';
-import { qrot, viewOf } from '../src/turn.js';
+import { axesOf } from '../src/turn.js';
+import { apply, mul } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { pick } from '../tools/lib/devices.mjs';
 
-const close = (a,b) => assert.ok(Math.abs(a-b) < 1e-8, a+' != '+b);
-const transform = (axes,p) => [0,1,2].map(i => p[0]*axes[i] + p[1]*axes[i+3] + p[2]*axes[i+6]);
-const cam = { q: viewOf(-1.6, 0.6, 0.4), dist: 5, P: {5: 2.5} };
+/** o as it stands with a Length, a Twist, turned by phi in the picture, and (side −1) looked at from behind. */
+function donut({ len = Math.SQRT2, tw = 0, phi = 0, side = 1, at = [0.3, -0.2] } = {}) {
+  const m = makeModel('o'), c = Math.cos(phi), s = Math.sin(phi);
+  m.st.len = len; m.st.tw = tw;
+  m.st.view = [c, -side * s, at[0], s, side * c, at[1], 0, 0, 1];
+  refreshView(m);
+  return m;
+}
+const MANY = [{}, { tw: 0.37, phi: 0.72 }, { len: 3, tw: -0.49, phi: -2.2 }, { len: 0.8, tw: 0.2, phi: 3 }, { tw: 0.2, phi: 0.3, side: -1 }, { len: 2, phi: -1.4, side: -1 }];
+const sheetOf = (how, print = 'quotient') => { const m = donut(how); return torusSheet(m, torusCell(m, print)); };
 
-test('the first frame is the selected donut in the stage, with a straight cylinder between the two cuts', () => {
-  const cell = torusCell(makeModel('o'), 'jets');
-  const {width,height} = pick('pixel-10')[0].viewport;
-  const at = (t) => rollFrame({ t, tile: 0, zoom: 1, cellScale: 1, cell }, cam, width, height);
-  const start = at(1), mesh = meshOf(SHAPES.torus);
-  close(start.bend, 1); close(start.curl, 1); close(start.shear, 0);
-  close(start.major/start.minor, TORUS_R/TORUS_r);
-  const scale = start.major/TORUS_R;
-  for (const p of [[1,0,0],[0,1,0],[0,0,1]]) {
-    const actual = transform(start.axes, p.map(x => x*scale));
-    mesh.place(p).forEach((c,i) => close(c,actual[i]));
+test('closed, the sheet is the donut that the stage draws, point for point, however the pattern lies', () => {
+  const own = meshOf(SHAPES.torus), [base, rows, cols] = own.grids[0];
+  for (const how of MANY) {
+    const { mesh, start, out } = sheetOf(how), { pos, norm } = mesh.at(1), { r, u, e } = axesOf(start);
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      const p = 3 * (j * (cols + 1) + i), q = 3 * (base + (j % rows) * cols + (i % cols));
+      for (let k = 0; k < 3; k++) {
+        assert.ok(Math.abs(out * (r[k] * pos[p] + u[k] * pos[p + 1] + e[k] * pos[p + 2]) - own.pos[q + k]) < 1e-6, `${JSON.stringify(how)}, row ${j}, column ${i}`);
+        assert.ok(Math.abs(r[k] * norm[p] + u[k] * norm[p + 1] + e[k] * norm[p + 2] - own.nrm[q + k]) < 1e-6, `the light of ${JSON.stringify(how)}, row ${j}, column ${i}`);
+      }
+    }
   }
-  for (let k=0; k<=100; k++) {
-    const f = at(k/100);
-    assert.ok(f.major > 0 && f.minor > 0);
-    assert.ok(f.bend === 0 || f.curl === 1);
-    close(f.across,1); close(f.along,1);
-  }
-  close(at(0.5).bend,0); close(at(0.5).curl,1);
 });
 
-test('a full tiling projects the actual colour period at Pattern scale in either orientation and covers all four corners', () => {
-  const model = makeModel('o');
-  model.st.tw = 0.37;
+test('open, it lies in the picture as its places do, faces the eye with the donut’s inside, and half way it is a straight tube', () => {
+  for (const how of MANY) {
+    const { mesh, size, side } = sheetOf(how), { pos, uv, tri } = mesh.at(0);
+    assert.equal(side, how.side === -1 ? 1 : 2);
+    for (let p = 0; p < uv.length / 2; p++) assert.ok(Math.hypot(pos[3 * p] - size * uv[2 * p], pos[3 * p + 1] - size * uv[2 * p + 1], pos[3 * p + 2]) < 1e-6, JSON.stringify(how));
+    for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [2 * tri[t], 2 * tri[t + 1], 2 * tri[t + 2]]; assert.ok((uv[b] - uv[a]) * (uv[c + 1] - uv[a + 1]) > (uv[b + 1] - uv[a + 1]) * (uv[c] - uv[a]), 'a triangle lies turned over'); }
+    const tube = mesh.at(0.5).pos, cols = SHAPES.torus.charts()[0].n[0], rows = SHAPES.torus.charts()[0].n[1], at = (j, i) => [0, 1, 2].map((k) => tube[3 * (j * (cols + 1) + i) + k]);
+    for (let j = 0; j <= rows; j += 8) for (let i = 1; i < cols; i += 7) {
+      const [a, b, c] = [at(j, 0), at(j, cols), at(j, i)];
+      a.forEach((v, k) => assert.ok(Math.abs(v + ((b[k] - v) * i) / cols - c[k]) < 1e-6, `line ${j} of the tube is straight and even: ${JSON.stringify(how)}`));
+    }
+  }
+});
+
+test('at the end one repeat of the print has the size and the place that the Pattern gives it, colours and all, on every page', () => {
   try {
-    for (const assignment of [null,'c2.1.0','c2.0.1']) {
-      if (assignment) tcSet({ ...tcParse(assignment), sig: tcSigOf(model) });
-      for (const phi of [0,0.72,-2.2]) {
-        const s = Math.sin(phi), c = Math.cos(phi);
-        model.st.view = [c,-s,45,s,c,-10,0,0,1];
-        const cell = torusCell(model,'jets');
-        for (const {viewport: {width,height}} of pick('pages')) for (const zoom of [0.35,0.4,1,3,8]) {
-          const f = rollFrame({ t:0, tile:1, cell, zoom, cellScale:1 },cam,width,height);
-          const [ax,ay,bx,by] = cell.basis, [a,b,d,e] = cell.inverse;
-          const px = flatFit(width,height)*zoom;
-          for (const [u,v,x,y] of [[1,0,ax,ay],[0,1,bx,by]]) {
-            const point = [0,-2*Math.PI*f.major*v,-2*Math.PI*f.minor*u-f.shear*v];
-            const [X,Y,Z] = qrot(cam.q,transform(f.axes,point));
-            close(Z,0);
-            close(X*height*cam.P[5]/(2*cam.dist), x*px);
-            close(-Y*height*cam.P[5]/(2*cam.dist), y*px);
-            const [xx,xy,yx,yy] = f.tileAxes;
-            close((xx*u+yx*v)*width/2, x*px);
-            close(-(xy*u+yy*v)*height/2, y*px);
-          }
-          for (const x of [-width,width]) for (const y of [-height,height]) {
-            assert.ok(Math.abs(a*x+d*y) <= f.across*px + 1e-6);
-            assert.ok(Math.abs(b*x+e*y) <= f.along*px + 1e-6);
-          }
+    for (const assignment of [null, 'c2.1.0', 'c2.0.1']) for (const how of MANY) {
+      const m = donut(how);
+      if (assignment) tcSet({ ...tcParse(assignment), sig: tcSigOf(m) }); else tcClear();
+      const cell = torusCell(m, 'jets'), shape = torusSheet(m, cell), [ax, ay, bx, by] = cell.basis;
+      const wide = Math.abs(ax * by - ay * bx);
+      assert.ok(Math.abs(wide - (assignment ? 4 : 2)) < 1e-6, `the donut wears ${wide} of the plane with ${assignment}`);
+      for (const { viewport: { width, height } } of pick('pages')) for (const zoom of [0.35, 1, 3, 8]) {
+        const f = printFrame({ shape, t: 0, tile: 1, zoom, cellScale: 1 }, width, height), px = flatFit(width, height) * zoom, on = (p) => { const q = apply(f.camera, [...p, 1]); return [(q[0] * f.x * width) / 2, (q[1] * f.y * height) / 2]; };
+        const o = on([0, 0]);
+        for (const [x, y, u, v] of [[ax, -ay, 1, 0], [bx, -by, 0, 1]]) {
+          const [X, Y] = on([x, y]);
+          assert.ok(Math.hypot(X - o[0] - x * px, Y - o[1] - y * px) < 1e-6 * px, `${width} × ${height}, zoom ${zoom}`);
+          // (and the whole sheet reads that place of the picture where the repeat has it)
+          const read = apply(f.read, [X / (f.x * width / 2), Y / (f.y * height / 2), 1]);
+          assert.ok(Math.abs(read[0] - 0.5 - u) < 1e-6 && Math.abs(read[1] - 0.5 - v) < 1e-6);
         }
       }
     }
   } finally { tcClear(); }
 });
 
-test('neighbours slide from their parents under the centre, first one pair, then the other, then full waves', () => {
-  const at = tile => {
-    const { n, poses } = tileCopies(tile);
-    const positions = Array.from({ length: n }, (_, i) => [...poses.slice(3*i, 3*i+3)]);
-    assert.deepEqual(positions[0], [0, 0, 0]);
-    return positions;
-  };
-  assert.equal(at(0).length, 1);
-  const horizontal = at(0.06).slice(1);
-  assert.equal(horizontal.length, 2);
-  const distance = horizontal[1][0];
-  assert.ok(distance > 0 && distance < at(0.1)[2][0] && at(0.1)[2][0] < 1);
-  assert.deepEqual(horizontal, [[-distance, 0, 0.5], [distance, 0, 0.5]]);
+test('the picture draws back for the copies and stays there, or comes nearer after them: never the one and then the other', () => {
+  for (const how of MANY) for (const { viewport: { width, height } } of pick('pages')) for (const zoom of [0.35, 1, 3, 8]) {
+    const shape = sheetOf(how), size = (tile) => { const f = printFrame({ shape, t: 0, tile, zoom, cellScale: 1 }, width, height); return (f.camera[0] * f.x * width) / 2; };
+    let back = false, nearer = false;
+    for (let k = 1, was = size(0); k <= 200; k++) {
+      const now = size(k / 200);
+      if (now < was * (1 - 1e-9)) { back = true; assert.ok(!nearer, `it draws back at ${k / 200} after it has come nearer`); } else if (now > was * (1 + 1e-9)) nearer = true;
+      was = now;
+    }
+    assert.ok(size(0) / Math.min(width, height) < 0.51 * 2);
+    assert.ok(back || nearer || Math.abs(size(1) / size(0) - 1) < 1e-6);
+  }
+});
 
-  const vertical = at(0.2).slice(1);
-  assert.deepEqual(vertical.slice(0, 2), [[-1, 0, 0], [1, 0, 0]]);
-  const rise = vertical[3][1];
-  assert.ok(rise > 0 && rise < 1);
-  assert.deepEqual(vertical.slice(2), [[0, -rise, 0.5], [0, rise, 0.5]]);
-
-  for (const [t, wave] of [[0.36, 2], [0.5, 3], [0.636, 4]]) {
-    const copies = at(t), moving = copies.filter(p => p[2] > 0);
-    assert.ok(moving.length >= 8);
-    for (const [x, y] of moving) {
-      assert.ok(Number.isInteger(x) !== Number.isInteger(y), 'slides by one period along a single axis');
-      const d = Math.abs(x) + Math.abs(y);
-      assert.ok(d > wave-1 && d < wave);
-      assert.ok(copies.some(([u,v,z]) => z === 0 && u === Math.trunc(x) && v === Math.trunc(y)), 'parent already down');
+test('the copies come one pair of edges after the other, the shorter first, in the colours of every other sheet, and fill the picture', () => {
+  for (const how of MANY) {
+    const shape = sheetOf(how), { copies, edges, uv, flat } = shape, long = (k) => { const [a, b] = [2 * edges.flat.ends[2 * k], 2 * edges.flat.ends[2 * k + 1]]; return Math.hypot(uv[b] - uv[a], uv[b + 1] - uv[a + 1]); };
+    assert.equal(edges.sides, 4); assert.equal(edges.mirrors, 0); assert.equal(edges.goesOn, false);
+    const kinds = [...edges.flat.kind];
+    assert.deepEqual([...kinds].sort(), [0, 0, 1, 1]);
+    const [pink, indigo] = [0, 1].map((c) => kinds.flatMap((k, i) => (k === c ? [long(i)] : [])));
+    assert.ok(Math.abs(pink[0] - pink[1]) < 1e-5 && Math.abs(indigo[0] - indigo[1]) < 1e-5, 'the two sides of a cut are as long');
+    assert.ok(pink[0] <= indigo[0] + 1e-4, 'the shorter is pink');
+    // (the first pair lies over the pink edges: beside them, and no farther)
+    const slid = (i) => { const g = copies.at(i, 1); return [g[2], g[5]]; }, [a, b] = [slid(1), slid(2)];
+    assert.ok(Math.hypot(a[0] + b[0], a[1] + b[1]) < 1e-6, 'the first two go the opposite ways');
+    const k = kinds.indexOf(0), [p, q] = [2 * edges.flat.ends[2 * k], 2 * edges.flat.ends[2 * k + 1]], over = [a, b].some(([x, y]) => [...Array(4)].some((_, i) => Math.hypot(flat.uv[2 * i] + x - uv[p], flat.uv[2 * i + 1] + y - uv[p + 1]) < 1e-5) && [...Array(4)].some((_, i) => Math.hypot(flat.uv[2 * i] + x - uv[q], flat.uv[2 * i + 1] + y - uv[q + 1]) < 1e-5));
+    assert.ok(over, 'one of them has the pink edge too');
+    // every place of the largest picture is on one copy: by the tile's own two directions
+    const [x0, y0, x1, y1, , , x3, y3] = flat.uv, A = [x1 - x0, y1 - y0], B = [x3 - x0, y3 - y0], det = A[0] * B[1] - A[1] * B[0], there = new Set(Array.from({ length: copies.count }, (_, i) => { const [x, y] = slid(i); return [Math.round((x * B[1] - y * B[0]) / det), Math.round((A[0] * y - A[1] * x) / det)].join(); }));
+    assert.equal(there.size, copies.count, 'no two in one place');
+    if (!copies.capped) for (const { viewport: { width, height } } of pick('pages')) for (const zoom of [0.35, 1]) {
+      const f = printFrame({ shape, t: 0, tile: 0.8 - 1e-9, zoom, cellScale: 1 }, width, height);
+      for (const sx of [-1, 0, 1]) for (const sy of [-1, 0, 1]) {
+        const x = sx / (f.x * f.camera[0]) - x0, y = sy / (f.y * f.camera[4]) - y0, cell = [Math.floor((x * B[1] - y * B[0]) / det), Math.floor((A[0] * y - A[1] * x) / det)].join();
+        assert.ok(there.has(cell), `${width} × ${height}, zoom ${zoom}: nothing at ${sx}, ${sy}`);
+      }
     }
   }
 });
 
-test('landed copies share their edges with the repeating sheet and clear the instance mode on the next surface', () => {
-  const { width, height } = pick('pixel-10')[0].viewport, model = makeModel('o');
-  model.st.len = 5; model.st.tw = -0.49;
-  const cell = torusCell(model, 'jets');
-  const seen = {}, uniforms = { uTiles: 'tiles', uTilePose: 'poses', uTileAxes: 'axes' };
-  const gl = {
-    uniform4f(key, ...args) { seen[key] = args; },
-    uniform4fv(key, v) { seen[key] = v; },
-    uniform3fv(key, v, start, count) { seen[key] = v.slice(start, start + count); },
-  };
-  const draw = tile => setRollUniforms(gl, uniforms, { t: 0, tile, zoom: 0.35, cellScale: 1, cell }, cam, width, height);
-  assert.equal(draw(0.8 - 1e-8), 49);
-  assert.deepEqual(seen.tiles.slice(0, 3), [1, 1, 1]);
-  const centers = new Set();
-  for (let i = 0; i < seen.poses.length; i += 3) centers.add([seen.poses[i], seen.poses[i+1]].join());
-  for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) assert.ok(centers.has([x,y].join()));
-  const axes = seen.axes;
-  assert.equal(draw(0.8), 1);
-  assert.deepEqual(seen.tiles.slice(0, 3), [1, 7, 7]);
-  assert.deepEqual([...seen.poses], [0, 0, 0]);
-  assert.ok(axes.every((x,i) => Math.abs(x - seen.axes[i]) < 1e-6));
-  assert.equal(draw(1), 1);
-  const [a,b,c,d] = cell.inverse, px = flatFit(width,height)*0.35;
-  for (const x of [-width,width]) for (const y of [-height,height]) {
-    assert.ok(Math.abs(a*x+c*y) < seen.tiles[1]*px);
-    assert.ok(Math.abs(b*x+d*y) < seen.tiles[2]*px);
-  }
-  assert.equal(setRollUniforms(gl, uniforms, null, cam, width, height), 0);
-  assert.equal(seen.tiles[0], 0);
+test('a slide of the pattern moves the print on the sheet, and makes no sheet anew', () => {
+  const m = donut(), first = torusSheet(m, torusCell(m, 'quotient'));
+  assert.equal(torusSheet(m, null), null);
+  m.st.view = mul([1, 0, 0.11, 0, 1, -0.4, 0, 0, 1], m.st.view);
+  refreshView(m);
+  const cell = torusCell(m, 'quotient'), next = torusSheet(m, cell);
+  assert.notEqual(next, first);
+  assert.equal(next.mesh, first.mesh); assert.equal(next.copies, first.copies); assert.equal(next.edges, first.edges);
+  assert.equal(torusSheet(m, cell), next);
+  // (home: from the tile, whose middle is the picture's, to the pattern with the view taken off)
+  const back = apply(mul(m.st.view, next.home), [0.2, 0.1, 1]);
+  assert.ok(Math.hypot(back[0] - 0.2, back[1] - 0.1) < 1e-9);
 });

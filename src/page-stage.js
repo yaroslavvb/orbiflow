@@ -17,9 +17,17 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       const veiledNow = !!(page.figure.guestOpaque3 || (parts.stage.veiled && parts.stage.veiled().on));
       if (parts.loop && !veiledNow) parts.loop.fstate.drewSurface3 = true;
       if (page.figure.guestEye) page.figure.guestEye();
+      if (!veiledNow) parts.guests?.sawStage?.();
       if (page.choice.sel.length === 2 && page.figure.eyeAt) { const e = parts.stage.eye(); if (e[0] * page.figure.eyeAt[0] + e[1] * page.figure.eyeAt[1] + e[2] * page.figure.eyeAt[2] < 0.9945) { page.pane.dirty3 = true; request(); } }
       const v = parts.stage.view, k = v ? v.az + '|' + v.el + '|' + v.zoom + '|' + v.roll : '';
       if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
+    },
+    // (a globe that Unfold has opened is turned with the pattern that lies on it, as a hand turns it on the Pattern's own stage: page-disc.js, onTurn)
+    onGlobeTurn: (R) => {
+      page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
+      if (!page.hand.inTick) parts.loop.beforePan();
+      parts.camera.turnPattern([0, 0, 1], 1, true, false, R);
+      parts.url.touch();
     },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
     onIdle: () => parts.meters.endStreak('surface'),

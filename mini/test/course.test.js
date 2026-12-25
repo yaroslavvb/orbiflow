@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
-import { I3, ORIGIN, apply, dot, minus, mul } from '../math.js';
+import { I3, ORIGIN, apply, dot, minus, mul, placeOf } from '../math.js';
 import { headingOf } from '../camera/course.js';
 import { close, load, same, stand } from './kit.js';
 
@@ -11,7 +11,7 @@ function drag({ eye, step }, { G }, way, angle) {
   eye.transform((t) => G.slide(t * way, angle), 'pan');
   step(1);
 }
-const depth = ({ eye }, { G, center }) => G.dist(center, apply(eye.pose().matrix, ORIGIN));
+const depth = ({ eye }, { G, center }) => G.dist(center, placeOf(eye.pose().matrix));
 
 // Two lines that differ in the last digit are two ways after a hundred seconds.
 test('a mirror and a handle stay under Play for six minutes', () => {
@@ -34,7 +34,7 @@ test('a mirror and a handle stay under Play for six minutes', () => {
     const { eye, step, scene } = play(sig, dir);
     for (let i = 0; i < 9; i++) {
       step(300);
-      const p = apply(eye.pose().matrix, ORIGIN);
+      const p = placeOf(eye.pose().matrix);
       const nearest = Math.min(...scene.walls.map((w) => Math.abs(dot(w.normal, p))));
       assert.ok(nearest < 1e-6, `${sig} has left its mirror by ${nearest}`);
     }
@@ -63,7 +63,7 @@ test('Play goes on at its own pace wherever a hand has left the view, and from e
     const neighbors = [I3, ...state.scene.walls.map((w) => w.outward)];
     for (let i = 0; i < 40; i++) {
       hand.step(8);
-      const [before, after] = [0, 1].map((n) => (hand.step(n), apply(hand.eye.pose().matrix, ORIGIN)));
+      const [before, after] = [0, 1].map((n) => (hand.step(n), placeOf(hand.eye.pose().matrix)));
       // It can have gone over a wall.
       const way = Math.min(...neighbors.map((M) => G.dist(apply(M, after), before)));
       assert.ok(way < 1.8 * usual, `${sig} after ${i} drags: ${way} units a picture, usually ${usual}`);
@@ -84,7 +84,7 @@ test('a short drag leaves Play on its line, and at its pace', () => {
     const hand = stand(state);
     const { G } = state.scene;
     // How far one picture takes the middle of the view, by the course that it is on.
-    const pace = () => G.dist(ORIGIN, apply(headingOf(state, hand.eye.pose().course)(1 / 60), ORIGIN));
+    const pace = () => G.dist(ORIGIN, placeOf(headingOf(state, hand.eye.pose().course)(1 / 60)));
     hand.eye.reset({ dir });
     hand.step(20);
     const before = hand.eye.bearing() ?? 0;

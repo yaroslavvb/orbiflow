@@ -214,10 +214,18 @@ html.no-topline .fps-row { display: none; }
    It stays outside the viewport, inert, with its own painter visibility. */
 /* (Zip it up wears no print. Its key goes as the view opens, and not when the patch has come, for which the painted figure stands a moment longer) */
 #work[data-torus] .win-bar:not([data-guest="zip"]) #print-pick { display: inline-grid; }
-.work[data-torus="tiled"] #stage3 > :is(#c3, #labels3) { opacity: 0; }
-.work[data-torus="tiled"] #stage2 { pointer-events: none; }
+.work[data-torus="tiled"] #stage3 > #labels3, .work[data-torus="tiled"]:not([data-lines]) #stage3 > #c3 { opacity: 0; }
+/* (the Pattern in another chart than the one it unfolded onto: it comes up from the ground round the stage's last picture, and that goes from before it, and torus-print.js empties the stage then.
+   Until Thu 24 Dec 2026 it was there at a stroke, and filled the pane round a disc or a globe that still stood) */
+.work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out 0.15s; }
+.work[data-torus="tiled"][data-goes] #stage2 { animation: comes-up 0.25s ease-out; }
+@keyframes comes-up { from { opacity: 0; } }
+/* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles. The hand goes through that to the Pattern) */
+.work[data-torus="tiled"] #stage2 { isolation: isolate; }
+.work[data-torus="tiled"] #stage3, .work[data-torus="tiled"] #stage3 > #c3 { pointer-events: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }
-.work[data-torus="paint"] .slot-small { width: min(100vw, 580px); height: min(100vw, 580px); visibility: visible; opacity: 0; }
+/* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
+.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
 .work[data-main="surface"] #print-pick, .work[data-main="surface"] #print-tc { display: none; }
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #print-pick, .work[data-main="surface"][data-dec="1"] #print-tc { display: inline-grid; } }
@@ -231,6 +239,9 @@ html.no-topline .fps-row { display: none; }
 #views-key .views-keypic-now { display: block; width: 21px; height: 21px; }
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #views-key { display: inline-grid; } }
 .work[data-main="surface"][data-kind="H"] .win-bar[data-guest="unf"] #views-key { display: inline-grid; }
+/* (the views come in at the left of the row as Unfold opens, and no key that stood there moves or goes. His note of Thu 24 Dec 2026, 11:03, on 3333: "When I start unfolding, the cut button disappears
+   and is replaced by the layers. I need a better location for the cut button, so I can always activate it") */
+.work[data-main="surface"][data-dec="0"] .win-bar > :is(#print-pick, #print-tc, #dec, #info-btn) { order: 1; }
 .views-note { --views-flip: up; position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; box-sizing: border-box; width: min(224px, calc(100% - 12px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .views-head { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .views-rows { display: flex; flex-direction: column; gap: 2px; }
@@ -401,7 +412,7 @@ html.no-topline .fps-row { display: none; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
-    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { width: min(100vw, 580px); height: min(100vw, 580px); visibility: visible; opacity: 0; }
+    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
     html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-pick, html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-tc, html:not(.toy) .work[data-main="surface"][data-dec="1"] #views-key { display: none; }
   }
@@ -671,8 +682,7 @@ html.toy .draw-bar { flex: none; }
 .guest:has(.jkind:not([hidden])) .jbar { right: 94px; }
 #stage3[data-guest="unf"] > #cut, #stage3[data-guest="unf"] > .hint,
 #stage3[data-guest="zip"] > #cut, #stage3[data-guest="zip"] > .hint,
-.win-bar[data-guest="unf"] > .btn-scissors, .win-bar[data-guest="zip"] > .btn-scissors,
-html.unf-open .btn-scissors, html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; }
+html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; }
 /* (a surface with no unfolding yet and nothing to zip: the key is gray, and a press says why in a few words,
    .key-note. So is the key to Unfold on Zip's strip, where the unfolding is not made yet) */
 .guest-keys [data-none="1"] svg { opacity: 0.38; color: var(--ink); }
@@ -1092,6 +1102,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .guest .labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .guest-cap { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .unfview > canvas, .unfview > .labels { pointer-events: none; }
+/* (the last picture of an Unfold that is shut: unfoldview.js, giveBack. The pane may take another shape under it, with the scissors) */
+.unfview > .unf-last { object-fit: contain; }
 .unf-mark, .zip-mark { transition: none; }
 .unf-mark .fig-mark, .zip-mark .fig-mark { opacity: 1; stroke: var(--ground); stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
 .zip-stage { position: absolute; inset: 0; pointer-events: auto; }
@@ -1148,6 +1160,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .unfview[data-fold="disc"] [data-when="fold"], .unfview:not([data-fold="disc"]) [data-when="disc"] { display: none; }
 .unfview[data-fold="handle"] [data-when="fold"], .unfview:not([data-fold="handle"]) [data-when="handle"] { display: none; }
 .unfview[data-fold="projective"] [data-doubled], .unfview:not([data-fold="projective"]) [data-when="projective"] { display: none; }
+.unfview[data-fold="petals"] [data-sheet], .unfview:not([data-fold="petals"]) [data-when="petals"] { display: none; }
 .unfview[data-geo="h"] [data-geo]:not([data-geo="h"]), .unfview[data-geo="s"] [data-geo]:not([data-geo="s"]), .unfview:not([data-geo="h"]):not([data-geo="s"]) [data-geo]:not([data-geo="e"]) { display: none; }
 .unfview:not([data-far="1"]) [data-far] { display: none; }
 .unfview:not([data-open="1"]) [data-open], .unfview[data-open="1"] [data-shut] { display: none; }
@@ -1558,6 +1571,11 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 
 /* Outside the mapped disc the fluid canvas is transparent. */
 :root[data-theme="dark"] .stage-disc[data-print="jets"][data-programme="jets"] { background-color: #000; }
+/* (the surface that opens has the page's own ground, and the Pattern in the Jets a black one: at the end of Unfold the one goes over into the other, and on the way back, and not in one picture) */
+/* (in the Jets alone, and in the dark: the Clocks, the Scrolls and Draw ask once what ground is behind them (print-canvas.js), and one that was on its way from dark to light at that moment was theirs for good) */
+:root[data-theme="dark"] .work[data-torus] .slot-main:has(> .stage-disc[data-print="jets"][data-programme="jets"]) { transition: background-color 0.5s ease-in-out; }
+:root[data-theme="dark"] .work[data-torus="tiled"] .slot-main:has(> .stage-disc[data-print="jets"][data-programme="jets"]) { background-color: #000; }
+:root[data-theme="dark"] .work[data-torus="tiled"] .slot-main > .stage-disc[data-print="jets"][data-programme="jets"] { background-color: transparent; }
 
 /* Opt-in live comparison. The stage keeps its normal input and resize handlers. */
 html.jet-lab { overflow: hidden; scrollbar-gutter: auto; }

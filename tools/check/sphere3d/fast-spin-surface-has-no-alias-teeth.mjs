@@ -63,12 +63,14 @@ section('his note of Mon 14 Dec 2026, 13:12 (n-1214-131207): spinning a 3D surfa
         const grab = () => { g.fillStyle = bg; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, o.width, o.height).data; };
         S.expose(B); const sharp = grab().slice();
         S.expose(B, A); const smear = grab().slice();
+        // (added up as light: blur3.js, seen. Until Thu 24 Dec 2026 it was the mean of the screen's own numbers, which is too dark where a bright flank passes over the dark ground)
+        const light = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)), shown = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
         const N = 32, acc = new Float32Array(sharp.length);
-        for (let k = 0; k < N; k++) { S.expose(S.viewBetween(A, B, (k + 0.5) / N)); const d = grab(); for (let i = 0; i < d.length; i++) acc[i] += d[i]; }
+        for (let k = 0; k < N; k++) { S.expose(S.viewBetween(A, B, (k + 0.5) / N)); const d = grab(); for (let i = 0; i < d.length; i++) acc[i] += light[d[i]]; }
         let eS = 0, eB = 0, n = 0;
         for (let i = 0; i < acc.length; i += 4) {
           let dS = 0, dB = 0;
-          for (let j = 0; j < 3; j++) { const t = acc[i + j] / N; dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
+          for (let j = 0; j < 3; j++) { const t = shown(acc[i + j] / N); dS += Math.abs(sharp[i + j] - t); dB += Math.abs(smear[i + j] - t); }
           if (dS > 6 || dB > 6) { n++; eS += dS / 3; eB += dB / 3; }
         }
         tr = { smearErr: eB / Math.max(1, n), sharpErr: eS / Math.max(1, n), n };

@@ -1,14 +1,17 @@
 // What the tests share. A view comes from a link, as on the page. Under it stand a
 // canvas and a hand, or a graphics card that only notes what it is asked to do.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { camera } from '../camera.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
-import { TAU, apply, compose, dot, inv, mul, range } from '../math.js';
+import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
 import { COLORS } from '../palette.js';
+import { inkGLSL } from '../prints/jets/ink.js';
+import { walkGLSL } from '../prints/jets/walk.js';
 import { tolerance } from '../timing.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
@@ -38,7 +41,7 @@ export const along = ({ frame, motion }, seconds) => compose(frame, motion(secon
 // deep (−1), and how far the nearest ray, seam and cut are, for a short way. Beyond the waist of a
 // funnel there is only how far that is.
 export function pieceAt({ G, tiles: { entry, list } }, frame) {
-  let p = apply(entry, apply(frame, G.origin));
+  let p = apply(entry, placeOf(frame));
   let side = G.hand(frame);
   let tile = list[0];
   for (let i = 0, n = 0; i < tile.sides.length; i++) {
@@ -63,7 +66,7 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
 // of the stone, and how far inside its outline that is, in inradii. Outside it the gap is below 0.
 // Also the ink of the next one, and how much farther away that is.
 export function stoneAt({ G, inradius }, { stones, stoneCount, across }, frame) {
-  const p = apply(frame, G.origin);
+  const p = placeOf(frame);
   const n = COLORS.length;
   const weight = (d) => d ** -16;
   let others = weight(across);
@@ -165,19 +168,23 @@ export function fingers(ways, lifts, rate = 120) {
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
 // target and its inputs, and knows the constants of all and how many fields are in use.
 // Nothing may use a field that was given back.
-export function jets(hash, { seen = () => {}, run = compute() } = {}) {
+export function jets(hash, { seen = () => {}, made = () => {}, run = compute() } = {}) {
   const { scene, print, tc } = load(hash);
   let live = 0;
   const uniforms = {};
   const gpu = {
-    field(width, height, options) {
+    field(width, height, options, old) {
+      if (old?.width === width && old.height === height) return old;
+      old?.release();
       const own = { live: true }; // a copy of the field shares it
       return (live++, { width, height, ...options, own, release: () => (live--, (own.live = false)) });
     },
+    load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
     pass(code, constants) {
       Object.assign(uniforms, constants);
-      const [, name] = code.match(/pack\((.*),turn\)/) ?? [];
+      const [, name = ''] = code.match(/pack\((.*),turn\)/) ?? [];
+      made(name, code);
       return (target, inputs) => {
         for (const { own } of [target, ...Object.values(inputs)].filter(Boolean))
           assert.ok(own?.live ?? true, name);
@@ -192,9 +199,19 @@ export function jets(hash, { seen = () => {}, run = compute() } = {}) {
     assert.ok(shot.dye.own.live, 'the picture is gone');
     return shot;
   };
-  // As many as a new sheet of ink takes.
-  const settle = (picture) => [1, 2].map(() => draw(picture)).at(-1);
-  return { draw, settle, scene, tc, uniforms, live: () => live };
+  return { draw, scene, tc, uniforms, live: () => live };
+}
+
+// A mark of the fluid of the landing. It changes with the shaders of its flow, but for their
+// comments, and with the numbers that they read.
+export function fluidMark() {
+  let code;
+  const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
+  const { tones, lists, ...numbers } = uniforms;
+  const shaders = [walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
+  const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
+  const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);
+  return createHash('sha256').update(text).digest('hex').slice(0, 12);
 }
 
 export const github = 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/';

@@ -59,6 +59,8 @@ import { modelOf as pillowOf, AREA } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { rimInk, themeOf } from './marks.js';
+import { beyondInk, funnelInks } from './open-beyond.js';
+import { whole } from './in-steps.js';
 
 /** The rules by their numbers, as the shader has them. */
 export const SKIN = Object.freeze({ walk: 1, fold: 2, tube: 3, cells: 4 });
@@ -66,6 +68,8 @@ export const SKIN = Object.freeze({ walk: 1, fold: 2, tube: 3, cells: 4 });
 export const WIDE = 32, ROWS = 32;
 /** How many steps a point may take to its hexagon, or into the bigger group's piece. */
 export const STEPS = 48;
+/** How long a frame's axes are, at most, that are put square again on the way (squared). */
+const NEAR = 64;
 /** What tells light from deep in a hexagon: the mirrors on the way and its own rays or lines; its front from its back; the bigger group's fold. */
 export const BY = Object.freeze({ flips: 0, side: 1, fold: 2 });
 /** What lies at an end of a hexagon: nothing (a point), another hexagon, a mirror, itself half a turn on, an open funnel, the end's own mirror image. */
@@ -73,8 +77,11 @@ export const END = Object.freeze({ none: 0, cut: 1, mirror: 2, cross: 3, open: 4
 /** The looks of a line, and where the first row has them: half its width on the surface, its width on the screen at most, and its ink (0 the piece's own dark edge, 1 the cuts' ink, 2 a mirror's). */
 export const LOOK = Object.freeze({ none: 0, edge: 1, seam: 2, mirror: 3, cut: 4 });
 const LOOKS = [[EDGE_RIB, EDGE_WMAX, 0, 0], [BOUND_RIB, BOUND_WMAX, 0, 0], [MIRROR_RIB, MIRROR_WMAX, 2, 0], [CUT_RIB, CUT_WMAX, 1, 0]];
-/** Where the first row has the inks that are nobody's own, and the looks; and the second the ground of the Pattern's picture and the line round its disc. */
-export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27, ground: 14, rim: 15 });
+/**
+ * Where the first row has the inks that are nobody's own, and the looks; and the second the ground of the Pattern's picture, the line round its disc, and what a tube has beyond its two funnels' strips (below its
+ * waist, and above it). What lies beyond any other open funnel is told with that end of its hexagon, `end` from its first on. Those of the funnels are as the page keeps colours, and not as light.
+ */
+export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27, ground: 14, rim: 15, beyond: 16, end: 6 });
 
 // ---- the table
 
@@ -107,8 +114,8 @@ const ruleOf = (kind, rule, kappa, { exact, rows }, more = {}) => ({ kind, rule,
 
 // ---- walk: a hyperbolic surface with pairs of pants
 
-/** One row a pair of pants: its three seams, its three ends, how each is glued, its rays or lines of symmetry. */
-function putHexagons(t, geo, { hue, by, seam, lines, strip }) {
+/** One row a pair of pants: its three seams, its three ends, how each is glued, its rays or lines of symmetry. ink: what lies beyond an open funnel (open-beyond.js), by its cut */
+function putHexagons(t, geo, { hue, by, seam, lines, strip, ink }) {
   const { st, hex, sides } = geo;
   hex.forEach((H, y) => {
     const r = 2 + y, put = (x, v) => t.put(x, r, v), len = [0, 0, 0];
@@ -123,6 +130,8 @@ function putHexagons(t, geo, { hue, by, seam, lines, strip }) {
       // (the end's own frame, told by what a place's three coordinates in it are: along the cut, off it to the outside,
       // and up; and where the frame across stands along the cut)
       put(3 + i, [...J(minus(end.n)), kind]);
+      // (nothing is glued to an open one, and what stands there instead is the colour of what lies beyond it)
+      if (kind === END.open) { put(AT.end + i, [...ink(cut), 1]); return; }
       put(6 + i, [...J([end.K[0], end.K[3], end.K[6]]), 4 * o.y + o.i]);
       put(9 + i, [...J(minus(end.a)), kind === END.cut ? L / 2 + (cut.tw || 0) * L : 0]);
     });
@@ -137,6 +146,8 @@ const reachOf = (geo) => Math.acosh(Math.max(1, ...geo.hex.flatMap((H, y) => (H.
 /** A line through a hexagon's middle by its direction there (in the coordinates Ci has the middle at the origin of): positive to the left of it. */
 const rayAcross = (Ci, [x, y]) => [Ci[3] * x - Ci[0] * y, Ci[4] * x - Ci[1] * y, Ci[5] * x - Ci[2] * y];
 const NO_LINES = () => ({ rays: [], full: false });
+/** What the Pattern has beyond the open funnel of a cut, by day or by night. */
+const inkBeyond = (model, dark) => { const inks = funnelInks(model); return (cut, above) => beyondInk(inks(cut, above), dark); };
 
 function quotientWalk(model, dark) {
   const { st, geo } = model, P = st.pants.length, hue = pantsColouring(st, geo.sides, QUOTIENT_PALETTE.length), famous = famousPlace(model), tri = famous ? null : rigidTriangle(st, geo);
@@ -155,7 +166,7 @@ function quotientWalk(model, dark) {
   const cut = st.cuts[1], strip = P === 1 && geo.hex[0].flat && cut && cut.open ? Math.sinh(stripHeight(cut.len)) : 0;
   const t = newTable(2 + P);
   putInks(t, QUOTIENT_PALETTE, dark, [...new Set(hue.filter((_, y) => !geo.hex[y].flat || strip))]);
-  putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip });
+  putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip, ink: inkBeyond(model, dark) });
   const more = { at: [st.root, det(st.view) < 0 ? 1 : 0, famous ? 3 : 0], reach: reachOf(geo) };
   if (famous) {
     famous.tri.normals.forEach((n, k) => t.put(k, 1, [...J(n), LOOK.edge]));
@@ -170,7 +181,7 @@ function pantsWalk(model, cut, dark) {
   const hue = pantsColouring(st, geo.sides, PANTS_PALETTE.length), t = newTable(2 + st.pants.length);
   putInks(t, PANTS_PALETTE, dark, [...new Set(hue)]);
   // (a front and a back in two tones, but where the back is the front in a mirror of the surface: pants-print.js, toned)
-  putHexagons(t, geo, { hue, by: (y) => (!st.mirrorDouble && !inCollar(st.pants[y]) ? BY.side : -1), seam: st.mirrorDouble === 'poly' ? LOOK.mirror : LOOK.none, lines: NO_LINES, strip: 0 });
+  putHexagons(t, geo, { hue, by: (y) => (!st.mirrorDouble && !inCollar(st.pants[y]) ? BY.side : -1), seam: st.mirrorDouble === 'poly' ? LOOK.mirror : LOOK.none, lines: NO_LINES, strip: 0, ink: inkBeyond(model, dark) });
   return ruleOf('pants', SKIN.walk, 1, t, { at: [st.root, 0, 0], reach: reachOf(geo), pre: made ? mul(inv(st.view), own.view) : I3 });
 }
 
@@ -241,6 +252,8 @@ function tubeRule(model, dark) {
   const t = newTable(2);
   putInks(t, QUOTIENT_PALETTE, dark, [0]);
   t.put(9, 1, [len, kind.cells, Math.sinh(stripHeight(len)), 0]);
+  const ink = inkBeyond(model, dark);
+  for (const above of [false, true]) t.put(AT.beyond + above, 1, [...ink(st.cuts[1], above), 1]);
   return ruleOf('quotient', SKIN.tube, 1, t, { at: [0, det(st.view) < 0 ? 1 : 0, 0] });
 }
 
@@ -316,6 +329,8 @@ export function skinPrint(model, kind, { cut = 'own', dark = true } = {}) {
   model._skin = { key, rule };
   return rule;
 }
+/** The rule that a surface was last asked for: the one it wears, where its print is a rule. */
+export const wornRule = (model) => model?._skin?.rule ?? null;
 
 // ---- where a place's way begins
 //
@@ -332,6 +347,14 @@ const reader = (rule) => { const t = rule.exact; return (x, y) => { const o = 4 
 export function onSheet(kappa, [x, y, z]) {
   const k = kappa > 0 ? 1 / Math.sqrt(Math.max(1e-12, z * z - x * x - y * y)) : kappa < 0 ? 1 / Math.hypot(x, y, z) : 1 / z;
   return [x * k, y * k, z * k];
+}
+/** The same for a place on the sheet that a motion has carried, by its first two numbers alone: far out the third is no longer than they are, to the last digit, and how far the vector is off the sheet cannot be told from it. */
+const landedOn = (kappa, p) => (kappa > 0 ? [p[0], p[1], Math.hypot(1, p[0], p[1])] : onSheet(kappa, p));
+/** The three axes of a frame, square to each other again: for a frame near the root, whose numbers are short. A step out over a cut and the next one back leave the difference of long ones in them. */
+function squared([a, b, c]) {
+  const by = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2], unit = (v) => { const k = 1 / Math.sqrt(Math.abs(by(v, v))); return v.map((x) => x * k); }, less = (v, u, k) => v.map((x, i) => x - k * u[i]);
+  const w = unit(c), u = unit(less(a, w, -by(a, w)));
+  return [u, unit(less(less(b, w, -by(b, w)), u, by(b, u))), w];
 }
 /** The vector of a place of a picture: Poincaré's disc, the plane, the sphere seen from its pole. */
 export function liftOf(kappa, x, y) {
@@ -386,6 +409,7 @@ function walkHome(T, g, at) {
     const over = (c) => [way * (c[0] * ch + c[2] * sh), -c[1], c[0] * sh + c[2] * ch];
     const out = (c) => [H[0] * c[0] - N[0] * c[1] - Q[0] * c[2], H[1] * c[0] - N[1] * c[1] - Q[1] * c[2], -H[2] * c[0] + N[2] * c[1] + Q[2] * c[2]];
     g.v = g.v.map((v) => out(over([dot(h, v), -dot(w, v), dot(a, v)])));
+    if (g.v.length > 2 && Math.abs(g.v[2][2]) < NEAR) g.v = squared(g.v);
     g.p = out([off * Math.sinh(to), far, off * Math.cosh(to)]);
     at.y = y2;
   }
@@ -401,12 +425,12 @@ const colsOf = (M) => [[M[0], M[3], M[6]], [M[1], M[4], M[7]], [M[2], M[5], M[8]
  *   R    from there into the group's own triangle, near it (Klein's shape and Bolza's)
  */
 export function skinStart(rule, M = I3, c = [0, 0, 1]) {
-  const T = reader(rule), K = rule.kappa, [y0, flip0, n] = rule.at, P = mul(rule.pre, M), g = { p: onSheet(K, apply(P, c)), v: colsOf(P) }, at = { y: y0, back: 0, flip: flip0 };
+  const T = reader(rule), K = rule.kappa, [y0, flip0, n] = rule.at, P = mul(rule.pre, M), at0 = onSheet(K, c), g = { p: landedOn(K, apply(P, at0)), v: colsOf(P) }, at = { y: y0, back: 0, flip: flip0 };
   if (rule.rule === SKIN.walk) {
     walkHome(T, g, at);
     const from = ofCols(g.v);
     if (!n) return { M: from, at: [at.y, at.flip, at.back, 0], R: I3 };
-    const F = mul(rule.pre2, M), f = { p: onSheet(K, apply(F, c)), v: colsOf(F) }, odd = foldHome(T, K, f, n);
+    const F = mul(rule.pre2, M), f = { p: landedOn(K, apply(F, at0)), v: colsOf(F) }, odd = foldHome(T, K, f, n);
     return { M: from, at: [at.y, at.flip, at.back + 2 * odd, n], R: mul(ofCols(f.v), inv(from)) };
   }
   if (rule.rule === SKIN.fold && K === 0) {
@@ -419,14 +443,17 @@ export function skinStart(rule, M = I3, c = [0, 0, 1]) {
 /**
  * A printed mesh for the card: its places as vectors, in parts, each told in the frame its way begins in (skinStart), and
  * its triangles sorted by part. On a surface with pairs of pants a part is what lies in one hexagon; elsewhere the mesh is one.
- * uv: a place of the mesh's own picture to each corner; home: from there to the model's home frame.
+ * uv: a place of the mesh's own picture to each corner; places, where the mesh has them: those places in full, in doubles (uv has 24 bits, and in a disc that is not enough from twelve on from its middle, which a
+ * band with five corners has at short Lengths); home: from there to the model's home frame.
  *   -> { tri, places, parts: [{ first, count, start, from }] }: in a part the place of corner i is at 3 (from + i)
  * (A slider asks for it in every frame. So a part has places for its own corners alone, from the first to the last of them: on
  * ooo with three twists there are 18 parts, and 3.3 MB went to the card for a frame where 0.6 do.)
+ * In steps (in-steps.js), and at once.
  */
-export function skinParts(rule, { uv, tri }, home = I3) {
-  const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
-  for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; }
+export const skinParts = (rule, mesh, home = I3) => whole(partsInSteps(rule, mesh, home, function* () {}));
+export function* partsInSteps(rule, { uv, tri, places: full }, home, rest) {
+  const T = reader(rule), K = rule.kappa, n = uv.length / 2, at = full || new Float64Array(3 * n), parts = [], of = new Uint16Array(tri.length / 3);
+  if (!full) for (let i = 0; i < n; i++) { const v = liftOf(K, uv[2 * i], uv[2 * i + 1]); at[3 * i] = v[0]; at[3 * i + 1] = v[1]; at[3 * i + 2] = v[2]; if (!(i & 255)) yield* rest(); }
   /** The lines a part's triangles lie within, three numbers to each. */
   const walls = (start) => { const r = 2 + start.at[0], out = []; for (let j = 0; j < 6; j++) { const w = T(j, r); if (j < 3 || (w[3] > 0.5 && w[3] !== END.open)) out.push(...mulRow(w, start.M)); } return out; };
   const newPart = (c) => { const start = skinStart(rule, home, onSheet(K, c)); parts.push({ start, walls: rule.rule === SKIN.walk ? walls(start) : [], count: 0, low: n, high: 0 }); return parts.length - 1; };
@@ -437,6 +464,7 @@ export function skinParts(rule, { uv, tri }, home = I3) {
     if (now < 0 || !within(parts[now], x, y, z)) { now = parts.findIndex((q) => within(q, x, y, z)); if (now < 0) now = newPart([x, y, z]); }
     const part = parts[now];
     of[k] = now; part.count += 3; part.low = Math.min(part.low, i, j, l); part.high = Math.max(part.high, i, j, l);
+    if (!(k & 255)) yield* rest();
   }
   let first = 0, room = 0;
   for (const part of parts) {
@@ -445,6 +473,7 @@ export function skinParts(rule, { uv, tri }, home = I3) {
   }
   const out = new tri.constructor(tri.length), places = new Float32Array(3 * room), told = new Uint8Array(room);
   for (let k = 0; k < tri.length; k++) {
+    if (!(k & 1023)) yield* rest();
     const part = parts[of[(k / 3) | 0]], i = tri[k], o = part.from + i, M = part.start.M, x = at[3 * i], y = at[3 * i + 1], z = at[3 * i + 2];
     out[part.put++] = i;
     if (told[o]) continue;

@@ -116,38 +116,48 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     await xc.close();
   }
 
-  // ---- 23:02: the dashed lines across a plate are its cuts. With the Unfold view shut they are there; with it
-  // open, on the page's own figure at the start of the journey, they are not; shut again, they are back. By the
+  // ---- 23:02: the dashed lines across a plate are its cuts. With the scissors they are there; with the Unfold view
+  // open, on the page's own figure at the start of the journey, they are not; with the scissors again, they are back. By the
   // picture: the dark pixels of the Surface's canvas (the dashes are the only dark thing on a plate).
+  // (Until Thu 24 Dec 2026 the page's bare figure had them at all times, drawn somewhere across the plate, and "shut" was
+  // enough. The figure he looks at is the one that is cut now: the dashes come with the scissors, and each lies where the cut
+  // does. About two corners of order 2 that is the side between them, under the red rail. So it is with both cuts of ∗22222,
+  // where he spoke: there the cuts' numbers are asked. And with the one of ∗2223, which stood here: ∗2333 and ∗3333 stand in
+  // its place. The figure wears a print too, which is dark in places: Plain has none)
   {
     const rows = [], said = [];
-    const { ctx: xc, page: P } = await open(ipad, 'k=*222222&tab=surface', true, true);
-    // (the card of controls stands over the figure's corner since his notes of 16:38 and 18:24: its signs are dark as well,
-    //  and are left out)
-    const dark = async () => {
-      const [l, b] = await P.evaluate(() => { const c = document.getElementById('c3').getBoundingClientRect(), a = document.querySelector('main.app').getBoundingClientRect(); return getComputedStyle(document.getElementById('slot-main')).position === 'fixed' ? [(a.left - c.left - 6) / c.width, (a.bottom - c.top + 6) / c.height] : [1, 0]; });
-      return read(P, '#c3', `let n = 0; for (let i = 0; i < W * H; i++) { if (i % W > ${l} * W && i / W < ${b} * H) continue; if (Math.max(d[4 * i], d[4 * i + 1], d[4 * i + 2]) < 105 && d[4 * i + 3] > 200) n++; } return n;`);
-    };
-    // (the first is the surface he spoke at; the others are plates of other shapes: more corners, a cone point, a 3)
-    for (const sig of ['*22222', '*222222', '2*2222', '*2223']) {
+    const { ctx: xc, page: P } = await open(ipad, 'k=*222222&tab=surface&coat=plane', true, true);
+    // (by the stage's own canvas, read in the task that draws it: the signs of the corners, the cuts' numbers and the keys, which stand over it, are dark as well)
+    const dark = () => P.evaluate(() => {
+      window.orbiflow.stage.dropLast?.(); window.orbiflow.stage.render(performance.now());
+      const c = document.getElementById('c3'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+      const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
+      const { data: d } = g.getImageData(0, 0, o.width, o.height);
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.max(d[i], d[i + 1], d[i + 2]) < 105) n++;
+      return n;
+    });
+    const numbers = () => P.evaluate(() => [...document.querySelectorAll('.fig-label.is-cut')].filter((e) => e.textContent.trim() && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length);
+    const scissorsOn = async () => { await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P); await waitFrames(P, 6); await P.waitForTimeout(1300); return { dark: await dark(), numbers: await numbers() }; };
+    // (the first is the surface he spoke at; the others are plates of other shapes: more corners, a cone point, a 3. across: has a cut that runs over the plate and not along a side)
+    // (since Thu 24 Dec 2026 such a cut has its dashes round the mirror's rail, and is seen: until then those of ∗22222 lay inside it)
+    for (const [sig, across] of [['*22222', true], ['*222222', true], ['2*2222', true], ['*2333', true], ['*3333', true]]) {
       // (from an empty page: the page writes its address itself, without the theme, and a reload read that one on a busy machine)
-      await P.goto('about:blank'); await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light');
+      await P.goto('about:blank'); await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light');
       await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
       await rest(P); await P.evaluate(() => window.orbiflow.theme('light')); await P.waitForTimeout(600);
-      const shut = await dark();
+      const cut = await scissorsOn();
       await P.evaluate(() => window.orbiflow.unfold.open(0));
       await P.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).catch(() => null);
       await P.evaluate(() => window.orbiflow.unfold.to(0)); await waitFrames(P, 6); await P.waitForTimeout(500);
-      const u = await P.evaluate(() => { const s = window.orbiflow.unfold.state(); return { open: s.open, j: s.j, page: s.page }; });
-      const open_ = await dark();
+      const u = await P.evaluate(() => { const s = window.orbiflow.unfold.state(); return { open: s.open, j: s.j, page: s.page, own: s.own }; });
+      const open_ = { dark: await dark(), numbers: await numbers() };
       await P.keyboard.press('Escape');
       await P.waitForFunction(() => !window.orbiflow.unfold.state().open && !window.orbiflow.unfold.state().closing, null, { timeout: 8000 }).catch(() => null);
-      await waitFrames(P, 6); await P.waitForTimeout(400);
-      const again = await dark();
-      said.push(`${sig} ${shut}, ${open_}, ${again}`);
-      if (!(shut > 1500 && u.open && u.j === 0 && u.page === 1 && open_ < 0.4 * shut && again > 0.9 * shut)) rows.push(`${sig}: ${shut} dark pixels with the view shut, ${open_} with it open at the surface (open ${u.open}, at ${u.j}, the page's figure ${u.page}), ${again} shut again`);
+      const again = await scissorsOn(), told = (x) => `${x.dark} and ${x.numbers}`;
+      said.push(`${sig} ${told(cut)}, ${told(open_)}, ${told(again)}`);
+      if (!((across ? cut.dark > 1500 && open_.dark < 0.05 * cut.dark : open_.dark < 100) && cut.numbers >= 1 && u.open && u.j === 0 && u.page === 1 && u.own && open_.numbers === 0 && again.dark >= 0.9 * cut.dark && again.numbers === cut.numbers)) rows.push(`${sig}: ${told(cut)} numbers of cuts with the scissors, ${told(open_)} with Unfold open at the surface (open ${u.open}, at ${u.j}, the page's figure ${u.page}), ${told(again)} with the scissors again`);
     }
-    ok(rows.length === 0 && said.length === 4, 'a plate\'s cuts, the dashed lines across it, are not drawn while the Unfold view is open: on ∗22222, where he spoke, and on ∗222222, 2∗2222 and ∗2223 they are there with the view shut, gone from the page\'s own figure at the start of the unfolding, and back when the view is shut', rows.length ? rows.join('; ') : `(dark pixels shut, open, shut again: ${said.join('; ')})`);
+    ok(rows.length === 0 && said.length === 5, 'a plate\'s cuts, the dashed lines across it and their numbers, are not drawn while the Unfold view is open: on ∗22222, where he spoke, and on ∗222222, 2∗2222, ∗2333 and ∗3333 they are there with the scissors, gone from the page\'s own figure at the start of the unfolding, and back with the scissors', rows.length ? rows.join('; ') : `(dark pixels, and numbers of cuts, with the scissors, open, with the scissors again: ${said.join('; ')})`);
     await xc.close();
   }
 

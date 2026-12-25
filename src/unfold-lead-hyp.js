@@ -29,9 +29,10 @@ import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNee
  * the length of both. Where an end's corners stand elsewhere round the tube than the sheet's (a tube stands with a corner
  * at infinity to the front, a quarter turn from there at the most: unfold-hyp.js, walkOnTube; and the page's Twist turns
  * the lower end), the sheet is wrung evenly from one end to the other; an end with no corners stays as it is, which is the
- * least motion.
+ * least motion. `onto`: how far the two mouths turn (as ontoRims says it) where that is not by the least motion: the sheet
+ * that a print is painted on (skin-twin.js) does not move, and is wrung the least.
  */
-export function sleevePlan(scene, pose) {
+export function sleevePlan(scene, pose, { onto = ontoRims } = {}) {
   const p = pose.pieces.length === 1 ? pose.pieces[0] : null, tb = p && p.tube, cell = tb ? cellOf(scene.hyp) : null;
   if (!cell || tb.variant !== 'annulus' || !(tb.waistR > 0) || cell.mouths.length !== 2) return null;
   const { mouths, k, sides } = cell, R = tb.waistR, all = tubeRims(tb), low = all.find((r) => r.way < 0), high = all.find((r) => r.way > 0), rings = !high && tb.bell ? tb.bell.rings : null;
@@ -39,7 +40,7 @@ export function sleevePlan(scene, pose) {
   // which mouth is up: the one whose corners go on the upper rim with the least turn
   let best = null;
   for (const [a, b] of [[mouths[0], mouths[1]], [mouths[1], mouths[0]]]) {
-    const t = a.flare === !!high || b.flare ? null : ontoRims(a.corners, b.corners, high, low);
+    const t = a.flare === !!high || b.flare ? null : onto(a.corners, b.corners, high, low);
     if (t && (!best || t.most < best.most - 1e-9)) best = { a, b, ...t };
   }
   if (!best) return null;
@@ -330,13 +331,14 @@ export function mirrorsStart(scene, pose, face, frame, onto, toWorld) {
  * A corner at infinity is a needle of the sheet and a horn of the plate. A mirror that runs there is measured to the
  * needle's mouth, the needle's mouth goes across the horn's, and the needle up the horn by the length of both. A cusp is
  * a needle too, and goes up the plate's spike by its width.
+ *   lift   (u, v) => how high the plate stands there, for a sheet that is cut finer than the stage's mesh of it; without it, as that mesh has it (plateFace)
  */
-export function conedPlan(scene, pose, frame) {
+export function conedPlan(scene, pose, frame, lift = null) {
   const p = pose.pieces.length === 1 ? pose.pieces[0] : null, pl = p && p.plate, ics = (pl && pl.interiorCones) || [], H = scene.hyp, cell = ics.length === 1 ? cellOf(H) : null;
   if (!cell || pl.round || !pl.contour || pl.contour.length < 3 || cell.mouths.length !== 1 || (pl.halfFunnels || []).length) return null;
   const { k, sides } = cell, run = cell.mouths[0], m = run.sides, jC = (run.side + m + 1) % k, cone = cell.feature(jC), ic = ics[0], far = cell.ideal(jC);
   if (m !== k - 2 || run.flare || !cone || cone.kind !== 'cone' || (far ? ic.order !== Infinity : ic.order !== cone.order)) return null;
-  const rim = rimOfPlate(pl), n = rim ? rim.length : 0, face = n && n === run.corners.length ? plateFace(pose, p, frame) : null, cusp = far ? (H.cusps || []).find((c) => c.cls === cell.bv[jC]) : null;
+  const rim = rimOfPlate(pl), n = rim ? rim.length : 0, face = n && n === run.corners.length ? (lift ? { lift } : plateFace(pose, p, frame)) : null, cusp = far ? (H.cusps || []).find((c) => c.cls === cell.bv[jC]) : null;
   if (!face || (far && !cusp)) return null;
   // Where on the plate's rim the front leaf's run of mirrors begins, the corners of the rim counted: at a corner, or half way between two.
   const on = run.at.map((f, q) => cell.feature(run.side + q)), step = (q) => (n / 2) * run.at[q], mod = (i) => ((Math.round(i) % n) + n) % n;

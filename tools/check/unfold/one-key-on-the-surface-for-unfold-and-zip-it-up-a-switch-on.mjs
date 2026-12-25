@@ -152,8 +152,8 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
   await xc.close();
 
   // ---- a surface whose unfolding is not made yet: the key brings Zip it up, and the switch is gray with its reason
-  // (o∗ stood here until n-1214-131309 gave handles with mirrors/cusps an unfolding; o∗234 has asymmetric mirror corners)
-  ({ ctx: xc, page: P } = await open(desk, 'k=o*234&tab=surface', true, true, false, { shipped: true }));
+  // (o∗ stood here until n-1214-131309 gave handles with mirrors/cusps an unfolding, and o∗234 until Thu 24 Dec 2026, when every surface but those with nine cross-caps and more had one)
+  ({ ctx: xc, page: P } = await open(desk, 'k=xxxxxxxxx&tab=surface', true, true, false, { shipped: true }));
   await rest(P);
   await P.evaluate(() => window.orbiflow.setDecompose(false)); await waitFrames(P, 4);
   const g0 = await keys(P);
@@ -168,11 +168,22 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
   await P.mouse.click(sw.x + sw.w / 2, sw.y + sw.h / 2); await P.waitForTimeout(350);
   const g2 = await keys(P), note = await P.evaluate(() => { const n = document.getElementById('key-note'); return n ? { text: n.textContent, lit: n.dataset.on } : null; }), heard = await P.evaluate(() => window.__gkGot.slice());
   ok(!g0.guest.can.unf && g0.guest.can.zip && !!g0.guest.why.unf && g0.kind === 'zip' && g0.pics === 'zip' && g0.keyG.none === '0' && g0.guest.kind === 'unf' && up8 && g1.z.open,
-    'o∗234 has no unfolding yet and can be zipped: its key is no gray key, it shows the zipper and brings Zip it up, and his choice stays Unfold',
+    'a surface with nine cross-caps has no unfolding yet and can be zipped: its key is no gray key, it shows the zipper and brings Zip it up, and his choice stays Unfold',
     `(the key shows ${g0.pics}, gray ${g0.keyG.none === '1'}; Zip it up up ${g1.z.open}; his choice ${g0.guest.kind}; why no Unfold: "${g0.guest.why.unf}")`);
   ok(!!g1.zsw && g1.zswG.none === '1' && g1.zswG.off === 'true' && g1.zswG.why === g0.guest.why.unf && g1.zswG.title === g0.guest.why.unf && g2.z.open && !g2.u.open && g2.guest.kind === 'unf' && !!note && note.text === g0.guest.why.unf && note.lit === '1' && heard.length === 1 && heard[0] === 'zip-kind:unavailable',
     'the switch to Unfold is on Zip it up\'s strip, gray; a press on it changes nothing, says why in a few words beside the key, and is one dead press to the telemetry with its reason',
     `(the switch "${g1.zswG ? g1.zswG.label : ''}"; the words "${note ? note.text : ''}"; heard: ${heard.join(' ') || 'nothing'}; Zip it up still up ${g2.z.open})`);
+  // (and o∗234, which stood here, has both: a press on its key opens it, and the zipper beside it is not gray)
+  await P.keyboard.press('Escape'); await waitFrames(P, 4);
+  await type(P, 'o*234');
+  await P.evaluate(() => window.orbiflow.setDecompose(false)); await waitFrames(P, 4);
+  const h0 = await keys(P);
+  await P.click('#unf-open');
+  const up9 = await unfUp(P); await waitFrames(P, 3);
+  const h1 = await keys(P), own = await P.evaluate(() => window.orbiflow.unfold.state().own);
+  ok(h0.guest.can.unf && h0.guest.can.zip && !h0.guest.why.unf && h0.kind === 'unf' && h0.pics === 'unf' && h0.keyG.none === '0' && up9 && own && h1.u.open && !h1.z.open && !!h1.usw && h1.uswG.none === '0' && h1.uswG.off === 'false',
+    'and o∗234, whose switch was that gray one until Thu 24 Dec 2026, has both views: its key shows Unfold and opens the page\'s own figure, and the zipper beside it is a key like any other',
+    `(the key shows ${h0.pics}; Unfold up ${h1.u.open}, the page's own figure ${own}; the zipper ${h1.usw ? 'at ' + at(h1.usw) : 'not there'}, gray ${h1.uswG ? h1.uswG.none === '1' : '-'}; why no Unfold: "${h0.guest.why.unf || ''}")`);
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
   await xc.close();
 }, 14);

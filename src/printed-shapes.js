@@ -1,18 +1,25 @@
+import { makeModel, sigOf, sigToken } from './model.js';
 import { isStandardTriple } from './triple-domain.js';
 import { drawsHypPillow } from './hyp-pillow-domain.js';
 import { PAINTED, wearsPrint } from './skin-sheet.js';
 
-const PILLOW_KEYS = new Set(['2222', '333', '442', '632']);
-
 export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 'hyp-pillow' || id === PAINTED.H;
 
+// The closed shape that a surface is cut on (body-figure.js), where the page has given it one (page-body.js): while the scissors are
+// on, and for good once it is cut another way than it opens with.
+const figures = new WeakMap();
+export const figureOf = (m) => (m?.st && figures.get(m.st)) || null;
+export const giveFigure = (m, figure) => { figures.set(m.st, figure); };
+
 // Live drawings with cuts of their own. A different pants decomposition
-// can join two waist mouths on different pants. Keep Figure in that case.
+// can join two waist mouths on different pants: such a one has its shape from the figure it is cut on, or is bare.
 // PAINTED: the page's own figure, painted (skin-sheet.js), on every surface with no drawing of its own here.
-export function printedShape(m) {
+export const printedShape = (m) => figureOf(m)?.id ?? ownShape(m);
+/** ... and the drawing it has as it stands, with no figure that is cut. */
+export function ownShape(m) {
   if (m?.kind === 'E') {
     const k = m.euclid ? m.st.key : '2222';
-    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : PILLOW_KEYS.has(k) ? 'pillow' : wearsPrint(m);
+    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : wearsPrint(m);
   }
   if (m?.kind === 'S') return wearsPrint(m);
   if (m?.kind !== 'H' || !m.st) return '';
@@ -25,11 +32,19 @@ export function printedShape(m) {
   return wearsPrint(m);
 }
 
+const homes = new Map();
+/** The drawing that the surface opens with: a slider may have taken it out of that one's reach (a cushion with a Length of his own is the ball with its spikes). */
+export function homeShape(m) {
+  if (m?.kind !== 'H' || !m.st) return ownShape(m);
+  const key = sigToken(m);
+  if (!homes.has(key)) homes.set(key, ownShape(makeModel(sigOf(m))));
+  return homes.get(key);
+}
+
 export const movingShapes = {
   double: 'Double torus',
   triple: 'Triple torus',
   cylinder: 'Cylinder',
-  pillow: 'Pillow',
   'hyp-pillow': 'Pillow',
 };
 
@@ -60,7 +75,7 @@ export function drawMovingShape(g, id, px, ink) {
       g.arc(x, y, 0.075, 0, 2*Math.PI, true);
     }
     g.fill();
-  } else if (id === 'pillow' || id === 'hyp-pillow') {
+  } else if (id === 'hyp-pillow') {
     g.arc(0.5, 0.5, 0.34, 0, 2*Math.PI);
     g.fill();
   } else {

@@ -1,14 +1,14 @@
 // Fold a point into the cell, wall by wall. The camera does it in doubles and every
 // pixel in the floats of a shader.
 import { act } from './copies.js';
-import { apply, dot, mul } from './math.js';
+import { ORIGIN, apply, dot, mul, placeOf } from './math.js';
 
 // Each fold crosses the most violated wall, breaking ties by index. Round a corner of
 // order 99 that can take 99 of them.
 const limits = { steps: 100, cpu: 1e-7, gpu: 1e-6 };
 
 // Bring a pose home, or rather one point of its frame.
-export function fold({ G, walls }, tc, pose, point = G.origin) {
+export function fold({ G, walls }, tc, pose, point = ORIGIN) {
   let { matrix, copy } = pose;
   for (let step = 0; step < limits.steps; step++) {
     const p = apply(matrix, point);

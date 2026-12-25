@@ -8,8 +8,8 @@ import { book } from './ui/book.js';
 import { placeList, playCard, viewCard } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
+import { menus } from './ui/menus.js';
 import { hold, panels } from './ui/panels.js';
-import { sheets } from './ui/sheets.js';
 import { status } from './ui/status.js';
 import { symbolForm } from './ui/symbol.js';
 import { timeColorSheet } from './ui/time-color.js';
@@ -33,18 +33,18 @@ export function ui(viewer, recount) {
     }
   }
   const catalog = book(viewer, choose, dismiss);
-  const menus = sheets(viewer, choose, () => show(settings));
-  const { line, solve, report, solving } = status(recount);
+  const lists = menus(viewer, choose, () => show(settings));
+  const { line, bar, report, solving } = status(recount);
 
   // The link is made when it is used, so that it opens the view as it is.
-  const aim = () => (fullApp.href = fullAddress());
+  const address = () => (fullApp.href = fullAddress());
   const fullApp = el('a#full-app', 'Full', {
-    href: 'https://yaroslavvb.github.io/orbiflow/',
+    href: fullAddress(),
     target: '_top',
     title: 'Open this view in the full Orbiflow',
-    onpointerenter: aim,
-    onfocus: aim,
-    onclick: aim,
+    onpointerenter: address,
+    onfocus: address,
+    onclick: address,
   });
   const lines = 'Source lines including dependencies, rounded to the nearest thousand';
   const title = el('h1', 'Orbiflow Mini', el('small.muted', { title: lines }, ' · __SOURCE_SIZE__'), fullApp);
@@ -57,7 +57,7 @@ export function ui(viewer, recount) {
   const bookKey = el('button#book', icon('book'), {
     label: 'Famous orbifolds · Hold for the whole catalog',
     ariaHasPopup: 'dialog',
-    onclick: () => catalog.open(tabs[0]),
+    onclick: ({ detail }) => catalog.open(tabs[0], !detail),
   });
   const { form, settle } = symbolForm(viewer, { dismiss, error }, cost, bookKey);
   const play = el('button#play', () => icon(state.playing ? 'stop' : 'go'), {
@@ -72,12 +72,12 @@ export function ui(viewer, recount) {
       reset();
     },
   });
-  const bare = el('button#full', icon('full'), {
+  const bare = el('button#bare', icon('bare'), {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const layers = menu('layers', icon('layers'), 'Layers', menus.layers);
-  const view = menu('view', () => icon(state.chart.id), 'View', menus.charts, {
+  const layers = menu('layers', icon('layers'), 'Layers', lists.layers);
+  const view = menu('view', () => icon(state.chart.id), 'View', lists.charts, {
     title: 'View · Hold for settings',
   });
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
@@ -85,7 +85,7 @@ export function ui(viewer, recount) {
   });
 
   // What a key keeps behind it.
-  hold(bookKey, () => catalog.open(bags));
+  hold(bookKey, (keyboard) => catalog.open(bags, keyboard));
   // What is chosen in its card starts Play at once. The key then only puts the card away, or
   // a hand that is used to press it next would stop Play again.
   let chosen;
@@ -94,19 +94,17 @@ export function ui(viewer, recount) {
     viewer.follow(dir);
     if (!state.playing) change({ playing: true });
   }
-  const pace = playCard({ ...viewer, go });
   behind(play, 'Pace and direction', (close) => {
     chosen = false;
-    return [close, ...pace];
+    return [close, ...playCard({ ...viewer, go })];
   });
-  const places = placeList(viewer, (id) => {
+  function visit(id) {
     dismiss();
     lookAt(id);
-  });
+  }
   const some = () => state.scene.places.length;
-  behind(centre, 'Centre', () => [places], some);
-  const options = viewCard(viewer);
-  const settings = behind(view, 'View settings', (close) => [close, options]);
+  behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
+  const settings = behind(view, 'View settings', (close) => [close, viewCard(viewer)]);
 
   const toolbar = el(
     'header#toolbar',
@@ -125,16 +123,16 @@ export function ui(viewer, recount) {
     hidden: true,
     onclick: () => pictureOnly(false),
   });
-  document.body.append(dock, pause, exit, solve, catalog.dialog);
+  document.body.append(dock, pause, exit, bar, catalog.dialog);
 
   // In a wide window the toolbar stands beside a disc and not over it.
   const wide = matchMedia('(min-width: 640px) and (min-aspect-ratio: 6/5)');
-  const beside = () => (wide.matches && !dock.hidden ? innerWidth - dock.offsetLeft : 0);
+  const fit = () => viewer.eye.resize(wide.matches && !dock.hidden ? innerWidth - dock.offsetLeft : 0);
   function pictureOnly(on) {
     dismiss();
     dock.hidden = pause.hidden = on;
     exit.hidden = !on;
-    viewer.eye.resize(beside());
+    fit();
   }
   // The keyboard stays with the picture, whichever key the mouse presses.
   document.addEventListener('mousedown', (event) => {
@@ -166,8 +164,8 @@ export function ui(viewer, recount) {
     error(text);
   }
   // An open card shows where the hand has taken the view.
-  function follow() {
+  function moved() {
     if (!sheet.hidden) refresh(sheet);
   }
-  return { sync, error, report, solving, follow, beside };
+  return { sync, report, solving, moved, fit };
 }

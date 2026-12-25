@@ -21,6 +21,7 @@ import { sphereChartGeom } from '../src/sphere-chart.js';
 import { resetFlags } from '../src/flags.js';
 import { parseHexRgb } from '../src/gl-math.js';
 import { rims } from '../src/collars-h.js';
+import { turnsInk } from '../src/pebbles.js';
 import { scene } from '../src/pattern.js';
 import { createTape, createTapeGL, fnum } from '../tools/lib/gl-tape.mjs';
 import { pageSrc, uiSrc, loopSrc } from './support/page-src.js';
@@ -503,6 +504,25 @@ test('spherical sparse pebbles (including 33) assign proper multi-color stones w
   }
 });
 
+test('on a round surface a pebble has one colour wherever the group brings it, so that the closed shape has every one of them whole', () => {
+  const by = (M, p) => [0, 3, 6].map((r) => M[r] * p[0] + M[r + 1] * p[1] + M[r + 2] * p[2]);
+  const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
+  const across = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]], word = (p) => p.map((v) => Math.round(v * 1e3) + 0).join();
+  let glides = 0;
+  for (const sig of ['x', '2x', '3x', '4x', '5x', '6x', '9x', '22', '33', '44', '55', '66', '99', '(12)(12)', '(20)(20)', '*', '*22', '*55', '2*', '3*', '5*', '8*']) {
+    const m = makeModel(parseSignature(sig)), peb = printOf(m, null, 'pebbles'), sc = scene(m, 1), copies = [...sc.cones, ...(sc.rims || [])], ink = new Map();
+    peb.forEach((got, f) => { for (const s of got) if (s.look === 'fill') {
+      const c = [0, 1, 2].map((k) => s.reduce((a, p) => a + p[k], 0)), l = Math.hypot(...c), at = c.map((v) => v / l);
+      for (const { T } of copies.filter((x) => x.f === f)) { const w = word(by(T, at)), col = det(T) < 0 ? s.flipColor || s.color : s.color; assert.equal(ink.get(w)?.col ?? col, col, `${sig}: one stone in two colours`); ink.set(w, { col, at: by(T, at) }); }
+    } });
+    // (the motions of the group: from one copy of a feature to another. One that turns the globe over is asked too where the surface has one side, and no mirror)
+    const motions = copies.flatMap((a) => copies.filter((b) => b.f === a.f && b !== a).map((b) => { const inv = across(a.T); return [0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => b.T[3 * r] * inv[k] + b.T[3 * r + 1] * inv[3 + k] + b.T[3 * r + 2] * inv[6 + k])); })).filter((g) => det(g) > 0 || sig.endsWith('x'));
+    glides += motions.filter((g) => det(g) < 0).length;
+    for (const g of motions) for (const { col, at } of ink.values()) assert.equal(ink.get(word(by(g, at)))?.col, col, `${sig}: a stone that the group brings elsewhere has another colour there`);
+  }
+  assert.ok(glides > 20, `${glides} glides`);
+});
+
 test('hyperbolic mirror-adjacent Pebbles (3*4, 4*3, 2*32, 22*i) tag flipColor while disjoint 237/23* leave it null', () => {
   for (const sig of ['3*4', '4*3', '2*32', '22*i']) {
     const m = makeModel(parseSignature(sig));
@@ -516,6 +536,13 @@ test('hyperbolic mirror-adjacent Pebbles (3*4, 4*3, 2*32, 22*i) tag flipColor wh
     const arr = Object.values(peb);
     assert.ok(arr.every((e) => !e || !e.flipColor), `${sig} leaves flipColor null`);
   }
+});
+
+test('it is told of a list of strands whether a mirror image has other colours', () => {
+  const of = (sig, kind = 'pebbles') => { const m = makeModel(parseSignature(sig)); return turnsInk(Object.values(printOf(m, m.kind === 'H' ? {} : null, kind))); };
+  for (const sig of ['3*3', '2*22', '3*4', '22*i', '32*3', '*', '3*', '**', '22x']) assert.ok(of(sig), sig);
+  for (const sig of ['oo', '237', '23*', '442', '33', '3x', 'x']) assert.ok(!of(sig), sig);
+  assert.ok(!turnsInk(null) && !turnsInk([]) && !turnsInk([null]));
 });
 
 test('bandPebbles (**, 22x, ii, 22i) alternates strand colors without setting entry.flipColor', () => {

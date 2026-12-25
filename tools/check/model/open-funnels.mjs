@@ -1,6 +1,7 @@
 import {
   section, errors, ok, waitFrames, settled, open, state, pickPrint, rest, pick, snap, diff, inked, setRange, addressBar,
 } from '../harness.mjs';
+import { stands, mouthOf, nearestEye, onScreen } from '../helpers/cut-shape.mjs';
 
 section('open funnels', async () => {
   const { ctx: fc, page: F } = await open({ viewport: { width: 1280, height: 900 } }, 'k=3333', true);
@@ -48,7 +49,10 @@ section('open funnels', async () => {
   ok(fs1.sig === '23f' && fs1.feats.join() === 'f0,f1,c1' && fs1.cuts.length === 1 && fs1.cuts[0].open === 1 && fs1.cuts[0].mir === 0, 'typing 23f opens it: two cone points and an open funnel, which is a feature', `(${fs1.sig}: ${fs1.feats.join()})`);
   ok((await F.locator('.feat').allTextContents()).join(' ') === 'P2 Q3 f' && (await F.locator('.card input[type=range]').count()) === 1 && (await F.locator('.card .join').count()) === 0 && /funnel/.test(await F.getAttribute('.card .card-pick', 'aria-label')), 'the funnel has a chip, f, and a card with a Length and nothing else (what the card is called says that it is the funnel\'s)');
   ok(/nothing to cut/.test(await F.textContent('#sub3')) && (await F.locator('.feat[data-inside="1"]').count()) === 3, 'three features are one pair of pants, with nothing to cut: every chip is gray');
-  ok(await F.evaluate(() => { const sc = window.orbiflow.scene(), e = window.orbiflow.stage.pose.pieces[0].ends.find((q) => q.kind === 'mirror'); return sc.funnels.length >= 2 && sc.funnels.every((l) => l.f === 2) && !sc.lines.some((l) => l.mirror) && e && e.flare && e.bell && e.bell.wide > 1.5; }), 'its cuffs are in the pattern, each with the funnel beyond it, and nothing is reflected in them; on the surface it is a neck that flares into a bell');
+  // (with the scissors on, the surface is the shape that they cut since Thu 24 Dec 2026, body-figure.js: the neck and the bell are read off that. The bell was told by its number until then, 1.77 times its neck; so wide it is still)
+  await rest(F);
+  let bellOf = mouthOf(await stands(F), 'c1');
+  ok(await F.evaluate(() => { const sc = window.orbiflow.scene(); return sc.funnels.length >= 2 && sc.funnels.every((l) => l.f === 2) && !sc.lines.some((l) => l.mirror); }) && bellOf && bellOf.lip > 1.5 * bellOf.neck, 'its cuffs are in the pattern, each with the funnel beyond it, and nothing is reflected in them; on the surface it is a neck that flares into a bell', bellOf ? `(its lip is ${(bellOf.lip / bellOf.neck).toFixed(2)} times as wide as its neck)` : '(no open end)');
   ok(!fs1.pane && fs1.print === 'chain' && (await inked(F, 'c2')) > 12, 'the chainmail of a surface with a funnel is drawn by the page itself, over the tint of the funnel', `(by its WebGL2 layer: ${!!fs1.chainGL})`);
   {
     const at = await funnelAt(1.3), px = await pixel([at.x, at.y]);
@@ -57,7 +61,8 @@ section('open funnels', async () => {
     const px2 = await pixel([at.x, at.y]);
     ok((await state(F)).sel.join() === 'c1' && (await F.locator('.feat[data-key="c1"]').getAttribute('aria-pressed')) === 'true' && px2[0] < px[0] - 6, 'a tap in the funnel chooses it: its chip is pressed and its tint deepens', `(rgb ${px2.join(' ')})`);
     await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2);
-    const bell = await F.evaluate(() => { const S = window.orbiflow.stage, r = S.canvas.getBoundingClientRect(), e = S.pose.pieces[0].ends.find((q) => q.flare), mid = e.rimC.map((v, k) => v + e.dir[k] * 0.6 * e.bell.len * e.rimR), q = S.project(mid); return q ? [r.left + q.x, r.top + q.y] : null; });
+    bellOf = mouthOf(await stands(F), 'c1');
+    const bell = bellOf && bellOf.on.length ? await onScreen(F, await nearestEye(F, bellOf.on)) : null;
     if (bell) { await F.mouse.click(bell[0], bell[1]); await waitFrames(F, 2); }
     ok(bell && (await state(F)).sel.join() === 'c1', 'a tap on the bell on the surface chooses the funnel too');
     await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2);

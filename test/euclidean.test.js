@@ -319,6 +319,22 @@ test('rounded wallpaper cells remain continuous when a side appears or vanishes'
   }
 });
 
+test('a stone about a centre of order n is the same again after an n-th of a turn', () => {
+  // Until Thu 24 Dec 2026 a square stone of 442 had one round corner or three, by the last digits of where its walls meet, and one of 632 two corners of six: so the copies of a tile did
+  // not have the same stones, and as Unfold sent them out off the one tile their corners sprang at both ends of the way.
+  for (const key of EUCLID_WALLPAPERS) for (const len of defaultEuclid(key).dim ? [1.3, 2, 3.1] : [2]) {
+    const st = defaultEuclid(key);
+    setLengthEuclid(st, len);
+    collarsEuclid(st, undefined, null, {
+      make: (cell) => {
+        if (cell.kind !== 'cone' || cell.open || cell.n % cell.order) return;
+        const rs = cell.round(cell.rs), by = cell.n / cell.order, off = Math.max(...rs.map((r, i) => Math.abs(r - rs[(i + by) % cell.n])));
+        assert.ok(off < 1e-6, `${key} at length ${len}: the stone ${cell.key}, of order ${cell.order}, is off by ${off} after its turn`);
+      },
+    });
+  }
+});
+
 test('the sheared torus passes through another rectangular basis without losing a corner', () => {
   // For basis a=(L,0), b=(L*twist,2/L), b and a+b are perpendicular here.
   for (const len of [2.1, 2.5, 3, 4, 4.9, 5]) {

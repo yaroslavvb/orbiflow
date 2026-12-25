@@ -34,7 +34,9 @@ export async function bundle(revision = 'standalone') {
   if (outside) throw Error('Outside standalone source: ' + outside);
   const asset = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text;
   const size = await sourceSize(inputs);
+  const flow = await readFile(resolve(root, 'landing.webp'), 'base64');
   const html = (await read('page.html'))
+    .replace('landing.webp', 'data:image/webp;base64,' + flow)
     .replace('/* CSS */', () => asset('.css'))
     .replace('/* JS */', () => asset('.js'))
     .replaceAll('__SOURCE_SIZE__', size.label);

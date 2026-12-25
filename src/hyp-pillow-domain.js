@@ -1,4 +1,4 @@
-// Hyperbolic pillow domain, closed 3D mesh, and unfolding copies.
+// Hyperbolic pillow domain and closed 3D mesh.
 // Pure: no DOM, no WebGL, no print baking.
 //
 // Covers pure finite-cone hyperbolic sphere orbifolds (`237`, `238`, `245`,
@@ -11,13 +11,9 @@ import { lambertPolygon, tangentialPolygon, trianglePolygon } from './vendor/fol
 import { buildDomain } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold, PLUMP } from './vendor/folding/hyperbolic/fold.js';
-import { buildPlan } from './vendor/folding/hyperbolic/tiling.js';
-import { rotationAbout, translationAlong } from './vendor/folding/hyperbolic/h2.js';
 import { frameOf } from './unfold-scene.js';
-import { progress } from './unfold-copies.js';
 import { indicesOf } from './handle-sheet.js';
-import { smooth as ease } from './vendor/zipper/geo/vec.js';
-import { closedSeams, createFoldedSurfaceMesh } from './double-mesh.js';
+import { bodyAt, closedMesh } from './double-mesh.js';
 
 const LINE_STEPS = 80;
 const ISO_TOL = 1e-3;
@@ -188,79 +184,11 @@ export function hypPillowDomain(model) {
   return { view, camera, iso, base, point, uv };
 }
 
-/** How large the open tile is drawn in the unit disc before its copies come: as large as the closed figure stands there. The disc shrinks to its own size as they do. */
-const pillowSize = ({ D }) => 0.93 / Math.tanh(D.radius / 2);
-
-/** One reusable hyperbolic pillow mesh: at(1) is closed, at(0) lies flat on its disc texture, magnified by its size. */
+/** The closed pillow in its pattern. */
 export function createHypPillowMesh(domain) {
-  const { mesh: srcMesh, fold } = domain.base;
-  const n = srcMesh.n;
-  const raw = new Float32Array(3 * n);
-  fold.fill(1, raw);
-  const closedFrame = frameOf(raw, n, 1);
-  return createFoldedSurfaceMesh({
-    pos: new Float32Array(3 * n),
-    uv: domain.uv(srcMesh),
-    size: pillowSize(domain.base),
-    tri: srcMesh.tri,
-    seams: closedSeams(raw),
-    fillAt: (t) => { fold.fill(t, raw); return raw; },
-    getFrame: (t) => (t === 1 ? closedFrame : frameOf(raw, n, 1)),
-  });
-}
-
-// ---- the pattern ------------------------------------------------------------------------------------------------------
-/** The copies reach this far out in the disc, and there are at most so many of them: all of 3333's (97), the nearest of 237's. The pattern itself comes out from under the last ones (printed-unfold.js, groundOf). */
-const RIM = 0.985, MOST = 700;
-const plans = new Map(), flats = new Map();
-/** Which copy comes out of which, across which of the tile's sides, and when: The Folding's own plan (tiling.js), once for a surface. */
-function planOf({ key, O, D }) {
-  if (!plans.has(key)) plans.set(key, buildPlan(O, D, { rim: RIM, copies: MOST }));
-  return plans.get(key);
+  const { mesh: m, fold } = domain.base, raw = fold.fill(1, new Float32Array(3 * m.n)), tri = indicesOf(m.tri, m.n);
+  return closedMesh(bodyAt(raw, tri, frameOf(raw, m.n, 1)), { uv: domain.uv(m), tri, leaves: { places: m.X, piece: Uint8Array.from(m.piece, (p) => +(p !== m.root)), cellAt: m.U } });
 }
 
 /** The motions that pair the sides of the open tile: a turn about each cone point, there and back. */
 export const hypPillowSteps = ({ base }) => base.D.edges.map((e) => e.g);
-
-/**
- * The copies of the open tile. Each comes out from under the one it grows from, by the motion that pairs the side between them:
- * for a pillow a turn about the cone point at the end of that side. at(i, t): its place in the domain's disc when the share t of
- * them is made, null until it leaves. (Until Tue 22 Dec 2026 a pillow did not unfold in its print, and there was one copy here.)
- */
-export function createHypPillowCopies({ base }) {
-  const { T, copies, phases, rim } = planOf(base), { edges, radius } = base.D, size = pillowSize(base);
-  function at(index, tileProgress) {
-    const c = copies[index];
-    if (!c) return null;
-    if (!index || tileProgress >= 1) return c.g;
-    const s = tileProgress > 0 ? progress(c, tileProgress * T) : 0;
-    if (!(s > 0)) return null;
-    if (s >= 1) return c.g;
-    const m = edges[c.edge].motion;
-    return mul(copies[c.parent].g, m.kind === 'rotation' ? rotationAbout(m.centre, s * m.angle) : translationAlong(m.base, m.dir, m.normal, s * m.length));
-  }
-  // How far out the copies of each phase reach, and those before it: what the picture has to hold while they come. (log: of the magnification)
-  const steps = [];
-  let was = Math.log(size);
-  for (const ph of phases) {
-    const far = Math.max(...ph.copies.map((i) => Math.acosh(Math.max(1, copies[i].centre[2])))) + radius;
-    const now = Math.min(was, Math.max(0, Math.log(0.93 / Math.tanh(far / 2))));
-    steps.push({ t0: ph.t0 / T, t1: ph.t1 / T, by: now - was });
-    was = now;
-  }
-  if (steps.length) steps[steps.length - 1].by -= was;
-  /** How much larger than the disc's own size it is drawn when the share t of the copies is made: 1 when all of them are. */
-  const grown = (t) => Math.exp(steps.reduce((l, { t0, t1, by }) => l + by * ease((t - t0) / (0.8 * (t1 - t0))), Math.log(size)));
-  /** How far from the middle the copies at rest cover the disc when the share t of them is made (hyperbolic). */
-  const beyond = Math.cosh(2 * Math.atanh(rim));
-  const cover = (t) => Math.max(0, Math.acosh(copies.reduce((m, c) => (c.index && c.t1 > t * T ? Math.min(m, c.centre[2]) : m), beyond)) - radius);
-  return { count: copies.length, at, grown, cover };
-}
-
-/** The open tile alone, light enough to be drawn some thousand times. */
-export function hypPillowFlat(domain) {
-  const { key, O, D } = domain.base;
-  if (!flats.has(key)) flats.set(key, buildMesh(O, D, { density: Math.max(3, Math.round(7 * D.radius)), edgeStep: 0.12 }));
-  const m = flats.get(key);
-  return { uv: domain.uv(m), tri: indicesOf(m.tri, m.n) };
-}

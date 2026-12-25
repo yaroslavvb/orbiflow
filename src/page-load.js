@@ -37,10 +37,13 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   function letGo(look, card) {
     page.choice.card = card; page.hand.pendingSlide = null; page.view.geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
     clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0;
+    clearTimeout(page.hand.twistOff); page.hand.twisting = null;           // (it holds the number of a cut, and the next surface has one of that number too)
     page.pane.collarFast = false; parts.pane.buildAt = 0;
     parts.loop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
     parts.loop.invalidateMarkUnits();
     fluid.resetOnLoad(look?.wells ?? null); parts.scene.resetKagome(); parts.printMenu.closePrintMenu(false);
+    // (Unfold is shut while its surface is still there. Shut afterwards it asked the new one for the old one's tile, and the load broke off half way)
+    if (parts.guests?.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
   }
 
   /** Play's path, its pause and the place Reload goes to: an address's; else they stay while the surface is the same one. */
@@ -83,6 +86,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setCellScale(cellScale);
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
+    disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
     disc.setViewOffset(...(look?.viewOffset ?? []));
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
@@ -160,7 +164,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     print.scrollFrame = look?.scrollFrame || null;
     print.theta = look ? look.theta : new Array(n).fill(0);
     print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
-    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: the page's own figure is bare, page-surface-views.js)
+    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: a painted figure comes in the print of the cuts, the Pebbles, below)
     const targetTab = look ? look.tab : (page.layout.tabForBad && m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
     if (look && look.named) {
       print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
@@ -181,7 +185,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** Which picture is in front, the scissors and the (i) card, as an address has them. */
   function takeLayout(look) {
     const m = page.view.m;
-    if (look) { parts.layout.setMain(look.tab, true); parts.layout.setDecompose(look.dec, true); parts.about.setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
+    // (scissors that go, go first: else the picture in front would be made with them, and at once without)
+    if (look) { if (!look.dec) parts.layout.setDecompose(false, true); parts.layout.setMain(look.tab, true); parts.layout.setDecompose(look.dec, true); parts.about.setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
     else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
@@ -201,6 +206,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The print's keys and cards say what is on. */
   function syncPrintKeys(look) {
     if (look) parts.print.syncTorus(true); else parts.print.takeUp(true);
+    parts.print.makeFigure();
     parts.printMenu.syncPrintUI();
     // (the card "Time + Color" stays open from one surface to the next)
     parts.printMenu.syncTimeColorKey();
@@ -256,6 +262,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     countFeatures();
     // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
     if (look) parts.guests.guestKinds.load(look.gk); else parts.guests.guestKinds.sync();
+    // (one that is cut another way than it opens with has a drawing by this: page-body.js)
+    // (typed or chosen, with the scissors on: that figure is made in steps, page-print.js, takeUp)
+    parts.body.take(look, !look);
     parts.surfaceViews.load(look ? look.sv : null);
     // (Plain goes on to the next surface as a print does: his yes of Wed 23 Dec 2026. It is let go where the Pattern comes to the front: page-layout.js, setMain)
     print.unpainted = look ? !!look.unpainted : print.unpainted;
@@ -285,7 +294,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
-    if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false }));
+    if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
     parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);

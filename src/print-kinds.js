@@ -70,6 +70,14 @@ export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'dra
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 
+/**
+ * What a print has in the copies of a surface's tile that is not in the tile. The Pebbles have inks for them: four on the plain torus, by row and column, and another one where two of them that touch over a mirror
+ * would have the same. The Kagome has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js).
+ */
+const COPIES = { pebbles: 'inks', kagome: 'bands' };
+export const inksCopies = (kind) => COPIES[kind] === 'inks';
+export const turnsBands = (kind) => COPIES[kind] === 'bands';
+
 /** The Jets, and the Ripples, which have their place on the page. */
 export const jetsLike = (kind) => kind === 'jets' || kind === 'waves';
 /** The print as the fluid's loop is told it: for the Ripples, the Jets. */

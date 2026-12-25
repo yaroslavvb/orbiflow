@@ -41,6 +41,7 @@ export const FILES = [
   'ui/the-picture-first-phone.mjs',
   'ui/the-picture-first-widths-desktop.mjs',
   'ui/the-scissors-and-the-names.mjs',
+  'ui/the-scissors-put-away-leave-the-print-as-it-was.mjs',
   'pane/the-marks.mjs',
   'pane/the-ribbons-widths.mjs',
   'unfold/a-rosettes-surface-and-what-zip-it-up-makes-of-an-open-flat.mjs',
@@ -203,6 +204,7 @@ export const FILES = [
   'fluid/the-jets-have-the-same-light-and-an-ink-as-fine-on-the-whole.mjs',
   'ui/the-full-screen-key-stands-at-one-place-in-every-view-the.mjs',
   'ui/the-few-words-a-gray-key-says-the-scissors-of-a-rigid.mjs',
+  'ui/the-scissors-keep-their-place-while-a-surface-unfolds.mjs',
   'ui/on-a-wide-window-why-a-name-is-refused-is-said-beside-the.mjs',
   'ui/a-bad-orbifold-shows-nothing-under-the-field-no-paragraph.mjs',
   'meters/one-account-at-59-frames-a-second-there-is-one-skip-in-that.mjs',
@@ -350,5 +352,7 @@ export const FILES = [
   'pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs',
   'unfold/zip-landing.mjs',
   'unfold/zip-corners.mjs',
+  'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
+  'unfold/what-stands-on-the-figure-is-what-opens.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

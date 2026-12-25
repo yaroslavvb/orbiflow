@@ -148,12 +148,14 @@ uniform float uThin;
 uniform vec2 uFadeZ;
 `;
 
+/** uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). */
 export const RIBBON_WIDTH_GLSL = `
+uniform vec2 uPen;
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
-  float w0 = uRib2 * kWidth;
-  float w = clamp(w0, uThin > 2.5 ? 0.8 : 0.5, uWmax);
-  float add = max(uPass.x, w * uPass.y);
-  if (uThin > 0.5 && uThin < 1.5) add = max(w * uPass.y, min(uPass.x, 0.55 * w0));
+  float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y;
+  float w = max(uThin > 2.5 ? 0.8 : 0.5, min(w0, uWmax * pen));
+  float add = max(uPass.x * pen, w * uPass.y);
+  if (uThin > 0.5 && uThin < 1.5) add = max(w * uPass.y, min(uPass.x * pen, 0.55 * w0));
   halfW = 0.5 * (w + add);
   aaPad = halfW + 1.0 / uDpr;
   float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / 0.5) : 1.0);

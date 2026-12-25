@@ -65,14 +65,14 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
-| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read. [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
+| How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
-| Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says how they push and what they lay, [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [ink.js](prints/jets/ink.js) finds the ink in it, [film.js](prints/jets/film.js) lets time run backwards, [atlas.js](prints/jets/atlas.js) keeps the pages and [fluid.js](prints/jets/fluid.js) joins them |
-| Links | [link.js](viewer/link.js) |
-| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
+| Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says how they push and what they lay, [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [walk.js](prints/jets/walk.js) finds the ink in it, [ink.js](prints/jets/ink.js) keeps that, [film.js](prints/jets/film.js) lets time run backwards, [atlas.js](prints/jets/atlas.js) has the pages and [fluid.js](prints/jets/fluid.js) joins them |
+| Links, and what a bare address opens | [link.js](viewer/link.js), [landing.js](landing.js) |
+| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [menus.js](ui/menus.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
 | What is measured and reported | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js) and [delivery.js](meter/delivery.js) for the report |
 
 ## To add one
@@ -125,7 +125,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 **The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js). Add `shutter=0` to a link to compare with sharp pictures.
 
-**A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. Where time runs backwards that is the same fluid with finer curls. Elsewhere its pressure then reaches less far, and the jets go another way.
+**A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
 ```js
 const run = compute({
@@ -161,6 +161,8 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
+**The fluid of the Jets** is that of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little, as far in every direction and at any speed, and is lost to a drag. Nothing else shapes a plume. The pressure keeps the fluid from being squeezed. A few sweeps on the fine sheet do that for the short waves, and for the long ones a sum over places on a coarse sheet, which reaches from cell to cell.
+
 **The ink of the Jets.** Ink that goes from sheet to sheet at every step gets softer each time, until its thin threads are lost. So a sheet of ink is kept for a sixth of a second, with the winds since then. A picture walks from each of its points back along these winds to that sheet and reads it once. On the way it adds what the jets have laid.
 
 **Time that runs backwards.** Where a crossing turns time round, some jets blow and the others catch, in one fluid that flows through the wall. A fluid loses its motion and its ink, so it cannot be solved backwards. But the clocks of two copies that run opposite ways have a constant sum. So what a jet catches now is what its partner blew at a mirrored moment, turned round.
@@ -169,7 +171,9 @@ The page solves only for the flow that the blowing jets make, and films it for a
 
 The ink that was laid is found by a walk back along the flow, and the ink that will be caught by a walk ahead. No two inks share a place: the one that is nearer in time to its own jet has it. The kind that is stronger round about has a start there, or old threads of the two would cross like those of a cloth.
 
-In such a view the pressure has to reach from cell to cell. Without that a wind would blow from all cells of the one kind into those of the other, and their inks would never meet. A coarse sheet has this far part of it. The view starts with a solve of five periods under a bar, three for the flow and two more for its ink. That is a second, and the picture then goes on from where it stands.
+In such a view the far part of the pressure matters most. Without it a wind would blow from all cells of the one kind into those of the other, and their inks would never meet. The view starts with a solve of five periods under a bar, three for the flow and two more for its ink. That is a second or more, and the picture then goes on from where it stands.
+
+**The landing plays at once.** Time turns round there too, but its flow was solved beforehand. [landing.webp](landing.webp) is the film of it, thirty shots of a period with the two numbers of the flow beside each other, and gray where it stands still. Only the ink is left to lay. After a change of the fluid or of [the landing](landing.js) `npm test` asks for a new one, which `node ../tools/mini-landing.mjs` makes in Chrome.
 
 ## How a picture moves
 
@@ -214,4 +218,4 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 
 ## What is left out
 
-Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

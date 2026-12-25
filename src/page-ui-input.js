@@ -117,7 +117,7 @@ function cursorsOverPictures({ page, parts, dom: { $, p2El } }) {
       if (page.layout.decomposing || !disc.moving()) {
         const r = disc.rect(), lx = pendingX - r.left, ly = pendingY - r.top;
         const q = disc.toPoint(lx, ly) || (!page.layout.decomposing && disc.toRimPoint ? disc.toRimPoint(lx, ly) : null);
-        next = q && (page.layout.decomposing ? hitAt(q.p, disc.unitAt(q.p)) : playable(q.p, disc.unitAt(q.p))) ? 'pointer' : '';
+        next = q && !parts.print.lent() && (page.layout.decomposing ? hitAt(q.p, disc.unitAt(q.p)) : playable(q.p, disc.unitAt(q.p))) ? 'pointer' : '';
       }
       if (next !== last) {
         last = next;

@@ -161,7 +161,7 @@ export function createPageCuts({ page, ask, parts }) {
     parts.meters.getSkipLog()?.recordAction('slide');
     finishMoves();
     page.hand.glide = null;
-    if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+    if (!page.choice.printExplicit && !print.unpainted && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
       parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
     if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
@@ -224,24 +224,29 @@ export function createPageCuts({ page, ask, parts }) {
     let r;
     try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
+    parts.body.changed(before);
     if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase());
     try { print.theta = retie(before, page.view.m, print.theta); } catch { /* keep the angles */ }
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planCut(page.figure.L, viewOf(), { x: keyOf(x), y: keyOf(y), id: r.id, toward: stage.eye ? stage.eye() : null }); page.figure.phaseAt = 0;
     page.choice.sel = []; page.choice.pv = null; page.choice.openCut = r.id;
+    if (parts.body.has()) finishMoves();
     finishTopologyEdit();
   }
   function joinNow(id) {
     settleSlide();
     letGo();
-    const oldPicToDom = fluid.captureOldPicToDom();
+    const before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
     doJoin(page.view.m, id);
+    parts.body.changed(before, true);
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planJoin(page.figure.L, viewOf(), id); page.figure.phaseAt = 0;
     page.choice.sel = page.choice.sel.filter((e) => !(e.c !== undefined && e.c === id));
     if (page.choice.active === id) page.choice.active = null;
     if (page.choice.openCut === id) page.choice.openCut = null;
     refreshPreview();
+    // (on a shape that is cut as it stands the pieces come together by themselves: page-body.js. The bare figure's own way there is not seen)
+    if (parts.body.has()) finishMoves();
     finishTopologyEdit();
   }
 

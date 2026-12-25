@@ -27,18 +27,19 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function noteFresh(v) { fresh = { key: encode(page.view.m), v, g: layoutToken(page.figure.L, endTokens(page.view.m).of) }; }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
-    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true;
+    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed();
     return buildFullAddress({
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
       jetsLook: parts.fluid.getJetsLook(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), tc: tcAddressText(page.view.m), waveInks: parts.fluid.getWaveInks(),
-      patZoom: page.view.patZoom, viewOffset: parts.disc.viewOffset(),
-      deepZoom: parts.disc.deep(),
+      patZoom: page.view.patZoom, viewOffset: stands.off,
+      deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
       deepBaseUnit: parts.disc.RpxBase(),
       riemannView: page.view.riemannView, stageView: parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
-      unpainted: print.torusMode === 'plane', sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
+      // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
+      unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       decomposing: page.layout.decomposing, aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,

@@ -1,0 +1,139 @@
+// The sharp pictures of a surface at rest (src/fine-pictures.js), and how the figure comes to wear them (src/fine-coat.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel, parseSignature, refreshView } from '../src/model.js';
+import { printedUnfold } from '../src/printed-unfold.js';
+import { skinParts, skinPrint } from '../src/skin-print.js';
+import { tilesAroundPoint } from '../src/tile-walk.js';
+import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
+import { whole } from '../src/in-steps.js';
+import { finePlaces, fineParts } from '../src/fine-pictures.js';
+import { createFineCoat } from '../src/fine-coat.js';
+
+const CELL = { inverse: [1, 0, 0, 1] };
+/** A surface as it stands closed, its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
+function closed(name) {
+  const model = makeModel(parseSignature(name)), shape = printedUnfold(model, CELL), mesh = shape.mesh.at(1), plain = skinPrint(model, 'quotient', { dark: true });
+  let r = 0;
+  const mid = [0, 1, 2].map((k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < mesh.pos.length; i += 3) { lo = Math.min(lo, mesh.pos[i]); hi = Math.max(hi, mesh.pos[i]); } return (lo + hi) / 2; });
+  for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(...mid.map((m, k) => mesh.pos[i + k] - m)));
+  return { model, mesh, scale: 850 / r, made: () => (shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home)) };
+}
+const NAMES = ['oo', 'ooo', '3333', '*642', 'o33', '2345', 'o2'], surfaces = new Map(NAMES.map((n) => [n, closed(n)]));
+const placesFor = ({ model, made, mesh, scale }, most = 6) => whole(finePlaces(model, made(), mesh, { scale, side: 2048, most }));
+
+test('no more than a pixel and a half of the screen to one of the pictures\', by and large, where one picture has up to four', () => {
+  for (const [name, s] of surfaces) {
+    const { pictures, blur, one } = placesFor(s);
+    assert.ok(pictures.length <= 6 && blur <= one + 1e-9 && blur < 1.5, `${name}: ${pictures.length} pictures, ${blur.toFixed(2)}, and with one ${one.toFixed(2)}`);
+    for (const { from, lens } of pictures) assert.ok(lens >= 1 && lens <= 20 && from.every(Number.isFinite), name);
+  }
+});
+
+test('each triangle is read once, where the pattern has it, and inside its picture', () => {
+  for (const [name, s] of surfaces) {
+    const { model } = s, made = s.made(), { pictures } = placesFor(s), fine = whole(fineParts(model, made, pictures)), key = (a, b, c) => [a, b, c].sort((x, y) => x - y).join();
+    // (sorted by the pictures, one after another)
+    assert.ok(fine.parts.every(({ picture }, i, all) => i === 0 || picture >= all[i - 1].picture) && fine.parts.at(-1).picture === fine.pictures.length - 1, name);
+    const was = new Map();
+    for (const { first, count, from } of made.parts) for (let i = first; i < first + count; i += 3) { const k = key(from + made.tri[i], from + made.tri[i + 1], from + made.tri[i + 2]); was.set(k, (was.get(k) || 0) + 1); }
+    let first = 0;
+    for (const part of fine.parts) {
+      assert.equal(part.first, first, `${name}: one part after another`); first += part.count;
+      const { from, lens } = fine.pictures[part.picture], home = inv(from), hex = part.start.at[0], flipped = part.start.at[2] & 1;
+      for (let i = part.first; i < part.first + part.count; i += 3) {
+        const v = [fine.tri[i], fine.tri[i + 1], fine.tri[i + 2]].map((j) => part.from + j), k = key(...v), left = was.get(k);
+        assert.ok(left > 0, `${name}: a triangle that is read twice, or is none of the mesh`); was.set(k, left - 1);
+        const at = v.map((j) => apply(part.read, [fine.places[3 * j], fine.places[3 * j + 1], fine.places[3 * j + 2]]));
+        // (a place r from the middle of the disc is drawn at r times the lens, and the picture ends at 1)
+        for (const [x, y, z] of at) assert.ok(lens * Math.hypot(x, y) / (1 + z) < 1, `${name}: inside the picture`);
+        if (i % 97) continue;
+        // (and the walk of the pattern about that place knows the hexagon there: the same one, and the same place in it)
+        const sum = [0, 1, 2].map((k) => at[0][k] + at[1][k] + at[2][k]), l = Math.sqrt(sum[2] ** 2 - sum[0] ** 2 - sum[1] ** 2), there = apply(mul(model.st.view, home), sum.map((x) => x / l));
+        const mid = [0, 1, 2].map((q) => v.reduce((s, j) => s + fine.places[3 * j + q], 0)), n = Math.sqrt(mid[2] ** 2 - mid[0] ** 2 - mid[1] ** 2);
+        const near = tilesAroundPoint(model.geo, there, 0.3, 3000), found = near?.some((t) => t.y === hex && (t.par ? 1 : 0) === flipped && apply(inv(t.M), there).every((x, q) => Math.abs(x - mid[q] / n) < 1e-5));
+        assert.ok(found, `${name}: triangle ${i / 3} is read where the pattern has another`);
+      }
+    }
+    assert.ok([...was.values()].every((x) => x === 0), `${name}: and none is left out`);
+  }
+});
+
+test('where the print has other colours in a mirror image, none of those is read', () => {
+  let turned = 0;
+  // (as a hand slides the pattern, before the model has settled on the pair of pants that has come to the middle)
+  for (const name of ['33*3', '22*2', '32*3']) for (const way of [0.2, 1.25, 2.3, 3.35, 4.4, 5.45]) {
+    const m = makeModel(parseSignature(name)), model = refreshView({ ...m, st: { ...m.st, view: mul(mul(mul(rot(way), tx(1.5)), rot(-way)), m.st.view) }, geo: null });
+    const shape = printedUnfold(model, CELL), mesh = shape.mesh.at(1), made = skinParts(skinPrint(model, 'quotient', { dark: true }), mesh, shape.home);
+    const over = (handed) => { const { pictures } = whole(finePlaces(model, made, mesh, { scale: 400, side: 2048, most: 6, handed })); return whole(fineParts(model, made, pictures, false, handed)).parts.filter((p) => det(p.read) * det(p.start.M) < 0).length; };
+    turned += over(false);
+    assert.equal(over(true), 0, `${name}, slid ${way}`);
+  }
+  assert.ok(turned > 0, 'and they would be');
+});
+
+test('the same pictures do for another mesh of the surface, and for the pattern as it is moved', () => {
+  const s = surfaces.get('oo'), { pictures } = placesFor(s), V = [Math.cosh(0.4), 0, Math.sinh(0.4), 0, 1, 0, Math.sinh(0.4), 0, Math.cosh(0.4)];
+  const as = whole(fineParts(s.model, s.made(), pictures, true));
+  assert.equal(as.pictures, pictures, 'painted already, they stay as they are');
+  const moved = refreshView({ ...s.model, st: { ...s.model.st, view: mul(V, s.model.st.view) }, geo: null }), then = whole(fineParts(moved, s.made(), pictures, true));
+  // (each place is read in the same picture at the same spot, whatever the view is: the pictures are painted from views of their own)
+  const spots = ({ parts, tri, places }) => { const out = new Map(); for (const p of parts) for (let i = p.first; i < p.first + p.count; i++) { const j = p.from + tri[i], q = apply(p.read, [places[3 * j], places[3 * j + 1], places[3 * j + 2]]); out.set(`${j}|${p.picture}|${Math.round(1e4 * q[0] / (1 + q[2]))}|${Math.round(1e4 * q[1] / (1 + q[2]))}`, true); } return out; };
+  const a = spots(as), b = spots(then), same = [...a.keys()].filter((k) => b.has(k)).length;
+  assert.ok(same > 0.97 * a.size, `${same} of ${a.size}`);
+});
+
+const rest = (ms) => new Promise((r) => { setTimeout(r, ms); }), until = async (is, ms = 8000) => { for (const t0 = Date.now(); !is(); await rest(20)) assert.ok(Date.now() - t0 < ms, 'it does not come'); };
+/** A stage and a page for the coat, which write down what they are asked for. */
+function standing(name) {
+  const s = surfaces.get(name), made = s.made(), log = [], it = { moves: false, wanted: true, mesh: s.mesh, px: 850 };
+  const stage = { figurePx: () => it.px, setFine: (k, picture) => { if (!picture) log.push(`none from ${k}`); }, whenLarger: (px, fn) => { it.larger = { px, fn }; } };
+  const coat = createFineCoat({ stage, page: {}, busy: () => it.moves, tell: () => { log.push('told'); }, paint: (p, k, back) => { log.push(`${k}${back ? ' and back' : ''}`); return true; },
+    subject: () => (it.wanted ? { model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open || null } : null) });
+  return { it, log, coat, made, mesh: s.mesh };
+}
+
+test('the figure wears them once the page has stood still, all at once, and the one picture as soon as the print is another', async () => {
+  const { it, log, coat, mesh } = standing('ooo');
+  it.moves = true;
+  coat.behind();
+  await rest(420);
+  assert.deepEqual([coat.state().on, log.filter((x) => /^\d/.test(x)).length], [false, 0], 'nothing is painted while it moves');
+  it.moves = false;
+  await until(() => coat.state().on);
+  const { pictures, painted } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`));
+  assert.ok(pictures > 1 && painted === pictures);
+  assert.deepEqual(log.filter((x) => x !== `none from ${pictures}`), [...order, 'told'], 'the last one gives the stage its own back, and the figure is told once');
+  const sharp = coat.of(mesh, false);
+  assert.equal(sharp.pictures.length, pictures); assert.equal(coat.of({}, false), null, 'they are of no other figure');
+  log.length = 0;
+  coat.behind();
+  assert.deepEqual([coat.of(mesh, false), coat.state().on, log], [null, false, ['told']]);
+  await until(() => coat.state().on);
+  assert.deepEqual([log, coat.of(mesh, false) === sharp], [['told', ...order, 'told'], true], 'they are painted anew, about the same places');
+  // (brought a good deal nearer it asks for others)
+  it.px = 4 * 850; log.length = 0;
+  it.larger.fn();
+  await until(() => coat.of(mesh, false) !== sharp && coat.state().on);
+  assert.ok(coat.state().pictures >= pictures);
+  coat.drop();
+  assert.deepEqual([coat.state().on, coat.state().pictures, coat.of(mesh, false)], [false, 0, null]);
+});
+
+test('the sheet that opens is read off the same pictures', async () => {
+  const { it, coat, made, mesh } = standing('oo');
+  coat.again();
+  await until(() => coat.state().on);
+  assert.equal(coat.of(mesh, true), null, 'the sheet is not made yet');
+  // (any mesh of the surface does for one: its own)
+  it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { yield; return made; } };
+  coat.again();
+  await until(() => coat.state().opens);
+  const open = coat.of(mesh, true), shut = coat.of(mesh, false);
+  assert.equal(open.pictures.length, shut.pictures.length);
+  assert.equal(open.parts.reduce((s, p) => s + p.count, 0), made.tri.length);
+  it.wanted = false;
+  coat.drop();
+  await rest(400);
+  assert.equal(coat.state().painted, 0, 'and where none are wanted none are painted');
+});
