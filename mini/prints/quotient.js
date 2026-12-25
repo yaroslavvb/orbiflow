@@ -6,24 +6,23 @@ import { colorsGLSL } from '../palette.js';
 const light = ['#4A89B8', '#44A08C', '#D99445', '#C46B6B', '#8869B0', '#7AA36B'];
 const deep = ['#1F5580', '#1D6B5B', '#A35E18', '#873A3A', '#543A78', '#486C3B'];
 
-// The same number of entries for each tile, with zeros where it has fewer.
-const table = (tiles, size, of) =>
-  tiles.flatMap((tile) => Object.assign(Array(size).fill(0), tile.sides.flatMap(of)));
-
 export default {
   id: 'quotient',
   name: 'Quotient',
   uniforms({ G, tiles: { entry, list } }) {
+    // As many numbers for each tile, with zeros where it has fewer.
+    const table = (size, of) => list.flatMap((tile) => Object.assign(Array(size).fill(0), of(tile)));
     // The tile beyond a side by its number from 1 on, with a minus where the motion there
     // turns the plane over, and 0 for none.
     const beyond = ({ line, to, motion }) => [...line, motion ? G.hand(motion) * (to + 1) : 0];
+    const over = ({ motion }) => (motion ? G.spinor(motion) : [0, 0, 0, 0]);
     return {
       entry: G.spinor(entry),
       hues: list.map((tile) => tile.hue),
       sizes: list.map((tile) => tile.sides.length),
-      sides: table(list, 24, beyond),
-      motions: table(list, 24, ({ motion }) => (motion ? G.spinor(motion) : [0, 0, 0, 0])),
-      rays: list.flatMap((tile) => Object.assign(Array(36).fill(0), tile.rays.flat())),
+      sides: table(24, (tile) => tile.sides.flatMap(beyond)),
+      motions: table(24, (tile) => tile.sides.flatMap(over)),
+      rays: table(36, (tile) => tile.rays.flat()),
     };
   },
   glsl: `

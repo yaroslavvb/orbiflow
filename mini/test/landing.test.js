@@ -1,0 +1,31 @@
+// landing.js, and the picture of its flow that tools/mini-landing.mjs made.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { landing } from '../landing.js';
+import { image } from '../prints/jets/film.js';
+import { encode } from '../viewer/link.js';
+import { fluidMark, jets, load } from './kit.js';
+
+test('the picture shows the fluid as it is now', () => {
+  const mark = readFileSync(new URL('landing.txt', import.meta.url), 'utf8').trim();
+  const stale = 'The landing would play the flow of another fluid. Run node tools/mini-landing.mjs.';
+  assert.equal(fluidMark(), mark, stale);
+});
+
+test('the landing plays from its first picture on, and any other reversal is solved first', (t) => {
+  t.after(() => (landing.flow = null));
+  // Whether the first picture plays, and whether the flow is solved for.
+  function first(hash) {
+    const names = [];
+    const seen = (target, { at }, name) => names.push(name) && assert.ok(!(at >= image.shots));
+    const { solved } = jets(hash, { seen }).draw();
+    return [solved === 1, names.includes('press(p)')];
+  }
+  assert.deepEqual(first(''), [false, true]);
+  landing.flow = { width: 452, height: 3390 };
+  assert.deepEqual(first(''), [true, false]);
+  assert.deepEqual(first(encode(load(''))), [true, false]);
+  assert.deepEqual(first('#k=*642&tc=t2.0.0.r1'), [false, true]);
+  assert.deepEqual(first('#k=*442&tc=' + landing.tc), [false, true]);
+});

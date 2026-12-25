@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
-import { apply, compose, inv, mul, range, rotation, total } from '../math.js';
+import { ORIGIN, apply, compose, inv, mul, placeOf, range, rotation, total } from '../math.js';
 import { counting, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, sampleFor, stand } from './kit.js';
@@ -38,7 +38,7 @@ test('the globe opens where the endless squares of Peirce were left', () => {
     const [x, y] = pan;
     const { chart, scene } = state;
     const p = apply(matrix, chart.toModel([-x / zoom, y / zoom]));
-    return apply(homeOf(scene, scene.G.lift(p)), scene.G.origin);
+    return placeOf(homeOf(scene, scene.G.lift(p)));
   }
   const { chart, scene } = state;
   const before = middle();
@@ -154,10 +154,11 @@ test('an exposure is one step long, behind the picture, with soft ends on a long
   const record = (at, pixels, dt = 1 / 60) => lens.record({ at, pixels, dt });
   const at = (open = 1) => {
     const { poses, pixels, passes } = lens.expose({ x: 99 }, open, 864, () => 4);
-    return { x: poses.map((p) => p.x), light: poses.map((p) => p.light), pixels, passes };
+    const light = poses.map((p) => p.light);
+    return { x: poses.map((p) => p.x), light, pixels, passes: passes(2).length };
   };
   // At rest and with the shutter shut the view is sharp, where it stands.
-  assert.deepEqual(at(), { x: [99], light: [1], pixels: 0, passes: undefined });
+  assert.deepEqual(at(), { x: [99], light: [1], pixels: 0, passes: 0 });
   record((t) => ({ x: 10 * t }), 10);
   assert.deepEqual(at(0).x, [99]);
   assert.deepEqual(at(0.5).x, [9.375, 8.125, 6.875, 5.625]);
@@ -348,7 +349,7 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       assert.ok(shot.exposure.pixels >= shot.step && shot.exposure.pixels <= 2 * shot.step + 1e-9, id);
       state.playing = false;
       shot = eye.expose(1 / 60, () => 2);
-      assert.deepEqual([shot.views.length, shot.step, shot.exposure.pixels, shot.smear], [1, 0, 0, null]);
+      assert.deepEqual([shot.views.length, shot.step, shot.exposure.pixels, shot.smear(1)], [1, 0, 0, []]);
     }
 });
 
@@ -387,7 +388,7 @@ test('a shut shutter draws one instant', () => {
   for (let i = 0; i < 9; i++) eye.expose(1 / 60, () => 2);
   const shot = eye.expose(1 / 60, () => 2);
   assert.ok(shot.step > 0);
-  assert.deepEqual([shot.views.length, shot.smear], [1, null]);
+  assert.deepEqual([shot.views.length, shot.smear(1)], [1, []]);
 });
 
 test('a pass looks where the picture has what a pixel showed at another time', () => {
@@ -406,7 +407,7 @@ test('a pass looks where the picture has what a pixel showed at another time', (
       for (let left = pictures; left > 1e-9; left--) {
         const part = Math.min(1, left);
         eye.transform((t) => G.slide(pan * part * t, 0.4), 'pan');
-        eye.turn(G.origin, 0.03 * part);
+        eye.turn(ORIGIN, 0.03 * part);
         eye.zoom(1.02 ** part, [900, 400]);
         shot = eye.expose(1 / 120, () => 1);
       }

@@ -20,10 +20,9 @@ export const unit = (a, length = Math.hypot(...a)) => a.map((x) => x / length);
 export const near = (a, b, error = 1e-5) => a.every((x, i) => Math.abs(x - b[i]) < error);
 export const matDiff = (a, b) => Math.max(...minus(a, b).map(Math.abs));
 export const azimuth = ([x, y]) => Math.atan2(y, x);
-// The same angle in degrees, as a dial shows it, in whole ones, and the shorter way round.
-export const bearingOf = (direction) => (azimuth(direction) * 360) / TAU;
-export const degrees = (angle) => mod(Math.round(angle), 360);
-export const shortest = (angle) => mod(angle + 540, 360) - 180;
+export const bearingOf = (direction) => (azimuth(direction) * 360) / TAU; // in degrees
+export const degrees = (angle) => mod(Math.round(angle), 360); // whole ones, as a dial shows them
+export const shortest = (angle) => mod(angle + 540, 360) - 180; // the shorter way round
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = ([a, b, c], [u, v, w]) => [b * w - c * v, c * u - a * w, a * v - b * u];
 
@@ -39,6 +38,7 @@ export function mul(a, b) {
   const columns = transpose(b);
   return [...apply(columns, u), ...apply(columns, v), ...apply(columns, w)];
 }
+export const placeOf = (frame) => apply(frame, ORIGIN); // where it stands
 export const compose = (...matrices) => matrices.reduce(mul);
 export function det(m) {
   const [a, b, c] = rows(m);
@@ -69,11 +69,11 @@ function space(kind, k, sine, cosine) {
     kind,
     curvature: k,
     sine,
-    origin: ORIGIN,
     // The direction across a line, from its covector, and back if the space is curved.
     dual: ([x, y, z]) => [x, y, k * z],
     form: (a, b) => a[0] * b[0] + a[1] * b[1] + k * a[2] * b[2],
     norm: (p) => unit(p, k ? Math.sqrt(Math.abs(G.form(p, p))) : p[2]),
+    middle: (points) => G.norm(points.reduce(sum)),
     polar(distance, angle) {
       const r = sine(distance);
       return [r * Math.cos(angle), r * Math.sin(angle), cosine(distance)];
@@ -151,7 +151,7 @@ function space(kind, k, sine, cosine) {
       return G.about(A, G.lift(apply(G.inverse(A), q)));
     },
     // Remove accumulated drift, keeping the side of a reflected camera.
-    fix: (m) => mul(G.frame(G.norm([m[2], m[5], m[8]]), [m[0], m[3], m[6]]), flip(1, G.hand(m))),
+    fix: (m) => mul(G.frame(G.norm(placeOf(m)), [m[0], m[3], m[6]]), flip(1, G.hand(m))),
   };
   return G;
 }

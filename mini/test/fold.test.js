@@ -16,6 +16,7 @@ import {
   horo,
   minus,
   mul,
+  placeOf,
   rotation,
   spaces,
   sum,
@@ -89,7 +90,7 @@ test('a point comes home from all round a corner of the highest order', () => {
   const { G, places, walls } = scene;
   const { frame } = places.find((p) => p.order === 99);
   for (let i = 0; i < 720; i++) {
-    const p = apply(homeOf(scene, mul(frame, G.slide(0.1, (i * TAU) / 720))), G.origin);
+    const p = placeOf(homeOf(scene, mul(frame, G.slide(0.1, (i * TAU) / 720))));
     assert.ok(Math.max(...walls.map((w) => dot(w.normal, p))) < 1e-6, i / 2 + '°');
   }
 });
@@ -108,7 +109,7 @@ test('the camera crosses a wall as the shader does, with its shift, its delay an
     const copy = [0.17, -0.23, -1, 1];
     for (const [i, { inward: M }] of scene.walls.entries()) {
       const neighbor = mul(G.inverse(M), world);
-      assert.ok(dot(walls.slice(3 * i, 3 * i + 3), apply(neighbor, G.origin)) > 0, sig);
+      assert.ok(dot(walls.slice(3 * i, 3 * i + 3), placeOf(neighbor)) > 0, sig);
       close(inward.slice(4 * i, 4 * i + 4), G.spinor(M), sig);
       const [shift, delay, way, hand] = shifts.slice(4 * i, 4 * i + 4);
       // A wall that is a generator does what the assignment says of it.
@@ -118,7 +119,7 @@ test('the camera crosses a wall as the shader does, with its shift, its delay an
       if (letter > 0 && !rest.length) close([shift, delay, way], action, sig);
       assert.equal(hand, Math.sign(det(M)), sig);
       const home = fold(scene, tc, { matrix: neighbor, copy });
-      close(apply(home.matrix, G.origin), center, sig);
+      close(placeOf(home.matrix), center, sig);
       const [ink, clock, sign, side] = copy;
       close(home.copy, [(ink + shift) % 1, (clock * way + delay) % 1, sign * way, side * hand], sig);
     }

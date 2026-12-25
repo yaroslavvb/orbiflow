@@ -17,15 +17,16 @@ const explain = ({ beat, taken, work, exposure, watched, unseen }) =>
 export function status(recount) {
   let latest;
   const tell = () => latest && (line.title = explain(latest));
-  const line = el('button#meter.muted', {
+  const line = el('button#meter', {
     onpointerenter: tell,
     onfocus: tell,
     onclick: recount,
   });
   const task = 'Solving the time reversal…';
-  const solve = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);
+  const bar = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);
   let solved = 1;
 
+  // Only what is new, for every write paints the line again.
   function say(text, mood) {
     if (line.textContent !== text) line.textContent = text;
     if (line.dataset.state !== mood) line.dataset.state = mood;
@@ -45,9 +46,9 @@ export function status(recount) {
     if (part === solved) return;
     if (solved === 1) say('Solving', 'idle');
     solved = part;
-    solve.hidden = part === 1;
-    solve.ariaValueNow = Math.round(100 * part);
-    solve.style.setProperty('--part', 100 * part + '%');
+    bar.hidden = part === 1;
+    bar.ariaValueNow = Math.round(100 * part);
+    bar.style.setProperty('--part', 100 * part + '%');
   }
-  return { line, solve, report, solving };
+  return { line, bar, report, solving };
 }

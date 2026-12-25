@@ -5,7 +5,16 @@ import { gcd } from '../../math.js';
 
 // A touch screen goes with a smaller graphics card.
 export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-export const most = touch ? 1280 : 2048; // texels across a sheet of ink
+
+// The clocks that the copies of a cell can have. The delays of those that run forwards are whole
+// ticks, and those of the others whole ticks from the first of them. Such a tick can span several of
+// the m ticks of the assignment.
+export function clocksOf({ m, time, rev }) {
+  const turned = rev.includes(1);
+  const first = time[rev.indexOf(1)] ?? 0;
+  const divisions = m / time.reduce((n, t, i) => gcd(n, t - rev[i] * first), m);
+  return { m, turned, first, divisions, phases: turned ? 2 * divisions : divisions };
+}
 
 // The pages that run backwards come after those that run forwards.
 export const atlasGLSL = `
@@ -69,8 +78,9 @@ const texels = `
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
   }
-  // How long a short way on the page is on the surface.
+  // How long a short way on the page is on the surface, and the sides of a texel in the disc.
   float scale(vec2 p) { return conformal(fromPage(fract(p*side))); }
+  vec2 texel() { return (dx+dy)*side*span; }
   // Take a point to its home, if it has one. The lookup knows that of the middle of its
   // texel, and the point lies there as it does here, but for the turn that a velocity
   // takes too.
@@ -99,45 +109,35 @@ const evaluate = (expression) => `
     result = home(p,turn) ? pack(${expression},turn) : vec4(0.);
   }`;
 
-// The sheets of a fluid, and the passes that fill them with expressions of p that
-// call its functions. The constant planes is the number of pages of ink for one clock.
-export function atlas(gpu, scene, { m, time, rev }, functions, constants) {
-  // The delays of the copies that run forwards are whole ticks, and those of the others
-  // whole ticks from the first of them. Such a tick can span several of the m ticks of
-  // the assignment.
-  const turned = rev.includes(1);
-  const first = time[rev.indexOf(1)] ?? 0;
-  const divisions = m / time.reduce((n, t, i) => gcd(n, t - rev[i] * first), m);
-  const phases = turned ? 2 * divisions : divisions;
+// The sheets of a fluid, and the passes that fill them with expressions of p that call its functions.
+export function atlas(gpu, scene, { m, first, divisions, phases }, functions, constants) {
   // The pages in a row and the rows, as nearly square as they allow.
   function sideOf(planes) {
     const columns = Math.ceil(Math.sqrt(phases * planes));
     return [columns, Math.ceil((phases * planes) / columns)];
   }
   const code = scene.glsl + atlasGLSL;
-  const values = { ...constants, flowSide: sideOf(1) };
-  const bake = gpu.pass(code + seams, values);
+  const bake = gpu.pass(code + seams, constants);
 
-  // The pages for so many inks. Their lookup has so many texels to a page, across and up. An
-  // address rounded to half floats would act like a steady current.
-  function pages(planes, across, up = across) {
+  // What makes sheets with the pages for so many inks. Their lookup has so many texels to a page,
+  // across and up, and a sheet is as wide unless it is told a width. An address rounded to half
+  // floats would act like a steady current.
+  function sheetsOf(planes, across, up = across) {
     const side = sideOf(planes);
     const lookup = gpu.field(side[0] * across, side[1] * up, { format: 'RGBA32F' });
-    const layout = { side, planes, divisions, phases, first: first / m, lookup };
-    bake(lookup, layout);
-    return layout;
+    const pages = { side, flowSide: sideOf(1), planes, divisions, phases, first: first / m, lookup };
+    bake(lookup, pages);
+    return ({ width = lookup.width, ...options } = {}, old) => {
+      const height = (width * lookup.height) / lookup.width;
+      const layout = { ...pages, dx: [1 / width, 0], dy: [0, 1 / height] };
+      return { ...gpu.field(width, height, options, old), layout };
+    };
   }
-  // A sheet with these pages, so many texels wide.
-  function sheet(pages, width, options) {
-    const height = (width * pages.lookup.height) / pages.lookup.width;
-    const layout = { ...pages, dx: [1 / width, 0], dy: [0, 1 / height] };
-    return { ...gpu.field(width, height, options), layout };
+  // A pass that fills a sheet with an expression of p. The same words share a program.
+  const programs = {};
+  function pass(expression) {
+    programs[expression] ??= gpu.pass(code + texels + functions + evaluate(expression), constants);
+    return (target, inputs) => programs[expression](target, { ...inputs, ...target.layout });
   }
-  // Fill a sheet with an expression of p. Each expression compiles once.
-  const passes = {};
-  function write(target, expression, inputs) {
-    passes[expression] ??= gpu.pass(code + texels + functions + evaluate(expression), values);
-    passes[expression](target, { ...inputs, ...target.layout });
-  }
-  return { turned, first, divisions, phases, planes: constants.planes, sideOf, pages, sheet, write };
+  return { sideOf, sheetsOf, pass };
 }

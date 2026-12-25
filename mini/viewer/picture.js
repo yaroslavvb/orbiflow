@@ -1,5 +1,6 @@
 // The record of one picture. It goes from hand to hand, and each adds its part:
-//   viewer.js    id, now, beat, delta, time and action, its moment and what moved
+//   viewer.js    id, now, beat, delta, time and action, its moment and what moved, and the
+//                zoom and hash that end up in its view
 //   camera.js    views, smear, scale and size, for the shader, step, how many pixels it
 //                went, and exposure, its instants and the length of its blur in pixels
 //   here         uniforms, what the shader reads of the state, view, and whether it is
@@ -9,7 +10,7 @@
 //                busy, the last refresh at which it still ran
 //   main.js      cpuMs, and watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before
-//                stood, lost, cause, begun, skips, unseen and fps
+//                stood, lost, cause, idle, begun, skips, unseen and fps
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing } = state;
   return {

@@ -1,7 +1,7 @@
 // Look for a smaller set of generators of the same group. It is offered only with a
 // spelling for each standard generator, so that an assignment and every relation can be
 // read in either set.
-import { I3, matDiff, mul } from '../math.js';
+import { I3, mul, near } from '../math.js';
 import { describeIso } from '../motions.js';
 import { evaluator, letterName, reverse, substitute } from '../words.js';
 
@@ -34,7 +34,7 @@ function spell(G, gens, targets) {
   function find(target) {
     for (const { M, word } of paths) {
       const spelling = known.get(key(mul(target, M)))?.concat(reverse(word));
-      if (spelling && matDiff(target, product(spelling)) < 1e-6) return spelling;
+      if (spelling && near(target, product(spelling), 1e-6)) return spelling;
     }
   }
   let found = [];

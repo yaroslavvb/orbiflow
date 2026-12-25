@@ -11,45 +11,41 @@ import { placesOf } from './surface/places.js';
 import { presentation } from './surface/presentation.js';
 import { shaderOf } from './surface/shader.js';
 import { parseSignature, tooLarge } from './surface/signature.js';
-import { mirrored } from './surface/tiles.js';
 import { sphere } from './surface/sphere.js';
 import { wallpaper } from './surface/wallpaper.js';
 
-// Each geometry returns its named features, the opening view and a reader and a writer
-// of saved views. It gives either the faces of the cell, each as the motion over it to
-// a neighbor, or some steps that generate the group.
+// Each geometry returns its named features, the tiles of Quotient, the opening view and a reader
+// and a writer of saved views. It gives either the faces of the cell, each as the motion over it
+// to a neighbor, or some steps that generate the group.
 const compilers = { S: sphere, E: wallpaper, H: hyperbolic };
 export function surface(text) {
   const signature = parseSignature(text);
   const { sig, kind, cost } = signature;
-  const { center, steps, faces, ...rest } = compilers[kind](signature);
-  const cell = cellOf(spaces[kind], { center, steps, faces });
-  const { walls, vertices } = cell;
-  // Far out from the middle of a very large cell the numbers fail. If it is closed its angles
-  // tell its area, and that shows it.
+  const G = spaces[kind];
+  const { center, steps, faces, features, ...rest } = compilers[kind](signature);
+  const cell = cellOf(G, { center, steps, faces });
+  const { walls, vertices, world } = cell;
+  // By Gauss and Bonnet the angles of a closed cell tell its area, and so does the cost. Far out in a
+  // very large cell the numbers fail, and then the two differ.
   const area = Math.PI * (walls.length - 2) - total(vertices.map((v) => v.angle));
   const closed = kind === 'H' && vertices.length === walls.length;
   if (closed && Math.abs(area / (TAU * (cost - 2)) - 1) > 1e-3) throw tooLarge();
-  const { generators, group } = presentation(cell, signature);
-  // Features are numbered, and also seen from the cell.
-  const features = rest.features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) }));
   const distances = walls.length ? walls.map((w) => w.distance) : [1];
-  const corners = vertices.filter((v) => !v.ideal).map((v) => cell.G.dist(cell.center, v));
+  const corners = vertices.filter((v) => !v.ideal).map((v) => G.dist(center, v));
   const scene = {
     ...rest,
     ...cell,
+    ...presentation(cell, signature), // the generators and the group
     kind,
     sig,
     cost,
-    tiles: rest.tiles ?? mirrored(cell.G, ...rest.tile),
+    // Features are numbered, and also seen from the cell.
+    features: features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) })),
     inradius: Math.min(...distances), // to the nearest wall
     radius: total(distances) / distances.length, // to the walls, on average
     reach: Math.max(0, ...corners), // to the farthest corner that is not at infinity
-    features,
-    generators,
-    group,
     // Does a symmetry take each point of the sphere to the opposite one?
-    opposite: kind === 'S' && near(homeOf(cell, times(-1, cell.world)), cell.world),
+    opposite: kind === 'S' && near(homeOf(cell, times(-1, world)), world),
   };
   const places = placesOf(scene);
   const paths = pathsOf({ ...scene, places });

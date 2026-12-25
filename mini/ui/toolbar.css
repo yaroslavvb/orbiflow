@@ -1,4 +1,5 @@
-/* The toolbar and its sheet at the right, and one key that stays at the bottom. */
+/* The toolbar at the right, and what floats beside it over the picture: the key that pauses, the
+   way back from the bare picture and the bar of a solve. */
 #dock,
 .floating {
   position: fixed;
@@ -17,6 +18,8 @@
 }
 .floating {
   bottom: var(--bottom);
+  border-radius: 10px;
+  color: var(--ink);
   @media (hover: hover) {
     &:hover {
       background: var(--raised);
@@ -40,8 +43,8 @@
   }
 }
 
-/* The fps and the skips. Every skip changes them, and on a layer of their own that paints
-   nothing else. With the whole toolbar it could cost an iPad the next picture too. */
+/* The fps and the skips. They stand on a layer of their own, so a skip paints these few words
+   again and not the whole toolbar, which could cost an iPad the next picture too. */
 #meter {
   will-change: transform;
   padding: 5px 6px 5px 3px;
@@ -146,8 +149,7 @@ button.floating {
   height: 44px;
   border-radius: 50%;
 }
-.bar > button,
-.floating {
+.bar > button {
   border: 1px solid var(--line);
   border-radius: 10px;
   color: var(--ink);

@@ -108,28 +108,21 @@ test('a reach follows the surface, until the user sets one', () => {
 });
 
 // A viewer without a page. It notes what it tells the page.
-function open(hash, { configure = () => true } = {}) {
+function open(hash, { configure = () => {} } = {}) {
   const told = [];
   globalThis.location = { hash, search: '' };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
-  const app = viewer(
-    canvas,
-    { configure },
-    {
-      rebuilt: () => told.push('rebuilt'),
-      changed: (complaint) => told.push(complaint),
-    },
-  );
-  const complaint = app.open();
+  const app = viewer(canvas, { configure, choose: () => 1 }, (complaint) => told.push(complaint));
+  app.open();
   app.show();
   let now = 1000;
   function step(ms) {
-    const picture = app.step((now += ms), { at: now, dt: 1 / 60 }, () => 1);
+    const picture = app.step((now += ms), { at: now, dt: 1 / 60 });
     app.told();
     return picture;
   }
-  return { app, complaint, told, step };
+  return { app, complaint: told[0], told, step };
 }
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {
@@ -148,14 +141,13 @@ test('a change moves the link and the address, and one that fails moves nothing'
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);
   }
-  assert.deepEqual(told, ['rebuilt', '', 'rebuilt', '']);
+  assert.deepEqual(told, ['', '']);
 });
 
 test('a graphics card that refuses a shader leaves the picture that it has', () => {
   let works = true;
   const configure = () => {
     if (!works) throw Error('No shader.');
-    return true;
   };
   const { app } = open('#k=*442', { configure });
   const link = app.link();

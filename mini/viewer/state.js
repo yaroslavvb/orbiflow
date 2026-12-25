@@ -3,7 +3,7 @@
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts, tune } from '../charts.js';
 import { PERIOD, roundRate } from '../clock.js';
-import { TAU, apply } from '../math.js';
+import { TAU, placeOf } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -23,7 +23,7 @@ const offers = (scene) => ({
 // as along the path that Play takes unasked, where that one leads anywhere.
 function bearing(scene, degrees) {
   const { G, radius } = scene;
-  const [start, end] = [0, 1e-3].map((t) => apply(pathOf({ scene }).motion(t), G.origin));
+  const [start, end] = [0, 1e-3].map((t) => placeOf(pathOf({ scene }).motion(t)));
   const speed = 1e3 * G.dist(start, end) || (4 * radius) / PERIOD;
   return { bearing: degrees, motion: (seconds) => G.slide(speed * seconds, (degrees * TAU) / 360) };
 }

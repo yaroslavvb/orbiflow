@@ -1,0 +1,106 @@
+// How the ink of a place is found: by a walk from there along the winds, back to a sheet of ink
+// that was kept, or ahead to one where time turns round. What the jets have laid on the way is as
+// sharp as new.
+import { young } from '../../clock.js';
+import { mod, range } from '../../math.js';
+
+// The stretches of time in a walk, at most, and the winds of both walks. That of now is in the
+// middle.
+export const reach = 5;
+const names = range(2 * reach + 1).map((i) => 'wind' + i);
+
+// A walk from p to a sheet, into the past for way 1 and into the future for way -1. It takes a
+// step for each stretch of time, or two where that leads past more than a texel of the flow.
+// They meet in the middle of the stretch, whatever part of it has gone by. With steps that
+// change from picture to picture the mouth of a jet would flicker.
+// The last wind tells where the middle of the next step is.
+const walk = (name, way, sheet, lengths) => `
+  uniform sampler2D ${sheet};
+  uniform float ${lengths}[${reach + 1}]; // the seconds to go in each wind
+  vec2 ${name}Wind(int i, vec2 p) {
+    p = flowUV(p);
+    ${range(reach + 1)
+      .map((i) => `if (i == ${i}) return read(wind${reach - way * i},p).xy;`)
+      .join('\n    ')}
+    return vec2(0.);
+  }
+  // The clocks of the pages of that sheet are ahead, or have a constant sum with ours.
+  vec4 ${name}(vec2 p, float clock) {
+    const float way = ${way}.;
+    vec4 ink = vec4(0.);
+    float shows = 1., time = seconds;
+    vec2 v = ${name}Wind(${lengths}[0]>0.?0:1,p);
+    mat2 turn;
+    for (int i = 0; i < ${reach + 1}; i++) {
+      if (${lengths}[i] <= 0.) continue;
+      vec2 far = drift(v,p,${lengths}[i])*vec2(textureSize(lookup,0));
+      for (float left = ${lengths}[i], part; left > 0.; left -= part) {
+        part = left > .018 && dot(far,far) > 1. ? left-1./60. : left;
+        vec2 middle = p-drift(v,p,.5*way*part);
+        v = ${name}Wind(i,middle);
+        shows *= exp(-FADE*part);
+        ink += lay(middle,way,time-.5*way*part,part,shows);
+        p -= drift(v,middle,way*part);
+        time -= way*part;
+        home(p,turn);
+        v = turn*v;
+      }
+    }
+    return ink+shows*pressed(${sheet},pageAt(p,clock,way,inkAt(p)));
+  }`;
+
+export const walkGLSL = `
+  uniform sampler2D ${names};
+  const float FADE = .27; // what the ink loses by the second
+  // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
+  // sixteen texels weigh next to nothing, so five looks do.
+  vec4 sharp(sampler2D sheet, vec2 p) {
+    vec2 n = vec2(textureSize(sheet,0)), f = fract(p*n-.5), at = p-f/n;
+    vec2 a = f*(-.5+f*(1.-.5*f)), b = f*f*(.5*f-.5), m = 1.-a-b, x = f*(.5+f*(2.-1.5*f))/m;
+    vec4 ink = m.x*m.y*read(sheet,at+x/n)
+      + m.y*(a.x*read(sheet,at+vec2(-1.,x.y)/n) + b.x*read(sheet,at+vec2(2.,x.y)/n))
+      + m.x*(a.y*read(sheet,at+vec2(x.x,-1.)/n) + b.y*read(sheet,at+vec2(x.x,2.)/n));
+    return clamp(ink/(1.-(a.x+b.x)*(a.y+b.y)),0.,1.);
+  }
+  // Where the flow has pressed ink together several texels of the sheet come into one. Take
+  // the mean of three places along them there, or the edges would have stairs.
+  vec4 pressed(sampler2D sheet, vec2 p) {
+    vec2 n = vec2(textureSize(sheet,0)), x = dFdx(p), y = dFdy(p);
+    vec2 across = length(x*n) > length(y*n) ? x : y;
+    float texels = length(across*n);
+    vec4 ink = sharp(sheet,p);
+    if (texels < 1.2 || texels > 8.) return ink;
+    return (ink+sharp(sheet,p-across/3.)+sharp(sheet,p+across/3.))/3.;
+  }
+  ${walk('laid', 1, 'kept', 'past')}
+  ${walk('coming', -1, 'later', 'future')}`;
+
+// The winds that these walks read, on a ring. The solver leaves those of the flow there, and the
+// others come from the film when they are needed.
+export function windsOf({ pass, flowSheet, film, stretch }) {
+  const ring = names.map(() => flowSheet({ format: 'RG16F' }));
+  const holds = []; // the stretch that each of them is of
+  const replay = film && pass('blown(p)+caught(p)');
+  // The sheet for the wind of a stretch.
+  function next(i) {
+    holds[mod(i, ring.length)] = i;
+    return ring[mod(i, ring.length)];
+  }
+  // What the walks of a moment read: the winds about it, and the seconds to go in each, back to
+  // the moment of one sheet of ink and ahead to that of another.
+  function around(now, from, to = now) {
+    const here = Math.ceil(now) - 1; // the stretch that has just begun is not known yet
+    const within = (a, b, i) => stretch * Math.max(0, Math.min(b, i + 1) - Math.max(a, i));
+    const ways = range(reach + 1);
+    const past = ways.map((n) => within(from, now, here - n));
+    const future = ways.map((n) => within(now, to, here + n));
+    const inputs = { seconds: young(now * stretch), past, future };
+    names.forEach((name, n) => {
+      const i = here + n - reach;
+      if (within(from, to, i) && holds[mod(i, ring.length)] !== i) replay(next(i), film.windOf(i));
+      inputs[name] = ring[mod(i, ring.length)];
+    });
+    return inputs;
+  }
+  return { next, around };
+}

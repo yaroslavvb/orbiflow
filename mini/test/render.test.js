@@ -13,7 +13,7 @@ import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
   const { canvas } = screen();
-  const display = renderer(canvas, compute());
+  const display = renderer(canvas, compute(), () => {});
   function show(hash, ...ways) {
     const state = load(hash);
     display.configure(state);
@@ -31,12 +31,12 @@ test('every shader has a value for each uniform that it reads, and none that is 
 
 test('the passes of an exposure follow the first one, down to two pixels of the screen', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute());
+  const display = renderer(canvas, compute(), () => {});
   const state = load('#k=*642&print=clocks');
   display.configure(state);
   const moving = picture(state);
   // The first picture also builds what a moving one needs: three passes more.
-  display.draw({ ...moving, smear: null });
+  display.draw({ ...moving, smear: () => [] });
   assert.equal(drawn(), 4);
   // One pass draws the instants. On this screen a CSS pixel has two.
   const [pass] = moving.smear(0.01);
@@ -50,11 +50,13 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
 
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
-  const display = renderer(canvas, compute());
+  let changed;
+  const display = renderer(canvas, compute(), () => (changed = true));
   const configure = (state) => {
     const before = made();
-    const changed = display.configure(state);
-    return [!!changed, made() - before];
+    changed = false;
+    display.configure(state);
+    return [changed, made() - before];
   };
   const jets = load('#k=*642&print=jets');
   const [, all] = configure(jets);

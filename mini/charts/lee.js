@@ -5,8 +5,8 @@
 //
 // On one face the map is s(t) with s′² = 1 − s³, for complex numbers from its middle. The
 // knots are at the cube roots of 1 times A. The other faces are half turns of the first.
-import { backGLSL } from './peirce.js';
-import { dot, range, sum } from '../math.js';
+import { newtonGLSL } from './peirce.js';
+import { dot, mod, range, sum, times } from '../math.js';
 
 const A = 1.4021821053254543; // the integral of ds / √(1 − s³) from 0 to 1
 const wide = Math.sqrt(3) * A; // a face, and how high it is
@@ -35,18 +35,16 @@ const halfTurns = [
 const middles = halfTurns.map((turn) => turn([0, -q, p]));
 
 export function toSphere([x, y]) {
-  const b = y + 1;
-  const a = (x * high) / wide - b / 2;
-  const [i, j] = [Math.floor(a), Math.floor(b)];
+  const [a, b] = [(x * high) / wide - (y + 1) / 2, y + 1];
+  const [i, j] = [a, b].map(Math.floor);
   // Half a turn about a knot brings a face that points up to one that points down.
   const up = a - i + b - j < 1;
-  const across = a + b / 2 - (up ? i + (j + 1) / 2 : i + 1 + j / 2);
-  const t = [(y - (up ? j - 2 / 3 : j - 1 / 3)) * -high, across * wide];
-  const home = up ? t.map((v) => -v) : t;
-  const [u, v] = product(home, polynomial(series, cube(home)));
+  const [rise, run] = up ? [2 / 3, 1 / 2] : [1 / 3, 1];
+  const t = times(up ? 1 : -1, [(y - j + rise) * high, (i - a + (j - b) / 2 + run) * wide]);
+  const [u, v] = product(t, polynomial(series, cube(t)));
   const m = (u * u + v * v) / 2;
   const [X, Y, Z] = [Math.SQRT2 * v, -Math.SQRT2 * u, 1 - m].map((w) => w / (1 + m));
-  const face = Math.abs((up ? i : i + 1) % 2) + 2 * Math.abs((up ? j + 1 : j) % 2);
+  const face = mod(up ? i : i + 1, 2) + 2 * mod(up ? j + 1 : j, 2);
   return halfTurns[face]([X, p * Y - q * Z, q * Y + p * Z]);
 }
 
@@ -88,6 +86,6 @@ export const leeGLSL = `
     if (odd.y < .5) return odd.x < .5 ? w : vec3(-w.xy,w.z);
     return odd.x < .5 ? vec3(-w.yx,-w.z) : vec3(w.yx,-w.z);`;
 
-export const leeBackGLSL = backGLSL(`
+export const leeBackGLSL = newtonGLSL(`
     float row = floor(z.y+1.5);
     vec2 fold = vec2((floor(z.x*${high / wide}-.5*row+.5)+.5*row)*${wide / high},row-1.);`);

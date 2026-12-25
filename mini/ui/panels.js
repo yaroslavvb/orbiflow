@@ -1,4 +1,5 @@
 // What opens and shuts, one at a time, and the long press that opens some of it.
+import './panels.css';
 import { el, neighbor, refresh } from './elements.js';
 import { icon } from './icons.js';
 

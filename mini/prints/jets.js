@@ -1,5 +1,6 @@
 // Jets of ink from every feature of the surface, in a fluid that carries them away.
 import { AGE } from '../clock.js';
+import { flowOf } from '../landing.js';
 import { INKS, palette } from '../palette.js';
 import { atlasGLSL } from './jets/atlas.js';
 import { fluid } from './jets/fluid.js';
@@ -29,7 +30,7 @@ const jetsGLSL = (jets, copies) => `
 
   // The square of the distance from p to a place. This measure and the heading
   // below are the same for a jet and its image, seen from both sides of a wall.
-  float gap(vec2 p, vec2 at) {
+  float square(vec2 p, vec2 at) {
     vec2 delta = fromPage(fract(p*side))-at;
     return dot(delta,delta)*scale(p)*conformal(at);
   }
@@ -55,21 +56,21 @@ const jetsGLSL = (jets, copies) => `
 
   // The copies of jets that reach a texel of the flow, by number from 1. Beyond 2.7 radii
   // nothing is seen of one, and no more than four are ever so near.
-  uniform sampler2D nearest;
   vec4 nearby(vec2 p) {
     vec4 list = vec4(0.);
     for (int i = 0; i < ${copies}; i++) {
-      float reach = 2.7*jets[owners[i]].x+.5*length((dx+dy)*side*span)*scale(p);
-      if (gap(p,places[i].xy) < reach*reach) list = vec4(float(i+1),list.xyz);
+      float reach = 2.7*jets[owners[i]].x+.5*length(texel())*scale(p);
+      if (square(p,places[i].xy) < reach*reach) list = vec4(float(i+1),list.xyz);
     }
     return list;
   }
-  vec4 near(vec2 p) { return texelFetch(nearest,ivec2(flowUV(p)*vec2(textureSize(nearest,0))),0); }
+  uniform sampler2D lists; // of each texel
+  vec4 listAt(vec2 p) { return texelFetch(lists,ivec2(flowUV(p)*vec2(textureSize(lists,0))),0); }
 
   // The flow after the push of the jets that blow.
   vec2 push(vec2 p, vec2 v) {
     vec2 xy = fromPage(fract(p*side)), clock = clockAt(p);
-    vec4 list = near(p);
+    vec4 list = listAt(p);
     for (int n = 0; n < 4 && list[n] > 0.; n++) {
       int i = int(list[n])-1, id = owners[i];
       vec4 jet = jets[id], place = places[i], copy = copies[i];
@@ -78,7 +79,7 @@ const jetsGLSL = (jets, copies) => `
       float angle = jet.z*sin(TAU*rounds(time,7.9+.83*k)+2.4*k) + jet.w*sin(TAU*rounds(time,20.5)+k);
       vec2 ahead = times(along(place.xy,xy),times(place.zw,vec2(cos(angle),copy.w*sin(angle))));
       float strength = waking(seconds)*jet.y*(.58+1.05*flash(x)+.18*black(x));
-      v += dt*strength*exp(-gap(p,place.xy)/(jet.x*jet.x))*ahead;
+      v += dt*strength*exp(-square(p,place.xy)/(jet.x*jet.x))*ahead;
     }
     return v;
   }
@@ -88,7 +89,7 @@ const jetsGLSL = (jets, copies) => `
   // the black would cut into the ink of the others.
   vec4 lay(vec2 p, float way, float seconds, float dt, inout float shows) {
     vec2 clock = clockAt(p);
-    vec4 laid = vec4(0.), list = near(p);
+    vec4 laid = vec4(0.), list = listAt(p);
     float left = 1., spots = 0.;
     for (int n = 0; n < 4 && list[n] > 0.; n++) {
       int i = int(list[n])-1, id = owners[i];
@@ -102,7 +103,7 @@ const jetsGLSL = (jets, copies) => `
       else if (shifted(slots[id],copy.x) != inkAt(p)) color = vec3(0.);
       float size = jet.x*(.34+.66*waking(seconds))*(.8+.45*light+.28*dark);
       // A flat spot with a clean edge. A jet without a push is laid slowly.
-      float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(gap(p,places[i].xy)/(1.7*size*size),2.));
+      float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(square(p,places[i].xy)/(1.7*size*size),2.));
       if (way*copy.z*clock.y < 0.) { left *= exp(-spot); continue; }
       laid += spot*vec4(color,phases>divisions ? 1.-dark : 1.);
       spots += spot;
@@ -136,7 +137,7 @@ export default {
   id: 'jets',
   name: 'Jets',
   animated: true,
-  create: (gpu, scene, run, tc) => fluid(gpu, scene, run, tc, sourceOf(scene, tc)),
+  create: (gpu, scene, run, tc) => fluid(gpu, scene, run, tc, sourceOf(scene, tc), flowOf(scene, tc)),
   uniforms: (scene, tc) => tonesOf(tc),
   glsl: `
     ${atlasGLSL}

@@ -5,7 +5,7 @@
 //   roto          both, a glide around the equator of its center
 //   limit         an ideal point, called at
 // An axis is a covector, like the normal of a wall, and vanishes on its line.
-import { I3, ORIGIN, TAU, apply, cross, dot, minus, near, rows, times, unit } from './math.js';
+import { I3, ORIGIN, TAU, apply, cross, dot, minus, near, rows, sum, times, unit } from './math.js';
 
 // A rotation through 2πa/b has order b, even when a > 1.
 function orderOf(angle) {
@@ -70,4 +70,13 @@ export function keeps({ matrix, what: { type, axis } }, { kind, point }) {
   if (hosts[type] && !hosts[type].includes(kind)) return false;
   // Ask a mirror itself. Its axis loses precision when it is far away.
   return axis && type !== 'mirror' ? Math.abs(dot(axis, point)) < 1e-5 : fixes(matrix, point);
+}
+
+// Stand on the axis where it is nearest to the center of the cell, and look along it.
+// Every parallel to the axis of a flat slide is another axis.
+export function axisFrame({ G, center }, { matrix, what: { type, axis, flip } }) {
+  if (type === 'mirror') return G.frame(G.mix(center, apply(matrix, center), 0.5), center, -TAU / 4);
+  const across = times(-dot(axis, center), G.dual(axis));
+  const foot = G.curvature || flip ? G.norm(sum(center, across)) : center;
+  return G.frame(foot, apply(matrix, foot));
 }

@@ -3,12 +3,12 @@
 // outside the disc is replaced by its polar line, the geodesic cuff. Work in the
 // hyperboloid throughout. Here a line is the direction across it, pointing out, which
 // moves like a point does. `dual` gives its covector.
-import { apply, compose, cross, flip, horo, mul, ORIGIN, sum, times, transpose } from '../../math.js';
+import { ORIGIN, apply, compose, cross, flip, horo, placeOf, sum, times, transpose } from '../../math.js';
 import { H, dual, inverse, slide } from './plane.js';
 
-const opposite = (v) => times(-1, v);
 const perpendicular = (a, b) => dual(cross(a, b));
-const tangent = (p, t) => transpose([...t, ...perpendicular(p, t), ...p]);
+// The frame at p that looks along t.
+const looking = (p, t) => transpose([...t, ...perpendicular(p, t), ...p]);
 const reflection = (n) => H.reflect(dual(n));
 const halfTurn = flip(-1, -1);
 
@@ -41,16 +41,15 @@ function normals([a, b, c]) {
 }
 
 // At a genuine corner the two adjacent lines intersect. Otherwise a cap
-// leads from the incoming line to the outgoing one in half a lap. Its axis
-// is the frame at the start, with tangent -incoming, and its middle the frame
-// halfway along.
+// leads from the incoming line to the outgoing one in half a lap. Its axis is the frame at
+// the start, which looks along it, and its middle the frame halfway along.
 function cap(e, incoming, outgoing) {
-  const back = opposite(incoming);
+  const back = times(-1, incoming);
   if (e.cut) {
     const p = times(1 / e.s, sum(outgoing, times(e.c, incoming)));
     const q = times(1 / e.s, sum(incoming, times(e.c, outgoing)));
-    const middle = tangent(H.norm(sum(incoming, outgoing)), H.norm(sum(outgoing, back)));
-    return { ...e, axis: tangent(p, back), middle, inside: apply(middle, [0, 1, 0]), vertices: [p, q] };
+    const middle = looking(H.norm(sum(incoming, outgoing)), H.norm(sum(outgoing, back)));
+    return { ...e, axis: looking(p, back), middle, outside: apply(middle, [0, -1, 0]), vertices: [p, q] };
   }
   if (e.cusp) {
     // The common null direction has scale fixed by the half-lap length
@@ -58,10 +57,10 @@ function cap(e, incoming, outgoing) {
     const tip = times(2, sum(incoming, outgoing));
     const u = times(1 / tip[2], sum(ORIGIN, times(incoming[2], incoming)));
     const p = sum(u, times((1 + H.form(u, u)) / 2, tip));
-    const axis = tangent(p, back);
-    const q = apply(mul(axis, horo(0.5)), ORIGIN);
+    const axis = looking(p, back);
+    const q = placeOf(compose(axis, horo(0.5)));
     const vertices = [p, q].map((v) => sum(times(0.5, v), times(0.75, tip)));
-    return { ...e, axis, middle: mul(axis, horo(0.25)), tip, vertices };
+    return { ...e, axis, middle: compose(axis, horo(0.25)), tip, vertices };
   }
   return { ...e, vertices: [H.norm(perpendicular(outgoing, incoming))] };
 }
@@ -69,18 +68,18 @@ function cap(e, incoming, outgoing) {
 // Two half-turns squeeze a flat piece onto a segment. A twin closes a
 // collar with the reflection of its neck. The core lies outside all collars.
 function pieceOf(triple, id) {
-  const marks = triple.map(measure);
-  const seams = normals(marks);
-  const ends = marks.map((e, i) => cap(e, seams[(i + 1) % 3], seams[(i + 2) % 3]));
+  const measured = triple.map(measure);
+  const seams = normals(measured);
+  const ends = measured.map((e, i) => cap(e, seams[(i + 1) % 3], seams[(i + 2) % 3]));
   const vertices = ends.flatMap((e) => e.vertices);
   const twin = ends[1].side === 't';
   const self = {
     id,
     ends,
     seams,
-    sides: [...seams, ...ends.filter((e) => e.cut).map((e) => opposite(e.inside))],
+    sides: [...seams, ...ends.flatMap((e) => (e.cut ? [e.outside] : []))],
     vertices,
-    center: H.norm(vertices.reduce(sum)),
+    center: H.middle(vertices),
     flat: ends.filter((e) => e.order === 2).length === 2,
     twin,
     core: !twin && ends.every((e) => e.kind !== 'corner'),
@@ -109,19 +108,18 @@ function sew(a, b) {
 // All steps off one sheet of a piece, each over one of its sides, the seams and then the
 // cuffs. Nothing lies beyond a funnel, and a cone has no cuff.
 function steps(piece, hand) {
-  const { seams, ends, sides } = piece;
+  const { seams, ends } = piece;
   const back = -hand;
   function beyond(end) {
-    const { kind, middle, side } = end;
-    if (kind === 'mirror') return [{ piece, hand, map: reflection(end.inside) }];
+    const { kind, middle, outside, side } = end;
+    if (kind === 'mirror') return [{ piece, hand, map: reflection(outside) }];
     if (kind === 'cross') return [{ piece, hand: back, map: H.about(middle, halfTurn) }];
     if (side !== 't') return end[hand] ?? [];
-    return (ends[0][hand] ?? []).map((step) => ({ ...step, map: mul(flip(-1, 1), step.map) }));
+    return (ends[0][hand] ?? []).map((step) => ({ ...step, map: compose(flip(-1, 1), step.map) }));
   }
-  const cuffs = ends.filter((e) => e.cut);
   return [
     ...seams.map((over) => ({ piece, hand: back, map: reflection(over), over })),
-    ...cuffs.flatMap((end, i) => beyond(end).map((step) => ({ ...step, over: sides[3 + i] }))),
+    ...ends.flatMap((end) => beyond(end).map((step) => ({ ...step, over: end.outside }))),
   ];
 }
 
@@ -143,8 +141,7 @@ export function assemble({ parts, cuts }) {
 
 export const endNamed = (pieces, name) => pieces.flatMap((p) => p.ends).find((e) => e.name === name);
 
-// Carry a value over the glued pieces, breadth first. The order of the ends
-// of a piece chooses between shortest paths, a convention of saved views.
+// Carry a value over the glued pieces. The cuts between them make a tree, so there is one way to each.
 function spread(start, value, across) {
   const found = new Map([[start, value]]);
   for (const [piece, v] of found)
@@ -154,7 +151,7 @@ function spread(start, value, across) {
 }
 
 // One lift of each piece.
-export const placements = (start, map) => spread(start, map, (m, bridge) => mul(m, bridge.map));
+export const placements = (start, map) => spread(start, map, (m, bridge) => compose(m, bridge.map));
 
 // The first piece from which every other is reached in the fewest steps.
 export function innermost(pieces) {

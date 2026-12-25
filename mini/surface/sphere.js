@@ -1,19 +1,20 @@
 // The finite groups by Conway type. Each gives its generating motions, an
 // observer off every axis and the named points.
-import { I3, TAU, apply, cross, inv, mul, rotation, spaces, unit } from '../math.js';
-import { marker, triangular } from './cell.js';
+import { I3, ORIGIN, TAU, apply, cross, inv, mul, rotation, spaces, unit } from '../math.js';
+import { mirrored } from './tiles.js';
+import { featureIn, triangular } from './triangle.js';
 
 const { S } = spaces;
 const { PI } = Math;
-const north = S.origin;
+const north = ORIGIN;
 const south = [0, 0, -1];
 const equator = (longitude) => [Math.cos(longitude), Math.sin(longitude), 0];
 const meridian = (longitude) => S.mirror(north, equator(longitude));
 const level = S.reflect(north);
-const mark = marker(S);
+const feature = featureIn(S);
 // The triangles of *22n about the poles, and that of a cube.
-const lune = (n) => [[north, equator(0), equator(PI / n)]];
-const cube = [[north, unit([1, 0, 1]), unit([1, 1, 1])]];
+const lune = (n) => mirrored(S, [north, equator(0), equator(PI / n)]);
+const cube = mirrored(S, [north, unit([1, 0, 1]), unit([1, 1, 1])]);
 
 const anywhere = S.polar(0.44, 0.52);
 const beside = (n) => S.polar(0.85, (0.45 * PI) / n);
@@ -38,31 +39,31 @@ function cornersOf(orders) {
   const x = S.norm(cross(sides[0], z));
   return corners.map((p) => apply([...x, ...cross(z, x), ...z], p));
 }
-function polyhedral(orders, mirrored) {
+function polyhedral(orders, mirrors) {
   orders.sort((a, b) => b - a);
-  const view = orders[1] > 2 ? solid : { center: S.polar(mirrored ? 0.95 : 0.85, PI / (2 * orders[0])) };
-  return { ...view, ...triangular(S, cornersOf(orders), orders, mirrored) };
+  const view = orders[1] > 2 ? solid : { center: S.polar(mirrors ? 0.95 : 0.85, PI / (2 * orders[0])) };
+  return { ...view, ...triangular(S, cornersOf(orders), orders, mirrors) };
 }
 
-// A row has the observer, the steps, the features and the tile.
-const group = (center, steps, features, tile) => ({ center, steps, features, tile });
-const poles = (kind, n) => [mark(kind, north, n), mark(kind, south, n)];
-const [mirror, crosscap] = [mark('mirror', equator(0)), mark('cross', equator(0))];
+// A row has the observer, the steps, the features and the tiles.
+const row = (center, steps, features, tiles) => ({ center, steps, features, tiles });
+const poles = (kind, n) => [feature(kind, north, n), feature(kind, south, n)];
+const [mirror, crosscap] = [feature('mirror', equator(0)), feature('cross', equator(0))];
 const families = {
-  1: () => group(anywhere, [], [mark('free', north)], cube),
-  '*': () => group(anywhere, [level], [mirror], cube),
-  x: () => group(anywhere, [mul(rotation(PI), level)], [crosscap], cube),
-  nn: (n) => group(S.polar(0.95, 0.27), [rotation(TAU / n)], poles('cone', n), lune(n)),
+  1: () => row(anywhere, [], [feature('free', north)], cube),
+  '*': () => row(anywhere, [level], [mirror], cube),
+  x: () => row(anywhere, [mul(rotation(PI), level)], [crosscap], cube),
+  nn: (n) => row(S.polar(0.95, 0.27), [rotation(TAU / n)], poles('cone', n), lune(n)),
   '*nn': (n) =>
-    group(S.polar(1.05, PI / (2 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
-  'n*': (n) => group(beside(n), [rotation(TAU / n), level], [mark('cone', north, n), mirror], lune(n)),
+    row(S.polar(1.05, PI / (2 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
+  'n*': (n) => row(beside(n), [rotation(TAU / n), level], [feature('cone', north, n), mirror], lune(n)),
   nx: (n) =>
-    group(beside(n), [mul(rotation(PI / n), level)], [mark('cone', north, n), crosscap], lune(2 * n)),
+    row(beside(n), [mul(rotation(PI / n), level)], [feature('cone', north, n), crosscap], lune(2 * n)),
   // The cone has order two, except in 3*2.
   'n*n'(_, n) {
     const cone = equator(PI / (2 * n));
-    const features = [mark('cone', cone, 2), mark('corner', north, n)];
-    return group(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n));
+    const features = [feature('cone', cone, 2), feature('corner', north, n)];
+    return row(beside(n), [meridian(0), S.turn(cone)], features, lune(2 * n));
   },
   // The pyritohedral group has the three coordinate mirrors of a cube. A
   // third-turn about its body diagonal cycles them.
@@ -78,8 +79,11 @@ const families = {
     return {
       ...solid,
       steps: [S.reflect(a), S.reflect(b), S.reflect(c), cycle],
-      features: [mark('cone', cone, 3), mark('corner', b, 2)],
-      tile: [chamber.map((p) => apply(half, p))],
+      features: [feature('cone', cone, 3), feature('corner', b, 2)],
+      tiles: mirrored(
+        S,
+        chamber.map((p) => apply(half, p)),
+      ),
     };
   },
   nnn: (...orders) => polyhedral(orders, false),
@@ -97,8 +101,8 @@ function savedView(numbers) {
   const square = mul(skew, skew);
   return I3.map((c, i) => c + 2 * (square[i] - w * skew[i]));
 }
-// Every row is four times the quaternion of a turn by one of its own entries.
-// Take one that is not small.
+// Each row is the quaternion of the turn, multiplied by four times one of its entries. Take a row
+// where that entry is not small.
 function viewOf([a, b, c, d, e, f, g, h, i]) {
   const rows = [
     [1 + a - e - i, b + d, c + g, h - f],

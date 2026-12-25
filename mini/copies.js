@@ -3,13 +3,13 @@
 // hand. A wall has the same four for one crossing.
 export const identity = [0, 0, 1, 1];
 
-export const wallActions = (scene, { walls, n, m }) =>
-  walls.map(({ shift, time, reverse }, i) => [
-    shift / n,
-    (reverse ? time : -time) / m,
-    reverse ? -1 : 1,
-    scene.walls[i].what.flip ? -1 : 1,
-  ]);
+// Those of a wall, by its motion and by what its word does to n inks and m ticks.
+export const crossing = ({ what }, { shift, time, reverse }, { n, m }) => [
+  shift / n,
+  (reverse ? time : -time) / m,
+  reverse ? -1 : 1,
+  what.flip ? -1 : 1,
+];
 
 // What a wall does to a copy. The clock goes from the time of the viewer to that of the
 // copy. In a shader turns and periods add up, and whatever reads them takes the rest.

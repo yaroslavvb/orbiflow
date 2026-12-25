@@ -36,6 +36,9 @@ function clock(hz) {
 }
 
 export const hz = +(process.env.HZ ?? 60);
+// A long list of views can go to several machines: PART=2/3 takes the second third of it.
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+export const share = (views) => views.filter((_, i) => i % parts === part - 1);
 const args = ['--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=metal'];
 export async function probe(check) {
   if (process.env.NODE_TEST_CONTEXT) return;
@@ -52,6 +55,8 @@ export async function probe(check) {
     page.on('pageerror', (e) => errors.push(e.message));
     if (!running) await page.addInitScript(clock, hz);
     await page.goto(pathToFileURL(file).href + (hz === 120 ? '?hz=120' : '') + hash);
+    // The page waits for the picture of its landing, and the clock above counts no time.
+    await page.waitForFunction(() => window.mini, null, { polling: 20 });
     return page;
   }
   try {

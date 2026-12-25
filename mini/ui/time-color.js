@@ -6,7 +6,7 @@ import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
 import { editors, inBasis, openSizes } from '../time-color.js';
-import { el, lit } from './elements.js';
+import { el, lit, oneOf } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
 // The part v / m of a period, in lowest terms.
@@ -50,21 +50,15 @@ const halves = {
 // A radio group for the values of one entry. look(value) gives the parts of
 // its chip: what it shows, a label where that does not say it all, and a
 // remark when the value has no solution.
-function chips(act, label, values, current, look, gen) {
+function chips(label, act, values, current, look, gen) {
   const keys = values.map((value) => {
-    const on = value === current;
-    return el(
-      'button',
-      { role: 'radio', ariaChecked: on, tabIndex: on ? 0 : -1 },
-      { 'data-act': act, 'data-gen': gen, 'data-val': value },
-      ...look(value),
-    );
+    const data = { 'data-act': act, 'data-gen': gen, 'data-val': value };
+    return el('button', oneOf('radio', value === current), data, ...look(value));
   });
-  return el('div.tc-chips.row', { role: 'radiogroup', ariaLabel: label }, ...keys);
+  return el('div.keys', { role: 'radiogroup', ariaLabel: label }, ...keys);
 }
 const remark = (text) => (text ? { title: text, 'data-why': text } : {});
-const row = (label, act, ...rest) =>
-  el('div.tc-row.row', el('span.tc-label.muted', label), chips(act, label, ...rest));
+const row = (label, ...rest) => el('div.tc-row.line', el('span.muted', label), chips(label, ...rest));
 
 // The entry of a generator. One that cannot move shows in a small size what the
 // surface keeps it from.
@@ -72,7 +66,7 @@ function entry({ a, half, size, editor }, name, i) {
   const fitting = editor.entries(i);
   const values = fitting.length === 1 && size <= 3 ? range(size) : fitting;
   const look = (v) => [...half.show(v, size), remark(!fitting.includes(v) && 'No solution for this offset')];
-  return chips('entry', name + half.entryLabel, values, a[half.entry][i], look, i);
+  return chips(name + half.entryLabel, 'entry', values, a[half.entry][i], look, i);
 }
 // The way that time runs in the copy behind a generator, and the switch that
 // turns it round where the group allows that.
@@ -111,7 +105,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   const tabs = el('div.tc-tabs', { role: 'tablist', ariaLabel: 'Color or time' });
   const panel = el('div#tc-panel', { role: 'tabpanel' });
   const note = el('div#tc-note.muted.grow', { role: 'status' });
-  const clear = el('button.tc-key', 'Clear', { 'data-act': 'none' });
+  const clear = el('button', 'Clear', { 'data-act': 'none' });
   const root = el(
     'div#tc-sheet',
     { onclick: press },
@@ -149,7 +143,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const path = state.scene.paths.find((p) => p.generator === index);
     return el(
       'div.tc-gen.row',
-      lit((on) => preview(on ? index : -1)),
+      lit(preview, index),
       path
         ? el('button.tc-name', tag, { title, onclick: () => follow(path.id) })
         : el('span', tag, { title }),
@@ -163,10 +157,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const draft = read();
     const { a, basis, half } = draft;
     const key = ([id, { title, touched }]) =>
-      el('button#tc-tab-' + id, title, touched(a) ? el('i.tc-dot') : '', {
-        role: 'tab',
-        ariaSelected: id === tab,
-        tabIndex: id === tab ? 0 : -1,
+      el('button#tc-tab-' + id, title, touched(a) ? el('i.tc-dot') : '', oneOf('tab', id === tab), {
         'aria-controls': 'tc-panel',
         'data-act': 'tab',
         'data-val': id,
@@ -199,8 +190,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     if (!chip) return;
     const { act, gen, val, why } = chip.dataset;
     // The value in force, or a switch that nothing here can turn.
-    if (chip.role === 'switch' ? why : chip.role === 'radio' && chip.ariaChecked === 'true')
-      return say(why ?? '');
+    if (chip.role === 'switch' ? why : chip.ariaChecked === 'true') return say(why ?? '');
     try {
       let linked = '';
       const { editor } = read((what) => (linked = what));

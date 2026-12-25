@@ -27,7 +27,7 @@
   box-shadow: var(--hair);
 }
 .tc-tabs button,
-.tc-key {
+.tc-foot button {
   min-height: max(32px, var(--chip));
 }
 .tc-tabs button {
@@ -49,16 +49,14 @@
   border-radius: 50%;
 }
 .tc-row {
+  grid-template-columns: 66px minmax(0, 1fr);
   min-height: 34px;
   margin-bottom: 4px;
 }
-.tc-label,
+.tc-row,
 .tc-what,
 #tc-note {
   font-size: 12.5px;
-}
-.tc-label {
-  flex: 0 0 66px;
 }
 .tc-what {
   overflow: hidden;
@@ -82,10 +80,6 @@
   background: none;
   box-shadow: none;
 }
-.tc-chips {
-  flex-wrap: wrap;
-  gap: 4px;
-}
 #tc-sheet [aria-checked='true'] {
   font-weight: 650;
 }
@@ -108,12 +102,12 @@
   box-shadow: 0 0 0 1px #0004;
 }
 /* A few chips stand beside their generator. More go below it. */
-.tc-gen .tc-chips {
+.tc-gen .keys {
   justify-content: flex-end;
 }
 .tc-gen:has([role='radio']:nth-child(4)) {
   flex-wrap: wrap;
-  .tc-chips {
+  .keys {
     flex-basis: 100%;
     justify-content: flex-start;
   }
@@ -121,9 +115,9 @@
 /* Four have room beside the switch, except on a narrow phone. All switches then
    keep to one column, and none jumps from under the hand. */
 @media (pointer: fine), (min-width: 400px) {
-  #tc-panel:has(.tc-dir + .tc-chips > :nth-child(4):last-child) .tc-gen {
+  #tc-panel:has(.tc-dir + .keys > :nth-child(4):last-child) .tc-gen {
     flex-wrap: nowrap;
-    .tc-chips {
+    .keys {
       flex: 0 0 calc(4 * var(--chip) + 12px);
       justify-content: flex-end;
     }
@@ -132,9 +126,9 @@
 .tc-foot {
   min-height: 34px;
   margin-top: 8px;
-}
-.tc-key {
-  padding: 0 12px;
+  button {
+    padding: 0 12px;
+  }
 }
 #tc-note {
   overflow-wrap: anywhere;

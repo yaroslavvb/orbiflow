@@ -2,7 +2,7 @@
 // clock and says what each generator does to them: a shift `col` of the inks, an
 // offset in `time`, and in `rev` whether it reverses time. The link keeps the
 // chosen generating set, the renderer the standard one.
-import { wallActions } from './copies.js';
+import { crossing } from './copies.js';
 import { action, columnsOf, verify } from './time-color/actions.js';
 import { decode, encode } from './time-color/token.js';
 
@@ -29,7 +29,7 @@ export function assign(scene, input = '') {
   const { n = 1, m = 1, set = 0, ...a } = typeof input === 'string' ? decode(input) : input;
   const { group } = scene;
   if (!integer(n, 1, 8) || !integer(m, 1, 12)) throw Error('Choose 1–8 colors and 1–12 time divisions.');
-  const basis = set === 0 ? group.basis : group.sets.find((_, i) => i === set);
+  const basis = set === 0 ? group.basis : group.sets[set];
   const k = basis?.gens.length;
   if (!basis || (!k && (n > 1 || m > 1))) throw Error('This generator set is unavailable.');
   if ([a.col, a.time].some((v) => v && v.length !== k))
@@ -45,6 +45,7 @@ export function assign(scene, input = '') {
 
   // What it does in the standard set, and at each wall.
   const tc = { set, n, m, ...columnsOf(basis.standard.map(act)) };
-  const walls = group.wallWords.map(action(tc));
-  return { ...tc, token: encode({ ...tc, col, time, rev }), shifts: wallActions(scene, { ...tc, walls }) };
+  const standard = action(tc);
+  const shifts = scene.walls.map((wall, i) => crossing(wall, standard(group.wallWords[i]), tc));
+  return { ...tc, token: encode({ set, n, m, col, time, rev }), shifts };
 }

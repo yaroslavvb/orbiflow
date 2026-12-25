@@ -6,7 +6,7 @@ import './book.css';
 import { bags, symbolsOf, tabs } from '../catalog.js';
 import { total } from '../math.js';
 import { typeset } from '../names.js';
-import { el } from './elements.js';
+import { el, oneOf } from './elements.js';
 import { icon } from './icons.js';
 import { sign } from './signs.js';
 
@@ -59,9 +59,8 @@ export function book({ state }, choose, dismiss) {
   const step = (selector, name, label, to) =>
     el(selector, icon(name), { label, disabled: !to, onclick: () => turn(to) });
   function tab(kind) {
-    const front = { ariaSelected: kind === page, tabIndex: kind === page ? 0 : -1 };
-    const lead = { role: 'tab', label: kind.name, onclick: () => turn(kind) };
-    return el('button', sign(kind.sign, 26), lead, front, tint(kind.hue));
+    const lead = { label: kind.name, onclick: () => turn(kind) };
+    return el('button', sign(kind.sign, 26), oneOf('tab', kind === page), lead, tint(kind.hue));
   }
   function headOf(at) {
     const shut = el('button', icon('down'), { label: 'Close', onclick: () => dialog.close() });
@@ -87,9 +86,7 @@ export function book({ state }, choose, dismiss) {
     const front = dialog.querySelector('[aria-selected=true], [aria-pressed=true]');
     if (keyboard) (front ?? board.querySelector('button')).focus();
   }
-  function open(to) {
-    // A mouse never gives a key the focus.
-    const keyboard = document.activeElement !== document.body;
+  function open(to, keyboard = false) {
     dismiss();
     pressed = null;
     dialog.showModal();

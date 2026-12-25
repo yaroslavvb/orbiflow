@@ -18,7 +18,7 @@ export const farGLSL = `
   // The mean divergence about a texel, from the flux through the four sides of a square twice as
   // wide. The texel alone would take short waves for long ones, and the push could feed them.
   vec4 surplusOf(vec2 p) {
-    vec2 size = 2.*(dx+dy)*side*span;
+    vec2 size = 2.*texel();
     float sum = 0.;
     for (int i = 0; i < 6; i++) {
       float s = (float(i)-2.5)/3.;
@@ -28,7 +28,7 @@ export const farGLSL = `
     return vec4(sum/(6.*scale(p)*scale(p)));
   }
   vec4 farOf(vec2 p) {
-    float reach = min(.5*${reach}.*dx.x*side.x*span.x*scale(p),.5), sum = 0.;
+    float reach = min(.5*${reach}.*texel().x*scale(p),.5), sum = 0.;
     vec4 center = stand(lift(fromPage(fract(p*side))));
     for (int i = 0; i < ${rings * spokes}; i++) {
       float ring = float(i/${spokes})+.5, r = ring/${rings}., angle = TAU/${spokes}.*(float(i%${spokes})+.5*ring);
@@ -44,5 +44,5 @@ export const farGLSL = `
   // The flow that this pressure makes. Slopes over texels of its own sheet would stir it.
   vec2 fall(vec2 p) {
     vec2 slope = vec2(read(far,p+dx).x-read(far,p-dx).x,read(far,p+dy).x-read(far,p-dy).x);
-    return -slope/(2.*(dx+dy)*side*span*scale(p));
+    return -slope/(2.*texel()*scale(p));
   }`;

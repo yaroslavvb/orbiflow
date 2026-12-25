@@ -5,7 +5,7 @@ import { contacts, locate } from './input/contacts.js';
 import { wheel } from './input/wheel.js';
 import { ORIGIN, apply, bearingOf, blend, minus, mul, range, sum, times } from './math.js';
 
-export function input(canvas, state, eye, { reset, aim } = {}) {
+export function input(canvas, state, eye, { reset, aim }) {
   const midpoint = () => eye.view().center;
 
   // The hyperbolic picture is always the one that it began with, slid through its middle.
@@ -31,21 +31,29 @@ export function input(canvas, state, eye, { reset, aim } = {}) {
     return (t) => mul(back, G.turn(G.mix(from, to, t)));
   }
 
+  // What goes far enough without a finger aims Play. The view goes against the picture.
+  let run; // how far the picture went lately in that way
+  function steer(dx, dy) {
+    run = sum(times(Math.exp(-Math.hypot(dx, dy) / 120), run), [-dx, dy]);
+    if (Math.hypot(...run) <= 40) return;
+    aim(bearingOf(run));
+    run = [0, 0];
+  }
+
   // The hand goes some way: across, down, by an angle and in log scale. A finger holds the
   // point of the picture that is under it. When it lets go the picture runs on past that
   // place as fast as it was, and a scroll does the same at the pointer. Two fingers hold no
   // point. They move the middle as far as they go, and so does everything where the chart
   // is too narrow far out. A turn and a zoom are about a place on the screen.
   let over; // whether the hand has been over the picture since it came down
-  let run; // how far the picture went lately without a finger
-  function gesture({ at, about, way, holds, runs }, source = holds ? 'drag' : 'pinch') {
+  function gesture({ at, about, way, holds, runs, source = holds ? 'drag' : 'pinch' }) {
     const { G } = state.scene;
     const { toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
     const { center, radius, zoom: scale } = eye.view();
     const [dx, dy, angle, zoom] = way;
     const by = [dx / radius, -dy / radius];
-    const placeOf = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
-    const place = placeOf(at);
+    const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
+    const place = through(at);
     const allowed = (z, margin = inset) => edge(z) > margin;
     // How far one can go from a place on the chart to another one.
     function upTo(from, to, margin) {
@@ -86,20 +94,13 @@ export function input(canvas, state, eye, { reset, aim } = {}) {
         else if (allowed(b) && over) move(upTo(b, a), b);
         over ||= !runs && (allowed(a) || allowed(b));
       }
-      // What goes far enough without a finger aims Play. The view goes against the picture.
-      if (runs && state.playing && !slide) {
-        run = sum(times(Math.exp(-Math.hypot(dx, dy) / 120), run), [-dx, dy]);
-        if (Math.hypot(...run) > 40) {
-          aim(bearingOf(run));
-          run = [0, 0];
-        }
-      }
+      if (runs && state.playing && !slide) steer(dx, dy);
     }
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
     // has the same point of the chart under the fingers as before.
     const now = runs ? at : sum(at, [dx, dy]);
-    const still = about && allowed(placeOf(about)) ? about : now;
-    const [x, y] = placeOf(still);
+    const still = about && allowed(through(about)) ? about : now;
+    const [x, y] = through(still);
     const pivot = pans ? minus([x, y], by) : [x, y];
     if (angle && !level && (allowed(pivot) || source === 'wheel')) {
       eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle);

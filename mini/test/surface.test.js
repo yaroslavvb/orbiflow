@@ -14,6 +14,7 @@ import {
   flip,
   matDiff,
   mul,
+  placeOf,
   range,
   rotation,
   total,
@@ -152,7 +153,7 @@ test('the page of a surface holds its whole cell, funnels and lunes included', (
       const u = (i + 0.5) / 900;
       const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
       const home = homeOf(scene, G.lift(G.polar(far[G.kind], 2.399963 * i)));
-      return scene.project(apply(home, G.origin));
+      return scene.project(placeOf(home));
     });
     const outside = homes
       .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')

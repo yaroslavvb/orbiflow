@@ -6,7 +6,7 @@ import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, compose, dot, mix, mul, near, range } from '../math.js';
+import { apply, compose, dot, mix, mul, near, placeOf, range } from '../math.js';
 import { describeIso } from '../motions.js';
 import { COLORS, INKS } from '../palette.js';
 import { prints } from '../prints.js';
@@ -107,7 +107,7 @@ test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one',
       const foot = G.frame(G.mix(center, apply(outward, center), 0.5), center);
       for (let s = -4; s < 4; s += 0.1) {
         const place = mul(foot, G.slide(s, Math.PI / 2));
-        if (walls.some((w) => w.normal !== normal && dot(w.normal, apply(place, G.origin)) > 0)) continue;
+        if (walls.some((w) => w.normal !== normal && dot(w.normal, placeOf(place)) > 0)) continue;
         const [a, b] = [0, Math.PI].map((way) => at(mul(place, G.slide(1e-6, way))));
         places++;
         if (a.gap > 0 !== b.gap > 0 || (a.gap > 0 && a.ink !== b.ink)) cut++;
@@ -162,8 +162,8 @@ test('the outline of a stone has no kink', () => {
     const middles = scene.features.filter((f) => f.order).map((f) => f.home);
     if (!middles.length) middles.push(G.lift(uniforms.stones.slice(0, 3)));
     for (const middle of middles) {
-      const p = apply(middle, G.origin);
-      const radii = outlineOf(scene, uniforms, middle, 144).map((place) => G.dist(p, apply(place, G.origin)));
+      const p = placeOf(middle);
+      const radii = outlineOf(scene, uniforms, middle, 144).map((place) => G.dist(p, placeOf(place)));
       const bend = radii.map((r, i) => Math.abs(radii.at(i - 1) - 2 * r + radii[(i + 1) % 144]) / r);
       assert.ok(Math.max(...bend) < 0.04, `${sig} bends by ${Math.max(...bend)}`);
     }
@@ -245,7 +245,7 @@ test('the axis of a slide or a glide runs through the picture without a gap', ()
       if (!['slide', 'glide'].includes(type) || (scene.kind === 'E' && !flip)) return;
       const lines = scene.marks.lines.filter((l) => Math.abs(l.number) === generator + 1);
       for (let i = 0; i < 100; i++) {
-        const p = apply(homeOf(scene, mul(frame, motion((i * PERIOD) / 100))), scene.G.origin);
+        const p = placeOf(homeOf(scene, mul(frame, motion((i * PERIOD) / 100))));
         assert.ok(
           lines.some((l) => Math.abs(dot(l.across, p)) < 1e-5),
           sig,

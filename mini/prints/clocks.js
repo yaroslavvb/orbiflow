@@ -1,6 +1,7 @@
 // A scroll in every cell fills and drains once in a period, and so tells the time and
 // the ink of its copy. In the tangent plane its straight stem feeds a tapered
 // Archimedean spiral of 1.15 revolutions.
+import { blend } from '../math.js';
 import { INKS, palette } from '../palette.js';
 
 export default {
@@ -9,7 +10,7 @@ export default {
   animated: true,
   instants: 4, // in an exposure, for the edge of the ink that moves through a scroll
   uniforms: (scene, { n }) => ({
-    clockInks: palette(n).flatMap(({ deep, light }) => deep.map((v, k) => 0.3 * v + 0.7 * light[k])),
+    clockInks: palette(n).flatMap(({ deep, light }) => blend(deep, light, 0.7)),
   }),
   glsl: `
     uniform vec3 clockInks[${INKS.length}];

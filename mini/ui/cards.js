@@ -1,21 +1,20 @@
 // What stands in the cards of the held keys: the pace and direction of Play, and the
-// settings of the view. And the places that Centre can return to. A card is made once and
-// stays, so what can change in it is a function. Each row remembers what it needs.
+// settings of the view. And the places that Centre can return to. A card is made when it
+// opens. What can change while it is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
 import { bearingOf, degrees } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
-import { compass, dial, slider, wheel } from './controls.js';
-import { each, el, lit, refresh } from './elements.js';
+import { compass, dial, knob, slider } from './controls.js';
+import { el, lit, refresh } from './elements.js';
 import { icon, nameTag } from './icons.js';
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
 // lights up with it, and a press on the one that is chosen lets it go.
 function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props) {
   const chosen = () => state[choice] === id;
-  const light = lit((on) => preview(on ? generator : -1));
   const onclick = () => choose(chosen() ? null : id);
-  return el('button', nameTag(name), light, { ariaPressed: chosen, onclick }, props);
+  return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
 }
 
 const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n);
@@ -65,20 +64,17 @@ function directionDial({ state, eye, go }) {
 // chosen lets it go while Play runs, and starts Play while it stands.
 function pathList(viewer) {
   const { state, go } = viewer;
+  const { scene } = state;
+  const names = namesOf(scene, scene.generators);
+  const nameOf = ({ place, generator, id, name }) =>
+    place
+      ? placeName(place)
+      : (names[generator] ?? (id === 'glide' ? motionName(id) : { parts: [{ text: name }] }));
   const choose = (id) => go(id ?? (state.playing ? null : state.dir));
-  function ways(paths) {
-    const { scene } = state;
-    const names = namesOf(scene, scene.generators);
-    const nameOf = ({ place, generator, id, name }) =>
-      place
-        ? placeName(place)
-        : (names[generator] ?? (id === 'glide' ? motionName(id) : { parts: [{ text: name }] }));
-    return paths
-      .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-      .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: p.name, 'data-way': p.id }));
-  }
-  const list = each(() => state.scene.paths, ways);
-  return el('div#paths.keys.options', list);
+  const keys = scene.paths
+    .filter((p) => p.id !== 'spin' || scene.kind === 'S')
+    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: p.name, 'data-way': p.id }));
+  return el('div.keys.options', ...keys);
 }
 export function playCard(viewer) {
   const text = 'Aim the dial or choose a motion, and Play starts. Press the motion again to let it go.';
@@ -94,9 +90,8 @@ export function placeList(viewer, choose, home) {
   const key = (place) =>
     chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
   const none = home ? [el('button', 'Home', { onclick: () => choose(null) })] : [];
-  const keys = (places) => [...none, ...places.map(key)];
-  const list = each(() => viewer.state.scene.places, keys);
-  return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, list);
+  const keys = [...none, ...viewer.state.scene.places.map(key)];
+  return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, ...keys);
 }
 
 const zoomText = (z) => (z === 0.5 ? '½' : String(+z.toPrecision(2)));
@@ -137,20 +132,18 @@ function settingRow({ state, change }) {
 function turnDial({ hand }) {
   const read = () => ({ angle: (hand.goal().turned * 180) / Math.PI });
   const turn = (_, step) => hand.turnBy((step * Math.PI) / 180);
-  return dial('turn', 'Turn', wheel, read, turn, true);
+  return dial('turn', 'Turn', knob, read, turn, true);
 }
 function chartList({ state, change }) {
-  const keys = (charts) =>
-    charts.map(({ id, name }) =>
-      el('button#chart-' + id, icon(id, 22), {
-        label: name,
-        'data-view': id,
-        ariaPressed: () => state.chart.id === id,
-        onclick: () => change({ chart: id }),
-      }),
-    );
-  const list = each(() => state.charts, keys);
-  return el('div#charts.keys', { ariaLabel: 'Projection' }, list);
+  const keys = state.charts.map(({ id, name }) =>
+    el('button', icon(id, 22), {
+      label: name,
+      'data-view': id,
+      ariaPressed: () => state.chart.id === id,
+      onclick: () => change({ chart: id }),
+    }),
+  );
+  return el('div#charts.keys', { ariaLabel: 'Projection' }, ...keys);
 }
 export function viewCard(viewer) {
   const { state, lookAt } = viewer;
