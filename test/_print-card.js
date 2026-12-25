@@ -2,8 +2,13 @@
 //
 //   drawsOf(told, pane, parts)     -> the draws of what the stage is told, in their order: { sheet, uniforms, x: (gx, gy) -> which place of the tile stands there in that draw, shows: (gx, gy) -> … }
 //        pane      { width, height, openW, density }, as src/open-picture.js, sightOf, has it;   parts: { grid } of their texture (src/gl3-torus-tile.js, createFinerTiles), where the card has one
+//   besideThePage(told, pane, size, { nx, ny })   -> what the page takes to be read at so many places of the pane (src/open-picture.js, sightOf) beside what the draws show that cover each of them: { rest, way, laid, none }: how many are read off the
+//        copies at rest, how many off those that are drawn each by itself, how many off a part, and how many of those off one alone (ones); and, in words, the first place where nothing that is drawn shows that. size: the picture's side, px
 //        shows     { at: the place of the picture that is read there, base: how much of it is seen, k: how many times finer the rest is, each part by its share, from: [[which part, the place in it, 0 to 1], …] }; null: nothing
 import { PRINTED_FRAGMENT, PRINTED_VERTEX, createPrintPass } from '../src/gl3-printed.js';
+import { LANDS, printFrame } from '../src/printed-unfold.js';
+import { meshOff } from '../src/open-landed.js';
+import { sightOf } from '../src/open-picture.js';
 import { PLANES, apply } from '../src/three-planes.js';
 import { inv3, mul3 } from '../src/gl-math.js';
 import { poincareOf } from '../src/disc-pole.js';
@@ -44,4 +49,29 @@ function drawOf(uniforms, sheet, parts, view) {
       return c && { at: got.at, base: c[0], k: c[1], from: got.from };
     },
   };
+}
+
+export function besideThePage(told, pane, size, { nx = 24, ny = 16 } = {}) {
+  const { cell, shape, tile, parts, partsIn } = told, look = sightOf(told, pane, size), across = Math.ceil(Math.sqrt(parts?.length ?? 1)), draws = drawsOf(told, pane, parts?.length ? { grid: [across, Math.ceil(parts.length / across)] } : null), [mesh, ...ways] = draws;
+  const f = printFrame(told, pane.width, pane.height, pane.openW), plane = PLANES[f.kappa], { copies, reach = Infinity } = shape, O = [0, 0, 1], got = { rest: 0, way: 0, laid: 0, none: null, draws };
+  const step = [2 / (pane.width * pane.density), 2 / (pane.height * pane.density)];
+  /** How many of the screen's px one px of what that draw shows there covers. */
+  function fineness(d, s, gx, gy, soft) {
+    const [[n, ...at] = []] = s.from, beside = s.base < 1e-9 && s.from.length === 1 ? [d.shows(gx + step[0], gy), d.shows(gx, gy + step[1])].map((q) => q?.from.length === 1 && q.from[0][0] === n && q.from[0].slice(1)) : [];
+    if (!beside.length || !beside.every(Boolean)) return partsIn ? look(gx, gy).seen : soft / (s.base + s.k);
+    const [ax, ay, bx, by] = beside.flatMap((q) => q.map((v, c) => (v - at[c]) * parts[n].room * size)), sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx; ones++;
+    return 1 / Math.sqrt(Math.max(1e-30, (sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2));
+  }
+  let ones = 0;
+  const resting = cell.own || !shape.landed || meshOff(f.camera, (f.x * pane.width * pane.density) / 2) ? 0 : shape.landed.at(Math.min(1, tile / LANDS[1])).count;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const gx = -1 + (2 * i + 1) / nx, gy = -1 + (2 * j + 1) / ny, p = look(gx, gy); if (!p) continue;
+    // (the same place of the picture, and as fine. Where a part has all of it that is measured in the part itself, by the px beside it: the part may be one of an earlier picture, whose px has another size there)
+    const shows = (d) => { const s = d.shows(gx, gy); return !!s && Math.hypot(s.at[0] - p.worn[0], s.at[1] - p.worn[1]) < 1e-5 && Math.abs(fineness(d, s, gx, gy, p.soft) / p.seen - 1) < 1e-4; };
+    const y = mesh.x(gx, gy), lies = !mesh.sheet && Array.from({ length: resting }, (_, n) => n).some((n) => plane.dist(plane.unit(apply(copies.at(n, 1), O)), y) < 1.05 * reach);
+    const which = (mesh.sheet || lies) && shows(mesh) ? 'rest' : (resting ? ways : draws).some((d) => (d.sheet || plane.dist(O, d.x(gx, gy)) < 1.05 * reach) && shows(d)) ? 'way' : null;
+    if (which) got[which]++; else got.none ??= `the pane's place ${gx.toFixed(2)}, ${gy.toFixed(2)} is taken to be read at ${p.worn.map((c) => c.toFixed(3))}, ${p.seen.toFixed(2)} px to one, and nothing that is drawn there is`;
+    got.laid += p.seen < 0.9 * p.soft;
+  }
+  return { ...got, resting, ones };
 }
