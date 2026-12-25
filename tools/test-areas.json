@@ -54,6 +54,7 @@
     "src/body-pillow.js": "sphere3d",
     "src/body-places.js": "sphere3d",
     "src/body-print.js": "sphere3d",
+    "src/body-signs.js": "sphere3d",
     "src/body-spread.js": "sphere3d",
     "src/body-tiles.js": "sphere3d",
     "src/body-tints.js": "sphere3d",

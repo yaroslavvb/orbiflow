@@ -37,6 +37,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   function letGo(look, card) {
     page.choice.card = card; page.hand.pendingSlide = null; page.view.geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
     clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0;
+    clearTimeout(page.hand.twistOff); page.hand.twisting = null;           // (it holds the number of a cut, and the next surface has one of that number too)
     page.pane.collarFast = false; parts.pane.buildAt = 0;
     parts.loop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
     parts.loop.invalidateMarkUnits();

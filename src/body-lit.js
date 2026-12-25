@@ -11,6 +11,7 @@
 //       lit                        a word for the lines as they are now: another one, and the stage has to lay them again
 
 import { fromRims, pointsOfEnd } from './body-cut.js';
+import { isJoint } from './body-places.js';
 import { standing } from './gl3-printed.js';
 import { isFunnel, isHalfFunnel } from './tree.js';
 
@@ -20,6 +21,8 @@ const FIRST = 0.18, STEP = 0.06, FARTHEST = 2, LONG = 1.05, SHORT_OF = 0.85;
 const BY = 0.12;
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** Is it an end with a line of its own: a mirror, a funnel, a cross-cap or a crown? */
+const hasRim = (c) => !!c && (!isJoint(c) || c.crown !== undefined);
 const least = (points, x) => points.reduce((d, p) => Math.min(d, far(p, x)), Infinity);
 
 /** The lines of the mesh along which f is nought, each [[a, b, u], …]: so far, u, from the point a to the point b; and whether it is closed. f: a number for each node of the mesh. */
@@ -65,8 +68,10 @@ function smoothly(L, closed, size) {
 function ringAbout(cut, size, i, others) {
   const { X, node } = cut, at = (k) => [X[3 * k], X[3 * k + 1], X[3 * k + 2]], most = Math.min(FARTHEST * size, SHORT_OF * others.reduce((d, k) => (node[k] === node[i] ? d : Math.min(d, far(at(k), at(i)))), Infinity));
   const { d } = fromRims(cut, node, [{ rim: [i] }], most), on = ([a, b, u]) => at(a).map((v, q) => v + u * (at(b)[q] - v));
+  // (and clear of the cuts' cuffs: past the nearest of them what is left of the ring lay about the next point over. After a cut about P and Q of o33 the ring of the one stood by the other)
+  const rim = cut.sides.reduce((s, x) => x.rim.reduce((q, k) => Math.min(q, d[node[k]]), s), Infinity), first = Math.min(FIRST * size, most), last = cut.sides.length ? Math.max(first, Math.min(most, rim - 1.6 * cut.wide)) : most;
   let ring = [];
-  for (let r = Math.min(FIRST * size, most); r <= most + 1e-9; r += STEP * size) {
+  for (let r = first; r <= last + 1e-9; r += STEP * size) {
     const lines = linesOf(cut, d.map((v) => (v < Infinity ? v - r : 1)));
     if (!lines.length) break;
     ring = lines;
@@ -118,7 +123,8 @@ export function withLights(figure) {
   }
   Object.defineProperty(figure, 'lit', { get: () => (keys.length ? `${keys.join()}|${figure.step}` : '') });
   return Object.assign(figure, {
-    light(now, ends) { model = now; keys = ends; },
+    // (a cut and a handle's ends are lit by their cuffs, and have no line here: with one of them alone chosen the stage laid all its lines anew for each picture of a cut on its way)
+    light(now, ends) { model = now; keys = ends.filter((k) => /^f/.test(k) || (/^c\d+$/.test(k) && hasRim(now.st.cuts?.[k.slice(1)]))); },
     dashes: () => [...dashes(), ...ringsNow()],
     arcs: () => [...arcs(), ...railsNow()],
   });

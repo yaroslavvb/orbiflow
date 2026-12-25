@@ -4,18 +4,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageBody } from '../src/page-body.js';
 import { figureOf } from '../src/printed-shapes.js';
-import { makeModel } from '../src/model.js';
+import { doCut, makeModel } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), long = (l) => l.reduce((s, p, i) => (i ? s + far(p, l[i - 1]) : 0), 0);
 const END = { f: (key) => ({ f: Number(key.slice(1)) }), c: (key) => ({ c: Number(key.replace(/\D/g, '')), ...(/[+-]$/.test(key) ? { s: +key.endsWith('+') } : {}) }) };
 /** The page with its scissors on and these ends chosen, as far as it is asked here. */
-function shown(sig) {
-  const m = makeModel(parseSignature(sig)), page = { view: { m }, layout: { mainTab: 'surface', decomposing: true }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } };
+function shown(sig, cut = null, print = undefined) {
+  const m = makeModel(parseSignature(sig)), page = { view: { m }, layout: { mainTab: 'surface', decomposing: true }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null }, print };
   const body = createPageBody({ page, parts: { layout: { both: () => false }, surfaceViews: { drawn() {} } } });
   body.take();
   const figure = figureOf(m), p = { model: figure.id, radius: figure.size };
   figure.stand(1, 0); figure.stand(1, 1e6);
+  if (cut) { const was = { kind: m.kind, st: m.st, geo: m.geo }; body.pose(p); doCut(m, ...cut.map((k) => END[k[0]](k))); body.changed(was); body.take(); figure.stand(1, 0); figure.stand(1, 1e7); }
   const names = Object.fromEntries(figure.marks([0, 0, 1]).filter((q) => !q.number && !q.order).map((q) => [q.key, q]));
   return { page, figure, names, pose: () => body.pose(p).named, choose(...keys) { page.choice.sel = keys.map((k) => END[k[0]](k)); return body.pose(p).named; } };
 }
@@ -69,11 +70,11 @@ test('an end of a handle has its cuff and no more; with nothing chosen, or the s
   const { page, figure, choose, pose } = shown('o33');
   choose('c1-');
   assert.deepEqual([figure.dashes(), figure.arcs()], [[], []]);
-  assert.notEqual(pose().lit, '', 'the stage is told all the same');
-  assert.equal(choose().lit, '');
+  assert.equal(pose().lit(), '', 'the cuff has its colour with the picture, and no line is to be laid anew');
+  assert.equal(choose().lit(), '');
   assert.deepEqual([figure.dashes(), figure.arcs()], [[], []]);
   choose('f0'); assert.equal(figure.dashes().length, 1);
-  page.layout.decomposing = false; assert.equal(pose().lit, ''); assert.deepEqual(figure.dashes(), []);
+  page.layout.decomposing = false; assert.equal(pose().lit(), ''); assert.deepEqual(figure.dashes(), []);
 });
 
 test('two chosen ends are lit beside the loop about them, and the lines go with their pieces', () => {
@@ -83,9 +84,34 @@ test('two chosen ends are lit beside the loop about them, and the lines go with 
   assert.equal(closed.length, 2, 'two rings'); assert.ok(all.length > 10, 'and the dashes of the loop');
   // the arrangement of the pieces changes, and the word for the lines with it
   choose('f0');
-  const word = pose().lit, [open] = figure.dashes();
+  const word = pose().lit(), [open] = figure.dashes();
   figure.stand(0.5, 2e6);
-  assert.notEqual(pose().lit, word);
+  assert.notEqual(pose().lit(), word);
   const x = figure.marks([0, 0, 1]).find((q) => q.key === 'f0').x, off = figure.dashes()[0].map((p) => far(p, x)), was = open.map((p) => far(p, names.f0.x));
   assert.ok(Math.max(...off.map((v, i) => Math.abs(v - was[i]))) < 0.02 * figure.size, 'as far from its point as it was');
+});
+
+test('after a cut the ring lies about the point that is chosen, and not past the cut about the next one', () => {
+  // (a reader found it on Thu 24 Dec 2026: with o33 cut about P and Q the ring of the one lay at the foot of the other)
+  for (const [sig, a, b] of [['o33', 'f0', 'f1'], ['o23', 'f0', 'f1'], ['333*4', 'f0', 'f1'], ['33ii', 'f0', 'f1'], ['23ff', 'f0', 'f1'], ['3333', 'f0', 'f1'], ['234567', 'f0', 'f1'], ['2222', 'f0', 'f1']]) {
+    const { figure, names, choose } = shown(sig, [a, b]), tips = Object.keys(names).filter((k) => k[0] === 'f');
+    for (const k of tips) {
+      choose(k);
+      const P = figure.dashes().flat(), astray = P.filter((x) => tips.some((o) => o !== k && far(x, names[o].x) < far(x, names[k].x))).length;
+      assert.ok(P.length > 5, `${sig} ${k}: it has a ring`);
+      assert.ok(astray < 0.15 * P.length, `${sig} ${k}: ${astray} of its ${P.length} points lie nearer to another`);
+    }
+  }
+});
+
+test('under Plain what the ends\' own colours light has no second ring, and the rest is lit as in a print; and the word for it is asked through a copy of the record', () => {
+  for (const [sig, key, many] of [['o33', 'f0', 0], ['333*', 'f0', 0], ['fff', 'c1', 0], ['3333', 'f0', 1], ['33ii', 'f2', 1]]) {
+    const { figure, choose } = shown(sig, null, { unpainted: true }), named = choose(), copy = { ...named, marks: null };
+    assert.equal(copy.lit(), '', sig);
+    choose(key);
+    assert.equal(figure.dashes().length, many, `${sig} ${key}`);
+    assert.equal(copy.lit() !== '', many > 0, `${sig}: the copy knows`);
+    choose();
+    assert.equal(copy.lit(), '', `${sig}: and that it is let go`);
+  }
 });

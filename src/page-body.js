@@ -14,6 +14,7 @@
 
 import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
 import { asItOpens, isPillow } from './body-pillow.js';
+import { cushionSigns } from './body-signs.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
 import { nowMs } from './browser.js';
@@ -24,6 +25,8 @@ import { CORNER_BEAD } from './gl3-mesh.js';
 import { hiddenBehind } from './vendor/zipper/render3d-mesh.js';
 import { alongEdge, edgesOf, edgeStats } from './cut-band-edge.js';
 import { withLights } from './body-lit.js';
+import { litAlready } from './body-tints.js';
+import { isPainted, wornShape } from './skin-sheet.js';
 import { keyOf } from './tree.js';
 
 /** Pieces apart are seen with so much more room round them. */
@@ -109,9 +112,16 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
 
   /**
    * The cushion of cone points alone (237, 3333) has no bare figure by which the signs of its points stand, as the other shapes have (page-surface-views.js, poseOfCoat): until Thu 24 Dec 2026 it was the one
-   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors.
+   * closed shape without signs, and had them from the first time that the scissors were on. It has those of the figure that is made ahead for the scissors; or its own, where nothing can be cut on it (body-signs.js),
+   * which stand there under the scissors too, with the names.
    */
-  const lentTo = (m) => (coming && coming.of === m?.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null);
+  const signs = new WeakMap();
+  function lentTo(m) {
+    if (m?.kind !== 'H' || !m.st) return null;
+    if (Object.keys(m.st.cuts ?? {}).length) return coming?.of === m.st && !coming.steps && coming.made?.id === 'hyp-pillow' ? coming.made : null;
+    if (!signs.has(m.st)) signs.set(m.st, tried(null, () => cushionSigns(m), null));
+    return signs.get(m.st);
+  }
   /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
   function pose(p) {
     const m = page.view.m, figure = figureOf(m) ?? lentTo(m);
@@ -120,8 +130,9 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
     if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
     figure.choose(page.choice.active);
-    // (and what is chosen is lit on the shape too: body-lit.js)
-    figure.light?.(m, decomposing ? [...sel.map(keyOf), ...(page.choice.active === null ? [] : ['c' + page.choice.active])] : []);
+    // (and what is chosen is lit on the shape too, body-lit.js: under Plain only what is not lit there with the ends' own colours, body-tints.js)
+    const chosen = decomposing ? [...sel.map(keyOf), ...(page.choice.active === null ? [] : ['c' + page.choice.active])] : [], bare = page.print?.unpainted && isPainted(figure.id) ? wornShape(figure.home)?.sheet?.pose : null;
+    figure.light?.(m, bare && chosen.length ? chosen.filter((k) => !litAlready(bare).has(k)) : chosen);
     const wide = decomposing && figure.cuts.length ? ROOM : 1;
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
@@ -134,8 +145,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
     return {
       pieces: [], tubes: [],
-      /** A word for the lines of what is chosen: with another one the stage lays them anew. */
-      get lit() { return figure.lit ?? ''; },
+      /** A word for the lines of what is chosen: with another one the stage lays them anew. (Asked, and no number of this record: under Plain the page has a copy of it, page-surface-views.js) */
+      lit: () => figure.lit ?? '',
       /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */
       marks: (cam) => figure.marks(back(cam.f.map((v) => -v))).map((q) => ({ ...q, x: out(q.x), at: out(q.at), end: q.number && !q.whole ? null : endOf(q) })),
       /** What hides them: the figure itself, coarse. */
@@ -152,6 +163,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
        * The meter looked where a neck comes through a ball (cut-band-jagged.js), and until Thu 24 Dec 2026 it said nothing of the shape that is cut. chosen: is the end of that key highlighted?
        */
       bandInfo({ cam, chosen, ...look }) {
+        // (a cushion that nothing can be cut on has no cut mesh: body-signs.js)
+        if (!figure.cuts.length) return null;
         const { cut, cuts } = figure, its = cut.sides.map((side, k) => k).filter((k) => cuts.includes(cut.sides[k].c) && chosen(cut.sides[k].key));
         if (!its.length || figure.moving || figure.apart < 1) return null;
         if (edges.step !== figure.step) edges = { step: figure.step, of: new Map() };

@@ -213,6 +213,28 @@ function meshOf(sheet, at) {
 const pieceOf = ({ scene: { M, n } }) => (M.cell && M.cell.length === n ? M.cell : null);
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (in the plane's own unit): a line of a print bends with the map, and is drawn by straight pieces as long as the edges. */
 const LONGEST = 0.2;
+/** A waist has so many edges at the least. (Where an end fades at a horocycle every edge along that has a line of its own.) */
+const WAIST = 4;
+/**
+ * The waists of the funnels of a sheet that is cut, each a line of the cell as the map's creases are: along its edges the surface is on the one side and what lies beyond it, and fades, on the other. They stay in the
+ * mesh as the creases do. Until Thu 24 Dec 2026 a dozen of the edges along the waist of 24f were given up for the other diagonal as the sheet was evened, and the ring that a print has there stood up to six thousandths
+ * of the body off it at those: it was ragged.
+ */
+function waistsOf({ U, tri, fade }) {
+  const met = new Map(), out = [];
+  if (!fade) return out;
+  for (let h = 0; h < tri.length; h++) {
+    const j = h - (h % 3), a = tri[h], b = tri[j + ((h + 1) % 3)], in_ = !fade[tri[j + ((h + 2) % 3)]];
+    if (fade[a] || fade[b]) continue;
+    const key = a < b ? a * 4194304 + b : b * 4194304 + a;
+    if (!met.has(key)) { met.set(key, in_); continue; }
+    if (met.get(key) === in_) continue;
+    const [x, y, z, u, v, w] = [U[3 * a], U[3 * a + 1], U[3 * a + 2], U[3 * b], U[3 * b + 1], U[3 * b + 2]], l = [y * w - z * v, z * u - x * w, y * u - x * v], long = Math.sqrt(Math.max(1e-300, l[0] ** 2 + l[1] ** 2 - l[2] ** 2));
+    const had = out.find(({ line: o }) => Math.abs(Math.abs(o[0] * l[0] + o[1] * l[1] - o[2] * l[2]) / long - 1) < 1e-6);
+    if (had) had.many++; else out.push({ line: l.map((q) => q / long), many: 1 });
+  }
+  return out.filter(({ many }) => many >= WAIST).map(({ line }) => line);
+}
 /**
  * The mesh of a hyperbolic surface's sheet, cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. `sliding`: the collars whose pattern
  * a twist may slide, which are cut in rows; `shapes`: the map's place at other shapes of the surface, which its triangles are proofed at (skin-even.js).
@@ -225,11 +247,11 @@ function* cutMesh(sheet, map, sliding, shapes, rest) {
   cutting.refine(map.place, LONGEST);
   yield* rest();
   const deepIn = (u, leaf, id) => { const d = map.deepIn(u, leaf, id); return id !== undefined || !d || sliding.includes(d.id) ? d : null; };
-  const even = yield* evened(cutting.done(), map.place, lines, deepIn, shapes, rest), { stand, spikes, centre, radius } = sheet;
+  const whole = cutting.done(), stay = [...lines, ...waistsOf(whole)], even = yield* evened(whole, map.place, stay, deepIn, shapes, rest), { stand, spikes, centre, radius } = sheet;
   yield* rest();
   if (!stand) { const { sides, seen, ...cut } = even; return { ...cut, ...lit(cut, centre, false, oneSided(sheet.home)) }; }
   // (where the figure is known between the sheet's points too, they go onto it: Unfold's own scenes have only their points)
-  const { together, up, ...cut } = yield* smoothed(even, { stand, spikes, W: hyp.handle.W, places: [map.place, ...shapes], lines, deepIn, size: radius }, rest);
+  const { together, up, ...cut } = yield* smoothed(even, { stand, spikes, W: hyp.handle.W, places: [map.place, ...shapes], lines: stay, deepIn, size: radius }, rest);
   yield* rest();
   const tri = runRound(cut, centre, false), norm = yield* lightOf(cut.pos, tri, together, up, rest);
   yield* rest();
