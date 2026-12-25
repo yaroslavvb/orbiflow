@@ -531,6 +531,16 @@ test('the tokens: strings, templates, comments and regular expressions are told 
   assert.equal(toks.find((x) => x.v === 'f').line, 2);
 });
 
+test('a word of the language after a dot is a property, and a division may follow it', () => {
+  const res = (text) => tokensOf(text).filter((x) => x.t === 're').map((x) => x.v);
+  assert.deepEqual(res('const a = next.of / 3, b = (it?.in / 2) + this.do / 4;'), []);
+  // (as a word of the language it is as it was, and so after the three dots of a spread)
+  assert.deepEqual(res('for (const x of /a,b/.source) f(x); f(...new /c/.constructor()); if (a) return /d/;'), ['/a,b/', '/c/', '/d/']);
+  // (a quote that such a "regular expression" swallowed turned the text round, and the sections after it were none of the file's)
+  const file = "section('one', () => { ok(next.of / 3 > a, 'it is so'); });\nsection('two', () => { ok(b / 2, 'and so'); });\nsection('three', () => {});\n";
+  assert.deepEqual(tokensOf(file).filter((x, k, all) => x.t === 'str' && all[k - 2]?.v === 'section').map((x) => x.v), ['one', 'two', 'three']);
+});
+
 test('a unit file is what node --test runs with no paths given: this tool and its library among them', () => {
   for (const f of ['test/a.test.js', 'test/support.js', 'test/_gl-mock.js', 'tools/jerk-daily/test/x.mjs', 'collector/test/w.js', 'tools/test-for.mjs', 'tools/lib/test-graph.mjs', 'x/y-test.cjs', 'x/y_test.mjs', 'x/test.js']) {
     assert.ok(isUnitFile(f), f);
