@@ -28520,6 +28520,7 @@ By principle:
 - A change between Poincaré's and Klein's disc while a surface stands open is a jump, as before.
 - Surfaces with nine cross-caps and more have no unfolding.
 - The commas, which only an address brings now, are drawn by a pane of their own. On a wide window it stands in the window's middle, and the disc's lines in the middle of the room beside the column; and under the scissors a closed surface wears the lines and the names without the commas. Both were so before.
+- Under the scissors the small name plates of the Pattern show on the tips of `2222` in the Pebbles, for the pane beside the shape and the shape itself share one picture. That was so before too.
 
 **His to decide.**
 
@@ -28530,7 +28531,7 @@ By principle:
 
 **Not tried.** His iPads and his phones: the Pixel 9 did not answer that afternoon, and nothing here was seen on a real device. Nor Safari under a hand, a screen at 120 Hz, a real finger or pencil.
 
-**Waiting for his look** · the M5 and the iPad, in Chrome. Press Unfold on each: [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&tab=surface), [Klein's surface](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&tab=surface), [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&print=quotient&tab=surface), [`3333` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets&tab=surface), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface), and [`∗×`, his view of 23 December](https://yaroslavvb.github.io/orbiflow/#k=*x&e=2&print=quotient&eye=1.555_0.191_0.943_3.071&tab=surface). And the scissors on [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&dec=1&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&dec=1&print=quotient&tab=surface) and [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&dec=1&print=quotient&tab=surface): tap two ends, Cut, slide Twist, then Unfold.
+**Waiting for his look** · the M5 and the iPad, in Chrome. Press Unfold on each: [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&tab=surface), [Klein's surface](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&tab=surface), [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&print=quotient&tab=surface), [`3333` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets&tab=surface), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface), and [`∗×`, his view of 23 December](https://yaroslavvb.github.io/orbiflow/#k=*x&e=2&print=quotient&eye=1.555_0.191_0.943_3.071&tab=surface). And the scissors on [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&dec=1&print=quotient&tab=surface), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&dec=1&print=quotient&tab=surface) and [`o∗642`](https://yaroslavvb.github.io/orbiflow/#k=o*642&dec=1&print=quotient&tab=surface): tap two ends, Cut, slide Twist, press the scissors again, then Unfold.
 
 ## Thu 24 Dec 2026, 11:03, spoken · n-1224-110313 · The scissors keep their place while a surface unfolds · Hub #549
 
