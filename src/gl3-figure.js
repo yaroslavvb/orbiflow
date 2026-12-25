@@ -334,7 +334,7 @@ export function createFigureMesh() {
     if (now === twistAt.word) return false;
     twistAt.word = now;
     pn = twistAt.pn; pi = twistAt.pi; onRims = all.map((b) => ({ at: world(b.at), r: b.r }));
-    for (const { points } of lines) extrudeCurve(G, points.map(world), false, TWIST_LINE * figure.size, th.hi || th.ink, 8);
+    for (const { points, out } of lines) extrudeCurve(G, points.map(world), false, TWIST_LINE * figure.size * out, th.hi || th.ink, 8);
     all.forEach((b, i) => emitBead(onRims[i].at, b.r, b.col));
     return true;
   }
