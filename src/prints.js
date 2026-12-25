@@ -87,14 +87,16 @@ function pebbleOf(info) {
   // On long cells, averaging the radii can take a shoulder past the wall
   // (24 twos: 101.6% of the wall distance); on tight cells, even PEBBLE * wall
   // can sit within the stroke width. Keep both PEBBLE and `gap` inside the wall
-  // along each ray while scaling the smooth shape uniformly.
+  // along each ray while scaling the smooth shape uniformly. (In a cell so narrow
+  // that this gap would be most of it, a quarter of the room, as pebbles.js,
+  // sphereStone: until Fri 25 Dec 2026 no stone was left on 22n past order 69.)
   if (info.kind !== 'cusp') {
     let scale = 1;
     for (let k = 0; k < info.n; k++) {
       const span = info.rs[k] - floor;
       if (!(span > 0)) continue;
       const wall = floor + span / PEBBLE;
-      const limit = Math.max(floor, Math.min(info.rs[k], wall - gap));
+      const limit = Math.max(floor, Math.min(info.rs[k], wall - Math.min(gap, 0.25 * (wall - floor))));
       if (rs[k] > limit && rs[k] > floor) scale = Math.min(scale, (limit - floor) / (rs[k] - floor));
     }
     if (scale < 1) for (let k = 0; k < info.n; k++) rs[k] = floor + (rs[k] - floor) * scale;
