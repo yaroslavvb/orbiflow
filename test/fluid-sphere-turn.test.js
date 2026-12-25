@@ -2,9 +2,10 @@
 // Tue 22 Dec 2026, 20:23, on 432's Jets under an assignment that turns time round: "so it failed to solve it".
 //
 // Two cards stand in here. On the first the film's own shaders are run, text and all (_glsl.js), on a fluid that is given by a formula and
-// has the symmetry the ball's fluid has: what is shown at a place, and the flow that is set there, is set beside what the law asks. The
-// second draws nothing and keeps account, of every texture with its bytes and of every pass with what it reads and writes: on it the page's
-// whole engine is led through a solve and through what may come after it.
+// has the symmetry the ball's fluid has: what is shown at a place, and the flow that is set there, is set beside what the law asks (and the
+// mark of a flat and of a hyperbolic piece, which the same shader makes). The second draws nothing and keeps account, of every texture with
+// its bytes and of every pass with what it reads and writes: on it the page's whole engine is led through a solve and through what may
+// come after it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
@@ -82,10 +83,10 @@ function content(w, h, texel, { wraps = false, bytes = false } = {}) {
   };
 }
 
-/** The film's engine for the ball `d`, whose fluid is `fluid`, on a card that works a texel out when it is asked for it. `faces`: how many a pass of the flow and one of the ink write. */
-function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face = 256, sim = 32, ink = 64 } = {}) {
-  const units = [], K = d.group, p0 = norm3(d.p0), images = K.map((g) => apply3(g, p0));
-  let prog = '', set = {}, unit = 0, clock = 0;
+/** A card that works a texel out when it is asked for it, by the text of the program that drew it. told(): what the program in use would write now. */
+function paperCard() {
+  const units = [], pictures = [];
+  let prog = '', set = {}, unit = 0;
   const gl = new Proxy({}, {
     get(_, k) {
       if (k === 'TEXTURE0') return 0;
@@ -98,16 +99,28 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
       return () => ({});
     },
   });
-  /** What the program in use would write now, asked later: its uniforms, with what stands behind each sampler. */
+  // (its uniforms, with what stands behind each sampler at this moment)
   function told() {
     const run = programs[prog], values = { ...set };
     for (const { type, name } of run.uniforms) if (type.startsWith('sampler')) values[name] = units[set[name]];
     return { run, values };
   }
-  const createFbo = (w, h, internal, _format, _type, _filter, wrap) => {
-    const f = { w, h, tex: {}, now: null, how: { wraps: wrap === 'REPEAT', bytes: /8$/.test(internal) }, attach(n) { units[n] = f.now; return n; } };
+  function createFbo(w, h, internal, _format, _type, _filter, wrap) {
+    const f = { w, h, internal, tex: {}, now: null, how: { wraps: wrap === 'REPEAT', bytes: /8$/.test(internal) }, attach(n) { units[n] = f.now; return n; } };
+    pictures.push(f);
     return Object.assign(f, { fbo: f });
+  }
+  return {
+    gl, units, pictures, told, createFbo,
+    blit(target, w, h) { const { run, values } = told(); target.now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, target.how); },
+    program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }),
   };
+}
+
+/** The film's engine for the ball `d`, whose fluid is `fluid`, on such a card. `faces`: how many a pass of the flow and one of the ink write. */
+function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face = 256, sim = 32, ink = 64 } = {}) {
+  const { gl, units, told, createFbo, blit, program } = paperCard(), K = d.group, p0 = norm3(d.p0), images = K.map((g) => apply3(g, p0));
+  let clock = 0;
   const cubeOf = (res, now) => ({ res, now, attach(n) { units[n] = this.now; return n; } });
   const doubleOf = (res) => { const c = { read: cubeOf(res), write: cubeOf(res), swap() { [c.read, c.write] = [c.write, c.read]; } }; return c; };
   const ball = { chart: 'globe', simRes: sim, dyeRes: ink, inkTurn: 0, velCube: doubleOf(sim), dyeCube: doubleOf(ink), dyeTmpCube: cubeOf(ink) };
@@ -135,11 +148,9 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
       },
     },
   });
-  const ctx = {
-    dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, sphereGL: { film: sg }, setVp() {},
-    blit(target, w, h) { const { run, values } = told(); target.now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, target.how); },
-  };
-  const film = createTurnGL({ gl, program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }), createFbo });
+  ball.film = sg;
+  const ctx = { dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, sphereGL: { film: sg }, setVp() {}, blit };
+  const film = createTurnGL({ gl, program, createFbo });
   film.setNozzle(jetRadius(d.tc.base));
   const live = (of) => { const t = clock; return { at: (x) => [...of(norm3(x), t), 1].slice(0, 4) }; };
   return {
@@ -160,12 +171,18 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
   };
 }
 
-/** A place of the ball brought home to the surface's own piece, as the mark's shader walks: { q, side }. */
+/** A place of the surface brought home to its own piece, as the mark's shader walks: { q, side }. */
 function homeOf(turn, x) {
-  let q = x, side = 0;
+  const { kind, p0, walls, lat } = turn, far = kind === 'E' ? (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 : kind === 'S' ? (a, b) => -dot3(a, b) : (a, b) => a[2] * b[2] - a[0] * b[0] - a[1] * b[1];
+  let q = turn.pre ? apply3(turn.pre, x) : x, side = 0;
+  if (lat) {
+    const d = [q[0] - p0[0], q[1] - p0[1]], i = Math.round(lat.inv[0] * d[0] + lat.inv[1] * d[1]), j = Math.round(lat.inv[2] * d[0] + lat.inv[3] * d[1]);
+    q = [q[0] - i * lat.e1[0] - j * lat.e2[0], q[1] - i * lat.e1[1] - j * lat.e2[1], 1];
+    side = (Math.abs(i) * lat.ra + Math.abs(j) * lat.rb) & 1;
+  }
   for (let s = 0; s < 96; s++) {
-    let best = null, most = dot3(q, turn.p0) + 1e-12;
-    for (const wl of turn.walls) if (dot3(q, wl.w) > most) { most = dot3(q, wl.w); best = wl; }
+    let best = null, least = far(q, p0) - 1e-9;
+    for (const wl of walls) if (far(q, wl.w) < least) { least = far(q, wl.w); best = wl; }
     if (!best) break;
     q = apply3(best.gInv, q); side ^= best.r;
   }
@@ -255,6 +272,20 @@ test('between two pictures the ink is carried along the ball at the pace it had,
   tcClear();
 });
 
+test('nozzles of another size are another page, and the film begins again on it', () => {
+  const s = lay('432', 'c2.1.0_t2.r0.0'), fluid = fluidOf(s.d.group, tcInk(2, 0).b), p = filmOnPaper(s, fluid), rnd = rng(9);
+  for (let k = 0; k < WHOLE; k++) p.step();
+  const half = p.ball.film.page.half.slice();
+  p.film.setNozzle(2.5 * jetRadius(s.d.tc.base));
+  p.step();
+  assert.deepEqual([p.film.stats().kept, p.film.stats().ready], [1, false]);
+  assert.ok(p.ball.film.page.half.every((x, i) => x > half[i]), 'the page is larger');
+  for (let k = 0; k < WHOLE; k++) p.step();
+  const cube = p.show(), law = lawAt(s, fluid, p.film.stats()), t = p.clock();
+  for (const { at, x } of p.places(12, 64, rnd)) { const want = law(x, t); assert.ok(255 * apart(cube.now.face(...at), turnOverOf(fluid.ink(x, t), want.film, want.a, want.v)) < 1.5); }
+  tcClear();
+});
+
 test('a card that writes one face at a time, three or six, is given the same numbers', () => {
   const s = lay('432', 'c2.1.0_t2.r0.0'), fluid = fluidOf(s.d.group, tcInk(2, 0).b), look = (faces) => {
     const p = filmOnPaper(s, fluid, { faces }), rnd = rng(5);
@@ -264,6 +295,34 @@ test('a card that writes one face at a time, three or six, is given the same num
   };
   const six = look([6, 3]);
   for (const faces of [[1, 1], [3, 3], [6, 6]]) assert.deepEqual(look(faces), six, `${faces[0]} faces of the flow and ${faces[1]} of the ink to a pass`);
+  tcClear();
+});
+
+test('the mark of a flat or a hyperbolic piece says of every place whose side it is on and how much it shows of the other\'s; past a rosette\'s rim it says nothing', () => {
+  // (on 6• and 8• the turn takes the corners of the fluid's square out of it: the wrap brought them back among the ink, and the film stood in them)
+  const rnd = rng(31), bytes = (v) => Math.round(255 * v) / 255;
+  for (const [sig, text] of [['*442', 't4.r1.0.r2'], ['o', 't2.r0.r1'], ['xx', 't2.r0.r1'], ['*∞∞', 't2.r0'], ['22∞', 't2.r0.0'], ['*4.', 't2.r0.r0'], ['6.', 't2.r0'], ['8.', 't2.r0'], ['*642', 't4.r1.0.r2'], ['fff', 't2.r0']]) {
+    const { d, turn } = lay(sig, text), name = `${sig} ${text}`, { gl, pictures, createFbo, blit, program } = paperCard(), N = 128;
+    const some = (n, internal = 'RGBA16F') => createFbo(n, n, internal), pair = (n) => ({ read: some(n), write: some(n), swap() {} }), box = { cx: 0, cy: 0, hx: 0.9, hy: 0.9 };
+    if (d.domCenter) [box.cx, box.cy] = d.domCenter;
+    if (d.domHalf) [box.hx, box.hy] = d.domHalf;
+    const ctx = { SIM_RES: 64, DYE_RES: N, dev: { isTouch: false }, inradiusCosh: 1.2, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, lutFmt: { internal: 'RGBA32F' }, displayUvFmt: { internal: 'RG32F' }, domainBox: () => box, foldSimFbo: some(64), velFbo: pair(64), dyeFbo: pair(N), blit: (target, ...size) => { if (target.internal === 'RG8') blit(target, ...size); } };
+    const film = createTurnGL({ gl, program, createFbo });
+    film.setNozzle(jetRadius(d.tc.base));
+    for (let k = 1; k < 30; k++) { film.setClock(k / 60); film.ink(ctx, turn, d); }                        // (it is baked once the film has run a while)
+    const { zone, reach } = film.stats(), seams = turnSeams(turn, Math.max(zone, reach)), mark = pictures.find(({ internal }) => internal === 'RG8').now;
+    let past = 0, both = 0;
+    for (let n = 0; n < 160; n++) {
+      const cell = [Math.floor(N * rnd()), Math.floor(N * rnd())], [u, v] = cell.map((c) => (c + 0.5) / N), got = mark.fetch(cell);
+      if (d.rosette && Math.hypot(u - 0.5, v - 0.5) >= 0.5 * d.rosette.rim) { past++; assert.deepEqual(got.slice(0, 2), [0, 0], name + ': past the rim'); continue; }
+      let x = [u * d.e1?.[0] + (v - (d.frieze ? 0.5 : 0)) * d.e2?.[0], u * d.e1?.[1] + (v - (d.frieze ? 0.5 : 0)) * d.e2?.[1], 1];
+      if (d.kind === 'H') { const a = box.cx + (2 * u - 1) * box.hx, b = box.cy + (2 * v - 1) * box.hy, r2 = a * a + b * b; if (r2 > 0.9) continue; x = [2 * a / (1 - r2), 2 * b / (1 - r2), (1 + r2) / (1 - r2)]; }
+      const { q, side } = homeOf(turn, x), dist = turnSeamDist(seams, q), want = [turnShare(dist, zone, side), turnVis(dist, reach)].map(bytes);
+      if (want[1] > 0.05) both++;
+      assert.ok(apart(got.slice(0, 2), want) < 1.01 / 255, `${name}: ${got.slice(0, 2)} at ${[u, v]}, and ${want} is asked`);
+    }
+    assert.ok(both > 20 && !!past === !!d.rosette, `${name}: ${both} places show both, ${past} are past the rim`);
+  }
   tcClear();
 });
 
@@ -462,6 +521,8 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
       assert.deepEqual(names(frame()), [], what + ', and the frame after');
     }
     assert.ok(sides.size === 2, 'the ink had two sides');
+    e.f.setDomain(e.on.d, { preserve: true, burst: false, chart: 'globe' });
+    assert.deepEqual(names(frame()), ['film ballShow3', 'film ballShow3'], 'the same piece put on again, with its ink');
     e.f.clear();
     assert.deepEqual(names(frame()), ['film ballShow3', 'film ballShow3'], 'cleared');
     e.on.chart = 'peirce';

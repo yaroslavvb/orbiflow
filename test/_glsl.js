@@ -26,13 +26,14 @@ const made = (n, whole) => (...v) => {
   const flat = v.flat(), out = flat.length === 1 ? Array(n).fill(flat[0]) : flat.slice(0, n);
   return whole ? out.map(Math.trunc) : out;
 };
+const placeByPlace = each((a, b) => a * b);
+/** a * b, also with a matrix on either side. */
 function times(a, b) {
   if (a.m && b.m) return { m: [0, 1, 2].flatMap((c) => times(a, b.m.slice(3 * c, 3 * c + 3))) };
   if (a.m) return [0, 1, 2].map((r) => a.m[r] * b[0] + a.m[3 + r] * b[1] + a.m[6 + r] * b[2]);
   if (b.m) return [0, 1, 2].map((c) => a[0] * b.m[3 * c] + a[1] * b.m[3 * c + 1] + a[2] * b.m[3 * c + 2]);
-  return broad.times(a, b);
+  return placeByPlace(a, b);
 }
-const broad = { times: each((a, b) => a * b) };
 
 /** What the made functions call by $: the arithmetic, and the language's own functions. */
 const LIB = {

@@ -45,6 +45,7 @@ uniform mat3 uPre;                       // (from the frame of the fluid's piece
 uniform vec2 uE1;                        // (the fluid's torus)
 uniform vec2 uE2;
 uniform float uMid;                      // (where the plane's own y stands on the piece's second side: a strip's at its middle, 0.5)
+uniform float uRim;                      // (where a rosette's fluid ends, from the middle of its square, as a part of the square; 0 on every other piece)
 uniform vec4 uLatE;                      // (the surface's own lattice: its two slides)
 uniform vec4 uLatInv;
 uniform vec2 uLatR;                      // (1 where a slide turns time round)
@@ -70,6 +71,9 @@ void main() {
   } else if (uKind == 2) {
     q = uPage * pageDir((uv * 2.0 - 1.0) * uHalf);
   } else {
+    // (past a rosette's rim there is nothing to show. A turn by no quarter takes the square's corners out of it, and the wrap would bring
+    //  them back among the ink: the film of it stood in the corners)
+    if (uRim > 0.0 && length(uv - 0.5) >= uRim) { o = vec4(0.0); return; }
     vec2 p = uv.x * uE1 + (uv.y - uMid) * uE2;
     vec2 d = p - uP0.xy;
     float i = floor(uLatInv.x * d.x + uLatInv.y * d.y + 0.5), j = floor(uLatInv.z * d.x + uLatInv.w * d.y + 0.5);

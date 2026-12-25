@@ -213,15 +213,15 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** A picture of the piece, read smoothly: past its sides a flat piece begins again, and a piece of the disc or a page ends. */
   const pictureOf = (res, internal, format, type, wraps) => attempt(() => createFbo(res, res, internal, format, type, gl.LINEAR, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE));
 
-  /** What of the fluid's piece the film, the mark and the table are of. */
+  /** What of the fluid's piece the film, the mark and the table are of. (On the ball a page, whose margin goes by the nozzles' size.) */
   function pieceKey(ctx, domain) {
-    if (domain.kind === 'S') return `S|${domain.key}`;
+    if (domain.kind === 'S') return `S|${domain.key}|${nozzle.toFixed(5)}`;
     if (domain.kind === 'E') return `E|${domain.e1[0]},${domain.e1[1]}|${domain.e2[0]},${domain.e2[1]}`;
     const box = ctx.domainBox(domain), walls = Array.isArray(domain.walls) ? domain.walls.length : 0;
     return `H|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}`;
   }
-  /** What a film is of: another word, another film. */
-  const keyOf = (ctx, turn, domain) => `${turn.key}|${pieceKey(ctx, domain)}|${flip}`;
+  /** What a film is of, on a piece by its key: another word, another film. */
+  const keyOf = (turn, piece) => `${turn.key}|${piece}|${flip}`;
   /** The ball's own side of the film (fluid-sphere-turn.js), or null on another kind of piece, and until the ball's engine is there. */
   const ballOf = (ctx, domain) => (domain?.kind === 'S' ? ctx.sphereGL?.film || null : null);
   /** The program for a part of the film (TURN_FLAT has the parts), or null while the card is making it. */
@@ -300,6 +300,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     else if (wraps) {
       const L = turn.lat;
       gl.uniform1f(u.uMid, domain.frieze ? 0.5 : 0);
+      gl.uniform1f(u.uRim, domain.rosette ? 0.5 * domain.rosette.rim : 0);
       gl.uniform2f(u.uE1, domain.e1[0], domain.e1[1]);
       gl.uniform2f(u.uE2, domain.e2[0], domain.e2[1]);
       gl.uniform4f(u.uLatE, L.e1[0], L.e1[1], L.e2[0], L.e2[1]);
@@ -378,7 +379,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     const { kind } = domain, ball = ballOf(ctx, domain);
     on = true;
     if (kind === 'S' && !ball) return fail('');
-    const pk = pieceKey(ctx, domain), key = keyOf(ctx, turn, domain);
+    const pk = pieceKey(ctx, domain), key = keyOf(turn, pk);
     if (key !== filmKey) { ring.forget(); filmKey = key; stuck = false; }
     if (stuck) return fail(NO_ROOM);
     if (ball && !ball.canFold) return noRoom();
@@ -547,7 +548,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   function show(ctx, turn, domain, src) {
     layerOut.mark = null;
     const share = clamp01(band.ink) * gain, ball = ballOf(ctx, domain);
-    if (!turn || !domain || !on || !baked || !mask || stuck || !(share > 0) || keyOf(ctx, turn, domain) !== filmKey) return notShown();
+    if (!turn || !domain || !on || !baked || !mask || stuck || !(share > 0) || keyOf(turn, pieceKey(ctx, domain)) !== filmKey) return notShown();
     if (!ball && !(src && ctx.dyeTmpFbo && (domain.kind !== 'H' || lutDye))) return notShown();
     if (!freshLayer(ctx, turn, domain, ball)) return null;
     // (the picture: on a flat or a hyperbolic piece at every frame, on the ball where something is another; on the scratch
@@ -581,7 +582,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   return {
     flow, ink: inkStep, show,
     made: () => made,
-    isStuck: (ctx, turn, domain) => stuck && keyOf(ctx, turn, domain) === filmKey,
+    isStuck: (ctx, turn, domain) => stuck && keyOf(turn, pieceKey(ctx, domain)) === filmKey,
     /** What a zoom window weighs its own ink with, after a show() that gave a picture; else null. */
     layer: () => (shownOk && layerOut.mark ? layerOut : null),
     setClock: (t) => { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); clock = t; } },
