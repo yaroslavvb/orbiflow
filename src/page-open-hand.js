@@ -20,6 +20,7 @@ import { isNone, lessOf, wayOf } from './open-hand.js';
 import { I3, mul } from './three-planes.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
+import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { isRosette } from './euclid-chart.js';
 import { smooth } from './gl-math.js';
 import { WHEEL } from './wheel-kind.js';
@@ -44,7 +45,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // ---- what is done to the Pattern
   // (before: how that stood as what is under way began, for the first motion of a hand. null: nothing is, and what moves the Pattern then is no hand;  left: on the way back, what is left of the hand's motion then)
   let before = null, stirred = false, left = null;
-  const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), zoom: page.view.patZoom, off: disc.placed().off }; };
+  const standsNow = () => { const { st } = page.view.m; return { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice(), stood: tcStanding(st), zoom: page.view.patZoom, off: disc.placed().off }; };
   function under(act, given = over()) {
     if (before) return act();
     const was = before = standsNow();
@@ -218,11 +219,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
    */
   function put({ by, zoom, off }) {
     if (!isLaid()) return;
-    const { view, root, perm } = standsNow();
+    const { view, root, perm, stood } = standsNow();
     peak = told.tile;
     under(() => { parts.camera.carryBy(by); if (zoom) parts.camera.placeAt(Math.min(ask.clampPatZoom(zoom), Math.exp(DEEP_ENTER_LOG_Z)), off); });
     // (with Time + Color the copies are counted from the tile that the Pattern is told from as its first picture is drawn. That is to be the one of before: two units away it was another, and all had other colours)
-    if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); print().stoodAnew(); }
+    if (kappaOf() > 0 && tcAddressText(page.view.m)) { parts.pane.nameAgain({ view: mul(by, view), root, perm }); tcStandAgain(page.view.m.st, stood); print().stoodAnew(); }
     // (the commas are drawn by a pane of their own, page-pane.js, which follows in a frame that something moves in)
     parts.pane.panePush();
     // (and it is no travel to the meters, as no view is that an address sets: camera-accumulator.js)
