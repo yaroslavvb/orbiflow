@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createPanDrift } from '../src/pan-drift.js';
 import { compactReportForStorage, formatAnomaliesBatch, summarizeSkipReports } from '../src/skip-log-format.js';
 import { fromDisc, I3, ORIGIN, straightStep, toDisc } from '../src/hyp.js';
-import { chartGeom, project, uhpBorelMotion } from '../src/chart.js';
+import { bandMotion, chartGeom, project, uhpBorelMotion } from '../src/chart.js';
 import { makeModel, parseSignature, pan, settle, shift } from '../src/model.js';
 import { pick } from '../tools/lib/devices.mjs';
 
@@ -17,6 +17,7 @@ function harness(frame) {
     t += dt;
     const sample = meter.begin(m, disc, source);
     if (disc.chart === 'uhp') sample.halfPlane = true;
+    if (disc.chart === 'band') sample.band = true;
     if (exclude) sample.excluded = true;
     move();
     meter.finish(sample, m, disc, from, to, accepted);
@@ -76,6 +77,37 @@ test('real compact hyperbolic steps survive root changes, camera rebases and rev
       flagged: 0, maxErrorPx: 0, maxDxPx: 0, maxDyPx: 0 });
     assert.equal(alerts.length, 0);
   }
+});
+
+// His 642 on the band, Wed 23 Dec 2026, 17:42 (episode 40106 on the iPad): the meter told of a drift of up to 50 px in a
+// drag that held to a millionth of one. It read the band's places as Poincaré's disc has them.
+test('an exact slide on the band is told as one, level and upright, over the whole picture and at every zoom; a real miss is still seen', () => {
+  let upright = 0;
+  for (const device of ['ipad-chrome', 'laptop', 'pixel-10', 'pixel-9']) for (const zoom of [1, 3, 12]) {
+    const m = makeModel(parseSignature('642')), d = hyper('band', device, zoom), g = d.hypGeom();
+    const { meter, alerts, step } = harness();
+    if (g.upright) upright++;
+    const at = (x, y) => (g.upright ? [(g.cy - y) / g.S, (g.cx - x) / g.S] : [(x - g.cx) / g.S, (g.cy - y) / g.S]);
+    let depth = 0, slid = 0;
+    for (let i = 0; i < 240; i++) {
+      const [x, y] = [g.W * (0.5 + 0.4 * Math.sin(i / 7)), g.H * (0.5 + 0.35 * Math.cos(i / 11))], from = at(x, y), to = at(x + 9 * Math.cos(i / 5), y + 24 * Math.sin(i / 9));
+      const s = bandMotion(depth, from, to);
+      if (!s) continue;
+      step(m, d, from, to, () => shift(m, s.S), { source: 'drag' });
+      depth = s.depth;
+      settle(m);
+      slid++;
+    }
+    const told = meter.snapshot(), where = `${device} at zoom ${zoom}${g.upright ? ', upright' : ''}`;
+    assert.ok(slid > 200 && told.samples > 0.5 * slid, `${where}: ${told.samples} of ${slid} slides were looked at`);
+    assert.ok(told.maxErrorPx < 0.01 && !alerts.length, `${where}: an exact slide is told ${told.maxErrorPx} px off`);
+    // (the hand goes on 12 px and the picture stays)
+    const mid = at(g.W / 2, g.H / 2), on = at(g.W / 2 + 12, g.H / 2);
+    step(m, d, mid, on, () => {}, { source: 'drag' });
+    assert.ok(Math.abs(meter.snapshot().maxErrorPx - 12) < 0.02, `${where}: a miss of 12 px is told as ${meter.snapshot().maxErrorPx}`);
+    assert.equal(alerts.length, 1, where);
+  }
+  assert.equal(upright, 6, 'both phones hold the strip upright');
 });
 
 test('a dropped model update is visible even when the tile cache advances, and vice versa', () => {

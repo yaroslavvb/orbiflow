@@ -210,6 +210,8 @@ if (['--probe', '--paired'].includes(process.argv[2])) {
         ['laptop','k=*732&print=jets','drag',true],
         ['ipad-chrome','k=*642&chart=klein&print=clocks','drag'],
         ['pixel-10','k=*732&chart=uhp&print=chain','drag'],
+        ['ipad-chrome','k=642&p=012&c=&chart=band&print=quotient&marks=0','drag'],
+        ['pixel-10','k=642&p=012&c=&chart=band&print=quotient&marks=0','drag'],
         ['laptop','k=333&print=jets','wheel'],
         ['laptop','k=432&print=chain&chart=globe','wheel'],
       ]) await probe(browser, html, ...spec);

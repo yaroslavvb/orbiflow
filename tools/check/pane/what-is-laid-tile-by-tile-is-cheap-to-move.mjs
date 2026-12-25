@@ -27,8 +27,20 @@ function askedOfCard() {
 
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=quotient&marks=0&v=3_-2.5818493_1.7666896152_1.8944498289';
 const SEVEN = 'k=ooooooo&p=aAh.bBi.cCj.dDk.eEl.fFm.gGn.hio.jkp.mnq.lqr.opr&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/2_0_4_o3/2_0_5_o4/2_0_6_o5/2_0_7_o6/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&chart=klein&print=quotient&marks=0&v=1_3.0762492109_0.3854898908_2.07977473';
-// (with the most draws, and the most millions of corners, that a frame of a drag may ask for. Before, on the first three: 1917 and 76, 540 and 19, 11 and 7.7)
+// (with the most draws, and the most millions of corners, that a frame of a drag may ask for. Before, on the first three: 1917 and 76, 540 and 19, 11 and 7.7.
+// And the most copies whose places it sends, where the tiles are kept, src/stars-kept.js: his note of Wed 23 Dec 2026, 17:42, of 642 on the band,
+// "it's not meeting the 60 fps. It's jumpy". There they were 11,600 until then, on 237 34,200, on 24∞ 10,500, and in the disc 13,500 and 8,400.
+// The next three are of large stars and of cusps, which the first writing of that night laid as one mesh each, as fine as its nearest place: 16 million
+// corners for the 7 that 234567 had asked for on the band, 47 for 12 in the log-radial view, and 15 for 9 on 24∞)
 const VIEWS = [
+  ['his view of Wed 23 Dec, 17:42: 642 on the band', 'ipad-chrome', 'k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936', 24, 4, 2300],
+  ['237 on the band', 'ipad-chrome', 'k=237&chart=band&print=quotient&marks=0', 24, 4, 2400],
+  ['642 in the half-plane', 'ipad-chrome', 'k=642&chart=uhp&print=quotient&marks=0', 24, 3, 1200],
+  ['237 in the disc', 'ipad-chrome', 'k=237&print=quotient&marks=0', 24, 4, 2700],
+  ['238 in the disc', 'ipad-chrome', 'k=238&print=quotient&marks=0', 24, 4, 2000],
+  ['234567 on the band', 'ipad-chrome', 'k=234567&chart=band&print=quotient&marks=0', 90, 7, 3200],
+  ['234567 in the log-radial view', 'ipad-chrome', 'k=234567&chart=log&print=quotient&marks=0', 48, 15],
+  ['24∞ on the band', 'ipad-chrome', 'k=24i&chart=band&print=quotient&marks=0', 24, 10, 9000],
   ['his view of Tue 22 Dec, 14:07: Klein\'s shape', 'laptop', KLEIN, 170, 14],
   ['his view of Sat 19 Dec, 15:15: ooooooo in Klein\'s chart', 'ipad-chrome', SEVEN, 220, 4],
   ['his view of Sat 19 Dec, 20:08: ∗842', 'ipad-chrome', 'k=*842&p=k0-k1-k2&c=&print=quotient&marks=0&v=0_0.9635894411_0.4897225116_2.466596545', 24, 3],
@@ -42,7 +54,7 @@ const VIEWS = [
 section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the quotient view, and it\'s kind of slow"; "the quotient view looks nice, but it\'s extremely slow; it\'s like 29 frames per second on my iPad"): a moving frame of the Quotient, the Fan and the Pants is a few draws of a few million corners, makes nothing on the card and is drawn anew every time; the picture a hand leaves is the picture it had; and no line between two pieces is left out', async () => {
   const err0 = errors.length, rows = [], bad = [], left = [], stops = [];
   let klein = null;
-  for (const [name, device, hash, mostDraws, mostCorners] of VIEWS) {
+  for (const [name, device, hash, mostDraws, mostCorners, mostCopies = Infinity] of VIEWS) {
     const { ctx, page } = await stepped(hash, device, [askedOfCard]);
     const got = await page.evaluate(async () => {
       const S = window.__step, D = window.__drive, fn = window.orbiflow, frames = [];
@@ -58,7 +70,7 @@ section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the 
     const said = `${name}: ${got.draws} draws, ${got.corners.toFixed(1)} million corners, ${got.made} buffers made, ${got.sent.toFixed(2)} MB sent, by ${got.by.join(' and ')}, ${got.tiles} tiles`;
     rows.push(said);
     // (its tiles' places alone are sent: 36 bytes each)
-    if (!(got.draws > 3 && got.draws <= mostDraws && got.corners <= mostCorners && got.made === 0 && got.sent < 1 && got.by.length === 1 && got.by[0] === 'chain-gl' && got.many === 14)) bad.push(said);
+    if (!(got.draws > 3 && got.draws <= mostDraws && got.corners <= mostCorners && got.made === 0 && got.sent < 1 && got.sent * 1e6 / 36 <= mostCopies + 60 && got.by.length === 1 && got.by[0] === 'chain-gl' && got.many === 14)) bad.push(said);
     // the hand stops, stays and lets go: nothing in the picture changes by itself from there on
     const stop = await page.evaluate(async () => { const s = await window.__drive.stop(), { o } = window.__ink.grab(); let lit = 0; for (let i = 0; i < o.length; i += 300) if (o[i] + o[i + 1] + o[i + 2] > 0.1) lit++; return { ...s, lit: lit / (o.length / 300) }; });
     stops.push(`${name}: ${stop.eye.max.toFixed(1)}`);
@@ -123,7 +135,7 @@ section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the 
   }
   ok(target.every(([, lit, moved]) => !lit && moved), 'a slider of a cut that is in sight lights no target on its card, with no mark shown and the scissors off', `(${target.map(([name, lit, moved]) => `${name}: ${lit} lit${moved ? '' : ', the slider moved nothing'}`).join('; ')})`);
   ok(deep.every(([, bare, zoom]) => bare < 0.02 && zoom > 16), 'zoomed in past 16 the picture is pieces with lines between them, and no bare ground', `(${deep.map(([name, bare, zoom]) => `${name}: ${(100 * bare).toFixed(1)} % ground at ${Math.round(zoom)}`).join('; ')})`);
-  ok(!bad.length, `a moving frame of what is laid tile by tile: a few draws, a few million corners, nothing made on the card, the places of the tiles sent and no more, and every picture of the drag drawn anew (${VIEWS.length} views: his three; the most tiles; a cusp in the half-plane; the band; an open end; the Pants)`, bad.length ? bad.join(' | ') : `(${rows.join('; ')})`);
+  ok(!bad.length, `a moving frame of what is laid tile by tile: a few draws, a few million corners, nothing made on the card, the places of the tiles sent and no more, and every picture of the drag drawn anew (${VIEWS.length} views: his four; the most tiles; a cusp in the half-plane; the band and the disc; an open end; the Pants)`, bad.length ? bad.join(' | ') : `(${rows.join('; ')})`);
   ok(!left.length, 'the picture a hand leaves is the picture it had: from the moment it stops no cell of 8 px changes its colour by more than 4 in CIELAB, where 2 is just seen', left.length ? left.join(' | ') : `(the most that a cell changed: ${stops.join('; ')})`);
   ok(klein && klein.crossed > 300 && klein.bare === 0, 'at Klein\'s shape a line runs between every two pieces of one pair of pants: where a row or a column goes from one large piece to the next there is something darker than both between them', klein ? `(${klein.crossed} crossings, ${klein.bare} of them with no line)` : '');
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

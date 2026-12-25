@@ -190,6 +190,7 @@ export function createPageCamera({ page, ask, parts }) {
     return moveStep(applied, 0, batch, anchor, sample);
   }
   function slideBand(from, to, batch, sample) {
+    if (sample) sample.band = true;
     const depth = parts.charts.bandNow();
     let step = bandMotion(depth, from, to);
     // (as funnelDragStep does: the middle goes no further into a funnel than it may, and along its waist as far as the hand)

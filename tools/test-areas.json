@@ -645,6 +645,7 @@
     "src/sphere-sheet.js": "sphere3d",
     "src/sphere-shutter.js": "sphere3d",
     "src/sphere.js": "sphere3d",
+    "src/stars-kept.js": "pane",
     "src/stream-ink.js": "fluid",
     "src/stroke-round.js": "pane",
     "src/subtiling.js": "pane",
