@@ -826,7 +826,8 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 - **A nozzle has a dim cap for up to a sixth of a second when its puff begins or ends between two pictures of the film.**
   One picture has it lit and the other dark, and neither says when it changed. It comes once a puff. With a picture every
   second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).
-- **The flow of four rosettes still wanders a little** from one period to the next, and with it where the inks meet: on 6•, 8•, ∗5• and ∗6• by 1 to 5 in a hundred.
+- **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
+  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
 - **A ball without a reversal still reads its ink unevenly.** The way there of the correction that carries a ball's ink
   (`MACCORMACK_DYE_SPEC`) reads it sharper than the way back, and so gives an old plume more than it had: teeth like a comb's along its side. Where time
   turns round both read alike since Fri 25 Dec 2026 (`uSharp`, `src/fluid-sphere-step-shaders.js`). On the other balls the added swirl hides the teeth, and

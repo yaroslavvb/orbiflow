@@ -37,7 +37,7 @@ import { TURN_SOLVE, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket } fr
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { createFarGL } from './fluid-far-gl.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
-import { freeTargets, waitedPrograms } from './fluid-kept-gl.js';
+import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
 
 /** The ink's pictures together may take this much of the card's memory (bytes): on a touch device, and elsewhere. */
 const INK_BUDGET_TOUCH = 48e6, INK_BUDGET = 120e6;
@@ -82,8 +82,8 @@ function createRing({ gl, createFbo, forgotten }) {
   function made(list) { let n = 0; for (const f of list) if (f) n++; return n; }
 
   /** A place in the ring, made when its first picture is kept. */
-  function place(ctx, i, wraps) {
-    const wrap = wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE, vf = ctx.velFmt;
+  function place(ctx, i, wrap) {
+    const vf = ctx.velFmt;
     try {
       ink[i] ||= createFbo(inkRes, inkRes, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, wrap);
       vel[i] ||= createFbo(velRes, velRes, vf.internal, vf.format, vf.type, vf.filter || gl.LINEAR, wrap);
@@ -112,8 +112,8 @@ function createRing({ gl, createFbo, forgotten }) {
      * film begins; a film that is running keeps its pictures where the engine changes its grids under it (the pictures
      * are read between their own cells, whatever the grid's).
      */
-    fit(ctx, turn, wraps, sides) {
-      const n = turnSlots(turn.period), vf = ctx.velFmt, now = `${n}|${wraps}|${vf.internal}|${vf.type}`;
+    fit(ctx, turn, wrap, sides) {
+      const n = turnSlots(turn.period), vf = ctx.velFmt, now = `${n}|${wrap}|${vf.internal}|${vf.type}`;
       const wantInk = turnInkRes(sides.ink, n, !!(ctx.dev && ctx.dev.isTouch)), wantVel = Math.min(sides.flow, VEL_RES_MAX);
       if (now === key && (count > 0 || (wantInk === inkRes && wantVel === velRes))) return;
       drop();
@@ -126,12 +126,12 @@ function createRing({ gl, createFbo, forgotten }) {
     },
 
     /** The flow as it is now, kept. Gives whether there is a picture for it. (At the clock of the newest that one is taken again: a step in two parts, a stroke on a stopped print. It stays if it was to stay.) */
-    keepFlow(ctx, shot, from, clock, wraps) {
+    keepFlow(ctx, shot, from, clock, wrap) {
       if (count > 0 && clock - times[newest] > 4 * every) forget();                  // (a hole in the film: it starts again)
       const later = !count || clock - times[newest] > 1e-6;
       let w = newest;
       if (!count || (stays && later)) { w = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[w] = 0; }
-      if (!place(ctx, w, wraps)) return false;
+      if (!place(ctx, w, wrap)) return false;
       take(ctx, shot, from, from.vel, vel[w], velRes, 0);
       times[w] = clock; newest = w;
       if (later) stays = count === 1 || clock - lastStayed >= every - 1e-6;
@@ -206,8 +206,8 @@ export function createTurnGL({ gl, program, createFbo }) {
   const noRoom = () => { letGo(); stuck = true; fail(NO_ROOM); return null; };
   const notShown = () => { shownOk = false; return null; };
   const attempt = (make) => { try { return make(); } catch { return null; } };
-  /** A picture of the piece, read smoothly: past its sides a flat piece begins again, and a piece of the disc or a page ends. */
-  const pictureOf = (res, internal, format, type, wraps) => attempt(() => createFbo(res, res, internal, format, type, gl.LINEAR, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE));
+  /** A picture of the piece, read smoothly. */
+  const pictureOf = (res, internal, format, type, wrap) => attempt(() => createFbo(res, res, internal, format, type, gl.LINEAR, wrap));
 
   /** What of the fluid's piece the film and the table are of. (On the ball a page, whose margin goes by the nozzles' size.) */
   function pieceKey(ctx, domain) {
@@ -294,7 +294,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!made) return programs.failed(names) ? !!noRoom() : fail('');
     // (the ball's own passes set the viewport themselves, and the engine's account of it is no longer so)
     if (ball) { ctx.setVp(0, 0); ball.fitPage(turn, domain, nozzle); ballHeld = ball; }
-    ring.fit(ctx, turn, kind === 'E', ball ? ball.sides() : { ink: ctx.DYE_RES, flow: ctx.SIM_RES });
+    ring.fit(ctx, turn, wrapOf(gl, domain), ball ? ball.sides() : { ink: ctx.DYE_RES, flow: ctx.SIM_RES });
     problem = '';
     // (the tables are baked once the film has run a while: under a slider the piece is another at every
     // step, the film starts again with each, and nothing is baked for a piece that is gone the next moment)
@@ -331,19 +331,19 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1f(u.uGain, much);
   }
 
-  function fitWind(ctx, wraps) {
-    const res = ctx.SIM_RES, vf = ctx.velFmt, dims = `${res}|${vf.internal}|${vf.type}|${wraps}`;
+  function fitWind(ctx, wrap) {
+    const res = ctx.SIM_RES, vf = ctx.velFmt, dims = `${res}|${vf.internal}|${vf.type}|${wrap}`;
     if (windFbo && dims === windDims) return true;
     freeTargets(gl, [windFbo]);
-    windFbo = pictureOf(res, vf.internal, vf.format, vf.type, wraps);
+    windFbo = pictureOf(res, vf.internal, vf.format, vf.type, wrap);
     windDims = windFbo ? dims : '';
     return !!windFbo;
   }
   /** After the pressure, and only after a far() that gave something. */
   function wind(ctx, turn, domain, keeps) {
     if (!on || !made || stuck) return null;
-    const ball = ballOf(ctx, domain), wraps = domain.kind === 'E';
-    if (keeps && !ring.keepFlow(ctx, programFor('shot', ball), ball ? ball.source() : { vel: ctx.velFbo.read }, clock, wraps)) return noRoom();
+    const ball = ballOf(ctx, domain), wrap = wrapOf(gl, domain);
+    if (keeps && !ring.keepFlow(ctx, programFor('shot', ball), ball ? ball.source() : { vel: ctx.velFbo.read }, clock, wrap)) return noRoom();
     if (!baked) return null;
     const now = ring.at(turn, clock, FLOW_AHEAD);
     // (in the first period the ring has some of the mirrored moments and not others: what the film brings comes in anew by degrees after each gap)
@@ -351,12 +351,12 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (keeps) { share = Math.min(1, share + (share > 0 ? clamp01(clock - sharedAt) : 1 / 60) / TURN_SOLVE.ramp); sharedAt = clock; }
     const p = programFor('wind', ball), { u } = p, much = share * clamp01(band.flow), SIM = ctx.SIM_RES;
     if (ball) return ball.wind(p, () => setFlow(u, now, much)) || noRoom();
-    if (!fitWind(ctx, wraps)) return noRoom();
+    if (!fitWind(ctx, wrap)) return noRoom();
     gl.useProgram(p.prog);
     setPartner(u, turn, domain, SIM, domain.kind === 'H' ? lutSim : null);
     gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
     setFlow(u, now, much);
-    if (wraps) { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
+    if (domain.kind === 'E') { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
     ctx.blit(windFbo.fbo, SIM, SIM);
     return windFbo;
   }
@@ -377,12 +377,12 @@ export function createTurnGL({ gl, program, createFbo }) {
    * runs backwards was a flat colour or the wrong place, for one picture, at each zoom in and each zoom out (the pops
    * named "dye-res" on `*642`, Tue 22 Dec 2026). What shows the layer reads it by its place, whatever its size.
    */
-  function ensureLayer(ctx, kind) {
-    const df = ctx.dyeFmt, res = kind === 'H' ? lutDye.w : kind === 'S' ? ring.stats().inkRes : ctx.DYE_RES, wraps = kind === 'E', dims = df ? `${res}|${df.internal}|${df.type}|${wraps}` : '';
+  function ensureLayer(ctx, domain) {
+    const { kind } = domain, df = ctx.dyeFmt, res = kind === 'H' ? lutDye.w : kind === 'S' ? ring.stats().inkRes : ctx.DYE_RES, wrap = wrapOf(gl, domain), dims = df ? `${res}|${df.internal}|${df.type}|${wrap}` : '';
     if (!df) return false;
     if (layerFbo && dims === layerDims) return true;
     freeTargets(gl, [layerFbo]); shownOk = false;
-    layerFbo = pictureOf(res, df.internal, df.format, df.type, wraps);
+    layerFbo = pictureOf(res, df.internal, df.format, df.type, wrap);
     layerDims = layerFbo ? dims : '';
     return !!layerFbo;
   }
@@ -429,7 +429,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     shownOk = false;
     const now = ring.at(turn, clock, undefined, true);
     if (!now) { misses++; return false; }
-    if (!ensureLayer(ctx, domain.kind)) return !!noRoom();
+    if (!ensureLayer(ctx, domain)) return !!noRoom();
     if (ball) ctx.setVp(0, 0);
     drawLayer(ctx, turn, domain, ball, now);
     shownOf = moment;
@@ -440,12 +440,12 @@ export function createTurnGL({ gl, program, createFbo }) {
   let strongDims = '';
   /** How strong the two inks are round about: a small picture of their squares, spread twice. `src`: the fluid's own, on the ball its cube. */
   function measureStrong(ctx, domain, ball, src) {
-    const wraps = domain.kind === 'E', copies = domain.tc.N * (wraps ? domain.syms?.length || 1 : 1), vf = ctx.velFmt;
-    const res = Math.max(STRONG.least, Math.min(STRONG.most, Math.round(STRONG.copy * Math.sqrt(copies)))), dims = `${res}|${vf.internal}|${vf.type}|${wraps}`;
+    const wrap = wrapOf(gl, domain), copies = domain.tc.N * (domain.kind === 'E' ? domain.syms?.length || 1 : 1), vf = ctx.velFmt;
+    const res = Math.max(STRONG.least, Math.min(STRONG.most, Math.round(STRONG.copy * Math.sqrt(copies)))), dims = `${res}|${vf.internal}|${vf.type}|${wrap}`;
     if (dims !== strongDims) {
       freeTargets(gl, strong);
-      strong[0] = pictureOf(res, vf.internal, vf.format, vf.type, wraps);
-      strong[1] = strong[0] && pictureOf(res, vf.internal, vf.format, vf.type, wraps);
+      strong[0] = pictureOf(res, vf.internal, vf.format, vf.type, wrap);
+      strong[1] = strong[0] && pictureOf(res, vf.internal, vf.format, vf.type, wrap);
       strongDims = strong[1] ? dims : '';
     }
     if (!strongDims) return false;
@@ -538,6 +538,13 @@ export function createTurnGL({ gl, program, createFbo }) {
     setNozzle(r) { nozzle = r > 0 ? r : 0; },
     setBand({ ink, flow } = {}) { if (Number.isFinite(ink)) band.ink = ink; if (Number.isFinite(flow)) band.flow = flow; shownOk = false; return { ...band }; },
     made: () => made,
+    /** Whether the card is still making what the film is drawn with, all of which is asked for by this. (Not where it has refused one: there is nothing to wait for.) */
+    isAwaited(ctx, turn, domain) {
+      const ball = ballOf(ctx, domain);
+      if (domain.kind === 'S' && !ball) return true;
+      const names = programsOf(domain.kind, ball);
+      return !haveAll(names) && !programs.failed(names);
+    },
     isStuck: (ctx, turn, domain) => stuck && !!turn && keyOf(turn, pieceKey(ctx, domain)) === filmKey,
     dispose() { letGo(); programs.forget(); filmKey = ''; stuck = made = false; },
     /** The card's context is gone, and all of the film with it. */

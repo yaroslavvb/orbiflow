@@ -295,7 +295,7 @@ test('the solve takes as many steps a frame as its frames bear', () => {
 test('the solve finds the flow first, at three steps for one of its pace, and then lets the ink follow; the jets that catch are silent from its first step', () => {
   const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period;
   for (const touch of [false, true]) {
-    const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), setTurn() {} } });
+    const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn() {} } });
     assert.equal(solve.begin(), turnSolveSteps(T));
     assert.equal(loop.turnCatches, true);
     const ran = { flow: 0, ink: 0 }, frames = [];
@@ -373,7 +373,7 @@ test('a turn that moves the colours: the film\'s ink is turned as far as the jet
 const pageIn = ([x, y]) => { const k = Math.min(1, Math.sqrt(1.9999 / Math.max(1e-9, x * x + y * y))); return [k * x, k * y]; };
 const pageDir = (at) => { const [x, y] = pageIn(at), r2 = x * x + y * y, q = Math.sqrt(2 - r2); return [x * q, y * q, 1 - r2]; };
 const pagePlace = ([x, y, z]) => { const n = Math.sqrt(z < 0 ? (x * x + y * y) / (1 - z) : 1 + z); return [x / n, y / n]; };
-const pageRolled = (at, v) => { const [x, y] = pageIn(at), z = 1 - x * x - y * y, k = z < 0 ? -(x * v[0] + y * v[1]) / z : v[2] / Math.sqrt(1 + z); return [v[0] - x * k, v[1] - y * k]; };
+const pageRolled = (at, v) => { const [x, y] = pageIn(at), z = 1 - x * x - y * y, k = z < -0.5 ? -(x * v[0] + y * v[1]) / z : v[2] / Math.sqrt(1 + z); return [v[0] - x * k, v[1] - y * k]; };
 const pageFlow = (at, [a, b]) => { const [x, y] = pageIn(at), k = x * a + y * b; return [a - k * x, b - k * y, -k * Math.sqrt(2 - x * x - y * y)]; };
 
 test('the ball\'s page as it is said here is the shaders\' own, by their text', () => {
@@ -396,6 +396,14 @@ void main() {
     same('rolled', pageRolled(uS, uV));
     same('back', pageFlow(uS, uA));
   }
+  // (what the cube has of a flow is rounded to sixteen bits: nowhere on the page is that made much of. Until Fri 25 Dec 2026 it was, along the circle a
+  //  quarter of the way round, and the wind of ∗ and 22 had spots there as strong as itself)
+  let most = 0;
+  for (let i = 0; i < 4000; i++) {
+    const uS = some(2, Math.SQRT2), off = norm3(some(3)), [a, b] = pageRolled(uS, off);
+    most = Math.max(most, Math.hypot(a, b));
+  }
+  assert.ok(most < 5, `an error of 1 becomes ${most.toFixed(1)}`);
 });
 
 test('the ball\'s page: it holds the whole piece of what costs nothing with its margin, and the ring\'s place is the partner\'s', () => {

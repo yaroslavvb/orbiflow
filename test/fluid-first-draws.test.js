@@ -52,12 +52,15 @@ function watchViewports(gl) {
 
 const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs]));
 
-/** The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links none; phone: it is a phone's. */
+/**
+ * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
+ * none, or none whose name this matches; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
+ */
 function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false } = {}) {
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, figure: false, told: [] }, stage2 = { dataset: {} };
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
     shaders: [FLUID_SHADERS, FILM],
     own: () => ({
@@ -71,13 +74,18 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
     }),
   });
   const query = gl.getProgramParameter, asked = { links: 0, targets: 0, made: 0 }, status = gl.checkFramebufferStatus, make = gl.createFramebuffer;
-  gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return true; if (key === gl.LINK_STATUS) { asked.links++; if (refuses) return false; } return query(p, key); };
+  gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return !p.isSlow || !at.slow; if (key === gl.LINK_STATUS) { asked.links++; if (refuses === true || (refuses && refuses.test(p.tag))) return false; } return query(p, key); };
   gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
+  const link = gl.linkProgram;
+  gl.linkProgram = (p) => { p.isSlow = at.slow; return link(p); };
   const draw = gl.drawArrays;
   gl.drawArrays = (...a) => { if (!onto) painted++; draw(...a); };
   const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
+  // (two engines listen for the card's context, the fluid's and the Ripples', and here their canvases are one)
+  const heard = {};
+  document.createElement('canvas').addEventListener = (type, fn) => { (heard[type] ||= []).push(fn); };
   // (the page is larger than the picture's budget: what is made before the first picture, at the page's size, is not what a drag draws in)
   canvas.overlayCanvas.width = 4 * W; canvas.overlayCanvas.height = 4 * H;
   const disc = {
@@ -85,7 +93,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
     rect: () => ({ width: W, height: H }), stop() {}, paintView: () => ({ W, H, targetPx: 20, originScale: 200 }),
   };
   const loop = createFluidLoop({
-    canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart,
+    canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
     getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
@@ -137,6 +145,8 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
       return out;
     },
     ahead: () => watch.take(),
+    /** The card's context is taken away, and another given. */
+    lose() { for (const type of ['webglcontextlost', 'webglcontextrestored']) for (const fn of heard[type]) fn({ preventDefault() {} }); },
     shut: () => loop.wasShut(),
     restore() { tcClear(); resetFlags(); setKnobs(Object.fromEntries(Object.keys(tierPreset(0)).map((name) => [name, null]))); canvas.restore(); if (phone) delete globalThis.screen; },
   };
@@ -433,16 +443,79 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
     const v = visit({ phone }), name = `${sig} with ${tc}`, films = () => v.events.drawsByTag.get('film show') || 0;
     try {
       await v.open(sig, chart, { tc, load: true });
-      // (the solve begins when the piece has stood for a third of a second, and these frames run through periods in that time; it is some 1,600 steps,
-      //  one to a frame where the machine is busy. One show of the film is its first draw, in a corner)
-      v.frames(1);
-      await new Promise((done) => setTimeout(done, 400));
-      const solved = () => { const { solve } = v.loop.jetsTurn(); return solve.total > 0 && !solve.left; };
-      for (let i = 0; i < 2400 && !(solved() && films() > 1); i++) v.frames(1);
+      await solveOut(v);
+      while (films() < 2) v.frames(1);                                          // (one is its first draw, in a corner)
       const was = films(), frames = await look(v);
       const shown = films() - was, windows = frames.filter(({ made }) => made).length;
       assert.ok(shown >= 60 && windows, `${name} shows its film (${shown} times in ${frames.length} pictures) while it makes a window (in ${windows} of them)`);
       assert.deepEqual(frames.flatMap(({ astray }, i) => astray.map((what) => `picture ${i}, ${what}`)), [], name);
+    } finally { v.restore(); }
+  }
+});
+
+/** The solve of the piece that is up is over. */
+const solved = (v) => { const { solve } = v.loop.jetsTurn(); return solve.total > 0 && !solve.left; };
+/** Frames until that, and a wait before them: a solve begins when its piece has stood for a third of a second. (It is some 1,600 steps, one to a frame where the machine is busy.) */
+async function solveOut(v) {
+  v.frames(1);
+  await new Promise((done) => setTimeout(done, 400));
+  for (let i = 0; i < 2400 && !solved(v); i++) v.frames(1);
+}
+
+test('a solve begins when the card has made what the film is drawn with, and at its end the film is whole; a print that stands has its first picture before it', async () => {
+  // (until Fri 25 Dec 2026 it began a third of a second after its piece came, or at once on a print that stands: on a phone that had never seen the film's programs the
+  //  bar went to its end while they were made, and half of the plumes were missing for some seconds after it)
+  for (const stopped of [false, true]) {
+    for (const [sig, chart, tc] of [['*642', 'disc', 't2.r0.r0.r0'], ['442', 'plane', 't2.0.r0'], ['432', 'globe', 'c2.1.0_t2.r0.0']]) {
+      const v = visit(), name = `${sig} with ${tc}, ${stopped ? 'stopped' : 'running'}`, passes = () => [...v.events.drawsByTag].reduce((n, [tag, k]) => n + (/^film /.test(tag) ? 0 : k), 0);
+      try {
+        await v.open(sig, chart, { load: true });
+        v.frames(4);
+        Object.assign(v.at, { stopped, slow: true });
+        const was = passes();
+        await v.open(sig, chart, { tc });
+        v.frames(80);
+        await new Promise((done) => setTimeout(done, 400));
+        v.frames(20);
+        assert.deepEqual([v.loop.jetsTurn().solve.total, v.loop.jetsTurn().kept], [0, 0], name + ': it waits for the card');
+        assert.ok(passes() - was >= 72 * 8, name + ' has a picture meanwhile');
+        v.at.slow = false;
+        await solveOut(v);
+        const { ready, misses } = v.loop.jetsTurn();
+        assert.deepEqual([ready, misses], [true, 0], name + ': the film is whole at the end of the bar');
+      } finally { v.restore(); }
+    }
+  }
+});
+
+test('where the card refuses one of the film\'s programs, a print that stands has its first picture all the same, and no solve', async () => {
+  for (const [sig, chart, tc] of [['*642', 'disc', 't2.r0.r0.r0'], ['432', 'globe', 'c2.1.0_t2.r0.0']]) {
+    const v = visit({ refuses: /^film (wind|ballWind)/ }), name = `${sig} with ${tc}`;
+    try {
+      v.at.stopped = true;
+      await v.open(sig, chart, { tc, load: true });
+      v.frames(90);
+      const { solve, stuck, clock } = v.loop.jetsTurn();
+      assert.deepEqual([solve.total, stuck, +clock.toFixed(3)], [0, true, 1.2], name + ': its 72 steps, and no more');
+      assert.equal(v.loop.isRunning(), false, name + ' is done');
+    } finally { v.restore(); }
+  }
+});
+
+test('a context that is lost and comes back has its reversal solved again', async () => {
+  for (const stopped of [false, true]) {
+    const v = visit(), name = stopped ? 'a print that stands' : 'one that runs';
+    try {
+      v.at.stopped = stopped;
+      await v.open('*642', 'disc', { tc: 't2.r0.r0.r0', load: true });
+      await solveOut(v);
+      assert.ok(v.loop.jetsTurn().ready, name);
+      v.lose();
+      await shaderCompile.whenIdle();
+      for (let i = 0; i < 400 && !(v.loop.jetsTurn().solve.left > 0); i++) { v.frames(1); await new Promise((done) => setTimeout(done, 5)); }
+      assert.ok(v.loop.jetsTurn().solve.left > 0, name + ' is solved again');
+      await solveOut(v);
+      assert.ok(v.loop.jetsTurn().ready, name + ' has its film again');
     } finally { v.restore(); }
   }
 });

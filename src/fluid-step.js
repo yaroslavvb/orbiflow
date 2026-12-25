@@ -40,14 +40,15 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
   }
 
   // The first picture of a stopped print, or of one made anew while it is stopped: grown from an empty field, within a share
-  // of each frame (or at once for a shot), or, for a piece half of whose copies show the fluid backwards, by the solve.
+  // of each frame (or at once for a shot). Where time turns round the solve follows, once the film can begin: its flow is found while the ink
+  // stands still, and from an empty field that was a black picture for two thirds of the bar. (A picture made anew while the print is
+  // stopped is the one of the moment it stopped at, so the clock goes back by as many steps as are to come.)
+  const goBack = (steps) => { loop.jetClock = Math.max(0, loop.jetClock - steps / SEED_RATE); };
   function beginStopped() {
-    const solving = turnWanted();
-    const steps = solving ? solve.begin() : SEED_STEPS;
-    loop.seedRemaining = solving ? 0 : steps;
-    // (a picture made anew while the print is stopped is the one of the moment it stopped at)
-    loop.jetClock = Math.max(0, loop.jetClock - steps / SEED_RATE);
     loop.needsSeed = false;
+    loop.seedRemaining = SEED_STEPS;
+    goBack(SEED_STEPS);
+    solve.follow();
   }
   function growStopped(solving, solveSteps, stepOpts) {
     const syncSeed = !!(stepOpts && stepOpts.syncSeed);
@@ -89,14 +90,19 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     // Seed an empty field progressively within the frame budget (or synchronously
     // on shot capture). A new brush stroke can lay down ink, but neither it
     // nor a redraw starts the jets' clock or the echo cycle.
-    const paused = isPrintPaused();
+    const paused = isPrintPaused(), atOnce = !!(stepOpts && stepOpts.syncSeed);
     if (!paused && loop.seedRemaining > 0) loop.seedRemaining = 0;
-    if (paused && !loop.needsSeed && loop.seedRemaining <= 0 && solve.left() <= 0 && !loop.brushPending) return;
     if (paused && loop.needsSeed && isJetsOn()) beginStopped();
+    if (paused && loop.seedRemaining <= 0 && solve.canBegin(atOnce)) goBack(solve.begin());
     const solving = solve.left() > 0 && isJetsOn();
     // (a shot waits for all of the solve's steps)
     const solveSteps = solving ? solve.frameSteps() : 0;
-    if (paused && (loop.seedRemaining > 0 || solving) && isJetsOn()) { growStopped(solving, solveSteps, stepOpts); return; }
+    if (paused && (loop.seedRemaining > 0 || solving) && isJetsOn()) {
+      growStopped(solving, solveSteps, stepOpts);
+      if (atOnce && solve.canBegin(true)) { goBack(solve.begin()); growStopped(true, 0, stepOpts); }
+      return;
+    }
+    if (paused && !loop.needsSeed && !loop.brushPending) return;
     if (!paused || loop.needsSeed) feed.run(dt);
     else if (isClocksOverlay() && loop.fluidDomain && loop.fluidDomain.tc) feed.echoes(0);
     if (!stepEngine(dt, solving && stepOpts ? ofSolve(stepOpts) : stepOpts)) renderedClock = null;

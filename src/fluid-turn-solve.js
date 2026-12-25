@@ -16,6 +16,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   // begins once it has stood a while: not under a slider), or -1.
   let solveLeft = 0, solveTotal = 0, solveInk = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
   let solveDropped = false;                           // (the last solve was given up for a new piece, not run to its end)
+  let due = false;                                    // (a stopped print is made anew: its solve is to follow its first picture)
   const solveSubs = new Set();
 
   const solveState = () => ({
@@ -49,7 +50,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     solveLeft = solveTotal = Math.max(1, steps | 0);
     solveInk = turnInkSteps(period);
     loop.turnCatches = true;
-    solveDropped = false;
+    solveDropped = due = false;
     solveArmedAt = -1; solveFrameAt = 0; solveBeganAt = solveToldAt = readRealNow();
     // (a device under a finger takes fewer steps a frame: the film's own word for it, by which it is sized too)
     solvePace = createTurnPace(!!fluidGL.turnStats().touch);
@@ -60,6 +61,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     return steps;
   }
   function end() {
+    due = false;
     if (solveLeft <= 0 && solveArmedAt < 0) return;
     const was = solveLeft > 0;
     solveLeft = 0; solveArmedAt = -1;
@@ -92,8 +94,17 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     told() { say(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); },
     /** A piece has come: if it wants a solve, that begins once the piece has stood a while, and till then all of its jets blow. */
     arm() { end(); loop.turnCatches = false; if (turnWanted()) solveArmedAt = readRealNow(); },
-    /** The piece has stood that while (`still`: nothing changes it, and the print runs). */
-    ripe: (still) => solveArmedAt >= 0 && solveLeft <= 0 && still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs,
+    /**
+     * The piece has stood that while (`still`: nothing changes it, and the print runs), and the card has made what the film is drawn with. (On a phone that never
+     * saw those programs each takes a tenth of a second and more: a solve that did not wait ran its steps without a film, and at its end half of the plumes were
+     * missing for some seconds.)
+     */
+    ripe: (still) => solveArmedAt >= 0 && solveLeft <= 0 && still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs && !fluidGL.turnAwaited(),
+    /** A stopped print is made anew: it has its first picture as ever, and its solve follows (none where the card turns out to have no room for a film: drive). */
+    follow() { due = turnWanted(); },
+    isDue: () => due,
+    /** That one can begin: the card has made what the film is drawn with (`atOnce`: a shot does not wait for it). */
+    canBegin: (atOnce) => due && (atOnce || !fluidGL.turnAwaited()),
     /** The time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js. */
     setDue(pace) { solveDueMs = pace && pace.hz > 0 ? (1000 * (pace.div > 0 ? pace.div : 1)) / pace.hz : 1000 / 60; },
     /** The steps this frame of the solve takes: as many as its frames have borne, tc-turn.js; more where they are of the flow alone, and no step with the ink in the same frame. */

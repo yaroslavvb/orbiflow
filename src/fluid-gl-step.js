@@ -172,9 +172,9 @@ function readCusps(ctx, stepOpts) {
 
 // ---- its passes
 
-/** While the ink stands still a step lays the pushes, and the ink of a pencil that draws meanwhile. */
+/** While the ink stands still a step lays the pushes, and the ink of a pencil that draws meanwhile (once, in a step of two parts). */
 function layPushes(ctx) {
-  const { splatQueue } = ctx, drawn = splatQueue.filter((pkt) => pkt.isBrush);
+  const { splatQueue } = ctx, drawn = S.velOnly ? [] : splatQueue.filter((pkt) => pkt.isBrush);
   applySplatBatch(ctx, splatQueue, S.fuse, false, true);
   if (!S.fuse) runSyncVel(ctx);
   if (drawn.length) {

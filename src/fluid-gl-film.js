@@ -75,6 +75,8 @@ export function installFilm(ctx) {
       turnPicture = null;
       const t = turnGain > 0 ? turnNow() : null;
       if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
+      // (no room for the picture: all of the film is given back, and the wind with it)
+      if (t && !turnPicture && turnGL.isStuck(ctx, t, ctx.currentDomain)) ctx.windFbo = null;
       return turnPicture;
     },
     /** The three for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
@@ -119,6 +121,8 @@ export function installFilm(ctx) {
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
       if (band && turnGL) turnGL.setBand(band);
     },
+    /** Whether there can be no film yet: the card is still making what it is drawn with, or no step has asked for it. (Asking has it made.) */
+    turnAwaited() { const t = turnNow(); return !t || turnGL.isAwaited(ctx, t, ctx.currentDomain); },
     /**
      * What the film is doing: { on (the piece asks for it and the engine can), ready (a period of it is kept), covered,
      * need, kept, slots, gain, wind, bytes, problem, touch }. `touch`: the film is sized for a device under a finger

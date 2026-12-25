@@ -10,7 +10,7 @@
 // of the two kinds meet. And it ends where a piece runs out to the rim, in a cusp or a funnel: a texel of the sheet is as long as the arm is
 // wide there, and what it takes for a wave is none.
 
-import { freeTargets } from './fluid-kept-gl.js';
+import { freeTargets, wrapOf } from './fluid-kept-gl.js';
 import { FAR_PLACES, FAR_REACH } from './fluid-far-shaders.js';
 
 /** A texel of the sheet is so much of the side of a square as large as the surface's own piece, and so many of the flow's at least. */
@@ -37,11 +37,11 @@ export function createFarGL({ gl, createFbo }) {
     const flat = domain.kind === 'E', res = ctx.SIM_RES, { N } = domain.tc, { scalarFmt: f } = ctx;
     // (the side of the piece's grid, beside that of a square as large as one of the copies on it: on the disc by its measure at the middle)
     const cells = flat ? Math.sqrt(N * Math.max(1, domain.syms?.length || 1)) : 2 * half * Math.sqrt(N / (domain.area > 0 ? domain.area : 2.5));
-    const n = farSide(cells, res), now = `${n}|${f.internal}|${f.type}|${flat}`;
+    const n = farSide(cells, res), wrap = wrapOf(gl, domain), now = `${n}|${f.internal}|${f.type}|${wrap}`;
     if (far && now === dims) return true;
     drop();
     try {
-      const wrap = flat ? gl.REPEAT : gl.CLAMP_TO_EDGE, t = ctx.displayUvFmt || ctx.lutFmt;
+      const t = ctx.displayUvFmt || ctx.lutFmt;
       if (!flat) places = createFbo(FAR_PLACES[0] * n, FAR_PLACES[1] * n, t.internal, t.format, t.type, gl.NEAREST);
       surplus = createFbo(n, n, f.internal, f.format, f.type, f.filter || gl.LINEAR, wrap);
       far = createFbo(n, n, f.internal, f.format, f.type, f.filter || gl.LINEAR, wrap);

@@ -72,9 +72,9 @@ function programOf(name) {
   return translated.get(name);
 }
 const clampTo = (n) => (i) => Math.max(0, Math.min(n - 1, i)), goesRound = (n) => (i) => ((i % n) + n) % n;
-/** What stands on a picture of w by h cells: `texel(i, j)`, worked out when it is first read; `bytes`: it holds 256 steps between 0 and 1. */
-function content(w, h, texel, { wraps = false, bytes = false } = {}) {
-  const kept = new Map(), [ci, cj] = [w, h].map(wraps ? goesRound : clampTo);
+/** What stands on a picture of w by h cells: `texel(i, j)`, worked out when it is first read; `wraps`: whether it begins again past its sides, along it and across; `bytes`: it holds 256 steps between 0 and 1. */
+function content(w, h, texel, { wraps = [false, false], bytes = false } = {}) {
+  const kept = new Map(), [ci, cj] = [w, h].map((n, k) => (wraps[k] ? goesRound : clampTo)(n));
   function cell(i, j) {
     const x = ci(i), y = cj(j), at = y * w + x;
     if (!kept.has(at)) { const c = texel(x, y); kept.set(at, bytes ? c.map((v) => Math.round(255 * Math.max(0, Math.min(1, v))) / 255) : c); }
@@ -92,7 +92,7 @@ function content(w, h, texel, { wraps = false, bytes = false } = {}) {
 
 /** A card that works a texel out when it is asked for it, by the text of the program that drew it. told(): what the program in use would write now. */
 function paperCard() {
-  const units = [];
+  const units = [], made = [];
   let prog = '', set = {}, unit = 0;
   const gl = new Proxy({}, {
     get(_, k) {
@@ -113,11 +113,12 @@ function paperCard() {
     return { run, values };
   }
   function createFbo(w, h, internal, _format, _type, _filter, wrap) {
-    const f = { w, h, internal, tex: {}, now: null, how: { wraps: wrap === 'REPEAT', bytes: /8$/.test(internal) }, attach(n) { units[n] = f.now; return n; } };
+    const f = { w, h, internal, tex: {}, now: null, how: { wraps: (Array.isArray(wrap) ? wrap : [wrap, wrap]).map((x) => x === 'REPEAT'), bytes: /8$/.test(internal) }, attach(n) { units[n] = f.now; return n; } };
+    made.push(f);
     return Object.assign(f, { fbo: f, units });
   }
   return {
-    gl, units, told, createFbo,
+    gl, units, told, createFbo, made,
     blit(target, w, h) { const { run, values } = told(); target.now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, target.how); },
     program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }),
   };
@@ -312,13 +313,13 @@ function flatFluidOf(d, colour) {
 test('on a flat piece too: the wind has what the others catch, the partner\'s flow at the mirrored moment, turned and against itself, and a place shows the stronger of two inks', () => {
   const rnd = rng(31), SIM = 96, N = 64, of = { own: 0, caught: 0 };
   for (const [sig, text] of [['*442', 't4.r1.0.r2'], ['o', 't2.r0.r1'], ['xx', 't2.r0.r1'], ['*333', 't3.r1.r2.r0'], ['*632', 't2.r0.r0.r0'], ['o', 'c4.1.0_t2.r0.0'], ['*∞∞', 't2.r0.0'], ['22∞', 't2.r0.0'], ['*4.', 't2.r0.r0'], ['6.', 't2.r0'], ['8.', 't2.r0']]) {
-    const { d, tc, turn } = lay(sig, text), name = `${sig} ${text}`, { gl, createFbo, blit, program } = paperCard(), fluid = flatFluidOf(d, turn.p ? tcInk(tc.n, 0).b : [0.2, 0.9, 0.45]);
+    const { d, tc, turn } = lay(sig, text), name = `${sig} ${text}`, { gl, createFbo, blit, program, made } = paperCard(), fluid = flatFluidOf(d, turn.p ? tcInk(tc.n, 0).b : [0.2, 0.9, 0.45]);
     let clock = 0;
     const now = (of) => { const t = clock, at = (u) => [...of(u, t), 0, 1].slice(0, 4); return { at, fetch: ([i, j]) => at([(i + 0.5) / SIM, (j + 0.5) / SIM]) }; };
     const live = (of) => ({ attach(n) { this.units[n] = now(of); return n; }, units: null }), half = (n) => createFbo(n, n, 'RGBA16F', 0, 0, 0, 'REPEAT');
     const card = { vel: live(fluid.flow), ink: live(fluid.ink), pressure: live(() => [0]) };
     const ctx = { SIM_RES: SIM, DYE_RES: N, dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, velFbo: { read: card.vel }, pressureFbo: { read: card.pressure }, dyeFbo: { read: card.ink }, dyeTmpFbo: half(N), blit };
-    const film = createTurnGL({ gl, program, createFbo });
+    const film = createTurnGL({ gl, program, createFbo }), before = made.length;
     for (const one of Object.values(card)) one.units = ctx.dyeTmpFbo.units;
     film.setNozzle(jetRadius(d.tc.base));
     let wind = null;
@@ -329,6 +330,8 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     }
     const shown = film.show(ctx, turn, d, card.ink), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
     assert.ok(wind && shown === ctx.dyeTmpFbo && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
+    // (what flows out along a strip comes in again at its other end, and nothing does so across it)
+    assert.ok(made.length > before && made.slice(before).every(({ how }) => how.wraps[0] && how.wraps[1] === !d.frieze), `${name}: how its pictures go round`);
     let worst = 0, most = 0, inkOff = 0, corners = 0;
     for (let n = 0; n < 60; n++) {
       // (a rosette's turn takes the corners of its square out of it: what stands there catches nothing, and shows nothing that will be caught. `inside`: how far in
