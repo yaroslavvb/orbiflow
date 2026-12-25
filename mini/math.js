@@ -64,9 +64,9 @@ export function horo(t) {
 }
 export const TIP = [0, -1, 1];
 
-// The three spaces are one construction. The curvature k enters through the
-// form x² + y² + k z², with the sine and cosine of the matching circle.
-function space(kind, k, sine, cosine) {
+// The three spaces are one construction. The curvature k enters through the form
+// x² + y² + k z², with the sine and cosine of the matching circle, which for the plane is a line.
+function space(kind, k, sine = (d) => d, cosine = () => 1) {
   const G = {
     kind,
     curvature: k,
@@ -157,10 +157,8 @@ function space(kind, k, sine, cosine) {
   };
   return G;
 }
-const same = (d) => d;
-const one = () => 1;
 export const spaces = {
   S: space('S', 1, Math.sin, Math.cos),
-  E: space('E', 0, same, one),
+  E: space('E', 0),
   H: space('H', -1, Math.sinh, Math.cosh),
 };

@@ -120,12 +120,11 @@ const jetsGLSL = (jets, copies) => `
 function sourceOf(scene, tc) {
   const jets = nozzles(scene, tc);
   const copies = jets.flatMap((jet, owner) => copiesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
-  const slotOf = ({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length;
   const uniforms = {
     ...tonesOf(tc),
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
-    slots: jets.map(slotOf),
+    slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length),
     rhythms: jets.map((j) => j.rhythm),
     places: copies.flatMap((c) => c.place),
     copies: copies.flatMap((c) => c.copy),

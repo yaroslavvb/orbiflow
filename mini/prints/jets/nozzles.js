@@ -119,8 +119,7 @@ export function nozzles(scene, tc) {
   // The streams about a cone or a corner leave its point still. Unless a wall
   // there moves the clock or an ink, light it in their rhythm, without a push.
   const still = jets.filter(({ feature: { order, home } }) => {
-    const depth = (wall) => Math.abs(dot(wall.normal, placeOf(home)));
-    const here = tc.shifts.filter((_, i) => depth(walls[i]) < 1e-6);
+    const here = tc.shifts.filter((_, i) => Math.abs(dot(walls[i].normal, placeOf(home))) < 1e-6);
     return isFinite(order) && !here.some(moves);
   });
   const lights = still.map((jet) => ({ ...jet, frame: jet.feature.home, radius: 1.1 * radius, push: 0 }));

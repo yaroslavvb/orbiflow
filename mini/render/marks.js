@@ -45,13 +45,6 @@ export default {
     // What is lit has an ink of its own and glows at a distance d.
     const vec3 gold = vec3(1.,.84,.25);
     float glow(float d) { return .4*exp(-.065*d*d); }
-    // The strongest line is seen. The one that is lit is alone with the others off, and one
-    // with a minus only shows when lit.
-    void lay(inout vec4 top, float number, vec4 ink, float band, float d, float seen) {
-      ink.a *= number < 0. || show == 0 ? 0. : band;
-      if (isLit(number) > 0.) ink = vec4(gold,max(band,glow(d)));
-      if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
-    }
     vec3 mark(Sample s, vec3 color) {
       if (show == 0 && highlight == 0) return color;
       // How large a cell looks. Up a cusp it gets narrow. What is too small has no marks.
@@ -76,7 +69,11 @@ export default {
           band = max(band,cover(dart(vec2(ahead*gap,off),min(6.5+3.*lit,.3*gap))));
           ink = across.w < 0. ? vec4(.91,.78,.55,.68) : vec4(.58,.89,.88,.68);
         }
-        lay(top,along.w,ink,band,off,seen);
+        // The strongest line is seen. The one that is lit is alone with the others off, and one
+        // with a minus only shows when lit.
+        ink.a *= along.w < 0. || show == 0 ? 0. : band;
+        if (lit > 0.) ink = vec4(gold,max(band,glow(off)));
+        if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
       }
       color = mix(color,top.rgb,top.a);
       // The nearest mark of a point: how far it is, how large, how much of it is seen, and

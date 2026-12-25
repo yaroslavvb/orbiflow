@@ -60,11 +60,10 @@ function stonesOf(scene) {
   const lined = features.some((f) => !f.order);
   const least = lined ? Math.max(4, features.length) : 0;
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
-  const own = inner.map((p) =>
-    walls
-      .map((w) => G.dist(p, apply(w.inward, p)))
-      .reduce((a, d) => (d > 1e-5 ? Math.min(a, 0.75 * d) : a), 9),
-  );
+  const own = inner.map((p) => {
+    const away = walls.map((w) => G.dist(p, apply(w.inward, p))).filter((d) => d > 1e-5);
+    return Math.min(9, ...away.map((d) => 0.75 * d));
+  });
   while (kinds.length < least || widest() > most) {
     const room = own.map((d, i) => Math.sqrt(depths[i] * Math.min(d, depths[i])));
     const best = Math.max(...room);

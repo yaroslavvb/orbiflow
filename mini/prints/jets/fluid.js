@@ -26,8 +26,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const { planes } = source.uniforms;
   const pressure = pressureOf(scene.span);
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
-  const flow = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned);
-  const code = flow + source.glsl + walkGLSL + inkGLSL;
+  const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   // A sheet of the flow has a page for each clock, and one of the ink may have one for each ink too.
@@ -68,12 +67,6 @@ export function fluid(gpu, scene, run, tc, source, image) {
   }
   let dye; // the sheet on show
   let shown = -1; // and its step
-  function show() {
-    dye = ink.show(momentOf(steps), size);
-    gpu.mipmap(dye);
-    shown = steps;
-  }
-
   let owed;
   return {
     advance({ delta, step: way = 0, view: { paused }, scale }) {
@@ -90,7 +83,11 @@ export function fluid(gpu, scene, run, tc, source, image) {
       for (let i = 0; i < count; i++) step();
       // At 120 steps a second every other one is enough while the picture moves.
       const anew = size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
-      if (anew) show();
+      if (anew) {
+        dye = ink.show(momentOf(steps), size);
+        gpu.mipmap(dye);
+        shown = steps;
+      }
       const solved = turned ? Math.min(1, steps / solve) : 1;
       return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew };
     },

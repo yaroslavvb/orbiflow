@@ -70,7 +70,7 @@ function draw(now, beat) {
   if (document.hidden) return;
   const start = performance.now();
   picture = app.step(now, beat);
-  Object.assign(picture, display.draw(picture));
+  display.draw(picture);
   picture.cpuMs = performance.now() - start;
   picture.watched = account.watched();
   if (!['ambient', 'play'].includes(picture.action)) page.moved();

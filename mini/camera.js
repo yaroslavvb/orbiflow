@@ -48,6 +48,9 @@ function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
   return ways[Math.floor(0.88 * ways.length)] ?? 0;
 }
 
+// A pose after a motion M of the model, which takes the course along.
+const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) });
+
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Zoom and pan belong to the lens.
 // The course is the view from the copy of the path that Play follows, and the way is −1
@@ -87,13 +90,11 @@ export function camera(canvas, state, changed) {
   // away, where it repeats and this one has nothing.
   function refit(last) {
     move = null;
-    const { G } = state.scene;
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
     if ((last?.pans && !state.chart.pans) || (last?.fits && !state.chart.fits)) {
-      const M = G.frame(at(0), at(1e-4));
-      pose = { ...pose, matrix: mul(pose.matrix, M), course: mul(pose.course, M), pan: [0, 0] };
-      pose = fold(state.scene, state.tc, pose);
+      const middle = state.scene.G.frame(at(0), at(1e-4));
+      pose = fold(state.scene, state.tc, { ...carry(pose, middle), pan: [0, 0] });
       followed = null;
     }
     // With a nearer zoom limit a panned disc could end up entirely off-screen.
@@ -139,20 +140,13 @@ export function camera(canvas, state, changed) {
     move = { action, ...move, at, end };
     return true;
   }
-  function transform(at, action) {
-    const carry = (p, t) => {
-      const M = at(t);
-      return { ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) };
-    };
-    return edit(carry, action);
-  }
+  const transform = (at, action) => edit((p, t) => carry(p, at(t)), action);
   function turn(point, angle) {
     transform((t) => state.scene.G.rotate(point, t * angle), 'turn');
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
-    const slide = (p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) });
-    edit(slide, action);
+    edit((p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) }), action);
   }
   // Optical zoom changes only the lens. Pin the chosen pixel throughout.
   function zoom(factor, at) {
@@ -182,9 +176,8 @@ export function camera(canvas, state, changed) {
     const course = turns ? courseOf(state, view()) : view().course;
     [followed, carried] = [state.path, navigating && carried];
     const along = headingOf(state, course);
-    const { G } = state.scene;
     const seconds = dt * exactRate(state.rate) * pose.way;
-    const [before, after] = play.step(G, dt, seconds, along, turns);
+    const [before, after] = play.step(state.scene.G, dt, seconds, along, turns);
     // What is left of another way moves the view off the line, as a hand does.
     const go = (p, t) => {
       const M = before(t);
