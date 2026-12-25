@@ -372,6 +372,9 @@ test('a change of the offsets lays the fluid\'s fields over the new torus as the
   tcClear();
 });
 
+/** The number of the copy that the view of the state `st` stands on under this plan's assignment. */
+const copyOf = (st, tc) => tcStanding(st).get(tc.uid).vi;
+
 test('a view told from another tile in the same picture stands on the copy that the symmetry between the two leads to, and so back', () => {
   // The reported *642 view, independent colour and time, a cusp and turns of order three.
   try {
@@ -392,13 +395,13 @@ test('a view told from another tile in the same picture stands on the copy that 
       // (T carries the picture into the piece's frame: told from the tile across a wall it has the wall's symmetry in front, and reps[vi] takes that away again, up to one that costs nothing)
       for (const w of [...tc.walls, ...tc.walls.slice().reverse()]) {
         const was = T.at(-1), now = mul3(w.g, was);
-        tcToldAnew(st, frames(was), frames(now)); T.push(now);
+        tcToldAnew(st, frames(was), { hex: tc.shape.hex, M: frames(now) }); T.push(now);
         const cost = mul3(seen(), inv(first)), { vi: left } = tcLocate(tc, apply3(cost, tc.p0));
         assert.equal(left, 0, `${hash}: what is left between the two pictures costs nothing`);
         vi = tc.mul[vi * tc.N + tc.inv[w.vi]];
-        assert.equal(tc.track.vi, vi, hash);
+        assert.equal(copyOf(st, tc), vi, hash);
       }
-      while (T.length > 1) { const was = T.pop(); tcToldAnew(st, frames(was), frames(T.at(-1))); }
+      while (T.length > 1) { const was = T.pop(); tcToldAnew(st, frames(was), { hex: tc.shape.hex, M: frames(T.at(-1)) }); }
       assert.deepEqual(seen(), first, `${hash}: and back`);
       assert.ok(C0inv && tcStanding(st), hash);
     }
@@ -418,7 +421,7 @@ test('n-1214-152434: a drag along the rim, and one far enough for the view to be
     const dom = buildFluidDomain(m);
     assert.ok(dom.tc, `${label} tc built`);
     const P0 = picToDomMatrix(m, dom);
-    assert.equal(dom.tc.track.vi, 0);
+    assert.equal(copyOf(m.st, dom.tc), 0);
 
     let home = ORIGIN.slice();
     const pts = [[0.985, -0.08], [0.985, 0.08], [0.985, -0.08]];
@@ -430,7 +433,7 @@ test('n-1214-152434: a drag along the rim, and one far enough for the view to be
     }
     const stBack = straightStep(home, fromDisc(0.985, -0.08), fromDisc(0.985, -0.08));
     assert.equal(stBack.d, 0);
-    assert.equal(dom.tc.track.vi, 0, `${label}: round trip kept vi=0`);
+    assert.equal(copyOf(m.st, dom.tc), 0, `${label}: round trip kept vi=0`);
     const PEnd = picToDomMatrix(m, dom);
     const maxDiff = Math.max(...P0.M.map((v, i) => Math.abs(v - PEnd.M[i])));
     assert.ok(maxDiff < 1e-10, `${label}: picToDomMatrix preserved (${maxDiff})`);

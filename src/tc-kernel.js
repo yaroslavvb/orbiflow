@@ -20,12 +20,14 @@
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
-import { mulInto } from './hyp.js';
+import { ORIGIN, mulInto, tx } from './hyp.js';
+import { stepOf } from './tree.js';
+import { wayTo } from './tile-locate.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, dirichletFaces, dirichletCell,
   standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
-import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
+import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
 import { nowMs } from './browser.js';
 
@@ -707,7 +709,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
 }
 
 /** The surface a domain belongs to, as the assignment names it (fluid-domain.js gives the text). */
-export const tcApplies = (sig) => { const a = tcGet(); return tcLive() && !!a.sig && a.sig === sig && !tcIsPlain(a); };
+export const tcApplies = (sig, waits = false) => { const a = tcGet(); return (waits || tcLive()) && !!a.sig && a.sig === sig && !tcIsPlain(a); };
 
 // (what the check said of an assignment: kept with the piece it was made on, and, where it passed, by its words
 //  for an assignment followed from one piece to the next: planOf)
@@ -724,7 +726,9 @@ const checked = new WeakMap(), checkedSaid = new Map();
 // piece, by the copy that it carried that piece's own point into. If the new generators are other ones than the offsets
 // were given for, the offsets are said anew for them (tc-store.js, tcRewrite).
 
-let last = null;   // { sig, uid, tc }
+// { sig, uid, tc, laid, first }   laid: the last that was made for the Clocks, the Scrolls or Draw (tcPlanOn); first: the
+// first of this assignment
+let last = null;
 
 const affInv = (A) => {
   const d = A[0] * A[4] - A[1] * A[3];
@@ -742,11 +746,12 @@ export function tcDepth(tc) {
  * piece's, or null where the two cannot be laid over one another.
  *   the plane        a point keeps its place in the lattice (the lattices' own coordinates, U: the new lattice's
  *                    sides counted in the old one's)
- *   the hyperbolic plane   through the pair of pants that each piece stands on, as the picture has them now; after a
- *                    Cut or a Join, when the pairs of pants are other ones, through the picture as it was last drawn
- *                    (`screen`: the picture's frame in the new piece, and the view begins on the home copy)
+ *   the hyperbolic plane   through the pair of pants that each piece stands on. After a Cut the pairs of pants are other
+ *                    ones, and the last piece is told by one of those since then (`cut`: tcCutAnew). The new piece's own point
+ *                    is then laid within the last piece, and `stands` is the copy of that which it lay in: there the view
+ *                    goes on (planOf)
  */
-function linkOf(prev, base, link) {
+function linkOf(prev, base, link, cut) {
   const kind = base.kind, ob = prev.base;
   if (kind === 'S') return { A: I3.slice(), Ai: I3.slice() };
   if (kind === 'E') {
@@ -771,17 +776,35 @@ function linkOf(prev, base, link) {
   }
   const frames = link && link.frames;
   if (!frames || !ob.C0 || !base.C0 || !base.C0inv || !frames[base.domPants]) return null;
-  if (prev.pantsKey && prev.pantsKey === link.pantsKey && frames[ob.domPants]) {
-    const A = ob.domPants === base.domPants ? mul3(ob.C0, base.C0inv)
-      : mul3(mul3(ob.C0, invIso('H', frames[ob.domPants])), mul3(frames[base.domPants], base.C0inv));
-    return { A, Ai: invIso('H', A) };
+  if (cut) {
+    const X = overBy(cut, base, frames), { f, vi } = tcLocate(prev, apply3(X, ORIGIN)), A = mul3(f, X);
+    return { A, Ai: invIso('H', A), stands: prev.mul[cut.vi * prev.N + vi] };
   }
-  if (prev.track) {
-    const Tn = mul3(base.C0, invIso('H', frames[base.domPants]));
-    const A = mul3(mul3(prev.reps[prev.track.vi], prev.track.T), invIso('H', Tn));
-    return { A, Ai: invIso('H', A), screen: Tn };
-  }
-  return null;
+  if (!prev.pantsKey || prev.pantsKey !== link.pantsKey || !frames[ob.domPants]) return null;
+  const A = overBy({ tc: prev }, base, frames);
+  return { A, Ai: invIso('H', A) };
+}
+
+/** By which pair of pants the piece of a plan is told, and how it lies from there: its own, or since a Cut one of those that there are now (tcCutAnew). */
+const toldBy = ({ tc: { base }, by }) => (by ? { y: by.y, C: mul3(base.C0, by.P) } : { y: base.domPants, C: base.C0 });
+/** The motion from the coordinates of the piece `base` to those of another plan's, as the two stand in the picture (`frames`: geo.M). */
+function overBy(other, base, frames) {
+  const { y, C } = toldBy(other);
+  return y === base.domPants ? mul3(C, base.C0inv) : mul3(mul3(C, invIso('H', frames[y])), mul3(frames[base.domPants], base.C0inv));
+}
+
+/**
+ * The motion G of the pattern, told in the frame of the pair of pants that the plan's piece stands on, as it was in the shape
+ * that the surface had as the plan was made. `geo`: the surface as it is now. The tiles that it leads over have names of their
+ * own (tree.js, stepOf); a tube has whole turns. Null where its way is not found.
+ */
+function asIn({ shape, base: { domPants: y } }, geo, G) {
+  if (!shape || shape.hex === geo.hex) return G;
+  if (shape.turn) return mul3(tx(Math.asinh(G[2]) * (shape.turn / geo.len - 1)), G);
+  const way = wayTo(geo, y, G);
+  let M = I3, at = { y, par: 0 };
+  if (way) for (const via of way) { at = stepOf(shape, at.y, at.par, via); M = mul3(M, at.M); }
+  return way && at.y === y ? M : null;
 }
 
 /**
@@ -789,17 +812,17 @@ function linkOf(prev, base, link) {
  * where the new piece is not the last one reshaped (the offsets then stay with the generators' places in the list, as
  * when they were first given).
  */
-function carryOver(prev, base, grp, link) {
-  const L = linkOf(prev, base, link);
+function carryOver(prev, base, grp, link, cut) {
+  const L = linkOf(prev, base, link, cut);
   if (!L) return null;
-  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev), { base: { domPants: y, C0, C0inv }, shape } = prev;
+  const kind = grp.kind, fix = fixOf(kind), o = prev.p0, depth = tcDepth(prev), { C0, C0inv } = prev.base;
   const std = [];
   for (const g of grp.std) {
     // (the generator in the last piece's coordinates; and where a slider has reshaped the surface, the symmetry that it was
     // there. Until Fri 25 Dec 2026 that was looked for by the place where the last piece's own point comes to, which goes far
     // when a generator turns about a far point: after one long step of a slider, of a hand that is fast or a page that is slow,
     // most copies of oo and ooo had other colours, and on ∗3232 the offsets fitted no longer)
-    const now = mul3(mul3(L.A, g.M), L.Ai), was = shape && link.asIn && prev.pantsKey === link.pantsKey ? link.asIn(shape, y, mul3(mul3(C0inv, now), C0)) : null;
+    const now = mul3(mul3(L.A, g.M), L.Ai), was = kind === 'H' && !cut ? asIn(prev, link.geo, mul3(mul3(C0inv, now), C0)) : null;
     const x = fix(apply3(was ? mul3(mul3(C0, was), C0inv) : now, o)), loc = tcLocate(prev, x);
     // (the copy of the last piece that the point came into: that copy's own point must stand close by)
     if (!(gapOf(kind, x, fix(apply3(loc.g, o))) < 0.7 * depth) || flipsIso(kind, loc.g) !== flipsIso(kind, g.M)) return null;
@@ -845,12 +868,31 @@ function expressIn(base, a, stdVals) {
  *   lat (E)        the surface's own lattice, and the values of its two slides
  *   base           the surface's own domain (the jets are laid on it and then copied)
  *   uid, prev      the assignment's number, and where the piece is the last one reshaped: { tc, A, Ai } (see linkOf)
- * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, frames, pantsKey, shape, asIn }).
+ * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, geo, frames, pantsKey, shape }).
  */
 export function tcPlan(base, sig, link = null, clocks = false) {
   const plan = planOf(base, sig, link, clocks);
-  if (plan && plan.tc) last = { sig, uid: plan.tc.uid, tc: plan.tc };
+  if (plan && plan.tc) goOnFrom(plan.tc);
   return plan;
+}
+
+/** The next piece is carried over from this plan's. */
+function goOnFrom(tc) {
+  const { laid = null, first = tc } = last?.uid === tc.uid ? last : {};
+  last = { sig: tc.sig, uid: tc.uid, tc, laid: tc.clocks ? tc : laid, first };
+}
+
+/**
+ * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
+ * again. The offsets are said in its piece's generators, and the next piece is carried over from it. (Until Fri 25 Dec 2026 the
+ * card and the address went on saying them in the generators of the shape that the slider had come from: the link of o3 opened
+ * another picture, and that of ∗3232 said "These offsets do not fit the group")
+ */
+export function tcTakeUp(tc) {
+  if (!last || last.uid !== tc.uid || (last.tc === tc && !tcInfo().problem)) return;
+  goOnFrom(tc);
+  expressIn(tc.base, tcEffective(tcGet()), tc.std);
+  tcSetInfo({ sig: tc.sig, problem: '', index: tc.N, gens: tc.gens.length });
 }
 
 /**
@@ -1024,11 +1066,19 @@ function planOf(base, sig, link, clocks) {
   const fail = (problem) => { tcSetInfo({ sig, problem, index: 1 }); return null; };
   const grp = tcGroup(base);
   if (!grp) return fail('This surface has no generators to give offsets to yet.');
-  // (the same assignment as on the last piece: its values are read off that piece, and said in this piece's generators)
-  const uid = tcUid(), prev = last && last.sig === sig && last.uid === uid && last.tc.kind === grp.kind && last.tc.base !== base ? last.tc : null;
+  // (the same assignment as on the last piece: its values are read off that piece, and said in this piece's generators. Since a
+  //  Cut: off the last one for the same prints. The scrolls and the jets may lie round two middles, scroll-frame.js, and a scroll
+  //  has the colour of its copy)
+  const uid = tcUid(), list = link ? standings.get(link.st) : null, own = list?.get(uid), from = own?.by && ((clocks && own.by.laid) || own.tc);
+  const cut = from ? { tc: from, by: own.by, vi: numberOf(from, own.tc.vals[own.vi]) } : null;
+  const came = last && last.sig === sig && last.uid === uid && last.tc.kind === grp.kind && last.tc.base !== base ? last : null;
+  // (after Start over the surface has the pairs of pants of the beginning again, and the offsets that it had there. Until Fri
+  //  25 Dec 2026 they stayed as a cut and its sliders had had them said, for other generators)
+  const isBegun = came && link && came.tc.pantsKey !== link.pantsKey && came.first.pantsKey === link.pantsKey;
+  const prev = cut ? from : isBegun ? came.first : came?.tc ?? null;
   let carry = null;
   if (prev) {
-    try { carry = carryOver(prev, base, grp, link); } catch { carry = null; }
+    try { carry = carryOver(prev, base, grp, link, cut); } catch { carry = null; }
     if (carry) a = expressIn(base, a, carry.std);
   }
   const gens = tcGens(base, a.set);
@@ -1052,11 +1102,11 @@ function planOf(base, sig, link, clocks) {
   const N = Q.list.length, { mul: mulTab, inv: invTab } = tablesOf(Q, m);
   const kind = grp.kind, p0 = grp.p0;
   const tc = {
-    kind, sig, text, uid, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
+    kind, sig, text, uid, clocks, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
-    gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })),
-    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, track: null, laid: null,
+    gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
+    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, laid: null,
   };
   if (carry) {
     // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
@@ -1080,9 +1130,8 @@ function planOf(base, sig, link, clocks) {
     // (and the film run backwards in the copies that turn time round: fluid-turn-gl.js)
     tc.turn = tcTurnOf(tc);
     // (the view stays on the copy it stood on, tcViewInto; also where the piece could not be laid over the last one: the
-    // offsets then stay with the generators' places, and this with them. A Cut has other pairs of pants: linkOf)
-    const list = prev && link && prev.pantsKey === tc.pantsKey ? standings.get(link.st) : null;
-    if (list && list.has(prev)) countFor(list, tc, Q.index.get(valKey(prev.vals[list.get(prev)])) || 0);
+    // offsets then stay with the generators' places, and this with them. After a Cut it is the copy that the piece lies in: linkOf)
+    if (cut) list.set(uid, { tc, vi: carry ? numberOf(tc, prev.vals[carry.stands]) : 0 }); else if (list) standsIn(list, tc, link.frames);
     return { kind, index: N, tc };
   }
   // (the value of a symmetry: the copy of the surface's piece that it carries p0 into)
@@ -1430,29 +1479,47 @@ export function tcMirrorBeside(tc, x) {
 // by lot the open tile had another copy's colours in 16 to 20 (∗642, 3333, 23∞, o3), and after a hand's slides in every
 // second one: the right ones came at a stroke, as the figure went over to the Pattern itself (0.56 of the copies' way).
 
-/**
- * For so many plans at most the copies of one view are counted: the one that is drawn by, one that a slider has made
- * for the next frames, the Clocks' own, and those that these have just taken the place of.
- */
+/** So many assignments of one view are counted at the most: the one that is on, and those that were tried before it. */
 const COUNTED = 8;
 /**
- * By a surface's state (model.st): for each plan that has looked by its view, the number of the copy's value. A view told
- * from another tile has a list of its own, and the one before stays as it was, for who puts that view back.
+ * By a surface's state (model.st): for each assignment that its view was looked at under, by its number, the plan that looked last
+ * and the number of the copy's value there: { tc, vi }. Since a Cut, `by`: { y, P, laid }, the pair of pants of now that the
+ * pieces of before are told by, the motion from its frame to that of the pair they stand on, and the last plan of before that
+ * was made for the scrolls (tcCutAnew). A view told from another tile has a list of its own, and the one before stays as it was,
+ * for who puts that view back.
+ *
+ * By the assignment, and not by the plan: a slider makes a plan at each step, and the Jets' and the Clocks' are two. Until Fri
+ * 25 Dec 2026 each plan had a count of its own, and one that had been out of use for a while was drawn by again when the slider
+ * came back to its number: the scrolls had other colours there, and nowhere beside it.
  */
 const standings = new WeakMap();
-function countFor(list, tc, vi) {
-  list.set(tc, vi);
+
+const numberOf = (tc, v) => tc.index.get(valKey(v)) || 0;
+/** The number of the copy that a view stands on for the plan `tc`: by its list, where this is kept. `frames`: where the pairs of pants stand in the picture, for who has them. */
+function standsIn(list, tc, frames = null) {
+  const own = list.get(tc.uid);
+  if (own && own.tc === tc) return own.vi;
+  const vi = own ? numberOf(tc, own.tc.vals[own.vi]) : beginsIn(list, tc, frames);
+  list.set(tc.uid, { tc, vi });
   if (list.size > COUNTED) list.delete(list.keys().next().value);
+  return vi;
 }
 
 /**
- * Where a plan begins that has not looked by a view before: on the copy that another plan of the same assignment on the
- * same piece has the view on, or on the first. (The Jets' and the Clocks' are two, and a place has one colour in both.
- * Until Thu 24 Dec 2026 a print that was taken after a slide began on the first, and the colours changed with the print)
+ * Where an assignment begins that the view was not looked at under before. One that was tried before and comes back: where it was.
+ * Else it goes on from the one before it, by the near symmetry of the copy that this had the view on: so what the two have in
+ * common stays as it was, the colours where the times alone are put on or taken off. (Until Fri 25 Dec 2026 each began on the
+ * first copy, and after a slide all the colours changed with the times)
  */
-function besideIn(list, tc) {
-  for (const [other, vi] of list) if (other.uid === tc.uid && other.base === tc.base) return tc.index.get(valKey(other.vals[vi])) || 0;
-  return tc.index.get(list.named) || 0;
+function beginsIn(list, tc, frames) {
+  const before = [...list.values()].reverse(), [one] = before, { base, text } = tc;
+  // (nobody has looked yet: as an address has it, or as the surface opens)
+  if (!one) return (list.since || []).reduce((vi, step) => toldOn({ tc, vi }, step), tc.index.get(list.named) || 0);
+  const had = before.find((e) => e.tc.text === text && !e.by && tcGroup(e.tc.base) === tcGroup(base));
+  if (had) return numberOf(tc, had.tc.vals[had.vi]);
+  if (toldBy(one).y !== base.domPants && !frames) return 0;
+  const A = overBy(one, base, frames);
+  return tcLocate(tc, apply3(mul3(mul3(invIso('H', A), one.tc.reps[one.vi]), A), tc.p0)).vi;
 }
 
 /** What the view of the state `st` stands on: to be kept with st.view and st.root by whoever takes them away and puts them back (tcStandAgain). */
@@ -1465,29 +1532,56 @@ export function tcStandAgain(st, list) { if (list) standings.set(st, list); else
  * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
  */
 export function tcCopyWord(list, tc) {
-  const vi = list && tc && (list.has(tc) ? list.get(tc) : besideIn(list, tc)), value = vi ? valKey(tc.vals[vi]) : tc ? '' : list?.named;
+  // (a flat surface and a round one have none: they are told from one tile)
+  const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;
   return value ? value.replace('|', '_') : '';
 }
-/** And read back: the view of the state `st` stands on that copy, for whichever plan looks by it first. */
+/** And read back ('': the first copy): the view of the state `st` stands there as it is told now, for whichever plan looks by it first. */
 export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
 
 /**
- * The view of the state `st` is told from another tile by now, and the picture is the same. `was`, `now`: where the
- * surface's pairs of pants stand in it (geo.M), told from the one tile and from the other.
+ * The view of the state `st` is told from another tile by now, and the picture is the same. `was`: where the surface's pairs of
+ * pants stood in it, told from the tile before (geo.M); `geo`: the surface, told from the one now.
  */
-export function tcToldAnew(st, was, now) {
+export function tcToldAnew(st, was, geo) {
   const list = standings.get(st);
   if (!list) return;
-  const next = new Map();
-  for (const [tc, vi] of list) {
-    const { base: { domPants: y, C0, C0inv }, N } = tc;
-    if (!was[y] || !now[y]) continue;
-    // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
-    // carries the piece's own point)
-    const D = mul3(mul3(C0, invIso('H', now[y])), mul3(was[y], C0inv));
-    next.set(tc, tc.mul[vi * N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]]);
+  const next = new Map(), step = { was, now: geo.M, geo };
+  for (const [uid, one] of list) next.set(uid, { ...one, vi: toldOn(one, step) });
+  // (an address has said where it stands, and no plan has looked by it yet: the first is told of what came between)
+  if (!list.size) {
+    if (was.every((M, y) => M.every((v, i) => Math.abs(v - step.now[y][i]) < 1e-6 * (1 + Math.abs(v))))) return;
+    // (and after so many nobody looks: a print without colours is up, and goes on for hours)
+    if (list.since?.length >= 60) { standings.delete(st); return; }
+    Object.assign(next, { named: list.named, since: [...(list.since || []), step] });
   }
   standings.set(st, next);
+}
+/** The number of the copy after such a step: { was, now, geo }. */
+function toldOn({ tc, vi, by }, { was, now, geo }) {
+  const { y, C } = toldBy({ tc, by });
+  if (!was[y] || !now[y]) return vi;
+  // (the symmetry that takes the piece's frame, told from the one, to the same told from the other: known by where it
+  // carries the piece's own point. The plan may be one of another shape, that is still to be drawn by again)
+  const G = mul3(invIso('H', now[y]), was[y]), D = mul3(mul3(C, by ? G : asIn(tc, geo, G) || G), invIso('H', C));
+  return tc.mul[vi * tc.N + tc.inv[tcLocate(tc, apply3(D, tc.p0)).vi]];
+}
+
+/**
+ * A Cut is made: the picture is the same, and the surface has other pairs of pants from now on. `M`: where those of the state `st`
+ * stood in it; `next`: the state now, and `N` where its own stand. What the view stood on is told by one of these, so that the next
+ * piece can be laid over the last one whatever the picture does until then (linkOf).
+ */
+export function tcCutAnew(st, M, next, N) {
+  const list = standings.get(st);
+  if (!list) return;
+  const told = new Map(), y = next.root;
+  for (const [uid, one] of list) {
+    const { y: was, P, laid } = one.by || { y: one.tc.base.domPants, P: I3, laid: last?.uid === uid ? last.laid : null };
+    told.set(uid, { ...one, by: { y, P: mul3(mul3(P, invIso('H', M[was])), N[y]), laid } });
+  }
+  if (last) last.laid = null;
+  standings.set(next, told);
 }
 
 /**
@@ -1498,11 +1592,7 @@ export function tcToldAnew(st, was, now) {
 export function tcViewInto(tc, T, st) {
   let list = standings.get(st);
   if (!list) standings.set(st, list = new Map());
-  if (!list.has(tc)) countFor(list, tc, besideIn(list, tc));
-  const vi = list.get(tc);
-  // (the last look: a Cut or a Join has other pairs of pants, and the next piece is laid over this one by it, linkOf)
-  tc.track = { T, vi };
-  return mul3(tc.reps[vi], T);
+  return mul3(tc.reps[standsIn(list, tc)], T);
 }
 
 /** The colour number of the copy `vi`, for a thing whose own colour number at home is `c`. */
