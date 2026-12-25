@@ -1,7 +1,7 @@
 // page-open-hand.test.js — a hand on a surface that Unfold has laid open (src/page-open-hand.js): which pointers, swipes and pinches are its, and how the picture comes home before the tile folds up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, clock, drag, notches, openSheet, reader, swipe, twoFingers } from './_open-hand-helpers.js';
+import { apart, clock, drag, notches, openSheet, pinchOf, reader, swipe, twoFingers } from './_open-hand-helpers.js';
 import { farOf } from '../src/open-hand.js';
 import { restand, shift, standAt } from '../src/model.js';
 import { apply, mul, rot, tx } from '../src/hyp.js';
@@ -12,6 +12,13 @@ const KAPPA = { H: 1, E: 0, S: -1 };
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], far = (S) => farOf(S.print.hand, KAPPA[S.m.kind]);
 const home = (S, most = 80) => { let n = 0; while (S.print.hand && n < most) { S.frames(); n++; } return n; };
 const A = at(-60, 40), B = at(60, 0);
+/** Whatever can take hold of the picture, and then goes on with it for `n` frames, `each` before each of them. */
+const HOLDS = {
+  finger: (S, n = 6, each) => { S.say('pointerdown', 1, B); for (let k = 1; k <= n; k++) { each?.(k); S.say('pointermove', 1, at(60 + 5 * k, 3 * k)); S.frames(); } },
+  mouse: (S, n = 6, each) => { S.say('pointerdown', 1, B, { pointerType: 'mouse' }); for (let k = 1; k <= n; k++) { each?.(k); S.say('pointermove', 1, at(60 + 5 * k, 3 * k), { pointerType: 'mouse' }); S.frames(); } },
+  swipe: (S, n = 6, each) => { clock.now += 250; swipe(S, n, -6, -2, B, each); },
+  pinch: (S, n = 6, each) => { pinchOf(S, 'gesturestart', 0, A); for (let k = 1; k <= n; k++) { each?.(k); pinchOf(S, 'gesturechange', k, A); } },
+};
 
 test('a mouse and a finger that came down before the tile lay flat take hold of it at their next move, where they are then', () => {
   for (const pointerType of ['mouse', 'touch', 'pen']) for (const sig of ['3333', '442']) {
@@ -88,15 +95,15 @@ function onePicture(m, was) {
   return now.every((q, k) => q.every((v, i) => Math.abs(v - then[k][i]) < 1e-4 * then[k][3]));
 }
 
-test('a hand that has gone six units and brought it nearer comes home to the very view, tile, size and middle that were there before it', () => {
-  for (const sig of ['3333', 'o3', '22*3', '*238c', 'oo', '442', 'o', '**', '532', '*4.']) for (const tile of [0, 0.7]) {
+test('a hand that has gone as far as it may, three units and more among the copies, and brought it nearer comes home to the very view, tile, size and middle that were there before it', () => {
+  for (const sig of ['3333', 'o3', '22*3', '*238c', 'oo', '442', 'o', '**', '532', '*4.']) for (const tile of [0, 0.9]) {
     // (he has slid the Pattern a little, and its view is told from a tile that is not the nearest any more: of itself it would not be told from that one again)
     const ready = (m) => { if (m.kind === 'H') shift(m, mul(rot(0.9), mul(tx(1.9), rot(-0.9)))); };
     const S = openSheet(sig, { tile, ready, ...(/^(442|o|\*\*|532)$/.test(sig) ? null : { zoom: 1.4, off: [0.2, -0.1] }) }), was = S.stands(), perm = S.m.st.colorPerm?.slice(), says = `${sig} at ${tile}`;
     const places = [[0, 0], [0.2, 0.1]].map(([a, b]) => (S.m.kind === 'H' ? [a, b, Math.hypot(1, a, b)] : S.m.kind === 'S' ? [a, b, Math.sqrt(1 - a * a - b * b)] : [a, b, 1])), stood = places.map((p) => S.at(p));
     for (let n = 0; n < 24 && far(S) < 6; n++) { drag(S, at(-150, 30), at(160, -20 + 3 * n), { moves: 10, stay: 4 })(); S.frames(5); }
     twoFingers(S, [at(-60, 0), at(60, 0)], [at(-70, 30), at(75, -40)], { moves: 10 })(); S.frames(100);
-    if (S.m.kind === 'H') assert.ok(far(S) > 5, `${says}: it has gone ${far(S).toFixed(1)}`);
+    if (S.m.kind === 'H') assert.ok(far(S) > (tile ? 3 : 0.1), `${says}: it has gone ${far(S).toFixed(1)}`);
     assert.ok(S.page.view.patZoom > 1.1 * was.zoom, says);
     // (the way there has the view told from other tiles, and the last thing of it is its first name again. Both are to name one picture, on ∗238c in the same colours, or what the tile wears would leap)
     const { nameAgain } = S.parts.pane; let one = null;
@@ -215,7 +222,7 @@ test('a swipe on a trackpad is the picture’s that it began on: one that turned
 });
 
 test('Safari’s pinch belongs to what it began on, and what still comes of it once the picture is taken back does nothing', () => {
-  const pinch = (S, type, k) => { S.say(type, 0, A, { scale: 1 + 0.02 * k, rotation: 3 * k }); S.frames(); };
+  const pinch = (S, type, k) => pinchOf(S, type, k, A);
   // one that turned the figure does nothing to the tile
   const S = openSheet('3333', { t: 0.2 }), was = S.stands();
   pinch(S, 'gesturestart', 0); S.way(0, 0); for (let k = 1; k <= 8; k++) pinch(S, 'gesturechange', k); pinch(S, 'gestureend', 8); S.frames(30);
@@ -245,6 +252,92 @@ test('a hand that comes down while the picture comes home has it, where it is by
   S.say('pointerup', 1, B); S.frames(5);
   assert.ok(S.parts.openHand.comeBack() > 0); home(S);
   assert.equal(S.print.hand, null);
+  // (and so has every other: each of them goes on with it, and it does not go home under them. Until Fri 25 Dec 2026 only a finger was tried)
+  for (const [name, hold] of Object.entries(HOLDS)) {
+    const T = openSheet('3333', { tile: 0.8 }); drag(T, A, at(150, -60))(); T.frames(120);
+    T.parts.openHand.comeBack(); T.frames(8);
+    hold(T, 40); T.frames(10);
+    assert.ok(T.print.hand && far(T) > 0.3 * all, `${name}: ${T.print.hand ? far(T) : 'it is home'}, and it was ${all}`);
+  }
+});
+
+test('a thumb that dips into the fold and comes back to the tile has the picture go on home, and a hand can take hold of it there', () => {
+  // (the tile was deaf until the picture was home, up to 0.7 s: this slid away under the finger that held it, and a swipe was dead to its end. Found Fri 25 Dec 2026)
+  for (const [name, hold] of Object.entries(HOLDS)) {
+    const slid = (dips) => {
+      const S = openSheet('3333', { tile: 0.2 });
+      drag(S, A, at(130, -30))(); S.frames(60);
+      if (dips) { S.way(0.1, 0); S.frames(2); } else { S.way(0, 0); S.frames(2); }
+      S.way(0, 0); S.frames(4);
+      return S;
+    };
+    const S = slid(true), stood = far(S);
+    assert.ok(S.disc.moving() && stood > 0.5, `${name}: it is on its way home`);
+    hold(S, 30);
+    const T = slid(false); hold(T, 30);
+    assert.ok(S.print.hand && Math.abs(far(S) - far(T)) < 1e-9, `${name}: it is ${S.print.hand ? far(S).toFixed(2) : 'home'} away, and with no dip ${far(T).toFixed(2)}`);
+    if (name !== 'pinch') assert.equal(S.told.t, 0);
+  }
+});
+
+test('while the thumb is in the fold and the picture still on its way home, no hand keeps it from folding', () => {
+  // (each of them took hold of the tile again, and slid it, and that had to come back: a tile under a hand that goes on never folded)
+  for (const [name, hold] of Object.entries(HOLDS)) {
+    const S = openSheet('3333', { tile: 0.2 });
+    drag(S, A, at(130, -30))(); S.frames(60);
+    S.way(0.3, 0); S.frames(3);
+    assert.ok(S.print.hand && S.told.t === 0 && S.disc.moving(), name);
+    let folded = null, was = far(S);
+    hold(S, 70, (k) => {
+      if (S.print.hand) { assert.ok(far(S) <= was + 1e-9, `${name}: in frame ${k} it goes away again, to ${far(S)}`); was = far(S); }
+      if (folded === null && S.told.t > 0.299) folded = k;
+    });
+    assert.ok(folded !== null && folded < 60, `${name}: it has folded in frame ${folded}`); assert.equal(S.print.hand, null);
+  }
+});
+
+test('how far the thumb has gone back is told from when a hand last did anything, whatever hand', () => {
+  // (from the last hand on it was told, before: a tremble of the thumb then took home what this one had slid)
+  for (const [name, hold] of Object.entries(HOLDS)) {
+    const S = openSheet('3333', { tile: 0.5 });
+    drag(S, A, B)(); S.frames(60); S.parts.openHand.comeBack(); home(S);
+    S.way(0, 0.3); S.frames(2); hold(S, 8);
+    if (name === 'finger' || name === 'mouse') S.say('pointerup', 1, at(100, 24)); if (name === 'pinch') pinchOf(S, 'gestureend', 8, A);
+    S.frames(200);
+    const stood = S.stands();
+    assert.ok(S.print.hand, name); S.way(0, 0.29); S.frames(3); S.way(0, 0.3); S.frames(3);
+    assert.deepEqual([S.stands(), S.disc.moving()], [stood, false], name);
+  }
+});
+
+test('what is under way is over once the picture goes home, once it is home, and once Unfold is shut or at its end', () => {
+  // a flick runs on, and the picture is taken home: it is there when it said, and stays there
+  const S = openSheet('3333', { tile: 0.8 }), was = S.stands();
+  drag(S, A, B, { moves: 5, stay: 0 })(); S.frames(2); assert.ok(S.disc.moving());
+  const secs = S.parts.openHand.comeBack(), n = home(S);
+  assert.ok(Math.abs(n / 60 - secs) < 0.04, `${n} frames for ${secs} s`); S.frames(60);
+  assert.deepEqual([S.stands(), S.print.hand, S.disc.moving()], [was, null, false], 'and nothing runs on');
+  // (the address waits for a picture that moves, page-url.js, and is told when it is home)
+  const T = openSheet('3333', { tile: 0.8 }); drag(T, A, B)(); T.frames(90); T.parts.openHand.comeBack(); T.frames(5);
+  let told = T.said.url; while (T.print.hand) { told = T.said.url; T.frames(); }
+  assert.ok(T.said.url > told, 'the address is told in the frame that it is home in');
+  // shut on its way: nothing is carried any more, and the Pattern stays where it is
+  const Q = openSheet('3333', { tile: 0.8 }); drag(Q, A, B)(); Q.frames(90); Q.parts.openHand.comeBack(); Q.frames(5);
+  Q.parts.openHand.unroll(null); assert.equal(Q.disc.moving(), false);
+  const stood = Q.stands(); Q.frames(40); assert.deepEqual(Q.stands(), stood);
+  // and so at the end, where the Pattern itself stands
+  const E = openSheet('3333', { tile: 0.95 }); drag(E, A, B)(); E.frames(90); E.parts.openHand.comeBack(); E.frames(5);
+  E.toEnd(); E.frames(); const there = E.stands(); E.frames(60); assert.deepEqual([E.stands(), E.disc.moving()], [there, false]);
+});
+
+test('a swipe that began on the open copies is the Pattern’s at the end, where the stage still hears it', () => {
+  // (a browser sends all of a swipe to what it began on, and that stage lies clear over the Pattern by then)
+  const S = openSheet('3333', { tile: 0.97 });
+  swipe(S, 6, 9, 2, A); assert.ok(S.print.hand); assert.equal(S.page.hand.lastWheelAt, clock.now - 1000 / 60, 'the meters are told of it');
+  S.toEnd(); S.frames();
+  const { view } = S.stands();
+  for (let k = 0; k < 10; k++) { S.say('wheel', 0, A, { deltaX: 9, deltaY: 2, deltaMode: 0, wheelDeltaX: -27, wheelDeltaY: -6, latched: true }); S.frames(); }
+  assert.ok(S.stands().view.some((v, i) => Math.abs(v - view[i]) > 0.05));
 });
 
 test('a double click on it, and the keys of Reload, take it back; a second button opens nothing there', () => {
@@ -294,7 +387,8 @@ test('what an address says of a hand is done as the page opens, and then the pic
     T.way(0, 0); T.way(0, tile); put(); T.frames(3);
     const a = S.stands(), b = T.stands(), off2 = Math.max(Math.abs(a.zoom - b.zoom), ...a.off.map((v, i) => Math.abs(v - b.off[i])));
     assert.ok(off2 < 1e-9, says);
-    for (const p of [at(0, 0), at(70, -40)]) assert.ok(apart(T.at(S.under(p)), p) < 1e-5, `${says}: ${apart(T.at(S.under(p)), p)} px off`);
+    // (where the first page has it at the wall, open-wall.js, the second brings it in once more, by a hundredth of a px)
+    for (const p of [at(0, 0), at(70, -40)]) assert.ok(apart(T.at(S.under(p)), p) < 0.05, `${says}: ${apart(T.at(S.under(p)), p)} px off`);
     T.frames(5); T.parts.openHand.comeBack(); home(T);
     assert.deepEqual(T.stands(), was, `${says}: and it goes home as after a hand`);
   }
@@ -352,6 +446,21 @@ test('another chart: the Pattern stands in the middle of its pane, and so it doe
   assert.deepEqual(S.stands(), { ...was, off: [0, 0] });
 });
 
+test('and so it does where the chart is taken on its way home', () => {
+  // (the way was told as it set out, with the middle that the Pattern had in the chart before. Found Fri 25 Dec 2026)
+  for (const [from, to] of [['disc', 'klein'], ['klein', 'disc'], ['disc', 'band'], ['disc', 'uhp']]) for (const after of [0, 3, 12, 20]) {
+    const S = openSheet('3333', { tile: 0.8, chart: from, zoom: 1.5, off: [0.3, -0.2] }), says = `${from} to ${to}, ${after} frames on its way`;
+    drag(S, A, at(120, -60))(); S.frames(90); notches(S, 2, at(80, 40));
+    S.parts.openHand.comeBack(); S.frames(after);
+    S.parts.charts.setChart(to); home(S); assert.equal(S.print.hand, null, says);
+    const { zoom, off, view } = S.stands(), { mid } = S.picture();
+    assert.deepEqual([zoom, off], [1.5, [0, 0]], says); assert.ok(apart(mid, at(0, 0)) < 1e-9, says);
+    // (and it is where that chart would have had it with no hand. The band turns the Pattern to stand level as it is taken, by where that is then: it is not level any more when that is home, whenever it was taken)
+    const N = openSheet('3333', { tile: 0.8, chart: from, zoom: 1.5, off: [0.3, -0.2] }); N.parts.charts.setChart(to);
+    if (to !== 'band') view.forEach((v, i) => assert.ok(Math.abs(v - N.stands().view[i]) < 1e-6, `${says}: another place`));
+  }
+});
+
 test('as the copies go in the picture comes in with them by and by, and where they stop it rests in sight; under a hand it is there at once', () => {
   // (a copy by the disc's rim goes in by half a unit in one picture, and took all of it along at a stroke. A walk by lot found it, Fri 25 Dec 2026)
   const over = (S) => S.parts.stage.sheetSeen().wall.over;
@@ -379,7 +488,8 @@ test('whatever throws in a hand’s call, the disc is the Pattern’s again, and
   assert.throws(() => S.frames(), /a fault of the page/);
   camera.movePattern = movePattern; S.page.hand.inTick = false;
   assert.equal(S.disc.isElsewhere(), false); assert.deepEqual(S.disc.rect(), was);
-  S.say('pointerup', 1, at(-30, 20), { pointerType: 'mouse' }); S.frames(30);
+  // (it rests there, or its lift would throw the picture as far as it may go)
+  S.frames(15); S.say('pointerup', 1, at(-30, 20), { pointerType: 'mouse' }); S.frames(30);
   const held = S.under(A); drag(S, A, B, { pointerType: 'mouse' });
   assert.ok(apart(S.at(held), B) < 0.01);
 });
