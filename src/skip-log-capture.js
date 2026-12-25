@@ -187,7 +187,8 @@ export function createGestureCaptureController({
   }
   let noopWin = null;
   const activePointers = new Map();
-  let nextPair = 0, lastPair = null;
+  // lastPair: the number of the pattern's last two fingers; pairNow: those that are down, on the pattern or on what lies open.
+  let nextPair = 0, lastPair = null, pairNow = null;
   function trackTouch(p, ev, ms) {
     if (!p.touchPath) return;
     const r = p.rect, x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
@@ -422,7 +423,7 @@ export function createGestureCaptureController({
           inputKind: ['mouse', 'pen', 'touch'].includes(ev.pointerType) ? ev.pointerType : null,
           windowMoves: 0, split: false, cameraReported: false,
         });
-        lastPair = null;
+        lastPair = pairNow = null;
         if (isPrimary && op === 'drag' && ev.pointerType === 'touch') {
           const p = activePointers.get(ev.pointerId);
           // Buffer from the first press, but export only paired gestures.
@@ -436,11 +437,17 @@ export function createGestureCaptureController({
               lastPair = p.touchPair = other.touchPair = nextPair;
               other.touchSlot = 0;
               p.touchSlot = 1;
-              p.pairStart = other.pairStart = { armed: false };
+              pairNow = p.pairStart = other.pairStart = { armed: false, second: p };
             } else {
               other.touchPath = p.touchPath = null;
             }
           }
+        }
+        if (isPrimary && op === 'surface-drag' && ev.pointerType === 'touch' && fingersNow === 2 && slides()) {
+          // Two fingers move what lies open as they move the pattern. The collector
+          // knows pairs of the pattern's alone: these have the time, and no more.
+          const [other, p] = activePointers.values();
+          if (other.ownerEl === el && other.inputKind === 'touch' && !other.split) pairNow = p.pairStart = other.pairStart = { armed: false, second: p };
         }
         if (fingersNow > 2) for (const p of activePointers.values()) p.touchPath = null;
         recordAction(op); noteInteractionStart(op, targetKind, pt, inputSeq, Number(st0?.frames) || 0);
@@ -461,13 +468,13 @@ export function createGestureCaptureController({
           p.windowMoves++;
           // One camera clock per pair, starting with the first move
           // while both contacts are down. The other finger may be still.
-          if (p.pairStart && !p.pairStart.armed && activePointers.size === 2 && p.touchPair === lastPair) {
+          if (p.pairStart && !p.pairStart.armed && activePointers.size === 2 && p.pairStart === pairNow) {
             p.pairStart.armed = true;
             // The second press starts the pair. Keep the pair's response
             // on that trace row even if the first finger moves first. Its
             // earlier single-finger response stays on the first row.
-            const second = p.touchSlot === 1 ? p : [...activePointers.values()].find(q => q.touchSlot === 1);
-            second.camera = startCamera('drag', ev.timeStamp, {}, pt);
+            const { second } = p.pairStart;
+            second.camera = startCamera(second.op, ev.timeStamp, {}, pt);
           }
         }
         if (p.op !== 'paint' && stepPx > 0 && !p.camera && p.maxFingers === 1 && slides()) {
@@ -834,7 +841,7 @@ export function createGestureCaptureController({
     close() {
       unbindWindowNoop();
       activePointers.clear();
-      lastPair = null;
+      lastPair = pairNow = null;
       cancelPendingTimers();
     },
     cancelPendingTimers,

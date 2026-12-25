@@ -282,8 +282,13 @@ test('from the hand\'s first event to the picture that it moved: on what lies op
     const draw = (at, px) => { time = at; frames++; log.noteFrameRendered(null, { pane: 'surface' }); if (px !== null) log.noteCameraFrame(px); };
     event('pointerdown', 2300); event('pointermove', 2320, 303, 4); draw(2330, open ? 0 : null); event('pointermove', 2340, 330, 5); draw(2352, open ? 24 : null); event('pointerup', 2400, 330);
     event('wheel', 2600, 300, 2); draw(2616, open ? 11 : null);
+    // (two fingers: from the first move of either, once both are down, on the row of the second)
+    const finger = (n) => ({ pointerId: 4 + n, pointerType: 'touch' });
+    event('pointerdown', 3000, 300, 0, finger(1)); event('pointerdown', 3010, 500, 0, finger(2)); event('pointermove', 3020, 290, 3, finger(1)); draw(3040, open ? 9 : null);
+    event('pointermove', 3050, 520, 3, finger(2)); draw(3056, open ? 9 : null); event('pointerup', 3100, 290, 0, finger(1)); event('pointerup', 3110, 520, 0, finger(2));
     const report = log.flush('manual'), kept = throughCollector ? throughCollector(report) : report, [drag, wheel] = ['surface-drag', 'wheel'].map((op) => report.trace.find((s) => s.op === op));
     assert.deepEqual([drag.ms, drag.actualMs, wheel.ms, wheel.actualMs], open ? [4, 32, 2, 16] : [undefined, undefined, undefined, undefined]);
+    assert.deepEqual(report.trace.filter((s) => s.ptr === 'touch').map((s) => [s.op, s.actualMs, s.touchPair]), [['surface-drag', undefined, undefined], ['surface-drag', open ? 20 : undefined, undefined]]);
     if (open) assert.equal((kept.trace || kept.raw?.trace || report.trace).find((s) => s.op === 'surface-drag').actualMs, 32, 'and the collector keeps it');
   }
 });

@@ -570,6 +570,14 @@ for dispatch and `actualMs` runs through submission of a changed camera
 frame. Without a usable event clock, the latter starts at dispatch. None
 of these times measures presentation on the display.
 
+A drag on the Surface (`surface-drag`) turns the figure and has neither
+time. Where Unfold has laid the surface open flat, a hand slides the
+picture instead (his word of Thu 24 Dec 2026; in an older build it moved
+nothing there): only then does the step carry `ms` and `actualMs`. Of two
+fingers there the second one's step has them, without a `touchPair`. Ghosts,
+pops and `ghostStepPx` of such an episode are of the picture that slides,
+not of the hidden Pattern.
+
 Compact reads return `wheelTiming` when the trace has a usable wheel or zoom
 batch. Each entry groups batches by pane (`target`) and motion (`route`).
 It retains batch and event counts and the timing of the largest callback gap
