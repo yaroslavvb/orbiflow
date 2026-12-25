@@ -20,6 +20,7 @@
 //   watchShape(page), then watched(page) -> { at, seen }: the names' points picture by picture, from before a press until the pieces stand;
 //                  stands(page) -> the shape, once it stands
 //   lookAt(page, name), lookedApart(page, a, b), colorsBy(page, x, px), nearestEye(page, points): of the Surface's sharp picture
+//   inColor(page, rgb) -> { n, at }: how many pixels of that picture are of the color (however light or dark), and the middle of them, css px: a Twist's line and beads
 // A length here is a share of the shape's size where nothing else is said.
 
 export const shapeOf = (page) => page.evaluate(() => {
@@ -123,6 +124,22 @@ export const lookedApart = (page, a, b) => page.evaluate(([a, b]) => {
   for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128 || B[i + 3] > 128) { on++; if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]) > 24) off++; }
   return on ? off / on : 1;
 }, [a, b]);
+
+/** The pixels of the Surface's sharp picture that are of the color rgb (0 to 1 each, or 'hi': that of what is chosen), in whatever light: how many, their middle, and `its`: a word for which they are. */
+export const inColor = (page, rgb) => page.evaluate((rgb) => {
+  const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), want = rgb === 'hi' ? Array.from(S.theme.hi) : rgb, top = Math.max(...want), w = want.map((v) => v / top), k = c.width / c.getBoundingClientRect().width;
+  o.width = c.width; o.height = c.height;
+  const g = o.getContext('2d', { willReadFrequently: true });
+  S.expose({ ...S.view }); g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, o.width, o.height).data, its = [];
+  let x = 0, y = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const m = Math.max(d[i], d[i + 1], d[i + 2]);
+    if (d[i + 3] < 200 || m < 60 || Math.max(Math.abs(d[i] / m - w[0]), Math.abs(d[i + 1] / m - w[1]), Math.abs(d[i + 2] / m - w[2])) > 0.13) continue;
+    const q = i / 4; its.push(q); x += (q % o.width) / k; y += Math.floor(q / o.width) / k;
+  }
+  return { n: its.length, at: [x / its.length, y / its.length], its };
+}, rgb);
 
 /** The open end of a mirror or a funnel: the rim of the shape that is nearest to the point its name marks, and the way out to it. */
 export function mouthOf({ names, pieces }, key) {

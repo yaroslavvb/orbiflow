@@ -21,14 +21,16 @@
 //     foresee(model, ends)     in steps: what `after` will ask for when the model as it stands is cut about these two ends. wordOf(model): what it is known by
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
+//     twists(c)                the beads of its open cuts, that stand off from each other by the Twist, and the line across the cut c while its Twist is under the hand (body-twist.js)
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
 import { I3, inv, mul } from './hyp.js';
-import { bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from './body-map.js';
+import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from './body-map.js';
 import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { coarse, dashed } from './body-draw.js';
+import { createTwists, sharesOf, twistsAt } from './body-twist.js';
 import { isPillow, makingPillow, pillowWord } from './body-pillow.js';
 import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
@@ -67,6 +69,9 @@ const still = (m) => { const st = cloneState(m.st); return { ...m, st, geo: geom
 /** How the one stands to the other in the home frame: a cut may tell the pattern by another of its hexagons. */
 const turnOf = (before, now) => mul(inv(now.st.view), before.st.view);
 
+/** What the Twists of a mesh that is cut are shown by, made with it: worked out in the first picture of the scissors, it was a picture late. */
+function* withTwists(cut, pause) { cut.twists = createTwists(cut); yield* cut.twists.ready(pause); return cut; }
+
 export const createBodyFigure = (model) => atOnce(making(model, createRest()));
 export function* figureAhead(model) { return yield* making(isPillow(model) ? { ...model, st: { ...model.st } } : still(model), createRest()); }
 function* making(model, pause) {
@@ -79,7 +84,7 @@ function* making(model, pause) {
   let body = yield* bodyOf(model, pause);
   if (!body) return null;
   // (the cuts it shows are in the mesh from the first, closed: the scissors open them)
-  const first = yield* cutting(body, model, { cuts: shownCuts(model.st) }, pause);
+  const first = yield* withTwists(yield* cutting(body, model, { cuts: shownCuts(model.st) }, pause), pause);
   const { base } = body, { home, size, id = PAINTED.H } = base, round = !!base.id, worn = round ? null : wornShape(home), lined = !!(worn?.rails?.length || worn?.seams?.length);
   /** How it stands in the stage's world (gl3-printed.js, standing). */
   const stance = round ? { id, stand: base.stand } : { id, start: worn.start };
@@ -270,6 +275,16 @@ function* making(model, pause) {
     active = c;
   }
 
+  /** What is seen of the Twists of its open cuts (body-twist.js), where the pieces stand now; c: the cut whose Twist is under the hand, or null. The same object for as long as nothing of it has changed. */
+  let twisted = null;
+  function twists(c) {
+    const cuts = cut.cuts.filter((x) => open.includes(x) || String(x) === String(c)), word = `${step}|${c}|${cuts.map((x) => [x, latest.st.cuts[x]?.tw, latest.st.cuts[x]?.len].join(':')).join()}`;
+    if (twisted?.word === word && twisted.of === cut) return twisted;
+    // (while a slider is dragged the page puts the geometry off: body-map.js, asItStands)
+    const { geo } = asItStands(latest);
+    return (twisted = { word, of: cut, ...twistsAt((cut.twists ??= createTwists(cut)), cut, pos, cuts.map((x) => ({ c: x, tw: latest.st.cuts[x].tw, shares: sharesOf(geo, x), out: apart * bared(x), line: String(x) === String(c) }))) });
+  }
+
   /**
    * A cut that is about to be made, made ready: the body after it, its mesh, and how that stands with the cuts open that are open now. Every point of a new body is told by the pattern, and the
    * mesh is cut along each of its lines: a tenth to half a second, that a press of Cut had to wait for.
@@ -284,7 +299,7 @@ function* making(model, pause) {
     yield;
     const next = same ? of : yield* bodyNext(of, before, now, pause);
     if (!next) return null;
-    const made = yield* cutting(next, now, { cuts }, pause), spreads = new Map();
+    const made = yield* withTwists(yield* cutting(next, now, { cuts }, pause), pause), spreads = new Map();
     if (stay.length && stay.length < made.cuts.length) spreads.set(stay.join(), yield* spreading(made, { cuts: stay }, pause));
     ahead = { of, from, to, turn: turnOf(before, now), body: next, made, spreads };
     return made;
@@ -310,7 +325,7 @@ function* making(model, pause) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, choose, after, foresee, whole, formOf,
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, twists, choose, after, foresee, whole, formOf,
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },
