@@ -26,6 +26,8 @@ const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 const FEW = 0.35, SWING = 0.06;
 /** The events of a trackpad are one swipe, with the run that the system adds to it, while no more than this lies between two of them, ms (wheel-kind.js). */
 const STREAM = 220;
+/** The hand rests, ms after the picture last moved. */
+const REST = 260;
 
 export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   const { disc, stage } = parts, canvas = $('c3');
@@ -136,9 +138,13 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     unroll(told);
     return more;
   }
+  let went = false, resting = 0;
   function step(t, dtMs) {
-    const swiping = onSheet(() => disc.step(t, dtMs)), homing = stepHome(t), folding = stepLate(t);
-    return swiping || homing || folding;
+    const swiping = onSheet(() => disc.step(t, dtMs)), homing = stepHome(t), folding = stepLate(t), goes = swiping || homing || folding;
+    // (a while after the last of it: what the tile wears may be made finer then, or as it was, and that takes longer than a picture has)
+    if (went && !goes) { clearTimeout(resting); resting = setTimeout(() => { if (!went && !disc.hasHand()) print().rested(); }, REST); resting?.unref?.(); }
+    went = goes;
+    return goes;
   }
 
   // ---- in the address

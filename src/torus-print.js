@@ -144,7 +144,7 @@ function ownCell(shape, printKind, { whole, cover, cellScale }) {
 const ownPlane = (id) => (id === PAINTED.E ? { disc: true, plane: true, lens: 1 } : null);
 
 /** The stage off the screen is so wide, CSS px, where no pane says another width (page.css, .slot-small); a disc has so much of it for its radius; and the pen goes over to the Pattern's own in so many steps. */
-const PLAIN = 580, RADIUS = 0.47, PENS = 12;
+const PLAIN = 580, RADIUS = 0.47, PENS = 12, FINEST = 2048;
 /** Does the Pattern lay a light on its globe with this print? (Not on what runs, nor on what it lays copy by copy.) */
 const onGlobe = (kind) => !isFlow(kind) && !usesScrollLayout(kind);
 
@@ -169,18 +169,25 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function fill(anew = false) {
     const now = !!cell && !rule && page.print.torusMode === 'paint' && !fluidCell();
     // (its side is asked for here alone, and not in every frame: it is another one as the scissors come and go, and with the pane that it is to be as wide as)
-    const as = now ? `${page.layout.decomposing}|${paneSide()}|${screenDensity()}` : '', was = wide;
+    const near = now && broughtNearer(), as = now ? `${page.layout.decomposing}|${paneSide()}|${screenDensity()}|${near}` : '', was = wide;
     if (as === read && !anew) return false;
     if (now) widen();
     side = (now && stage2.getBoundingClientRect().width) || 0;
     // (and on a screen with one pixel to a CSS pixel half as many do)
-    const k = side > 0 ? (coatPixels(stage.card?.(), begunLate()) || 2 * Math.min(PLAIN, globalThis.innerWidth || PLAIN)) * screenDensity() / (2 * side) : 0;
+    const k = side > 0 ? (near ? FINEST : coatPixels(stage.card?.(), begunLate()) || 2 * Math.min(PLAIN, globalThis.innerWidth || PLAIN)) * screenDensity() / (2 * side) : 0;
     read = side > 0 ? as : '';
     if (Math.abs(k - coat) < 1e-3 && was === wide) return false;
     setCoatDensity(coat = k);
     disc.invalidateSize?.();
     return true;
   }
+  /**
+   * Has a hand brought what lies open so much nearer that its picture is soft, and does that stand? Then it is made anew at rest, as fine as the first class of cards has it (plan-surface.js). A print that
+   * runs is drawn in every frame, and stays as it is.
+   */
+  const broughtNearer = () => !!hand && flat() && zoom > 1.25 * hand.zoom && !isFlow(page.print.kind) && !usesScrollLayout(page.print.kind);
+  /** The hand rests. */
+  function rested() { if (fill()) onCellChange?.(); }
   /**
    * Out of sight it is as large as the pane that the Pattern stands in at the end of Unfold, and has the pixels that it has at any size: a painter holds a band, a line and a border to
    * so many CSS px, so they are as wide in the one as in the other. (Until Thu 24 Dec 2026 it was PLAIN px wide always. On his laptop, where the pane has 1000, the
@@ -767,7 +774,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     nearer: () => endOf().zoom,
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, stoodAnew, layAnew, letGo,
+    get flat() { return flat(); }, get hand() { return hand; }, movedBy, carriedBy, standsAt, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /**
      * What the page's own figure wears, for Unfold's sheet of paper to wear it too: null where another drawing is in front, or none is painted, or where its sheet is not Unfold's own (skin-cross.js). `key` changes with anything of it.
