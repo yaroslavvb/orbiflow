@@ -3,6 +3,7 @@
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
+import { fineness } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
@@ -100,6 +101,7 @@ export function renderer(canvas, run, rebuilt) {
   const programs = {}; // all that the page has had built, by their text
   const { gl, offscreen } = gpu(canvas); // the sheets between two passes, which serve every view
   const watch = stopwatch(gl);
+  const { judge, anew, fine: held } = fineness();
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
   // Another chart replaces only the shaders of the display. Another assignment of
@@ -131,6 +133,7 @@ export function renderer(canvas, run, rebuilt) {
       if (restart) memory.dispose();
       throw error;
     }
+    anew();
     rebuilt();
   }
 
@@ -146,7 +149,8 @@ export function renderer(canvas, run, rebuilt) {
     const { views, size, time, smear } = picture;
     const [{ matrix, copy, center, radius }] = views;
     const { scene, simulation } = current;
-    const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
+    const drsScale = held();
+    const dpr = drsScale * run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
     // Not to and fro at every other picture of a hand that goes at about that speed.
     small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
@@ -156,7 +160,7 @@ export function renderer(canvas, run, rebuilt) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, drsScale, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);
@@ -201,5 +205,5 @@ export function renderer(canvas, run, rebuilt) {
     current.smear(pixel, { ...still, light: two, more: 0 });
     current.warm = true;
   }
-  return { configure, draw, poll: watch.poll };
+  return { configure, draw, judge, poll: watch.poll };
 }

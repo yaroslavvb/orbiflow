@@ -10,7 +10,10 @@ import { viewer } from './viewer.js';
 const canvas = document.querySelector('canvas');
 const run = compute();
 const pacer = pacing();
-const account = meter(__BUILD__, (picture) => page.report(picture));
+const account = meter(__BUILD__, (picture) => {
+  page.report(picture);
+  display.judge(picture);
+});
 // New shaders take a while to build, and that is no skip.
 const display = renderer(canvas, run, account.rest);
 const app = viewer(canvas, display, (complaint) => page.sync(complaint));

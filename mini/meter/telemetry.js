@@ -75,6 +75,7 @@ function summary(pictures) {
     hz: beat.hz,
     pacerDiv: beat.div,
     drawHz: beat.drawHz,
+    drsScale: last.drsScale, // how fine the picture was for a card that is too slow
     actions,
     primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
     // How the skips were found, by the times of the page. It cannot see what the
