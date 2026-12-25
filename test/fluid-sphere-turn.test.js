@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
+import { foldHome } from './_turn-walk.js';
 import { createMockGl, mountCanvas, uniformDeclsOf } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
@@ -171,28 +172,11 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
   };
 }
 
-/** A place of the surface brought home to its own piece, as the mark's shader walks: { q, side }. */
-function homeOf(turn, x) {
-  const { kind, p0, walls, lat } = turn, far = kind === 'E' ? (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 : kind === 'S' ? (a, b) => -dot3(a, b) : (a, b) => a[2] * b[2] - a[0] * b[0] - a[1] * b[1];
-  let q = turn.pre ? apply3(turn.pre, x) : x, side = 0;
-  if (lat) {
-    const d = [q[0] - p0[0], q[1] - p0[1]], i = Math.round(lat.inv[0] * d[0] + lat.inv[1] * d[1]), j = Math.round(lat.inv[2] * d[0] + lat.inv[3] * d[1]);
-    q = [q[0] - i * lat.e1[0] - j * lat.e2[0], q[1] - i * lat.e1[1] - j * lat.e2[1], 1];
-    side = (Math.abs(i) * lat.ra + Math.abs(j) * lat.rb) & 1;
-  }
-  for (let s = 0; s < 96; s++) {
-    let best = null, least = far(q, p0) - 1e-9;
-    for (const wl of walls) if (far(q, wl.w) < least) { least = far(q, wl.w); best = wl; }
-    if (!best) break;
-    q = apply3(best.gInv, q); side ^= best.r;
-  }
-  return { q, side };
-}
 /** What the law asks of a place: whose side it is on (`a`), how much it shows of the other's ink (`v`), and what the other exposure has there. */
 function lawAt({ tc, turn }, fluid, { zone, reach }) {
   const seams = turnSeams(turn, Math.max(zone, reach)), tau = turn.at * turn.part, G = turn.G, Gt = transpose3(G);
   return (x, t) => {
-    const { q, side } = homeOf(turn, x), dist = turnSeamDist(seams, q), y = apply3(G, x), f = fluid.ink(y, tau - t);
+    const { q, side } = foldHome(turn, x), dist = turnSeamDist(seams, q), y = apply3(G, x), f = fluid.ink(y, tau - t);
     const strength = f[3] || 1, rgb = turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3);
     return { a: turnShare(dist, zone, side), v: turnVis(dist, reach), film: [...rgb, strength], flow: scale3(apply3(Gt, fluid.flow(y, tau - t)), -1) };
   };
@@ -317,7 +301,7 @@ test('the mark of a flat or a hyperbolic piece says of every place whose side it
       if (d.rosette && Math.hypot(u - 0.5, v - 0.5) >= 0.5 * d.rosette.rim) { past++; assert.deepEqual(got.slice(0, 2), [0, 0], name + ': past the rim'); continue; }
       let x = [u * d.e1?.[0] + (v - (d.frieze ? 0.5 : 0)) * d.e2?.[0], u * d.e1?.[1] + (v - (d.frieze ? 0.5 : 0)) * d.e2?.[1], 1];
       if (d.kind === 'H') { const a = box.cx + (2 * u - 1) * box.hx, b = box.cy + (2 * v - 1) * box.hy, r2 = a * a + b * b; if (r2 > 0.9) continue; x = [2 * a / (1 - r2), 2 * b / (1 - r2), (1 + r2) / (1 - r2)]; }
-      const { q, side } = homeOf(turn, x), dist = turnSeamDist(seams, q), want = [turnShare(dist, zone, side), turnVis(dist, reach)].map(bytes);
+      const { q, side } = foldHome(turn, x), dist = turnSeamDist(seams, q), want = [turnShare(dist, zone, side), turnVis(dist, reach)].map(bytes);
       if (want[1] > 0.05) both++;
       assert.ok(apart(got.slice(0, 2), want) < 1.01 / 255, `${name}: ${got.slice(0, 2)} at ${[u, v]}, and ${want} is asked`);
     }

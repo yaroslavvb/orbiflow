@@ -22,6 +22,9 @@ import { turnInkRes, createTurnGL } from '../src/fluid-turn-gl.js';
 import { buildJets, jetPackets, jetRadius, tcClock, tcInk, tcRecolour } from '../src/jets.js';
 import { valMul, valInv, valKey, squareTo } from '../src/tc-group.js';
 import { apply3, axisTurn, combine3, cross3, dot3, len3, mul3, norm3, sub3, transpose3 } from '../src/gl-math.js';
+import { TURN_PAGE_GLSL } from '../src/fluid-turn-shaders.js';
+import { foldHome } from './_turn-walk.js';
+import { glsl } from './_glsl.js';
 
 function lay(sig, text) {
   const m = makeModel(sig);
@@ -355,29 +358,6 @@ test('a turn that moves the colours: the film\'s ink is turned as far as the jet
 // The class is every piece the engine runs backwards: mirrors that turn time round and cuts that no mirror stands
 // on, flat and hyperbolic, with a cusp and with a funnel.
 
-/** The mark's own walk (fluid-turn-shaders.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
-function foldHome(turn, x, most = 96) {
-  const { kind, walls, p0, lat: L, pre } = turn, H = kind === 'H', S = kind === 'S';
-  let q = pre ? apply3(pre, x) : [x[0], x[1], x[2] === undefined ? 1 : x[2]], side = 0;
-  if (H) q[2] = Math.hypot(1, q[0], q[1]);
-  else if (S) q = norm3(q);
-  else {
-    const dx = q[0] - p0[0], dy = q[1] - p0[1], i = Math.round(L.inv[0] * dx + L.inv[1] * dy), j = Math.round(L.inv[2] * dx + L.inv[3] * dy);
-    q = [q[0] - i * L.e1[0] - j * L.e2[0], q[1] - i * L.e1[1] - j * L.e2[1], 1];
-    side = (Math.abs(i) * L.ra + Math.abs(j) * L.rb) & 1;
-  }
-  // (how far q is from an image w of p0: the larger, the farther)
-  const far = (w) => (H ? q[2] * w[2] - q[0] * w[0] - q[1] * w[1] : S ? -dot3(q, w) : (q[0] - w[0]) ** 2 + (q[1] - w[1]) ** 2);
-  for (let s = 0; s < most; s++) {
-    let best = null, bd = H ? q[2] * (1 - 1e-9) : S ? far(p0) - 1e-12 : far(p0) - 1e-9;
-    for (const wl of walls) { const d = far(wl.w); if (d < bd) { bd = d; best = wl; } }
-    if (!best) break;
-    q = apply3(best.gInv, q);
-    if (H) q[2] = Math.hypot(1, q[0], q[1]);
-    side ^= best.r;
-  }
-  return { q, side };
-}
 /** The point at the distance r from x in the direction th: on the hyperboloid, on the ball or in the plane. */
 function stepFrom(kind, x, th, r) {
   if (kind === 'E') return [x[0] + r * Math.cos(th), x[1] + r * Math.sin(th), 1];
@@ -432,6 +412,29 @@ const pageDir = ([x, y]) => { const r2 = x * x + y * y, k = r2 > 2 ? Math.sqrt(2
 const pageAt = ([x, y, z]) => { const n = Math.sqrt(z < 0 ? (x * x + y * y) / (1 - z) : 1 + z); return [x / n, y / n]; };
 const pageStep = ([x, y, z], v) => { const n = Math.sqrt(1 + z), k = 0.5 * v[2] / (n * (1 + z)); return [v[0] / n - k * x, v[1] / n - k * y]; };
 const pageFlow = ([x, y], [dx, dy]) => { const q = Math.sqrt(2 - x * x - y * y), k = x * dx + y * dy; return [dx * q - x * k / q, dy * q - y * k / q, -2 * k]; };
+
+test('the ball\'s page as it is said here is the shaders\' own, by their text', () => {
+  const run = glsl(`#version 300 es
+uniform vec2 uS, uDs;
+uniform vec3 uD, uV;
+out vec4 dir;
+out vec4 at;
+out vec4 along;
+out vec4 back;` + TURN_PAGE_GLSL + `
+void main() {
+  dir = vec4(pageDir(uS), 0.0); at = vec4(pageAt(uD), pageUv(uS));
+  along = vec4(pageStep(uD, uV), 0.0, 0.0); back = vec4(pageFlow(uS, uDs), 0.0);
+}`), rnd = rng(17), some = (n, k = 1) => Array.from({ length: n }, () => k * (2 * rnd() - 1)), uPage = { m: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+  for (let i = 0; i < 400; i++) {
+    const uS = some(2, Math.SQRT2), uDs = some(2), uD = norm3(some(3)), uV = some(3), uHalf = [0.3 + rnd(), 0.3 + rnd()], got = run({ uS, uDs, uD, uV, uPage, uHalf }, [0, 0]);
+    const same = (name, want) => want.forEach((x, k) => assert.ok(Math.abs(got[name][k] - x) < 1e-12 * (1 + Math.abs(x)), `${name} at ${name === 'dir' || name === 'back' ? uS : uD}: ${got[name]}, and here ${want}`));
+    same('dir', pageDir(uS));
+    same('at', [...pageAt(uD), 0.5 + uS[0] / (2 * uHalf[0]), 0.5 + uS[1] / (2 * uHalf[1])]);
+    // (round the place that the page smears both are held off the end of the page, the text by a little more)
+    if (uD[2] > -0.99) same('along', pageStep(uD, uV));
+    if (Math.hypot(...uS) < 1.4) same('back', pageFlow(uS, uDs));
+  }
+});
 
 /** The place in the middle of the cell (i, j) of the grid a piece's mark is kept on, N a side; null where the shader makes none. */
 function markPlace(d, turn, N) {
