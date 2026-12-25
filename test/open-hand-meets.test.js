@@ -69,7 +69,7 @@ test('and so it is where Time + Color is put on under a slid tile, or taken off'
     const S = openSheet(sig, { tile: 0.6, kind: 'scrolls', ready: (m) => { if (!on) tcSet({ ...tcParse(words), sig: tcSigOf(m) }); } }), says = `${sig}, ${words} ${on ? 'put on' : 'taken off'}`, was = S.told.shape.alike();
     drag(S, A, B)(); S.frames(80);
     if (on) tcSet({ ...tcParse(words), sig: tcSigOf(S.m) }); else tcClear();
-    S.page.pane.dirty2 = true; S.frames(6); S.parts.openHand.comeBack();
+    S.wake(); S.frames(6); S.parts.openHand.comeBack();
     const steps = []; for (let last = S.at([0, 0, 1]); S.print.hand && steps.length < 80;) { S.frames(); const now = S.at([0, 0, 1]); steps.push(apart(now, last)); last = now; }
     assert.ok(was === on && S.told.shape.alike() !== on, `${says}: its copies have looks of their own, or have none any more`);
     assert.ok(steps.length > 10 && steps.at(-1) < 3 && Math.max(...steps) < 25, `${says}: ${steps.map((v) => v.toFixed(0)).join(' ')}`);
@@ -198,7 +198,7 @@ test('the Pattern has the marks of its own place, though the picture of the tile
     let painted = 0;
     S.disc.setChart = (...v) => { painted++; assert.ok(far() < 1e-6, `${sig} at ${tile}: in the picture of the tile`); return setChart(...v); };
     for (const [from, to] of [[A, B], [at(40, -20), at(-40, -60)], [A, at(-120, 80)]]) {
-      drag(S, from, to)(); S.frames(60); S.page.pane.dirty2 = true; S.frames(2);
+      drag(S, from, to)(); S.frames(60); S.wake(); S.frames(2);
       drag(S, from, [from[0] + 30, from[1] - 40])(); S.frames(60);
       assert.ok(far() < 1e-6, `${sig} at ${tile}: ${far()} from where the hand has left it`);
     }
@@ -213,7 +213,7 @@ test('what a tile far out reads is painted from near the tile that the pattern i
     const S = openSheet(sig, { tile: 0.94, chart }), { setChart } = S.disc, says = `${sig}${chart ? ` in ${chart}` : ''}`, asPlace = ({ p }) => [p[0], p[1], p[2]];
     let from = null, marks = [], own = null, far = 0;
     S.disc.setChart = (...v) => { if (!S.m.st.view.every((x, i) => x === S.pageView[i])) { from = S.m.st.view.slice(); const s = scene(S.m, 3); marks = [...(s.cones || []), ...(s.corners || [])].map(asPlace).filter((p) => p[2] < 5); } return setChart(...v); };
-    const paint = () => { S.pageView = S.m.st.view.slice(); S.page.pane.dirty2 = true; S.frames(2); };
+    const paint = () => { S.pageView = S.m.st.view.slice(); S.wake(); S.frames(2); };
     S.pageView = S.m.st.view.slice();
     for (let n = 0; n < 4; n++) {
       drag(S, at(-420, 0), at(200, 120), { moves: 12, stay: 6 })(); S.frames(40); settle(S.m); S.print.stoodAnew(); S.print.rested(); paint();

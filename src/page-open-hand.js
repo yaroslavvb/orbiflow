@@ -166,8 +166,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
   // strays: when it last came in a step from out of sight, ms (0: it is in sight), and how fast, of the plane's own unit in an ms
-  let home = null, late = null, strays = 0, pace = 0;
-  disc.carried = () => !!(home || late || strays);
+  // lifts: a hand has let go, and the next step sees what is to come of it.  (The page's loop may be asleep, for a finger that rests moves nothing; and it plays no frame in which nothing moves: frame-state.js, gate. Until
+  // Fri 25 Dec 2026 what a finger had taken out of the pane, had held there and let go of stayed out there, under a print that is a rule)
+  let home = null, late = null, strays = 0, pace = 0, lifts = false;
+  disc.carried = () => !!(home || late || strays || lifts);
+  const lifted = () => { lifts = true; request(); };
   function comeBack() {
     if (!print().hand || !isLaid()) return 0;
     if (!home) {
@@ -242,7 +245,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // of it: step)
     if (!journey || (wasEnd && journey.tile < 1)) aside = null;
     // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them: stepIn)
-    if (!home && !before && print().hand && on() && !disc.hasHand() && over() > BEYOND) strays ||= nowMs();
+    if (!home && !before && print().hand && on() && !disc.hasHand() && over() > BEYOND) { strays ||= nowMs(); request(); }
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
     if ((mine.size || pinches) && (!journey || journey.t > 0) && !on()) letGo();
     // (and shut, what still ran on of a throw ends: the disc is laid for the closed figure, and there it went twelve units in a picture, out of sight)
@@ -270,6 +273,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   let went = false, resting = 0;
   function step(t, dtMs) {
+    lifts = false;
     // (while no hand is at work nothing is asked of the picture there)
     const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t), coming = stepIn(t), goes = swiping || homing || folding || coming;
     // (a while after the last of it: what the tile wears may be made finer then, or as it was, and that takes longer than a picture has)
@@ -337,7 +341,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (the page may have let go of it, as the other hand drew the thumb over the end and back: it holds the picture again from this move on)
       const had = onSheet(() => disc.pointer(ev));
       if (ends || !had) mine.delete(id);
-      if (ends) rests(); else if (!had) old.add(id);
+      if (ends) { rests(); lifted(); } else if (!had) old.add(id);
       if (ends || had) return;
     }
     if (ends) old.delete(id); else if (old.has(id) && (ev.buttons & 1) && !home && free()) take(asPress(ev));
@@ -361,11 +365,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (ev.type === 'gesturestart') { if (ev.target !== canvas || !free() || mine.size || old.size) return; pinches = true; touched(); }
     if (!pinches) return;
     onSheet(() => disc.gesture(ev));
-    if (ev.type === 'gestureend') pinches = disc.hasHand();
+    if (ev.type === 'gestureend') { pinches = disc.hasHand(); lifted(); }
   };
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage3El.addEventListener(type, pinch, { capture: true, passive: false });
   // (and one whose end never comes is over as the pointer leaves, as on the Pattern: pattern-gestures.js, gForget)
-  stage3El.addEventListener('pointerleave', (ev) => { if (ev.target === canvas && pinches) { pinches = false; disc.letGo(); } }, { capture: true });
+  stage3El.addEventListener('pointerleave', (ev) => { if (ev.target === canvas && pinches) { pinches = false; disc.letGo(); lifted(); } }, { capture: true });
   // (twice, with a mouse or a finger, and it comes back. The Pattern goes home by a mouse's alone, for on a touch screen it hears no click. A second button opens nothing here, and no place under it is one that a menu
   // could go to)
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });

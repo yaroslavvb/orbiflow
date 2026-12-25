@@ -195,7 +195,8 @@ test('another print, or another assignment, under a hand: the tile of the donut 
       const T = sheet('o', tile, { kind: from, tc }); if (hand) turns(T);
       const mid = T.at([0, 0, 1]), was = sides(T);
       T.page.print.kind = to; tcClear(); if (then) tcSet({ ...tcParse(then), sig: tcSigOf(T.m) });
-      if (from === to) { T.page.pane.dirty2 = true; T.frames(4); } else { T.parts.print.syncTorus(true, true, true); T.frames(4); }
+      if (from !== to) T.parts.print.syncTorus(true, true, true);
+      T.wake(); T.frames(4);
       const now = T.at([0, 0, 1]); assert.ok(apart(now, mid) < 1e-6, `${from} to ${to} at ${tile}: the tile's middle has gone ${apart(now, mid)} px`);
       return Object.assign(T, { was });
     });
@@ -208,7 +209,7 @@ test('another print, or another assignment, under a hand: the tile of the donut 
     const S = sheet(sig, tile, how), P = S.m.kind === 'H' ? [0.2, 0.1, Math.hypot(1, 0.2, 0.1)] : S.m.kind === 'S' ? [0.2, 0.1, Math.sqrt(0.95)] : [0.2, 0.1, 1];
     drag(S, at(-30, 20), at(40, -15))(); S.frames(60); const was = S.at(P), { by } = S.print.hand;
     if (to) S.page.print.kind = to; else S.page.print.unpainted = false;                              // (from Plain: the print that he had)
-    S.parts.print.syncTorus(true, true, true); S.frames(4);
+    S.parts.print.syncTorus(true, true, true); S.wake(); S.frames(4);
     assert.ok(apart(S.at(P), was) < 1e-6 && S.print.hand?.by === by, `${sig} to ${to ?? 'its print'} at ${tile}: it leaps by ${apart(S.at(P), was)} px`);
   }
 });
@@ -263,7 +264,7 @@ test('the Pattern’s painter is not warmed on the resting tile while a hand is 
   assert.ok(S.disc.hasHand()); assert.equal(S.said.draws, 0);
   S.say('pointerup', 1, at(48, 40)); S.way(0, 0); S.frames(); S.way(0, 0); S.frames();
   assert.ok(S.disc.moving()); assert.equal(S.said.draws, 0);
-  S.frames(200); S.way(0, 0); S.frames(5);
+  S.frames(200); S.frames(5, () => S.way(0, 0));
   assert.equal(S.said.draws, 2, 'and when it rests they are');
 });
 
@@ -274,7 +275,7 @@ test('Time + Color put on while a hand is far out: the copies have looks of thei
   for (let n = 0; n < 3; n++) slide(at(-420, 0), at(200, 90));
   S.print.rested(); S.frames(3);
   assert.ok(S.told.shape.alike() && S.told.hand.by[8] > 100 && S.said.view[8] < 30, 'alike, far out, and painted from near by');
-  tcSet({ ...tcParse('c2.1.0.0.1'), sig: tcSigOf(S.m) }); S.page.pane.dirty2 = true; S.frames(4);
+  tcSet({ ...tcParse('c2.1.0.0.1'), sig: tcSigOf(S.m) }); S.wake(); S.frames(4);
   let named = 0, root = S.m.st.view;
   for (let n = 0; n < 12; n++) {
     slide(at(0, 0), at(n % 2 ? 30 : -20, 25));

@@ -147,6 +147,22 @@ const HANDS = {
     const then = await stands(page), gone = apart(pxOf(then, [0, 0, 1]), stood), sight = await hand(page, 'inSight');
     return off <= HELD && Math.abs(nearer - 0.45) < 0.05 && gone < 40 && !then.moving && sight > SEEN / 3 ? '' : `drawn back to ${nearer.toFixed(2)} at the side the place between them is ${off.toFixed(1)} px off; let go of it went ${gone.toFixed(0)} px, and ${sight} px² of it are in the pane`;
   },
+  /**
+   * A finger takes hold beside it, takes all of it out of the pane in two strokes, and stays there. (What a hand holds is under the hand, wherever that takes it, and comes in once it is let go of. An empty pane is no fault then,
+   * and the meters are to say none, who tell of a picture that is gone)
+   */
+  async 'taken away'(page) {
+    const { left, right } = await hand(page, 'clear'), [, y] = await hand(page, 'middle'), way = Array.from({ length: 17 }, (_, i) => [left + 14 + ((right - left - 28) * i) / 16, y + 20 + i]);
+    await page.evaluate(() => window.orbiflow.fidelity.reset());
+    await hand(page, 'stroke', way); await hand(page, 'stroke', way, { up: false });
+    // (a few pictures at a time: the meters hear of each look a while after it)
+    for (let i = 0; i < 12; i++) await frames(page, 9);
+    const held = await stands(page), away = await hand(page, 'inSight');
+    await page.evaluate(() => window.__step.frame(window.__hand.lift).then(() => 0)); for (let i = 0; i < 10; i++) await frames(page, 9);
+    // (the corner of a tile may be all that is near the middle: it is asked for in the pane)
+    const then = await stands(page), sight = await hand(page, 'inSight'), told = await page.evaluate(() => { const { events, anomalies } = window.orbiflow.fidelity.get(); return [...events, ...anomalies].map((e) => e.channel || e.kind).filter((k) => /blank|vanished/.test(k)); });
+    return away === 0 && !held.moving && !then.moving && sight > SEEN / 3 && !told.length ? '' : `held out of the pane ${away} px² of it are in there${held.moving ? ' and it moves' : ''}; let go of ${sight} px²${then.moving ? ' and it moves' : ''}; the meters say ${told.join(', ') || 'nothing'}`;
+  },
   /** (the picture's middle goes as far as the fingers go: along a disc, over a globe's round, or straight on) */
   async trackpad(page) {
     const at = await hand(page, 'middle'), was = await stands(page), place = placeAt(was, at), R = was.spots[1][0] - was.spots[0][0], d = [-7, was.level ? 0 : -3], n = 12, far = n * Math.hypot(...d);
@@ -246,13 +262,13 @@ async function goThrough(rows) {
 }
 
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the hyperbolic plane: 3333, ∗237 in Klein\'s disc, ooo', () => goThrough([
-  ['3333', 'print=quotient', 'laptop', [[0.5, 'mouse'], [0.95, 'trackpad']]],
+  ['3333', 'print=quotient', 'laptop', [[0.5, 'mouse'], [0.5, 'taken away'], [0.95, 'trackpad']]],
   ['*237', 'print=pebbles&chart=klein', 'ipad-chrome', [[0.62, 'finger'], [0.78, 'two fingers']]],
   ['ooo', 'print=jets', 'laptop', [[0.78, 'notch'], [0.62, 'drawn back'], [0.5, 'keys']]],
 ]), 25);
 
 section('his word of Thu 24 Dec 2026, 22:32 ("Slide it"): from the flat tile of Unfold on the hand is the Pattern\'s, on the plane: 442, 22∞, o, ∗∗ and a rosette', () => goThrough([
-  ['442', 'print=pebbles', 'pixel-10', [[0.5, 'two fingers'], [0.5, 'drawn back'], [0.95, 'finger']]],
+  ['442', 'print=pebbles', 'pixel-10', [[0.5, 'two fingers'], [0.5, 'drawn back'], [0.5, 'taken away'], [0.95, 'finger']]],
   ['22i', 'print=quotient', 'laptop', [[0.62, 'trackpad'], [0.78, 'mouse']]],
   ['o', 'coat=plane', 'laptop', [[0.5, 'notch'], [1, 'mouse']]],
   ['**', 'print=jets', 'ipad-chrome', [[0.78, 'finger'], [0.5, 'two fingers']]],
