@@ -15,12 +15,12 @@ import assert from 'node:assert/strict';
 
 import { readFileSync } from 'node:fs';
 
-import { apply3 } from '../src/tc-group.js';
+import { apply3, describeIso } from '../src/tc-group.js';
 import { makeModel, parseSignature, setLen, rangeOf } from '../src/model.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { buildClocks } from '../src/clocks.js';
-import { fixPoint, fixDir, dist, step, turned, someDir, inPiece, alongFlight, angleTo } from '../src/draw-geom.js';
+import { fixPoint, fixDir, dist, step, heading, left, toward, turned, someDir, inPiece, alongFlight, angleTo } from '../src/draw-geom.js';
 import {
   DRAW_PERIOD, copyTime, wheelTurn, wheelSeam, closeWheel, cannonWay, ballsAt, ringsAt, strokeWay, beadsAt, alongStroke, closing, solveCannon, gapsOf,
   closedOf, restand, closesSomewhere, pieceDefect, closedWithin, CLOSED_TOL,
@@ -235,6 +235,44 @@ test('an arrival before the half-period offset closes at an earlier shot and sur
     addItem(dr, unfolded('E', solved.el));
     const copy = unpackDrawing(JSON.parse(JSON.stringify(packDrawing(dr, 'E'))), 'E');
     assert.ok(foldItem(copy.items[0], set, locate).closed);
+  }
+});
+
+// (the last digit chose which of the two was asked, and where that one ran backwards or fired half a period later the way was
+//  called open: the bar said "closed in 4 steps", and the ball ended in mid air. Fri 25 Dec 2026)
+test('a cannon on a mirror, aimed along it, has two copies in every place, and its way is closed by whichever of them fires as its ball comes in', () => {
+  let onOne = 0;
+  // stood on each mirror that costs time: solved, and closed however little it stands off the mirror to either side
+  for (const [sig, text] of [['*432', 't2.1.1.1'], ['*432', 't6.r3.r3.r3'], ['*442', 't2.1.1.1'], ['*632', 't2.1.1.1'], ['*632', 't2.r0.r0.r0'], ['**', 't2.1.1.0'], ['3*3', 't2.1.0'], ['*237', 't2.1.1.1'], ['*642', 't2.r0.r0.r0'], ['*2223', 't2.1.1.1.1']]) {
+    const { set, locate, tc } = lay(sig, text), kind = set.kind, unit = kind === 'E' ? (set.scale || 1) : 1, p0 = fixPoint(kind, set.p0);
+    const mirrors = set.walls.filter((wl) => describeIso(kind, wl.g).type === 'mirror'), off = (x) => Math.min(...mirrors.map((wl) => dist(kind, x, fixPoint(kind, apply3(wl.g, x))) / 2));
+    let here = 0;
+    for (const wl of mirrors.filter((x) => tc.vals[x.vi].t || tc.vals[x.vi].r)) {
+      const to = toward(kind, p0, fixPoint(kind, apply3(wl.g, p0))), foot = fixPoint(kind, step(kind, p0, to.d, to.s / 2)), along = left(kind, foot, heading(kind, p0, to.d, to.s / 2));
+      const res = solveCannon(set, locate, cannonAt(set, locate, foot, along, { n: 1, speed: 2.2 * unit, life: 1 }), T);
+      assert.ok(res.ok, `${sig} ${text}: ${res.why}`);
+      if (off(res.el.q) > 1e-7 * unit) continue;           // (a way beside the mirror asked less of it)
+      here++;
+      for (const hair of [-1e-9, 0, 1e-9]) {
+        const q = fixPoint(kind, step(kind, res.el.q, left(kind, res.el.q, res.el.dir), hair * unit));
+        assert.ok(closedOf(set, locate, { ...res.el, q }), `${sig} ${text}: solved on a mirror, and open ${hair} beside it`);
+      }
+    }
+    assert.ok(here >= 1, `${sig} ${text}: a way along a mirror closes`);
+    onOne += here;
+  }
+  assert.ok(onOne >= 20, `${onOne} ways along mirrors`);
+  // and stood anywhere, solved, and laid again as the drawing keeps it
+  for (const [sig, text] of [['*432', 't6.r3.r3.r3'], ['*432', 't2.1.1.1'], ['*223', 't4.r0.r0.2']]) {
+    const { set, locate } = lay(sig, text), kind = set.kind, r = rnd(text.length * 977 + sig.length);
+    for (let trial = 0; trial < 40; trial++) {
+      const res = solveCannon(set, locate, anyCannon(set, locate, r), T);
+      if (!res.ok) continue;
+      const dr = createDrawing();
+      addItem(dr, unfolded(kind, res.el));
+      const back = unpackDrawing(JSON.parse(JSON.stringify(packDrawing(dr, kind))), kind);
+      assert.ok(foldItem(back.items[0], set, locate).closed, `${sig} ${text}: cannon ${trial} is closed still when it is laid again`);
+    }
   }
 });
 
