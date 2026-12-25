@@ -779,8 +779,9 @@ const figureMesh = (verts) => ({ data: new Float32Array(verts), vertCount: verts
  * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
  * between the paired rim and floor curves (eliminating giant ear-clipping chords under Möbius
  * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
+ * `finer`: { within }, for a side in the finer pieces of its line (smooth.js, subdivideH2).
  */
-export function buildHypFillMeshData(poly) {
+export function buildHypFillMeshData(poly, finer) {
   const verts = [];
   const pushV = (p, o, ext, alp) => {
     verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
@@ -813,7 +814,7 @@ export function buildHypFillMeshData(poly) {
     // The line follows a smooth open curve. Add the same samples to the
     // fill, pairing each new point with the same fraction of its floor step.
     // subdivideH2 retains the original points, including both endpoints.
-    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next })).pts;
+    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next }), finer).pts;
     // 1. Subdivide along the strip so every rim/floor step has short hyperbolic length
     const MAX_U_H = 0.16;
     const rimPts = [rimSrc[0]];
@@ -880,7 +881,7 @@ export function buildHypFillMeshData(poly) {
   // between the original points left wedges of ground under the curved line,
   // especially at the top of the half plane (Sat 12 Dec, 17:52).
   const ring = [];
-  for (const pt of subdivideH2(poly).pts) {
+  for (const pt of subdivideH2(poly, finer).pts) {
     if (!ring.length || hypDist3(ring[ring.length - 1], pt) > 1e-6) ring.push(pt);
   }
   while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();

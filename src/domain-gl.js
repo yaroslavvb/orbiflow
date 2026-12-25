@@ -68,6 +68,8 @@ function exposureOf(motion, onBall) {
 }
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
+/** A field is sharp from however near it is looked at, so its lines are laid as round as for a picture so many times nearer than its own pixels (smooth.js, FINE_PX). */
+const FIELD_NEARER = 8;
 
 // ---- WebGL2 Pass Factory ----
 
@@ -377,7 +379,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         attachTex2D(gl, fieldFbo, tex);
         // (written so far from the middle that its edge, its border's and a pixel beyond lie in it wherever it is drawn from)
         const four = bands.slice(i, i + 4).map((b) => ({ f: b.f, reach: 3 * b.rib }));
-        if (!chainGL.renderToFbo(fieldFbo, BAND_FIELD_SIZE, BAND_FIELD_SIZE, { ...bakeOpts, bandField: four })) throw new Error('no field');
+        if (!chainGL.renderToFbo(fieldFbo, BAND_FIELD_SIZE, BAND_FIELD_SIZE, { ...bakeOpts, bandField: four, nearer: FIELD_NEARER * bakeOpts.nearer })) throw new Error('no field');
       }
       return texs;
     } catch {
@@ -397,7 +399,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    */
   function bakeLines(bakeOpts, law) {
     const size = BAND_FIELD_SIZE;
-    const made = linesPictures(size, bakeOpts.srgb, (ink) => chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink } }));
+    const made = linesPictures(size, bakeOpts.srgb, (ink) => chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink }, nearer: FIELD_NEARER * bakeOpts.nearer }));
     return made && { way: made[0], ink: made[1], law: [2 * law.rib, law.wmax], under: law.under };
   }
   /** Those two pictures, with one depth behind them: fieldFbo holds each while draw(ink) lays it. Null where a draw says no. */
@@ -509,6 +511,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
     let bakeOpts = domain.kind === 'E' ? flatCell(bakeInputOpts, domain, bakeSize, entry.isSrgb) : discCell(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
     if (domain.kind === 'E') entry.bakeScaleE = bakeOpts.scaleE * bakeOpts.dpr;
+    // (the curves are as round as the atlas can show, which is looked at until one of its pixels is one of the screen's; but not where a slider makes another at every step)
+    bakeOpts.nearer = bakeInputOpts.sliding ? 0 : 1;
 
     const bands = wantBands ? bandsIn(bakeOpts) : null;
     if (bands && (entry.fields = bakeField(bakeOpts, bands))) {

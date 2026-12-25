@@ -11,7 +11,7 @@ import { isIdealPt, toDiscAny, pointTowardIdeal, psuFrameAny } from './ideal.js'
 import { createFlowBlurPass } from './flow-blur.js';
 import { psuMaxTravel } from './motion-60hz.js';
 import { cross3, mix3 } from '../../gl-math.js';
-import { linkProgram as createProgram, createGlBuffer, createTex2D, createColorTex, setTexParams, attachTex2D, sizeCanvas } from '../../gl-utils.js';
+import { linkProgram as createProgram, createGlBuffer, createTex2D, createColorTex, setTexParams, attachTex2D, probeFormat, sizeCanvas } from '../../gl-utils.js';
 
 // the paper of The Folding's prints: teal, a light tone for the tile and a dark one for what is printed on it
 export const FRONT = hexToRgb(PRINT_FRONT[0]), FRONT_INK = hexToRgb(PRINT_FRONT[1]);
@@ -66,7 +66,7 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uPolyTex;
 uniform int uVertCount;
-uniform float uRBox;
+uniform float uRBox, uMiddle;
 out vec4 fragColor;
 
 void main() {
@@ -92,7 +92,7 @@ void main() {
   float sd = (inside ? -1.0 : 1.0) * sqrt(d2);
   float band = 0.22 * uRBox;
   float texel = (2.0 * uRBox) / ${COMMA_TEX_SIZE}.0;
-  float r = clamp(0.5 + sd / (2.0 * band), 0.0, 1.0);
+  float r = uMiddle + clamp(sd / (2.0 * band), -0.5, 0.5);
   float g = smoothstep(0.65 * texel, -0.65 * texel, sd);
   fragColor = vec4(r, g, 0.0, 1.0);
 }`;
@@ -145,7 +145,8 @@ layout(std140) uniform MarkBlock {
   vec4 mBound[128]; // (-Mx, -My, +Mz, markScale)
 };
 
-uniform sampler2DArray uCommaTex; // 256 x 256 x N RGBA8
+uniform sampler2DArray uCommaTex; // 256 x 256 x N: how far the outline is, uMiddle on it, and the coverage (commaFormat)
+uniform float uMiddle;
 
 out vec4 fragColor;
 
@@ -407,14 +408,14 @@ void main() {
         float cov;
         if (tpp <= 0.75) {
           float sdfR = textureLod(uCommaTex, vec3(uv, layer), 0.0).r;
-          float sdPx = (sdfR - 0.5) * 0.22 / max(duv, 1e-6);
+          float sdPx = (sdfR - uMiddle) * 0.22 / max(duv, 1e-6);
           cov = smoothstep(0.65, -0.65, sdPx);
         } else if (tpp >= 2.2) {
           cov = textureGrad(uCommaTex, vec3(uv, layer), vec2(duv, 0.0), vec2(0.0, duv)).g;
         } else {
           float sdfR = textureLod(uCommaTex, vec3(uv, layer), 0.0).r;
           float covMip = textureGrad(uCommaTex, vec3(uv, layer), vec2(duv, 0.0), vec2(0.0, duv)).g;
-          float sdPx = (sdfR - 0.5) * 0.22 / max(duv, 1e-6);
+          float sdPx = (sdfR - uMiddle) * 0.22 / max(duv, 1e-6);
           float covSdf = smoothstep(0.65, -0.65, sdPx);
           cov = mix(covSdf, covMip, smoothstep(0.75, 2.2, tpp));
         }
@@ -1137,7 +1138,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
   const ideal0Data = new Float32Array(MAX_IDEALS * 4);
   const ideal1Data = new Float32Array(MAX_IDEALS * 4);
 
-  let modelInfo = null;
+  let modelInfo = null, commaFloats = null;
   let lastBox = { left: 0, top: 0, w: 0, h: 0 };
   let lastRenderScale = 1;
   let lastTargetW = 0;
@@ -1155,6 +1156,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
       uPolyTex: gl.getUniformLocation(bakeProg, 'uPolyTex'),
       uVertCount: gl.getUniformLocation(bakeProg, 'uVertCount'),
       uRBox: gl.getUniformLocation(bakeProg, 'uRBox'),
+      uMiddle: gl.getUniformLocation(bakeProg, 'uMiddle'),
     };
     mainLocs = {
       uDiscClip: gl.getUniformLocation(mainProg, 'uDiscClip'),
@@ -1174,6 +1176,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
       uIdeal0: gl.getUniformLocation(mainProg, 'uIdeal0[0]'),
       uIdeal1: gl.getUniformLocation(mainProg, 'uIdeal1[0]'),
       uCommaTex: gl.getUniformLocation(mainProg, 'uCommaTex'),
+      uMiddle: gl.getUniformLocation(mainProg, 'uMiddle'),
     };
 
     foldUbo = createGlBuffer(gl, gl.UNIFORM_BUFFER, FOLD_UBO_FLOATS * 4);
@@ -1201,7 +1204,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
     interactW = 0;
     interactH = 0;
     commaLayers = 0;
-    commaTex = null;
+    commaTex = null; commaFloats = null;   // (a card that comes back has to be asked for the float targets again)
     cachedSigs = [];
     flowBlur = createFlowBlurPass(gl);
   }
@@ -1215,6 +1218,15 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
     return null;
   }
 
+  /**
+   * How a comma's distances are kept: in half floats, about 0, where the card draws into such a texture, else in bytes, about a half. A byte is a six-hundredth of the comma's box, and at eight times one saw it: the
+   * outline of 3333's commas went in waves of three or four px (Fri 25 Dec 2026).
+   */
+  function commaFormat() {
+    if (commaFloats === null) { gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); commaFloats = probeFormat(gl, gl.RG16F, gl.RG, gl.HALF_FLOAT); }
+    return commaFloats ? { format: gl.RG16F, middle: 0 } : { format: gl.RGBA8, middle: 0.5 };
+  }
+
   function ensureCommaArray(layers) {
     const need = Math.max(1, layers);
     if (commaTex && commaLayers >= need) return;
@@ -1222,7 +1234,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
     commaLayers = Math.max(need, 8);
     commaTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, commaTex);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, COMMA_TEX_SIZE, COMMA_TEX_SIZE, commaLayers);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, commaFormat().format, COMMA_TEX_SIZE, COMMA_TEX_SIZE, commaLayers);
     setTexParams(gl, gl.TEXTURE_2D_ARRAY, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     cachedSigs = [];
   }
@@ -1259,6 +1271,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, commaTex, 0, si);
       gl.uniform1i(bakeLocs.uVertCount, sh.count);
       gl.uniform1f(bakeLocs.uRBox, sh.rBox);
+      gl.uniform1f(bakeLocs.uMiddle, commaFormat().middle);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       cachedSigs[si] = sh.sig;
     }
@@ -1514,6 +1527,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, commaTex);
       gl.uniform1i(mainLocs.uCommaTex, 0);
+      gl.uniform1f(mainLocs.uMiddle, commaFormat().middle);
 
       gl.uniform4f(mainLocs.uDiscClip, cxNdc, cyNdc, rxNdc, ryNdc);
       gl.uniform4f(mainLocs.uGeom, cxL, cyL, R, effDpr);

@@ -3,7 +3,7 @@
 
 import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
-import { subdivideH2, subdivideE2 } from './smooth.js';
+import { finerKept, isNearer, subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
@@ -65,6 +65,11 @@ defineKnob('chain.blurTaps', [12, 8, 6], 12);
 defineKnob('chain.blurPasses', [2, 1], 2);
 /** Whether the governor has taken the quality down: the globe then holds its picture at a smaller size (sphere-gl.js). */
 const lowTierNow = () => (knob('chain.blurTaps') || 12) < 12;
+/**
+ * The finer strips of the strands (finerStrip) are made for so many points in a picture of a view that moves, and one strand's over that; the others keep theirs, half a px off at the most, until the next one.
+ * As a zoom passed a doubling all of them came in one picture: 13 ms more for seventeen 2s, a late frame (Fri 25 Dec 2026). The picture at rest, which always follows (page-lod.js, finishRestTimer), makes what is left.
+ */
+const FINER_A_PICTURE = 1000;
 
 export function createChainGL(overlayCanvas, opts = {}) {
   if (typeof document === 'undefined' || !overlayCanvas) return null;
@@ -137,7 +142,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
-  let emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
+  let emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
@@ -214,14 +219,17 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!active) { glCanvas.style.visibility = ''; active = true; }
   }
 
-  let instBuf = new Float32Array(256 * 9), loInstBuf = new Float32Array(256 * 9), midInstBuf = new Float32Array(256 * 9), tinyInstBuf = new Float32Array(256 * 9);
+  let instBuf = new Float32Array(256 * 9), fineInstBuf = new Float32Array(256 * 9), loInstBuf = new Float32Array(256 * 9), midInstBuf = new Float32Array(256 * 9), tinyInstBuf = new Float32Array(256 * 9);
   let coneBuf = new Float32Array(256 * CONE_FLOATS), funnelBuf = new Float32Array(64 * 16), lineBuf = new Float32Array(128 * LINE_FLOATS);
   let flatBuf = new Float32Array(24), weaveBuf = new Float32Array(256 * WEAVE_FLOATS), kagomeVtxBuf = new Float32Array(4096 * 3);
   const kagEnx = new Float64Array(200), kagEny = new Float64Array(200), kagCells = createKagomeCells();
   const kagCellPool = new Map(), tapsMatBuf = new Float32Array(FLOW_MAX_TAPS * 4);
   const planeJitStep = new Float64Array(4);   // (the plane pass's uJitStep, as fillPlaneTapMats leaves it)
-  // (64 outlines at most: room for a new one is made before its strips are, so that the strips let go serve it)
-  const polyCache = createLruPool(63, recyclePoly), fillPolyCache = createLruPool(63, freeFill), stripPool = [];
+  // (64 outlines at most: room for a new one is made before its strips are, so that the strips let go serve it. But all that this picture has and the last one had: the Ripples of 222222 are 90 outlines, those of seventeen
+  // 2s 391, and until Fri 25 Dec 2026 each picture of them made all its strips anew, and near by the finer ones too)
+  let pictures = 0;
+  const stillDrawn = (entry) => entry.drawn >= pictures - 1, drawnNow = (entry) => { entry.drawn = pictures; return entry; };
+  const polyCache = createLruPool(63, recyclePoly, stillDrawn), fillPolyCache = createLruPool(63, freeFill, stillDrawn), stripPool = [];
   let commaCache = new WeakMap(), lastKind = 'H';
   const _p3 = [0, 0, 0], _pA = [0, 0, 0], _pB = [0, 0, 0], sceneParams = {};
 
@@ -240,6 +248,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const need = count * 9;
     if (need <= instBuf.length) return;
     instBuf = growBuf(instBuf, need, false, instVbo, 'instBuf');
+    fineInstBuf = growBuf(fineInstBuf, need, false, fineInstVbo, 'fineInstBuf');
     loInstBuf = growBuf(loInstBuf, need, false, loInstVbo, 'loInstBuf');
     midInstBuf = growBuf(midInstBuf, need, false, midInstVbo, 'midInstBuf');
     tinyInstBuf = growBuf(tinyInstBuf, need, false, tinyInstVbo, 'tinyInstBuf');
@@ -253,14 +262,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const layerCtx = {
     gl,
-    instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+    instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
     _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
-    _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0 },
+    _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
     ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
-    getPolyEntry, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
+    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
     strandWmaxPad: (poly, zWmax) => (poly.wmax || 11) * zWmax,
@@ -269,9 +278,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function syncLayerCtxResources() {
     Object.assign(layerCtx, {
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, sheetFillP, sheetLineP,
-      emptyVao, sheetInstVbo, instVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
+      emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
       lineVbo, lineVao, lineStripVao, lineLongVao, flatVbo, flatVao, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao,
-      instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+      instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     });
   }
 
@@ -758,6 +767,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     instVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, instBuf.byteLength);
     sheetInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, 4);
     layerCtx.sheets.forget();
+    fineInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, fineInstBuf.byteLength);
     loInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, loInstBuf.byteLength);
     midInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, midInstBuf.byteLength);
     tinyInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, tinyInstBuf.byteLength);
@@ -1082,9 +1092,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     else { safeDel(gl, 'deleteVertexArray', slot.vao); safeDel(gl, 'deleteBuffer', slot.vbo); }
   }
 
-  function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); }
-  function freeFill({ slot }) {
-    if (slot) { safeDel(gl, 'deleteVertexArray', slot.vao); safeDel(gl, 'deleteBuffer', slot.vbo); }
+  function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); recycleStrip(entry.fine); }
+  function freeFill({ slot, fine }) {
+    for (const mesh of [slot, fine]) if (mesh) { safeDel(gl, 'deleteVertexArray', mesh.vao); safeDel(gl, 'deleteBuffer', mesh.vbo); }
   }
 
   function recyclePolyCache() {
@@ -1174,13 +1184,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   function getPolyEntry(poly, isEuclid = false) {
     let entry = polyCache.get(poly);
-    if (entry) return entry;
+    if (entry) return drawnNow(entry);
     polyCache.trim();
     if (isCollapsedPoly(poly)) {
       const r0 = isEuclid ? 0 : Math.acosh(Math.max(1, poly[0][2] || 1));
       entry = { collapsed: true, pt: poly[0], maxExtent: 0, maxR: r0, maxScaleMul: Math.exp(r0), coshMaxR: Math.cosh(r0), sinhMaxR: Math.sinh(r0), expNegMaxR: Math.exp(-r0) };
       polyCache.set(poly, entry);
-      return entry;
+      return drawnNow(entry);
     }
     const lo = createStripVao(poly);
     let tiny = null, mid = null, hi = null, hiFactor = 0, centerPt = [0, 0, 1], bounds;
@@ -1206,12 +1216,38 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     entry = { collapsed: false, tiny, mid, lo, hi, hiFactor, ...bounds, centerPt };
     polyCache.set(poly, entry);
-    return entry;
+    return drawnNow(entry);
+  }
+
+  // How many more points of finer strips the picture in hand may make: FINER_A_PICTURE while the view moves, and all that it wants at rest (drawFrame) and in a cell's picture.
+  let finerLeft = Infinity;
+  function finerCurveOf(poly, isEuclid, within) {
+    const got = (isEuclid ? subdivideE2 : subdivideH2)(poly, { within });
+    finerLeft -= got.pts.length;
+    return got;
+  }
+  /** How far the pieces of a strand's finest strip of all pictures stand off its curve, in the plane's unit: asked once a picture has been brought nearer. 0 while there is no time left to ask. */
+  function standsOff(entry, poly, isEuclid) {
+    if (entry.off === undefined && !entry.collapsed && finerLeft > 0) entry.off = finerCurveOf(poly, isEuclid, 0).off;
+    return entry.off ?? 0;
+  }
+  /** The strip of a strand for the copies that are so large that one sees that one's pieces: where a unit of the plane has `px` of the picture's pixels (smooth.js, finerKept). The one before it, while there is no time left to make it. */
+  function finerStrip(entry, poly, isEuclid, px) {
+    if (!(finerLeft > 0)) return entry.fine || entry.hi || entry.lo;
+    return finerKept(entry, px, (within, was) => { recycleStrip(was); return createStripVao(finerCurveOf(poly, isEuclid, within).pts); });
+  }
+  /** The mesh of a stone's fill for the copies where its line would not hide how it is cut (chain-gl-ribbons.js, drawFillStrandList). */
+  function finerFill(entry, poly, px) {
+    return finerKept(entry, px, (within, was) => {
+      const { data, vertCount } = buildHypFillMeshData(poly, { within });
+      freeFill({ slot: was });
+      return createCommaMeshVao(data, vertCount);
+    });
   }
 
   function getFillPolyEntry(poly, isEuclid = false) {
     let entry = fillPolyCache.get(poly);
-    if (entry) return entry;
+    if (entry) return drawnNow(entry);
     fillPolyCache.trim();
     let maxZ = 1;
     if (!isEuclid) for (let i = 0; i < poly.length; i++) if (poly[i][2] > maxZ) maxZ = poly[i][2];
@@ -1220,7 +1256,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const slot = mesh.vertCount > 0 ? createCommaMeshVao(mesh.data, mesh.vertCount) : null;
     entry = { slot, ...bounds };
     fillPolyCache.set(poly, entry);
-    return entry;
+    return drawnNow(entry);
   }
 
   /** How far the picture goes while the shutter is open, CSS px, a zoom of the same step with it. */
@@ -1297,10 +1333,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
-      scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
+      nearer: !args.sliding && isNearer(zoom * finer, G.chartId === UHP_ID) ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
     });
+    pictures++;
+    finerLeft = args.rest === false ? FINER_A_PICTURE : Infinity;
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     if (asShown) layAsLight(keptSlot);
     lastDrewCones = sceneRes.drewCones; lastDrewLines = sceneRes.drewLines;
@@ -1402,13 +1440,20 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ideal: opts.ideal !== undefined ? opts.ideal : (scOpt && scOpt.ideal) || null,
       sceneIdeal: opts.sceneIdeal || (scOpt && scOpt.ideal) || opts.ideal || null,
       weave: opts.weave || null, woven: !!opts.woven, gap: opts.gap ?? 0.5, levelGap: opts.levelGap || 0, commas: opts.commas || null,
-      scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
+      nearer: opts.nearer || 0, scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
       wholeBands: !!opts.wholeBands, px: null, finer: 1, folded: false, noCuffs: !!opts.noCuffs, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
     });
+    pictures++;
+    finerLeft = Infinity;
     renderSceneContent(layerCtx, sceneParams);
+    // (a cell's picture is made once, and finer than the pane that asks for the same strands next may want them: it makes its own)
+    if (opts.nearer) {
+      for (const entry of polyCache.values()) { recycleStrip(entry.fine); entry.fine = null; }
+      for (const entry of fillPolyCache.values()) { freeFill({ slot: entry.fine }); entry.fine = null; }
+    }
 
     unbindAll();
     return true;

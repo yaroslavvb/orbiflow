@@ -2,14 +2,55 @@
 // fills, the discs at a cusp, and the bands and lines of a field.
 
 import { scaleMax } from './chart.js';
+import { deepPixelScale, deepProjectInto, deepUnproject } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
+import { FINE_PX } from './smooth.js';
 import { radialDr } from './radial-chart.js';
-import { DISC_ID, RADIAL_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
-const DEFAULT_CENTER_PT = [0, 0, 1];
+const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0];
+
+/**
+ * How many px the plane's unit has where a copy is drawn largest: at its nearest place to the middle of a round picture, and at the farthest too of a radial one, the equal-area view of which grows outward; at
+ * its highest in the half-plane and in the band, but no larger than the picture has any.
+ */
+export function largestPx(G, p, { maxR, maxScaleMul }) {
+  if (G.deep) {
+    const { deep, W, H } = G;
+    deepProjectInto(deep, W, H, p, deepAt);
+    return Math.min(deepPixelScale(deep, W, H, deepAt[0], deepAt[1]) * maxScaleMul, Math.max(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => deepPixelScale(deep, W, H, u * W, v * H)))));
+  }
+  if (G.chartId === UHP_ID) return Math.min(Math.max(1, G.y0), scaleMax(G, p) * maxScaleMul);
+  if (G.chartId === BAND_ID) return Math.min(G.S, scaleMax(G, p) * maxScaleMul);
+  const way = Math.acosh(Math.max(1, p[2])), at = (d) => scaleMax(G, [Math.sinh(d), 0, Math.cosh(d)]), near = at(Math.max(0, way - maxR));
+  return G.chartId === RADIAL_ID ? Math.max(near, at(way + maxR)) : near;
+}
+
+/**
+ * The circle about the window of the deep camera, `more` units wider: its middle p, and cosh of its radius. It shows next to nothing of the plane and is handed every copy all the same. null: the rim comes into it.
+ */
+function windowOf({ deep, W, H }, more) {
+  const [p, ...ends] = [[0.5, 0.5], [0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => deepUnproject(deep, W, H, x * W, y * H)?.p);
+  return p && ends.every(Boolean) ? { p, within: Math.cosh(more + Math.max(...ends.map((q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]))))) } : null;
+}
+/** Does the outline of a copy come into it? (By the copy's size alone nearly every copy did, and all the strands of 222222 were made finer for a window that shows two of them. Fri 25 Dec 2026) */
+function comesInto(poly, T, { p: [x, y, z], within }) {
+  const a = z * T[6] - x * T[0] - y * T[3], b = z * T[7] - x * T[1] - y * T[4], c = z * T[8] - x * T[2] - y * T[5];
+  return poly.some((q) => a * q[0] + b * q[1] + c * q[2] <= within);
+}
+
+/** Where a unit of the plane has fewer of the picture's pixels than this, no strand's pieces stand off by FINE_PX: they are cut to a thousandth of the unit or so (smooth.js, sagTarget). */
+const LEAST_ASKED = 60;
+/** A stone's fill has the pieces of its line's coarser strip and ends under the line, a px and a half wide: so far inside of the line's middle it may, CSS px at zoom 1. */
+const FILL_SHORT = 0.4;
+/**
+ * That length where the unit has k px. The line is wider with the zoom, and by the plane's own measure in a picture that the Surface wears. A cell's picture whose lines lie in a field of their own, for the moving
+ * half-plane, has none to hide anything, and one of its pixels is several of the screen's there: its fills are rounder than it can show.
+ */
+const fillShort = ({ noLines, fboDpr, zWmax, px }, k) => (noLines ? (0.5 * FINE_PX) / fboDpr : FILL_SHORT * zWmax * (px ? px[0] * k + px[1] : 1));
 
 /** How strong the faint outline of a piece is under the prints of figures. */
 const OUTLINE_STRENGTH = 0.42;
@@ -111,11 +152,14 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
   bindChartProgram(ctx, frame, commaP);
   gl.uniform4f(commaP.u.uColor, colLin[0], colLin[1], colLin[2], 1.0);
   for (let fi = 0; fi < fillStrands.length; fi++) {
-    const { poly, entry, cullReach } = fillStrands[fi];
+    const { poly, entry, cullReach, line } = fillStrands[fi];
     setFadeZUniform(gl, commaP.u.uFadeZ, isEuclid, G, frame.sceneR, !!(poly && (poly.open || poly.half > 0)));
     const euPad = isEuclid ? scaleE * entry.maxExtent + 20 : 0;
-    const cullPad = 24;
-    let count = 0;
+    const cullPad = 24, matG = isUhp ? G : null;
+    // (at the top of the half-plane a stone is four to six times as large as in the disc and its line no wider, and as the line went round the curve and the fill along its old pieces, ground showed between the two: the
+    // orange stone of 2223, Fri 25 Dec 2026. So a copy whose line would not hide how the fill is cut has a finer one. The line has the same points, and has told how far its pieces stand off if any copy of it has the finer strip)
+    const lined = frame.nearer && line && !isEuclid ? ctx.getPolyEntry(line) : null, off = lined && (frame.noLines ? ctx.standsOff(lined, line, false) : lined.off);
+    let count = 0, near = null, finePx = 0;
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
       if (!list || !list.length) continue;
@@ -133,21 +177,39 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
           const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
           if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
         }
-        writeInstMat3(instBuf, count++, T, isUhp ? G : null);
+        if (off > 0) {
+          const k = largestPx(G, [T[2], T[5], T[8]], entry), short = fillShort(frame, k);
+          // (in the half-plane as fine at once as its top wants it: a hand brings the copies up there, and each step would be another mesh)
+          if (off * k > short) { (near ??= []).push(T); finePx = Math.max(finePx, ((isUhp ? G.y0 : k) * FINE_PX) / short); continue; }
+        }
+        writeInstMat3(instBuf, count++, T, matG);
       }
     }
-    if (!count) continue;
-    uploadSubBuf(gl, instVbo, instBuf, count * 9, byteOff);
-    ctx.bindCommaInstAttrib(entry.slot, instVbo, byteOff);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, entry.slot.vertCount, count);
+    const draw = (mesh, many) => {
+      uploadSubBuf(gl, instVbo, instBuf, many * 9, byteOff);
+      ctx.bindCommaInstAttrib(mesh, instVbo, byteOff);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.vertCount, many);
+    };
+    if (count) draw(entry.slot, count);
+    if (near) { near.forEach((T, i) => writeInstMat3(instBuf, i, T, matG)); draw(ctx.finerFill(entry, poly, finePx), near.length); }
   }
 }
 
-function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, midBase, loBase, hiBase, allowStripLod, cullPxMin, hiPxMin, outCounts, flipFilter = 0, cosetFilter = -1) {
+function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, midBase, loBase, hiBase, fineBase, allowStripLod, cullPxMin, hiPxMin, outCounts, flipFilter = 0, cosetFilter = -1) {
   const { cullReach, entry, poly } = sInfo;
   const { isEuclid, isDisc, isUhp, isKlein, scaleE, zWmax, levelGap, G, W, H } = frame;
-  const { instBuf, loInstBuf, midInstBuf, tinyInstBuf } = ctx;
-  let tinyCount = 0, midCount = 0, loCount = 0, hiCount = 0;
+  const { instBuf, loInstBuf, midInstBuf, tinyInstBuf, fineInstBuf } = ctx;
+  let tinyCount = 0, midCount = 0, loCount = 0, hiCount = 0, fineCount = 0, finePx = 0;
+  const seenAt = frame.fboDpr * frame.nearer;
+  let off = seenAt ? -1 : 0;
+  /** Does one see the pieces of the strand's strip where a unit has so many of the picture's pixels? How far they stand off is asked at the first copy in sight that is as large as that takes for any strand. */
+  const piecesShow = (px) => {
+    if (!off || px < LEAST_ASKED) return false;
+    if (off < 0) off = ctx.standsOff(entry, poly, isEuclid);
+    return off * px > FINE_PX;
+  };
+  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it)
+  const sight = G.deep && seenAt ? windowOf(G, 0.6 * Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || frame.ribbon)) : null;
   const padWmax = ctx.strandWmaxPad(poly, zWmax);
   const euPad = isEuclid ? scaleE * entry.maxExtent + padWmax + 4 : 0;
   const cullPad = padWmax + 12;
@@ -170,6 +232,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
           if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
         }
         bucket = entry.hi && scaleE >= 10 ? 3 : 2;
+        if (piecesShow(scaleE * seenAt)) { bucket = 4; finePx = scaleE * seenAt; }
       } else {
         const k0 = cullHypBall(frame, entry, T, 1.04, cullPad);
         if (k0 < 0) continue;
@@ -183,9 +246,14 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
           if (entry.tiny && radPx <= 12) bucket = 0;
           else if (entry.mid && radPx <= 36) bucket = 1;
         }
+        if (off && bucket > 1 && (!sight || comesInto(poly, T, sight))) {
+          const px = largestPx(G, [T[2], T[5], T[8]], entry) * seenAt;
+          if (piecesShow(px)) { bucket = 4; finePx = Math.max(finePx, px); }
+        }
       }
       const matG = isUhp ? G : null;
-      if (bucket === 3) writeInstMat3(instBuf, hiBase + hiCount++, T, matG);
+      if (bucket === 4) writeInstMat3(fineInstBuf, fineBase + fineCount++, T, matG);
+      else if (bucket === 3) writeInstMat3(instBuf, hiBase + hiCount++, T, matG);
       else if (bucket === 2) writeInstMat3(loInstBuf, loBase + loCount++, T, matG);
       else if (bucket === 1) writeInstMat3(midInstBuf, midBase + midCount++, T, matG);
       else writeInstMat3(tinyInstBuf, tinyBase + tinyCount++, T, matG);
@@ -193,6 +261,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
   }
   outCounts.tinyCount = tinyCount; outCounts.midCount = midCount;
   outCounts.loCount = loCount; outCounts.hiCount = hiCount;
+  outCounts.fineCount = fineCount; outCounts.finePx = finePx;
 }
 
 function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a, thin = 0) {
@@ -232,15 +301,16 @@ export function drawRibbonsLayer(ctx, frame) {
   const activeByF = tileMode ? collarByF : byF;
   const activeRimByF = tileMode ? null : rimByF;
   const activeN = tileMode ? collar.length : n;
-  const { gl, instVbo, loInstVbo, midInstVbo, tinyInstVbo, _strandCounts } = ctx;
+  const { gl, instVbo, loInstVbo, midInstVbo, tinyInstVbo, fineInstVbo, _strandCounts } = ctx;
   const cullPxMin = 0.9, hiPxMin = 1.8 + 2.4 * lod, allowStripLod = !isEuclid && (useBlur || lod > 0);
   const activeStrands = ctx._activeStrands || (ctx._activeStrands = []);
   const fillStrands = ctx._fillStrands || (ctx._fillStrands = []);
   const batches = ctx._batches || (ctx._batches = []);
-  const tierBatches = ctx._tierBatches || (ctx._tierBatches = [[], [], [], []]);
-  const tierTotals = ctx._tierTotals || (ctx._tierTotals = [0, 0, 0, 0]);
-  const tierVbos = [tinyInstVbo, midInstVbo, loInstVbo, instVbo];
-  const tierKeys = ['tiny', 'mid', 'lo', 'hi'], tierBufs = ['tinyInstBuf', 'midInstBuf', 'loInstBuf', 'instBuf'];
+  const tierBatches = ctx._tierBatches || (ctx._tierBatches = [[], [], [], [], []]);
+  const tierTotals = ctx._tierTotals || (ctx._tierTotals = [0, 0, 0, 0, 0]);
+  // (the last of them holds the copies that are large on the screen, in a strip as fine as the largest of them wants: finerStrip)
+  const tierVbos = [tinyInstVbo, midInstVbo, loInstVbo, instVbo, fineInstVbo];
+  const tierKeys = ['tiny', 'mid', 'lo', 'hi'], tierBufs = ['tinyInstBuf', 'midInstBuf', 'loInstBuf', 'instBuf', 'fineInstBuf'];
 
   for (let f = activeN - 1; f >= 0; f--) {
     const got = collar[f];
@@ -261,7 +331,8 @@ export function drawRibbonsLayer(ctx, frame) {
       if (look === 'fill') {
         const entry = ctx.getFillPolyEntry(poly, isEuclid);
         if (!entry.slot) continue;
-        fillStrands.push({ poly, entry, cullReach: cullReachOf(got, poly, entry, poly.open || poly.half > 0, isEuclid) });
+        const line = strands[si + 1]?.look === 'edge' ? strands[si + 1] : null;
+        fillStrands.push({ poly, entry, line, cullReach: cullReachOf(got, poly, entry, poly.open || poly.half > 0, isEuclid) });
         continue;
       }
       const entry = ctx.getPolyEntry(poly, isEuclid);
@@ -279,21 +350,22 @@ export function drawRibbonsLayer(ctx, frame) {
     const runGroup = (groupActive, groupFill, flipFilter, cosetFilter, hex) => {
       const rgb = parseHexRgb(hex);
       const cLin = toColor3(rgb, sharpLinear);
-      for (let t = 0; t < 4; t++) { tierBatches[t].length = 0; tierTotals[t] = 0; }
+      for (let t = 0; t < 5; t++) { tierBatches[t].length = 0; tierTotals[t] = 0; }
       if (groupActive.length) ctx.ensureInstCap((groupActive.length + (groupFill.length ? 1 : 0)) * totalAt);
       for (let si = 0; si < groupActive.length; si++) {
         const sInfo = groupActive[si];
-        packStrandInstances(ctx, frame, sInfo, baseList, extraList, tierTotals[0], tierTotals[1], tierTotals[2], tierTotals[3], allowStripLod, cullPxMin, hiPxMin, _strandCounts, flipFilter, cosetFilter);
-        const counts = [_strandCounts.tinyCount, _strandCounts.midCount, _strandCounts.loCount, _strandCounts.hiCount];
-        for (let t = 0; t < 4; t++) {
+        packStrandInstances(ctx, frame, sInfo, baseList, extraList, tierTotals[0], tierTotals[1], tierTotals[2], tierTotals[3], tierTotals[4], allowStripLod, cullPxMin, hiPxMin, _strandCounts, flipFilter, cosetFilter);
+        const counts = [_strandCounts.tinyCount, _strandCounts.midCount, _strandCounts.loCount, _strandCounts.hiCount, _strandCounts.fineCount];
+        const fine = counts[4] ? ctx.finerStrip(sInfo.entry, sInfo.poly, isEuclid, _strandCounts.finePx) : null;
+        for (let t = 0; t < 5; t++) {
           const cnt = counts[t];
           if (!cnt) continue;
-          tierBatches[t].push({ poly: sInfo.poly, entry: sInfo.entry, look: sInfo.look, geom: sInfo.entry[tierKeys[t]], instCount: cnt, vbo: tierVbos[t], byteOff: tierTotals[t] * 36 });
+          tierBatches[t].push({ poly: sInfo.poly, entry: sInfo.entry, look: sInfo.look, geom: t < 4 ? sInfo.entry[tierKeys[t]] : fine, instCount: cnt, vbo: tierVbos[t], byteOff: tierTotals[t] * 36 });
           tierTotals[t] += cnt;
         }
       }
       batches.length = 0;
-      for (let t = 0; t < 4; t++) {
+      for (let t = 0; t < 5; t++) {
         if (!tierTotals[t]) continue;
         uploadSubBuf(gl, tierVbos[t], ctx[tierBufs[t]], tierTotals[t] * 9);
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
@@ -359,11 +431,15 @@ function layFieldStrips(ctx, frame, progObj, f, poly, reach, flipFilter = 0, cos
   const total = baseList.length + (extraList ? extraList.length : 0), entry = ctx.getPolyEntry(poly, false);
   if (!total || (entry.collapsed && !progObj.dot)) return;
   ctx.ensureInstCap(total);
-  packStrandInstances(ctx, frame, { entry, poly, cullReach: 0 }, baseList, extraList, 0, 0, 0, 0, false, 0, 0, _strandCounts, flipFilter, cosetFilter);
-  const fine = _strandCounts.hiCount > 0, count = fine ? _strandCounts.hiCount : _strandCounts.loCount;
-  if (!count) return;
-  const prog = entry.collapsed ? progObj.dot : progObj.strip, geom = fine ? entry.hi : entry.lo;
-  uploadSubBuf(gl, instVbo, fine ? ctx.instBuf : ctx.loInstBuf, count * 9);
+  packStrandInstances(ctx, frame, { entry, poly, cullReach: 0 }, baseList, extraList, 0, 0, 0, 0, 0, false, 0, 0, _strandCounts, flipFilter, cosetFilter);
+  const { hiCount, loCount, fineCount, finePx } = _strandCounts;
+  if (hiCount) layFieldStrip(ctx, frame, progObj, poly, reach, entry, entry.hi, ctx.instBuf, hiCount);
+  if (loCount) layFieldStrip(ctx, frame, progObj, poly, reach, entry, entry.lo, ctx.loInstBuf, loCount);
+  if (fineCount) layFieldStrip(ctx, frame, progObj, poly, reach, entry, ctx.finerStrip(entry, poly, false, finePx), ctx.fineInstBuf, fineCount);
+}
+function layFieldStrip(ctx, frame, progObj, poly, reach, entry, geom, places, count) {
+  const { gl, instVbo } = ctx, prog = entry.collapsed ? progObj.dot : progObj.strip;
+  uploadSubBuf(gl, instVbo, places, count * 9);
   if (entry.collapsed) ctx.bindDotInstAttrib(instVbo, 0); else ctx.bindInstAttrib(geom, instVbo, 0);
   bindChartProgram(ctx, frame, prog, null, false, frame.chartRpx, true);
   gl.uniform1f(prog.u.uReach, reach);

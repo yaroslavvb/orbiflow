@@ -799,6 +799,17 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
   vec2 n = uDeepAxis.xy;
   return 0.5 * sizePx + vec2(tx * n.y + (uDeepRim.x - eps) * n.x, -tx * n.x + (uDeepRim.x - eps) * n.y);
 }
+/**
+ * How many px the plane's unit has at the place pos of Klein's disc along the way bn on the screen, k the mean of the two scales there (deepProject): R w^2 toward the rim and R w along it, w = sqrt(1 - r^2). Far from
+ * the rim (2) the camera has one for every way.
+ */
+float deepKleinAcross(vec2 pos, vec2 sizePx, vec2 bn, float k) {
+  float kap = uDeepRim.y;
+  if (uDeepAxis.z < 2.5 || kap <= 1e-12) return k;
+  vec2 out1 = kap * (pos - 0.5 * sizePx) + (1.0 - kap * uDeepRim.x) * uDeepAxis.xy;
+  float w = pow(max(1e-12, k * kap), 2.0 / 3.0), c = dot(bn, out1) / max(1e-6, length(out1));
+  return (w / kap) * sqrt(w * w * c * c + max(0.0, 1.0 - c * c));
+}
 `;
 
 /** Hand a renderer the deep camera; where there is none, zeros (`uDeepAxis.z == 0` disables deep mode). */

@@ -9,6 +9,7 @@ import { commasSphere } from '../src/sphere.js';
 import { chartGeom, project } from '../src/chart.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { printOf } from '../src/prints.js';
 import { apply, mul, rot, tx, ORIGIN } from '../src/hyp.js';
 import { swapGlobals } from './_dom.js';
 
@@ -50,6 +51,17 @@ test('a collar whose strands have colours of their own has every one of them, in
     const pts = (ink) => strokes.filter((s) => s.ink === ink).reduce((k, s) => k + s.path.pts.length, 0);
     assert.ok(pts('#aa0000') > 20 && pts('#00aa00') > 20, `${chart}: the ribbon has ${pts('#aa0000')} points in its colour, the plain line ${pts('#00aa00')}`);
   }
+});
+
+test('near by the outlines of the stones are cut finer here too, but not while a slider makes other ones at every step', () => {
+  const m = makeModel(parseSignature('3333')), sc = scene(m, 3), collar = Object.values(printOf(m, {}, 'pebbles')), G = chartGeom('disc', W, H, 0, 8);
+  const points = (more) => {
+    const { ctx, strokes, Path } = notingCanvas();
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf('disc', m, sc, { collar, ...more }), G, zoom: 8, Rpx: G.Rpx, baseR: G.Rpx, chartScale: G.Rpx }));
+    return strokes.reduce((k, s) => k + s.path.pts.length, 0);
+  };
+  const near = points(), slid = points({ sliding: true });
+  assert.ok(slid > 100 && near > 1.3 * slid, `${near} points, and ${slid} under a slider`);
 });
 
 test('a weave in the band runs along the strip: each band of it is laid by the strip\'s own curves, and not by the arcs of a disc', () => {

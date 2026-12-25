@@ -36,6 +36,8 @@ import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSp
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const EDGE_MIN = 0.85;
+/** The triangles of a zoomed ball are made once for every zoom: none of their lines stands farther than this from its curve, in radians, a quarter of a px where the ball's radius has 8,000 (an iPad's at 8 times has 6,200). */
+const ZOOM_WITHIN = 3e-5;
 
 // The map's texture is made at rest as large as a fast turn of the view asks for: a quarter of a radian a step, and an
 // exposure of two steps, its soft end and all (exposure.js).
@@ -924,7 +926,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   /** The collars, the last feature's first: ONE base ribbon per strand, plus pre-rotated bounding-cap centers per copy! */
-  function collarLayer(o, canonScene, colors, edge, rRef) {
+  function collarLayer(o, canonScene, colors, edge, rRef, within) {
     const nS = featureCount(o);
     const selCS = (o.sel && o.sel.cones) || new Set();
     const RIB_S = o.ribbon || 0.075;
@@ -970,7 +972,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
             }
             items.push({ look, poly: smoothPoly, open, bAng, copyCenters: centersOf([bcx, bcy, bcz]), col: itCol, edgeCol: itEdgeCol, flipCol: itFlipCol, flipEdgeCol: itFlipEdgeCol, hasFlip });
           } else {
-            const base = buildBaseRibbon(poly, !open);
+            const base = buildBaseRibbon(poly, !open, within);
             if (!base) continue;
             let borderH = 0, bodyH = 0, hiH = 0;
             if (look === 'edge') {
@@ -995,10 +997,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     return collarTiersPre;
   }
 
-  /** All the canonical S^2 shapes of a scene, made ONCE: outside the 6-face loop, and for the deep zoom's triangles. */
-  function precomputeSphereLayers(o, canonScene, rRef) {
+  /** All the canonical S^2 shapes of a scene, made ONCE: outside the 6-face loop, and for the deep zoom's triangles (`within`: those have rounder lines, ZOOM_WITHIN). */
+  function precomputeSphereLayers(o, canonScene, rRef, within = 0) {
     const colors = o.colors || [], edge = edgeOf(o);
-    const collarTiersPre = collarLayer(o, canonScene, colors, edge, rRef);
+    const collarTiersPre = collarLayer(o, canonScene, colors, edge, rRef, within);
     return {
       ground: groundOf(o), edge, colors,
       hiStroke: glowInk(o.dark),
@@ -1102,7 +1104,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function ensureEntryZoomMesh(entry) {
     if (!entry || entry.zoomVbo || !entry.meshArgs) return;
     const { o, canonScene, rRef } = entry.meshArgs;
-    Object.assign(entry, buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, rRef)));
+    Object.assign(entry, buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, rRef, ZOOM_WITHIN)));
     entry.meshArgs = null;
   }
 
@@ -1266,7 +1268,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh, sized = null) {
     const paint = facesOf(o, canonScene, S, RpxRef, marksInTex, sized);
     paint.faces(targetTex, [0, 1, 2, 3, 4, 5]);
-    if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, paint.layers);
+    if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, Math.max(80, RpxRef || 220), ZOOM_WITHIN));
     return { zoomVbo: null, zoomVertCount: 0, groundLin: parseColorLin4(groundOf(o), 1), groundSrgb: parseHexRgb(groundOf(o)) };
   }
   /** What a bake paints, worked out once: { layers, faces(targetTex, list) }, the second paints some of the six (CUBE_FACES). */

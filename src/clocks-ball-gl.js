@@ -96,6 +96,18 @@ export function momentsOf(far, open = 1, soft = 0, most = TAPS) {
   return { at, light };
 }
 
+/** The arc from each point of a line to the next, as { x, y, r }, its middle and its radius: as bent as the line is on average at the two. r Infinity: it is straight. */
+function arcsOf(sp) {
+  const bend = sp.map((b, i) => {
+    const a = sp[Math.max(0, i - 1)], c = sp[Math.min(sp.length - 1, i + 1)], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], l = Math.hypot(ux, uy) * Math.hypot(vx, vy) * Math.hypot(ux + vx, uy + vy);
+    return l > 0 ? (2 * (ux * vy - uy * vx)) / l : 0;
+  });
+  return sp.slice(1).map((b, i) => {
+    const a = sp[i], k = 0.5 * (bend[i] + bend[i + 1]), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), r = Math.abs(k) > 1e-6 ? 1 / k : Infinity, h = r < Infinity && r > -Infinity ? Math.sign(r) * Math.sqrt(Math.max(0, r * r - (l * l) / 4)) : 0;
+    return { x: 0.5 * (a[0] + b[0]) - (dy / l) * h, y: 0.5 * (a[1] + b[1]) + (dx / l) * h, r: Math.abs(r) };
+  });
+}
+
 let baked = null, baking = null;
 /**
  * [d, s, a, b] for each place: how far outside the edge (inside: less than 0); the part of the band's length it lies at;
@@ -108,7 +120,7 @@ export function bakeScroll(n = BAKE_N, rows = n) {
   if (baked && baked.n === n) return baked;
   if (!baking || baking.n !== n) baking = { n, px: new Float32Array(4 * n * n), y: 0 };
   const M = SCROLLS[0], sp = M.spine, K = M.K, h0 = M.half[0], { px, y: from } = baking, step = 6, to = Math.min(n, from + rows);
-  const d0 = unitWay(sp[0], sp[1]), d1 = unitWay(sp[K - 2], sp[K - 1]);
+  const d0 = unitWay(sp[0], sp[1]), d1 = unitWay(sp[K - 2], sp[K - 1]), arcs = (baking.arcs ??= arcsOf(sp));
   for (let y = from, o = 4 * n * from; y < to; y++) for (let x = 0; x < n; x++, o += 4) {
     const X = BAKE_HALF * ((2 * (x + 0.5)) / n - 1), Y = BAKE_HALF * ((2 * (y + 0.5)) / n - 1);
     // (the nearest of every sixth point of the middle line, then the nearest place on the line about it)
@@ -122,6 +134,8 @@ export function bakeScroll(n = BAKE_N, rows = n) {
       if (d < best) { best = d; seg = i; part = t; qx = ax; qy = ay; }
     }
     best = Math.sqrt(best);
+    // (between two of its points the middle line is an arc, not the straight piece: on 3333 at four times the coil's edge had sides of 50 px. Fri 25 Dec 2026)
+    if (part > 0 && part < 1) { const { x: ox, y: oy, r } = arcs[seg]; if (r < 1e3) best = Math.abs(Math.hypot(X - ox, Y - oy) - r); }
     let lam = h0 + M.long * (M.u[seg] + part * (M.u[seg + 1] - M.u[seg]));
     if (seg === 0 && part <= 0) lam = h0 + Math.min(0, (X - sp[0][0]) * d0[0] + (Y - sp[0][1]) * d0[1]);
     else if (seg === K - 2 && part >= 1) lam = h0 + M.long + Math.max(0, (X - sp[K - 1][0]) * d1[0] + (Y - sp[K - 1][1]) * d1[1]);
