@@ -18,6 +18,7 @@ import {
 } from '../src/tc-turn.js';
 import { TURN_MEET_GLSL } from '../src/fluid-shaders-common.js';
 import { turnInkRes, createTurnGL } from '../src/fluid-turn-gl.js';
+import { createTurnSolve } from '../src/fluid-turn-solve.js';
 import { buildJets, jetPackets, jetRadius, tcClock, tcInk, tcRecolour } from '../src/jets.js';
 import { valMul, valInv, valKey } from '../src/tc-group.js';
 import { apply3, axisTurn, cross3, dot3, len3, mul3, norm3, sub3, transpose3 } from '../src/gl-math.js';
@@ -291,6 +292,27 @@ test('the solve takes as many steps a frame as its frames bear', () => {
   assert.equal(fast.next(16.7, 8.33), 3, 'a frame of two pictures\' time is late there');
 });
 
+test('the solve finds the flow first, at three steps for one of its pace, and then lets the ink follow; the jets that catch are silent from its first step', () => {
+  const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period;
+  for (const touch of [false, true]) {
+    const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), setTurn() {} } });
+    assert.equal(solve.begin(), turnSolveSteps(T));
+    assert.equal(loop.turnCatches, true);
+    const ran = { flow: 0, ink: 0 }, frames = [];
+    while (solve.left() > 0) {
+      const n = solve.frameSteps(), of = { n, flow: 0, ink: 0 };
+      for (let i = 0; i < n && solve.left() > 0; i++) { of[solve.flowOnly() ? 'flow' : 'ink']++; solve.took(); }
+      ran.flow += of.flow; ran.ink += of.ink; frames.push(of);
+    }
+    assert.deepEqual(ran, { flow: turnSolveSteps(T) - turnInkSteps(T), ink: turnInkSteps(T) });
+    assert.ok(frames.every((f) => !(f.flow && f.ink)), 'no frame has steps of both kinds');
+    assert.equal(frames[0].flow, TURN_SOLVE.light * createTurnPace(touch).n);
+    solve.arm();
+    assert.equal(loop.turnCatches, false, 'a new piece: all of its jets blow till its own solve begins');
+  }
+  tcClear();
+});
+
 test('which pieces the engine runs backwards: every one of the list, and none without a reversal', () => {
   for (const [sig, text] of CASES) { const { d } = lay(sig, text); assert.ok(turnFor(d) && turnFor(d) === d.tc.turn, `${sig} ${text}`); }
   for (const [sig, text] of [['*442', 't2.1.0.0'], ['332', 't3.1.2'], ['*∞∞', 't2.0.1'], ['*4.', 't2.0.1']]) assert.equal(turnFor(lay(sig, text).d), null, `${sig} ${text}: offsets alone`);
@@ -464,13 +486,13 @@ test('two inks at one place: the stronger has it, with a start for the kind that
   const rnd = rng(5), ink = () => { const a = rnd(); return [a * rnd(), a * rnd(), a * rnd(), a]; }, none = [0, 0, 0, 0];
   let whole = 0, between = 0;
   for (let n = 0; n < 400; n++) {
-    const y = ink(), f = ink(), about = [rnd(), rnd()], g = rnd(), soft = 0.03 + 0.12 * rnd(), same = (a, b, why) => a.forEach((c, i) => assert.ok(Math.abs(c - b[i]) < 1e-12, `${why}: ${a} and ${b}`));
+    const y = ink(), f = ink(), about = [rnd(), rnd()], g = rnd(), soft = 0.08 + 0.12 * rnd(), same = (a, b, why) => a.forEach((c, i) => assert.ok(Math.abs(c - b[i]) < 1e-12, `${why}: ${a} and ${b}`));
     const p = turnMeet(y, f, about, 1, soft);
     same(p, turnMeet(f, y, [about[1], about[0]], 1, soft), 'the picture is the same from either side');
     // (with nothing of the film the fluid's own ink, but for the faintest of it)
     turnMeet(y, none, [about[0], 0], 0, soft).forEach((c, i) => assert.ok(Math.abs(c - y[i]) <= 0.09 * soft, 'with nothing of the film the fluid\'s own'));
     const lead = inkStrength(y) - inkStrength(f) + 2 * (about[0] - about[1]);
-    if (Math.abs(lead) >= soft) { whole++; same(p, lead > 0 ? y : f, 'away from the line one of the two is there whole, and nothing of the other'); } else between++;
+    if (Math.abs(lead) >= soft + 0.5 * Math.min(inkStrength(y), inkStrength(f))) { whole++; same(p, lead > 0 ? y : f, 'away from the line one of the two is there whole, and nothing of the other'); } else between++;
     // (no more of either than there is)
     p.forEach((c, i) => assert.ok(c <= Math.max(y[i], f[i]) + 1e-12 && c >= Math.min(y[i], f[i]) - 1e-12));
     // the shader's line is this one
@@ -564,6 +586,21 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
     dyeGrid(n) { ctx.DYE_RES = n; ctx.dyeFbo = pair(n); ctx.dyeTmpFbo = createFbo(n, n); },
   };
 }
+
+test('a step in two parts, and a step at a standing clock, take no picture off the film', () => {
+  // (until Fri 25 Dec 2026 the newest picture, taken again at its own clock, no longer counted as one that stays, and the next step wrote over it: a gap
+  //  of a third of a second in the film)
+  const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period, gaps = (again) => {
+    const p = filmOnPaper(d);
+    for (let k = 0; k < 60 * 1.5 * T; k++) { p.step(); for (let i = 0; i < again; i++) p.step(0); }
+    const st = p.film.stats();
+    assert.ok(st.ready && st.misses === 0, `${again} times more at each clock: the film is whole (${JSON.stringify(st)})`);
+    return st.covered;
+  };
+  const once = gaps(0);
+  assert.ok(once >= turnNeed(T));
+  for (const again of [1, 2]) assert.ok(Math.abs(gaps(again) - once) < 1e-9, 'as much film as with one step at each clock');
+});
 
 test('the film in the frame that gives the ink another grid: its layer is drawn as large as the table it reads cell by cell', () => {
   for (const [sig, text] of [['*642', 'c2.0.0.1_t2.r0.0.1'], ['fff', 't2.r0'], ['*442', 't4.r1.0.r2']]) {

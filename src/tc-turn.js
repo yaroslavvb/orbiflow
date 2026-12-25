@@ -123,11 +123,12 @@ export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0
 export const inkStrength = ([r, g, b, a]) => Math.min(a, 4 * Math.max(r, g, b));
 /**
  * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there). `about`: how strong each of
- * the two is round about. `soft`: how wide the two go over into each other, in strength. The shader's rule (fluid-shaders-common.js, meet), said
- * here for what it must keep: with nothing of the film the fluid's own; and the same picture when the two change places.
+ * the two is round about. `soft`: how wide the two go over into each other at the least, in strength; the wider the more there is of both. The
+ * shader's rule (fluid-shaders-common.js, meet), said here for what it must keep: with nothing of the film the fluid's own; and the same picture
+ * when the two change places.
  */
-export function turnMeet(y, f, about = [0, 0], g = 1, soft = 0.03) {
-  const film = f.map((x) => g * x), lead = inkStrength(y) - inkStrength(film) + 2 * (about[0] - g * about[1]), k = smooth(clamp01(0.5 + 0.5 * lead / soft));
+export function turnMeet(y, f, about = [0, 0], g = 1, soft = 0.08) {
+  const film = f.map((x) => g * x), a = inkStrength(y), b = inkStrength(film), lead = a - b + 2 * (about[0] - g * about[1]), k = smooth(clamp01(0.5 + 0.5 * lead / (soft + 0.5 * Math.min(a, b))));
   return y.map((x, i) => film[i] + (x - film[i]) * k);
 }
 
@@ -227,8 +228,9 @@ export function turnPage(group, turn, radius = 0) {
 // than the last: after TURN_SOLVE.flow periods a second film is a tenth and less from the first (tools/jets-turn.mjs). The ink asks for
 // nothing of that and costs the most, so it stands still under the bar until the flow is there, and then follows for the periods `ink`: what its own
 // film needs, and the rest to come in.
-// The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time.
-export const TURN_SOLVE = Object.freeze({ rate: 60, flow: 3, ink: 1.5, ramp: 0.6, standMs: 350 });
+// The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time; of the flow alone `light` times as many, for such a
+// step costs a fifth of a whole one at the most.
+export const TURN_SOLVE = Object.freeze({ rate: 60, flow: 3, ink: 1.5, light: 3, ramp: 0.6, standMs: 350 });
 
 /** How many steps of the fluid the solve takes, for a period in seconds; and with how many of them left the ink begins to flow. */
 export const turnSolveSteps = (period) => Math.ceil((TURN_SOLVE.flow + TURN_SOLVE.ink) * period * TURN_SOLVE.rate);

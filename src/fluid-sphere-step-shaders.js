@@ -448,12 +448,13 @@ export const ADVECT_VEL_SPEC = {
 export const ADVECT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
-uniform float uDt;\nuniform float uDissip;\nuniform float uSeepRate;\nuniform float uSeepCap;\nuniform vec2 uReachCS;`,
+uniform float uDt;\nuniform float uDissip;\nuniform float uSeepRate;\nuniform float uSeepCap;\nuniform vec2 uReachCS;
+uniform int uSharp;                      // (0: read as the way back is, by MACCORMACK_DYE_SPEC)`,
   helpers: GROUP_GLSL + '\n' + CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL + `
 vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
   vec4 hw = textureLod(tex, p, 0.0);
   float res = float(textureSize(tex, 0).x);
-  if (res <= 256.0) return hw;
+  if (res <= 256.0 || uSharp == 0) return hw;
   int face; vec2 uv;
   dominantCubeFaceUv(p, face, uv);
   float faceEdge = 1.0 - max(abs(uv.x * 2.0 - 1.0), abs(uv.y * 2.0 - 1.0));

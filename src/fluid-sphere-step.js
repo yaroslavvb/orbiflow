@@ -242,6 +242,9 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform1i(p.u.uDye, srcDyeCube.read.attach(1));
     folds.bindState(p.u, 2, 3, ball.dyeRes, !!fuseArg);
     gl.uniform1i(p.u.uFuseFold, fuseArg);
+    // (MacCormack takes the way there and back for what the reading loses: read sharper on the way there than on the way back, it gives the ink more than it
+    //  had, and old plumes get teeth like a comb's. The eddies of a ball without a reversal hide them, and its look is left as it is)
+    gl.uniform1i(p.u.uSharp, now.semilag || !now.film ? 1 : 0);
     gl.uniform1f(p.u.uDt, dtArg);
     gl.uniform1f(p.u.uDissip, dissipArg);
     gl.uniform1f(p.u.uSeepRate, seepArg);

@@ -275,9 +275,14 @@ test('nozzles of another size are another page, and the film begins again on it'
   assert.ok(p.ball.film.page.half.every((x, i) => x > half[i]), 'the page is larger');
   for (let k = 0; k < WHOLE; k++) p.step();
   const cube = p.show(), law = lawAt(s, fluid), t = p.clock();
-  let whole = 0;
-  for (const { at, x } of p.places(24, 64, rnd)) { const got = cube.now.face(...at); if (255 * Math.min(apart(got, fluid.ink(x, t)), apart(got, law(x, t).film)) < 1.5) whole++; }
-  assert.ok(whole > 14, `${whole} of 24 places show one of the two inks whole`);
+  let read = 0;
+  for (const { at, x } of p.places(24, 64, rnd)) {
+    const y = fluid.ink(x, t), { film } = law(x, t);
+    if (Math.abs(inkStrength(y) - inkStrength(film)) < 0.04) continue;
+    read++;
+    assert.ok(255 * apart(cube.now.face(...at), turnMeet(y, film)) < 2.5);
+  }
+  assert.ok(read > 8, `${read} places`);
   tcClear();
 });
 

@@ -433,7 +433,8 @@ test('the film of a time reversal is drawn whole in the frames that make a windo
     const v = visit({ phone }), name = `${sig} with ${tc}`, films = () => v.events.drawsByTag.get('film show') || 0;
     try {
       await v.open(sig, chart, { tc, load: true });
-      for (let i = 0; i < 600 && films() < 2; i++) v.frames(1);                // (one is its first draw, in a corner)
+      // (a solve is some 1,600 steps, and one to a frame where the machine is busy)
+      for (let i = 0; i < 2400 && films() < 2; i++) v.frames(1);               // (one is its first draw, in a corner)
       const was = films(), frames = await look(v);
       assert.ok(films() - was >= 60 && frames.some(({ made }) => made), name + ' shows its film while it makes a window');
       assert.deepEqual(frames.flatMap(({ astray }, i) => astray.map((what) => `picture ${i}, ${what}`)), [], name);
@@ -461,7 +462,7 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         // (until the film is shown: the solve begins when the piece has stood a while, and runs under a picture that moves. The zoom window's
         //  programs and the hand's are made in those frames too: a link of each may be asked after, and each is linked by then)
         const solved = [];
-        for (let i = 0; i < 900 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
+        for (let i = 0; i < 2400 && films(/^film ballShow/) < 8; i++) solved.push(...v.frames(1));
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });
         const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();

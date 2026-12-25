@@ -96,13 +96,13 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     ripe: (still) => solveArmedAt >= 0 && solveLeft <= 0 && still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs,
     /** The time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js. */
     setDue(pace) { solveDueMs = pace && pace.hz > 0 ? (1000 * (pace.div > 0 ? pace.div : 1)) / pace.hz : 1000 / 60; },
-    /** The steps this frame of the solve takes: as many as its frames have borne, tc-turn.js. */
+    /** The steps this frame of the solve takes: as many as its frames have borne, tc-turn.js; more where they are of the flow alone, and no step with the ink in the same frame. */
     frameSteps() {
       const now = readRealNow();
       const steps = solvePace.next(solveFrameAt > 0 ? now - solveFrameAt : NaN, solveDueMs);
       solveFrameAt = now;
       if (now - solveToldAt > 500) { solveToldAt = now; deps.onTurnSolve?.(); }
-      return steps;
+      return solveLeft > solveInk ? Math.min(TURN_SOLVE.light * steps, solveLeft - solveInk) : steps;
     },
     /** The film's pictures are let go with the piece they were of, and its solve with them. */
     forget() {

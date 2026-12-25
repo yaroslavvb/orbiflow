@@ -48,15 +48,17 @@ layout(std140) uniform WallBlock {
  * film's, which is going to be caught (both: colour times amount, and the amount). They never share a place. Ink fades with its age, so the
  * stronger of the two is nearer in time to its own jet, and has the place; a black one has no claim to it. The kind that is stronger round
  * about (`about`: of the two, from a small picture of their squares) has a start, or old threads of the two would cross like those of a cloth: the
- * one lies along the ways that the wind has blown, the other along those that it is going to. `g`: how much of the film there is (it comes in by
- * degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the law. (tc-turn.js, turnMeet, says the same.)
+ * one lies along the ways that the wind has blown, the other along those that it is going to. Where there is much of both the one goes over into the
+ * other by degrees, or a thread would end as if it were cut with scissors; at a plume's own side, where one of them ends, the line is sharp. `g`: how
+ * much of the film there is (it comes in by degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the
+ * law. (tc-turn.js, turnMeet, says the same.)
  */
 export const TURN_MEET_GLSL = `
 float inkStrength(vec4 c) { return min(c.a, 4.0 * max(c.r, max(c.g, c.b))); }
 vec4 meet(vec4 ink, vec4 film, vec2 squares, float g) {
   film *= g;
   vec2 about = sqrt(max(squares, vec2(0.0)));
-  float lead = inkStrength(ink) - inkStrength(film) + 2.0 * (about.x - g * about.y), soft = clamp(fwidth(lead), 0.03, 0.15);
+  float a = inkStrength(ink), b = inkStrength(film), lead = a - b + 2.0 * (about.x - g * about.y), soft = clamp(fwidth(lead), 0.08, 0.2) + 0.5 * min(a, b);
   return mix(film, ink, smoothstep(-soft, soft, lead));
 }
 `;

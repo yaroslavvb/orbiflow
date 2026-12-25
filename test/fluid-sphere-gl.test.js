@@ -1436,7 +1436,7 @@ test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-
   for (const w of [1, 3, 6]) {
     const advSrc = w === 1 ? SPHERE_FLUID_SHADERS.ADVECT_DYE_FS : buildSphereMrtShader('ADVECT_DYE_FS', w);
     assert.ok(advSrc.includes('sampleCubeAdvectClamped(uDye, pPrev)'), `ADVECT_DYE MRT-${w}: uses clamped Catmull-Rom advection`);
-    assert.ok(advSrc.includes('if (res <= 256.0) return hw;'), `ADVECT_DYE MRT-${w}: preserves 256 phone fast path for 08:16 parity`);
+    assert.ok(advSrc.includes('if (res <= 256.0 || uSharp == 0) return hw;'), `ADVECT_DYE MRT-${w}: preserves 256 phone fast path for 08:16 parity`);
     assert.ok(advSrc.includes('clamp(resCol, cMin, cMax)'), `ADVECT_DYE MRT-${w}: bounds Catmull-Rom to 2x2 texel stencil`);
     assert.ok(!advSrc.includes('octEncode'), `ADVECT_DYE MRT-${w}: no octahedral shortcuts`);
   }
@@ -1531,11 +1531,12 @@ function pieceUnder(sig, text) {
 }
 /** What a card is given to draw with, one entry for each run of draws by one program, and what `film` is asked, in their order; and the numbers of each program. */
 function watchDraws(gl) {
-  const order = [], numbers = {}, { useProgram, drawArrays, uniform1f } = gl;
+  const order = [], numbers = {}, { useProgram, drawArrays, uniform1f, uniform1i } = gl;
   let tag = '';
   gl.useProgram = (p) => { tag = (p && p.tag) || ''; useProgram(p); };
   gl.drawArrays = (...a) => { if (order[order.length - 1] !== tag) order.push(tag); drawArrays(...a); };
   gl.uniform1f = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1f(loc, v); };
+  gl.uniform1i = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1i(loc, v); };
   const cube = { attach: () => 7 }, says = (what, gives) => () => { order.push(what); return gives; };
   return { order, numbers, film: { far: says('the pressure\'s far part', { cube }), wind: says('the wind', cube), keep: says('a picture for the film') } };
 }
@@ -1553,9 +1554,11 @@ test('a step with a film of the ball: the pressure\'s far part after its rounds,
   const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['CURL_FS', 'VORTICITY_FS', 'DIVERGENCE_FS', 'PRESSURE_FS', 'the pressure\'s far part', 'GRAD_SUB_FS', 'the wind', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
   assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', ...flow, ...ink, 'a picture for the film']);
   assert.equal(numbers.VORTICITY_FS.uCalm, 1);
+  assert.equal(numbers.ADVECT_DYE_FS.uSharp, 0, 'the ink is read on the way there as on the way back');
   // (a step that the chart's pace takes in two parts: each has its wind, and one picture is kept of both)
   order.length = 0; solver.step({ dt: 1 / 15, film, chart: 'stereo', dyeAdvect: 'semilag' });
   assert.equal(order.filter((x) => x === 'CURL_FS').length, 2);
+  assert.equal(numbers.ADVECT_DYE_FS.uSharp, 1, 'where there is no way back it is read sharp');
   assert.deepEqual(order.filter((x) => /film|wind|far/.test(x)), ['the pressure\'s far part', 'the wind', 'the pressure\'s far part', 'the wind', 'a picture for the film']);
   assert.equal(order[order.length - 1], 'a picture for the film');
 
@@ -1565,6 +1568,7 @@ test('a step with a film of the ball: the pressure\'s far part after its rounds,
   solver.setDomain(alone, { preserve: false });
   const own = step({ film: null });
   assert.equal(numbers.VORTICITY_FS.uCalm, 0);
+  assert.equal(numbers.ADVECT_DYE_FS.uSharp, 1, 'a ball without a film keeps its look');
   assert.ok(!own.some((x) => /film|wind|far/.test(x)));
   assert.deepEqual(step({ film }).filter((x) => !/film|wind|far/.test(x)), own, 'and not a pass of the step is another for the film');
   assert.equal(numbers.VORTICITY_FS.uCalm, 1);

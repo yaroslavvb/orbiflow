@@ -125,15 +125,16 @@ function createRing({ gl, createFbo, forgotten }) {
       every = turnEvery(turn.period); need = turnNeed(turn.period);
     },
 
-    /** The flow as it is now, kept. Gives whether there is a picture for it. */
+    /** The flow as it is now, kept. Gives whether there is a picture for it. (At the clock of the newest that one is taken again: a step in two parts, a stroke on a stopped print. It stays if it was to stay.) */
     keepFlow(ctx, shot, from, clock, wraps) {
       if (count > 0 && clock - times[newest] > 4 * every) forget();                  // (a hole in the film: it starts again)
+      const later = !count || clock - times[newest] > 1e-6;
       let w = newest;
-      if (count === 0 || (stays && clock - times[newest] > 1e-6)) { w = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[w] = 0; }
+      if (!count || (stays && later)) { w = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[w] = 0; }
       if (!place(ctx, w, wraps)) return false;
       take(ctx, shot, from, from.vel, vel[w], velRes, 0);
       times[w] = clock; newest = w;
-      stays = count === 1 || clock - lastStayed >= every - 1e-6;
+      if (later) stays = count === 1 || clock - lastStayed >= every - 1e-6;
       if (stays) lastStayed = clock;
       shots++;
       return true;
