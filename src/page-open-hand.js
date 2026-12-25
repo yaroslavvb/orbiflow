@@ -18,6 +18,7 @@
 // larger and higher up as yet (disc.js, seenAs).
 
 import { request } from './loop.js';
+import { whileNamed } from './model.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
 import { I3, PLANES, mul } from './three-planes.js';
@@ -125,10 +126,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function turns(find) {
     const { hand } = print();
     if (!hand || !told || !on() || kappaOf() <= 0) return false;
-    const now = standsNow(), gone = page.view.gone;
-    page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
-    const M = find();
-    page.view.gone = gone; parts.pane.nameAgain(now);
+    const gone = page.view.gone;
+    page.view.gone = mul(PLANES[1].inv(hand.by), gone);
+    const M = whileNamed(page.view.m, hand, find);
+    page.view.gone = gone;
     if (M) print().wentBefore(M);
     return true;
   }
@@ -192,7 +193,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (the end of Unfold came first: the Pattern itself stands there now, and has what is left of the way at once)
       const { hand } = print();
       home = null;
-      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
+      // (it is stood in another picture, and has the copy that it stood on there)
+      if (hand && told?.tile === 1) { parts.pane.nameAgain(hand); tcStandAgain(page.view.m.st, hand.stood); parts.camera.placeAt(hand.zoom, hand.off); giveBack(); }
       return false;
     }
     const s = (t - home.at) / home.ms, gone = smooth(s);

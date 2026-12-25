@@ -6,7 +6,7 @@ import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
 import { I3, PLANES, kindOf, sameView } from './three-planes.js';
-import { comeBack, nameView, refreshView } from './model.js';
+import { comeBack, refreshView, whileNamed } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
@@ -530,11 +530,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * before the hand. (Until Fri 25 Dec 2026 the tile became another one at the end of its way home, 400 px off)
    */
   function toldFor(part) {
-    const model = page.view.m, { st } = model, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() };
-    nameView(model, part);
-    const { basis = part.basis } = (st.key === 'o' && periodCell(model, page.print.kind)) || {}, of = opensOnStage(printedShape(model)) && printedNow(model, cell), open = of && openShape(model, of, alike(model), poleOf(page.view.chartKind));
-    nameView(model, now);
-    return { ...part, basis, goes: open?.goes ?? part.goes };
+    const model = page.view.m, { key } = model.st;
+    return whileNamed(model, part, () => {
+      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = opensOnStage(printedShape(model)) && printedNow(model, cell), open = of && openShape(model, of, alike(model), poleOf(page.view.chartKind));
+      return { ...part, basis, goes: open?.goes ?? part.goes };
+    });
   }
   /** The figure of now, or its print, put on the stage from the start. wearing: it is the same figure in the same print, and the stage is to keep the picture that it wears until the next is drawn. */
   function reset(mode, patZoom, wearing = false) {

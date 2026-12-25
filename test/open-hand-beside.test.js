@@ -13,7 +13,11 @@ import { openShape } from '../src/open-unfold.js';
 import { moved } from '../src/open-hand.js';
 import { skinPrint } from '../src/skin-print.js';
 import { PLANES, mul } from '../src/three-planes.js';
-import { rot } from '../src/hyp.js';
+import { apply, rot } from '../src/hyp.js';
+import { baseFluidDomain, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { tcLocate, tcStanding, tcViewInto } from '../src/tc-kernel.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { valKey } from '../src/tc-group.js';
 
 const slide = (d, a) => PLANES[1].inv(PLANES[1].toOrigin([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]));
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(90, -30);
@@ -225,6 +229,35 @@ test('another chart taken while what lies open is slid: at home the Pattern is a
     assert.ok(steps.length > 10 && steps.at(-1) < 3, `${says}: px a picture ${steps.map((v) => v.toFixed(0)).join(' ')}`);
     S.stands().view.forEach((v, i) => assert.ok(Math.abs(v - N.stands().view[i]) < 1e-6, `${says}: home the Pattern stands at ${S.stands().view}, and with no hand at ${N.stands().view}`)); assert.ok(Math.abs(S.page.view.uhpAngle - N.page.view.uhpAngle) < 1e-6, `${says}: turned by ${S.page.view.uhpAngle}, and by ${N.page.view.uhpAngle}`);
   }
+});
+
+test('with Time + Color another chart or another print taken beside a slid tile leaves each place of the picture on its copy, and a way home that the end of Unfold cuts short ends on the copy of before the hand', () => {
+  // (the Pattern is stood for a moment as it was before the hand, and then as it is. Both went through the count of the copies as one picture by two names, and half of the views came out on another copy)
+  const PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2]].map(([x, y]) => [x, y, Math.hypot(1, x, y)]);
+  let away = 0;
+  try {
+    for (const [sig, law] of [['3333', 'c3.0.1.2'], ['*642', 'c2.0.0.1'], ['o3', 'c3.1.0']]) for (const a of [0.3, 2.1, 4.4]) for (const does of ['the band', 'the half-plane', 'the disc', 'another print', 'the end']) {
+      tcClear();
+      const S = openSheet(sig, { tile: 0.8, chart: does === 'the disc' ? 'klein' : null }), { m, print, page, parts } = S;
+      tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+      const base = baseFluidDomain(m), { tc } = tcPlanOn(m, base), look = () => { const T = tcViewInto(tc, picToPieceRaw(m, base), m.st); return PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, x)).vi])).join(' '); };
+      const opened = look(), stood = S.stands().view, by = [160 * Math.cos(a), 160 * Math.sin(a)], says = `${sig}, a hand to ${a}, ${does}`;
+      for (let k = 0; k < 2; k++) { drag(S, at(-by[0] / 2, -by[1] / 2), at(by[0] / 2, by[1] / 2))(); S.frames(60); }
+      const { view, root } = S.stands(), right = look();
+      if (tcStanding(m.st).get(tc.uid).vi) away++;
+      if (does === 'the end') {
+        parts.openHand.comeBack(); S.frames(3); look(); S.toEnd(); S.frames(2);
+        S.stands().view.forEach((v, i) => assert.ok(Math.abs(v - stood[i]) < 1e-9, `${says}: the Pattern stands as it did before the hand`));
+        assert.equal(look(), opened, says);
+        continue;
+      }
+      if (does === 'another print') { page.print.kind = 'clocks'; print.reset('paint', 1); } else parts.charts.setChart({ 'the band': 'band', 'the half-plane': 'uhp', 'the disc': 'disc' }[does]);
+      S.frames(2);
+      assert.deepEqual([S.stands().root, S.stands().view], [root, view], `${says}: what lies slid stays where it is`);
+      assert.equal(look(), right, says);
+    }
+  } finally { tcClear(); }
+  assert.ok(away > 15, `${away} of 45 views stood on another copy than the first`);
 });
 
 test('another chart taken with no hand there, or in the fold: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {

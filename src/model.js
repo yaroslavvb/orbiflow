@@ -466,6 +466,15 @@ export function nameView(m, { view, root, perm }) {
   standAt(m, view.slice());
   if (was) tcToldAnew(m.st, was, m.geo);
 }
+/**
+ * What `act` finds while the view stands as `name` says, in another picture than the one of now; and then all is as it was, the copy that it stood on with it (tc-kernel.js). By nameView alone, there and back, that was counted on
+ * from the one picture to the other: beside a slid tile, as another print or another chart was taken, all the colours changed in half of the views (Fri 25 Dec 2026).
+ */
+export function whileNamed(m, name, act) {
+  const { st } = m, now = { view: st.view.slice(), root: st.root, perm: st.colorPerm?.slice() }, stood = tcStanding(st);
+  nameView(m, name);
+  try { return act(); } finally { nameView(m, now); tcStandAgain(st, stood); }
+}
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
 export const ROOT_NEAR = Math.cosh(2.2);
