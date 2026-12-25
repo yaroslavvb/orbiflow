@@ -21,7 +21,7 @@ export function largestPx(G, p, { maxR, maxScaleMul }) {
   if (G.deep) {
     const { deep, W, H } = G;
     deepProjectInto(deep, W, H, p, deepAt);
-    return Math.min(deepPixelScale(deep, W, H, deepAt[0], deepAt[1]) * maxScaleMul, Math.max(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => deepPixelScale(deep, W, H, u * W, v * H)))));
+    return Math.min(deepPixelScale(deep, W, H, deepAt[0], deepAt[1]) * maxScaleMul, windowOf(G).px);
   }
   if (G.chartId === UHP_ID) return Math.min(Math.max(1, G.y0), scaleMax(G, p) * maxScaleMul);
   if (G.chartId === BAND_ID) return Math.min(G.S, scaleMax(G, p) * maxScaleMul);
@@ -29,16 +29,39 @@ export function largestPx(G, p, { maxR, maxScaleMul }) {
   return G.chartId === RADIAL_ID ? Math.max(near, at(way + maxR)) : near;
 }
 
+const windows = new WeakMap();
 /**
- * The circle about the window of the deep camera, `more` units wider: its middle p, and cosh of its radius. It shows next to nothing of the plane and is handed every copy all the same. null: the rim comes into it.
+ * The window of the deep camera, told once for a picture: px, the most that the plane's unit has in it, by nine of its places; its middle p, and how far from there its corners lie (none where the rim comes into it).
+ * (Until Fri 25 Dec 2026 the nine were asked for every copy, and the Rings of ∗237 took half as long again at 58 times)
  */
-function windowOf({ deep, W, H }, more) {
-  const [p, ...ends] = [[0.5, 0.5], [0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => deepUnproject(deep, W, H, x * W, y * H)?.p);
-  return p && ends.every(Boolean) ? { p, within: Math.cosh(more + Math.max(...ends.map((q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]))))) } : null;
+function windowOf(G) {
+  let got = windows.get(G);
+  if (!got) {
+    const { deep, W, H } = G, [p, ...ends] = [[0.5, 0.5], [0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => deepUnproject(deep, W, H, x * W, y * H)?.p);
+    windows.set(G, (got = {
+      px: Math.max(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => deepPixelScale(deep, W, H, u * W, v * H)))),
+      p, far: p && ends.every(Boolean) ? Math.max(...ends.map((q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1])))) : undefined,
+    }));
+  }
+  return got;
 }
+/**
+ * The circle about that window for one strand: its middle, and as cosh of how far from there, within: a point of the outline of a copy that comes into the window, and beside: the middle of such a copy. The camera shows next to nothing of
+ * the plane, and is handed every copy all the same. null: any copy may come into the picture, for the rim does, or it is not that camera's.
+ */
+function sightFor(G, poly, entry, ribbon) {
+  const { p, far } = G.deep ? windowOf(G) : {};
+  if (far === undefined) return null;
+  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it. A rim that is one point, and drawn as a dot, has no pieces)
+  const r = far + 0.6 * Math.max(0.035, (entry.hiFactor || 0) / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || ribbon);
+  return { x: p[0], y: p[1], z: p[2], within: Math.cosh(r), beside: Math.cosh(r + entry.maxR) };
+}
+/** Does a copy lie beside it, with nothing in the window? Told by its middle and its size alone. (Such copies were drawn all the same, and looked at longer than the others: Fri 25 Dec 2026) */
+const isBeside = (T, { x, y, z, beside }) => z * T[8] - x * T[2] - y * T[5] > beside;
 /** Does the outline of a copy come into it? (By the copy's size alone nearly every copy did, and all the strands of 222222 were made finer for a window that shows two of them. Fri 25 Dec 2026) */
-function comesInto(poly, T, { p: [x, y, z], within }) {
-  const a = z * T[6] - x * T[0] - y * T[3], b = z * T[7] - x * T[1] - y * T[4], c = z * T[8] - x * T[2] - y * T[5];
+function comesInto(poly, T, sight) {
+  if (isBeside(T, sight)) return false;
+  const { x, y, z, within } = sight, a = z * T[6] - x * T[0] - y * T[3], b = z * T[7] - x * T[1] - y * T[4], c = z * T[8] - x * T[2] - y * T[5];
   return poly.some((q) => a * q[0] + b * q[1] + c * q[2] <= within);
 }
 
@@ -159,6 +182,7 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
     // (at the top of the half-plane a stone is four to six times as large as in the disc and its line no wider, and as the line went round the curve and the fill along its old pieces, ground showed between the two: the
     // orange stone of 2223, Fri 25 Dec 2026. So a copy whose line would not hide how the fill is cut has a finer one. The line has the same points, and has told how far its pieces stand off if any copy of it has the finer strip)
     const lined = frame.nearer && line && !isEuclid ? ctx.getPolyEntry(line) : null, off = lined && (frame.noLines ? ctx.standsOff(lined, line, false) : lined.off);
+    const sight = lined && sightFor(G, line, lined, frame.ribbon);
     let count = 0, near = null, finePx = 0;
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
@@ -173,11 +197,11 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
             if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
           }
         } else {
-          if (cullHypBall(frame, entry, T, 0.92, cullPad) < 0) continue;
+          if (cullHypBall(frame, entry, T, 0.92, cullPad) < 0 || (sight && isBeside(T, sight))) continue;
           const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
           if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
         }
-        if (off > 0) {
+        if (off > 0 && (!sight || comesInto(line, T, sight))) {
           const k = largestPx(G, [T[2], T[5], T[8]], entry), short = fillShort(frame, k);
           // (in the half-plane as fine at once as its top wants it: a hand brings the copies up there, and each step would be another mesh)
           if (off * k > short) { (near ??= []).push(T); finePx = Math.max(finePx, ((isUhp ? G.y0 : k) * FINE_PX) / short); continue; }
@@ -208,8 +232,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
     if (off < 0) off = ctx.standsOff(entry, poly, isEuclid);
     return off * px > FINE_PX;
   };
-  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it)
-  const sight = G.deep && seenAt ? windowOf(G, 0.6 * Math.max(0.035, entry.hiFactor / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || frame.ribbon)) : null;
+  const sight = seenAt ? sightFor(G, poly, entry, frame.ribbon) : null;
   const padWmax = ctx.strandWmaxPad(poly, zWmax);
   const euPad = isEuclid ? scaleE * entry.maxExtent + padWmax + 4 : 0;
   const cullPad = padWmax + 12;
@@ -235,7 +258,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
         if (piecesShow(scaleE * seenAt)) { bucket = 4; finePx = scaleE * seenAt; }
       } else {
         const k0 = cullHypBall(frame, entry, T, 1.04, cullPad);
-        if (k0 < 0) continue;
+        if (k0 < 0 || (sight && !comesInto(poly, T, sight))) continue;
         const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
         if (levelCulled(sm)) continue;
         if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
@@ -246,7 +269,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
           if (entry.tiny && radPx <= 12) bucket = 0;
           else if (entry.mid && radPx <= 36) bucket = 1;
         }
-        if (off && bucket > 1 && (!sight || comesInto(poly, T, sight))) {
+        if (off && bucket > 1) {
           const px = largestPx(G, [T[2], T[5], T[8]], entry) * seenAt;
           if (piecesShow(px)) { bucket = 4; finePx = Math.max(finePx, px); }
         }

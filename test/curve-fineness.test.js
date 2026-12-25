@@ -11,7 +11,7 @@ import { SCROLLS } from '../src/clocks.js';
 import { isFrieze } from '../src/euclid-chart.js';
 import { flatFit } from '../src/euclid-rosette.js';
 import { apply, fromDisc, fromOrigin, inv, mul, toDisc, tx, ty } from '../src/hyp.js';
-import { deepProjectInto, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
+import { deepProjectInto, deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { scrollSpine } from '../src/motifs.js';
@@ -78,7 +78,7 @@ test("the lines of a zoomed ball stand no farther than that from theirs, and go 
 
 /** The painter on a stand-in card that keeps what it is sent: how many points each strip has as it is made, and the mesh of each fill as it is drawn. */
 function painter(t) {
-  const meshes = new Map(), strips = [], fills = [];
+  const meshes = new Map(), strips = [], fills = [], drawn = [];
   let vao = null;
   const { gl } = createMockGl({ shaders: null, ext: 'parallel', own: (gl) => ({
     SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88e4, TRIANGLE_STRIP: 5, deleteBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, vertexAttribDivisor() {}, pixelStorei() {},
@@ -86,7 +86,7 @@ function painter(t) {
     bufferData(_, data) { if (vao && data instanceof Float32Array) meshes.set(vao, data); },
     // (a strip has twelve numbers to a corner, and which side of the line it lies on is the tenth)
     bufferSubData(_, at, data) { if (data[9] === -1 && data[21] === 1) strips.push(data.length / 24); },
-    drawArraysInstanced(mode) { if (mode === gl.TRIANGLES) fills.push(meshes.get(vao)); },
+    drawArraysInstanced(mode, first, corners, many) { drawn.push(many); if (mode === gl.TRIANGLES) fills.push(meshes.get(vao)); },
   }) });
   const canvas = fakeCanvas({ gl }), page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) } });
   t.after(page.restore);
@@ -94,11 +94,11 @@ function painter(t) {
   const pen = new Proxy({}, { get: (o, k) => o[k] ?? (() => ({ width: 10, addColorStop() {} })), set: (o, k, v) => { o[k] = v; return true; } }), overlay = fakeCanvas({ parentElement: canvas.parentElement, getContext: () => pen, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1376, height: 894 }) });
   const chain = createChainGL(overlay), told = (collar, places) => ({ collar, byF: collar.map((_, f) => [{ f, p: apply(places, [0, 0, 1]), T: places }]), rims: [], colors: collar.map(() => '#0072B2'), n: collar.length, cones: [], lines: [], sceneR: 4, dark: true });
   return {
-    strips, fills, overlay,
+    strips, fills, drawn, overlay,
     /** One picture of these strands, each in one copy, at the place T. */
     draw(collar, { chart = 'disc', zoom = 1, W = 1376, H = 894, dpr = 2, T = tx(0), scaleE, ...more } = {}) {
       const { cx, cy, Rpx } = chartGeom(chart, W, H, 0, zoom);
-      strips.length = fills.length = 0;
+      strips.length = fills.length = drawn.length = 0;
       assert.ok(chain.render({ ...told(collar, T), W, H, dpr, cx, cy, Rpx, zoom, chart, ...(scaleE ? { kind: 'E', scaleE, magnify: true } : { kind: 'H' }), ground: '#000000', edge: '#111817', ink: '#dddddd', ribbon: 0.075, selC: new Set(), selK: new Set(), motion: null, ...more }));
     },
     /** The picture of a cell without its lines, `size` px, for the moving half-plane. */
@@ -195,6 +195,10 @@ test('while the view moves the finer strips come a few to a picture, and the one
   made(other, 5.5, { rest: false });
   assert.ok(made(other, 5.5) > 5000);
   assert.equal(made(stones(), 2.8, { sliding: true }), first);
+  // (nor in the picture that makes the first strips of these strands, as when this painter takes over from the folding one in the middle of a zoom: the next one has them)
+  const late = stones();
+  assert.equal(made(late, 2.8, { rest: false }), first);
+  assert.ok(made(late, 2.8, { rest: false }) > 0);
 });
 
 test('a print of more outlines than the painter keeps of old ones has its strips made once, and not in every picture', (t) => {
@@ -272,6 +276,36 @@ test('deep in a zoom the outlines that cross the window have the finer strip, an
   draw([ring], { W, H, T });
   draw([ring], { W, H, zoom: 150, T, deep });
   assert.equal(strips.length, 1, 'the ring whose edge is in the window');
+});
+
+test('deep in a zoom a copy that lies beside the window is not drawn, and costs its place in the list and no more: what the window is like is asked once for a picture, and no outline gone through but of those near it', (t) => {
+  // (the Rings of ∗237 took half as long again at 58 times as before there were finer strips. Fri 25 Dec 2026)
+  const { draw, drawn } = painter(t), m = makeModel('222222'), W = 1180, H = 820, far = (p, q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1])); let asked = 0, points = 0;
+  const watched = (p) => new Proxy(p, { get(o, k) { if (typeof k === 'string' && /^\d+$/.test(k)) points++; return o[k]; } });
+  const stones = Object.values(printOf(m, {}, 'pebbles')).map((got) => Object.assign(got.map(watched), { strands: true, reach: got.reach })), lines = stones.map((got) => got.find((p) => p.look === 'edge'));
+  // (the window's middle on the outline of one stone or another)
+  for (const zoom of [21.7, 58, 150]) for (const at of [0, 2, 5]) {
+    const [u, v] = toDisc(apply(scene(m, 2).cones.find((c) => c.f === at).T, lines[at][7 * at])), G = chartGeom('disc', W, H, 0, zoom); G.cx = W / 2 - u * G.Rpx; G.cy = H / 2 + v * G.Rpx;
+    const { deep, T_enter } = enterDeepFromChart(G, W, H, Math.log(zoom)), camera = new Proxy(deep, { get(o, k) { if (k === 'mode') asked++; return o[k]; } }), says = `at ${zoom}, about ${u.toFixed(2)}, ${v.toFixed(2)}`;
+    const middle = deepUnproject(deep, W, H, W / 2, H / 2).p, inWindow = (p) => { const [x, y] = deepProjectInto(deep, W, H, p, [0, 0, 0]); return x >= 0 && y >= 0 && x <= W && y <= H; };
+    const costOf = (reach) => {
+      const byF = stones.map((_, f) => scene(m, reach).cones.filter((c) => c.f === f).map((c) => { const T = mul(inv(T_enter), c.T); return { f, T, p: apply(T, [0, 0, 1]) }; })), copies = byF.flat();
+      // (those that come into the window, or have it all inside them)
+      const seen = copies.filter(({ f, T }) => curveOf.H(lines[f], 1e-4).some((q) => inWindow(apply(T, q))) || far(apply(T, [0, 0, 1]), middle) < Math.min(...lines[f].map((q) => far(q, [0, 0, 1])))).length;
+      for (let i = 0; i < 2; i++) { asked = points = 0; draw(stones, { W, H, zoom, byF, deep: camera }); }
+      return { asked, points, copies: copies.length, seen, drawn: drawn.reduce((sum, n) => sum + n, 0) };
+    };
+    const few = costOf(4), many = costOf(7), more = many.copies - few.copies;
+    assert.ok(more > 1000 && few.seen > 0 && many.seen === few.seen, `${says}: ${many.copies} copies and ${few.copies}, ${few.seen} of them to be seen`);
+    // (each by its fill and its line)
+    assert.ok(few.drawn >= 2 * few.seen && many.drawn >= 2 * many.seen && many.drawn < 0.03 * more, `${says}: ${few.drawn} drawn, and ${many.drawn} of the longer list`);
+    assert.ok(many.asked - few.asked < 0.1 * more && many.points - few.points < 0.1 * more, `${says}: ${many.asked - few.asked} questions of the camera more, and ${many.points - few.points} points of outlines, for ${more} copies`);
+  }
+});
+
+test('deep in a zoom a rim that is one point is a dot in the window, and none beside it', (t) => {
+  const { draw, drawn } = painter(t), W = 1180, H = 820, dot = Array.from({ length: 24 }, () => [0, 0, 1]), deep = { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-5, vRefPx: 385, logZ: Math.log(150), logScalePx: Math.log(28905), scalePx: 28905 };
+  for (const [T, seen] of [[tx(0), true], [tx(0.01), true], [tx(0.3), false]]) { draw([dot], { W, H, zoom: 150, T, deep }); assert.equal(drawn.length > 0, seen, `${T[2]} from the middle`); }
 });
 
 test('a strand keeps the pieces it was cut into until they are too coarse, or finer than the picture wants by a good deal', () => {
