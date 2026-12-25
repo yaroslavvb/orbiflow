@@ -569,7 +569,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     near = askedAt = laid = worn = null; noParts();
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
-    late.drop(!bare && isFlow(printKind));
+    dropLate(!bare && isFlow(printKind));
     plainly = true;
     if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround(); else waits = wearing && !!tile;
     // (the picture is laid for the stage as large as it is: until Thu 24 Dec 2026 it was measured after, and the lines were of another width till the first press of Unfold laid it anew)
@@ -615,7 +615,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return;
     }
     // (and with its print the stage's last picture is gone, too: it is not told again, bare)
-    if (anew || going) { clearTimeout(going); going = 0; told = null; cell = near = askedAt = laid = worn = rule = tile = ctx = null; noParts(); stage.setSkin?.(null); stage.setTorusTile?.(null); late.drop(); }
+    if (anew || going) { clearTimeout(going); going = 0; told = null; cell = near = askedAt = laid = worn = rule = tile = ctx = null; noParts(); stage.setSkin?.(null); stage.setTorusTile?.(null); dropLate(); }
     const id = printedShape(model), opens = opensOnStage(id);
     shape = opens || id === 'cylinder' ? printedNow(model, null, hand) : id === 'torus' ? torusSheet(model, torusCell(model, page.print.kind), hand) : null; seen = shapeView = view; shapeRoot = model.st.root;
     // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
@@ -627,7 +627,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function emptied() {
     clearTimeout(going); going = 0; told = null;
     cell = near = askedAt = laid = worn = rule = tile = ctx = shape = null; noParts();
-    stage.setSkin?.(null); stage.setTorusTile?.(null); stage.setTorusUnfold?.(null); late.drop();
+    stage.setSkin?.(null); stage.setTorusTile?.(null); stage.setTorusUnfold?.(null); dropLate();
   }
   function fluidCell() {
     const print = page.print;
@@ -828,6 +828,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** So long after what lies open has last changed they are looked for, ms, which is longer than a hand's rest takes to be told (page-open-hand.js, REST: with that the picture itself may be painted finer); and so long once it rests. */
   const STOOD = 320, RESTS = 30;
+  /** Has a picture been drawn that is still on its way from the card (canvas-bytes.js)? No part is painted of the one before it: it was worn for one frame, and gone. */
+  let onWay = false;
+  const dropLate = (keep) => { onWay = false; late.drop(keep); };
   /** What is painted within so long of a hand's rest is that rest's own doing: the picture, finer. */
   const AS_IT_RESTS = 120;
   function partsSoon(ms = settled ? RESTS : STOOD) {
@@ -844,7 +847,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const pane = wantsParts() ? stage.sheetSeen?.() : null;
     // (no part of anything is wanted here: and one that has waited for its own waits no longer)
     if (!pane) { breakOff(); held?.wear(); return false; }
-    if (busy() || page.pane.dirty2 || !isIt(laid)) { breakOff(); partsSoon(120); return false; }
+    // (a picture that is on its way asks for its parts itself, as it is worn)
+    if (busy() || page.pane.dirty2 || onWay || !isIt(laid)) { breakOff(); if (!onWay) partsSoon(120); return false; }
     settled = true;
     if (coming?.as !== laid) {
       // (of the picture that is worn, by the name that the page has for it now; or of the one that waits)
@@ -967,7 +971,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     };
     // (painted once more as it lies, for something in its print is another by now: it and its parts give way to the new ones at once. Where that goes on from picture to picture, as under a slider, the parts go, and come when it is over)
     // (and where the page has gone from dark to light the picture goes with it, and the parts come at once after that)
-    const again = !relaid, byRest = again && !parts && nowMs() - restAt < AS_IT_RESTS, goesOn = again && nowMs() - changedAt < STOOD, wearOrWait = () => {
+    // (and what the rest itself has painted, finer, is no change: it waits for its parts, and those of before are worn meanwhile. Until Fri 25 Dec 2026 they went as it came, on an iPad, and for a third of a second all of it was soft)
+    const again = !relaid, byRest = again && nowMs() - restAt < AS_IT_RESTS, goesOn = again && !byRest && nowMs() - changedAt < STOOD, wearOrWait = () => {
       const isDone = settled && !goesOn;
       if (again) { if (parts) parts.old = true; breakOff(); }
       if (isDone && parts && !held && flat() && (again || !readsAs(parts.cell, asDrawn(as.cell))) && lookOf(as) === look) { held = { as, wear }; partsSoon(); return; }
@@ -980,7 +985,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (a print that runs, in one canvas in WebGL with nothing over it: the card can lay it on the tile itself. The other prints are drawn anew where a hand has asked for another picture, and it is not to wait)
     const [one, more] = pieces.filter(([l]) => !(l.id === 'c2' && fluidAlone())), [layer, ...where] = one && !more && (isFlow(page.print.kind) || asGood) && drawnInGl(one[0]) ? one : [];
     const how = layer && { size, to, mid: [box.width/2, box.height/2], where, ground: dark ? [20/255, 20/255, 24/255] : [1, 1, 1] };
-    if (!late.take(tile, layer, how, [dark, as.from ?? page.view.m.st.view, near, as], wearOrWait, asGood)) {
+    if (late.take(tile, layer, how, [dark, as.from ?? page.view.m.st.view, near, as], () => { onWay = false; wearOrWait(); }, asGood)) onWay = true;
+    else {
+      onWay = false;
       layDown(ctx, size, to, box, pieces);
       wearOrWait();
     }
