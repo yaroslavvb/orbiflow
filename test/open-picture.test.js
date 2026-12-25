@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
-import { PARTS, finerParts, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
+import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { rot, tx } from '../src/hyp.js';
@@ -123,7 +123,7 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
       assert.ok(places.length > 100 && parts.length <= PARTS, `${says}, ${told.zoom} times nearer: ${places.length} places seen, ${parts.length} parts`);
       // (between two parts a strip may be left, thinner than the places that were asked stand apart)
       assert.ok(soft.length <= 0.004 * places.length, `${says}, ${told.zoom.toFixed(1)} times nearer: ${soft.length} of ${places.length} places are soft, one ${Math.max(...soft.map(([, read]) => read))} px; without the parts ${bare}`);
-      if (bare > 2) assert.ok(parts.length && parts.every(({ k, room, at }) => k > 0.5 && k < 1.01 * bare && room > 0 && room <= 1 && at.every(Number.isFinite)), says);
+      if (bare > 2) assert.ok(parts.length && parts.every(({ k, room, at }) => k > 0.5 && k < 1.01 * bare && room.every((r) => r > 0 && r <= 1) && at.every(Number.isFinite)), says);
       // (the finest first, for the card lays each over those that come after it)
       assert.ok(parts.every(({ k }, i) => !i || k <= parts[i - 1].k), `${says}: ${parts.map(({ k }) => k)}`);
       // (asked again with nothing moved, those that are worn do: nothing is painted for that)
@@ -195,6 +195,19 @@ test('where two finer parts lie over one another the finest is seen, and by its 
   for (const [x, want] of [[0.5, [1, 8]], [0.55, [1, 8]], [0.5 + 0.475 / 8, [1, 5.5]], [0.58, [1, 3]], [0.52 + 0.475 / 3, [0.5, 1.5]], [0.75, [0, 0]]]) { const { much, k } = partsAt(two, { disc: true }, [x, 0.5]); assert.ok(Math.abs(much - want[0]) < 1e-9 && Math.abs(k - want[1]) < 1e-9, `at ${x}: ${much} of it, ${k} times finer`); }
 });
 
+test('the finer parts lie close together in their texture, and none over another, however large each is', () => {
+  let q = 5; const rnd = () => ((q = (q * 48271) % 2147483647) / 2147483647), room = () => [1, 2].map(() => Math.ceil(2048 * Math.max(0.125, rnd())) / 2048), more = [];
+  for (let n = 1; n <= PARTS; n++) for (let t = 0; t < 40; t++) {
+    const parts = Array.from({ length: n }, () => ({ room: t % 8 ? room() : [1, 1] })), { wide, high, at } = packed(parts, 2048), px = at.reduce((s, [, , w, h]) => s + w * h, 0), says = `${n}: ${at}, in ${wide} by ${high}`; assert.ok(wide <= 8192 && high <= 8192 && at.length === n, says);
+    at.forEach(([x, y, w, h], i) => { assert.ok(x >= 0 && y >= 0 && x + w <= wide && y + h <= high && w === 2048 * parts[i].room[0] && h === 2048 * parts[i].room[1], says); at.slice(i + 1).forEach(([a, b, c, d]) => assert.ok(a >= x + w || x >= a + c || b >= y + h || y >= b + d, `${says}: two lie over one another`)); });
+    assert.ok(wide * high <= 2048 * 2048 * (n === 5 ? 6 : n), `${says}: more than as many whole ones would take`); more.push((wide * high) / px);
+  }
+  more.sort((a, b) => a - b); assert.ok(more[more.length >> 1] < 1.3, `half of them take ${more[more.length >> 1]} times the px that they have`);
+  // And of several each is as large as what is asked of it, with a border
+  const pane = { width: 1376, height: 838, openW: 1376, density: 2 }; let all = 0, whole = 0; for (const [sig, n] of [['ooo', 6], ['3333', 8], ['442', 8], ['oo', 5]]) { const S = sheet(sig, 0.24, { size: [1376, 838] }); notches(S, n, [560, 440]); drag(S, [700, 480], [560, 262])(); S.frames(60); const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), { wide, high } = packed(parts, SIZE); all += wide * high; whole += parts.length * SIZE * SIZE; }
+  assert.ok(all < 0.85 * whole, `${(all / whole).toFixed(2)} of what they were as whole ones`);
+});
+
 test('a picture that is fine enough has no parts, and what stands on edge at the rim of a globe\'s picture asks for none', () => {
   for (const [sig, tile] of [['3333', 0], ['3333', 0.5], ['532', 0], ['*237', 0]]) assert.deepEqual(finerParts(sheet(sig, tile).told, PANE, { size: SIZE }), [], `${sig} at ${tile}, at home`);
   // (the cross-cap's tile is half a globe, seen from over its middle: a px at its rim covers any number of the screen's, and until Fri 25 Dec 2026 a part 260,000 times finer was painted for that)
@@ -226,6 +239,20 @@ test('the far corner of a large tile, slid to the middle of the pane, is painted
     assert.ok(all.length > 40 && over < 0.05, `${sig}, ${S.told.zoom.toFixed(1)} times nearer: ${(100 * over).toFixed(0)} % of what is seen is soft, one px to ${Math.max(...all.map(([, seen]) => seen)).toFixed(1)}; ${parts.length} parts`);
   }
   assert.ok(far >= 3, `${far} of them so far out`);
+});
+
+test('no place is left to a part that is so much finer than it has px for that it gives way there to the picture', () => {
+  // (a tile that runs out to a cusp has places that want nine times finer beside places that want three, and one part for all of them would be read small at those: 6 % of the pane was soft on 26∞. Fri 25 Dec 2026)
+  let uneven = 0;
+  for (const [sig, n] of [['26∞', 8], ['2∞∞', 8], ['33∞', 5]]) {
+    const pane = { width: 1376, height: 838, openW: 1376, density: 2 }, S = sheet(sig, 0.35, { size: [1376, 838] }); notches(S, n, [560, 440]);
+    for (const to of [null, [560, 330], [900, 560]]) {
+      if (to) { drag(S, [728, 479], to)(); S.frames(60); } const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), look = sightOf({ ...S.told, parts }, pane, SIZE); let all = 0, soft = 0;
+      for (let i = 0; i < 60; i++) for (let j = 0; j < 38; j++) { const p = look(-1 + (i + 0.5) / 30, -1 + (j + 0.5) / 19); if (!p || p.soft > 6 * S.told.zoom) continue; all++; soft += p.seen > 1.65; uneven += parts.some(({ k }) => k > 2 * p.soft) && p.soft > 1.3; }
+      assert.ok(all > 500 && soft < 0.012 * all, `${sig}, ${n} notches, ${to}: ${soft} of ${all} places are soft, ${parts.length} parts`);
+    }
+  }
+  assert.ok(uneven > 100, `${uneven} places want much less than some part of their pane has`);
 });
 
 test('where its finer parts are known to end none is painted beyond that, and it is asked for by no place there', () => {

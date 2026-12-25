@@ -16,6 +16,7 @@ import { chartGeom } from '../src/chart.js';
 import { RIBBON_WIDTH_GLSL } from '../src/chain-gl-shaders.js';
 import { createClocksPaint } from '../src/clocks-paint.js';
 import { createFinerTiles } from '../src/gl3-torus-tile.js';
+import { packed } from '../src/open-picture.js';
 import { glsl } from './_glsl.js';
 
 test('o defaults to the donut, preserves an explicit figure and keeps Cut on the figure', () => {
@@ -289,16 +290,16 @@ test('a line in a finer part of the picture that an open tile wears is as wide o
 
 test('the finer parts lie side by side in one texture on the card, which gives way to the next ones when all of those are there, and each is given back', () => {
   const made = new Set(), laid = [], gl = { TEXTURE0: 100, TEXTURE_2D: 1, RGBA8: 2, RGBA: 3, UNSIGNED_BYTE: 4, LINEAR: 5, LINEAR_MIPMAP_LINEAR: 6, CLAMP_TO_EDGE: 7, canvas: { addEventListener: (type, fn) => { lose = fn; } }, isContextLost: () => false, createTexture: () => { const t = {}; made.add(t); return t; }, deleteTexture: (t) => { assert.ok(made.delete(t)); }, activeTexture() {}, bindTexture: (_t, t) => { bound = t; }, texImage2D: (...a) => { bound.size = [a[3], a[4]]; }, texStorage2D: (_t, _n, _f, w, h) => { bound.size = [w, h]; }, texParameteri() {}, texParameterf: (_t, what, v) => { if (what === 21) bound.slant = v; }, getExtension: (name) => (name === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 21, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 22 } : null), getParameter: (what) => (what === 22 ? 16 : 4096), pixelStorei() {}, texSubImage2D: (_t, _l, x, y) => laid.push([bound, x, y]), generateMipmap: () => { bound.whole = true; } };
-  let bound = null, lose = null; const tiles = createFinerTiles(gl), part = { width: 300 }, put = (n) => { for (let k = 0; k < n; k++) tiles.put(k, part, n); };
-  assert.equal(tiles.grid, null); put(5); assert.equal(tiles.grid, null, 'not before they are all there'); tiles.wear();
-  assert.deepEqual([tiles.grid, laid.map(([, x, y]) => [x, y])], [[3, 2], [[0, 0], [300, 0], [600, 0], [0, 300], [300, 300]]]);
-  tiles.bind(); const [first] = laid[0]; assert.ok(bound === first && first.whole && made.size === 1);
+  let bound = null, lose = null; const tiles = createFinerTiles(gl), part = { width: 300, height: 300 }, room = [1, 1], lie = (n) => packed(Array(n).fill({ room }), 300), put = (n) => { for (let k = 0; k < n; k++) tiles.put(k, part, lie(n)); };
+  assert.equal(tiles.places, null); put(5); assert.equal(tiles.places, null, 'not before they are all there'); tiles.wear(); const five = lie(5);
+  assert.deepEqual(laid.map(([, x, y]) => [x, y]), five.at.map(([x, y]) => [x, y])); assert.deepEqual([tiles.places, laid[0][0].size, five.wide * five.high], [five, [five.wide, five.high], 5 * 300 * 300], 'and none of its room is left over');
+  tiles.bind(); const [first] = laid[0]; assert.ok(bound === first && made.size === 1); assert.ok(!first.whole, 'in one size alone');
   // (the equidistant picture that ooo wears is drawn out three times as far one way as the other. That is read slantwise, and its parts were not until Fri 25 Dec 2026: they came out softer than what they lie over)
   assert.equal(first.slant, 8, 'read slantwise, as the picture under them is');
-  put(1); tiles.bind(); assert.ok(bound === first && made.size === 2, 'the ones before are worn meanwhile'); tiles.wear(); tiles.bind(); assert.ok(bound !== first && made.size === 1 && !made.has(first)); assert.deepEqual(tiles.grid, [1, 1]);
-  put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(false); assert.deepEqual([made.size, tiles.grid], [1, [1, 1]], 'those that a finger broke off alone'); put(2); tiles.drop(); assert.deepEqual([made.size, tiles.grid], [0, null]);
+  put(1); tiles.bind(); assert.ok(bound === first && made.size === 2, 'the ones before are worn meanwhile'); tiles.wear(); tiles.bind(); assert.ok(bound !== first && made.size === 1 && !made.has(first)); assert.deepEqual(tiles.places, lie(1));
+  put(2); put(3); assert.equal(made.size, 2, 'some that never were worn'); tiles.drop(false); assert.deepEqual([made.size, tiles.places], [1, lie(1)], 'those that a finger broke off alone'); put(2); tiles.drop(); assert.deepEqual([made.size, tiles.places], [0, null]);
   // (one of another size among them: the card would take it for none, and what it is read for would be black)
-  put(1); tiles.wear(); const { grid } = tiles; tiles.put(0, part, 2); tiles.put(1, { width: 500 }, 2); tiles.wear(); assert.ok(tiles.grid === grid && made.size === 1, 'the ones before stay');
+  put(1); tiles.wear(); const { places } = tiles; tiles.put(0, part, lie(2)); tiles.put(1, { width: 500, height: 300 }, lie(2)); tiles.wear(); assert.ok(tiles.places === places && made.size === 1, 'the ones before stay');
   tiles.drop();
-  put(1); tiles.wear(); lose(); assert.equal(tiles.grid, null, 'nor is one worn that went with its context');
+  put(1); tiles.wear(); lose(); assert.equal(tiles.places, null, 'nor is one worn that went with its context');
 });

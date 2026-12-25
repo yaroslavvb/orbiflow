@@ -15,6 +15,7 @@
 // has few px, and wants a part of its own.
 //
 // Under a hand that goes far the picture itself is drawn anew, about another place of the pattern. The parts stay then, and are parts of the picture that was before: which place of that lies at a place of this one is told.
+// And each place is read off the finer of the two there (FINER): what a hand draws in from the rim of the picture before was coarser in its parts than the new one is, and lay over that as a blur for as long as the finger was down.
 //
 //   sightOf(frame, pane, size)       -> (gx, gy) -> what is read at a place of the pane, and how sharp it is
 //        frame      what the stage is told of it (torus-print.js, updateRoll). parts: the finer parts that are worn;  partsIn: { cell, view, size }, where they are parts of another picture than the one that is worn: that one's
@@ -23,12 +24,16 @@
 //   finerParts(frame, pane, { size, now, ends })   -> [{ at, k, turn, room, mid, by, ends }], the finest first: none where the picture is fine enough, and frame.parts itself where those do
 //        now        what is seen on the stage as they are looked for, where that is another picture as yet: a sightOf of it;   ends: where all of them end, if that is known by then: beyond that no place asks for one
 //        at, k      the place that the part has in its middle, of the painted picture's side (0..1, from the upper left corner), and how many times finer it is painted
-//        turn       and turned by how much, with the clock, for the picture lies turned on the screen and a part is square;   room: so much of what is painted then is kept, each way
+//        turn       and turned by how much, with the clock, for the picture lies turned on the screen;   room: so much of what is painted then is kept, across and up: all of it of a part that is alone, and of several what is asked of each, and a border
 //        mid, by    for the card: the same place in the picture as it is worn, and from there (by columns) to the part, of its own side
 //        ends       where it gives way to the picture itself toward the disc's rim (endsOf);   none: nowhere
-//   partsAt(parts, cell, at)   how much of what is read at a place of their picture is theirs, and how many times finer that is
+//   finerPartsInSteps(…, rest)   the same in steps (in-steps.js): some thousand places are asked and a dozen plans made, up to 20 ms on the mini in one turn of the page, a third of a second after each rest, when a finger is apt to come down
+//   packed(parts, size)   where they lie in the one texture that has them all: { wide, high, at: [[x, y, w, h], …] }, px. In rows, the highest first, as close as they go
+//   partsAt(parts, cell, at, soft, than)   how much of what is read at a place of their picture is theirs, and how many times finer that is.  soft: how many of the screen's px one of their picture's covers there;  than: where another picture is
+//                              worn, how many times finer than that one theirs is there; 0: it is theirs
 
 import { meshOff } from './open-landed.js';
+import { whole } from './in-steps.js';
 import { LANDS, printFrame } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
 import { inv3 } from './gl-math.js';
@@ -116,12 +121,25 @@ const APART = 44;
  * the picture's middle, and until Fri 25 Dec 2026 the far corner of ooo, slid to the middle of the pane, was asked for no part and stayed a smear, 24 px of the screen to one. There it ends where the card's digits do (DEEP).
  */
 const STEEP = 6, DEEP = 60;
-/** No more parts than this: of the largest, 22 MB to each on the card. */
+/** No more parts than this: of the largest, 17 MB to each on the card. */
 export const PARTS = 6;
 /** By a part's border what lies under it comes in again, from here on and all of it there, of the part's side from its middle (gl3-printed.js, finely): so no place lies there that is seen as the part is chosen. */
 export const WORN = Object.freeze([0.46, 0.49]);
+/** Over another picture than its own a part is seen where it is finer than that one, from so many times finer on, and all of it from there (gl3-printed.js, finely). */
+export const FINER = Object.freeze([1, 1.25]);
+/**
+ * And where so many of its px and more go to one of the screen's it gives way to the picture, as a hand draws that back, or the disc's rim comes near: that is fine enough by then, or nearly. So the card has a part in one size alone, and not
+ * in all the smaller ones too, which were a quarter of what it held for them.
+ */
+export const SMALL = Object.freeze([2, 3]);
+/** And no part is meant for a place that would read it so many times smaller: half of it has given way there. */
+const UNEVEN = 2.5;
 /** A part goes on beyond what is seen of it by so much of that, for the hand's next stroke; and so many places are asked which part they want before one is taken. */
 const FREE = 1.25, TRIED = 5;
+/** And it is no smaller than so much of the picture's side: by its border the card would take in some of the part that lies beside it. */
+const LEAST = 1 / 8;
+/** Half of a part's two sides, with that border: as wide on all four of them. */
+const bordered = (sides) => sides.map((v) => v + (FREE - 1) * Math.max(...sides));
 /** The pane in pieces side by side, a part for each: so many across, and so many up (abreast). */
 const PIECES = Object.freeze([[1, 1], [2, 1], [1, 2], [3, 1], [1, 3], [2, 2], [4, 1], [1, 4], [3, 2], [2, 3]]);
 /** Over so much of the plane's measure a part goes over to the picture itself where its print ends. */
@@ -192,12 +210,12 @@ const ramp = ([a, b], x) => { const s = Math.max(0, Math.min(1, (x - a) / (b - a
  * again. (Until Fri 25 Dec 2026 the page took the finest that reaches there and the card the first in the list, and where the one had been painted for a place that the other covered too it was never seen)
  * -> { much: how much of it is theirs, k: how many times finer, each by its share, one: a number for the part that has it all, and for which of the picture's repeats that is there;  0: none has }
  */
-export function partsAt(parts, cell, at) {
+export function partsAt(parts, cell, at, soft = Infinity, than = 0) {
   const again = goesOn(cell), out = Math.hypot(at[0] - 0.5, at[1] - 0.5);
   let left = 1, k = 0, one = 0;
   for (let n = 0; n < parts.length; n++) {
     const part = parts[n], turns = at.map((v, i) => (again[i] ? Math.round(v - part.mid[i]) : 0)), [x, y] = at.map((v, i) => v - part.mid[i] - turns[i]), [a, b, c, d] = part.by;
-    const has = left * (1 - ramp(WORN, Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)))) * (part.ends ? 1 - ramp(part.ends, out) : 1);
+    const has = left * (1 - ramp(WORN, Math.max(Math.abs(a * x + c * y), Math.abs(b * x + d * y)))) * (part.ends ? 1 - ramp(part.ends, out) : 1) * (1 - ramp(SMALL, part.k / soft)) * (than ? ramp(FINER, than * part.k) : 1);
     if (has === 1) one = 1 + n + PARTS * (turns[0] + 1e4 * turns[1]);
     k += has * part.k; left -= has;
     if (left <= 0) break;
@@ -209,7 +227,7 @@ const NONE = Object.freeze({ much: 0, k: 0, one: 0 });
 /**
  * What is read at a place of the pane (gx, gy), which is told from its middle (-1..1, up) -> { s, worn, soft, wide, turn, seen }: the place in the picture as it is painted, and the same in it as it is worn; how many of the screen's px
  * one of the picture's covers; how much of its side a px of the screen has; which way a row of the screen goes there; and how many of the screen's px one px of what is seen there covers, with the finer parts. (copy, one: which copy
- * lies there, if that is read off the tile's ink, and 0 for all those that are read where they lie; and which of the parts has all of it: partsAt.) null: nothing of the picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
+ * lies there, if that is read off the tile's ink, and 0 for all those that are read where they lie; and which of the parts has all of it: partsAt. was: how many of the screen's px one covers there of the picture before, where the parts are of that) null: nothing of the picture is seen there. lies: how the sheet lies, where that is known;  size, high: the picture's sides, px, which differ in a flow on the plane alone
  */
 export function sightOf(frame, { width, height, openW, density, lies = null }, size, high = size) {
   const { shape, cell, tile, parts, partsIn, partsMuch = 1 } = frame, f = lies ?? printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
@@ -248,8 +266,9 @@ export function sightOf(frame, { width, height, openW, density, lies = null }, s
     if (!y || (on && !at)) return null;
     const beside = [at, y, placeAt(gx + px, gy), placeAt(gx, gy + py), placeAt(gx, gy - py)], p = own(...beside), q = parts && p && (other ? other(...beside) : p);
     if (!p) return null;
-    const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn) : NONE;
-    return { ...p, one, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
+    // (on the plane every picture has the same px everywhere)
+    const { much, k, one } = q ? partsAt(parts, (partsIn ?? frame).cell, q.worn, q.soft, other && kappa ? p.soft / q.soft : 0) : NONE;
+    return { ...p, ...(other && q && { was: q.soft }), one, copy: at && at.i >= rest && inked ? 1 + at.i : 0, seen: much > 0 ? 1 / ((partsMuch * k) / q.soft + (1 - partsMuch * much) / p.soft) : p.soft };
   };
 }
 
@@ -267,9 +286,11 @@ const turned = (at, by) => { const c = Math.cos(by), n = Math.sin(by); return ([
 /** Does a place of the picture lie past where its finer parts begin to give way to it (ends[0]), or have (ends[1])? */
 const isPast = ({ s }, end) => end !== undefined && Math.hypot(s[0] - 0.5, s[1] - 0.5) > end;
 
-export function finerParts(frame, pane, { size, now = null, ends = null }) {
+export const finerParts = (frame, pane, how) => whole(finerPartsInSteps(frame, pane, how, function* () {}));
+export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null }, rest) {
   const { cell } = frame, steep = (frame.shape.kappa > 0 ? DEEP : STEEP) * Math.max(1, frame.zoom), look = sightOf(frame, pane, size), nx = Math.ceil(pane.width / APART), ny = Math.ceil(pane.height / APART), hop = 0.5 * pane.density * Math.max(pane.width / nx, pane.height / ny), places = [], asked = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+    if (!j) yield* rest();
     const at = [-1 + (2 * i) / nx, -1 + (2 * j) / ny], p = look(...at);
     asked.push(p);
     if (!p) continue;
@@ -287,13 +308,15 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
     for (let x = 0; x <= 3; x++) for (let y = 0; y <= 3; y++) if (!does(look(-1 + (2 * (i + x / 3)) / nx, -1 + (2 * (j + y / 3)) / ny))) return true;
     return false;
   }
-  if (frame.parts && asked.every(does) && !asked.some((_, n) => { const i = Math.floor(n / (ny + 1)), j = n % (ny + 1); return i < nx && j < ny && strips(i, j); })) return frame.parts;
-  /** Is the place p seen well in that part? needs: so many times finer it is to be there. */
-  const holds = ({ at, k, turn }) => { const near = nearestTo(at, cell), as = turned(at, turn), least = WORN[0] / k; return ({ s, needs }) => needs < 1.001 * k && as(near(s)).every((v) => Math.abs(v) < 1.001 * least); };
+  let good = !!frame.parts && asked.every(does);
+  for (let i = 0; good && i < nx; i++) { yield* rest(); for (let j = 0; good && j < ny; j++) good = !strips(i, j); }
+  if (good) return frame.parts;
+  /** Is the place p seen well in that part? needs: so many times finer it is to be there. (And so much finer than the place has px for that it gives way there it is not to be: UNEVEN) */
+  const holds = ({ at, k, turn, sides }) => { const near = nearestTo(at, cell), as = turned(at, turn); return ({ s, needs, soft }) => needs < 1.001 * k && k < 1.001 * UNEVEN * soft && as(near(s)).every((v, c) => Math.abs(v) < 1.001 * Math.min(WORN[0] / k, bordered(sides)[c])); };
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */
   function partFor(first, left) {
     const { turn, needs } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0]) / needs, beside = [];
-    for (const { s, needs: k, wide } of left) { if (k > needs) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
+    for (const { s, needs: k, wide, soft } of left) { if (k > needs || first.soft > UNEVEN * soft) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
     const most = -hop * first.wide, edges = (c) => { const l = [...new Set(beside.map((q) => Math.min(q[c], most)))].sort((a, b) => a - b); return l.filter((_, i) => i % Math.ceil(l.length / 8) === 0 || i === l.length - 1); };
     let has = 0, box = null; const xs = edges(0), ys = edges(1);
     for (const x of xs) for (const y of ys) {
@@ -302,9 +325,9 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
       if (inside.length > has) { has = inside.length; box = [0, 1].map((c) => [Math.min(...inside.map((q) => q[c])), Math.max(...inside.map((q) => q[c + 2]))]); }
     }
     box ??= [[most, -most], [most, -most]];
-    const at = turned([0, 0], -turn)(box.map(([a, b]) => (a + b) / 2)).map((v, c) => v + first.s[c]), half = Math.max(...box.map(([a, b]) => (b - a) / 2));
+    const at = turned([0, 0], -turn)(box.map(([a, b]) => (a + b) / 2)).map((v, c) => v + first.s[c]), sides = box.map(([a, b]) => (b - a) / 2), half = Math.max(...sides);
     // (as fine as the screen, with room round it for the hand's next stroke, and never coarser than it has to be)
-    return { has, at, turn, half, k: Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)) };
+    return { has, at, turn, sides, k: Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)) };
   }
   /**
    * The pane itself in pieces side by side, and a part of the picture for each: null where one of them would be too large. They are not of one size, for the picture may be coarser at one place of the pane than at another: a column or a row
@@ -314,7 +337,7 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
   function abreast(asked, grid) {
     const least = [0, 1].map((c) => Math.min(...asked.map(({ ij }) => ij[c]))), span = [0, 1].map((c) => Math.max(...asked.map(({ ij }) => ij[c])) - least[c] + 1), shares = grid.map((n) => Array(n).fill(1 / n));
     for (let again = 0; again < 5; again++) {
-      const ends = shares.map((l) => { let sum = 0; return l.map((v) => (sum += v)); }), pieces = Array.from({ length: grid[0] * grid[1] }, () => []), asks = shares.map((l) => l.map(() => 0)), parts = [];
+      const ends = shares.map((l) => { let sum = 0; return l.map((v) => (sum += v)); }), pieces = Array.from({ length: grid[0] * grid[1] }, () => []), asks = shares.map((l) => l.map(() => 0)), parts = []; let even = true;
       for (const p of asked) { const [u, v] = p.ij.map((n, c) => { const k = ends[c].findIndex((end) => (n - least[c] + 0.5) / span[c] < end); return k < 0 ? grid[c] - 1 : k; }); pieces[u + grid[0] * v].push(p); }
       pieces.forEach((l, m) => {
         if (!l.length) return;
@@ -323,9 +346,10 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
         for (const p of l) { const q = as(near(p.s)); needs = Math.max(needs, p.needs); for (const c of [0, 1]) { const pad = p.ij[c] % [nx, ny][c] ? hop * p.wide : 0; box[c] = Math.min(box[c], q[c] - pad); box[c + 2] = Math.max(box[c + 2], q[c] + pad); } }
         const sides = [0, 1].map((c) => box[c + 2] - box[c]), half = Math.max(...sides) / 2;
         [m % grid[0], Math.floor(m / grid[0])].forEach((n, c) => { asks[c][n] = Math.max(asks[c][n], (sides[c] * needs) / (2 * WORN[0])); });
-        parts.push({ at: turned([0, 0], -first.turn)([0, 1].map((c) => (box[c] + box[c + 2]) / 2)).map((v, c) => v + first.s[c]), turn: first.turn, half, k: Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)) });
+        const k = Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)); even &&= k < 1.001 * UNEVEN * Math.min(...l.map((p) => p.soft));
+        parts.push({ at: turned([0, 0], -first.turn)([0, 1].map((c) => (box[c] + box[c + 2]) / 2)).map((v, c) => v + first.s[c]), turn: first.turn, sides: sides.map((v) => v / 2), k });
       });
-      if (asks.flat().every((v) => v <= 1)) return parts;
+      if (asks.flat().every((v) => v <= 1)) return even ? parts : null;
       if (asks.some((l) => l.reduce((a, b) => a + b) > 1.1 * l.length)) return null;
       shares.forEach((l, c) => { const now = l.map((v, n) => v / Math.sqrt(Math.max(0.3, asks[c][n]))), sum = now.reduce((a, b) => a + b); shares[c] = now.map((v) => v / sum); });
     }
@@ -335,22 +359,37 @@ export function finerParts(frame, pane, { size, now = null, ends = null }) {
    * Parts for all of these places, `many` at the most: { parts, left: those that none is for }. most: so many of the screen's px to one of theirs at any place, and no more than it has now, if that is not fewer than `least`. Where the pane's own pieces do not do, as with a tile that every copy wears, whose places are seen at several of the pane: of the parts that the
    * place that needs most and a few others ask for, the one with the most in it, again and again.
    */
-  function planned(most, least, many) {
+  function* planned(most, least, many) {
     const parts = [];
     let left = places.map((p) => ({ ...p, needs: p.soft / Math.max(least, Math.min(most, p.had)) }));
-    for (const grid of PIECES) { const all = grid[0] * grid[1] <= many && abreast(left, grid); if (all) return { parts: all, left: [] }; }
+    for (const grid of PIECES) { yield* rest(); const all = grid[0] * grid[1] <= many && abreast(left, grid); if (all) return { parts: all, left: [] }; }
     while (left.length && parts.length < many) {
       left.sort((a, b) => b.needs - a.needs);
-      const part = left.filter((_, i) => i % Math.ceil(left.length / TRIED) === 0).map((p) => partFor(p, left)).reduce((a, b) => (b.has > a.has ? b : a)), has = holds(part);
+      const each = Math.ceil(left.length / TRIED); let part = null;
+      for (let i = 0; i < left.length; i += each) { yield* rest(); const one = partFor(left[i], left); if (!(part?.has >= one.has)) part = one; }
+      const has = holds(part);
       parts.push(part); left = left.filter((p) => !has(p));
     }
     return { parts, left };
   }
-  let plan = planned(FINE, 1, Math.min(PARTS, Math.floor(SEVERAL * (LARGEST / size) ** 2)));
-  for (const least of [1, FINE, SOFT, MOST]) if (plan.left.length) plan = planned(MOST, least, PARTS);
-  // (one part has all of what is painted for it. Of several each keeps what is seen, and a border: they lie side by side in one texture)
-  const parts = plan.parts.sort((a, b) => b.k - a.k), room = parts.length > 1 ? Math.min(1, Math.max(...parts.map(({ k, half }) => (FREE * half * k) / WORN[0]))) : 1, sides = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = sides;
-  return parts.map(({ at, k, turn }) => { const as = turned([0, 0], turn); return { at, k, turn, room, mid: unlaid(sides, at), by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room), ...(ends && { ends }) }; });
+  let plan = yield* planned(FINE, 1, Math.min(PARTS, Math.floor(SEVERAL * (LARGEST / size) ** 2)));
+  for (const least of [1, FINE, SOFT, MOST]) if (plan.left.length) plan = yield* planned(MOST, least, PARTS);
+  // (one part has all of what is painted for it. Of several each keeps what is asked of it, and a border: until Fri 25 Dec 2026 they were all as large as the largest, and square, a third of it for nothing)
+  const parts = plan.parts.sort((a, b) => b.k - a.k), laid = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = laid;
+  return parts.map(({ at, k, turn, sides }) => { const as = turned([0, 0], turn), room = bordered(sides).map((v) => (parts.length > 1 ? Math.ceil(size * Math.min(1, Math.max(LEAST, (v * k) / WORN[0]))) / size : 1)); return { at, k, turn, room, mid: unlaid(laid, at), by: [...as([a, b]), ...as([c, d])].map((v, i) => (v * k) / room[i % 2]), ...(ends && { ends }) }; });
+}
+
+/** So wide and so high a texture may be on every card, px. */
+const WIDEST = 8192;
+export function packed(parts, size) {
+  const all = parts.map(({ room }) => room.map((r) => Math.round(size * r))), rows = all.map((_, i) => i).sort((a, b) => all[b][1] - all[a][1]); let best = null, line = 0;
+  // (in rows as long as the first one of them, the first two …: the way that comes to the fewest px)
+  for (const first of rows) {
+    line += all[first][0]; const at = []; let x = 0, y = 0, high = 0, wide = 0;
+    for (const i of rows) { const [w, h] = all[i]; if (x && x + w > line) { x = 0; y += high; high = 0; } at[i] = [x, y, w, h]; x += w; wide = Math.max(wide, x); high = Math.max(high, h); }
+    if (!best || Math.max(best.wide, best.high) > WIDEST || (Math.max(wide, y + high) <= WIDEST && wide * (y + high) < best.wide * best.high)) best = { wide, high: y + high, at };
+  }
+  return best;
 }
 
 /**

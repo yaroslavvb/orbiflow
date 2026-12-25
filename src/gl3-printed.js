@@ -23,7 +23,7 @@ import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
-import { PARTS, WORN, inkOf } from './open-picture.js';
+import { FINER, PARTS, SMALL, WORN, inkOf } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -217,10 +217,10 @@ uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine;
-// The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts), the finest first: how many; the middle of each in the picture, and its corner among the others in uFine; from there to the
-// part, of its own side, by columns; one over how many stand beside one another and one over another in uFine, and whether the picture begins again beside itself.
+// The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts), the finest first: how many; the middle of each in the picture, and in uFine; from there to the
+// part, of its own two sides, by columns; those sides in uFine; and whether the picture begins again beside itself.
 uniform int uParts;
-uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}], uPartsIn;
+uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}]; uniform vec2 uPartSide[${PARTS}], uPartsAgain;
 uniform vec2 uPartEnds[${PARTS}];                         // and between which distances from the picture's middle each gives way to it (open-picture.js, endsOf); 0 0: nowhere
 uniform float uPartsMuch;                                 // how much there is of them all: they go as the way of Unfold goes on
 uniform mat3 uPartsFrom; uniform float uPartsLens;        // where they are parts of the picture before this one, which place of that lies here, and its uLens; 0: of this one
@@ -394,24 +394,32 @@ vec4 skinTile() {
   else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
-/** What the picture has at the place p of the plane or the disc, off its finer parts where they reach: the finest lies over the others, and by the border of each what lies under it comes in again, in the end the picture itself. */
+/** So many px of a picture lie along one of the screen's, the way that it is drawn out most: a and b are the ways that its place goes to the next one across and up, in px of the picture (open-picture.js, sightOf: one over soft). */
+float along(vec2 a, vec2 b) { float s = dot(a,a) + dot(b,b), d = a.x*b.y - a.y*b.x; return sqrt(.5*max(0., s - sqrt(max(0., s*s - 4.*d*d)))); }
+/** What the picture has at the place p of the plane or the disc, off its finer parts where they reach: the finest lies over the others, and by the border of each what lies under it comes in again, in the end the picture itself.
+    Where they are parts of the picture before this one each is seen where it is finer than this one. */
 vec4 finely(vec4 there, vec2 p, vec2 at) {
   if (uParts == 0) return there;
+  float own = 0.;
   if (uPartsLens != 0.) {
     if (uFrame.z == 0.) at = (vec3(p,1.) * uPartsFrom).xy;
-    else { float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
+    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
   }
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at);
-  float left = 1., outward = distance(at, vec2(.5));
+  float left = 1., outward = distance(at, vec2(.5)); vec2 all = vec2(textureSize(uFine, 0));
   vec4 seen = vec4(0.);
   for (int i = 0; i < uParts; i++) {
     mat2 by = mat2(uPartBy[i]);
-    vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsIn.zw*floor(d + .5));
+    vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsAgain*floor(d + .5)), dx = (by*ax)*uPartSide[i], dy = (by*ay)*uPartSide[i];
     float has = left*(1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(q.x), abs(q.y))));
     if (uPartEnds[i].y > 0.) has *= 1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward);
+    // (one that is read much smaller than it was painted gives way as well, and over another picture than its own it is seen where it is the finer: open-picture.js, SMALL and FINER)
+    float px = along(dx*all, dy*all);
+    has *= 1. - smoothstep(${SMALL[0].toFixed(1)}, ${SMALL[1].toFixed(1)}, px);
+    if (own > 0.) has *= smoothstep(${FINER[0].toFixed(2)}, ${FINER[1].toFixed(2)}, px/own);
     if (has <= 0.) continue;
-    seen += has*textureGrad(uFine, (uPartAt[i].zw + .5 + q)*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy);
+    seen += has*textureGrad(uFine, uPartAt[i].zw + q*uPartSide[i], dx, dy);
     left -= has;
     if (left <= 0.) break;
   }
@@ -670,13 +678,13 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
-    const parts = !plain && !wear?.on && finer?.grid && frame.parts?.length ? frame.parts : null, before = parts && frame.partsIn;
+    const parts = !plain && !wear?.on && finer?.places && frame.parts?.length ? frame.parts : null, before = parts && frame.partsIn;
     if (u.uFine) { gl.uniform1i(u.uFine, parts ? finer.unit : unit); gl.uniform1f(u.uFineLens, 0); gl.uniform1i(u.uParts, parts ? parts.length : 0); }
     if (parts) {
-      const [across, down] = finer.grid, of = (before || frame).cell, [endsU, endsV] = of?.ends || [0, 0], again = of?.inverse ? 1 : 0;
+      const { wide, high, at } = finer.places, of = (before || frame).cell, [endsU, endsV] = of?.ends || [0, 0], again = of?.inverse ? 1 : 0;
       finer.bind();
-      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [0, 0]));
-      gl.uniform4f(u.uPartsIn, 1 / across, 1 / down, again * (1 - endsU), again * (1 - endsV));
+      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => { const [x, y, w, h] = at[k]; return [...mid, (x + w / 2) / wide, (y + h / 2) / high]; })); gl.uniform2fv(u.uPartSide, at.flatMap(([, , w, h]) => [w / wide, h / high])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [0, 0]));
+      gl.uniform2f(u.uPartsAgain, again * (1 - endsU), again * (1 - endsV));
       gl.uniform1f(u.uPartsMuch, frame.partsMuch ?? 1); gl.uniform1f(u.uPartsLens, before ? lensOf(before.cell) : 0);
       partsFrom(I3, I3);
     }
@@ -725,7 +733,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     if (f.full) {
       const gone = past ? 1 - comes : frame.gone > 0 ? frame.gone : 0;
-      if (past) { gl.uniform1i(u.uSheet, 0); copiesOver(1, shape.copies, false); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); motif(shape.turns ? 0.5 : 0, NONE); }
+      if (past) { gl.uniform1i(u.uSheet, 0); copiesOver(1, shape.copies, false); gl.uniform1i(u.uSheet, 1); gl.depthMask(true); put(u.uSource, plain ? I3 : f.read); partsFrom(I3, I3); motif(shape.turns ? 0.5 : 0, NONE); }
       if (gone) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, gone); }
       if (worn) {
         wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));

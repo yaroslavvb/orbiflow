@@ -10,7 +10,7 @@
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setFine(k, canvas)      one of the sharp pictures that a figure at rest is read off (fine-coat.js); null gives back the k-th and all after it
-//   S.setPart(k, canvas, n)   the k-th of n finer parts of the picture that what lies open wears (open-picture.js, finerParts); null gives them all back, and with an n those that are not all there yet;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
+//   S.setPart(k, canvas, places)   the k-th of the finer parts of the picture that what lies open wears, and where they are to lie on the card (open-picture.js, finerParts, packed); null gives them all back, and with a word for the last those that are not all there yet;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
 //   S.whenAnew(fn)            fn is called when the card, which had lost all that it had of this stage, is there again: with none of the pictures of setFine and setPart
@@ -505,7 +505,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let sharp = null;
   S.setFine = (k, picture) => { if (picture) { if (ensureGl()) (sharp ??= createFineTiles(gl)).put(k, picture); } else sharp?.drop(k); };
   let finer = null;
-  S.setPart = (k, picture, n) => { if (picture) { if (ensureGl()) (finer ??= createFinerTiles(gl)).put(k, picture, n); } else finer?.drop(!n); };
+  S.setPart = (k, picture, places) => { if (picture) { if (ensureGl()) (finer ??= createFinerTiles(gl)).put(k, picture, places); } else finer?.drop(!places); };
   S.wearParts = () => finer?.wear();
   S.figurePx = () => { ensureSize(); return (canvas.height / 2) * zoom * Math.cos(FOV / 2) / 1.02 / Math.max(1, 1 / Math.min(1, openW > 2 && rectH > 2 ? openW / rectH : canvas.width / Math.max(1, canvas.height))); };
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
@@ -1484,6 +1484,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       meshDirty = true;
       if (cuff !== cuffTo) request();
     }
+    // (finer parts that go by and by: how much of them there is is told anew in each picture, torus-print.js)
+    if (torusUnfold?.partsGo) request();
     if (torusUnfold?.goes) {
       if (leftAt < 0) leftAt = at;
       const u = Math.min(1, Math.max(0, (at - leftAt) / LEAVES_MS));
