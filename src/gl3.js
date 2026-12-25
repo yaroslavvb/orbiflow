@@ -465,13 +465,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const lies = () => (screenFixed() ? printFrame(torusUnfold, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far (open-wall.js); null where none has a part in it
+   * wall: how much farther a hand may take it, px, and what is wanting where it has taken it too far, by more than is given it (open-wall.js); null where none has a part in it
    */
-  S.sheetSeen = () => {
+  S.sheetSeen = (given = 0) => {
     getRect();
     // (the tile alone is as large as it is with its first copies, which its own frame does not say: gl3-printed.js)
     const now = screenFixed() ? { ...torusUnfold, tile: torusUnfold.tile || 1e-9 } : null, f = now && printFrame(now, rectW, rectH, openW), { hand } = now ?? {};
-    const wall = hand ? wallOf(now.shape, now.tile, f, printFrame({ ...now, hand: null, zoom: hand.zoom, off: hand.off }, rectW, rectH, openW)) : null;
+    const wall = hand ? wallOf(now.shape, now.tile, f, printFrame({ ...now, hand: null, zoom: hand.zoom, off: hand.off }, rectW, rectH, openW), given) : null;
     if (wall) wall.room *= rectW / 2;
     return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };

@@ -3,13 +3,16 @@
 // What lies open stays in sight: the place that the pane has in its middle lies on the tile, or among its copies as far as they are out. (Until the night of Thu 24 Dec 2026 one swipe at an ordinary pace, whose
 // run goes 600 px on, left nothing in the pane.)
 //
-//   wallOf(shape, tile, now, own)  { back, room, out }: how much farther a hand may take it, and what is wanting where it has gone too far
+//   wallOf(shape, tile, now, own, given)  { back, over, room, out }: how much farther a hand may take it, and what is wanting where it has gone too far
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
 
-/** In the hyperbolic plane a hand takes the picture no farther than so: past that its numbers give out. (Two strong swipes, and nothing was left of it) */
-const MOST = 10;
+/**
+ * In the hyperbolic plane a hand takes the picture no farther than so: the copies that are gathered round the middle of the pane fill it out to seven units from the tile, and half of it at ten (open-copies.js, about). A
+ * little farther on the numbers give out. (Two strong swipes, and nothing was left of it)
+ */
+const MOST = 7;
 /** And no deeper into a cusp's needle, nor farther round the globe than to its rim, however far the tile itself goes: of the disc's radius, and of the globe's as it is seen from its middle. */
 const NEEDLE = Math.tanh(4), ROUND = 6;
 /** The points that all the others lie between, going round to the left. */
@@ -56,24 +59,37 @@ const coveredBy = ({ steps, cover }, share) => steps.reduce(([far, was], { t0, t
  * pane.) Once they are all out there is more room with each step of the way that is left, and on the plane no end of it.
  *   now, own   the frames of the picture (printed-unfold.js, printFrame): as it stands, and as it would with no hand in it, by which the middle of the pane is known
  *   back       the motion that is wanting, in the Pattern's own frame; null where nothing is
+ *   over       how far it stands beyond that, in the plane's own unit;   given: so far it may (a hand that takes hold of it on its way home, from beyond)
  *   room, out  how far a hand may still take it, of half the picture's width as it is in the middle, and which way that is on the screen: the way that the tile has gone from there
  */
-export function wallOf(shape, tile, now, own) {
-  const kappa = shape.kappa ?? 0, plane = PLANES[kappa], { mid } = tileOf(shape, kappa), all = LANDS[kappa];
+export function wallOf(shape, tile, now, own, given = 0) {
+  const kappa = shape.kappa ?? 0, plane = PLANES[kappa], { mid } = tileOf(shape, kappa), half = kappa > 0 && now.pole ? 0.5 : kappa ? 1 : Math.hypot(now.camera[0], now.camera[3]);
   // (beyond the rim of the disc, or the globe's, which a zoom about a place of it may bring to the middle of the pane, nothing lies: the place by it is meant)
   const p = [(own.shift[0] - now.shift[0]) / now.x, (own.shift[1] - now.shift[1]) / now.y], r = Math.hypot(...p), k = kappa && r > RIM ? RIM / r : 1, [x, y] = [p[0] * k, p[1] * k];
   const at = !kappa ? [x, y, 1] : kappa < 0 ? [x, y, Math.sqrt(1 - x * x - y * y)] : now.pole ? plane.lift(x, y) : plane.unit([x, y, 1]);
-  // the place of the tile's own plane that is there: how far from its middle, and which way
-  const here = apply(plane.inv(now.camera), at), v = [here[0] - mid[0], here[1] - mid[1]], h = Math.hypot(...v), [a, b] = h > 1e-12 ? [v[0] / h, v[1] / h] : [1, 0], d = kappa > 0 ? Math.asinh(h) : kappa ? Math.atan2(h, here[2]) : h;
-  // (the globe is whole once all are out, and the plane is covered)
-  const left = all < 1 ? 1 - Math.max(0, Math.min(1, (tile - all) / (1 - all))) : +(tile < all), much = reachOf(shape, Math.min(tile, all), kappa)(a, b);
-  const most = kappa > 0 ? Math.min(MOST, much * left + MOST * (1 - left)) : left > 0 ? much / (kappa ? 1 : left) : Infinity;
-  const tile0 = plane.unit(apply(now.camera, kappa ? [0, 0, 1] : [...mid, 1])), [ox, oy] = kappa ? apply(plane.toOrigin(at), tile0) : [tile0[0] - at[0], tile0[1] - at[1]], o = Math.hypot(ox, oy) || 1, out = [ox / o, -oy / o];
-  if (!(d > most + LEAST)) return { back: null, out, room: (most - d) * now.x * (kappa > 0 && now.pole ? 0.5 : kappa ? 1 : Math.hypot(now.camera[0], now.camera[3])) };
+  const { a, b, d } = standsOff(shape, now.camera, at, kappa), level = !kappa && shape.fades;
+  // (the eye's own way may lead farther: to a copy that has the tile's colours)
+  const wall = Math.max(roomTo(shape, tile, a, b, kappa), standsOff(shape, own.camera, [0, 0, 1], kappa).d), most = wall + given, over = Math.max(0, d - wall);
+  const tile0 = plane.unit(apply(now.camera, [...mid, 1])), [ox, oy] = kappa ? apply(plane.toOrigin(at), tile0) : [tile0[0] - at[0], tile0[1] - at[1]], o = Math.hypot(ox, oy) || 1, out = [ox / o, -oy / o];
+  if (!(d > most + LEAST)) return { back: null, over, out, room: (most - d) * now.x * half };
   const edge = kappa > 0 ? [a * Math.sinh(most), b * Math.sinh(most), Math.cosh(most)] : kappa ? [a * Math.sin(most), b * Math.sin(most), Math.cos(most)] : [mid[0] + a * most, mid[1] + b * most, 1], from = plane.unit(apply(now.camera, edge));
   // (in the hyperbolic plane the Pattern's places are past the rest of the eye's own way)
   const [p0, p1] = now.left ? [from, at].map((q) => apply(plane.inv(now.left), q)) : [from, at];
-  return { back: kappa ? straight(plane, p0, p1) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, (at[1] - from[1]) / now.step, 0, 0, 1], out, room: 0 };
+  return { back: kappa ? straight(plane, p0, p1) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, level ? 0 : (at[1] - from[1]) / now.step, 0, 0, 1], over, out, room: 0 };
+}
+/** The place of the tile's own plane that lies at a place of the picture: how far it is from the tile's middle, and which way. (Of a frieze along its strip alone, which is level in the picture: how high it stands is nobody's hand's) */
+function standsOff(shape, camera, at, kappa) {
+  const { mid } = tileOf(shape, kappa), [x, y, z] = apply(PLANES[kappa].inv(camera), at), [c0, c1] = camera;
+  let v = [x - mid[0], y - mid[1]];
+  if (!kappa && shape.fades) { const s = (v[0] * c0 + v[1] * c1) / (c0 * c0 + c1 * c1); v = [s * c0, s * c1]; }
+  const h = Math.hypot(...v);
+  return { a: h > 1e-12 ? v[0] / h : 1, b: h > 1e-12 ? v[1] / h : 0, d: kappa > 0 ? Math.asinh(h) : kappa ? Math.atan2(h, z) : h };
+}
+/** How far a hand may have it from the tile's middle that way. (Once all are out the globe is whole, and the plane is covered) */
+function roomTo(shape, tile, a, b, kappa) {
+  const all = LANDS[kappa], left = all < 1 ? 1 - Math.max(0, Math.min(1, (tile - all) / (1 - all))) : +(tile < all), much = reachOf(shape, Math.min(tile, all), kappa)(a, b);
+  if (kappa > 0) return Math.min(MOST, much * left + MOST * (1 - left));
+  return left > 0 ? much / (kappa ? 1 : left) : Infinity;
 }
 /** The last place by the rim, of its radius; and so little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const RIM = 0.98, LEAST = 1e-5;
