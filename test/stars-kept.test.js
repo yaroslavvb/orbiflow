@@ -354,7 +354,7 @@ test('with the group\'s marks shown the tiles are kept all the same, and the mar
 
 test('the mirrors and the lines over the print go as far to the edge as it does, and to the corners: on ∗642 they had ended 6 px before it, and then 6.6 from the middle, and left a dark strip and four dark notches there', () => {
   const near = (c) => c.map((v) => Math.round(1e4 * v)).join(' '), half = (a, b) => { const s = [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; return [s[0] / s[2], s[1] / s[2]]; };
-  for (const [sig, chart, atLeast, tw] of [['*642', 'band', 6000], ['*642', 'uhp', 3000], ['*238', 'band', 9000], ['3*22', 'band', 1000], ['o2', 'band', 100], ['o2', 'band', 100, 0.25], ['o3', 'band', 100, -0.4], ['23×', 'band', 100]]) {
+  for (const [sig, chart, atLeast, tw] of [['*642', 'band', 6000], ['*642', 'uhp', 3000], ['*238', 'band', 9000], ['3*22', 'band', 1000], ['o2', 'band', 100], ['o2', 'band', 100, 0.25], ['o3', 'band', 100, -0.4], ['o2', 'uhp', 60, 0.25], ['23×', 'band', 100]]) {
     const v = quotient(sig, chart, IPAD, { marks: true, tw }), { G, W } = v, S = mul(rot(0.9), mul(tx(0.08), rot(-0.9)));
     v.make(false);
     for (let k = 0; k < 12; k++) v.step(S);
@@ -370,13 +370,17 @@ test('the mirrors and the lines over the print go as far to the edge as it does,
     }
     // (and few that lie past the end: with the corners they had been 24,000 on ∗642, half of them there)
     assert.ok(segs.length <= 1.7 * asked, `${said}: ${segs.length} stretches are listed, and ${asked} show`);
-    // (a line runs nearest the band's own at the foot of the line that crosses both)
+    // (where a line stands highest over the edge, px from the picture's middle, and how high. In the band that is at the foot of the line that crosses both it and the band's own; on the
+    // half-plane it is a half circle)
+    const top = ([a, b, c]) => { if (chart === 'band') return [G.S * Math.atanh(Math.max(-0.999999, Math.min(0.999999, a / c))), G.S / Math.abs(b)]; const k = c - G.sinA * a - G.cosA * b; return [(G.S * (G.cosA * a - G.sinA * b)) / k, G.S / Math.abs(k)]; };
+    // (none less high than the print's end: along the middle of the edge there were three times as many as at its ends, and its last three rows lighter by 11 of L*)
+    for (const l of lines) assert.ok(top(l.n)[1] > 0.94 * sc.tiles.leastPx, `${said}: a line is listed that stands ${top(l.n)[1].toFixed(2)} px over the edge, and the print ends at ${sc.tiles.leastPx.toFixed(2)}`);
     const known = new Set(lines.flatMap((l) => [near(l.n), near(l.n.map((c) => -c))]));
-    if (chart === 'band') for (const l of whole.lines) {
-      const t = Math.atanh(Math.max(-0.999999, Math.min(0.999999, l.n[0] / l.n[2])));
-      if (!(G.S / Math.max(1, Math.abs(l.n[1])) > end && Math.abs(t) * G.S < W / 2)) continue;
+    for (const l of whole.lines) {
+      const [x, y] = top(l.n);
+      if (!(Math.min(G.S, y) > end && Math.abs(x) < W / 2)) continue;
       asked++;
-      assert.ok(known.has(near(l.n)) || lines.some((q) => Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) > 1 - 1e-6 && Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) < 1 + 1e-6), `${said}: a line is not listed that comes to ${(G.S / Math.max(1, Math.abs(l.n[1]))).toFixed(1)} px a unit`);
+      assert.ok(known.has(near(l.n)) || lines.some((q) => Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) > 1 - 1e-6 && Math.abs(q.n[0] * l.n[0] + q.n[1] * l.n[1] - q.n[2] * l.n[2]) < 1 + 1e-6), `${said}: a line is not listed that stands ${y.toFixed(1)} px over the edge`);
     }
     assert.ok(asked > atLeast, `${said}: ${asked} stretches and lines`);
   }

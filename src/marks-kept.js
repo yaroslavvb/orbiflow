@@ -59,7 +59,7 @@ const IN = 1, BESIDE = 2;
  */
 export const loose = (z) => Math.max(TileSet.slack(z), 2e-7 * (1 + z));
 
-/** How far down in the window a place of the picture lies (a unit has S / depth px there); and past which side of it: the left (-1), the right (1) or neither. */
+/** How far down in the window a place of the picture lies (a unit has S / depth px there; and a line, by its normal, stands S / depth px over the edge at its highest); and past which side of it: the left (-1), the right (1) or neither. */
 const depthIn = ({ inBand, uCos, uSin }, [x, y, z]) => (inBand ? Math.abs(y) : z - (uSin * x + uCos * y));
 function sideIn({ inBand, uCos, uSin, uXMin, uXMax }, [x, y, z]) {
   const rx = uCos * x - uSin * y, den = inBand ? z : z - (uSin * x + uCos * y);
@@ -572,12 +572,12 @@ function createSet() {
     return segsNow;
   }
 
-  /** The lines, and into `funnels` the cuffs of the open funnels, that come within the reach. */
-  function layLines(shmax, funnels, featAt) {
+  /** The lines, and into `funnels` the cuffs of the open funnels, that come within the reach, and in the window no farther down than `deepest`. */
+  function layLines(shmax, funnels, featAt, win, deepest) {
     const out = [];
     for (let i = 0; i < lines.top; i++) {
       const l = lines.n[i] ? movedLine(lineThing[i], shmax, false, rv) : null;
-      if (!l) continue;
+      if (!l || Math.abs(depthIn(win, l.n)) > deepest) continue;
       if (!(lines.tag[i] & 3)) { out.push(l); continue; }
       const x = cutFeat(featAt, l);
       if (x) funnels.push({ c: l.c, orient: l.orient, n: l.n, f: x.i });
@@ -637,7 +637,9 @@ export function createKeptMarks() {
     if (why) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = why; }
     protoStats.addedTiles += taken; protoStats.evictedTiles += now.gone; protoStats.reusedTiles += Math.max(0, now.live - taken);
 
-    const funnels = [], cones = now.layPoints(win, zMarks), lines = now.layLines(reach.shmax, funnels, featAt);
+    // (over a print laid by tiles the lines end by their height over the edge, as the mirrors do. By the reach alone, which is a way from the picture's middle, there were arcs of a third of a
+    // pixel along the middle of the band's edge and none under two at its ends: on o2 its last three rows were lighter there by 11 of L*)
+    const funnels = [], cones = now.layPoints(win, zMarks), lines = now.layLines(reach.shmax, funnels, featAt, win, walk.uhpCull && walk.uhpCull.linesTo ? win.uSegMaxDen : Infinity);
     return { kind: 'H', cones, lines, segs: skip ? [] : now.laySegs(win, reach.zSegMax), glides: [], ideal: now.layIdeal(win), funnels, rims: [], rungs: [], tiles: null };
   };
 }
