@@ -223,6 +223,9 @@ export function createPageSceneReach({
    * same night, and the two together have not been measured yet.)
    * In the two round charts they are where it is worth it (MANY). A radial view ends where a tile is 4 px wide and has few of them, 2,200 on
    * the average of the page's surfaces: they stay as they were.
+   * On a surface with cusps, whose stars are single tiles, that wins little time, and on his widest window it costs some: the script of a picture of 2∞∞ on the band, 2646 by 1541,
+   * is 6.3 ms and by the tiler's list 4.6, of 24∞ 6.1 and 4.0, of ∞∞∞ 4.4 and 3.1 (Chrome on the mini, 24 Dec 2026). A copy costs the same in both, and here are half as many
+   * again: those in the four corners and at the foot of every cusp, where the other list leaves a bare half-disc, up to 14 px high. So it is this one there too.
    */
   function laidByStars({ m, whole, sliding, paneOn, disc }) {
     const collar = page.pane.collar, chart = page.view.chartKind, straight = straightRim(chart), box = straight ? disc.rect() : null;
