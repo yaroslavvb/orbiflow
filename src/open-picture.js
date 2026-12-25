@@ -121,7 +121,7 @@ const APART = 44;
  * the picture's middle, and until Fri 25 Dec 2026 the far corner of ooo, slid to the middle of the pane, was asked for no part and stayed a smear, 24 px of the screen to one. There it ends where the card's digits do (DEEP).
  */
 const STEEP = 6, DEEP = 60;
-/** No more parts than this: of the largest, 22 MB to each on the card. */
+/** No more parts than this: of the largest, 17 MB to each on the card. */
 export const PARTS = 6;
 /** By a part's border what lies under it comes in again, from here on and all of it there, of the part's side from its middle (gl3-printed.js, finely): so no place lies there that is seen as the part is chosen. */
 export const WORN = Object.freeze([0.46, 0.49]);
@@ -132,6 +132,8 @@ export const FINER = Object.freeze([1, 1.25]);
  * in all the smaller ones too, which were a quarter of what it held for them.
  */
 export const SMALL = Object.freeze([2, 3]);
+/** And no part is meant for a place that would read it so many times smaller: half of it has given way there. */
+const UNEVEN = 2.5;
 /** A part goes on beyond what is seen of it by so much of that, for the hand's next stroke; and so many places are asked which part they want before one is taken. */
 const FREE = 1.25, TRIED = 5;
 /** And it is no smaller than so much of the picture's side: by its border the card would take in some of the part that lies beside it. */
@@ -309,12 +311,12 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
   let good = !!frame.parts && asked.every(does);
   for (let i = 0; good && i < nx; i++) { yield* rest(); for (let j = 0; good && j < ny; j++) good = !strips(i, j); }
   if (good) return frame.parts;
-  /** Is the place p seen well in that part? needs: so many times finer it is to be there. (And so much finer than the place has px for that it gives way there it is not to be: SMALL) */
-  const holds = ({ at, k, turn, sides }) => { const near = nearestTo(at, cell), as = turned(at, turn); return ({ s, needs, soft }) => needs < 1.001 * k && k < 1.001 * SMALL[0] * soft && as(near(s)).every((v, c) => Math.abs(v) < 1.001 * Math.min(WORN[0] / k, bordered(sides)[c])); };
+  /** Is the place p seen well in that part? needs: so many times finer it is to be there. (And so much finer than the place has px for that it gives way there it is not to be: UNEVEN) */
+  const holds = ({ at, k, turn, sides }) => { const near = nearestTo(at, cell), as = turned(at, turn); return ({ s, needs, soft }) => needs < 1.001 * k && k < 1.001 * UNEVEN * soft && as(near(s)).every((v, c) => Math.abs(v) < 1.001 * Math.min(WORN[0] / k, bordered(sides)[c])); };
   /** The part that a place asks for: fine enough for it, it is so wide, and stands where it takes in the most of the others that ask for no more. (Told from that place, and turned as the screen lies there. Each place stands for what lies round it, halfway to the next) */
   function partFor(first, left) {
     const { turn, needs } = first, near = nearestTo(first.s, cell), as = turned(first.s, turn), reach = (2 * WORN[0]) / needs, beside = [];
-    for (const { s, needs: k, wide, soft } of left) { if (k > needs || first.soft > SMALL[0] * soft) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
+    for (const { s, needs: k, wide, soft } of left) { if (k > needs || first.soft > UNEVEN * soft) continue; const [x, y] = as(near(s)), pad = hop * wide; if (Math.abs(x) < reach && Math.abs(y) < reach) beside.push([x - pad, y - pad, x + pad, y + pad]); }
     const most = -hop * first.wide, edges = (c) => { const l = [...new Set(beside.map((q) => Math.min(q[c], most)))].sort((a, b) => a - b); return l.filter((_, i) => i % Math.ceil(l.length / 8) === 0 || i === l.length - 1); };
     let has = 0, box = null; const xs = edges(0), ys = edges(1);
     for (const x of xs) for (const y of ys) {
@@ -344,7 +346,7 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
         for (const p of l) { const q = as(near(p.s)); needs = Math.max(needs, p.needs); for (const c of [0, 1]) { const pad = p.ij[c] % [nx, ny][c] ? hop * p.wide : 0; box[c] = Math.min(box[c], q[c] - pad); box[c + 2] = Math.max(box[c + 2], q[c] + pad); } }
         const sides = [0, 1].map((c) => box[c + 2] - box[c]), half = Math.max(...sides) / 2;
         [m % grid[0], Math.floor(m / grid[0])].forEach((n, c) => { asks[c][n] = Math.max(asks[c][n], (sides[c] * needs) / (2 * WORN[0])); });
-        const k = Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)); even &&= k < 1.001 * SMALL[0] * Math.min(...l.map((p) => p.soft));
+        const k = Math.max(needs, Math.min(first.soft, WORN[0] / half / FREE)); even &&= k < 1.001 * UNEVEN * Math.min(...l.map((p) => p.soft));
         parts.push({ at: turned([0, 0], -first.turn)([0, 1].map((c) => (box[c] + box[c + 2]) / 2)).map((v, c) => v + first.s[c]), turn: first.turn, sides: sides.map((v) => v / 2), k });
       });
       if (asks.flat().every((v) => v <= 1)) return even ? parts : null;
