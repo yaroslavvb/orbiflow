@@ -20,8 +20,10 @@
 //        at, k      the place that the part has in its middle, of the painted picture's side (0..1, from the upper left corner), and how many times finer it is painted
 //        turn       and turned by how much, with the clock, for the picture lies turned on the screen and a part is square;   room: so much of what is painted then is kept, each way
 //        mid, by    for the card: the same place in the picture as it is worn, and from there (by columns) to the part, of its own side
+//   endsOf(cell, to)           where such a part gives way to the picture itself toward the disc's rim
 //   finerAt(parts, cell, at)   how many times finer that picture is seen at a place of it, for those parts
 
+import { meshOff } from './open-landed.js';
 import { LANDS, printFrame } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
 import { inv3 } from './gl-math.js';
@@ -108,6 +110,8 @@ export const PARTS = 6;
 export const WORN = Object.freeze([0.46, 0.49]);
 /** A part goes on beyond what is seen of it by so much of that, for the hand's next stroke; and so many places are asked which part they want before one is taken. */
 const FREE = 1.25, TRIED = 5;
+/** Over so much of the plane's measure a part goes over to the picture itself where its print ends. */
+const GIVES = 0.35;
 
 let tiled = { flat: null };
 /** The open tile, by its triangles: (x, y) -> does it lie there?  and how far it reaches from its middle. Each has straight sides, and is told where those are straight, which is in Klein's disc; on the globe they are small. */
@@ -160,11 +164,16 @@ function copyAt({ copies, flat }, kappa, made) {
  */
 const unsheared = ({ basis, fit }) => (basis ? basis.map((v) => v * fit) : null);
 const linear = ([a, b, c, d], [x, y]) => [a * x + c * y, b * x + d * y];
-/** Where the places of the pane are read, in the picture as it is painted: (gx, gy), of the pane from its middle (-1..1, up) -> { s, soft, wide, turn }: the place there; how many of the screen's px one of the picture's covers; how much of its side a px of the screen has; and which way a row of the screen goes there. null: nothing lies there */
-export function sightOf(frame, { width, height, openW, density }, size) {
-  const { shape, cell, tile } = frame, f = printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
-  // (where all copies are alike they are all read off one of them: gl3-printed.js, tiles)
-  const { copies } = shape, ink = shape.alike?.() ? (frame.hand && kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, on = f.full ? null : copyAt(shape, kappa, made), sides = unsheared(cell), back = f.full ? f.read : plane.inv(f.camera);
+const unlaid = ([a, b, c, d], [u, v]) => { const det = a * d - b * c, x = u - 0.5, y = v - 0.5; return [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det]; };
+/**
+ * Where the places of the pane are read, in the picture as it is painted: (gx, gy), of the pane from its middle (-1..1, up) -> { s, worn, soft, wide, turn }: the place there, and the same in the picture as it is worn; how many of the
+ * screen's px one of the picture's covers; how much of its side a px of the screen has; and which way a row of the screen goes there. null: nothing of the picture is seen there. lies: how the sheet lies, where that is known
+ */
+export function sightOf(frame, { width, height, openW, density, lies = null }, size) {
+  const { shape, cell, tile } = frame, f = lies ?? printFrame({ ...frame, tile: tile || 1e-9 }, width, height, openW), { kappa, pole } = f, plane = PLANES[kappa], made = f.disc ? Math.min(1, tile / LANDS[kappa]) : tile;
+  // (as the card has them: gl3-printed.js, tiles. In the disc the copies that have come to rest are read where they lie; of those on their way, where all are alike, each off one and the same)
+  const { copies } = shape, ink = shape.alike?.() ? (frame.hand && kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, rest = cell.own || meshOff(f.camera, (f.x * width * density) / 2) ? 0 : shape.landed?.at(made).count ?? 0;
+  const on = f.full ? null : copyAt(shape, kappa, made), sides = unsheared(cell), back = f.full ? f.read : plane.inv(f.camera);
   /** (of the whole sheet the place where it is read, and else the one of the tile's own plane) */
   const there = (gx, gy) => {
     const u = (gx - f.shift[0]) / f.x, v = (gy - f.shift[1]) / f.y, s = u * u + v * v;
@@ -182,12 +191,12 @@ export function sightOf(frame, { width, height, openW, density }, size) {
   return (gx, gy) => {
     const y = there(gx, gy), at = y && !f.full ? on(y) : null;
     if (!y || !(f.full || at)) return null;
-    const M = at && mul(shape.view, ink ?? copies.at(at.i, 1)), of = (p) => { const x = p && at ? on.placeOf(at.back, p) : p; return x && read(M ? apply(M, x) : x); };
+    const M = at && mul(shape.view, (at.i < rest ? null : ink) ?? copies.at(at.i, 1)), of = (p) => { const x = p && at ? on.placeOf(at.back, p) : p; return x && read(M ? apply(M, x) : x); };
     // (by a step of the screen's px each way: the shorter of the two ways that a px can be in the picture, and the longer)
     const px = 2 / (width * density), py = 2 / (height * density), s = of(y), a = of(there(gx + px, gy)), b = of(there(gx, gy + py)) ?? of(there(gx, gy - py));
     if (!s || !a || !b) return null;
     const ax = a[0] - s[0], ay = a[1] - s[1], bx = b[0] - s[0], by = b[1] - s[1], sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx, root = Math.sqrt(Math.max(0, sum * sum - 4 * det * det));
-    return { s, soft: 1 / (size * Math.sqrt(Math.max(1e-30, (sum - root) / 2))), wide: Math.sqrt((sum + root) / 2), turn: Math.atan2(ay, ax) };
+    return { s, worn: sides ? unlaid(sides, s) : s, soft: 1 / (size * Math.sqrt(Math.max(1e-30, (sum - root) / 2))), wide: Math.sqrt((sum + root) / 2), turn: Math.atan2(ay, ax) };
   };
 }
 
@@ -233,9 +242,15 @@ export function finerParts(frame, pane, { size, had = [] }) {
     parts.push(part); left = left.filter((p) => !has(p));
   }
   // (one part has all of what is painted for it. Of several each keeps what is seen, and a border: they lie side by side in one texture)
-  const room = parts.length > 1 ? Math.min(1, Math.max(...parts.map(({ k, half }) => (FREE * half * k) / WORN[0]))) : 1, sides = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = sides, det = a * d - b * c;
-  return parts.map(({ at, k, turn }) => { const x = at[0] - 0.5, y = at[1] - 0.5, as = turned([0, 0], turn); return { at, k, turn, room, mid: [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det], by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room) }; });
+  const room = parts.length > 1 ? Math.min(1, Math.max(...parts.map(({ k, half }) => (FREE * half * k) / WORN[0]))) : 1, sides = unsheared(cell) || [1, 0, 0, 1], [a, b, c, d] = sides;
+  return parts.map(({ at, k, turn }) => { const as = turned([0, 0], turn); return { at, k, turn, room, mid: unlaid(sides, at), by: [...as([a, b]), ...as([c, d])].map((v) => (v * k) / room) }; });
 }
+
+/**
+ * Toward the rim of the disc such a part gives way to the picture itself, between two places that lie so far from the picture's middle, of its side; null: nowhere. to: how far out the part has its print whole (disc.js, wholeTo). The folding
+ * painter has the print of a picture to the very rim, and the strands' painter, whose a part of it may be, lets go of it before that: in a strip there the smallest Pebbles of 3333 were gone as its part came. (Found Fri 25 Dec 2026)
+ */
+export const endsOf = ({ lens = 1, pole = 1 }, to) => (to < Infinity ? [to - GIVES, to].map((d) => 0.47 * lens * Math.tanh(pole ? d / 2 : d)) : null);
 
 /** How many times finer the picture is seen at the place `at` of it, as it is worn, for the parts that are worn over it (as the card reads them: gl3-printed.js, finely). 1: none reaches there. */
 export function finerAt(parts, cell, at) {

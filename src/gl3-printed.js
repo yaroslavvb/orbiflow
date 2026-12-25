@@ -221,6 +221,7 @@ uniform highp sampler2D uFine;
 // own side, by columns; one over how many stand beside one another and one over another in uFine, and whether the picture begins again beside itself.
 uniform int uParts;
 uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}], uPartsIn;
+uniform vec2 uPartEnds[${PARTS}];                         // and between which distances from the picture's middle each gives way to it (open-picture.js, endsOf)
 ${POLE_GLSL}
 /** Where the print is read of a place of the picture: a place of the plane, or of Poincare's disc. */
 vec2 readAt(vec2 p) {
@@ -395,11 +396,11 @@ vec4 finely(vec4 there, vec2 at) {
   if (uParts == 0) return there;
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at), from = vec2(0.);
-  float much = 0.;
+  float much = 0., outward = distance(at, vec2(.5));
   mat2 by = mat2(1.);
   for (int i = 0; i < uParts; i++) {
     vec2 d = at - uPartAt[i].xy, p = mat2(uPartBy[i])*(d - uPartsIn.zw*floor(d + .5));
-    float has = 1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(p.x), abs(p.y)));
+    float has = (1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(p.x), abs(p.y))))*(1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward));
     if (has > much) { much = has; from = uPartAt[i].zw + .5 + p; by = mat2(uPartBy[i]); }
     if (much >= 1.) break;
   }
@@ -660,7 +661,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (parts) {
       const [across, down] = finer.grid, [endsU, endsV] = frame.cell?.ends || [0, 0], again = frame.cell?.inverse ? 1 : 0;
       finer.bind();
-      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by));
+      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [9, 10]));
       gl.uniform4f(u.uPartsIn, 1 / across, 1 / down, again * (1 - endsU), again * (1 - endsV));
     }
     // (as the closed donut has them, which the stage draws itself: gl3.js. Read otherwise as it began to open, they went soft in one picture. On the tile the Pattern's own follows)

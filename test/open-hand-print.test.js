@@ -325,6 +325,16 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
   }
 });
 
+test('a finer part gives way to the picture itself where its own print ends toward the rim, if that picture has its print to the rim, as the folding painter\'s has', (t) => {
+  // (the smallest Pebbles of 3333 were gone in a strip by the rim as the part came: found Fri 25 Dec 2026)
+  const go = withTurns(t);
+  for (const [tile, path, how, want] of [[0.9, 'domain-gl', {}, [1.825, 2].map((d) => 0.47 * Math.tanh(d))], [0.9, 'domain-gl', { chart: 'klein' }, [3.65, 4].map((d) => 0.47 * Math.tanh(d))], [0.9, 'chain-gl', {}, null], [0, 'domain-gl', {}, null]]) {
+    const S = sheet('3333', tile, { size: [1200, 800], apart: true, ...how }), says = `${tile} ${path} ${how.chart ?? ''}`; S.disc.renderPath = () => path; S.disc.wholeTo = () => 4;
+    S.page.pane.dirty2 = true; go(S, 4); notches(S, 9, [560, 440]); stands(S, go, 40);
+    assert.ok(S.told.parts?.length, says); for (const { ends } of S.told.parts) assert.deepEqual(ends?.map((v) => +v.toFixed(9)) ?? null, want?.map((v) => +v.toFixed(9)) ?? null, says);
+  }
+});
+
 test('where something in the print changes the picture and its finer parts give way to the new ones in one frame; under a slider, which changes it in every frame, the picture goes with that and the parts come when it is over', (t) => {
   const go = withTurns(t);
   for (const [sig, tile] of [['3333', 0], ['532', 0], ['3333', 0.9]]) {

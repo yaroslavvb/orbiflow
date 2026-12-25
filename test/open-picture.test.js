@@ -5,7 +5,11 @@ import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
 import { PARTS, finerAt, finerParts, roundPicture, sightOf } from '../src/open-picture.js';
+import { createPrintPass } from '../src/gl3-printed.js';
+import { createPrintMeter } from '../src/fidelity-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
+import { inv3 } from '../src/gl-math.js';
+import { meshOff } from '../src/open-landed.js';
 import { rot, tx } from '../src/hyp.js';
 import { moved } from '../src/open-hand.js';
 import { whole } from '../src/in-steps.js';
@@ -99,6 +103,7 @@ test('where a hand has slid the open tile, the picture holds all the copies that
 });
 
 // ---- the finer parts of a picture that a hand has brought nearer
+const noop = () => {};
 const SIZE = 2048, PANE = { width: 1200, height: 800, openW: 1200, density: 2 };
 /** A surface laid open under a hand, with its picture painted once; and the places of its pane: how many px of the screen one of the picture covers there, and one of what is read there with those parts. */
 function sheet(sig, tile, how) { const S = openSheet(sig, { tile, size: [PANE.width, PANE.height], ...how }); S.page.pane.dirty2 = true; S.frames(2); return S; }
@@ -108,14 +113,15 @@ function softness({ told }, parts) {
     const p = look(-1 + (i + 0.5) / 40, -1 + (2 * (j + 0.5)) / 53);
     if (!p) continue;
     // (from the place in the picture as it is painted to that in it as it is worn, by which the card finds the parts)
-    const x = p.s[0] - 0.5, y = p.s[1] - 0.5; all.push([p.soft, p.soft / finerAt(parts, told.cell, [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det])]);
+    const x = p.s[0] - 0.5, y = p.s[1] - 0.5, worn = [0.5 + (d * x - c * y) / det, 0.5 + (a * y - b * x) / det]; assert.ok(Math.hypot(worn[0] - p.worn[0], worn[1] - p.worn[1]) < 1e-9);
+    all.push([p.soft, p.soft / finerAt(parts, told.cell, worn)]);
   }
   return all;
 }
 
 test('once a hand has rested no px of what is read covers more than 1.7 of the screen\'s, however near it has brought what lies open and wherever it has slid it, and no more parts are painted than there is room for', () => {
   // (442 and 22i have their numbers of the plane from the picture that is worn, once the copies have a picture of the pattern: in a test the disc's own scale is none)
-  for (const [sig, tiles, how] of [['3333', [0, 0.5, 0.9]], ['*237', [0, 0.9], { chart: 'klein' }], ['532', [0, 0.5]], ['x', [0, 0.9]], ['o', [0, 0.5]], ['442', [0.9]], ['22i', [0.9]], ['oo', [0, 0.9]]]) for (const tile of tiles) {
+  for (const [sig, tiles, how] of [['3333', [0, 0.5, 0.64, 0.78, 0.9]], ['*237', [0, 0.7, 0.9], { chart: 'klein' }], ['532', [0, 0.5]], ['x', [0, 0.9]], ['o', [0, 0.5]], ['442', [0.9]], ['22i', [0.9]], ['oo', [0, 0.9]]]) for (const tile of tiles) {
     const S = sheet(sig, tile, how), says = `${sig} at ${tile}`;
     let worn = [];
     for (const [n, to] of [[5, [690, 470]], [9, [520, 380]], [6, [610, 500]]]) {
@@ -130,6 +136,40 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
       worn = parts;
     }
     assert.ok(worn.length > 0, `${says}: something was painted finer in the end`);
+  }
+});
+
+/** What the card is told of each thing that it draws: where its places stand on the pane, and where the picture is read there. (The mesh of the copies that have come to rest comes first of all, and stands as the eye has it) */
+function drawsOf(told) {
+  const out = []; let place = null, source = null;
+  const gl = new Proxy({ createBuffer: () => ({}), createVertexArray: () => ({}), uniformMatrix3fv: (slot, _, M) => { if (slot === 'uPlace') place = [...M]; else if (slot === 'uSource') source = [...M]; }, drawElements: () => { out.push({ place, source }); } }, { get: (t, k) => (k in t ? t[k] : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) });
+  createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }, 3)(told, { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1] }, PANE.width, PANE.height, noop, PANE.openW, { theme: null, px: PANE.density });
+  return out;
+}
+
+test('where the places of the pane are read is where the card reads them, whichever copies have come to rest and wherever a hand has slid them; and the page\'s meter finds what is seen there as sharp', () => {
+  // (In the disc those at rest are one mesh from 0.56 of the way on, read where it lies, and until Fri 25 Dec 2026 they were taken to be read off the tile: the parts were painted for that place, and at eight times an edge was as soft with
+  // them as without. The copies on their way are read off the one nearest the picture's middle)
+  for (const [sig, how] of [['3333', {}], ['*237', { chart: 'klein' }], ['oo', {}], ['237', {}]]) for (const tile of [0.3, 0.6, 0.7, 0.78]) for (const far of [0, 3, 6]) {
+    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
+    notches(S, 4, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
+    // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
+    for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[0, 0], [0, 20], [-20, 0], [0, 24]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {
+      const { cell } = told, f = printFrame(told, PANE.width, PANE.height, PANE.openW), plane = PLANES[1], look = sightOf(told, PANE, SIZE), [mesh, ...ways] = drawsOf(told), kept = { rest: 0, way: 0 }, { copies, reach } = told.shape;
+      const rest = cell.own || meshOff(f.camera, f.x * PANE.width) ? 0 : told.shape.landed.at(Math.min(1, tile / 0.8)).count;
+      const read = (q) => { let [a, b] = plane.flat(plane.unit(q)), r = Math.hypot(a, b), k = 0.47 * (cell.lens || 1); if (cell.pole === 0) k *= 2 / (1 + r * r); if (cell.reach > 0 && r > 1e-6) k *= Math.min(1, (2 * Math.atanh(r)) / cell.reach) / r; return [0.5 + k * a, 0.5 - k * b]; };
+      for (let i = 0; i < 24; i++) for (let j = 0; j < 16; j++) {
+        const gx = -1 + (i + 0.5) / 12, gy = -1 + (j + 0.5) / 8, p = look(gx, gy), u = (gx - f.shift[0]) / f.x, v = (gy - f.shift[1]) / f.y, r = u * u + v * v; if (!p) continue;
+        const q = f.pole ? plane.lift(u, v) : [u, v, 1].map((c) => c / Math.sqrt(1 - r)), y = apply(plane.inv(f.camera), q), at = (M) => { const [x, z] = read(apply(M, q)); return Math.hypot(x - p.s[0], z - p.s[1]) < 1e-6; };
+        const lies = Array.from({ length: rest }, (_, n) => n).some((n) => plane.dist(plane.unit(apply(copies.at(n, 1), [0, 0, 1])), y) < 1.05 * reach);
+        const which = lies && at(mesh.source) ? 'rest' : (rest ? ways : [mesh, ...ways]).some(({ place, source }) => plane.dist([0, 0, 1], plane.unit(apply(inv3(place), q))) < 1.05 * reach && at(source)) ? 'way' : null;
+        assert.ok(which, `${says}, ${told.zoom.toFixed(1)} times nearer: the pane's place ${gx.toFixed(2)}, ${gy.toFixed(2)} is taken to be read at ${p.s.map((c) => c.toFixed(3))}, and nothing that is drawn there is`); kept[which]++;
+      }
+      if (told === S.told) assert.ok(kept.rest + kept.way > 40 && (rest ? kept.rest > 20 : tile < 0.56), `${says}: ${rest} at rest, ${JSON.stringify(kept)}`); else { assert.ok(!rest && kept.way > 40, `${says}: ${rest}, ${JSON.stringify(kept)}`); continue; }
+      // (the meter asks one place, that is nearest to the disc's middle)
+      const got = createPrintMeter()({ lies: f, frame: told, size: SIZE }, PANE.width * PANE.density, PANE.height * PANE.density).ppt, [mx, my] = f.shift.map((s) => Math.max(-1, Math.min(1, s)) || 0), seen = look(mx, my);
+      if (seen) assert.ok(Math.abs(got / seen.soft - 1) < 1e-6, `${says}: the meter has ${got.toFixed(2)} px to one there, and it is ${seen.soft.toFixed(2)}`);
+    }
   }
 });
 

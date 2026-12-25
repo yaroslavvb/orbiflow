@@ -511,6 +511,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     [viewOffX, viewOffY] = off;
     bumpLayout();
   };
+  /** How far out in the hyperbolic plane the last picture has its print whole: the strands' painter lets go of it from there to the end of its list (chain-gl-insts.js, setFadeZUniform), and the folding painter has it to the rim. */
+  D.wholeTo = () => (D.kind === 'H' && drew.renderPath !== ROWS.folding.path && drew.sceneR > 2.5 ? drew.sceneR - 0.65 : Infinity);
   /** The disc is the Pattern's again, in the chart that it is in now and so near. */
   D.takeBack = (zoom) => {
     const was = aside;
@@ -874,7 +876,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const P = createPainters();
   D.painters = P;
   D.draw = (o) => {
-    drew.usedRimOnly = false;
+    drew.usedRimOnly = false; drew.sceneR = o.sceneR || 0;
     drew.unblurredMarks = false;
     D.kind = o.kind;
     lastDrawFluidNoMarks = !!(o && o.fluid && !o.underPaint && o.marks === false && !o.exposeGenerators);

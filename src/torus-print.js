@@ -31,7 +31,7 @@ import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
 import { poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
-import { finerParts, roundPicture } from './open-picture.js';
+import { endsOf, finerParts, roundPicture } from './open-picture.js';
 import { inv3, mul3 } from './gl-math.js';
 import { carried, goneBefore, moved } from './open-hand.js';
 import { createFineCoat } from './fine-coat.js';
@@ -800,7 +800,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (list.length) return true;
     }
     const { as, of, list } = coming, k = coming.done++, last = coming.done >= list.length;
-    if (list.length && !paintApart(partOf(as, list[k]), list[k].room, (picture) => stage.setPart(k, picture, list.length), last)) { coming = null; askedOf = []; return false; }
+    if (list.length && !paintApart(partOf(as, list[k]), list[k].room, (picture) => { list[k].ends = as.folded ? endsOf(as.cell, disc.wholeTo?.() ?? Infinity) : null; stage.setPart(k, picture, list.length); }, last)) { coming = null; askedOf = []; return false; }
     if (!last) return true;
     if (list.length) stage.wearParts(); else stage.setPart(0, null);
     parts = list.length ? { cell: of, pen: `${as.pen}`, list } : null; coming = null;
