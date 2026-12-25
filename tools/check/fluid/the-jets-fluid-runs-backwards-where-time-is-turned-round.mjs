@@ -84,7 +84,14 @@ async function underZoom(views) {
     });
     if (!first || !at) { out.push({ kept: false, still: false, line: `${what}: ${first ? 'no place with both kinds of copy round it' : 'the solve did not end'}` }); await ctx.close(); continue; }
     const wide = await light(at, 80, null);
-    const popsOf = () => page.evaluate(() => { const f = window.orbiflow.fidelity.get(); return { pops: f.pops || 0, kinds: (f.events || []).map((e) => e.kind) }; }), before = await popsOf();
+    // (a picture that stands for a tenth of a second and more is the machine's: the film goes by the clock, so the next one is that much further on, and
+    //  the meter sees a step. On a mini with a load of 84 it counted eight at the laptop's size, and none on the same page in the calm. Such steps are told
+    //  apart by the frames' own lengths; one that comes with another side of the ink is a fault whatever the frames do)
+    await page.evaluate(() => { const late = window.__late = []; let was = performance.now(); (function look() { const now = performance.now(); if (now - was > 100) late.push(now); was = now; requestAnimationFrame(look); })(); });
+    const popsOf = () => page.evaluate(() => {
+      const f = window.orbiflow.fidelity.get(), late = (t) => window.__late.some((x) => t - x > -100 && t - x < 500);
+      return { pops: f.pops || 0, events: (f.events || []).map((e) => ({ kind: e.kind, late: late(e.t) })) };
+    }), before = await popsOf();
     const zoom = async (way) => { await page.mouse.move(at.x, at.y); await page.keyboard.down('z'); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 240 * way); await page.waitForTimeout(120); } await page.keyboard.up('z'); };
     await zoom(-1);
     // (two periods on: long enough for a window's own ink to have run out of a copy)
@@ -93,12 +100,12 @@ async function underZoom(views) {
     // (and back again, the window with it)
     await zoom(1);
     await page.waitForFunction(() => !window.orbiflow.fidelity.get().childActive, null, { timeout: 20000 }).catch(() => null);
-    const after = await popsOf(), pops = after.pops - before.pops, kinds = pops ? after.kinds.slice(-pops) : [];
+    const after = await popsOf(), pops = after.pops - before.pops, counted = pops ? after.events.slice(-pops) : [];
     const t = await filmOf(page);
     const share = (x) => (x.fwd > 0 ? x.back / x.fwd : 0);
-    const line = `${what}: zoomed ${Number(st.zoom).toFixed(1)} times${st.window ? ' in a window' : ', NO window'}; the copies that run backwards have ${share(wide).toFixed(2)} of the others' light before (${f1(wide.back)} beside ${f1(wide.fwd)}) and, two periods on, ${share(fine).toFixed(2)} in the window (${f1(fine.back)} beside ${f1(fine.fwd)}, ${Math.round(fine.nb)} and ${Math.round(fine.nf)} places, read ${fine.late.toFixed(2)} s late at most); in and out again the meter counted ${pops} pops${pops ? ` (${kinds.join(', ')})` : ''}`;
+    const line = `${what}: zoomed ${Number(st.zoom).toFixed(1)} times${st.window ? ' in a window' : ', NO window'}; the copies that run backwards have ${share(wide).toFixed(2)} of the others' light before (${f1(wide.back)} beside ${f1(wide.fwd)}) and, two periods on, ${share(fine).toFixed(2)} in the window (${f1(fine.back)} beside ${f1(fine.fwd)}, ${Math.round(fine.nb)} and ${Math.round(fine.nf)} places, read ${fine.late.toFixed(2)} s late at most); in and out again the meter counted ${pops} pops${pops ? ` (${counted.map((e) => e.kind + (e.late ? ' beside a late picture' : '')).join(', ')})` : ''}`;
     const kept = st.window && st.zoom > 3 && t.ready && t.shown >= 1 && wide.nb >= 20 && wide.nf >= 20 && fine.nb >= 100 && fine.nf >= 100 && wide.back > 4 && fine.back > 4 && fine.late < 0.25 && share(fine) > 0.45 * share(wide) && share(fine) < 2.5 * share(wide);
-    out.push({ kept, still: !kinds.some((k) => k === 'visual-jump' || k === 'dye-res'), line });
+    out.push({ kept, still: !counted.some((e) => e.kind === 'dye-res' || (e.kind === 'visual-jump' && !e.late)), line });
     await ctx.close();
   }
   return out;
