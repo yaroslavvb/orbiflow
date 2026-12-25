@@ -25,6 +25,8 @@ import { smooth } from './gl-math.js';
 const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 /** A thumb takes the picture back before it comes to the tile: so few copies are out by then, and so much farther out they were. (One that trembles as it goes on, or goes back a little, leaves it where it is) */
 const FEW = 0.35, SWING = 0.06;
+/** Farther out than what lies open by so much of the plane's own unit, and with no hand on it, the picture comes home. */
+const BEYOND = 1e-3;
 /** The events of a trackpad are one swipe, with the run that the system adds to it, while no more than this lies between two of them, ms (wheel-kind.js). */
 const STREAM = 220;
 
@@ -50,13 +52,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   /**
    * What lies open stays in sight (open-hand.js, wallOf): as far as a hand has taken it beyond that, it is brought in again. given: how far beyond it stood already, as it does on its way home from among copies that are in
-   * by now. A hand that takes hold of it there has it where it is, and only no farther. (A rosette stands about its point, which nothing slides)
+   * by now. A hand that takes hold of it there has it where it is, and only no farther; and once that is gone the way home goes on (step). (A rosette stands about its point, which nothing slides)
    */
-  function keepIn(given) {
-    const back = on() && !isRosette(page.view.m) && stage.sheetSeen(given)?.wall?.back;
-    if (back) parts.camera.carryBy(back);
-  }
-  const over = () => (print().hand && on() ? stage.sheetSeen()?.wall?.over ?? 0 : 0);
+  function keepIn(given) { const back = wall(given)?.back; if (back) parts.camera.carryBy(back); }
+  const wall = (given) => (print().hand && on() && !isRosette(page.view.m) ? stage.sheetSeen(given)?.wall ?? null : null), over = () => wall()?.over ?? 0;
   /** What a hand does, done where the picture is seen. */
   function onSheet(act) {
     if (!on()) return act();
@@ -65,7 +64,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     const seen = stage.sheetSeen();
     if (!seen) return act();
     page.hand.onSheet = true;
-    disc.wall = seen.wall;
+    disc.wall = isRosette(page.view.m) ? null : seen.wall;
     try { return under(() => disc.seenAs({ ...seen, zoom: page.view.patZoom }, act)); } finally { page.hand.onSheet = false; disc.wall = null; }
   }
   function moved(M) {
@@ -153,7 +152,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   function step(t, dtMs) {
     const swiping = onSheet(() => disc.step(t, dtMs)), homing = stepHome(t), folding = stepLate(t);
-    return swiping || homing || folding;
+    return swiping || homing || folding || (!home && !disc.hasHand() && !disc.moving() && over() > BEYOND && comeBack() > 0);
   }
 
   // ---- in the address
