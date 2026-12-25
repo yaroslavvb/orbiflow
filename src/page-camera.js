@@ -20,7 +20,7 @@ import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { zoomToward } from './chart-common.js';
-import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
+import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { transpose3, wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
@@ -49,6 +49,16 @@ const copyOf = (M) => (M ? M.slice() : null);
 function halfOf(step) {
   if (step.part) { const frac = (step.frac || 1) * 0.5; return { S: step.part(frac), part: step.part, frac, depthAt: step.depthAt }; }
   return step.F ? partStep(step, step.d / 2) : null;
+}
+
+/** So far the hyperbolic plane goes in one step at the most. The tile that its middle comes to is looked for from the last one, and after a step of six and a half it was not found on 22222: the picture stayed where it was. */
+const STRIDE = 2;
+/** The motion M in steps no longer than that: all of its turn with the first, and straight on. */
+export function stridesOf(M) {
+  const far = Math.asinh(Math.hypot(M[2], M[5])), n = Math.ceil(far / STRIDE);
+  if (n < 2) return [M];
+  const way = Math.atan2(M[5], M[2]), S = mul(mul(rot(way), tx(far / n)), rot(-way));
+  return [mul(S, rot(Math.atan2(M[3] - M[1], M[0] + M[4]))), ...new Array(n - 1).fill(S)];
 }
 
 export function createPageCamera({ page, ask, parts }) {
@@ -396,10 +406,10 @@ export function createPageCamera({ page, ask, parts }) {
     return m.st.view.every(Number.isFinite) && placed(m);
   }
 
-  /** The whole picture goes by the motion M, whatever asks for it: as an open tile comes back to where it lay before a hand (page-open-hand.js). */
+  /** The whole picture goes by the motion M, whatever asks for it: as an open tile comes back to where it lay before a hand, and as an address has one slid (page-open-hand.js). */
   function carryBy(M) {
     const { kind } = page.view.m;
-    if (kind === 'H') { moveStep({ S: M, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
+    if (kind === 'H') { for (const S of stridesOf(M)) moveStep({ S, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
     if (kind === 'S') { turnPattern([0, 0, 1], 1, true, false, M); return; }
     const { st } = page.view.m, at = (q) => [M[0] * q[0] + M[1] * q[1] + M[2], M[3] * q[0] + M[4] * q[1] + M[5], 1];
     carryMarksFlat(at);

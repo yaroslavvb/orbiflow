@@ -283,30 +283,27 @@ test('where he asks for less motion it is home at once, and the fold is where th
   } finally { reader.calm = false; }
 });
 
-test('what an address says of a hand waits for the tile to lie flat, and then the picture lies as he left it', () => {
-  for (const [sig, how] of [['3333', { zoom: 1.4, off: [0.2, -0.1] }], ['442', {}], ['532', {}], ['*4.', {}], ['o', {}]]) for (const tile of [0, 0.6]) {
+test('what an address says of a hand is done as the page opens, and then the picture lies as he left it', () => {
+  for (const [sig, how] of [['3333', { zoom: 1.4, off: [0.2, -0.1] }], ['oo', {}], ['442', {}], ['532', {}], ['*4.', {}], ['o', {}]]) for (const tile of [0, 0.6]) {
     const S = openSheet(sig, { tile, ...how }), says = `${sig} at ${tile}`;
     assert.equal(S.parts.openHand.part(), null, says);
     drag(S, A, B)(); S.frames(90); notches(S, 2, at(80, 50));
     const said = S.parts.openHand.part(), { zoom, off } = S.stands();
     assert.deepEqual(said.now, { zoom, off }, says); assert.deepEqual([said.zoom, said.by], [how.zoom ?? 1, S.print.hand.by], says);
-    // another visit: the Pattern as it stood before the hand, and the hand's part put on it while the figure is still shut
-    const T = openSheet(sig, { t: 0.7, ...how }), was = T.stands();
-    T.parts.openHand.put({ by: said.by, ...said.now }); T.frames();
-    assert.deepEqual([T.stands(), T.print.hand], [was, null], `${says}: not yet`);
-    T.way(0, 0); T.way(0, tile); T.frames(3);
+    // another visit: the Pattern as it stood before the hand, and the hand's part put on it before anything is drawn. (Until the tile lies flat there is no picture for it)
+    const T = openSheet(sig, { t: 0.7, ...how }), was = T.stands(), put = () => T.parts.openHand.put({ by: said.by, ...said.now });
+    put(); assert.deepEqual([T.stands(), T.print.hand], [was, null], `${says}: no tile lies there`);
+    T.way(0, 0); T.way(0, tile); put(); T.frames(3);
     const a = S.stands(), b = T.stands(), off2 = Math.max(Math.abs(a.zoom - b.zoom), ...a.off.map((v, i) => Math.abs(v - b.off[i])));
     assert.ok(off2 < 1e-9, says);
     for (const p of [at(0, 0), at(70, -40)]) assert.ok(apart(T.at(S.under(p)), p) < 1e-5, `${says}: ${apart(T.at(S.under(p)), p)} px off`);
     T.frames(5); T.parts.openHand.comeBack(); home(T);
     assert.deepEqual(T.stands(), was, `${says}: and it goes home as after a hand`);
   }
-  // (Unfold is shut before the tile lay flat: it is forgotten. And at the end the Pattern has all of it)
-  const S = openSheet('3333', { t: 0.7 });
-  S.parts.openHand.put({ by: [1, 0, 0, 0, 1, 0, 0, 0, 1], zoom: 2, off: [0, 0] }); S.parts.openHand.unroll(null); S.way(0, 0); S.frames(3);
-  assert.equal(S.print.hand, null); assert.equal(S.page.view.patZoom, 1);
-  drag(S, A, B)(); S.frames(60); assert.ok(S.parts.openHand.part());
-  S.parts.openHand.comeBack(); assert.equal(S.parts.openHand.part(), null, 'nor is what is on its way home said'); home(S);
+  // (on its way home it is told as it stands when that is over. And at the end the Pattern has all of it)
+  const S = openSheet('3333');
+  drag(S, A, B)(); S.frames(60); S.parts.openHand.comeBack();
+  const { by, zoom, off, now } = S.parts.openHand.part(); assert.deepEqual([by, now.zoom, now.off], [[1, 0, 0, 0, 1, 0, 0, 0, 1], zoom, off]); home(S);
   drag(S, A, B)(); S.frames(60); S.way(0, 1); assert.equal(S.parts.openHand.part(), null);
 });
 

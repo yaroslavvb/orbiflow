@@ -127,7 +127,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.
 - **Something an address says**: written in `page-address.js`, `fullAddress`, and read back in `lookOf`; taken up by a
-  step of `page-load.js`.
+  step of `page-load.js`. What is put to the picture is put before the first one is drawn (`page-open-hand.js`, `put`), and
+  what the page then writes is the same words again.
 - **A choice by device, by level or by chart**: in a `plan-*.js` or `device-profile.js`, never in an engine
   (`test/by-case.test.js` counts the ones that are left).
 - **A program of the fluid**: in the table of the engine that draws with it, with what it draws into beside it (`into`, by the
