@@ -1341,11 +1341,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return shut;
   }
   /**
+   * One flick toward the disc's rim takes a tile 17 units of the plane away. From 15 on (their cosh is told here) two motions have no digit left to tell a third by, and the way between two pictures came out ten times too long: what lies
+   * so far out is drawn sharp, and the meters are told nothing of it.
+   */
+  const FAR_OUT = 1e6, farOut = (lay) => lay?.hand?.by[8] > FAR_OUT;
+  /**
    * How a hand has taken what lies open since it lay as `was`: { lying: how it lay x of that way ago, gone: how far any of it has gone in so much of it, CSS px, step: and in all of it, nearer: the logarithm of how much nearer it was
    * brought, or farther away }; null where it has not. (What the way itself moves meanwhile is none of it)
    */
   function slidSince(was) {
-    const now = torusUnfold, moves = was && screenFixed() && was.mesh === now.shape.mesh ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
+    const now = torusUnfold, moves = was && screenFixed() && was.mesh === now.shape.mesh && !farOut(was) && !farOut(now) ? between(was, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
     const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
     return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.zoom)) };
@@ -1355,12 +1360,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    *   stepPx, zoomPx  how far a hand took it since the frame before, and how far of that by a zoom, CSS px, whether the shutter was open or not
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, and what should have moved nothing
    *   away            a hand has slid all of it out of the pane;  aside: the tile's own middle at the least, and what is left there may be next to nothing
-   * One flick toward the disc's rim takes it 17 units of the plane away, where two motions have no digit left to tell a third by: nothing is told of it there, and it is away.
    */
-  const FAR_OUT = 1e6, GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, aside: true });
+  const GONE = Object.freeze({ stepPx: 0, zoomPx: 0, wentPx: 0, away: true, aside: true });
   S.slid = () => {
     if (!last?.lay) return null;
-    if ([last, ref].some((frame) => frame?.lay?.hand?.by[8] > FAR_OUT)) return GONE;
+    if (farOut(last.lay) || farOut(ref?.lay)) return GONE;
     // (in a pane of another size, or with another room beside the panel, it stands elsewhere of right)
     const { lay, w, h } = last, was = ref?.lay?.mesh === lay.mesh && ref.w === w && ref.h === h && ref.lay.openW === lay.openW ? ref.lay.lies : null;
     return {
