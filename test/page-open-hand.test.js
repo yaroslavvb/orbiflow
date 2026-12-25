@@ -330,6 +330,10 @@ test('it holds the open tile and its copies, and neither the figure nor the Patt
   assert.equal(Q.print.hand, null);
   for (let k = 1; k <= 30; k++) { Q.way(0, 0.95 - (0.95 * k) / 30); Q.frames(); assert.ok(!Q.disc.moving()); }
   assert.deepEqual(Q.stands(), as);
+  // (and straight into the fold, by a press on the thumb's rail: it stands there at once. It waited half-way up, and for ever, for a picture that nothing brought home. A walk by lot found it, Fri 25 Dec 2026)
+  const R = openSheet('3333', { tile: 0.8 }); drag(R, A, B)(); R.frames(90);
+  R.toEnd(); R.frames(3); R.fromEnd(0, 0.4); R.frames(2);
+  assert.deepEqual([R.told.t, R.print.hand, R.disc.moving()], [0.4, null, false]);
   // (Plain has no Pattern at the end, and the hand is its to the last)
   const P = openSheet('3333', { mode: 'plane', tile: 0.9 }); P.way(0, 1); P.frames(2);
   assert.equal(P.parts.openHand.on(), true); drag(P, A, B)(); assert.ok(far(P) > 0.1);

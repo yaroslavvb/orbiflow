@@ -170,7 +170,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     peak = Math.max(peak, journey.tile);
     // (as far as the tile all of it goes back, and a little before that)
     if (journey.t > 0 || (!home && journey.tile < FEW && peak - journey.tile > SWING)) comeBack();
-    if (!print().hand || !(journey.t > 0)) return journey;
+    // (from the end the way sets out as the Pattern stands there, and nothing comes home: a press on the thumb's rail before the tile had the fold wait for that, half-way up and for ever)
+    if (!home || !(journey.t > 0)) return journey;
     late = { at: Infinity, share: 0 };
     return { ...journey, t: 0, tile: 0 };
   }

@@ -143,7 +143,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, off: disc.placed().off.slice() }),
     /** The end of Unfold: the Pattern's own stage stands there (page-print.js, syncTorus); and the way back from it. */
     toEnd() { S.way(0, 1); page.print.torusMode = 'tiled'; lent = true; disc.resize(); disc.setChart(ask.activeChart(), page.view.uhpAngle); disc.takeBack(page.view.patZoom); parts.charts.afterSheet(!!print.hand); print.reset('tiled', page.view.patZoom); },
-    fromEnd(tileNow) { S.way(0, tileNow); page.print.torusMode = mode; disc.letGo(); lent = false; disc.resize(); print.reset(mode, page.view.patZoom); },
+    fromEnd(tileNow, tNow = 0) { S.way(tNow, tileNow); page.print.torusMode = mode; disc.letGo(); lent = false; disc.resize(); print.reset(mode, page.view.patZoom); },
   };
   print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
   for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3); }
