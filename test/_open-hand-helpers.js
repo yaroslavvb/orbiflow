@@ -16,6 +16,7 @@ import { euclidSubtype, isFrieze, isRosette } from '../src/euclid-chart.js';
 import { poincareOf, seenAt } from '../src/disc-pole.js';
 import { makeOpen } from '../src/open-unfold.js';
 import { printFrame } from '../src/printed-unfold.js';
+import { wallOf } from '../src/open-wall.js';
 import { PLANES, apply } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -72,9 +73,10 @@ export function pictureOn(told, kind, { size: [W, H], corner: [left, top] = [0, 
 /**
  * A surface lying open: { tile, t } of the way made, and three frames of rest there.
  *   size, corner, openW   the Surface's pane: how large it is, where it stands in the window, and how much of its width is clear of the panel
+ *   fenced                what lies open stays in sight (open-wall.js). Without it a hand takes it as far as it likes
  *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  */
-export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = 'plane', zoom = 1, off = [0, 0], ready = noop } = {}) {
+export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = 'plane', zoom = 1, off = [0, 0], ready = noop, fenced = false } = {}) {
   const m = makeModel(parseSignature(sig)), page = createPageState(), [W, H] = size, pane = { size, corner, openW };
   whole(makeOpen(m, 1)); if (m.kind === 'H') whole(makeOpen(m, 0));
   ready(m);
@@ -98,7 +100,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   parts.stage = {
     setTorusUnfold: (w) => { told = w; said.stage++; }, setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => 'desktop_high', side: () => Math.max(W, H), figurePx: () => 400,
     // (gl3.js, sheetSeen, of the same frame)
-    sheetSeen() { if (!told?.shape || !(told.t === 0 || told.tile > 0)) return null; const { f, r, mid } = pictureOn(told, m.kind, { size, openW }); return { left: corner[0], top: corner[1], width: W, height: H, openW, x: mid[0], y: mid[1], r, chart: f.pole ? 'disc' : 'klein' }; },
+    sheetSeen(given = 0) { if (!told?.shape || !(told.t === 0 || told.tile > 0)) return null; const { f, r, mid } = pictureOn(told, m.kind, { size, openW }); return { wall: fenced && told.hand ? wallOf(told.shape, told.tile || 1e-9, f, pictureOn({ ...told, hand: null, zoom: told.hand.zoom, off: told.hand.off }, m.kind, { size, openW }).f, given) : null, left: corner[0], top: corner[1], width: W, height: H, openW, x: mid[0], y: mid[1], r, chart: f.pole ? 'disc' : 'klein' }; },
   };
   Object.assign(parts, {
     url: quiet({ touch: () => { said.url++; } }), cuts: quiet(), words: quiet(), places: quiet(), views: quiet(), timeColor: quiet(), copies: quiet({ painting: no }), fluid: quiet(), guests: { unfNow: () => null }, meters: { governor: quiet(), fidelity: quiet(), getSkipLog: () => null, resetFidelityZoom: noop, endStreak: noop, viewChanged: noop },

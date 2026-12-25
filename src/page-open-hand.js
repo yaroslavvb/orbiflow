@@ -28,8 +28,8 @@ import { WHEEL } from './wheel-kind.js';
 const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 /** A thumb takes the picture back before it comes to the tile: so few copies are out by then, and so much farther out they were. (One that trembles as it goes on, or goes back a little, leaves it where it is) */
 const FEW = 0.35, SWING = 0.06;
-/** Farther out than what lies open by so much of the plane's own unit, and with no hand on it, the picture comes home. */
-const BEYOND = 1e-3;
+/** Farther out than what lies open by so much of the plane's own unit, and with no hand on it, the picture comes in: all but a third of the way in so long, ms. */
+const BEYOND = 1e-3, IN = 90;
 /** The hand rests, ms after the picture last moved. */
 const REST = 260;
 
@@ -59,7 +59,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   /**
    * What lies open stays in sight (open-wall.js): as far as a hand has taken it beyond that, it is brought in again. given: how far beyond it stood already, as it does on its way home from among copies that are in
-   * by now. A hand that takes hold of it there has it where it is, and only no farther; and once that is gone the way home goes on (step). (A rosette stands about its point, which nothing slides)
+   * by now. A hand that takes hold of it there has it where it is, and only no farther; and once that is gone it comes in (stepIn). (A rosette stands about its point, which nothing slides)
    */
   function keepIn(given) { const back = wall(given)?.back; if (back) parts.camera.carryBy(back); }
   const wall = (given) => (print().hand && on() && !isRosette(page.view.m) ? stage.sheetSeen(given)?.wall ?? null : null), over = () => wall()?.over ?? 0;
@@ -107,8 +107,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
 
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
-  let home = null, late = null;
-  disc.carried = () => !!(home || late);
+  // strays: when it last came in a step from beyond what lies open, ms; 0: it is not beyond that
+  let home = null, late = null, strays = 0;
+  disc.carried = () => !!(home || late || strays);
   function comeBack() {
     if (!print().hand || !isLaid()) return 0;
     if (!home) {
@@ -181,8 +182,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     print().unfold(shownOf(journey));
     // (shut, and on the way back from the end, the Pattern stays as a hand has left it, and nothing is given back)
     if (had && !print().hand) aside = null;
-    // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them)
-    if (!home && !before && print().hand && on()) under(() => { stirred = true; }, given);
+    // (as the copies go in again there is less room for what a hand has done, and the picture comes in with them: under a hand at once, and else by and by)
+    if (!home && !before && print().hand && on()) { if (disc.hasHand()) under(() => { stirred = true; }, given); else if (over() > BEYOND) strays ||= nowMs(); }
     // (it folds up: the figure has the hands again that turn it, those that are down already too)
     if ((mine.size || pinches) && (!journey || journey.t > 0) && !on()) letGo();
     // (and shut, what still ran on of a throw ends: the disc is laid for the closed figure, and there it went twelve units in a picture, out of sight)
@@ -198,11 +199,19 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     unroll(told);
     return more;
   }
+  /** It comes in as fast as it has far to go, and not at a stroke: a copy by the disc's rim goes in by half a unit in one picture, and took all of it along. */
+  function stepIn(t) {
+    const far = home || disc.hasHand() ? 0 : over();
+    if (!(far > BEYOND)) { strays = 0; return false; }
+    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17));
+    under(() => { stirred = true; }, calmMotion() ? 0 : far * Math.exp(-ms / IN));
+    strays = t;
+    return true;
+  }
   let went = false, resting = 0;
   function step(t, dtMs) {
     // (while no hand is at work nothing is asked of the picture there)
-    const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t);
-    const comes = !home && !disc.hasHand() && !disc.moving() && over() > BEYOND && comeBack() > 0, goes = swiping || homing || folding || comes;
+    const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t), coming = stepIn(t), goes = swiping || homing || folding || coming;
     // (a while after the last of it: what the tile wears may be made finer then, or as it was, and that takes longer than a picture has)
     if (aside && !goes && !print().hand && !disc.hasHand()) giveBack();
     if (went && !goes) rests();

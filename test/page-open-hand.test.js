@@ -348,6 +348,25 @@ test('another chart: the Pattern stands in the middle of its pane, and so it doe
   assert.deepEqual(S.stands(), { ...was, off: [0, 0] });
 });
 
+test('as the copies go in the picture comes in with them by and by, and where they stop it rests in sight; under a hand it is there at once', () => {
+  // (a copy by the disc's rim goes in by half a unit in one picture, and took all of it along at a stroke. A walk by lot found it, Fri 25 Dec 2026)
+  const over = (S) => S.parts.stage.sheetSeen().wall.over;
+  for (const [sig, a] of [['3333', 4.9], ['*237', 0.7], ['2223', 4.9], ['442', 0.7]]) {
+    const S = openSheet(sig, { tile: 0.97, fenced: true }), says = sig, by = sig === '442' ? [1, 0, 5 * Math.cos(a), 0, 1, 5 * Math.sin(a), 0, 0, 1] : mul(rot(a), mul(tx(3), rot(-a)));
+    S.parts.openHand.put({ by }); S.frames(3);
+    let was = far(S), most = 0;
+    for (let tile = 0.96; tile > 0.4; tile -= 0.018) { S.way(0, tile); S.frames(); most = Math.max(most, Math.abs(far(S) - was)); was = far(S); }
+    assert.ok(most > 0.05 && most < 0.25, `${says}: by ${most.toFixed(2)} in one picture`);
+    let n = 0;
+    while (S.frames() && n < 90) n++;
+    assert.ok(n < 60 && over(S) < 2e-3 && S.print.hand && !S.disc.moving(), `${says}: ${n} pictures, ${over(S)} beyond`);
+    // (and what he holds meanwhile is where it can be)
+    const Q = openSheet(sig, { tile: 0.97, fenced: true }); Q.parts.openHand.put({ by }); Q.frames(3);
+    Q.say('pointerdown', 1, A); Q.say('pointermove', 1, at(-50, 40)); Q.frames(3); Q.way(0, 0.5);
+    assert.ok(Q.disc.hasHand() && over(Q) < 2e-3, `${says}: ${over(Q)} beyond, under a hand`);
+  }
+});
+
 test('whatever throws in a hand’s call, the disc is the Pattern’s again, and the next hand finds all as it is', () => {
   const S = openSheet('3333', { tile: 0.4 }), { camera } = S.parts, { movePattern } = camera, was = S.disc.rect();
   S.say('pointerdown', 1, A, { pointerType: 'mouse' }); S.frames();
