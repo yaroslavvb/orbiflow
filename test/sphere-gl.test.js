@@ -72,8 +72,22 @@ function cardPass(caps = {}) {
   wrap('bindTexture', ([target, tex]) => { if (target === gl.TEXTURE_CUBE_MAP && tex) cube = tex; });
   wrap('clearColor', (a) => { color = a; });
   wrap('clear', () => events.push({ clear: color, ...landing() }));
-  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), cube, ...landing() }));
-  wrap('texImage2D', ([target]) => { if (faceTargets.has(target)) events.push({ face: true }); });
+  wrap('drawArrays', () => events.push({ kind: programs.get(prog).kind, u: new Map(held.get(prog)), cube, stale: !!cubes.get(cube)?.stale, ...landing() }));
+  // (the faces that a cube has been given, by their side, and whether it has its smaller pictures since the last of them: a card
+  //  makes those of six faces of one size alone, and refuses the call where one is wanting)
+  const cubes = new Map();
+  wrap('texImage2D', (a) => {
+    if (!faceTargets.has(a[0])) return;
+    if (!cubes.has(cube)) cubes.set(cube, { sides: new Array(6).fill(0), stale: false });
+    const of = cubes.get(cube);
+    of.sides[a[0] - gl.TEXTURE_CUBE_MAP_POSITIVE_X] = a.length > 6 ? a[3] : a[5].width; of.stale = true;
+    events.push({ face: true });
+  });
+  wrap('generateMipmap', ([target]) => {
+    if (target !== gl.TEXTURE_CUBE_MAP) return;
+    const of = cubes.get(cube), whole = !!of && of.sides[0] > 0 && of.sides.every((x) => x === of.sides[0]);
+    if (whole) of.stale = false; else events.push({ refused: true });
+  });
   for (const k of Object.keys(gl)) {
     if (!/^uniform(Matrix)?[1-4]/.test(k)) continue;
     wrap(k, ([loc, ...a]) => {
@@ -100,7 +114,7 @@ function cardPass(caps = {}) {
     }),
     warmMarks: (more = {}, ms = 1000) => at(ms, () => pass.warmMarks(args(more))),
     /** The same, with how many faces it painted. */
-    warm: (more = {}, ms = 1000) => at(ms, () => { const said = pass.warmMarks(args(more)); return { said, faces: events.filter((e) => e.face).length }; }),
+    warm: (more = {}, ms = 1000) => at(ms, () => { const said = pass.warmMarks(args(more)); return { said, events, faces: events.filter((e) => e.face).length }; }),
   };
 }
 const turnOf = (wx, wy, wz) => ({ wx, wy, wz, radPerSec: Math.hypot(wx, wy, wz) });
@@ -802,6 +816,29 @@ test('sphere-gl: a turn that comes while a fluid\'s faces are being laid: a set 
   c.warm(at(1.5), (ms += 500)); c.warm(at(1.5), (ms += 16));
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(() => c.frame(at(1.5, { motion: turning }), (ms += 16)).faces), [1, 1, 1, 1, 0, 0]);
   assert.equal(c.warm(at(1.5), (ms += 500)).said, true);
+});
+
+// (Chrome said so in its console five times a visit, on every ball under the Fluid and the Ripples, and under the Jets with the
+// marks shown: they were asked for after each face. Fri 25 Dec 2026)
+test('sphere-gl: the smaller pictures of the cube with the marks are made once it has its six faces, and no picture is drawn from a cube that lacks them', () => {
+  const turning = { kind: 'S', omega: turnOf(0, 2, 0), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 };
+  let drawn = 0;
+  for (const sphereChart of ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator']) for (const fluidMarks of [false, true]) for (const laid of sphereChart === 'globe' ? [0, 1, 2, 3, 4, 5, 6] : [2]) {
+    const c = cardPass(), o = { ...PRINT, fluidMarks }, name = `${sphereChart}${fluidMarks ? ' over a fluid' : ''}, a turn that begins at ${laid} faces`;
+    let ms = 1000;
+    // (at the second zoom the marks have another size, and are painted over the faces that are there and shown meanwhile)
+    for (const zoom of [1, 1.4]) {
+      const at = { sphereChart, o, zoom, Rpx: sphereChart === 'globe' ? LAPTOP.Rpx * zoom : LAPTOP.Rpx }, seen = [];
+      ms += 500;
+      for (let i = 0; i < laid; i++) seen.push(...c.warm(at, (ms += 16)).events);
+      for (let i = 0; i < 7; i++) seen.push(...c.frame({ ...at, motion: turning }, (ms += 16)).events);
+      const draws = seen.filter((e) => e.kind && !e.warm);
+      assert.equal(seen.filter((e) => e.refused).length, 0, `${name}, zoom ${zoom}: calls that a card refuses`);
+      assert.equal(draws.filter((e) => e.stale).length, 0, `${name}, zoom ${zoom}: pictures from a cube without its smaller ones`);
+      drawn += draws.length;
+    }
+  }
+  assert.ok(drawn > 400, `${drawn} pictures were drawn`);
 });
 
 // (the class of the case above. Until Thu 24 Dec 2026 a mark on Lambert's disc was half as large in motion as at rest, and on it, on

@@ -1256,7 +1256,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, paint.layers);
     return { zoomVbo: null, zoomVertCount: 0, groundLin: parseColorLin4(groundOf(o), 1), groundSrgb: parseHexRgb(groundOf(o)) };
   }
-  /** What a bake paints, worked out once: { layers, faces(targetTex, list) }, the second paints some of the six (CUBE_FACES). */
+  /**
+   * What a bake paints, worked out once: { layers, faces(targetTex, list, whole) }, the second paints some of the six (CUBE_FACES). `whole`:
+   * the cube has all six then, and its smaller pictures are made. Of fewer a card makes none, and refuses the call.
+   */
   function facesOf(o, canonScene, S, RpxRef, marksInTex, sized) {
     const isFluid = !!o.fluidMarks;
     const dark = !!o.dark, ground = groundOf(o), ink = inkOf(o);
@@ -1285,7 +1288,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       if (!sized.sheet) pale = Math.min(1, halfAt(null) / 0.0012);
     }
 
-    function faces(targetTex, list) {
+    function faces(targetTex, list, whole = true) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -1321,7 +1324,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
       if (isFluid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       if (!isFluid && !marksInTex) lastBareKey = bareKey;
-      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+      if (whole) gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     }
     return { layers, faces };
@@ -1719,9 +1722,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (entry.left) paintLeft(entry, 1);
     return entry.left ? 'more' : true;
   }
-  /** `count` of the faces that a set still lacks. */
+  /** `count` of the faces that a set still lacks. (One that was whole before is shown while it is painted over, and has its smaller pictures made with each.) */
   function paintLeft(entry, count) {
-    entry.paint.faces(entry.tex, entry.left.splice(0, count));
+    entry.paint.faces(entry.tex, entry.left.splice(0, count), entry.whole || !entry.left.length);
     if (!entry.left.length) { entry.left = null; entry.paint = null; }
   }
 
