@@ -80,11 +80,11 @@ test('words that say no such thing are no hand\'s part', () => {
 // ---- the address
 
 const EYE = { az: -0.32, el: 0.2, zoom: 1, roll: 0 }, OPTS = { prints: ['quotient', 'chain', 'scrolls'], eye0: EYE, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
-function addressOf(m, { hand = null, unfPos = 0.62, zoom = 1, off = [0, 0], print = 'chain' } = {}) {
+function addressOf(m, { hand = null, unfPos = 0.62, zoom = 1, off = [0, 0], print = 'chain', ...more } = {}) {
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   return fullAddress({
     m, viewOf, fresh: { key: '', v: '', g: '' }, L: build(viewOf()), chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: print, theta: [] }, marksOn: true, marksDefault: true, waveInks: 'kind',
-    patZoom: zoom, viewOffset: off, stageView: EYE, eye0: EYE, sel: [], mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: false, zipPos: null, unfPos, hand, playPath: null,
+    patZoom: zoom, viewOffset: off, stageView: EYE, eye0: EYE, sel: [], mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: false, zipPos: null, unfPos, hand, playPath: null, ...more,
   });
 }
 const wordOf = (address, name) => new URLSearchParams(address).get(name);
@@ -127,6 +127,28 @@ test('with a hand\'s word the Lengths are told to the last digit, and without it
     const told = (x) => (x.kind === 'H' ? Object.values(x.st.cuts).map((c) => [c.len, c.tw]) : [x.st.len, x.st.tw]), words = addressOf(m, { hand: { by: by[m.kind], view: m.st.view, root: m.st.root, ...STILL, now: STILL } });
     assert.match(words, /&hand=/, sig); assert.deepEqual(told(decode(words)), told(m), words);
     assert.ok(!/\.\d{6}/.test((/&[ce]=[^&]*/.exec(addressOf(m)) ?? [''])[0]), `${sig}: ${addressOf(m)}`);
+  }
+});
+
+test('and so are the place on the way, how near the Pattern was before the hand, and its deep camera: with a hand all that is seen begins from there', () => {
+  // (how far a hand may take the picture goes by the copies that are out. In three places of unf= one that stood at that wall was brought in by 34 px as the link opened, and wrote another hand= than it had. Found Fri 25 Dec 2026)
+  const m = makeModel('3333'), hand = { by: tx(0.6), view: m.st.view, root: m.st.root, ...STILL, now: STILL };
+  for (const unfPos of [0.5, 0.565, 0.56451, 0.6237812345678901, 0.99996]) {
+    const words = addressOf(m, { hand, unfPos }), few = addressOf(m, { unfPos });
+    assert.equal(lookOf('#' + words, m, OPTS).unf, unfPos, words);
+    assert.equal(wordOf(few, 'unf'), unfPos > 0.9995 ? String(unfPos) : String(Math.round(1000 * unfPos) / 1000), few);
+  }
+  const zoom = 1.2345678, near = addressOf(m, { zoom, hand: { ...hand, zoom, now: { zoom, off: [0, 0] } } });
+  assert.equal(lookOf('#' + near, m, OPTS).zoom, zoom, near); assert.equal(wordOf(addressOf(m, { zoom }), 'z'), '1.235');
+  // past sixteen times the view is told by the deep camera's own words
+  const deep = { mode: 1, chartId: 0, nx: Math.sin(0.123456789), ny: Math.cos(0.123456789), h0Px: 12345.678, kap: 1e-4, vRefPx: 400, logZ: Math.log(30.123456789), logScalePx: 9.42 }, view = mul(far(1.1, 2.3, 0.4), m.st.view);
+  const told = addressOf({ ...m, st: { ...m.st, view } }, { hand: { ...hand, view, own: { ...STILL, deep } } }), read = lookOf('#' + told, m, OPTS).deep;
+  read.dm.forEach((v, i) => assert.ok(Math.abs(v - view[i]) < 1e-9, told)); assert.ok(Math.abs(read.logZ - deep.logZ) < 1e-9 && Math.abs(read.da - 0.123456789) < 1e-9 && Math.abs(read.dr * 400 - deep.h0Px) < 1e-6, told);
+  // and v= as those words have it, or it was another in its last digits at each reopening
+  for (const slid of [true, false]) {
+    const say = (v) => { const own = { ...STILL, deep }, n = { ...m, st: { ...m.st, view: v } }; return addressOf(n, slid ? { hand: { ...hand, view: v, own } } : { off: [0, 0], deepZoom: deep, deepView: v }); };
+    const once = say(view), again = say(lookOf('#' + once, m, OPTS).deep.dm);
+    assert.match(once, /&dm=/); assert.equal(again, once, slid ? 'with a hand' : 'with none');
   }
 });
 

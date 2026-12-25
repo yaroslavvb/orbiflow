@@ -43,7 +43,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       decomposing: page.layout.decomposing, aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
-      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null, hand, copy: tc ? tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), parts.timeColor.planNow()) : '',
+      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tc ? tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), parts.timeColor.planNow()) : '',
       playPath: parts.play.getPath(), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),

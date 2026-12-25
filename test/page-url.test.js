@@ -77,7 +77,7 @@ test('a turn of the Surface writes no address until the figure rests, and then o
 test('what a hand has done with the open tile waits for the end of the play that goes on under it', () => pageAt(({ url, says, written, go }) => {
   // (as the picture came back for the fold an address was written in the middle of that: Fri 25 Dec 2026)
   let at = 0.62, plays = true;
-  says.unfolds = { pos: () => at, busy: () => plays };
+  says.unfolds = { posAnew: () => at, busy: () => plays };
   url.touch();
   go(1500, () => { at -= 0.004; });
   assert.equal(written.length, 0, 'while it folds up');
