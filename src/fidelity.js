@@ -40,7 +40,9 @@ const EVEN_SPARE = 2.5, MOTION_SPARE = 1.5, FAR_PX = 120;
 // has a longer blur, reads lighter, and fuller of ink and colour, where its light is the same to a thousandth (237's Weave as a
 // wheel begins, measured on Thu 24 Dec 2026: .0238 of white in every picture, and by the stored values .093, .110, .119). Of 230
 // such pairs of pictures, of every print, 224 went that way. This part of a measure may be the shutter's for each e-fold of the
-// pace, which counts from so many px on, and so much at most. (The Surface is a shaded body and not thin lines: a quarter of it)
+// pace, which counts from so many px on, and so much at most. (The Surface is a shaded body and not thin lines: a quarter of it.
+// But where it lies open flat it is the pattern's own lines again, and a hand slides them: of 22 slides stopped at once from 45 px a
+// picture the meter called 8 to 10 a step of colour, on Fri 25 Dec 2026)
 const SHUTTER = 0.4, SHUTTER_FROM_PX = 6, SHUTTER_MOST = 0.5, OF_SURFACE = 0.25;
 // By how much the mean light of the picture steps to be seen: this part of it, and so much of white at least.
 const LIGHT_STEP = 0.05, LEAST_LIGHT = 0.01;
@@ -729,7 +731,7 @@ export function createFidelityTracker({
 
   /** What part of a measure the shutter may have changed at look `i`, that went at another pace than the look before it (see SHUTTER). */
   const byShutter = (i) => Math.min(SHUTTER_MOST, SHUTTER * Math.abs(Math.log((looks[i].speedPx + SHUTTER_FROM_PX) / (looks[i - 1].speedPx + SHUTTER_FROM_PX))))
-    * (looks[i].srcName === 'surface' ? OF_SURFACE : 1);
+    * (looks[i].srcName === 'surface' && !looks[i].meta?.flat ? OF_SURFACE : 1);
 
   /**
    * What the shutter leaves of a change `d` of the measure kx (or of kx and ky together) at look `i`. The mean light a longer blur
@@ -1100,7 +1102,7 @@ export function createFidelityTracker({
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
-      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive),
+      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
       drsScale: opts.drsScale, stepPx: opts.stepPx, picture: opts.picture, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
     };
