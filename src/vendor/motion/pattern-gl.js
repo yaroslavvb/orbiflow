@@ -1138,7 +1138,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
   const ideal0Data = new Float32Array(MAX_IDEALS * 4);
   const ideal1Data = new Float32Array(MAX_IDEALS * 4);
 
-  let modelInfo = null;
+  let modelInfo = null, commaFloats = null;
   let lastBox = { left: 0, top: 0, w: 0, h: 0 };
   let lastRenderScale = 1;
   let lastTargetW = 0;
@@ -1204,7 +1204,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
     interactW = 0;
     interactH = 0;
     commaLayers = 0;
-    commaTex = null;
+    commaTex = null; commaFloats = null;   // (a card that comes back has to be asked for the float targets again)
     cachedSigs = [];
     flowBlur = createFlowBlurPass(gl);
   }
@@ -1222,7 +1222,6 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
    * How a comma's distances are kept: in half floats, about 0, where the card draws into such a texture, else in bytes, about a half. A byte is a six-hundredth of the comma's box, and at eight times one saw it: the
    * outline of 3333's commas went in waves of three or four px (Fri 25 Dec 2026).
    */
-  let commaFloats = null;
   function commaFormat() {
     if (commaFloats === null) { gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); commaFloats = probeFormat(gl, gl.RG16F, gl.RG, gl.HALF_FLOAT); }
     return commaFloats ? { format: gl.RG16F, middle: 0 } : { format: gl.RGBA8, middle: 0.5 };
