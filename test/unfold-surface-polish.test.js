@@ -20,13 +20,14 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
   const src = pageSrc();
   assert.equal(SURFACE_PRINT, 'quotient');
   assert.match(src, /const targetTab = look \? look\.tab : \(page\.layout\.tabForBad && m\.kind !== 'B' \? 'pattern' : page\.layout\.mainTab\);/);
+  // (a print that is on the figure already stays there, whoever put it on: since Thu 24 Dec 2026 what stands on the figure is what opens)
   // (one that he chose stays with the next surface: his note of Tue 22 Dec 2026, 12:55. What the page does is held in a browser: the-pages-own-figure-wears-the-print.mjs)
   assert.match(src, /else if \(targetTab === 'surface' && printedShape\(m\) && !\(cutting && isPainted\(printedShape\(m\)\)\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(m, SURFACE_PRINT\)\) \{\s*(?:\/\/[^\n]*\s*)+print\.kind = SURFACE_PRINT;\s*\}/);
-  assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.front\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
-  assert.match(src, /if \(allowDefault && available && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
+  assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.front\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !\/\^\(paint\|tiled\)\$\/\.test\(print\.torusMode\) && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
+  assert.match(src, /if \(allowDefault && available && !\/\^\(paint\|tiled\)\$\/\.test\(print\.torusMode\) && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
   const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 1100);
   const explicitIdx = setPrintBlock.indexOf('if (explicit) page.choice.printExplicit = true;');
-  const syncIdx = setPrintBlock.indexOf('if (print.torusMode) takeUp();');
+  const syncIdx = setPrintBlock.indexOf('if (print.torusMode || wears()) takeUp();');
   assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before the figure takes the print up');
 });
 
@@ -51,7 +52,7 @@ test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/ba
     assert.equal(front(side, false, true, 0, { z: 0 }, facing), facing === (side === 1), 'a copy in Plain');
     for (const [z, turned] of [[0.9, 1], [0.02, 1], [0.9, -1], [0.02, -1], [-0.5, 1]]) assert.equal(front(side, false, true, 0, { z: -1 }, facing, z, turned), (z > 0 === turned > 0) === (side === 1), 'a copy on the globe in Plain, however its triangle stands');
   }
-  assert.match(gl3Src, /base = mix\(front \? uFront : uBack, tile\.rgb, tile\.a\);/);
+  assert.match(gl3Src, /base = front \? uFront : uBack;[^]*?base = mix\(base, tile\.rgb, tile\.a\);/);
 });
 
 test('n-1216-110837: mesh winding matches the shader front/back polarity for o, oo, and **', () => {
