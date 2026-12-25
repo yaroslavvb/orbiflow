@@ -1366,7 +1366,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    *   openPx          how far it went while that was open, CSS px: 0 of a sharp picture. (As a hand sets out it is open for one step, and then for two)
    *   wentPx          how far it went in all, whatever moved it: the way of Unfold too, what goes home at a stroke, and what should have moved nothing
    *   onePiece        a hand has brought it so many times nearer that one piece of the print, or its ground, may fill the pane, or a part of that
-   *   inSight()       and has not taken it out of the pane, or to the rim of the disc where it is a speck. (It is asked of a picture that has been looked at, some ms later)
+   *   inSight()       and has not taken it out of the pane, or to the rim of the disc where it is a speck (open-wall.js). It is asked of a picture that has been looked at, some ms later
    *   throughEye      the motion that takes a place of the Pattern to where it is seen (printed-unfold.js, eyeLeft); null: none
    */
   const ONE_PIECE = 3, inNumbers = ({ x, y, shift, camera }) => [x, y, ...shift, ...camera];
