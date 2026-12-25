@@ -478,6 +478,9 @@ test('a solve begins when the card has made what the film is drawn with, and at 
         await new Promise((done) => setTimeout(done, 400));
         v.frames(20);
         assert.deepEqual([v.loop.jetsTurn().solve.total, v.loop.jetsTurn().kept], [0, 0], name + ': it waits for the card');
+        // (and the bar says from the first that there is something to come)
+        const { active, label, done } = v.loop.turnSolveProgress.getState();
+        assert.deepEqual([active, label, done], [true, 'Solving the time reversal', 0], name + ': under the bar');
         assert.ok(passes() - was >= 72 * 8, name + ' has a picture meanwhile');
         v.at.slow = false;
         await solveOut(v);
