@@ -12,7 +12,7 @@
 //   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
 //        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
-//        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, HULL_FS): halfW, halfH, half of the picture's px
+//        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px
 
 import { POLE_GLSL } from './disc-pole.js';
 import { WAY_GLSL } from './blur3.js';

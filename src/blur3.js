@@ -415,13 +415,16 @@ export function createBlur3(gl, compile, opts = {}) {
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
   };
+  /** The ways are drawn there next, and nothing is as yet: no way gone. (32768 in each pair of bytes) */
+  const noWays = (fbo, w, h) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  };
   const hullInto = (fbo, w, h, halfX, halfY, cam, VPs, usePrev, clear, stepScale) => {
     const u = B.prog.u;
     if (clear) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.viewport(0, 0, w, h);
-      // (nothing drawn: no way gone. 32768 in each pair of bytes)
-      gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      noWays(fbo, w, h);
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.useProgram(B.prog.p);
       gl.uniform2f(u.uHalf, halfX, halfY);
@@ -437,9 +440,7 @@ export function createBlur3(gl, compile, opts = {}) {
   B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, false, clear, stepScale);
   /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. */
   B.flat = (ways) => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, wayFbo);
-    gl.viewport(0, 0, sw, sh);
-    gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    noWays(wayFbo, sw, sh);
     ways(B.w / 2, B.h / 2);
     count('fboPasses');
   };

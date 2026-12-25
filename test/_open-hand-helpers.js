@@ -87,7 +87,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   const discRect = () => (lent ? { left: corner[0], top: corner[1], width: W, height: H } : smallRect()), disc = parts.disc = createDisc(canvasOf(discRect), {
     // (as page-disc.js hands it on)
     onPan: (from, to, batch, anew) => { parts.play.handOnPlay(); parts.camera.movePattern(from, to, batch, anew); }, onTurn: (p, a) => { parts.play.handOnPlay(); parts.camera.turnPattern(p, a); }, onPanEnd: () => parts.pane.settleAll(),
-    onZoom: (factor, x, y, twin, source, by) => (page.print.torusMode === 'paint' && !page.hand.onSheet ? undefined : parts.camera.zoomPattern(factor, x, y, by, source === 'asked')),
+    onZoom: (factor, x, y, twin, source, by) => (page.print.torusMode === 'paint' && !disc.isElsewhere() ? undefined : parts.camera.zoomPattern(factor, x, y, by, source === 'asked')),
     onReset: () => { said.reset++; },
   });
   fitDisc(disc, m);

@@ -15,7 +15,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     //  first picture, and was asked for them only when something moved)
     onShadersReady: () => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
     // (at the end of Unfold a tap starts no Play: the figure's tab has no key that would stop it)
-    onTap: (p, unit) => { if (parts.print.lent() || page.hand.onSheet) return; if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
+    onTap: (p, unit) => { if (parts.openHand.has()) return; if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
@@ -34,14 +34,14 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       parts.pane.settleAll();
       if (!page.hand.inTick) parts.pane.panePush(false);
       page.hand.probedSlideId = null;
-      if (!parts.loop.torusPrint?.steady) { parts.fluid.setOverlayDirty(true); page.pane.dirty2 = true; }
+      if (!parts.loop.torusPrint.steady) { parts.fluid.setOverlayDirty(true); page.pane.dirty2 = true; }
       request();
       parts.url.touch();
     },
     onMotion: () => request(),
     onReset: () => parts.places.wayHome(),
     onZoom: (factor, x, y, fromTwin = false, source, dLogZ = NaN) => {
-      if (print.torusMode === 'paint' && !page.hand.onSheet) return undefined;   // (the pattern is the painted surface's coat: it stands at the coat's own zoom)
+      if (print.torusMode === 'paint' && !parts.disc.isElsewhere()) return undefined;   // (the pattern is the painted surface's coat: it stands at the coat's own zoom)
       page.hand.glide = null; parts.cuts.unslide();
       const res = parts.camera.zoomPattern(factor, x, y, dLogZ, source === 'asked');
       const sl = parts.meters.getSkipLog();
@@ -57,7 +57,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     },
     isWheelZoomKey: () => page.hand.zKeyHeld,
     // (a drag paints the Fluid and the Jets, and draws where Draw is the print: draw-ui.js)
-    isPainting: () => !page.hand.onSheet && parts.copies.painting(),
+    isPainting: () => !parts.disc.isElsewhere() && parts.copies.painting(),
     onPaintStart: (at, pointerId, localXY, t, ev) => {
       const sl = parts.meters.getSkipLog();
       if (print.kind === 'draw') { if (sl) sl.recordAction('draw'); parts.copies.drawUi.onPaintStart(at, pointerId, localXY, t, ev); return; }

@@ -404,15 +404,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
   S.canOpen = () => ensureGl() && printProg.want();
   // A fully open printed sheet and all of its tiles use screen coordinates.
-  // No eye turns them, and a hand on them is not the eye's: until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
+  // No eye turns them, and a hand on them is not the eye's but the Pattern's (page-open-hand.js): until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
-  // (it is the Pattern's: page-open-hand.js. Until that evening the globe alone was turned there, by a trackball of its own, once all its copies were out)
-  const handless = screenFixed;
-  /** A hand has gone h to the right and v down, or turned the picture by g (turn.js). */
-  function turnBy(h, v, at, g = 0) {
-    if (h || v) turner.turn(h, v, at);
-    if (g) turner.roll(g);
-  }
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
@@ -692,7 +685,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       sH += wRemH + wLeadH; sV += wRemV + wLeadV; sRo += wRemRo + wLeadRo; sZm += wRemZm + wLeadZm;
       wStop();
     }
-    if (sH || sV || sRo) turnBy(sH, sV, at, sRo);
+    turner.turn(sH, sV, at); turner.roll(sRo);
     if (sZm && !screenFixed()) zoom = clampZoom(zoom * Math.exp(sZm));
     return more;
   }
@@ -1384,7 +1377,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
-   * as the Pattern's is at the end (exposure.js), and has as many moments as for a turn of the figure. What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
+   * as the Pattern's is at the end (exposure.js). What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
    * → { lying: how it lay x steps ago, steps, step: how far any of it went in one, CSS px, far: and in all of them, canvas px, K, taps, small }; null: it is drawn sharp
    */
   function openOnSlide() {
@@ -1419,7 +1412,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     blur.gather(taps, K, small, K);
   }
   /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
-  function keepFrame(at, { start, far, K, taps, small, steps, w, h, step = 0, lying = null }) {
+  function keepFrame(at, { far, K, taps, small, steps, w, h, step = 0, lying = null }) {
     probe = null; viewSet = false;
     const nextLast = ref === _lastA ? _lastB : _lastA;
     nextLast.q = cam.q; nextLast.dist = cam.dist;
@@ -1725,7 +1718,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         lastDeadPt = { x: p.x, y: p.y, t: performance.now(), s: stampOf(ev) };
         return;
       }
-      if (handless()) { crossed = false; lastDeadPt = null; trail = []; return; }
+      if (screenFixed()) { crossed = false; lastDeadPt = null; trail = []; return; }
       if (!crossed) {
         crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
@@ -1736,12 +1729,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (p.soft) {
         wRemH += dx * TURN; wRemV += dy * TURN; kick();
       } else {
-        turnBy(dx * TURN, dy * TURN, t); request();
+        turner.turn(dx * TURN, dy * TURN, t); request();
       }
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       moved = 99;
-      if (handless()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
+      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
@@ -1771,7 +1764,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           if (pa && pb) twin.tracker.mark(pa.x, pa.y, pb.x, pb.y, performance.now(), ev.pointerId);
         }
         kick();
-      } else if (screenFixed()) pinch0 = d / zoom; else { zoom = clampZoom(d / pinch0); request(); }
+      } else { zoom = clampZoom(d / pinch0); request(); }
     }
   });
   /**
@@ -1804,7 +1797,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
-        turnBy(0, 0, t, -run.w * spin.far);
+        turner.roll(-run.w * spin.far);
         run.w *= spin.k;
       }
       if (run.z) {
@@ -1819,7 +1812,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const k = Math.exp(-dt / RUN_TAU), far = RUN_TAU * (1 - k), h = run.vx * far * TURN, v = run.vy * far * TURN;
     // (a mouse's or a pencil's run turns the figure at once, as its drag did: there is no smoother to start up.
     // There is no pole to run against any more: it runs on round the figure until it has slowed down.)
-    if (run.direct) turnBy(h, v, t);
+    if (run.direct) turner.turn(h, v, t);
     else { wRemH += h; wRemV += v; if (!wheeling) { wheeling = true; wPrev = 0; } }
     run.vx *= k; run.vy *= k;
     if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
@@ -1862,7 +1855,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asked.read(ev, Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now());
     const { does } = asked, unit = wheelUnit(ev);
     const dx = Math.max(-1600, Math.min(1600, ev.deltaX * unit)), dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
-    if (does === 'none' || handless()) return;
+    if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
@@ -1898,7 +1891,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size >= 2) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
-    if ((!dZm && !dRo) || handless()) return;
+    if ((!dZm && !dRo) || screenFixed()) return;
     const t = performance.now(), s = stampOf(ev);
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
@@ -1922,9 +1915,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // down, so the figure's front goes the other way. A key's step is a jump, and is drawn sharp.
     // Where the page has the plain Left and Right for something of its own, they turn the figure with Shift only.)
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && sideKeysShift()) return;
-    if (handless()) return;
+    if (screenFixed()) return;
     const step = 0.09, t = performance.now();
-    if (ev.key === 'ArrowLeft') turnBy(-step, 0, t); else if (ev.key === 'ArrowRight') turnBy(step, 0, t); else if (ev.key === 'ArrowUp') turnBy(0, step, t); else if (ev.key === 'ArrowDown') turnBy(0, -step, t);
+    if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoom = clampZoom(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoom = clampZoom(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = EYE0; else return;
     viewSet = true; jumps++;
     ev.preventDefault(); ev.stopPropagation(); request();

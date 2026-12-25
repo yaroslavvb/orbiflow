@@ -79,7 +79,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
   // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
   let aside = null;
-  // (seenAs: a hand's call is under way on the Pattern as another stage shows it. Where its middle stands there, where that is not shifted, and the radius of its disc or its globe at zoom 1, px; r 0: the plane's own)
+  // While a hand's call is under way on the Pattern as another stage shows it (seenAs): x, y, where its middle stands there but for viewOffX and viewOffY; and r, the radius of its disc or its globe at zoom 1, px (0 on the plane, which has its own measure there too).
   let elsewhere = null;
   let logZoom = 0;
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
@@ -379,13 +379,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const hypAngle = () => (D.kind === 'H' ? D.uhpAngle : 0);
   const geom = () => {
     const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
-    return asSeen(chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null));
+    return asElsewhere(chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null));
   };
   /** A disc's own numbers, or a globe's, or those with the middle and the radius that it has on another stage. */
-  const asSeen = (G) => { if (!elsewhere) return G; const k = Rpx / G.Rpx; return { ...G, cx, cy, Rpx, RpxBase, S: k * G.S, originScale: k * G.originScale }; };
+  const asElsewhere = (G) => { if (!elsewhere) return G; const k = Rpx / G.Rpx; return { ...G, cx, cy, Rpx, RpxBase, S: k * G.S, originScale: k * G.originScale }; };
   const isSphereChartName = (c) => flatSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
-    const G = asSeen(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth()));
+    const G = asElsewhere(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth()));
     if (G.chartId === GLOBE_ID && flatSphereDisc(D.sphereChart)) {
       return {
         ...G,
@@ -1816,6 +1816,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       sphereGeom,
       euclidGeom: () => D.euclidGeom(),
       scaleAt,
+      isElsewhere: D.isElsewhere,
     },
     { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );

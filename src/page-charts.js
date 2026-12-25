@@ -23,6 +23,7 @@ import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
+import { unfoldsOnto } from './chart-kinds.js';
 
 /** The charts that an address asks for, before any surface is up. */
 export function chartsFromAddress(page, href) {
@@ -150,7 +151,7 @@ export function createPageCharts({ page, ask, parts }) {
     for (let k = 0; k < 3; k++) {
       const C = fence(page.view.m);
       if (!C) break;
-      if (Array.isArray(C)) { const { clocksCam } = parts.camera; page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); parts.openHand?.moved(C); }
+      if (Array.isArray(C)) { const { clocksCam } = parts.camera; page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); parts.openHand.moved(C); }
       parts.pane.settleAll();
     }
     forgetCam(page.view.m);
@@ -200,7 +201,7 @@ export function createPageCharts({ page, ask, parts }) {
    */
   function afterSheet(slid) {
     const { kind } = page.view.m, chart = FAMILY[kind]?.now();
-    if (['disc', 'klein', 'globe', 'plane'].includes(chart)) return;
+    if (unfoldsOnto(chart)) return;
     disc.stop();
     if (slid && kind === 'S' && standOf(chart) !== 'ball') { parts.pane.nameAgain(slid); fluid.markDirty(); page.pane.dirty2 = true; }
     if (!slid || kind !== 'H') return;
@@ -218,7 +219,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
-    if (changed) { disc.setViewOffset(0, 0); parts.openHand?.chartTaken(); }
+    if (changed) { disc.setViewOffset(0, 0); parts.openHand.chartTaken(); }
     if (changed && isKind('E')) keepZoomWithin();
     parts.views.syncChartUI();
     parts.play.syncGo();

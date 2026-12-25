@@ -95,9 +95,9 @@ test('a motion that is tried and taken back leaves the view on its copy: a step 
     const camera = createPageCamera({
       page, ask: { patZoomMin: () => 1, clampPatZoom: (z) => z, patZoomMax: () => 8, activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: noop },
       parts: {
-        fluid: none, disc: { ...none, carry: (S) => { it.at = apply(S, it.at); }, deep: () => null }, cuts: { refreshPreview: () => { back++; } }, play: null, openHand: null,
+        fluid: none, disc: { ...none, carry: (S) => { it.at = apply(S, it.at); }, deep: () => null, isElsewhere: () => false }, cuts: { refreshPreview: () => { back++; } }, play: null, openHand: none,
         pane: { pane: none, on: false, B: null, settleAll: () => { const { root, view } = m.st; settle(m); if (m.st.root !== root || m.st.view.some((v, i) => Math.abs(v - view[i]) > 1e-3)) turned++; }, panePush: noop },
-        loop: { camAcc: { addH: noop }, isFluidBare: () => false, beforePan: noop }, aim: { railUhp: noop, aimedDisc: noop, railAlong: noop, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
+        loop: { camAcc: { addH: noop }, isFluidBare: () => false, beforePan: noop, torusPrint: {} }, aim: { railUhp: noop, aimedDisc: noop, railAlong: noop, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
       },
     });
     const right = it.look(), lot = rng(5);

@@ -16,7 +16,7 @@ import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
 import { tcEffective, tcGet } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
-import { I3, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
+import { I3, apply, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -211,7 +211,7 @@ function atPlaces(kappa, size, middle, f) {
 export function farthest({ back, now, then, kappa, pole }) {
   let far = 0;
   atPlaces(kappa, now, now.slice(2), (x, y, s) => {
-    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1), k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1;
+    const q = apply(back, kappa > 0 && pole ? [2 * x, 2 * y, 1 + s] : [x, y, kappa < 0 ? Math.sqrt(1 - s) : 1]), k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1;
     // (no place of a disc has come from beyond its rim: one that seems to has come so far that its numbers have run out)
     const out = kappa ? Math.max(1, Math.hypot(q[0] / k, q[1] / k)) : 1, dx = x * now[0] + now[2] - (q[0] / k / out) * then[0] - then[2], dy = y * now[1] + now[3] - (q[1] / k / out) * then[1] - then[3], d = Math.hypot(dx, dy * now[0] / now[1]);
     if (d > far) far = d;
@@ -231,7 +231,7 @@ export function isInPane({ kappa, pole, camera, x, y, shift }, shape, tile) {
   if (reach === Infinity) return true;
   const back = kappa < 0 ? transpose3(camera) : kappa ? inv(camera) : inversePlane(camera);
   return atPlaces(kappa, [x, y], shift, (u, v, s) => {
-    const q = kappa > 0 ? mulAt(back, ...(pole ? [2 * u, 2 * v, 1 + s] : [u, v, 1])) : mulAt(back, u, v, kappa ? Math.sqrt(1 - s) : 1);
+    const q = apply(back, kappa > 0 && pole ? [2 * u, 2 * v, 1 + s] : [u, v, kappa < 0 ? Math.sqrt(1 - s) : 1]);
     return kappa > 0 ? q[2] <= Math.cosh(reach) * (pole ? 1 - s : Math.sqrt(1 - s)) : kappa ? q[2] >= Math.cos(Math.min(Math.PI, reach)) : Math.hypot(q[0], q[1]) <= reach;
   });
 }
@@ -240,7 +240,6 @@ export function hasMiddle({ kappa, pole, camera: M, x, y, shift }) {
   const k = kappa > 0 ? M[8] + pole : 1, u = M[2] / k, v = M[5] / k;
   return Math.abs(u * x + shift[0]) < 1 && Math.abs(v * y + shift[1]) < 1 && (!kappa || (u * u + v * v < 0.66 && !(kappa < 0 && M[8] < 0)));
 }
-const mulAt = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
 const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
 /** Which place of the disc of that pole, as a vector, the middle of the pane shows then; null: its own middle. Where the pane shows the rim, and what is beyond it, a place some way inside. */
 function middleOf([x, y], zoom, pole = 1) {

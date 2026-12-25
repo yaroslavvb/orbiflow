@@ -575,7 +575,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     feed(3, tinted.at);
     return true;
   }
-  /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
+  /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as the rule, the copies and the tile's own place stand, wherever the copy is on its way. */
   function landing(shape, rule, i) {
     // (a slide makes the shape anew at each step, and none of this is another by it)
     const home = shape.home ?? I3, { copies, flat: { uv } } = shape;

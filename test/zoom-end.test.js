@@ -50,7 +50,7 @@ function picture(sig, { chart = 'riemann', ball = FAR_ASIDE, size = SIZES.laptop
     page, ask,
     parts: {
       disc, fluid, url: none, cuts: none, play: { getPlay: () => play }, charts: {}, pane: { pane: none, settleAll: noop, panePush: noop },
-      meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, ...loop }, aim: {},
+      meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {}, ...loop }, openHand: none, aim: {},
     },
   });
   const pic = Object.assign(clock, {
