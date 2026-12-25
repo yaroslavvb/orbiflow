@@ -526,7 +526,7 @@ test('as the copies go in the picture comes in with them by and by, and where th
   // (a copy by the disc's rim goes in by half a unit in one picture, and took all of it along at a stroke. A walk by lot found it, Fri 25 Dec 2026)
   const over = (S) => S.parts.stage.sheetSeen().wall.over;
   for (const [sig, a] of [['3333', 4.9], ['*237', 0.7], ['2223', 4.9], ['442', 0.7]]) {
-    const S = openSheet(sig, { tile: 0.97, fenced: true }), says = sig, by = sig === '442' ? [1, 0, 5 * Math.cos(a), 0, 1, 5 * Math.sin(a), 0, 0, 1] : mul(rot(a), mul(tx(3), rot(-a)));
+    const S = openSheet(sig, { tile: 0.97, fenced: true }), says = sig, by = sig === '442' ? [1, 0, 7 * Math.cos(a), 0, 1, 7 * Math.sin(a), 0, 0, 1] : mul(rot(a), mul(tx(5), rot(-a)));
     S.parts.openHand.put({ by }); S.frames(3);
     let was = far(S), most = 0;
     for (let tile = 0.96; tile > 0.4; tile -= 0.018) { S.way(0, tile); S.frames(); most = Math.max(most, Math.abs(far(S) - was)); was = far(S); }
