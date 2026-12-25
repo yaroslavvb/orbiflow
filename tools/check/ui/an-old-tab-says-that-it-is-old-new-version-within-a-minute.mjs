@@ -67,7 +67,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
   const MOVES = {
     'a hand on the pattern': hand('c2'), 'a hand on the surface': hand('c3'),
     Play: [() => document.getElementById('go2').click(), () => document.getElementById('go2').click()],
-    Unfold: [() => { document.getElementById('unf-open').click(); const v = window.orbiflow.unfold; v.to(0.2); v.play(); }, () => window.orbiflow.unfold.pause()],
+    Unfold: [() => { document.getElementById('unf-open').click(); const v = window.orbiflow.unfold; v.to(0.02); v.play(); }, () => window.orbiflow.unfold.pause()],
   };
   for (const [id, frame, view, flows, moves] of [
     ['laptop', false, 'k=ooo&sv=figure&print=jets&v=0.3_0.2_0.4&eye=0.381_-0.08_1_-2.664', true, Object.keys(MOVES)],
@@ -92,8 +92,8 @@ section('an old tab says that it is old: "New version" within a minute of a newe
       await pass(55000);
       const n1 = asked('beside');
       await app().evaluate(begin, arg);
-      // (ooo is open in 8 s. Until Thu 24 Dec 2026 its sheet of paper took longer, and was looked at for 10 as the others are)
-      const s = await app().evaluate((ms) => window.__screen.go({ P: 50, ms }), what === 'Unfold' ? 7000 : 10000);
+      // (ooo is open in 7 to 8 s, and is at rest then. Until Thu 24 Dec 2026 its sheet of paper took longer: it began at a fifth of the way, and was looked at for 10 s as the others are)
+      const s = await app().evaluate((ms) => window.__screen.go({ P: 50, ms }), what === 'Unfold' ? 6500 : 10000);
       await answered();
       const under = asked('beside') - n1;
       await app().evaluate(end);
