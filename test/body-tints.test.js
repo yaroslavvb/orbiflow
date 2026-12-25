@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { makeModel, featuresOf } from '../src/model.js';
 import { wornShape } from '../src/skin-sheet.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
-import { TINT, TINTS, tintsOf, tintTable } from '../src/body-tints.js';
+import { createBodyFigure } from '../src/body-figure.js';
+import { TINT, TINTS, layBare, tintsOf, tintTable } from '../src/body-tints.js';
 
 const INK = [1, 1, 1], theme = { front: [0, 0, 0], back: [0, 0, 0], ink: INK, hi: [1, 1, 0], mirror: [0.8, 0.2, 0.2], glass: [0.8, 0.86, 0.92] };
 const rgbOf = (hex) => hex.slice(1).match(/../g).map((h) => parseInt(h, 16) / 255), clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -71,4 +72,19 @@ test('the card is told four numbers a row of each end, no more of them than it h
   assert.deepEqual([0, 1, 2, 3].map((i) => law[4 * i + 3] >= 2), [false, true, false, false]);
   assert.equal(way[3], parseInt(by.get('f0').slice(1), 16), 'a colour goes to the card as one number, whole');
   assert.ok(tintsOf({ pieces: [{ ...pose.pieces[0], ends: Array.from({ length: 80 }, () => pose.pieces[0].ends[0]) }] }, (k) => by.get(k)).length === TINTS);
+});
+
+test('the shape that is cut has the bare figure\'s panes, beads and rails: a mirror\'s mouth on a ball is glass and has no red rail, each corner has a bead in its colour, and each skirt two rails', () => {
+  const laid = (sig) => {
+    const { m, by } = poseOf(sig), printed = createBodyFigure(m).record(m), at = new Map([...by].map(([k, c]) => [k, { name: k, color: rgbOf(c) }])), points = [];
+    layBare({ room() {}, pn: () => points.length, tri() {}, put(p, n, col) { points.push({ p, col: col.slice(0, 3) }); return points.length - 1; } }, printed, { port: (k) => at.get(k) || null }, theme);
+    const of = (rgb) => points.filter((q) => q.col.every((v, i) => Math.abs(v - rgb[i]) < 1e-9)).length;
+    return { of, by, red: of(theme.mirror), glass: of(theme.glass) };
+  };
+  const mouth = laid('333*');
+  assert.ok(mouth.red === 0 && mouth.glass > 20, `333*: ${mouth.red} points in red and ${mouth.glass} of glass`);
+  const plate = laid('*642');
+  assert.ok(plate.red > 0 && plate.glass === 0, '*642 keeps its rails');
+  for (const k of ['k0', 'k1', 'k2']) assert.ok(plate.of(rgbOf(plate.by.get(k))) > 100, `*642: the corner ${k} has a bead in its colour`);
+  assert.ok(laid('*|*|*').red > 6 * 13 * 8, '*|*|*: its three skirts have a rail on either side');
 });

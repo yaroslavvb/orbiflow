@@ -437,7 +437,7 @@ const RUNS_OUT = 0.74;
 const OUTERMOST = 0.9995, PAST = 0.9998, RING = 0.9999;
 /**
  * How much of the closed figure is there still. The figure that the scissors cut (body-figure.js) has its outside's colour all round under Plain, and the open tile of a surface with one side
- * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
+ * shows its other side here and there; and its ends have their colours (body-tints.js), which the tile has not: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
 const SHUT_TILL = 0.02;
 /** A surface with one side has its shut colours whole as it begins to open, and none of them when so much of it is still to come. */
@@ -447,7 +447,7 @@ const NEAR = 3;
 /** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
 const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
-  const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
+  const x = plain && shape.opens && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */

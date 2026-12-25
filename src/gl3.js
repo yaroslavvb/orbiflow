@@ -1045,7 +1045,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * things go in a turn, and so that part of a line stood there as six sharp copies, one for each moment of the exposure (found Thu 24 Dec 2026, by the check of a drag beside the light of 72 sharp pictures).
    */
   function standsOut() {
-    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (Math.max(RAIL, fig.proud) * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
+    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (Math.max(RAIL, ...fig.onRims.map((b) => b.r)) * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
     const line = shape?.edges && (t < 1 || tile > 0) ? EDGE.own / 2 : 0;
     return rim || line ? 1 + Math.max(rim, line) : 0;
   }
@@ -1076,7 +1076,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (fig.pi > 0) { gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.bindVertexArray(pvao); gl.drawElements(gl.TRIANGLES, fig.pi, gl.UNSIGNED_INT, 0); }
     drawHullSpheres(beadMesh, cachedBeads, prevBeads, false, usePosePrev, u);
   }
+  /** What is behind the canvas: the page's own ground (page.css, --ground). */
+  const GROUND = { dark: [19 / 255, 19 / 255, 23 / 255], light: [1, 1, 1] };
   function expose(start, K, taps, small, usePosePrev = false) {
+    blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     if (small && K >= 2 && !usePosePrev && blur.perMoment) {
       // Per-moment arc-hull gather in linear RGBA16F: each moment k smears ONLY its own picture along its own
       // local 1/K velocity (no cross-time depth overwriting on turning flanks, no chord sagitta gaps at tips).
@@ -1173,6 +1176,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.expose = (to, from = null) => { S.view = to; probe = from; S.render(performance.now()); };
   /** The corners of the figure's mirrors (for the checks): the order of each, its colour, where it stands, and how large its bead is. */
   S.cornersAt = () => names.corners(S.pose.named || S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
+  /** And of the beads on the rims of its open cuts (gl3-figure.js, layTwists): where each stands in the stage's world, and how large it is. */
+  S.rimBeads = () => fig.onRims.map((b) => ({ at: b.at.slice(), r: b.r }));
   S.viewBetween = (a, b, s) => {
     const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
     return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s) };

@@ -33,6 +33,9 @@ const bandsAt = (page, a, b) => page.evaluate(([a, b]) => {
   const look = (from, to) => {
     const p = S.project(from), q = S.project(to), l = Math.hypot(p.x - q.x, p.y - q.y) || 1, d = [(p.x - q.x) / l, (p.y - q.y) / l], u = [-d[1], d[0]], x0 = p.x * k, y0 = p.y * k;
     const on = (s, t) => at(x0 + u[0] * s + d[0] * t, y0 + u[1] * s + d[1] * t);
+    // (a bead stands on either rim since Thu 24 Dec 2026, body-twist.js, and a chosen end's is of its band's color: the lines that go through one tell of it and not of the band)
+    // (how large one is there: the three ways of its radius on the screen, whose squares are twice that of the circle it is seen as)
+    const beads = S.rimBeads().map((b) => { const m = S.project(b.at), r = k * Math.sqrt([0, 1, 2].reduce((sum, i) => { const q = S.project(b.at.map((v, j) => v + (j === i ? b.r : 0))); return sum + ((q.x - m.x) ** 2 + (q.y - m.y) ** 2) / 2; }, 0)); return { s: (m.x * k - x0) * u[0] + (m.y * k - y0) * u[1], r: 1.15 * r + 3 }; }), hidden = (s) => beads.some((b) => Math.abs(s - b.s) < b.r);
     /** Where the band's inside edge is on the line s: two pixels of the band, and then the figure's own teal behind it. (The line may meet the other band first, or this one's far wall: the gap or the gold inside is behind that) */
     const edgeOn = (s) => {
       let last = null, since = 0;
@@ -50,14 +53,15 @@ const bandsAt = (page, a, b) => page.evaluate(([a, b]) => {
       return null;
     };
     // (either way until the edge is at its end: where it jumps, or 24 lines have none. The point it begins from may be at the very side of the figure, and the first lines meet nothing)
-    let edges = [];
-    for (const way of [1, -1]) for (let s = way < 0 ? -2 : 0, missed = 0, was = way < 0 && edges[0]?.[0] === 0 ? edges[0][1] : null; missed < (was === null ? 80 * k : 24) && Math.abs(s) < 600 * k; s += 2 * way) {
+    let edges = [], under = 0;
+    for (const way of [1, -1]) for (let s = way < 0 ? -2 : 0, missed = 0, over = 0, was = way < 0 && edges[0]?.[0] === 0 ? edges[0][1] : null; missed < (was === null ? 80 * k : 24) && Math.abs(s) < 600 * k; s += 2 * way) {
+      if (hidden(s)) { over++; under++; continue; }
       const inside = edgeOn(s);
       if (inside === null) { missed++; continue; }
-      if (was !== null && Math.abs(inside - was) > 8 * (1 + missed)) break;
+      if (was !== null && Math.abs(inside - was) > 8 * (1 + missed + over)) break;
       let bare = 0;
       for (let t = inside - 2 * k; t < inside + 3 * k; t += 0.5) if (on(s, t)[1] < 245) bare++;
-      missed = 0; was = inside;
+      missed = over = 0; was = inside;
       edges.push([s, inside, bare]);
     }
     edges.sort((e, f) => e[0] - f[0]);
@@ -72,7 +76,7 @@ const bandsAt = (page, a, b) => page.evaluate(([a, b]) => {
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let q = i; q < 4; q++) M[j][q] -= f * M[i][q]; }
       off.push((t - M[0][3] / M[0][0]) / Math.hypot(1, M[1][3] / M[1][1] / w)); bare += none;
     }
-    return { lines: off.length, bare, half: Math.round(half), rms: +Math.sqrt(off.reduce((s, v) => s + v * v, 0) / Math.max(1, off.length)).toFixed(3), max: +Math.max(0, ...off.map(Math.abs)).toFixed(3) };
+    return { lines: off.length + under, under, bare, half: Math.round(half), rms: +Math.sqrt(off.reduce((s, v) => s + v * v, 0) / Math.max(1, off.length)).toFixed(3), max: +Math.max(0, ...off.map(Math.abs)).toFixed(3) };
   };
   return [look(a, b), look(b, a)];
 }, [a, b]);
@@ -102,9 +106,10 @@ const agrees = (bands) => !!bands.own && bands.own.checked >= bands.filter((b) =
 const its = ({ own }) => (own ? `the page's meter: ${own.jagged} of ${own.checked} jagged, ${own.maxPx} css px at the most` : "the page's meter says nothing");
 /**
  * Limits as they were for the bands on a ball: half a pixel of the canvas in the mean, and nine tenths at the most. No band was as wide then as a cut round the whole figure is now, up to 880 px to either
- * side. Its edge has corners as every line of a mesh has, some 1.3 px there: from 500 px on, more than his handle has at 2.5 times, the most goes up with the width.
+ * side. Its edge has corners as every line of a mesh has, some 1.3 px there: from 500 px on, more than his handle has at 2.5 times, the most goes up with the width. And beside a bead (under: so many
+ * lines go through one) the smooth line is told from one side alone: a tenth more.
  */
-const smooth = (bands, lines, most = 0.9) => bands.every((b) => b.lines >= lines && b.bare === 0 && b.rms < 0.5 && b.max < most * Math.max(1, b.half / 500));
+const smooth = (bands, lines, most = 0.9) => bands.every((b) => b.lines >= lines && b.bare === 0 && b.rms < 0.5 && b.max < most * (b.under ? 1.1 : 1) * Math.max(1, b.half / 500));
 const say = (bands) => bands.map((b) => `${b.half} px to either side, ${b.rms} px off in the mean and ${b.max} at the most${b.lines < 60 ? `, ${b.lines} lines` : ''}${b.bare ? `, ${b.bare} bare` : ''}`).join(' and ');
 const sane = (page) => page.evaluate(() => { const m = window.orbiflow.stage.meshStats(), a = window.orbiflow.fidelity.get().anomalies.filter((x) => x.kind === 'cut-band-jagged').length; return { ok: m.nonFiniteVerts === 0 && m.glErr === 0 && a === 0, jagged: a }; });
 
