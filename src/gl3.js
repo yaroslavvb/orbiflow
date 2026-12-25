@@ -1463,7 +1463,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return handleErrorPx === null ? null : { handleErrorPx, handleSegments: 2 * (S.tubeLines[0].line.length - 1) };
   };
   S.cutBandInfo = () => {
-    if (!cam || !S.pose || !cutBands.length || !settled() || viewSet || meshBuiltCoarse) return null;
+    if (!cam || !S.pose || !settled() || viewSet || meshBuiltCoarse) return null;
+    // (a shape that is cut has no ball for a neck to come through, and measures its bands itself: page-body.js)
+    if (S.pose.named?.bandInfo) return S.pose.named.bandInfo({ cam, project, width: rectW, height: rectH, dpr: canvas.width / rectW, chosen: (key) => chosen(S.deco || {}, key) });
+    if (!cutBands.length) return null;
     const { eye } = cam;
     return cutBandStats(cutBands, fig.pverts, ico, eye, project, rectW, rectH, canvas.width / rectW,
       (p, b) => labelCovered(eye[0], eye[1], eye[2], p[0], p[1], p[2], S.pose.pieces, S.pose.tubes, b.piece));

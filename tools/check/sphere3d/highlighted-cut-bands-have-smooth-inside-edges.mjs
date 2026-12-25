@@ -6,8 +6,9 @@ import { stands, shapeOf } from '../helpers/cut-shape.mjs';
 // Until Thu 24 Dec 2026 the figure that is cut was made of balls and necks, and the yellow band of a chosen end lay over a ball in teeth, where
 // the neck's skirt came through the ball's faces. The page has a meter of such teeth (src/cut-band-jagged.js), and this section went by it.
 // Now the page's own closed shape is cut (src/body-figure.js). It is one mesh, the band is a cuff along the rim of the cut, and there is no
-// ball for a neck to come through: the meter has nothing to look at there and says nothing. So the inside edge of every band is measured in
-// the picture itself: it has to be a smooth curve, to a part of a pixel, with no crack along it.
+// ball for a neck to come through. So the inside edge of every band is measured in the picture itself: it has to be a smooth curve, to a part
+// of a pixel, with no crack along it. And the page's own meter, which measures the same edges in its mesh since that day (src/cut-band-edge.js),
+// has to see each band that is measured here, and to find none jagged.
 
 /**
  * The bands of the chosen side of a cut, looked at in the sharp picture. a, b: a point on either rim of the cut, in the stage's world, where the eye is nearest. Lines are laid across the band, from
@@ -93,8 +94,12 @@ async function facing(page, c, { zoom, tilt, choose = false }) {
     S.render(performance.now());
   }, [c, s.numbers[c].x, zoom, tilt, choose]);
   await page.waitForTimeout(150);
-  return bandsAt(page, ...rimsBy(await shapeOf(page), c));
+  const own = await page.waitForFunction(() => window.orbiflow.stage.cutBandInfo(), null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null);
+  return Object.assign(await bandsAt(page, ...rimsBy(await shapeOf(page), c)), { own });
 }
+/** Does the page's own meter see the bands that were measured in the picture, all of them as smooth as they are there? */
+const agrees = (bands) => !!bands.own && bands.own.checked >= bands.filter((b) => b.lines >= 60).length && bands.own.jagged === 0;
+const its = ({ own }) => (own ? `the page's meter: ${own.jagged} of ${own.checked} jagged, ${own.maxPx} css px at the most` : "the page's meter says nothing");
 /**
  * Limits as they were for the bands on a ball: half a pixel of the canvas in the mean, and nine tenths at the most. No band was as wide then as a cut round the whole figure is now, up to 880 px to either
  * side. Its edge has corners as every line of a mesh has, some 1.3 px there: from 500 px on, more than his handle has at 2.5 times, the most goes up with the width.
@@ -120,6 +125,8 @@ section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut ban
   ok(themes.every((t) => smooth(t.near, 150)), 'rendered inner yellow edge at 2.5x zoom has zero hairline cracks and smooth sub-pixel contour in both themes',
     `(${themes.map((t) => `${t.scheme}: ${say(t.near)}`).join('; ')})`);
 
+  ok(themes.every((t) => agrees(t.one) && agrees(t.near) && t.one.own.handleEnds === t.one.own.checked), 'the page\'s own meter sees the two bands as ends of a handle, and none as jagged', `(${themes.map((t) => `${t.scheme}: ${its(t.one)}; near ${its(t.near)}`).join('; ')})`);
+
   // 2. Principle 0: every kind of cut that has a band. Handles, cuts between two pieces, those on a cushion of six points, the neck of a crown. (The first cut of 234567 goes round its smallest
   //    end, P and Q, and no eye has both of its bands well in sight)
   const SWEEP = [
@@ -143,6 +150,7 @@ section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut ban
         const bands = await facing(P, c, { zoom: 1.8, tilt, choose: true });
         for (const b of bands) { most.bands++; most.rms = Math.max(most.rms, b.rms); most.max = Math.max(most.max, b.max); }
         if (!smooth(bands, 60, limit)) wrong.push(`${label}, ${c}: ${say(bands)}`);
+        if (!(limit > 0.9 ? bands.own?.checked : agrees(bands))) wrong.push(`${label}, ${c}: ${its(bands)}`);
       }
       const s = await sane(P);
       if (!s.ok) wrong.push(`${label}: its mesh or its card is not sane, or ${s.jagged} jagged bands are counted`);
@@ -159,7 +167,7 @@ section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut ban
     devices.push({ id: dev.id, bands: await facing(P, 'c1', { zoom: 1.8, tilt: 0.1 }), sane: await sane(P) });
     await ctx.close();
   }
-  ok(devices.every((d) => d.sane.ok && smooth(d.bands, 40)), 'multi-device sweep (laptop, ipad-chrome, pixel-10): the bands stay smooth on every screen',
-    `(${devices.map((d) => `${d.id}: ${say(d.bands)}`).join('; ')})`);
+  ok(devices.every((d) => d.sane.ok && smooth(d.bands, 40) && agrees(d.bands)), 'multi-device sweep (laptop, ipad-chrome, pixel-10): the bands stay smooth on every screen',
+    `(${devices.map((d) => `${d.id}: ${say(d.bands)}; ${its(d.bands)}`).join('; ')})`);
   ok(errors.length === err0, 'no page or console errors across the cut-band sweep', `(${errors.length - err0} new errors)`);
 }, 5);
