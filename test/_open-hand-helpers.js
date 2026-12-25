@@ -27,7 +27,7 @@ import { euclidSubtype, isFrieze, isRosette } from '../src/euclid-chart.js';
 import { poincareOf, seenAt } from '../src/disc-pole.js';
 import { makeOpen } from '../src/open-unfold.js';
 import { printFrame } from '../src/printed-unfold.js';
-import { PLANES, apply } from '../src/three-planes.js';
+import { I3, PLANES, apply, mul } from '../src/three-planes.js';
 import { whole } from '../src/in-steps.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -88,11 +88,12 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
  *   size, corner, openW   the Surface's pane: how large it is, where it stands in the window, and how much of its width is clear of the panel
  *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  *   fenced                false: a hand takes it as far as it likes, and what lies open does not stay in sight (open-wall.js)
- *   apart                 the Pattern can be painted apart from any frame, for what the Surface alone has (page-loop.js, drawApart): S.said.apart, how the disc stood each time, and where it had SPOTS of the pattern
+ *   apart                 the Pattern can be painted apart from any frame, for what the Surface alone has (page-loop.js, drawApart): S.said.apart, how the disc stood each time, and where it had SPOTS of the pattern, or those
+ *                         places of the open tile that S.said.marks names, px of its stage
  */
 export const SPOTS = [[0, 0], [0.31, 0.12], [-0.2, 0.37], [0.05, -0.44]];
 export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false } = {}) {
-  const m = makeModel(parseSignature(sig)), page = createPageState(), [W, H] = size, pane = { size, corner, openW }, paneRect = () => ({ left: corner[0], top: corner[1], width: W, height: H });
+  const m = makeModel(parseSignature(sig)), plane = PLANES[KAPPA[m.kind]], page = createPageState(), [W, H] = size, pane = { size, corner, openW }, paneRect = () => ({ left: corner[0], top: corner[1], width: W, height: H });
   whole(makeOpen(m, 1)); if (m.kind === 'H') whole(makeOpen(m, 0));
   ready(m);
   Object.assign(page.view, { m, wallpaperChart: 'plane', rosetteChart: 'plane', friezeChart: 'plane', sphereChart: 'globe', chartKind: 'disc', patZoom: zoom, patLogZoom: Math.log(zoom) });
@@ -128,17 +129,22 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   Object.assign(parts.pane, { pane: quiet(), paneBuild: noop });
   const stage2 = { getBoundingClientRect: smallRect, querySelectorAll: () => [canvasOf(smallRect)], querySelector: () => null }, redraw = () => { page.pane.dirty2 = true; };
   // (as page.js has the loop make it: the chart that it is told is the one that the Pattern is painted in)
-  const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: ask.renderChart, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw, ...(apart && { drawApart: () => { print.through(() => said.apart.push({ finer: disc.finer, folded: disc.folded, px: print.px(), spots: SPOTS.map((p) => disc.toScreen(apply(m.st.view, PLANES[KAPPA[m.kind]].lift(...p)))) }), (draw) => draw()); return true; } }) });
+  const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => !said.light, ownChart: ask.renderChart, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw, ...(apart && { drawApart: () => {
+    // (where a place of the tile lies in the pattern: by where the picture that is worn has it, and the view that this was drawn from)
+    const { cell, shape } = told, at = said.marks && mul(plane.inv(said.view), cell.own ? I3 : cell.seen ?? shape.near), spots = said.marks?.map((x) => apply(at, x)) ?? SPOTS.map((p) => plane.lift(...p));
+    print.through(() => said.apart.push({ finer: disc.finer, folded: disc.folded, px: print.px(), spots: spots.map((p) => disc.toScreen(apply(m.st.view, p))) }), (draw) => draw()); return true;
+  } }) });
   parts.print = createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl: { dataset: {} }, slotMain: { insertBefore: moves }, slotSmall: { append: moves } } });
   parts.aim = createFunnelAim({ moveStep: (...how) => parts.camera.moveStep(...how), weaveOpts: {}, page });
   parts.charts = createPageCharts({ page, ask, parts }); parts.camera = createPageCamera({ page, ask, parts });
   parts.openHand = createPageOpenHand({ page, ask, parts, dom: { $: () => c3, stage3El } });
 
   // ---- a frame, as page-loop.js has it: the hand's step, the Pattern's picture where it is to be drawn, and what the figure wears of it
+  // (rect: the disc finds how large it is as it draws, and with that how many px the plane's unit has. Until Fri 25 Dec 2026 it was one here, and what a flat surface wears had any number of the screen's px to one of its own)
   function draw() {
     if (page.print.torusMode !== 'paint') { print.follow(); return; }
     let drew = false;
-    print.through(() => { if (print.ruled) page.pane.dirty2 = false; else if (page.pane.dirty2) { page.pane.dirty2 = false; drew = true; said.draws++; said.view = page.view.m.st.view.slice(); disc.setChart(print.chart() || ask.renderChart()); } }, (standing) => standing());
+    print.through(() => { if (print.ruled) page.pane.dirty2 = false; else if (page.pane.dirty2) { page.pane.dirty2 = false; drew = true; said.draws++; said.view = page.view.m.st.view.slice(); disc.setChart(print.chart() || ask.renderChart()); disc.rect(); } }, (standing) => standing());
     print.paint(drew);
   }
   function send(type, pointerId, [x, y], more) {

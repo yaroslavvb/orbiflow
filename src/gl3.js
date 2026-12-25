@@ -13,6 +13,7 @@
 //   S.setPart(k, canvas, n)   the k-th of n finer parts of the picture that what lies open wears (open-picture.js, finerParts); null gives them all back;  S.wearParts()  all are there, and are worn: where they lie is told with the journey
 //   S.figurePx()              how many pixels of the canvas the figure's own radius has, as the eye stands
 //   S.whenLarger(px, fn)      fn is called once, when the figure is drawn with more of them than that
+//   S.whenAnew(fn)            fn is called when the card, which had lost all that it had of this stage, is there again: with none of the pictures of setFine and setPart
 //   S.side()                  the shorter side of the stage, CSS px
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
@@ -225,7 +226,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
   S.setTorusTile = S.setSkin = S.setFine = S.setPart = S.wearParts = S.keepLast = S.dropLast = () => {};
-  S.figurePx = S.side = () => 0; S.whenLarger = () => {};
+  S.figurePx = S.side = () => 0; S.whenLarger = S.whenAnew = () => {};
   S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
@@ -510,6 +511,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.side = () => { ensureSize(); return Math.min(rectW, rectH); };
   let larger = null;
   S.whenLarger = (px, fn) => { larger = { px, fn }; };
+  const anew = [];
+  S.whenAnew = (fn) => { anew.push(fn); };
   function takeTile(source) {
     tileLate = null;
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
@@ -651,7 +654,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
-  S.printSampling = () => (tileSide > 0 && !wear?.on && last?.lay?.hand ? { lies: last.lay.lies, frame: torusUnfold, size: tileSide } : cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+  S.printSampling = () => (tileSide > 0 && !wear?.on && last?.lay && torusUnfold?.shape?.copies ? { lies: last.lay.lies, frame: torusUnfold, size: tileSide } : cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
     ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -1967,6 +1970,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;
+    for (const fn of anew) fn();
     request();
   });
   // (it is told between the layout and the painting of one frame, and the stage draws in the next: where Unfold puts the scissors away, or a phone is turned, one picture stood drawn out)

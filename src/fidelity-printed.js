@@ -11,12 +11,13 @@
 //        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels. W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
-//        or, of one that lies open and that a hand has slid or brought nearer: { lies, frame, size }, how it lies in the pane (printed-unfold.js, printFrame)
+//        or, of one that lies open: { lies, frame, size }, how it lies in the pane (printed-unfold.js, printFrame). (Until Fri 25 Dec 2026 only where a hand was on it. What came back soft from the end of Unfold, with no hand on it
+//        any more, had one pixel to a texel by the page's count, and twelve in sight)
 //
 // Pure: no DOM, no GL.
 
 import { apply, mul } from './hyp.js';
-import { finerAt, sightOf } from './open-picture.js';
+import { sightOf } from './open-picture.js';
 import { isDiscShape } from './printed-shapes.js';
 import { PLANES } from './three-planes.js';
 
@@ -26,13 +27,13 @@ import { PLANES } from './three-planes.js';
  * Until the hand rests: then the parts of it that the pane shows are drawn finer (open-picture.js, finerParts).
  */
 function openPpt({ lies, frame, size }, W, H) {
-  const { kappa, pole, camera, x, y, shift } = lies, { shape, cell, parts } = frame;
+  const { kappa, pole, camera, x, y, shift } = lies, { shape, cell } = frame;
   const plane = PLANES[kappa], { reach = 0, lens = 1, pole: worn = 1, even = false } = cell || {}, home = plane.inv(camera);
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
   // (which of the copies lies there, and which place of the picture that is read at. Until Fri 25 Dec 2026 every one was taken to be as sharp as the middle of the tile)
-  const spot = frame.hand && cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size)(u * x + shift[0], v * y + shift[1]) : null;
-  if (spot) return spot.soft / finerAt(parts, cell, spot.worn);
+  const spot = cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size)(u * x + shift[0], v * y + shift[1]) : null;
+  if (spot) return spot.seen;
   const M = mul(shape.view, kappa && shape.alike?.() && plane.dist([0, 0, 1], apply(home, there)) > shape.reach ? plane.toOrigin(there) : home);
   /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
   const read = (a, b) => {
@@ -42,9 +43,7 @@ function openPpt({ lies, frame, size }, W, H) {
   };
   // (by two small steps from there: the shorter of the two ways that a step of one pixel can be in the picture)
   const e = 1e-4, px = (e * x * W) / 2, o = read(u, v), [a, b] = [read(u + e, v), read(u, v + e)].map((p) => p.map((c, i) => (c - o[i]) / px)), sum = a[0] ** 2 + a[1] ** 2 + b[0] ** 2 + b[1] ** 2, det = a[0] * b[1] - a[1] * b[0];
-  // (and where the hand has rested a finer part of the picture is read there)
-  const at = kappa ? [0.5 + o[0] / size, 0.5 - o[1] / size] : [o[0] / size, o[1] / size];
-  return 1 / Math.sqrt((sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2) / finerAt(parts, cell, at);
+  return 1 / Math.sqrt((sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2);
 }
 
 /** How many triangles are looked at, about. */

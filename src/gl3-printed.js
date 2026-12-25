@@ -217,11 +217,13 @@ uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine;
-// The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts): how many; the middle of each in the picture, and its corner among the others in uFine; from there to the part, of its
-// own side, by columns; one over how many stand beside one another and one over another in uFine, and whether the picture begins again beside itself.
+// The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts), the finest first: how many; the middle of each in the picture, and its corner among the others in uFine; from there to the
+// part, of its own side, by columns; one over how many stand beside one another and one over another in uFine, and whether the picture begins again beside itself.
 uniform int uParts;
 uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}], uPartsIn;
-uniform vec2 uPartEnds[${PARTS}];                         // and between which distances from the picture's middle each gives way to it (open-picture.js, endsOf)
+uniform vec2 uPartEnds[${PARTS}];                         // and between which distances from the picture's middle each gives way to it (open-picture.js, endsOf); 0 0: nowhere
+uniform float uPartsMuch;                                 // how much there is of them all: they go as the way of Unfold goes on
+uniform mat3 uPartsFrom; uniform float uPartsLens;        // where they are parts of the picture before this one, which place of that lies here, and its uLens; 0: of this one
 ${POLE_GLSL}
 /** Where the print is read of a place of the picture: a place of the plane, or of Poincare's disc. */
 vec2 readAt(vec2 p) {
@@ -236,9 +238,8 @@ vec2 readAt(vec2 p) {
   }
   return p;
 }
-vec2 sampleAt(vec2 p) {
-  p = readAt(p);
-  if (uFrame.z == 0.) return mix(p, clamp(p, .002, .998), uHeld);
+/** Where a place of the disc, or of the globe, lies in a picture of it that was drawn so many times nearer. */
+vec2 laidIn(vec2 p, float lens) {
   // (a picture that is Klein's disc itself has no reach, and says so by a minus)
   if (uDiscReach < 0.0) p *= 2./(1. + dot(p,p));
   if (uDiscReach > 0.0) {
@@ -252,9 +253,11 @@ vec2 sampleAt(vec2 p) {
     }
   }
   // (the ball's equal-area picture has the whole of it)
-  if (uLens < 0.) p *= -1./sqrt(1. + dot(p, p));
-  return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
+  if (lens < 0.) p *= -1./sqrt(1. + dot(p, p));
+  return vec2(0.5) + vec2(0.47,-0.47)*lens*p;
 }
+vec2 laid(vec2 p) { return uFrame.z == 0. ? mix(p, clamp(p, .002, .998), uHeld) : laidIn(p, uLens); }
+vec2 sampleAt(vec2 p) { return laid(readAt(p)); }
 ${SKIN_GLSL}
 in vec2 vPic; in vec3 vPlace, vNear; centroid in vec3 vInside; in vec3 vBall;
 // On a round surface: how much of the Pattern's own light lies on the globe (sphere-gl-shaders.js), whether the page is dark, half the line of its rim, px, and how much of that line there is;
@@ -391,20 +394,28 @@ vec4 skinTile() {
   else if (uBare > 0.) printed = mix(1., c.a, uBare);
   return c;
 }
-/** What the picture has at that place, off the part of it that has the place farthest within; by its border the picture itself comes in again, and that is all there is where no part reaches. */
-vec4 finely(vec4 there, vec2 at) {
+/** What the picture has at the place p of the plane or the disc, off its finer parts where they reach: the finest lies over the others, and by the border of each what lies under it comes in again, in the end the picture itself. */
+vec4 finely(vec4 there, vec2 p, vec2 at) {
   if (uParts == 0) return there;
-  // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
-  vec2 ax = dFdx(at), ay = dFdy(at), from = vec2(0.);
-  float much = 0., outward = distance(at, vec2(.5));
-  mat2 by = mat2(1.);
-  for (int i = 0; i < uParts; i++) {
-    vec2 d = at - uPartAt[i].xy, p = mat2(uPartBy[i])*(d - uPartsIn.zw*floor(d + .5));
-    float has = (1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(p.x), abs(p.y))))*(1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward));
-    if (has > much) { much = has; from = uPartAt[i].zw + .5 + p; by = mat2(uPartBy[i]); }
-    if (much >= 1.) break;
+  if (uPartsLens != 0.) {
+    if (uFrame.z == 0.) at = (vec3(p,1.) * uPartsFrom).xy;
+    else { float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
   }
-  return much > 0. ? mix(there, textureGrad(uFine, from*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy), much) : there;
+  // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
+  vec2 ax = dFdx(at), ay = dFdy(at);
+  float left = 1., outward = distance(at, vec2(.5));
+  vec4 seen = vec4(0.);
+  for (int i = 0; i < uParts; i++) {
+    mat2 by = mat2(uPartBy[i]);
+    vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsIn.zw*floor(d + .5));
+    float has = left*(1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(q.x), abs(q.y))));
+    if (uPartEnds[i].y > 0.) has *= 1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward);
+    if (has <= 0.) continue;
+    seen += has*textureGrad(uFine, (uPartAt[i].zw + .5 + q)*uPartsIn.xy, (by*ax)*uPartsIn.xy, (by*ay)*uPartsIn.xy);
+    left -= has;
+    if (left <= 0.) break;
+  }
+  return mix(there, seen + left*there, uPartsMuch);
 }
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
 // wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
@@ -413,8 +424,8 @@ vec4 printTile() {
   if (uMotif >= 0.) return uComma.z > 0. ? vec4(0., 0., 0., uMotif > 0. ? ${(1 - PRINT_TONE).toFixed(3)}*uMotif*commaAt(readAt(vCol.rg), uComma) : 0.) : vec4(uSide == 1 ? uBack : uFront, uMotif);
   if (uSkin > 0) return skinTile();
   vec3 q = uSheet && uFrame.z < 0. ? ballAt(vPic) : vec3(0.);
-  vec2 at = sampleAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg);
-  vec4 there = finely(texture(uTorus, at), at);
+  vec2 p = readAt(uSheet && uFrame.z < 0. ? q.xy/(1. + q.z) : vCol.rg), at = laid(p);
+  vec4 there = finely(texture(uTorus, at), p, at);
   if (max(uNear, uCrisp) <= 0.) return there;
   // (a triangle's inside is a mix of its corners' vectors here as well: of their places in the picture, a line had teeth far from the picture's middle, one to a triangle)
   vec2 near = vNear.xy/(vNear.z + sqrt(max(0., vNear.z*vNear.z - dot(vNear.xy, vNear.xy))));
@@ -475,6 +486,8 @@ function shutLeft({ shape, t, plain }) {
   const x = plain && shape.opens && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
+/** How many times nearer its picture was drawn, as the program is told it: the ball's equal-area picture says so by a minus. */
+const lensOf = (cell) => (cell?.lens || 1) * (cell?.even ? -1 : 1);
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
 /** The pane's corners and the middles of its sides, as places of the plane that the tile lies in. */
 const borderOf = ({ camera, shift, x, y }) => { const back = inversePlane(camera); return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([u, v]) => apply(back, [(u - shift[0]) / x, (v - shift[1]) / y, 1])); };
@@ -619,7 +632,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // and, while the last picture goes, that under them: so much of it has gone, frame.gone)
   // chosen: which ends of a figure that is cut are chosen: their cuffs are lit.
   // sharp: the textures of the pictures that a figure at rest is read off (frame.fine: which part of it is read in which, and how)
-  // finer: the texture of the finer parts of what lies open (frame.parts: where each lies in the picture)
+  // finer: the texture of the finer parts of what lies open (frame.parts: where each lies in the picture, the finest first;  frame.partsIn: in which one, where that is not the picture that is worn: open-picture.js, sightOf;
+  // frame.partsMuch: how much there is of them, 1 where that is not said)
   // over: how much of the bare figure is to stand over this one. runs: the picture is the Jets' own canvas
   function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, finer = null, over = 0, runs = false } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
@@ -656,14 +670,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uSide) gl.uniform1i(u.uSide, shape.side || 0);
     if (u.uTurning) gl.uniform1i(u.uTurning, 0);
     gl.uniform1i(u.uTorus, unit);
-    const parts = !t && !plain && !wear?.on && finer?.grid && frame.parts?.length ? frame.parts : null;
+    const parts = !plain && !wear?.on && finer?.grid && frame.parts?.length ? frame.parts : null, before = parts && frame.partsIn;
     if (u.uFine) { gl.uniform1i(u.uFine, parts ? finer.unit : unit); gl.uniform1f(u.uFineLens, 0); gl.uniform1i(u.uParts, parts ? parts.length : 0); }
     if (parts) {
-      const [across, down] = finer.grid, [endsU, endsV] = frame.cell?.ends || [0, 0], again = frame.cell?.inverse ? 1 : 0;
+      const [across, down] = finer.grid, of = (before || frame).cell, [endsU, endsV] = of?.ends || [0, 0], again = of?.inverse ? 1 : 0;
       finer.bind();
-      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [9, 10]));
+      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => [...mid, k % across, Math.floor(k / across)])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [0, 0]));
       gl.uniform4f(u.uPartsIn, 1 / across, 1 / down, again * (1 - endsU), again * (1 - endsV));
+      gl.uniform1f(u.uPartsMuch, frame.partsMuch ?? 1); gl.uniform1f(u.uPartsLens, before ? lensOf(before.cell) : 0);
+      partsFrom(I3, I3);
     }
+    /** Which place of the picture before this one lies at a place of this one, where a copy is read in the one by `then` and in the other by `now`. */
+    function partsFrom(now, then) { if (before) put(u.uPartsFrom, product(product(before.view, then), undo(product(shape.view, now)))); }
     // (as the closed donut has them, which the stage draws itself: gl3.js. Read otherwise as it began to open, they went soft in one picture. On the tile the Pattern's own follows)
     if (u.uCrisp) gl.uniform1f(u.uCrisp, runs && !copy ? smooth((t - 0.35) / 0.4) : 0);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
@@ -685,7 +703,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uShift) gl.uniform2f(u.uShift, ...f.shift);
     if (u.uPole) gl.uniform1f(u.uPole, f.pole);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.pole === 0 ? -1 : frame.cell?.reach || 0);
-    if (u.uLens) gl.uniform1f(u.uLens, (frame.cell?.lens || 1) * (frame.cell?.even ? -1 : 1));
+    if (u.uLens) gl.uniform1f(u.uLens, lensOf(frame.cell));
     if (u.uHeld) gl.uniform2fv(u.uHeld, frame.cell?.ends || [0, 0]);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
@@ -839,7 +857,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       // Where all the copies are alike each has the ink of the one that lies nearest the middle of the print and is the sharpest of them:
       // the tile itself, until a hand has slid that away. Where a coloring tells them apart each is read where it will land, so that it
       // brings its own colours.
-      const own = plain ? I3 : shape.alike?.() ? (frame.hand && f.kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, planned = shape.copies.count;
+      const inkIn = (view) => (frame.hand && f.kappa > 0 ? inkOf(view, copies) : copies.at(0, 1)), own = plain ? I3 : shape.alike?.() ? inkIn(shape.view) : null, then = before && own ? inkIn(before.view) : undefined, planned = shape.copies.count;
       // (how deep they lie is told among those that the opening had planned, as their edges tell it: open-edges.js, depthOf. The others lie behind them all)
       const deep = (i) => (i < planned ? layerOf(i, planned) : OUTERMOST);
       motif(+!!shape.comma);
@@ -870,13 +888,13 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         const single = torn(placement, i), m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
         upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i, copies.at(i, 1)), undefined, single);
+        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i, copies.at(i, 1)), undefined, single, false, then);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
-    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN. lies: it is at rest, however far)
-    function lay(m, placement, rest, depth, from, count, single = false, lies = false) {
+    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN. lies: it is at rest, however far. then: the copy whose ink it has in the picture before this one)
+    function lay(m, placement, rest, depth, from, count, single = false, lies = false, then = rest) {
       // (read where the place lies in the picture. The sheet's own way there, f.read, begins on the screen: with it the copies under a horn's or a funnel's last picture showed the print a second time, turned)
       const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = lies ? 1 : Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01 && !f.ball) return;          // (seen from the side)
@@ -884,6 +902,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (u.uTurning) gl.uniform1i(u.uTurning, +turning);
       put(u.uPlace, single ? I3 : at);
       put(u.uSource, f.kappa > 0 ? product(read, back) : read);
+      partsFrom(rest, then);
       if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: back ? product(M, back) : M, at: begins, R, turning }); }
       gl.uniform1f(u.uDepth, depth);
       if (single) gl.bindVertexArray(placed(m, at));

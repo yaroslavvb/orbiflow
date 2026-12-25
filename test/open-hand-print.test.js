@@ -15,6 +15,8 @@ import { inv, rot } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { settle } from '../src/model.js';
 import { tcSigOf } from '../src/fluid-domain.js';
+import { sightOf } from '../src/open-picture.js';
+import { drawsOf } from './_print-card.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(90, -30);
 /** Where the first of the copies' own picture gives way to the Pattern's, of their way (torus-print.js, MOST_OUT). */
@@ -309,29 +311,45 @@ function withTurns(t) {
 }
 const by = (S) => [...(S.print.hand?.by ?? []), S.page.view.patZoom];
 /** Until the picture stands (a swipe runs on), and then so many frames. */
+const PLANE = { H: PLANES[1], E: PLANES[0], S: PLANES[-1] }, PANE = { width: 1200, height: 800, openW: 1200, density: 2 }, ABOUT = [[560, 440], [600, 420], [530, 480], [640, 470], [500, 400]];
+/** The wheel, a notch at a time, and the picture runs on after each. */
+const nearer = (S, go, n) => { for (let k = 0; k < Math.abs(n); k++) { S.say('wheel', 0, [560, 440], { deltaX: 0, deltaY: n > 0 ? -4.000244 : 4.000244, deltaMode: 0, wheelDeltaY: n > 0 ? 120 : -120 }); go(S, 4); } };
+/**
+ * Does the card show the places `xs` of the open tile where the finer parts were painted with them? By the lines of the program (_print-card.js): each is read off a part at the place where that part's stage had it. (On the plane a repeat on is as
+ * good.) spots: where each was in each part (S.said.apart, S.said.marks). -> how many of them are read off a part
+ */
+function readsRight(S, xs, spots, says) {
+  const { parts, cell, partsIn } = S.told, across = Math.ceil(Math.sqrt(parts.length)), draws = drawsOf(S.told, PANE, { grid: [across, Math.ceil(parts.length / across)] }), plane = PLANE[S.m.kind]; let n = 0;
+  xs.forEach((x, k) => {
+    const [px, py] = S.at(x), gx = (2 * (px - 40)) / PANE.width - 1, gy = 1 - (2 * (py - 60)) / PANE.height, d = Math.max(Math.abs(gx), Math.abs(gy)) < 1 && draws.find((q) => { const y = q.x(gx, gy); return y && plane.dist(y, x) < 1e-5; }), got = d && d.shows(gx, gy);
+    for (const [i, u, v] of got ? got.from : []) {
+      const { by: [a, b, c, e], room } = parts[i], [du, dv] = spots[i][k].map((s, n_) => (s - 290) / 580 / room + 0.5 - [u, v][n_]), det = a * e - b * c, whole = [(e * du - c * dv) / det, (a * dv - b * du) / det], { inverse, ends = [0, 0] } = (partsIn ?? { cell }).cell, off = whole.map((w, n_) => (inverse && !ends[n_] ? w - Math.round(w) : w));
+      assert.ok(Math.hypot(...off) < 2e-6, `${says}: place ${k} of the tile is read at ${u}, ${v} of part ${i + 1}, and was painted ${off.map((w) => w * 580)} px beside that`);
+    }
+    n += !!got && got.from.length > 0;
+  });
+  return n;
+}
 function stands(S, go, n, each) { for (let i = 0, was = [], still = 0; still < 3; i++) { assert.ok(i < 400); go(S, 1); const now = by(S); still = now.every((v, k) => v === was[k]) ? still + 1 : 0; was = now; } go(S, n, each); }
 
 test('what a hand has brought nearer is painted finer once the hand rests, a part to a picture, and nothing is painted for that under a hand; it goes with the picture that it is a part of', (t) => {
   const go = withTurns(t);
-  for (const [sig, tile, how] of [['3333', 0], ['*237', 0.3, { chart: 'klein' }], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['3333', 0, { kind: 'scrolls' }], ['3333', 0, { kind: 'weave' }]]) {
+  for (const [sig, tile, how] of [['3333', 0], ['*237', 0.3, { chart: 'klein' }], ['532', 0], ['3333', 0.9], ['oo', 0.5], ['442', 0], ['442', 0.9], ['o', 0.9], ['532', 0.4], ['3333', 0, { kind: 'scrolls' }], ['3333', 0, { kind: 'weave' }]]) {
     const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`, { stage } = S.parts, calls = [];
     for (const f of ['setPart', 'wearParts', 'setTorusTile']) { const own = stage[f]; stage[f] = (...a) => { calls.push(f === 'setPart' && !a[1] ? 'dropped' : f); return own(...a); }; }
     { const { rested } = S.print; S.print.rested = () => { calls.push('rested'); rested(); }; }
     S.page.pane.dirty2 = true; go(S, 4);
     // (the wheel comes a notch at a time, and the picture runs on after each: nothing is painted before that is over)
-    for (let k = 0; k < 9; k++) { S.say('wheel', 0, [560, 440], { deltaX: 0, deltaY: -4.000244, deltaMode: 0, wheelDeltaY: 120 }); go(S, 4); }
+    nearer(S, go, S.m.kind === 'E' ? 14 : 9); const xs = ABOUT.map((p) => S.under(p)); S.said.marks = xs;
     assert.equal(S.said.apart.length, 0, `${says}: painted while it comes nearer`);
     let most = 0, was = 0; stands(S, go, 40, () => { most = Math.max(most, S.said.apart.length - was); was = S.said.apart.length; });
-    const { parts } = S.told, painted = S.said.apart.map(({ finer }) => finer);
+    const { parts } = S.told, painted = S.said.apart.map(({ finer }) => finer), spots = S.said.apart.map((a) => a.spots);
     // (and the Pattern's stage has back what it showed, for what is painted from it next)
     assert.ok(parts?.length > 0, `${says}: ${S.told.zoom} times nearer, and no part`); assert.deepEqual(painted, [...parts.map(({ k }) => k), 1], says); assert.ok(most <= 2, `${says}: ${most} at once`);
     // (and not before the hand's rest is told, with which the picture itself may be made finer)
     assert.deepEqual(calls.filter((c) => c !== 'setTorusTile' && c !== 'dropped'), ['rested', ...parts.map(() => 'setPart'), 'wearParts'], says);
-    // Each part is the same pattern, where the card reads it: a place of it in the part lies there in the picture
-    if (S.m.kind === 'H') parts.forEach(({ mid, by: [a, b, c, d], room }, i) => S.said.apart[i].spots.forEach((s, n) => {
-      const [u, v] = s.map((x) => (x - 290) / 580 / room), [x, y] = S.said.apart.at(-1).spots[n].map((p, k) => p / 580 - mid[k]);
-      assert.ok(Math.hypot(a * x + c * y - u, b * x + d * y - v) < 1e-9 * Math.max(1, Math.hypot(u, v)), `${says}, part ${i + 1}: place ${n} of the pattern lies at ${u}, ${v} in it, and is read at ${a * x + c * y}, ${b * x + d * y}`);
-    }));
+    // Each part is the same pattern, where the card reads it
+    assert.equal(readsRight(S, xs, spots, says), xs.length, `${says}: each of these places is read off a part`);
     // A hand takes hold again: what was sharp stays so, and nothing is painted. (Nor does it go where the page has the picture painted again meanwhile, as its governor does on a slow machine)
     const drawn = S.said.draws, n = S.said.apart.length;
     S.say('pointerdown', 1, [600, 440]);
@@ -339,12 +357,94 @@ test('what a hand has brought nearer is painted finer once the hand rests, a par
     assert.deepEqual([S.said.draws, S.said.apart.length], [drawn + 4, n], `${says}: painted under the hand`);
     // (and as the pattern's own picture is painted anew for where it lies now, the one before it is worn with its parts until that has its own)
     S.say('pointerup', 1, [624, 452]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.equal(bare, 0, `${says}: ${bare} pictures with no parts, though the hand rests`);
-    // Another print, and another place of the way of Unfold: that picture is gone, and its parts with it
+    // Another print: that picture is gone, and its parts with it
     calls.length = 0; S.page.print.kind = S.page.print.kind === 'pebbles' ? 'rings' : 'pebbles'; S.print.reset('paint', S.page.view.patZoom); assert.ok(calls.includes('dropped') && !S.told.parts, `${says}: another print`);
-    S.page.pane.dirty2 = true; stands(S, go, 40); S.page.pane.dirty2 = true; S.way(0, 1 - tile > 0.5 ? tile + 0.2 : 0.3); go(S, 2);
-    if (S.m.kind === 'H') assert.ok(!S.told.parts, `${says}: the way goes on, and the bands are of another width by now`);
     assert.ok(!S.disc.finer || S.disc.finer === 1, says);
   }
+});
+
+/** At every place of the pane that a part of an earlier picture has: is it the same place of the surface as the one that the picture of now has there? (In Poincaré's disc. from: the view that the earlier one was drawn from) -> [how many are, how many are not] */
+function sameInk(S, from) {
+  const { parts, partsIn, cell } = S.told, across = Math.ceil(Math.sqrt(parts.length)), draws = drawsOf(S.told, PANE, { grid: [across, Math.ceil(parts.length / across)] }), { inv: back, lift } = PLANES[1], n = [0, 0];
+  const named = ([x, y], { lens = 1 }, view) => { const q = apply(back(view), lift((x - 0.5) / 0.47 / lens, (0.5 - y) / 0.47 / lens)), t = locate(S.m.geo, q); return [t.y, ...apply(back(t.M), q)]; };
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) for (const d of draws) {
+    const gx = -1 + (i + 0.5) / 6, gy = -1 + (j + 0.5) / 4, x = d.x(gx, gy), got = x && (d.uniforms.uDepth > 0.999 || PLANES[1].dist(x, [0, 0, 1]) < 0.8) ? d.shows(gx, gy) : null;
+    for (const [k, u, v] of got?.from ?? []) { const { by: [a, b, c, e], mid } = parts[k], det = a * e - b * c, p = u - 0.5, q = v - 0.5, there = [mid[0] + (e * p - c * q) / det, mid[1] + (a * q - b * p) / det], one = named(got.at, cell, S.said.view), two = named(there, partsIn.cell, from); n[+one.some((w, m) => Math.abs(w - two[m]) > 1e-4)]++; }
+  }
+  return n;
+}
+
+test('a stroke that takes the picture so far that it is painted anew about another place leaves what was sharp as it was: the parts stay, and each place of them is read where it had been painted', (t) => {
+  // (the disc's picture is drawn anew after half a unit and more, and the globe's after a third of a radian: torus-print.js, drawnFrom and turnedBy. Until Fri 25 Dec 2026 the parts went with it, all at once in the middle of a stroke of 300 to 700 px,
+  // and the print was soft for as long as the finger was down)
+  const go = withTurns(t); let anew = 0;
+  for (const [sig, tile, notch, how] of [['3333', 0.9, 6], ['3333', 0.7, 8], ['*237', 0.9, 5, { chart: 'klein' }], ['3333', 0.4, 8, { kind: 'scrolls', tc: 'c2.1.0.0.1' }], ['332', 0.5, 4, { kind: 'scrolls', tc: 'c3.1.2.0' }], ['442', 0.9, 13]]) {
+    // (the folding painter draws the pattern of such a tile, with lines that are as wide by the plane's own measure wherever the picture has its middle)
+    const S = sheet(sig, tile, { size: [1200, 800], apart: true, ...how }), says = `${sig} ${how?.kind ?? ''} at ${tile}`; S.disc.renderPath = () => 'domain-gl'; S.page.pane.dirty2 = true; go(S, 4);
+    nearer(S, go, notch); const xs = ABOUT.map((p) => S.under(p)); S.said.marks = xs; stands(S, go, 40);
+    const { parts, cell } = S.told, spots = S.said.apart.map((a) => a.spots), look = () => sightOf(S.told, PANE, 2048), n = S.said.apart.length, { view } = S.said, { root } = S.m.st; assert.ok(parts?.length, says); assert.equal(readsRight(S, xs, spots, says), xs.length, says);
+    let from = null, inks = [0, 0]; S.say('pointerdown', 1, [720, 440]);
+    for (let k = 1; k <= 60; k++) {
+      S.say('pointermove', 1, [720 - 7 * k, 440 + 1.5 * k]); go(S, 1); from ??= S.told.cell !== cell && S.told.partsIn ? k : null;
+      assert.equal(S.told.parts, parts, `${says}: gone after ${7 * k} px of a stroke`);
+      if (k % 6 === 0) { const seen = readsRight(S, xs, spots, `${says}, ${7 * k} px on`), there = xs.map((x) => S.at(x)).filter(([x, y]) => x > 45 && x < 1235 && y > 65 && y < 855); assert.equal(seen, there.length, `${says}, ${7 * k} px on: ${seen} of the ${there.length} places in sight are sharp`);
+        // (and all else in the pane, too: the copies that are on their way as well, which have the ink of another one in the new picture)
+        if (from && sig === '3333' && !how && S.m.st.root === root) inks = sameInk(S, view).map((c, i) => c + inks[i]);
+        for (const [x, y] of there) { const p = look()((2 * (x - 40)) / 1200 - 1, 1 - (2 * (y - 60)) / 800); assert.ok(p && p.seen < 2.2, `${says}, ${7 * k} px on: ${p?.seen} px of the screen to one of what is read`); } }
+    }
+    if (sig === '3333' && !how) assert.ok(inks[0] > 60 && inks[1] < 0.05 * inks[0], `${says}: ${inks[0]} places are the same in both pictures, and ${inks[1]} not`);
+    anew += !!from; assert.equal(S.said.apart.length, n, `${says}: painted under the hand`); if (S.m.kind !== 'E') assert.ok(from, `${says}: the picture is another by the end of the stroke`);
+    // (and at rest the new picture has its own)
+    S.say('pointerup', 1, [300, 530]); let bare = 0; stands(S, go, 40, () => { bare += !S.told.parts; }); assert.ok(!bare && S.told.parts !== parts && !S.told.partsIn, `${says}: at rest`);
+  }
+  assert.ok(anew >= 5, `the picture was painted anew under ${anew} of the strokes`);
+  // Where a painter holds a line to so many px of the picture it is another width on the surface once the picture has its middle elsewhere: there they stay for a unit of the way, and no longer
+  const S = sheet('oo', 0.95, { size: [1200, 800], apart: true }); S.disc.renderPath = () => 'chain-gl'; S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 5); stands(S, go, 40);
+  const { parts, cell } = S.told, film = []; assert.ok(parts); S.say('pointerdown', 1, [900, 440]); for (let k = 1; k <= 90; k++) { S.say('pointermove', 1, [900 - 7 * k, 440]); go(S, 1); const far = S.told.cell === cell ? 0 : Math.acosh(Math.max(1, mul(cell.seen, inv3(S.told.cell.seen))[8])); film.push([far, S.told.parts === parts]); }
+  assert.ok(film.some(([far, has]) => far > 0.5 && has) && film.some(([far, has]) => far > 1 && !has) && film.every(([far, has]) => has === (far < 0.962)), film.filter(([, has], i) => i && has !== film[i - 1][1]).map(([far]) => far.toFixed(2)).join(' '));
+});
+
+test('with no hand on it what lies open is painted finer as well, where it is soft: as it is laid open, and as the thumb has come back a little from the end of Unfold', (t) => {
+  // (the hand's part is dropped as the way sets out from the end, and until Fri 25 Dec 2026 only what a hand had touched was asked: 3333, brought six times nearer at the very end, had edges of 1.6 px there and of 19 as the thumb came back a little)
+  const go = withTurns(t);
+  for (const [sig, soft] of [['oo', true], ['x', true], ['3333', false], ['*237', false]]) {
+    const S = sheet(sig, 0, { size: [1200, 800], apart: true }); S.page.pane.dirty2 = true; go(S, 60); assert.ok(!S.print.hand); assert.equal(!!S.told.parts, soft, `${sig}, untouched`);
+    const n = S.said.apart.length; go(S, 200); assert.equal(S.said.apart.length, n, `${sig}: and once`);
+  }
+  for (const [sig, tile] of [['3333', 0.96], ['442', 0.96], ['3333', 0.9]]) {
+    const S = sheet(sig, 0.95, { size: [1200, 800], apart: true }), says = `${sig} at ${tile}`; S.toEnd(); go(S, 3); nearer(S, go, S.m.kind === 'E' ? 14 : 9); S.frames(100);
+    S.fromEnd(tile); S.page.pane.dirty2 = true; go(S, 4); assert.ok(!S.print.hand && S.told.zoom > 3, says); const xs = ABOUT.map((p) => S.under(p)); S.said.marks = xs; go(S, 60);
+    assert.ok(S.told.parts?.length, `${says}: ${S.told.zoom.toFixed(1)} times nearer, and no part`); assert.equal(readsRight(S, xs, S.said.apart.map((a) => a.spots), says), xs.length, says);
+    // (a hand that comes then moves the picture, and what was sharp stays so from its first px on)
+    const { parts } = S.told, spots = S.said.apart.map((a) => a.spots); S.say('pointerdown', 1, [600, 440]); for (let k = 1; k <= 12; k++) { S.say('pointermove', 1, [600 + 3 * k, 440 + k]); go(S, 1); assert.equal(S.told.parts, parts, `${says}: step ${k} of a hand`); assert.equal(readsRight(S, xs, spots, `${says}, step ${k}`), xs.length, says); }
+  }
+});
+
+test('as the way of Unfold goes on the finer parts go by and by where the lines become others with it, and as the tile folds up; and what no picture needs any more the card has back', (t) => {
+  const go = withTurns(t), much = (S) => (S.told.parts ? S.told.partsMuch : 0);
+  for (const [sig, from, to, stay] of [['3333', 0, 0.2, false], ['3333', 0.3, 0.1, false], ['532', 0.2, 0.5, true], ['442', 0.1, 0.4, true]]) {
+    const S = sheet(sig, from, { size: [1200, 800], apart: true }), says = `${sig}, from ${from} to ${to}`, { stage } = S.parts; let dropped = 0; const { setPart } = stage; stage.setPart = (k, c, n) => { dropped += !c; return setPart(k, c, n); };
+    S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 9); stands(S, go, 40); assert.equal(much(S), 1, says); dropped = 0;
+    const film = []; for (let i = 1; i <= 40; i++) { S.way(0, from + ((to - from) * i) / 40); go(S, 1); film.push(much(S)); }
+    if (stay) { assert.ok(film.every((v) => v === 1), `${says}: ${film}`); continue; }
+    // (a fiftieth of the way to a picture, and a fourth of them in each at the most)
+    film.forEach((v, i) => assert.ok(v <= (film[i - 1] ?? 1) + 1e-9 && v > (film[i - 1] ?? 1) - 0.25, `${says}, picture ${i}: ${film.map((x) => x.toFixed(2))}`)); assert.ok(film.at(-1) === 0 && dropped > 0 && film.some((v) => v > 0.2 && v < 0.8), `${says}: ${film.map((x) => x.toFixed(2))}`);
+  }
+  // It folds up, and is shut. (With no hand on it; one that a hand has slid comes home first)
+  for (const sig of ['oo', 'x']) {
+    const S = sheet(sig, 0, { size: [1200, 800], apart: true }), { stage } = S.parts, film = []; S.page.pane.dirty2 = true; go(S, 60); assert.equal(much(S), 1, sig); let held = 1; const { setPart } = stage; stage.setPart = (k, c, n) => { held = c ? 1 : 0; return setPart(k, c, n); };
+    for (let i = 1; i <= 30; i++) { S.way(i / 60, 0); go(S, 1); film.push(much(S)); } film.forEach((v, i) => assert.ok(v <= (film[i - 1] ?? 1) && v > (film[i - 1] ?? 1) - 0.15, `${sig}: ${film.map((x) => x.toFixed(2))}`)); assert.deepEqual([film.at(-1), held], [0, 0], `${sig}: folded half way up`);
+  }
+  // And home again the picture is as fine as it was before the hand: that has no need of them
+  const S = sheet('3333', 0.3, { size: [1200, 800], apart: true }), { stage } = S.parts; S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 9); stands(S, go, 40); assert.ok(S.told.parts); let held = 1; const { setPart } = stage; stage.setPart = (k, c, n) => { held = c ? 1 : 0; return setPart(k, c, n); };
+  S.parts.openHand.comeBack(); for (let k = 0; S.print.hand && k < 120; k++) go(S, 1); go(S, 60); assert.deepEqual([S.told.parts, held], [undefined, 0], 'home');
+});
+
+test('a card that lost what it had, and is there again, is given the finer parts anew', (t) => {
+  // (until Fri 25 Dec 2026 they were taken to be worn still, and what they had been painted for stayed soft: an edge went from 2.8 px to 9 and stayed so)
+  const go = withTurns(t), S = sheet('3333', 0, { size: [1200, 800], apart: true }); S.page.pane.dirty2 = true; go(S, 4); nearer(S, go, 9); stands(S, go, 40);
+  const { parts } = S.told, n = S.said.apart.length; assert.ok(parts); for (const type of ['webglcontextlost', 'webglcontextrestored']) for (const fn of S.c3.heard[type] ?? []) fn({ preventDefault() {} });
+  go(S, 60); assert.ok(S.told.parts?.length && S.told.parts !== parts && S.said.apart.length > n, 'painted again');
 });
 
 test('a finer part gives way to the picture itself where its own print ends toward the rim, if that picture has its print to the rim, as the folding painter\'s has', (t) => {
@@ -367,6 +467,8 @@ test('where something in the print changes the picture and its finer parts give 
     film(30, (i) => { if (!i) S.page.pane.dirty2 = true; });
     const at = frames.findIndex(([c]) => c.includes('setTorusTile')); assert.ok(at >= 0 && at < 12, `${says}: the new picture is there in frame ${at}`);
     assert.deepEqual(frames[at][0].filter((c) => c !== 'setPart'), ['wearParts', 'setTorusTile'], `${says}: with its parts`); frames.forEach(([c, parts], i) => assert.ok(parts && (i <= at || !c.includes('setTorusTile')), `${says}, frame ${i}: ${c}`)); assert.ok(S.told.parts !== had, `${says}: they are painted anew`);
+    // From dark to light the page goes at once, and the print with it: the parts come as soon as they can be painted. (Until Fri 25 Dec 2026 they waited as for a hand, and for a third of a second all of it was soft)
+    film(40, (i) => { if (!i) { S.said.light = true; S.way(0, tile); S.page.pane.dirty2 = true; } }); const soft = frames.filter(([, parts]) => !parts).length; assert.ok(soft > 0 && soft <= S.told.parts?.length + 5, `${says}: ${soft} pictures with no parts`);
     // (one that is drawn slowly makes a new picture in every third frame)
     for (const each of [1, 3]) {
       film(24, (i) => { S.page.pane.dirty2 = i % each === 0; }); assert.ok(frames.slice(2 * each).every(([c, parts], i) => c.includes('setTorusTile') === (i % each === 0) && !parts), `${says}: a slider is seen in each of its pictures, one in ${each}, and waits for nothing`);
