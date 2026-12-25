@@ -67,11 +67,17 @@ function createSeen(plane, ways) {
   seen.at = (p) => find(p, cell(p), slack(p));
   return seen;
 }
-/** What is put in comes out the nearest first, by its `near`: a heap. */
-function createQueue() {
-  const heap = [];
-  const push = (c) => { let i = heap.push(c) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].near <= heap[i].near) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = i; for (const j of [2 * i + 1, 2 * i + 2]) if (j < heap.length && heap[j].near < heap[k].near) k = j; if (k === i) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
+/** Two copies that are as near but for so little of the plane's own unit are equally near. */
+const EVEN = 1e-3;
+/**
+ * What is put in comes out the nearest first, by its `near`: a heap. even: of those that are as near but for so much, the one that was put in first. (A pattern has many of them. Until Fri 25 Dec 2026 their last digits told,
+ * and so which copy each of them grows from: where the Pattern had been slid before Unfold was pressed, up to half of the copies of 22222 came another way in the page that a link opened)
+ */
+function createQueue(even = 0) {
+  const heap = [], before = (a, b) => a.step < b.step || (a.step === b.step && a.turn < b.turn);
+  let turn = 0;
+  const push = (c) => { c.step = even ? Math.round(c.near / even) : c.near; c.turn = turn++; let i = heap.push(c) - 1; while (i) { const p = (i - 1) >> 1; if (!before(heap[i], heap[p])) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = i; for (const j of [2 * i + 1, 2 * i + 2]) if (j < heap.length && before(heap[j], heap[k])) k = j; if (k === i) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
   return { heap, push, pop };
 }
 
@@ -194,7 +200,7 @@ function planned(copies, ways) {
 
 export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
   const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane, ways), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
-  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], { heap, push, pop } = createQueue(), over = [];
+  const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], { heap, push, pop } = createQueue(EVEN), over = [];
   seen(O);
   function expand(parent) {
     ways.forEach((w, pair) => {

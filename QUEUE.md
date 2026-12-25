@@ -1011,6 +1011,22 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 - **Tools that add pops of both rules:** `tools/perf/verify-telemetry-pops.mjs` expects the old rule, and `tools/verdicts.mjs --compare --meter pops` pools the two.
 - **The sentence "pops counted a new way since 24 December 2026"** on the daily page (`POPS_CHANGED`, `tools/jerk-daily/lib/score.mjs`) can go after two weeks, on 7 Jan 2027.
 
+### 59. Small ones beside the hand on the open tile (25 December)
+
+Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
+
+- **The square donut's own link has its colours turned by 90 degrees**, with any Time + Color, and so has a reload
+  (`k=o&print=scrolls&tc=c2.1.0`). The address says its side as 1.41421, so one side is the shorter by 7e-6, and
+  `standardGensBy` (`src/tc-group.js`) takes two slides as equal only within 1e-9 and puts the shorter first. A wider
+  tolerance there would open the links that exist as they were made. Told by the colours at two places in Node; not looked at.
+- **The Pebbles have corners of straight pieces from four to seven times nearer on**, in the Pattern itself: plain to see on
+  `∗237` at 7 times. A side of a stone is laid in steps of one length at every zoom (`src/hyp-pieces.js`, `sideSteps`).
+- **By the rim of the disc two copies of an open tile that lie at one depth show through one another as dots**: `2∗32` in the
+  Pebbles at `unf=0.86`, three and a half times nearer (`src/gl3-printed.js`, `tiles`).
+
+**Done when** a link to the donut has the colours of the page that made it, in a test on the built page; a stone of `∗237` at
+eight times is round to half a pixel; and the third is not to be seen in stills of ten surfaces at that place.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

@@ -495,7 +495,11 @@ black first view of `o` (7 Dec 09:39, principle 4).
   `p` and `c`, or `e`), then `chart print marks jets visc tc inks a v copy z dp eye sv g s tab dec info toy gk zip unf hand`,
   Play's path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
 - `hand` is what a hand has done with the picture that Unfold has laid open (his "Slide it", 24 Dec 2026). While it is
-  there, `v`, `z` and `pan` say how the Pattern stood before the hand, for which copy of the tile lies open goes by that.
+  there, `v`, `z` and `pan` say how the Pattern stood before the hand, for which copy of the tile lies open goes by that;
+  and the Lengths, `z` and `unf` have all their digits, for how far a hand may take the picture goes by them.
+- `unf` is the place that a page which opens on this picture has on the way: that is laid out as Unfold opens, by how far
+  the Pattern has to go at its end. While Unfold stands open `dec` says which shape it has opened: the one that the
+  scissors cut comes with them, and has its copies another way round than the page's own.
 - `copy`, with Time + Color, and `dp`, on ∗238c, say which copy of the pattern `v` is told from: the page tells it from
   whatever tile the middle is on, and until 25 Dec 2026 a link made after a drag came in other colours.
 - Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,

@@ -35,7 +35,8 @@ export function hold(key, open) {
       answer();
     },
     onkeydown(e) {
-      if (e.key !== 'ArrowDown' && e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+      const down = e.key === 'ArrowDown' && !key.closest('.keys'); // in a group it leads to the next key
+      if (!down && e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
       e.preventDefault();
       if (!e.repeat) open(true);
     },

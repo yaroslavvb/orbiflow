@@ -1,6 +1,6 @@
 // Compare the last submitted drag with the first coast at the same
 // material point. The screen tangent avoids mistaking curvature for a turn.
-import { apply } from './hyp.js';
+import { apply, inv, mul } from './hyp.js';
 import { rodrigues } from './gl-math.js';
 import { sphereDeltaOmega } from './sphere-shutter.js';
 import { genLog, genExp, eLog, eExp } from './vendor/motion/motion-60hz.js';
@@ -8,12 +8,14 @@ import { psuToSO21Mat } from './fidelity-math.js';
 import { panCameraKind } from './pan-drift.js';
 import { RELEASE_TURN_DEG } from './release-turn.js';
 
-function step(kind, frame, view, sign) {
+// eye: what lies open is seen through what is left of the eye's own way (printed-unfold.js, eyeLeft),
+// and there the step is another motion of the same length.
+function step(kind, frame, view, sign, eye) {
   // Accumulated moves survive changes of the fundamental tile.
   if (kind === 'H') {
     if (!frame.H || frame.H[4]) return null;
-    const X = genLog(frame.H, 1);
-    return t => psuToSO21Mat(genExp(X, sign * t));
+    const X = genLog(frame.H, 1), back = eye && inv(eye), go = t => psuToSO21Mat(genExp(X, sign * t));
+    return eye ? t => mul(eye, mul(go(t), back)) : go;
   }
   if (kind === 'E') {
     const X = eLog(frame.E, 1);
@@ -87,7 +89,7 @@ export function createReleaseTurnMeter(now = () => performance.now()) {
     flush(t);
     last = null;
   }
-  function frame(t, phase, m, disc, chart, box, fid) {
+  function frame(t, phase, m, disc, chart, box, fid, eye = null) {
     const kind = phase && panCameraKind(m, disc);
     if (!kind || !box) return idle(t);
     const {source, seq} = phase;
@@ -99,12 +101,12 @@ export function createReleaseTurnMeter(now = () => performance.now()) {
     const held = wheel ? !(prev?.source === source && prev.seq === seq) : phase.held;
     last = {source, seq, t, m, chart, width: box.width, height: box.height, held};
     if (held) {
-      last.back = step(kind, fid, m.st.view, -1);
+      last.back = step(kind, fid, m.st.view, -1, eye);
       return;
     }
     if (!prev?.held || prev.source !== source || prev.seq !== seq || m !== prev.m || chart !== prev.chart ||
         !(t > prev.t && t - prev.t <= 100) || box.width !== prev.width || box.height !== prev.height) return;
-    const value = turn(prev.back, step(kind, fid, m.st.view, 1), disc, box, source, kind);
+    const value = turn(prev.back, step(kind, fid, m.st.view, 1, eye), disc, box, source, kind);
     if (wheel) pending = {value, seq, stream: phase.stream, until: phase.until};
     else record(value);
   }

@@ -157,8 +157,7 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
       ? pace.stepSec * 1000
       : Math.max(4, Math.min(250, now - from.t));
     const { stepPx, zoomPx } = stepOf(from, eye);
-    // (where a hand has slid all of it out of the pane there is nothing to be seen twice)
-    if (!(stepPx > 0.1) || eye.slid?.away) return;
+    if (!(stepPx > 0.1)) return;
     tell.ghost({ stepPx, zoomPx, t: now, dtMs, drawHz: syncMon.drawHz() || 60 }, {
       unblurredMarks: false, ...ghostExposureFields(eye, stepPx), missingGather: eye.missingGather,
       spanPx: Math.min(eye.w > 0 ? eye.w : 800, eye.h > 0 ? eye.h : 600),

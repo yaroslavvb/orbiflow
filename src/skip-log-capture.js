@@ -365,7 +365,8 @@ export function createGestureCaptureController({
     for (const fn of [...deadClickCleanups]) fn();
   }
 
-  // slidesOpen: does a hand on the Surface slide what lies open there, as it does the pattern (page-open-hand.js)? Then the time to its first picture is kept as the pattern's is.
+  // slidesOpen: does this event of a hand on the Surface move what lies open there, as it moves the pattern (page-open-hand.js, takes)? Then the time to its first picture is kept as the pattern's is.
+  // (Until Fri 25 Dec 2026 it was asked only whether something lay open. The end of a swipe that had turned the figure moves nothing there, and a key pressed later stopped its clock: 1.9 s, of a wheel that did nothing.)
   function attachGestureCapture({ patternEl = null, patternEls = null, getPatternRect = null, surfaceEl = null, surfaceEls = null, getSurfaceRect = null, cardsEl = null, isPainting = null, slidesOpen = null } = {}) {
     bindWindowNoop();
     const lastSliderVal = new WeakMap();
@@ -398,10 +399,10 @@ export function createGestureCaptureController({
       const win = pageWindow();
       win?.addEventListener('resize', invalidateRect, { passive: true });
 
-      const slides = () => targetKind === 'pattern' || (isPrimary && !!slidesOpen?.());
+      const slides = (ev) => targetKind === 'pattern' || (isPrimary && !!slidesOpen?.(ev));
       const onDown = (ev) => {
         if (!ev || activePointers.has(ev.pointerId)) return;
-        if (slides() && !activePointers.size) pendingCamera = null;
+        if (slides(ev) && !activePointers.size) pendingCamera = null;
         flushWheelBatch(); flushSlideBatch();
         if (activePointers.size === 0) finalizeOpenSwipe(now());
         const rect = getRect(), w = Math.max(1, rect.width || el.clientWidth || 1), h = Math.max(1, rect.height || el.clientHeight || 1);
@@ -443,7 +444,7 @@ export function createGestureCaptureController({
             }
           }
         }
-        if (isPrimary && op === 'surface-drag' && ev.pointerType === 'touch' && fingersNow === 2 && slides()) {
+        if (isPrimary && op === 'surface-drag' && ev.pointerType === 'touch' && fingersNow === 2 && slides(ev)) {
           // Two fingers move what lies open as they move the pattern. The collector
           // knows pairs of the pattern's alone: these have the time, and no more.
           const [other, p] = activePointers.values();
@@ -477,7 +478,7 @@ export function createGestureCaptureController({
             second.camera = startCamera(second.op, ev.timeStamp, {}, pt);
           }
         }
-        if (p.op !== 'paint' && stepPx > 0 && !p.camera && p.maxFingers === 1 && slides()) {
+        if (p.op !== 'paint' && stepPx > 0 && !p.camera && p.maxFingers === 1 && slides(ev)) {
           // Keep the first sample, but arm only once the hand has crossed the
           // tap tolerance in pattern-gestures.js. A pen can tremble in place.
           if (!p.moved) { p.firstMove = ev.timeStamp; p.firstSeen = pt; }
@@ -622,7 +623,7 @@ export function createGestureCaptureController({
         wheelBatch.pathLen += Math.hypot(evDx / wheelBatch.rectW, evDy / wheelBatch.rectH);
         const dMag = Math.hypot(evDx, evDy);
         wheelBatch.travel += dMag;
-        if (dMag > 0 && !wheelBatch.camera && slides()) wheelBatch.camera = startCamera(op, stamp, {}, pt);
+        if (dMag > 0 && !wheelBatch.camera && slides(ev)) wheelBatch.camera = startCamera(op, stamp, {}, pt);
         if (dMag > wheelBatch.maxDeltaPx) wheelBatch.maxDeltaPx = dMag;
         wheelBatch.lastAt = tNow;
         if (!startedBatch && wheelBatch.firstFrameMs === null) samplePendingLatencies(pt);

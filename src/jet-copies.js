@@ -107,10 +107,11 @@ export function tcNozzles(tc, nozzles, mid, budget) {
  * part of the period; `hue`: the ink of its colour, in place of its feature's own.
  * `tback`: its round runs backwards. A value may turn time round (a space-time crystal's symmetry): the copy then
  * does at the time t what the home copy does at −(t − τ T/m), and so do its nozzles: their flash, their sway and
- * the bands of their tones come in the home copy's order turned round. What a nozzle does is laid on the fluid as
- * a push and as ink, and both stand as they are under a film run backwards, so the push is the home copy's own,
- * carried over. The ink that the fluid then carries off does not run backwards: the fluid is not a film. The law
- * holds of what drives the fluid (as the paper has it of a driven crystal's potential), and the Clocks show it whole.
+ * the bands of their tones come in the home copy's order turned round. Such a nozzle catches what its partner blew, by
+ * a film of the last period, and lays nothing itself (fluid-turn-gl.js). Until there is a film, and on a piece with more
+ * walls than it can be read across, it lays a push and ink as the others do, the push the home copy's own, carried over:
+ * the ink that the fluid then carries off does not run backwards, and the law holds of what drives the fluid alone (as
+ * the paper has it of a driven crystal's potential). The Clocks show it whole.
  * (The nozzle's own time at home, `tct` and `tcr`, is a motion of the period's circle too, taken over from the last
  *  piece under a slider: the copy's time is the value's motion after the nozzle's.)
  */
@@ -119,7 +120,7 @@ function timeCopies(tc, list, colored) {
     const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
     o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
     o.tback = !!v.r !== !!o.tcr;
-    o.tfwd = !v.r;       // (its copy's own time runs forwards: under a film run backwards, only such a copy lays ink)
+    o.tfwd = !v.r;       // (its copy's own time runs forwards: where the others' jets catch, only such a copy's lay anything)
     if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
   }
 }
@@ -178,10 +179,10 @@ function sharedSites(domain, wells, colored) {
 }
 
 /**
- * A film run backwards (fluid-turn-gl.js): the fluid is one that runs forwards, and what a copy does whose time
- * is turned round is the film's to show, the rounds that arrive at a shared site among it. So under a shown film
- * a site lays the arrivals of the copies that run forwards alone: `fwdOnly` is the site with those (null: it has
- * none, and lays nothing). A site of one arrival says the same by its own `tfwd`.
+ * Where the jets of the copies that turn time round catch (fluid-turn-gl.js), all that such a copy does comes by the
+ * film, the rounds that arrive at a shared site among it. So a site then lays the arrivals of the copies that run
+ * forwards alone: `fwdOnly` is the site with those (null: it has none, and lays nothing). A site of one arrival says
+ * the same by its own `tfwd`.
  */
 function forwardSites(sites) {
   for (const w of sites) {

@@ -777,7 +777,22 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     forty pictures, from three to five units away, that was all of the way. Tell what is left outright.
   - The plain product of many motions keeps twelve digits at eight units. Made a true motion again at each step it kept three.
   - From twelve units on the way between two motions has no digits: it came out twice too long at 14 and nineteen times at
-    15. Do not let a hand go there (`src/open-wall.js` stops it at seven).
+    15. Do not let a hand go there (`src/page-open-hand.js`, `isTooFar`, stops it at eleven, and `src/open-wall.js` what is
+    thrown at seven).
+  - What a product of motions lacks of a true one grows by the square of the next step's length. One finger that goes over
+    the disc makes ten units, in one picture if it is quick, and a dozen such strokes left no digit. Make a long step in
+    strides (`src/page-camera.js`, `inStrides`), each of them a true motion to its last digit, and take the error off while
+    the picture is near.
+  - **What a hand holds is under the hand, and so in the pane. Do not have a wall hold it too.** The wall that kept the open
+    tile in sight pushed it back at each step of a finger as well. Every fault that a reader then found of it came of that:
+    two fingers lost what was between them, by the disc's rim the picture whirled, and one way on `∗442` a drag did nothing.
+    Let the hand have it, hold what is thrown, and bring in what was let go of out of sight (`stepIn`).
+  - **A sheet for tests that plays every frame does not see a page that sleeps.** The page's loop stops while a finger
+    rests, and plays no frame that has no work (`src/frame-state.js`, `gate`). So what waited for the first step after a
+    lift waited for ever, and 300 tests passed. The sheet has the same rule now (`test/_open-hand-helpers.js`, `frames`).
+    What only a lift, a press or a timer brings about has to ask for its frame, and to say that something moves.
+  - To see whether the picture stands, compare its cameras. A place that is read off the screen and looked up again is
+    itself 5 to 30 px off at eleven units, and looks like a picture that creeps.
   - **The card has seven digits, and `cosh 7` is 548.** What is told from a tile seven units off and seen by an eye that undoes
     that is off by up to a tenth of the radius. Three faults of one kind were found in one hour, each by a picture and none by
     a test, for the page's own numbers were right: the edges of the copies flew apart as splinters, and Plain's tiles with
@@ -786,6 +801,15 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     (`src/open-landed.js`, `createStand`), paint from near the tile that the pattern is told from (`src/torus-print.js`,
     `drawnFrom`), and read where the picture is finest (`src/open-picture.js`, `inkOf`). A test can have it: do the card's
     arithmetic with `Math.fround` on what it is handed, as `test/open-plain.test.js` does.
+  - **Where several things are equally near, say which comes first.** An open tile's copies come the nearest first, and most of
+    a pattern's are tied. Their last digits chose, and the last digit of half a turn chose which way round it goes: in the
+    page that a link opened, or once the Pattern had been slid, half of `22222`'s copies were on their way from other sides.
+    Round the distance and keep the order of finding (`src/open-copies.js`), and send half a turn one way
+    (`src/three-planes.js`). More digits in the address had hidden it on the surfaces that were tried.
+  - A view that is stood elsewhere for a moment is another picture, and no other name of this one. What is counted on by a
+    change of name (`src/tc-kernel.js`, `tcToldAnew`) has to be put back as it was (`tcStandAgain`).
+  - A test of a word of the address that does by hand what the page does with it passes with the page's own line gone. Make
+    the link on the built page, and open it (`test/open-hand-link.test.js`).
 
 ## 5. Adding a print
 
