@@ -1,6 +1,6 @@
 // tile-locate.js — which tile of a surface (tree.js) holds a point, walking from one to the next.
 
-import { I3, apply, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
+import { FLIP_X, I3, apply, matDiff, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
 import { TileSet } from './tile-set.js';
 
 /** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
@@ -104,6 +104,11 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
  * The names of the steps (tree.js, stepOf) from the pair of pants y, as it stands in its own frame, to where the motion G of the
  * pattern carries it, in that frame: by these the motion is known when a slider has given the surface another shape. The walk
  * takes the tile nearest to there first, and a generator's is found among the first ten. Null where it is not come to.
+ *
+ * Two motions may lay the tile on one spot. A pair of pants with two cone points of order 2 is a segment, and on its spot lies
+ * its mirror image too: the walk goes on to the tile itself. And a collar's top pair is turned over in its own mirror, which has a
+ * name of its own. (Until Fri 25 Dec 2026 the walk ended at the first that came: no half turn of 22∗3 was found and no mirror of
+ * 3∗33, and after one long step of a slider the two half turns of 22∗3 had changed places)
  */
 export function wayTo(geo, y, G, max = 300) {
   const { hex } = geo, goal = apply(G, hex[y].centre), seen = new TileSet(256), open = [{ y, par: 0, M: I3, d: -mdot(hex[y].centre, goal), up: null, via: null }];
@@ -114,12 +119,13 @@ export function wayTo(geo, y, G, max = 300) {
     const t = open[k], last = open.pop();
     if (last !== t) open[k] = last;
     if (t.y === y && t.d < 1.001) {
-      // (a generator that leads far is known to four places. Two motions that lay the tile on one spot differ by a turn of it:
-      // a collar's top pair of pants is turned over in its own mirror, and that stays in place under a slider)
-      if (matDiff(t.M, G) > 1e-2 * G[8]) return null;
-      const way = [];
-      for (let s = t; s.up; s = s.up) way.push(s.via);
-      return way.reverse();
+      // (a generator that leads far is known to four places)
+      const is = (M) => matDiff(M, G) <= 1e-2 * G[8], turned = !is(t.M) && is(mul(t.M, FLIP_X));
+      if (turned || is(t.M)) {
+        const way = turned ? [{ flip: 1 }] : [];
+        for (let s = t; s.up; s = s.up) way.push(s.via);
+        return way.reverse();
+      }
     }
     for (const r of geo.nb[t.y][t.par]) {
       const M = mul(t.M, r.M), c = apply(M, hex[r.y].centre);

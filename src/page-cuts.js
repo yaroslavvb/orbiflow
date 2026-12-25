@@ -225,7 +225,9 @@ export function createPageCuts({ page, ask, parts }) {
     try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
     parts.body.changed(before);
-    if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase());
+    // (and under Time + Color the scrolls' new piece is laid over their last one here, before the Jets' is, which has another middle: each scroll
+    // has the colour of its copy, and that is the one it had only where the two pieces have one middle)
+    if (oldBase) { print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase()); parts.timeColor.planNow(); }
     try { print.theta = retie(before, page.view.m, print.theta); } catch { /* keep the angles */ }
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planCut(page.figure.L, viewOf(), { x: keyOf(x), y: keyOf(y), id: r.id, toward: stage.eye ? stage.eye() : null }); page.figure.phaseAt = 0;

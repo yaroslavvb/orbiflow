@@ -8,11 +8,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, makeModel, piecesOf, recentre, refreshView, rootAt, ROOT_NEAR, setLen, setTw, settle, shift } from '../src/model.js';
-import { apply, inv, mul, rot, tx } from '../src/hyp.js';
+import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, makeModel, nameView, piecesOf, recentre, refreshView, restand, rootAt, ROOT_NEAR, setLen, setTw, settle, shift } from '../src/model.js';
+import { apply, inv, matDiff, mul, rot, tx } from '../src/hyp.js';
 import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
-import { tcLocate } from '../src/tc-kernel.js';
+import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { I3 } from '../src/gl-math.js';
@@ -23,6 +23,10 @@ import { moved } from '../src/open-hand.js';
 import { restoreGeoPose, snapGeoPose, stepAndSettleProbe } from '../src/play-cusp.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPageState } from '../src/page-state.js';
+import { roomiestAngle } from '../src/uhp-angle.js';
+import { tilesWithin } from '../src/tile-walk.js';
+import { wayTo } from '../src/tile-locate.js';
+import { stepOf } from '../src/tree.js';
 import { rng } from './support.js';
 import { swapGlobals } from './_dom.js';
 
@@ -187,12 +191,13 @@ test('the Clocks have a place on the copy that the Jets had it on, and so has th
 });
 
 test('the offsets go with a slider however long its steps are: one, five and forty lead to the same map of the symmetries, and no way there is lost', () => {
-  // (a hand that is fast, a page that is slow and a press on the slider's far end make long ones. Of 725 ways by lot on forty surfaces 218 led to another map in one step, or to none: Fri 25 Dec 2026. the last four are flat)
+  // (a hand that is fast, a page that is slow and a press on the slider's far end make long ones. Of 725 ways by lot on forty surfaces 218 led to another map in one step, or to none: Fri 25 Dec 2026. The last four are flat; and
+  // of the four before them the first three have two half turns on a pair of pants that is a segment, and the fourth stands on a collar's top. The way that is given is one on which the two half turns changed places)
   let ways = 0;
-  for (const [sig, law] of [['*3232', 'c2.1.1.0.0'], ['o3', 'c3.1.0'], ['oo', 'c2.1.0.0.0'], ['ooo', 'c2.0.0.0.1.1.1'], ['3333', 'c3.0.1.2'], ['22222', 'c2.1.1.0.0'], ['*22222', 'c2.1.0.0.1.0'], ['222∞', 'c2.1.0.1'], ['o', 'c3.0.1'], ['2222', 'c2.0.0.1'], ['*2222', 'c2.0.0.1.0'], ['2*22', 'c2.0.1.0']]) {
+  for (const [sig, law, ...given] of [['*3232', 'c2.1.1.0.0'], ['o3', 'c3.1.0'], ['oo', 'c2.1.0.0.0'], ['ooo', 'c2.0.0.0.1.1.1'], ['3333', 'c3.0.1.2'], ['22222', 'c2.1.1.0.0'], ['*22222', 'c2.1.0.0.1.0'], ['222∞', 'c2.1.0.1'], ['22*3', 'c2.0.1.0', [1.1, 0.3], [3.1, 0.3]], ['22*2', 'c2.0.1.0', [1.1, 0.3], [3.1, 0.3]], ['2f2', 'c2.1.0', [1.1, 0.3], [3.1, 0.3]], ['3*33', 'c2.1.1.0'], ['o', 'c3.0.1'], ['2222', 'c2.0.0.1'], ['*2222', 'c2.0.0.1.0'], ['2*22', 'c2.0.1.0']]) {
     const lot = rng(12);
     for (let n = 0; n < 5; n++) {
-      const from = [0.8 + 2.7 * lot(), lot() - 0.5], to = [0.8 + 2.7 * lot(), lot() - 0.5];
+      const [from, to] = n || !given.length ? [[0.8 + 2.7 * lot(), lot() - 0.5], [0.8 + 2.7 * lot(), lot() - 0.5]] : given;
       const by = (steps) => {
         const m = makeModel(sig), at = (s) => { for (const { id } of cutsOf(m)) { setLen(m, id, from[0] + (to[0] - from[0]) * s); setTw(m, id, from[1] + (to[1] - from[1]) * s); } return tcPlanOn(m, baseFluidDomain(m))?.tc; };
         const ends = piecesOf(m).find((p) => p.ends.length > 3)?.ends;
@@ -210,7 +215,106 @@ test('the offsets go with a slider however long its steps are: one, five and for
       for (const steps of [1, 5]) assert.equal(by(steps), right, `${sig} under ${law}, from ${from.map((v) => v.toFixed(2))} to ${to.map((v) => v.toFixed(2))} in ${steps}`);
     }
   }
-  assert.ok(ways > 50, `${ways} ways`);
+  assert.ok(ways > 70, `${ways} ways`);
+  tcClear();
+});
+
+test('every generator of a surface is known by the names of the tiles it leads over, a half turn and a mirror that lay the tile on its own spot too', () => {
+  for (const sig of ['3333', 'o3', 'ooo', '*3232', '22*3', '22*2', '22*∞', '22f', '2f2', 'f22', '3*33', '3*22', '4*22', 'x*3', '2*33', 'xxx', '*2323']) {
+    const m = makeModel(sig), lot = rng(4);
+    for (let n = 0; n < 4; n++) {
+      if (n) for (const { id } of cutsOf(m)) { setLen(m, id, 0.7 + 2.6 * lot()); setTw(m, id, lot() - 0.5); }
+      const base = baseFluidDomain(m), { C0, C0inv, domPants: y } = base;
+      for (const { M, what } of tcGroup(base).std) {
+        const G = mul(mul(C0inv, M), C0), way = wayTo(m.geo, y, G), says = `${sig}: a ${what.type}${what.order ? ' of ' + what.order : ''} that leads ${Math.acosh(Math.max(1, G[8])).toFixed(1)} away`;
+        assert.ok(way, says);
+        let T = I3, at = { y, par: 0 };
+        for (const via of way) { at = stepOf(m.geo, at.y, at.par, via); T = mul(T, at.M); }
+        assert.ok(at.y === y && matDiff(T, G) < 1e-2 * G[8], `${says}, by ${JSON.stringify(way)}`);
+      }
+    }
+  }
+});
+
+test('by whichever tile near the middle a view is told, a place is on the copy that it was on: as Play tells a lap anew, as a hand comes home, and after the half-plane has looked for its turn', () => {
+  for (const [sig, law] of [...LAWS, ['ff', 'c3.1'], ['xf', 'c3.1']]) {
+    const it = under(sig, law), { m } = it, tube = m.st.elementary, lot = rng(6), said = new Set();
+    let times = 0;
+    it.look();
+    for (let n = 0; n < 3; n++) {
+      it.slide(2.4, tube ? 0 : 6.28 * lot(), 16); it.at = onH(0.2, 0.1);
+      const right = it.look(), { view } = m.st;
+      // (a tube has one tile, and is told by its whole turns)
+      const near = tube ? [1, -2, 4].map((k) => ({ y: 0, M: mul(view, tx(k * cutsOf(m)[0].len)) })) : tilesWithin(m.geo, 3.4).filter((t) => t.par === 0);
+      for (const { y, M } of near) for (const tell of [() => restand(m, M, y), () => { nameView(m, { view: M, root: y }); return true; }]) {
+        if (!tell()) continue;
+        times++; said.add(m.st.view[8].toFixed(4));
+        assert.ok(same(it.look(), right), `${sig}: told from a tile ${Math.acosh(M[8]).toFixed(1)} away`);
+        settle(m);
+      }
+    }
+    assert.ok(times > 12 && said.size >= (tube ? 3 : 5), `${sig}: told ${times} times, from ${said.size} tiles`);
+  }
+  // (it goes thirty units up and thirty down for each turn that it tries, and comes back)
+  let other = 0;
+  for (const [sig, law] of [['22f', 't2.0.1'], ['23f', 't2.0.1'], ['3f3', 'c3.1.0'], ['ff', 'c3.1']]) {
+    const it = under(sig, law), { m } = it, lot = rng(9), { value: first } = it.look();
+    for (let n = 0; n < 5; n++) {
+      it.slide(1.6, m.st.elementary ? 0 : 6.28 * lot(), 8); fence(m); it.at = onH(0.2, 0.1);
+      const right = it.look();
+      roomiestAngle(m, 0.4 * n, {});
+      assert.ok(same(it.look(), right), `${sig}, ${n}: after the half-plane's look for its turn`);
+      if (right.value !== first) other++;
+    }
+  }
+  assert.ok(other > 5, `${other} of 20 times the place was on another copy than the first`);
+  tcClear();
+});
+
+test('what an assignment leaves as it was stays at every place: the times put on and taken off leave the colours, the colours leave the times, and one that was tried before comes back as it was', () => {
+  // (each change began on the first copy again: of ten views that had been slid the colours changed with the times in three to six, Fri 25 Dec 2026)
+  const colours = ({ value }) => value.split('|')[0], times = ({ value }) => value.split('|')[1];
+  for (const [sig, law, more, ...others] of [
+    ['o3', 'c3.1.0', 't2.0.1', 'c2.0.1', 'c5.1.1', 't3.1.0', 'c2.1.1', 'c4.1.2'], ['*642', 'c2.0.0.1', 't2.0.0.1', 'c2.1.1.0'], ['23∞', 'c3.1.0', 't2.0.1', 'c2.0.1'], ['222222', 'p3.102.021.102.021.102', 't2.1.1.0.0.0', 'c2.1.1.0.0.0'], ['ff', 'c3.1', 't2.1', 'c2.1'],
+  ]) {
+    const it = under(sig, law), { m } = it, lot = rng(13), put = (text) => { tcSet({ ...tcParse(text), sig: tcSigOf(m) }); it.plan(); }, both = `${law}_${more}`;
+    const go = () => { it.slide(1 + 3 * lot(), m.st.elementary ? 0 : 6.28 * lot(), 16); it.at = onH(0.2, 0.1); return it.look(); };
+    it.look();
+    for (let n = 0; n < 4; n++) {
+      const says = `${sig}, ${n}`, a = colours(go()); put(both); assert.equal(colours(it.look()), a, `${says}: the times are put on`);
+      const b = colours(go()); put(law); assert.equal(colours(it.look()), b, `${says}: and taken off`);
+      put(both); const c = times(go()); put(more); assert.equal(times(it.look()), c, `${says}: the colours are taken off`);
+      const d = times(go()); put(both); assert.equal(times(it.look()), d, `${says}: and put on`);
+      const e = go().value; for (const other of others) { put(other); it.look(); }
+      put(both); assert.equal(it.look().value, e, `${says}: ${others.length} others are tried, and it comes back`);
+      put(law); go();
+      // (and one of before a slider that went away and came back, with the view gone on meanwhile, has been counted on with)
+      const [cut] = cutsOf(m); if (!cut) continue;
+      put(both); it.look(); setLen(m, cut.id, cut.len + 0.8); it.plan(); go(); go(); setLen(m, cut.id, cut.len); it.plan();
+      it.at = onH(0.2, 0.1); const f = colours(it.look()); put(law); assert.equal(colours(it.look()), f, `${says}: the times are taken off once a slider has been away and back`);
+    }
+  }
+  tcClear();
+});
+
+test('a view that is told from other tiles while a slider has given the surface another shape, and nobody looks by the assignment, stands on the copy that it would stand on under the Clocks all the while', () => {
+  // (under a print that takes no colours no plan is made for the new shape. The last one is counted on with by the names of the tiles, and a tube's by whole turns: by the places in its own shape it was another copy)
+  let other = 0;
+  for (const [sig, law] of [['o3', 'c3.1.0'], ['3333', 'c3.0.1.2'], ['*3232', 'c2.1.1.0.0'], ['222∞', 'c2.1.0.1'], ['ff', 'c3.1'], ['xf', 'c3.1']]) for (let n = 0; n < 6; n++) {
+    const end = [true, false].map((looked) => {
+      const it = under(sig, law), { m } = it, lot = rng(40 + n), step = () => { it.at = onH(0.2, 0.1); if (looked) { it.plan(); it.look(); } }, along = () => (m.st.elementary ? 0 : 6.28 * lot());
+      if (!cutsOf(m).length) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); doCut(m, ends[0], ends[1]); it.plan(); }
+      it.look(); it.slide(2 + 2 * lot(), along(), 16); it.look();
+      const [{ id, len }] = cutsOf(m), to = 0.8 + 2.6 * lot();
+      for (let k = 1; k <= 12; k++) { setLen(m, id, len + ((to - len) * k) / 12); step(); }
+      it.slide(3 + 4 * lot(), along(), 24); step();
+      if (!looked) it.plan();
+      it.at = onH(0.2, 0.1); return it.look().value;
+    });
+    assert.equal(end[1], end[0], `${sig}, ${n}`);
+    if (end[0] !== '0.1.2|0' && end[0] !== '0.1|0') other++;
+  }
+  assert.ok(other > 10, `${other} of 36 on another copy than the first`);
   tcClear();
 });
 

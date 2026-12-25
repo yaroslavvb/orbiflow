@@ -3,10 +3,9 @@
 // surface has a file of its own beside this one. Pure ES module (zero DOM/WebGL).
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { I3, mul, inv } from './hyp.js';
+import { mul, inv } from './hyp.js';
 import { norm3 } from './gl-math.js';
-import { geometry, keyOf, stepOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
-import { wayTo } from './tile-locate.js';
+import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { tcPlan, tcApplies } from './tc-kernel.js';
@@ -36,24 +35,17 @@ export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); 
 /**
  * How the surface's pairs of pants stand in the picture, and which they are: with these an assignment is followed
  * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Null off the hyperbolic plane.
- * `shape` is the surface as it is now, to be kept with its piece; and `asIn(shape, y, G)` the motion G of the pattern, told
- * in the frame of the pair of pants y, as it was in such a shape: the tiles that it leads over have names of their own.
+ * `shape` is the surface as it is now, to be kept with its piece: what a step from tile to tile goes by there (tree.js, stepOf),
+ * and the length of a tube's turn.
  */
 function tcLinkOf(model) {
   if (!(model && model.kind === 'H' && model.st)) return null;
-  const { st } = model;
-  if (st.elementary || !Array.isArray(st.pants)) return { st };
-  const geo = model.geo || geometry(st), { hex, sides, C, Ci } = geo, { pants } = st;
+  const { st } = model, geo = model.geo || geometry(st), { hex, sides, C, Ci } = geo, { pants } = st;
+  if (st.elementary || !Array.isArray(pants)) return { st, geo, shape: { turn: geo.len } };
   return {
-    st, frames: geo.M, pantsKey: pants.map((pp) => pp.map(keyOf).join(',')).join(';'),
-    // (what a step from tile to tile goes by: tree.js, stepOf. The cuts are the state's own, and a slider changes them)
+    st, geo, frames: geo.M, pantsKey: pants.map((pp) => pp.map(keyOf).join(',')).join(';'),
+    // (the cuts are the state's own, and a slider changes them)
     shape: { st: { pants, cuts: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { ...c }])) }, hex, sides, C, Ci },
-    asIn(shape, y, G) {
-      const way = wayTo(geo, y, G);
-      let M = I3, at = { y, par: 0 };
-      if (way) for (const via of way) { at = stepOf(shape, at.y, at.par, via); M = mul(M, at.M); }
-      return way && at.y === y ? M : null;
-    },
   };
 }
 

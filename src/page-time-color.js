@@ -15,7 +15,7 @@ import { isRosette } from './euclid-chart.js';
 import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcUid, tcInfo } from './tc-store.js';
-import { tcGroup } from './tc-kernel.js';
+import { tcGroup, tcTakeUp } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 
@@ -84,8 +84,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     onTabSwitch: detail => parts.meters.getSkipLog()?.recordEvent('tc-tab', detail),
     page,
   });
-  // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. Where the Jets' fluid holds a
-  // piece of this very assignment the plan is the fluid's own, so that both prints count the copies alike.)
+  // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. The Jets' fluid has a plan of its
+  // own, and a view stands on one copy for both: tc-kernel.js, standsIn)
   let clocksPlanMemo = { base: null, uid: -1, plan: null, problem: '' };
   function currentLoopProblem() {
     if (print.kind === 'jets') return fluid.loopProblem();
@@ -93,8 +93,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
   }
   function clocksPlan(model, base) {
-    const uid = tcUid(), d = tcFluidDomain();
-    if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };
+    const uid = tcUid();
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
       try { plan = tcPlanOn(model, base); } catch { /* no plan, and tcInfo says why */ }
@@ -103,7 +102,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
       const previous = clocksPlanMemo.problem;
       clocksPlanMemo = { base, uid, plan, problem };
       if (previous || problem) parts.printMenu.syncTimeColorKey();
-    }
+    } else if (clocksPlanMemo.plan) tcTakeUp(clocksPlanMemo.plan.tc);
     return clocksPlanMemo.plan;
   }
   let scrollMemo = null;
