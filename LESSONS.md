@@ -786,6 +786,15 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     (`src/open-landed.js`, `createStand`), paint from near the tile that the pattern is told from (`src/torus-print.js`,
     `drawnFrom`), and read where the picture is finest (`src/open-picture.js`, `inkOf`). A test can have it: do the card's
     arithmetic with `Math.fround` on what it is handed, as `test/open-plain.test.js` does.
+  - **Where several things are equally near, say which comes first.** An open tile's copies come the nearest first, and most of
+    a pattern's are tied. Their last digits chose, and the last digit of half a turn chose which way round it goes: in the
+    page that a link opened, or once the Pattern had been slid, half of `22222`'s copies were on their way from other sides.
+    Round the distance and keep the order of finding (`src/open-copies.js`), and send half a turn one way
+    (`src/three-planes.js`). More digits in the address had hidden it on the surfaces that were tried.
+  - A view that is stood elsewhere for a moment is another picture, and no other name of this one. What is counted on by a
+    change of name (`src/tc-kernel.js`, `tcToldAnew`) has to be put back as it was (`tcStandAgain`).
+  - A test of a word of the address that does by hand what the page does with it passes with the page's own line gone. Make
+    the link on the built page, and open it (`test/open-hand-link.test.js`).
 
 ## 5. Adding a print
 
