@@ -543,8 +543,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const j = timeline.get(), a = lay.a;
     if (dir === 'surface') {
       if (j <= AT_STOP) return;
-      const pts = [];
-      if (j > a + AT_STOP) pts.push({ j: a, gather: isCut() ? GATHER : KALEIDO_GATHER });
+      // (where a hand has slid the picture it comes back first, or with the copies: a tile folds up in the middle. page-open-hand.js)
+      const pts = [], gather = isCut() ? GATHER : KALEIDO_GATHER, back = host.comeBack?.() ?? 0;
+      if (j > a + AT_STOP) pts.push({ j: a, gather, within: back && Math.max(back, segmentSeconds(lay, j, a, gather)) }); else if (back) pts.push({ rest: 1000 * back });
       if (a > 0) pts.push({ j: 0, gather: 1 });
       playRoute(pts, 'surface');
       return;
@@ -857,6 +858,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       // (where hardly a copy is out yet, the shape begins to fold up at once)
       if (j > a + AT_STOP && !few) legs.push({ j: a, within: BACK.copies });
       if (a > 0) legs.push({ j: 0, within: BACK.tile * Math.max(0.4, few ? j / a : 1) });
+      // (and from wherever he has slid it on the way)
+      const back = host.comeBack?.() ?? 0;
+      if (back && legs[0]?.j >= a) legs[0].within = Math.max(legs[0].within, back); else if (back) legs.unshift({ rest: 1000 * back });
       playRoute(legs, 'surface', then);
     },
     isOpen: () => open,

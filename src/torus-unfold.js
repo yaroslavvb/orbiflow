@@ -17,7 +17,7 @@ import { SHAPES, TORUS_R, TORUS_r } from './surface-shapes.js';
 import { meshOf } from './surface-mesh.js';
 import { fromAxes } from './turn.js';
 import { lerp, smooth } from './gl-math.js';
-import { I3, PLANES } from './three-planes.js';
+import { I3, PLANES, mul } from './three-planes.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaIn } from './open-comma.js';
@@ -112,11 +112,15 @@ function sheetOf([ax, down, bx, below]) {
 }
 
 let kept = null, told = null;
-export function torusSheet(model, cell) {
+/** hand: what a hand has done with it since it lay flat (open-hand.js). The tile stands in the middle of the picture at the end, and a hand moves it from there with its print. */
+export function torusSheet(model, cell, hand = null) {
   if (!cell?.basis) return null;
   const word = cell.basis.map((v) => v.toFixed(9)).join();
   if (kept?.word !== word) kept = { word, sheet: sheetOf(cell.basis) };
   // (a slide of the pattern moves the print over it, and nothing else)
-  if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view) told = { sheet: kept.sheet, cell, seen: model.st.view, shape: { ...kept.sheet, view: pictureOf(cell), home: inversePlane(model.st.view) } };
+  if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view || told.hand !== hand) {
+    const by = hand?.by ?? I3;
+    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), by), goes: I3, home: mul(inversePlane(model.st.view), by) } };
+  }
   return told.shape;
 }

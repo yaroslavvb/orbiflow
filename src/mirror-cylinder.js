@@ -81,18 +81,18 @@ function stripCopies(L, h, fit, frame, back) {
   };
 }
 
-/** near(V, motions, middle, stand): the copy of the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own. */
-export function createCylinder(model, near = (V) => V) {
+/** near(V, motions, middle, stand): the copy of the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own. hand: what a hand has done with it since it lay flat (open-hand.js). */
+export function createCylinder(model, near = (V) => V, hand = null) {
   if (model?.st?.key !== '**') return null;
   const L = model.st.len, h = AREA / L, move = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
   // (its group's motions that turn nothing over: along the strip, and by two mirrors across it)
-  const view = near(model.st.view, [1, 8, 64, 512].flatMap((n) => [move(n * L, 0), move(-n * L, 0), move(0, 2 * n * h), move(0, -2 * n * h)]), [L / 2, h / 2], 0);
-  const flip = view[0] * view[4] < view[1] * view[3] ? -1 : 1;
+  const goes = hand ? hand.goes : near(model.st.view, [1, 8, 64, 512].flatMap((n) => [move(n * L, 0), move(-n * L, 0), move(0, 2 * n * h), move(0, -2 * n * h)]), [L / 2, h / 2], 0), view = hand ? mul(hand.by, goes) : goes;
+  const flip = goes[0] * goes[4] < goes[1] * goes[3] ? -1 : 1;
   const fit = Math.min(1.64 / Math.max(L, h), 2 / Math.hypot(L, h));
-  const { frame, back, ...body } = bodyOf(L, h, fit, flip), angle = Math.atan2(view[3], view[0]), way = flatCamera(fit, mul(view, back), angle);
+  const { frame, back, ...body } = bodyOf(L, h, fit, flip), angle = Math.atan2(goes[3], goes[0]), way = flatCamera(fit, mul(goes, back), angle);
   // (the strip is already turned as it will lie there: the figure makes that turn as it opens)
   // (side: it rolls out with its outside to the eye, and a copy that comes over a mirror shows the other)
-  return { ...body, camera: (tile, end) => (tile >= 1 ? view : mul(way(tile, end), frame)), view, turn: angle, side: 1, turns: true };
+  return { ...body, camera: (tile, end) => (tile >= 1 ? goes : mul(way(tile, end), frame)), view, goes, turn: angle, side: 1, turns: true };
 }
 
 /** The border of the strip, as open-sheet.js tells that of a sheet: along the one mirror, up the cut, back along the other and down. Its corners are all that a copy's edges need. */

@@ -11,7 +11,7 @@
 // that is not cut; the stage tells it how far the cuffs are out (stand), and asks it for the colours of the cuffs, for the marks, and for what a tap meets.
 // Pure: no DOM, no WebGL.
 //
-//   printedNow(model, cell)    the shape that wears its print now: the figure's, or the one a surface has with no cut (printed-unfold.js)
+//   printedNow(model, cell, hand)    the shape that wears its print now: the figure's, or the one a surface has with no cut (printed-unfold.js); hand: open-hand.js's
 //   recordWith(record, other)  such a shape with another view: it goes on standing where the figure stands
 //   createBodyFigure(model)    -> figure, or null where the surface has no closed shape in a hyperbolic pattern (body-map.js, bodyFor); figureAhead(model) the same in steps (in-steps.js), for
 //                              the page to make it before it is asked for, from a copy of the model as it stands: that one may be slid or dragged meanwhile
@@ -45,7 +45,7 @@ const OPENS = 900;
 /** A tap means an end that lies so near, in the pattern; farther from all of them it means none. */
 const NEAR_END = 1.15;
 
-export const printedNow = (model, cell) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell);
+export const printedNow = (model, cell, hand = null) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell, hand);
 /**
  * The same record with another view, or whatever else of it is said to be another. It goes on living: the rims of its mirrors, its cross-caps' lines and its far ends are asked for as they stand at the time.
  * `{ ...record }` has them as they stood once: made while the pieces were apart, it left the red rim of a crown hanging in front of its neck when they had come together (found Thu 24 Dec 2026).

@@ -177,10 +177,11 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           seams: () => (parts.print.lent() && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
-            parts.loop.torusPrint.unfold(journey);
+            parts.loop.torusPrint.unfold(parts.openHand.way(journey));
             parts.print.syncTorus();
           },
           nearer: () => parts.loop.torusPrint.nearer(),
+          comeBack: () => parts.openHand.comeBack(),
           // (undefined: the page has gone on to another surface, and the sheet is still the last one's)
           picture: inSight,
           wear: (key) => (key !== unfoldKey() ? undefined : coat() ? parts.loop.torusPrint.worn() : null),
@@ -207,7 +208,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           },
           theme: () => stage.theme,
           // (at the end the Pattern itself stands there, and is what a key brings nearer, or home)
-          zoomBy: (k) => { if (parts.print.lent()) parts.disc.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
+          zoomBy: (k) => { if (parts.print.lent() || parts.openHand.on()) parts.openHand.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
           resetView: () => parts.layout.resetFigure(),
         },
         onChange: () => {

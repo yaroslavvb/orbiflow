@@ -177,7 +177,7 @@ export function* makeUnfold(model) {
   }
 }
 
-export function printedUnfold(model, cell) {
+export function printedUnfold(model, cell, hand = null) {
   const id = printedShape(model);
   if (isPainted(id)) return wornShape(model, cell);
   if (DISC[id]) return discUnfold(id, model);
@@ -187,10 +187,21 @@ export function printedUnfold(model, cell) {
   // colour/time repeat. Adjacent mirror images can carry different inks.
   // (home: from the tile's own plane to the Pattern's with the view taken off, at the copy that was taken, for a print that is
   // a rule: skin-print.js)
-  const strip = createCylinder(model, alike() ? nearestFlat : undefined), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
+  const strip = createCylinder(model, alike() ? nearestFlat : undefined, hand), home = mul(inversePlane(model.st.view), strip.view), view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], strip.view);
   return { id, ...strip, home, view };
 }
 
+/** Of the places in a picture, the longest way that one has gone since an earlier one (backTo's), of half the picture's width: told by a dozen of them, out to where the plane goes on or the disc is all but thin. */
+export function farthest({ back, now, then, kappa, pole }) {
+  let far = 0;
+  for (const r of kappa ? [0, 0.35, 0.7] : [0, 1]) for (let i = 0; i < (r ? 6 : 1); i++) {
+    const x = r * Math.cos(i * Math.PI / 3), y = r * Math.sin(i * Math.PI / 3), s = r * r, q = kappa > 0 ? mulAt(back, ...(pole ? [2 * x, 2 * y, 1 + s] : [x, y, 1])) : mulAt(back, x, y, kappa ? Math.sqrt(1 - s) : 1);
+    const k = kappa > 0 ? (pole ? q[2] + 1 - s : q[2]) : 1, dx = x * now[0] + now[2] - (q[0] / k) * then[0] - then[2], dy = y * now[1] + now[3] - (q[1] / k) * then[1] - then[3];
+    far = Math.max(far, Math.hypot(dx, dy * now[0] / now[1]));
+  }
+  return far;
+}
+const mulAt = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
 const NOWHERE = [0, 0, 0], MIDDLE = Object.freeze([0, 0]);
 /** Which place of the disc of that pole, as a vector, the middle of the pane shows then; null: its own middle. Where the pane shows the rim, and what is beyond it, a place some way inside. */
 function middleOf([x, y], zoom, pole = 1) {
@@ -222,19 +233,24 @@ export function clearOf({ t, tile, foot = 0, shape = null }, width, height, open
 // and for the third of a second in which it goes the Pebbles of 22, x or 55 crowded to a point. whole, cover: a rosette is as large as the page has it, and stands where that does, in the middle of
 // the room beside the panel: euclid-rosette.js, open-space.js. off: where the Pattern has its middle, from that of its pane, as disc.js tells it, in 0.47 of the shorter side, y down. He zooms it about
 // the place under his hand, and until Thu 24 Dec 2026 the sheet ended about the middle all the same: the picture jumped, and the edges of the tiles stood beside the tiles)
-export function printFrame({ shape, t, tile, zoom, cellScale, whole = 0, cover = 0, off = MIDDLE, cell = null, foot = 0 }, width, height, openW = width) {
+// hand: what a hand has done with the open tile and its copies on their way (open-hand.js). The way is the one to where the Pattern stood before it; and the picture there is then moved, and brought nearer
+// about the same place, as the Pattern was.
+export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0, cover = 0, off: offNow = MIDDLE, cell = null, foot = 0, hand = null }, width, height, openW = width) {
+  const { zoom, off } = hand ?? { zoom: zoomNow, off: offNow }, nearer = zoomNow / zoom;
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
   const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
   const target = zoom * (disc ? 1 : flatFit(held ? fw : width, height, { whole, cover, cellScale })/(0.47*Math.min(fw, height)));
   const box = 0.94*Math.min(fw, height), e = ease((tile - ALL_OUT) / (1 - ALL_OUT)), grows = Math.pow(target, e), scale = box*grows;
   // (a small tile is drawn large, and the disc round it comes to its own size as the copies fill it)
   const clear = clearOf({ t, tile, foot, shape }, width, height, openW), grown = clear.size * (tile > 0 && !full && shape.copies?.grown ? shape.copies.grown(tile / LANDS[ball ? -1 : 1]) : 1);
-  const camera = shape.camera(tile, target);
+  // (on the plane the picture's unit is not the Pattern's until the end)
+  const q = disc ? 1 : target ** (1 - e), own = shape.camera(tile, target), camera = hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
   const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
+  if (hand) { const as = box * grown * grows / target; at[0] += (offNow[0] - off[0])*as/width; at[1] -= (offNow[1] - off[1])*as/height; }
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
-  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: grown*scale/width, y: grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(off, zoom, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:

@@ -80,6 +80,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
   // aside, and that picture has its middle in the middle: the figure reads it so, and wore other parts of the pattern than belong there. { off, deep }, or null.
   let aside = null;
+  let elsewhere = false;           // (a hand's call is under way on the Pattern as another stage shows it: seenAs)
   let logZoom = 0;
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
   const baseCtx = canvas.getContext('2d');
@@ -500,6 +501,33 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
     if (!deepState) D.setZoom(zoom);
   };
+  /**
+   * A hand on the Pattern where another stage shows it: from its flat tile on, a surface that Unfold has opened is a picture as flat as this one, but larger as yet, and higher up (page-open-hand.js).
+   * While `act` runs, which is what that hand does, this disc is the picture as it is seen there: its places, its px and its middle. What `act` zooms and shifts is the Pattern as it is to stand at the end.
+   *   seen   the pane there, px of the window, { left, top, width, height, openW }; the middle of the picture in it, { x, y }; r, the radius of its disc or globe, px; its chart; and the Pattern's own zoom
+   * On the plane a px of the hand is a px of the Pattern, however large the tile is drawn: the picture's middle alone stands elsewhere.
+   */
+  D.seenAs = (seen, act) => {
+    if (elsewhere) return act();
+    ensureSize();
+    const was = { W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey }, { chart, uhpAngle, sphereChart, euclidChart, zoom, scaleE } = D;
+    const { left, top, width, height } = seen, at = D.placed(), k = D.kind === 'E' ? 1 : seen.r / (0.47 * Math.min(seen.openW, height) * seen.zoom);
+    elsewhere = true; aside = deepState = null;
+    [W, H, openW] = [width, height, seen.openW].map((v) => k * v);
+    [viewOffX, viewOffY] = at.off;
+    Object.assign(D, D.kind === 'H' ? { chart: seen.chart, uhpAngle: 0 } : D.kind === 'S' ? { sphereChart: 'globe' } : { euclidChart: 'plane' }, { zoom: seen.zoom });
+    logZoom = Math.log(seen.zoom);
+    syncCenter();
+    rectLeft = left + seen.x - cx; rectTop = top + seen.y - cy;
+    try { return act(); } finally {
+      const off = [viewOffX, viewOffY], nearer = D.zoom;
+      ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
+      Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, zoom, scaleE });
+      elsewhere = false;
+      // (where the disc is laid for a picture that the figure wears, it stays so. In two colours nothing is laid, and it is the Pattern's own all the while)
+      if (aside) aside = { ...aside, off }; else if (off.some((v, i) => v !== at.off[i]) || nearer !== seen.zoom) { D.setViewOffset(...off); D.setZoom(nearer); }
+    }
+  };
   D.setViewOffset = (ox = 0, oy = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); return; }
     const off = hasViewOffset();
@@ -530,6 +558,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (said() !== was) zoomed = noZoom;
   };
   function syncRect() {
+    if (elsewhere) { sizeDirty = rectDirty = false; return; }
     const r = canvas.getBoundingClientRect();
     rectLeft = r.left; rectTop = r.top;
     rectDirty = false;

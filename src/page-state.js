@@ -80,6 +80,7 @@ export function createPageState() {
 
     /** What the hand is doing, and has just done. */
     hand: Object.seal({
+      onSheet: false,           // a hand's call is under way on the open tile of Unfold or its copies: the chart is that one's (page-open-hand.js)
       glide: null,                          // a move under way that brings a place to the middle
       pendingSlide: null,                   // a cut's slider has moved, for the next frame to take up: { id, was, before }
       slideUntil: 0,                        // until when that slider counts as moving

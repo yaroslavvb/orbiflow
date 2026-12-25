@@ -37,7 +37,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The pattern** | |
 | `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
 | `page-charts.js`, `page-views.js` | another chart is taken; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
-| `page-camera.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; home and the places Reload goes to (`place-target.js`); what stands under a point |
+| `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`); home and the places Reload goes to (`place-target.js`); what stands under a point |
 | `page-play.js` | Play, as the page has it (`play-controller.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`); the list of prints, and each print's own settings (`print-settings.js`) |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |

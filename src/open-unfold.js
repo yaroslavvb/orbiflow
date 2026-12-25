@@ -343,22 +343,24 @@ function beyondAt(o, mid) {
   return o.bare?.mesh ?? null;
 }
 
-export function openShape(model, w, same = true, pole = 1) {
+export function openShape(model, w, same = true, pole = 1, hand = null) {
   const o = openOf(model, pole);
   if (!o || !w) return null;
   const { st } = model, H = o.plane.kappa > 0, S = o.plane.kappa < 0, home = homeOf(o, model, w);
   if (!home) return null;
   // (the tile is carried onto the copy that has least to go: of those that have the print as the tile has it)
   const from = o.plane.inv(home), keeps = typeof same === 'function' ? (g) => same(mul(mul(home, g), from)) : () => same, one = o.ways.every(({ g }) => keeps(g)), steps = one ? o.steps : o.steps.filter(keeps);
-  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
+  // (goes: how the tile lies in the pattern where the eye's own way ends. Where a hand has moved the picture on that way, that is the pattern as it stood before the hand: open-hand.js)
+  const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, goes = hand ? hand.goes : H ? nearestCopy(V, steps, stand, one ? o.nearBy : steps) : S ? nearestOn(V, steps, stand) : nearestFlat(V, steps, [0, 0], 0), turn = H ? turnIn(goes) : S ? turnOn(goes) : Math.atan2(goes[3], goes[0]);
+  const near = hand ? mul(hand.by, goes) : goes;
   const shape = {
-    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => one,
+    id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, faces: o.faces, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, goes, alike: () => one,
     flat: o.flat, fine: o.fine(), copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, crossing: o.crossing, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from, wide: o.wide, broad: o.broad, reach: o.reach, tall: tallOf(o, turn), seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
-  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
-  if (S) return { ...shape, view: near, camera: (tile) => globeView(near, ease(tile / LANDS[-1])) };
-  return { ...shape, view: near, camera: flatCamera(o.size, near, turn, !!o.left) };
+  if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(goes, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, goes[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
+  if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])) };
+  return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left) };
 }

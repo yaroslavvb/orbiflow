@@ -1611,7 +1611,9 @@ export function attachPatternGestures(
   /** Does a move that the hand has asked for wait for a frame that makes it? */
   const waiting = () => !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
+  // (carried: the page takes the picture somewhere by itself, frame by frame: page-open-hand.js, the way back)
+  D.carried = false;
+  D.moving = () => D.carried || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.tracker.runs > 0;
   /**

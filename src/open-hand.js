@@ -1,0 +1,40 @@
+// open-hand.js — what a hand has done with a surface that lies open. Pure: no DOM, no GL.
+//
+// From the flat tile on the picture is as flat as the Pattern is, and a hand on it is the Pattern's own (page-open-hand.js): a drag slides it. Asked on Thu 24 Dec 2026 whether a drag
+// there should slide the picture, as it does at the end, he said: "Slide it". Until then it moved nothing.
+//
+// The opening has a way of its own for the eye, from the tile in the middle to where he has the Pattern (open-unfold.js, camera). What a hand does comes after that and stays while the way
+// goes on: at every place of it the picture is the one that would have been there, moved by the hand's part. The Pattern's own view is moved with it, and as far (page-camera.js), so at the end the two
+// are one. As the way goes back the picture comes to where it would have been, before the tile folds up.
+//
+//   A hand's part is { by, zoom, off, goes }: the motion that the picture has made under it, in the frame of the picture; and how the Pattern stood before it: its zoom, its middle in the pane, and where the
+//   tile lay in it that is open here. (The tile is told, and not looked for again: on 3333 several copies of it are as near the middle, and another one was the tile after the first pixel of a drag)
+//
+//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, goes }, how the Pattern stands as the hand comes
+//   isNone(hand, now)         has it come to nothing?
+//   lessOf(hand, kappa, now)  s → { by, zoom, off }: where the picture and the Pattern stand when a share s of it is taken back
+//   farOf(hand, kappa)        how far the picture has gone under it, in the plane's own unit
+//   between(was, now, kappa)  x → { hand, zoom, off }: how it lay x of a step ago, x 0 as now and 1 as in the picture before (was); null where no hand has moved it since. For the shutter (gl3.js)
+
+import { I3, PLANES, mul, partWay } from './three-planes.js';
+
+export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
+
+const NEAR = 1e-9;
+export const isNone = (hand, now) => !hand || (hand.by.every((v, i) => Math.abs(v - I3[i]) < NEAR) && Math.abs(hand.zoom - now.zoom) < NEAR && hand.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR));
+
+export const farOf = (hand, kappa) => (hand ? (kappa ? PLANES[kappa].dist([0, 0, 1], [hand.by[2], hand.by[5], hand.by[8]]) : Math.hypot(hand.by[2], hand.by[5])) : 0);
+
+export function lessOf(hand, kappa, now) {
+  const way = partWay(PLANES[kappa], hand.by), k = hand.zoom / now.zoom;
+  // (the place about which it was brought nearer stays where it is on the way back)
+  return (s) => { const zoom = now.zoom * k ** s, u = Math.abs(k - 1) < 1e-9 ? s : (k ** s - 1) / (k - 1); return { by: way(1 - s), zoom, off: now.off.map((v, i) => v + u * (hand.off[i] - v)) }; };
+}
+
+export function between(was, now, kappa) {
+  const plane = PLANES[kappa], M = mul(now.hand?.by ?? I3, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
+  if (stood && M.every((v, i) => Math.abs(v - I3[i]) < NEAR)) return null;
+  const { zoom, off, goes } = now.hand ?? was.hand, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
+  // (it was brought nearer about one place, which stood still)
+  return (x) => { const by = k ** x, u = Math.abs(k - 1) < 1e-9 ? x : (by - 1) / (k - 1); return { hand: { zoom, off, goes, by: mul(back(x), now.hand?.by ?? I3) }, zoom: now.zoom * by, off: now.off.map((v, i) => v + u * (was.off[i] - v)) }; };
+}

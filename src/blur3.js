@@ -43,11 +43,14 @@ void main() {
   // Trailing surface side stretches back to prevWorld so the gather covers swept ground
   gl_Position = dot(vec2(dot(n, uRight), dot(n, uUp)), vD) < 0.0 ? b : a;
 }`;
-const HULL_FS = `${GLSL_HEAD}in vec2 vD; out vec4 o;
-void main() {
-  vec2 u = floor(clamp(vD / ${DMAX}.0, -1.0, 1.0) * 32767.0 + 32768.5), hi = floor(u / 256.0), lo = u - hi * 256.0;
-  o = vec4(hi.x, lo.x, hi.y, lo.y) / 255.0;
+/** A way of so many px, as the ink that the gather reads it from. */
+export const WAY_GLSL = `
+vec4 wayInk(vec2 d) {
+  vec2 u = floor(clamp(d / ${DMAX}.0, -1.0, 1.0) * 32767.0 + 32768.5), hi = floor(u / 256.0), lo = u - hi * 256.0;
+  return vec4(hi.x, lo.x, hi.y, lo.y) / 255.0;
 }`;
+const HULL_FS = `${GLSL_HEAD}in vec2 vD; out vec4 o;${WAY_GLSL}
+void main() { o = wayInk(vD); }`;
 const FULL_VS = QUAD_VS;
 /**
  * What is added up is the light that is seen: that of a moment's picture as it lies over the page's ground. Behind the canvas is that ground, and the browser lays the canvas over it in the screen's own
@@ -432,6 +435,14 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.hull = (cam, VPs, usePrev = false, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, usePrev, clear, stepScale);
   B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, false, clear, stepScale);
+  /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. */
+  B.flat = (ways) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, wayFbo);
+    gl.viewport(0, 0, sw, sh);
+    gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    ways(B.w / 2, B.h / 2);
+    count('fboPasses');
+  };
   /** The picture `src` smeared along the ways `ways`, and nothing left bound. */
   const drawGather = (ways, src, counted) => {
     bindTex2D(gl, ways, 1);

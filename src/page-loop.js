@@ -63,6 +63,7 @@ export function createPageLoop(deps) {
     marksOn,
     cutNo,
     flushSlide,
+    stepHand,
     stepGlide,
     stepPlay,
     panePush,
@@ -259,7 +260,7 @@ export function createPageLoop(deps) {
     const hadPan = camAcc.beginFrame(cam0);
     fstate.moved0 = page.view.moves;
     page.hand.inTick = true;
-    const swiping = disc.step(t, dtMs), gliding = stepGlide(t, dtMs), playing = stepPlay(t, dtMs);
+    const swiping = stepHand(t, dtMs), gliding = stepGlide(t, dtMs), playing = stepPlay(t, dtMs);
     page.hand.inTick = false;
 
     const m = page.view.m;
