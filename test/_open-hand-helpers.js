@@ -82,8 +82,9 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   if (chart && m.kind === 'H') page.view.chartKind = chart;
   Object.assign(page.print, { kind, torusMode: mode, unpainted: mode === 'plane' }); Object.assign(page.layout, { mainTab: 'surface', decomposing: false }); Object.assign(page.pane, { dirty2: false, scStale: false });
   const ask = createPageAsk(page, { fluidHasPiece: no }), said = { draws: 0, asked: 0, stage: 0, within: [], play: 0, reset: 0, url: 0 }, parts = { stage: null, disc: null };
-  // ---- the parts that a hand goes through, and those that only hear of it
-  const disc = parts.disc = createDisc(canvasOf(smallRect), {
+  let told = null, lent = false;
+  // ---- the parts that a hand goes through, and those that only hear of it. (At the end of Unfold the Pattern's own stage stands in the Surface's pane)
+  const discRect = () => (lent ? { left: corner[0], top: corner[1], width: W, height: H } : smallRect()), disc = parts.disc = createDisc(canvasOf(discRect), {
     // (as page-disc.js hands it on)
     onPan: (from, to, batch, anew) => { parts.play.handOnPlay(); parts.camera.movePattern(from, to, batch, anew); }, onTurn: (p, a) => { parts.play.handOnPlay(); parts.camera.turnPattern(p, a); }, onPanEnd: () => parts.pane.settleAll(),
     onZoom: (factor, x, y, twin, source, by) => (page.print.torusMode === 'paint' && !page.hand.onSheet ? undefined : parts.camera.zoomPattern(factor, x, y, by, source === 'asked')),
@@ -94,7 +95,6 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   // (which of them are called while the disc is another stage's: torus-print.js lays it for the next picture, and not then)
   for (const what of ['setChart', 'putAside', 'setZoom', 'setDeep']) { const own = disc[what]; disc[what] = (...v) => { if (disc.isElsewhere()) said.within.push(what); return own(...v); }; }
   disc.setChart(ask.activeChart()); disc.setViewOffset(...off); disc.setZoom(zoom);
-  let told = null, lent = false;
   parts.stage = {
     setTorusUnfold: (w) => { told = w; said.stage++; }, setSkin: noop, setTorusTile: noop, setFine: noop, keepLast: noop, card: () => 'desktop_high', side: () => Math.max(W, H), figurePx: () => 400,
     // (gl3.js, sheetSeen, of the same frame)
@@ -122,13 +122,19 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     print.through(() => { if (print.ruled) page.pane.dirty2 = false; else if (page.pane.dirty2) { page.pane.dirty2 = false; drew = true; said.draws++; disc.setChart(print.chart() || ask.activeChart()); } }, (standing) => standing());
     print.paint(drew);
   }
+  function send(type, pointerId, [x, y], more) {
+    const ev = { type, target: c3, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX: x, clientY: y, button: 0, buttons: /up|cancel/.test(type) ? 0 : 1, timeStamp: clock.now, stopped: 0, preventDefault() { this.stopped++; }, stopPropagation() { this.stopped++; }, ...more };
+    // (at the end the Pattern's own canvas has the hand)
+    if (lent) { if (type.startsWith('pointer')) disc.pointer(ev); else if (type === 'wheel') disc.wheel(ev); else disc.gesture(ev); } else for (const fn of heard[type] ?? []) fn(ev);
+    return ev;
+  }
   const S = {
     page, disc, print, parts, m, said, pane, heard, c3,
     /** The way of Unfold as the page tells it: so much of the figure, so much of the copies' way. */
     way(tNow, tileNow) { parts.openHand.unroll({ t: tNow, tile: tileNow, foot }); },
     /** So many frames, `each` before each of them. → does the last one ask for another? */
     frames(n = 1, each = noop) { let more = false; for (let i = 0; i < n; i++) { each(i); clock.now += 1000 / 60; page.hand.inTick = true; more = parts.openHand.step(clock.now, 1000 / 60); page.hand.inTick = false; draw(); } return more; },
-    say(type, pointerId, [x, y], more = {}) { const ev = { type, target: c3, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX: x, clientY: y, button: 0, buttons: /up|cancel/.test(type) ? 0 : 1, timeStamp: clock.now, stopped: 0, preventDefault() { this.stopped++; }, stopPropagation() { this.stopped++; }, ...more }; for (const fn of heard[type] ?? []) fn(ev); return ev; },
+    say: (type, pointerId, xy, more = {}) => send(type, pointerId, xy, more),
     get told() { return told; },
     picture: () => pictureOn(told, m.kind, pane),
     /** The place of the tile's plane that is at a place of the window, and where a place of it stands. */
@@ -136,8 +142,8 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     /** How the Pattern stands. */
     stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, off: disc.placed().off.slice() }),
     /** The end of Unfold: the Pattern's own stage stands there (page-print.js, syncTorus); and the way back from it. */
-    toEnd() { S.way(0, 1); page.print.torusMode = 'tiled'; lent = true; disc.setChart(ask.activeChart(), page.view.uhpAngle); disc.takeBack(page.view.patZoom); parts.charts.afterSheet(!!print.hand); print.reset('tiled', page.view.patZoom); },
-    fromEnd(tileNow) { S.way(0, tileNow); page.print.torusMode = mode; lent = false; disc.letGo(); print.reset(mode, page.view.patZoom); },
+    toEnd() { S.way(0, 1); page.print.torusMode = 'tiled'; lent = true; disc.resize(); disc.setChart(ask.activeChart(), page.view.uhpAngle); disc.takeBack(page.view.patZoom); parts.charts.afterSheet(!!print.hand); print.reset('tiled', page.view.patZoom); },
+    fromEnd(tileNow) { S.way(0, tileNow); page.print.torusMode = mode; disc.letGo(); lent = false; disc.resize(); print.reset(mode, page.view.patZoom); },
   };
   print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
   for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3); }
