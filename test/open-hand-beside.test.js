@@ -229,6 +229,21 @@ test('a view that stands elsewhere for a moment is put back whole, whatever is a
   }
 });
 
+test('an address that is asked for beside a slid tile leaves the picture alone: it is not told, laid or drawn again', () => {
+  // (the view came back from the place before the hand as a copy of itself, and the open figure took that for a picture that had moved. Found by the page twin, Fri 25 Dec 2026)
+  for (const sig of ['3333', '*238c', 'o3']) {
+    const S = openSheet(sig, { tile: 0.8 }), { m, print, parts, said } = S;
+    drag(S, A, B)(); S.frames(60);
+    const { view, colorPerm } = m.st, was = { ...said };
+    for (let k = 0; k < 5; k++) {
+      assert.ok(parts.openHand.part().by, sig);
+      assert.ok(print.told && m.st.view === view && m.st.colorPerm === colorPerm, `${sig}: the figure knows the picture still`);
+      S.frames(2);
+    }
+    assert.deepEqual({ ...said }, was, sig);
+  }
+});
+
 test('another chart taken while what lies open is slid: at home the Pattern is as though no hand had been there, and the tile does not leap as it comes there', () => {
   // (the band was levelled, and taken leave of, by the Pattern as it lay slid: its line was not level at home, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot,
   // Fri 25 Dec 2026)

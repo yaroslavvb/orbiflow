@@ -62,6 +62,10 @@ test('a link that opens with Play on, and is told from other tiles before anybod
     if (word === '' && wordOf(late)) away++;
   }
   assert.ok(away > 5, `${away} of 18 stood on a copy that nobody could have named before a plan had looked`);
+  // (under a print without colours nobody ever looks, and what is kept for the first who does has an end: Play goes on for hours)
+  const m = opened('k=3333');
+  for (let i = 0; i < 90; i++) drag(m, 0.3 * i, 2.1);
+  assert.ok(tcStanding(m.st) === null, 'nothing is kept any more');
   // (the page says so of every link that has an assignment, whether it names a copy or not: `opened`, above, is that line)
   assert.match(fs.readFileSync(new URL('../src/page-load.js', import.meta.url), 'utf8'), /if \(a\) \{ tcSet\(\{ \.\.\.a, sig: tcSigOf\(page\.view\.m\) \}\); tcStandOn\(page\.view\.m\.st, look\.copy\); \}/);
 });

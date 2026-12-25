@@ -1541,6 +1541,8 @@ export function tcToldAnew(st, was, geo) {
   // (an address has said where it stands, and no plan has looked by it yet: the first is told of what came between)
   if (!list.size) {
     if (was.every((M, y) => M.every((v, i) => Math.abs(v - step.now[y][i]) < 1e-6 * (1 + Math.abs(v))))) return;
+    // (and after so many nobody looks: a print without colours is up, and goes on for hours)
+    if (list.since?.length >= 60) { standings.delete(st); return; }
     Object.assign(next, { named: list.named, since: [...(list.since || []), step] });
   }
   standings.set(st, next);
