@@ -74,7 +74,8 @@ export function wallOf(shape, tile, now, own, given = 0) {
   if (!(d > most + LEAST)) return { back: null, over, out, room: (most - d) * now.x * half };
   const edge = kappa > 0 ? [a * Math.sinh(most), b * Math.sinh(most), Math.cosh(most)] : kappa ? [a * Math.sin(most), b * Math.sin(most), Math.cos(most)] : [mid[0] + a * most, mid[1] + b * most, 1], from = plane.unit(apply(now.camera, edge));
   // (in the hyperbolic plane the Pattern's places are past the rest of the eye's own way)
-  const [p0, p1] = now.left ? [from, at].map((q) => apply(plane.inv(now.left), q)) : [from, at];
+  // (made a place of it again to the last digit: a half turn about one that is off by a hair is off by that times its height squared, and what the hand has done and the Pattern parted by it, a px in ten strokes)
+  const [p0, p1] = now.left ? [from, at].map((q) => plane.unit(apply(plane.inv(now.left), q))) : [from, at];
   return { back: kappa ? straight(plane, p0, p1) : [1, 0, (at[0] - from[0]) / now.step, 0, 1, level ? 0 : (at[1] - from[1]) / now.step, 0, 0, 1], over, out, room: 0 };
 }
 /** The place of the tile's own plane that lies at a place of the picture: how far it is from the tile's middle, and which way. (Of a frieze along its strip alone, which is level in the picture: how high it stands is nobody's hand's) */
