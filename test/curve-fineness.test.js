@@ -308,6 +308,13 @@ test('deep in a zoom a rim that is one point is a dot in the window, and none be
   for (const [T, seen] of [[tx(0), true], [tx(0.01), true], [tx(0.3), false]]) { draw([dot], { W, H, zoom: 150, T, deep }); assert.equal(drawn.length > 0, seen, `${T[2]} from the middle`); }
 });
 
+test('deep in a zoom the light round a chosen band is there as long as any of it is in the window, though the band itself is not', (t) => {
+  // (it reaches 1.9 of the band's half widths from its middle line, and a copy was let go 1.4 from the window: found Fri 25 Dec 2026)
+  const { draw, drawn } = painter(t), W = 1180, H = 820, deep = { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-5, vRefPx: 385, logZ: Math.log(150), logScalePx: Math.log(28905), scalePx: 28905 }, corner = Math.hypot(W, H) / 2 / 28905;
+  const ring = Object.assign(Array.from({ length: 96 }, (_, k) => { const a = (2 * Math.PI * k) / 96; return [Math.sinh(0.5) * Math.cos(a), Math.sinh(0.5) * Math.sin(a), Math.cosh(0.5)]; }), { rib: 0.1 });
+  for (const [far, seen] of [[0, true], [1.85, true], [3.5, false]]) { draw([ring], { W, H, zoom: 150, T: tx(-(0.5 + corner + far * 0.1)), deep }); assert.equal(drawn.length > 0, seen, `${far} half widths from the window`); }
+});
+
 test('deep in a zoom a stone that runs into a cusp or a funnel is filled there too, far beyond its line', (t) => {
   const { draw, fills } = painter(t), W = 1180, H = 820, deep = { mode: 2, chartId: 0, nx: 0, ny: 1, h0Px: 1e5, kap: 1e-5, vRefPx: 385, logZ: Math.log(150), logScalePx: Math.log(28905), scalePx: 28905 }, reach = (p) => Math.acosh(Math.max(...p.map((q) => q[2]))); let asked = 0;
   for (const sig of ['23i', '2ii', 'oi', '33f', '23f', '22*i']) for (const got of Object.values(printOf(makeModel(sig), {}, 'pebbles')).filter(Boolean)) got.forEach((fill, i) => {

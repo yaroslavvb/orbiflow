@@ -52,8 +52,9 @@ function windowOf(G) {
 function sightFor(G, poly, entry, ribbon, maxR = entry.maxR) {
   const { p, far } = G.deep ? windowOf(G) : {};
   if (far === undefined) return null;
-  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it. A rim that is one point, and drawn as a dot, has no pieces)
-  const r = far + 0.6 * Math.max(0.035, (entry.hiFactor || 0) / (2 * entry.maxScaleMul)) + 1.4 * (poly.rib || ribbon);
+  // (wider by the way from any place of the outline to the nearest of its points, half its longest piece, and by what a band has to either side of it: the light round one that is chosen reaches 1.9 of its half widths, and went out
+  // while it was still in the window. Fri 25 Dec 2026. A rim that is one point, and drawn as a dot, has no pieces)
+  const r = far + 0.6 * Math.max(0.035, (entry.hiFactor || 0) / (2 * entry.maxScaleMul)) + 2 * (poly.rib || ribbon);
   return { x: p[0], y: p[1], z: p[2], within: Math.cosh(r), beside: Math.cosh(r + maxR) };
 }
 /** Does a copy lie beside it, with nothing in the window? Told by its middle and its size alone. (Such copies were drawn all the same, and looked at longer than the others: Fri 25 Dec 2026) */

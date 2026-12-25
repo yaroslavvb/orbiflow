@@ -483,6 +483,21 @@ test('where a painter holds its lines to so many px of the picture, as the Scrol
   }
 });
 
+test('the finer parts that go take a step in every frame, also where the hand stands still by then', (t) => {
+  // (a mouse and two fingers have no way of their own left once they stop: the parts stood half gone for ten pictures, and the rest went at a stroke. Found Fri 25 Dec 2026)
+  const go = withTurns(t); let gone = 0;
+  for (let far = 200; far <= 900; far += 50) {
+    const S = sheet('3333', 0.95, { size: [1200, 800], apart: true, kind: 'scrolls' }), film = []; S.said.reach = 0.3; S.disc.renderPath = () => 'chain-gl'; S.parts.stage.card = () => 'mobile'; S.print.reset('paint', 1); S.wake(); go(S, 4); stands(S, go, 40);
+    const { parts } = S.told, much = () => { film.push(S.told.parts === parts ? S.told.partsMuch : 0); }; assert.ok(parts?.length);
+    S.say('pointerdown', 1, [1100, 440], { pointerType: 'mouse' }); for (let k = 1; k <= 12; k++) { S.say('pointermove', 1, [1100 - (far * k) / 12, 440], { pointerType: 'mouse' }); go(S, 1); }
+    // (the stage asks for its next picture as long as there are any on their way: gl3.js, tick)
+    for (let k = 0; k < 40; k++) { if (S.told.partsGo) { S.page.pane.dirty3 = true; loop.request(); } go(S, 1, much); }
+    const stood = film.filter((v, i) => i && v > 0 && v < 1 && v === film[i - 1]).length; gone += film.some((v) => v > 0 && v < 1);
+    assert.equal(stood, 0, `pulled ${far} px and held: ${film.slice(0, 20).map((v) => v.toFixed(2))}`); S.say('pointerup', 1, [1100 - far, 440], { pointerType: 'mouse' });
+  }
+  assert.ok(gone >= 2, `on their way as the hand stopped: ${gone}`);
+});
+
 test('past a funnel\'s waist, where the sheet comes up over its copies, each of the two reads the parts of the picture before by its own place in that', () => {
   // (the sheet did by the last copy's: the same print, read at another place of it that is as good, and softer. 23f in the Scrolls, two strokes one way, found Fri 25 Dec 2026)
   let both = 0, other = 0;

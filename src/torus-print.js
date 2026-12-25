@@ -919,6 +919,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (rule) warmLater();
     /** What the next picture is to be is settled last: this one has been drawn as the stage stood. */
     const settle = () => { const filled = fill(); if ((laid && lay()) || filled) onCellChange?.(); };
+    // (the finer parts that go take their step in every frame. Until Fri 25 Dec 2026 they took it with a picture alone: where two fingers or a mouse stopped they stood half gone for ten pictures, and the rest went at a stroke)
+    if (parts?.goes) updateRoll();
     if (!(rule || drawn)) { late.rest(); settle(); return; }
     // (what has been drawn stood as the small pane has it, or not. The figure is not to read that picture as the next one will lie: until Thu 24 Dec 2026 it wore the whole small pane, names and all, for
     // the one frame in between, as Unfold put the scissors away)
@@ -927,7 +929,6 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       onCellChange?.();
       return;
     }
-    if (parts?.goes) updateRoll();
     // (an assignment has come, or gone, and another copy of the tile lies open by it. Until Fri 25 Dec 2026 a hand's part went on from the one before: that leapt by 270 px on 442 as it came home, and a link had it there)
     const by = alike(page.view.m);
     if (hand && by !== oneBy) { hand = toldFor(hand); stoodAnew(); }
