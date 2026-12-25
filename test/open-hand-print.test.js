@@ -15,7 +15,7 @@ import { inv, rot } from '../src/hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { settle } from '../src/model.js';
 import { tcSigOf } from '../src/fluid-domain.js';
-import { sightOf } from '../src/open-picture.js';
+import { packed, sightOf } from '../src/open-picture.js';
 import { besideThePage, drawsOf } from './_print-card.js';
 
 const at = (x, y) => [40 + 600 + x, 60 + 400 + y], A = at(-60, 40), B = at(90, -30);
@@ -357,11 +357,11 @@ const nearer = (S, go, n) => { for (let k = 0; k < Math.abs(n); k++) { S.say('wh
  * good.) spots: where each was in each part (S.said.apart, S.said.marks). -> how many of them are read off a part
  */
 function readsRight(S, xs, spots, says) {
-  const { parts, cell, partsIn } = S.told, across = Math.ceil(Math.sqrt(parts.length)), draws = drawsOf(S.told, PANE, { grid: [across, Math.ceil(parts.length / across)] }, 2048), plane = PLANE[S.m.kind]; let n = 0;
+  const { parts, cell, partsIn } = S.told, draws = drawsOf(S.told, PANE, { places: packed(parts, partsIn?.size ?? 2048) }, 2048), plane = PLANE[S.m.kind]; let n = 0;
   xs.forEach((x, k) => {
     const [px, py] = S.at(x), gx = (2 * (px - 40)) / PANE.width - 1, gy = 1 - (2 * (py - 60)) / PANE.height, d = Math.max(Math.abs(gx), Math.abs(gy)) < 1 && draws.find((q) => { const y = q.x(gx, gy); return y && plane.dist(y, x) < 1e-5; }), got = d && d.shows(gx, gy);
     for (const [i, u, v] of got ? got.from : []) {
-      const { by: [a, b, c, e], room } = parts[i], [du, dv] = spots[i][k].map((s, n_) => (s - 290) / 580 / room + 0.5 - [u, v][n_]), det = a * e - b * c, whole = [(e * du - c * dv) / det, (a * dv - b * du) / det], { inverse, ends = [0, 0] } = (partsIn ?? { cell }).cell, off = whole.map((w, n_) => (inverse && !ends[n_] ? w - Math.round(w) : w));
+      const { by: [a, b, c, e], room } = parts[i], [du, dv] = spots[i][k].map((s, n_) => (s - 290) / 580 / room[n_] + 0.5 - [u, v][n_]), det = a * e - b * c, whole = [(e * du - c * dv) / det, (a * dv - b * du) / det], { inverse, ends = [0, 0] } = (partsIn ?? { cell }).cell, off = whole.map((w, n_) => (inverse && !ends[n_] ? w - Math.round(w) : w));
       assert.ok(Math.hypot(...off) < 2e-6, `${says}: place ${k} of the tile is read at ${u}, ${v} of part ${i + 1}, and was painted ${off.map((w) => w * 580)} px beside that`);
     }
     n += !!got && got.from.length > 0;
@@ -432,7 +432,7 @@ test('what was as fine as the screen under a hand is so once it rests, where the
 
 /** At every place of the pane that a part of an earlier picture has: is it the same place of the surface as the one that the picture of now has there? (In Poincaré's disc. from: the view that the earlier one was drawn from) -> [how many are, how many are not] */
 function sameInk(S, from) {
-  const { parts, partsIn, cell } = S.told, across = Math.ceil(Math.sqrt(parts.length)), draws = drawsOf(S.told, PANE, { grid: [across, Math.ceil(parts.length / across)] }), { inv: back, lift } = PLANES[1], n = [0, 0];
+  const { parts, partsIn, cell } = S.told, draws = drawsOf(S.told, PANE, { places: packed(parts, partsIn?.size ?? 2048) }, 2048), { inv: back, lift } = PLANES[1], n = [0, 0];
   const named = ([x, y], { lens = 1 }, view) => { const q = apply(back(view), lift((x - 0.5) / 0.47 / lens, (0.5 - y) / 0.47 / lens)), t = locate(S.m.geo, q); return [t.y, ...apply(back(t.M), q)]; };
   for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) for (const d of draws) {
     const gx = -1 + (i + 0.5) / 6, gy = -1 + (j + 0.5) / 4, x = d.x(gx, gy), got = x && (d.uniforms.uDepth > 0.999 || PLANES[1].dist(x, [0, 0, 1]) < 0.8) ? d.shows(gx, gy) : null;
@@ -488,8 +488,8 @@ test('past a funnel\'s waist, where the sheet comes up over its copies, each of 
   let both = 0, other = 0;
   for (const [sig, tile] of [['of', 0.86]]) for (let n = 0; n < 8; n++) {
     // (far from the tile, where the copies that have come to rest are drawn each by itself. The picture before had its middle a unit and a half from there, on each side in turn)
-    const S = sheet(sig, tile, { size: [1200, 800] }); notches(S, 8, [560, 440]); for (let s = 0; s < 5; s++) { drag(S, [420, 160], [860, 800])(); S.frames(40); } const { cell, shape } = S.told, d = 1.5, a = (n * Math.PI) / 4, view = mul(PLANES[1].toOrigin([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]), shape.view), parts = [{ at: [0.5, 0.5], k: 2, turn: 0, room: 1, mid: [0.5, 0.5], by: [2, 0, 0, 2] }];
-    const draws = drawsOf({ ...S.told, parts, partsIn: { cell, view, size: 2048 } }, PANE, { grid: [1, 1] }, 2048), at = draws.findIndex((q) => q.sheet), want = mul(view, inv(shape.view)), off = ({ uniforms: { uPartsFrom: M } }) => Math.max(...M.map((v, i) => Math.abs(v - want[i]))); if (at < 1) continue;
+    const S = sheet(sig, tile, { size: [1200, 800] }); notches(S, 8, [560, 440]); for (let s = 0; s < 5; s++) { drag(S, [420, 160], [860, 800])(); S.frames(40); } const { cell, shape } = S.told, d = 1.5, a = (n * Math.PI) / 4, view = mul(PLANES[1].toOrigin([Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)]), shape.view), parts = [{ at: [0.5, 0.5], k: 2, turn: 0, room: [1, 1], mid: [0.5, 0.5], by: [2, 0, 0, 2] }];
+    const draws = drawsOf({ ...S.told, parts, partsIn: { cell, view, size: 2048 } }, PANE, { places: packed(parts, 2048) }, 2048), at = draws.findIndex((q) => q.sheet), want = mul(view, inv(shape.view)), off = ({ uniforms: { uPartsFrom: M } }) => Math.max(...M.map((v, i) => Math.abs(v - want[i]))); if (at < 1) continue;
     both++; other += off(draws[at - 1]) > 0.01; assert.ok(off(draws[at]) < 1e-9, `${sig} at ${tile}, ${n}: the sheet reads its parts by ${draws[at].uniforms.uPartsFrom.map((v) => v.toFixed(2))}, and lies by ${want.map((v) => v.toFixed(2))}`);
   }
   assert.ok(both === 8 && other > 1, `${both} pictures had both, and in ${other} of them the last copy reads its parts elsewhere`);

@@ -31,7 +31,7 @@ import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
 import { poincareOf, poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
-import { endsOf, finerPartsInSteps, roundPicture, sightOf } from './open-picture.js';
+import { endsOf, finerPartsInSteps, packed, roundPicture, sightOf } from './open-picture.js';
 import { createRest } from './in-steps.js';
 import { CLOCK_WHOLE } from './clocks.js';
 import { inv3, mul3, smooth } from './gl-math.js';
@@ -719,11 +719,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { pieces, pitch };
   }
   /** They are laid on a canvas so many px wide, over the theme's ground. */
-  function layDown(g, size, to, box, pieces) {
+  function layDown(g, wide, high, to, box, pieces) {
     g.resetTransform();
     g.fillStyle = isDark() ? '#141418' : '#ffffff';
-    g.fillRect(0, 0, size, size);
-    g.setTransform(...to, size/2, size/2);
+    g.fillRect(0, 0, wide, high);
+    g.setTransform(...to, wide/2, high/2);
     g.translate(-box.width/2, -box.height/2);
     for (const piece of pieces) g.drawImage(...piece);
   }
@@ -755,22 +755,22 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     };
   }
   /** One more picture, seen from `from` and `lens` times nearer than the whole disc, for the stage; and what the stage stood for before it, which shows that again (back). */
-  const paintFine = ({ from, lens }, k, back) => paintApart({ way: 'fine', from, chart: 'disc', zoom: lens, cell: { disc: true, lens }, pen: laid?.pen }, 1, (picture) => stage.setFine(k, picture), back);
-  /** One more picture, as the stage is laid for it: put(canvas) has it, the middle of it, so much of its side (`room`). */
-  function paintApart(as, room, put, back) {
-    const box = stage2.getBoundingClientRect(), was = laid, size = tile?.width, kept = Math.round(size * room);
+  const paintFine = ({ from, lens }, k, back) => paintApart({ way: 'fine', from, chart: 'disc', zoom: lens, cell: { disc: true, lens }, pen: laid?.pen }, [tile?.width, tile?.width], (picture) => stage.setFine(k, picture), back);
+  /** One more picture, as the stage is laid for it: put(canvas) has it, the middle of it, so many px of it across and up. */
+  function paintApart(as, [wide, high], put, back) {
+    const box = stage2.getBoundingClientRect(), was = laid, size = tile?.width;
     if (!was || !size || !box.width || !box.height) return false;
     // (folded: of a part alone. Said of the picture itself as well, it stayed so, and as the thumb went back the next one was painted by the same painter, its bands half as wide again. Found Fri 25 Dec 2026)
     const stand = (as) => { laid = as; disc.setChart(as.chart, 0); disc.setZoom(as.zoom); disc.setPart?.(as.finer, as.off, !!as.finer && as.folded); };
     if (!fineTile) fineTile = document.createElement('canvas').getContext('2d', { alpha: false });
     if (!fineTile) return false;
-    if (fineTile.canvas.width !== kept) fineTile.canvas.width = fineTile.canvas.height = kept;
+    if (fineTile.canvas.width !== wide || fineTile.canvas.height !== high) { fineTile.canvas.width = wide; fineTile.canvas.height = high; }
     stand(as);
     let done = false;
     try {
       if (drawApart(true)) {
         const { pieces } = piecesOf(box, !!as.cell.disc), scale = size / Math.min(box.width, box.height);
-        if (pieces.length) { layDown(fineTile, kept, [scale, 0, 0, scale], box, pieces); put(fineTile.canvas); done = true; }
+        if (pieces.length) { layDown(fineTile, wide, high, [scale, 0, 0, scale], box, pieces); put(fineTile.canvas); done = true; }
       }
     } finally { stand(was); }
     // (and the canvas that they were laid on is given back with the last of them: 17 MB)
@@ -878,11 +878,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (!step.done) return true;
       const list = step.value;
       if (list.length && list === coming.worn) { coming = null; return false; }
-      coming = { as: laid, of: coming.of, list, done: 0, pen: laid.folded && list.length ? foldedPen(laid, list) : laid.pen };
+      coming = { as: laid, of: coming.of, list, places: packed(list, tile.width), done: 0, pen: laid.folded && list.length ? foldedPen(laid, list) : laid.pen };
       if (list.length) return true;
     }
-    const { as, of, list } = coming, k = coming.done++, last = coming.done >= list.length;
-    if (list.length && !paintApart(partOf(as, list[k], coming.pen), list[k].room, (picture) => { list[k].ends ??= as.folded ? endsOf(as.cell, disc.wholeTo?.() ?? Infinity) : null; stage.setPart(k, picture, list.length); }, last)) { breakOff(); return false; }
+    const { as, of, list, places } = coming, k = coming.done++, last = coming.done >= list.length;
+    if (list.length && !paintApart(partOf(as, list[k], coming.pen), places.at[k].slice(2), (picture) => { list[k].ends ??= as.folded ? endsOf(as.cell, disc.wholeTo?.() ?? Infinity) : null; stage.setPart(k, picture, places); }, last)) { breakOff(); return false; }
     if (!last) return true;
     if (list.length) stage.wearParts(); else stage.setPart(0, null);
     parts = list.length ? { list, cell: asDrawn(of), size: tile.width, pen: `${as.pen}`, folded: !!as.folded, tile: journey.tile } : null; coming = null;
@@ -1005,7 +1005,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (late.take(tile, layer, how, [dark, as.from ?? page.view.m.st.view, near, as], () => { onWay = false; wearOrWait(); }, asGood)) onWay = true;
     else {
       onWay = false;
-      layDown(ctx, size, to, box, pieces);
+      layDown(ctx, size, size, to, box, pieces);
       wearOrWait();
     }
     settle();

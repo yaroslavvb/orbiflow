@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
-import { PARTS, finerParts, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
+import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { rot, tx } from '../src/hyp.js';
@@ -123,7 +123,7 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
       assert.ok(places.length > 100 && parts.length <= PARTS, `${says}, ${told.zoom} times nearer: ${places.length} places seen, ${parts.length} parts`);
       // (between two parts a strip may be left, thinner than the places that were asked stand apart)
       assert.ok(soft.length <= 0.004 * places.length, `${says}, ${told.zoom.toFixed(1)} times nearer: ${soft.length} of ${places.length} places are soft, one ${Math.max(...soft.map(([, read]) => read))} px; without the parts ${bare}`);
-      if (bare > 2) assert.ok(parts.length && parts.every(({ k, room, at }) => k > 0.5 && k < 1.01 * bare && room > 0 && room <= 1 && at.every(Number.isFinite)), says);
+      if (bare > 2) assert.ok(parts.length && parts.every(({ k, room, at }) => k > 0.5 && k < 1.01 * bare && room.every((r) => r > 0 && r <= 1) && at.every(Number.isFinite)), says);
       // (the finest first, for the card lays each over those that come after it)
       assert.ok(parts.every(({ k }, i) => !i || k <= parts[i - 1].k), `${says}: ${parts.map(({ k }) => k)}`);
       // (asked again with nothing moved, those that are worn do: nothing is painted for that)
@@ -193,6 +193,19 @@ test('what the card shows at a place of the pane is what the page takes it to, b
 test('where two finer parts lie over one another the finest is seen, and by its border the one under it comes in, and not the picture', () => {
   const part = (k, x) => ({ at: [x, 0.5], k, turn: 0, room: 1, mid: [x, 0.5], by: [k, 0, 0, k] }), two = [part(8, 0.5), part(3, 0.52)];
   for (const [x, want] of [[0.5, [1, 8]], [0.55, [1, 8]], [0.5 + 0.475 / 8, [1, 5.5]], [0.58, [1, 3]], [0.52 + 0.475 / 3, [0.5, 1.5]], [0.75, [0, 0]]]) { const { much, k } = partsAt(two, { disc: true }, [x, 0.5]); assert.ok(Math.abs(much - want[0]) < 1e-9 && Math.abs(k - want[1]) < 1e-9, `at ${x}: ${much} of it, ${k} times finer`); }
+});
+
+test('the finer parts lie close together in their texture, and none over another, however large each is', () => {
+  let q = 5; const rnd = () => ((q = (q * 48271) % 2147483647) / 2147483647), room = () => [1, 2].map(() => Math.ceil(2048 * Math.max(0.125, rnd())) / 2048), more = [];
+  for (let n = 1; n <= PARTS; n++) for (let t = 0; t < 40; t++) {
+    const parts = Array.from({ length: n }, () => ({ room: t % 8 ? room() : [1, 1] })), { wide, high, at } = packed(parts, 2048), px = at.reduce((s, [, , w, h]) => s + w * h, 0), says = `${n}: ${at}, in ${wide} by ${high}`; assert.ok(wide <= 8192 && high <= 8192 && at.length === n, says);
+    at.forEach(([x, y, w, h], i) => { assert.ok(x >= 0 && y >= 0 && x + w <= wide && y + h <= high && w === 2048 * parts[i].room[0] && h === 2048 * parts[i].room[1], says); at.slice(i + 1).forEach(([a, b, c, d]) => assert.ok(a >= x + w || x >= a + c || b >= y + h || y >= b + d, `${says}: two lie over one another`)); });
+    assert.ok(wide * high <= 2048 * 2048 * (n === 5 ? 6 : n), `${says}: more than as many whole ones would take`); more.push((wide * high) / px);
+  }
+  more.sort((a, b) => a - b); assert.ok(more[more.length >> 1] < 1.3, `half of them take ${more[more.length >> 1]} times the px that they have`);
+  // And of several each is as large as what is asked of it, with a border
+  const pane = { width: 1376, height: 838, openW: 1376, density: 2 }; let all = 0, whole = 0; for (const [sig, n] of [['ooo', 6], ['3333', 8], ['442', 8], ['oo', 5]]) { const S = sheet(sig, 0.24, { size: [1376, 838] }); notches(S, n, [560, 440]); drag(S, [700, 480], [560, 262])(); S.frames(60); const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), { wide, high } = packed(parts, SIZE); all += wide * high; whole += parts.length * SIZE * SIZE; }
+  assert.ok(all < 0.85 * whole, `${(all / whole).toFixed(2)} of what they were as whole ones`);
 });
 
 test('a picture that is fine enough has no parts, and what stands on edge at the rim of a globe\'s picture asks for none', () => {

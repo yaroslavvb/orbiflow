@@ -1,14 +1,14 @@
 // _print-card.js — what the pass that draws an open tile in its print (src/gl3-printed.js) tells the card, and what the program shows by that at a place of the pane: by the program's own lines, run in Node (_glsl.js).
 //
 //   drawsOf(told, pane, parts, size)     -> the draws of what the stage is told, in their order: { sheet, uniforms, x: (gx, gy) -> which place of the tile stands there in that draw, shows: (gx, gy) -> … }
-//        pane      { width, height, openW, density }, as src/open-picture.js, sightOf, has it;   parts: { grid } of their texture (src/gl3-torus-tile.js, createFinerTiles), where the card has one;   size: the picture's side, px
+//        pane      { width, height, openW, density }, as src/open-picture.js, sightOf, has it;   parts: { places } of their texture (src/open-picture.js, packed), where the card has one;   size: the picture's side, px
 //   besideThePage(told, pane, size, { nx, ny })   -> what the page takes to be read at so many places of the pane (src/open-picture.js, sightOf) beside what the draws show that cover each of them: { rest, way, laid, none }: how many are read off the
 //        copies at rest, how many off those that are drawn each by itself, how many off a part, and how many of those off one alone (ones); and, in words, the first place where nothing that is drawn shows that. size: the picture's side, px
 //        shows     { at: the place of the picture that is read there, base: how much of it is seen, k: how many times finer the rest is, each part by its share, from: [[which part, the place in it, 0 to 1], …] }; null: nothing
 import { PRINTED_FRAGMENT, PRINTED_VERTEX, createPrintPass } from '../src/gl3-printed.js';
 import { LANDS, printFrame } from '../src/printed-unfold.js';
 import { meshOff } from '../src/open-landed.js';
-import { sightOf } from '../src/open-picture.js';
+import { packed, sightOf } from '../src/open-picture.js';
 import { PLANES, apply } from '../src/three-planes.js';
 import { inv3, mul3 } from '../src/gl-math.js';
 import { poincareOf } from '../src/disc-pole.js';
@@ -19,17 +19,17 @@ const SOURCE = PRINTED_VERTEX + PRINTED_FRAGMENT, CAMERA = { VP: new Float32Arra
 
 export function drawsOf(told, { width, height, openW = width, density = 2 }, parts = null, size = 1) {
   // (how a value changes from pixel to pixel is asked only where there are parts: that is four times the work)
-  const { gl, told: now } = listener(SOURCE), draws = [], list = told.parts ?? [], next = list.length > 0 && [2 / (width * density), 2 / (height * density)], drawn = (sheet) => { draws.push(drawOf({ ...now }, sheet, list, told.shape.view, { size, next, side: parts?.grid.map((n) => n * (told.partsIn?.size ?? size) * (list[0]?.room ?? 1)) })); };
+  const { gl, told: now } = listener(SOURCE), draws = [], list = told.parts ?? [], next = list.length > 0 && [2 / (width * density), 2 / (height * density)], drawn = (sheet) => { draws.push(drawOf({ ...now }, sheet, list, told.shape.view, { size, next, places: parts?.places })); };
   gl.drawElements = () => drawn(false); gl.drawArrays = () => drawn(true);
   createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }, 3)(told, CAMERA, width, height, () => {}, openW, { theme: null, px: density, finer: parts && { unit: 4, bind() {}, ...parts } });
   return draws;
 }
 
-function drawOf(uniforms, sheet, parts, view, { size, next, side }) {
+function drawOf(uniforms, sheet, parts, view, { size, next, places: { wide, high, at: lie } = {} }) {
   const { uFrame: [x, y, kappa], uShift, uPlace, uPole, uCopies } = uniforms, plane = PLANES[kappa], v = { uSkin: 0, uCrisp: 0, uFront: [0, 0, 0], uBack: [0, 0, 0], ...uniforms }, inPane = (gx, gy) => [(gx - uShift[0]) / x, (gy - uShift[1]) / y];
   let got = null;
   v.uTorus = Object.assign((at) => { got.at = at; return [1, 0, 0, 0]; }, { size: [size, size] });
-  v.uFine = Object.assign((at) => { const [i, j] = at.map((c, n) => Math.floor(c / v.uPartsIn[n])), part = j * Math.round(1 / v.uPartsIn[0]) + i; got.from.push([part, at[0] / v.uPartsIn[0] - i, at[1] / v.uPartsIn[1] - j]); return [0, parts[part].k, 0, 0]; }, { size: side });
+  v.uFine = Object.assign((at) => { const X = at[0] * wide, Y = at[1] * high, part = lie.findIndex(([x, y, w, h]) => X > x && X < x + w && Y > y && Y < y + h), [x, y, w, h] = lie[part]; got.from.push([part, (X - x) / w, (Y - y) / h]); return [0, parts[part].k, 0, 0]; }, { size: [wide, high] });
   const vertex = glsl(SOURCE, v), fragment = glsl(SOURCE, v), back = sheet ? mul3(inv3(view), uniforms.uSource) : inv3(uPlace);
   /** (of a round body the near half) */
   function there(gx, gy) {
@@ -58,14 +58,14 @@ function drawOf(uniforms, sheet, parts, view, { size, next, side }) {
 }
 
 export function besideThePage(told, pane, size, { nx = 24, ny = 16 } = {}) {
-  const { cell, shape, tile, parts, partsIn } = told, look = sightOf(told, pane, size), across = Math.ceil(Math.sqrt(parts?.length ?? 1)), draws = drawsOf(told, pane, parts?.length ? { grid: [across, Math.ceil(parts.length / across)] } : null, size), [mesh, ...ways] = draws;
+  const { cell, shape, tile, parts, partsIn } = told, look = sightOf(told, pane, size), places = parts?.length ? packed(parts, partsIn?.size ?? size) : null, draws = drawsOf(told, pane, places && { places }, size), [mesh, ...ways] = draws;
   const f = printFrame(told, pane.width, pane.height, pane.openW), plane = PLANES[f.kappa], { copies, reach = Infinity } = shape, O = [0, 0, 1], got = { rest: 0, way: 0, laid: 0, none: null, draws };
   const step = [2 / (pane.width * pane.density), 2 / (pane.height * pane.density)];
   /** How many of the screen's px one px of what that draw shows there covers. */
   function fineness(d, s, gx, gy, { soft, was = soft }) {
     const [[n, ...at] = []] = s.from, beside = s.base < 1e-9 && s.from.length === 1 ? [d.shows(gx + step[0], gy), d.shows(gx, gy + step[1])].map((q) => q?.from.length === 1 && q.from[0][0] === n && q.from[0].slice(1)) : [];
     if (!beside.length || !beside.every(Boolean)) return 1 / (s.base / soft + s.k / was);
-    const [ax, ay, bx, by] = beside.flatMap((q) => q.map((v, c) => (v - at[c]) * parts[n].room * size)), sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx; ones++;
+    const [ax, ay, bx, by] = beside.flatMap((q) => q.map((v, c) => (v - at[c]) * places.at[n][2 + c])), sum = ax * ax + ay * ay + bx * bx + by * by, det = ax * by - ay * bx; ones++;
     return 1 / Math.sqrt(Math.max(1e-30, (sum - Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2));
   }
   let ones = 0;
