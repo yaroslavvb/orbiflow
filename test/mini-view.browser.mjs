@@ -153,12 +153,11 @@ await probe(async (open) => {
   await page.hover('#meter');
   assert.match(await page.getAttribute('#meter', 'title'), /ms into a frame and has a blur of \d+\.\d px/);
   // A click on the line begins its count and an episode anew.
-  const skips = () =>
-    page.evaluate(() => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1]);
-  const counted = await skips();
+  const skips = (most) => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1] <= most;
+  const counted = +(await page.innerText('#meter')).match(/(\d+) skip/)[1];
   await page.click('#meter');
   await page.waitForFunction(() => mini.episodes().at(-1)?.reason === 'reset');
-  assert.ok((await skips()) <= counted);
+  await page.waitForFunction(skips, counted / 2); // the line is written some times a second
   await page.click('#play');
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);

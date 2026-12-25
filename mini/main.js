@@ -47,18 +47,23 @@ document.addEventListener('visibilitychange', () => {
 });
 new ResizeObserver(page.fit).observe(canvas);
 // The system can take the graphics context away with every texture in it, for instance from an
-// app in the background. Open the page again at the same view, but not over and over.
+// app in the background. Open the page again at the same view, but not twice in five seconds.
 canvas.addEventListener('webglcontextlost', () => {
   app.save();
-  if (performance.now() > 5000) location.reload();
+  setTimeout(() => location.reload(), 5000 - performance.now());
 });
 
 const schedule = handover(draw, account.handed);
 let picture;
+let spare; // whether the page had time left in the last beat
+const onMac = /Macintosh.*Chrome/.test(navigator.userAgent);
 function tick(now) {
   requestAnimationFrame(tick);
-  const beat = pacer.step(now);
-  display.poll(beat.refresh);
+  // Chrome on a Mac calls a window behind another one eight times a second, and tells it only a second
+  // later that it is hidden. Nobody sees what is late there. Such a window never has the focus.
+  if (onMac && now - picture?.now > 75 && !document.hasFocus()) account.rest();
+  const beat = pacer.step(now, spare);
+  spare = display.poll(beat.refresh) && picture?.cpuMs < 8;
   schedule(now, beat);
 }
 function draw(now, beat) {

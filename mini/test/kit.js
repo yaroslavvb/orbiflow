@@ -235,12 +235,12 @@ export function record(id, now, hz = 60) {
 }
 
 // A visit on a wire in memory.
-export function visit(url, { webdriver = false, disabled = false, status = () => 200 } = {}) {
+export function visit(url, { webdriver = false, userAgent, disabled = false, status = () => 200 } = {}) {
   const wire = [];
   const env = Object.assign(new EventTarget(), {
     fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
     location: new URL(url),
-    navigator: { webdriver },
+    navigator: { webdriver, userAgent },
   });
   if (disabled) env.localStorage = { getItem: (key) => (key === 'orbiflow.skipLog.disabled' ? '1' : null) };
   const log = telemetry('12345678', env);

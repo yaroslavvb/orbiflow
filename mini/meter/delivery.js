@@ -7,6 +7,9 @@ const pages = {
   'ipad-app': `${app}://app/`,
 };
 const endpoint = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
+// Not every program that drives a browser says so in webdriver. Headless Chrome, the pane of an
+// assistant and robots only have it in their names.
+const machines = /HeadlessChrome|Lighthouse|\bClaude\/|\bcompatible;|\+https?:/;
 export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, '0')).join('');
 
@@ -53,7 +56,8 @@ export function destination(env) {
   const host = Object.keys(pages).find((name) => loc.href.startsWith(pages[name])) ?? 'local';
   function check() {
     const keys = [loc.search, loc.hash].flatMap((part) => [...new URLSearchParams(part.slice(1)).keys()]);
-    if (nav.webdriver || keys.some((key) => /^(lab|repro|skiplog)$/.test(key))) allowed = false;
+    const driven = nav.webdriver || machines.test(nav.userAgent);
+    if (driven || keys.some((key) => /^(lab|repro|skiplog)$/.test(key))) allowed = false;
     return allowed;
   }
   const page = { app, host, producer: check() ? 'human' : 'agent' };
