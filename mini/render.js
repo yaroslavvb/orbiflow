@@ -130,14 +130,17 @@ export function renderer(canvas, run) {
         ...inputs,
         display,
         memory,
-        simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
         pass: display.pass([...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL].join('\n'), {
           ...scene.uniforms(tc),
           ...print.uniforms?.(scene, tc),
           ...marks.uniforms(scene),
         }),
         smear: display.pass([...looking, smearGLSL].join('\n')),
+        simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
       };
+      // A shader that fails leaves the last view alone.
+      memory.build();
+      display.build();
     } catch (error) {
       display.dispose();
       if (restart) memory.dispose();

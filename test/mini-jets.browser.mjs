@@ -12,8 +12,7 @@ const hash =
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.
 // The fluid should carry it as one uninterrupted plume. Six times a second
-// the sheet on show is also the one that the next pictures are drawn from,
-// and the fluid takes its first step when it is made, or two at 120 a second.
+// the sheet on show is also the one that the next pictures are drawn from.
 function sample({ uv, points, hz }) {
   const {
     gpu: { dyeRes: w },
@@ -23,7 +22,7 @@ function sample({ uv, points, hz }) {
         radius,
       },
     ],
-  } = draw(hz / 6 - hz / 60);
+  } = draw(hz / 6);
   const gl = document.querySelector('canvas').getContext('webgl2');
   const program = gl.getParameter(gl.CURRENT_PROGRAM);
   gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));

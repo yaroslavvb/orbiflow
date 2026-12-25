@@ -9,7 +9,8 @@ import { pressureOf } from '../prints/jets/pressure.js';
 import { close } from './kit.js';
 
 const n = 32; // texels of a page that repeats, as wide as a torus
-const [x, y] = [1.1, 0.92];
+const span = [0.92, 1.1];
+const [x, y] = span.map((width) => total(span) / 2 / width);
 const [a, b] = [x * x, y * y].map((s) => s / (2 * (x * x + y * y)));
 const field = (f) => range(n * n).map((k) => f(k % n, Math.floor(k / n)));
 const at = (f, i, j) => f[((j + n) % n) * n + ((i + n) % n)];
@@ -55,7 +56,7 @@ test('the passes solve for as much of the pressure as nine sweeps, whatever the 
       );
     }
     let now = [null, null, old];
-    for (const pass of pressureOf([x, y]).split('\n}\n')) now = run(pass, [u, v, now[2]]);
+    for (const pass of pressureOf(span).split('\n}\n')) now = run(pass, [u, v, now[2]]);
     const apart = (f, g) => size(f.map((s, m) => s - g[m])) / (size(old) + size(g));
     const errors = [now[2], now[0], now[1]].map((f, m) => apart(f, [p, across(p), up(p)][m]));
     assert.ok(Math.max(...errors) < (k < 3 ? 0.06 : 0.13), `${k}, ${l}: ${errors}`);
@@ -66,7 +67,7 @@ test('the old pressure fades within some seconds, so that rounding cannot pile u
   const none = field(() => 0);
   for (const mode of [() => 1, (i, j) => (-1) ** (i + j)]) {
     let old = field(mode);
-    for (const pass of pressureOf([x, y]).split('\n}\n')) old = run(pass, [none, none, old])[2];
+    for (const pass of pressureOf(span).split('\n}\n')) old = run(pass, [none, none, old])[2];
     const left = size(old) / size(field(mode)); // after a 120th of a second
     assert.ok(left > 0.998 && left < 0.9995, `${left}`);
   }
@@ -86,7 +87,7 @@ test('no wave gets more than its share of the far pressure, and the long ones ge
   // other numbers a fluid at rest can run away in a sharp corner.
   assert.match(
     farGLSL,
-    /size = 2\.\*\(dx\+dy\)[^]*\/3\.;[^]*flux\(p\+dx\+s\*dy\)[^]*vec4\(4\.\*reach\*reach\//,
+    /size = 2\.\*texel\(\)[^]*\/3\.;[^]*flux\(p\+dx\+s\*dy\)[^]*vec4\(4\.\*reach\*reach\//,
   );
   // Near the rim of the disc the circle reaches fewer texels.
   for (const reach of range(circle.reach).map((i) => i + 1)) {

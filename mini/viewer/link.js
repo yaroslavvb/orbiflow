@@ -1,9 +1,8 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
+import { landing } from '../landing.js';
 
-// A link names a surface, or opens the landing pattern.
-const landing = { sig: '*642', tc: 'c2.0.0.1_t2.0.0.1' };
 const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 100 };
 
 // The first value of a repeated key counts.
@@ -38,7 +37,8 @@ export function decode(hash, search = '') {
   const { k, tc, chart, dir, rate, shutter, z, ball } = link;
   const pan = numbers(link.pan);
   return {
-    ...(k == null ? landing : { sig: k, tc }),
+    // A link names a surface, or opens the landing.
+    ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
     print: link.print || 'jets',
     chart,
     tuned: {},

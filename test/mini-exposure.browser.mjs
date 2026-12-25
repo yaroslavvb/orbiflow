@@ -4,9 +4,9 @@
 // fast scroll. That goes as far as 440 px in a 60th.
 //   node test/mini-exposure.browser.mjs [page.html]
 //   HZ=120 DPR=2 node test/mini-exposure.browser.mjs    as in the iPad app
-//   PART=1/3 before it takes every third view, so that three can run side by side
+//   PART=1/3 before it takes every third view, as mini-probe.mjs says
 import assert from 'node:assert/strict';
-import { hz, probe } from './mini-probe.mjs';
+import { hz, probe, share } from './mini-probe.mjs';
 
 function measure([steps, hz]) {
   const per = hz / 60; // pictures in a 60th of a second
@@ -115,12 +115,10 @@ const views = [
   ['k=*642&print=pebbles', [30], 2],
   ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],
 ];
-const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 const density = Number(process.env.DPR ?? 1);
 await probe(async (open) => {
   const all = [];
-  for (const [i, [hash, steps, deviceScaleFactor = density]] of views.entries()) {
-    if (i % parts !== part - 1) continue;
+  for (const [hash, steps, deviceScaleFactor = density] of share(views)) {
     // With less motion asked for, a scroll goes its whole way at once and its steps are known.
     const page = await open('#' + hash, { deviceScaleFactor, reducedMotion: 'reduce' });
     const results = await page.evaluate(measure, [steps, hz]);

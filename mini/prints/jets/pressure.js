@@ -5,6 +5,8 @@
 // adds its shares of c, Jc and J²c. The slopes are asked for at the end. The old pressure is a
 // good start, so nine sweeps do for the short waves, and far.js has the long ones. It is not
 // kept to the last bit, or what rounding adds would pile up in it.
+import { total } from '../../math.js';
+
 const PASSES = {
   early: { shares: [1, 2.632456, 2.632456], slopes: 0 },
   late: { shares: [1.367544, 1.367544], slopes: 1 },
@@ -24,7 +26,8 @@ function mix(...terms) {
 // A GLSL function for each pass, early(p) and late(p), that gives the two slopes of the
 // new pressure and that pressure. It adds up what every texel of a sheet, with a flux and
 // the old pressure, gives to them. None is more than three steps away.
-export function pressureOf([x, y]) {
+export function pressureOf(span) {
+  const [x, y] = span.map((width) => total(span) / 2 / width); // how close the texels are each way
   const w = 2 * (x * x + y * y);
   const sweep = (p) =>
     mix([(x * x) / w, p, 1], [(x * x) / w, p, -1], [(y * y) / w, p, UP], [(y * y) / w, p, -UP]);

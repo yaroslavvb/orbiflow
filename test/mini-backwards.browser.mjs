@@ -7,7 +7,7 @@ import { apply, dot, range } from '../mini/math.js';
 import { PERIOD, pictureHz } from '../mini/clock.js';
 import { periods } from '../mini/prints/jets/film.js';
 import { load } from '../mini/test/kit.js';
-import { probe } from './mini-probe.mjs';
+import { probe, share } from './mini-probe.mjs';
 
 const views = [
   '*442&tc=t2.0.0.r0&z=.4',
@@ -32,7 +32,7 @@ function read({ pairs, stride, solve }) {
   const steps = () => solve + mini.frame().id - last;
   draw(2);
   for (let left = 400; mini.frame().solved < 1; left--)
-    if (left) last = draw().id - 1;
+    if (left) last = draw().id;
     else return { error: 'it is never solved' };
   while (steps() % stride) draw();
   const gl = document.querySelector('canvas').getContext('webgl2'),
@@ -67,7 +67,7 @@ function read({ pairs, stride, solve }) {
 const solve = periods.ink * PERIOD * pictureHz;
 await probe(async (open) => {
   const failed = [];
-  for (const view of views) {
+  for (const view of share(views)) {
     const hash = '#k=' + view + '&print=jets',
       { scene, chart, tc } = load(hash);
     const page = await open(hash, { viewport: { width: 900, height: 900 } });
