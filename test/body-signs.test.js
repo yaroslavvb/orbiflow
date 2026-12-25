@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { cushionSigns } from '../src/body-signs.js';
 import { createBodyFigure } from '../src/body-figure.js';
+import { createPageBody } from '../src/page-body.js';
 
 const modelOf = (sig) => makeModel(parseSignature(sig));
 
@@ -26,3 +27,23 @@ test('they stand where the figure of a cushion that can be cut has its own', () 
   for (const q of own) { const c = cut.find((x) => x.f === q.f); assert.ok(c && Math.hypot(...q.x.map((v, k) => v - c.x[k])) < 0.03, `${q.key}: ${q.x} and ${c?.x}`); }
 });
 test('no other surface has a cushion', () => { for (const sig of ['*237', 'o33', '2222', '532', '23x']) assert.equal(cushionSigns(modelOf(sig)), null, sig); });
+
+test('the page asks it all that it asks of a figure, with the scissors off and on, and has no error', () => {
+  const said = console.error, told = [];
+  console.error = (...a) => told.push(a.join(' '));
+  try {
+    const m = modelOf('237'), page = { view: { m }, layout: { mainTab: 'surface', decomposing: false }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } };
+    const body = createPageBody({ page, parts: { layout: { both: () => false }, surfaceViews: { drawn() {} } } }), eye = { eye: [0, 0, 5], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0], VP: new Float32Array(16) };
+    for (const on of [false, true, false]) {
+      page.layout.decomposing = on; body.take();
+      const { named } = body.pose({ model: 'hyp-pillow', radius: 1 });
+      assert.deepEqual(named.marks(eye).map((q) => q.key).sort(), ['f0', 'f1', 'f2'], `scissors ${on}`);
+      assert.ok(named.shade().n > 20);
+      assert.equal(named.lit(), '');
+      assert.equal(named.bandInfo({ cam: eye, chosen: () => true }), null);
+      const hit = named.hit(100, 100, { cam: eye, rectW: 200, rectH: 200, fov: 0.6, project: (p) => ({ x: 100 + 50 * p[0], y: 100 - 50 * p[1] }), touch: false });
+      assert.ok(hit === null || hit.key);
+    }
+  } finally { console.error = said; }
+  assert.deepEqual(told, []);
+});

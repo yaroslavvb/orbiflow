@@ -79,6 +79,13 @@ export function tintTable(tints, chosen = () => false, open = () => 0) {
   return { n, at, way, by };
 }
 
+const LIT = new Set([TINT.tip, TINT.neck, TINT.cross]), litFor = new WeakMap();
+/** Which ends of the bare figure `pose` have a ring among their colours, that is lit where they are chosen (gl3-printed.js, tinted). The others are lit by a line, as on a shape that wears a print (body-lit.js). */
+export function litAlready(pose) {
+  if (!litFor.has(pose)) litFor.set(pose, new Set(tintsOf(pose, () => [0, 0, 0]).flatMap((x) => (x.key && LIT.has(x.kind) ? [x.key] : []))));
+  return litFor.get(pose);
+}
+
 // ---- what stands on the shape beside its colours
 
 const add = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];

@@ -733,7 +733,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
     const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
-    const lit = S.pose?.named?.lit ?? '';                                   // (the lines of what he has chosen on a shape that is cut: page-body.js)
+    const lit = S.pose?.named?.lit?.() ?? '';                                 // (the lines of what he has chosen on a shape that is cut: page-body.js)
     if (body && body === laidBody && lit === laidLit) { layAgain(printed); return; }
     laidBody = body; laidLit = lit;
     if (fig.pn > 0 && cachedBallDraws.length > 0) {
