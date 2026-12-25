@@ -5,9 +5,10 @@ import { tcAddressText } from './fluid-domain.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, setJetLook, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { turnedVelFade } from './jet-look.js';
 import { jetWellPresets } from './jet-wells.js';
 import { turnFor, turnHues } from './tc-turn.js';
-import { tcInfo, tcUid } from './tc-store.js';
+import { tcInfo, tcTurns, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
@@ -46,9 +47,11 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
 
   const PEN = { ...JETS_PEN_LOOK };                           // (tools may try other numbers: jetsTune({ pen }))
   const brushKick = () => styledJets() ? loop.styleOverrides.kick ?? 1 : 1;
-  const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook), ...loop.styleOverrides });
+  /** Whether the assignment that is on for the surface turns time round. (Told from the assignment: an address's style is taken up before there is a piece.) */
+  const turned = () => tcTurns() && !!tcAddressText(deps.getModel());
+  const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook, turned()), ...loop.styleOverrides });
   function setJetStyle(patch, quiet = false) {
-    loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch);
+    loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch, turned());
     if (!quiet) {
       if (styledJets()) applyEngineTuning('jet-style');
       deps.onJetStyle?.();
@@ -56,8 +59,12 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     return getJetStyle();
   }
 
-  const jetFade = () => strokeRound.dyeFade(styledJets() && loop.styleOverrides.trail != null
-    ? jetDyeFade(loop.styleOverrides.trail) : JET_ENGINE.dyeFade);
+  /** What of the style is not the engine's own: what a visitor has set, and where time runs backwards all of it (jet-style.js). */
+  const styleNow = () => (!styledJets() ? {} : turned() ? getJetStyle() : loop.styleOverrides);
+  function jetFade() {
+    const { trail } = styleNow();
+    return strokeRound.dyeFade(trail != null ? jetDyeFade(trail) : JET_ENGINE.dyeFade);
+  }
   /**
    * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
@@ -67,8 +74,9 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,
     seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay()
       || (styledJets() && deps.isDark?.() && loop.jetsLook === 'glow') ? 0 : JET_ENGINE.seep,
-    curl: styledJets() ? loop.styleOverrides.curl ?? JET_ENGINE.curl : JET_ENGINE.curl,
+    curl: styleNow().curl ?? JET_ENGINE.curl,
     dyeFade: jetFade(),
+    ...(styledJets() && turned() ? { velFade: turnedVelFade(domain) } : null),
   });
   /** What the Fluid print is told beyond its own numbers: the two things the list of prints sets for every ink. */
   const fluidTuning = () => ({ viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false });

@@ -101,7 +101,7 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
 
 /**
  * "Time + Color" with a time reversal (fluid-turn-gl.js): before a frame of the piece is drawn, the picture of the
- * piece with the film in it, and the zoom window's own ink with the same film laid over and under it (its shownTex()).
+ * piece where its two inks meet, and the zoom window's own ink where it meets the same film's (its shownTex()).
  * Gives the first, or null: what draws a flat or a hyperbolic piece has it from ctx.displayDye() from here on, and the
  * ball is handed it, a cube. Where no film is shown both are the fluid's own, and nothing is drawn here. Each picture
  * is drawn on the scratch picture its ink's step keeps (ctx.dyeTmpFbo, the ball's dyeTmpCube, the window's dyeTmpFbo),

@@ -1,24 +1,29 @@
-// tc-turn.js — the film run backwards ("Time + Color" with a time reversal): its times, its colours, the seam between it and
-// the fluid, the page it is kept on for a ball, and the pace of its solve. Pure.
+// tc-turn.js — time that runs backwards ("Time + Color" with a time reversal), for the Jets: the film's times, its colours, the page it is kept
+// on for a ball, and the pace of its solve. Pure.
 //
 // A value of the assignment may turn time round (tc-kernel.js). The law then asks of a copy g · piece whose value
 // turns it:     ink(g x, s) = σ(g) · ink(x, τ(g) − s),
-// the home copy's film run backwards. A fluid does not run backwards: it loses its motion to friction and its ink to
-// mixing whichever way a film of it is shown. A film of it does. So the engine (fluid-turn-gl.js) runs one fluid
-// forwards, keeps one period of it as a film, and shows that film in the copies that run backwards, each place y of
-// such a copy having what the place ρ⁻¹ y showed at the time τ(ρ) − s, with ρ one symmetry that turns time round
-// (tc-kernel.js, tcTurnOf). The film is shown and never laid into the fluid's ink ("The seam", below).
+// the home copy's film run backwards. A fluid cannot be solved backwards: it loses its motion to friction and its ink to
+// mixing whichever way a film of it is shown. But the clocks of two copies that run opposite ways have a constant sum. So the
+// jets of a copy that runs backwards catch: what one of them does to the fluid now is what its partner, which blows, did at the mirrored
+// moment, turned round. With ρ one symmetry that turns time round (tc-kernel.js, tcTurnOf) and `blown` the flow that the jets that blow make,
+//     caught(y, s) = − dρ · blown(ρ⁻¹ y, τ(ρ) − s),        wind = blown + caught,
+// and the wind carries all there is: the flow, and the ink of both kinds. Only the blown flow is solved, for friction has to act on each kind
+// in its own time; the engine (fluid-turn-gl.js) keeps one period of it as a film. The wind has the law at every place, whatever the flow does.
 //
 // The film is periodic where the fluid has settled, so of the times τ − s + k T the one read is the last that has
 // been: s − lag, with lag = (2 s − τ) mod T. The lag grows twice as fast as the clock and comes round to nothing twice
-// in a period, at the moments s = τ/2 and τ/2 + T/2: there a copy that runs backwards shows its partner as it is now,
-// and the two sides of a mirror that turns time round agree. A fluid that never quite repeats makes the film jump
-// where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
-// and less of it.
+// in a period, at the moments s = τ/2 and τ/2 + T/2: there a copy that runs backwards shows its partner as it is now.
+// A fluid that never quite repeats makes the film jump where the lag comes round; the first TURN_FADE of lag after it the
+// film of one period before is shown too, less and less of it.
+//
+// The ink is of two kinds too: what the jets that blow have laid, and what will be caught, which is the film's ink at the mirrored moment. The
+// two never share a place: the stronger one has it, which is the nearer in time to its own jet (fluid-shaders-common.js, TURN_MEET_GLSL). Until Fri
+// 25 Dec 2026 the fluid ran forwards everywhere and knew nothing of the film, which was laid over it in the copies that run backwards, with
+// a soft seam between the two.
 
-import { apply3, invIso, mul3, combine3, smooth, I3, add3, sub3, scale3, len3, dot3, cross3, norm3, transpose3, wrapTurn } from './gl-math.js';
+import { apply3, combine3, add3, sub3, scale3, len3, dot3, cross3, norm3, transpose3, wrapTurn, smooth, clamp01 } from './gl-math.js';
 import { squareTo } from './tc-group.js';
-import { mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
@@ -111,230 +116,19 @@ export function turnFor(domain) {
   return t && t.kind === domain.kind && (t.kind !== 'H' || domain.walls?.length) ? t : null;
 }
 
-// The seam. A copy that runs forwards and one that runs backwards agree at the wall between them only where the fluid
-// there is the same before and after the turn's moment: a puff that reaches the wall at the time s₀ is next seen
-// leaving it at τ − s₀, and across a cut that no mirror stands on the two sides are not even of the same place. A
-// picture that gave each side its own ink alone was cut at every such wall (his screenshots of Sun 20 Dec 2026: "some
-// hard transition, which I think is a discontinuity, so this looks unphysical").
-//
-// So the fluid and its film are two exposures of one fluid, both of them at every place, and the picture has
-//   - each side's own ink whole: the fluid's in a copy that runs forwards, the film's in one that runs backwards;
-//   - the other's ink under it, all of it at the seam and less with the way in, none from TURN_REACH on;
-//   - within TURN_ZONE of the seam, where the two sides change over, the two by halves at the seam itself
-// (fluid-shaders-common.js, turnOver, has the sum). No ink ends at the seam: a jet that crosses it thins out over the
-// reach, and the same jet run backwards comes to meet it. With `a` whose side a place is on (0 the fluid's, 1 the
-// film's, a half on the seam) and `v` how much of the other's ink it still shows (1 on the seam),
-//     a(ρ y) = 1 − a(y),      v(ρ y) = v(y),
-// so the picture keeps the law at every place: what a copy that runs backwards shows is what its partner showed at
-// the turn's own time. The band where both are shown looks the same played either way; on a mirror that turns time
-// round it is a fluid and its own image run backwards.
-// The fluid itself is left out of this: no ink of the film is ever laid into it. (It was, until Sun 20 Dec 2026, and
-// ink that the flow then carried from a copy that runs backwards into one that runs forwards was filmed again,
-// turned and recoloured again, and never left: stripes at a wall that grew by one in every period.)
-//
-// `a` and `v` go by the distance to the seam, which is the same at a place and at every copy of it. The seam is the
-// sides of the surface's own piece across which time turns round, in every copy near the piece: turnSeams lists them
-// in the piece's own frame, where the mark's walk ends (fluid-turn-gl.js).
-
-/** How many sides of the seam the mark is told: the nearest to the piece. */
-export const TURN_SEAM_MAX = 96;
-/**
- * How wide the zone is where the two sides change over: so many nozzle radii to each side of the seam, and never
- * more than so much of the way from the seam to the middle of a copy.
- */
-export const TURN_ZONE = Object.freeze({ radii: 1.5, depth: 0.5 });
-/**
- * How far from the seam the other side's ink is still shown, under the side's own: so much of the way from the seam
- * to the middle of a copy (and never less than the zone). Past it a copy shows its own ink alone.
- */
-export const TURN_REACH = Object.freeze({ depth: 0.75 });
-
-// What the seam asks of a geometry. A side of a piece is the line half way from the piece's point p0 to an image w of it,
-// as far as the piece goes along that line:
-//   { m, e, n, lo, hi }   from m, its place nearest to p0, along e, over [lo, hi] of it; n is across it, towards w
-// On the ball it is an arc of a great circle, m cos t + e sin t, and lengths are angles.
-
-/** How far a side is looked for along a line of the plane, or of the hyperbolic plane: past any piece that has an end. */
-const FAR = 12;
-/**
- * Takes off a side what is nearer to another image than to p0. A: how much nearer that image is at m; B: how that grows
- * along e; t0: where the two are as near. `level`: it grows by too little to change its sign anywhere.
- */
-function cut(side, level, A, B, t0) {
-  if (level) { if (A > 1e-12) side.hi = side.lo; } else if (B > 0) side.hi = Math.min(side.hi, t0); else side.lo = Math.max(side.lo, t0);
-}
-/** The angle x, by that one of its turns which is nearest to `mid`. */
-const about = (x, mid) => mid + wrapTurn(x - mid);
-
-const HYPERBOLIC = {
-  at: ({ m, e }, t) => combine3(Math.cosh(t), m, Math.sinh(t), e),
-  far: (a, b) => Math.acosh(Math.max(1, -mink(a, b))),
-  side(p0, w) {
-    const c = Math.max(1, -mink(p0, w)), s = Math.sqrt(2 * c + 2), d = Math.sqrt(Math.max(1e-30, 2 * c - 2));
-    const m = [(p0[0] + w[0]) / s, (p0[1] + w[1]) / s, (p0[2] + w[2]) / s];
-    const n = [(w[0] - p0[0]) / d, (w[1] - p0[1]) / d, (w[2] - p0[2]) / d];
-    const e = [m[1] * n[2] - m[2] * n[1], m[2] * n[0] - m[0] * n[2], -(m[0] * n[1] - m[1] * n[0])];
-    const l = Math.sqrt(Math.max(1e-30, mink(e, e)));
-    return { m, e: [e[0] / l, e[1] / l, e[2] / l], n, lo: -FAR, hi: FAR };
-  },
-  clip(side, p0, w) {
-    const u = sub3(w, p0), A = mink(side.m, u), B = mink(side.e, u);
-    cut(side, Math.abs(B) <= Math.abs(A) * (1 + 1e-12), A, B, Math.atanh(-A / B));
-  },
-  dist({ m, e, n, lo, hi }, x) {
-    const s = mink(x, n), ratio = mink(x, e) / Math.max(1e-300, -mink(x, m)), t = Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, ratio)));
-    const dt = t - Math.max(lo, Math.min(hi, t)), ch = s * s / (1 + Math.sqrt(1 + s * s)), sh = Math.sinh(0.5 * dt);
-    // (cosh d − 1 = (cosh h − 1) cosh Δ + (cosh Δ − 1), each from what is small in it)
-    const cd = 2 * sh * sh;
-    return 2 * Math.asinh(Math.sqrt(0.5 * (ch * (1 + cd) + cd)));
-  },
-  // (a piece with a cusp goes on for ever: its near part is taken, and it has no middle)
-  nearPart: 3.5,
-  middle(sum, corners, reach) {
-    const l = Math.sqrt(Math.max(1e-30, -mink(sum, sum)));
-    return reach >= 3.5 ? null : [sum[0] / l, sum[1] / l, sum[2] / l];
-  },
-};
-const FLAT = {
-  at: ({ m, e }, t) => [m[0] + t * e[0], m[1] + t * e[1], 1],
-  far: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  side(p0, w) {
-    const ux = w[0] - p0[0], uy = w[1] - p0[1], l = Math.hypot(ux, uy) || 1;
-    return { m: [0.5 * (p0[0] + w[0]), 0.5 * (p0[1] + w[1]), 1], e: [-uy / l, ux / l, 0], n: [ux / l, uy / l, 0], lo: -FAR, hi: FAR };
-  },
-  clip(side, p0, w) {
-    const { m, e } = side, ux = w[0] - p0[0], uy = w[1] - p0[1];
-    const A = (m[0] - 0.5 * (p0[0] + w[0])) * ux + (m[1] - 0.5 * (p0[1] + w[1])) * uy, B = e[0] * ux + e[1] * uy;
-    cut(side, Math.abs(B) < 1e-12 * (Math.abs(ux) + Math.abs(uy) + 1e-30), A, B, -A / B);
-  },
-  dist({ m, e, lo, hi }, x) {
-    const vx = x[0] - m[0], vy = x[1] - m[1], t = vx * e[0] + vy * e[1], h2 = vx * vx + vy * vy - t * t;
-    const dt = t - Math.max(lo, Math.min(hi, t));
-    return Math.sqrt(Math.max(0, h2) + dt * dt);
-  },
-  nearPart: Infinity,
-  middle: (sum, corners) => [sum[0] / corners, sum[1] / corners, 1],
-};
-const BALL = {
-  at: ({ m, e }, t) => combine3(Math.cos(t), m, Math.sin(t), e),
-  far: (a, b) => 2 * Math.asin(Math.min(1, 0.5 * len3(sub3(a, b)))),
-  side(p0, w) {
-    // (on × the image is the point opposite: the side is the whole circle about p0, and no place of it is nearer than another)
-    const n = norm3(sub3(w, p0)), sum = add3(p0, w), m = len3(sum) > 1e-6 ? norm3(sum) : squareTo(n);
-    return { m, e: cross3(m, n), n, lo: -Math.PI, hi: Math.PI };
-  },
-  // (every other image leaves half of the circle; the first of them cuts the whole of it, which has no ends to keep)
-  clip(side, p0, w) {
-    const u = sub3(w, p0), A = dot3(side.m, u), B = dot3(side.e, u), whole = side.hi - side.lo > 6;
-    if (Math.hypot(A, B) < 1e-9) return;
-    const mid = about(Math.atan2(-B, -A), 0.5 * (side.lo + side.hi)), lo = mid - 0.5 * Math.PI, hi = mid + 0.5 * Math.PI;
-    side.lo = whole ? lo : Math.max(side.lo, lo);
-    side.hi = whole ? hi : Math.min(side.hi, hi);
-  },
-  dist({ m, e, n, lo, hi }, x) {
-    const s = Math.max(-1, Math.min(1, dot3(x, n))), c = Math.sqrt(1 - s * s), t = about(Math.atan2(dot3(x, e), dot3(x, m)), 0.5 * (lo + hi));
-    // (1 − cos d = (1 − cos h) + cos h (1 − cos Δ), each from what is small in it)
-    const sh = Math.sin(0.5 * (t - Math.max(lo, Math.min(hi, t))));
-    return 2 * Math.asin(Math.min(1, Math.sqrt(0.5 * (s * s / (1 + c) + 2 * c * sh * sh))));
-  },
-  nearPart: Infinity,
-  // (a lune has none, for its two corners are opposite, and a half ball has no corners)
-  middle: (sum, corners) => (len3(sum) < 0.05 * corners ? null : norm3(sum)),
-};
-const GEOMETRY = { H: HYPERBOLIC, E: FLAT, S: BALL };
-
-/** The sides of the piece of all that is nearer to p0 than to any of its images: one for each image, empty where that is no neighbour. */
-const sidesOf = ({ side, clip }, p0, images) => images.map((w, k) => {
-  const sd = side(p0, w);
-  for (let j = 0; j < images.length && sd.lo < sd.hi; j++) if (j !== k) clip(sd, p0, images[j]);
-  return sd;
-});
-const isSide = ({ lo, hi }) => hi - lo > 1e-9;
-
-/** A side of a strip ends at the strip's two edges, and one of a rosette at the rim that is seen (`ends`: tc-kernel.js, tcTurnOf). */
-function endSide(side, { y, at, r }) {
-  const { m, e } = side;
-  if (at) {
-    const v = [m[0] - at[0], m[1] - at[1]], b = v[0] * e[0] + v[1] * e[1], half = Math.sqrt(Math.max(0, b * b + r * r - v[0] * v[0] - v[1] * v[1]));
-    side.lo = Math.max(side.lo, -b - half); side.hi = Math.min(side.hi, half - b);
-  } else if (Math.abs(e[1]) > 1e-9) {
-    const a = (-y - m[1]) / e[1], b = (y - m[1]) / e[1];
-    side.lo = Math.max(side.lo, Math.min(a, b)); side.hi = Math.min(side.hi, Math.max(a, b));
-  }
-}
 /** Whether the place x of the turn's surface lies past where the picture of a strip or a rosette ends. */
 export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0] - ends.at[0], x[1] - ends.at[1]) > ends.r : Math.abs(x[1]) > ends.y);
 
+/** How strong an ink [r, g, b, a] is where two meet: as much as there is of it, and a black one is none. */
+export const inkStrength = ([r, g, b, a]) => Math.min(a, 4 * Math.max(r, g, b));
 /**
- * The copies of the surface's piece that run the piece's own way and whose point stands within `want` of p0, walked to
- * across the walls: the motions that carry the piece to them, its own first.
+ * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there). `about`: how strong each of
+ * the two is round about. `soft`: how wide the two go over into each other, in strength. The shader's rule (fluid-shaders-common.js, meet), said
+ * here for what it must keep: with nothing of the film the fluid's own; and the same picture when the two change places.
  */
-function copiesNear(kind, p0, walls, want) {
-  const { far } = GEOMETRY[kind], moves = walls.map((wl) => invIso(kind, wl.gInv));
-  const cells = [{ M: I3, side: 0, d: 0 }], seen = new Set(), key = (q) => q.map((x) => Math.round(x * 4096)).join(',');
-  seen.add(key(p0));
-  for (let i = 0; i < cells.length && cells.length < 4000; i++) {
-    const c = cells[i];
-    for (let k = 0; k < walls.length; k++) {
-      const M = mul3(c.M, moves[k]), q = apply3(M, p0);
-      if (kind === 'H') q[2] = Math.hypot(1, q[0], q[1]);
-      const d = far(p0, q);
-      if (!(d <= 1.5 * want)) continue;
-      const id = key(q);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      cells.push({ M, side: c.side ^ walls[k].r, d });
-    }
-  }
-  return cells.filter((c) => !c.side && c.d <= want).map((c) => c.M);
-}
-
-/**
- * The seam near the surface's own piece, in the piece's frame (a turn's own: tc-kernel.js, tcTurnOf):
- *   { n, data, reach, depth, sides, kind }
- *   data    twelve numbers a side, for the mark's shader: (n or 0, lo), (m, hi), (e, 0), each three and one
- *   sides   the same as { m, e, n, lo, hi }: the side runs from m along e, from lo to hi of it
- *   reach   how far from p0 the piece goes;  depth: how far from the seam its middle is (the zone is held under it)
- * `zone`: how far from the seam the mark asks (the sides farther than that from every place of the piece are left out).
- * Null where the turn has no walls.
- */
-export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
-  const walls = turn?.walls;
-  if (!walls?.length || !turn.p0) return null;
-  const { kind, ends } = turn, geometry = GEOMETRY[kind], { at, far, dist, nearPart, middle } = geometry;
-  const p0 = kind === 'E' ? [turn.p0[0], turn.p0[1], 1] : turn.p0.slice(0, 3);
-  const own = sidesOf(geometry, p0, walls.map((wl) => wl.w)).map((side, k) => ({ ...side, r: walls[k].r }));
-  if (ends) for (const side of own) endSide(side, ends);
-  const piece = own.filter(isSide), corners = piece.flatMap((side) => [at(side, side.lo), at(side, side.hi)]);
-  const reach = Math.min(nearPart, corners.reduce((d, q) => Math.max(d, far(p0, q)), 0));
-  if (!(reach > 0)) return null;
-  // (the sides across which time turns round, in every copy near the piece that runs the piece's own way)
-  const past = Math.max(0, zone), sides = [];
-  for (const M of copiesNear(kind, p0, walls, 2 * reach + past)) {
-    for (const { m, e, n, lo, hi, r } of piece) {
-      if (!r) continue;
-      const side = { m: apply3(M, m), e: apply3(M, e), n: apply3(M, n), lo, hi };
-      side.d = dist(side, p0);
-      if (side.d <= reach + past) sides.push(side);
-    }
-  }
-  if (!sides.length) return null;
-  sides.sort((a, b) => a.d - b.d);
-  if (sides.length > most) sides.length = most;
-  const data = new Float32Array(12 * most);
-  sides.forEach(({ m, e, n, lo, hi }, i) => data.set([...n, lo, ...m, hi, ...e, 0], 12 * i));
-  // (the middle of a copy: of p0 and the middle of its corners the farther from the seam)
-  const seams = { n: sides.length, data, reach, depth: 0, sides, kind }, mid = middle(corners.reduce(add3), corners.length, reach);
-  seams.depth = Math.max(turnSeamDist(seams, p0), mid ? turnSeamDist(seams, mid) : 0);
-  return seams;
-}
-
-/** How far the place x of the surface's own piece (in its frame) is from the seam: what the mark's shader works out. */
-export function turnSeamDist(seams, x) {
-  if (!seams || !seams.n) return Infinity;
-  const { kind, sides } = seams, { dist } = GEOMETRY[kind];
-  const q = kind === 'E' ? [x[0], x[1], 1] : [x[0], x[1], x[2] === undefined ? Math.hypot(1, x[0], x[1]) : x[2]];
-  return sides.reduce((d, side) => Math.min(d, dist(side, q)), Infinity);
+export function turnMeet(y, f, about = [0, 0], g = 1, soft = 0.03) {
+  const film = f.map((x) => g * x), lead = inkStrength(y) - inkStrength(film) + 2 * (about[0] - g * about[1]), k = smooth(clamp01(0.5 + 0.5 * lead / soft));
+  return y.map((x, i) => film[i] + (x - film[i]) * k);
 }
 
 // The page. The ball's fluid is kept on the six faces of a cube, and all of it is copies of one piece, that of the
@@ -350,20 +144,45 @@ export function turnSeamDist(seams, x) {
 /** How far the page goes past its piece: so many nozzle radii, and at least so many radians. */
 export const TURN_PAGE_MARGIN = Object.freeze({ radii: 3, least: 0.06 });
 
+// A side of a piece of the ball is an arc: the places as near to an image w of the piece's point p0 as to p0 itself, as far as the piece goes along
+// them. { m, e, n, lo, hi }: from m, its place nearest to p0, as m cos t + e sin t over [lo, hi]; n is across it, towards w.
+const arcAt = ({ m, e }, t) => combine3(Math.cos(t), m, Math.sin(t), e);
+function arcOf(p0, w) {
+  // (on × the image is the point opposite: the side is the whole circle about p0, and no place of it is nearer than another)
+  const n = norm3(sub3(w, p0)), sum = add3(p0, w), m = len3(sum) > 1e-6 ? norm3(sum) : squareTo(n);
+  return { m, e: cross3(m, n), n, lo: -Math.PI, hi: Math.PI };
+}
+/** The angle x, by that one of its turns which is nearest to `mid`. */
+const about = (x, mid) => mid + wrapTurn(x - mid);
+/** Takes off a side what is nearer to another image than to p0: that image leaves half of the circle, and the first of them cuts the whole of it, which has no ends to keep. */
+function clipArc(side, p0, w) {
+  const u = sub3(w, p0), A = dot3(side.m, u), B = dot3(side.e, u), whole = side.hi - side.lo > 6;
+  if (Math.hypot(A, B) < 1e-9) return;
+  const mid = about(Math.atan2(-B, -A), 0.5 * (side.lo + side.hi)), lo = mid - 0.5 * Math.PI, hi = mid + 0.5 * Math.PI;
+  side.lo = whole ? lo : Math.max(side.lo, lo);
+  side.hi = whole ? hi : Math.min(side.hi, hi);
+}
+/** The sides of the piece of all that is nearer to p0 than to any of its images. */
+const arcsOf = (p0, images) => images.map((w, k) => {
+  const side = arcOf(p0, w);
+  for (let j = 0; j < images.length && side.lo < side.hi; j++) if (j !== k) clipArc(side, p0, images[j]);
+  return side;
+}).filter(({ lo, hi }) => hi - lo > 1e-9);
+
 /** The frame whose third direction is c, the other two turned about it by the angle `by`: by rows, its directions the columns. */
 function frameAbout(c, by = 0) {
   const a = squareTo(c), b = cross3(c, a), C = Math.cos(by), S = Math.sin(by);
   return transpose3([...combine3(C, a, S, b), ...combine3(C, b, -S, a), ...c]);
 }
 
-/** Of twelve hundred places spread over the ball, that one of the surface's own piece which is farthest from the seam. */
-function deepestPlace(turn) {
-  const seams = turnSeams(turn, Math.PI), N = 1200;
-  let best = turn.p0, deep = turnSeamDist(seams, best);
+/** Of twelve hundred places spread over the ball, that one of the surface's own piece which is farthest from the walls where time turns round. */
+function deepestPlace({ p0, walls }) {
+  const turning = walls.filter((wl) => wl.r).map(({ w }) => norm3(sub3(p0, w))), depth = (x) => Math.min(...turning.map((n) => dot3(x, n))), N = 1200;
+  let best = p0, deep = depth(p0);
   for (let i = 0; i < N; i++) {
     const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = i * Math.PI * (3 - Math.sqrt(5)), x = [r * Math.cos(a), r * Math.sin(a), z];
-    if (turn.walls.some(({ w }) => dot3(x, w) > dot3(x, turn.p0))) continue;             // (it lies in another copy)
-    const d = turnSeamDist(seams, x);
+    if (walls.some(({ w }) => dot3(x, w) > dot3(x, p0))) continue;             // (it lies in another copy)
+    const d = depth(x);
     if (d > deep) { best = x; deep = d; }
   }
   return best;
@@ -373,20 +192,20 @@ function deepestPlace(turn) {
  * The page of a ball's piece: { B, half: [x, y] }, B by rows. `group`: the symmetries that cost nothing; `radius`: the
  * nozzles'. The middle is the piece's centre of weight, and the box is turned so that it is the least of twelve. Where every
  * symmetry costs something the piece is the whole ball, and the point opposite the page's middle, which the map smears, is
- * put where the surface's own piece is deepest: in a copy that runs forwards, where the least of the film is shown.
+ * put where the surface's own piece is deepest: in a copy whose jets blow, where the least of the film is seen.
  */
 export function turnPage(group, turn, radius = 0) {
   const { p0 } = turn, images = group.map((g) => apply3(g, p0)).filter((q) => dot3(q, p0) < 1 - 1e-9);
   if (!images.length) return { B: frameAbout(scale3(deepestPlace(turn), -1)), half: [Math.SQRT2, Math.SQRT2] };
   // (the engine's fold brings a place to where p0 is the nearest of its images: a piece bounded by arcs, and the centre of
   // weight of such a piece lies along the sum of its sides' directions across, each by how long its side is)
-  const sides = sidesOf(BALL, p0, images).filter(isSide);
+  const sides = arcsOf(p0, images);
   const c = norm3(sides.reduce((sum, { n, lo, hi }) => combine3(1, sum, lo - hi, n), [0, 0, 0])), Bi = transpose3(frameAbout(c));
   const outline = [];                                                                     // (on the page, a place every tenth of a radian)
   for (const side of sides) {
     const steps = Math.ceil((side.hi - side.lo) / 0.1);
     for (let i = 0; i <= steps; i++) {
-      const d = apply3(Bi, BALL.at(side, side.lo + (side.hi - side.lo) * i / steps)), n = Math.sqrt(1 + d[2]);
+      const d = apply3(Bi, arcAt(side, side.lo + (side.hi - side.lo) * i / steps)), n = Math.sqrt(1 + d[2]);
       outline.push([d[0] / n, d[1] / n]);
     }
   }
@@ -402,55 +221,18 @@ export function turnPage(group, turn, radius = 0) {
   return { B: frameAbout(c, box.by), half: [Math.min(Math.SQRT2, box.x + margin), Math.min(Math.SQRT2, box.y + margin)] };
 }
 
-/** How much of the film a place shows, by its distance to the seam (in zones) and whether its copy runs backwards. */
-export function turnShare(dist, zone, back) {
-  const x = zone > 0 ? Math.max(0, Math.min(1, dist / zone)) : 1, r = 0.5 * x * (3 - x * x);
-  return back ? 0.5 + 0.5 * r : 0.5 - 0.5 * r;
-}
-
-/** How much of the other side's ink a place still shows, by its distance to the seam and the reach: 1 at the seam, 0 from the reach on. */
-export function turnVis(dist, reach) {
-  if (!(reach > 0)) return 0;
-  return 1 - smooth(dist / reach);
-}
-
-/**
- * What a place shows of the two exposures: the fluid's own ink y and the film's f (each [r, g, b, a], the colour by
- * its strength), with `a` whose side the place is on, `v` how much of the other side's ink it still shows and `g` how
- * much of the film is there (it comes in by degrees after a solve). The shader's sum (fluid-shaders-common.js,
- * turnOver), said here for what it must keep: with nothing of the film the fluid's own; far inside a copy its own
- * ink alone; and the same picture when the two sides change places.
- */
-export function turnOverOf(y, f, a, v, g = 1) {
-  const ya = Math.max(0, Math.min(1, y[3])), fa = Math.max(0, Math.min(1, g * f[3])), m = 1 + (v - 1) * g, out = [0, 0, 0, 0];
-  for (let i = 0; i < 4; i++) out[i] = (1 - a) * (y[i] + v * g * f[i] * (1 - ya)) + a * (g * f[i] + m * y[i] * (1 - fa));
-  return out;
-}
-
-/** How far the other side's ink is shown: TURN_REACH.depth of the way to a copy's middle, and at least the zone. */
-export function turnReach(seams, zone = 0, scale = 1) {
-  const want = seams && seams.depth > 0 ? TURN_REACH.depth * seams.depth * Math.max(0, scale) : 0;
-  return Math.max(0, zone, want);
-}
-
-/** The zone's width for a nozzle of the radius r, held under TURN_ZONE.depth of the way to a copy's middle. */
-export function turnZone(seams, radius, scale = 1) {
-  const want = TURN_ZONE.radii * Math.max(0, radius) * Math.max(0, scale);
-  const most = seams && seams.depth > 0 ? TURN_ZONE.depth * seams.depth : want;
-  return Math.max(0, Math.min(want, most));
-}
-
-// The solve. The two halves are one fluid and its film, and each is given by the other: the film is of the fluid, and
-// the fluid feels the film's flow across every wall between the two. It is found by running the fluid on: once round
-// the period and a little for a first film (the copies that run backwards are fluid as the others are till then), the
-// film faded in over TURN_SOLVE.ramp seconds, and then `sweeps` periods more, in each of which the film is of a fluid
-// that had the last film beside it. Friction and the fading of the ink make each round's change smaller than the last.
+// The solve. The flow of the jets that blow and its film are each given by the other: the film is of the flow, and the flow is carried by a wind
+// that has the film in it. They are found by running the flow on, with the jets of the copies that run backwards silent from the first step: once
+// round the period for a first film, and on, in each period with the film of the one before. Friction makes each round's change smaller
+// than the last: after TURN_SOLVE.flow periods a second film is a tenth and less from the first (tools/jets-turn.mjs). The ink asks for
+// nothing of that and costs the most, so it stands still under the bar until the flow is there, and then follows for the periods `ink`: what its own
+// film needs, and the rest to come in.
 // The fluid is run at several steps to a frame for it, as many as the frames can take and stay on time.
-export const TURN_SOLVE = Object.freeze({ rate: 60, sweeps: 2, ramp: 0.6, standMs: 350 });
+export const TURN_SOLVE = Object.freeze({ rate: 60, flow: 3, ink: 1.5, ramp: 0.6, standMs: 350 });
 
-/** How many steps of the fluid the solve takes, for a period in seconds. */
-export const turnSolveSteps = (period, sweeps = TURN_SOLVE.sweeps) =>
-  Math.ceil((turnNeed(period) + TURN_SOLVE.ramp + sweeps * period) * TURN_SOLVE.rate);
+/** How many steps of the fluid the solve takes, for a period in seconds; and with how many of them left the ink begins to flow. */
+export const turnSolveSteps = (period) => Math.ceil((TURN_SOLVE.flow + TURN_SOLVE.ink) * period * TURN_SOLVE.rate);
+export const turnInkSteps = (period) => Math.ceil(TURN_SOLVE.ink * period * TURN_SOLVE.rate);
 
 /**
  * How many steps of the fluid a frame of the solve takes: it begins with a few, takes one more after six frames that

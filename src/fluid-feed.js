@@ -120,8 +120,11 @@ export function createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop
     fluidGL.setSpecks({ n, life: JET_TUNE.speckLife, size, tint: look.tint, rest: look.rest, halo: look.halo });
   }
 
-  /** The copies and the returns of strokes that fall due by the Jets' clock are laid now (a few a step: stroke-round.js). */
-  const echoes = (dt) => strokeRound.feed(loop.jetClock, (s) => fluidGL.queueSplat(s), dt);
+  /**
+   * The copies and the returns of strokes that fall due by the Jets' clock are laid now (a few a step: stroke-round.js). Not those whose time
+   * turns round, once the jets of such copies catch: what the hand has blown into the fluid is caught there too, by the same film.
+   */
+  const echoes = (dt) => strokeRound.feed(loop.jetClock, (s) => { if (!(s.back && loop.turnCatches)) fluidGL.queueSplat(s); }, dt);
 
   /** All that streams in over the next `dt` seconds, and the clock on by as much. */
   function run(dt) {
@@ -144,10 +147,9 @@ export function createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop
       JET_TUNE.sparkDay = onLight ? 1 : 0;             // (and so would a white spark: there it is its jet's colour, deep)
       sparkOffIn.hasTier = !!deps.getTier; sparkOffIn.tier = deps.getTier ? deps.getTier() : undefined;
       JET_TUNE.sparkOff = sparkOff(devLoop, sparkOffIn);
-      // (a copy that is shown as a film is the film's to show, which has its partner's nozzle in it, run backwards: its
-      // own lays nothing, and a site that copies reach from both ways of time lays what the forward ones bring. The
-      // first packets are the jets', in their order: jets.js)
-      const mute = loop.turnGain > 0 && loop.turnBack ? loop.turnBack : null;
+      // (a jet that catches lays nothing, and what it does to the fluid is on film: fluid-turn-gl.js. A site that copies reach
+      // from both ways of time lays what the forward ones bring. The first packets are the jets', in their order: jets.js)
+      const mute = loop.turnCatches ? loop.turnBack : null;
       const packets = jetPackets(loop.jetSet, loop.jetClock, dt, styledJets() ? loop.styleOverrides.speed : undefined, !!mute);
       for (let i = 0; i < packets.length; i++) if (!(mute && mute[i])) fluidGL.queueSplat(packets[i]);
     } finally {

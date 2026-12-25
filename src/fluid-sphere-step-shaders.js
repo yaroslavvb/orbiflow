@@ -415,22 +415,26 @@ export const PRESSURE_SPEC = {
 
 // The flow less the pressure's slope.
 export const GRAD_SUB_SPEC = {
-  uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uVelocity;\nuniform int uRes;`,
+  // (uFar: the far part of the pressure, where there is one, uFarOn = 1: fluid-far-gl.js)
+  uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uVelocity;\nuniform samplerCube uFar;\nuniform int uFarOn;\nuniform int uRes;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + cubeNbr4GLSL('float', 'p', 'uPressure', '.x') + `
+  if (uFarOn == 1) {` + cubeNbr4GLSL('float', 'f', 'uFar', '.x') + `
+    pR += fR; pL += fL; pT += fT; pB += fB;
+  }
   vec3 vel = textureLod(uVelocity, p, 0.0).xyz;
   vel -= ((pR - pL) * e1 + (pT - pB) * e2) / (2.0 * delta);
   vel -= dot(vel, p) * p;
 ` + clampVel3GLSL('vel'),
 };
 
-// The flow carried along itself for a step, the same in every copy (uFuseFold).
+// The flow carried for a step along the wind (uWind: itself, but where time runs backwards), the same in every copy (uFuseFold).
 export const ADVECT_VEL_SPEC = {
   usesFold: true,
-  uniforms: `uniform samplerCube uVelocity;\n${SPHERE_FOLD_UNIFORMS}\nuniform float uDt;\nuniform float uDissip;`,
+  uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uWind;\n${SPHERE_FOLD_UNIFORMS}\nuniform float uDt;\nuniform float uDissip;`,
   helpers: GROUP_GLSL,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
 ` + foldVelSetupGLSL('uFuseFold') + `
-  vec3 pPrev = rk2Trace(uVelocity, q, -uDt);
+  vec3 pPrev = rk2Trace(uWind, q, -uDt);
   vec3 vPrev = textureLod(uVelocity, pPrev, 0.0).xyz;
   vec3 outV = uDissip * parallelTransport(vPrev, pPrev, q);
   if (folded) outV = applyG(r0, r1, r2, outV);

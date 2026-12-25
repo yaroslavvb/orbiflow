@@ -20,6 +20,7 @@ import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
 import { takesTc } from './print-kinds.js';
+import { tcParse } from './tc-store.js';
 import { encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
 
@@ -106,7 +107,7 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
   if (print.kind === 'jets') {
     if (jetsLook === 'fill') words.push('jets=fill');                       // (the Jets' even ink that stays: said only while it is on; flashes that fade are how they open)
     const token = jetStyle ? jetStyleToken(jetStyle) : '';
-    if (token && token !== jetStyleToken(defaultJetStyle(jetsLook))) words.push('tune=' + token);
+    if (token && token !== jetStyleToken(defaultJetStyle(jetsLook, !!tcParse(tc)?.rev.length))) words.push('tune=' + token);
     if (Number.isInteger(jetWells) && jetWells >= 0) words.push('wells=' + jetWells);
     if (Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) words.push('visc=' + r3(jetsViscosity));
   }

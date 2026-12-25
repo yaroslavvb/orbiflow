@@ -78,6 +78,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     domain: null, lowTier: false, chart: 'globe',        // the sphere that is on, whether at the low quality, and the chart it was last shown in
     simRes: SIM_RES, dyeRes: BASE_DYE_RES,               // the side of a face, of the flow and of the ink
     velCube: null, pressureCube: null, divCube: null, curlCube: null, dyeCube: null, dyeTmpCube: null,
+    wind: null,                                          // (what carried the ink in the last step, where time runs backwards: fluid-sphere-turn.js)
     groupSize: 1, idIdx: 0,                              // the sphere's group: how many, and which of them does nothing
     inkTurn: 0,                                          // (goes on by one wherever the ink, or the scratch cube of its step, is written)
     lastFbo: null, perfHooks: perf || null,              // the target last drawn into (null: the screen, or none), and the meter's counters
@@ -173,7 +174,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     isReady: programs.isReady, isMaking: programs.isMaking,
     mrtWidth: () => formats.mrtWidth(),
     lastWrittenFbo: () => ball.lastFbo,
-    velTex: () => { targets.ensureSim(); return ball.velCube.read.tex; },
+    velTex: () => { targets.ensureSim(); return (ball.wind || ball.velCube.read).tex; },
     dyeTex: () => (ball.dyeCube && ball.dyeCube.read ? ball.dyeCube.read.tex : null),
     peirceLutTex: () => { const lut = picture.sheetLut(); return lut ? lut.tex : null; },
     usePeirceLut: () => { const lut = picture.sheetLut(); return lut ? lut.useLut() : 0; },
@@ -198,6 +199,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       const firstSimInit = !ball.velCube;
       if (setSimRes(wantSimRes) && !firstSimInit) preserve = false;
       ball.domain = domain;
+      ball.wind = null;
       // (the ink's faces as the first frame will want them. Asked for there, the two tables were baked twice and the ink was carried
       //  over from one cube to another in the frame that shows the ball first)
       const wantDyeRes = seen && !preserve ? picture.wantDyeRes(sphereChartGeom(seen.chart, seen.wPx, seen.hPx), seen.wPx, seen.tier) : ball.dyeRes;
@@ -226,7 +228,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     /** "Time + Color": what the hand on the sphere's flow is doing (fn.fluid.hold). */
     holdStats: hand.stats,
 
-    /** The film run backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
+    /** Time that runs backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
     film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, finestInk: picture.finestDyeRes }),
     /** The ink given the side that a picture in the chart `Gs`, of that width, at that level wants: ahead of render(), for a film is laid over it before the scene is opened. */
     fitInk(Gs, wPx, tier) {

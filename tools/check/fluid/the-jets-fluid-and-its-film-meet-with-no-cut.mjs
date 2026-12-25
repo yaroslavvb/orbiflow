@@ -17,38 +17,40 @@ import { filmOf, solvedAtOnce } from '../helpers/turn-film.mjs';
 // seam, was filmed, laid again and filmed again, a stripe more at every period (his first: the ripples at the corner
 // of ∗632).
 //
-// What it is now (src/tc-turn.js, "The seam"; src/fluid-turn-gl.js). The fluid is one fluid that runs forwards
-// everywhere, and nothing of the film is ever laid into it. The picture is two exposures: the fluid's ink and the
-// film's, each over the other. At the seam each is a half; a zone further in the copy's own is whole; and the other
-// side's ink shows under it as far as a reach, so the band along the seam is the same forwards and backwards.
+// What came then was a fluid that ran forwards everywhere, and its film laid over it in the copies that run backwards, with a soft
+// seam between the two: each fluid went through the other's copies as if they were not there.
+//
+// What it is now, his ask of Fri 25 Dec 2026 ("Back port: the changes" of Orbiflow Mini's Hub entry of Thu 24 Dec "into the full Orbiflow"; src/tc-turn.js,
+// src/fluid-turn-gl.js). One flow goes through every copy: what the jets of one kind blow, and what those of the other catch. It has the
+// law at every place by itself, and carries both inks, of which the stronger has a place. So nothing is laid over anything along a wall, and no
+// ink is cut there: a wall where time turns round is a place like any other.
 //
 // The two measures are tools/check/helpers/turn-seam.mjs, each with what the first film gave beside what this gives.
 //
-// The list (principle 0). The seam's kinds: mirrors, quarter and half turns, glides and a slide of the plane; mirrors,
+// The list (principle 0). What turns time round: mirrors, quarter and half turns, glides and a slide of the plane; mirrors,
 // a handle and a cusp of the hyperbolic plane; a reversal that moves the colours too; since Thu 24 Dec 2026 the ball's
 // arcs, a strip and a rosette (his note of Tue 22 Dec, 20:23, on 432). What draws it: the piece alone, a zoom's flat window,
 // its hyperbolic one and its round one, the ball's charts, the ring, Riemann's sphere. His laptop's size, his iPad's and
 // his phone's. His two views first.
 const f2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : '-');
-const f3 = (x) => (Number.isFinite(x) ? x.toFixed(3) : '-');
 const HIS_632 = 'k=*632&print=jets&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8';
 const HIS_442 = 'k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478';
 const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';
-// (the page's own account of the seam: a film shown by a soft mark)
-const soft = (t) => t.ready && t.shown >= 1 && t.problem === '' && t.loop === '' && t.hard === false && t.seam > 0 && t.zone > 0 && t.reach >= t.zone && t.depth >= t.reach;
-const account = (t) => `${t.ready ? 'the film whole' : 'no film'}, ${t.hard === false ? 'a soft mark' : t.hard ? 'A YES-OR-NO MARK' : 'the mark not said'} from ${t.seam} sides of the seam, the two sides changing over within ${f3(t.zone)}, the other side shown as far as ${f3(t.reach)} of a copy ${f3(t.depth)} deep${t.loop ? ', "' + t.loop + '"' : ''}${t.problem ? ', "' + t.problem + '"' : ''}`;
+// (the page's own account: the film is whole and shown, all of its flow is in the wind, and no step found it without its moment)
+const whole = (t) => t.ready && t.shown >= 1 && t.wind === 1 && t.far > 0 && t.misses === 0 && t.problem === '' && t.loop === '';
+const account = (t) => `${t.ready ? 'the film whole' : 'no film'}, ${f2(t.wind)} of its flow in the wind, the pressure's far part on ${t.far} cells a side, ${t.misses} steps without their moment${t.loop ? ', "' + t.loop + '"' : ''}${t.problem ? ', "' + t.problem + '"' : ''}`;
 
 /**
- * The seam on some views, [what, device, address, { most, lines }], the print stopped: the page's account of it, and the cut read off the picture.
+ * The walls where time turns round on some views, [what, device, address, { most, lines }], the print stopped: the page's account of the film, and a cut read off the picture.
  * `most`: how large the step may be, where that is not 2.4 times; `lines`: how many scan lines each way are read, for a seam that few of the 28 cross where there is ink.
  */
 async function cutOn(views, words) {
-  const err0 = errors.length, bad = [], said = [], softBad = [], softSaid = [];
+  const err0 = errors.length, bad = [], said = [], filmBad = [], filmSaid = [];
   for (const [what, id, hash, { most = 2.4, lines } = {}] of views) {
     const { ctx, page } = await open(contextOf(pickDevices(id)[0]), hash + '&paused=1', true, true);
     const done = await solvedAtOnce(page), t = await filmOf(page), own = `${what}: ${account(t)}`;
-    softSaid.push(own);
-    if (!(done && soft(t))) softBad.push(own);
+    filmSaid.push(own);
+    if (!(done && whole(t))) filmBad.push(own);
     await waitFrames(page, 6);
     const r = done ? await seamCut(page, { lines }) : { why: 'the solve did not end' };
     const line = r.why ? `${what}: ${r.why}` : `${what}: the picture's step near the seam ${f2(r.near)} against ${f2(r.away)} away, ${f2(r.peak)} times (${r.cuts} of ${r.lit} lit crossings with a step of their own, six readings of ${r.crossings} crossings)`;
@@ -58,8 +60,8 @@ async function cutOn(views, words) {
     if (r.why || !(r.lit >= 60 && r.away > 0.3 && r.peak <= most)) bad.push(line);
     await ctx.close();
   }
-  ok(softBad.length === 0, `the page's own account, on each of the ${views.length}: the film is whole and shown, and its mark is a soft one, made from the sides of the seam: the two sides change over within a zone, the other side shows as far as a reach no shorter, and neither is deeper than a copy`,
-    softBad.length ? softBad.join(' | ') : softSaid.join(' | '));
+  ok(filmBad.length === 0, `the page's own account, on each of the ${views.length}: the film is whole and shown, and all of its flow is in the wind that carries both inks`,
+    filmBad.length ? filmBad.join(' | ') : filmSaid.join(' | '));
   ok(bad.length === 0, `NO CUT at the seam, the stopped Jets read six times a second of the fluid apart: where a scan line of the picture crosses from a copy that runs forwards into one that runs backwards, the picture's step is no more than 2.4 times what it is a little further away (the first film: 2.8 to 13.1 times), ${words}`,
     bad.length ? bad.join(' | ') : said.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
@@ -81,12 +83,12 @@ async function leakOn(views, words) {
     // (and the film is shown again when the measure ends)
     await waitFrames(page, 4);
     const t = await filmOf(page);
-    if (done && !soft(t)) backBad.push(`${what}: ${account(t)}`);
+    if (done && !whole(t)) backBad.push(`${what}: ${account(t)}`);
     await ctx.close();
   }
   ok(bad.length === 0, `NOTHING OF THE FILM IN THE FLUID, the stopped Jets stepped through seven periods with a frame drawn every four steps: the fluid's own picture (the film hidden) changes no more over the least of three periods in which the film was shown than over three in which it was hidden (the first film: three to four times more), ${words}`,
     bad.length ? bad.join(' | ') : said.join(' | '));
-  ok(backBad.length === 0, 'the film is whole and shown by its soft mark again after each measure', backBad.join(' | '));
+  ok(backBad.length === 0, 'the film is whole and shown again after each measure', backBad.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }
 

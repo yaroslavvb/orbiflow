@@ -4,7 +4,7 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
 import { TURN_PAGE_GLSL } from './fluid-turn-shaders.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
@@ -378,29 +378,25 @@ vec3 sphereHome(vec3 p, out vec3 r0, out vec3 r1, out vec3 r2) {
 }
 `;
 
-// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the ball's is. What the
-// window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL). The film's layer and the mark are
-// pictures of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it. (uWinHalf is half
-// the window, uHalf half the page.)
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the ball's is, and the ink
+// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
+// strong the two are round about, are pictures of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it.
+// (uWinHalf is half the window, uHalf half the page.)
 export const SPHERE_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
-uniform sampler2D uMask;
+uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform float uWinHalf;
 uniform mat3 uBNow;
 uniform float uLayerRes;
 uniform float uGain;
-uniform float uFlip;
 out vec4 o;
-` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + SAMPLE_CRISP_S_GLSL + TURN_PAGE_GLSL + TURN_OVER_GLSL + `
+` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + SAMPLE_CRISP_S_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL + `
 void main() {
-  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
-  if (!(uGain > 0.0)) { o = ink; return; }
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
-  vec2 uv = pageUv(pageAt(home)), m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
-  if (uFlip > 0.5) m.x = 1.0 - m.x;
-  o = turnOver(ink, max(sampleDyeCrispS(uLayer, uv, uLayerRes), vec4(0.0)), m.x, m.y, uGain);
+  vec2 uv = pageUv(pageAt(home));
+  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), max(sampleDyeCrispS(uLayer, uv, uLayerRes), vec4(0.0)), textureLod(uStrong, uv, 0.0).xy, uGain);
 }`;
 
 // The pushes of a chunk of splats, laid at home and carried back to where the texel is.

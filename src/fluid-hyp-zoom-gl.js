@@ -78,7 +78,7 @@ export function createFluidHypZoomGL(
   });
   const walls = createHypWalls(gl, base.MAX_FOLD_STEPS);
   const coarse = createCoarseSplat(gl, dyeFmt);
-  const frames = createFilmFrames(gl, anchorRes, dyeFmt);
+  const frames = createFilmFrames(gl, dyeFmt);
   let anchorFbo = null;      // (the piece's ink in the window's frame, to which the window's is anchored)
   let projectedSize = 0;     // (the side of the picture that holds the piece's flow, where a step projected it finer than the grid)
   let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamNozzle)
@@ -229,7 +229,7 @@ export function createFluidHypZoomGL(
     grain.forget();
     projectedSize = 0;
     sinceInk = 0;
-    film.off(); frames.forgetMark();
+    film.off();
   });
   return {
     ...baseMethods,
@@ -279,13 +279,12 @@ export function createFluidHypZoomGL(
       rt.setPassState();
       // (these pictures are no part of the window's step: what the step wrote last stays what it wrote last)
       const last = rt.getLastFbo();
-      frames.bringIn(layer, win, (target, tex, side) => fillWindow(target, tex, side, side, false, layer.res, fromPiece(), simTime, true, dye.read, 0));
+      frames.bringIn(layer, (target, tex, side) => fillWindow(target, tex, side, side, false, tex.w, fromPiece(), simTime, true, dye.read, 0));
       rt.setLastFbo(last);
       return film.show(dye.read, dyeW, dyeH, (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(frames.layer(), 1));
-        gl.uniform1i(u.uMask, rt.bindTex(frames.mark(), 2));
+        gl.uniform1i(u.uStrong, rt.bindTex(frames.strong(), 2));
         gl.uniform1f(u.uGain, layer.gain);
-        gl.uniform1f(u.uFlip, layer.flip);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

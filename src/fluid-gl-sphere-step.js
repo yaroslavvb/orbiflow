@@ -87,6 +87,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       film: S.filmed ? ctx.ballFilm : null,
+      flowOnly: S.flowOnly,
     });
     pendingParentSphereSplats.length = 0;
     ctx.setVp(0, 0);
@@ -167,11 +168,11 @@ export function stepSphereFrame(ctx, dt, stepOpts, S) {
   if (S.runParentSphereStep) ok = stepCube(ctx, sg, devS, stepOpts, S);
   else if (hadSplats) holdSplats(ctx, S);
   if (hadSplats) {
-    if (sphereZoomGL && sphereZoomGL.isActive()) sphereZoomGL.applySplatBatch(splatQueue, { dyeOnly: S.dyeOnly });
+    if (sphereZoomGL && sphereZoomGL.isActive()) sphereZoomGL.applySplatBatch(S.flowOnly ? splatQueue.filter((pkt) => pkt.isBrush) : splatQueue, { dyeOnly: S.dyeOnly || S.flowOnly });
     splatQueue.length = 0;
     ctx.wake(18);
   }
-  if (sphereZoomGL && sphereZoomGL.isActive()) {
+  if (sphereZoomGL && sphereZoomGL.isActive() && !S.flowOnly) {
     stepSphereWindow(ctx, sg, devS, dt, stepOpts?.stepClock, !!(S.runParentSphereStep && ok), suppressed, S);
   }
   ctx.decayEnergy(dt);

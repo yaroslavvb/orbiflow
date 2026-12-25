@@ -69,6 +69,12 @@ export const JET_LOOKS = {
   // the ground before lighting, without damping the streams themselves.
   glow: { velFade: 0.992, dyeFade: 0.9955, curl: 6, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.01, seepReach: 2 },
 };
+/**
+ * What the flow keeps in a sixtieth of a second where time runs backwards (tc-turn.js): Orbiflow Mini's friction, .846 a second. What the jets that catch
+ * do is a film of the last period, and with the .992 of the looks the flow of one period was not that of the next on `o2`, `2*∞` and the rosettes. A
+ * rosette's plane has no wall that would calm it: 1.2 a second there.
+ */
+export const turnedVelFade = (domain) => (domain?.rosette ? 0.98 : 0.986);
 /** The engine's numbers as they stand (the look that is on; tools may change them: fluid-settings.js, jetsTune). This module opens with `fill`, the look its own tests measure; the page opens with `glow` (fluid-loop.js). */
 export const JET_ENGINE = { ...JET_LOOKS.fill };
 /** Put a look on: the engine's numbers and the way the jets stream. Gives back the look's name (`glow` unless `fill` is asked). */

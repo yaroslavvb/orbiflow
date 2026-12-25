@@ -6,9 +6,9 @@
 //   run.uniforms                                   // what it declares: [{ type, name, many }]
 //
 // A number is a number, a vector an array, a matrix { m } with its nine numbers by columns, as a uniform is given. A sampler is an object
-// with at(place) for texture and textureLod, and fetch(cell) for texelFetch. It is as much of the language as the passes of the film run
-// backwards use (src/fluid-turn-shaders.js): no structs, no overloaded functions, no division of whole numbers; and it counts in doubles,
-// where a card has 32 bits.
+// with at(place) for texture and textureLod, and fetch(cell) for texelFetch. The numbers of a uniform block are given by their own names, like the
+// others. It is as much of the language as the passes of time that runs backwards use (src/fluid-turn-shaders.js, src/fluid-far-shaders.js): no
+// structs, no overloaded functions, no division of whole numbers; and it counts in doubles, where a card has 32 bits.
 
 const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%<>=!?:;,.(){}[\]])/gy;
 const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'sampler2D', 'samplerCube', 'sampler2DArray']);
@@ -40,14 +40,15 @@ const LIB = {
   add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), neg: each((a) => -a),
   get: (v, names) => (names.length === 1 ? v[PLACES[names]] : [...names].map((n) => v[PLACES[n]])),
   put(v, names, x) { const out = v.slice(); [...names].forEach((n, i) => { out[PLACES[n]] = names.length === 1 ? x : x[i]; }); return out; },
-  float: (x) => +x, int: (x) => Math.trunc(x), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
+  float: (x) => +x, int: (x) => Math.trunc(x), mat3: (...v) => ({ m: v.flat() }), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
   dot, length, normalize: (a) => { const l = length(a); return a.map((x) => x / l); },
   cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each(fract), mod: each((x, y) => x - y * Math.floor(x / y)), clamp: each(clamp),
   mix: each((a, b, t) => a + (b - a) * t), step: each((e, x) => (x < e ? 0 : 1)),
   smoothstep: each((a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }),
   atan: each((y, x = 1) => Math.atan2(y, x)),
-  ...Object.fromEntries(['abs', 'floor', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'sign'].map((name) => [name, each(Math[name])])),
+  fwidth: each(() => 0),                                   // (a cell alone does not know how much a number changes to the next)
+  ...Object.fromEntries(['abs', 'floor', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'log', 'sign'].map((name) => [name, each(Math[name])])),
   texture: (s, at) => s.at(at), textureLod: (s, at) => s.at(at), texelFetch: (s, cell) => s.fetch(cell),
 };
 
@@ -155,9 +156,15 @@ function translate(source) {
     if (has('precision')) { until(';'); continue; }
     if (has('layout')) until(')');
     if (has('uniform')) {
-      if (/^(highp|mediump|lowp)$/.test(peek())) next();
-      const type = next();
-      do { const name = next(), many = has('['); if (many) until(']'); uniforms.push({ type, name, many }); } while (has(','));
+      const declared = () => {
+        if (/^(highp|mediump|lowp)$/.test(peek())) next();
+        const type = next();
+        do { const name = next(), many = has('['); if (many) until(']'); uniforms.push({ type, name, many }); } while (has(','));
+        eat(';');
+      };
+      if (peek(1) !== '{') { declared(); continue; }
+      next(); eat('{');
+      while (!has('}')) declared();
       eat(';');
       continue;
     }
@@ -183,7 +190,13 @@ export function glsl(source) {
   const { uniforms, outs, code } = translate(source);
   const names = uniforms.map((u) => u.name), body = `let $r, gl_FragCoord${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
 return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; main(); return { ${outs.join(', ')} }; };`;
-  const run = new Function('$', body)(LIB);
-  const ask = (values, at) => run(Object.fromEntries(uniforms.map((u) => [u.name, values[u.name] === undefined ? 0 : given(u, values[u.name])])), at);
+  // (a picture may be drawn by the same program as the one it is read for: each call that comes within another has a copy of its own)
+  const make = new Function('$', body), copies = [];
+  let within = 0;
+  function ask(values, at) {
+    const run = copies[within] ||= make(LIB);
+    within++;
+    try { return run(Object.fromEntries(uniforms.map((u) => [u.name, values[u.name] === undefined ? 0 : given(u, values[u.name])])), at); } finally { within--; }
+  }
   return Object.assign(ask, { uniforms });
 }

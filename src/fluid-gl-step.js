@@ -30,6 +30,7 @@ const S = {
   // ---- the frame (stepFluidFrame)
   stepOpts: null, isPlaying: false, isPainting: false, playOrPaint: false, surrogateOn: true, mAlpha: 0, tierNow: 0, forceStep: false,
   dyeOnly: false,
+  flowOnly: false,                                       // (the solve of a time reversal, while it finds the flow: the ink stands still, fluid-turn-solve.js)
   surrogateSkipped: false,                               // (told back: the whole grid sat this step out)
   dt: 0, gpuHot: false, stepCount: 0, lastShut: null, dyeRes: 0,
   // ---- a flat or a hyperbolic piece: the step's view of the device, and the gates of motion
@@ -171,8 +172,23 @@ function readCusps(ctx, stepOpts) {
 
 // ---- its passes
 
+/** While the ink stands still a step lays the pushes, and the ink of a pencil that draws meanwhile. */
+function layPushes(ctx) {
+  const { splatQueue } = ctx, drawn = splatQueue.filter((pkt) => pkt.isBrush);
+  applySplatBatch(ctx, splatQueue, S.fuse, false, true);
+  if (!S.fuse) runSyncVel(ctx);
+  if (drawn.length) {
+    applySplatBatch(ctx, drawn, S.fuse, true, false);
+    const child = S.mode === 0 ? ctx.hypZoomGL : ctx.zoomGL;
+    if (child?.isActive()) { child.applySplatBatch(drawn, { cusps: null, dyeOnly: true, velOnly: false, ink: ctx.inkLaid ? ctx.ink : null }); ctx.setVp(0, 0); }
+  }
+  splatQueue.length = 0;
+  ctx.wake(18);
+}
+
 /** What waits in the queue, into the whole grid, the cusps and the window. */
 function laySplats(ctx) {
+  if (S.flowOnly) { layPushes(ctx); return; }
   const { splatQueue, sparks, perfHooks, cuspGL } = ctx, { dyeOnly, velOnly } = S;
   S.sparksOk = sparks.isOk();
   if (plan.sparksOn(null, S)) {
@@ -231,9 +247,6 @@ function solveFlow(ctx, stepOpts, tuning) {
   // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
   const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : dt2D;
   if (!S.velOnly && ctx.holdStep?.(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
-  // ("Time + Color" with a time reversal: the copies whose value turns time round take the flow of the film run
-  // backwards, so that the fluid of the others feels it across the walls. fluid-turn-gl.js)
-  if (!S.velOnly && ctx.turnFlow?.()) ctx.setPassState();
   let u = prep2D(ctx, ctx.curlP, SIM_RES);
   gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
   ctx.blit(curlFbo.fbo, SIM_RES, SIM_RES);
@@ -271,19 +284,28 @@ function solveFlow(ctx, stepOpts, tuning) {
     blitSwap(ctx, pressureFbo, SIM_RES);
   }
 
+  // ("Time + Color" with a time reversal: the jets of the copies that run backwards catch what those of the others blow. The cells of the two
+  // kinds feel each other by the far part of the pressure, and the wind is what the jets of both make together. fluid-turn-gl.js)
+  const far = ctx.turnFar?.() || null;
+  if (far) ctx.setPassState();
   u = prep2D(ctx, ctx.gradSubP, SIM_RES);
+  gl.uniform1f(u.uFarGain, far ? far.gain : 0);
+  gl.uniform1i(u.uFar, far ? far.fbo.attach(3) : 0);
   gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
   gl.uniform1i(u.uVelocity, velFbo.read.attach(1));
   bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
   blitSwap(ctx, velFbo, SIM_RES);
   if (!fuse) runSyncVel(ctx);
+  ctx.windFbo = far ? ctx.turnWind(!S.velOnly) : null;
+  if (far) ctx.setPassState();
 }
 
-/** The flow carried along by itself. */
+/** The flow carried along by itself, or by the wind. */
 function advectFlow(ctx, tuning) {
   const { gl, velFbo, SIM_RES } = ctx;
   const u = prep2D(ctx, ctx.advectVelP, SIM_RES);
   gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+  gl.uniform1i(u.uWind, ctx.windFbo ? ctx.windFbo.attach(2) : 0);
   bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 1, S.fuse);
   gl.uniform1f(u.uDt, S.dt2D);
   gl.uniform1f(u.uDissip, Math.pow(tuning.velFade, S.dt2D * 60.0));
@@ -295,7 +317,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   const gl = ctx.gl;
   const u = prog.u;
   gl.useProgram(prog.prog);
-  gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
+  gl.uniform1i(u.uVelocity, ctx.carrier().attach(0));
   gl.uniform1i(u.uDye, dyeReadTex.attach(1));
   if (dyeHatTex) gl.uniform1i(u.uDyeHat, dyeHatTex.attach(2));
   if (foldUnit >= 0) bindFuseFold(gl, u, 'uFoldDye', ctx.foldDyeFbo, foldUnit, fuse);
@@ -312,7 +334,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   ctx.blit(targetFbo, ctx.DYE_RES, ctx.DYE_RES);
 }
 
-/** The ink carried along by the flow, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
+/** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
 function advectDye(ctx) {
   const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;
   const dissip = Math.pow(ctx.dyeFade, dt2D * 60.0);
@@ -356,9 +378,9 @@ function stepSparks(ctx, stepOpts) {
 }
 
 function stepCusps(ctx) {
-  const { cuspGL, velFbo, dyeFbo } = ctx;
+  const { cuspGL, dyeFbo } = ctx;
   plan.cuspStep(ctx.dev, S, S);
-  cuspGL.step(S.dt2D, velFbo.read, dyeFbo.read, ctx.DYE_RES, {
+  cuspGL.step(S.dt2D, ctx.carrier(), dyeFbo.read, ctx.DYE_RES, {
     useFuse: S.fuse,
     pressureIters: S.multiCuspIters,
     dyeAdvect: S.cuspAdvect,
@@ -396,19 +418,20 @@ function stepTwoDFrame(ctx, dt, stepOpts) {
     if (perfHooks) perfHooks.startSpan(ctx.spanAdvect);
     try {
       if (!S.dyeOnly) advectFlow(ctx, tuning);
-      advectDye(ctx);
-      // ("Time + Color" with a time reversal: the ink of the copies whose value turns time round is the film's, run
-      // backwards; and the fluid as it is now is kept for the film. fluid-turn-gl.js)
-      if (!S.velOnly && ctx.turnInk) { ctx.turnInk(); ctx.setPassState(); }
+      if (!S.flowOnly) advectDye(ctx);
+      // ("Time + Color" with a time reversal: the ink as it is now is kept for the film. fluid-turn-gl.js)
+      if (!S.velOnly && ctx.turnInk) { ctx.turnInk(!S.flowOnly); ctx.setPassState(); }
       // The predictor and corrector together advance the dye once.
       if (clock && !S.dyeOnly && S.dt2D > 0) {
         clock.ms += S.dt2D * 1000;
         clock.steps++;
       }
-      if (!S.velOnly) stepSparks(ctx, stepOpts);
-      if (S.cuspsOn) stepCusps(ctx);
-      if (S.mode === 0) stepHypWindow(ctx, clock, S);
-      else stepFlatWindow(ctx, clock, S);
+      if (!S.flowOnly) {
+        if (!S.velOnly) stepSparks(ctx, stepOpts);
+        if (S.cuspsOn) stepCusps(ctx);
+        if (S.mode === 0) stepHypWindow(ctx, clock, S);
+        else stepFlatWindow(ctx, clock, S);
+      }
     } finally {
       if (perfHooks) perfHooks.endSpan(ctx.spanAdvect, ctx.finishFluidGl);
     }
@@ -432,6 +455,7 @@ function beginFrame(ctx, stepOpts) {
   S.tierNow = stepOpts && Number.isFinite(stepOpts.tier) ? Math.max(0, Math.round(stepOpts.tier)) : 0;
   S.forceStep = !!(stepOpts && stepOpts.forceStep);
   S.dyeOnly = !!(stepOpts && stepOpts.dyeOnly !== undefined ? stepOpts.dyeOnly : ctx.dyeOnly);
+  S.flowOnly = !!(stepOpts && stepOpts.flowOnly) && !S.dyeOnly;
   S.surrogateSkipped = false;
   if (stepOpts && typeof stepOpts.dyeOnly === 'boolean') ctx.dyeOnly = stepOpts.dyeOnly;
 }

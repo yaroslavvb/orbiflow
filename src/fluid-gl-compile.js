@@ -141,7 +141,7 @@ export function installPrograms(ctx) {
   const compile = (key) => compileBatch([SPECS[key]])[0];
   const linked = (st) => ctx.gl.getProgramParameter(st.prog, ctx.parallelExt.COMPLETION_STATUS_KHR);
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
-  /** Whether it is still to be made: it may be there from another kind of piece (the film's mark and layer are the ball's too). */
+  /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
   const lacks = (key) => !programs[key] && !refused.has(key);
   /**
    * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. A frame is counted as its picture

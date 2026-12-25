@@ -263,6 +263,7 @@ test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with
     simTime: 0, multiscale: false, gpuHot: false, swipeSurrogateFrames: 0, fastTouchDragActive: true,
     lastHypEffBlend: 0.9, lastShut: null, lastRenderChart: 'disc', lastCanvasW: 443, lastCanvasH: 771,
     velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
+    carrier: () => ctx.velFbo.read,
   };
 
   const dt = 1 / 60;

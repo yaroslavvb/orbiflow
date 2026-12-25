@@ -38,7 +38,7 @@ const flatFrame = {
 function paintShockVelocity(ctx, frame, out, Vi) {
   const { W, H, cx, cy, Rpx, scaleE, Ge, euclidChartId } = frame, { currentDomain } = ctx;
   return out.shockPassRef.renderVelocityE({
-    velTex: ctx.velFbo?.read?.tex || null,
+    velTex: ctx.velFbo ? ctx.carrier().tex : null,
     center: [Ge ? Ge.cx : cx, Ge ? Ge.cy : cy],
     size: [W, H],
     scaleE,

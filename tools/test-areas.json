@@ -226,6 +226,8 @@
     "src/fluid-domain-seen.js": "fluid",
     "src/fluid-domain-splats.js": "fluid",
     "src/fluid-domain.js": "fluid",
+    "src/fluid-far-gl.js": "fluid",
+    "src/fluid-far-shaders.js": "fluid",
     "src/fluid-feed.js": "fluid",
     "src/fluid-flags.js": "fluid",
     "src/fluid-flat-zoom-shaders.js": "fluid",

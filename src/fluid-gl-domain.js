@@ -284,6 +284,7 @@ export function installDomain(ctx) {
     ctx.setPassState();
 
     clearLastViews();
+    ctx.windFbo = null;
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);

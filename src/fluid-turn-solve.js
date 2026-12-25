@@ -1,19 +1,20 @@
-// fluid-turn-solve.js — "Time + Color" with a time reversal, the Jets: the copies of the piece whose value turns time round
-// show the fluid of the others as a film run backwards (fluid-turn-gl.js), and the two are found together by the solve
-// (tc-turn.js, TURN_SOLVE): the fluid run on at several steps to a frame, with a bar that says how far it has come.
+// fluid-turn-solve.js — "Time + Color" with a time reversal, the Jets: the jets of the copies whose value turns time round
+// catch what the others blow (fluid-turn-gl.js), and the flow and its film are found together by the solve
+// (tc-turn.js, TURN_SOLVE): the fluid run on at several steps to a frame, with a bar that says how far it has come. The ink stands still until the
+// flow is found, and follows then.
 
-import { turnSolveSteps, createTurnPace, TURN_SOLVE } from './tc-turn.js';
+import { turnSolveSteps, turnInkSteps, createTurnPace, TURN_SOLVE } from './tc-turn.js';
 import { readRealNow } from './perf.js';
 
 /**
  * The solve of one loop, and the film's clock. `loop` is the loop's record (fluid-loop-state.js: turnGain, how much of the
- * film is shown), `turnWanted` whether the piece asks for a film and the engine can show it.
+ * film's ink is shown, and turnCatches), `turnWanted` whether the piece asks for a film and the engine can show it.
  */
 export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   let turnClockWas = 0;
   // The steps the solve has still to take, of solveTotal; solveArmedAt: when a piece that wants a solve came (the solve
   // begins once it has stood a while: not under a slider), or -1.
-  let solveLeft = 0, solveTotal = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
+  let solveLeft = 0, solveTotal = 0, solveInk = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
   let solveDropped = false;                           // (the last solve was given up for a new piece, not run to its end)
   const solveSubs = new Set();
 
@@ -44,8 +45,10 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
 
   /** The solve of the piece that is up begins. Gives how many steps it takes. */
   function begin() {
-    const steps = turnSolveSteps(loop.fluidDomain.tc.turn.period);
+    const { period } = loop.fluidDomain.tc.turn, steps = turnSolveSteps(period);
     solveLeft = solveTotal = Math.max(1, steps | 0);
+    solveInk = turnInkSteps(period);
+    loop.turnCatches = true;
     solveDropped = false;
     solveArmedAt = -1; solveFrameAt = 0; solveBeganAt = solveToldAt = readRealNow();
     // (a device under a finger takes fewer steps a frame: the film's own word for it, by which it is sized too)
@@ -67,24 +70,28 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   function drive() {
     if (typeof fluidGL.setTurn !== 'function') return;
     if (!turnWanted()) {
-      if (loop.turnGain !== 0 || turnClockWas !== -1) { loop.turnGain = 0; turnClockWas = -1; fluidGL.setTurn({ on: false, gain: 0 }); }
+      if (loop.turnGain !== 0 || turnClockWas !== -1) { loop.turnGain = 0; loop.turnCatches = false; turnClockWas = -1; fluidGL.setTurn({ on: false, gain: 0 }); }
       return;
     }
     const st = fluidGL.turnStats();
+    // (a card with no room for the film, or that will not have one of its programs: there is nothing to solve, and the jets of all copies blow)
+    if (st.stuck) { end(); loop.turnCatches = false; }
     const gone = turnClockWas < 0 ? 0 : Math.max(0, Math.min(0.1, loop.jetClock - turnClockWas));
     turnClockWas = loop.jetClock;
     loop.turnGain = st.ready ? Math.min(1, loop.turnGain + gone / TURN_SOLVE.ramp) : 0;
-    fluidGL.setTurn({ on: true, clock: loop.jetClock, gain: loop.turnGain, flip: 0, nozzle: loop.jetSet && loop.jetSet.radius > 0 ? loop.jetSet.radius : 0 });
+    fluidGL.setTurn({ on: true, clock: loop.jetClock, gain: loop.turnGain, nozzle: loop.jetSet && loop.jetSet.radius > 0 ? loop.jetSet.radius : 0 });
   }
 
   return {
     progress, begin, end, drive, say,
     left: () => solveLeft,
     took() { solveLeft--; },
+    /** Whether the step that comes is of the flow alone. */
+    flowOnly: () => solveLeft > solveInk,
     /** A frame's steps are taken: said, and at the solve's end the page is told once more (the film then comes into the copies that run backwards over a little while). */
     told() { say(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); },
-    /** A piece has come: if it wants a solve, that begins once the piece has stood a while. */
-    arm() { end(); if (turnWanted()) solveArmedAt = readRealNow(); },
+    /** A piece has come: if it wants a solve, that begins once the piece has stood a while, and till then all of its jets blow. */
+    arm() { end(); loop.turnCatches = false; if (turnWanted()) solveArmedAt = readRealNow(); },
     /** The piece has stood that while (`still`: nothing changes it, and the print runs). */
     ripe: (still) => solveArmedAt >= 0 && solveLeft <= 0 && still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs,
     /** The time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js. */
@@ -101,6 +108,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     forget() {
       end();
       loop.turnBack = null;
+      loop.turnCatches = false;
       loop.turnGain = 0; turnClockWas = -1;
       if (typeof fluidGL.setTurn === 'function') fluidGL.setTurn({ on: false, gain: 0 });
     },

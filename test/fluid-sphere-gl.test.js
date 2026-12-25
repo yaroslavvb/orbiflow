@@ -1536,10 +1536,11 @@ function watchDraws(gl) {
   gl.useProgram = (p) => { tag = (p && p.tag) || ''; useProgram(p); };
   gl.drawArrays = (...a) => { if (order[order.length - 1] !== tag) order.push(tag); drawArrays(...a); };
   gl.uniform1f = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1f(loc, v); };
-  return { order, numbers, film: { flow() { order.push('the film\'s flow'); return true; }, keep() { order.push('a picture for the film'); return true; } } };
+  const cube = { attach: () => 7 }, says = (what, gives) => () => { order.push(what); return gives; };
+  return { order, numbers, film: { far: says('the pressure\'s far part', { cube }), wind: says('the wind', cube), keep: says('a picture for the film') } };
 }
 
-test('a step with a film of the ball: the film\'s flow after the hand\'s pull and before the curl, a picture for the film after the last of the ink, and no eddies of noise', () => {
+test('a step with a film of the ball: the pressure\'s far part after its rounds, the wind once the flow is free of both, a picture for the film after the last of the ink, and no eddies of noise', () => {
   const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' });
   const { order, numbers, film } = watchDraws(gl);
   // (2∗3 under a reversal and an offset beside it: the forward half has its hand. The hand's program has no name here, and draws once there is a period to pull to)
@@ -1549,13 +1550,13 @@ test('a step with a film of the ball: the film\'s flow after the hand\'s pull an
   let clock = 0;
   const step = (more) => { order.length = 0; clock += 1 / 60; assert.equal(solver.step({ dt: 1 / 60, splats: starterSplats(d, 2), holdClock: clock, ...more }), true); return order.slice(); };
   for (let i = 0; i < 400; i++) step({ film });
-  const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['CURL_FS', 'VORTICITY_FS', 'DIVERGENCE_FS', 'PRESSURE_FS', 'GRAD_SUB_FS', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
-  assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', 'the film\'s flow', ...flow, ...ink, 'a picture for the film']);
+  const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['CURL_FS', 'VORTICITY_FS', 'DIVERGENCE_FS', 'PRESSURE_FS', 'the pressure\'s far part', 'GRAD_SUB_FS', 'the wind', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
+  assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', ...flow, ...ink, 'a picture for the film']);
   assert.equal(numbers.VORTICITY_FS.uCalm, 1);
-  // (a step that the chart's pace takes in two parts: the film is asked once)
+  // (a step that the chart's pace takes in two parts: each has its wind, and one picture is kept of both)
   order.length = 0; solver.step({ dt: 1 / 15, film, chart: 'stereo', dyeAdvect: 'semilag' });
   assert.equal(order.filter((x) => x === 'CURL_FS').length, 2);
-  assert.deepEqual(order.filter((x) => /film/.test(x)), ['the film\'s flow', 'a picture for the film']);
+  assert.deepEqual(order.filter((x) => /film|wind|far/.test(x)), ['the pressure\'s far part', 'the wind', 'the pressure\'s far part', 'the wind', 'a picture for the film']);
   assert.equal(order[order.length - 1], 'a picture for the film');
 
   // under a reversal alone there is no hand, and the eddies are left out for the film's sake; with no film they are there
@@ -1564,8 +1565,8 @@ test('a step with a film of the ball: the film\'s flow after the hand\'s pull an
   solver.setDomain(alone, { preserve: false });
   const own = step({ film: null });
   assert.equal(numbers.VORTICITY_FS.uCalm, 0);
-  assert.ok(!own.some((x) => /film/.test(x)));
-  assert.deepEqual(step({ film }).filter((x) => !/film/.test(x)), own, 'and not a pass of the step is another for the film');
+  assert.ok(!own.some((x) => /film|wind|far/.test(x)));
+  assert.deepEqual(step({ film }).filter((x) => !/film|wind|far/.test(x)), own, 'and not a pass of the step is another for the film');
   assert.equal(numbers.VORTICITY_FS.uCalm, 1);
   solver.destroy();
 });

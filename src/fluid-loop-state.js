@@ -20,8 +20,9 @@ export const createLoopState = () => Object.seal({
   // ---- what streams into it
   jetSet: null,                              // the jets and the wells, or the Ripples' pebbles (`waves`)
   jetClock: 0,                               // its time, seconds
-  turnGain: 0,                               // how much of the film run backwards is shown: nothing till the engine holds a period of it, then all of it
-  turnBack: null,                            // for each jet, whether its copy is one that is shown as a film: its nozzle then lays nothing
+  turnGain: 0,                               // how much is shown of the ink that is going to be caught: nothing till the engine holds a period of film, then all of it
+  turnBack: null,                            // for each jet, whether it stands in a copy that runs backwards
+  turnCatches: false,                        // whether those jets catch: they blow like the others till the solve begins, and lay nothing from then on
   wavesHeld: false,                          // for the checks and for stills: the Ripples' clock stands at a moment that was asked for (orbiflow.waves().seek)
 
   // ---- what the next frame owes

@@ -22,13 +22,15 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
   const seedStepOpts = {
     stepClock: null, movingTouch: false, playing: false, painting: false,
     motionAlpha: 0, swipeFast: false, zooming: false, sliderActive: false,
-    px60: 0, tier: 0, forceStep: false, dyeOnly: false, seeding: true,
+    px60: 0, tier: 0, forceStep: false, dyeOnly: false, seeding: true, flowOnly: false,
   };
   function seedOptsOf(stepOpts) {
     seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
     seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
     return seedStepOpts;
   }
+  // (a step of a time reversal's solve: its options, by whether the ink stands still in it)
+  const ofSolve = (opts) => { opts.flowOnly = solve.flowOnly(); return opts; };
 
   // The engine's step, told of the jets' clock first, on which "Time + Color" counts its period, and of the film's.
   function stepEngine(dt, opts) {
@@ -55,7 +57,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     let ran = 0;
     while (solving ? solve.left() > 0 : loop.seedRemaining > 0) {
       feed.run(seedDt);
-      if (!stepEngine(seedDt, opts)) renderedClock = null;
+      if (!stepEngine(seedDt, ofSolve(opts))) renderedClock = null;
       settings.checkFeedback();
       if (solving) solve.took(); else loop.seedRemaining--;
       ran++;
@@ -72,7 +74,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     solve.took();
     for (let ran = 1; ran < solveSteps && solve.left() > 0; ran++) {
       feed.run(1 / SEED_RATE);
-      stepEngine(1 / SEED_RATE, opts);
+      stepEngine(1 / SEED_RATE, ofSolve(opts));
       settings.checkFeedback();
       solve.took();
     }
@@ -97,7 +99,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     if (paused && (loop.seedRemaining > 0 || solving) && isJetsOn()) { growStopped(solving, solveSteps, stepOpts); return; }
     if (!paused || loop.needsSeed) feed.run(dt);
     else if (isClocksOverlay() && loop.fluidDomain && loop.fluidDomain.tc) feed.echoes(0);
-    if (!stepEngine(dt, stepOpts)) renderedClock = null;
+    if (!stepEngine(dt, solving && stepOpts ? ofSolve(stepOpts) : stepOpts)) renderedClock = null;
     settings.checkFeedback();
     loop.needsSeed = loop.brushPending = false;
     if (solving && !paused) solveOn(solveSteps, stepOpts);
@@ -134,7 +136,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
       if (solve.left() <= 0) solve.begin();
       while (solve.left() > 0 && isJetsOn()) {
         feed.run(1 / SEED_RATE);
-        stepEngine(1 / SEED_RATE, seedStepOpts);
+        stepEngine(1 / SEED_RATE, ofSolve(seedStepOpts));
         solve.took();
       }
       solve.end(); solve.say(true);

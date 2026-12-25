@@ -1,7 +1,7 @@
-// _turn-walk.js — where a place's home is under an assignment that turns time round, for the tests of the film run backwards.
+// _turn-walk.js — where a place's home is under an assignment that turns time round, for the tests of time that runs backwards.
 import { apply3, dot3, norm3 } from '../src/gl-math.js';
 
-/** The mark's own walk (fluid-turn-shaders.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
+/** The walk of tcTurnSide (tc-kernel.js), keeping where it ends: the place on the surface's own piece, and which way its copy runs. */
 export function foldHome(turn, x, most = 96) {
   const { kind, walls, p0, lat: L, pre } = turn, H = kind === 'H', S = kind === 'S';
   let q = pre ? apply3(pre, x) : [x[0], x[1], x[2] === undefined ? 1 : x[2]], side = 0;
