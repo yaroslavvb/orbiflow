@@ -46,7 +46,8 @@ const MANY = 8;
 /**
  * How far past the end of such a picture its stars are listed, of a tile's depth, over which their lines go out (stars-kept.js, past). At a whole one more than half
  * of 642's stars in the disc lay out there with all they hold, and the card had twice the corners that the tiles one by one asked for. At a quarter it has 1.4 times
- * as many, and of the lines' ink in that ring, a pixel and a half wide, a twentieth is gone. In Klein's chart it is a thirtieth of a pixel wide. (24 Dec 2026)
+ * as many, 1.8 at the most (∗2,3,11: 1.9 million for 1.1), and of the lines' ink in that ring, a pixel and a half wide, a twentieth is gone. In Klein's chart it is
+ * a thirtieth of a pixel wide. (24 Dec 2026)
  */
 const FARTHER = { disc: 0.25, klein: 0 };
 /** How wide a piece of the print `collar` is, in the plane's own measure: the side of a square as large as they are on the average. */

@@ -15,7 +15,8 @@ import { standOnBand } from '../src/band-line.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { starsOf, Stars } from '../src/stars-kept.js';
-import { sheetOf, starSheetsOf } from '../src/tile-sheet.js';
+import { indexAt, sheetOf, starSheetsOf, stepAt } from '../src/tile-sheet.js';
+import { writeInstMat3 } from '../src/chain-gl-insts.js';
 import { cusped, funnelled } from '../src/tree.js';
 import { I3, apply, det, dist, inv, matDiff, mdot, mul, rot, tx } from '../src/hyp.js';
 import { sampleHypSeg } from '../src/hyp-pieces.js';
@@ -55,8 +56,11 @@ function quotient(sig, chart, { width: W, height: H } = IPAD, { zoom = 1, print 
   // (disc.js tells the walk what part of the half-plane and of the band its picture shows)
   const tellWindow = () => setUhpViewport(chart === 'uhp' ? { W, H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA }
     : chart === 'band' ? { band: true, upright: !!G.upright, W, H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? H : W) / (2 * G.S) } : null);
-  const make = (moving, whole = false, sliding = false) => { tellWindow(); end = buildSceneForCurrent(null, sliding, moving, false, false, whole).rFade; return sc; };
-  return { sig, chart, m, G, W, H, page, collar, make, get end() { return end; }, step(S) { shift(m, S); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true).tiles; } };
+  const build = (moving, whole = false, sliding = false) => { end = buildSceneForCurrent(null, sliding, moving, false, false, whole).rFade; return sc; };
+  const make = (...args) => { tellWindow(); return build(...args); };
+  /** The same page on another surface, or on this one in another shape. */
+  const wear = (m) => { const feats = featuresOf(m); Object.assign(page.view, { m, feats, featAt: new Map(feats.map((x) => [x.key, x])), moves: page.view.moves + 1 }); page.pane.collar = print(m); };
+  return { sig, chart, get m() { return page.view.m; }, G, W, H, page, get collar() { return page.pane.collar; }, build, make, wear, get end() { return end; }, step(S) { const { m } = page.view; shift(m, S); if (!(rootAt(m)[2] < ROOT_NEAR)) settle(m); page.view.moves++; return make(true).tiles; } };
 }
 /** The same view with a thing chosen: then the tiler lists the tiles one by one, as it did for every picture until 24 Dec 2026. */
 function tileByTile(v, ...args) {
@@ -66,18 +70,27 @@ function tileByTile(v, ...args) {
   assert.ok(!(tiles instanceof Stars), `${v.sig} on the ${v.chart}: a thing is chosen`);
   return tiles;
 }
-/** What the painter asks of the card for a picture with that list, every fineness made ahead as a page at rest has it, against a context that draws nothing: { tiles, draws, corners }. */
-function painted(v, tiles) {
-  const gl = createProxyMockGl(), u = new Proxy({}, { get: (_t, k) => k }), { G, W, H, m, chart } = v, sheets = createTileSheets();
-  Object.assign(gl, { createBuffer: () => ({}), bindBuffer: noop, bufferSubData: noop, bufferData: noop, useProgram: noop, uniform2f: noop, drawElementsInstanced: noop });
-  const ctx = { gl, sheetInstVbo: {}, sheetFillP: { u }, sheetLineP: { u }, setChartUniforms: noop, ribbonWmax: (p, z) => (p.wmax || 11) * z, bindCommaInstAttrib: noop }, frame = {
+/**
+ * What the painter asks of the card for a picture with that list, every fineness made ahead as a page at rest has it, against a context that draws nothing: { tiles, draws, corners },
+ * and `fills`: of each draw of the pieces how many numbers its mesh has, and places(), those of its copies, nine numbers each. then(draw, did): asked for more pictures, `did` telling how
+ * many buffers have been made.
+ */
+function painted(v, tiles, then = null) {
+  const gl = createProxyMockGl(), u = new Proxy({}, { get: (_t, k) => k }), { G, W, H, m, chart } = v, sheets = createTileSheets(), did = { made: 0 }, fillP = { u };
+  let sent = null, first = 0, prog = null, fills = [];
+  Object.assign(gl, {
+    createBuffer: () => { did.made++; return {}; }, bindBuffer: noop, bufferSubData: (_w, _o, data) => { sent = data.slice(); }, bufferData: noop, useProgram: (p) => { prog = p; }, uniform2f: noop,
+    drawElementsInstanced: (_m, many, _t, _from, n) => { const at = first, all = sent; if (prog === fillP.prog) fills.push({ many, places: () => Array.from({ length: n }, (_, i) => all.subarray(9 * (at + i), 9 * (at + i + 1))) }); },
+  });
+  const ctx = { gl, sheetInstVbo: {}, sheetFillP: Object.assign(fillP, { prog: 'fill' }), sheetLineP: { prog: 'line', u }, setChartUniforms: noop, ribbonWmax: (p, z) => (p.wmax || 11) * z, bindCommaInstAttrib: (_slot, _vbo, offset) => { first = offset / 36; } }, frame = {
     G, W, H, fboDpr: 2, chartRpx: G.Rpx, sceneR: v.end, collar: v.collar, scene: { tiles }, model: m, useCull: true, isEuclid: false, noLines: false,
     isDisc: chart === 'disc', isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', sharpLinear: true, edgeRgb: [23, 33, 43], zWmax: 1, ribbon: 0.075,
-  };
-  assert.ok(sheets.draw(ctx, frame));
+  }, draw = (tiles) => { fills = []; assert.ok(sheets.draw(ctx, { ...frame, scene: { tiles } })); return { ...sheets.last(), fills }; };
+  draw(tiles);
   sheets.warm(ctx);
-  sheets.draw(ctx, frame);
-  return sheets.last();
+  const got = draw(tiles);
+  if (then) then(draw, did);
+  return got;
 }
 /** The tiles of a list by the place of their middles in the disc: is the tile t among them? */
 function known(tiles) {
@@ -190,13 +203,13 @@ test('a list is short, and costs the card little: on every surface a moving pict
 
 // (Until the lane was joined with the sheets of 24 Dec 2026, which have half the corners, the list went a whole tile's depth past the picture's end, and 335 and 642 asked for
 // twice the corners of their tiles in the disc, and for three times in Klein's chart.)
-test('in the round charts the stars serve where the tiles are many, and nowhere else: a radial view, a surface with a cusp and one of larger tiles have the tiler\'s list; and they too ask the card for about half as many corners again at the most', () => {
-  const many = ['237', '238', '*245', '642', '*642', '433', '552', '*335'], few = ['23i', '3333', '2223', 'oo', '234567', '248'], by = (chart, sig) => quotient(sig, chart).make(true).tiles instanceof Stars;
+test('in the round charts the stars serve where the tiles are many, and nowhere else: a radial view, a surface with a cusp and one of larger tiles have the tiler\'s list; and they too ask the card for no more than half as many corners again, but round a point of order 11, where it is four fifths', () => {
+  const many = ['237', '238', '*245', '642', '*642', '433', '552', '*335', '2,3,11', '*2,3,11'], few = ['23i', '3333', '2223', 'oo', '234567', '248'], by = (chart, sig) => quotient(sig, chart).make(true).tiles instanceof Stars;
   for (const chart of ['disc', 'klein']) { for (const sig of many) assert.ok(by(chart, sig), `${sig}, ${chart}`); for (const sig of few) assert.ok(!by(chart, sig), `${sig}, ${chart}`); }
   for (const chart of ['log', 'equi', 'area', 'soft']) for (const sig of ['237', '642', '3333']) assert.ok(!by(chart, sig), `${sig}, ${chart}`);
   for (const chart of ['disc', 'klein']) for (const sig of many) {
     const v = quotient(sig, chart), now = painted(v, v.make(true).tiles), was = painted(v, tileByTile(v, true)), said = `${sig}, ${chart}: ${now.tiles} stars and ${(now.corners / 1e6).toFixed(2)} million corners, tile by tile ${was.tiles} and ${(was.corners / 1e6).toFixed(2)}`;
-    assert.ok(now.tiles < was.tiles / 2.5 && now.corners < 1.6 * was.corners, said);
+    assert.ok(now.tiles < was.tiles / 2.5 && now.corners < (/11/.test(sig) ? 1.85 : 1.6) * was.corners, said);
   }
 });
 
@@ -429,6 +442,93 @@ test('a star\'s sheet is its tiles\' sheets, each where it lies: every piece and
       }
     });
   }
+});
+
+// (test/chain-gl-sheets.test.js asks the same three of lists of tiles. Until the evening of 24 Dec 2026 nothing asked them of a list of stars: with every star cut by a sixteenth of its scale, or its
+// ball a fifth as wide, which left a third of 237's half-plane bare, all the tests passed)
+test('of a list of stars every one that shows is drawn once, by a mesh of its own, no chord of which stands off its side by more than a fifth of a pixel, or two fifths where the star is small', () => {
+  const off = [0, 0], p = [0, 0, 0], q = [0, 0, 0], c = [0, 0, 0];
+  for (const [sig, chart, size = IPAD] of [['642', 'band'], ['237', 'uhp'], ['335', 'disc'], ['2223', 'band'], ['*642', 'uhp', PHONE], ['642', 'klein'], ['23i', 'band'], ['3333', 'uhp'], ['2,3,11', 'disc']]) {
+    const v = quotient(sig, chart, size), { G, W, H } = v, said = `${sig} on the ${chart}`;
+    v.make(false); v.step(along(0.7, 0.33));
+    const list = v.step(along(0.7, 0.02)), sheets = starSheetsOf(v.collar, list.stars), { fills } = painted(v, list), at = new Map(), nine = new Float32Array(9), key = (T) => { writeInstMat3(nine, 0, T, chart === 'uhp' ? G : null); return nine.join(' '); };
+    for (let i = 0; i < list.n; i++) if (sheets[list.kind[i]]) { const T = list.place.slice(9 * i, 9 * i + 9); at.set(key(T), { T, sheet: sheets[list.kind[i]], drawn: 0, many: 0 }); }
+    for (const { many, places } of fills) for (const place of places()) { const star = at.get(place.join(' ')); assert.ok(star, `${said}: something is drawn where no star stands`); star.drawn++; star.many = many; }
+    const looked = new Map(), inside = (x) => x[0] > 0 && x[0] < W && x[1] > 0 && x[1] < H, there = (T, u, to) => projectInto(G, apply(T, u), to);
+    let shown = 0, chords = 0;
+    for (const { T, sheet, drawn, many } of at.values()) {
+      // (does any corner or middle of its sides show, where a unit has 2 px and more?)
+      const shows = sheet.pieces.some(({ rim }) => rim.some((e) => { there(T, e.from, p); if (inside(p) && p[2] > 2) return true; there(T, e.side.at((e.t0 + e.t1) / 2), p); return inside(p) && p[2] > 2; }));
+      assert.ok(drawn === 1 || (!shows && !drawn), `${said}: a star that ${shows ? 'shows' : 'does not show'} is drawn ${drawn} times`);
+      if (shows) shown++;
+      if (!drawn || !shows) continue;
+      // (in Klein's chart the pieces are their corners. Of each kind and fineness a dozen stars are measured, the nearest)
+      const l = chart === 'klein' ? 0 : Array.from({ length: sheet.most + 1 }, (_, k) => k).find((k) => indexAt(sheet, k).fills === many), group = `${sheets.indexOf(sheet)} ${l}`;
+      assert.ok(l !== undefined, `${said}: a star is drawn with ${many} numbers, no mesh of its own`);
+      if (!looked.has(group)) looked.set(group, []);
+      looked.get(group).push({ T, sheet, l, px: 2 * Math.max(...sheet.pieces.flatMap(({ rim }) => rim.map((e) => (there(T, e.from, p), p[2])))) });
+    }
+    if (chart !== 'klein') for (const of of looked.values()) for (const { T, sheet, l, px } of of.sort((a, b) => b.px - a.px).slice(0, 12)) for (const { rim } of sheet.pieces) for (const e of rim) {
+      const n = Math.max(1, Math.ceil(e.size / stepAt(sheet, l) - 1e-9)), on = (k) => e.side.at(e.t0 + ((e.t1 - e.t0) * k) / n);
+      for (let k = 0; k < n; k++) {
+        there(T, on(k), p); there(T, on(k + 1), q); there(T, on(k + 0.5), c);
+        if (!inside(c)) continue;
+        chords++;
+        const far = (2 * Math.abs((q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]))) / Math.hypot(q[0] - p[0], q[1] - p[1]), small = sheet.many && px < 160 ? 1 : 0;
+        off[small] = Math.max(off[small], far);
+        assert.ok(far < (small ? 0.41 : 0.205), `${said}: a chord of a ${sheet.many ? 'star' : 'tile'} that has ${px.toFixed(0)} pixels to the unit stands ${far.toFixed(2)} of the screen's pixels off its side at ${c[0].toFixed(0)}, ${c[1].toFixed(0)}`);
+      }
+    }
+    assert.ok(shown > 100 && (chart === 'klein' || chords > 5000), `${said}: ${shown} stars show, ${chords} chords`);
+  }
+  assert.ok(off[0] > 0.15 && off[1] > 0.25, `the farthest off: ${off}`);
+  setUhpViewport(null);
+});
+
+test('while a hand moves a list of stars nothing is made for the card: every fineness that they can come to need is made at rest', () => {
+  for (const [sig, chart] of [['642', 'band'], ['237', 'uhp'], ['3333', 'band'], ['642', 'disc'], ['335', 'klein'], ['24i', 'band'], ['234567', 'band'], ['oooo', 'uhp']]) {
+    const v = quotient(sig, chart);
+    painted(v, v.make(false).tiles, (draw, did) => {
+      const was = did.made;
+      for (let i = 1; i <= 8; i++) assert.ok(draw(v.step(along(0.4 * i, 0.16))).fills.length > 0);
+      assert.equal(did.made, was, `${sig} on the ${chart}: ${did.made - was} buffers were made under a drag`);
+    });
+  }
+  setUhpViewport(null);
+});
+
+test('one page goes from shape to shape and from surface to surface, and its stars with it; and before the pane has told its window, or while that is another chart\'s, all of it is the tiler\'s', () => {
+  /** Does every place of the picture lie on a tile of its list? */
+  const whole = (v, said) => {
+    const list = v.make(false).tiles, has = known(list), { G, W, H, m } = v;
+    assert.ok(list instanceof Stars, `${said}: not told by the star`);
+    let asked = 0;
+    for (let i = 0; i < 40; i++) { const u = unproject(G, (W * ((7 * i) % 40 + 0.5)) / 40, (H * (i + 0.5)) / 40), t = u && scaleMax(G, u.p) > 6 && locate(m.geo, u.p, null, 20000); if (t) { asked++; assert.ok(has(t.y, t.par, mul(t.M, m.geo.C[t.y])), `${said}: a place has no tile`); } }
+    assert.ok(asked > 15, `${said}: ${asked} places`);
+  };
+  for (const [sig, chart, next] of [['3333', 'band', 'ooo'], ['642', 'uhp', '237'], ['2223', 'uhp', '433'], ['642', 'disc', '335']]) {
+    const v = quotient(sig, chart), first = v.m, said = `${sig} on the ${chart}`;
+    whole(v, said);
+    for (const len of [1.4, 2.6]) {
+      if (!cutsOf(first).length) break;
+      // (under the slider its pictures are the tiler's)
+      for (let k = 1; k <= 3; k++) { setLen(first, cutsOf(first)[0].id, len - 0.3 + 0.1 * k); v.wear(first); assert.ok(!(v.make(true, false, true).tiles instanceof Stars), `${said}, under a slider`); }
+      whole(v, `${said}, its first cut ${len} long`);
+      v.step(along(1, 0.2)); whole(v, `${said}, ${len} long, and moved`);
+    }
+    const other = makeModel(parseSignature(next)); if (chart === 'band') standOnBand(other);
+    v.wear(other); whole(v, `${next} after ${sig} on the ${chart}`);
+    v.step(along(2, 0.3)); whole(v, `${next} after ${sig} on the ${chart}, moved`);
+    v.wear(first); whole(v, `${said} again`);
+  }
+  for (const chart of ['band', 'uhp']) for (const marks of [false, true]) for (const window of [null, chart === 'uhp' ? 'band' : 'uhp']) {
+    const v = quotient('642', chart, IPAD, { marks });
+    if (window) quotient('642', window).make(false); else setUhpViewport(null);
+    const { tiles, cones } = v.build(false), said = `the ${chart}, marks ${marks ? 'shown' : 'off'}, ${window ? `the window of the ${window}` : 'no window'}`;
+    assert.ok(Array.isArray(tiles) && tiles.length > 500 && (cones.length > 0) === marks, `${said}: ${tiles && tiles.length} tiles, ${cones.length} marks`);
+    assert.ok(v.make(false).tiles instanceof Stars, `${said}: and when it is told`);
+  }
+  setUhpViewport(null);
 });
 
 test('a quick stroke over a print that is laid by tiles is no hard motion on the band and the half-plane, as it is none in the disc: it moves at full size; and under the Clocks and the Weave, which want no layer, the one that the Quotient left says nothing', () => {
