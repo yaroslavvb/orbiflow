@@ -12,16 +12,20 @@
 //   the middle, and another one was the tile after the first pixel of a drag. And a hand that has gone a tile's width has the view told from another one, whose copy another picture may lie on. And of `o` the
 //   two sides of the tile, `basis`, which torus-unfold.js reads off the Pattern as that stands)
 //
-//   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
+//   moved(hand, M, now, kappa)  the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
 //   carried(hand, M, kappa)   the Pattern itself has gone by M, and no hand has done it: it stood so before the hand, and what that did stays as it is
 //   isNone(hand, now)         has it come to nothing?
 //   lessOf(hand, kappa, now)  s → { by, zoom, off }: where the picture and the Pattern stand when a share s of it is taken back
 //   farOf(hand, kappa)        how far the picture has gone under it, in the plane's own unit
 //   between(was, now, kappa)  x → { hand, zoom, off }: how it lay x of a step ago, x 0 as now and 1 as in the picture before (was); null where no hand has moved it since. For the shutter (gl3.js)
 
+import { tidyHigh } from './hyp.js';
 import { I3, PLANES, mul, partWay } from './three-planes.js';
 
-export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
+// (A motion that is made of many is made true again. On the way back each step takes the one before it off, and what that one lacks of a motion is as many times larger in the next as it is long, twice over: three
+// swipes over oo, which left its tile five units away, and it went to pieces on its way home. On the globe it was twice as large each time)
+const TRUE = { 1: tidyHigh, 0: (M) => M, [-1]: ([a, , x, b, , y, c, , z]) => PLANES[-1].frame(PLANES[-1].unit([x, y, z]), [a, b, c]) };
+export const moved = (hand, M, now, kappa = 0) => ({ ...(hand ?? now), by: TRUE[kappa](mul(M, hand?.by ?? I3)) });
 
 export function carried(hand, M, kappa) {
   const plane = PLANES[kappa], C = mul(mul(plane.inv(hand.by), M), hand.by);
@@ -41,8 +45,10 @@ export function lessOf(hand, kappa, now) {
 
 export function between(was, now, kappa) {
   const plane = PLANES[kappa], M = mul(now.hand?.by ?? I3, plane.inv(was.hand?.by ?? I3)), k = was.zoom / now.zoom, stood = Math.abs(k - 1) < NEAR && was.off.every((v, i) => Math.abs(v - now.off[i]) < NEAR);
-  if (stood && M.every((v, i) => Math.abs(v - I3[i]) < NEAR)) return null;
-  const { zoom, off, goes } = now.hand ?? was.hand, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
+  // (at the end no hand has a part of it: the Pattern has the picture itself, and the edges over it are drawn sharp)
+  const named = now.hand ?? was.hand;
+  if (!named || (stood && M.every((v, i) => Math.abs(v - I3[i]) < NEAR))) return null;
+  const { zoom, off, goes } = named, way = partWay(plane, plane.inv(M)), back = (x) => (x > 1 ? mul(way(x - 1), way(1)) : way(x));
   // (it was brought nearer about one place, which stood still)
   return (x) => { const by = k ** x, u = Math.abs(k - 1) < 1e-9 ? x : (by - 1) / (k - 1); return { hand: { zoom, off, goes, by: mul(back(x), now.hand?.by ?? I3) }, zoom: now.zoom * by, off: now.off.map((v, i) => v + u * (was.off[i] - v)) }; };
 }
