@@ -11,7 +11,7 @@
 //   fig.pverts, fig.pn                      the points, 12 numbers each (place, normal, colour, t, kind), and how many there are
 //   fig.pidx, fig.pi, fig.piSolid           the corners of the triangles, how many, and how many of them are the figure's own: the rest fade, and are drawn after it
 //   fig.faintEnds                           for each end that fades: where it is ({ at }), and which corners of the rest are its ({ from, n })
-//   fig.proud                               how far the beads of a Twist stand out of a figure that is cut
+//   fig.onRims                              the beads of the Twists of a figure that is cut, which are part of the mesh: { at, r }
 //   fig.balls, fig.beads                    what the balls' shader is told of each ball, and the beads: { c, r, col }
 //   fig.grids, fig.cutBands                 the sheets that hide what stands behind them (shadeOf), and the chosen necks' first rows (cut-band-jagged.js)
 
@@ -112,7 +112,7 @@ export function createFigureMesh() {
   let pverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0, linesFrom = -1, faintOn = false;
   const faint = [], faintEnds = [], grids = [], balls = [], beads = [], cutBands = [], ballDrawPool = [];
   /** Where the last of the mesh begins, a Twist's line and beads (layTwists), and what of it is laid. */
-  let twistAt = null, proud = 0;
+  let twistAt = null, onRims = [];
   const triPush = (a, b, c) => { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
   const room = (nv, ni) => {
     if ((pn + nv) * 12 > pverts.length) { const a = new Float32Array(Math.max(pverts.length * 2, (pn + nv) * 12)); a.set(pverts); pverts = a; }
@@ -332,9 +332,9 @@ export function createFigureMesh() {
     const now = `${word}|${all.map((b) => b.col.join()).join('|')}|${th.hi}`;
     if (now === twistAt.word) return false;
     twistAt.word = now;
-    pn = twistAt.pn; pi = twistAt.pi; proud = Math.max(0, ...all.map((b) => b.r));
+    pn = twistAt.pn; pi = twistAt.pi; onRims = all.map((b) => ({ at: world(b.at), r: b.r }));
     for (const { points } of lines) extrudeCurve(G, points.map(world), false, TWIST_LINE * figure.size, th.hi || th.ink, 8);
-    for (const b of all) emitBead(world(b.at), b.r, b.col);
+    all.forEach((b, i) => emitBead(onRims[i].at, b.r, b.col));
     return true;
   }
   /** A small ball, in the mesh. */
@@ -353,7 +353,7 @@ export function createFigureMesh() {
 
   function clear() {
     pverts ??= new Float32Array(12 * 4096); pidx ??= new Uint32Array(6 * 4096);
-    pn = 0; pi = 0; linesFrom = -1; faintOn = false; twistAt = null; proud = 0;
+    pn = 0; pi = 0; linesFrom = -1; faintOn = false; twistAt = null; onRims = [];
     faint.length = faintEnds.length = grids.length = balls.length = beads.length = cutBands.length = 0;
   }
 
@@ -388,6 +388,6 @@ export function createFigureMesh() {
 
   return {
     clear, lay, again, faintEnds, grids, balls, beads, cutBands,
-    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; }, get proud() { return proud; },
+    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; }, get onRims() { return onRims; },
   };
 }

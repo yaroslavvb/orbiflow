@@ -118,9 +118,11 @@ section('a desktop + dragging: the pattern slides, the surface turns', async () 
   {
     // (it turned the far ball. On the page's own shape a slider moves the print, and the shape stands. Beside the Pattern the shape is bare: the print is looked at with the Surface in front)
     const off = movedBy(cut, await stands(page));
-    await mainTab(page, 'surface'); await rest(page); await lookAt(page, 'by .2');
-    await setRange(page, 1, 0); await rest(page); await lookAt(page, 'by 0');
-    await setRange(page, 1, 0.2); await rest(page); await lookAt(page, 'by .2 again');
+    // (each time once the line of the Twist has gone, 0.9 s after the hand: src/body-twist.js)
+    const look = async (name) => { await page.waitForTimeout(1100); await rest(page); await lookAt(page, name); };
+    await mainTab(page, 'surface'); await look('by .2');
+    await setRange(page, 1, 0); await look('by 0');
+    await setRange(page, 1, 0.2); await look('by .2 again');
     const [slid, back] = [await lookedApart(page, 'by .2', 'by 0'), await lookedApart(page, 'by .2', 'by .2 again')];
     ok(off < 1e-6 && slid > 0.02 && back < 0.002, 'and slides the print round the far piece of the figure, and no piece moves', `(${(100 * slid).toFixed(1)} % of the figure is another color, ${(100 * back).toFixed(2)} % with the twist as it was; the pieces go ${off.toExponential(0)} of its size)`);
     await mainTab(page, 'pattern'); await rest(page);
