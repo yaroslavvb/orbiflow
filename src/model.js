@@ -698,16 +698,16 @@ export function endTokens(m) {
   };
 }
 
-/** Ten places of a number: what a long way in the hyperbolic plane makes larger. */
-const finer = (v) => String(Math.round(v * 1e10) / 1e10);
-
-/** far: a place a long way off is to be told from here (page-address.js, a hand's part). Each Length and Twist has ten places then: with five a tile eight units away lay a px beside its place, and one twelve away twenty-eight. */
-export function encode(m, far = false) {
-  const k = sigToken(m), size = far ? finer : num;
+/**
+ * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
+ * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
+ */
+export function encode(m, exact = false) {
+  const k = sigToken(m), size = exact ? String : num;
   if (m.kind === 'B' || m.kind === 'S') return `k=${k}`;
   if (m.kind === 'E') {
-    if (m.euclid) return `k=${k}${encodeEuclid(m.st)}`;
-    return `k=${k}&e=${m.st.pair.join('')}.${m.st.other.join('')}_${num(m.st.len)}_${num(m.st.tw)}_${m.st.vis | 0}`;
+    if (m.euclid) return `k=${k}${encodeEuclid(m.st, size)}`;
+    return `k=${k}&e=${m.st.pair.join('')}.${m.st.other.join('')}_${size(m.st.len)}_${size(m.st.tw)}_${m.st.vis | 0}`;
   }
   const st = m.st;
   if (st.elementary) return `k=${k}&c=${size(st.cuts[1].len)}_0_1`;
@@ -754,6 +754,7 @@ export function viewToken(m) {
   const flip = det(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
   const p = posOf(P), d = Math.acosh(Math.max(1, p[2])), phi = d > 1e-9 ? Math.atan2(p[1], p[0]) : 0;
   const R = mul(inv(mul(rot(phi), tx(d))), P);
+  const finer = (v) => String(Math.round(v * 1e10) / 1e10);
   return `${m.st.root}_${finer(phi)}_${finer(d)}_${finer(Math.atan2(R[3], R[0]))}` + (flip ? '_f' : '');
 }
 

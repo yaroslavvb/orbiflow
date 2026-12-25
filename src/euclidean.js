@@ -180,11 +180,12 @@ export function pickEuclid(st, sc, x, rC = 0.42, rL = 0.14) {
 /** A length or a twist as an address says it, to five places. */
 export const num = (v) => String(Math.round(v * 1e5) / 1e5);
 
-export function encodeEuclid(st) {
+/** size: how a number of it is written (model.js, encode). */
+export function encodeEuclid(st, size = num) {
   const meta = metaOf(st.key);
   if (!meta || meta.dim === 0) return '';
-  if (meta.hasTwist) return `&e=${num(st.len)}_${num(st.tw)}`;
-  return `&e=${num(st.len)}`;
+  if (meta.hasTwist) return `&e=${size(st.len)}_${size(st.tw)}`;
+  return `&e=${size(st.len)}`;
 }
 
 export function decodeEuclid(st, q) {

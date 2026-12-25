@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, piecesOf, recentre, refreshView, rootAt, ROOT_NEAR, setLen, settle, shift } from '../src/model.js';
+import { decode, doCut, doJoin, cutsOf, fence, funnelDepth, cuspDepth, makeModel, piecesOf, recentre, refreshView, rootAt, ROOT_NEAR, setLen, setTw, settle, shift } from '../src/model.js';
 import { apply, inv, mul, rot, tx } from '../src/hyp.js';
 import { buildFluidDomain, baseFluidDomain, picToDomMatrix, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
@@ -183,6 +183,34 @@ test('the Clocks have a place on the copy that the Jets had it on, and so has th
       assert.equal(it.look().value, right.value, `${sig}: a slider moved by ${step} and back`);
     }
   }
+  tcClear();
+});
+
+test('the offsets go with a slider however long its steps are: one, five and forty lead to the same map of the symmetries, and no way there is lost', () => {
+  // (a hand that is fast, a page that is slow and a press on the slider's far end make long ones. Of 725 ways by lot on forty surfaces 218 led to another map in one step, or to none: Fri 25 Dec 2026. the last four are flat)
+  let ways = 0;
+  for (const [sig, law] of [['*3232', 'c2.1.1.0.0'], ['o3', 'c3.1.0'], ['oo', 'c2.1.0.0.0'], ['ooo', 'c2.0.0.0.1.1.1'], ['3333', 'c3.0.1.2'], ['22222', 'c2.1.1.0.0'], ['*22222', 'c2.1.0.0.1.0'], ['222∞', 'c2.1.0.1'], ['o', 'c3.0.1'], ['2222', 'c2.0.0.1'], ['*2222', 'c2.0.0.1.0'], ['2*22', 'c2.0.1.0']]) {
+    const lot = rng(12);
+    for (let n = 0; n < 5; n++) {
+      const from = [0.8 + 2.7 * lot(), lot() - 0.5], to = [0.8 + 2.7 * lot(), lot() - 0.5];
+      const by = (steps) => {
+        const m = makeModel(sig), at = (s) => { for (const { id } of cutsOf(m)) { setLen(m, id, from[0] + (to[0] - from[0]) * s); setTw(m, id, from[1] + (to[1] - from[1]) * s); } return tcPlanOn(m, baseFluidDomain(m))?.tc; };
+        const ends = piecesOf(m).find((p) => p.ends.length > 3)?.ends;
+        if (ends && !cutsOf(m).length) doCut(m, ends[0], ends[1]);
+        tcClear(); at(0); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+        let tc = at(0);
+        if (!tc) return null;
+        for (let k = 1; k <= steps; k++) tc = at(k / steps);
+        // (what each wall of the piece is worth, by where it leads to)
+        return tc ? tc.walls.map(({ w, vi }) => `${(w[0] / w[2]).toFixed(3)} ${(w[1] / w[2]).toFixed(3)}: ${valKey(tc.vals[vi])}`).sort().join('; ') : 'lost';
+      };
+      const right = by(40);
+      if (right === null) continue;
+      ways++;
+      for (const steps of [1, 5]) assert.equal(by(steps), right, `${sig} under ${law}, from ${from.map((v) => v.toFixed(2))} to ${to.map((v) => v.toFixed(2))} in ${steps}`);
+    }
+  }
+  assert.ok(ways > 50, `${ways} ways`);
   tcClear();
 });
 

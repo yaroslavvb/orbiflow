@@ -23,7 +23,7 @@ import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
-import { unfoldsOnto } from './chart-kinds.js';
+import { unfoldsOnto, straightRim } from './chart-kinds.js';
 
 /** The charts that an address asks for, before any surface is up. */
 export function chartsFromAddress(page, href) {
@@ -214,6 +214,8 @@ export function createPageCharts({ page, ask, parts }) {
     if (slid && kind === 'S' && standOf(chart) !== 'ball') { parts.pane.nameAgain(slid); fluid.markDirty(); page.pane.dirty2 = true; }
     if (slid && kind === 'E') { const { zoom, off } = parts.openHand.placedBefore(); disc.setViewOffset(...off.map((v) => (v * page.view.patZoom) / zoom)); }
     if (!slid || kind !== 'H') return;
+    // (the band and the half-plane have their middle in the pane's always. Where a wheel had brought the open tile nearer about a place, they stood aside by as much, and a link had them in the middle)
+    if (straightRim(chart)) disc.setViewOffset(0, 0);
     if (chart === 'band') openBand();
     if (isHalfPlane(chart)) disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));
   }
@@ -228,6 +230,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
+    // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
     if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();

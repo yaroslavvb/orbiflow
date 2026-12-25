@@ -117,6 +117,8 @@ const HANDS_OVER = 100;
  * third. A quick hand goes so many steps, and STANDS_MOST at the most: nobody sees a softer picture in a smear of its own width.
  */
 const STANDS = 0.6, STANDS_STEPS = 8, STANDS_MOST = 1.6;
+/** And so far from the tile that the pattern is told from it may be drawn, as the hyperbolic cosine of it (drawnFrom). */
+const NAMED = 30;
 /** So far a hand may turn the globe, in radians, before the picture round the open tile is laid anew. */
 const ROOM = 0.35;
 /** How far the pattern may slide before the surface is read off other copies and the stage laid anew for them, where the farthest place read lies D from the middle. */
@@ -194,7 +196,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * Has a hand brought what lies open so much nearer that its picture is soft? Then that is made anew once the hand rests (rested), as fine as the first class of cards has it (plan-surface.js), and stays so
    * until it rests again. A print that runs is drawn in every frame, and stays as it is.
    */
-  const broughtNearer = () => !!hand && flat() && zoom > 1.25 * hand.zoom && !runsOn(page.print.kind);
+  const broughtNearer = () => !!hand && !!laidOpen() && zoom > 1.25 * hand.zoom && !runsOn(page.print.kind);
   /** The hand rests. */
   function rested() { settled = true; restAt = nowMs(); if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); partsSoon(); }
   /**
@@ -477,16 +479,21 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * A hand slides the copies, and the picture of the pattern that they read from MOST_OUT on stays as it was drawn: each is read where it lay then. The plane's goes on without end. The disc's is drawn anew
    * once the hand has gone far enough from there, and when it rests (rested). Drawn for every step it stood in WebKit's way for 13 ms each time (canvas-bytes.js), and an iPad would have shown every second one.
    * → { from: the view that it is drawn from, seen: how the tile lay in it }; {}: it goes by the Pattern's own view
+   *
+   * Where all the copies are alike the tile keeps one place in the pattern, whichever the page tells that from, and a hand takes the view as far from there as it goes itself. The painters on the card have seven digits: from
+   * eight units off the Pebbles of oo lay 40 px beside their tiles, until the hand had rested and they leapt (found Fri 25 Dec 2026). So from NAMED on (the cosh of it) it is told as the page tells the pattern now, from a tile
+   * near the middle: the same picture, for as long as that has the same root.
    */
   let lying = null, lately = null;
   const seenBy = (model, view) => ({ ...model, st: { ...model.st, view } });
   function drawnFrom(s) {
     if (!hand || !s?.near || s.kappa < 0 || page.view.m.st.rosette) { lying = lately = null; return {}; }
-    const far = (was) => (s.kappa ? Math.acosh(Math.max(1, mul(s.near, inv(was))[8])) : 0), step = lately ? far(lately) : 0, there = (seen) => ({ seen, from: mul(seen, s.from) });
+    const far = (was) => (s.kappa ? Math.acosh(Math.max(1, mul(s.near, inv(was))[8])) : 0), step = lately ? far(lately) : 0, { st } = page.view.m;
+    const there = (seen) => { const from = mul(seen, s.from); return s.kappa && s.alike() && from[8] > NAMED ? { seen, root: st.root, from: mul(mul(seen, inv3(s.near)), st.view) } : { seen, from }; };
     lately = s.near;
     if (!lying || far(lying.seen) > Math.min(STANDS_MOST, Math.max(STANDS, STANDS_STEPS * step))) lying = there(s.near);
     // (the same view to its last digit, for the picture goes by those; and another one where the page tells the pattern from another tile by now)
-    const now = there(lying.seen);
+    const now = lying.root !== undefined && lying.root === st.root ? lying : there(lying.seen);
     if (!sameView(now.from, lying.from)) lying = now;
     return lying;
   }
@@ -633,7 +640,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The Pattern has gone by M, and no hand has done it;  and it stands in its pane as another chart has it. */
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
   /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
-  function stoodBy(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
+  function wentBefore(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
   /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
   function inPattern(p) { if (!(shown?.kappa > 0) || !flat()) return p; const [x, y] = apply(inv(eyeLeft(shown, shown.camera(told.tile))), p); return [x, y, Math.hypot(1, x, y)]; }
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
@@ -936,7 +943,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, stoodBy, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
+    get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Does the shape stand as the Pattern does now, and by the same name? */
     get told() { return seen === page.view.m.st.view; },
