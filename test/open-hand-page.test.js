@@ -74,7 +74,7 @@ const inPane = (s, [x, y]) => [s.box[0] + x * s.box[2], s.box[1] + y * s.box[3]]
 
 test('a mouse slides the open tile and paints nothing on it, a wheel and + bring it nearer, and 0 takes it home; the same place of it stays under the pointer by the stage’s own word', async () => {
   const A = [0.46, 0.46], B = [0.55, 0.42], C = [0.52, 0.56];
-  for (const address of ['k=3333&print=jets&unf=0.6', 'k=*237&print=quotient&chart=klein&unf=0.8', 'k=532&print=quotient&unf=0.8']) {
+  for (const address of ['k=3333&print=fluid&unf=0.6', 'k=*237&print=quotient&chart=klein&unf=0.8', 'k=532&print=quotient&unf=0.8']) {
     const [was, moving, held, slid, nearer, keyed, home] = await walk(address, [says, drag(A, B), rest(90), says, wheel(C, 3), rest(60), says, { act: 'key', key: '+' }, rest(40), says, { act: 'key', key: '0' }, rest(60), says]);
     assert.deepEqual([was.by, was.t, was.torus], [null, 0, 'paint'], address);
     const place = placeAt(was, inPane(was, A));
@@ -104,6 +104,9 @@ test('played back, the way waits at the tile until the picture is home, and the 
   way.slice(0, homeIn).forEach((s, i) => { assert.equal(s.j, 0.5, `picture ${i}: the thumb is at ${s.j}`); assert.equal(s.t, 0, `picture ${i}: it folds, though the picture is not home`); });
   const folds = way.slice(homeIn).map((s) => s.t);
   assert.ok(folds.at(-1) > 0.5, `and then it folds up, by ${folds.at(-1)} at the last`); folds.forEach((t, i) => assert.ok(!i || (t >= folds[i - 1] && t - folds[i - 1] < 0.06), `from ${folds[i - 1]} to ${t} in picture ${i}`));
+  // (and drawn back by the thumb: the stage stays at the tile until the picture is home, and has the fold after that)
+  const [drawn, , , ...then] = await walk('k=3333&print=quotient&unf=0.5', [drag([0.46, 0.46], [0.54, 0.44]), rest(60), says, run('o.unfold.to(0.4)'), rest(2), says, rest(60), says]).then(([a, b, s, ...more]) => [s, a, b, ...more]);
+  assert.ok(drawn.by && then[0].by && then[0].j < 0.45, `${then[0].j}`); assert.equal(then[0].t, 0, 'the thumb is in the fold, and the tile lies flat still'); assert.ok(!then[1].by && then[1].t > 0.1, `${then[1].t}`);
   const [end, held, back, later] = await walk('k=3333&print=quotient&unf=1', [says, { act: 'down', x: 0.4, y: 0.5, type: 'mouse' }, ...Array.from({ length: 4 }, (_, k) => ({ act: 'move', x: 0.4 + 0.01 * k, y: 0.5, type: 'mouse' })), says, run('o.unfold.to(0.9)'), rest(4), says, run('o.unfold.to(0.7)'), rest(20), says]);
   assert.deepEqual([end.torus, held.held], ['tiled', true]);
   assert.deepEqual([back.torus, back.held, back.moving], ['paint', false, false], 'it would not be heard to lift'); assert.deepEqual([later.held, later.by], [false, null]);

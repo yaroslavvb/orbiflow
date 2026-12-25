@@ -90,9 +90,11 @@ test('on the open tile a hand is on a disc, on the plane or on the globe, whiche
       const there = places(D); places(S).forEach((px, i) => assert.ok(Math.hypot(px[0] - there[i][0], px[1] - there[i][1]) < 1e-6, `${says}: a place stands at ${px}, and in ${own} at ${there[i]}`));
     }
   }
-  // (and no nearer than a chart's own numbers go: the deep camera, past 16 times, is the Pattern's alone)
-  const N = openSheet('3333', { tile: 0.9 }); notches(N, 40, A);
-  assert.ok(N.page.view.patZoom <= 16 + 1e-9 && N.page.view.patZoom > 12 && !N.disc.placed().deep, `${N.page.view.patZoom}`);
+  // (and no nearer than a chart's own numbers go: the deep camera, past 16 times, is the Pattern's alone, and so is what the ball has past the plane's 8)
+  for (const [sig, chart, most] of [['3333', 'disc', 16], ['442', 'plane', 8], ['442', 'riemann', 8]]) {
+    const N = openSheet(sig, { tile: 0.9, chart }); notches(N, 40, A);
+    assert.ok(N.page.view.patZoom <= most + 1e-9 && N.page.view.patZoom > 0.75 * most && !N.disc.placed().deep, `${sig} in ${chart}: ${N.page.view.patZoom}`);
+  }
 });
 
 test('past 16 times the Pattern keeps its deep camera while the tile only lies open. A hand there puts it aside, and gives it back', () => {
@@ -200,6 +202,28 @@ test('where another chart brings the Pattern back out of a cusp under a hand, th
     assert.ok(told.length && cuspDepth(S.m) < CUSP_DEPTH_MAX + 0.01, `${told.length} motions, and it is ${cuspDepth(S.m)} deep`);
     const places = (M) => [[0.1, 0.05], [-0.1, 0.1]].map(([x, y]) => { const q = M.slice(0, 9), p = [x, y, Math.hypot(1, x, y)], w = [0, 3, 6].map((r) => q[r] * p[0] + q[r + 1] * p[1] + q[r + 2] * p[2]), t = locate(S.m.geo, w), b = inv(t.M); return [t.y, ...[0, 3, 6].map((r) => b[r] * w[0] + b[r + 1] * w[1] + b[r + 2] * w[2])]; });
     const a = places(S.told.shape.near), b = places(mul(S.m.st.view, home)); a.forEach((p, i) => p.forEach((v, k) => assert.ok(Math.abs(v - b[i][k]) < 1e-5 * (1 + Math.abs(v)), `${p}, and the tile's own place is ${b[i]}`)));
+  }
+});
+
+test('another chart taken while what lies open is slid: at home the Pattern is as though no hand had been there, and the tile does not leap as it comes there', () => {
+  // (the band was levelled, and taken leave of, by the Pattern as it lay slid: its line was not level at home, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot,
+  // Fri 25 Dec 2026)
+  const P = [0.1, 0.05, Math.hypot(1, 0.1, 0.05)];
+  for (const sig of ['3333', '*642', 'o3', 'of']) for (const before of [false, true]) for (const [from, to] of [['disc', 'band'], ['klein', 'band'], ['band', 'disc'], ['band', 'uhp'], ['disc', 'uhp'], ['disc', 'klein'], ['uhp', 'equi']]) {
+    const [S, N] = [0, 1].map(() => { const T = openSheet(sig, { tile: 0.8, chart: from }); if (before) { T.parts.camera.carryBy(slide(1.1, 0)); T.parts.print.syncTorus(true, true, true); T.frames(2); } return T; }), says = `${sig}${before ? ', slid before' : ''}, ${from} to ${to}`;
+    drag(S, A, B)(); S.frames(60); const [was, stood] = [S, N].map((T) => T.at(P)); S.parts.charts.setChart(to); N.parts.charts.setChart(to); S.frames(1); N.frames(1);
+    if (px(N, P, stood) < 1e-6) assert.ok(px(S, P, was) < 1e-6, `${says}: it leaps by ${px(S, P, was)} px as the chart is taken, and with no hand not at all`);
+    S.parts.openHand.comeBack(); const steps = []; for (let last = S.at(P); S.print.hand && steps.length < 90;) { S.frames(); steps.push(px(S, P, last)); last = S.at(P); }
+    assert.ok(steps.length > 10 && steps.at(-1) < 3, `${says}: px a picture ${steps.map((v) => v.toFixed(0)).join(' ')}`);
+    S.stands().view.forEach((v, i) => assert.ok(Math.abs(v - N.stands().view[i]) < 1e-6, `${says}: home the Pattern stands at ${S.stands().view}, and with no hand at ${N.stands().view}`)); assert.ok(Math.abs(S.page.view.uhpAngle - N.page.view.uhpAngle) < 1e-6, `${says}: turned by ${S.page.view.uhpAngle}, and by ${N.page.view.uhpAngle}`);
+  }
+});
+
+test('another chart taken with no hand there: what lies open is told how the Pattern stands in it, and does not leap under the first px of a drag', () => {
+  for (const [sig, from, to, zoom, off] of [['3333', 'disc', 'klein', 1.5, [0.3, -0.2]], ['3333', 'klein', 'band', 1.5, [0.3, -0.2]], ['442', 'riemann', 'plane', 5, [-1.4, 0.8]], ['22i', 'riemann', 'ring', 5, [0.5, 0]]]) {
+    const S = openSheet(sig, { tile: 0.98, chart: from, zoom, off }), says = `${sig}, ${from} to ${to}`; S.parts.charts.setChart(to); S.frames(2);
+    assert.deepEqual([S.told.zoom, S.told.off], [S.stands().zoom, [0, 0]], says);
+    const held = S.under(A); drag(S, A, at(-40, 40)); assert.ok(px(S, held, at(-40, 40)) < 0.05 || sig === '22i', `${says}: what a finger holds is ${px(S, held, at(-40, 40))} px off`);
   }
 });
 

@@ -13,6 +13,7 @@
 //
 //   moved(hand, M, now)       the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
 //   carried(hand, M)          the Pattern itself has gone by M, and no hand has done it (another chart of the hyperbolic plane was taken): what the hand did stays as it is seen on the tile
+//   goneBefore(hand, M)       the Pattern as it stood before the hand goes by M, and what lies slid stays where it is
 //   isNone(hand, now)         has it come to nothing?
 //   lessOf(hand, kappa, now)  (s, from) → { by, zoom, off, step }: where the picture and the Pattern stand when a share s of it is taken back; step: the motion that takes them there from where they stood at `from`
 //   farOf(hand, kappa)        how far the picture has gone under it, in the plane's own unit;  wayOf(hand, kappa): how long its way back is: so far, and so far round as it was turned, rad
@@ -29,6 +30,8 @@ import { wrapPi } from './gl-math.js';
 export const moved = (hand, M, now) => ({ ...(hand ?? now), by: mul(M, hand?.by ?? I3) });
 
 export const carried = (hand, M) => ({ ...hand, by: mul(mul(M, hand.by), PLANES[1].inv(M)), goes: mul(M, hand.goes), view: mul(M, hand.view) });
+
+export const goneBefore = (hand, M) => ({ ...hand, by: mul(hand.by, PLANES[1].inv(M)), goes: mul(M, hand.goes), view: mul(M, hand.view) });
 
 const NEAR = 1e-9, near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < NEAR);
 export const isNone = (hand, now) => !hand || (near(hand.by, I3) && near([hand.zoom, ...hand.off], [now.zoom, ...now.off]));
