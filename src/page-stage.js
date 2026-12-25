@@ -22,13 +22,6 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       const v = parts.stage.view, k = v ? v.az + '|' + v.el + '|' + v.zoom + '|' + v.roll : '';
       if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
     },
-    // (a globe that Unfold has opened is turned with the pattern that lies on it, as a hand turns it on the Pattern's own stage: page-disc.js, onTurn)
-    onGlobeTurn: (R) => {
-      page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
-      if (!page.hand.inTick) parts.loop.beforePan();
-      parts.camera.turnPattern([0, 0, 1], 1, true, false, R);
-      parts.url.touch();
-    },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
     onIdle: () => parts.meters.endStreak('surface'),
     onStill: (at) => parts.meters.syncMon.idle(at),

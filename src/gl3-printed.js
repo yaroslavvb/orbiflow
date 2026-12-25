@@ -5,8 +5,9 @@
 import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
 import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
+import { sameView } from './three-planes.js';
 import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
-import { LANDS, printFrame } from './printed-unfold.js';
+import { LANDS, inversePlane, printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
 import { chartGeom, viewRadius } from './chart.js';
 import { seamsSeen } from './open-seams.js';
@@ -21,6 +22,8 @@ import { TINT, TINTS, tintsOf, tintTable } from './body-tints.js';
 import { featuresOf } from './model.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
+import { createStand, meshOff } from './open-landed.js';
+import { inkOf } from './open-picture.js';
 import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
@@ -453,6 +456,9 @@ function shutLeft({ shape, t, plain }) {
   return x > 0 ? x * x * (3 - 2 * x) : 0;
 }
 /** edges: what draws the edges of a tile that opens, and of its copies, over the print (open-edges.js, createEdgePass); null: nothing does. many: what draws the copies at rest that wear no print (open-plain.js, createPlainPass); null: each is a draw of its own. */
+/** The pane's corners and the middles of its sides, as places of the plane that the tile lies in. */
+const borderOf = ({ camera, shift, x, y }) => { const back = inversePlane(camera); return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([u, v]) => apply(back, [(u - shift[0]) / x, (v - shift[1]) / y, 1])); };
+
 export function createPrintPass(gl, program, unit, edges = null, many = null) {
   const { p, u } = program;
   let seat = null, told = null;                                                // (told: what an open figure was last drawn as, for the telemetry: open-seams.js)
@@ -553,9 +559,9 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.tri, gl.STATIC_DRAW);
     };
   }
-  const restedOn = staying(), beyondOn = staying();
+  const restedOn = staying(), beyondOn = staying(), standOf = createStand();
   /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
-  const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
+  const dressed = { uv: null, rule: null, made: null }, landed = { copies: null, uv: null, home: null, rule: null, starts: [], beside: null };
   function dress(m, shape, rule) {
     if (shape.partsOf) return shape.partsOf(rule);
     if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
@@ -574,10 +580,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     feed(3, tinted.at);
     return true;
   }
-  /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
-  function landing(shape, rule, i) {
-    if (landed.shape !== shape || landed.rule !== rule) Object.assign(landed, { shape, rule, starts: [] });
-    return landed.starts[i] ??= skinStart(rule, product(shape.home ?? I3, shape.copies.at(i, 1)), middleOf(rule.kappa, shape.flat.uv));
+  /**
+   * Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as the rule, the copies and the tile's own place stand, wherever the copy is on its way.
+   * g: where one lies that the opening had not planned, for a hand has slid the plane to there.
+   */
+  function landing(shape, rule, i, g) {
+    // (a slide makes the shape anew at each step, and none of this is another by it)
+    const home = shape.home ?? I3, { copies, flat: { uv } } = shape;
+    if (landed.copies !== copies || landed.uv !== uv || landed.rule !== rule || !sameView(landed.home, home)) Object.assign(landed, { copies, uv, home, rule, starts: [], beside: new WeakMap() });
+    const from = (at) => skinStart(rule, product(home, at), middleOf(rule.kappa, uv)), { starts, beside } = landed;
+    if (i < copies.count) return starts[i] ??= from(copies.at(i, 1));
+    if (!beside.has(g)) beside.set(g, from(g));
+    return beside.get(g);
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
   // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands.
@@ -599,15 +613,18 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     // (a strip and a rosette do not fill the plane: what is there beside them is no sheet, and a rule says where the strip's print ends)
     const alone = !!shape.fades && !f.disc && (plain || !!wear?.on), beside = !!shape.fades && !f.disc && !alone;
     // (at the end: the copies whose edges are drawn, of a small tile a net of thousands; and those that are drawn themselves, where the whole print is on no one sheet)
-    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, whole = all && !(net && !plain) ? shape.whole?.(f.mid) ?? shape.copies : null;
-    const comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = f.disc ? comes : 1;
-    const soon = plain && f.disc ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && f.disc && !all && soon > 0 ? shape.whole?.(f.mid) : null;
+    const last = f.ball && tile >= LANDS[-1], all = f.full || last || frame.lines, net = (all && shape.net?.(f.mid)) || null, seen = () => shape.whole?.(f.mid, f.kappa ? undefined : borderOf(f)), whole = all && !(net && !plain) ? seen() ?? shape.copies : null;
+    // (gathers: may the pane lack some of those that were planned round the tile? In the hyperbolic plane it does, and on the flat one where a hand has slid that)
+    const gathers = f.disc || (!f.ball && !!frame.hand), comes = f.full && !f.ball ? smooth((tile - ALL_OUT) / (GATHERS * (1 - ALL_OUT))) : 1, late = gathers ? comes : 1;
+    const soon = plain && gathers ? smooth((tile - RUNS_OUT) / (ALL_OUT - RUNS_OUT)) : late, more = plain && gathers && !all && soon > 0 ? seen() : null;
     // (past the waists of its funnels nothing of the ring is seen that comes out from under the last copies; and the bells that the copies have there go when all of those are at rest, with the edges on them)
     if (pen && f.full && f.disc) pen.bells = 1 - comes;
     // (past the waist of a funnel no copy lies, however many there are, nor beside a strip: what the pattern has there comes up over the last picture of them. Beside a strip of stones that is their
-    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke)
-    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside);
-    const edging = (over, share) => { if (told) told.lined = true; edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    // ground, and until Thu 24 Dec 2026 a third of the pane went black at a stroke. And a hand may have the picture so much smaller, or so far off, that the copies do not fill the pane)
+    const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside || !!frame.hand);
+    // (far out the copies are told from where the picture stands, and with a print each by itself: its mesh of them all is as short of digits)
+    const stand = copy ? standOf(f.camera) : null, off = !!stand && meshOff(f.camera, (f.x * w * px) / 2);
+    const edging = (over, share) => { if (told) told.lined = true; edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late, stand); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -791,21 +808,22 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     }
     /** Every copy, when the share `made` of them is made. Earlier rings stay in front while new tiles move out from under them. */
     function tiles(made, copies = shape.copies) {
-      // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
-      // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
-      const own = plain ? I3 : shape.alike?.() ? copies.at(0, 1) : null, planned = shape.copies.count;
+      // Where all the copies are alike each has the ink of the one that lies nearest the middle of the print and is the sharpest of them:
+      // the tile itself, until a hand has slid that away. Where a coloring tells them apart each is read where it will land, so that it
+      // brings its own colours.
+      const own = plain ? I3 : shape.alike?.() ? (frame.hand && f.kappa > 0 ? inkOf(shape.view, copies) : copies.at(0, 1)) : null, planned = shape.copies.count;
       // (how deep they lie is told among those that the opening had planned, as their edges tell it: open-edges.js, depthOf. The others lie behind them all)
       const deep = (i) => (i < planned ? layerOf(i, planned) : OUTERMOST);
       motif(+!!shape.comma);
       // (what has come to rest: before all that is on its way, and behind its own edges. Not where a copy has a print of its own, which lies nowhere else in the picture: a picture of the one tile, and Plain's motif)
-      const still = plain || frame.cell?.own ? null : shape.landed?.at(made);
+      const still = plain || off || frame.cell?.own ? null : shape.landed?.at(made), torn = stand ? (M) => !!shape.landed?.tears?.(product(stand.back, M)) : (_, i) => shape.landed?.worn?.[i] === 2;
       if (still) { restedOn(shape.landed.mesh); lay(shape.landed.mesh, I3, I3, deep(still.count - 0.75), () => skinStart(wear.rule, shape.home), still.indices); }
       gl.bindVertexArray(vao);
       upload(shape.flat, t);
       const resting = !plain || !many || !theme || f.ball ? 0 : made >= 1 ? planned : shape.copies.landed?.(made) ?? 0;
       if (resting) {
         // (all those that rest under Plain together, as the landed ones are above; the ones that the opening had not planned come up)
-        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, from, to, camera: f.camera, depth: deep(to - 0.75), side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
+        const rest = (from, to, gone) => many.draw(f, { flat: shape.flat, copies, landed: shape.landed, stand, from, to, camera: f.camera, depth: deep(to - 0.75), side: shape.side, comma: shape.comma, inks: [theme.front, theme.back], gone });
         rest(0, resting, frame.gone > 0 ? frame.gone : 0);
         if (soon > 0 && copies.count > planned) {
           if (soon < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
@@ -813,24 +831,26 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
           if (soon < 1) gl.disable(gl.BLEND);
         }
         gl.useProgram(p); gl.bindVertexArray(vao);
+        // (what the card would tear from wherever it is told, of a tile that reaches so far, comes each by itself)
+        if (stand && shape.landed?.tears) for (let i = 0; i < (soon === 1 ? copies.count : resting); i++) { const M = i < resting || i >= planned ? copies.at(i, 1) : null; if (M && torn(M)) lay(shape.flat, M, I3, deep(i), null, undefined, true, true); }
       }
       for (let i = still?.count ?? resting, n = resting ? planned : copies.count; i < n; ++i) {
         const placement = (i < planned ? shape.copies : copies).at(i, made);
         if (late < 1 && i === planned) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uGone, 1 - late); }
         if (!placement) continue;
         // (one that turns over a mirror stands upright first, a sliver along an arc, and in long triangles it went out over that: the near ones, large as they are, are drawn in small ones, open-fine.js)
-        const single = shape.landed?.worn?.[i] === 2, m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
+        const single = torn(placement, i), m = shape.fine && !single && copies.depth(i) < NEAR && Math.abs(det(placement)) < 1 - 1e-6 ? shape.fine : shape.flat;
         upload(m, t);
         // (a copy on its way shows the ink of the place it will land on)
-        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i), undefined, single);
+        lay(m, placement, own ?? copies.at(i, 1), deep(i), () => landing(shape, wear.rule, i, copies.at(i, 1)), undefined, single);
       }
       if (late < 1) { gl.disable(gl.BLEND); gl.uniform1f(u.uGone, 0); }
     }
     // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
-    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN)
-    function lay(m, placement, rest, depth, from, count, single = false) {
+    // (single: a copy that the card's numbers would tear, and its places are reckoned here: open-landed.js, TORN. lies: it is at rest, however far)
+    function lay(m, placement, rest, depth, from, count, single = false, lies = false) {
       // (read where the place lies in the picture. The sheet's own way there, f.read, begins on the screen: with it the copies under a horn's or a funnel's last picture showed the print a second time, turned)
-      const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
+      const at = product(f.camera, placement), read = plain ? rest : product(shape.view, rest), size = lies ? 1 : Math.abs(det(placement)), turning = f.kappa > 0 && size < 1 - 1e-6;
       if (size < 0.01 && !f.ball) return;          // (seen from the side)
       const back = f.ball ? null : turning ? inv3(at) : undo(at);
       if (u.uTurning) gl.uniform1i(u.uTurning, +turning);

@@ -54,11 +54,12 @@ void main() {
 }`;
 
 /**
- *   take(worn, layer, lay, by, wear)   `worn`, the canvas that the figure wears, is to show what `layer`, a WebGL canvas, has just
+ *   take(worn, layer, lay, by, wear, asGood)   `worn`, the canvas that the figure wears, is to show what `layer`, a WebGL canvas, has just
  *                drawn. true: it is on its way, and wear() is called when bytesOf(worn) has it. false: draw it and wear it now.
  *                  layer  none where the picture is more than one such canvas
  *                  lay    null where worn is the layer itself; else how the layer lies on it (placeOf), and `ground`, [r, g, b] of 0..1, under it
  *                  by     what else the picture goes by: where one of these is not what it was a picture ago, the figure is not to wait
+ *                  asGood the one that it wears is right until this one comes, whatever it goes by: the first of a run waits too (torus-print.js, drawnFrom)
  *   rest()       a frame without a picture: the one on its way is put on
  *   drop(keep)   it is not wanted any more, and what was made for its size goes (keep: it stays, for the next is of that size)
  * What it holds: a texture and a buffer on the card and an array of the tile's size, and one more texture where the layer has to be
@@ -183,10 +184,10 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.flush();
   }
 
-  function take(worn, layer, lay, by, wear) {
+  function take(worn, layer, lay, by, wear, asGood = false) {
     if (off) { held.delete(worn); return false; }
     const t = now(), stands = [layer, layer?.width, layer?.height, lay?.size, ...by];
-    const runs = layer && stood && t - last < RUN_MS && stands.every((x, i) => x === stood[i]) && ready(layer, lay);
+    const runs = layer && (asGood || (stood && t - last < RUN_MS && stands.every((x, i) => x === stood[i]))) && ready(layer, lay);
     last = t; stood = stands;
     const wearLast = runs ? landed() : (coming = null);
     if (!runs || off) { held.delete(worn); return false; }

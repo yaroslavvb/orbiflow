@@ -1,5 +1,5 @@
-// One record becomes one picture on the canvas. Run the simulation, draw an instant of the
-// exposure, or a few, and spread their light over the way of the view.
+// One record becomes one picture on the canvas. Run the simulation, draw the instant in the
+// middle of the exposure, and spread its light over the way of the view.
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
@@ -7,13 +7,12 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { counting, maxInstants } from './shutter.js';
 
-// From so many pixels a picture on, at 120 of them a second on a dense screen, the passes
-// before the last one draw half as many pixels, or a flick would take longer than there is
-// time. The blur is then far longer than such a pixel. What they show is as wide as in the
-// whole picture, so nothing gets darker or thinner.
-const swift = pictureHz > 60 ? 25 : Infinity;
+// From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
+// many pixels, or a flick would take longer than there is time. The blur is then far longer than
+// such a pixel. What they show is as wide as in the whole picture, so nothing gets darker or
+// thinner.
+const swift = 3000 / pictureHz;
 const coarse = 0.7;
 // How many pixels of the screen two places on the way of a point may be apart in the end.
 // With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
@@ -24,13 +23,15 @@ const close = pictureHz > 60 ? 3 : 2;
 // whatever is to lie over the whole picture belongs there.
 const lensGLSL = `
   uniform vec2 size;
+  uniform int more; // another pass follows, and takes light
   vec2 through(vec3 lens) { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }
-  vec4 develop(vec3 light) { return vec4(colorOf(light),1.); }`;
+  vec4 develop(vec3 light) { return vec4(more == 1 ? light : colorOf(light),1.); }`;
 
 // What a print or a mark may know about one point of the picture. A print gets the point
 // in the cell, never its place on the screen.
 const sampleGLSL = `
   uniform float dpr;
+  uniform float open; // how far a clock goes in the exposure, in periods
   struct Sample {
     vec3 p;            // the point, folded into the cell
     vec2 xy, uv;       // p in the tangent plane at the center, p on the page of a texture
@@ -46,72 +47,59 @@ const sampleGLSL = `
   };
   const vec3 paper = vec3(19.,19.,23.) / 255.;`;
 
-// Everything visible at one instant, including marks and the chart edge.
-// The picture is the mean light of the instants in one exposure. An instant
-// has a camera and a lens, the copy the camera stands in, a share of the light
-// and a time.
+// Everything visible at one instant, including marks and the chart edge. The view has a camera, a
+// lens and the copy that the camera stands in.
 //
 // A float has seven digits, too few for a point far out. So what folds is the frame that
-// stands at the pixel. From one instant to the next a point hardly moves in the cell, and
-// folds on from there. One that has gone far starts anew, before its rounding grows.
+// stands at the pixel.
 const pictureGLSL = `
-  uniform int count;
-  uniform mat3 base; // what the numbers of the walls and the cameras are seen from
-  uniform vec4 camera[${maxInstants}], copies[${maxInstants}];
-  uniform vec3 lens[${maxInstants}];
-  uniform vec2 instants[${maxInstants}];
-  uniform int more; // another pass follows, and takes light
+  uniform mat3 base; // what the numbers of the walls and the camera are seen from
+  uniform vec4 camera, tile;
+  uniform vec3 lens;
+  uniform float time;
   uniform float fine; // the size of this picture beside that of the screen
-  vec4 frame, way, last = vec4(0.);
-  vec3 shade(int i) {
-    vec2 z = through(lens[i]);
+  void main() {
+    vec2 z = through(lens);
     vec3 q = toModel(z);
     vec2 right = fine*within(q,dFdx(q)), up = fine*within(q,dFdy(q));
-    float rim = chartEdge(z)*lens[i].z;
-    if (rim < 0.) return vec3(0.);
-    vec4 start = after(camera[i],copies[i].w,stand(q)), gone = after(undo(last),1.,start);
-    float far = dot(gone,gone);
-    if (far > .5 && far < 3.) frame = after(frame,way.w,gone);
-    else { frame = start; way = here; }
-    last = start;
+    float rim = chartEdge(z)*lens.z;
+    if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
+    vec4 frame = after(camera,tile.w,stand(q)), way = here;
     Sample s;
     fold(frame,way);
-    vec4 copy = act(copies[i],way);
+    vec4 copy = act(tile,way);
     mat3 there = base*matrixOf(frame,copy.w);
     s.p = there[2];
     s.right = there*vec3(dpr*right,0.); s.up = there*vec3(dpr*up,0.);
     s.view = there*matrixOf(undo(stand(q)),1.);
-    s.spot = vec3(z,lens[i].z);
+    s.spot = vec3(z,lens.z);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
-    s.phase = fract((copy.z*instants[i].y + PERIOD*copy.y)/PERIOD);
-    return min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
-  }
-  void main() {
-    vec4 light = vec4(0.);
-    for (int i = 0; i < count; i++) light += instants[i].x*vec4(lightOf(shade(i)),1.);
-    light /= light.a;
-    result = more == 1 ? light : develop(light.rgb);
+    s.phase = fract((copy.z*time + PERIOD*copy.y)/PERIOD);
+    vec3 color = min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
+    result = vec4(more == 1 ? lightOf(color) : color,1.);
   }`;
 
-// The walls and the cameras as seen from halfway between the middle of the cell and the
+// The walls and the camera as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
-function halfway({ G, walls, center }, views) {
-  const eye = placeOf(views[0].matrix);
+function halfway({ G, sides, center }, matrix) {
+  const eye = placeOf(matrix);
   const base = G.lift(G.mix(center, eye, 0.5));
   const back = G.inverse(base);
   return {
     base,
-    camera: views.flatMap((v) => G.spinor(mul(back, v.matrix))),
-    walls: walls.flatMap((w) => apply(transpose(base), w.normal)),
-    inward: walls.flatMap((w) => G.spinor(compose(back, w.inward, base))),
+    camera: G.spinor(mul(back, matrix)),
+    walls: sides.flatMap((w) => apply(transpose(base), w.normal)),
+    inward: sides.flatMap((w) => G.spinor(compose(back, w.inward, base))),
   };
 }
 
 export function renderer(canvas, run, rebuilt) {
-  const watch = stopwatch(gpu(canvas).gl);
+  const programs = {}; // all that the page has had built, by their text
+  const { gl, offscreen } = gpu(canvas); // the sheets between two passes, which serve every view
+  const watch = stopwatch(gl);
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
   // Another chart replaces only the shaders of the display. Another assignment of
@@ -121,59 +109,63 @@ export function renderer(canvas, run, rebuilt) {
     const changed = (...keys) => keys.some((k) => inputs[k] !== current[k]);
     const restart = changed('scene', 'print', 'shifts');
     if (!restart && !changed('chart')) return;
-    const display = gpu(canvas);
-    const memory = restart ? gpu(canvas) : current.memory;
+    const display = gpu(canvas, programs);
+    const memory = restart ? gpu(canvas, programs) : current.memory;
     const looking = [scene.glsl, chartGLSL(chart), lensGLSL];
-    let next;
+    const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
+    const code = [...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL];
     try {
-      next = {
+      const next = {
         ...inputs,
-        display,
         memory,
-        pass: display.pass([...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL].join('\n'), {
-          ...scene.uniforms(tc),
-          ...print.uniforms?.(scene, tc),
-          ...marks.uniforms(scene),
-        }),
+        pass: display.pass(code.join('\n'), values),
         smear: display.pass([...looking, smearGLSL].join('\n')),
         simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
       };
       // A shader that fails leaves the last view alone.
       memory.build();
       display.build();
+      if (restart) current.memory?.dispose();
+      current = next;
     } catch (error) {
-      display.dispose();
       if (restart) memory.dispose();
       throw error;
     }
-    current.display?.dispose();
-    if (restart) current.memory?.dispose();
-    current = next;
     rebuilt();
   }
 
-  // Give what the record cannot know before: how far a solve is, the sizes, and the
-  // work of the graphics card, of which more is known later.
+  // Add what the record cannot know before: how far a solve is, the sizes, and the
+  // work of the graphics card, of which more is known later. At rest that is the last one's.
   function draw(picture) {
     let drawn;
     const work = watch.time(() => (drawn = paint(picture)));
-    return { ...drawn, work };
+    if (drawn) current.work = work;
+    picture.work = current.work;
   }
   function paint(picture) {
-    const { views, size, time, delta, smear } = picture;
-    const { scene, display, simulation } = current;
+    const { views, size, time, smear } = picture;
+    const [{ matrix, copy, center, radius }] = views;
+    const { scene, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
     // Not to and fro at every other picture of a hand that goes at about that speed.
     small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
+    const { grid, solved, anew, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
+    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
+    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
+    // At rest the picture that is on the screen stays there, and the card can rest too. But draw
+    // it once a second, for a browser may lose it while the page is out of sight.
+    const second = Math.floor(picture.now / 1000);
+    const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr, second]);
+    if (still && still === current.still && !anew) return false;
+    current.still = still;
     // More passes spread the light over the way, from short steps to long ones.
     const passes = smear(close / dpr);
-    const sheets = passes.length ? display.offscreen(fine) : [];
+    const sheets = passes.length ? offscreen(fine) : [];
     const show = (target) =>
       current.pass(target, {
         ...uniforms,
@@ -182,11 +174,10 @@ export function renderer(canvas, run, rebuilt) {
         dpr,
         fine: target ? fine : 1,
         more: target ? 1 : 0,
-        count: views.length,
-        ...halfway(scene, views),
-        lens: views.flatMap((v) => [...v.center, v.radius]),
-        copies: views.flatMap((v) => v.copy),
-        instants: views.flatMap((v) => [v.light, time - (delta && v.ago)]),
+        ...halfway(scene, matrix),
+        lens: [...center, radius],
+        tile: copy,
+        time,
       });
     if (!current.warm) warm(show, picture.uniforms, views[0], size);
     show(sheets[0]);
@@ -195,21 +186,20 @@ export function renderer(canvas, run, rebuilt) {
       const more = target ? 1 : 0;
       current.smear(target, { ...picture.uniforms, ...pass, size, light: sheets[i % 2], more });
     });
-    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
-    return { solved, gpu: { ...grid, renderW, renderH } };
+    return true;
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
-  // a tenth of a second. Do that with the first picture and not under the first touch.
+  // a tenth of a second. Do that with the first picture and not under the first touch. One
+  // pixel does. The smaller sheets, for a flick, are made here too.
   function warm(show, uniforms, { center, radius }, size) {
     const lens = [...center, radius];
     const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
-    for (const fine of swift < Infinity ? [1, coarse] : [1]) {
-      const [one, two] = current.display.offscreen(fine);
-      show(one);
-      current.smear(two, { ...still, light: one, more: 1 });
-      current.smear(null, { ...still, light: two, more: 0 });
-    }
+    const pixel = { width: 1, height: 1 };
+    const [[one, two]] = [1, coarse].map(offscreen);
+    show({ ...one, ...pixel });
+    current.smear({ ...two, ...pixel }, { ...still, light: one, more: 1 });
+    current.smear(pixel, { ...still, light: two, more: 0 });
     current.warm = true;
   }
-  return { configure, draw, choose: counting(run), poll: watch.poll };
+  return { configure, draw, poll: watch.poll };
 }

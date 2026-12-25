@@ -49,6 +49,7 @@ import { installPenHover } from './page-pen.js';
 import { installPageInputListeners } from './page-ui-input.js';
 import { createPageSurfaceViews } from './page-surface-views.js';
 import { createPageCamera } from './page-camera.js';
+import { createPageOpenHand } from './page-open-hand.js';
 import { createPageCharts, chartsFromAddress } from './page-charts.js';
 import { createPagePick } from './page-pick.js';
 import { createPageLayout, wholeWindow } from './page-layout.js';
@@ -185,6 +186,7 @@ parts.surfaceViews = createPageSurfaceViews(all);
 parts.pick = createPagePick(all);
 parts.charts = createPageCharts(all);
 parts.camera = createPageCamera(all);
+parts.openHand = createPageOpenHand(all);
 parts.play = createPagePlay(all);
 parts.playWarm = createPlayWarm(all);
 parts.places = createPagePlaces(all);
@@ -207,7 +209,7 @@ parts.places = createPagePlaces(all);
   const { pacer: motionPacer, stage, disc, fluid, pane: paneBridge, play: playCtrl, scene: sceneCtrl, meters: pageFidelity, surfaceViews } = parts;
   const { pane, paneBuild, panePush } = paneBridge;
   const { ensureGeoFresh, ensureLayoutFresh, carvedSide, hint, movedInSight, flushSlide } = parts.cuts;
-  const { ensureCommas, figureTheta } = parts.figures, { patternNeeded, shown3 } = parts.layout, { stepGlide } = parts.places, { stepPlay } = parts.play;
+  const { ensureCommas, figureTheta } = parts.figures, { patternNeeded, shown3 } = parts.layout, { stepGlide } = parts.places, { stepPlay } = parts.play, { step: stepHand } = parts.openHand;
   const { isDark } = parts.theme, { touch } = parts.url, { schedulePlayWarm, busy } = parts.playWarm, { viewOf, cutNo, isFeat, paintingTorus } = ask;
   const RGB = COLORS.map(parseHexRgb), finishChainGl = () => finishGl(chainGlOf(disc)), renderZoom = () => (paintingTorus() ? disc.zoom : page.view.patZoom);
   parts.loop = createPageLoop({
@@ -223,7 +225,7 @@ parts.places = createPagePlaces(all);
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
-    hint, movedInSight, flushSlide, stepGlide, stepPlay, paneBuild, panePush,
+    hint, movedInSight, flushSlide, stepHand, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
     busy, onPaint: () => parts.guests.unfNow()?.wearAnew(),
     landed: () => parts.print.syncTorus(false, false),              // (a cut's figure has come to rest: it may wear its print again)

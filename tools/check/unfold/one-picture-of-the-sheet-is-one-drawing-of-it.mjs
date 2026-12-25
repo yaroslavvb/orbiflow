@@ -14,9 +14,11 @@ const watch = (page) => page.evaluate(() => {
   const P = WebGL2RenderingContext.prototype, n = (window.__handed = {});
   const on = (name, what, when = () => true) => { const was = P[name]; P[name] = function (...a) { if (when(a)) { const k = `${this.canvas.id} ${what}`; n[k] = (n[k] || 0) + 1; } return was.apply(this, a); }; };
   const picture = (a) => a.some((x) => x instanceof HTMLCanvasElement);
-  on('texImage2D', 'print', picture); on('texSubImage2D', 'print', picture); on('bufferData', 'geometry'); on('getBufferSubData', 'look');
+  // (what a look at the picture is read into is no geometry. mesh: more than a copy's few corners, which is sent anew where a flat copy is drawn after one that comes over a mirror in small triangles, open-fine.js)
+  const corners = (a) => a[0] !== P.PIXEL_PACK_BUFFER, large = (a) => corners(a) && (a[1]?.byteLength ?? 0) > 4096;
+  on('texImage2D', 'print', picture); on('texSubImage2D', 'print', picture); on('bufferData', 'geometry', corners); on('bufferData', 'mesh', large); on('getBufferSubData', 'look');
 });
-/** n frames, with a wheel on the picture or the thumb of the strip under way: how often the stage was drawn in each, how many were exposed, and what was handed to its card; and whether a guest drew anything. */
+/** n frames, with a wheel or a finger on the picture or the thumb of the strip under way: how often the stage was drawn in each, how many were exposed, and what was handed to its card; and whether a guest drew anything. */
 const go = (page, n, hand = '') => page.evaluate(async ([n, hand]) => {
   const O = window.orbiflow, strip = document.getElementById('unf-range');
   // (at the pattern in a print it is the Pattern's own canvas that lies in the box, under the stage's edges, and the hand is on that)
@@ -24,6 +26,8 @@ const go = (page, n, hand = '') => page.evaluate(async ([n, hand]) => {
   const was0 = { ...window.__handed }, got = { figure: [], exposed: 0, tiled: work.dataset.torus === 'tiled' };
   for (let i = 0, was = O.stage.blurInfo().draws; i < n; i++) {
     await window.__step.frame(() => {
+      // (a finger goes to and fro, so that something of the surface stays under it)
+      if (hand === 'finger') el.dispatchEvent(new PointerEvent(i ? 'pointermove' : 'pointerdown', { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2 + 90 * Math.sin(i / 4), clientY: r.top + 0.45 * r.height + 40 * Math.sin(i / 3), pointerId: 7, pointerType: 'touch', isPrimary: true, button: i ? -1 : 0, buttons: 1 }));
       if (hand === 'wheel') document.elementFromPoint(r.left + r.width / 2, r.top + 0.45 * r.height).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + 0.45 * r.height, deltaX: 14, deltaY: 3 }));
       if (hand === 'thumb') { strip.value = String(0.4 + 0.01 * i); strip.dispatchEvent(new Event('input', { bubbles: true })); }
     });
@@ -31,8 +35,9 @@ const go = (page, n, hand = '') => page.evaluate(async ([n, hand]) => {
     got.figure.push(b.draws - was); if (b.blurActive) got.exposed++;
     was = b.draws;
   }
-  const handed = (k) => (window.__handed[k] || 0) - (was0[k] || 0);
-  return { ...got, print: handed('c3 print'), geometry: handed('c3 geometry'), looks: handed('c3 look'), guest: Object.keys(window.__handed).filter((k) => /^(unfc|zipc)/.test(k)).reduce((s, k) => s + handed(k), 0) };
+  const now = { ...window.__handed }, handed = (k) => (now[k] || 0) - (was0[k] || 0);
+  if (hand === 'finger') await window.__step.frame(() => el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true })));
+  return { ...got, print: handed('c3 print'), geometry: handed('c3 geometry'), mesh: handed('c3 mesh'), looks: handed('c3 look'), guest: Object.keys(now).filter((k) => /^(unfc|zipc)/.test(k)).reduce((s, k) => s + handed(k), 0) };
 }, [n, hand]);
 const frames = (page, n) => page.evaluate((n) => window.__step.frames(n).then(() => 0), n);
 const viewOf = (page) => page.evaluate(() => Array.from(window.orbiflow.model().st.view));
@@ -70,7 +75,7 @@ const apart = (a, b) => { let of = 0, far = 0; for (let i = 0; i < a.length; i +
 const tally = (l) => Object.entries(l.reduce((m, v) => ({ ...m, [v]: (m[v] || 0) + 1 }), {})).map(([k, n]) => `${n} x ${k}`).join(', ');
 const once = (l, n = l.length) => l.length === n && l.every((v) => v === 1);
 
-const tellOf = (g) => `drawings a frame ${tally(g.figure)}; in ${g.figure.length} frames ${g.print} prints, ${g.geometry} arrays, ${g.looks} looks at the picture, ${g.exposed} exposed`;
+const tellOf = (g) => `drawings a frame ${tally(g.figure)}; in ${g.figure.length} frames ${g.print} prints, ${g.geometry} arrays (${g.mesh} of them a mesh), ${g.looks} looks at the picture, ${g.exposed} exposed`;
 
 section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it: a print that flows, a hand, a play, the strip; the card is handed only what is new, and a turn is exposed under the Jets', async () => {
   const err0 = errors.length;
@@ -91,8 +96,13 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
     await unfold(page, 'to', 0.3); await frames(page, 30);
     const lies = await go(page, 24);
     ok(once(lies.figure) && lies.print === 24 && lies.geometry === 0 && lies.guest === 0, `${sig}, the Jets on the sheet as it stands half open: each picture is one drawing with the new print, and no geometry goes to the card`, `(${tellOf(lies)})`);
-    // (from near its beginning: once it lies flat nothing in the picture turns)
-    await unfold(page, 'to', 0.1); await unfold(page, 'play', 'pattern'); await frames(page, 3);
+    // (among its copies, where a hand slides what lies open. The Jets run on, a picture for each; a print that stands is drawn for none, but on the globe, whose picture has in its middle what is seen: it is laid anew
+    // each third of a radian or so)
+    await unfold(page, 'to', 0.7); await frames(page, 60);
+    const slides = [await go(page, 24, 'wheel'), await go(page, 24, 'finger')]; await frames(page, 40);
+    ok(slides.every((g) => once(g.figure) && g.print === 24 && g.mesh === 0 && g.guest === 0 && g.exposed >= 18), `${sig}, the Jets among its copies as two fingers slide them, and one: each step is one drawing with the new print, exposed, and no geometry goes to the card`, `(${slides.map(tellOf).join('; and under one finger ')})`);
+    // (from near its beginning: once it lies flat a hand slides the picture, and turns nothing)
+    await unfold(page, 'to', 0.1); await frames(page, 80); await unfold(page, 'play', 'pattern'); await frames(page, 3);
     const play = await go(page, 40), both = await go(page, 40, 'wheel'), going = await page.evaluate(() => window.orbiflow.unfold.state().playing);
     ok(going && once(play.figure) && once(both.figure) && play.print === 40 && play.geometry % 40 === 0 && play.geometry <= 6 * 40 && both.exposed >= 36 && play.guest + both.guest === 0, `${sig}, the Jets in a play, and in a play under two fingers: one drawing for the step, the print and the turn, its geometry sent once; the turn is exposed`,
       `(${tellOf(play)}; and under two fingers ${tellOf(both)})`);
@@ -101,6 +111,12 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
     ok(once(start.figure) && once(spun.figure) && start.print === 24 && start.geometry + spun.geometry === 0 && start.guest + spun.guest === 0,
       `${sig}, the Jets before the first step, where the figure is shut: each picture is one drawing of it, at rest and under two fingers`,
       `(${tellOf(start)}; and under two fingers ${tellOf(spun)})`);
+    await ctx.close();
+  }
+  for (const sig of ['*642', '442', '532']) {
+    const { ctx, page } = await opened(`k=${sig}&print=pebbles`, 0.7), slides = [await go(page, 24, 'wheel'), await go(page, 24, 'finger')];
+    ok(slides.every((g) => g.figure.every((v) => v <= 1) && g.figure.filter((v) => v === 1).length >= 20 && g.print <= (sig === '532' ? 4 : 0) && g.mesh === 0 && g.guest === 0 && g.exposed >= 18),
+      `${sig} in the Pebbles, which stand, among its copies as two fingers slide them, and one: one drawing a step, and the print is not drawn again for it`, `(${slides.map(tellOf).join('; and under one finger ')})`);
     await ctx.close();
   }
   // (the page's bars put away, and back: another part of the canvas is open, and the sheet goes to its middle)

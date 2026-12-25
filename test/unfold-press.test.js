@@ -128,8 +128,8 @@ function pageAtTheEnd(t, sig = '*642') {
   page.print.kind = 'jets'; page.choice.printExplicit = true;
   const torusPrint = { tiled: false, lined: false, goes: false, openingMade() {}, reset: (mode) => { did.push(`${mode} is laid`); } };
   const parts = {
-    disc: { setChart() {}, takeBack() { did.push('the disc is the Pattern\'s'); } }, fluid: {}, guests: { unfNow: () => ({ busy: () => false }), guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} },
-    meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {} },
+    disc: { setChart() {}, stop() {}, letGo() {}, takeBack() { did.push('the disc is the Pattern\'s'); } }, fluid: {}, guests: { unfNow: () => ({ busy: () => false }), guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} },
+    meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {}, afterSheet() {} },
     play: { syncAnimPause() {} }, surfaceViews: { front: () => printedShape(page.view.m) }, body: { take: () => false, toCome: () => null, makeAhead() {} }, loop: { torusPrint },
     layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() {} }, pane: { paneBuild() {} }, printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: () => true },
   };

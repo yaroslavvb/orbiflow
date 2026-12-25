@@ -35,7 +35,7 @@ function picture(sig, chart, W, H) {
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
       disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: (S) => steps.push(S) }, charts: { bandNow: () => view.bandDepth },
-      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
+      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {} }, openHand: none,
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },
   });

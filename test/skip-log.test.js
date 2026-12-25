@@ -3990,7 +3990,7 @@ test('an episode says what its pops count, and how long lay between the two pict
   const { createFidelityTracker } = await import('../src/fidelity.js');
   let clock = 900_000;
   const fidelity = createFidelityTracker({ nowFn: () => clock - 800_000 });
-  assert.equal(fidelity.get().popRule, 2, 'pictures that step out of their own motion');
+  assert.equal(fidelity.get().popRule, 3, 'pictures that step out of their own motion');
   const sync = { frames: 0, skips: 0, fps: 60, clockHz: 60, events: [], slowFrames: [] }, sent = [];
   const logger = createSkipLogger({
     storage: makeMemoryStorage(), now: () => clock, perfNow: () => clock - 800_000,
@@ -4003,8 +4003,8 @@ test('an episode says what its pops count, and how long lay between the two pict
   sync.frames += 15; clock += 500;
   fidelity.injectPop({ kind: 'chroma-pop', dtMs: 16.66667 });
   const ep = logger.flush('manual');
-  assert.deepEqual([ep.pops, ep.popRule, ep.popEvents[0].dtMs], [1, 2, 16.667]);
-  assert.deepEqual([sent.at(-1).popRule, sent.at(-1).popEvents[0].dtMs], [2, 16.667]);
+  assert.deepEqual([ep.pops, ep.popRule, ep.popEvents[0].dtMs], [1, 3, 16.667]);
+  assert.deepEqual([sent.at(-1).popRule, sent.at(-1).popEvents[0].dtMs], [3, 16.667]);
   const kept = compactReportForStorage(ep);
-  assert.deepEqual([kept.popRule, kept.popEvents[0].dtMs], [2, 16.667]);
+  assert.deepEqual([kept.popRule, kept.popEvents[0].dtMs], [3, 16.667]);
 });

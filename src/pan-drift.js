@@ -27,7 +27,10 @@ function hyperbolicMove(step, geo, disc, from, to) {
   const epochs = (geo.camEpoch || 0) - step.epoch;
   if (epochs !== 0 && !(epochs === 1 && geo.camPrev)) return null;
   if (!(Math.abs(step.before?.[8]) < 1024 && Math.abs(after?.[8]) < 1024)) return null;
-  return [apply(after, apply(inv(step.before), a)), b];
+  // On the open tile of Unfold the rest of the eye's own way (left) lies between the pane and the Pattern (page-camera.js, inPattern).
+  // Without it a drag there that held exactly told of a drift from its first step on.
+  const { left } = step, end = apply(after, apply(inv(step.before), left ? apply(inv(left), a) : a));
+  return [left ? apply(left, end) : end, b];
 }
 
 function movedPoints(step, m, disc, from, to) {
@@ -81,6 +84,8 @@ export function createPanDrift({ emit, now = () => performance.now(),
     } else if (kind === 'E') {
       step.before = m.st.view;
     } else step.excluded = true; // Includes tubes, where whole turns wrap to the same view.
+    // At the wall of what Unfold has laid open the hand goes on and the picture stays (open-wall.js): that is no drift. Until Fri 25 Dec 2026 a stroke that ended there told of one.
+    if (disc.wall && !(disc.wall.room > 1)) step.excluded = true;
     return step;
   }
 

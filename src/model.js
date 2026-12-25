@@ -15,7 +15,7 @@ import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, CO
 import { defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
-import { combine3 } from './gl-math.js';
+import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
@@ -26,6 +26,7 @@ import {
   panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
 } from './sphere.js';
 import { defaultBad, featuresBad, piecesBad, badDiagram } from './bad.js';
+import { tcStandAgain, tcStanding, tcToldAnew } from './tc-kernel.js';
 
 export { parseSignature, orderText, COLORS, badDiagram };
 
@@ -369,21 +370,25 @@ export function preview(m, x, y) {
   } catch (e) { return { ok: false, why: e.message.replace(/^carve: /, '') }; }
 }
 
+/** The surface is told by another state, and its view as it was. (A Join, and a cut that was made before, leave it on its tile: the copies are counted on) */
+function takeState(m, st) {
+  tcStandAgain(st, tcStanding(m.st));
+  m.st = st;
+  refresh(m);
+}
 /** Make the cut. Returns { id, fresh }; throws with a reason when it cannot be made. */
 export function doCut(m, x, y) {
   if (m.kind === 'B' || m.kind === 'S' || (m.kind === 'E' && m.euclid)) {
     throw new Error('doCut: ' + canCutM(m, x, y).why);
   }
   const r = m.kind === 'E' ? cutFlat(m.st, x, y) : cut(m.st, x, y);
-  m.st = r.st;
-  refresh(m);
+  takeState(m, r.st);
   return { id: r.id, fresh: r.fresh };
 }
 
 export function doJoin(m, id) {
   if (m.kind === 'B' || m.kind === 'S' || (m.kind === 'E' && m.euclid)) return;
-  m.st = m.kind === 'E' ? joinFlat(m.st) : join(m.st, id);
-  refresh(m);
+  takeState(m, m.kind === 'E' ? joinFlat(m.st) : join(m.st, id));
 }
 
 export function rangeOf(m) {
@@ -437,11 +442,28 @@ const funnelAtMiddle = (m) => {
 
 /** This is the view that `cam` stands for: the tile lists step on from their last one while they find it here (tiler.js, update). */
 const expectView = (m) => { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; };
+/**
+ * The page's own view stands again, after a picture that was drawn from another place, with the same tile at its root (torus-print.js, through): the camera, which the tiles were counted by there, comes back with it. Until Fri 25 Dec 2026 it
+ * stayed, the next step of a hand was added to it, and the Pattern at the end of Unfold had the marks of another place.
+ */
+export function comeBack(m) {
+  const { st, geo } = m;
+  if (m.kind !== 'H' || !geo?.cam || !geo._expectedView || geo._expectedRoot !== st.root || sameMat9(geo._expectedView, st.view)) return;
+  geo.cam = tidyHigh(mul(mul(st.view, inv3(geo._expectedView)), geo.cam));
+  expectView(m);
+}
 /** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tile-set.js, TileSet). */
 export function standAt(m, view) {
   m.st.view = view;
   refreshView(m);
   if (m.geo) expectView(m);
+}
+/** The picture that stands there by another name: its view is told from the tile `root`, and on *238c in that one's colours. (Both name one picture, as after a hand has gone and come back: open-hand.js) */
+export function nameView(m, { view, root, perm }) {
+  const was = m.kind === 'H' && m.geo ? m.geo.M : null;
+  if (m.kind === 'H') { m.st.root = root; if (perm) m.st.colorPerm = perm.slice(); if (m.geo) m.geo._originRel = null; }
+  standAt(m, view.slice());
+  if (was) tcToldAnew(m.st, was, m.geo.M);
 }
 /** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
 export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
@@ -465,6 +487,8 @@ const applyHyperMotion = (m, S) => {
   moveView(m.st, S);
   if (!m.st.view.every(Number.isFinite)) { m.st.view = was; return false; }
   refreshView(m);
+  // (a tube's view is told by whole turns round it: tree.js, tubeView)
+  if (m.st.elementary) tcToldAnew(m.st, [mul(S, was)], m.geo.M);
   advanceCam(m, S);
   return true;
 };
@@ -554,18 +578,22 @@ export function cuspDepth(m) {
 }
 
 export function settle(m) {
-  if (m.kind === 'H' && !m.st.elementary) { reroot(m.st, m.geo); standAt(m, m.st.view); }
+  if (m.kind !== 'H' || m.st.elementary) return;
+  const was = m.geo?.M;
+  reroot(m.st, m.geo); standAt(m, m.st.view);
+  tcToldAnew(m.st, was, m.geo.M);
 }
 
 /** Re-express the current view from `root`/`view` if it locates the same tile within `eps` (prevents exponential play drift). */
 export function restand(m, view, root, eps = 1e-4) {
   if (m.kind !== 'H' || !m.geo || !view || view.length !== 9 || !view.every(Number.isFinite) || !m.st.view.every(Number.isFinite)) return false;
-  const st = m.st;
+  const st = m.st, { M } = m.geo;
   if (st.elementary) {
     // (a tube has one tile, laid along its line by whole lengths: two views are one picture if they wrap to the same)
     const wrap = (v) => reroot({ ...st, view: v.slice() }).view;
     if (!(matDiff(wrap(st.view), wrap(view)) < eps)) return false;
     st.view = view.slice(); refreshView(m);
+    tcToldAnew(st, M, m.geo.M);
     expectView(m);
     return true;
   }
@@ -576,6 +604,7 @@ export function restand(m, view, root, eps = 1e-4) {
   const same = (q) => q.y === was.root && q.par === 0 && matDiff(q.M, was.view) < eps;
   if (!locate(m.geo, at, null, 4000, same, 1e-7, true)) { st.view = was.view; st.root = was.root; st.colorPerm = was.colorPerm; refreshView(m); m.geo._originRel = was.hint; return false; }
   if (st.colorSym === 'star238c') advanceStar238cPerm(st, m.geo, was.view, st.view);
+  tcToldAnew(st, M, m.geo.M);
   expectView(m);
   return true;
 }
@@ -595,6 +624,7 @@ export function recentre(m) {
   centreView(m.st);
   if (!m.st.elementary) reroot(m.st);
   refreshView(m);
+  tcStandAgain(m.st, null);
   forgetCam(m);
 }
 /**
@@ -668,15 +698,19 @@ export function endTokens(m) {
   };
 }
 
-export function encode(m) {
-  const k = sigToken(m);
+/**
+ * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
+ * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
+ */
+export function encode(m, exact = false) {
+  const k = sigToken(m), size = exact ? String : num;
   if (m.kind === 'B' || m.kind === 'S') return `k=${k}`;
   if (m.kind === 'E') {
-    if (m.euclid) return `k=${k}${encodeEuclid(m.st)}`;
-    return `k=${k}&e=${m.st.pair.join('')}.${m.st.other.join('')}_${num(m.st.len)}_${num(m.st.tw)}_${m.st.vis | 0}`;
+    if (m.euclid) return `k=${k}${encodeEuclid(m.st, size)}`;
+    return `k=${k}&e=${m.st.pair.join('')}.${m.st.other.join('')}_${size(m.st.len)}_${size(m.st.tw)}_${m.st.vis | 0}`;
   }
   const st = m.st;
-  if (st.elementary) return `k=${k}&c=${num(st.cuts[1].len)}_0_1`;
+  if (st.elementary) return `k=${k}&c=${size(st.cuts[1].len)}_0_1`;
   const ids = Object.keys(st.cuts).map(Number).sort((a, b) => a - b);
   const mark = (q) => (
     q.o !== undefined ? '_o' + q.o
@@ -687,7 +721,7 @@ export function encode(m) {
       : q.arc !== undefined ? '_a' + q.arc
       : ''
   );
-  const c = ids.map((id) => `${num(st.cuts[id].len)}_${num(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
+  const c = ids.map((id) => `${size(st.cuts[id].len)}_${size(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
   const useExtendedP = !!st.mirrorDouble || st.orders.length > 10 || ids.length + (st.corners || []).length > 26;
   let p;
   if (useExtendedP) {

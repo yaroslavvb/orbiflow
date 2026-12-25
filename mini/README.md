@@ -4,7 +4,7 @@
 
 A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
-Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it.
+Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it. The [Motion Blur Lab](../blur-lab/README.md) takes its fluid and its surfaces from here, and its own tests in the repository, `node --test blur-lab/test/*.test.js`, say whether they still fit.
 
 ```sh
 npm ci
@@ -79,7 +79,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
-| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
+| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
 | A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry. The menu leaves out those that stand `aside`, and the card has them all | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
@@ -102,7 +102,7 @@ export default {
 };
 ```
 
-`s.xy` is the point in the tangent plane at the center of the cell, in inradii, `s.phase` the clock of its copy modulo one, and `s.pixel` how much a pixel covers, in inradii. `Sample` in [render.js](render.js) has the rest, and [prints.js](prints.js) lists what else a print can say. [Clocks](prints/clocks.js) is a short one with inks, [Jets](prints/jets.js) one with a memory.
+`s.xy` is the point in the tangent plane at the center of the cell, in inradii, `s.phase` the clock of its copy modulo one, `open` how far that clock goes in an exposure, to soften what moves by itself, and `s.pixel` how much a pixel covers, in inradii. `Sample` in [render.js](render.js) has the rest, and [prints.js](prints.js) lists what else a print can say. What it has to know of a surface goes into its `uniforms`, for a number in the text would give every surface a program of its own. [Clocks](prints/clocks.js) is a short one with inks, [Jets](prints/jets.js) one with a memory.
 
 **A chart.** This flat one doubles the apparent size.
 
@@ -181,10 +181,12 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 
 - **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets, or 120 with `?hz=120` before the `#`, as the iPad app asks. The camera and the pattern go on by one equal step.
 - **An exposure is a 60th of a second long.** That is the way since the picture before, or since the last two at 120 a second, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
-- **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too.
+- **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too. In a flick of 3000 pixels a second and more, on a dense screen, all but the last draw half as many pixels.
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
 In Chrome and in the iPad app a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
+
+**The card does nothing twice.** A picture that would look like the last one is not drawn, but for one a second, since a browser may lose it while the page is out of sight. A program can take it a tenth of a second to build, so the page keeps every one of them, under its text, for the next view that has the same. The lists in that text have room to spare, and so most surfaces have the same.
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 

@@ -64,6 +64,7 @@ test('no skip while hidden or idle, and history stays bounded across scene chang
 test('only real visits on the two published pages can send', () => {
   for (const [url, opts] of [
     [github, { webdriver: true }],
+    [github, { userAgent: 'Mozilla/5.0 (Macintosh) HeadlessChrome/158.0 Safari/537.36' }],
     [space, { disabled: true }],
     [github + '#k=*642&repro=7'],
     [space + '?lab=budget'],
@@ -109,11 +110,10 @@ test('a report says each thing once', () => {
   assert.equal(said.length, 2, 'the address at the start and at the end');
 });
 
-test('grid changes seal the old episode and report actual sizes and maximum instants', () => {
+test('grid changes seal the old episode and report actual sizes', () => {
   const log = visit(github);
   log.record(record(1, 0));
   const slow = record(2, tick);
-  slow.exposure = { instants: 1, pixels: 0 };
   // A browser without a timer says that it has none.
   delete slow.work.ms;
   log.record(slow);
@@ -127,8 +127,8 @@ test('grid changes seal the old episode and report actual sizes and maximum inst
       .episodes()
       .map(({ frames, gpuMetrics: g }) => [frames, g.simRes, g.dyeRes, g.shutTaps, g.timerSupported]),
     [
-      [2, 160, 640, 2, true],
-      [1, 226, 904, 2, false],
+      [2, 160, 640, 1, true],
+      [1, 226, 904, 1, false],
     ],
   );
 });

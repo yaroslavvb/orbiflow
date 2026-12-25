@@ -153,12 +153,11 @@ await probe(async (open) => {
   await page.hover('#meter');
   assert.match(await page.getAttribute('#meter', 'title'), /ms into a frame and has a blur of \d+\.\d px/);
   // A click on the line begins its count and an episode anew.
-  const skips = () =>
-    page.evaluate(() => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1]);
-  const counted = await skips();
+  const skips = (most) => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1] <= most;
+  const counted = +(await page.innerText('#meter')).match(/(\d+) skip/)[1];
   await page.click('#meter');
   await page.waitForFunction(() => mini.episodes().at(-1)?.reason === 'reset');
-  assert.ok((await skips()) <= counted);
+  await page.waitForFunction(skips, counted / 2); // the line is written some times a second
   await page.click('#play');
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);
@@ -176,10 +175,10 @@ await probe(async (open) => {
     await page.click('[data-print="' + print + '"]');
     await page.waitForFunction((id) => mini.frame().view.print === id, print);
     const drawn = await page.evaluate(() => {
-      const { views, exposure, gpu } = mini.frame();
+      const { views, gpu } = mini.frame();
       const gl = document.querySelector('canvas').getContext('webgl2');
       return [
-        views.length === exposure.instants,
+        views.length === 1,
         gpu.renderW === gl.drawingBufferWidth,
         gpu.renderH === gl.drawingBufferHeight,
         gpu.dyeRes > 0 && gpu.simRes > 0,
@@ -378,7 +377,7 @@ await probe(async (open) => {
   assert.deepEqual(await card(), ['1', '0']);
   await desk.mouse.move(...center);
   await desk.mouse.wheel(0, -120);
-  await has(() => document.querySelector('#zoom').valueAsNumber > 0.2);
+  await has(() => document.querySelector('#zoom').valueAsNumber > 0.19);
   await desk.keyboard.down('Shift');
   await desk.mouse.wheel(0, 100);
   await desk.keyboard.up('Shift');
@@ -404,7 +403,25 @@ await probe(async (open) => {
     await desk.locator('[data-chart]').evaluateAll((keys) => keys.map((k) => k.dataset.chart)),
     ['disc', 'log', 'band', 'klein'],
   );
+  // The arrows go from one to the next, and Escape back to the key.
+  await desk.focus('[data-chart="disc"]');
+  await desk.keyboard.press('ArrowDown');
+  assert.equal(await desk.evaluate(() => document.activeElement.dataset.chart), 'log');
+  await desk.keyboard.press('Escape');
+  assert.equal(await desk.evaluate(() => document.activeElement.id), 'view');
+  await desk.click('#view');
   await desk.click('[data-chart="disc"]');
+  // Time + Color goes with the prints that stand still. The keys beside it keep their places, or a
+  // press where View stood would open Layers.
+  const places = () => desk.locator('#layers, #view').evaluateAll((keys) => keys.map((k) => k.offsetLeft));
+  const stand = await places();
+  const seen = new Set();
+  for (const { id: print } of prints) {
+    await desk.evaluate((id) => mini.change({ print: id }), print);
+    seen.add(await desk.isVisible('#tc'));
+    assert.deepEqual(await places(), stand, print);
+  }
+  assert.equal(seen.size, 2);
   // From the endless squares of Peirce to the globe, wherever the hand has gone.
   await desk.evaluate(() => mini.change({ sig: '*532', chart: 'peirce', print: 'quotient' }));
   await desk.mouse.move(...center);

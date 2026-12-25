@@ -17,7 +17,6 @@
   gap: 6px;
 }
 .tc-tabs {
-  flex: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px;

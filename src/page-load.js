@@ -19,6 +19,7 @@ import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
+import { tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
@@ -195,7 +196,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); }
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); if (a && look.copy) tcStandOn(page.view.m.st, look.copy); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
     if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
     if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);
@@ -244,6 +245,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     letGo(look, card);
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
+    if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
     page.view.m = model;
 
     // the picture
@@ -294,7 +296,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
-    if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put(look.hand); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
     parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);

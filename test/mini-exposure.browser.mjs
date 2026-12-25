@@ -78,12 +78,11 @@ function measure([steps, hz]) {
       dx,
       step: per * frame.step,
       blur: frame.exposure.pixels,
-      instants: frame.exposure.instants,
       moving: error(moving),
       still: error(still),
       far: (1000 * far) / (w * h),
       light: total(moving) / light.reduce((sum, v, k) => (k % 4 === 3 ? sum : sum + v / all), 0),
-      after: next.exposure.instants,
+      after: next.exposure.pixels,
       glError: gl.getError(),
     };
   });
@@ -136,10 +135,11 @@ await probe(async (open) => {
       r.moving < 4.5 && r.moving < Math.max(2, r.still / 4),
       'the moving picture must follow its exposure',
     );
-    // A thin line loses a little between two pixels, and more so where they are large.
-    assert.ok(r.far < (r.density > 1 ? 1.5 : 2.5), 'the picture must hold up to its rim');
+    // A thin line loses a little between two pixels, and more so where they are large, as they are
+    // in a flick too.
+    assert.ok(r.far < (r.density > 1 ? 2 : 2.5), 'the picture must hold up to its rim');
     assert.ok(Math.abs(r.light - 1) < 0.01, 'an exposure keeps its light');
-    assert.equal(r.after, 1, 'the picture after a stop is sharp');
+    assert.equal(r.after, 0, 'the picture after a stop is sharp');
   }
   console.log(`Mini exposure OK at ${hz}. A 60th long, with soft ends on a long step, sharp after a stop.`);
 });

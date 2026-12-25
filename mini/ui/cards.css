@@ -84,9 +84,7 @@ p[hidden] + #play-card {
 }
 /* The dial of Play, and the motions beside it. */
 .aim {
-  display: grid;
   grid-template-columns: 112px 1fr;
-  align-items: center;
   gap: 10px;
 }
 

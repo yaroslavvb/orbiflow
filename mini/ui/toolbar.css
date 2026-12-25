@@ -121,38 +121,34 @@ small {
 .bar {
   gap: 6px;
 }
-/* Each under one of the three keys above, where its menu opens. */
+/* Each under one of the three keys above, where its menu opens. They keep their places when there
+   is nothing for Time + Color, or a press for one of them would be a press for the next. */
 .tools {
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--key) - 4px));
+  justify-content: end;
   margin: 6px 2px 0;
   gap: 10px;
 }
-.bar button {
+.bar > button {
   width: var(--key);
   height: var(--key);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
 }
 .tools button {
-  width: calc(var(--key) - 4px);
   height: calc(var(--key) - 4px);
 }
 button.floating {
-  width: 32px;
-  height: 32px;
-  @media (pointer: coarse) {
-    width: 36px;
-    height: 36px;
-  }
+  width: max(32px, var(--chip));
+  height: max(32px, var(--chip));
 }
 #exit {
   inset: 10px 10px auto auto;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-}
-.bar > button {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
 }
 .signature {
   gap: 0;

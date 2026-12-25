@@ -63,6 +63,7 @@ export function createPageLoop(deps) {
     marksOn,
     cutNo,
     flushSlide,
+    stepHand,
     stepGlide,
     stepPlay,
     panePush,
@@ -259,7 +260,7 @@ export function createPageLoop(deps) {
     const hadPan = camAcc.beginFrame(cam0);
     fstate.moved0 = page.view.moves;
     page.hand.inTick = true;
-    const swiping = disc.step(t, dtMs), gliding = stepGlide(t, dtMs), playing = stepPlay(t, dtMs);
+    const swiping = stepHand(t, dtMs), gliding = stepGlide(t, dtMs), playing = stepPlay(t, dtMs);
     page.hand.inTick = false;
 
     const m = page.view.m;
@@ -271,7 +272,8 @@ export function createPageLoop(deps) {
     // (beside a zoom that has no exposure a slide has one only while the zoom is slow: the two are one motion, and half of it is a smear in
     // the wrong place. Until Thu 24 Dec 2026 that held for every chart, and a quick pinch aside of the middle smeared what the fingers held)
     const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05 || disc.exposesZoom()) ? buildFrameMotion(p) : null;
-    if (didMove && p.stepSec > 1e-6) noteMotion(t, p, m, motion);
+    // (what the open tile of Unfold wears stands while a hand slides it: there is nothing to draw coarser)
+    if (didMove && p.stepSec > 1e-6 && !torusPrint.steady) noteMotion(t, p, m, motion);
     else if (!fstate.animating) noteStill(t);
 
     fstate.didMove = didMove;

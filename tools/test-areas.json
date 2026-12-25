@@ -405,6 +405,7 @@
     "src/open-flat.js": "unfold",
     "src/open-glue.js": "unfold",
     "src/open-halves.js": "unfold",
+    "src/open-hand.js": "unfold",
     "src/open-landed.js": "unfold",
     "src/open-plain.js": "unfold",
     "src/open-mates.js": "unfold",
@@ -461,6 +462,7 @@
     "src/page-api.js": "ui",
     "src/page-ask.js": "ui",
     "src/open-space.js": "ui",
+    "src/open-wall.js": "unfold",
     "src/page-boot.js": "ui",
     "src/page-camera.js": "motion",
     "src/page-cards.js": "ui",
@@ -471,6 +473,7 @@
     "src/page-figures.js": "ui",
     "src/page-guest-kinds.js": "unfold",
     "src/page-guests.js": "unfold",
+    "src/page-open-hand.js": "unfold",
     "src/page-layout.js": "ui",
     "src/page-load.js": "ui",
     "src/page-loop.js": "motion",
@@ -930,7 +933,11 @@
     "sec:96981882c66d": ["motion", "pane"],
     "sec:59a045d849d4": ["model"],
     "sec:e2f4e529f8a0": ["model"],
-    "sec:b1b28ef644d6": ["unfold"]
+    "sec:b1b28ef644d6": ["unfold"],
+    "sec:7db7c74d9b6e": ["motion"],
+    "sec:cc6159672250": ["motion"],
+    "sec:02366ee6b8c6": ["motion"],
+    "sec:fcf1470c1258": ["unfold"]
   },
   "retired": {},
   "smoke": {

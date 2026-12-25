@@ -26,9 +26,13 @@ const middleOf = (el) => { const [left, top, w, h] = boxOf(el); return [left + w
 const COMMON = { bubbles: true, cancelable: true, composed: true };
 const pointerIdOf = (type) => (type === 'mouse' ? 1 : 7);
 
-/** A place on the picture as a place in the window: on the pane that is in front, or the surface's where that is small. */
+/**
+ * A place on the picture as a place in the window: on the pane that is in front, which is the surface's where the pattern stands in the small slot. (Until Fri 25 Dec 2026 it was the pattern's
+ * there too: a hand on the Surface went down in the small slot's corner, and no walk drawn from a seed had touched a disc or a globe that Unfold had opened)
+ */
 function onPicture(x, y) {
-  let box = boxOf(byId(byId('stage2').dataset.pane === '1' ? 'p2' : 'c2'));
+  const stage2 = byId('stage2'), pattern = byId(stage2.dataset.pane === '1' ? 'p2' : 'c2');
+  let box = boxOf(stage2.parentElement?.id === 'slot-small' ? byId('c3') : pattern);
   if (box[2] < 40) box = boxOf(byId('c3'));
   return [box[0] + x * box[2], box[1] + y * box[3]];
 }

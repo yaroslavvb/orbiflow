@@ -37,7 +37,6 @@ addEventListener('load', async () => {
       status: document.querySelector('[class*=status]')?.textContent,
       beat: picture.beat,
       gpu: picture.gpu,
-      instants: picture.exposure.instants,
     });
   }
   const canvas = document.querySelector('canvas');

@@ -54,7 +54,7 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.drawn({ now, beat, work, active: picture.active, exposure: { instants: 1 } });
+    meter.drawn({ now, beat, work, active: picture.active });
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh
@@ -169,6 +169,22 @@ test('every clock gives the same time to every picture, and a slow page is not a
   }
 });
 
+test('a browser that calls less often is believed when the page has time to spare', () => {
+  for (const hz of [24, 25, 30, 48, 50])
+    for (const spare of [true, false]) {
+      const pacer = pacing();
+      let now = 5000;
+      let beat;
+      for (let k = 0; k < 80; k++) beat = pacer.step((now += 1000 / hz), spare);
+      assert.deepEqual([beat.hz, beat.draw], [spare ? hz : 60, true]);
+      // And when it calls as often as it can again, the pictures come so at once.
+      const drawn = Array.from({ length: 12 }, () => pacer.step((now += 1000 / 60), spare)).filter(
+        (b) => b.draw,
+      );
+      assert.ok(drawn.length > 10, `${drawn.length} pictures after ${hz} Hz`);
+    }
+});
+
 test('one skip takes one from the rate for a second, and half a skip begins one', () => {
   const said = [];
   const meter = account(false, (frame) => said.push(frame), tolerance);
@@ -266,6 +282,25 @@ test('the browser may have a picture a third of its time late', () => {
     return lostIn(said);
   }
   assert.deepEqual([5, 6, 13, 14].map(lost), [0, 0.5, 0.5, 1]);
+});
+
+test('a frame that the browser left out is not blamed on the page', () => {
+  // The frame after the 20th picture comes so many refreshes later, and has it after so many ms.
+  function blame(refreshes, ms) {
+    const said = [];
+    const meter = account(true, (picture) => said.push(picture), tolerance);
+    let work = {};
+    let refresh = 0;
+    for (let i = 0; i < 30; i++) {
+      refresh += i === 20 ? refreshes : 1;
+      const beat = { refresh, div: 1, hz: 60, drawHz: 60, nominalMs: 1000 / 60 };
+      meter.handed(beat, i === 20 ? ms : 1);
+      work.answered = true;
+      meter.drawn({ now: refresh * beat.nominalMs, beat, active: true, work: (work = {}) });
+    }
+    return said.find(({ lost }) => lost)?.cause;
+  }
+  assert.deepEqual([blame(4, 1), blame(1, 14), blame(1, 1)], ['clock', 'handover', undefined]);
 });
 
 test('the iPad shows a picture that comes late by less than its own time', () => {

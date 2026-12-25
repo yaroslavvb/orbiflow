@@ -2,7 +2,7 @@
 //   viewer.js    id, now, beat, delta, time and action, its moment and what moved, and the
 //                zoom and hash that end up in its view
 //   camera.js    views, smear, scale and size, for the shader, step, how many pixels it
-//                went, and exposure, its instants and the length of its blur in pixels
+//                went, and exposure, with the length of its blur in pixels
 //   here         uniforms, what the shader reads of the state, view, and whether it is
 //                active, with something that moves
 //   render.js    gpu, its sizes, solved, how far a solve is, and work, with its start.
@@ -11,12 +11,16 @@
 //   main.js      cpuMs, and watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before
 //                stood, lost, cause, idle, begun, skips, unseen and fps
+import { PERIOD } from '../clock.js';
+
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing } = state;
+  // How far the clock of the pattern goes while the shutter is open, in periods.
+  const open = tick.delta && state.shutter / (6000 * PERIOD);
   return {
     ...tick,
     ...shot,
-    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale },
+    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale, open },
     active: !!((tick.delta && print.animated) || shot.step),
     view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
   };

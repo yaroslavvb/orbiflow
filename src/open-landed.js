@@ -13,7 +13,11 @@
 //                                  the rim, on a sheet of its own colour. null where none is
 //        at(share)                 so many of the copies are at rest by then, the tile among them, and so many numbers of `tri` draw them: { count, indices }
 
-import { apply } from './hyp.js';
+//
+//   createStand()                  -> (camera) -> { by, back } or null: from where the card is told where the copies stand, once a hand has gone far out
+
+import { apply, mul } from './hyp.js';
+import { inv3 } from './gl-math.js';
 
 /**
  * A copy that the card moves in its single numbers comes to lie as exactly as they are: 6 parts in a hundred million of the greatest that is added up. Where a tile reaches far, as that of ooooooo does, 7.5 of the plane's
@@ -30,6 +34,26 @@ const ASTRAY = 1e-3, SOME = 4;
 
 /** By how much of the radius a place of the tile, moved by M, may be off in single numbers; k: what its first two are divided by to lie in the disc. */
 const astray = (M, x, y, r, k) => (SINGLE * (Math.abs(M[6] * 2 * x) + Math.abs(M[7] * 2 * y) + M[8] * (1 + r))) / k;
+
+/** So far from the tile that opened a hand may have the picture's middle, as the hyperbolic cosine of it, before the copies are told from there; and so far that may go on from there. */
+const OUT = 20, ON = 1.6;
+/**
+ * From where the card is told where the copies stand: { by, back }, the motion from there onto the tile that opened, as the picture's eye has it, and back; null: from that tile.
+ *
+ * That is well as long as it is near. Seven units out, where a hand may take what lies open, a copy in the middle of the picture stands by entries of five hundred, the eye undoes them by as great ones, and where a corner lies is the
+ * little that is left. In the card's seven digits it stood 3 to 30 px off there on 3333 and hundreds by the rim: the edges flew apart as splinters, and under Plain the tiles with them (found Fri 25 Dec 2026). So it is told from the
+ * place that the picture had in its middle, reckoned here, and anew once that has gone on by a unit.
+ */
+export function createStand() {
+  let held = null;
+  return (camera) => {
+    if (!(camera[8] > OUT)) return (held = null);
+    if (!held || !(mul(camera, held.by)[8] < ON)) held = { by: inv3(camera), back: camera.slice() };
+    return held;
+  };
+}
+/** Does the mesh of them all, whose places are told from the tile that opened, stand off by a third of a pixel and more there? radius: the disc's, px */
+export const meshOff = (camera, radius) => (SINGLE / 2) * radius * camera[8] * camera[8] > 0.35;
 
 export function* landedOf({ uv: own, tri: of }, copies, rest, border = null) {
   const n = own.length / 2, m = of.length, N = copies.count, uv = new Float32Array(2 * n * N), worn = new Uint8Array(N), tri = new (n * N > 65535 ? Uint32Array : Uint16Array)(m * N);

@@ -4,11 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, decode } from '../src/model.js';
-import { printedUnfold } from '../src/printed-unfold.js';
+import { printFrame, printedUnfold } from '../src/printed-unfold.js';
+import { PLANES, apply, mul } from '../src/three-planes.js';
 import { torusCell } from '../src/torus-print.js';
 import { skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { shapeOf } from './_open-helpers.js';
 
 const HIS_OO = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0';
 /** A camera on the closed figure, straight on: `px` of the canvas to one of the figure's own units, `turn` about the upright. */
@@ -59,4 +61,51 @@ test('the flat pillows and the cylinder are read by their own repeat; off the sc
   assert.equal(read(away, 3164, 1770), null);
   assert.equal(read({ ...oo, size: 0 }, 3164, 1770), null);
   assert.equal(read(null, 3164, 1770), null);
+});
+
+// ---- what lies open and a hand brings nearer
+// Since the evening of Thu 24 Dec 2026 a hand slides what Unfold has laid open, and brings it nearer. The tile wears a picture that was drawn for it as it lies there by itself: eight times nearer a texel lay over eight
+// pixels, and the page's count said one, sharp.
+/** So many pixels a texel covers where the tile stands in the middle of the pane: its own triangles there, from the picture that it wears to the canvas, by area. */
+function byTriangles({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size }, W, H) {
+  const { uv, tri } = shape.mesh.at(0), plane = PLANES[kappa], n = uv.length / 2, px = [], tx = [];
+  for (let i = 0; i < n; i++) {
+    const p = plane.lift(uv[2 * i], uv[2 * i + 1]), q = apply(camera, p), w = kappa > 0 ? (pole ? q[2] + 1 : q[2]) : 1, [a, b] = plane.flat(apply(shape.view, p)), r = Math.hypot(a, b);
+    px.push([((q[0] / w) * x + shift[0]) * W / 2, ((q[1] / w) * y + shift[1]) * H / 2]);
+    const k = !kappa ? size : 0.47 * size * cell.lens * (cell.pole === 0 ? 2 / (1 + r * r) : 1) * (cell.reach ? Math.log((1 + r) / (1 - r)) / cell.reach / r : 1) * (cell.even ? 1 / Math.hypot(1, r) : 1);
+    tx.push([a * k, b * k]);
+  }
+  let all = 0, sum = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const [i, j, k] = [tri[t], tri[t + 1], tri[t + 2]], mid = [0, 1].map((c) => (px[i][c] + px[j][c] + px[k][c]) / 3);
+    if (Math.abs(mid[0]) > 0.05 * W || Math.abs(mid[1]) > 0.05 * W) continue;
+    const [u, v, p, q] = [[px, j], [px, k], [tx, j], [tx, k]].map(([of, l]) => [of[l][0] - of[i][0], of[l][1] - of[i][1]]), D = p[0] * q[1] - p[1] * q[0], area = Math.abs(u[0] * v[1] - u[1] * v[0]);
+    if (Math.abs(D) < 1e-9 || area < 1e-9) continue;
+    const m = [u[0] * q[1] - v[0] * p[1], v[0] * p[0] - u[0] * q[0], u[1] * q[1] - v[1] * p[1], v[1] * p[0] - u[1] * q[0]].map((c) => c / D), two = m.reduce((c, d) => c + d * d, 0), det = m[0] * m[3] - m[1] * m[2];
+    all += area; sum += area * Math.sqrt((two + Math.sqrt(Math.max(0, two * two - 4 * det * det))) / 2);
+  }
+  return all ? sum / all : 0;
+}
+
+test('what lies open is as sharp as it is seen: brought nearer a texel covers as many more pixels, on the disc, the plane and the globe, wherever in the tile a hand has it', () => {
+  const W = 3410, H = 2052, read = createPrintMeter(), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], lie = (shape, zoom = 1, by = I) => printFrame({ shape, t: 0, tile: 1e-9, zoom, off: [0, 0], cellScale: 1, hand: { by, zoom: 1, off: [0, 0] } }, W / 2, H / 2);
+  for (const [sig, pole, cells] of [['3333', 1, [{ lens: 1.6 }, { lens: 1, reach: 4 }]], ['3333', 0, [{ lens: 1, pole: 0 }]], ['442', 1, [{}]], ['532', 1, [{ lens: 2 }, { lens: 1.5, even: true }]]]) {
+    const shape = shapeOf(makeModel(sig), pole), k = shape.kappa ?? 0, plane = PLANES[k], { uv, tri } = shape.mesh.at(0), own = lie(shape).camera;
+    /** The motion that brings the middle of a triangle of the tile, that share of them on, to the middle of the pane. */
+    const to = (part) => { const t = 3 * Math.floor((part * tri.length) / 3), mid = [0, 1].map((c) => (uv[2 * tri[t] + c] + uv[2 * tri[t + 1] + c] + uv[2 * tri[t + 2] + c]) / 3); return k ? plane.toOrigin(apply(own, plane.lift(...mid))) : I; };
+    for (const cell of cells) {
+      const of = (zoom, by, size = 2000) => ({ lies: lie(shape, zoom, by), frame: { shape, cell }, size }), one = read(of(1), W, H).ppt, what = `${sig}, ${JSON.stringify(cell)}`;
+      assert.ok(Math.abs(read(of(8), W, H).ppt / one - 8) < 1e-3 && Math.abs(read(of(1, I, 4000), W, H).ppt / one - 0.5) < 1e-3, `${what}: eight times nearer, and of a picture twice as large`);
+      for (const [zoom, part] of [[4, 0.5], [8, 0.13], [12, 0.37], [12, 0.93]]) {
+        const got = read(of(zoom, to(part)), W, H).ppt, want = byTriangles(of(zoom, to(part)), W, H);
+        assert.ok(want > 0 && Math.abs(got / want - 1) < 0.08, `${what}, ${zoom} times nearer, its triangle ${part} in the middle: ${got}, and by its triangles ${want}`);
+      }
+      // (where a copy stands there it has the tile's own ink, as sharp as in the tile's middle; and where a coloring tells the copies apart, that of its own place in the picture)
+      const far = plane.lift(k > 0 ? 0.8 : 0.6, 0.1), gone = k ? plane.toOrigin(far) : I, away = read(of(8, gone), W, H).ppt / (8 * one), apart = read({ ...of(8, gone), frame: { shape: { ...shape, alike: () => false }, cell } }, W, H).ppt / (8 * one);
+      assert.ok(Math.abs(away - 1) < 0.02, `${what}, slid away: ${away}`);
+      const dense = (q) => { const [a, b] = plane.flat(apply(shape.view, q)); return 1 - k * (a * a + b * b); }, less = dense([0, 0, 1]) / dense(apply(plane.inv(own), far));
+      if (cell.lens > 1 && !cell.even) assert.ok(Math.abs(apart / less - 1) < 0.01 && Math.abs(less - 1) > 0.15, `${what}, each in its own colours: ${apart} of ${less}`);
+    }
+    assert.equal(read({ lies: lie(shape), frame: { shape, cell: cells[0] }, size: 0 }, W, H), null, 'a print that is a rule has no texels');
+  }
 });

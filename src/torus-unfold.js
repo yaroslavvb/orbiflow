@@ -17,11 +17,11 @@ import { SHAPES, TORUS_R, TORUS_r } from './surface-shapes.js';
 import { meshOf } from './surface-mesh.js';
 import { fromAxes } from './turn.js';
 import { lerp, smooth } from './gl-math.js';
-import { I3, PLANES } from './three-planes.js';
+import { I3, PLANES, mul } from './three-planes.js';
 import { openCopies, seamsOf, waysOf } from './open-copies.js';
 import { edgesOf } from './open-edges.js';
 import { commaIn } from './open-comma.js';
-import { flatCamera, flatCopies } from './open-flat.js';
+import { flatCamera, flatCopies, slidAway } from './open-flat.js';
 import { pictureOf, trimOf } from './open-unfold.js';
 import { inversePlane } from './printed-unfold.js';
 import { whole } from './in-steps.js';
@@ -112,11 +112,18 @@ function sheetOf([ax, down, bx, below]) {
 }
 
 let kept = null, told = null;
-export function torusSheet(model, cell) {
+/** hand: what a hand has done with it since it lay flat (open-hand.js). The tile stands in the middle of the picture at the end, and a hand moves it from there with its print. */
+export function torusSheet(model, cell, hand = null) {
   if (!cell?.basis) return null;
-  const word = cell.basis.map((v) => v.toFixed(9)).join();
-  if (kept?.word !== word) kept = { word, sheet: sheetOf(cell.basis) };
+  // (two fingers turn the tile, and what it is made of stays: it is turned once, and not by its own sides too)
+  const basis = hand?.basis ?? cell.basis, word = basis.map((v) => v.toFixed(9)).join();
+  if (kept?.word !== word) kept = { word, sheet: { ...sheetOf(basis), basis } };
   // (a slide of the pattern moves the print over it, and nothing else)
-  if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view) told = { sheet: kept.sheet, cell, seen: model.st.view, shape: { ...kept.sheet, view: pictureOf(cell), home: inversePlane(model.st.view) } };
+  if (told?.sheet !== kept.sheet || told.cell !== cell || told.seen !== model.st.view || told.hand !== hand) {
+    const by = hand?.by ?? I3;
+    // (near, from: where it lies in the Pattern now, and how that lies seen from it, as open-unfold.js has them; seen: the picture is an earlier one, and it lay so then: torus-print.js, drawnFrom)
+    const home = mul(inversePlane(model.st.view), by);
+    told = { sheet: kept.sheet, cell, seen: model.st.view, hand, shape: { ...kept.sheet, view: mul(pictureOf(cell), cell.seen ?? by), goes: I3, near: by, home, from: inversePlane(home), ...(hand && { whole: (_, border) => slidAway(kept.sheet.copies, by, border) }) } };
+  }
   return told.shape;
 }

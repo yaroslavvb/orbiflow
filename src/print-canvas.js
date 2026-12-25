@@ -98,7 +98,7 @@ export function wipe(cv) { const g = cv.getContext('2d'); g.save(); g.resetTrans
  */
 export function pieceFrames(deps, m, base, tc) {
   if (m.kind === 'H') {
-    const T = tc ? tcViewInto(tc, deps.rawToPiece(m, base)) : deps.foldedToPiece(m, base);
+    const T = tc ? tcViewInto(tc, deps.rawToPiece(m, base), m.st) : deps.foldedToPiece(m, base);
     return T ? { toPicM: invIso('H', T), toPieceM: T } : null;
   }
   const V = m.st.view;

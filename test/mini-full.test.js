@@ -440,7 +440,7 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     const ep = rowToEpisode({ ...result.items[0].episode, id: 7 });
     assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 60]);
     const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
-    assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 2]);
+    assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 1]);
     // The collector keeps a zero for whatever is missing, and a reader would
     // take it for a good result. So every number of motion has to be there.
     const near = (key, value, from = ep) =>

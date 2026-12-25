@@ -34,7 +34,7 @@ const halfTurns = [
 ];
 const middles = halfTurns.map((turn) => turn([0, -q, p]));
 
-export function toSphere([x, y]) {
+export function toModel([x, y]) {
   const [a, b] = [(x * high) / wide - (y + 1) / 2, y + 1];
   const [i, j] = [a, b].map(Math.floor);
   // Half a turn about a knot brings a face that points up to one that points down.
@@ -49,7 +49,7 @@ export function toSphere([x, y]) {
 }
 
 // The place in the triangle in the middle. Newton's method undoes the series.
-export function fromSphere(point) {
+export function fromModel(point) {
   const depths = middles.map((m) => dot(m, point));
   const face = depths.indexOf(Math.max(...depths));
   const [x, y, z] = halfTurns[face](point);
@@ -68,7 +68,7 @@ export function fromSphere(point) {
   return [[0, 0, 1, -1][face] * (wide / high / 2) - u, (face === 1 ? 1 / 3 : -2 / 3) - v];
 }
 
-export const leeGLSL = `
+export const glsl = `
     vec2 c = vec2(z.x*${high / wide}-.5*(z.y+1.),z.y+1.), n = floor(c), f = c-n;
     float up = f.x+f.y < 1. ? 1. : -1.;
     vec2 t = up*vec2((z.y-n.y+(up > 0. ? 2./3. : 1./3.))*${high},
@@ -86,6 +86,6 @@ export const leeGLSL = `
     if (odd.y < .5) return odd.x < .5 ? w : vec3(-w.xy,w.z);
     return odd.x < .5 ? vec3(-w.yx,-w.z) : vec3(w.yx,-w.z);`;
 
-export const leeBackGLSL = newtonGLSL(`
+export const backGLSL = newtonGLSL(`
     float row = floor(z.y+1.5);
     vec2 fold = vec2((floor(z.x*${high / wide}-.5*row+.5)+.5*row)*${wide / high},row-1.);`);

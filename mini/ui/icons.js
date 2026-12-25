@@ -7,8 +7,7 @@ const line = (d) => `<path d="${d}"/>`;
 export const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
 const flat = (d) => `<path fill="currentColor" stroke="none" d="${d}"/>`;
 const circle = (r, y = 10) => `<circle cx="10" cy="${y}" r="${r}"/>`;
-const dot = (x, y, r, color = 'currentColor') =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="none"/>`;
+const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 export const draw = (body, size = 20, grid = 20, pen = 1.6) =>
   document
     .createRange()
@@ -93,11 +92,8 @@ export function featureIcon({ shape, order, colors: [first = 'currentColor', sec
       line('M12.7 6.2 17 10l-4.3 3.8') +
       dot(5.5, 5.5, 1.5) +
       dot(10.7, 14.5, 1.5),
-  };
-  return draw(
-    `<g color="${first}" stroke="${first}" stroke-width="1.9">${body[shape] ?? line(arrow)}</g>`,
-    16,
-  );
+  }[shape];
+  return draw(`<g color="${first}" stroke="${first}" stroke-width="1.9">${body ?? line(arrow)}</g>`, 16);
 }
 
 // The words of a name, in the colors of the features they come from, after its icon.

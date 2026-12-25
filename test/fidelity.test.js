@@ -559,8 +559,11 @@ test('async PBO pipeline: zero sync readPixels, motion-dampened pop scoring, ref
   t.sampleFrame(tex, 512, 512, { speedPx: 80, moving: true });
   assert.equal(t.get().pops, 1);
 
-  // Stationary jump after hint expired (after > 2 frames) falls back to 'visual-jump'
-  now += 300;
+  // Stationary jump after hint expired (after > 2 frames) falls back to 'visual-jump', once the picture stands
+  now += 284;
+  gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0 }));
+  t.sampleFrame(tex, 512, 512, { speedPx: 0, moving: false });
+  now += 16;
   gl.pushPboPayload(makeFakePboBytes({ l: 40, hf: 10 })); // dL ≈ 0.157 -> score ≈ 0.345 > 0.14
   t.sampleFrame(tex, 512, 512, { speedPx: 0, moving: false });
   now += 16;
@@ -592,6 +595,11 @@ test('comparisons of the fluid as strong as those beside them are its motion, an
     [[10, 11, 10, 90, 10, 11, 10, 11], 1, 'a step under a fast wheel', () => 134],
     [[10, 11, 10, 36, 80, 80, 80, 80], 1, 'a step, and then a pace five times as fast, which explains nothing of it', (i) => (i > 3 ? 100 : 20)],
     [[10, 10, 10, 80, 80, 80, 80, 80], 0, 'a pace five times as fast', (i) => (i > 2 ? 100 : 20)],
+    // (Thu 24 Dec 2026: 16 of the 22 pops of an evening on his phone were fingers that caught a flick, by the pace of the picture that stood)
+    [[45, 45, 45, 45, 60, 2, 2, 2], 0, 'a finger that catches a flick', (i) => (i < 4 ? 120 : 4)],
+    [[45, 45, 45, 60, 2, 2, 60, 2], 1, 'a step of the picture that was caught', (i) => (i < 3 ? 120 : 4)],
+    [[2, 2, 2, 60, 45, 45, 45, 45], 0, 'a flick that sets out', (i) => (i > 2 ? 120 : 4)],
+    [[2, 2, 2, 200, 45, 45, 45, 45], 1, 'one that sets out with another picture', (i) => (i > 2 ? 120 : 4)],
   ]) {
     let now = 1000;
     const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2(), tex = { id: 10 };

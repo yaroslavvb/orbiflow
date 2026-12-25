@@ -17,7 +17,7 @@ function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   let puts = 0;
-  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
@@ -34,7 +34,7 @@ function pageAt(run) {
       meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
       fluid: { getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
-      guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => null },
+      guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
       play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
       places: { keptPlace: () => null }, copies: nothing(),
     };
@@ -72,6 +72,19 @@ test('a turn of the Surface writes no address until the figure rests, and then o
   assert.equal(written.length, 1);
   assert.equal(written[0].hash, '#' + url.fullAddress());
   assert.deepEqual(told, ['#' + from], 'the telemetry is told once, and what the address was');
+}));
+
+test('what a hand has done with the open tile waits for the end of the play that goes on under it', () => pageAt(({ url, says, written, go }) => {
+  // (as the picture came back for the fold an address was written in the middle of that: Fri 25 Dec 2026)
+  let at = 0.62, plays = true;
+  says.unfolds = { pos: () => at, busy: () => plays };
+  url.touch();
+  go(1500, () => { at -= 0.004; });
+  assert.equal(written.length, 0, 'while it folds up');
+  plays = false;
+  go(400);
+  assert.equal(written.length, 1);
+  assert.match(written[0].hash, /&unf=/);
 }));
 
 test('with the Surface out of sight nobody asks whether it turns', () => pageAt(({ url, says, written, go, change }) => {

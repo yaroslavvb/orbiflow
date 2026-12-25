@@ -120,7 +120,7 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     let shot;
     while (n--) {
       now += 1000 / hz;
-      shot = eye.expose(1 / hz, () => 6, { navigating: hand.step(now, 1 / hz) });
+      shot = eye.expose(1 / hz, hand.step(now, 1 / hz));
     }
     return shot;
   }
@@ -229,18 +229,18 @@ export function record(id, now, hz = 60) {
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
-    exposure: { instants: 2, pixels: 8 },
+    exposure: { pixels: 8 },
     view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
   };
 }
 
 // A visit on a wire in memory.
-export function visit(url, { webdriver = false, disabled = false, status = () => 200 } = {}) {
+export function visit(url, { webdriver = false, userAgent, disabled = false, status = () => 200 } = {}) {
   const wire = [];
   const env = Object.assign(new EventTarget(), {
     fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
     location: new URL(url),
-    navigator: { webdriver },
+    navigator: { webdriver, userAgent },
   });
   if (disabled) env.localStorage = { getItem: (key) => (key === 'orbiflow.skipLog.disabled' ? '1' : null) };
   const log = telemetry('12345678', env);

@@ -6,8 +6,6 @@ import { wheel } from './input/wheel.js';
 import { ORIGIN, apply, bearingOf, blend, minus, mul, range, sum, times } from './math.js';
 
 export function input(canvas, state, eye, { reset, aim }) {
-  const midpoint = () => eye.view().center;
-
   // The hyperbolic picture is always the one that it began with, slid through its middle.
   // Then how it is turned depends on where it stands, not on the way there, and a round of
   // many strokes brings it back as it was. Such a slide is two half turns, one about the
@@ -71,8 +69,11 @@ export function input(canvas, state, eye, { reset, aim }) {
       const [p, q] = [a, b].map(toModel);
       const part = Math.min(1, 8 / 2 ** doublings / G.dist(p, q));
       const step = slide?.(a, b, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
-      const went = eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source);
-      if (!went) stand = before;
+      if (eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source)) return;
+      // Up a cusp the view goes only so deep. Go half as far then, and so on. A flick that just stood
+      // there would leap once more when it has slowed down.
+      stand = before;
+      if (Math.hypot(...minus(a, b)) > 1e-7) move(a, blend(a, b, 0.5), doublings);
     }
 
     // Deep in the picture two fingers hold their point after all, for its middle is far away.
@@ -117,7 +118,7 @@ export function input(canvas, state, eye, { reset, aim }) {
   }
 
   const touch = contacts(canvas, gesture);
-  const scroll = wheel(canvas, gesture, touch, midpoint);
+  const scroll = wheel(canvas, gesture, touch, () => eye.view().center);
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
     scroll.stop();
@@ -162,7 +163,7 @@ export function input(canvas, state, eye, { reset, aim }) {
       const [, , turn, further] = scroll.left();
       return { zoom: eye.zoomFor(zoom * Math.exp(further)), turned: turned - turn };
     },
-    turnBy: scroll.turnBy,
-    zoomTo: (z) => scroll.zoomBy(Math.log(z / eye.view().zoom)),
+    turnBy: (radians) => scroll.askInMiddle(-radians, 0),
+    zoomTo: (z) => scroll.askInMiddle(0, Math.log(z / eye.view().zoom) - scroll.left()[3]),
   };
 }

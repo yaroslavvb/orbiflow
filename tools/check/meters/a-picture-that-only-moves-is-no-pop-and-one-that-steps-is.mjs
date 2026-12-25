@@ -18,6 +18,9 @@ section('his ask of Wed 23 Dec 2026, 22:53 ("look at the hitches and pops"): a p
     ['the Commas\' lines, a 2D canvas', 'k=3333&print=commas&marks=0', [60], []],
     ['the Jets', 'k=3333&print=jets&marks=0', [60], [60]],
     ['the Surface, turned', 'k=ooo&print=quotient&marks=0&tab=surface', [10, 60], []],
+    ['the copies that Unfold has laid out, slid, the Quotient', 'k=3333&print=quotient&marks=0&tab=surface&unf=0.7', [10, 40], []],
+    ['the copies that Unfold has laid out, slid, the Pebbles', 'k=442&print=pebbles&marks=0&tab=surface&unf=0.7', [10, 40], []],
+    ['the globe that Unfold makes, turned', 'k=532&print=quotient&marks=0&tab=surface&unf=0.7', [10, 40], []],
   ];
   for (const [name, hash, paces, stepsAt] of VIEWS) {
     const { ctx, page } = await stepped(hash, 'laptop');
@@ -39,11 +42,12 @@ section('his ask of Wed 23 Dec 2026, 22:53 ("look at the hitches and pops"): a p
         O.fidelity.reset(); await go(30);
         // (round the step each picture has more of it: a look that comes back eighteen pictures late is let go, as on a machine that other checks keep busy)
         if (steps) { await go(4, () => {}, 40); await go(2, (i) => O.motion.set({ shutter: i ? 1 : 0 }), 40); await go(8, () => {}, 40); }
-        await go(40); const stepped = pops();
+        await go(40); const stepped = pops(), went = !O.unfold.state().open || !!O.unfold.state().hand;
         if (turned) pointer('pointerup', 0);
         await S.frames(60);
-        return { even, stepped };
+        return { even, stepped, went };
       }, { pace, steps, turned: /surface/.test(hash) });
+      if (!r.went) moved.push(`${name} at ${pace}: nothing has gone with the hand`);
       if (r.even.length) moved.push(`${name} at ${pace} px a picture: ${r.even.length} (${r.even.slice(0, 3).join(', ')})`);
       if (steps && r.stepped.length !== 1) missed.push(`${name} at ${pace}: ${r.stepped.length}${r.stepped.length ? ` (${r.stepped.slice(0, 3).join(', ')})` : ''}`);
       if (steps) said.push(`${name} at ${pace}: ${r.stepped[0]}`);
@@ -67,7 +71,30 @@ section('his ask of Wed 23 Dec 2026, 22:53 ("look at the hitches and pops"): a p
     if (pops.length) blurred.push(`${name}: ${pops.join(', ')}`);
     await ctx.close();
   }
-  ok(moved.length === 0, 'a hundred pictures of an even motion are no pop: each painter at three paces, and the Surface turned', moved.join('; '));
+  // What Unfold has laid open under a hand that swipes it and lets go: its run, and the way back that the picture makes of itself, on a key 0 and before the tile folds up.
+  const swiped = [];
+  for (const [name, hash] of [['3333 in the Quotient', 'k=3333&print=quotient'], ['442 in the Pebbles', 'k=442&print=pebbles'], ['532 in the Quotient', 'k=532&print=quotient']]) {
+    const { ctx, page } = await stepped(`${hash}&marks=0&tab=surface&unf=0.7`, 'laptop');
+    const pops = await page.evaluate(async () => {
+      const S = window.__step, O = window.orbiflow, el = document.getElementById('c3'), box = el.getBoundingClientRect(), y = box.top + 0.45 * box.height, out = [];
+      const go = async (n, act = () => {}) => { for (let i = 0; i < n; i++) { const until = S.real() + 6; await S.frame(() => act(i)); while (S.real() < until) await S.tick(); } };
+      const wheel = (dx) => el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: dx, deltaY: 0.3 * dx, clientX: box.left + 0.4 * box.width, clientY: y }));
+      const swipe = async (dx) => { let x = box.left + 0.4 * box.width; const mouse = (type, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons })); await go(1, () => mouse('pointerdown', 1)); await go(7, () => { x += dx; mouse('pointermove', 1); }); await go(1, () => mouse('pointerup', 0)); };
+      const looked = async (what, act) => { O.fidelity.reset(); await act(); out.push(...O.fidelity.get().events.map((e) => `${what}: ${e.channel || e.kind} ${(e.score / e.thresh).toFixed(1)}`)); };
+      await go(60);
+      await looked('two fingers', async () => { await go(20, (i) => wheel(i < 10 ? 9 : -9)); await go(40); });
+      await looked('a run', async () => { await swipe(9); await go(140); });
+      if (!O.unfold.state().hand) out.push('nothing has gone with the hand');
+      await looked('the way back', async () => { document.activeElement?.blur?.(); el.focus?.(); el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '0' })); await go(90); });
+      if (O.unfold.state().hand) out.push('it is not at home after 0');
+      await looked('a run and the way back at once', async () => { await swipe(-9); await go(4); O.unfold.play('surface'); await go(40); });
+      return out;
+    });
+    if (pops.length) swiped.push(`${name}: ${pops.join(', ')}`);
+    await ctx.close();
+  }
+  ok(moved.length === 0, 'a hundred pictures of an even motion are no pop: each painter at three paces, the Surface turned, and what Unfold has laid open slid', moved.join('; '));
+  ok(swiped.length === 0, 'nor are two fingers over the copies of an open surface, the run of a swipe, and the picture\'s own way back', swiped.join('; '));
   ok(missed.length === 0, 'and one picture among them without its shutter is one pop', missed.join('; ') || `(${said.join('; ')})`);
   ok(blurred.length === 0, 'nor is the blur that comes as a finger sets out, and goes as it stops', blurred.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

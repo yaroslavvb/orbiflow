@@ -6,6 +6,7 @@
 //
 //   movePattern(from, to, …)     the point under the hand goes where the hand went, in the chart's own coordinates
 //   turnPattern(p, angle, …)     about the point p; a hand turns Riemann's sphere about a place of it, as it is seen
+//   carryBy(M)                   the whole picture goes by the motion M;  placeAt(zoom, off)  it stands so near, its middle there
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
 //                                too deep into a cusp or a funnel is taken back, and halved up to three times
 //   zoomPattern(factor, x, y)    about a point of the screen, or about the middle
@@ -18,17 +19,18 @@ import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, C
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
-import { zoomToward } from './chart-common.js';
-import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
+import { zoomToward, ZOOM_MAX } from './chart-common.js';
+import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
-import { wrapPi } from './gl-math.js';
+import { transpose3, wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
-import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
+import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { straightRim, isSheetChart } from './chart-kinds.js';
+import { tcStandAgain, tcStanding } from './tc-kernel.js';
 
 const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
@@ -49,9 +51,25 @@ function halfOf(step) {
   return step.F ? partStep(step, step.d / 2) : null;
 }
 
+/** So far the hyperbolic plane goes in one step at the most. The tile that its middle comes to is looked for from the last one, and after a step of six and a half it was not found on 22222: the picture stayed where it was. */
+const STRIDE = 2;
+/** The motion M in steps no longer than that: all of its turn with the first, and straight on. */
+export function stridesOf(M) {
+  const far = Math.asinh(Math.hypot(M[2], M[5])), n = Math.ceil(far / STRIDE);
+  if (n < 2) return [M];
+  const way = Math.atan2(M[5], M[2]), S = mul(mul(rot(way), tx(far / n)), rot(-way));
+  return [mul(S, rot(Math.atan2(M[3] - M[1], M[0] + M[4]))), ...new Array(n - 1).fill(S)];
+}
+
 export function createPageCamera({ page, ask, parts }) {
   const { fluid, disc, pane: { pane } } = parts;
-  const { activeSphereChart, activeEuclidChart, lockedRosette, patZoomMin, patZoomMax, clampPatZoom } = ask;
+  const { patZoomMin } = ask;
+  // (a hand on the open tile of Unfold and its copies is on a disc, on the globe or on the plane, whichever chart he has the Pattern in: page-open-hand.js)
+  const onSheet = () => disc.isElsewhere(), chartKind = () => (onSheet() ? 'disc' : page.view.chartKind);
+  const activeSphereChart = () => (onSheet() ? 'globe' : ask.activeSphereChart()), activeEuclidChart = () => (onSheet() ? 'plane' : ask.activeEuclidChart());
+  const lockedRosette = () => (onSheet() ? isRosette(page.view.m) && rosetteLocked(page.view.m.st.rosette) : ask.lockedRosette());
+  // (and the deep camera is the Pattern's alone, and so is what Riemann's sphere has beyond the plane's nearest: torus-print.js, endOf)
+  const patZoomMax = () => (onSheet() ? Math.min(ask.patZoomMax(), page.view.m.kind === 'E' ? ZOOM_MAX : Math.exp(DEEP_ENTER_LOG_Z)) : ask.patZoomMax()), clampPatZoom = (z) => Math.min(patZoomMax(), ask.clampPatZoom(z));
   const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
 
   // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
@@ -64,8 +82,14 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- what every move tells
 
+  /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js). */
+  const tell = (M) => parts.openHand.moved(M);
+
+  /** Under a hand on the open tile the picture that this wears is another only once the copies fill it: until then it is not drawn for a step, but the stage is (torus-print.js, steady). */
+  const stageAlone = () => { if (!parts.loop.torusPrint.steady) return false; page.pane.scStale = true; request(); return true; };
   /** The pattern moved: it is drawn again (its marks' canvas is left alone under a fluid that has the picture to itself). */
   function markPatternDirty() {
+    if (stageAlone()) return;
     if (parts.loop.isFluidBare()) { fluid.setNeedsRender(true); page.pane.scStale = true; }
     else { fluid.markDirty(); page.pane.dirty2 = true; }
     request();
@@ -76,7 +100,7 @@ export function createPageCamera({ page, ask, parts }) {
     markPatternDirty();
   }
   /** The exposure of the frame, and of the meter's window: a motion of a flat pattern, [cos, sin, dx, dy]. */
-  const exposeFlat = (c, s, dx, dy) => parts.loop.camAcc.addE([c, s, dx, dy], page.hand.inTick);
+  const exposeFlat = (c, s, dx, dy) => { parts.loop.camAcc.addE([c, s, dx, dy], page.hand.inTick); tell([c, -s, dx, s, c, dy, 0, 0, 1]); };
   /** A move that comes between two frames is of the next one: its pose before the move is kept. */
   const holdPose = () => { if (!page.hand.inTick) parts.loop.beforePan(); };
 
@@ -85,7 +109,7 @@ export function createPageCamera({ page, ask, parts }) {
   function slideSphere(from, to) {
     const st = page.view.m.st, dx = to[0] - from[0], dy = to[1] - from[1];
     if (isSheetChart(activeSphereChart())) { panPeirce(st, dx, dy); disc.setPeircePan(st.peircePan); }
-    else pan(page.view.m, from, to);
+    else { const was = st.view.slice(); pan(page.view.m, from, to); tell(mul(st.view, transpose3(was))); }
     noteMove(Math.hypot(dx, dy));
   }
 
@@ -146,15 +170,18 @@ export function createPageCamera({ page, ask, parts }) {
       if (h) turnPattern(P, rosetteTurn(h.x - P[0], h.y - P[1], dx, dy, h.r, ROSETTE_GRIP_PX / disc.scaleE), false, true);
     }
   }
-  /** Turn the plane by a about p. */
-  function rotatePlane(a, p, rotation) {
-    const c = rotation ? rotation[0] : Math.cos(a), s = rotation ? rotation[1] : Math.sin(a), [px, py] = p;
-    const tx = px - c * px + s * py, ty = py - s * px - c * py;
-    const at = (q) => [c * q[0] - s * q[1] + tx, s * q[0] + c * q[1] + ty, 1];
+  /** The plane goes by the motion M. */
+  function carryPlane(M) {
+    const at = (q) => [M[0] * q[0] + M[1] * q[1] + M[2], M[3] * q[0] + M[4] * q[1] + M[5], 1];
     carryMarksFlat(at);
-    page.view.m.st.view = mul([c, -s, tx, s, c, ty, 0, 0, 1], page.view.m.st.view); page.view.moves++;
-    exposeFlat(c, s, tx, ty);
+    page.view.m.st.view = mul(M, page.view.m.st.view); page.view.moves++;
+    exposeFlat(M[0], M[3], M[2], M[5]);
     disc.carryFlatBy(at); page.view.movedAt = performance.now();
+  }
+  /** Turn the plane by a about p. */
+  function rotatePlane(a, [px, py], rotation) {
+    const [c, s] = rotation ?? [Math.cos(a), Math.sin(a)];
+    carryPlane([c, -s, px - c * px + s * py, s, c, py - s * px - c * py, 0, 0, 1]);
   }
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
@@ -180,6 +207,9 @@ export function createPageCamera({ page, ask, parts }) {
   }
 
   // ---- the hyperbolic plane: a slide of a hand, on each chart
+
+  /** A place that a hand is on, in the Pattern. On the open tile of Unfold it is told in the picture as that is seen there, and the rest of the eye's own way lies between the two. */
+  const inPattern = (p) => (onSheet() ? parts.loop.torusPrint.inPattern(p) : p);
 
   function slideHalfPlane(from, to, batch, sample, anchor) {
     if (sample) sample.halfPlane = true;
@@ -218,8 +248,9 @@ export function createPageCamera({ page, ask, parts }) {
     return moved;
   }
   function slideDisc(from, to, batch, anew, sample, anchor) {
-    const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
+    const [a, b] = [from, to].map((z) => inPattern(fromDisc(z[0], z[1])));
     if (!(a[2] >= 1) || !(b[2] >= 1) || !Number.isFinite(a[2] + b[2])) return false;
+    if (sample && onSheet()) sample.left = parts.loop.torusPrint.eyeNow();
     const deep = disc.deep();
     if (deep) return slideDeep(deep, a, b, batch, anew, sample);
     const side = anchor ? null : aimedDisc(!(to[1] - from[1] > Math.abs(to[0] - from[0])));
@@ -253,8 +284,8 @@ export function createPageCamera({ page, ask, parts }) {
     if (kind === 'S') return slideSphere(from, to);
     if (kind === 'E') return slideFlat(from, to);
     if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
-    if (page.view.chartKind === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
-    if (page.view.chartKind === 'band') return slideBand(from, to, batch, sample);
+    if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
+    if (chartKind() === 'band') return slideBand(from, to, batch, sample);
     return slideDisc(from, to, batch, anew, sample, anchor);
   }
 
@@ -263,11 +294,11 @@ export function createPageCamera({ page, ask, parts }) {
     const kind = page.view.m.kind;
     if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || kind === 'B') return;
     page.hand.probedSlideId = null;
-    if (kind === 'S') { stepSphere(page.view.m.st, p[0] * a, p[1] * a, p[2] * a, rotation); noteMove(); return; }
+    if (kind === 'S') { const { st } = page.view.m, was = st.view.slice(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove(); return; }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
-    if (page.view.chartKind === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
-    moveStep({ S: turnAbout(p, a) }, 0, true);
+    if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
+    moveStep({ S: turnAbout(inPattern(p), a) }, 0, true);
     page.view.home = ORIGIN.slice();
   }
 
@@ -288,12 +319,12 @@ export function createPageCamera({ page, ask, parts }) {
   /** Keep the view as it stands. → takes the page back to it from a step S */
   function keepView() {
     const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide;
-    const view = st.view.slice(), root = st.root, home = page.view.home, gone = page.view.gone, trip = page.view.trip;
+    const view = st.view.slice(), root = st.root, stood = tcStanding(st), home = page.view.home, gone = page.view.gone, trip = page.view.trip;
     const M = clocksCam.M, B = parts.pane.B, p = glide && glide.p, lay = glide && glide.lay;
     const cam = geo ? { cam: copyOf(geo.cam), camPrev: copyOf(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
     return (S) => {
       const m = page.view.m;
-      m.st.view = view; m.st.root = root;
+      m.st.view = view; m.st.root = root; tcStandAgain(m.st, stood);
       page.view.home = home; page.view.gone = gone; page.view.trip = trip;
       clocksCam.M = M; parts.pane.B = B;
       if (page.hand.glide) { page.hand.glide.p = p; page.hand.glide.lay = lay; }
@@ -305,7 +336,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** Is the middle deeper in a cusp or a funnel than this step may take it, and deeper than it was? */
   function tooDeep(step, cuspWas, funnelWas) {
-    const m = page.view.m, cuspMax = step.allowExcursion || page.view.chartKind === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX;
+    const m = page.view.m, cuspMax = step.allowExcursion || chartKind() === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX;
     const funnelMax = step.allowExcursion ? CUSP_DEPTH_MAX_UHP : FUNNEL_DEPTH_MAX;
     return cuspDepth(m) > Math.max(cuspMax, cuspWas) + 1e-9 || funnelDepth(m) > Math.max(funnelMax, funnelWas) + 1e-9;
   }
@@ -353,6 +384,7 @@ export function createPageCamera({ page, ask, parts }) {
       if (sample) sample.excluded = true; // Depth limit deliberately shortens this motion.
       return halved < 3 && moveStep(halfOf(step), halved + 1, batch);
     }
+    tell(S);
     followBand(step, S);
     parts.play?.ride(S);
     const gS = step.psu || so21StepToPSU(S), anchor = page.pane.sharpAnchor;
@@ -378,6 +410,24 @@ export function createPageCamera({ page, ask, parts }) {
     return m.st.view.every(Number.isFinite) && placed(m);
   }
 
+  /** The whole picture goes by the motion M, whatever asks for it: as an open tile comes back to where it lay before a hand, and as an address has one slid (page-open-hand.js). */
+  function carryBy(M) {
+    const { kind } = page.view.m;
+    if (kind === 'H') { for (const S of stridesOf(M)) moveStep({ S, allowExcursion: true }, 0, true, true); page.view.home = ORIGIN.slice(); return; }
+    if (kind === 'S') { turnPattern([0, 0, 1], 1, true, false, M); return; }
+    carryPlane(M);
+    markPatternDirty();
+  }
+
+  /** The Pattern stands so near, and has its middle there in its pane: as before a hand on what Unfold has laid open. */
+  function placeAt(zoom, off) {
+    page.view.patZoom = zoom;
+    page.view.patLogZoom = Math.log(zoom);
+    disc.setViewOffset(...off);
+    pane.setZoom(zoom, { sync: false });
+    markZoomDirty();
+  }
+
   // ---- a zoom
 
   /** What a zoom tells the exposure, the pane and the address: by how much, in logarithm, and how far the chart's own middle went with it. */
@@ -389,6 +439,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** The pattern is drawn again at its new size. (A fluid that has the picture to itself draws alone, where the rim it stands in is still good.) */
   function markZoomDirty() {
+    if (stageAlone()) return;
     const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
     if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
     if (alone) fluid.setNeedsRender(true); else fluid.markDirty();
@@ -446,14 +497,14 @@ export function createPageCamera({ page, ask, parts }) {
   function zoomDeep(logZ, x, y) {
     if (Math.abs(logZ - page.view.patLogZoom) < 1e-11) return false;
     // (the band goes along its own line as far as 16 times, zoomPlain, and is a picture like the others from there on)
-    if (!disc.deep() && page.view.chartKind === 'band' && page.view.patLogZoom < DEEP_ENTER_LOG_Z) zoomPlain(Math.exp(DEEP_ENTER_LOG_Z - page.view.patLogZoom), x, y);
+    if (!disc.deep() && chartKind() === 'band' && page.view.patLogZoom < DEEP_ENTER_LOG_Z) zoomPlain(Math.exp(DEEP_ENTER_LOG_Z - page.view.patLogZoom), x, y);
     holdPose();
     const { width: W, height: H } = disc.rect(), RpxBase = disc.RpxBase(), SBase = disc.SBase();
     const ax = Number.isFinite(x) ? x : 0.5 * W, ay = Number.isFinite(y) ? y : 0.5 * H;
     const from = disc.deep() || enterDeep(W, H), to = Math.max(logZ, Math.min(from.logZ, DEEP_EXIT_LOG_Z)), out = to <= DEEP_EXIT_LOG_Z;
     const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
     if (out) {
-      const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = page.view.chartKind === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
+      const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = chartKind() === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
       applyDeepShift(at.T_exit);
       leaveDeep(at.logZ, [at.viewOffX, at.viewOffY]);
       // (the strip lies in the middle of the picture again, and the place is brought back under the pointer, as in zoomPlain)
@@ -503,12 +554,12 @@ export function createPageCamera({ page, ask, parts }) {
 
   /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? */
   function zoomsOnScreen() {
-    const kind = page.view.m.kind, chart = page.view.chartKind;
+    const kind = page.view.m.kind, chart = chartKind();
     if (kind === 'H') return !straightRim(chart);
     return kind === 'E' && (activeEuclidChart() !== 'plane' || lockedRosette());
   }
   /** The half-plane as it stands now (disc.js, hypGeom), where that is the chart. */
-  const halfPlane = () => (page.view.m.kind === 'H' && page.view.chartKind === 'uhp' ? disc.hypGeom() : null);
+  const halfPlane = () => (page.view.m.kind === 'H' && chartKind() === 'uhp' ? disc.hypGeom() : null);
   /**
    * On the other charts the zoom is about the chart's own middle, and the point under the pointer is then brought back
    * under it: that point, in the coordinates of a slide on this chart. G: the half-plane, on that chart. → null: there is none
@@ -553,7 +604,7 @@ export function createPageCamera({ page, ask, parts }) {
     pane.setZoom(next, { sync: false });
     if (before) {
       const after = pointUnder(x, y, halfPlane());
-      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && page.view.chartKind === 'band'));
+      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && chartKind() === 'band'));
       if (isFrieze(m)) m.st.view[5] = 0;
     }
     noteZoom(Math.log(next / Math.max(1e-6, was)), dx, dy);
@@ -579,7 +630,7 @@ export function createPageCamera({ page, ask, parts }) {
   function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, asked = false) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
-    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play) return zoomAlongAxis(factor);
+    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet()) return zoomAlongAxis(factor);
     if (play && play.kind === 'go') x = y = NaN;                                // (Play has the picture by its middle)
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
     if (m && m.kind === 'H' && by !== 0) {
@@ -609,5 +660,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, applyDeepShift, zoomPattern, zoomEnd, setZoom };
 }

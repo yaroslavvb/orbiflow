@@ -69,21 +69,18 @@ const families = {
   // third-turn about its body diagonal cycles them.
   '3*2'() {
     const chamber = cornersOf([4, 3, 2]).map(([x, y, z]) => [-x, y, z]);
-    const [axis, cone] = chamber;
+    const cone = chamber[1];
     const cycle = S.turn(cone, 3);
     // Use the dual tetrahedron in the same Coxeter chamber.
-    const half = S.turn(cone);
-    const a = apply(half, axis);
+    const dual = chamber.map((p) => apply(S.turn(cone), p));
+    const a = dual[0];
     const b = apply(cycle, a);
     const c = apply(cycle, b);
     return {
       ...solid,
       steps: [S.reflect(a), S.reflect(b), S.reflect(c), cycle],
       features: [feature('cone', cone, 3), feature('corner', b, 2)],
-      tiles: mirrored(
-        S,
-        chamber.map((p) => apply(half, p)),
-      ),
+      tiles: mirrored(S, dual),
     };
   },
   nnn: (...orders) => polyhedral(orders, false),

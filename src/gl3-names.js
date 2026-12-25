@@ -90,7 +90,7 @@ const onCls = (deco, key) => (chosen(deco, key) ? 'is-on' : '');
 const LABEL_BLACK = [0, 0, 0];
 
 export function createFigureNames(layer, fov) {
-  let cam = null, width = 2, height = 2, sheet = null;
+  let cam = null, width = 2, height = 2, sheet = null, sheetWas = null;
   const labels = new Map();
   const wantLabels = new Set();
   const _projScratch = { x: 0, y: 0, w: 0 };
@@ -131,7 +131,7 @@ export function createFigureNames(layer, fov) {
   // before its name when the page names it (his note, Thu 3 Dec 2026: names only while cutting, and "use
   // crystallographic symbols ... to mark the location of those features")
   // (on: where it stands in the picture, where not at that place of the stage's world; left: how much there is of it)
-  function show(key, text, px, py, pz, cls, rgb, away, sym = 0, pickEnd = null, on = null, left = 1) {
+  function show(key, text, px, py, pz, cls, rgb, away, sym = 0, pickEnd = null, on = null, left = 1, onWas = null) {
     const n = marked(sym) ? sym : 0;
     const q = on ? Object.assign(_projScratch, on) : projectInto(px, py, pz, _projScratch);
     if (!q || left < 0.02) return;
@@ -169,7 +169,7 @@ export function createFigureNames(layer, fov) {
     const inX = nudgeIn(q.x, c.estW / 2, width), inY = nudgeIn(q.y, c.estH / 2, height);
     q.x += inX; q.y += inY;
     const qx = Math.round(q.x * 4) * 0.25, qy = Math.round(q.y * 4) * 0.25;
-    const q0 = smearVP && !on ? projectStart(px, py, pz, _projStart) : null;
+    const q0 = on ? onWas : smearVP ? projectStart(px, py, pz, _projStart) : null;
     if (q0) { q0.x += inX; q0.y += inY; }
     const sdx = q0 ? q.x - q0.x : 0, sdy = q0 ? q.y - q0.y : 0, way = q0 ? Math.hypot(sdx, sdy) : 0;
     if (way >= MARK_SMEAR_MIN) {
@@ -238,7 +238,7 @@ export function createFigureNames(layer, fov) {
       told.push(args); points.push(point || [args[2], args[3], args[4]]); unseen.push(hid);
     };
     /** Where a mark stands on the sheet as it opens: as far from its point as on the figure, and in a while outward from the sheet's middle. */
-    const onSheet = ([, , x, y, z], p) => {
+    const onSheet = ([, , x, y, z], p, sheet) => {
       const s = sheet.at(p), a = projectInto(x, y, z, {}), b = projectInto(p[0], p[1], p[2], {}), k = smooth(sheet.way / SHEET_WAY), dx = s.x - sheet.mid.x, dy = s.y - sheet.mid.y, l = Math.hypot(dx, dy) || 1;
       return a && b ? { x: s.x + (1 - k) * (a.x - b.x) + (k * SHEET_OFF * dx) / l, y: s.y + (1 - k) * (a.y - b.y) + (k * SHEET_OFF * dy) / l, w: s.w } : null;
     };
@@ -349,8 +349,8 @@ export function createFigureNames(layer, fov) {
     for (let i = 0; i < told.length; i++) {
       const hid = unseen[i] || !!(behind && behind[i]);
       if (!sheet) { if (!hid) show(...told[i]); continue; }
-      const on = onSheet(told[i], points[i]);
-      if (on) show(...Array.from({ length: 10 }, (_, k) => told[i][k]), on, sheet.left * (hid ? smoothstep(...SHEET_SEEN, sheet.way) : 1));
+      const on = onSheet(told[i], points[i], sheet), onWas = on && sheetWas && onSheet(told[i], points[i], sheetWas);
+      if (on) show(...Array.from({ length: 10 }, (_, k) => told[i][k]), on, sheet.left * (hid ? smoothstep(...SHEET_SEEN, sheet.way) : 1), onWas);
     }
     for (const [k, el] of labels) {
       if (!wantLabels.has(k)) {
@@ -387,7 +387,7 @@ export function createFigureNames(layer, fov) {
 
   return {
     place, boxes, corners: cornersNow,
-    look(eye, w, h, opening, opens = null) { cam = eye; width = w; height = h; smearVP = opening; sheet = opens; },
+    look(eye, w, h, opening, opens = null, opened = null) { cam = eye; width = w; height = h; smearVP = opening; sheet = opens; sheetWas = opened; },
     info: () => ({ smeared: smearedMarks, longest: longestMark, min: MARK_SMEAR_MIN, size: MARK_SIZE, faintest: MARK_FAINTEST }),
   };
 }

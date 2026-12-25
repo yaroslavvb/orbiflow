@@ -47,25 +47,26 @@ document.addEventListener('visibilitychange', () => {
 });
 new ResizeObserver(page.fit).observe(canvas);
 // The system can take the graphics context away with every texture in it, for instance from an
-// app in the background. Open the page again at the same view, but not over and over.
+// app in the background. Open the page again at the same view, but not twice in five seconds.
 canvas.addEventListener('webglcontextlost', () => {
   app.save();
-  if (performance.now() > 5000) location.reload();
+  setTimeout(() => location.reload(), 5000 - performance.now());
 });
 
 const schedule = handover(draw, account.handed);
 let picture;
+let spare; // whether the page had time left in the last beat
 function tick(now) {
   requestAnimationFrame(tick);
-  const beat = pacer.step(now);
-  display.poll(beat.refresh);
+  const beat = pacer.step(now, spare);
+  spare = display.poll(beat.refresh) && picture?.cpuMs < 8;
   schedule(now, beat);
 }
 function draw(now, beat) {
   if (document.hidden) return;
   const start = performance.now();
   picture = app.step(now, beat);
-  Object.assign(picture, display.draw(picture));
+  display.draw(picture);
   picture.cpuMs = performance.now() - start;
   picture.watched = account.watched();
   if (!['ambient', 'play'].includes(picture.action)) page.moved();

@@ -59,13 +59,13 @@ const globe = {
 };
 
 // A radial chart has a law for the distance d shown at radius r, given by d(r) and
-// r(d), and by the formulas for d and for r in GLSL.
-const law = ([distance, radius]) => ({
+// r(d), and by the formulas for d and for r in GLSL. Some laws have a number a of their own.
+const law = ([distance, radius], a) => ({
   toModel(p) {
-    const d = distance(Math.min(0.99997, length(p)));
+    const d = distance(Math.min(0.99997, length(p)), a);
     return [...along(p, Math.sinh(d)), Math.cosh(d)];
   },
-  fromModel: ([x, y]) => along([x, y], radius(Math.asinh(Math.hypot(x, y)))),
+  fromModel: ([x, y]) => along([x, y], radius(Math.asinh(Math.hypot(x, y)), a)),
 });
 const disc = (id, name, [formula, back], more) => ({
   id,
@@ -81,15 +81,14 @@ const disc = (id, name, [formula, back], more) => ({
     return p.xy*(${back})/max(1e-7,length(p.xy));`,
 });
 
-// Some laws have a number a of their own, that a slider sets and a link keeps. The
-// shader reads it with a scale that depends on it.
+// A slider sets such a number, and a link keeps it. The shader reads it with a
+// scale that depends on it.
 function adjustable(id, name, [distance, radius, ...formulas], { scale = () => 1, ...setting }) {
-  const at = (a) => ({
-    ...law([(r) => distance(r, a), (d) => radius(d, a)]),
-    uniforms: { setting: [a, scale(a)] },
-  });
+  const at = (a) => ({ ...law([distance, radius], a), uniforms: { setting: [a, scale(a)] } });
   return disc(id, name, formulas, { setting, at, ...at(setting.start), zoom: [0.35, 8], centered: true });
 }
+// The rim is infinitely far. A pull of 1 is the Poincaré disc, and of ½ the Klein disc.
+const pull = [(r, a) => 2 * a * Math.atanh(r), (d, a) => Math.tanh(d / (2 * a))];
 // The rim shows the distance a, the reach, and r = f(d)/f(a) inside it.
 const reach = (id, name, [f, inverse, ...formulas], options) =>
   adjustable(id, name, [(r, a) => inverse(r * f(a)), (d, a) => f(d) / f(a), ...formulas], {
@@ -128,12 +127,7 @@ function strip([x, y], most) {
 }
 
 export const charts = [
-  disc(
-    'disc',
-    'Poincaré disc',
-    ['2.*atanh(r)', 'tanh(.5*d)'],
-    law([(r) => 2 * Math.atanh(r), (d) => Math.tanh(d / 2)]),
-  ),
+  disc('disc', 'Poincaré disc', ['2.*atanh(r)', 'tanh(.5*d)'], law(pull, 1)),
   reach('log', 'Log-radial disc', [Math.log1p, Math.expm1, 'exp(r/setting.y)-1.', 'log(1.+d)*setting.y'], {
     max: 12,
     start: 8,
@@ -166,7 +160,7 @@ export const charts = [
       return (t) => compose(up(-from), across(t * run), up(mix(from, to, t)));
     },
   },
-  disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law([Math.atanh, Math.tanh])),
+  disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law(pull, 0.5)),
   reach('equi', 'Equidistant disc', [(d) => d, (r) => r, 'r*setting.x', 'd*setting.y'], { max: 9, start: 6 }),
   reach(
     'area',
@@ -174,19 +168,13 @@ export const charts = [
     [(d) => Math.sinh(d / 2), (r) => 2 * Math.asinh(r), '2.*asinh(r/setting.y)', 'sinh(.5*d)*setting.y'],
     { max: 8, start: 5, fit: (ball) => Math.acosh(1 + 12 * (Math.cosh(ball) - 1)) },
   ),
-  // A pull of 1 is the Poincaré disc, and ½ would be the Klein disc. The rim
-  // is infinitely far.
-  adjustable(
-    'soft',
-    'Soft disc',
-    [
-      (r, a) => 2 * a * Math.atanh(r),
-      (d, a) => Math.tanh(d / (2 * a)),
-      '2.*setting.x*atanh(r)',
-      'tanh(.5*d/setting.x)',
-    ],
-    { name: 'Pull', min: 1, max: 4, start: 2.5, fit: (ball) => Math.max(1.5, ball / (2 * Math.atanh(0.55))) },
-  ),
+  adjustable('soft', 'Soft disc', [...pull, '2.*setting.x*atanh(r)', 'tanh(.5*d/setting.x)'], {
+    name: 'Pull',
+    min: 1,
+    max: 4,
+    start: 2.5,
+    fit: (ball) => Math.max(1.5, ball / (2 * Math.atanh(0.55))),
+  }),
   {
     id: 'uhp',
     name: 'Upper half-plane',
@@ -263,10 +251,7 @@ export const charts = [
     kind: 'S',
     pans: true,
     ...infinite,
-    toModel: peirce.toSphere,
-    fromModel: peirce.fromSphere,
-    glsl: peirce.peirceGLSL,
-    backGLSL: peirce.peirceBackGLSL,
+    ...peirce,
   },
   {
     id: 'mercator',
@@ -319,10 +304,7 @@ export const charts = [
     aside: true,
     pans: true,
     ...infinite,
-    toModel: lee.toSphere,
-    fromModel: lee.fromSphere,
-    glsl: lee.leeGLSL,
-    backGLSL: lee.leeBackGLSL,
+    ...lee,
   },
 ];
 

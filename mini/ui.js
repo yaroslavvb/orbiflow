@@ -111,7 +111,7 @@ export function ui(viewer, recount) {
     line,
     title,
     el('div.bar.row', form, play, centre, bare),
-    el('div.tools.row', layers, view, time),
+    el('div.tools', layers, view, time),
   );
   const dock = el('aside#dock', { ariaLabel: 'Pattern controls' }, toolbar, notice, sheet);
   const pause = el('button#pause.floating', () => icon(state.paused ? 'play' : 'pause'), {
@@ -164,8 +164,6 @@ export function ui(viewer, recount) {
     error(text);
   }
   // An open card shows where the hand has taken the view.
-  function moved() {
-    if (!sheet.hidden) refresh(sheet);
-  }
+  const moved = () => refresh(sheet);
   return { sync, report, solving, moved, fit };
 }

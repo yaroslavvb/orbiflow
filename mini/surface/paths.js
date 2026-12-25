@@ -3,9 +3,8 @@
 // the camera, even after the user pans.
 import { PERIOD } from '../clock.js';
 import { TAU, azimuth, compose, horo, rotation } from '../math.js';
-import { axisFrame, describeIso, fixes } from '../motions.js';
+import { axisFrame, describeIso } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
-import { pointOf } from './places.js';
 
 export function pathsOf(scene) {
   const { kind, sig, G, center, generators, places, radius, walls, world } = scene;
@@ -22,10 +21,9 @@ export function pathsOf(scene) {
   for (const place of places) {
     const { order, frame } = place;
     if (!order) continue;
-    // The generator of a place may turn about another copy of it.
     const own = generators[place.generator];
-    const step = own && fixes(own.matrix, pointOf(frame, order)) && measure(frame, own);
-    const generator = step ? place.generator : undefined;
+    const step = own && measure(frame, own);
+    const generator = own && place.generator;
     if (order === Infinity)
       add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
     else {

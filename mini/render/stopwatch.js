@@ -38,6 +38,7 @@ export function stopwatch(gl) {
       gl.deleteSync(fence);
     }
     for (const { work } of open) work.busy = refresh;
+    return !open.length && now - free > 10; // whether the card has long been through with all of them
   }
   return { time, poll };
 }

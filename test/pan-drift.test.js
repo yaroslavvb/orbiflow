@@ -208,3 +208,11 @@ test('a flat translation and a spherical rotation track the grabbed point and sk
   }
   assert.equal(alerts.length, 2);
 });
+
+test('at the wall of what Unfold has laid open the hand goes on and the picture stays, and that is no drift; short of it a miss is still one', () => {
+  // (disc.js, wall: how far a hand may still take it, px, where a hand is on the open tile. A stroke that ended at the wall was told as a drift, one of three px or of forty)
+  const m = makeModel(parseSignature('3333')), disc = hyper('disc', 'laptop'), from = [0, 0], to = [0.05, 0.02];
+  const miss = (wall) => { const { alerts, meter, step } = harness(); disc.wall = wall; for (let k = 0; k < 6; k++) step(m, disc, from, to, () => {}, { source: 'drag' }); return [alerts.length, meter.snapshot().samples]; };
+  assert.deepEqual(miss({ room: 0 }), [0, 0]); assert.deepEqual(miss({ room: 0.4 }), [0, 0]);
+  for (const wall of [undefined, null, { room: 60 }]) { const [told, samples] = miss(wall); assert.ok(told > 0 && samples === 6, `${JSON.stringify(wall)}: ${told} told of ${samples}`); }
+});

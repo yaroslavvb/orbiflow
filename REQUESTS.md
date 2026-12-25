@@ -27387,6 +27387,31 @@ A new browser section moves one finger by one step between two rests on 36 views
 
 **Waiting for his look** · on the iPad, three quick flicks the same way, and the moment in which the picture comes to rest: [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
 
+### A finger that catches a flick was a pop
+
+**Telemetry.** The first evening of build `7423608` on three of his devices, Thu 24 Dec, 17:53 to 19:52, beside build `9205c85` of the day before:
+
+| | pictures | lost | in 1,000 | in 1,000 the day before | pops |
+|---|---|---|---|---|---|
+| the laptop | 22,437 | 39 | 1.7 | 10.6 | 5 |
+| the Pixel 10 | 11,680 | 159 | 13.6 | 59 | 22 |
+| the M4 iPad in Chrome | 3,165 | 53 | 16.7 | 23 | 7 |
+
+These are the views that he happened to look at, so the two days are no fair race. And about a quarter of the drop is the counting's, which leaves out pictures behind another window (part 14 of the entry above).
+
+- Of the phone's 159, 26 were lost in one stall of 0.4 s in the first second, while its card built the new build's programs, and 30 as he came back to the page. Flicks over the Jets lost 1 to 3 in 1,000.
+- Of the laptop's 39, 27 came in time and were left out by the screen, as the program that watches it says.
+- The iPad lost all of its 53 within a minute, while he painted into the Jets of 2∗32 over the whole screen. Its card needs all the time of a picture there. Whether it may go softer is his to decide.
+- The time to the phone's screen, which part 7 of the entry above asks to watch, was 46 ms in the first sitting, as before. In the second it was 68 ms, with the older build `6ff42da` as well, and the screen stayed at 60 Hz under the finger. So that was the phone and not the page.
+
+**Cause.** At least 16 of the phone's 22 pops fell on a finger that caught a flick. It stops the picture within one of its steps, from a long blur to a sharp stand. The meter judged the two pictures by the pace of the second, which stood.
+
+**Built.** Where one of two pictures went more than twice as far as the other, they are judged by the faster, and not by their neighbours ([`src/fidelity-gl.js`](src/fidelity-gl.js)). An episode says `popRule: 3` from this build on.
+
+**How it was checked.** Nine flicks that a finger catches, at the phone's and the iPad's size: 6 pops before, none now. Of 88 steps put into the Jets on purpose both rules find 16, and neither finds one in 5,039 pictures with none. Of 1,093 unit tests that reach the meter two fail, both on main too. The 92 browser sections of the meters and the fluid ran on his laptop while nobody was at it: 798 checks pass and 30 fail, 29 of them in earlier runs too. The other one is about painting black, and stands in the list of what main fails.
+
+**Not tried.** The phone.
+
 ## Wed 23 Dec 2026, 23:08, typed · Traces of liquid in the black areas of the Jets under a fast scroll · Hub #560
 
 *"After this is done, also address the fact that there's something wrong with the turbulence visualizer in the main app. ie, https://yaroslavvb.github.io/orbiflow/#k=iii&p=012&c=&print=jets&v=0_-2.5665517605_2.1228480365_3.1158679361 if I scroll fast with my fingers, then the black areas end up being filled with some traces of liquid. In the Orbiflow Mini, I don't have this problem, so maybe port the solutions of Orbiflow Mini to this."*
@@ -28563,7 +28588,7 @@ By principle: 0, every surface, print, chart and panel is compared and not the s
 - *In Node, the geometry.* Every surface of the catalog and every one that he has opened, in both discs: each opens; sixty places of the picture lie on exactly one copy each; each side of the tile lies on the side that it is glued to; and the same with every slider at its ends. Every cut that is offered on `oo` (6), `ooo` (15), `oo3` (10), `oooo` (28), `ooooooo` (29) and Klein's surface (12) is made, and a thousand random chains of cuts, slides and joins. 627 surfaces that a random chain of cuts, slides and joins had changed were opened again from their addresses. How far the edge of the opening sheet strays from a smooth line was measured on all of them before and after: 1.23 thousandths of the figure in the mean, and 0.48 now.
 - *In Node, the whole page.* 1,481 random walks on the sizes of the laptop, the iPad and the Pixel 10; the scissors on every name, with two ends chosen, cut, slid and joined; eighteen names of prints on eleven surfaces of eleven kinds, each opened, brought to its end and back.
 - *By eye.* Films of all the surfaces in the Quotient, and of others in the Jets, Pebbles, Kagome, Chain, Clocks, Ripples, Plain, Klein's disc, the Pants and the commas, on the laptop's, the iPad's and the phones' sizes, dark and light; the Cut button pressed on some thirty surfaces; and eight surfaces in WebKit, the engine of his iPad.
-- *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The sections of the Scrolls, the fluid and the Ripples ran on the tree of the morning, and those four of them that this work had broken, on the light ground, again in the afternoon.
+- *Browser sections.* On the last tree, headless on the mini under a load of 130 to 200: 277 sections, all of those about Unfold, the shapes in space, the models, motion, the interface and the pattern's pane; 3,371 of 3,488 checks pass. Of the 117 that fail 96 fail on a clean main in the same words or are in the baseline; six had found a fault that was mended, or asked for what stood there before, and pass now; the others are of timing, and passed when they were asked again or fail by turns on main. The Scrolls, the Ripples and the Jets, 76 sections more, ran late that evening: 511 of 545 checks pass, and none of the other 34 is this work's (they are in the baseline, or a clean main fails them too, by turns with this source where it is a matter of time).
 - *The second build of the evening* (the Jets, Clocks and Scrolls that were seen twice): the change-over looked at picture by picture, on a clock of its own, on `∗237`, in Klein's disc, on `442`, `532` and `oo`, on the way there and back, and in WebKit; the sections of Unfold (410 of 413, and the three fail on a clean main under the same load or pass beside it) and of the shapes in space (107 of 107) once more; 101 random walks among the prints that change over.
 - *Unit tests.* The whole suite of 539 files on the tree of 17:07: 16 files with a failure, 14 of them on a clean main as well, one that pinned old words and was brought up, and one of timing that passes alone. The 89 files that touch what changed after that: all pass.
 
@@ -28586,7 +28611,7 @@ By principle:
 
 - In a long session of cuts the print can jump at about one cut in thirty, and a Join followed within a second by another cut snaps. The more he cuts and slides in turn, the more the print is drawn out.
 - The band about a cut between two points of a low order (`23ff`, `22222222`, `234567`) shows corners when it is near. The page counts them.
-- Under Plain a hand moves nothing at the end of Unfold on the disc and the plane; the globe turns.
+- Under Plain a hand moves nothing at the end of Unfold on the disc and the plane; the globe turns. (Mended that night, with his "Slide it".)
 - A change between Poincaré's and Klein's disc while a surface stands open is a jump, as before.
 - Surfaces with nine cross-caps and more have no unfolding.
 - The commas, which only an address brings now, are drawn by a pane of their own. On a wide window it stands in the window's middle, and the disc's lines in the middle of the room beside the column; and under the scissors a closed surface wears the lines and the names without the commas. Both were so before.
@@ -28595,7 +28620,7 @@ By principle:
 
 **His to decide.**
 
-- At the flat tile and among its copies, should a drag turn the sheet in space, as it does now, or slide the picture, as at the end?
+- At the flat tile and among its copies, should a drag turn the sheet in space, or slide the picture, as at the end? **Answered** that evening, 22:32: *"Slide it"* (the last entry here). I had asked it with a wrong word: that the sheet turned in space under a drag "as it does now". A drag moved nothing there.
 - The Jets on a closed shape stand at its back, for it opens from the middle of its front: `oo`, `ooo` and `∞∞` look dark from the front until the streams have come round. It was so before. Bring them to the front, and the seams to the back?
 - Under Plain the scissors used to bring the Pebbles. They leave Plain now, as a choice of his. Is that right?
 - A pebble of two colours on a ball: on `×`, `2×`, `3×` and their like, and on `22`, `44`, `55` and `66`, a stone lies on its own copy, and the Pattern colours copies apart. One colour mends the ball, and puts stones of one colour side by side in places of the Pattern.
@@ -28730,3 +28755,160 @@ By principle:
 **Not tried.** His iPad, his phones, and Safari itself. Play on these charts was not measured.
 
 **Waiting for his look** · the iPad in Chrome, flicked up and down: [642 on the band](https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=quotient&marks=0&v=0_-1.3407997709_1.0604170791_-1.4863313936), then [237 there](https://yaroslavvb.github.io/orbiflow/#k=237&chart=band&print=quotient&marks=0) and [∗642 with its mirrors](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=band&print=quotient&marks=1). And the lines of a twisted handle: [o2 with a quarter of a turn](https://yaroslavvb.github.io/orbiflow/#k=o2&p=aA0&c=1.5_0.3_1_o0&print=quotient&marks=1).
+
+## Thu 24 Dec 2026, about 15:15, typed · Orbiflow Mini: what the work on the full app's speed had taught, where it applies · Hub #569
+
+*"Once that's done, transfer any relevant optimization lessons to Orbiflow Mini."*
+
+**Class.** Each lesson of the two days on the full app (the entries of Wed 23 Dec, 12:40, 22:53 and 23:08), held against Mini: does it apply, what does it give, and what does it cost in lines. Five readers took some of the lessons each and tried every proposal in a copy, and a sixth tried them all again, each alone and all together.
+
+**What Mini had right already.** It writes no address under a moving hand, so there is nothing for a browser's extension to read then. Nothing is searched for on the way home. Its script takes 1 to 2 ms a picture, and an hour of Play leaves nothing behind. A zoom is exposed about the place under the hand. A moving picture is painted as the one at rest, and light is averaged as light. No pass of the fluid writes what nobody reads.
+
+**Built.**
+
+1. **A new surface opens in a fraction of the time.** A graphics card builds a program for each text. Numbers of the surface stood in that text, and every program was thrown away with its view, so nearly every surface had to wait for eleven new ones in the Jets. The numbers are uniforms now, the lists have room to spare, and the page keeps what it has built. All 124 surfaces of the catalog take 204 programs in place of 1,364, and 103 of them need none of their own.
+2. **A name that is typed quickly opens once.** Letters that wait go first, and only the name that they make opens.
+3. **A picture asks less of the card.** The loop over the walls counts to a constant. Every print is drawn at one instant, by a program that knows it. The Clocks had been painted four times, to soften the edge of the ink that runs through them, and that edge knows now how far it goes while the shutter is open. In a flick on a dense screen all passes of the blur but the last draw half as many pixels, as in the iPad app. On Peirce's square and Lee's triangle a drag no longer asks for a way back that it does not need. Black corners are not looked at. And the two sheets between the passes stay with the page, where each change of print or chart had made new ones, 59 MB on his laptop.
+4. **A picture at rest is drawn once a second.** Before, the Quotient, the Pebbles and all that is paused were drawn sixty times a second for nothing. Not once and for all, for a browser may lose a picture while the page is out of sight, though none was seen to.
+5. **The ink of the Jets has square texels.** A long page had up to 2.6 times as many one way as the eye can use. At the start its sheets take 15 MB in place of 35, and their pass takes less than half of the time.
+6. **A flick up a cusp or out in a funnel comes to rest softly.** The view goes only so deep there. The picture stood dead in such a flick and leapt on half a second later: one flick in eleven at the iPad's size, one in eight at the phone's. Now none does.
+7. **The blur of a slow hand comes in by degrees.** The whole picture went from sharp to soft at one stroke, and back at the end of every coast.
+8. **The clock and the count.** In a browser that calls thirty times a second to save power the pattern ran at half its pace, with thirty skips a second. It is believed now where the page has time to spare. A gap that the browser made is not put down to the page. A page that lost the graphics card in its first five seconds stayed black, and comes back now. A browser that a program drives sends no report, also where only its name says so.
+
+| His laptop's M5 with nothing else to do, the page before and now by turns | before | now |
+| --- | ---: | ---: |
+| `3333` after `*642`, on programs that no cache has met, in Chrome | 318 ms | 254 ms |
+| then `2223` | 316 ms | 43 ms |
+| `442` after `632` | 283 ms | 36 ms |
+| `3333` after `*642` in Safari's engine at the iPad's size | 848 ms | 435 ms |
+| then `2223` | 858 ms | 66 ms |
+| `442` after `632` | 684 ms | 70 ms |
+| the page stands while `oooo` is typed, a key every 120 ms | 886 ms | 504 ms |
+| the card's time for a picture of `*642` in the Jets, at rest | 0.37 ms | 0.26 ms |
+| in a flick of 120 px a picture | 0.81 ms | 0.44 ms |
+| `*532` in the Clocks on the globe, at rest | 0.68 ms | 0.20 ms |
+| in a drag of 12 px a picture | 0.76 ms | 0.35 ms |
+| `*532` in the Quotient on Peirce's square, a drag of 12 px a picture | 2.31 ms | 1.15 ms |
+| `3333` in the Pebbles, at rest | 0.31 ms | 0, but for one a second |
+
+The first surface of another geometry takes as long as before, 0.35 s in Chrome and 1 s in Safari's engine, and so does the opening. The mini's M4 takes some five times as long for each picture.
+
+**The price.** The lessons took some hundred lines. The readers then found more than that which said something twice or did too little, so 9,439 lines are 9,378 now. The largest part, 33 lines, is that no print has more than one instant.
+
+**Not taken, and why.**
+
+- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.**
+- Only the box round a disc is drawn: 17 lines, where two in the shader give as much.
+- Programs made ahead for the next press. Safari's engine would stand still for them for a second or more.
+- One pass of the blur less in a flick. It was in the first build. On a dense screen at 60 pictures a second, as his laptop's, `*642` was then 4.54 levels off the sharp pictures at 300 px a picture. The limit is 4.5, and before it was 4.30.
+- That what is late behind another window is not counted, as in the full app. It was in the first build too, and went by the focus of the page. Spacesheep's frame has none before the first click, so real stalls there would have gone uncounted, and none of Mini's 322 episodes shows a covered window.
+
+**Found on the way and left.** The Pebbles fail on some names of twenty letters and more, such as `o23253i9*i34(31)i(31)`, as they did before. The account of the skips puts down to the browser some of what a slow card loses, though it counts them right. On a screen of 120 Hz the screen's own word may count a lost picture twice, in the full app as well, which nobody has measured.
+
+**How it was checked.** Mini's 173 unit tests, each of the new ones failing on the page before, the 25 beside the full app and the 87 of the Motion Blur Lab. In Chrome on the M5 the six browser checks, at 60 and at 120 pictures a second. 35 exposures of 21 views held against sharp pictures, also at the density of his laptop and as in the iPad app: as near to the truth as before, but for a flick on a dense screen at 60. There the passes draw half as many pixels, and the error is up to a tenth larger. Two pixels in a thousand may be far off at a rim there now, where it was one and a half. The Pebbles on Klein's disc have 1.8, as they had in the iPad app before. 22 views on 15 of the 18 charts, pixel by pixel beside the page before: at rest the same but for a few pixels, for the Jets, whose ink has other texels, and for the edge of the ink in the Clocks. In a scroll over the plane the Clocks have the light of the edge of the screen for what lies past it, as the other prints do; before, it was drawn. 85 stills of the panels, the same. The numbers of 742 surfaces and assignments, 1.2 million, are the same to the last bit after the shortening. Five views in Safari's engine are the same at rest, again but for the Jets. A check that read the line of the meter too soon is mended.
+
+**What went wrong.** The first build of it, `b69a6b87`, was live from 21:33 to 21:43 on Thu 24 Dec with a fault of mine. Programs that surfaces share kept walls of the surface before where that had more of them, so `*442` after `o` in the Quotient had broken seams. One of the readers of this change found it minutes after the release. None of my comparisons had gone from a surface with many walls to one with few. Now 240 views in one visit go that way, each the same as on the page before the change, and a test refuses such a list.
+
+The [Motion Blur Lab](blur-lab/README.md) takes its fluid and its surfaces from Mini, and since that first build it could not have been built again: its painter read a number that the shaders of a surface do not declare any more. The page that is published is older and was whole all the time. Another reader found that, for I had not looked who else uses these modules. A name that nobody declares fails in `npm test` now, for Mini and for the lab.
+
+By principle: 0, every surface, print, chart and pace, and not the views of the telemetry; 7, a moving picture and the one at rest are the same painter's, and the blur has no step of its own any more; 8, the table; 10, the clock and the count.
+
+**Not tried.** His iPads, his phones and Safari itself. A phone that saves power and a window that is truly covered were played, not met. The app on his iPad shows none of this until it is deployed again (`node mini-ipad/ipad.mjs`, from the M5).
+
+**Waiting for his look** · on the laptop and the iPad in [the page](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/): type `oooo` without a pause; flick up a cusp of [`iii`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=iii&print=quotient); drag [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=quotient) very slowly; and see whether the ink of [the Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=jets) is as he likes it.
+
+## Thu 24 Dec 2026, 22:32, typed · Unfold: from the flat tile on, a drag slides the picture · Hub #572
+
+*"Slide it"*
+
+His answer to the question that the work on Unfold had left (the entry of Wed 23 Dec, 22:45): on the flat tile and among its copies, should a drag turn the sheet in space, or slide the picture, as at the end? I had asked it with a wrong word, that a drag turned the sheet there "as it does now". It moved nothing.
+
+**Class.** Not the drag alone, and not one surface. What a hand does to the Pattern (a drag and its run, two fingers that slide, turn and zoom, a trackpad, a wheel, Safari's two fingers, the keys + − 0, a double click), with whatever does it (a mouse, a finger, a pencil), on every surface that opens (the discs of Poincaré and Klein, the plane, the strips, the rosettes, the globe, `o` and `∗∗`), in every print and in Plain, at every place from the flat tile to the end, while it rests and while it plays, and on the way back.
+
+**Built.**
+
+1. **The picture that lies open is the Pattern's, and so is the hand on it.** What the hand does is done to the Pattern itself, which stands behind as it will at the end, and the open tile and its copies go with it. So it feels as at the end, the place under the hand stays under it, and played on to the end nothing leaps: the last picture of the sheet and the first of the Pattern are one, but for the Pattern's own signs, which come there.
+2. **The picture comes home before the tile folds up.** A tile folds in the middle. As Play goes back, the picture comes back while the copies go in, and where it stands at the tile it comes first. Under the thumb the tile stays flat until it is there, and the fold then comes up with the thumb without a leap. A thumb that trembles, or goes back a little, takes nothing away. The Pattern is then as it was before the hand, to the last digit. So do 0, Home, the round arrow and a double click bring it back.
+3. **What lies open stays in sight.** One swipe at an ordinary pace, whose run goes 600 px on, threw the tile out of the pane, and nothing was left to take hold of. Some of the tile now stays near the middle of the pane, or of the copies as far as they are out: a run slows down to that and stops. With all the copies out the plane goes on without end, and has tiles all over its pane wherever it is slid. In the hyperbolic plane a hand goes seven units at the most, for a little farther on the numbers give out. A hand that pushes against that goes on along it. (That is an addition of mine, and not his word.)
+4. **What the hand holds it goes on holding.** A mouse or a finger that turned the figure as it opened takes hold of the tile when that lies flat; one that slides the copies goes on over the end, and back; and one that is down as the tile folds turns the figure. A swipe on a trackpad belongs to what it began on.
+5. **It is smeared as the Pattern is**, along each place's own way, in one drawing as fine as the screen for all but the quickest slides. The signs of the corners and turns are smeared with their tile. What the tile wears is drawn once, and not again for every step.
+6. **Plain has the hand too**, to its very end. It had none there, but for the globe.
+7. **A link opens the picture as the hand has left it.** The address says how the Pattern stood before the hand, and beside it, in a new word `hand=`, what the hand has done since. A page that does not know the word opens the same way as without a hand.
+8. **The meters look at what the hand slides**, and not at the Pattern that stands behind it, out of sight. A place that goes two px and more with nothing to move it is a pop; a pane that the hand has emptied is no blank screen.
+
+**Found on the way, and mended.** With Time + Color on, on a hyperbolic surface, the whole picture could change its colours at a stroke a little after half of the copies' way, with no hand near it: the open tile had been drawn in another copy's colours in 16 to 20 of 40 views by lot. Another print and a long Play on a flat surface began on another copy, too; one long step of a slider gave most copies of `oo` and `ooo` other colours; and under the Clocks the piece did not follow a slider at all. A link to `*238c` made after a drag opened in other colours, with no Unfold in it. Play that waited while Unfold was open went on, on a hyperbolic surface, along a line that a slide had moved away. A pointer that was down on the Pattern as Unfold took its pane away held it for ever. A throw at the end of Unfold went on out of sight when Unfold was shut, by hundreds of units. The scissors, taken at the open tile, stopped the stage in the middle of a frame.
+
+**How it was checked.**
+
+- Units, on a lab machine: 6,854 pass; 40 fail there, and the same 40 fail on clean main.
+- In Chromium on the mini, the folders that the change touches: Unfold 471 of 472, the shapes and the meters 236 of 243, motion 586 of 619, the interface 1,821 of 1,867, the panes 312 of 336. Every failure was then asked again: clean main fails the same ones on the same machine, most of them to the same digit, and the few others pass once the machine is quiet. None is this change's.
+- Two sections are new: what a hand does on ten surfaces at five places of the way, with six kinds of hand in four prints; and that the meters measure the picture in sight.
+- Walks by lot, some twenty thousand of them: strokes, wheels, pinches, keys, the thumb, other discs, prints and links, one after the other, over the page's own parts, the whole page in Node and the built page. What they found is mended, and has its test.
+- Fresh readers tried to break it, four on the hand itself and one on each part beside it.
+- Stills at the sizes of his screens in both themes; WebKit at the iPad's size.
+
+By principle:
+
+- 0. The sweep is the class above, not his drag alone.
+- 1 and 2. One hand for every surface, print, pane and pointer: the Pattern's own code, told where the picture stands.
+- 3. The smear, held against an average of sharp drawings; sharp at rest in Chrome and in WebKit.
+- 5. The address opened anew has the picture within 0.0001 px, the same copy of the tile and the same words, in 224 walks of the page twin; 108 pairs of stills alike in Chrome.
+- 6. No dead hand from the tile on, and the keys answer there. A tap starts no Play, as at the end.
+- 7. No leap at the tile, at the end, on the way back or as the thumb goes into the fold, nor where a hand is met by another print, another disc or the end itself.
+- 8. A drag takes the mini, at an iPad's size, 5 to 7 ms a picture on `3333` and `532` in the Pebbles (a turn of the closed figure 6 to 9), 10 to 16 on `ooo` in the Quotient (9 to 12), and 18 to 19 on `442` in the Jets, as the closed figure does.
+- 9. No new words on the page. A screen reader hears that a drag slides the pattern once the surface lies flat.
+- 10. The meters look at what the hand slides, and not at the Pattern behind it. Before that they called 110 of 110 pictures of an even slide ghosts; now none, and with the shutter taken away 20 to 30 of 30.
+
+**Mended the same morning, after the first build of it (547bb02, live at 04:36).** The last readers were at work yet, and three of their findings were live.
+
+- What was to keep the tile in sight asked too much: that the pane's middle lie on what is open. `∗442`, `∗632`, `4∗2`, `3∗3` and `2∗3` open with a side of the tile there, and went next to nowhere one way; of 131 surfaces 59 had a way that went short. And where two fingers or a wheel drew the picture back beside the middle, it was thrown to the rim of the disc from under them, on every hyperbolic surface. A slow drag that came to the rim of the disc had the picture whirl there now and then while the finger stood still. Now every stroke goes the whole way on all 131, none of 900 such draws back moves what is under the fingers, and none of 1,716 slow drags to the rim goes wrong.
+- The page told its telemetry of a drift of 2 to 13 px in every stroke on the open tile of `oo` and others, though the place under the hand was held to the last digit: the meter did not know of the rest of the eye's own way. **Such alerts from build 547bb02 are false.**
+- With Time + Color put on while the picture had been slid far, the tile could have another copy's colours.
+
+**Known and left.**
+
+- With the Draw print, or the Fluid's pencil, a finger slides the open tile, and paints only at the very end, where the Pattern itself is.
+- Near a cusp or a funnel the hand meets a wall, as in the Pattern, and by the Pattern's own place. Until the end that is not the one in the middle of the pane, so the wall may come a little early or late.
+- A surface whose cut has been pulled so far that its sheet has no digits left opens as a sheet of paper, and that turns in space, as before.
+- The donut's tile lies in the middle of the pane by itself, and is no place of its pattern. On the way back from the end the picture slides there, by half a repeat at the most, and the Pattern with it.
+- From about twice nearer on, the print of the open tile is soft until the end, where the Pattern itself is painted: it is one picture of 2048 px. Finer ones are being tried.
+- The Pebbles of the donut count one pop on the way back, half-way up the fold, and did before.
+
+**Not tried.** His iPads and his phones, Safari itself, a real finger, two real fingers on a trackpad, a pencil, a screen at 120 Hz.
+
+**Waiting for his look** · the iPad and the M5, in Chrome: drag, flick and pinch at the flat tile and among the copies, then press Play each way, on [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&tab=surface&unf=0.5), [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&tab=surface&unf=0.75), [`442` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tab=surface&unf=0.75), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface&unf=0.5) and [`ooo` in Plain](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&coat=plane&tab=surface&unf=1).
+
+## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
+
+> Feedback to OrbiFlow Mini. The scroll wheel on the mouse should … zoom in instead of the current behavior, which scrolls. So basically, OrbiFlow Mini user interface should match the full.
+
+(12:10. Again at 15:12: "The mouse wheel should zoom in instead of scrolling up and down".)
+
+> Feedback for Orbiflow Mini. It looks like, some of the views like, pebbles and quotient, they're hard-coded to band, but I want to keep the original choice so I can … be able to select how I view them. This is under 642 on Orbiflow Mini.
+
+(15:10.)
+
+**Telemetry**
+
+- 12:10: Chrome on a Mac, Mini build `adeef51f`, on Spacesheep: `iii`, `*642` and `*2222` in the Jets, with a wheel. Nearest episode 41146.
+- 15:10: Chrome on a Mac, Mini build `f668ca03`, on Spacesheep: `*642`. In order: the Clocks, the Pebbles, the Jets and the Clocks on the disc, then the Band chosen for the Jets, then the Quotient, the Clocks and the Jets on the band, four times to and fro, and the Quotient again. No view was chosen after the band. Nearest episode 41509.
+- 15:12: the same page, `ooo`, a wheel. Nearest episode 41520.
+
+- His mouse, as the full app wrote it down that day (episodes 41321 to 41339): a slow notch is 4 px, and a quick spin comes in steps of 43, 414 or 565 px, one to a picture.
+
+**Class.** 1. What the wheel of a mouse and two fingers on a trackpad do, as Chrome, Firefox and Windows tell of them, with and without a key, on a page of any size. 2. A key keeps its place: every key of the toolbar, over every print.
+
+**Built.**
+
+- **A notch zooms**, by 15 %, about the place under the pointer, and with Shift it turns by 15°, as in the full app. Mini knew a wheel by the size of its step in pixels, and Chrome on a Mac makes four pixels of a notch, so it was taken for two fingers. It goes by the older count now, 120 to a notch, that browsers still give; two fingers have three of it to a pixel. Notches that come one by one make an even zoom, through three stages of 52 ms as in the full app.
+- **A slide stays a slide** when Cmd, Ctrl or Shift comes down while it runs out, as in the full app since his note of Wed 9 Dec, 10:31.
+- **View and Layers keep their places.** No print is tied to the band. But the Pebbles and the Quotient stand still, so Time + Color has nothing to offer there; its key went away and the two beside it moved into its place. A press where View had stood opened Layers, and no view could be chosen. The place stays empty now, as in the full app.
+- **In the list of views the arrow down goes to the next one.** It opened the settings and lost the keyboard's place.
+
+**How it was checked.** Unit tests send the notch of Chrome on a Mac (slow, quick, and his spin), of Windows, of Firefox and of a fine wheel; two fingers on a page that a pinch has magnified up to four times; a key and a pinch in the middle of a slide. The browser probe of Mini's view looks where the keys stand over all four prints, and fails on the page before. A second reader found the magnified page: my first rule zoomed there under two fingers.
+
+**Left.** At another size of the page (Cmd and +) a quick spin of a mouse slides now and then, in the full app too. A mouse's tool that sends whole lines, exactly 40 px a notch, is taken for two fingers.
+
+**Not tried.** A real mouse; Safari, which tells of a mouse as of two fingers, so there a wheel slides the picture in Mini as in the full app; Firefox itself.
+
+**Waiting for his look** on the laptop: [`*642` in the Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient&chart=band): turn the wheel over the picture, then press View, the second of the three keys, and choose the disc.

@@ -12,6 +12,7 @@ import { farGLSL } from './far.js';
 import { develop, filmGLSL, filmOf, periods, stretchesOf } from './film.js';
 import { flowGLSL, flowSize, solver } from './flow.js';
 import { filmed, flowing, inkGLSL, inkSize } from './ink.js';
+import { pressureOf } from './pressure.js';
 import { reach, walkGLSL, windsOf } from './walk.js';
 
 // The steps of a launch that is paused, or a single injection on a cold grid would freeze a few
@@ -23,9 +24,9 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const clocks = clocksOf(tc);
   const { turned, phases } = clocks;
   const { planes } = source.uniforms;
-  const constants = { ...scene.uniforms(tc), ...source.uniforms };
-  const flow = flowGLSL(scene.span) + farGLSL + filmGLSL(turned);
-  const code = flow + source.glsl + walkGLSL + inkGLSL;
+  const pressure = pressureOf(scene.span);
+  const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
+  const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   // A sheet of the flow has a page for each clock, and one of the ink may have one for each ink too.
@@ -45,7 +46,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const film = phases > 1 ? filmOf(clocks, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
   const follow = (pixels, present) => run('sheet', { scene, side: shape[0], pixels, present }, inkSize);
-  let size = follow(0, 0); // texels across the ink on show
+  let size = follow(0, 0); // of the ink on show
   const context = { scene, run, pass, inkSheet, winds };
   const ink = turned ? filmed({ ...context, film, shape, pause: momentOf(lasts) }) : flowing(context, size);
   let march;
@@ -66,12 +67,6 @@ export function fluid(gpu, scene, run, tc, source, image) {
   }
   let dye; // the sheet on show
   let shown = -1; // and its step
-  function show() {
-    dye = ink.show(momentOf(steps), size);
-    gpu.mipmap(dye);
-    shown = steps;
-  }
-
   let owed;
   return {
     advance({ delta, step: way = 0, view: { paused }, scale }) {
@@ -87,9 +82,14 @@ export function fluid(gpu, scene, run, tc, source, image) {
       owed -= count;
       for (let i = 0; i < count; i++) step();
       // At 120 steps a second every other one is enough while the picture moves.
-      if (size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0)) show();
+      const anew = size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
+      if (anew) {
+        dye = ink.show(momentOf(steps), size);
+        gpu.mipmap(dye);
+        shown = steps;
+      }
       const solved = turned ? Math.min(1, steps / solve) : 1;
-      return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved };
+      return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew };
     },
   };
 }

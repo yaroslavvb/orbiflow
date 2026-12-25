@@ -153,6 +153,22 @@ test('the sheet of ink follows the view, and a coarser one waits for a margin', 
   assert.deepEqual([rest(9000), rest(100)], [640, 640]);
 });
 
+test('the texels of the ink are squares, as long as both sides of a page have room', () => {
+  for (const sig of ['*642', '3333', '*23i', '**', 'o', '*532']) {
+    const { draw } = jets('#k=' + sig + '&tc=');
+    const { span } = surface(sig);
+    for (const pixels of [300, 900, 1700, 3000]) {
+      const { width, height } = draw({ pixels }).dye;
+      assert.ok(Math.max(width, height) <= 2048 && !(width % 2) && !(height % 2));
+      const [x, y] = [width, height].map((n, i) => n / span[i]); // to a unit of length
+      // The longer side stops at the limit, and the shorter one may go on.
+      if (Math.max(width, height) < 2048) assert.ok(Math.abs(x / y - 1) < 0.01, sig);
+      const enough = (0.99 * pixels) / Math.max(...span);
+      assert.ok((x > enough || width === 2048) && (y > enough || height === 2048), sig);
+    }
+  }
+});
+
 test('every picture gets one step of the fluid, and a paused launch runs for a while first', () => {
   let halves = 0;
   const run = (stage, ...args) => ((halves += stage === 'blow'), compute()(stage, ...args));

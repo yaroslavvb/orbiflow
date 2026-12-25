@@ -174,13 +174,15 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           count: () => parts.loop.torusPrint.count(),
           spot: (p) => stage.spot?.(p) ?? null,
           // (none while a hand moves the Pattern at the end: its edges go with it, a drawing a step, and nothing else is asked of the card then)
-          seams: () => (parts.print.lent() && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
+          seams: () => (parts.openHand.has() && (parts.disc.hasHand() || parts.disc.moving()) ? null : stage.seams?.() ?? null),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
-            parts.loop.torusPrint.unfold(journey);
+            parts.openHand.unroll(journey);
             parts.print.syncTorus();
           },
           nearer: () => parts.loop.torusPrint.nearer(),
+          comeBack: () => parts.openHand.comeBack(),
+          hand: () => parts.loop.torusPrint.hand,
           // (undefined: the page has gone on to another surface, and the sheet is still the last one's)
           picture: inSight,
           wear: (key) => (key !== unfoldKey() ? undefined : coat() ? parts.loop.torusPrint.worn() : null),
@@ -207,7 +209,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           },
           theme: () => stage.theme,
           // (at the end the Pattern itself stands there, and is what a key brings nearer, or home)
-          zoomBy: (k) => { if (parts.print.lent()) parts.disc.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
+          zoomBy: (k) => { if (parts.openHand.has()) parts.openHand.zoomBy(Math.log(k)); else if (stage.zoomBy) stage.zoomBy(k); },
           resetView: () => parts.layout.resetFigure(),
         },
         onChange: () => {

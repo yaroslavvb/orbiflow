@@ -49,7 +49,7 @@ export const foldGLSL = `
       for (int step = 0; step < ${limits.steps}; step++) {
         int wall = 0;
         float edge = 1e5;
-        for (int i = 0; i < wallCount; i++) {
+        for (int i = 0; i < WALLS; i++) {
           float d = -dot(walls[i],p);
           if (d < edge) { edge = d; wall = i; }
         }

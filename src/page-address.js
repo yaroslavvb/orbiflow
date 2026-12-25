@@ -14,7 +14,8 @@ import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
-import { mat3ToQuat, quatToMat3, fine, homeTokenSphere } from './sphere.js';
+import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
+import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
@@ -78,17 +79,8 @@ export function sameView(a, b, kind) {
  */
 export function ballToken(R, subtype = 'wallpaper') {
   if (!Array.isArray(R) || R.length !== 9 || !R.every(Number.isFinite)) return '';
-  let q = mat3ToQuat(R), text = '';
-  const q0 = mat3ToQuat(defaultRiemannView(subtype));
-  if (Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9) return '';
-  // (the numbers as they are written have not quite the length 1, and read back and written again the last digit of one
-  // could be another: they are written so that they come back as they are)
-  for (let k = 0; k < 8; k++) {
-    const was = text, l = Math.hypot(...(q = (text = q.map(fine).join('_')).split('_').map(Number)));
-    if (text === was) break;
-    q = q.map((x) => x / l);
-  }
-  return text;
+  const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype));
+  return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 ? '' : turnToken(R);
 }
 /** The turn a token says, or null. */
 export function ballOf(token) {
@@ -131,13 +123,18 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
 }
 
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
-function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400 }, home) {
+function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home) {
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
   const words = [], v = viewToken(m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
+  if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
-  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];
+  // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
+  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepZoom.vRefPx)];
+  // (the three colours of *238c go with the tile that the view is told from. Until Fri 25 Dec 2026 the deep camera's address alone said so, and a link made after a drag opened in other colours)
+  const inks = m.st.colorPerm?.join('');
+  if (inks && inks !== '012') words.push('dp=' + inks);
   if (Math.abs(patZoom - 1) > 5e-4) words.push('z=' + r3(patZoom));
   // Pointer zoom can move the chart on screen even at 1×. Save that
   // displacement in units of the unzoomed radius, independent of device size.
@@ -161,7 +158,7 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
 }
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok, slid) {
   const words = [];
   if (sel.length) words.push('s=' + sel.map(tok.of).join(''));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -175,6 +172,7 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
     // Only the endpoint fills a closed pattern. Don't reopen a partial layer as a whole disc.
     const at = r3(unfPos);
     words.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
+    if (slid) words.push('hand=' + slid);                                  // (and what a hand has done with the picture that lies open: open-hand.js)
   }
   return words;
 }
@@ -193,14 +191,27 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   return words;
 }
 
+/** Which plane a kind of surface has its pattern in (three-planes.js). */
+const KAPPA = { H: 1, E: 0, S: -1 };
+/**
+ * The Pattern as it stood before a hand slid what Unfold has laid open, which is how an address tells it then: which copy of the tile lies open goes by that, and so does the way of the eye. A build that
+ * does not know the hand's word opens the same way as without a hand. (own: with what the hand has put aside of it, page-open-hand.js. Until Fri 25 Dec 2026 a link that was made at 29 times had the Pattern at 1)
+ */
+function asBefore(state) {
+  const { m, hand } = state;
+  if (!hand) return state;
+  const { view, root, perm } = hand, { zoom, off, deep = null } = hand.own ?? hand;
+  return { ...state, m: { ...m, st: { ...m.st, view, root, colorPerm: perm } }, patZoom: zoom, viewOffset: off, deepZoom: deep, deepView: view, deepPerm: perm };
+}
+
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
-  const { m, viewOf, fresh, chartKind } = state;
-  const base = encode(m), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const { m, viewOf, fresh, chartKind } = state, slid = handToken(state.hand, KAPPA[m.kind]);
+  const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
-    base, ...chartWords(state), ...printWords(state), ...placeWords(state, placeHome),
-    ...figureWords(state, tok, home.g), ...panelWords(state, tok), ...playWords(state),
+    base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome),
+    ...figureWords(state, tok, home.g), ...panelWords(state, tok, slid), ...playWords(state),
   ].join('&');
 }
 
@@ -225,6 +236,7 @@ export function lookOf(hash, model, opts) {
     zoom: Number.isFinite(zv) && zv > 0 ? zv : 1,                             // (its chart's own ends: page-load.js, openZoom)
     viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0],
     deep,
+    colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: model.kind === 'E' ? ballOf(q.get('ball')) : null,
     named: prints.includes(q.get('print')),
@@ -245,6 +257,7 @@ export function lookOf(hash, model, opts) {
     gk: q.get('gk') === 'zip' ? 'zip' : null,
     zip: q.has('zip') && /^\d+(\.\d+)?$/.test(q.get('zip')) ? Number(q.get('zip')) : null,
     unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? clamp(Number(q.get('unf')), 0, 1) : null,
+    hand: handOf(q.get('hand'), KAPPA[model.kind]),
     go: q.get('play') === '1',
     printPaused,
     printTime: printPaused && time >= 0 && time <= 1e9 ? time : null,
@@ -256,6 +269,7 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
+    copy: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('copy') || '') ? q.get('copy') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
   };

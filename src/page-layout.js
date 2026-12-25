@@ -100,7 +100,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
     page.layout.mainTab = tab;
     if (tab === 'pattern') print.unpainted = false;
-    if (big.parentElement !== slotMain) { slotSmall.append(small); slotMain.append(big); }
+    // (a throw ends here: the Pattern's stage is laid for the figure from now on, and there it went on out of sight, by hundreds of units in a second)
+    if (big.parentElement !== slotMain) { disc.stop(); disc.letGo(); slotSmall.append(small); slotMain.append(big); }
     if (cutBtnEl.parentElement !== big) big.prepend(cutBtnEl);
     workEl.dataset.main = tab;
     if (barEl) barEl.dataset.main = tab;
@@ -125,8 +126,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
 
   /** The Surface alone is in front: its figure, Unfold or Zip it up. */
   const figureAlone = () => !both() && page.layout.mainTab === 'surface';
-  /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera; and at its end the Pattern stands there, and goes home.) */
-  const resetFigure = () => { if (parts.print.lent()) parts.places.wayHome(); else (parts.guests.zipNow() || stage).resetView(); };
+  /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera; what a hand has done with its open tile and the copies is taken back; and at its end the Pattern stands there, and goes home.) */
+  const resetFigure = () => { if (parts.print.lent()) parts.places.wayHome(); else if (parts.openHand.on()) parts.openHand.comeBack(); else (parts.guests.zipNow() || stage).resetView(); };
   /**
    * The keys beside the field are those of the picture in front, each in its one place. His words of Fri 11 Dec 2026,
    * 16:40, of the Surface: "The pattern visualization has a play, reload, and full screen. I think I should still have
