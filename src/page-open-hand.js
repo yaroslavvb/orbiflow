@@ -37,8 +37,11 @@ const BACK = 0.3, BACK_FAR = 0.12, BACK_MOST = 0.7, CATCH = 0.25;
 const FEW = 0.35, SWING = 0.06;
 /** Out of sight by so much of the plane's own unit, and with no hand on it, the picture comes in. It sets off softly and comes to rest softly, and is the fastest after so long, ms. */
 const BEYOND = 1e-3, IN = 60;
-/** But from far out it gathers pace by no more than that, px in an ms each ms, and goes no faster than a strong flick, px in an ms: from seven units off it set off as if it had been struck, a hundred px in a picture. */
-const GATHERS = 0.029, FASTEST = 3;
+/**
+ * But from far out it gathers pace by no more than that, px in an ms each ms, and goes no faster than a strong flick, px in an ms: from seven units off it set off as if it had been struck, a hundred px in a picture.
+ * From farther off than AFAR, px, it is as much quicker, and takes no longer. (Two fingers that part by the rim of the disc bring it ten times nearer, and 13,000 px out of sight: at a flick's pace that was five seconds)
+ */
+const GATHERS = 0.029, FASTEST = 3, AFAR = 1400;
 /** So far, of the plane's own unit: nothing of the tile is to be seen there, and a little farther on the numbers give out. */
 const FARTHEST = 11;
 /** The hand rests, ms after the picture last moved. */
@@ -172,10 +175,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
 
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
-  // strays: when it last came in a step from out of sight, ms (0: it is in sight), and how fast, of the plane's own unit in an ms
+  // strays: when it last came in a step from out of sight, ms (0: it is in sight);  pace: how fast, of the plane's own unit in an ms;  haste: and so many times quicker than a flick it may go, from afar
   // lifts: a hand has let go, and the next step sees what is to come of it.  (The page's loop may be asleep, for a finger that rests moves nothing; and it plays no frame in which nothing moves: frame-state.js, gate. Until
   // Fri 25 Dec 2026 what a finger had taken out of the pane, had held there and let go of stayed out there, under a print that is a rule)
-  let home = null, late = null, strays = 0, pace = 0, lifts = false;
+  let home = null, late = null, strays = 0, pace = 0, haste = 1, lifts = false;
   disc.carried = () => !!(home || late || strays || lifts);
   const lifted = () => { lifts = true; request(); };
   function comeBack() {
@@ -274,8 +277,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   /** As a spring has it that comes to rest and does not swing: so it goes on evenly too where the copies go in meanwhile, the one by the disc's rim by half a unit in one picture. */
   function stepIn(t) {
     const { over: far, px } = (!home && !disc.hasHand() && wall()) || { over: 0 };
-    if (!(far > BEYOND)) { strays = pace = 0; return false; }
-    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17)), pull = pace + far / IN, less = Math.exp(-ms / IN), least = far - ms * Math.min(FASTEST / px, (GATHERS * ms) / px - pace), next = (far + pull * ms) * less, held = next < least;
+    if (!(far > BEYOND)) { strays = pace = 0; haste = 1; return false; }
+    haste = Math.max(haste, (far * px) / AFAR);
+    const ms = Math.min(50, Math.max(0, strays ? t - strays : 17)), pull = pace + far / IN, less = Math.exp(-ms / IN), least = far - ms * Math.min((haste * FASTEST) / px, (haste * GATHERS * ms) / px - pace), next = (far + pull * ms) * less, held = next < least;
     under(() => { stirred = true; }, calmMotion() ? 0 : held ? least : next);
     pace = held ? (least - far) / ms : (pace - (pull * ms) / IN) * less;
     strays = t;

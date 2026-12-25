@@ -121,9 +121,12 @@ small {
 .bar {
   gap: 6px;
 }
-/* Each under one of the three keys above, where its menu opens. */
+/* Each under one of the three keys above, where its menu opens. They keep their places when there
+   is nothing for Time + Color, or a press for one of them would be a press for the next. */
 .tools {
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--key) - 4px));
+  justify-content: end;
   margin: 6px 2px 0;
   gap: 10px;
 }
@@ -135,7 +138,6 @@ small {
   color: var(--ink);
 }
 .tools button {
-  width: calc(var(--key) - 4px);
   height: calc(var(--key) - 4px);
 }
 button.floating {
