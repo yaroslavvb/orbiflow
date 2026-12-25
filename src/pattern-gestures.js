@@ -4,6 +4,7 @@
 import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
+import { fromDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
@@ -437,7 +438,8 @@ export function attachPatternGestures(
     }
     const mid = lerpCoord(pend.from, pend.to, f), from = pend.from;
     pend.from = mid;
-    if (pend.px) { const [a, b] = pend.px; pend.px = [a.map((v, i) => v + f * (b[i] - v)), b]; }
+    // (in Klein's disc a part of the way is not that part of its px)
+    if (pend.px) { const [a, b] = pend.px; pend.px = [(D.kind === 'H' && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid);
     if (distCoord(pend.from, pend.to) < least) flush();
