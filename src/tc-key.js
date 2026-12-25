@@ -17,7 +17,7 @@ export function createTcKey(deps) {
    * The key "Time + Color", in the bar before the ⓘ. His notes of Sat 12 Dec 2026, 21:31 ("instead it should show up, as
    * another button ... and use a single icon"), Sun 13 Dec, 08:20 and 12:54, and Mon 14 Dec, 14:24 ("layers, views,
    * colors, and then information"; "the green dot is unnecessary. It attracts too much attention"). Hidden under a print
-   * that takes no assignment (keeping its slot in the Pattern bar via page.css so adjacent keys do not shift), and what
+   * that takes no assignment, its place in the bar left empty (page.css, the row of keys), and what
    * is on is in its name: "Time + Color: 2 colors · period ÷ 3". (The Scrolls, which stand still, have the colours alone.)
    */
   function syncTimeColorKey() {

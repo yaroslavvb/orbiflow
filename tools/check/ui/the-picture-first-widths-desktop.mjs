@@ -12,7 +12,8 @@ section('the picture first: widths, desktop', async () => {
       // (the key of Time + Color, beside the print's where the print takes an assignment, is left out of the order here and
       // in the sections below: the section of his note of Sat 12 Dec 2026, 21:31, has it)
       // (the bar of the pattern: the print, the views' key (since Mon 7 Dec 2026) and the ⓘ; the bar of the Surface:
-      // the scissors, pressed here, and the ⓘ; and the bar of the pattern again with the cutting on: the scissors, the
+      // the scissors, pressed here, the print (his note of Tue 22 Dec 2026, 12:23: "I don't see the pattern selector in the
+      // 3D view") and the ⓘ; and the bar of the pattern again with the cutting on: the scissors, the
       // print, the views' key and the ⓘ, in the order of his notes of Sun 13 Dec, 08:20, and Thu 24 Dec, 11:03: what is
       // not there is out of sight, and its place is empty. The marks' key stood after the print from Fri 4 Dec to Wed 9 Dec 2026:
       // the letter G does its work since his note of Tue 8 Dec, 14:36)
@@ -23,7 +24,7 @@ section('the picture first: widths, desktop', async () => {
       }
       await xc.close();
     }
-    ok(got.length === 24 && got.every((x) => (x.line || x.w < 360) && x.inside && x.flow && x.words && x.least >= 30 && x.end >= 0 && x.end <= 8 && x.has === { pattern: 'tabs print-pick views-key info-btn', surface: 'tabs dec info-btn', cutting: 'tabs dec print-pick views-key info-btn' }[x.tab]), 'from 448 px down to 360 the bar is one line that ends at the window\'s edge: with the print, the views\' key and the ⓘ while the pattern is up, with the scissors and the ⓘ while the Surface is, and with all four while the pattern is up and the cutting on (the ⓘ the last each time); its words are whole, with room round them, and everything in it is inside the window (at 320 px the icons take a line of their own)', `(${got.map((x) => x.w + x.tab[0] + (x.inside && x.flow && x.words ? '' : '!') + (x.line ? '' : ' in two lines') + ':' + x.least).join(' ')}: the narrowest thing to tap, px; p the pattern's bar, s the Surface's, c the pattern's with the cutting on)`);
+    ok(got.length === 24 && got.every((x) => (x.line || x.w < 360) && x.inside && x.flow && x.words && x.least >= 30 && x.end >= 0 && x.end <= 8 && x.has === { pattern: 'tabs print-pick views-key info-btn', surface: 'tabs dec print-pick info-btn', cutting: 'tabs dec print-pick views-key info-btn' }[x.tab]), 'from 448 px down to 360 the bar is one line that ends at the window\'s edge: with the print, the views\' key and the ⓘ while the pattern is up, with the scissors, the print and the ⓘ while the Surface is, and with all four while the pattern is up and the cutting on (the ⓘ the last each time); its words are whole, with room round them, and everything in it is inside the window (at 320 px the icons take a line of their own)', `(${got.map((x) => x.w + x.tab[0] + (x.inside && x.flow && x.words ? '' : '!') + (x.line ? '' : ' in two lines') + ':' + x.least).join(' ')}: the narrowest thing to tap, px; p the pattern's bar, s the Surface's, c the pattern's with the cutting on)`);
   }
   const desk = { viewport: { width: 1440, height: 900 } };
   ({ ctx: xc, page: P } = await open(desk, 'k=3333&print=jets', true, true));

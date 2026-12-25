@@ -8,7 +8,7 @@ import {
 } from './events.mjs';
 import { settle } from './clock.mjs';
 import { captured } from './elements.mjs';
-import { boxOf, isShown, under } from './layout.mjs';
+import { boxOf, isSeen, under } from './layout.mjs';
 import { canFocus, focusFrom, moveFocus, press } from './presses.mjs';
 import { resize } from './window.mjs';
 
@@ -169,9 +169,9 @@ function write(el, { text: words, back = 0, end = '' }) {
 }
 
 const wordsOn = (el) => `${nameOf(el)} "${(el.title || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 50)}"`;
-/** The nth of those a selector finds that show; a line says which it was. */
+/** The nth of those a selector finds that are in sight; a line says which it was. */
 function find({ on: selector, n = 0 }) {
-  const all = world.document.querySelectorAll(selector).filter(isShown), el = all[n];
+  const all = world.document.querySelectorAll(selector).filter(isSeen), el = all[n];
   say(el ? `  on ${wordsOn(el)}${el.disabled ? ' (disabled)' : ''}` : `  none: ${all.length} of ${selector}`);
   return el && !el.disabled ? el : null;
 }
@@ -180,7 +180,7 @@ function drawn(selector, u) {
   const { width, height } = world.screen;
   const all = world.document.querySelectorAll(selector).filter((el) => {
     const [left, top, w, h] = boxOf(el);
-    return !el.disabled && !el.closest('a[href]') && w > 0 && h > 0 && left + w > 0 && top + h > 0 && left < width && top < height;
+    return !el.disabled && isSeen(el) && !el.closest('a[href]') && w > 0 && h > 0 && left + w > 0 && top + h > 0 && left < width && top < height;
   });
   return all[Math.min(all.length - 1, Math.floor(u * all.length))];
 }

@@ -336,7 +336,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
       const s1 = await look(P);
       await P.evaluate(() => document.getElementById('tab-surface').click()); await closed(P);
       const s2 = await look(P);
-      ok(s1.open && s2.main === 'surface' && !s2.open && s2.hidden && !s2.key.shown && !s2.print, 'with the Surface in front the key of the views is away, as the print\'s key is (they are the pattern\'s), and a drawer that was open is shut', `(the drawer ${s2.open ? 'still open' : 'shut'})`);
+      // (the print's key went with it until his note of Tue 22 Dec 2026, 12:23: "I don't see the pattern selector in the 3D view")
+      ok(s1.open && s2.main === 'surface' && !s2.open && s2.hidden && !s2.key.shown && !!s2.print, 'with the Surface in front the key of the views is away (they are the pattern\'s), the print\'s key stays, and a drawer that was open is shut', `(the drawer ${s2.open ? 'still open' : 'shut'})`);
     }
     await ctx.close();
   }

@@ -231,6 +231,7 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
     const c = await key(P);
     await go(P, 'k=*2223', '*2223');
     const d = await key(P);
+    // (the scissors stood before the ⓘ until his note of Thu 24 Dec 2026, 11:03, "I need a better location for the cut button": they are the first of the icons since)
     ok(a.order === 'tabs print-pick views-key info-btn' && a.line && a.inside && !a.there && a.on && da.shapes >= 4 && !b.on && none(db) && s.main === 'surface' && !s.on && !s1.on && !c.on && d.order === 'tabs dec print-pick views-key info-btn' && d.line && d.inside && d.on,
       'on a phone the bar has no key for the marks either: one line, the print, the views\' key and the ⓘ. With a keyboard attached the letter hides them there too; under the Surface\'s tab, where the pattern is out of sight, it does nothing; with the scissors on the bar is still one line',
       `(${a.order}; G: ${b.on ? 'ON' : 'off'}; G under the Surface's tab: ${s1.on ? 'ON' : 'off'}; with the scissors: ${d.order})`);

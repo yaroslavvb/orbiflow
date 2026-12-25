@@ -16,6 +16,9 @@ section('his notes of Sat 12 Dec 2026, 21:31 ("it should show up, as another but
       covered: open ? all.filter((e) => { const a = box(e); return a.l < q.r && a.r > q.l && a.t < q.b && a.b > q.t; }).map((e) => e.id || 'tab') : [], wide: innerWidth > 700 };
   });
   const bad = [], cards = [], places = [], moved = [], marked = [];
+  // (as large as the rest: 38 px wide, and 35 where the column of keys has less room for five of them, the laptop's window in Spacesheep's frame. Four stood there at 38 until his note of
+  //  Thu 24 Dec 2026, 11:03, "I need a better location for the cut button, so I can always activate it", since which the scissors' place is kept in the Pattern too)
+  const LEAST = 35;
   let stood = 0, gone = 0, opened = 0, lit = 0;
   const devices = pickDevices('all');
   // Commas and Ripples now open by link only. Retain the same coverage of both.
@@ -32,7 +35,7 @@ section('his notes of Sat 12 Dec 2026, 21:31 ("it should show up, as another but
       await P.evaluate((k) => window.orbiflow.setPrint(k), pr); await waitFrames(P, 3);
       const g = await look(P), timed = pr !== 'scrolls';
       const well = takesTc(pr)
-        ? g.there && g.hit && g.order === 'print-pick views-key print-tc info-btn' && g.drawings === 1 && g.words === '' && g.name === (timed ? 'Time + Color' : 'Color') && g.title === g.name && Math.abs(g.key.t - g.pick.t) < 0.6 && Math.abs(g.key.h - g.pick.h) < 0.6 && g.key.w >= 37.5 && g.info.l - g.key.r >= -0.5 && g.info.l - g.key.r < 12
+        ? g.there && g.hit && g.order === 'print-pick views-key print-tc info-btn' && g.drawings === 1 && g.words === '' && g.name === (timed ? 'Time + Color' : 'Color') && g.title === g.name && Math.abs(g.key.t - g.pick.t) < 0.6 && Math.abs(g.key.h - g.pick.h) < 0.6 && Math.abs(g.key.w - g.pick.w) < 0.6 && g.key.w >= LEAST - 0.5 && g.info.l - g.key.r >= -0.5 && g.info.l - g.key.r < 12
         : !g.there && g.order === 'print-pick views-key info-btn';
       if (!well || g.over > 0) bad.push(`${device.id} ${pr}: ${g.order}; ${g.there ? `there, reached ${g.hit}, ${g.drawings} drawings, "${g.words}", named "${g.name}", ${Math.round(g.key.w)} by ${Math.round(g.key.h)} px, ${(g.info.l - g.key.r).toFixed(1)} px from the ⓘ` : 'not there'}${g.over > 0 ? `, the page ${g.over} px too wide` : ''}`);
       const off = ['pick', 'views', 'info'].map((e) => Math.max(Math.abs(g[e].l - first[e].l), Math.abs(g[e].t - first[e].t), Math.abs(g[e].w - first[e].w)));

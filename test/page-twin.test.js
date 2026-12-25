@@ -291,19 +291,23 @@ test('the hand: a press on the picture, a field, a slider and a key reach the pa
   const script = `for (const t of ${JSON.stringify(kinds)}) {
     addEventListener(t, (e) => console.log(t, e.target.id, e.key || e.data || Math.round(e.clientX) || e.target.value || ''), true);
   }`;
-  const at = { x: 0.6, y: 0.5, type: 'mouse' }, body = '<input id="field"><input id="range" type="range" min="0" max="1" step="0.1"><button id="go">go</button>';
+  const at = { x: 0.6, y: 0.5, type: 'mouse' }, body = '<input id="field"><input id="range" type="range" min="0" max="1" step="0.1"><button id="go">go</button><button id="out" style="visibility: hidden">out of sight</button>';
   const steps = [
     { act: 'down', ...at, x: 0.5 }, { act: 'move', ...at }, { act: 'up', ...at, click: true }, { act: 'wheel', x: 0.5, y: 0.5, dx: 0, dy: 1 },
     { act: 'write', on: '#field', text: 'ab', end: 'Enter' }, { act: 'range', on: '#range', f: 0.34 }, { act: 'range', on: '#range', f: 0.34, last: true },
     { act: 'click', on: '#go' }, { act: 'key', key: 'Shift+a' }, { act: 'rightclick', x: 0.1, y: 0.1 }, { act: 'run', js: 'return { a: -0, b: NaN, c: 1 }' },
-    { act: 'hide' }, { act: 'show' },
+    { act: 'hide' }, { act: 'show' }, { act: 'click', on: '#out' }, { act: 'press', u: 0.99 }, { act: 'run', js: 'document.getElementById("out").focus(); return document.activeElement.id' },
   ];
   assert.deepEqual(await saidBy(script, { steps }, { body }), [
     'pointerdown c2 853', 'pointermove c2 1023', 'pointerup c2 1023', 'click c2 1023', 'wheel c2 853', 'focusin field ', 'keydown field a',
     'beforeinput field a', 'input field a', 'keydown field b', 'beforeinput field b', 'input field b', 'keydown field Enter', 'input range 0.3',
     'change range 0.3', 'pointerdown go 216', 'focusin go ', 'pointerup go 216', 'click go 216', 'keydown go a', 'contextmenu c2 171',
+    // (a key out of sight is pressed by nobody, not by its name and not by lot, and takes no focus: the last of those in sight is `go`)
+    'pointerdown go 216', 'focusin go ', 'pointerup go 216', 'click go 216',
   ]);
-  assert.ok((await logOf(script, { steps }, { body })).includes('  gives {"a":"(-0)","b":"(NaN)","c":1}'), 'what JSON drops is kept');
+  const log = await logOf(script, { steps }, { body });
+  assert.ok(log.includes('  gives {"a":"(-0)","b":"(NaN)","c":1}'), 'what JSON drops is kept');
+  assert.ok(log.includes('  none: 0 of #out') && log.includes('  gives "go"'), log.filter((l) => /none:|gives/.test(l)).join('\n'));
 });
 
 test('what is put off can be taken back: a timer, a frame, one of the same turn too; and what has run or never was is no line', async () => {

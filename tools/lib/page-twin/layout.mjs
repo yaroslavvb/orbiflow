@@ -117,6 +117,8 @@ function inherited(el, name, other) {
   }
   return other;
 }
+/** Shown, and in sight: what a hand can press and the keyboard can reach. (A key of the row under the picture that is not offered keeps its place out of sight: page.css.) */
+export const isSeen = (el) => isShown(el) && inherited(el, 'visibility', 'visible') !== 'hidden';
 const VAR = /var\((--[\w-]+)(?:\s*,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g;
 function variable(el, name, depth = 0) {
   const value = inherited(el, name, '');
