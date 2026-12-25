@@ -787,6 +787,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     tile in sight pushed it back at each step of a finger as well. Every fault that a reader then found of it came of that:
     two fingers lost what was between them, by the disc's rim the picture whirled, and one way on `∗442` a drag did nothing.
     Let the hand have it, hold what is thrown, and bring in what was let go of out of sight (`stepIn`).
+  - **A sheet for tests that plays every frame does not see a page that sleeps.** The page's loop stops while a finger
+    rests, and plays no frame that has no work (`src/frame-state.js`, `gate`). So what waited for the first step after a
+    lift waited for ever, and 300 tests passed. The sheet has the same rule now (`test/_open-hand-helpers.js`, `frames`).
+    What only a lift, a press or a timer brings about has to ask for its frame, and to say that something moves.
+  - To see whether the picture stands, compare its cameras. A place that is read off the screen and looked up again is
+    itself 5 to 30 px off at eleven units, and looks like a picture that creeps.
   - **The card has seven digits, and `cosh 7` is 548.** What is told from a tile seven units off and seen by an eye that undoes
     that is off by up to a tenth of the radius. Three faults of one kind were found in one hour, each by a picture and none by
     a test, for the page's own numbers were right: the edges of the copies flew apart as splinters, and Plain's tiles with
