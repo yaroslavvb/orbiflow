@@ -93,7 +93,7 @@ test('the disc is laid for the next picture when the hand’s call is over, and 
 /** The place of the pattern that a place of the tile wears now: through the picture that is on it (told.cell), and what that picture is of. */
 const wornAt = (S, p) => { const q = apply(mul(S.told.cell.home, S.told.shape.view), p); return [q[0] / q[2], q[1] / q[2]]; };
 
-test('o and ∗∗, which wear the pattern’s repeat, wear at each place what lay there before the hand, in every picture', () => {
+test('o and ∗∗, which wear the pattern’s repeat, wear at each place what lay there before the hand, in every picture, and once they are home', () => {
   for (const [sig, how] of [['o', {}], ['**', {}], ['o', { kind: 'scrolls', tc: 'c2.1.0' }], ['o', { ready: (m) => { m.st.view = mul(rot(0.7), m.st.view); } }], ['442', { kind: 'scrolls', tc: 'c2.1.0.1' }]]) for (const tile of [0, 0.4, 0.8, 1 - 1e-9]) {
     const S = sig === '442' && tile === 0 ? null : sheet(sig, tile, how), says = `${sig} ${how.kind ?? ''} at ${tile}`;
     if (!S) continue;
@@ -108,6 +108,9 @@ test('o and ∗∗, which wear the pattern’s repeat, wear at each place what l
     S.say('pointerup', 1, at(-108, 48)); S.say('pointerup', 2, at(84, -72)); for (let k = 0; k < 100; k++) { S.frames(); look(); }
     assert.ok(most < 1e-6, `${says}: the print slips by ${most} on the tile`);
     assert.ok(farOf(S.print.hand, 0) > 0.05 && Math.abs(S.print.hand.by[1]) > 0.3, `${says}: and it has been slid and turned`);
+    // (home again it is of the Pattern's own view. Until Fri 25 Dec 2026 it was read there as it had lain under the hand, and the chainmail of ∗∗ stood 40 px beside its tile until something else moved)
+    S.parts.openHand.comeBack(); for (let k = 0; k < 80; k++) S.frames(); look();
+    assert.ok(!S.print.hand && most < 1e-6, `${says}: home, and the print is ${most} beside its place`);
   }
   tcClear();
 });
