@@ -27,7 +27,7 @@ function pageAt(run) {
     const page = createPageState();
     page.view.m = decode('k=246');
     const parts = {
-      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null },
+      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null }, body: { isScissors: () => false },
       layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },

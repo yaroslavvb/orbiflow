@@ -46,6 +46,16 @@ test('a surface has the figure that is cut while the scissors are on, and from t
   assert.equal(figureOf(m), figure, 'and a cut that is joined');
 });
 
+test('the page knows whether a shape is there from the scissors alone: one that opens without them has another, and so a link says them (page-url.js)', () => {
+  const m = model('*22222'), { page, body } = pageOf(m, { decomposing: false });
+  assert.equal(body.isScissors(), false, 'there is none');
+  page.layout.decomposing = true; body.take(); assert.equal(body.isScissors(), true);
+  page.layout.decomposing = false; body.take(); assert.equal(body.isScissors(), true, 'they are put away, and it stands there still');
+  const n = model('3333'), cut = pageOf(n); cut.body.take(); assert.equal(cut.body.isScissors(), true);
+  const was = before(n); doCut(n, { f: 0 }, { f: 2 }); cut.body.changed(was);
+  assert.deepEqual([cut.body.has(), cut.body.isScissors()], [true, false], 'cut another way than it opens with, it has it in every page');
+});
+
 /** The ends of a surface as Cut is asked for them, by name: f0 the first cone point, c1 the end that the curve 1 is the rim of, c1+ and c1- the two sides of a handle's. */
 const endsOf = (m) => new Map(piecesOf(m).flatMap((p) => p.ends).map(({ f, c, s }) => (f !== undefined ? ['f' + f, { f }] : s === undefined ? ['c' + c, { c }] : ['c' + c + (s ? '+' : '-'), { c, s }])));
 /** The processor's own time that something takes this thread, ms. */
