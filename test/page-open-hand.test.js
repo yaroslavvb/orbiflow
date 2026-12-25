@@ -345,6 +345,14 @@ test('what is under way is over once the picture goes home, once it is home, and
   E.toEnd(); E.frames(); const there = E.stands(); E.frames(60); assert.deepEqual([E.stands(), E.disc.moving()], [there, false]);
 });
 
+test('a hand there does nothing but slide it: no ink runs under it, and a tap sets no Play going, there nor at the end', () => {
+  // (a drag on the Fluid paints under the Pattern's own tab, and a tap on a turning point turns the picture about it)
+  const S = openSheet('3333', { tile: 0.6, kind: 'fluid' }), tap = (p) => { S.say('pointerdown', 1, p); S.say('pointerup', 1, p); S.frames(3); };
+  drag(S, A, B)(); S.frames(40); assert.ok(far(S) > 0.2); tap(A); tap(at(0, 0));
+  assert.deepEqual([S.said.painted, S.said.tapped], [0, 0]);
+  S.toEnd(); S.frames(3); S.page.print.kind = 'pebbles'; tap(A); assert.equal(S.said.tapped, 0);
+});
+
 test('a swipe that began on the open copies is the Pattern’s at the end, where the stage still hears it', () => {
   // (a browser sends all of a swipe to what it began on, and that stage lies clear over the Pattern by then)
   const [on, off] = [true, false].map((goesOn) => {

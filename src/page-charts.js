@@ -80,10 +80,15 @@ export function createPageCharts({ page, ask, parts }) {
     const off = Math.min(...lines.concat(lines.loops || []).map((q) => Math.min(...[1, -1].map((s) => Math.max(...want.map((v, i) => Math.abs(s * q.n[i] - v)))))));
     return { kind: l.kind, len: lines.length ? lines[0].len : 0, depth, off: lines.length ? off : 0 };
   }
+  /** The picture goes by the motion that `find` says, null for none. (find is asked while the Pattern stands as it does with no hand on an open tile: page-open-hand.js, turns) */
+  function goBy(find) {
+    if (parts.openHand.turns(find)) return;
+    const S = find();
+    if (S) parts.camera.moveStep({ S }, 0, true, true);
+  }
   /** Stand the picture on the band's line: the copy of it that is nearest, level across the middle. */
   function openBand() {
-    const S = onBand() ? toBandView(page.view.m) : null;
-    if (S) parts.camera.moveStep({ S }, 0, true, true);
+    goBy(() => (onBand() ? toBandView(page.view.m) : null));
     page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
   }
   /** A slider has changed the surface: its line stays where it lay. */
@@ -100,10 +105,12 @@ export function createPageCharts({ page, ask, parts }) {
    */
   function leaveBand(kind) {
     if (!onBand()) return;
-    const up = kind === 'uhp' && cusped(page.view.m.st) ? defaultUhpAngle(page.view.m) : 0;
-    let a = -turnOf(page.view.gone);
-    if (kind === 'uhp' || isAimedModel(page.view.m)) { const X = apply(page.view.gone, [Math.sin(up), Math.cos(up), 1]); a = Math.PI / 2 - up - Math.atan2(X[1], X[0]); }
-    if (Number.isFinite(a) && Math.abs(Math.sin(a / 2)) > 1e-9) parts.camera.moveStep({ S: rot(a) }, 0, true, true);
+    goBy(() => {
+      const up = kind === 'uhp' && cusped(page.view.m.st) ? defaultUhpAngle(page.view.m) : 0;
+      let a = -turnOf(page.view.gone);
+      if (kind === 'uhp' || isAimedModel(page.view.m)) { const X = apply(page.view.gone, [Math.sin(up), Math.cos(up), 1]); a = Math.PI / 2 - up - Math.atan2(X[1], X[0]); }
+      return Number.isFinite(a) && Math.abs(Math.sin(a / 2)) > 1e-9 ? rot(a) : null;
+    });
   }
 
   /**
@@ -181,7 +188,7 @@ export function createPageCharts({ page, ask, parts }) {
     page.view.chartKind = chart;
     if (isKind('H')) keepZoomWithin();
     if (chart !== 'uhp' && isKind('H')) fenceIn();
-    page.view.uhpAngle = !isKind('H') ? 0 : stood.sure && chart === 'uhp' && stood.tilt === 0 ? 0 : uhpAngleFor(page.view.m, chart);
+    goBy(() => { page.view.uhpAngle = !isKind('H') ? 0 : stood.sure && chart === 'uhp' && stood.tilt === 0 ? 0 : uhpAngleFor(page.view.m, chart); return null; });
     if (changed) openAxis();
     disc.setChart(chart, page.view.uhpAngle);
     if (changed) openBand();
@@ -221,8 +228,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
-    if (changed) { disc.setViewOffset(0, 0); parts.openHand.chartTaken(); }
-    if (changed && isKind('E')) keepZoomWithin();
+    if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);

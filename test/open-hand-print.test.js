@@ -212,6 +212,17 @@ test('another print, or another assignment, under a hand: the tile of the donut 
   }
 });
 
+test('shut where a hand has it, and opened again, it lies where the Pattern stands now', () => {
+  // (∗∗ rolls out as it lies: it lay where it had been before the hand, 91 px off, and the Pattern leapt there at the end. Found by a walk by lot, Fri 25 Dec 2026)
+  for (const sig of ['**', 'o', '442', '22i', '3333', '532']) for (const [kind, mode] of [['quotient', 'paint'], ['pebbles', 'paint'], ['pebbles', 'plane']]) {
+    if (sig === 'o' && mode === 'plane') continue;                       // (its tile is of the repeat that it was laid for, and nothing lays another under Plain: 2 px)
+    const S = sheet(sig, 0.9, { kind, mode }), says = `${sig}, ${kind}, ${mode}`, P = S.m.kind === 'H' ? [0.2, 0.1, Math.hypot(1, 0.2, 0.1)] : S.m.kind === 'S' ? [0.2, 0.1, Math.sqrt(0.95)] : [0.2, 0.1, 1];
+    twoFingers(S, [at(-90, 0), at(90, 0)], [at(-60, -70), at(100, 40)])(); S.frames(60); S.parts.openHand.unroll(null); S.frames(2); S.way(0, 0.9); S.frames(2);
+    const lies = S.at(P); S.parts.print.syncTorus(true, true, true); S.frames(2);
+    assert.ok(apart(S.at(P), lies) < 1e-6, `${says}: it lies ${apart(S.at(P), lies)} px beside where it lies once it is laid anew`);
+  }
+});
+
 test('at the end the edges lie on the Pattern where the hand has left it, and go with it when that is slid on', () => {
   for (const [sig, how] of [['3333', {}], ['*642', {}], ['oo', {}], ['3333', { chart: 'klein', zoom: 1.4, off: [0.2, -0.1] }], ['442', {}], ['532', {}], ['22i', {}]]) {
     const S = sheet(sig, 0.95, how), says = `${sig} ${how.chart ?? ''}`, { home } = S.told.shape, places = [[0.1, 0.05], [-0.2, 0.15]].map(([x, y]) => (S.m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : S.m.kind === 'S' ? [x, y, Math.sqrt(1 - x * x - y * y)] : [x, y, 1]));

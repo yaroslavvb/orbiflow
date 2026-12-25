@@ -6,6 +6,7 @@
 //   on()            does a hand on the stage hold the open tile and its copies now?   has()  has the Pattern the hand there, and the keys: so, or as it stands there itself at the end (page-print.js, lent)?
 //   step(t, dt)     the frame's step of the Pattern's hand, wherever it is; and of the picture's way back
 //   moved(M)        the Pattern has gone by the motion M (page-camera.js): what lies open goes with it (open-hand.js, torus-print.js);  chartTaken()  it stands in another chart, in the middle of its pane
+//   turns(find)     another chart has the Pattern go by the motion that `find` says;  → false: with no hand on what lies open that is the page's own to do
 //   zoomBy(log)     a key brings it nearer, about the middle, by that logarithm
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
@@ -18,7 +19,7 @@
 import { request } from './loop.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
-import { I3, mul } from './three-planes.js';
+import { I3, PLANES, mul } from './three-planes.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -105,8 +106,30 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
     if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M);
   }
-  /** Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (At the end it is the Pattern's own affair: the stage was told of the closed figure there, which stood over it) */
-  function chartTaken() { const { hand } = print(); aside = null; if (hand && on()) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); if (home) { home = null; comeBack(); } }
+  /**
+   * Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (With no hand what lies open is told of that too: until Fri 25 Dec 2026 it kept the middle of the chart before, and leapt by as much
+   * under the first px of a drag, or at the end. There it is the Pattern's own affair: the stage was told of the closed figure, which stood over it)
+   */
+  function chartTaken() {
+    const { hand } = print();
+    aside = null;
+    if (on()) { if (hand) print().standsAt(ask.clampPatZoom(hand.zoom), [0, 0]); else print().stoodAnew(); }
+    if (home) { home = null; comeBack(); }
+  }
+  /**
+   * The band has its line level, and the next chart has it as it was before (page-charts.js). While a hand has slid what lies open that is asked of the Pattern as it stood before, for so it stands at home; and the open tile stays where it is.
+   * (By the slid one it was level at home by a place that he had left, and the tile leapt by up to 340 px as the band was taken and by 270 more as it came home. Found by a walk by lot, Fri 25 Dec 2026)
+   */
+  function turns(find) {
+    const { hand } = print();
+    if (!hand || !told || !on() || kappaOf() <= 0) return false;
+    const now = standsNow(), gone = page.view.gone;
+    page.view.gone = mul(PLANES[1].inv(hand.by), gone); parts.pane.nameAgain(hand);
+    const M = find();
+    page.view.gone = gone; parts.pane.nameAgain(now);
+    if (M) print().stoodBy(M);
+    return true;
+  }
   const zoomBy = (log) => { touched(); onSheet(() => disc.zoomBy(log)); };
 
   // ---- the way back
@@ -312,5 +335,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   stage3El.addEventListener('dblclick', (ev) => { if (ev.target === canvas) comeBack(); });
   stage3El.addEventListener('contextmenu', (ev) => { if (ev.target === canvas && on()) ev.preventDefault(); });
 
-  return { on, has, step, moved, chartTaken, zoomBy, comeBack, unroll, put, part, placedBefore };
+  return { on, has, step, moved, chartTaken, turns, zoomBy, comeBack, unroll, put, part, placedBefore };
 }
