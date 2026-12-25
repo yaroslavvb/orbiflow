@@ -59,9 +59,10 @@ test('taken back, it goes evenly along one way from where it is to nothing', () 
     const was = stood(kappa), hand = moved(null, M, was), now = { zoom: 2.6, off: kappa > 0 ? [0.7, 0.4] : [0, 0] }, less = lessOf(hand, kappa, now), at = (s) => less(s);
     same(at(0).by, M, `${says}: at the start`); same(at(1).by, I3, `${says}: at the end`);
     assert.ok(isNone({ ...hand, by: at(1).by }, at(1)), `${says}: at the end nothing is left`);
-    assert.deepEqual([at(0).zoom, at(0).off], [now.zoom, now.off]);
+    assert.deepEqual([at(0).zoom, at(0).off, at(1).zoom, at(1).off], [now.zoom, now.off, was.zoom, was.off], `${says}: to the last digit`);
     // (a step of the way is the same motion wherever on it: a fifth and then two of them are three)
     same(mul(at(0.8).by, at(0.6).by), at(0.4).by, `${says}: on the way`, 1e-7);
+    for (const [from, to] of [[0, 0.3], [0.3, 0.45], [0.45, 1], [0, 1]]) same(mul(less(to, from).step, at(from).by), at(to).by, `${says}: the step from ${from} to ${to}`, 1e-7);
     for (const s of [0.2, 0.5, 0.9]) assert.ok(Math.abs(Math.log(at(s).zoom / now.zoom) - s * Math.log(was.zoom / now.zoom)) < 1e-9, `${says}: its size at ${s}`);
   });
 });

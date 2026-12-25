@@ -15,7 +15,7 @@
 //   moved(hand, M, now, kappa)  the part, with the motion M after it. hand: null where there was none;  now: { zoom, off, view, root, perm, goes }, how the Pattern stood as the hand came
 //   carried(hand, M, kappa)   the Pattern itself has gone by M, and no hand has done it: it stood so before the hand, and what that did stays as it is
 //   isNone(hand, now)         has it come to nothing?
-//   lessOf(hand, kappa, now)  s → { by, zoom, off }: where the picture and the Pattern stand when a share s of it is taken back
+//   lessOf(hand, kappa, now)  (s, from) → { by, zoom, off, step }: where the picture and the Pattern stand when a share s of it is taken back; step: the motion that takes them there from where they stood at `from`
 //   farOf(hand, kappa)        how far the picture has gone under it, in the plane's own unit
 //   between(was, now, kappa)  x → { hand, zoom, off }: how it lay x of a step ago, x 0 as now and 1 as in the picture before (was); null where no hand has moved it since. For the shutter (gl3.js)
 
@@ -38,9 +38,10 @@ export const isNone = (hand, now) => !hand || (hand.by.every((v, i) => Math.abs(
 export const farOf = (hand, kappa) => (hand ? (kappa ? PLANES[kappa].dist([0, 0, 1], [hand.by[2], hand.by[5], hand.by[8]]) : Math.hypot(hand.by[2], hand.by[5])) : 0);
 
 export function lessOf(hand, kappa, now) {
-  const way = partWay(PLANES[kappa], hand.by), k = hand.zoom / now.zoom;
+  const plane = PLANES[kappa], way = partWay(plane, hand.by), k = hand.zoom / now.zoom;
   // (the place about which it was brought nearer stays where it is on the way back)
-  return (s) => { const zoom = now.zoom * k ** s, u = Math.abs(k - 1) < 1e-9 ? s : (k ** s - 1) / (k - 1); return { by: way(1 - s), zoom, off: now.off.map((v, i) => v + u * (hand.off[i] - v)) }; };
+  // (and at its end all is what it was to the last digit: a zoom of 1 less a hair is no zoom along the half-plane's line any more, page-camera.js, zoomPattern)
+  return (s, from = 0) => { const u = Math.abs(k - 1) < 1e-9 ? s : (k ** s - 1) / (k - 1); return { by: way(1 - s), step: plane.inv(way(s - from)), zoom: s < 1 ? now.zoom * k ** s : hand.zoom, off: s < 1 ? now.off.map((v, i) => v + u * (hand.off[i] - v)) : hand.off }; };
 }
 
 export function between(was, now, kappa) {
