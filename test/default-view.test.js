@@ -114,7 +114,7 @@ test('bare landing opens *642 Jets with tc=c2.0.0.1_t2.0.0.1 across laptop, ipad
       });
       assert.equal(snap.sig, '*642', `${devId} (${scheme}) lands on *642`);
       assert.equal(snap.print, 'jets', `${devId} (${scheme}) lands on jets`);
-      assert.equal(snap.address, DEFAULT_ADDRESS, `${devId} (${scheme}) has canonical address`);
+      assert.equal(snap.address, DEFAULT_ADDRESS + (hashParam && `&${hashParam}`), `${devId} (${scheme}) has canonical address`);   // (and the theme, where the address asks for it: test/address-page.test.js)
       assert.equal(snap.tc, 'c2.0.0.1_t2.0.0.1', 'the half-period shift is active');
       assert.equal(snap.dec, false, `${devId} (${scheme}) has dec=false`);
       assert.equal(snap.overflow, false, `${devId} (${scheme}) fits viewport width`);

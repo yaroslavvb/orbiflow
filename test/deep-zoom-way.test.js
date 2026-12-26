@@ -289,29 +289,6 @@ test('a weave that is chosen past 16 times has the colours of the whole picture'
   }
 });
 
-// (his 642 on the band, Wed 23 Dec 2026, 17:42: 50 px of drift were told of a drag that held)
-test('the page\'s own camera tells the meter of a slide in the coordinates that it came in, on every chart, at zoom 1 and past 16 times', () => {
-  for (const chart of ['band', 'uhp', 'disc', 'klein']) for (const [W, H] of [[1376, 894], [420, 700]]) {
-    const pic = picture('642', chart, W, H);
-    try {
-      const told = [], meter = createPanDrift({ now: () => 0, frame: () => 0, emit: (kind, e) => told.push(e.driftPx) });
-      const slide = (x, y, dx, dy) => {
-        const from = pic.hand.coordAt(pic.disc.toPoint(x, y), x, y), to = pic.hand.coordAt(pic.disc.toPoint(x + dx, y + dy), x + dx, y + dy);
-        const sample = meter.begin(pic.m, pic.disc, 'drag');
-        meter.finish(sample, pic.m, pic.disc, from, to, pic.camera.movePattern(from, to, true, true, sample) !== false);
-      };
-      const slides = () => { for (let i = 0; i < 24; i++) slide(W * (0.5 + 0.15 * Math.sin(i)), H * (0.5 + 0.15 * Math.cos(1.7 * i)), 11 * Math.cos(2 * i), 17 * Math.sin(i)); };
-      slides();
-      while (pic.z() < 40) pic.camera.zoomPattern(1.6, 0.4 * W, 0.55 * H, Math.log(1.6));
-      assert.ok(pic.mode() > 0, `${chart}: no camera of its own at zoom ${pic.z()}`);
-      slides();
-      const { samples, maxErrorPx } = meter.snapshot(), at = `642, ${chart}, ${W} by ${H}`;
-      assert.ok(samples >= 24, `${at}: ${samples} of 48 slides were looked at`);
-      assert.ok(maxErrorPx < 0.05 && !told.length, `${at}: exact slides are told ${maxErrorPx} px off`);
-    } finally { pic.end(); }
-  }
-});
-
 // (six decimals of the view whatever the zoom: at a million times a page opened at its own address 130 to 300 px beside the place that had been on the screen, and at 66 million times thousands. Found Fri 25 Dec 2026)
 test('an address says where a deep picture stands to less than half a px, in every chart, far inside and by the rim, up to a thousand million times; and it is no longer than that asks', () => {
   const [W, H] = [1705, 1026], R = 0.94 * H / 2, seen = new Map();
@@ -341,4 +318,27 @@ test('an address says where a deep picture stands to less than half a px, in eve
   // (by the rim a length of the surface stays as large as it is, however far one goes in: but for the way along the rim of Klein's disc)
   for (const by of ['disc1', 'band4', 'uhp1']) assert.ok(seen.get(by) <= 7, `${[...seen]}`);
   assert.ok(seen.get('disc2') >= 12 && Math.max(...seen.values()) <= 14, `${[...seen]}`);
+});
+
+// (his 642 on the band, Wed 23 Dec 2026, 17:42: 50 px of drift were told of a drag that held)
+test('the page\'s own camera tells the meter of a slide in the coordinates that it came in, on every chart, at zoom 1 and past 16 times', () => {
+  for (const chart of ['band', 'uhp', 'disc', 'klein']) for (const [W, H] of [[1376, 894], [420, 700]]) {
+    const pic = picture('642', chart, W, H);
+    try {
+      const told = [], meter = createPanDrift({ now: () => 0, frame: () => 0, emit: (kind, e) => told.push(e.driftPx) });
+      const slide = (x, y, dx, dy) => {
+        const from = pic.hand.coordAt(pic.disc.toPoint(x, y), x, y), to = pic.hand.coordAt(pic.disc.toPoint(x + dx, y + dy), x + dx, y + dy);
+        const sample = meter.begin(pic.m, pic.disc, 'drag');
+        meter.finish(sample, pic.m, pic.disc, from, to, pic.camera.movePattern(from, to, true, true, sample) !== false);
+      };
+      const slides = () => { for (let i = 0; i < 24; i++) slide(W * (0.5 + 0.15 * Math.sin(i)), H * (0.5 + 0.15 * Math.cos(1.7 * i)), 11 * Math.cos(2 * i), 17 * Math.sin(i)); };
+      slides();
+      while (pic.z() < 40) pic.camera.zoomPattern(1.6, 0.4 * W, 0.55 * H, Math.log(1.6));
+      assert.ok(pic.mode() > 0, `${chart}: no camera of its own at zoom ${pic.z()}`);
+      slides();
+      const { samples, maxErrorPx } = meter.snapshot(), at = `642, ${chart}, ${W} by ${H}`;
+      assert.ok(samples >= 24, `${at}: ${samples} of 48 slides were looked at`);
+      assert.ok(maxErrorPx < 0.05 && !told.length, `${at}: exact slides are told ${maxErrorPx} px off`);
+    } finally { pic.end(); }
+  }
 });

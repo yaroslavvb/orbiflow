@@ -60,7 +60,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const WHOSE = 'orbiflow.print.whose';
   let whose = null;
   function rememberWhose(words) {
-    const { printWant: want, printExplicit: chosen } = page.choice, now = chosen && want === entryOf(print.kind) ? '' : JSON.stringify({ words, want, chosen });
+    const want = page.choice.printWant, chosen = page.choice.printExplicit, now = chosen && want === entryOf(print.kind) ? '' : JSON.stringify({ words, want, chosen });
     if (now === whose) return;
     whose = now;
     try { if (now) sessionStorage.setItem(WHOSE, now); else sessionStorage.removeItem(WHOSE); } catch { /* where a tab may keep nothing it is his choice, as in a link */ }
