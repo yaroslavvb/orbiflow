@@ -8,6 +8,8 @@ import { resolveViscosityTuning } from './fluid-quality.js';
 import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 
 const PRESSURE_OMEGA = 0.85;
+/** The flow is carried this many seconds in one step at the most, before the chart's pace. */
+const STEP_MOST_S = 1 / 12;
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseIters`: the pressure's iterations at rest; `hand`: fluid-sphere-hand.js. */
 export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, programs, folds, laySplats, hand, setPassState }) {
@@ -26,13 +28,14 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   const ask = {
     dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
     pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false,
-    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined,
+    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, film: null, flowOnly: false,
   };
   const now = {
     mrtW: 1, dyeMrtW: 1, sim: null, dye: null,                       // the faces of a pass and the programs, of the flow and of the ink
     fuse: false, fuseFold: 0, semilag: false, skipSyncVel: false, calm: false,
     dt: 0, iters: 0, curl: 0, velDissip: 0, dyeDissip: 0,            // `dt`: how long the flow carries in one part of the step
     seep: 0, seepCap: 0, reachRad: 0, reachCos: 0, reachSin: 0,
+    film: null,                                                      // time that runs backwards ("Time + Color", fluid-turn-gl.js), or null
   };
 
   /** How this step stands to a picture in motion (the plan's stepCadence); the step's own class where it names one, else the engine's. */
@@ -46,12 +49,19 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     return stepCadence(devNow, cadenceFacts, cadenceOut);
   }
 
-  /** Put this step off, where the cadence says so: its time and its splats are kept for the next. */
+  /** Put this step off, where the cadence says so: its time and its splats are kept for the next, for a film of the ball all of them. */
   function holdBack(dt, splats) {
+    const most = ask.film ? Infinity : 32;
     held.dt = Math.min(1 / 20, held.dt + dt);
     if (splats && splats.length) {
-      for (let i = 0; i < splats.length && held.splats.length < 32; i++) held.splats.push(splats[i]);
+      for (let i = 0; i < splats.length && held.splats.length < most; i++) held.splats.push(splats[i]);
     }
+  }
+  /** How long this step is, with what was put off before it: a twentieth of a second at most, and for a film as much as a step carries. */
+  function takeTime(dt) {
+    const all = held.dt > 0 ? Math.min(ask.film ? STEP_MOST_S : 1 / 20, dt + held.dt) : dt;
+    held.dt = 0;
+    return all;
   }
   /** The splats of this step with those that were put off. */
   function takeSplats(splats) {
@@ -115,7 +125,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform1f(u.uCurlStrength, now.curl);
     gl.uniform1f(u.uDt, now.dt);
     if (u.uTime != null) gl.uniform1f(u.uTime, simTime);
-    // (under an assignment that costs something the eddies of noise are left out: they have neither its period nor its symmetry)
+    // (under an assignment that costs something, and while a film is kept, the eddies of noise are left out: they have neither its period nor its symmetry)
     if (u.uCalm != null) gl.uniform1f(u.uCalm, now.calm ? 1 : 0);
     passVel(vorticityP);
   }
@@ -139,11 +149,17 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       pressureCube.swap();
     }
 
+    const far = now.film?.far() || null;
+    if (far) setPassState();
     gl.useProgram(gradSubP.prog);
     gl.uniform1i(gradSubP.u.uPressure, pressureCube.read.attach(0));
     gl.uniform1i(gradSubP.u.uVelocity, velCube.read.attach(1));
+    gl.uniform1i(gradSubP.u.uFar, far ? far.cube.attach(2) : 0);
+    gl.uniform1i(gradSubP.u.uFarOn, far ? 1 : 0);
     gl.uniform1i(gradSubP.u.uRes, ball.simRes);
     passVel(gradSubP);
+    ball.wind = (far && now.film.wind(true)) || null;
+    if (far) setPassState();
   }
 
   /** Velocity RK2 geodesic advection + exact parallel transport, and the piece's symmetry again (skipped during high-velocity spin motion surrogate; restored cleanly at rest). */
@@ -151,6 +167,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     const { advectVelP } = now.sim;
     gl.useProgram(advectVelP.prog);
     gl.uniform1i(advectVelP.u.uVelocity, ball.velCube.read.attach(0));
+    gl.uniform1i(advectVelP.u.uWind, ball.wind ? ball.wind.attach(3) : 0);
     folds.bindState(advectVelP.u, 1, 2, ball.simRes, false);
     gl.uniform1i(advectVelP.u.uFuseFold, 0);
     gl.uniform1f(advectVelP.u.uDt, now.dt);
@@ -184,7 +201,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   function correctInk(table) {
     const { dyeCube, dyeTmpCube } = ball, p = now.dye.macCormackDye.get(), u = p.u;
     gl.useProgram(p.prog);
-    gl.uniform1i(u.uVelocity, ball.velCube.read.attach(0));
+    gl.uniform1i(u.uVelocity, (ball.wind || ball.velCube.read).attach(0));
     gl.uniform1i(u.uDye, dyeCube.read.attach(1));
     gl.uniform1i(u.uDyeHat, dyeTmpCube.attach(2));
     folds.bindState(u, 3, 4, ball.dyeRes, !!now.fuseFold);
@@ -221,10 +238,13 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
 
   function bindAdvectDye(p, srcDyeCube, dtArg, dissipArg, fuseArg, seepArg, seepCapArg, rCos, rSin) {
     gl.useProgram(p.prog);
-    gl.uniform1i(p.u.uVelocity, ball.velCube.read.attach(0));
+    gl.uniform1i(p.u.uVelocity, (ball.wind || ball.velCube.read).attach(0));
     gl.uniform1i(p.u.uDye, srcDyeCube.read.attach(1));
     folds.bindState(p.u, 2, 3, ball.dyeRes, !!fuseArg);
     gl.uniform1i(p.u.uFuseFold, fuseArg);
+    // (MacCormack takes the way there and back for what the reading loses: read sharper on the way there than on the way back, it gives the ink more than it
+    //  had, and old plumes get teeth like a comb's. The eddies of a ball without a reversal hide them, and its look is left as it is)
+    gl.uniform1i(p.u.uSharp, now.semilag || !now.film ? 1 : 0);
     gl.uniform1f(p.u.uDt, dtArg);
     gl.uniform1f(p.u.uDissip, dissipArg);
     gl.uniform1f(p.u.uSeepRate, seepArg);
@@ -239,7 +259,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       curlStrength: ask.curlStrength = 28.0, viscosity: ask.viscosity = 0.5, seepRate: ask.seepRate = 0, seepCap: ask.seepCap = 0.7,
       seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
       tier: ask.tier = 0, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
-      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart,
+      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, film: ask.film = null,
+      flowOnly: ask.flowOnly = false,
     } = options);
     const { dt, stepClock, splats, chart } = ask;
     if (chart && SPHERE_CHART_PACE[chart]) ball.chart = chart;
@@ -251,9 +272,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       return true;
     }
     if (!surrogateActive) held.tick = 0;
-    const effDt = held.dt > 0 ? Math.min(1 / 20, dt + held.dt) : dt;
-    held.dt = 0;
-    const effSplats = takeSplats(splats);
+    const effDt = takeTime(dt), effSplats = takeSplats(splats);
 
     const mrtW = now.mrtW = formats.mrtWidth(), dyeMrtW = now.dyeMrtW = formats.dyeMrtWidth(mrtW);
     now.fuse = ask.useFuse !== undefined ? !!ask.useFuse : flag('fluid.fusePasses') !== false;
@@ -267,23 +286,29 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     const pace = sphereChartPace(ball.chart);
     // Clamp effDt (1/12) before scaling by pace so staggered tablet parent steps match child total advection,
     // then substep semi-Lagrangian PDE passes when pace pushes advDt past 1/12 so coarse stereo/peirce stay matched.
-    const advDt = Math.min(1 / 12, effDt) * pace;
+    const advDt = Math.min(STEP_MOST_S, effDt) * pace;
     const nSub = now.semilag && advDt > 1 / 12 + 1e-6 ? Math.ceil(advDt * 12) : 1;
     now.dt = advDt / nSub;
     now.sim = programs.sim(mrtW);
     now.dye = programs.dye(dyeMrtW);
     setPassState();
-    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace);
-    now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate);
+    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly);
+    // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
+    //  are left out: stirFlow)
+    const { film } = ask;
+    now.film = film;
+    now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;
     readFades(effDt / nSub);
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
 
+    ball.inkTurn++;
     for (let sub = 0; sub < nSub; sub++) {
       stirFlow();
       projectFlow();
       carryFlow();
-      carryInk();
+      if (!ask.flowOnly) carryInk();
     }
+    film?.keep(!ask.flowOnly);
 
     // A cadence hold above also returns true. Count only the pass
     // that used effDt, including its capped catch-up on resumption.

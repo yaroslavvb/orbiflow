@@ -115,27 +115,21 @@ export function createCoarseSplat(gl, dyeFmt) {
   };
 }
 
+/** How many cells a side the picture has of how strong the inks are round about: it is smooth. */
+const STRONG_RES = 128;
 /**
- * A film run backwards, where it is shown: its mark in the window's frame, made when a film is first shown and again when the
- * window or the mark is another (markAt is where it was made, and markFor for which mark), and its layer in the window's
- * frame, made before every frame. Both are of the piece's own fineness at most: the film is no finer.
+ * The ink that is going to be caught, where time runs backwards: the film's layer, and how strong the two inks are round about, brought into the
+ * window's frame before every frame. The layer is of the piece's own fineness at most: the film is no finer.
  */
-export function createFilmFrames(gl, markRes, dyeFmt) {
-  let markFbo = null, markFor = '', layerFbo = null, layerRes = 0;
-  const markAt = new Float64Array(10);
-  const isAt = (win) => markAt[0] === win.mode && markAt[1] === win.center[0] && markAt[2] === win.center[1] && markAt[3] === win.half[0] && markAt[4] === win.half[1]
-    && markAt[5] === win.M[0] && markAt[6] === win.M[1] && markAt[7] === win.M[2] && markAt[8] === win.M[5] && markAt[9] === win.MDet;
-  const setAt = (win) => {
-    markAt[0] = win.mode; markAt[1] = win.center[0]; markAt[2] = win.center[1]; markAt[3] = win.half[0]; markAt[4] = win.half[1];
-    markAt[5] = win.M[0]; markAt[6] = win.M[1]; markAt[7] = win.M[2]; markAt[8] = win.M[5]; markAt[9] = win.MDet;
-  };
+export function createFilmFrames(gl, dyeFmt) {
+  let layerFbo = null, layerRes = 0, strongFbo = null;
   return {
-    mark: () => markFbo,
     layer: () => layerFbo,
+    strong: () => strongFbo,
     /** The two pictures, the layer's `res` by `res`: whether they stand. */
     make(res) {
       try {
-        if (!markFbo) { markFbo = createSquareFbo(gl, markRes, dyeFmt); markFor = ''; }
+        if (!strongFbo) strongFbo = createSquareFbo(gl, STRONG_RES, dyeFmt);
         if (!layerFbo || layerRes !== res) {
           if (layerFbo) deleteFbo(gl, layerFbo);
           layerFbo = null; layerRes = 0;
@@ -144,18 +138,13 @@ export function createFilmFrames(gl, markRes, dyeFmt) {
         return true;
       } catch { return false; }
     },
-    /** Bring the film's two pictures into the frame of `win`: bring(target, picture, side). */
-    bringIn(film, win, bring) {
-      if (!(markFor === film.key && isAt(win))) {
-        bring(markFbo, film.mark, markRes);
-        markFor = film.key;
-        setAt(win);
-      }
+    /** Bring the film's two pictures into the window's frame: bring(target, picture, side). */
+    bringIn(film, bring) {
+      bring(strongFbo, film.strong, STRONG_RES);
       bring(layerFbo, film.layer, layerRes);
     },
-    forgetMark() { markFor = ''; },
     dispose() {
-      if (markFbo) { deleteFbo(gl, markFbo); markFbo = null; markFor = ''; }
+      if (strongFbo) { deleteFbo(gl, strongFbo); strongFbo = null; }
       if (layerFbo) { deleteFbo(gl, layerFbo); layerFbo = null; layerRes = 0; }
     },
   };

@@ -35,8 +35,9 @@ const batchOf = (list, w) => list.map((source) => specOf(source, w));
 
 /**
  * `parallelExt`: KHR_parallel_shader_compile, or null. An async engine's first batch makes besides what its other parts ask for,
- * `beside`: { spec, into }, `into` what each draws into; each program of it is drawn with once, on `vao`; and `onCompiled` is told
- * then, with those besides; with null where the card would not have one that no ball can do without.
+ * `beside`: { spec, into }, `into` what each draws into, or { spec, draws }, where draws(made) gives its first draws; each program
+ * of it is drawn with once, on `vao`; and `onCompiled` is told then, with those besides; with null where the card would not have one
+ * that no ball can do without.
  */
 export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, vao = null, beside = [], onCompiled }) {
   const simSets = { 1: null, 3: null, 6: null }, dyeSets = { 1: null, 3: null, 6: null };
@@ -101,7 +102,11 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, v
         priority: 3,
         allowItemError: true,
         isCancelled: () => stopped,
-        firstDraws: (i, made) => (into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : []),
+        firstDraws(i, made) {
+          const { draws } = beside[i - specs.length] || {};
+          if (draws) return draws(made);
+          return into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : [];
+        },
         onDone(compiled) {
           job = null;
           if (stopped) return;

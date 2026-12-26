@@ -113,7 +113,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
     }
     // (the film is of the piece that went: the solve, where one ran, is over, and the new piece's begins when it has stood)
-    solve.arm();
+    solve.arm(!preserve);
     loop.fluidNeedsRender = true;
   }
 

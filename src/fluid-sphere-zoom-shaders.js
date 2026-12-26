@@ -4,7 +4,8 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
+import { TURN_PAGE_GLSL } from './fluid-turn-shaders.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
 import { sphereChartScreenGLSL } from './fluid-sphere-display-shaders.js';
@@ -376,6 +377,27 @@ vec3 sphereHome(vec3 p, out vec3 r0, out vec3 r1, out vec3 r2) {
   return vec3(dot(r0, p), dot(r1, p), dot(r2, p));
 }
 `;
+
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the ball's is, and the ink
+// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
+// strong the two are round about, are pictures of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it.
+// (uWinHalf is half the window, uHalf half the page.)
+export const SPHERE_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
+uniform sampler2D uInk;
+uniform sampler2D uLayer;
+uniform sampler2D uStrong;
+uniform ivec2 uSize;
+uniform float uWinHalf;
+uniform mat3 uBNow;
+uniform float uLayerRes;
+uniform float uGain;
+out vec4 o;
+` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + SAMPLE_CRISP_S_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL + `
+void main() {
+  vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
+  vec2 uv = pageUv(pageAt(home));
+  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), max(sampleDyeCrispS(uLayer, uv, uLayerRes), vec4(0.0)), textureLod(uStrong, uv, 0.0).xy, uGain);
+}`;
 
 // The pushes of a chunk of splats, laid at home and carried back to where the texel is.
 export const SPHERE_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `

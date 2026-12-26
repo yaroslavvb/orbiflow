@@ -5,9 +5,10 @@
 //                went, and exposure, with the length of its blur in pixels
 //   here         uniforms, what the shader reads of the state, view, and whether it is
 //                active, with something that moves
-//   render.js    gpu, its sizes, solved, how far a solve is, and work, with its start.
-//                When the graphics card answers the stopwatch adds ms and done, or else
-//                busy, the last refresh at which it still ran
+//   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
+//                and work, with its start and behind, whether the graphics card was still at the
+//                one before. When it answers the stopwatch adds ms and done, or else busy, the
+//                last refresh at which it still ran
 //   main.js      cpuMs, and watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before
 //                stood, lost, cause, idle, begun, skips, unseen and fps

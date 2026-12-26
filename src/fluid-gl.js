@@ -106,7 +106,7 @@ const sparksOf = (ctx) => createSparkSystem({
   getSimTime: () => ctx.simTime,
   getDyeRes: () => ctx.DYE_RES,
   getPerfHooks: () => ctx.perfHooks,
-  getVelRead: () => ctx.velFbo.read,
+  getVelRead: () => ctx.carrier(),
   getDyeRead: () => ctx.dyeFbo.read,
   attachFoldDye: (unit) => ctx.foldDyeFbo.attach(unit),
   attachFoldSim: (unit) => ctx.foldSimFbo.attach(unit),

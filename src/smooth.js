@@ -53,6 +53,50 @@ function evalCatmullE2(p0, p1, p2, p3, u) {
   return [b1x + u * (b2x - b1x), b1y + u * (b2y - b1y), 1];
 }
 
+/**
+ * Has a picture been brought nearer than it opens? Then its strands are asked whether their pieces show; at zoom 1 and out from there every strip is what it has always been. In the half-plane they always are: it has
+ * no zoom, and at its top a copy is four times as large as in the middle of the disc.
+ */
+export const isNearer = (zoom, straight) => straight || zoom > 1.02;
+/** No place of a drawn curve is to be farther than this from the true one, in the picture's own pixels. */
+export const FINE_PX = 0.25;
+/**
+ * The pieces of a strand for the copies that are so large that one sees those of every picture: as fine as FINE_PX asks where a unit of the plane has `px` pixels, in steps of a doubling. (Until Fri 25 Dec 2026 the
+ * outline of a stone of 3333 or ∗237 was a polygon as soon as a zoom had brought it near, and with the open tile painted as sharp as the screen its corners were what one saw.) One is kept for a strand, in `kept`,
+ * until it is too coarse, or was made for a zoom eight times as near: its copies in the other colour, which are drawn by themselves, may be a good deal smaller in the same picture.
+ * make(within, was): the pieces, none of them farther than `within` from the curve; `was`: what is let go for them.
+ */
+export function finerKept(kept, px, make) {
+  const step = Math.ceil(Math.log2(px));
+  if (!kept.fine || step > kept.step || step < kept.step - 2) { kept.fine = make(FINE_PX / 2 ** step, kept.fine); kept.step = step; }
+  return kept.fine;
+}
+/** A piece of a curve may be halved so many times for a picture brought nearer: into sixteen. */
+const HALVINGS = 4;
+/**
+ * Halves the piece of a curve from a, at t0, to b, at t1, where it lies farther than `within` from the straight line between them, by the places at its quarters (one that bends to both sides may go through that
+ * line at its middle), and its halves in their turn: what comes between the two is laid into `pts`, and where along the curve it lies into `ts`. -> how far it lay off. A finer curve has every point of a coarser one, so a zoom goes from the one to the other and nothing leaps.
+ */
+export function halve(pts, ts, at, stands, within, a, b, t0, t1, left = HALVINGS) {
+  const t = 0.5 * (t0 + t1), q = at(t), off = Math.max(stands(a, b, q), stands(a, b, at(0.5 * (t0 + t))), stands(a, b, at(0.5 * (t + t1))));
+  if (left && within > 0 && off > within) {
+    halve(pts, ts, at, stands, within, a, q, t0, t, left - 1);
+    pts.push(q); ts.push(t);
+    halve(pts, ts, at, stands, within, q, b, t, t1, left - 1);
+  }
+  return off;
+}
+/** How far q lies from the line through a and b of the hyperbolic plane; and what a chart that bends its lines, by a radius of one unit at the most, adds to that over the piece's length. */
+function offH2(a, b, q) {
+  const nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[1] * b[0] - a[0] * b[1], l2 = nx * nx + ny * ny - nz * nz;
+  return l2 > 1e-18 ? Math.asinh(Math.abs(q[0] * nx + q[1] * ny - q[2] * nz) / Math.sqrt(l2)) + l2 / 8 : 0;
+}
+/** The same of the flat plane, whose lines are straight in the picture. */
+function offE2(a, b, q) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+  return l > 1e-9 ? Math.abs(dx * (q[1] - a[1]) - dy * (q[0] - a[0])) / l : 0;
+}
+
 // The outer neighbours of the piece from p1 = poly[i] to p2, the point after it: the point before p1, and the one after
 // p2. Past the ends of an open strand they are its ghosts, or the end points themselves; a closed one wraps round.
 function prevOf(poly, i, m, open, prevGhost, p1) {
@@ -75,9 +119,34 @@ function copyStrandMeta(out, poly, open, hiPrev, hiNext) {
 }
 
 /**
+ * The curve that `subs` cut into pieces, a number for each stretch of `poly`, each of them halved as often as it stands farther than `within` from the curve (halve). -> { pts, off }: how far the farthest of
+ * them stood before that, which is all there is to say with a `within` of 0.
+ * curve(p0, p1, p2, p3, t): a place of it; stands(a, b, q): how far the place q lies from the piece ab.
+ */
+function finerCurve(poly, subs, curve, stands, within) {
+  const m = poly.length, open = !!poly.open, before = poly.prev || null, after = poly.next || null, lim = open ? m - 1 : m, pts = [];
+  let off = 0, first = 1, last = 1;
+  for (let i = 0; i < lim; i++) {
+    const p1 = poly[i], p2 = poly[open ? i + 1 : (i + 1) % m], p0 = prevOf(poly, i, m, open, before, p1), p3 = nextOf(poly, i, m, open, after, p2), sub = subs[i], at = (t) => curve(p0, p1, p2, p3, t), ts = [];
+    for (let s = 0, a = p1; s < sub; s++) {
+      const b = s + 1 < sub ? at((s + 1) / sub) : p2;
+      pts.push(a); ts.push(s / sub);
+      off = Math.max(off, halve(pts, ts, at, stands, within, a, b, s / sub, (s + 1) / sub));
+      a = b;
+    }
+    if (i === 0) first = ts[1] ?? 1;
+    last = 1 - ts[ts.length - 1];
+  }
+  if (open) pts.push(poly[m - 1]);
+  // (an open curve goes on into its own next turn: the point before its first is as near as the one before its last, and the other way round, so that the two are cut off alike where they meet)
+  copyStrandMeta(pts, poly, open, open && before && curve(before, poly[0], poly[1], poly[2], -last), open && after && curve(poly[m - 3], poly[m - 2], poly[m - 1], after, 1 + first));
+  return { pts, off };
+}
+
+/**
  * Adaptively subdivide a closed or open hyperbolic polyline on the hyperboloid H^2 using uniform Catmull-Rom
  * interpolation in R^{2,1} followed by Minkowski normalization.
- * Returns { pts, sub, maxDs, maxZ }.
+ * Returns { pts, sub, maxDs, maxZ }. With opts.within the same curve in finer pieces, for a picture that has been brought nearer: { pts, off } (finerCurve).
  */
 export function subdivideH2(poly, opts = {}) {
   const maxSeg = opts.maxSeg ?? 0.035;
@@ -86,7 +155,7 @@ export function subdivideH2(poly, opts = {}) {
 
   const m = poly ? poly.length : 0;
   if (m < 3) {
-    return { pts: poly, sub: false, maxDs: 0, maxZ: poly && poly[0] ? poly[0][2] : 1 };
+    return { pts: poly, sub: false, maxDs: 0, maxZ: poly && poly[0] ? poly[0][2] : 1, off: 0 };
   }
 
   const open = !!poly.open;
@@ -139,6 +208,7 @@ export function subdivideH2(poly, opts = {}) {
     total += sub;
   }
 
+  if (opts.within >= 0) return finerCurve(poly, subs, evalCatmullH2, offH2, opts.within);
   if (!anySub) {
     return { pts: poly, sub: false, maxDs, maxZ };
   }
@@ -171,7 +241,7 @@ export function subdivideH2(poly, opts = {}) {
 
 /**
  * Adaptively subdivide a closed or open Euclidean polyline in E^2 ([x, y, 1]) using centripetal Catmull-Rom
- * interpolation (alpha = 0.5) so non-uniform segment lengths never produce cusps or spikes. Returns { pts, sub }.
+ * interpolation (alpha = 0.5) so non-uniform segment lengths never produce cusps or spikes. Returns { pts, sub }, and with opts.within what subdivideH2 does.
  */
 export function subdivideE2(poly, opts = {}) {
   const maxSeg = opts.maxSeg ?? 0.03;
@@ -179,7 +249,7 @@ export function subdivideE2(poly, opts = {}) {
   const maxSub = opts.maxSub ?? 8;
 
   const m = poly ? poly.length : 0;
-  if (m < 3) return { pts: poly, sub: false };
+  if (m < 3) return { pts: poly, sub: false, off: 0 };
 
   const open = !!poly.open;
   const prevGhost = poly.prev || null;
@@ -212,6 +282,7 @@ export function subdivideE2(poly, opts = {}) {
     total += sub;
   }
 
+  if (opts.within >= 0) return finerCurve(poly, subs, evalCatmullE2, offE2, opts.within);
   if (!anySub) return { pts: poly, sub: false };
 
   const out = new Array(total);

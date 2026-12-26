@@ -9,10 +9,10 @@ import { framesOf } from './commas.js';
 import { sceneByFeature, mirrorCorners, ordersWith } from './scene-by-feature.js';
 import { atlasWeave } from './flat-weave.js';
 import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
-import { rgbToLin, safeHexRgb } from './gl-math.js';
+import { parseHexRgb, rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
-import { BAND_MOST } from './domain-gl-shaders.js';
+import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
 import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
@@ -104,14 +104,29 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
  * domain in the middle has it, smaller in every copy further out, and the other painter 11 px wherever there is the room
  * (his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears"). So
  * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes.
+ * finer: a part of a picture that the Surface wears, painted so many times as large (disc.js, setPart). That one is drawn at
+ * zoom 1, so here too the bands are as wide as the atlas has them, and all from the field, whose edges are sharp at any size.
  */
-export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
+export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
   const most = Math.max(1, zoom);
   if (straightId(chartId)) return [1, 1, most, atlasRpx];
+  if (finer > 1) return [0, 1, 1, atlasRpx];
   const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
   if (!(s > from) || from > 0.97) return null;
   const t = Math.min(1, (s - from) / (1 - from));
   return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
+}
+
+/**
+ * The lines at the waists of a domain's funnels, each { n: [x, y, z], f } (pattern.js), for a finer part of a picture that the Surface wears (disc.js, setPart): the strands' painter lays them over the bands, and so they are in the
+ * atlas. There the bands come from the field and lie over that. So its atlas has none of them, and the shader lays them last, as wide as the atlas has them. (Until Fri 25 Dec 2026 the line of 23f lay under the bands of its
+ * Voronoi as the part came, and over them before that and at the end of Unfold.)   -> { n, way, ink } as the shader takes it, of the few that lie nearest to the domain's middle; null: it has none
+ */
+export function packCuffs({ funnels, colors, ground }, linear) {
+  if (!funnels?.length) return null;
+  const near = [...funnels].sort((a, b) => Math.abs(a.n[2]) - Math.abs(b.n[2])).slice(0, CUFF_MOST), way = new Float32Array(3 * CUFF_MOST), ink = new Float32Array(3 * CUFF_MOST);
+  near.forEach(({ n, f }, i) => { const rgb = safeHexRgb(colors?.[f], parseHexRgb(ground)); way.set(n.slice(0, 3), 3 * i); ink.set(linear ? rgbToLin(rgb) : rgb, 3 * i); });
+  return { n: near.length, way, ink };
 }
 
 /** The mirrors' ink as the shader takes it: in the atlas's light, and as strong over the ground as the other painter lays it. */

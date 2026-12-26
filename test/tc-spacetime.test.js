@@ -11,7 +11,7 @@
 // (which generators may turn time round, which offsets then fit, the nearest ones that do) agrees with a search of
 // every case, and with the checker that multiplies the group's relations out; that the address keeps it; that the
 // Clocks have the law exactly and the Jets have it in everything that drives the fluid; that the fluid is held to the
-// half that keeps time's direction and the page says so; and what the pencil and the Draw print make of it.
+// half that keeps time's direction, and what the page says of the rest; and what the pencil and the Draw print make of it.
 //
 // The list the rule is swept over (principle 0): surfaces of the sphere, the plane and the hyperbolic plane; with
 // mirrors, turns, glides, slides, handles and a cross-cap; friezes and rosettes; every way of turning time round that
@@ -41,6 +41,7 @@ import { computeFlatTcSublattice } from '../src/plane-sublattice.js';
 import { subgroupSearch } from '../src/tc-subgroups.js';
 import { tcSummary, timeDirSvg, tcKeyOff } from '../src/tc-ui.js';
 import { createStrokeRound, strokePeriod } from '../src/stroke-round.js';
+import { lawSaid } from '../src/fluid-settings.js';
 import { lay as layClocks, rnd } from './_draw-helpers.js';
 import { tcSrc } from './support/page-src.js';
 
@@ -687,7 +688,7 @@ test('a site that copies reach from both ways of time: its rounds are the same r
   assert.ok(sites >= 8 && lit > 200, `${sites} such sites were looked at, lit ${lit} times`);
 });
 
-test('what the fluid is held to: the half of the group that keeps time\'s direction, and the page says the rest is the sources\' alone', () => {
+test('what the fluid is held to: the half of the group that keeps time\'s direction, and what the page says of the rest', () => {
   for (const [sig, text] of [['*333', 't2.r0.r0.r0'], ['*333', 't3.r1.r2.r0'], ['*632', 't6.r2.r3.r0'], ['*632', 't2.0.r0.0'], ['*632', 't2.1.r0.1'], ['*442', 't4.r1.r0.r0'], ['3*3', 't2.r0.0'], ['3*3', 't3.r0.1'], ['o', 't4.r0.2'], ['2222', 't2.r0.0.r1'], ['*642', 't4.r1.0.r2'], ['*237', 't2.r1.r1.r1'], ['*532', 't2.r0.r0.r0'], ['*632', 'c2.0.1.0_t2.r0.r0.r0']]) {
     const { d, gens, images, a } = layJets(sig, text), tc = d.tc, kind = tc.kind, m = a.m;
     const held = heldSet(kind, gens, images, m);
@@ -708,13 +709,28 @@ test('what the fluid is held to: the half of the group that keeps time\'s direct
     const { d, gens, images, a } = layJets('*632', 't2.1.0.1'), held = heldSet(d.tc.kind, gens, images, a.m);
     assert.ok(held.length === gens.length && held.every((h, i) => h.M === gens[i].M && h.v === images[i]));
   }
-  // the page says it on the picture, before anything it would say of the hold
+  // The page says on the picture what its fluid does not keep. Where the engine shows the fluid of the forward copies as a film run
+  // backwards in the others nothing need be said (fluid-turn-gl.js, test/tc-turn.test.js): on a ball, a strip and a rosette
+  // too since Thu 24 Dec 2026, his note of Tue 22 Dec, 20:23. Offsets beside the reversal are held there on a ball and
+  // on no strip or rosette, and offsets alone as they always were.
+  const REVERSAL = 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
+  const OFFSETS = 'Only the sources follow the offsets. Flow feedback is unavailable here.', FEW = 'Some jet copies could not be placed.';
+  for (const [sig, text, want] of [
+    ['*333', 't2.r0.r0.r0', ''], ['*442', 't4.r1.r0.r0', ''], ['*642', 't4.r1.0.r2', ''], ['432', 'c2.1.0_t2.r0.0', ''], ['*532', 't2.r0.r0.r0', ''], ['*', 't2.r0', ''], ['2*3', 't2.r0.1', ''],
+    ['*∞∞', 't2.r0', ''], ['22∞', 't2.r0.0', ''], ['*4.', 't2.r0.r0', ''], ['6.', 't2.r1', ''], ['22∞', 't2.r0.1', OFFSETS], ['*4.', 't2.r0.1', OFFSETS],
+    ['*∞∞', 't2.0.1', OFFSETS], ['*4.', 't2.0.1', OFFSETS], ['*442', 't2.0.1.0', ''], ['332', 't3.1.2', ''],
+  ]) {
+    const { d } = layJets(sig, text);
+    assert.equal(lawSaid(d), want, `${sig} ${text}`);
+    // (sources that could not all be placed are said first of a reversal, for they do not keep it either)
+    assert.equal(lawSaid(d, FEW), d.tc.turns || want === '' ? FEW : want, `${sig} ${text}, with a copy short of a jet`);
+  }
+  // (a piece whose walls are too many for the walk has no film yet: the sources alone; and a loop that was not found goes before all)
+  const { d: far } = layJets('*642', 't4.r1.0.r2'), none = { ...far, tc: { ...far.tc, turn: null } };
+  assert.equal(lawSaid(none), REVERSAL);
+  assert.equal(lawSaid(none, FEW), FEW);
+  assert.equal(lawSaid({ ...far, tc: { ...far.tc, holdProblem: 'No loop found.' } }, FEW), 'No loop found.');
   const loop = read('src/fluid-settings.js') + read('src/fluid-paint.js') + read('src/fluid-told.js');
-  // (where the engine shows the fluid of the forward copies as a film run backwards in the others, nothing need be
-  // said: fluid-turn-gl.js, test/tc-turn.test.js; a sphere, a frieze and a rosette have the sources alone, and say so)
-  assert.match(loop, /if \(tc\.turns\) return partial \|\| \(turnFor\(fluidDomain\) \? '' : 'Only the sources follow the time reversal\. The fluid does not run backwards on this surface yet\.'\);/);
-  assert.ok(loop.indexOf('if (tc.holdProblem) return tc.holdProblem;') < loop.indexOf('if (tc.turns) return partial') && loop.indexOf('if (tc.turns) return partial') < loop.indexOf("return 'Only the sources follow the offsets."),
-    'after a loop that was not found, before what it says of offsets alone; and sources that could not all be placed are said first');
   assert.match(loop, /strokeEchoes\(loop\.fluidDomain, splats, echoNow\(\)\)/, 'and the pencil\'s copies are planned by the clock of the picture they stand in: the Jets\' here');
   assert.match(loop, /\.\.\.\(j\.tback \? \{ back: true \} : null\)/, 'the page\'s account of its jets says which run backwards');
   tcClear();

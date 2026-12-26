@@ -106,8 +106,57 @@ test('only chosen departures override the Glow or Fill look and all finite trail
   assert.deepEqual(jetOverrides('fill', {}, { kick: 4, trail: 0 }), { kick: 4 });
   assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 0, fresh: true }), { speed: 14, curl: 0, fresh: true });
   assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 90, fresh: true }), { speed: 14 });
+  // (a number of his own that the look's own happens to be where time turns round is his still, when another is moved there)
+  assert.deepEqual(jetOverrides('glow', { curl: 0 }, { kick: 2 }, true), { curl: 0, kick: 2 });
+  assert.deepEqual(jetOverrides('glow', { curl: 0, kick: 2 }, { curl: 0 }, true), { kick: 2 }, 'and one that is put back is none');
   assert.equal(jetDyeFade(0), 1);
   assert.equal(jetDyeFade(2.56), 0.9955);
   for (const seconds of JET_TRAILS.filter(Boolean))
     assert.ok(Math.abs(Math.pow(jetDyeFade(seconds), seconds * 60) - 0.5) < 0.001);
+});
+
+test('where time turns round the style opens with no added swirl and an ink that fades, and the flow has more friction and no seep; a visitor\'s own numbers count; the address says what is no default', async () => {
+  const { makeModel } = await import('../src/model.js'), { buildFluidDomain, domainShapeKey, tcSigOf, tcAddressText } = await import('../src/fluid-domain.js');
+  const { tcSet, tcClear, tcParse } = await import('../src/tc-store.js'), { createLoopState } = await import('../src/fluid-loop-state.js'), { createFluidSettings } = await import('../src/fluid-settings.js');
+  const { fullAddress } = await import('../src/page-address.js'), { build } = await import('../src/figure-layout.js'), { cutsOf, piecesOf } = await import('../src/model.js'), { setJetLook } = await import('../src/jets.js');
+  const EYE = { az: 0, el: 0, zoom: 1, roll: 0 }, no = () => false, yes = () => true;
+  let m = null;
+  const loop = createLoopState(), settings = createFluidSettings({
+    deps: { getModel: () => m, getPrintKind: () => 'jets', isDark: yes }, loop, ask: { isWaves: no, styledJets: yes, isClocksOverlay: no, usesFluidLayer: no, overlayEngaged: no, turnWanted: no },
+    strokeRound: { dyeFade: (fade) => fade }, fluidGL: { setTuning() {} }, devLoop: {}, reqFrame() {}, showEngine() {}, syncUI() {},
+  });
+  const lay = (sig, text) => { m = makeModel(sig); tcClear(); if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) }); return buildFluidDomain(m); };
+  const tuneOf = () => {
+    const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
+    const words = fullAddress({ m, viewOf, fresh: { key: '', v: '', g: '' }, L: build(viewOf()), chartKind: 'disc', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: 'jets', theta: [] }, jetsLook: loop.jetsLook, jetStyle: settings.getJetStyle(), tc: tcAddressText(m), patZoom: 1, viewOffset: [0, 0], stageView: EYE, eye0: EYE, sel: [], mainTab: 'pattern', defaultTabOf: () => 'pattern' });
+    return new URLSearchParams(words).get('tune');
+  };
+  const numbers = (sig, text) => { const { curl, velFade, dyeFade } = settings.numbersFor('jets', lay(sig, text)); return [curl, velFade, +dyeFade.toFixed(4)]; };
+  try {
+    for (const [look, fades, turnedFade] of [['glow', 0.9955, 0.9955], ['fill', 1, 0.9977]]) {
+      loop.jetsLook = setJetLook(look);
+      assert.deepEqual(numbers('*642', 't4.r1.0.r2'), [0, 0.986, turnedFade], look);
+      // (a seep keeps old ink as strong as its floor, and of two inks as strong as each other neither would have the place)
+      assert.equal(settings.numbersFor('jets', lay('*642', 't4.r1.0.r2')).seep, 0);
+      // (one that the group refuses turns nothing round, as the piece shows once it is there)
+      Object.assign(loop, { fluidDomain: lay('*642', 't5.r1.r3.r2'), fluidDomainKey: domainShapeKey(m) });
+      const { curl, velFade } = settings.numbersFor('jets', loop.fluidDomain);
+      assert.deepEqual([curl, velFade], [6, 0.992], look + ', refused');
+      Object.assign(loop, { fluidDomain: null, fluidDomainKey: '' });
+      assert.equal(tuneOf(), null, look + ': as it opens the address says nothing of the style');
+      assert.deepEqual(numbers('*4.', 't2.r0.r0'), [0, 0.98, turnedFade], look + ', a rosette');
+      // (offsets alone, or none: the look as it was)
+      for (const text of ['t2.1.0.1', '']) { assert.deepEqual(numbers('*642', text), [6, 0.992, fades], `${look}, "${text}"`); assert.equal(tuneOf(), null); }
+    }
+    loop.jetsLook = setJetLook('glow');
+    lay('*642', 't4.r1.0.r2');
+    assert.equal(settings.getJetStyle().curl, 0, 'the card shows it');
+    settings.setJetStyle({ curl: 6 }, true);
+    assert.deepEqual([settings.numbersFor('jets', buildFluidDomain(m)).curl, tuneOf()], [6, '6_28_1_2.56_0'], 'a visitor\'s own swirl counts, and the address has it');
+    settings.setJetStyle('reset', true);
+    assert.deepEqual([settings.getJetStyle().curl, tuneOf()], [0, null]);
+    // (an address with the style in it is taken up before there is a piece: by the assignment)
+    settings.setJetStyle({ curl: 0, speed: 28, kick: 2, trail: 2.56, fresh: false }, true);
+    assert.deepEqual(loop.styleOverrides, { kick: 2 });
+  } finally { tcClear(); setJetLook('fill'); }
 });

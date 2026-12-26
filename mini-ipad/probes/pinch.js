@@ -31,6 +31,7 @@ addEventListener('load', async () => {
   both('pointercancel', 1000);
   const zooms = [...pictures.values()].map((p) => p.view.zoom);
   const lost = [...pictures.values()].reduce((sum, p) => sum + (p.lost ?? 0), 0);
-  probe.say({ pictures: pictures.size, zoom: [Math.min(...zooms), Math.max(...zooms)], lost });
+  const { fineness } = mini.frame();
+  probe.say({ pictures: pictures.size, zoom: [Math.min(...zooms), Math.max(...zooms)], lost, fineness });
   probe.say('done');
 });

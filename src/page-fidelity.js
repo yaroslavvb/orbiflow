@@ -176,8 +176,8 @@ export function createPageFidelity(deps) {
     patZoom: page.view.patZoom, shown2Now: isShown2(), shown3Now: isShown3(),
     // noteStreak: a hand holds the picture
     holdingNow: false,
-    // readPicture: a flow draws it, its box on the page, and the generators slide or a cut turns; and how far a hand took what lies open on the stage (null: nothing does)
-    isFluidNow: false, box: null, slidingNow: false, slid: null,
+    // readPicture: a flow draws it, its box on the page, and the generators slide or a cut turns; and how far a hand took what lies open on the stage (null: nothing does), and that the wall held it
+    isFluidNow: false, box: null, slidingNow: false, slid: null, walled: false,
     // measureCamera: the view before and now, how far that took the picture (fidelity-math.js; null: not measured), and the step in px, its zoom or its flow
     cameraStep: null, camMotion: null, stepPx: 0,
     // patternGhost: how much of that way its shutter was open for
@@ -226,6 +226,10 @@ export function createPageFidelity(deps) {
     return slid && !(fstate.drewSurface3 || fstate.notifiedSurface3) ? { stepPx: 0, zoomPx: 0 } : slid;
   }
 
+  /** Has the wall held what lies open since the frame before (page-open-hand.js, keepIn)? */
+  let walls = 0;
+  function wasWalled() { const was = walls; walls = deps.wallsMet?.() ?? 0; return walls !== was; }
+
   /** What draws the pattern and where, and whether its generators slide; the line of the generators over it. */
   function readPicture(f) {
     const { t, m, print, disc, fluid, fstate, fidSnap, activeDraw, shown2Now } = f;
@@ -236,7 +240,7 @@ export function createPageFidelity(deps) {
       shown2Now ? fstate.generatorLine : null, shown2Now ? fstate.generatorDraw : null, m, print.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
-    f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow; f.slid = slidNow(f);
+    f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow; f.slid = slidNow(f); f.walled = wasWalled();
   }
 
   let prevCanvasDimsKey = '', lastResKey = '';

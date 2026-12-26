@@ -114,6 +114,22 @@ test('the mirrors: every wall that is one is told with what makes a distance of 
   assert.ok(own.some((X) => tips.some((Y) => Math.hypot(X[0] - Y[0], X[1] - Y[1], X[2] - Y[2]) < 1e-3 * Y[2])), `${JSON.stringify(tips[0])} among ${JSON.stringify(own.slice(0, 6))}`);
 });
 
+test('a finer part of a picture that the Surface wears has each scroll as large to the card as that picture has it, so a dot is one in both and an outline as wide', () => {
+  let n = 0, dots = 0, walls = 0;
+  for (const sig of ['3333', '*237', 'oo']) for (const chart of ['disc', 'klein']) for (const [k, dx, dy] of [[1.6, 40, -90], [3, -1050, 0], [5, 1350, 1100], [14, -2600, 1500]]) {
+    const size = [900, 900], S = clocksOf(sig, { chart, size }), whole = pictureOf(S, { still: true }), G = chartGeom(chart, ...size, 0.4, k, size[0], dx, dy), part = foldPicture({ ...S, G, T: S.F.toPieceM, W: 900, H: 900, dark: true, bg: [19, 19, 23], still: true, cls: kindsAt(S.set, true, 1.7), expo: NO_EXPO, closed: true, finer: k }), toss = tosses(31 + n);
+    assert.ok(Math.abs(part.W * k - 900) < 1e-9 && Math.abs(part.G.Rpx - whole.G.Rpx) < 1e-9, `${sig} ${chart}: its px are the picture's`);
+    for (let i = 0; i < 120; i++) {
+      const x = toss() * part.W, y = toss() * part.H, X = x - part.G.cx + whole.G.cx, Y = y - part.G.cy + whole.G.cy, now = foldAt(part, x, y), was = foldAt(whole, X, Y);
+      if (!now || !was || !now.home || !was.home || Math.hypot(X - whole.G.cx, Y - whole.G.cy) > 0.97 * whole.G.Rpx || was.way > 3 * was.size) continue;
+      // (on a mirror, or on another wall of the piece, a pixel may be told to lie on either side of it)
+      const same = Math.abs(now.size / was.size - 1) < 1e-3 && now.kind === was.kind && Math.hypot(now.at[0] - was.at[0], now.at[1] - was.at[1]) < 0.02;
+      n++; walls += !same; dots += same && was.size < 6;
+    }
+  }
+  assert.ok(n > 1500 && dots > 30 && walls < 0.01 * n, `${n} places, ${dots} on dots, ${walls} not the same`);
+});
+
 test('what is folded: every surface of the hyperbolic plane in its four charts, and no deep view', () => {
   let n = 0, no = [];
   for (const sig of precoded()) {

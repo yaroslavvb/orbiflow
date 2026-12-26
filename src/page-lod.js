@@ -58,11 +58,14 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     if (overlay) fluid.setOverlayDirty(true);
     request();
   }
+  // (A picture sets the timer anew, and one that goes on is drawn all the while. But a hand slides the open tile with nothing drawn, torus-print.js: one picture that the governor had asked for set it, and under the whole
+  // stroke that picture was drawn again five times a second. Found Fri 25 Dec 2026)
   function scheduleRestRedraw(delayMs, overlay = false) {
     clearTimeout(restTimer);
     restTimer = setTimeout(() => {
       restTimer = 0;
-      drawAgain(overlay);
+      const now = performance.now();
+      if (now - page.view.movedAt < NAME_REST) scheduleRestRedraw(untilRest(now, page.view.movedAt), overlay); else drawAgain(overlay);
     }, delayMs);
   }
   function finishRestTimer(restNow, tNow, fluidOn) {

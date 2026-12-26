@@ -54,7 +54,7 @@ function paintShockVelocity(ctx, frame, out, F) {
   const { W, H, cx, cy, Rpx, G } = frame, gl = ctx.gl;
   if (ctx.wallUbo) gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ctx.wallUbo);
   out.shockPassRef.renderVelocityH({
-    velTex: ctx.velFbo?.read?.tex || null,
+    velTex: ctx.velFbo ? ctx.carrier().tex : null,
     chartId: G.chartId,
     uhp: [G.y0, G.S, G.cosA, G.sinA],
     center: [cx, cy],

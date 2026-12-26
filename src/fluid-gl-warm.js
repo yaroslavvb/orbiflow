@@ -27,7 +27,9 @@ const WAYS = {
   uv: ({ displayUvFmt }) => ({ into: displayUvFmt || undefined }),
   uvCusps: ({ displayUvCuspFmt }, piece) => ({ into: (piece?.cusps?.length && displayUvCuspFmt) || undefined }),
   partner: ({ displayUvFmt, lutFmt }) => ({ into: displayUvFmt || lutFmt }),
-  mask: ({ gl }) => ({ into: { internal: gl.RG8, format: gl.RG, type: gl.UNSIGNED_BYTE } }),
+  // the faces of the ball's cubes, one, three or six to a pass (the film's: the ball's own programs say it with their batch)
+  faces1: ({ dyeFmt }) => ({ into: dyeFmt }), faces3: ({ dyeFmt }) => ({ into: Array(3).fill(dyeFmt) }), faces6: ({ dyeFmt }) => ({ into: Array(6).fill(dyeFmt) }),
+  scalars1: ({ scalarFmt }) => ({ into: scalarFmt }), scalars3: ({ scalarFmt }) => ({ into: Array(3).fill(scalarFmt) }), scalars6: ({ scalarFmt }) => ({ into: Array(6).fill(scalarFmt) }),
   // a sharp picture and its first pass, under the shutter; and the picture that is shown, in the bloom's scene or on the canvas
   shutter: ({ gl, srgbFboCap }) => ({ into: bytes(gl, srgbFboCap ? gl.SRGB8_ALPHA8 : gl.RGBA8) }),
   shown: ({ gl }) => ({ into: bytes(gl) }),

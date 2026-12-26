@@ -17,6 +17,7 @@ import { apply3 } from '../src/tc-group.js';
 import { tcInk, tcRecolour, JET_ENGINE } from '../src/jets.js';
 import { createStrokeRound, strokePeriod, ECHO_STEP } from '../src/stroke-round.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { createFluidFeed } from '../src/fluid-feed.js';
 import { resetFlags } from '../src/flags.js';
 
 tcSetRetryMs(0);
@@ -375,6 +376,26 @@ test('what is put in keeps the law for good: every laying of a stroke, in every 
     }
     if (d.kind !== 'S') assert.ok(laid.filter((x) => x.s.sparks > 0).length >= (timed ? 3 * tc.N : tc.N - 1), `${sig} ${text}: every laying of the stroke's last splat throws its sparks`);
     assert.equal(sr.stats().going, timed ? tc.N * sp.length : 0, `${sig} ${text}: ${timed ? 'all of it goes on coming round' : 'nothing goes round'}`);
+  }
+  tcClear();
+});
+
+test('under a time reversal: where the jets of the turned copies catch, the film brings their strokes too, and the page lays none of its own there', () => {
+  const { m, d } = lay('*442', 't4.r1.0.r2'), { tc } = d, splats = stroke(m, d);
+  const plan = strokeEchoes(d, splats, 0.4), here = tcLocate(tc, [...splats[0].src.p, 1]).vi;
+  assert.ok(splats.length && plan.length === splats.length * (tc.N - 1));
+  // (a copy whose time turns round against the stroke's own says so, whichever way the stroke's runs)
+  for (const e of plan) assert.equal(!!e.s.back, !!tc.vals[tc.mul[e.kind * tc.N + tc.inv[here]]].r);
+  const turned = plan.filter((e) => e.s.back).length;
+  assert.equal(turned, splats.length * (tc.N / 2));
+  for (const turnCatches of [false, true]) {
+    const laid = [], round = createStrokeRound(), loop = { jetClock: 0, turnCatches }, no = () => false;
+    const feed = createFluidFeed({ deps: {}, loop, ask: { isWaves: no, isJetsOn: no, isClocksOverlay: no, styledJets: no }, strokeRound: round, fluidGL: { queueSplat: (s) => laid.push(s) }, devLoop: {}, perf: {}, span: null });
+    round.add(splats, strokeEchoes(d, splats, 0.4), 0, tc.period, 1, null);
+    for (let k = 0; k < 60 * tc.period; k++) { loop.jetClock += 1 / 60; feed.echoes(1 / 60); }
+    // (the stroke itself and its copies, once round the period)
+    assert.equal(laid.length, splats.length * tc.N - (turnCatches ? turned : 0), turnCatches ? 'the jets catch' : 'all of the jets blow');
+    assert.equal(laid.some((s) => s.back), !turnCatches);
   }
   tcClear();
 });

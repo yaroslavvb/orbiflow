@@ -1,5 +1,6 @@
 // Where the report of a visit goes. Only the two pages and the iPad app below send one. A
-// visit that a program drives, or whose address asks for a replay or a test, sends nothing.
+// visit that a program drives, or that plays in Node, or whose address asks for a replay or
+// a test, sends nothing.
 const app = 'orbiflow-mini';
 const pages = {
   spacesheep: 'https://7af71966-39c9-4879-b3ff-f2dc1d227d9d.spacesheep.app/',
@@ -56,7 +57,7 @@ export function destination(env) {
   const host = Object.keys(pages).find((name) => loc.href.startsWith(pages[name])) ?? 'local';
   function check() {
     const keys = [loc.search, loc.hash].flatMap((part) => [...new URLSearchParams(part.slice(1)).keys()]);
-    const driven = nav.webdriver || machines.test(nav.userAgent);
+    const driven = nav.webdriver || env.process || machines.test(nav.userAgent);
     if (driven || keys.some((key) => /^(lab|repro|skiplog)$/.test(key))) allowed = false;
     return allowed;
   }

@@ -13,9 +13,9 @@ import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReac
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { layDeepSide } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
-import { subdivideH2, createSubE2Cache } from './smooth.js';
+import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
-import { calmMotion } from './browser.js';
+import { calmMotion, density } from './browser.js';
 import { clamp01, mod, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, bothBeyond, strokeChosen, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNamePill } from './copy-labels.js';
@@ -87,22 +87,19 @@ export function createDiscPaint2D() {
   const seen = { k: 0, kMax: 0, xlo: 0, xhi: 0, ylo: 0, yhi: 0 };
   const calmNames = calmMotion();
 
-  const getSubH2 = (poly, half = 0, fast = false) => {
-    const cache = fast ? subH2LodCache : subH2Cache;
+  const rimOf = (poly, half) => (half > 0 ? Object.assign(poly.slice(0, half), { open: true, prev: poly.prev, next: poly.next }) : poly);
+  /** px: how many of the screen's pixels a unit has where a copy that a zoom has brought near is drawn largest, or 0. Its curve is cut as fine as that asks (smooth.js, finerKept). */
+  const getSubH2 = (poly, half = 0, fast = false, px = 0) => {
+    const cache = fast ? subH2LodCache : subH2Cache, back = (pts) => (half > 0 ? { pts: pts.concat(poly.slice(half)), half: pts.length } : { pts, half: 0 });
     let entry = cache.get(poly);
     if (!entry) {
-      const subOpts = fast ? { maxSeg: 0.12, sagTarget: 0.004, maxSub: 5 } : undefined;
-      if (half > 0) {
-        const rim = poly.slice(0, half);
-        rim.open = true; rim.prev = poly.prev; rim.next = poly.next;
-        const sub = subdivideH2(rim, subOpts);
-        entry = sub.sub ? { pts: sub.pts.concat(poly.slice(half)), half: sub.pts.length } : { pts: poly, half };
-      } else {
-        entry = { pts: subdivideH2(poly, subOpts).pts, half: 0 };
-      }
+      const subOpts = fast ? { maxSeg: 0.12, sagTarget: 0.004, maxSub: 5 } : undefined, sub = subdivideH2(rimOf(poly, half), subOpts);
+      entry = sub.sub ? back(sub.pts) : { pts: poly, half };
       cache.set(poly, entry);
     }
-    return entry;
+    if (!(px > 0) || fast) return entry;
+    entry.off ??= subdivideH2(rimOf(poly, half), { within: 0 }).off;
+    return entry.off * px > FINE_PX ? finerKept(entry, px, (within) => back(subdivideH2(rimOf(poly, half), { within }).pts)) : entry;
   };
 
   const funnelSeen = new Float64Array(3);   // (a funnel's [skip, showLevels, rho]: chart.js, funnelView)
@@ -113,7 +110,7 @@ export function createDiscPaint2D() {
   // the deeper. A funnel's entry is { c, n, f }: its cuff's line with n towards the pattern, f its feature.
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL } = p;
+    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL, finer = 1 } = p;
     const funnelArt = new Map();
     if (!funnels) return funnelArt;
     // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
@@ -247,7 +244,7 @@ export function createDiscPaint2D() {
       const on = selC.has(f);
       ctx.fillStyle = o.colors[f];
       ctx.globalAlpha = (dark ? 0.16 : 0.1) * (on ? 2 : 1); ctx.fill(g.area);
-      ctx.strokeStyle = o.colors[f]; ctx.lineWidth = 1;
+      ctx.strokeStyle = o.colors[f]; ctx.lineWidth = finer;
       for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); ctx.stroke(g.levels[j]); }
       ctx.globalAlpha = 1;
     }
@@ -672,7 +669,7 @@ export function createDiscPaint2D() {
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
-    const levelGap = o.levelGap || 0;
+    const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
     // they fall goes to X2Buf and Y2Buf, the picture's scale there to K2Buf, and what they come to into `seen`)
     const unseen = () => { seen.k = 0; seen.kMax = 0; seen.xlo = Infinity; seen.xhi = -Infinity; seen.ylo = Infinity; seen.yhi = -Infinity; };
@@ -791,7 +788,7 @@ export function createDiscPaint2D() {
             const st = poly.h ? strideOf(pxStepTarget / (seen.kMax * poly.h)) : 1;
             let drawPoly = poly, dm = m, dhN = hN;
             if (st === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
-              const sub = getSubH2(poly, hN, fastLod);
+              const sub = getSubH2(poly, hN, fastLod, seen.kMax * near);
               if (sub.pts !== poly) { drawPoly = sub.pts; dm = drawPoly.length; dhN = sub.half; ensureBuf(dm); }
             }
             if (st < 8) { unseen(); spanAll(drawPoly, T, dm, dhN, st); }
@@ -828,7 +825,7 @@ export function createDiscPaint2D() {
               if (open && (m - 1) % step) span(poly, T, m - 1, m, 1);
             } else {
               if (seen.kMax * (poly.h || 0.15) > subThresh) {
-                const sub = getSubH2(poly, 0, fastLod);
+                const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
                 if (sub.pts !== poly) { dm = sub.pts.length; ensureBuf(dm); unseen(); span(sub.pts, T, 0, dm, 1); }
                 else { unseen(); span(poly, T, 0, m, 1); }
               } else {
@@ -841,7 +838,7 @@ export function createDiscPaint2D() {
             if (away()) continue;
             step = stepOf(poly);
             if (step === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
-              const sub = getSubH2(poly, 0, fastLod);
+              const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
               if (sub.pts !== poly) {
                 dm = sub.pts.length;
                 ensureBuf(dm);
@@ -1012,8 +1009,9 @@ export function createDiscPaint2D() {
   }
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
+  // (finer: a part of a picture that the Surface wears has so many px to one of that picture's, disc.js, setPart. The Kagome's of 33f, which this painter draws, went from 10 px to 4 as its parts came: found Fri 25 Dec 2026)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, Rpx, dark, isFluid, isDomainGL, selC, funnels, marksOff, over, usedGL } = p;
+    const { o, G, Rpx, dark, isFluid, isDomainGL, selC, funnels, marksOff, over, usedGL, finer = 1 } = p;
     if (usedGL) {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
@@ -1027,7 +1025,7 @@ export function createDiscPaint2D() {
       if (isFluid && marksOff && !selC.has(f)) continue;
       if (selC.has(f)) { ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff); }
       if (isFluid) ctx.globalAlpha = 0.65;
-      ctx.lineWidth = isFluid ? 1.25 : 1.6; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
+      ctx.lineWidth = (isFluid ? 1.25 : 1.6) * finer; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
       if (isFluid) ctx.globalAlpha = 1;
     }
     if (!marksOff && !over && funnels && funnels.length) {

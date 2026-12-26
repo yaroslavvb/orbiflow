@@ -7,7 +7,7 @@ import { SPHERE_CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import { computeSphereChildPlan } from './fluid-child-plan.js';
 import { computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
-import { stepChildLifecycle, applyChildStep, isChildActiveNow } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm } from './fluid-display-child.js';
 import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
 import { I3, transpose3 } from './gl-math.js';
@@ -18,8 +18,9 @@ import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
  *   sg              the sphere's engine                         Gs, fitW, cx, cy, Rpx     the chart and where it stands
  *   lowTierS        the plan's low level of quality             spPlan                    where the zoom window should stand
  *   sphereChildOn   the zoom window is shown                    targetFbo                 what is painted into (null: the canvas)
+ *   level, filter   of the ball under its window                shown                     the ink with a film in it, or null
  */
-const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null };
+const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null };
 // (its two filters: fluid-display-scene.js, beginScene)
 const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, bloomPassRef: null, bloomActive: false };
 
@@ -92,16 +93,21 @@ function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, b
   });
 }
 
-// The sphere's own picture, sharp or exposed. Gives whether its engine painted it.
-function paintSphere(ctx, frame, F, sphereBlendEff) {
-  const { W, H, wPx, hPx, chart, zoom, dark, picToDom, tierR, shut, shutFilter } = frame;
-  const { sg, fitW, cx, cy, Rpx, sphereChildOn, targetFbo } = F;
-  const sphereZoomGL = ctx.sphereZoomGL;
+// The level and the filter of the sphere's own picture, by the window over it.
+function readLevel(ctx, frame, F, sphereBlendEff) {
+  const { tierR, shutFilter } = frame, { sphereChildOn } = F, sphereZoomGL = ctx.sphereZoomGL;
   // (the window's isActive() is asked wherever there is a window: it reads the window's state and does nothing else)
   const sParent = sphereParentUnderChildS;
   sParent.sphereChildOn = sphereChildOn; sParent.sphereZoomGL = !!sphereZoomGL; sParent.sphereZoomActive = !!sphereZoomGL && sphereZoomGL.isActive();
   sParent.sphereBlendEff = sphereBlendEff; sParent.tierR = tierR; sParent.shutFilter = shutFilter;
   const { sphereParentTier, sphereParentFilter } = plan.sphereParentUnderChild(frame.devNow, sParent, sphereParentUnderChildOut);
+  F.level = sphereParentTier; F.filter = sphereParentFilter;
+}
+
+// The sphere's own picture, sharp or exposed. Gives whether its engine painted it.
+function paintSphere(ctx, frame, F) {
+  const { W, H, wPx, hPx, chart, zoom, dark, picToDom, shut } = frame;
+  const { sg, fitW, cx, cy, Rpx, targetFbo } = F;
   const ok = sg.render({
     wPx,
     hPx,
@@ -123,11 +129,12 @@ function paintSphere(ctx, frame, F, sphereBlendEff) {
     shutter: frame.shutFrames,
     stepBeforePx: frame.stepBeforePx,
     turn: frame.turnVal,
-    filter: sphereParentFilter,
+    filter: F.filter,
     simTime: ctx.simTime,
     targetFbo,
-    tier: sphereParentTier,
+    tier: F.level,
     overlay: !!frame.overlay,
+    shown: F.shown,
   });
   ctx.lastFlowTaps = (ok && shut && typeof sg.lastBlurStats === 'function') ? sg.lastBlurStats() : null;
   ctx.stepNowPx = ctx.lastFlowTaps && ctx.lastFlowTaps.stepPx > 0 ? ctx.lastFlowTaps.stepPx : 0;
@@ -264,10 +271,15 @@ export function renderSphericalBranch(ctx, frame) {
     ? measureWithWindow(ctx, chart, pptGridOptsS, dyeFaceRes, spPlan, sphereZoomGL, sphereBlendEff)
     : parentGridS;
 
+  // (the film run backwards is laid over the ink before the scene is opened, on a cube as large as the ink that this picture wants)
+  readLevel(ctx, frame, F, sphereBlendEff);
+  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level);
+  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn);
+
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
   F.targetFbo = sceneOf(sphereOut);
-  const ok = paintSphere(ctx, frame, F, sphereBlendEff);
+  const ok = paintSphere(ctx, frame, F);
   const laid = ok && layWindow(ctx, frame, F);
   if (ok) {
     if (sphereOut.shockActive) paintShockVelocity(ctx, frame, F, sphereOut.shockPassRef);

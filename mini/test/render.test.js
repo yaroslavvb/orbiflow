@@ -105,6 +105,31 @@ test('a picture that is on the screen already is not drawn again', () => {
   assert.deepEqual(rest, [0, 0]);
 });
 
+test('a card that is too slow gets fewer pixels until there is another view', () => {
+  const { canvas } = screen();
+  const display = renderer(canvas, compute(), () => {});
+  let state = load('#k=*642&print=clocks');
+  let now = 0;
+  // How wide the canvas is after so many late pictures, with a card that is through with each or not.
+  function widthAfter(count, through) {
+    while (count--) {
+      const shot = { ...picture(state), size: [300, 200], now: (now += 1000 / 60) };
+      if (through) display.poll();
+      display.draw(shot);
+      shot.lost = 1;
+    }
+    return canvas.width;
+  }
+  display.configure(state);
+  assert.equal(widthAfter(200, true), 600);
+  assert.deepEqual(
+    [200, 200, 200].map((n) => widthAfter(n)),
+    [420, 300, 300],
+  );
+  display.configure((state = update(state, { chart: 'klein' })));
+  assert.equal(widthAfter(200), 420);
+});
+
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
   let changed;

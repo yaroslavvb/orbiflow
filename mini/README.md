@@ -67,6 +67,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
+| How fine a picture is on a slow graphics card | [fineness.js](render/fineness.js) |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
@@ -187,6 +188,8 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 In Chrome and in the iPad app a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
 
 **The card does nothing twice.** A picture that would look like the last one is not drawn, but for one a second, since a browser may lose it while the page is out of sight. A program can take it a tenth of a second to build, so the page keeps every one of them, under its text, for the next view that has the same. The lists in that text have room to spare, and so most surfaces have the same.
+
+**A card that cannot keep up gets fewer pixels.** It is behind when it is still busy with the last picture as the next one is due. When that goes on for three seconds and pictures come late for it, the picture goes down to half as many pixels, and to half of those if that is not enough. It does so by a little at a time, within a quarter of a second, and stays that soft until another view is opened. Safari does not tell that the card is behind, so there it keeps them all.
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 

@@ -5,7 +5,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -299,28 +299,21 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
   o = mix(sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp), ownInk, own);
 }`;
 
-// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
-// piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL).
-// The film's layer and the mark are pictures of the piece: both are brought into the window's own frame first, as the
-// piece's ink is for the anchor (the layer before every frame, the mark when the window or the mark is another).
-// (Until Sun 20 Dec 2026 the window took the piece's ink, with the film laid in it, into its own in the copies that
-// run backwards.)
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
+// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
+// strong the two are round about, are pictures of the piece: both are brought into the window's own frame before every frame, as the
+// piece's ink is for the anchor.
 export const HYP_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
-uniform sampler2D uMask;
+uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform float uGain;
-uniform float uFlip;
 out vec4 o;
-` + TURN_OVER_GLSL + `
+` + TURN_MEET_GLSL + `
 void main() {
-  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
-  if (!(uGain > 0.0)) { o = ink; return; }
   vec2 uv = gl_FragCoord.xy / vec2(uSize);
-  vec2 m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
-  if (uFlip > 0.5) m.x = 1.0 - m.x;
-  o = turnOver(ink, max(textureLod(uLayer, uv, 0.0), vec4(0.0)), m.x, m.y, uGain);
+  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), max(textureLod(uLayer, uv, 0.0), vec4(0.0)), textureLod(uStrong, uv, 0.0).xy, uGain);
 }`;
 const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,

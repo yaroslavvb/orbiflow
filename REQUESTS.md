@@ -24604,6 +24604,8 @@ The last two are the control: where only the sources follow, the measure says so
 
 **Waiting for his look**, on the laptop he typed from · [∗642, two mirrors turned](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2) · [∗442](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2) · [a torus, one slide turned](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tc=t2.r0.r1) · [∗333 with the colours moved](https://yaroslavvb.github.io/orbiflow/#k=*333&print=jets&tc=c2.1.1.1_t2.r0.r0.r0) · [the same ∗642 on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&print=jets&tc=t4.r1.0.r2). In each: the bar for three to five seconds, then copies in which the ink runs into the nozzles beside copies in which it runs out.
 
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
+
 ## Sun 20 Dec 2026, typed in a session, 11:33 and 11:46 PT · The Fable December Refactoring Blueprint: why the code grew, what is written many times, and seven seams · Hub #453
 
 > Analyze the Orbiflow repo and come up with ideas on how to refactor it to make it more maintainable and robust for future development. Ways to reduce code + logic duplication, etc. Create a report called "Fable Refactoring Survey" and link it from Request Hub. I recently created Orbiflow minimal and got it down to 700 lines, which is like a thousand times fewer lines than the current Orbiflow repo. I think there is some tech debt that has room to be refactored. Consider the history of requests and code evolution to give high-level directions that I can pursue to improve this. Consider the previous refactoring attempts and other reports like the "state of bloat". Call it the Fable December Refactoring Blueprint.
@@ -25206,6 +25208,8 @@ The script's time did not change (0.2 to 0.4 ms). The film with its layer measur
 
 **Waiting for his look**, on the laptop he typed from · [his ∗632 view, zoomed eight times](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8) · [his view of 442](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478) · [∗642, two mirrors turned, zoomed](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2&z=4) · [a torus, one slide turned](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tc=t2.r0.r1) · [his ∗632 view on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8). In the first, left for a minute: no striped lens between the orange flow and the blue one. In the second: no straight line across a flow; a jet that reaches the wall goes on, paler, and its image run backwards comes to meet it.
 
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
+
 ## Sun 20 Dec 2026 · n-1220-120202-2 · A hard line where a forward flow of the Jets meets a backward one: the two sides change over by degrees · Hub #454
 
 <!-- orbiflow-report visual 2026-12-20T12:02:02-08:00 35860 81296b3 -->
@@ -25214,6 +25218,8 @@ The script's time did not change (0.2 to 0.4 ms). The film with its layer measur
 The second sighting of the same typed message; its record is the entry above ("What it was", 2 and 3; "Built", 3 to 5). The episode is `35860`, on build `81296b3`: the page counted nothing. On this view the measure of a cut read 1.44 at the laptop's size (the first film 4.18), 1.07 at the iPad's (3.91) and 1.25 at the phone's (2.79).
 
 **Waiting for his look**, on the laptop · [his view of 442](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478): no straight line across a flow, and no stair.
+
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
 
 ## Sun 20 Dec 2026 · n-1220-184108 · The Jets under a time reversal seemed to run much slower than their 6 s period: not so, by the clock or by the picture · Hub #498
 
@@ -28797,7 +28803,7 @@ The first surface of another geometry takes as long as before, 0.35 s in Chrome 
 
 **Not taken, and why.**
 
-- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.**
+- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.** (His word of Fri 25 Dec 2026: yes. The entry of that day has it, in a form that leaves his laptop alone.)
 - Only the box round a disc is drawn: 17 lines, where two in the shader give as much.
 - Programs made ahead for the next press. Safari's engine would stand still for them for a second or more.
 - One pass of the blur less in a flick. It was in the first build. On a dense screen at 60 pictures a second, as his laptop's, `*642` was then 4.54 levels off the sharp pictures at 300 px a picture. The limit is 4.5, and before it was 4.30.
@@ -28875,14 +28881,26 @@ In the third:
 - **A link opens what he has.** With Time + Color put on beside a slid tile, or another print taken there, it had opened another copy of the tile, up to 728 px off, or other colours; where Unfold had laid open the shape that the scissors cut, `∗22222` stood up to 215 px off; and one made after a pause of Play in between was up to 34 px off at the end of its room. Copies that are equally near had come in the order of their last digits, so half of `22222`'s were on their way from other sides in a page that a link opened, with no hand on it as well: they have one order now, and one way round.
 - **The meters.** An empty pane is told again after a flick, and is no fault while a hand holds the tile out of sight. A slide that stops on a phone and a way home with little motion asked for are no pops. The open tile of `o` in the Jets is not called sharp at every zoom any more.
 
+In the fourth, made after his look:
+
+- **What a hand has brought nearer is painted as fine as the screen once it rests.** The print of the open tile was one picture of 2048 px, and from about twice nearer on it was soft and stayed so: at 4.7 times nearer one of its px covered 3.6 of the screen's on `3333`, 2.5 on `532` and 10 on `ooo`. Now, a third of a second after the last move, the parts of it that the pane shows are painted again, each as many times finer as it takes, and are read in its place: 1.1 to 1.2 on all three. On most hyperbolic surfaces that holds out to the far corner of the tile too. A print that runs (the Jets, the Clocks) stays as it was.
+- **A curve that is brought near is round.** From about four times nearer on the outline of a stone was a polygon, in the Pattern itself as well, and the Scrolls, the Commas, the bands and the lines had the same straight pieces. A curve is cut as fine now as its copy is large on the screen, no place of it farther than a quarter of a px from where it belongs. What a surface opens with is as it was, and a zoom sends its finer curves to the card a few at a time.
+- **Nothing is missing on a flat tile.** A figure that comes into a small picture from a cell outside it could be left out: on `22×` and `22∗` with their Length moved to 0.8 or 1.1 the open tile had no bands at all and lacked some stones, and in the finer parts `∗333` and `632` would have lost a band. 0 of the copies of 284 shapes are lost now, in nine prints.
+- **Klein's disc keeps its lines past 16 times**, and both discs their black ground. The Rings and the Voronoi had left a blank pane there, and the ground had gone from black to grey.
+- **The meters.** A swipe on a trackpad that ends where the tile's room ends is no broken rhythm.
+
+Fresh readers tried to break the first two in four rounds, before anything of it was live. They found more than forty faults, large and small: a leap or a line of another width as the finer parts came, a band cut off where two of them meet, a late picture as a zoom passed a doubling. The largest was the last: under a hand that went far the old parts lay over the picture painted anew, softer than that, for as long as the finger was down. What one could see of them is mended, or the finer parts are left out there and the picture stays as it was; what they still cost is in `QUEUE.md`, item 59.
+
+Checked: over 306 views of the catalogue under long strokes no place is softer than it would be without the finer parts, and in 1,377 rests none is painted twice. The browser's whole suite, 397 sections, in Chrome on the M5: 4,216 of 4,342 checks pass, 27 of the others are on the repository's list, and the other 99 fail on clean main there too. 7,195 unit tests on a lab machine: 40 fail, 39 of them on clean main as well, and the last, a limit of time, passes by itself. Every print at his five screens in both themes, and in WebKit in every chart: all drawn, no error. In WebKit at an iPad's size, on the M5, 28 swipes each on nine views with pauses of 0.2 to 1.1 seconds, live and new: as prompt and as even as before, but for one moment. The finer parts are painted some 0.7 s after a finger lifts, and one that comes down just then waits, up to 40 ms on `oo` in the Chain. No pop in eleven pairs of surface and print. Not tried: his iPads and phones, Safari itself.
+
 **Known and left.**
 
 - With the Draw print, or the Fluid's pencil, a finger slides the open tile, and paints only at the very end, where the Pattern itself is.
 - Near a cusp or a funnel the hand meets a wall, as in the Pattern, and by the Pattern's own place. Until the end that is not the one in the middle of the pane, so the wall may come a little early or late.
 - A surface whose cut has been pulled so far that its sheet has no digits left opens as a sheet of paper, and that turns in space, as before.
 - The donut's tile lies in the middle of the pane by itself, and is no place of its pattern. On the way back from the end the picture slides there, by half a repeat at the most, and the Pattern with it.
-- From about twice nearer on, the print of the open tile is soft until the end, where the Pattern itself is painted: it is one picture of 2048 px. A finer one of what the pane shows, painted once the hand rests, is built and works; a reader found eleven faults in it, and it comes when those are mended.
-- Three older faults that were met beside this are in `QUEUE.md`, item 59.
+- Nothing gets sharper while a finger stays on the glass. It comes a third of a second after the picture has come to rest, and after a pinch that is let go of in motion that is up to three seconds later, for so long the Pattern's own run goes on. And under one long stroke what was sharp goes back to what it was in the build before, by and by, where its lines would be of another width: it is sharp again after the next rest.
+- Older faults that were met beside this, and what the sharper picture leaves, are in `QUEUE.md`, item 59.
 - The Pebbles of the donut count one pop on the way back, half-way up the fold, and did before.
 
 **Not tried.** His iPads and his phones, Safari itself, a real finger, two real fingers on a trackpad, a pencil, a screen at 120 Hz.
@@ -28892,6 +28910,10 @@ In the third:
 **His verdict** · Fri 25 Dec 2026, about 10:39, typed: *"Feels right"*. He had slid `3333` and `ooo` on the M4 iPad in Chrome from 10:35 on, at the flat tile, among the copies, to the end and back, and before that on the M5, all on build 9dd134c. While a hand slid the open tile there the page counted no pop and no ghost on either.
 
 The first episode on the iPad counts 22 lost pictures, and I first put them down to the slide. They are the page's own opening: its first drawing took 0.6 s on a card that had not seen this build (`QUEUE.md`, item 55), before he touched it. His first drag came 1.3 s after the page had opened, while that was still making itself ready, and had one picture 0.14 s late; the drags after it lost 1 to 5 pictures in 200 to 370. Tried again in WebKit on the mini at the iPad's size, with programs that its card had never seen: a first stroke 2.5 s after the opening has no picture longer than 45 ms, and one that comes 0.25 or 0.7 s after it has.
+
+**Waiting for his look** at the fourth build · the iPad and the M5: bring the open tile nearer with two fingers, let go, and half a second later it is sharp; then slide it, on [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=chain&tab=surface&unf=0.6), [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&tab=surface&unf=0.62), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface&unf=0.6) and [`732`](https://yaroslavvb.github.io/orbiflow/#k=732&print=scrolls&tab=surface&unf=0.97); and round stones in the Pattern, on [`∗237`](https://yaroslavvb.github.io/orbiflow/#k=*237&print=pebbles) at eight times.
+
+**His verdict** at the fourth build · Fri 25 Dec 2026, about 17:43, typed: *"Looks sharp"*. By the page's own account he had it open on the M5, in Chrome, from 17:42:19 on: `oo` and `ooo` in the Quotient, opened and turned, `oo` with the wheel as well; no pop, and 5 pictures lost in half a minute. The Quotient on an open tile is drawn by the card itself, as sharp in the builds before. So this does not tell yet of what was changed, the painted prints (the Chain, the Pebbles, the Scrolls and the others), nor of the iPad, where this build had not been opened by then.
 
 ## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
 
@@ -28973,3 +28995,94 @@ By principle: 0, every key and every state, not the scissors under Unfold alone;
 **Not tried.** His iPad, his phones, Safari.
 
 **Waiting for his look** · the iPad in Chrome: [`3333` on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=band&print=quotient&tab=surface): go to and fro between the two tabs, press Unfold, then the scissors.
+
+## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
+
+*"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
+
+The change is Mini's of Thu 24 Dec (Hub #562, the entry of Wed 23 Dec, about 23:15): one fluid of Navier and Stokes for both directions of time. The full app laid a film of a fluid that ran forwards over that same fluid, which knew nothing of the film.
+
+**Class.** Every view of the full app's Jets in which time turns round: the plane, strips, rosettes, the hyperbolic plane with its cusps and funnels, and the balls; every offset, coloring and chart; the zoom's windows; the pencil; opened running or stopped, on a desk and under a finger. The views without a reversal keep their fluid, for it was Mini's change for both directions that he asked for, and *"plain Navier Stokes everywhere"* (Thu 24 Dec) was of Mini. Whether they should follow stands under "His to decide" in `DESIGN_PRINCIPLES.md`.
+
+**Built.**
+
+- *One flow.* Where time turns round half of the jets blow and the others catch. What a jet that catches does to the fluid is what its partner blew at the mirrored moment, turned round, and a film of the last period has that. Both together are the wind, and the wind carries all there is: the flow, the ink of both kinds, the sparks, the specks and the zoom's windows. So the law holds at every place, whatever the flow does, and no wall stands anywhere (`src/fluid-turn-gl.js`, `src/tc-turn.js`).
+- *Cells that feel each other.* The pressure of the engine reaches a few texels a step. With cells that blow beside cells that catch the fluid ran out of the one kind into the other. A coarse sheet takes off what is left of long waves (`src/fluid-far-gl.js`).
+- *Two inks, one place.* What the jets have blown and what is going to be caught never share a place: the stronger one has it, as in Mini. Where there is much of both the one goes over into the other by degrees; Mini cuts there.
+- *More friction, and no added swirl.* The film stands for the next period only if the flow comes round. With Mini's friction, which is that of the app's looks, it never did on `2222`, `o`, `××` and the rosettes: the picture went by 25 to 41 of 255 from one period to the next. It is 1.8 times that here, and 2.5 times on a rosette, and each of sixteen views settles. The Swirl on the style card opens at 0 in such a view, and one that a visitor sets counts. The look whose ink never fades has a trail of 5 s there, for of two inks that do not fade nobody can say which is the younger.
+- *Balls, strips and rosettes* have it too. Another session had built a film for them on Thu 24 Dec, for his note of Tue 22 Dec, 20:23 (`n-1222-202326`: *"I tried 2, 3, 4, and I tried to do revert—do the reversal—and it says only the sources follow the tab reversal, so it failed to solve it"*), and stopped before it could land it (Hub #567). Its page for a ball, its lists of the catalogue's reversals and its checks are in this. The page no longer says that sentence on any of them.
+- *The pencil* draws into the one flow. Its stroke is caught in the turned copies by the same film, and is no longer laid there a second time.
+- *The solve* finds the flow first, with the ink standing still under the bar, and lets the ink follow. Where a link opens on nothing the jets of all copies blow for the first moments, so that the picture is lit at once; and it waits until the card has made what the film is drawn with, with the bar at 0 % meanwhile.
+
+**Found on the way.** A ball's ink got teeth like a comb's along old plumes: the correction of its carrying read the ink sharper on the way there than on the way back, and so gave it more than it had. That is mended where time turns round. On the other balls the added swirl hides it, and their look is left alone (`QUEUE.md`, 37). And a picture of the film that was taken twice at one moment forgot that it was to stay, as after a stroke on a stopped print; that had stood in the queue since Tue 22 Dec.
+
+**How it was checked.**
+
+- *The law* first: a copy in which time is turned round shows what its partner showed at the mirrored moment. By the engine's own shaders, place by place and with no blur, on twenty-four surfaces of the three geometries: the ink is 0.2 to 2.3 of 255 off, where by the other way of time it is 2 to 48. On the picture, in Chrome on the M5's own card, on twenty views: 0.4 to 6.1 of 255, and 13.2 on ×, where the other way of time gives 12.5 to 45.7; with the film hidden it is 18 to 59.
+- *The whole catalogue.* 368 reversals, up to three for each of the 125 surfaces that have one, solved in that Chrome: no error, every film whole, no moment missed, and a still of each looked at. (That found slivers of ink at the sides of the square that the fluid of 6• and ∗6• is kept on. A turn by a sixth takes the square's corners out of it, and they had been read round the other side.)
+- *Whether the flow comes round*: sixteen views with four frictions each, period by period.
+- *Where the two inks meet* there is no cut: on twenty views the picture's step from one place to the next is 0.9 to 1.8 times at such a wall what it is a little further away, and 2.0 to 2.5 times on the globe of 432 (the first film had 2.8 to 13.1). Nothing of the film is in the fluid's own ink, nothing beats in the film's rhythm, the copies keep their light in a zoom's window, and the bar says what it should: all 89 of the reversal's own checks pass.
+- *The browser's whole suite*, 404 sections, in real Chrome on the M5: 4,252 of 4,389 checks pass. Of the 137 that fail 25 are on the repository's list, and 110 more fail on clean main there, by the same words. The other two count late pictures, and three sessions' browsers shared the laptop. Run again by turns with clean main, one passed on both, three times of three. In the other, a wheel over 632 at a zoom, clean main lost 14, 15 and 15 pictures and this 11 and 12, where 8 are allowed.
+- *Units*: 6,540 tests on a lab machine, of which 37 fail. The same 37 fail on clean main there.
+- *Two fresh readers*, one for the card and the life of things, one for the mathematics. From them: a solve could run its steps before the card had made the film's programs, and a stopped print began it from a black picture; a lost context was not solved again; the flow of ∗, × and 22 had spots of noise along one circle; in Fill half of the picture was both inks at once, for its seep kept old ink as strong as new; a reversal that the group refuses changed the fluid's numbers; and a visitor's own Swirl could be lost. All are mended, each with its test. One of their points was built and taken out again: the ink between two pictures of the film carried by the wind, where it is carried by the flow of the jets that blow. On the page it was no nearer to the law, and a phone's nozzles flickered.
+- Stills of five views at his five screens in both themes, and of the same in WebKit at the iPad's size.
+
+By principle:
+
+- 0. The sweep is the class above.
+- 1. Every surface of the catalogue that has a reversal, on its opening chart; balls, strips and rosettes on other charts too.
+- 2. The pencil's stroke comes in the turned copies by the same film. A finger and a pencil were not tried.
+- 3. Motion's shutter is as it was: the picture of both inks is made before it.
+- 4. The far pressure's reach and the meeting's softness go by the piece and by the screen's px, not by numbers of my screen.
+- 5. An address opens the same view, and says nothing of the style where nothing was set. A visitor's own Swirl and Trail stay theirs.
+- 6. The bar is there a third of a second after a press on a reversal, at 0 % while the card makes the programs.
+- 7. A link opens lit from the first half second; a stopped print has its picture at once and keeps it until the solve's.
+- 8. On the M5's card a step of the fluid takes 0.67 ms on ∗642 where it took 0.57, 0.48 for 0.45 on ∗442, 1.43 for 1.26 on 432 and 1.52 for 1.29 on ∗532; the balls had no film before. Without a reversal it takes what it took (four views, by turns). A link with a reversal is lit within 0.2 s, as before. Its solve has 1,970 steps for 1,150. While other browsers ran on that card its bar ended after 3.3 to 8.2 s, and on the build before after 4.1 to 8.1. The film takes 137 to 148 MB at the laptop's size, as before, and 31 to 111 on a ball.
+- 9. One sentence went: "Only the sources follow the time reversal. The fluid does not run backwards on this surface yet." It stands only where a hyperbolic piece has more than 40 walls.
+- 10. No meter on his devices sees a film (`QUEUE.md`, 37).
+- 11. His views of 442 and of 432 are among the checks, at his screens' sizes.
+
+**Known and left.** `QUEUE.md`, 37, has the list: chiefly the softer ink of the turned copies under a zoom, a rosette that is still settling for some periods after its solve, and a strip or a rosette that holds no offset beside a reversal, which the picture says.
+
+**Not tried.** His iPads and his phones, Safari itself, a finger, a pencil, a session of hours.
+
+**His to decide.** Whether the Jets are plain Navier and Stokes without a reversal too, as he said of Mini. The plumes would be shorter and their curls neater.
+
+**Waiting for his look** · on the laptop: [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0), [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=t2.r0.r0.r0), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&tc=c2.1.0_t2.r0.0) with its two colors, as he tried it on Tue 22 Dec, and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2).
+
+## Fri 25 Dec 2026, about 14:20, typed · A softer picture where the graphics card cannot keep up, and the new Orbiflow Mini on the iPad · Hub #574
+
+*"Regarding the question yes to all, except the daily tracker. I'm not sure what this daily tracker is."*
+
+His answer to four questions at the end of the work on speed (the entries of Wed 23 Dec, 12:40, and Thu 24 Dec, 15:15): may the iPad go softer when its graphics card can't keep up, may Orbiflow Mini do the same on weak cards, shall the daily tracker be repaired, and shall the new Mini go on his iPad.
+
+**Class.** A picture that comes late because the graphics card is still at work, on every surface, print and chart: in the full app on an iPad, in Mini on any card. Not a picture that is late for another reason, for fewer pixels would only cost him sharpness there.
+
+### Orbiflow Mini: a weak card gets fewer pixels
+
+**Built.**
+
+1. **The rule.** A card is too slow when it was still busy with the last picture as the next one was due, for most of the pictures of three seconds, and some came late for that. Then the picture goes down to half as many pixels, and to a quarter if that is not enough ([`mini/render/fineness.js`](mini/render/fineness.js)). It goes by a fiftieth of its side at a time, in a quarter of a second, so nothing leaps. It stays so until another surface, print, chart or Time + Color is opened, and is whole again then. Nothing goes up and down under his eyes.
+2. **The telemetry tells where it acts.** Each size is an episode of its own, with its `drsScale`.
+3. **A page of Mini that plays in Node sends no report** (below, "What went wrong").
+
+| `*642` in the Jets, 3144 by 1868 pixels, in a drag | lost in a second, before | after |
+| --- | ---: | ---: |
+| his laptop's card made so slow that a picture takes 28 ms | up to 17 | up to 2 |
+| 40 ms | up to 13 | up to 1 |
+| 80 ms | up to 40 | up to 28 |
+| as in the iPad app, at 120 pictures a second: 28 ms | up to 42 | up to 2 |
+
+**How it was checked.** `npm test` in `mini/`, 179 of 179, with simulated cards and screens, and the 112 tests of the Motion Blur Lab and of Mini beside the full app. In Chrome on the M5 with its card slowed on purpose, and in WebKit with the switch of the iPad app: the table. On the same card not slowed, in the largest window that he uses (5292 by 3082) and as in the iPad app, sixteen of the heaviest views never changed their size. All of Mini's browser checks, on the mini.
+
+**The first form was wrong.** It counted seven late pictures in sixty, whoever had made them late. Held against his visits of the week it would have taken pixels from his laptop four times, each time as the window was being covered. It also mistook the longest of thirty-one times for the usual one, and so took pixels from the laptop's card in a test with nothing to slow it. Three readers found that before it went anywhere, and one of them wrote the form that is built. It is also shorter.
+
+**The price.** 32 lines, 9,394 are 9,426.
+
+**Not taken.** Safari does not tell the page that its card is behind, so a weak card gets nothing there. A sign of its own for it would have helped only the slowest cards. A print that stands still keeps the smaller size at rest: to be whole there it would have to leap at every stroke.
+
+**What went wrong.** On Thu 24 Dec, 15:47 to 16:41, a probe of mine played Mini's page in plain Node under the live address, and one of the two ways in which a report leaves was still open. So 146 visits that nobody made stand in the telemetry: build `x`, 525,829 pictures and none lost. That is against his word of 13 Dec, *"the cloudflare database should only be used for user events"*. They are still there, for nothing of it is deleted without his word. Leave build `x` out of any count.
+
+By principle: 7, the picture gets softer by steps that one does not see, once in a view, and never sharper again by itself; 8, a weak card keeps its sixty pictures; 10, the telemetry says at which size a picture was drawn.
+
+**Not tried.** A card that is weak by itself, Firefox, Windows, and his devices. The app on his iPad has none of this until it is deployed.

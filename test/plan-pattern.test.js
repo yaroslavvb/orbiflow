@@ -445,6 +445,9 @@ function scheduleRestRedraw(delayMs, overlay = false) {
   clearTimeout(restTimer);
   restTimer = setTimeout(() => {
     restTimer = 0;
+    // (since Fri 25 Dec 2026: only once it has rested. A hand slides the open tile with no picture that would set the timer anew)
+    const now = performance.now();
+    if (now - getMovedAt() < NAME_REST) { scheduleRestRedraw(untilRest(now, getMovedAt()), overlay); return; }
     setDirty2(true);
     if (overlay) fluid.setOverlayDirty(true);
     request();
@@ -1409,7 +1412,7 @@ function lookOf(f, t1) {
     marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
     selected: sel.length, active: f.active, preview: f.pv, probe: f.probe,
     motion, pendingSlide, zoomChanged: fstate.zoomChanged, sliding: base.sliding, inLodStill: f.inLodStill, preRaw: f.preRaw, allowOnlyLines: f.allowOnlyLines,
-    hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
+    hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, refolds: !!disc.folded, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
   };
   return { extraCorners, phase, box, chartNow, omitGen, anchorKey, view };
 }
@@ -2470,6 +2473,14 @@ test('settle gives a stage every answer as a plain value, and says which one is 
   heard.length = 0;
   const away = plan.settle(plan.planPainter({ ...view, hasFolding: false, decomposing: false }, phase), { ringOrders: false }, (q) => heard.push(q));
   assert.equal(away.painter, 'strands'); assert.deepEqual(heard, ['ringOrders'], 'only the rings of a rest are looked for');
+});
+
+test('a finer part of a picture that the Surface wears is drawn by whoever drew the picture, where that one can as sharply', () => {
+  const view = {
+    kind: 'H', st: {}, chart: 'disc', chartKind: 'disc', euclidChart: 'plane', zoom: 1, print: 'chain', figured: false, woven: false, fluidOn: false, marks: false, decomposing: false, pane: false, probe: null, sliding: false, inLodStill: false, hasFolding: true, domainGL: true, commasGlRest: true, worn: true,
+  }, by = (more, crisp) => plan.settle(plan.planPainter({ ...view, ...more }, { rest: true, movingOverlay: false }), { folding: true, crisp, coarse: false, ringOrders: false }).painter;
+  assert.equal(by({}, true), 'strands', 'the tile\'s own picture has its bands by the plane\'s measure, which the folding painter has not');
+  for (const print of ['chain', 'rings', 'pebbles']) { assert.equal(by({ print, refolds: true }, true), 'folding', print); assert.equal(by({ print, refolds: true }, false), 'strands', print); }
 });
 
 // ══════════════════════════════════════ the real draw2, on real surfaces ═════════════════════════════════════════

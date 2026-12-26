@@ -51,13 +51,14 @@ export function sceneFlat(st, R, opts = null) {
   // lattice coordinates of the picture's centre, and how far to go
   const det = m.v1[0] * m.v2[1] - m.v1[1] * m.v2[0];
   const reach = (rad, v, w) => Math.ceil((rad * Math.hypot(w[0], w[1])) / Math.abs(det)) + 1;      // steps along v to cover a disc of radius rad
-  const na = reach(coneR, m.v1, m.v2), nb = reach(coneR, m.v2, m.v1);
+  // (how far from its own point a figure comes into the picture, at the most: a tile of the Quotient, corner to corner. No point of a cell lies farther from its lattice point. See sceneEuclid, euclid-scene.js)
+  const pad = Math.max(1, Math.hypot((Math.abs(st.tw) + 0.5) * m.L, m.h)), na = reach(coneR + 2 * pad, m.v1, m.v2), nb = reach(coneR + 2 * pad, m.v2, m.v1);
   const a0 = Math.round((o[0] * m.v2[1] - o[1] * m.v2[0]) / det), b0 = Math.round((m.v1[0] * o[1] - m.v1[1] * o[0]) / det);
   for (let i = a0 - na; i <= a0 + na; i++) for (let j = b0 - nb; j <= b0 + nb; j++) {
     const tx = i * m.v1[0] + j * m.v2[0], ty = i * m.v1[1] + j * m.v2[1];
     for (let f = 0; f < 4; f++) {
       const q = [m.pts[f][0] + tx, m.pts[f][1] + ty, 1];
-      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + 1) continue;
+      if (Math.hypot(q[0] - o[0], q[1] - o[1]) > coneR + pad) continue;
       cones.push({ f, T: mul(V, move(tx, ty)), p: apply(V, q) });
     }
   }
