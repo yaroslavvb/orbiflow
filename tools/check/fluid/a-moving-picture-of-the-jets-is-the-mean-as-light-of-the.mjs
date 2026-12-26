@@ -34,8 +34,8 @@ section('his note of Sun 13 Dec 2026, 08:16, from his phone ("I just loaded it o
     ok(rows.length === want && off.length === 0, `at the size of ${id}, in the ${theme}: what it shows is the mean of 72 sharp pictures, as bright and as near`, off.length ? off.map(say).join('; ') : `(light ${pct(Math.min(...rows.map((r) => r.light)))} to ${pct(Math.max(...rows.map((r) => r.light)))}; at most ${pct(Math.max(...rows.map((r) => r.off)), 2)} of white apart)`);
   }
 
-  // -- the copies of a jet on the sphere, at rest
-  for (const [id, want, views] of [['pixel-10', 6, [['532', 'stereo'], ['*532', 'stereo'], ['*432', 'stereo'], ['*227', 'stereo'], ['2*5', 'stereo'], ['77', 'stereo']]], ['ipad-chrome', 2, [['*532', 'stereo'], ['*227', 'stereo']]]]) {
+  // -- the copies of a jet on the sphere, at rest (from a zoom at which the window is open, with some copies in sight: at 1 this view has had none since Fri 25 Dec 2026)
+  for (const [id, want, views] of [['pixel-10', 6, [['532', 'stereo', 2], ['*532', 'stereo', 2], ['*432', 'stereo', 2], ['*227', 'stereo', 2], ['2*5', 'stereo', 1.5], ['*77', 'stereo', 1.5]]], ['ipad-chrome', 2, [['*532', 'stereo', 2], ['*227', 'stereo', 1.5]]]]) {
     const rows = await alone(id, 'dark', 'copiesAlike', views), bad = rows.filter((r) => !(r.fine && r.seen >= 4 && r.least > 0.9 && r.most < 1.2 && !r.err)), say = (r) => `${r.name}: ${r.seen} copies, ${pct(r.least, 0)} to ${pct(r.most, 0)} of the middle one's light${r.fine ? '' : ', and no fine window'}${r.err ? `, WebGL error ${r.err}` : ''}`;
     ok(rows.length === want && bad.length === 0, `at the size of ${id}, at rest: the fine window lights every copy of a jet alike`, (bad.length ? bad : rows).map(say).join('; '));
   }

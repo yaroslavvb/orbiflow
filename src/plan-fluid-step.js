@@ -46,35 +46,34 @@ function rowOf(dev, row) {
   }
 }
 
-/** Two frames of the ball's fluid are one step of it, for a film, up to this long each, in seconds: a step carries a twelfth of a second at most (fluid-sphere-step.js). */
-export const FILMED_FRAME_MOST = 1 / 24;
+/** Two frames of the ball's fluid are one step of it up to this long each, in seconds: a step carries a twelfth of a second at most (fluid-sphere-step.js). */
+export const PAIRED_FRAME_MOST = 1 / 24;
 
 /**
- * The sphere's step under a zoom window that covers it: every how many frames its whole grid steps, with how many
- * pressure turns, over what time and with which advection. A tablet or a touch laptop (tabletTouchS, which the
- * window's step reads too) pays less there.
- * (Not of BASE: `filmed`, a film of the whole ball is kept, "Time + Color" with a time reversal. A film of a starved fluid is dim and
- * slow beside the window's own ink, so nothing is left out of it: the grid sits out one short frame at most, and then steps with
- * home's pressure turns over that frame's time, `waitedS`, and its own.)
+ * The sphere's step, under a zoom window that covers it too: whether its ink goes on in this frame, over what time and with which advection, and
+ * with how many pressure turns its flow. `waitedS`: how long the ink has stood still.
+ *
+ * Not of BASE, where the whole grid stepped once in 2 to 6 frames there, with 4 to 6 pressure turns and the jets of that one frame: a window's ink
+ * goes by the ball's flow, and so the jets of every zoomed ball had a half to a sixth of their push. The light of the globe of 432 at a zoom of 4 was
+ * 41 % of what it is without a window, and 71 % with the push made up for: a jet goes two of its own widths in so long a step. Since Fri 25 Dec 2026
+ * the flow goes on in every frame as it does without a window, with as many pressure turns, and the ink, which the window hides, in every second one.
+ * While the card is late (`gpuHot`) the ink waits for as long as a step can carry it, and no more is left out: with 4 turns the light of 432 fell to 82 %.
+ * (`filmed`: a film of the whole ball is kept, "Time + Color" with a time reversal. It wants ink and flow of one moment, so there both sit
+ * out one short frame at most.)
  */
 export function sphereStep(dev, s, out) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { childCoveredS, sphereChildDeep, forceStep, kItersS, dt, stepOpts, kAdvS, filmed, waitedS } = s, ctx = s;
+  const { childCoveredS, forceStep, kItersS, dt, stepOpts, kAdvS, filmed, waitedS } = s, ctx = s;
   const tabletTouchS = !isPhone && (gpuClass === 'tablet_high' || isTouch);
   const tabletSphereCadence = tabletTouchS && childCoveredS;
-  const parentStepPeriod = tabletSphereCadence
-    ? ((sphereChildDeep || ctx.gpuHot) ? 6 : 4)
-    : (sphereChildDeep ? 4 : (childCoveredS ? 2 : 1));
-  const runParentSphereStep = !childCoveredS || (filmed ? waitedS > 0 || dt > FILMED_FRAME_MOST : (ctx.stepCount % parentStepPeriod) === 0) || forceStep;
-  const parentSphereIters = filmed ? kItersS : (sphereChildDeep || tabletSphereCadence)
-    ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 4)
-    : (childCoveredS ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 6) : kItersS);
-  const parentSphereDt = filmed ? dt + waitedS : childCoveredS ? Math.min(1 / 15, dt * parentStepPeriod) : dt;
+  const late = childCoveredS && ctx.gpuHot && !filmed;
+  const runParentSphereStep = !childCoveredS || (waitedS > 0 && !late) || waitedS + 2 * dt > 2 * PAIRED_FRAME_MOST + 1e-9 || forceStep;
+  const parentSphereDt = childCoveredS ? dt + waitedS : dt;
   const parentAdvS = (tabletSphereCadence || (childCoveredS && ctx.gpuHot)) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
   out.tabletTouchS = tabletTouchS;
   out.tabletSphereCadence = tabletSphereCadence;
   out.runParentSphereStep = runParentSphereStep;
-  out.parentSphereIters = parentSphereIters;
+  out.parentSphereIters = kItersS;
   out.parentSphereDt = parentSphereDt;
   out.parentAdvS = parentAdvS;
   return out;
@@ -107,13 +106,6 @@ export function sphereAdvect(dev, s) {
     ? stepOpts.dyeAdvect
     : ((advUnforcedS && (sg.dyeFaceRes || 512) >= 768) ? 'semilag' : dyeAdvectKnob);
   return kAdvS;
-}
-
-/** How many splats the sphere keeps for its whole grid's next step, in a frame that does not step it. */
-export function sphereHeldSplatCap(dev, s) {
-  const { tabletSphereCadence } = s;
-    const capPending = tabletSphereCadence ? 8 : 16;
-  return capPending;
 }
 
 /**
@@ -368,20 +360,18 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:593,614-623',
     dev: 'devNow',
     when: 'frame',
-    reads: ['childCoveredS', 'sphereChildDeep', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'stepCount', 'filmed', 'waitedS'],
+    reads: ['childCoveredS', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'filmed', 'waitedS'],
     edges: {
       childCoveredS: [false, true],
-      sphereChildDeep: [false, true],
       forceStep: [false, true],
       kItersS: [undefined, 3, 4, 5, 6, 7, 14],
       dt: [1 / 240, 1 / 60, 1 / 20],
       stepOpts: [null, {}, { dyeAdvect: 'semilag' }],
       kAdvS: ['maccormack', 'semilag', undefined],
       gpuHot: [false, true],
-      stepCount: [0, 1, 2, 3, 4, 5, 6, 7],
-      filmed: [false], waitedS: [0],       // (not of BASE: the cells with a film have a test of their own, test/plan-fluid-step.test.js)
+      filmed: [false], waitedS: [0, 1 / 60],          // (not of BASE: the cells with a film have a test of their own, test/plan-fluid-step.test.js)
     },
-    odd: 'the period 1 (617) is chosen only where the window does not cover the sphere, and there neither the test of 618 nor the time step of 622 reads it; and the 10 that stands for a pressure count the knob did not give (620, 621) is under a cap of 4 or 6 wherever it stands: neither decides anything. The reader: a phone is no tabletTouchS, so under a covering window it steps the whole grid every 2nd frame with 6 turns where an iPad steps it every 4th with 4 (in the 2D step the phone is the weaker device)',
+    odd: '',
   },
   sphereKnobIters: {
     from: 'src/fluid-gl-step.js:599-601',
@@ -409,14 +399,6 @@ export const LEVERS = Object.freeze({
       dyeAdvectKnob: ['maccormack', 'semilag', undefined],
     },
     odd: 'the 512 that stands for a face the sphere does not say (608) is under 768, as 511 and 513 are, and so is a face of 0: a sphere with no dye size is never the cheaper advection by its size, so neither the 512 nor `||` against `??` decides anything. The reader: by the grid\'s size, which the device class chose upstream; a device decision at one remove',
-  },
-  sphereHeldSplatCap: {
-    from: 'src/fluid-gl-step.js:667',
-    dev: 'none',
-    when: 'frame',
-    reads: ['tabletSphereCadence'],
-    edges: { tabletSphereCadence: [false, true] },
-    odd: '',
   },
   sphereChildStagger: {
     from: 'src/fluid-gl-step.js:693',

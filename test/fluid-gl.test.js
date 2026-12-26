@@ -4030,6 +4030,42 @@ test('a fast Play over a zoomed ball: the finer window, faded out, is filled no 
   } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
 });
 
+test('the flow of a zoomed ball is, pass for pass, what it is without the finer window over it, and its own ink goes on in every second frame', () => {
+  // (his typed ask of Thu 24 Dec 2026, 20:11, a pass over the full app for faults, Hub #570: under the window the ball took one step in 2 to 6 frames, with the push of one and
+  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window)
+  const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarOn: 'evened', uWind: 'carried', uSharp: 'ink' };
+  const run = (gpuClass, chart, on) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true });
+    try {
+      resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
+      const { gl } = env, told = new Map(), { useProgram, drawArrays } = gl; let prog = null, passes = [];
+      gl.useProgram = (p) => { prog = p; useProgram(p); };
+      gl.uniform1f = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
+      gl.drawArrays = (...args) => { const kind = Object.keys(KIND).find((u) => prog?.uniforms.includes(u)); if (kind && !prog.uniforms.includes('uHalfR')) { const { uDt = 0, uDissip = 0 } = told.get(prog) || {}; passes.push(`${KIND[kind]} ${uDt.toFixed(5)} ${uDissip.toFixed(5)}`); } drawArrays(...args); };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
+      for (let i = 0; i < 76; i++) {
+        passes = [];
+        f.queueSplat({ kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }], color: [0.3, 0.9, 0.8], radius: 0.04 });
+        f.step(1 / 60, { tier: 0 });
+        if (i >= 60) frames.push(passes);
+        f.render(view);
+      }
+      assert.equal(f.stats().sphereZoomActive, on, `${gpuClass} ${chart}: the window ${on ? 'stands' : 'is off'}`);
+      return { flow: frames.map((l) => l.filter((x) => !x.startsWith('ink'))), ink: frames.map((l) => l.filter((x) => x.startsWith('ink')).length), dt: frames.flat().filter((x) => x.startsWith('ink')).map((x) => +x.split(' ')[1]) };
+    } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
+  };
+  for (const gpuClass of ['desktop_high', 'tablet_high', 'mobile_mid']) for (const chart of ['globe', 'stereo']) {
+    const under = run(gpuClass, chart, true), home = run(gpuClass, chart, false), at = `${gpuClass} ${chart}`;
+    assert.ok(home.flow.every((l) => l.length > 8 && ['push', 'eddies', 'pressure', 'evened', 'carried'].every((k) => l.some((x) => x.startsWith(k)))), `${at}: every frame has a whole step of the flow`);
+    assert.deepEqual(under.flow, home.flow, `${at}: the same passes over the same time, with what fades in it`);
+    assert.ok(home.ink.every((n) => n > 0 && n === home.ink[0]), `${at}: without the window the ink goes on in every frame`);
+    assert.deepEqual(under.ink, home.ink.map((n, i) => ((i & 1) === (under.ink[0] ? 0 : 1) ? n : 0)), `${at}: under it in every second one`);
+    assert.ok(Math.abs(under.dt[0] - 2 * home.dt[0]) < 2e-5, `${at}: and over the time of two`);
+  }
+});
+
 test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet UHP fullscreen shutter/sim cost', () => {
   assert.ok(FLUID_SHADERS.DISPLAY_H_FAST_FS.includes('uniform float uDstLinear;'), 'DISPLAY_H_FAST_FS declares uDstLinear');
   assert.ok(FLUID_SHADERS.DISPLAY_H_FAST_FS.includes('maybeLinearOut('), 'DISPLAY_H_FAST_FS applies maybeLinearOut');

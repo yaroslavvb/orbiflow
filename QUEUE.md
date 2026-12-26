@@ -644,11 +644,8 @@ measure and a way to mend it:
   on his laptop first. And a piece of twelve walls or more opens no window in Klein under 4.5 px (`oo`, `o22`,
   `o∗∗`, `oof` rest blurry at 3.6 to 3.9 where the page opens on Klein).
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
-  the middle), and its finer window is open at 1 to no gain: the meter reads the same with it and without (the
-  middle, the sides, the ink's footprint 2.33), the middle of the picture holds less fine detail with it (the mean
-  step of light between neighbouring pixels: 26.8 and 24.5 with it, 41.4 and 33.9 without, taken in turn), and it
-  runs a second fluid. A way: cap its entry by the middle, as Peirce's is (`sphereChildEnter`,
-  `src/plan-fluid-render.js`). It is the same waste on a tablet and a phone, whose window is coarser still.
+  the middle). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
+  2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
 - **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
   them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). A way: the large cube
   for Peirce on a desk (`dyeFaceRes`) halves them, and a small window at each point would do the rest. The meter
