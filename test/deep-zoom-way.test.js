@@ -7,7 +7,7 @@ import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPanDrift } from '../src/pan-drift.js';
-import { featuresOf, makeModel, settle } from '../src/model.js';
+import { featuresOf, isCorner, makeModel, settle } from '../src/model.js';
 import { protoStats, scene } from '../src/pattern.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
@@ -262,30 +262,44 @@ test('past 16 times a picture that stands in a cusp has the mirrors that run thr
   assert.ok(lost >= 6 && bare >= 1, `a walk that ends with the window lost mirrors in ${lost} pictures and tiles in ${bare}`);
 });
 
-// (A weave tells each band its colour by the points on its two sides, once, and keeps it. From the few points about a window some bands got another one,
-// and kept it when the zoom was over: the Weave chosen on o33 at 16.4 times had 9 of its 75 bands orange, and not gray, with the whole picture back.
-// On Klein's disc none of 3333's could be told, all were gray, and there was no Kagome.)
-test('a weave that is chosen past 16 times has the colours of the whole picture', () => {
-  const [W, H] = [1705, 1026], no = () => false;
-  for (const [sig, chart, ax, ay, z] of [['o33', 'disc', 0.74, 0.35, 16.4], ['3333', 'klein', 0.7, 0.4, 25]]) {
-    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone');
+// (A weave tells each band its colour by the points on its two sides, once, and keeps it. Until Fri 25 Dec 2026 it told it from what stood in the window: opened at 3 times ∗3333 had a gray band for a purple one, 2×× a
+// blue one for a gray, and deep in a zoom 3333, 22222 and 222222 were gray all over. And the Kagome, which draws of the bands of one colour that cross but one, chose among those that the window had.)
+test('a weave has the colours of the whole picture, and the Kagome its bands, at whatever zoom and place it is opened: as the picture that is zoomed in by hand has them', () => {
+  const [W, H] = [1705, 1026], no = () => false, cameras = new Set();
+  let opened = 0;
+  for (const [sig, chart, ax, ay, zs] of [
+    ['*3333', 'disc', 0.5, 0.5, [3, 66]], ['2xx', 'disc', 0.6, 0.45, [3]], ['333x', 'disc', 0.5, 0.5, [3, 12]], ['o**', 'klein', 0.55, 0.6, [3]], ['*22*', 'uhp', 0.5, 0.5, [3]], ['*222222', 'disc', 0.45, 0.55, [3, 800]], ['22**', 'band', 0.4, 0.5, [3]], ['ooooooo', 'disc', 0.5, 0.5, [3]],
+    ['o33', 'disc', 0.74, 0.35, [16.4]], ['3333', 'klein', 0.7, 0.4, [25, 1800]], ['22222', 'disc', 0.62, 0.55, [66, 5000]], ['222222', 'disc', 0.4, 0.3, [30, 900]], ['oo', 'disc', 0.55, 0.52, [200]], ['2223', 'band', 0.45, 0.6, [40, 700]],
+  ]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), corners = feats.filter(isCorner);
     const page = { view: { ...pic.view, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'weave', size: [], cornerSize: [] }, pane: { collar: null } };
     const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
-    /** The colour of each band that comes near the window, of a weave just chosen, by its line: told from a scene that goes r out. */
-    const coloursFrom = (r, near) => {
-      const { wv, weaveOf } = createPageWeave({ page, getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius: () => r }), out = {};
-      Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), nF: points.length, colors: points.map((x) => x.color) });
-      for (const g of weaveOf(scene(m, r, { cache: false }), new Set())) for (const { n } of g.lines) if (Math.abs(n[2]) < Math.sinh(near)) out[n.map((v) => (v * Math.sign(n[0])).toFixed(4))] = g.color;
-      return out;
+    /** The page's weave as a page has it that is opened now, and what it says of the picture as it stands: each band's colour, how much of its width the Kagome draws, and whether there is a Kagome, asked before one is drawn and after. */
+    const open = () => {
+      const parts = [0, 1].map(() => createPageWeave({ page, getDisc: () => disc, getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius })), all = points.concat(corners);
+      for (const { wv } of parts) Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), cornerAt: new Map(corners.map((x, j) => [x.corner, points.length + j])), nF: all.length, colors: all.map((x) => x.color) });
+      const { wv, weaveOf, getKagomeState } = parts[0], words = ({ ok, bands, crossings }) => `${ok}, of ${bands} bands and ${crossings} crossings`, asked = words(parts[1].evalKagomeStatus(true));
+      return () => {
+        const at = {};
+        for (const kind of ['weave', 'kagome']) { page.print.kind = kind; weaveOf(scene(m, sceneRadius(), { cache: false }), new Set()); }
+        for (const { classes } of wv.picked) for (const c of classes) at[c.key] = [wv.memo.get(c.key), c.drawn.toFixed(3)];
+        return { at, asked, drawn: words(getKagomeState()) };
+      };
     };
     try {
-      while (pic.z() < z) { const by = Math.min(Math.log(1.12), Math.log(z / pic.z()) + 1e-9); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
-      const short = viewRadius(disc.hypGeom()), whole = coloursFrom(6.9, short - 0.1), at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times`;
-      assert.ok(Object.keys(whole).length > 9, `${at}: ${Object.keys(whole).length} bands`);
-      assert.deepEqual(coloursFrom(sceneRadius(), short - 0.1), whole, `${at}: the bands' colours, told ${sceneRadius().toFixed(2)} out`);
-      assert.notDeepEqual(coloursFrom(short, short - 0.1), whole, `${at}: from a walk that ends with the window`);
+      const byHand = open(), whole = byHand();
+      assert.ok(Object.keys(whole.at).length > 1, `${sig}: ${Object.keys(whole.at).length} bands`);
+      assert.equal(whole.asked, whole.drawn, `${sig}: has it a Kagome, asked before one is drawn and after`);
+      for (const z of zs) {
+        while (pic.z() < z - 1e-9) { const by = Math.min(Math.log(1.3), Math.log(z / pic.z())); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
+        const at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times (camera ${pic.mode()})`;
+        cameras.add(pic.mode()); opened++;
+        assert.deepEqual(open()(), whole, `${at}: opened there`);
+        assert.deepEqual(byHand(), whole, `${at}: zoomed in to`);
+      }
     } finally { pic.end(); }
   }
+  assert.ok(opened > 18 && cameras.size === 5, `${opened} pages, in the cameras ${[...cameras]}`);
 });
 
 // (his 642 on the band, Wed 23 Dec 2026, 17:42: 50 px of drift were told of a drag that held)
