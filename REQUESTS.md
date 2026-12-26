@@ -28913,6 +28913,8 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 
 **Waiting for his look** at the fourth build · the iPad and the M5: bring the open tile nearer with two fingers, let go, and half a second later it is sharp; then slide it, on [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=chain&tab=surface&unf=0.6), [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&tab=surface&unf=0.62), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface&unf=0.6) and [`732`](https://yaroslavvb.github.io/orbiflow/#k=732&print=scrolls&tab=surface&unf=0.97); and round stones in the Pattern, on [`∗237`](https://yaroslavvb.github.io/orbiflow/#k=*237&print=pebbles) at eight times.
 
+**His verdict** at the fourth build · Fri 25 Dec 2026, about 17:43, typed: *"Looks sharp"*. By the page's own account he had it open on the M5, in Chrome, from 17:42:19 on: `oo` and `ooo` in the Quotient, opened and turned, `oo` with the wheel as well; no pop, and 5 pictures lost in half a minute. The Quotient on an open tile is drawn by the card itself, as sharp in the builds before. So this does not tell yet of what was changed, the painted prints (the Chain, the Pebbles, the Scrolls and the others), nor of the iPad, where this build had not been opened by then.
+
 ## Thu 24 Dec 2026, 12:10, 15:10 and 15:12, spoken · n-1224-121001, n-1224-151208, n-1224-151039 · Orbiflow Mini: the mouse's wheel zooms, and View keeps its place · Hub #571
 
 > Feedback to OrbiFlow Mini. The scroll wheel on the mouse should … zoom in instead of the current behavior, which scrolls. So basically, OrbiFlow Mini user interface should match the full.
