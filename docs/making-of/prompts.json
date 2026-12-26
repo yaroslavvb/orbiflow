@@ -8,12 +8,12 @@
   "window": {
    "from": "2026-11-24",
    "to": "2026-12-25",
-   "until": "2026-12-25T05:48:12-08:00",
+   "until": "2026-12-26T05:48:22-08:00",
    "days": 32
   },
   "pin": {
    "animated-groups-fable": "0d781c4205e9d7ab6c47bc46826fedb4639e76a0",
-   "orbiflow": "1136cddaf2971ec137f6edbc35ddca7d649c48b7"
+   "orbiflow": "521d4a398d7113e4cb2f761e1df7cf8297b69f47"
   },
   "repositories": {
    "animated-groups-fable": "https://github.com/yaroslavvb/animated-groups-fable",
@@ -23,12 +23,12 @@
    {
     "name": "Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository",
     "url": "https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md",
-    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/1136cddaf2971ec137f6edbc35ddca7d649c48b7/DESIGN_PRINCIPLES.md"
+    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/521d4a398d7113e4cb2f761e1df7cf8297b69f47/DESIGN_PRINCIPLES.md"
    },
    {
     "name": "Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back)",
     "url": "https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md",
-    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/1136cddaf2971ec137f6edbc35ddca7d649c48b7/QUALITY_GUIDELINES.md"
+    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/521d4a398d7113e4cb2f761e1df7cf8297b69f47/QUALITY_GUIDELINES.md"
    },
    {
     "name": "The same principles as first written, in animated-groups-fable, whose page was frozen when Orbiflow took it",
@@ -38,8 +38,8 @@
   ],
   "final_app": {
    "repository": "https://github.com/yaroslavvb/orbiflow",
-   "commit": "1136cddaf2971ec137f6edbc35ddca7d649c48b7",
-   "tree": "https://github.com/yaroslavvb/orbiflow/tree/1136cddaf2971ec137f6edbc35ddca7d649c48b7",
+   "commit": "521d4a398d7113e4cb2f761e1df7cf8297b69f47",
+   "tree": "https://github.com/yaroslavvb/orbiflow/tree/521d4a398d7113e4cb2f761e1df7cf8297b69f47",
    "branch": "main",
    "site": "https://yaroslavvb.github.io/orbiflow/",
    "note": "the record ends at this commit; the main branch is where the app went after"
@@ -50,7 +50,7 @@
    "3. A prompt's session has a tier (session.tier): \"core\" sessions built the app itself, \"support\" sessions made a tool, a measure or a test page for it, and \"roots\" sessions worked on the pages it grew out of. The core prompts are the app; take the others where they help it.",
    "4. A voice note is feedback on the app as it stood when he spoke it, on the device and build named where the page knows them: if your app already does what it asks, move on.",
    "5. The commits are what an earlier model did with the ask, not the answer: read them to see what was meant, then do it your own way, better where you can.",
-   "6. The app this record ends at is Orbiflow at commit 1136cdda (https://github.com/yaroslavvb/orbiflow/tree/1136cddaf2971ec137f6edbc35ddca7d649c48b7) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends."
+   "6. The app this record ends at is Orbiflow at commit 521d4a39 (https://github.com/yaroslavvb/orbiflow/tree/521d4a398d7113e4cb2f761e1df7cf8297b69f47) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends."
   ],
   "fields": {
    "seq": "the ask's place in time order, from 1",
@@ -70,23 +70,23 @@
    "build": "the build of the app on that device (a commit id, sometimes with a date), null where unknown"
   },
   "counts": {
-   "asks": 1936,
-   "prompts": 942,
+   "asks": 1943,
+   "prompts": 949,
    "voice_notes": 994,
-   "with_commits": 1372,
-   "commits_linked": 3520,
-   "commits_in_window": 3661,
+   "with_commits": 1384,
+   "commits_linked": 3707,
+   "commits_in_window": 3848,
    "sessions": 200,
    "prompts_by_tier": {
     "roots": 126,
-    "core": 629,
+    "core": 636,
     "support": 187
    },
    "words_null": 28,
    "verdicts": 732,
    "with_device": 232
   },
-  "generated": "2026-12-25T06:21:11-08:00"
+  "generated": "2026-12-26T06:18:58-08:00"
  },
  "asks": [
   {
@@ -85499,7 +85499,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": []
@@ -85520,7 +85520,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -85551,7 +85551,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": []
@@ -85851,7 +85851,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -85913,7 +85913,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -86059,7 +86059,143 @@
    "direction": "math",
    "intent": "fix",
    "session": null,
-   "commits": [],
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "aff37c2e6d444f3e3a04e3f423f0b2c6f94eb108",
+     "short": "aff37c2e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/aff37c2e6d444f3e3a04e3f423f0b2c6f94eb108",
+     "subject": "The Jets' fluid runs backwards on balls, strips and rosettes too: the trial, joined",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "daf56d566ee0382328c5cb2b652088f5287c0e20",
+     "short": "daf56d56",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/daf56d566ee0382328c5cb2b652088f5287c0e20",
+     "subject": "A film of a ball is of all that its fluid is given, under a window too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "80e76f80094fec58bf1e3d145337fa9d686ed6bc",
+     "short": "80e76f80",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/80e76f80094fec58bf1e3d145337fa9d686ed6bc",
+     "subject": "The film of the reversed Jets on a ball: one page, one bank of pictures, and tests that run its shaders",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "633e463216f28818bfb6f8c3e607cf61cd933b87",
+     "short": "633e4632",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/633e463216f28818bfb6f8c3e607cf61cd933b87",
+     "subject": "The film's mark ends at a rosette's rim, and nozzles of another size begin a ball's film again",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "599024c7fe0483454ca4a74f04447ae7243351a0",
+     "short": "599024c7",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/599024c7fe0483454ca4a74f04447ae7243351a0",
+     "subject": "The card's browser section asks six balls, strips and rosettes what the picture says",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5b1b01b0cbafcf62964576d6980d7a0abaef0e35",
+     "short": "5b1b01b0",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5b1b01b0cbafcf62964576d6980d7a0abaef0e35",
+     "subject": "The turn, its seam and its page for balls, strips and rosettes, and what the picture says there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b13b14049f7e5ea9e8be5bcdac6faf3ab7dbef67",
+     "short": "b13b1404",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b13b14049f7e5ea9e8be5bcdac6faf3ab7dbef67",
+     "subject": "The browser's checks of the reversed Jets take in balls, strips and rosettes",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "00eadb3826ffecf9b6c6b683f85a52e85680c08b",
+     "short": "00eadb38",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/00eadb3826ffecf9b6c6b683f85a52e85680c08b",
+     "subject": "A long step of the Jets finds the film's flow too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "afc7a78a0db49439dffc69a4c6a9e5a004f6821d",
+     "short": "afc7a78a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/afc7a78a0db49439dffc69a4c6a9e5a004f6821d",
+     "subject": "The hand's program and the film's are begun in two frames on a ball that asks for both",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9e2e8cecdb77881190adff74fa14be75d1453868",
+     "short": "9e2e8cec",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9e2e8cecdb77881190adff74fa14be75d1453868",
+     "subject": "The browser's checks of the reversed Jets, read on a real card and mended where they asked the wrong thing",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4af1d7d3afc822679c85e0289a47c69e60fcc9de",
+     "short": "4af1d7d3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4af1d7d3afc822679c85e0289a47c69e60fcc9de",
+     "subject": "The time that a ball's cube has waited goes with the splats that waited beside it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7b79f343be553f9fac3fe5cb27f29401884ffe8a",
+     "short": "7b79f343",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7b79f343be553f9fac3fe5cb27f29401884ffe8a",
+     "subject": "The mark's walk is said once for the tests, and the ball's page there is held to the shaders' text",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "01735cb4a7779af668149d9137123cee8f3a93b8",
+     "short": "01735cb4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/01735cb4a7779af668149d9137123cee8f3a93b8",
+     "subject": "A program of the film that the card refuses the ball is no loss to a wallpaper that comes straight after it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c530a4b83a3bcbac64d6a75d8e79ee704636bbac",
+     "short": "c530a4b8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c530a4b83a3bcbac64d6a75d8e79ee704636bbac",
+     "subject": "The check of the reversed Jets under a zoom tells the machine's late pictures from a jump of the ink",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9dd0b7b1fb60e44610f15364b4fb37ea1098572e",
+     "short": "9dd0b7b1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9dd0b7b1fb60e44610f15364b4fb37ea1098572e",
+     "subject": "REQUESTS: one fluid for both directions of time in the full app's Jets",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ],
    "verdict": "not built",
    "device": null,
    "build": null
@@ -86150,7 +86286,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -86411,7 +86547,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -86487,7 +86623,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -86725,7 +86861,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -88980,7 +89116,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": [
@@ -89398,7 +89534,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -89707,7 +89843,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": []
@@ -89728,7 +89864,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": []
@@ -93118,7 +93254,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": [
@@ -99177,7 +99313,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -99293,7 +99429,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -99363,7 +99499,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": [
@@ -99570,6 +99706,33 @@
      "subject": "Build Orbiflow a5dc414: Unfold and Cut on the surface's own shape, and the scissors' key that keeps its place",
      "how": "commit-body",
      "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7414e25b2ca991b0791292ecaa4d12a1d63b7049",
+     "short": "7414e25b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7414e25b2ca991b0791292ecaa4d12a1d63b7049",
+     "subject": "Work in progress: every key of the row under the picture has one place",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ba5db6f8da1c2b3de110fdb2164020470f839bc8",
+     "short": "ba5db6f8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ba5db6f8da1c2b3de110fdb2164020470f839bc8",
+     "subject": "Every key of the row under the picture has one place",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "short": "925f2f47",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "subject": "REQUESTS: the black zoom was on the iPad too, and the row of keys",
+     "how": "commit-body",
+     "via": "message"
     }
    ],
    "verdict": "built",
@@ -99641,7 +99804,35 @@
    "direction": "look",
    "intent": "fix",
    "session": null,
-   "commits": [],
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "short": "58238135",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "subject": "Orbiflow Mini: a mouse's wheel zooms, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "short": "efabcee1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "subject": "Orbiflow Mini: a slide stays a slide, and notches come evenly",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "short": "f73c4ba1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "subject": "Build Orbiflow Mini ac90a20b: a mouse's wheel zooms, a slide stays a slide, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ],
    "verdict": "not built",
    "device": null,
    "build": null
@@ -99662,7 +99853,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": []
@@ -99683,7 +99874,7 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
    "commits": [
@@ -99754,10 +99945,101 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
-   "commits": []
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "aff37c2e6d444f3e3a04e3f423f0b2c6f94eb108",
+     "short": "aff37c2e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/aff37c2e6d444f3e3a04e3f423f0b2c6f94eb108",
+     "subject": "The Jets' fluid runs backwards on balls, strips and rosettes too: the trial, joined",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "daf56d566ee0382328c5cb2b652088f5287c0e20",
+     "short": "daf56d56",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/daf56d566ee0382328c5cb2b652088f5287c0e20",
+     "subject": "A film of a ball is of all that its fluid is given, under a window too",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "80e76f80094fec58bf1e3d145337fa9d686ed6bc",
+     "short": "80e76f80",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/80e76f80094fec58bf1e3d145337fa9d686ed6bc",
+     "subject": "The film of the reversed Jets on a ball: one page, one bank of pictures, and tests that run its shaders",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "633e463216f28818bfb6f8c3e607cf61cd933b87",
+     "short": "633e4632",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/633e463216f28818bfb6f8c3e607cf61cd933b87",
+     "subject": "The film's mark ends at a rosette's rim, and nozzles of another size begin a ball's film again",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5b1b01b0cbafcf62964576d6980d7a0abaef0e35",
+     "short": "5b1b01b0",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5b1b01b0cbafcf62964576d6980d7a0abaef0e35",
+     "subject": "The turn, its seam and its page for balls, strips and rosettes, and what the picture says there",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b13b14049f7e5ea9e8be5bcdac6faf3ab7dbef67",
+     "short": "b13b1404",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b13b14049f7e5ea9e8be5bcdac6faf3ab7dbef67",
+     "subject": "The browser's checks of the reversed Jets take in balls, strips and rosettes",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "00eadb3826ffecf9b6c6b683f85a52e85680c08b",
+     "short": "00eadb38",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/00eadb3826ffecf9b6c6b683f85a52e85680c08b",
+     "subject": "A long step of the Jets finds the film's flow too",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "afc7a78a0db49439dffc69a4c6a9e5a004f6821d",
+     "short": "afc7a78a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/afc7a78a0db49439dffc69a4c6a9e5a004f6821d",
+     "subject": "The hand's program and the film's are begun in two frames on a ball that asks for both",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7b79f343be553f9fac3fe5cb27f29401884ffe8a",
+     "short": "7b79f343",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7b79f343be553f9fac3fe5cb27f29401884ffe8a",
+     "subject": "The mark's walk is said once for the tests, and the ball's page there is held to the shaders' text",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "01735cb4a7779af668149d9137123cee8f3a93b8",
+     "short": "01735cb4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/01735cb4a7779af668149d9137123cee8f3a93b8",
+     "subject": "A program of the film that the card refuses the ball is no loss to a wallpaper that comes straight after it",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
   },
   {
    "seq": 1930,
@@ -99775,7 +100057,7 @@
     "short": "9c814366",
     "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
     "harness": "Claude Code",
-    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
     "tier": "core"
    },
    "commits": [
@@ -99838,7 +100120,26 @@
    "direction": "look",
    "intent": "fix",
    "session": null,
-   "commits": [],
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "short": "58238135",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "subject": "Orbiflow Mini: a mouse's wheel zooms, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "short": "f73c4ba1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "subject": "Build Orbiflow Mini ac90a20b: a mouse's wheel zooms, a slide stays a slide, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ],
    "verdict": "not built",
    "device": null,
    "build": null
@@ -99855,7 +100156,35 @@
    "direction": "look",
    "intent": "fix",
    "session": null,
-   "commits": [],
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "short": "58238135",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "subject": "Orbiflow Mini: a mouse's wheel zooms, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "short": "efabcee1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "subject": "Orbiflow Mini: a slide stays a slide, and notches come evenly",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "short": "f73c4ba1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f73c4ba1d388faead98e9a9eeb0c99c9b957273e",
+     "subject": "Build Orbiflow Mini ac90a20b: a mouse's wheel zooms, a slide stays a slide, and View keeps its place in the toolbar",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ],
    "verdict": "not built",
    "device": null,
    "build": null
@@ -100078,10 +100407,515 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
-   "commits": []
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "64e10ef0376ac6b2cab4e05b27fc62e80a1b6069",
+     "short": "64e10ef0",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/64e10ef0376ac6b2cab4e05b27fc62e80a1b6069",
+     "subject": "A quick zoom on a ball no longer goes black under the Clocks, the Scrolls and Draw",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "85caade1129ab5f6bd4156123c6f96e209daa18f",
+     "short": "85caade1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/85caade1129ab5f6bd4156123c6f96e209daa18f",
+     "subject": "Build Orbiflow 64e10ef: a quick zoom on a ball no longer goes black",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ee17146ca2b88d6efd4677f2400c0cbbeb101363",
+     "short": "ee17146c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ee17146ca2b88d6efd4677f2400c0cbbeb101363",
+     "subject": "Pebbles no longer come up black, or with a bite in them, where a surface has a cusp and a funnel",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "short": "925f2f47",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "subject": "REQUESTS: the black zoom was on the iPad too, and the row of keys",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3026542660b5594bb46665cf59d31b9379d5c6aa",
+     "short": "30265426",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3026542660b5594bb46665cf59d31b9379d5c6aa",
+     "subject": "What a card and a tray say of a surface is true of it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "35e97e02f501156ada08c95f51fa3c79878418b9",
+     "short": "35e97e02",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/35e97e02f501156ada08c95f51fa3c79878418b9",
+     "subject": "What the field says of a dot, of an order of ten and more, and of the word infinity is of use",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9d4be6e476798913541de1a1e7cd55709437d24b",
+     "short": "9d4be6e4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9d4be6e476798913541de1a1e7cd55709437d24b",
+     "subject": "On the whole screen nothing of the picture is left behind, and the keyboard goes where it is seen",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d5e5850fb7871d7508a6c5acd1ba4975a8bc9276",
+     "short": "d5e5850f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d5e5850fb7871d7508a6c5acd1ba4975a8bc9276",
+     "subject": "What the page says of a surface, a key and a slider is true of what is there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3d0456fd10bd5f04ee5ac1e63e4f7e409658c8c5",
+     "short": "3d0456fd",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3d0456fd10bd5f04ee5ac1e63e4f7e409658c8c5",
+     "subject": "A flat picture is whole to its edges: no hole in the Quotient, no stone or comma left out",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "546a6c46002c1250da0ad48ee9c8ad143026b121",
+     "short": "546a6c46",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/546a6c46002c1250da0ad48ee9c8ad143026b121",
+     "subject": "22f no longer offers the Pants, which have no ground there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "69a2b4a889d9b421daa761a82fc3e67a966f56ae",
+     "short": "69a2b4a8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/69a2b4a889d9b421daa761a82fc3e67a966f56ae",
+     "subject": "The bare plane's one scroll opens whole, in the middle of the picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "bc5c349d835ba8627498fe8a8810207130f98089",
+     "short": "bc5c349d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/bc5c349d835ba8627498fe8a8810207130f98089",
+     "subject": "The Weave goes all round a ball at any order, and its strands have the ball's symmetry",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8799a7afba34a7a4db2929d142f80b0f121365b6",
+     "short": "8799a7af",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8799a7afba34a7a4db2929d142f80b0f121365b6",
+     "subject": "The stones of a ball's 2-fold points no longer shrink away at large orders",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "dcd03e90b479d6fab23c22a599312e10c3086092",
+     "short": "dcd03e90",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/dcd03e90b479d6fab23c22a599312e10c3086092",
+     "subject": "The Weave of 22∗ and 22× has two ways that cross",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b46716259638d1e67a36c905afaea27faea9496a",
+     "short": "b4671625",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b46716259638d1e67a36c905afaea27faea9496a",
+     "subject": "The Pebbles go on past a crown's neck to its mirrors, and each corner has a stone",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9edf6f69007b271d5a3ad9a0cc9881102b75c8aa",
+     "short": "9edf6f69",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9edf6f69007b271d5a3ad9a0cc9881102b75c8aa",
+     "subject": "The Clocks and Draw ask for no frame while they are stopped",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "27efde8a09dce3ff8ff91427e2531943c2b11dc8",
+     "short": "27efde8a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/27efde8a09dce3ff8ff91427e2531943c2b11dc8",
+     "subject": "After a late picture the card is cool again in Safari's engine too, a second later",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "486ee193f584f83e34fcec27ef24c7534595965e",
+     "short": "486ee193",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/486ee193f584f83e34fcec27ef24c7534595965e",
+     "subject": "The Weave of the Klein bottle is its own: the glide lays every band on a band",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9b3423efde719368c57dd5ee8f6a1c5bfb9025bf",
+     "short": "9b3423ef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9b3423efde719368c57dd5ee8f6a1c5bfb9025bf",
+     "subject": "With the marks off a ball's flat chart comes up right at once",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d1981369a5ac55f893f21904483be07f4b6aced1",
+     "short": "d1981369",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d1981369a5ac55f893f21904483be07f4b6aced1",
+     "subject": "The light of the moving Jets no longer jumps as the quality goes a level down",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e45c1d1861b38770bc27d7daa8cddc5517025e8e",
+     "short": "e45c1d18",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e45c1d1861b38770bc27d7daa8cddc5517025e8e",
+     "subject": "The Jets and the Fluid that are stopped on the Surface come to rest, sharp",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8a03ee9713b5582a1941540a51b9469043df2766",
+     "short": "8a03ee97",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8a03ee9713b5582a1941540a51b9469043df2766",
+     "subject": "Draw lays the colours that the card's keys show, for any number of them",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c492039249abae8507f63feebed53f8673eb66a8",
+     "short": "c4920392",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c492039249abae8507f63feebed53f8673eb66a8",
+     "subject": "Time + Color names several turns about cusps as \"3 rotations about cusps\"",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "89705eb4545bc8d879f8b6fe8dfc49ac0edfac28",
+     "short": "89705eb4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/89705eb4545bc8d879f8b6fe8dfc49ac0edfac28",
+     "subject": "What Solve calls closed in Draw is closed when it is laid again",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e484a8dbc6f50eaf268cc5ea65a74586e89a5d0e",
+     "short": "e484a8db",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e484a8dbc6f50eaf268cc5ea65a74586e89a5d0e",
+     "subject": "On a ball the card is no longer asked for smaller pictures of a cube that lacks faces",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "08094cdaf068b07ca184d879e466cfa08011b8b3",
+     "short": "08094cda",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/08094cdaf068b07ca184d879e466cfa08011b8b3",
+     "subject": "A link with Time + Color opens with the same generators in every browser",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7b63deef9a8ee6972bacaa95bf9581aee771c806",
+     "short": "7b63deef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7b63deef9a8ee6972bacaa95bf9581aee771c806",
+     "subject": "On a ball the Jets keep their ink when Time + Color changes",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f37e51c3372eab08ffbf36ae05a3232e31d05982",
+     "short": "f37e51c3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f37e51c3372eab08ffbf36ae05a3232e31d05982",
+     "subject": "The generator that a row of Time + Color lights is one that does what the row says",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "141a9c6575a5aff40added03fac12856d2ff6707",
+     "short": "141a9c65",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/141a9c6575a5aff40added03fac12856d2ff6707",
+     "subject": "The translation round a torus's waist is called o in every shape of the torus",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7ab7cf6ecf1495874012672cb7fc75149a41750d",
+     "short": "7ab7cf6e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7ab7cf6ecf1495874012672cb7fc75149a41750d",
+     "subject": "The queue holds what Time + Color still offers wrongly on typed closed names",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "72c67355387ef2183a9d29d67e1c4acdf7213821",
+     "short": "72c67355",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/72c67355387ef2183a9d29d67e1c4acdf7213821",
+     "subject": "What is open goes as the picture takes the whole screen, and on a phone the figure wears the Commas",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "74c121abce343b7ee96e9bd59598f5dda4736ee8",
+     "short": "74c121ab",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/74c121abce343b7ee96e9bd59598f5dda4736ee8",
+     "subject": "Two prisms count their motions, and four more trays are called by what all of theirs have",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fbe1b3370018623991b1e2eabbb26970da52c33f",
+     "short": "fbe1b337",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fbe1b3370018623991b1e2eabbb26970da52c33f",
+     "subject": "On the whole screen of the laptop and the iPad the line of the meter has its width again, and the record of the words",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "096893be8681524ae5233d46c53652a88759e1fc",
+     "short": "096893be",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/096893be8681524ae5233d46c53652a88759e1fc",
+     "subject": "In the Scrolls a row lights the nearest copy of its colours, whatever times are on",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "35f0d940a06944fd77fbb1767270b5dcd07cb5fd",
+     "short": "35f0d940",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/35f0d940a06944fd77fbb1767270b5dcd07cb5fd",
+     "subject": "A link made after a cut in the Clocks opens in the colours of the page that made it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7ec5b4c3a18649d70e9ede0026f26b1e788e9126",
+     "short": "7ec5b4c3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7ec5b4c3a18649d70e9ede0026f26b1e788e9126",
+     "subject": "A far cusp is listed as a cusp in every browser, and not as a point",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8885145b484e2eb842ad85ed672ced8c4575bf16",
+     "short": "8885145b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8885145b484e2eb842ad85ed672ced8c4575bf16",
+     "subject": "The generators' order has no part that no surface needs, and its words say where links changed",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b4477272d8f1235bbaaa4013af79dcf2e622fa67",
+     "short": "b4477272",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b4477272d8f1235bbaaa4013af79dcf2e622fa67",
+     "subject": "On a ball the Jets' flow goes on too where Time + Color gives it another grid",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9f5848286275b958ea726bcde9e38cb707f84dcd",
+     "short": "9f584828",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9f5848286275b958ea726bcde9e38cb707f84dcd",
+     "subject": "A test asks that Solve leaves a ball the speed that fits",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "243ec4e9c7a2645d18c4de02cf23ae4f59dab7bc",
+     "short": "243ec4e9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/243ec4e9c7a2645d18c4de02cf23ae4f59dab7bc",
+     "subject": "Where two cusps' rims touch both are whole: 2∞3 and ∗2∞3 in the half-plane and on the band",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3a4f894b1036ae10b97020c4cae739aa522ed688",
+     "short": "3a4f894b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3a4f894b1036ae10b97020c4cae739aa522ed688",
+     "subject": "QUEUE and LESSONS: the kinks round a crown's mouth on the Surface, and how a list of the half-plane is asked",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "67f43383caae7275ec075a5d164f45e6fc834ec9",
+     "short": "67f43383",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/67f43383caae7275ec075a5d164f45e6fc834ec9",
+     "subject": "Every part of the mends of the prints has a test that fails without it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6f616bef5af4b9018d2282c94b564ab0ea52427e",
+     "short": "6f616bef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6f616bef5af4b9018d2282c94b564ab0ea52427e",
+     "subject": "A stone at a cusp is whole in the half-plane and on the band, and they list no more than they need",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "db44d38b95fd9ef02af17773a0d045c3b18dd074",
+     "short": "db44d38b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/db44d38b95fd9ef02af17773a0d045c3b18dd074",
+     "subject": "REQUESTS: what the pass mended in the pictures, and how it was checked",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "baa781e33a87b71e537ee7d13d888eacdef38234",
+     "short": "baa781e3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/baa781e33a87b71e537ee7d13d888eacdef38234",
+     "subject": "DESIGN_PRINCIPLES: two questions of the pass that are his to settle, the strand of two colours and the names that cannot be read",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "2cc1a27f508bd886fdb704888f38a39e05b18403",
+     "short": "2cc1a27f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/2cc1a27f508bd886fdb704888f38a39e05b18403",
+     "subject": "Nobody hands the ball's painter a chart that it does not read",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b418416f1b148498956dab8acdbd15b07d0d751e",
+     "short": "b418416f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b418416f1b148498956dab8acdbd15b07d0d751e",
+     "subject": "A stopped flow goes over to its sharp pictures by and by, and has none where its ink is not the same in every copy",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "be72ee2bea3c4457ea0d3e0b4c82c4c953710fc1",
+     "short": "be72ee2b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/be72ee2bea3c4457ea0d3e0b4c82c4c953710fc1",
+     "subject": "The light of a stroke goes out under a print that is stopped",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "913a61823ae221ae8cbc7697945b24ef9b5b053c",
+     "short": "913a6182",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/913a61823ae221ae8cbc7697945b24ef9b5b053c",
+     "subject": "The first press on a ball in Time + Color makes no program",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ac3a6d82e210cc3450739e046b16f579204c7df8",
+     "short": "ac3a6d82",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ac3a6d82e210cc3450739e046b16f579204c7df8",
+     "subject": "REQUESTS: what the pass mended in the stopped prints and in Time + Color, and how it was checked",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6a9d521f37b6a47014a282343d7c72a7770f0216",
+     "short": "6a9d521f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6a9d521f37b6a47014a282343d7c72a7770f0216",
+     "subject": "Brought nearer, a stopped flow on the figure is no longer torn as its sharp pictures are painted anew",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "83ed420cd3a8f66085a1665e8869450d09761784",
+     "short": "83ed420c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/83ed420cd3a8f66085a1665e8869450d09761784",
+     "subject": "The stones at a crown's corners at infinity have no black nick in their edge",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "238ab44247caf8c2a4b6ffed7d44f8b894eef45e",
+     "short": "238ab442",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/238ab44247caf8c2a4b6ffed7d44f8b894eef45e",
+     "subject": "REQUESTS: the numbers of the pass, and what three readers of the joined tree found",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "767b0118917aa077e66e950d56908eac8f8f82d0",
+     "short": "767b0118",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/767b0118917aa077e66e950d56908eac8f8f82d0",
+     "subject": "Past 16 times the Pebbles keep the stone that the picture stands in, and no far cusp's disc covers it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4d5afc5fa24767fe52fa76e7b70b616b4d48e451",
+     "short": "4d5afc5f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4d5afc5fa24767fe52fa76e7b70b616b4d48e451",
+     "subject": "REQUESTS: the fault past 16 times that no reader of the joined tree had met, and how it was found",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "521d4a398d7113e4cb2f761e1df7cf8297b69f47",
+     "short": "521d4a39",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/521d4a398d7113e4cb2f761e1df7cf8297b69f47",
+     "subject": "Build Orbiflow 4d5afc5: every key keeps its place, no black in the Pebbles, stopped prints rest, and Time + Color links open as they were made",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
   },
   {
    "seq": 1935,
@@ -100099,10 +100933,551 @@
     "short": "6cbf38dd",
     "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
     "harness": "Claude Code",
-    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
     "tier": "core"
    },
-   "commits": []
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "short": "58238135",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/58238135963b51e67b9e46e84a58b5e16a9981a3",
+     "subject": "Orbiflow Mini: a mouse's wheel zooms, and View keeps its place in the toolbar",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "short": "efabcee1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efabcee10a5a27fd106c91bcae4d7fcbf5fca3e1",
+     "subject": "Orbiflow Mini: a slide stays a slide, and notches come evenly",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7414e25b2ca991b0791292ecaa4d12a1d63b7049",
+     "short": "7414e25b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7414e25b2ca991b0791292ecaa4d12a1d63b7049",
+     "subject": "Work in progress: every key of the row under the picture has one place",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "64e10ef0376ac6b2cab4e05b27fc62e80a1b6069",
+     "short": "64e10ef0",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/64e10ef0376ac6b2cab4e05b27fc62e80a1b6069",
+     "subject": "A quick zoom on a ball no longer goes black under the Clocks, the Scrolls and Draw",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "85caade1129ab5f6bd4156123c6f96e209daa18f",
+     "short": "85caade1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/85caade1129ab5f6bd4156123c6f96e209daa18f",
+     "subject": "Build Orbiflow 64e10ef: a quick zoom on a ball no longer goes black",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ee17146ca2b88d6efd4677f2400c0cbbeb101363",
+     "short": "ee17146c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ee17146ca2b88d6efd4677f2400c0cbbeb101363",
+     "subject": "Pebbles no longer come up black, or with a bite in them, where a surface has a cusp and a funnel",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ba5db6f8da1c2b3de110fdb2164020470f839bc8",
+     "short": "ba5db6f8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ba5db6f8da1c2b3de110fdb2164020470f839bc8",
+     "subject": "Every key of the row under the picture has one place",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "short": "925f2f47",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/925f2f4705b03af4adbaaa5f3af3302fdc0b4986",
+     "subject": "REQUESTS: the black zoom was on the iPad too, and the row of keys",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3026542660b5594bb46665cf59d31b9379d5c6aa",
+     "short": "30265426",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3026542660b5594bb46665cf59d31b9379d5c6aa",
+     "subject": "What a card and a tray say of a surface is true of it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "35e97e02f501156ada08c95f51fa3c79878418b9",
+     "short": "35e97e02",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/35e97e02f501156ada08c95f51fa3c79878418b9",
+     "subject": "What the field says of a dot, of an order of ten and more, and of the word infinity is of use",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9d4be6e476798913541de1a1e7cd55709437d24b",
+     "short": "9d4be6e4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9d4be6e476798913541de1a1e7cd55709437d24b",
+     "subject": "On the whole screen nothing of the picture is left behind, and the keyboard goes where it is seen",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d5e5850fb7871d7508a6c5acd1ba4975a8bc9276",
+     "short": "d5e5850f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d5e5850fb7871d7508a6c5acd1ba4975a8bc9276",
+     "subject": "What the page says of a surface, a key and a slider is true of what is there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3d0456fd10bd5f04ee5ac1e63e4f7e409658c8c5",
+     "short": "3d0456fd",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3d0456fd10bd5f04ee5ac1e63e4f7e409658c8c5",
+     "subject": "A flat picture is whole to its edges: no hole in the Quotient, no stone or comma left out",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "546a6c46002c1250da0ad48ee9c8ad143026b121",
+     "short": "546a6c46",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/546a6c46002c1250da0ad48ee9c8ad143026b121",
+     "subject": "22f no longer offers the Pants, which have no ground there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "69a2b4a889d9b421daa761a82fc3e67a966f56ae",
+     "short": "69a2b4a8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/69a2b4a889d9b421daa761a82fc3e67a966f56ae",
+     "subject": "The bare plane's one scroll opens whole, in the middle of the picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "bc5c349d835ba8627498fe8a8810207130f98089",
+     "short": "bc5c349d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/bc5c349d835ba8627498fe8a8810207130f98089",
+     "subject": "The Weave goes all round a ball at any order, and its strands have the ball's symmetry",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8799a7afba34a7a4db2929d142f80b0f121365b6",
+     "short": "8799a7af",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8799a7afba34a7a4db2929d142f80b0f121365b6",
+     "subject": "The stones of a ball's 2-fold points no longer shrink away at large orders",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "dcd03e90b479d6fab23c22a599312e10c3086092",
+     "short": "dcd03e90",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/dcd03e90b479d6fab23c22a599312e10c3086092",
+     "subject": "The Weave of 22∗ and 22× has two ways that cross",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b46716259638d1e67a36c905afaea27faea9496a",
+     "short": "b4671625",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b46716259638d1e67a36c905afaea27faea9496a",
+     "subject": "The Pebbles go on past a crown's neck to its mirrors, and each corner has a stone",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9edf6f69007b271d5a3ad9a0cc9881102b75c8aa",
+     "short": "9edf6f69",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9edf6f69007b271d5a3ad9a0cc9881102b75c8aa",
+     "subject": "The Clocks and Draw ask for no frame while they are stopped",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "27efde8a09dce3ff8ff91427e2531943c2b11dc8",
+     "short": "27efde8a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/27efde8a09dce3ff8ff91427e2531943c2b11dc8",
+     "subject": "After a late picture the card is cool again in Safari's engine too, a second later",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "486ee193f584f83e34fcec27ef24c7534595965e",
+     "short": "486ee193",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/486ee193f584f83e34fcec27ef24c7534595965e",
+     "subject": "The Weave of the Klein bottle is its own: the glide lays every band on a band",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9b3423efde719368c57dd5ee8f6a1c5bfb9025bf",
+     "short": "9b3423ef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9b3423efde719368c57dd5ee8f6a1c5bfb9025bf",
+     "subject": "With the marks off a ball's flat chart comes up right at once",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d1981369a5ac55f893f21904483be07f4b6aced1",
+     "short": "d1981369",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d1981369a5ac55f893f21904483be07f4b6aced1",
+     "subject": "The light of the moving Jets no longer jumps as the quality goes a level down",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e45c1d1861b38770bc27d7daa8cddc5517025e8e",
+     "short": "e45c1d18",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e45c1d1861b38770bc27d7daa8cddc5517025e8e",
+     "subject": "The Jets and the Fluid that are stopped on the Surface come to rest, sharp",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8a03ee9713b5582a1941540a51b9469043df2766",
+     "short": "8a03ee97",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8a03ee9713b5582a1941540a51b9469043df2766",
+     "subject": "Draw lays the colours that the card's keys show, for any number of them",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c492039249abae8507f63feebed53f8673eb66a8",
+     "short": "c4920392",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c492039249abae8507f63feebed53f8673eb66a8",
+     "subject": "Time + Color names several turns about cusps as \"3 rotations about cusps\"",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "89705eb4545bc8d879f8b6fe8dfc49ac0edfac28",
+     "short": "89705eb4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/89705eb4545bc8d879f8b6fe8dfc49ac0edfac28",
+     "subject": "What Solve calls closed in Draw is closed when it is laid again",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e484a8dbc6f50eaf268cc5ea65a74586e89a5d0e",
+     "short": "e484a8db",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e484a8dbc6f50eaf268cc5ea65a74586e89a5d0e",
+     "subject": "On a ball the card is no longer asked for smaller pictures of a cube that lacks faces",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "08094cdaf068b07ca184d879e466cfa08011b8b3",
+     "short": "08094cda",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/08094cdaf068b07ca184d879e466cfa08011b8b3",
+     "subject": "A link with Time + Color opens with the same generators in every browser",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7b63deef9a8ee6972bacaa95bf9581aee771c806",
+     "short": "7b63deef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7b63deef9a8ee6972bacaa95bf9581aee771c806",
+     "subject": "On a ball the Jets keep their ink when Time + Color changes",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f37e51c3372eab08ffbf36ae05a3232e31d05982",
+     "short": "f37e51c3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f37e51c3372eab08ffbf36ae05a3232e31d05982",
+     "subject": "The generator that a row of Time + Color lights is one that does what the row says",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "141a9c6575a5aff40added03fac12856d2ff6707",
+     "short": "141a9c65",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/141a9c6575a5aff40added03fac12856d2ff6707",
+     "subject": "The translation round a torus's waist is called o in every shape of the torus",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7ab7cf6ecf1495874012672cb7fc75149a41750d",
+     "short": "7ab7cf6e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7ab7cf6ecf1495874012672cb7fc75149a41750d",
+     "subject": "The queue holds what Time + Color still offers wrongly on typed closed names",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "72c67355387ef2183a9d29d67e1c4acdf7213821",
+     "short": "72c67355",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/72c67355387ef2183a9d29d67e1c4acdf7213821",
+     "subject": "What is open goes as the picture takes the whole screen, and on a phone the figure wears the Commas",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "74c121abce343b7ee96e9bd59598f5dda4736ee8",
+     "short": "74c121ab",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/74c121abce343b7ee96e9bd59598f5dda4736ee8",
+     "subject": "Two prisms count their motions, and four more trays are called by what all of theirs have",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fbe1b3370018623991b1e2eabbb26970da52c33f",
+     "short": "fbe1b337",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fbe1b3370018623991b1e2eabbb26970da52c33f",
+     "subject": "On the whole screen of the laptop and the iPad the line of the meter has its width again, and the record of the words",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "096893be8681524ae5233d46c53652a88759e1fc",
+     "short": "096893be",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/096893be8681524ae5233d46c53652a88759e1fc",
+     "subject": "In the Scrolls a row lights the nearest copy of its colours, whatever times are on",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "35f0d940a06944fd77fbb1767270b5dcd07cb5fd",
+     "short": "35f0d940",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/35f0d940a06944fd77fbb1767270b5dcd07cb5fd",
+     "subject": "A link made after a cut in the Clocks opens in the colours of the page that made it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7ec5b4c3a18649d70e9ede0026f26b1e788e9126",
+     "short": "7ec5b4c3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7ec5b4c3a18649d70e9ede0026f26b1e788e9126",
+     "subject": "A far cusp is listed as a cusp in every browser, and not as a point",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8885145b484e2eb842ad85ed672ced8c4575bf16",
+     "short": "8885145b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8885145b484e2eb842ad85ed672ced8c4575bf16",
+     "subject": "The generators' order has no part that no surface needs, and its words say where links changed",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b4477272d8f1235bbaaa4013af79dcf2e622fa67",
+     "short": "b4477272",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b4477272d8f1235bbaaa4013af79dcf2e622fa67",
+     "subject": "On a ball the Jets' flow goes on too where Time + Color gives it another grid",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9f5848286275b958ea726bcde9e38cb707f84dcd",
+     "short": "9f584828",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9f5848286275b958ea726bcde9e38cb707f84dcd",
+     "subject": "A test asks that Solve leaves a ball the speed that fits",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "243ec4e9c7a2645d18c4de02cf23ae4f59dab7bc",
+     "short": "243ec4e9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/243ec4e9c7a2645d18c4de02cf23ae4f59dab7bc",
+     "subject": "Where two cusps' rims touch both are whole: 2∞3 and ∗2∞3 in the half-plane and on the band",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3a4f894b1036ae10b97020c4cae739aa522ed688",
+     "short": "3a4f894b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3a4f894b1036ae10b97020c4cae739aa522ed688",
+     "subject": "QUEUE and LESSONS: the kinks round a crown's mouth on the Surface, and how a list of the half-plane is asked",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "67f43383caae7275ec075a5d164f45e6fc834ec9",
+     "short": "67f43383",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/67f43383caae7275ec075a5d164f45e6fc834ec9",
+     "subject": "Every part of the mends of the prints has a test that fails without it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6f616bef5af4b9018d2282c94b564ab0ea52427e",
+     "short": "6f616bef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6f616bef5af4b9018d2282c94b564ab0ea52427e",
+     "subject": "A stone at a cusp is whole in the half-plane and on the band, and they list no more than they need",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "db44d38b95fd9ef02af17773a0d045c3b18dd074",
+     "short": "db44d38b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/db44d38b95fd9ef02af17773a0d045c3b18dd074",
+     "subject": "REQUESTS: what the pass mended in the pictures, and how it was checked",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "baa781e33a87b71e537ee7d13d888eacdef38234",
+     "short": "baa781e3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/baa781e33a87b71e537ee7d13d888eacdef38234",
+     "subject": "DESIGN_PRINCIPLES: two questions of the pass that are his to settle, the strand of two colours and the names that cannot be read",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "2cc1a27f508bd886fdb704888f38a39e05b18403",
+     "short": "2cc1a27f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/2cc1a27f508bd886fdb704888f38a39e05b18403",
+     "subject": "Nobody hands the ball's painter a chart that it does not read",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b418416f1b148498956dab8acdbd15b07d0d751e",
+     "short": "b418416f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b418416f1b148498956dab8acdbd15b07d0d751e",
+     "subject": "A stopped flow goes over to its sharp pictures by and by, and has none where its ink is not the same in every copy",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "be72ee2bea3c4457ea0d3e0b4c82c4c953710fc1",
+     "short": "be72ee2b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/be72ee2bea3c4457ea0d3e0b4c82c4c953710fc1",
+     "subject": "The light of a stroke goes out under a print that is stopped",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "913a61823ae221ae8cbc7697945b24ef9b5b053c",
+     "short": "913a6182",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/913a61823ae221ae8cbc7697945b24ef9b5b053c",
+     "subject": "The first press on a ball in Time + Color makes no program",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ac3a6d82e210cc3450739e046b16f579204c7df8",
+     "short": "ac3a6d82",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ac3a6d82e210cc3450739e046b16f579204c7df8",
+     "subject": "REQUESTS: what the pass mended in the stopped prints and in Time + Color, and how it was checked",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6a9d521f37b6a47014a282343d7c72a7770f0216",
+     "short": "6a9d521f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6a9d521f37b6a47014a282343d7c72a7770f0216",
+     "subject": "Brought nearer, a stopped flow on the figure is no longer torn as its sharp pictures are painted anew",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "83ed420cd3a8f66085a1665e8869450d09761784",
+     "short": "83ed420c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/83ed420cd3a8f66085a1665e8869450d09761784",
+     "subject": "The stones at a crown's corners at infinity have no black nick in their edge",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "238ab44247caf8c2a4b6ffed7d44f8b894eef45e",
+     "short": "238ab442",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/238ab44247caf8c2a4b6ffed7d44f8b894eef45e",
+     "subject": "REQUESTS: the numbers of the pass, and what three readers of the joined tree found",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "767b0118917aa077e66e950d56908eac8f8f82d0",
+     "short": "767b0118",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/767b0118917aa077e66e950d56908eac8f8f82d0",
+     "subject": "Past 16 times the Pebbles keep the stone that the picture stands in, and no far cusp's disc covers it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4d5afc5fa24767fe52fa76e7b70b616b4d48e451",
+     "short": "4d5afc5f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4d5afc5fa24767fe52fa76e7b70b616b4d48e451",
+     "subject": "REQUESTS: the fault past 16 times that no reader of the joined tree had met, and how it was found",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "521d4a398d7113e4cb2f761e1df7cf8297b69f47",
+     "short": "521d4a39",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/521d4a398d7113e4cb2f761e1df7cf8297b69f47",
+     "subject": "Build Orbiflow 4d5afc5: every key keeps its place, no black in the Pebbles, stopped prints rest, and Time + Color links open as they were made",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
   },
   {
    "seq": 1936,
@@ -100765,6 +102140,15 @@
     },
     {
      "repo": "orbiflow",
+     "sha": "b4df1e20be44a59abdde4db4d6421b7d39e70990",
+     "short": "b4df1e20",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b4df1e20be44a59abdde4db4d6421b7d39e70990",
+     "subject": "What a hand has brought nearer on the open tile is painted finer once the hand rests, a part at a time",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
      "sha": "bd17a78557f4113b959fdb85a50e1134b9847c40",
      "short": "bd17a785",
      "url": "https://github.com/yaroslavvb/orbiflow/commit/bd17a78557f4113b959fdb85a50e1134b9847c40",
@@ -100846,10 +102230,28 @@
     },
     {
      "repo": "orbiflow",
+     "sha": "b12bc0774b115a9cde305dbabb0d71848fbb1358",
+     "short": "b12bc077",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b12bc0774b115a9cde305dbabb0d71848fbb1358",
+     "subject": "A finer part has the widths of the picture it lies in, on every print and to the end of Unfold, and what was sharp stays so through a hand's stroke",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
      "sha": "13378958e1f7bdbbbe661cb3cac07e3adc70aa8e",
      "short": "13378958",
      "url": "https://github.com/yaroslavvb/orbiflow/commit/13378958e1f7bdbbbe661cb3cac07e3adc70aa8e",
      "subject": "The band and the half-plane stand in the middle of their pane after a hand has brought the open tile nearer about a place",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8e4b980af0da9aefbbb7990f28f9f46018249f7d",
+     "short": "8e4b980a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8e4b980af0da9aefbbb7990f28f9f46018249f7d",
+     "subject": "Where a print changes while the open tile rests, its picture and the finer parts of it change in one frame",
      "how": "transcript",
      "via": "command"
     },
@@ -100868,6 +102270,15 @@
      "short": "6a5dee90",
      "url": "https://github.com/yaroslavvb/orbiflow/commit/6a5dee9064d35fda78384d8af278f4cac5ef3007",
      "subject": "Under the Clocks the piece follows a slider, and the card's generators keep their names",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fc3c6da7657ad0cf06f985833327c940d77060ba",
+     "short": "fc3c6da7",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fc3c6da7657ad0cf06f985833327c940d77060ba",
+     "subject": "On an iPad the finer parts wait until the hand's rest has made the picture itself finer, and begin anew with any new picture",
      "how": "transcript",
      "via": "command"
     },
@@ -100936,6 +102347,24 @@
     },
     {
      "repo": "orbiflow",
+     "sha": "66fb8dcfc75c1cfab17a606956898ffc08639ecf",
+     "short": "66fb8dcf",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/66fb8dcfc75c1cfab17a606956898ffc08639ecf",
+     "subject": "Under a hand on the open tile nothing is painted again and again on a slow machine, and what was sharp stays so",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "27602ed8f95a42f8ba8dccc19915abfb061883b8",
+     "short": "27602ed8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/27602ed8f95a42f8ba8dccc19915abfb061883b8",
+     "subject": "The timer that waits for the rest reaches the page's state by its name",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
      "sha": "547bb02368a30be5f1684faa352fd480c9e1f355",
      "short": "547bb023",
      "url": "https://github.com/yaroslavvb/orbiflow/commit/547bb02368a30be5f1684faa352fd480c9e1f355",
@@ -100951,6 +102380,1139 @@
      "subject": "Build Orbiflow 547bb02: from the flat tile of Unfold on, a drag slides the picture",
      "how": "transcript",
      "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "25dfbfdeb299dc7c6b9e992f74d8cc8c5d4a6ff6",
+     "short": "25dfbfde",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/25dfbfdeb299dc7c6b9e992f74d8cc8c5d4a6ff6",
+     "subject": "Copies that have come to rest are painted finer where they lie, and a finer part keeps the print to the rim of the disc",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "475bce86d5f34660fdca24624ec7390cecaee61d",
+     "short": "475bce86",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/475bce86d5f34660fdca24624ec7390cecaee61d",
+     "subject": "With Time + Color put on while a hand is far out, the picture of the open tile goes by the tile's own name again",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6745dea6088c427cf2b834b05be4c4cf9d0d23cd",
+     "short": "6745dea6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6745dea6088c427cf2b834b05be4c4cf9d0d23cd",
+     "subject": "LESSONS: two stills with a clock turned by hand, and corners drawn over a picture that leaps",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e5c9b6248af66354b104d7b316b474d8afcf2b4b",
+     "short": "e5c9b624",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e5c9b6248af66354b104d7b316b474d8afcf2b4b",
+     "subject": "The sharpness meter asks for a place of the picture only where one is worn",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "bc1c4759ee42edccf0dd77c2d36a367954c4e8aa",
+     "short": "bc1c4759",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/bc1c4759ee42edccf0dd77c2d36a367954c4e8aa",
+     "subject": "A stroke that holds what lies open is no drift to the meter, nor is one that ends at the wall",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ae7478abf768a7f18180048c286133c64c1da71c",
+     "short": "ae7478ab",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ae7478abf768a7f18180048c286133c64c1da71c",
+     "subject": "The wall of what lies open asks that some of it be near the middle of the pane, and not that the middle lie on it",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "a8b73252445fb5c52ea4a13a9bba84b6f3083712",
+     "short": "a8b73252",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/a8b73252445fb5c52ea4a13a9bba84b6f3083712",
+     "subject": "The wall gives less room in the disc, where a tile dwindles as it nears the rim",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "445a8c3f90bfa52c9c9e6419bc0c1cc4cdf4ddda",
+     "short": "445a8c3f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/445a8c3f90bfa52c9c9e6419bc0c1cc4cdf4ddda",
+     "subject": "The record of what the last readers found in the live hand on the open tile, and the check of the wall by its new law",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5c8eea1ac27cd993a311a53b844ae9785f6683fb",
+     "short": "5c8eea1a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5c8eea1ac27cd993a311a53b844ae9785f6683fb",
+     "subject": "Build Orbiflow 445a8c3: the picture that lies open stays under the hand that draws it back",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "67d6cf844f46e6fcdaf0f56874fb9829c856a2bb",
+     "short": "67d6cf84",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/67d6cf844f46e6fcdaf0f56874fb9829c856a2bb",
+     "subject": "The meters of the open tile after a second reader: a blank stage is told again, a phone's slides and a way home at a stroke are no pops, and a hand that holds what it held is no drift (work in progress)",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f5b87488b81d3d82ecd6ea7fe695338a70ce2a5e",
+     "short": "f5b87488",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f5b87488b81d3d82ecd6ea7fe695338a70ce2a5e",
+     "subject": "The browser check of the meters of the open tile is run on a phone too, with little motion asked for and with a stage that draws nothing; and a way home at a stroke says itself that another picture comes",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "2d2aa761f027c3f1ca77a9c0aa917ca6aa35b483",
+     "short": "2d2aa761",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/2d2aa761f027c3f1ca77a9c0aa917ca6aa35b483",
+     "subject": "What a hand holds on the open tile is never held back: what is thrown stays in sight, and what is let go of out of sight comes in",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "76c1114f5a3ae85a0c8b09c9678586a18d8078ec",
+     "short": "76c1114f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/76c1114f5a3ae85a0c8b09c9678586a18d8078ec",
+     "subject": "Time + Color put on under a slid open tile, or taken off, tells the hand's part at once, and three guards on the pointers have a test each",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "99b0ab9260f1ca36ba786ce5f1a5c036759b6eaa",
+     "short": "99b0ab92",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/99b0ab9260f1ca36ba786ce5f1a5c036759b6eaa",
+     "subject": "Four of the twin's walks over an open tile come with a hand's part in their address, and the hand's sections run for all the files that its code is in",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "eaeba7d3904ce16a1b8994bf55dc7d257b73e206",
+     "short": "eaeba7d3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/eaeba7d3904ce16a1b8994bf55dc7d257b73e206",
+     "subject": "A picture of the disc or the globe has as many texels as its side, and only one of the plane as many as a repeat of it: a football under the Jets was told 58 px to a texel, and not 9",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "29c5dfd621ffe874496e839e936cd5bfd1998b22",
+     "short": "29c5dfd6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/29c5dfd621ffe874496e839e936cd5bfd1998b22",
+     "subject": "With Time + Color a view is counted by its assignment, whichever plan looks, and a cut or a press leaves the colours where they were",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5c63dbb6363eedfb2aea82b2b9518b6bcd4177b7",
+     "short": "5c63dbb6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5c63dbb6363eedfb2aea82b2b9518b6bcd4177b7",
+     "subject": "A long Play along a closed line keeps its colours where these come back only after more than forty laps",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "16e91539eeea1fb40eff63ab5dca306f1f55d7c1",
+     "short": "16e91539",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/16e91539eeea1fb40eff63ab5dca306f1f55d7c1",
+     "subject": "With Time + Color another print or another chart taken beside a slid tile leaves the colours as they are",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d9693bfbb6e9877e46f390432fdf39eb37bcc0b1",
+     "short": "d9693bfb",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d9693bfbb6e9877e46f390432fdf39eb37bcc0b1",
+     "subject": "Where the disc stands half out of its pane, what is thrown comes to rest a finger's breadth and more inside",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4e32b17d6094eabfc5815adcf9a4e4f9e5af009a",
+     "short": "4e32b17d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4e32b17d6094eabfc5815adcf9a4e4f9e5af009a",
+     "subject": "A link names the right copy of the pattern where Time + Color came on beside a slid tile, and where Play goes on before anybody has looked",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b5119532a136d013a093c81ba34d06d01a802f1e",
+     "short": "b5119532",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b5119532a136d013a093c81ba34d06d01a802f1e",
+     "subject": "Home again from two fingers' turn the tile of o stands as it stood, in the Quotient too, and another print lies on a slid strip",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "cd41c63a434ad90c1382cc439a65e55cd915990e",
+     "short": "cd41c63a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/cd41c63a434ad90c1382cc439a65e55cd915990e",
+     "subject": "Time + Color put on or taken off under a hand has its own copy of the tile lie open at once, as another print has",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "a3b2e06730c834ccc4cea09dec3f8120109d505e",
+     "short": "a3b2e067",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/a3b2e06730c834ccc4cea09dec3f8120109d505e",
+     "subject": "With Time + Color another print or chart under a hand leaves each place in its colours, and a link says the copy that the page has by now",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "22dfd6d624ede908f6ab47608acedf04dbe630be",
+     "short": "22dfd6d6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/22dfd6d624ede908f6ab47608acedf04dbe630be",
+     "subject": "The copies of an open tile come in one order and one way round, wherever the Pattern stood as Unfold was opened",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c1547fe278124ada00d2636224541a9cde90ddf6",
+     "short": "c1547fe2",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c1547fe278124ada00d2636224541a9cde90ddf6",
+     "subject": "A motion that leads far is named by its hand and its own numbers, and not by the spot that it lays a tile on",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "406ecfaa7ce6aa720afba01c2169b0e69da3cd0f",
+     "short": "406ecfaa",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/406ecfaa7ce6aa720afba01c2169b0e69da3cd0f",
+     "subject": "Beside a hand's word an address has the place on the way, the zoom and the deep camera to their last digits, and the way as a link has it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "258ec7223d1d6f1867c81516d228f0a32cd2761b",
+     "short": "258ec722",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/258ec7223d1d6f1867c81516d228f0a32cd2761b",
+     "subject": "A link made where Unfold has laid open the shape that the scissors cut opens that shape",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d5735e2042be099af5f50339b364ceddda8c14d4",
+     "short": "d5735e20",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d5735e2042be099af5f50339b364ceddda8c14d4",
+     "subject": "Links are tried on the whole built page, and the pieces of a hand's word that no test held are held",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "2fe1f7df180148ec7c289cb36f4c4d17d56dce13",
+     "short": "2fe1f7df",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/2fe1f7df180148ec7c289cb36f4c4d17d56dce13",
+     "subject": "What is let go of far out sets off softly, and comes in no faster than a strong flick goes",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9b1e2234725f63aea98492eb94b4c39a81440766",
+     "short": "9b1e2234",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9b1e2234725f63aea98492eb94b4c39a81440766",
+     "subject": "As long as the Jets' piece is still to be made an address says the copy by the plan of the print before",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "026ae655604c626a1a0eb7adb5c3fef1a2479138",
+     "short": "026ae655",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/026ae655604c626a1a0eb7adb5c3fef1a2479138",
+     "subject": "LESSONS: equal things need an order that is not their last digit, and two more that the links of a slid tile taught",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "aa865c18c6ba0d2450f5653c6b47d041052178d4",
+     "short": "aa865c18",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/aa865c18c6ba0d2450f5653c6b47d041052178d4",
+     "subject": "An assignment that the page keeps for another print no longer says on which copy the strip of ∗∗ opens",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "625ed627387dd343d6e9582b8a22896478ecea41",
+     "short": "625ed627",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/625ed627387dd343d6e9582b8a22896478ecea41",
+     "subject": "An address that is asked for beside a slid tile leaves the picture alone, and a link that nobody looks at stops counting",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "1293e31ada097919fe12b459c60a553b13d875e0",
+     "short": "1293e31a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1293e31ada097919fe12b459c60a553b13d875e0",
+     "subject": "Under Plain too the tile of o stands as it stood when two fingers' turn has gone home",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "333cd0ff0fcd17a3f5211176352e19e54caba9b2",
+     "short": "333cd0ff",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/333cd0ff0fcd17a3f5211176352e19e54caba9b2",
+     "subject": "What a finger has taken out of the pane, held there and let go of comes in, under a print that is a rule too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "344abb3dd09363cb30daafe64cf6776fc7a09789",
+     "short": "344abb3d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/344abb3dd09363cb30daafe64cf6776fc7a09789",
+     "subject": "Cuts and sliders under a print without colours leave the next print that has some with the colours it would have had",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "391cd41d0d7c5cea44a74ad3fa2a15a90c967a9c",
+     "short": "391cd41d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/391cd41d0d7c5cea44a74ad3fa2a15a90c967a9c",
+     "subject": "Start over gives the surface the colours, the times and the offsets of its beginning again",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "f97663ddc3c9395eafeae5f78b7e312750ebbf1f",
+     "short": "f97663dd",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f97663ddc3c9395eafeae5f78b7e312750ebbf1f",
+     "subject": "The finer parts of what lies open are read by one rule by the card and the page, stay through a picture that is painted anew, and are there with no hand on it as well",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b3641de5af5f9a1ec45c82af3e4b7bbf0e7f5f7c",
+     "short": "b3641de5",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b3641de5af5f9a1ec45c82af3e4b7bbf0e7f5f7c",
+     "subject": "The tests of the open tile's meters say where the rest of them is",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "989283d078a45ce79448ce3088792bad6af2956a",
+     "short": "989283d0",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/989283d078a45ce79448ce3088792bad6af2956a",
+     "subject": "What a hand holds may be out of sight, and then a pane with nothing on it is no fault",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "567627e6c808cf730b55509eb901c4a8a31c9f1c",
+     "short": "567627e6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/567627e6c808cf730b55509eb901c4a8a31c9f1c",
+     "subject": "The browser check of the open tile's meters holds the tile out of sight, too, and fetches it back",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9faf8773406f38060257c243e61e28eea6022055",
+     "short": "9faf8773",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9faf8773406f38060257c243e61e28eea6022055",
+     "subject": "The Clocks' plan is made with the word that says whether it waits, and the test that pins the line says so",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b14b96dad89af00084fd3218ad94ab04d762b598",
+     "short": "b14b96da",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b14b96dad89af00084fd3218ad94ab04d762b598",
+     "subject": "Two lessons of the hand on the open tile: a test sheet that never sleeps, and a place read back that seems to creep",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "78aba70dc4e5f8ec636bb41f273c9c890a910d93",
+     "short": "78aba70d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/78aba70dc4e5f8ec636bb41f273c9c890a910d93",
+     "subject": "The map of the hand's sections and the twin's walks over an open tile have a test each",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "40eb336d75c39f78defe34bd85d7c6957da25291",
+     "short": "40eb336d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/40eb336d75c39f78defe34bd85d7c6957da25291",
+     "subject": "The finer parts are the pane's own pieces side by side, so that his iPad has all of what lies open as fine as the screen; and a browser check asks for them by the pixels",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "b316bbed5f0bf8c8eac22ba711b629785632b317",
+     "short": "b316bbed",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b316bbed5f0bf8c8eac22ba711b629785632b317",
+     "subject": "A line in a finer part is as wide as in the picture it is a part of: a funnel's waist, the outlines under the Commas, the rings of the Ripples; and that waist lies over the bands there too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "a011a87c0ca8aa64848fd9f3aa95fb27bf9e33e5",
+     "short": "a011a87c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/a011a87c0ca8aa64848fd9f3aa95fb27bf9e33e5",
+     "subject": "In sight is a twentieth of the pane, for of less a look at 32 px may see nothing",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fc58a99ee90554b0b4964908d11ab7dbd739c1d8",
+     "short": "fc58a99e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fc58a99ee90554b0b4964908d11ab7dbd739c1d8",
+     "subject": "REQUESTS: what the last readers of \"Slide it\" found, and in which build it is mended; and three older faults in the queue",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d886bd8a0a584d5f13d0c007f9c619c0e65afabd",
+     "short": "d886bd8a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d886bd8a0a584d5f13d0c007f9c619c0e65afabd",
+     "subject": "What is let go of very far out of sight comes in as soon as what is let go of near by",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9dd134c3c96dd1b5fa1782a36500425e56f1dbd4",
+     "short": "9dd134c3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9dd134c3c96dd1b5fa1782a36500425e56f1dbd4",
+     "subject": "The third build of \"Slide it\" is ready: what ran on the joined tree",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "510500e7e21683fa42443fa30cff3a894bbd1b7b",
+     "short": "510500e7",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/510500e7e21683fa42443fa30cff3a894bbd1b7b",
+     "subject": "Build Orbiflow 9dd134c: what a hand holds on the open tile is never held back",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8c635575f020bd7a4641101d097cad7e0ba2acf9",
+     "short": "8c635575",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8c635575f020bd7a4641101d097cad7e0ba2acf9",
+     "subject": "The number of places that are in sight, the end that the plane has not, and what the stage was told since have a test each",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "794ed507e65c09b5625d4aa0ef5039b10423497a",
+     "short": "794ed507",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/794ed507e65c09b5625d4aa0ef5039b10423497a",
+     "subject": "What is in sight is asked with the picture aside of the pane's middle, too, and a rule that has texels fails by its own name",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fb4c7c1bda6ce7cad2df702d3754464ef33b4b44",
+     "short": "fb4c7c1b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fb4c7c1bda6ce7cad2df702d3754464ef33b4b44",
+     "subject": "REQUESTS: his verdict on \"Slide it\", and what the first drag on his iPad cost",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ef7a6b06b4f9f64d44befce87aafdfea434d1d70",
+     "short": "ef7a6b06",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ef7a6b06b4f9f64d44befce87aafdfea434d1d70",
+     "subject": "No strip of what lies open stays soft between two finer parts after a slide, and a page with no stage has a print module still",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "84c43bca3182e6b38957ebff7520c0352f6b4306",
+     "short": "84c43bca",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/84c43bca3182e6b38957ebff7520c0352f6b4306",
+     "subject": "REQUESTS: the 0.6 s on his iPad were the page's first drawing, and not his first drag",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e47ad702875bae2d2fda398d28c4321a6b0d96eb",
+     "short": "e47ad702",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e47ad702875bae2d2fda398d28c4321a6b0d96eb",
+     "subject": "What the card shows is set beside the page on a surface with funnels as well",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fa8e3b2da90713c1ddc5dda1fcd903f12325695d",
+     "short": "fa8e3b2d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fa8e3b2da90713c1ddc5dda1fcd903f12325695d",
+     "subject": "A swipe that comes to the wall of what lies open is no broken rhythm",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "091a9da8d1ae8db92da97b3b1581fae71e36cd39",
+     "short": "091a9da8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/091a9da8d1ae8db92da97b3b1581fae71e36cd39",
+     "subject": "A test of the open tile's finer parts allows page and card a tenth of a px of the picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d04b2a6c741abc6cefb5234c4fba5d310e99bb71",
+     "short": "d04b2a6c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d04b2a6c741abc6cefb5234c4fba5d310e99bb71",
+     "subject": "QUEUE: two small ones that the meters' reader met at the end of Unfold and on its way back",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "01182cd525f2fc4f1dc611f58b26367f0b2f6c4c",
+     "short": "01182cd5",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/01182cd525f2fc4f1dc611f58b26367f0b2f6c4c",
+     "subject": "The words on the finer parts say when the iPad has the smaller picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "1909cfb99e9cffa96a83fbfb3a0f6dc7b9266a99",
+     "short": "1909cfb9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1909cfb99e9cffa96a83fbfb3a0f6dc7b9266a99",
+     "subject": "A curve that a zoom has brought near is drawn as round as the screen can show, in the Pattern and in the parts of an open tile",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "da6af443530e6265717ca7eb86687779f810dab3",
+     "short": "da6af443",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/da6af443530e6265717ca7eb86687779f810dab3",
+     "subject": "The Scrolls, the Commas and the half-plane are as round near as the Pebbles are",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "451ce9ef857e4813a4353e44740bfdf3654d7da6",
+     "short": "451ce9ef",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/451ce9ef857e4813a4353e44740bfdf3654d7da6",
+     "subject": "The checks of the finer curves: what a strand keeps, the Scroll's bake, and a ball's curve that is told by enough points",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "46feaa3e9b240b25d2612330e206bcc694c98d07",
+     "short": "46feaa3e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/46feaa3e9b240b25d2612330e206bcc694c98d07",
+     "subject": "Deep in the plane only the copies that reach into the window have the finer strip",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "1ca9ee3264e738a1088702d456742d714df43f1e",
+     "short": "1ca9ee32",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1ca9ee3264e738a1088702d456742d714df43f1e",
+     "subject": "The Commas' pane asks its card for the float targets again once a lost one is back",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "fb26d704f80355442a407e4367bd97fa7334022e",
+     "short": "fb26d704",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fb26d704f80355442a407e4367bd97fa7334022e",
+     "subject": "The finer parts of an open tile: slantwise reading, the far corner, a funnel's lines, the Scrolls' dots, and what they left behind",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "132bee4b715f03d21638551cd511eeaffdac6490",
+     "short": "132bee4b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/132bee4b715f03d21638551cd511eeaffdac6490",
+     "subject": "As a hand comes to rest what was sharp stays so until the finer picture and its parts are there, in one frame",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "25688afd1da4edf75b150abce9a32d6218dded2a",
+     "short": "25688afd",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/25688afd1da4edf75b150abce9a32d6218dded2a",
+     "subject": "Whether the finer parts still do is asked closely only where a strip can lie between them",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d4aada94c2b97488341b5e33aadaccf0fcf0aa81",
+     "short": "d4aada94",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d4aada94c2b97488341b5e33aadaccf0fcf0aa81",
+     "subject": "A stone is filled out to its line at the top of the half-plane, and the finer strips of a zoom come a few to a picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "7379103d95efdd42dea8c4f4110d535ebf462785",
+     "short": "7379103d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7379103d95efdd42dea8c4f4110d535ebf462785",
+     "subject": "Only the outlines in sight are asked how round they are, and the deep camera's window is measured from its own middle",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ce5afdc5694d7614c46bfd3e1dc9adfe34312622",
+     "short": "ce5afdc5",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ce5afdc5694d7614c46bfd3e1dc9adfe34312622",
+     "subject": "The canvas's painter, too, leaves the outlines as they are while a slider makes other ones at every step",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "50c0ee98af726a6a1648f6edf90d606011cf41c8",
+     "short": "50c0ee98",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/50c0ee98af726a6a1648f6edf90d606011cf41c8",
+     "subject": "The lines of the Quotient, of the Pants and of whatever a sheet lays are in Klein's disc past 16 times too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5316f7f9e90cd2bfee0cad03c6c271be2b599528",
+     "short": "5316f7f9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5316f7f9e90cd2bfee0cad03c6c271be2b599528",
+     "subject": "The browser check of the finer parts has the waist line of a Kagome on a funnel",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c7b6c2adf41bc13089926ab7550dfa39d74ccf92",
+     "short": "c7b6c2ad",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c7b6c2adf41bc13089926ab7550dfa39d74ccf92",
+     "subject": "Deep in a zoom a band whose edge alone is in the window has the finer strip too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "986428784a0e765e7b3550e08817f5d421c8b163",
+     "short": "98642878",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/986428784a0e765e7b3550e08817f5d421c8b163",
+     "subject": "Under a hand that goes far each place of the open tile is read off the finer of its two pictures, and old finer parts go by and by",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "6f63cbbdcf43f41787914e7bdec6567919fa0a6f",
+     "short": "6f63cbbd",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/6f63cbbdcf43f41787914e7bdec6567919fa0a6f",
+     "subject": "Which finer parts an open tile is to have is thought out in turns of four milliseconds",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "271d6f0daa46922d0a68268d10ff5ce35498c3f7",
+     "short": "271d6f0d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/271d6f0daa46922d0a68268d10ff5ce35498c3f7",
+     "subject": "The finer parts of an open tile hold a quarter less on the card",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5ffbbae8f8e8ade001d67a8228b4f7a7078d1ade",
+     "short": "5ffbbae8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5ffbbae8f8e8ade001d67a8228b4f7a7078d1ade",
+     "subject": "Each finer part of an open tile is as large as what is asked of it, and no larger",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "e784b52e2b19f7cc3e9343c8694c5f5b46391be7",
+     "short": "e784b52e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/e784b52e2b19f7cc3e9343c8694c5f5b46391be7",
+     "subject": "No place of the open tile is left to a finer part that would give way there",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9fc4b46cb9b19b76f3591a8e927295ea58d8604c",
+     "short": "9fc4b46c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9fc4b46cb9b19b76f3591a8e927295ea58d8604c",
+     "subject": "The list of a small flat picture has every copy whose figure comes into it",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5347757139bc6f32a031bfc34755bce7ebfc2b88",
+     "short": "53477571",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5347757139bc6f32a031bfc34755bce7ebfc2b88",
+     "subject": "One finer part serves places of the open tile that are a little less even, so that fewer are made",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "0656a1a3345fe5536546a44818aa1548c8ba7922",
+     "short": "0656a1a3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/0656a1a3345fe5536546a44818aa1548c8ba7922",
+     "subject": "The Still ripples have no finer parts where the folding painter drew them",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "2212c0a67336cdcc9d76e63b8aabf338cf852de5",
+     "short": "2212c0a6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/2212c0a67336cdcc9d76e63b8aabf338cf852de5",
+     "subject": "No ground shows between two triangles of a stone on a ball",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "bd0a82d98183de647d65cf1183ce292b7d3c3b01",
+     "short": "bd0a82d9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/bd0a82d98183de647d65cf1183ce292b7d3c3b01",
+     "subject": "Deep in a zoom the strands' painter draws what comes into the window, and asks what that is like once for a picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d9f70f694df68b4259c4ccc65d0fd374a47678a4",
+     "short": "d9f70f69",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d9f70f694df68b4259c4ccc65d0fd374a47678a4",
+     "subject": "Deep in a zoom a stone that runs into a cusp or a funnel is filled there too",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "81b367df7788dda5064352419a91f328be979ad1",
+     "short": "81b367df",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/81b367df7788dda5064352419a91f328be979ad1",
+     "subject": "The geometry worker has the lists of flat copies that the page has",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "aeca7feb7b119964c325f88245a61f0600ff73b8",
+     "short": "aeca7feb",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/aeca7feb7b119964c325f88245a61f0600ff73b8",
+     "subject": "Finer parts that go take a step in every frame, and the light round a chosen band stays as long as it is in the window",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "491b58c1b18df157634add5367dd788026a9eedc",
+     "short": "491b58c1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/491b58c1b18df157634add5367dd788026a9eedc",
+     "subject": "REQUESTS and QUEUE: the finer picture of the open tile, the round curves, and what they leave",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9970646ee9cac6209749bf3b56e50466edea4e64",
+     "short": "9970646e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9970646ee9cac6209749bf3b56e50466edea4e64",
+     "subject": "The Scrolls are no larger under a hand than they were, and no finer part is painted while the 2D canvas stands in for a painter",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "08336153d5e5d0e2151b2fb181e4b4a8d6ac7916",
+     "short": "08336153",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/08336153d5e5d0e2151b2fb181e4b4a8d6ac7916",
+     "subject": "REQUESTS and QUEUE: what the sharper open tile and the round curves were checked by, and the one moment that is left",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c7ab21d98b75f995052258eeb7b5ab5304af9de6",
+     "short": "c7ab21d9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c7ab21d98b75f995052258eeb7b5ab5304af9de6",
+     "subject": "Build Orbiflow 0833615: what a hand brings nearer on the open tile is as sharp as the screen, and curves are round",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1937,
+   "id": "p-e14d84ec-1225-0816",
+   "ts": "2026-12-25T08:16:00-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "what's the status?",
+   "shown": "full",
+   "summary": "Asks where the work on sliding the open tile stands",
+   "direction": "look",
+   "intent": "question",
+   "session": {
+    "key": "claude-code:e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "short": "e14d84ec",
+    "url": "https://spacesheep.dev/sessions/claude-code/e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "harness": "Claude Code",
+    "title": "Claude on the M5: every surface's unfolding redrawn from one shape, the missing ones filled in",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1938,
+   "id": "p-9c814366-1225-0831",
+   "ts": "2026-12-25T08:31:32-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow",
+   "shown": "full",
+   "summary": "Bring Mini's one Navier–Stokes fluid, forward and backward in time, into the full Orbiflow",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:9c814366-0dfe-50a4-9751-93abac352099",
+    "short": "9c814366",
+    "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "efd1814c1555bb1fdbb197ff9ec1455f7c504a67",
+     "short": "efd1814c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efd1814c1555bb1fdbb197ff9ec1455f7c504a67",
+     "subject": "One flow for both directions of time in the Jets: some jets blow, the others catch",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9c0e7603b976bc859ff6430b4998a2835ab83be7",
+     "short": "9c0e7603",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9c0e7603b976bc859ff6430b4998a2835ab83be7",
+     "subject": "The one flow of the Jets: softer meetings, whole plumes on the balls, a quicker solve; its checks, notes and queue",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "8ff8202759c3c6165520e7bd7a11c2f22faf7a67",
+     "short": "8ff82027",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8ff8202759c3c6165520e7bd7a11c2f22faf7a67",
+     "subject": "The Jets' one flow: the long-range pressure costs a third of what it did, and its checks read what they should",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "1997b23160f75817397dfcb00bf7f97ca236d8ee",
+     "short": "1997b231",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1997b23160f75817397dfcb00bf7f97ca236d8ee",
+     "subject": "The leak check of the reversed Jets knows a fluid that comes round, and two comments have measured costs",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "71be8f8b9adbf90ace56496aa1030642cd22cd77",
+     "short": "71be8f8b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/71be8f8b9adbf90ace56496aa1030642cd22cd77",
+     "subject": "On a rosette the corners of the fluid's square catch nothing, and show nothing that will be caught",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "d3468b491d8e2c6593a63788bf50414fc106830b",
+     "short": "d3468b49",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d3468b491d8e2c6593a63788bf50414fc106830b",
+     "subject": "The solve of a reversal begins when the card can film it, and six more faults that a second reader found",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "35a9c5b76a1453bf9eaed49d91f0e8b47f321c6d",
+     "short": "35a9c5b7",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/35a9c5b76a1453bf9eaed49d91f0e8b47f321c6d",
+     "subject": "The caught ink goes with the wind, a link with a reversal opens lit, and old ink keeps no place of its own",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "497afdbb8024da86bd3c032798c198772905cb32",
+     "short": "497afdbb",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/497afdbb8024da86bd3c032798c198772905cb32",
+     "subject": "The bar of a reversal's solve comes at once, also where the card has the film's programs to make first",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "c28aa5c973ec013616b961e63ad822559e1bdaf7",
+     "short": "c28aa5c9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c28aa5c973ec013616b961e63ad822559e1bdaf7",
+     "subject": "The caught ink is carried by the flow of the jets that blow again",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9dd0b7b1fb60e44610f15364b4fb37ea1098572e",
+     "short": "9dd0b7b1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9dd0b7b1fb60e44610f15364b4fb37ea1098572e",
+     "subject": "REQUESTS: one fluid for both directions of time in the full app's Jets",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "0f546ccfa26b1e4273323965bdffcf94925ad7c4",
+     "short": "0f546ccf",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/0f546ccfa26b1e4273323965bdffcf94925ad7c4",
+     "subject": "Build Orbiflow 9dd0b7b: one fluid for both directions of time in the Jets, as in Orbiflow Mini",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1939,
+   "id": "p-9c814366-1225-0831a",
+   "ts": "2026-12-25T08:31:39-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "mini not gemini",
+   "shown": "full",
+   "summary": "Corrects the last message: Orbiflow Mini is meant, not Gemini",
+   "direction": "features",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:9c814366-0dfe-50a4-9751-93abac352099",
+    "short": "9c814366",
+    "url": "https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1940,
+   "id": "p-6cbf38dd-1225-1014",
+   "ts": "2026-12-25T10:14:59-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "continue",
+   "shown": "full",
+   "summary": "Says to go on with the pass for bugs over the full app",
+   "direction": "eng",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
+    "short": "6cbf38dd",
+    "url": "https://spacesheep.dev/sessions/claude-code/6cbf38dd-d56d-520c-9fc9-0a9e4c8b6151",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: the Motion Blur Lab, two shutters side by side on live Jets, then eleven of his requests and a pass for bugs over the whole app",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "c530a4b83a3bcbac64d6a75d8e79ee704636bbac",
+     "short": "c530a4b8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c530a4b83a3bcbac64d6a75d8e79ee704636bbac",
+     "subject": "The check of the reversed Jets under a zoom tells the machine's late pictures from a jump of the ink",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1941,
+   "id": "p-e14d84ec-1225-1039",
+   "ts": "2026-12-25T10:39:00-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "Feels right",
+   "shown": "full",
+   "summary": "Judges the slide of the open tile, tried on iPad and laptop: it feels right",
+   "direction": "look",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "short": "e14d84ec",
+    "url": "https://spacesheep.dev/sessions/claude-code/e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "harness": "Claude Code",
+    "title": "Claude on the M5: every surface's unfolding redrawn from one shape, the missing ones filled in",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "fb4c7c1bda6ce7cad2df702d3754464ef33b4b44",
+     "short": "fb4c7c1b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fb4c7c1bda6ce7cad2df702d3754464ef33b4b44",
+     "subject": "REQUESTS: his verdict on \"Slide it\", and what the first drag on his iPad cost",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "84c43bca3182e6b38957ebff7520c0352f6b4306",
+     "short": "84c43bca",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/84c43bca3182e6b38957ebff7520c0352f6b4306",
+     "subject": "REQUESTS: the 0.6 s on his iPad were the page's first drawing, and not his first drag",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1942,
+   "id": "p-a6cafad3-1225-1420",
+   "ts": "2026-12-25T14:20:55-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "Regarding the question yes to all, except the daily tracker. I'm not sure what this daily tracker is.",
+   "shown": "full",
+   "summary": "Answers: yes to softer pictures on slow cards and the new Mini; what's the daily tracker?",
+   "direction": "speed",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:a6cafad3-57ba-5911-a315-92abe937f0fe",
+    "short": "a6cafad3",
+    "url": "https://spacesheep.dev/sessions/claude-code/a6cafad3-57ba-5911-a315-92abe937f0fe",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: the frame drops, hitches and pops his devices reported, fixed in releases of seven",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "f51dbf7747ddb71d6c63b2f43d52ee519eafb78f",
+     "short": "f51dbf77",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f51dbf7747ddb71d6c63b2f43d52ee519eafb78f",
+     "subject": "Orbiflow Mini: a graphics card that cannot keep up gets fewer pixels, by degrees",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "68944ca1f43d0cc0eab65d70963ad453751a402f",
+     "short": "68944ca1",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/68944ca1f43d0cc0eab65d70963ad453751a402f",
+     "subject": "Build Orbiflow Mini f51dbf77: a graphics card that cannot keep up gets fewer pixels, by degrees",
+     "how": "transcript",
+     "via": "push"
+    }
+   ]
+  },
+  {
+   "seq": 1943,
+   "id": "p-e14d84ec-1225-1743",
+   "ts": "2026-12-25T17:43:00-08:00",
+   "day": "2026-12-25",
+   "kind": "prompt",
+   "words": "Looks sharp",
+   "shown": "full",
+   "summary": "Judges the open tile, brought nearer on the laptop: it looks sharp",
+   "direction": "look",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "short": "e14d84ec",
+    "url": "https://spacesheep.dev/sessions/claude-code/e14d84ec-64a2-4291-90d5-1efa2cf8f2b5",
+    "harness": "Claude Code",
+    "title": "Claude on the M5: every surface's unfolding redrawn from one shape, the missing ones filled in",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "7788f3a6eac018ecd3d8d14fe8e6e1a4a12fecec",
+     "short": "7788f3a6",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7788f3a6eac018ecd3d8d14fe8e6e1a4a12fecec",
+     "subject": "REQUESTS: his verdict on the sharper open tile, and which views it was given on",
+     "how": "commit-body",
+     "via": "message"
     }
    ]
   }
