@@ -729,7 +729,8 @@ function pairWalls(walls, p0, N, mulTab) {
       const wi = walls[i], wj = walls[bestJ];
       const keepI = wi.g[8] <= wj.g[8];
       const src = keepI ? wi : wj, dst = keepI ? wj : wi;
-      src.g = tidyH(src.g);
+      // (a far one is kept as it is: see the walk below, and hyp.js, tidyHigh. Made neat, the walls of eight handles to copies ten units away lost all their digits)
+      if (src.g[8] <= 512) src.g = tidyH(src.g);
       src.w = fixPoint('H', apply3(src.g, p0));
       dst.g = invIso('H', src.g);
       dst.gInv = src.g.slice();

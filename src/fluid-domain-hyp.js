@@ -11,6 +11,8 @@ import { tightenCuspedCoreBox, extractDomainCusps, nearestCusps } from './fluid-
 
 /** How far out the tiles are walked, in turn, until the piece is found. */
 const REACHES = [5.4, 6.8, 8.2];
+/** And how far for a closed surface whose piece is not whole by then: seven handles have walls to copies 9.2 away, a ring with four corners on each of its edges to 13.9. */
+const FAR_REACHES = [9.4, 10.6, 11.8, 13, 14];
 const NUDGE_X = 0.137;
 const NUDGE_Y = 0.059;
 const NUDGE_FLAT_Y = 0.15;
@@ -25,15 +27,18 @@ export function hyperbolicDomain(model, key, frame) {
   if (st.elementary) return tubeDomain(st, key);
   if (!st.pants || !st.pants.length) return null;
 
-  const domPants = homePants(st, geo);
+  const measure = areasOf(st), domPants = homePants(st, geo, measure.compact && measure.bend > SIX_HANDLES && measure.bend < NINE_HANDLES);
   let p0 = ownPoint(geo.hex[domPants]);
   const C0 = frame ? tidy(mul(scrollIsometry(frame), toOrigin(p0))) : toOrigin(p0);
   const C0inv = inv(C0);
   if (frame) p0 = apply(C0inv, ORIGIN);
 
-  const measure = areasOf(st);
-  const { els, poly } = findPiece(st, geo, domPants, C0, C0inv, measure);
-  const walls = collectPolyWalls(els, poly, false);
+  let { els, poly } = findPiece(st, geo, domPants, C0, C0inv, measure), walls = collectPolyWalls(els, poly, false);
+  if (measure.compact && !(poly && isCompactExactArea(poly, measure.bend))) {
+    const whole = wholePiece(st, geo, domPants, C0, C0inv, measure, poly), all = whole && collectPolyWalls(whole.els, whole.poly, false, FAR_KEPT);
+    // (with more walls than the card's block holds it is no use, and the open piece is better than none)
+    if (all) { ({ els, poly } = whole); walls = all; }
+  }
   if (!walls) return null;
 
   const { bend, ownArea } = measure;
@@ -158,8 +163,16 @@ function pantsReach(st) {
   return out;
 }
 
-/** The pair of pants that the piece is laid round. */
-function homePants(st, geo) {
+/** −2π times the Euler characteristic of six handles and a hair more, and of nine and a turn less. */
+const SIX_HANDLES = 2 * Math.PI * 10 + 1e-6, NINE_HANDLES = 2 * Math.PI * 15 + 1e-6;
+
+/**
+ * The pair of pants that the piece is laid round. `later`: of two that are equally far from the rest, the last, on which the picture mostly opens. Round
+ * the first one half of the jets of seven handles were stand-ins (jets.js), and all of them stood in the upper half of the picture. It is asked only where
+ * a surface is larger than six handles: none of those with two middles had a whole piece until Fri 25 Dec 2026, and on the smaller ones the offsets of a
+ * link hang on where it stands. (From nine handles on the card's block does not hold the whole piece, and all is as it was.)
+ */
+function homePants(st, geo, later) {
   if (st.mirrorDouble === 'cone-crown') {
     const topIdx = st.pants.findIndex((pp) => pp[1].twin);
     if (topIdx >= 0 && !geo.hex[topIdx].flat) return topIdx;
@@ -168,7 +181,7 @@ function homePants(st, geo) {
   const far = pantsReach(st);
   let best = Infinity, home = -1;
   for (let y = 0; y < geo.hex.length; y++) {
-    if (!geo.hex[y].flat && !inCollar(st.pants[y]) && far[y] < best) { best = far[y]; home = y; }
+    if (!geo.hex[y].flat && !inCollar(st.pants[y]) && (later ? far[y] <= best : far[y] < best)) { best = far[y]; home = y; }
   }
   if (home < 0) home = geo.hex.findIndex((_, y) => !inCollar(st.pants[y]));
   if (home < 0) home = geo.hex.findIndex((h) => !h.flat);
@@ -269,6 +282,49 @@ function findPiece(st, geo, domPants, C0, C0inv, measure) {
   return { els: found.els, poly };
 }
 
+/** From this height on (cosh of the way to its copy) a wall of the whole piece is kept as it was walked to: made neat once more, a far one and the inverse of its partner lay a hundredth apart. */
+const FAR_KEPT = 40;
+
+/**
+ * The whole piece of a closed surface that the walks above did not close, { els, poly }, or null. By the tiles alone: a copy that far out is told
+ * truly by the way to its tile, and not by a product of two others. `poly`: the piece as far as it was found, or null. Only those tiles are walked
+ * in which a copy may stand that still cuts it: for seven handles 7,000 of the 40,000 within that reach. (An open piece is had without its last wall
+ * too, where a neck is so narrow that it stands beyond the last reach.)
+ */
+function wholePiece(st, geo, domPants, C0, C0inv, measure, poly) {
+  const tileSeen = acquireTileSet(), walk = { geo, tileSeen, domPants, C0, startC: apply(C0, geo.hex[domPants].centre), ...computeNbCentres(geo) };
+  let z = 1;                                             // (cosh of how far a tile reaches from its middle)
+  for (const { verts, centre: c } of geo.hex) for (const v of verts) z = Math.max(z, v[2] * c[2] - v[0] * c[0] - v[1] * c[1]);
+  const near = { corners: poly && poly.P, slack: z + Math.sqrt(z * z - 1) };
+  let piece = null;
+  try {
+    for (const reach of FAR_REACHES) {
+      const seen = acquireSeen(2e-3, 4096);
+      try {
+        seen.addXYZ(0, 0, 1, false);
+        const found = createElements(seen, true), home = createHomeTile(st, domPants, C0, C0inv, found);
+        startWalk(walk);
+        if (home.topFlip) home.take(_bfsM, 0, 0, 0);
+        const ended = walkTiles(walk, Math.cosh(reach), home.take, near), cut = found.clip();
+        if (cut) { piece = { els: found.els, poly: cut }; near.corners = cut.P; }
+        if (cut && isCompactExactArea(cut, measure.bend)) return piece;
+        if (!ended) return null;
+      } finally { releaseSeen(seen); }
+    }
+  } finally { releaseTileSet(tileSeen); }
+  return rimOf(poly).edges ? piece : null;
+}
+
+/**
+ * Whether a copy in the tile with its middle at `c` may have a wall that still cuts the polygon: where some corner of it is nearer to the copy than to
+ * the piece's own point. All tiles on the way from here to such a copy pass this too. (A corner is a place of Klein's disc, on the rim or not.)
+ */
+function mayCut({ corners, slack }, c) {
+  if (!corners) return true;
+  for (let i = 0; i < corners.length; i++) if (c[2] - corners[i][0] * c[0] - corners[i][1] * c[1] <= slack) return true;
+  return false;
+}
+
 /** The sides of the polygon that lie on the rim, and in how many stretches. */
 function rimOf(poly) {
   let edges = 0, runs = 0;
@@ -308,9 +364,9 @@ function tidyDistantInto(out, g, flip) {
 
 /**
  * The elements found so far, each once, and an order of theirs by how far they carry the piece's point, kept sorted
- * across clips so that a prefix is never sorted again.
+ * across clips so that a prefix is never sorted again. `distant`: every one is put right as a far one is.
  */
-function createElements(seen) {
+function createElements(seen, distant = false) {
   const els = [];
   let sortedOrder = [];
   let sortedLen = 0;
@@ -353,7 +409,7 @@ function createElements(seen) {
     if (!(oe <= (hops === 0 ? 1e-4 * w2 : 1e-7 * w2))) return;
     const err = errBound > oe ? errBound : oe;
     if (hops > 0 && err > 1e-6) return;
-    if (oe > 1e-6 && w2 > 2) tidyDistantInto(_gTidy, g, flip);
+    if ((distant || oe > 1e-6) && w2 > 2) tidyDistantInto(_gTidy, g, flip);
     else tidyInto(_gTidy, g);
     const wm0 = _gTidy[2], wm1 = _gTidy[5], wm2 = _gTidy[8];
     if (!seen.addXYZ(wm0, wm1, wm2, flip)) return;
@@ -410,7 +466,7 @@ function createHomeTile(st, domPants, C0, C0inv, found) {
     if (topFlip) {
       _g1Tmp.set(_gTmp);
       mulInto(_gTmp, _g1Tmp, topFlip);
-      takeTmp(det(_gTmp) < 0);
+      takeTmp(!flip);                                    // (a far matrix has no digits left to tell it by its determinant)
     }
   };
   return { topFlip, take };
@@ -451,8 +507,11 @@ function startWalk({ tileSeen, domPants, C0, startC }) {
   _bfsM[6] = C0[6]; _bfsM[7] = C0[7]; _bfsM[8] = C0[8];
 }
 
-/** Every tile whose middle stands within the height `z`, from that first one on, in the exact order of tile-walk.js's tilesWithin; `onHome` is told each of the home pair of pants. */
-function walkTiles({ geo, tileSeen, domPants, nbCentres, nbFlips }, z, onHome) {
+/**
+ * Every tile whose middle stands within the height `z`, from that first one on, in the exact order of tile-walk.js's tilesWithin; `onHome` is told
+ * each of the home pair of pants. `near`: only the tiles that mayCut. Gives whether the walk came to its end, before its 60,000 tiles were full.
+ */
+function walkTiles({ geo, tileSeen, domPants, nbCentres, nbFlips }, z, onHome, near = null) {
   let qLen = 1;
   for (let q = 0; q < qLen && qLen < 60000; q++) {
     const ty = _bfsY[q], tpar = _bfsPar[q], tfl = _bfsFlip[q];
@@ -471,6 +530,7 @@ function walkTiles({ geo, tileSeen, domPants, nbCentres, nbFlips }, z, onHome) {
       _v3[0] = m0 * rc0 + m1 * rc1 + m2 * rc2;
       _v3[1] = m3 * rc0 + m4 * rc1 + m5 * rc2;
       _v3[2] = cz;
+      if (near && !mayCut(near, _v3)) continue;
       if (!tileSeen.add(r.y, r.par, _v3)) continue;
       if (qLen >= _bfsCap) ensureBfsCap(qLen + 1);
       const nOff = qLen * 9;
@@ -488,6 +548,7 @@ function walkTiles({ geo, tileSeen, domPants, nbCentres, nbFlips }, z, onHome) {
       if (qLen >= 60000) break;
     }
   }
+  return qLen < 60000;
 }
 
 /**

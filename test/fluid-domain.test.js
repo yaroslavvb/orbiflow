@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   MAX_FLUID_WALLS,
   MAX_SPLAT_COPIES,
@@ -20,7 +21,8 @@ import {
 } from '../src/fluid-domain.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { euclidChartGeom, projectEuclid, ringCopies, ringPeriodOf } from '../src/euclid-chart.js';
-import { tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { clipKleinDomain, isCompactExactArea } from '../src/fluid-domain-poly.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
 import { ringWrapConflict } from '../src/ring-wrap.js';
@@ -59,7 +61,7 @@ import {
   featuresOf,
   refresh,
 } from '../src/model.js';
-import { geometry } from '../src/tree.js';
+import { cusped, geometry } from '../src/tree.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { scene } from '../src/pattern.js';
 import { fluidSubstepsForQueue, buildSubstepSplatQueue } from '../src/fluid-domain-splats.js';
@@ -95,7 +97,7 @@ function assertInsideDomain(domain, q, tol = 1e-7, msg = 'inside Dirichlet domai
 }
 
 test('constants match contract', () => {
-  assert.equal(MAX_FLUID_WALLS, 72);
+  assert.equal(MAX_FLUID_WALLS, 96);
   assert.equal(MAX_SPLAT_COPIES, 12);
 });
 
@@ -1166,6 +1168,68 @@ test('the seven-handle surface retains a domain across every length and twist co
     }
   }
   assert.ok(largest > 48, 'exercise the larger wall block');
+});
+
+// ---- the piece of a closed surface is whole
+// On seven handles the Jets left most of the rim bare below, with gray blocks in the soft disc (Hub #570, his ask of Thu 24 Dec 2026, 20:11: a pass over the full
+// app for faults). The walk for the piece ended 8.2 away and left it open, and what no wall sends home has no ink. So it was with every surface
+// larger than six handles, with most rings that have corners on both edges, and on four to six handles near the ends of a Length.
+const PIECES = JSON.parse(readFileSync(new URL('./fixtures/fluid-pieces.json', import.meta.url), 'utf8'));
+/**
+ * What is wrong with the piece `d` of a closed surface, or '': a side on the rim or another area than the surface's, a wall twice, a far point that does not
+ * come home; and, `walked`, a wall whose partner is another than its own inverse says (a wall that was found as a product is less exact far out).
+ */
+function notWhole(d, walked = false) {
+  const { walls } = d, near = (u, v) => (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2 - (u[2] - v[2]) ** 2, poly = clipKleinDomain(walls.map(({ g, w }, id) => ({ id, g, w })));
+  if (!poly || !isCompactExactArea(poly, d.bend)) return `${walls.length} walls do not close it`;
+  for (const { w, gInv, flip } of walls) {
+    if (walls.filter((v) => v.flip === flip && near(v.w, w) < 1e-3).length !== 1) return `a wall ${Math.acosh(w[2]).toFixed(2)} away twice`;
+    if (walked && !walls.some((v) => v.flip === flip && near(v.w, [gInv[2], gInv[5], gInv[8]]) < 1e-6)) return `no partner of a wall ${Math.acosh(w[2]).toFixed(2)} away`;
+  }
+  // (no point of the piece is farther out than its corners; 9 away is past the rim of any picture)
+  const most = Math.max(...poly.P.map(([x, y]) => 1 / Math.sqrt(1 - x * x - y * y)));
+  for (let i = 0; i < 240; i++) {
+    const t = (2 * Math.PI * (i + 0.5)) / 240, q = foldPoint(d, [Math.sinh(9) * Math.cos(t), Math.sinh(9) * Math.sin(t), Math.cosh(9)], 600).q;
+    if (q[2] > most * (1 + 1e-3)) return `the way ${i} of 240 ends ${Math.acosh(q[2]).toFixed(2)} out`;
+  }
+  return '';
+}
+
+test('the piece of a closed surface is whole: over the catalogue and typed names, those among them that were open until 25 December', () => {
+  let closed = 0;
+  const open = [...PIECES.open, 'oooooooo', 'ooooooo**', '*23*45', '*234*234', '*2222*2222', '3'.repeat(24)];
+  for (const n of new Set([...Object.keys(PIECES.pieces), 'oooooo', ...open])) {
+    const m = makeModel(parseSignature(n)), { st } = m;
+    if (st.elementary || cusped(st) || st.F > 0 || st.halfFunnels > 0) continue;
+    const d = baseFluidDomain(m);
+    assert.ok(d && d.walls.length <= MAX_FLUID_WALLS, `${n}: it has a piece`);
+    // (from nine handles on the whole piece has more walls than the block holds: the open one stays)
+    if (d.bend > 2 * Math.PI * 15 + 1e-6 || /^o{8}[*][*]/.test(n)) { assert.ok(notWhole(d), `${n} is whole: take it off this line`); continue; }
+    assert.equal(notWhole(d, open.includes(n)), '', n);
+    closed++;
+  }
+  assert.ok(closed > 170, `${closed} closed surfaces`);
+  assert.equal(baseFluidDomain(makeModel(parseSignature('ooooooo'))).walls.length, 74);
+});
+
+test('and it stays whole at the ends of every Length and Twist of four, six and seven handles', () => {
+  // (but for seven handles with one of three inner cuts under 1: there a wall stands more than 14 away)
+  for (const [n, few, least] of [['oooo', 1, 0.6], ['oooooo', 3, 0.6], ['ooooooo', 3, 1]]) for (const [set, values] of [[setLen, [least, 1.4, 2.6, 4.6, 6.4]], [setTw, [-0.4, 0.25]]]) {
+    const ids = Object.keys(makeModel(parseSignature(n)).st.cuts);
+    for (let k = 0; k < ids.length; k += few) for (const value of values) {
+      const m = makeModel(parseSignature(n)); set(m, ids[k], value);
+      assert.equal(notWhole(baseFluidDomain(m)), '', `${n}, cut ${ids[k]} at ${value}`);
+    }
+  }
+});
+
+test('a piece that was whole before is the very piece that it was, for the offsets of a link hang on its walls and on where it stands', () => {
+  for (const [n, was] of Object.entries(PIECES.pieces)) {
+    const d = baseFluidDomain(makeModel(parseSignature(n))), s = [0, 0, 0];
+    for (const { w } of d.walls) if (w[2] < 40) for (let i = 0; i < 3; i++) s[i] += w[i];
+    assert.deepEqual([d.walls.length, d.domPants], was.slice(0, 2), `${n}: its walls, and the pair of pants it is laid round`);
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(s[i] - was[2 + i]) < 1e-7 * (1 + Math.abs(was[4])), `${n}: where its walls stand (${s[i]} for ${was[2 + i]})`);
+  }
 });
 
 test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corner/cone jets at 60 Hz without doubling wells or sparks', () => {

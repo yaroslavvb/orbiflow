@@ -6,6 +6,8 @@ import {
 } from '../src/signature.js';
 import { makeModel, decode, featuresOf, COLORS } from '../src/model.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
+import { collectPolyWalls, elementOf } from '../src/fluid-domain-poly.js';
+import { mul, rot, tx } from '../src/hyp.js';
 import { MAX_FLUID_WALLS } from '../src/fluid-shaders-sim.js';
 import { voronoiOutlineOf, isOutlineOnlyCollar, printOf } from '../src/prints.js';
 import { weave, bandOf, linesOf } from '../src/weave.js';
@@ -41,10 +43,12 @@ test('S11: decode handles malformed hashes safely and buildFluidDomain refuses t
     assert.ok(res === null || typeof res.kind === 'string', `decode(${junk}) stays safe`);
   }
 
-  // With the cap lifted, 24 threes gave 88 walls. Eighteen gave exactly 72 and must fit.
-  const mHuge = makeModel(parseSignature('3'.repeat(24)));
-  assert.equal(buildFluidDomain(mHuge), null, 'domain exceeding MAX_FLUID_WALLS returns null cleanly');
-  assert.equal(MAX_FLUID_WALLS, 72);
+  // Twenty-four threes have 94 walls, and must fit. One slide more than the block holds is refused, not cut short.
+  assert.equal(MAX_FLUID_WALLS, 96);
+  assert.equal(buildFluidDomain(makeModel(parseSignature('3'.repeat(24)))).walls.length, 94);
+  const slides = (n) => { const els = Array.from({ length: n }, (_, i) => elementOf(i, mul(mul(rot((Math.PI * i) / n), tx(5)), rot((-Math.PI * i) / n)), false)); return collectPolyWalls(els, { own: els.map((e) => e.id) }, false); };
+  assert.equal(slides(48).length, 96, 'each with its partner');
+  assert.equal(slides(49), null, 'domain exceeding MAX_FLUID_WALLS returns null cleanly');
 });
 
 test('S3: voronoiOutlineOf produces edge-only outlines compatible with Commas across H, E, S', () => {

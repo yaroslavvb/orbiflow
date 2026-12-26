@@ -144,7 +144,7 @@
 "oo": ["a: o₁, b: o₂, c: Translation 1, d: Translation 2"],
 "ooo": ["a: o₁, b: o₃, c: o₂, d: Translation 1, e: Translation 2, f: Translation 3, g: Translation 4"],
 "oooo": ["a: o₃, b: o₁, c: o₂, d: o₂′, e: o₄, f: Translation 1, g: Translation 2, h: Translation 3, i: Translation 4, j: Translation 5, k: Translation 6, l: Translation 7, m: Translation 8, n: Translation 9"],
-"ooooooo": ["a: o₅, b: o₆, c: o₇, d: Translation 1, e: Translation 2, f: Translation 3, g: Translation 4, h: Translation 5, i: Translation 6, j: Translation 7, k: Translation 8, l: Translation 9, m: Translation 10, n: Translation 11, o: Translation 12, p: Translation 13, q: Translation 14, r: Translation 15"],
+"ooooooo": ["a: o₁, b: o₂, c: o₅, d: o₃, e: o₄, f: o₇, g: o₆, h: Translation 1, i: Translation 2, j: Translation 3, k: Translation 4, l: Translation 5, m: Translation 6, n: Translation 7, o: Translation 8, p: Translation 9, q: Translation 10, r: Translation 11, s: Translation 12"],
 "o2": ["a: Translation, b: o"],
 "o33": ["a: Q3, b: o, c: Translation"],
 "o22": ["a: Q2, b: o, c: Translation"],

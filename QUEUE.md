@@ -430,8 +430,7 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
 - The press that opens Unfold: since the finer sheets it takes 15 to 80 ms more (`22×` 85 to 152 ms, `22∗∞` 124 to 203, on the
   mini under load). Done when it is measured on the Pixel and is no longer than before.
 - `∗22∗`: the folding painter exchanges the colours of its two corners (`src/fluid-domain.js`), so they change where the other
-  painter takes over. And the closed surface of seven handles needs more than the 48 walls a domain holds: small copies near
-  the rim are read from the wrong place.
+  painter takes over.
 - With the marks shown and Decompose off, Voronoi's bands still change their width at the change of painter, on the disc and on
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).

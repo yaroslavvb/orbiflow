@@ -64,7 +64,7 @@ function checkBalancedDelimiters(src, name) {
 }
 
 test('module exports expected constants, factory, and shader registry', () => {
-  assert.equal(MAX_FLUID_WALLS, 72);
+  assert.equal(MAX_FLUID_WALLS, 96);
   assert.equal(MAX_SPLAT_COPIES, 12);
   assert.equal(MAX_BATCH_COPIES, 80);
   assert.equal(MAX_BATCH_JETS, 12);
@@ -106,10 +106,10 @@ test('all GLSL shaders use valid #version 300 es syntax and consistent uniforms/
   for (const name of ['BAKE_FOLD_LUT_FS', 'REMAP_FS', 'DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'BAKE_DISPLAY_UV_FS']) {
     const src = FLUID_SHADERS[name];
     assert.ok(src.includes('layout(std140) uniform WallBlock'), `${name}: missing WallBlock std140 UBO`);
-    assert.ok(src.includes('vec4 uWallW[72];'), `${name}: missing uWallW[72]`);
-    assert.ok(src.includes('vec4 uWallInv0[72];'), `${name}: missing uWallInv0[72]`);
-    assert.ok(src.includes('vec4 uWallInv1[72];'), `${name}: missing uWallInv1[72]`);
-    assert.ok(src.includes('vec4 uWallInv2[72];'), `${name}: missing uWallInv2[72]`);
+    assert.ok(src.includes('vec4 uWallW[96];'), `${name}: missing uWallW[96]`);
+    assert.ok(src.includes('vec4 uWallInv0[96];'), `${name}: missing uWallInv0[96]`);
+    assert.ok(src.includes('vec4 uWallInv1[96];'), `${name}: missing uWallInv1[96]`);
+    assert.ok(src.includes('vec4 uWallInv2[96];'), `${name}: missing uWallInv2[96]`);
     assert.ok(src.includes('uniform int uWallCount;'), `${name}: missing uWallCount`);
     assert.ok(src.includes('uniform int uMaxFoldSteps;'), `${name}: missing uMaxFoldSteps`);
   }

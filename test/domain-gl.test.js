@@ -454,7 +454,7 @@ test('canRenderDomainGL gates supported modes and fallbacks cleanly', () => {
   assert.equal(canRenderDomainGL({ kind: 'H', model: mH, names: ['P2'] }, { chainGL: mockChain }), true);
   assert.equal(canRenderDomainGL({ kind: 'H', model: mH, preview: { a: [0, 0, 1], b: [0.2, 0, 1.02] } }, { chainGL: mockChain }), true);
 
-  // > 72 walls triggers clean fallback
+  // More walls than the block holds triggers clean fallback
   const bigDom = { kind: 'H', key: 'big', walls: new Array(DOMAIN_MAX_WALLS + 1).fill(null) };
   assert.equal(canRenderDomainGL({ kind: 'H', domain: bigDom, picToDom: { M: [1,0,0,0,1,0,0,0,1] }, canonicalOpts: {} }, { chainGL: mockChain }), false);
 
