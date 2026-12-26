@@ -29179,6 +29179,89 @@ They were joined on one tree, and three new readers went over it beside the live
 
 **Not tried.** His devices, and Safari itself.
 
+### A hand on the picture, and what a moving picture loses
+
+**Class.** Every hand there is (a finger, the Pencil, a mouse, two fingers on the glass and on a trackpad, Safari's own events, the keys) on every picture that takes one: the Pattern in each of its charts, the open tile of Unfold, the figure on the Surface, the patch of Zip it up. While it holds, as it lets go, and in the run after it. And the ground and the marks of a picture in motion, which are to be those of the rest.
+
+**What was wrong.**
+
+- **Two fingers** slid the picture as they would have in its middle. The place between them slipped (21 px in 90 beside the middle of the disc, 67 in the half-plane), three small rounds left the disc turned by 58 degrees and a square of four strokes by 111, and their run set out another way than the hand. A frieze's ring went the wrong way under them at its foot and stood still at its sides.
+- **The four radial views** were left turned by every hand: the soft disc of `∗642` by 138 degrees after three rounds.
+- **The lift.** A mouse or two fingers that let go in the frame of their last move made a double step, 38 px where the hand went 20. So did a turn, a pinch and Safari's twist, the Surface's figure under a mouse, and the patch of Zip it up. A rosette stumbled under a mouse.
+- **After a pinch on the Surface** the finger that stayed, and slipped by a px as it lifted, threw the figure by 23 to 38 degrees. A third finger that came and went made it leap, by up to 93.
+- **A zoom** in about one place and out about another, three times, took every round picture out of its pane, on the open tile too. Only 0 and Centre brought it back. It also took a rosette's point from the middle.
+- **Play** went out by itself after a flick that ended at a funnel: after 736 of 1,380 flicks, on 23 surfaces in five views. Pressed there on the band it did nothing.
+- **+ − 0** did nothing with the scissors on and the Surface in front.
+- **A frieze's ring** lost the tint of its ground in every moving picture, and with it 8 to 25 % of its light.
+- **The mirrors** on Mercator's strip and Lee's triangle were up to 2.6 times as bright while the map moved.
+
+**Built.**
+
+- Two fingers take one finger's step at the place between them, on every chart, and run on from there (the note of Sat 5 Dec, 16:45). They share home with one finger, so a round leaves nothing whether it is made in one stroke or in several, and their turns leave home where it stands: nothing is left however the line between them trembles or swings on the way ([`pattern-gestures.js`](src/pattern-gestures.js), [`page-camera.js`](src/page-camera.js)).
+- A frieze's ring goes round as comes nearest to what both fingers did, by their way and by the line between them in one, as a rosette does. So two that only twist at its side hardly turn it.
+- A radial view keeps home from the press on, or from the start of a swipe. Where a length of the plane is few px it is on a leash, so that no stroke swings the picture faster than the disc turns under one ([`radial-chart.js`](src/radial-chart.js)).
+- What a mouse has still to go as it lets go is played out at its own pace, and a run has what the hand's last step has left of the frame, the turn and the zoom each its own.
+- The finger that stays is measured from where it is, on the Surface ([`gl3.js`](src/gl3.js)) and in Zip it up ([`zipview-hand.js`](src/zipview-hand.js)).
+- The pane keeps its middle on the picture. From zoom 1 on, the place under the hand never slips for it on the way in. At zoom 1 the picture may stand a radius aside: the other form, home again at zoom 1, let that place slip in three steps of ten on the way out. What stands farther aside, out of the deep zoom or by an old link, comes in as the picture grows smaller and does not leap. A rosette is zoomed about its point.
+- At the end of a funnel Play goes on round it, along its waist, in every view but the half-plane, which had a way on ([`play-avoid.js`](src/play-avoid.js)); in a cusp it waits for the hand and takes a line from where the picture comes to rest.
+- The keys go to the picture in front. So beside Plain or a ball, where + − 0 had reached the small Pattern, they are the figure's too while the Surface is in front, also just after a hand on the small Pattern.
+- The ring's tint lies beside what turns. Each dash of the two maps has its own share of the ink, worked out from the ink and the ground.
+
+**What the radial views have now, and what it costs.** After three rounds of 60 px at most 2.3 degrees are left, after one of 200 px up to 19. A round made of several strokes leaves them as turned as before, for each press takes home anew (four round a square of 200 px: the soft disc 149 degrees), and so does any round on a surface with very large tiles (`oooooo`). In return a stroke that bends swings them on its way, as it always has the disc. A finger that goes 260 px one way and 200 across turns the soft disc by 58 degrees, the equal-area one by 48, the equidistant one by 36 and `3333`'s log-radial one by 17, where it was nothing; Poincaré's disc has 53. So in these four views one finger is another than on the morning when he said that the slide feels right. A straight stroke is as it was, and one line gives the rest back: with `radialLeash` ([`radial-chart.js`](src/radial-chart.js)) answering 0 a finger, a pen, a mouse and a trackpad go there as they did that morning (28,340 frames alike).
+
+**How it was checked.** The same strokes drawn by lot, before and after, on the built page in plain Node: one finger over 61 pairs of a surface and a chart, a trackpad over 42 of them, and on the open tile a finger, a pen and a trackpad. 197,282 frames, none another by its last digit. (The radial views are the exception, as told above; the first form of this had 414,373 frames more, with a pen, and with a mouse until it throws.) 24 new tests, each seen to fail on the page before, and each part of the mends taken out by itself is noticed by one of them. The 136 unit files near it pass, but for one test of wheel-zoom's that failed before too. Of 1,028 checks in the 83 browser sections near it, on the mini's own card, 35 fail: 34 failed before too by the same words, and the last passes in three more runs. Play after 1,380 flicks on 23 surfaces with a funnel, in five views: 736 put it out within 7 seconds before, and none within half a minute now. In the half-plane one of 276 did, and none does; nor does any of 1,527 others, slower, faster and on surfaces with cusps. Out of the deep zoom 288 times: the picture goes at most 24 px aside of the zoom in a frame. Stills of the ring at rest, in a step and under Play, by night and by day, and of the two maps, looked at.
+
+A second reader went over it and found that the first form of this let the picture leap at the door of the deep zoom, by up to 291 px, had a pinch in Safari stand still for a frame at its lift, turned a ring twice as far as the fingers went, and left the band's Play as it was. All of that is mended in what is told here.
+
+By principle: 0, every chart, print and hand, Zip it up, which nobody had named, and Play in every view and not on `fff` alone; 2, two fingers and a mouse let go as a finger does, and two fingers are one in every stroke; 3, the ground and the marks of a moving picture; 6, + − 0, and Play at a funnel's end; 7, nothing leaps at a lift or a zoom; 11, one finger, which he had called right that morning, is as it was to the last digit but in the four radial views, and those wait for his look.
+
+**Orbiflow Mini** follows this hand and was left as it is. Two of the seventeen gestures it is held to read otherwise in the full app now: two fingers slide 738 px for 725, one lifts late 1214 for 1185. So does one of the three that it is not held to, a thumb that rests, 162 for 161.
+
+**Left.** Past 16 times the zoom has no bound: the picture can be taken out of the pane there, and comes in as one zooms out. On the globe and Riemann's sphere a round leaves a turn, under one finger as under two, as before. Peirce's square and a zoomed globe still have marks up to twice as bright in motion.
+
+**Not tried.** The iPad, the phones, the laptop, Safari.
+
+**Waiting for his look** · the iPad: [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain), two fingers in small rounds beside the middle, then in several strokes, then let go in motion; [the soft disc](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=soft&print=chain), one finger in rounds, and once along a corner, which is where it swings; [the ring of `∞∞`](https://yaroslavvb.github.io/orbiflow/#k=ii&chart=ring&print=clocks), two fingers along it, then Play and stop; [`23f` on the band](https://yaroslavvb.github.io/orbiflow/#k=23f&chart=band&print=chain&play=1), flicked to the left; [the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&tab=surface&print=chain), pinch, rest, and lift the first finger before the second. The laptop: throw [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain) with the mouse; zoom in at its rim past 16 times and out again elsewhere; [`∗22` on Mercator's strip](https://yaroslavvb.github.io/orbiflow/#k=*22&chart=mercator&print=pinwheels&marks=1), drag it sideways and look at the ends of the upright mirrors.
+
+### What is on the screen comes back from its address
+
+**Class.** Principle 5, over its whole list: whatever a hand chooses, on every surface, is in the address, and comes back after a reload, in a link, in another tab and in another browser. And every address that was ever kept opens what it opened before, or something nearer to what it meant.
+
+**What was wrong, and is so no more.**
+
+1. **What is chosen under the scissors.** A corner of a mirror, the mirror of a ball and the ends of a tube had no word in the address: 153 of 454 features of the catalogue. A reload let go of them, and on `∗642` and its like it put the scissors away too. Each has one now, a letter as before or its place in the row (`s=.0.2`).
+2. **Another drawing of a surface.** Five names with an underscore were refused, the great dodecahedron of `oooo` among them. They come.
+3. **A surface that nobody had touched** came back a hair other than it opens, for an address has five decimals of a Length. Under Plain the horns of `∞∞∞∞`, `22∞∞`, `222∞` and `2222∞` were thinner, and Play could go another way. A Length that nobody has slid is read whole.
+4. **Two loops of one length.** About P and R of `3333`, and about many two ends of a surface that is alike on either side, there are two. The last digits chose: a reload offered the other one, Safari's engine another one than Chrome's, and Cut went along it. About Q and S of `22222` no loop was to be seen on the shape. A rule chooses now: the cut that is there already, hidden; then the loop on the side that faces the eye; but between two cuts the one on the far side, where the line of a Twist has its room. `2222` has the like in its own file: cut about P and R, joined and loaded again, Cut had given a Twist of -0.25 for 0.25. It holds in a reload, in a link and in both engines, but for a few shapes with a cut 8 or more long.
+5. **The dashed line on `2222`** lay 21 px beside both of its points, since 11 Dec. It begins and ends on them.
+6. **Far inside a zoom** an address opened 130 to 300 px beside the place at 1.8 million times. It has as many digits as the picture asks for.
+7. **A reload in the middle of a motion** went back to where the flick, the drag or Play had begun. It goes on from what is on the screen.
+8. **An address typed wrong** stayed in the bar and put the picture back to the disc, and a reload then opened `∗642`. The page stays as it is, its own address comes back, and a name that cannot be read stands in the field with what is wrong with it, also where it was typed without its `k=` (`#33x3y`). A name by itself opens, with other words behind it or without: `#532`, `#532&print=weave`. Another page's anchor, `#comments`, is passed over.
+9. **A page that an address opens light** was dark after a change and a reload. It stays light.
+10. **Nobody's choice.** After a reload the page's own Jets counted as chosen, so the 3D view did not open in the Quotient, nor the scissors in the Pebbles (his asks of 14 Dec, 10:03, and 20 Dec, 11:21). The tab remembers whose choice it was, for the last four addresses that it wrote, and no address has a word more for it.
+11. **Draw open in two tabs** was two drawings that wrote over each other. It is one: what is kept in one tab comes into the other, also into one that slept. Each thing has a name in the store, so a wheel that one tab has carried, counted or colored is one wheel in the other, however far that one steps back.
+
+([`model.js`](src/model.js), [`page-address.js`](src/page-address.js), [`page-url.js`](src/page-url.js), [`page-ui-input.js`](src/page-ui-input.js), [`page-sig-field.js`](src/page-sig-field.js), [`carve.js`](src/carve.js), [`flat.js`](src/flat.js), [`disc-paint-2d.js`](src/disc-paint-2d.js), [`hyp-deep-zoom.js`](src/hyp-deep-zoom.js), [`draw-model.js`](src/draw-model.js), [`draw-keep.js`](src/draw-keep.js).)
+
+**The price.** An address far inside a zoom is longer, by 18 characters at 89,000 times and by 28 at 1.8 million. On about half of the pairs with two loops the one that is offered is the other than before in Chrome, and 33 of the 124 ready-made cuts of the Pants (`cut=cross` and its like) are the mirror image of what they were, the same in every browser now.
+
+**How it was checked.**
+
+- *Kept addresses.* 3,121 from this file, the documents, the cards, the tests and the tools, read by the old reader and by the new one: 2,916 alike to the last digit, 200 whose Length comes back whole, and five that open what they had meant or part in the last digits. 1,320 of them were opened on both built pages in Node, 1,288 alike.
+- *Tests.* What is chosen, over 706 features and cuts of the catalogue and of some 50 typed surfaces, alone and in 5,440 pairs. Each mend has a test that fails without it, most of them on the whole built page in Node. Some sixty faults were planted one at a time, and each was caught.
+- *Sweeps.* Loops: 461 pairs as surfaces open and 540 once cut, 65 and 50 of them other than before a reload, none now; of 13,372 pairs on 1,500 shapes by lot 15 still are, on four shapes with cuts 8 to 12 long (4,647 before); `2222` through 1,500 chains of cuts, joins and reloads, 126,000 pairs, none. Two and three tabs: 4,000 walks by lot, none loses a line that was kept, and nothing stands twice at any time.
+- *In Chrome.* Corners chosen and loaded again; a page loaded again at rest, under Play, in a flick, as Unfold plays and as the Surface turns; eleven words typed over a page and in one of their own; Draw in two real tabs on a plane, the hyperbolic plane and a ball, a wheel carried by hand; Plain beside its own address; a host page that hands the address on as Spacesheep's viewer does; stills at the sizes of the laptop, the iPad and a phone.
+- *The page's own checks.* 52 browser sections, 569 checks: 11 fail, and the same ones fail on clean main in the same words. Of 5,557 unit tests 17 fail: 15 on clean main too, one by the clock, which passes alone, and one that passes with the lane of Time + Color. Draw's own sweep: 11 charts of three surfaces, none fails.
+- *A second reader* found six faults more, and all are mended: 10 had held at rest alone; a wheel that one tab had moved stood twice in the other after a step back; `2222` had been left out of 4; the line of 5; a name without its `k=` went without a word; and the new test of the whole page took 3 GB, for which the busy machine ended it (0.6 GB now). Their cure for the wheel left one walk in eight with a thing twice, so the things got their names.
+
+By principle: 0, every feature, drawing, chart, pair of ends and motion, not the ones that were found; 5, above; 6, no step back that changes nothing; 7, a reload changes nothing that nobody changed; 9, a mistyped name is said to be wrong in the field, by the words that were there.
+
+**Left.** The browser's own Reload button is not heard in the middle of a motion: the page then goes on from where the motion had begun. The daily tracker refuses a typed report whose link has `s=` or `theme=` in it; its list of words is device code, and a change of it needs his approval. Two windows drawn in within the same few milliseconds can still lose a line.
+
+**Not tried.** His laptop, iPads and phones; Safari itself; Spacesheep's own frame.
+
+**Waiting for his look** · the laptop or the iPad: [`22222` under the scissors](https://yaroslavvb.github.io/orbiflow/#k=22222&print=quotient&tab=surface&dec=1): choose Q2 and S2, look at the loop, load the page again. [`∗2223`](https://yaroslavvb.github.io/orbiflow/#k=*2223&print=quotient&tab=surface&dec=1): choose two corners and load it again. [`3333` in Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw) in two windows side by side: draw in each, carry a wheel in one, step back in the other.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
