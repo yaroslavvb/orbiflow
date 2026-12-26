@@ -134,6 +134,24 @@ test('what a card says of copies fits the sizes: so many of the one make the oth
   assert.ok(said >= 30 && closed >= 1, `${said} relatives with a number of copies, ${closed} closed surfaces`);
 });
 
+test('a relative that is told by a part or a multiple has so much: of the motions, of the mirrors, of the size', () => {
+  const PART = { half: 1 / 2, twice: 2, 'a third': 1 / 3, 'one third': 1 / 3, 'one quarter': 1 / 4, 'a sixth': 1 / 6 }, SAYS = /\b(half|twice|(?:a|one) (?:third|quarter|sixth)) (?:of (it)\b|as many(?: (mirrors))?|(?:its|the) (size|symmetries))/i;
+  /** How large its piece is, of which each of its motions has one: by its Euler characteristic, and a rosette's by its order. */
+  const size = (s) => { if (s.rosette) return 1 / (s.orders[0] ?? 2 * s.mirrors[0][0]); const [n, d] = classifySignature(s).chi; return n / d; };
+  /** Its mirrors: a rosette's all go through the one point, and a prism has a level one besides. (Of the others this knows nothing, and no card counts them) */
+  const mirrors = (s) => { const c = s.mirrors.flat(); return s.rosette ? c[0] : !s.orders.length && c.length === 3 && c[0] === 2 && c[1] === 2 ? c[2] + 1 : NaN; };
+  let said = 0;
+  for (const [id, c] of Object.entries(CARDS)) for (const r of c.kin) {
+    const m = SAYS.exec(r.why);
+    if (!m || isGeneral(id) || isGeneral(r.id)) continue;
+    said++;
+    const [, part, whole, walls, of] = m, want = PART[part.toLowerCase()], a = sigOfCard(id), b = sigOfCard(r.id), more = walls ? mirrors(b) / mirrors(a) : of === 'size' ? size(b) / size(a) : size(a) / size(b);
+    // (half of a surface is half its size, and half of a group half its motions)
+    assert.ok(Math.abs(more - want) < 1e-9 || (whole && Math.abs(1 / more - want) < 1e-9), `${id} and ${r.id}: "${r.why}", and it has ${more.toFixed(3)} times as much`);
+  }
+  assert.ok(said >= 40, `${said} such relatives`);
+});
+
 test('two triangles are said to share their arithmetic only where they do', () => {
   // (the commensurability classes of Kisao Takeuchi's paper of 1977, as far as the list has members: one field may carry more than one algebra, and 335 and 245 are both over the golden ratio's)
   const CLASSES = [['238', '248', '288', '433'], ['245', '452', '552'], ['335'], ['237', '337']], turns = (id) => id.replace(/^star-/, '').replace(/^3-star-4$/, '433'), of = (id) => CLASSES.findIndex((k) => k.includes(turns(id)));

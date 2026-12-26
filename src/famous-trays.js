@@ -134,7 +134,7 @@ export const BOARDS = {
     { id: 'prisms', sign: 'prism', says: 'Prisms', lines: [['star-222', 'star-223', 'star-226'], ['222', '223', '226']] },
     { id: 'antiprisms', sign: 'antiprism', says: 'Antiprisms and rotoreflections', lines: [['2-star-2', '2-star-3'], ['2x', '3x']] },
     { id: 'pentagonal', sign: 'prism5', says: 'The pentagonal prism', lines: [['star-225'], ['225']] },
-    { id: 'plain', sign: 'ball', says: 'Mirrors, pyramids and single axes', lines: [['star-hemi', '2-star', 'star-22', 'star-33'], ['cross-rp2', 'trivial-1', '22', '33']] },
+    { id: 'plain', sign: 'ball', says: 'One axis or none', lines: [['star-hemi', '2-star', 'star-22', 'star-33'], ['cross-rp2', 'trivial-1', '22', '33']] },
   ],
   rosettes: [
     { id: 'one', sign: 'turn1', says: 'No turn', lines: [['rosette-star-1'], ['rosette-1']] },
@@ -166,8 +166,8 @@ export const BOARDS = {
     { id: 'quartets', sign: 'gon43', says: 'A third of a turn, with a quarter or a seventh', lines: [['star-433', '3-star-4'], ['433', '337']] },
   ],
   'modular-cusped': [
-    { id: 'hecke', sign: 'modular', says: 'Two cone points and a cusp', lines: [['star-23i', null, null, null], ['23i', '24i', '25i', '26i']] },
-    { id: 'cusps', sign: 'ideal', says: 'Spheres with cusps only', lines: [['star-iii', null], ['iii', 'iiii']] },
+    { id: 'hecke', sign: 'modular', says: 'Two turns and a cusp', lines: [['star-23i', null, null, null], ['23i', '24i', '25i', '26i']] },
+    { id: 'cusps', sign: 'ideal', says: 'Cusps and mirrors', lines: [['star-iii', null], ['iii', 'iiii']] },
     { id: 'congruence', sign: 'triangle', says: 'Modular subgroups with cone points', lines: [['33i', '2ii', '3ii']], at: 'bottom' },
     { id: 'roomy', sign: 'pillow', says: 'A pillow with cusps, or with a crown that reaches infinity', lines: [['22stari', '333stari'], ['222i', '22ii']] },
     { id: 'handles', sign: 'horn', says: 'A handle with cusps, or with a crown that reaches infinity', lines: [['ostari', null, null], ['oi', 'oii', 'oiii']] },
@@ -182,7 +182,7 @@ export const BOARDS = {
     { id: 'handles', sign: 'torus2', says: 'Handles and nothing else', lines: [['oo', 'ooo', 'oooo', 'ooooooo']], at: 'bottom' },
     { id: 'pillow3', sign: 'pillow', says: 'Four cones of order 3 on a sphere', lines: [['3333']], at: 'bottom' },
     { id: 'quads', sign: 'quad', says: 'Quadrilaterals and four-cone pillows', lines: [['star-2223', 'star-2225', 'star-2233'], ['2223', '2225', '2233']] },
-    { id: 'polygons', sign: 'poly6', says: 'Polygons with five or six right angles', lines: [['star-22222', 'star-222222'], ['22222', '222222']] },
+    { id: 'polygons', sign: 'poly6', says: 'Five or six corners', lines: [['star-22222', 'star-222222'], ['22222', '222222']] },
     { id: 'coned', sign: 'toruscone', says: 'A handle with mirrors or cone points', lines: [['o-star-star', null, null], ['o2', 'o22', 'o33']] },
     { id: 'crossed', sign: 'crosscap', says: 'Mirrors and crosscaps', lines: [['star-22-star', '23-star'], ['23x', 'xxx']] },
   ],

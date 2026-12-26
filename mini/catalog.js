@@ -14,7 +14,7 @@ export const bags = [
     { sign: 'prism', name: 'Prisms', lines: '*222 *223 *226/222 223 226' },
     { sign: 'antiprism', name: 'Antiprisms and rotoreflections', lines: '2*2 2*3/2x 3x' },
     { sign: 'pentagon', name: 'The pentagonal prism', lines: '*225/225' },
-    { sign: 'ball', name: 'Mirrors, pyramids and single axes', lines: '* 2* *22 *33/x 1 22 33' },
+    { sign: 'ball', name: 'One axis or none', lines: '* 2* *22 *33/x 1 22 33' },
   ]),
   bag('Wallpaper', 140, 'bricks', 'o *442 632 442 4*2 3*3 *x 22x', '30112233', [
     { sign: 'sixth', name: 'A sixth of a turn', lines: '*632/632' },
@@ -32,8 +32,8 @@ export const bags = [
     { sign: 'squares', name: 'A third of a turn, with a quarter or a seventh', lines: '*433 3*4/433 337' },
   ]),
   bag('Cusped', 312, 'modular', '23i *23i iii *iii 24i 25i 26i 222i', '00001111', [
-    { sign: 'modular', name: 'Two cone points and a cusp', lines: '*23i - - -/23i 24i 25i 26i' },
-    { sign: 'ideal', name: 'Spheres with cusps only', lines: '*iii -/iii iiii' },
+    { sign: 'modular', name: 'Two turns and a cusp', lines: '*23i - - -/23i 24i 25i 26i' },
+    { sign: 'ideal', name: 'Cusps and mirrors', lines: '*iii -/iii iiii' },
     { sign: 'triangle', name: 'Modular subgroups with cone points', lines: '33i 2ii 3ii' },
     { sign: 'pillow', name: 'Pillows with cusps', lines: '22*i 333*i/222i 22ii' },
     { sign: 'horn', name: 'A handle with cusps', lines: 'o*i - -/oi oii oiii' },
@@ -48,7 +48,7 @@ export const bags = [
     { sign: 'handles', name: 'Handles and nothing else', lines: 'oo ooo oooo ooooooo' },
     { sign: 'pillow', name: 'Four cones of order 3 on a sphere', lines: '3333' },
     { sign: 'star', name: 'Quadrilaterals and pillows', lines: '*2223 *2225 *2233/2223 2225 2233' },
-    { sign: 'hexagon', name: 'Five or six right angles', lines: '*22222 *222222/22222 222222' },
+    { sign: 'hexagon', name: 'Five or six corners', lines: '*22222 *222222/22222 222222' },
     { sign: 'horned', name: 'A handle with mirrors or cone points', lines: 'o** - -/o2 o22 o33' },
     { sign: 'crosscap', name: 'Mirrors and crosscaps', lines: '*22* 23*/23x xxx' },
   ]),
