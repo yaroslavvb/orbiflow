@@ -46,6 +46,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
+import { deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
@@ -285,7 +286,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     pat2dCtx.clearRect(0, 0, W, H);
     return patScale;
   };
-  const uhpCollarInfoCache = new WeakMap(), deepCollarInfoCache = new WeakMap();
+  const uhpCollarInfoCache = new WeakMap();
   const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1, ringCopies: EUCLID_RING_COPIES, shutter: 2 };   // (shutter: how long a moving picture is exposed, in frames of a sixtieth: the page's setting, by which a zoom's exposure goes too)
   const labelTracker = createFeatureLabelTracker();
   D.takeLabelJump = labelTracker.take;
@@ -431,7 +432,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     });
   };
   function syncUhpViewport(G0 = null) {
-    if (hypChart() === 'band' && W > 2 && H > 2) {
+    if (deepState && straightRim(hypChart()) && W > 2 && H > 2) setUhpViewport(deepViewport(deepState, W, H));
+    else if (hypChart() === 'band' && W > 2 && H > 2) {
       const G = G0 || geom();
       setUhpViewport({ band: true, upright: !!G.upright, W: G.W, H: G.H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? G.H : G.W) / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, (G.upright ? G.W : G.H) / (2 * G.S))) });
     } else if (hypChart() === 'uhp' && W > 2 && H > 2) {
@@ -476,10 +478,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
+      // (what stands farther aside already than it may below, as it comes out of the deep camera or from an old link, comes in as it grows smaller, and does not leap)
+      const over = Math.max(0, Math.hypot(viewOffX, viewOffY) - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
       viewOffX = (nextCx - baseCx) / RpxBase;
       viewOffY = (nextCy - baseCy) / RpxBase;
+      // (the pane keeps its middle on the picture, or, of one that is smaller than at zoom 1, in the disc that it was then. A zoom in about one place and out again about another, three times, had taken it out of the
+      // pane, where no hand reaches it. From zoom 1 on no place of the picture is held back by this on the way in, and on the way out only once the rim is at the pane's middle)
+      const far = Math.hypot(viewOffX, viewOffY), most = Math.max(1, nz) + over;
+      if (far > most) { viewOffX *= most / far; viewOffY *= most / far; }
     }
     D.zoom = nz;
     logZoom = Math.log(nz);
@@ -835,7 +843,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     euclidBaseOpts: null, usedGL: false, glWeave: false, glCommas: false, funnels: null, showRungs: false,
     hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
     world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
-    blur: null, emptyRingOverlay: false, patScale: 1,
+    blur: null, ringBase: '', hasRingBase: false, patScale: 1,
     p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null,
   };
   /** What the pane's plan is told of a frame (src/plan-pane.js planPane): plain facts, filled by each draw. */
@@ -1235,7 +1243,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if ((plan.folding || plan.marks) && P.get('folding').draw(o, f)) return;
     forgetDomain();
     drew.renderPath = ROWS['flat-2d'].path;
-    const emptyRingOverlay = c2RimKey === 'ring-empty';
+    // (what #c2 has over a ring that turns in the shutter: the tint of the ground beyond the strip, if the strip is open, and nothing else. layRingBase)
+    f.ringBase = `ring|${dark ? 1 : 0}|${(linesShown || NONE).filter((l) => l && l.open).length}`;
+    f.hasRingBase = c2RimKey === f.ringBase;
     c2RimKey = '';
     const isRingChart = D.euclidChart === 'ring';
     const hasRingNames = hasNames(o);
@@ -1269,7 +1279,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       // Clocks render mesh + analytic ring marks directly into the shutter FBO;
       // static frieze prints anchor once at rest and rotate purely on GPU.
       const canMeshMarksRing = marksOff ? !f.chosen : (!hasRingOrdE && !hasRingSel);
-      f.blur = ringShutter(o); f.emptyRingOverlay = emptyRingOverlay; f.hasRingNames = hasRingNames;
+      f.blur = ringShutter(o); f.hasRingNames = hasRingNames;
       f.ringMarksOpts = marksOff ? null : {
         ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
         cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
@@ -1287,13 +1297,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         const blur = ringShutter(o);
         if (chainGL.opens2D(blur)) {
           const patScaleFluid = prep2DPool(lod, drsTier);
-          const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
+          const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, tint: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
           if (genRes.genDrawn && chainGL.blurCanvas2D({ ...blur, drsTier, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
-            resetBaseCtx();
             ctx = baseCtx;
             if (hasOverlayExtras) {
-              drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true, onGeneratorDraw: null });
-            }
+              resetBaseCtx();
+              drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, tint: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true, onGeneratorDraw: null });
+            } else layRingBase(f);
             drew.renderPath = ROWS['2d-blur'].path;
             drew.patScale = patScaleFluid;
             o.onGeneratorDraw?.(true, true, genRes.generatorLine);
@@ -1402,11 +1412,23 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
 
   /**
+   * #c2 over a ring whose picture turns in the shutter by itself, a fluid or a print on a canvas of its own: the tint of the ground beyond an open strip, as at rest. It does not turn, and is laid once for as long as
+   * the picture stands as large where it does (syncCenter lets go of c2RimKey) and in one theme. (Until Fri 25 Dec 2026 it went out in every moving picture of the Clocks, the Scrolls and Draw, and by half in the Jets')
+   */
+  function layRingBase(f) {
+    if (!f.hasRingBase) {
+      resetBaseCtx();
+      drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
+    }
+    c2RimKey = f.ringBase;
+  }
+
+  /**
    * The row 'mesh' in the projected world: a print that paints its own mesh (the Clocks) turned in the ring by chain-gl's
-   * shutter, #c2 left empty. drawProjected's lines as they stood; true where the shutter took it.
+   * shutter, #c2 left empty but for the ground's tint. drawProjected's lines as they stood; true where the shutter took it.
    */
   function meshRing(o, f) {
-    const { blur, emptyRingOverlay, ringMarksOpts, hasRingNames, euclidBaseOpts } = f;
+    const { blur, ringMarksOpts, hasRingNames, euclidBaseOpts } = f;
     if (!chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh, marks: ringMarksOpts || null })) return false;
     drew.pendingMarkStats = null;
     drew.markStats = { n: {}, big: {}, dots: 0 };
@@ -1415,11 +1437,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasRingNames) {
       c2RimKey = '';
       resetBaseCtx();
-      drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
-    } else if (!emptyRingOverlay) {
-      resetBaseCtx();
-    }
-    if (!hasRingNames) c2RimKey = 'ring-empty';
+      drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, tint: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
+    } else layRingBase(f);
     chainGL.setVisible?.(true);
     drewInFull();
     drew.renderPath = ROWS.mesh.path; drew.patScale = 1;
@@ -1466,7 +1485,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!ok) {
       const patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
       if (underPaint) underPaint(pat2dCtx);
-      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false });
+      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false, tint: !underPaint });
       f.patScale = patScale;
       if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: pat2d, patScale })) {
         usedScale = patScale;
@@ -1474,7 +1493,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
     }
     if (ok) {
-      clearRingBaseOnce();
+      if (underPaint) layRingBase(f); else clearRingBaseOnce();
       if (chainGL.setVisible) chainGL.setVisible(true);
       drew.renderPath = ROWS['2d-blur'].path; drew.patScale = usedScale;
       return true;
@@ -1492,6 +1511,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = 1.0;
     resetBaseCtx();
     baseCtx.drawImage(pat2d, 0, 0, W, H);
+    // (and the tint of the ground beyond an open strip, which was left out of what was to turn)
+    drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
     return true;
   }
 
@@ -1599,7 +1620,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.glDrewSegs = glDrewSegs; f.glDrewIdeal = glDrewIdeal;
 
     if (o.kind === 'H' && (isUhp || isBand) && !over && sc && sc.tiles) {
-      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, deepState ? deepCollarInfoCache : uhpCollarInfoCache, !!deepState);
+      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache);
       if (info) setUhpCollarForTiles(sc.tiles, info);
     }
 

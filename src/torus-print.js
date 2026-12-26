@@ -346,12 +346,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * there at a stroke (gl3.js, keepLast): his word, Wed 23 Dec 2026: "when I click unfold it teleports". Asked before anything of it is changed.
    */
   function changes() { changing = nowMs() + CHANGES; stage.keepLast?.(true); }
-  function updateRoll() {
+  function updateRoll(quietly = false) {
     if (waits && !(journey && (journey.t < 1 || journey.tile > 0))) return;
     waits = false;
     if (parts && !partsLeft()) { const late = held; noParts(); late?.wear(); }
     shown = standing();
-    stage.setTorusUnfold?.(told = toTell());
+    stage.setTorusUnfold?.(told = toTell(), quietly);
     if (wantsParts()) partsSoon();
   }
   function toTell() {
@@ -918,7 +918,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (the card lost all that it had, as in a tab that has long been out of sight, and has none of them any more. Until Fri 25 Dec 2026 nobody said so here: they were taken to be worn still, and what they had been painted for stayed soft)
   stage?.whenAnew?.(() => { if (parts || coming) { noParts(); updateRoll(); } fine.behind(); });
   // (they are painted once the pieces of a cut stand, too: each takes some milliseconds of a frame)
-  const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: () => updateRoll(), inSight: () => page.layout.decomposing });
+  const fine = createFineCoat({ stage, page, busy: () => busy() || !!stage.parting?.(), subject, paint: paintFine, tell: (quietly) => updateRoll(quietly), inSight: () => page.layout.decomposing });
   /** The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). */
   function paint(drawn = true) {
     if (!cell || page.print.torusMode !== 'paint') return;

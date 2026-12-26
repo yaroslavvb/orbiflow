@@ -49,7 +49,27 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
+      theme: parts.theme.word(),
     });
+  }
+
+  /**
+   * Did he choose the print that is up, and which does he want where the surface shows another? No address says it: one that names a print means it (page-load.js, takePrint), and nearly each would be longer for this. The tab
+   * remembers it, by the words of the last addresses that it wrote. Until Fri 25 Dec 2026 a reload took the page's own Jets for a choice of his, and from then on the Surface did not open in the Quotient, nor the scissors in the
+   * Pebbles. (The last few, and not the last alone: as a page is left it writes one more, and a browser that loads it again opens the one before. While anything moves the two are not the same)
+   */
+  const WHOSE = 'orbiflow.print.whose', WHOSE_MOST = 4;
+  let whose = [];
+  try { const its = JSON.parse(sessionStorage.getItem(WHOSE)); if (Array.isArray(its)) whose = its; } catch { /* where a tab may keep nothing it is his choice, as in a link */ }
+  function rememberWhose(words) {
+    const now = { words, want: page.choice.printWant, chosen: page.choice.printExplicit };
+    if (JSON.stringify(now) === JSON.stringify(whose[0])) return;
+    whose = [now, ...whose.filter((x) => x?.words !== words)].slice(0, WHOSE_MOST);
+    try { sessionStorage.setItem(WHOSE, JSON.stringify(whose)); } catch { /* as above */ }
+  }
+  /** { want, chosen }, as the tab remembers them of this address, or null. */
+  function whoseIn(hash) {
+    try { const words = decodeURIComponent(hash.replace(/^#/, '')), its = whose.find((x) => x?.words === words); return PRINTS.includes(its?.want) ? its : null; } catch { return null; }
   }
 
   // No address is written while a picture moves, for the motion pays for it. The browser draws its bar anew, and whatever
@@ -100,6 +120,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (inBar() !== bar) { bar = inBar(); touch(); return; }
     let a;
     try { a = fullAddress(); } catch { return; }
+    rememberWhose(a);
     if (a === page.layout.addrLast) return;
     const previous = page.layout.addrLast;
     page.layout.addrLast = a;
@@ -110,7 +131,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }
-  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
+  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); look.whose = look.named ? whoseIn(hash) : null; parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
 
   return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
 }

@@ -9,7 +9,7 @@ import { weave, linesOf } from '../src/weave.js';
 import { scene } from '../src/pattern.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { lapOf } from '../src/play.js';
-import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
+import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, fromDisc, tx, tidy } from '../src/hyp.js';
 import { MERC_SLIDE } from '../src/sphere-sheet.js';
 import { rosetteTurn } from '../src/euclid-rosette.js';
 import { createFidelityTracker } from '../src/fidelity.js';
@@ -913,12 +913,14 @@ test('the same run from the drawing, on the hyperbolic plane, down the screen, a
   // the second finger lifts 32 ms after the first: the run is the pair's all the same
   const g = twoFingerHand(t, { kind: 'E' }, [[8, 0], [8, 0]], { clock, gap: 32 });
   assert.ok(Math.abs(g.run[0] - runPx(0.5) / 100) < 1e-9, `a moment apart: ${g.run[0]}`);
-  // the hyperbolic plane (the rig's originScale is 100): every step of the run is a slide of the middle, as the hand's were
-  const h = twoFingerHand(t, { kind: 'H' }, [[8, 0], [8, 0]], { clock });
-  assert.ok(h.ran > 60 && h.rig.pans.length > h.underHand + 60, `H: ${h.ran} frames`);
-  const reach = (p) => 2 * Math.atanh(Math.hypot(p.to[0], p.to[1]));
-  const far = h.rig.pans.slice(h.underHand).reduce((s, p) => s + reach(p), 0);
-  assert.ok(Math.abs(far - runPx(0.5) / 100) < 1e-9, `H run: ${far}, due ${runPx(0.5) / 100}`);
+  // the hyperbolic plane, on a disc of 200 px: every step of the run carries the place that was between the two as they let go, 296 px from the left (96 from the middle), as one finger's does the place under it
+  // (until Fri 25 Dec 2026 the hand's steps and the run's were the middle's, wherever the two were)
+  const disc200 = (x, y) => { const u = (x - 200) / 200, v = -(y - 200) / 200; return u * u + v * v < 0.9985 ? { z: [u, v], p: fromDisc(u, v) } : null; };
+  const h = twoFingerHand(t, { kind: 'H', toPoint: disc200 }, [[8, 0], [8, 0]], { clock }), steps = h.rig.pans.slice(h.underHand);
+  assert.ok(h.ran > 60 && steps.length > 60, `H: ${h.ran} frames`);
+  assert.ok(steps.every((p) => Math.abs(p.from[0] - 0.48) < 1e-9 && Math.abs(p.from[1]) < 1e-9), `H: the run sets out from the place between the two, not from ${steps[0].from}`);
+  const far = steps.reduce((s, p) => s + 200 * Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]), 0);
+  assert.ok(Math.abs(far / runPx(0.5) - 1) < 0.03, `H run: ${far} px of the screen there, due ${runPx(0.5)}`);
   // a fast hand scales proportionally past 3 px/ms (5 px/ms stays 5 px/ms) and caps at RUN_MAX (12 px/ms)
   const f = twoFingerHand(t, { kind: 'E' }, [[80, 0], [80, 0]], { clock });
   assert.ok(Math.abs(f.run[0] - runPx(5) / 100) < 1e-9, `fast: ${f.run[0]}, due ${runPx(5) / 100}`);
@@ -1590,10 +1592,13 @@ test('held-drag touch smoothing eliminates 0/20/0/20 cadence oscillation while k
     assert.equal(zeros, 0, `mouse drag (${cadence}) must have 0 zero-step frames at 60 Hz (got ${JSON.stringify(steady.map((v) => +v.toFixed(2)))})`);
     assert.ok(cv < 0.25, `mouse drag (${cadence}) cv=${cv.toFixed(3)} stays well below drag-cadence-jerk 0.75 threshold`);
 
-    // Lifting pointer immediately flushes remaining sub-frame carry to exact 1:1 endpoint
+    // A mouse that has stood before it lets go: what was left of its way is made at once, and nothing runs on.
+    // (One that lets go as it moves plays that out first: the test of a mouse's release, below)
+    clock.now += 120;
     ev('pointerup', px, 200);
     const totalDx = pans.reduce((a, p) => a + (p.to[0] - p.from[0]) * 100, 0);
     assert.ok(Math.abs(totalDx - expectedPx) < 1e-6, `mouse drag (${cadence}) conserves exact 1:1 total travel (${totalDx} vs ${expectedPx})`);
+    assert.equal(D.moving(), false);
   }
 });
 
@@ -2095,28 +2100,40 @@ test('one-pointer glide continues the held acceleration bound and spends the who
   }
 });
 
-test('mouse release reaches the endpoint without adding a whole coast step to the final drag', t => {
+// Until Fri 25 Dec 2026 the whole of what the drag's filter had kept back was made as the mouse let go, with its last move, in one
+// frame: 38 px where the hand went 20. It goes on at the drag's own pace now, and the coast sets out from where the pointer was.
+test('a mouse that lets go as it moves: no frame goes farther than the hand did, and nothing of its way is lost', t => {
   let now = 1000;
   t.mock.method(globalThis.performance, 'now', () => now);
-  for (const kind of ['E', 'H', 'S']) for (const dt of [1000 / 60, 1000 / 90]) {
-    const { D, canvas, pans } = makeGestureRig({ kind });
+  // (the plane has 100 px to a unit, the disc and the globe a radius of 200)
+  const at = { H: (u, v) => fromDisc(u, v), S: (u, v) => [u, v, Math.sqrt(1 - u * u - v * v)] };
+  for (const kind of ['E', 'H', 'S']) for (const dt of [1000 / 60, 1000 / 90]) for (const last of [true, false]) {
+    const unit = kind === 'E' ? 100 : 200;
+    const { D, canvas, pans } = makeGestureRig({ kind, ...(at[kind] && { toPoint: (x, y) => { const u = (x - 200) / 200, v = -(y - 200) / 200; return { z: [u, v], p: at[kind](u, v) }; } }) });
     const send = (type, x) => canvas.emit(type, { type, pointerId: 1, pointerType: 'mouse', button: 0,
       timeStamp: now, clientX: x, clientY: 220, target: canvas });
-    const travel = () => pans.reduce((s, p) => s + (p.to[0] - p.from[0]) * 100, 0);
+    const travel = () => pans.reduce((s, p) => s + (p.to[0] - p.from[0]) * unit, 0);
     let x = 150;
     send('pointerdown', x);
     for (let i = 0; i < 10; i++) {
       now += dt; x += 8;
       send('pointermove', x);
-      D.step(now, dt);
+      if (!last || i < 9) D.step(now, dt);                                 // (last: the last move and the lift are of one frame)
     }
-    const before = travel();
+    const before = travel(), tag = [kind, dt.toFixed(1), last ? 'in the frame of its last move' : 'a frame later'].join(', ');
     send('pointerup', x);
-    assert.ok(Math.abs(travel() - 80) < 1e-6, 'exact drag on lift');
-    D.step(now += dt, dt);
-    const first = travel() - before;
-    assert.ok(first >= 7 && first <= Math.max(9, 80 - before + 0.01), kind + ' first step ' + first);
-    assert.ok(D.moving());
+    assert.equal(travel(), before, tag + ': the lift by itself makes nothing');
+    if (last) D.step(now, dt); else D.step(now += dt, dt);
+    let was = before, frames = 0;
+    for (; D.moving() && frames < 400; frames++) {
+      const step = travel() - was;
+      was = travel();
+      assert.ok(step >= 0 && step <= 8.4, tag + ': frame ' + frames + ' goes ' + step + ' px where the hand went 8');
+      if (frames < 3) assert.ok(step > 6.5, tag + ': and it does not falter, ' + step + ' px in frame ' + frames);
+      D.step(now += dt, dt);
+    }
+    // (and the coast is as long as it was: from where the pointer let go, by its speed)
+    if (kind === 'E') assert.ok(Math.abs(travel() - 80 - 500 * (8 / dt - 0.02)) < 1e-6, tag + ': it comes to rest at ' + travel() + ' px');
   }
 });
 
@@ -2635,7 +2652,6 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
     const W = 800, H = 800, rect = { left: 0, top: 0, width: W, height: H };
     const G = chartGeom('disc', W, H, 0, 1);
     const V = 0.54, TAU = 500, END = 0.02;
-    const want = (TAU * (V - END)) / G.originScale;
     const measureFling = (twoFirstGapMs) => {
       const canvas = makeMockCanvas();
       const D = { kind: 'H', chart: 'disc', scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y) };
@@ -2651,7 +2667,7 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
         },
       });
       const emit = (type, id, x, y) => canvas.emit(type, { type, pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
-      let px = 0, targetX = G.cx, handAtUp = null, tripAtUp = 0;
+      let px = 0, targetX = G.cx, handAtUp = null, tripAtUp = 0, between = null;
       if (twoFirstGapMs > 0) {
         emit('pointerdown', 41, G.cx - 60, G.cy + 10);
         emit('pointerdown', 42, G.cx + 60, G.cy - 10);
@@ -2662,6 +2678,7 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
           D.step(now, 16);
         }
         emit('pointerup', 42, G.cx + 60 + px, G.cy - 10);
+        between = px;
         for (let extra = 16; extra <= twoFirstGapMs; extra += 16) {
           now += 16; px += V * 16;
           emit('pointermove', 41, G.cx - 60 + px, G.cy + 10);
@@ -2684,17 +2701,17 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
         emit('pointerup', 43, targetX, G.cy);
       }
       for (let i = 0; i < 400 && D.moving(); i++) { now += 16; D.step(now, 16); }
-      const lagPx = twoFirstGapMs === 32 ? 0 : Math.max(0, targetX - handAtUp.x);
-      const uRel = (handAtUp.x - G.cx) / G.Rpx, vRel = -(handAtUp.y - G.cy) / G.Rpx;
-      const scaleRel = twoFirstGapMs === 32 ? 1 : 1 / (1 - (uRel * uRel + vRel * vRel));
-      const wantCoast = ((lagPx + TAU * (V - END)) / G.originScale) * scaleRel;
-      return { beyond: trip - px / G.originScale, coast: trip - tripAtUp, wantCoast };
+      // (a run is one finger's at the place that lets go: a pair's at the place between the two as the first of them left. Until Fri 25 Dec 2026 that was the middle's, wherever they were)
+      const ofPair = twoFirstGapMs === 32, lagPx = ofPair ? 0 : Math.max(0, targetX - handAtUp.x);
+      const uRel = ofPair ? between / G.Rpx : (handAtUp.x - G.cx) / G.Rpx, vRel = ofPair ? 0 : -(handAtUp.y - G.cy) / G.Rpx;
+      const wantCoast = ((lagPx + TAU * (V - END)) / G.originScale) / (1 - (uRel * uRel + vRel * vRel));
+      return { coast: trip - tripAtUp, wantCoast };
     };
     const b1 = measureFling(0);
     const b30 = measureFling(32);
     const b150 = measureFling(144);
     assert.ok(Math.abs(b1.coast / b1.wantCoast - 1) < 0.04, `1-finger coast=${b1.coast.toFixed(3)} vs want=${b1.wantCoast.toFixed(3)}`);
-    assert.ok(Math.abs(b30.beyond / want - 1) < 0.04, `2->1 (32ms pairRun) beyond=${b30.beyond.toFixed(3)} vs want=${want.toFixed(3)}`);
+    assert.ok(Math.abs(b30.coast / b30.wantCoast - 1) < 0.04, `2->1 (32ms pairRun) coast=${b30.coast.toFixed(3)} vs want=${b30.wantCoast.toFixed(3)}`);
     assert.ok(Math.abs(b150.coast / b150.wantCoast - 1) < 0.04, `2->1 (144ms 1-finger) coast=${b150.coast.toFixed(3)} vs want=${b150.wantCoast.toFixed(3)}`);
   }
 

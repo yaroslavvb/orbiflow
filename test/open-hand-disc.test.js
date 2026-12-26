@@ -38,13 +38,14 @@ test('and what two fingers have hold of that slide, part and turn at once, as ne
   });
 });
 
-test('a wheel brings it nearer about the pointer, and farther; the globe about its middle, as the Pattern has it', () => {
+test('a wheel brings it nearer about the pointer, and farther; the globe about its middle and a rosette about its point, as the Pattern has them', () => {
   each((open, m, says) => {
     for (const n of [3, -2]) {
-      const S = open(), P = m.kind === 'S' ? round(S, [0, 0]) : round(S, [90, m.st.frieze ? 0 : -70]), held = S.under(P);
+      // (a rosette's point stands in the middle of the picture for good: his note of Sun 6 Dec 2026, 16:00. Until Fri 25 Dec a zoom beside it took it along, here and on the Pattern)
+      const S = open(), P = m.kind === 'S' ? round(S, [0, 0]) : round(S, [90, m.st.frieze ? 0 : -70]), stays = m.st.rosette && m.st.rosette !== '.' ? round(S, [0, 0]) : P, held = S.under(stays);
       notches(S, n, P);
       assert.ok(n > 0 ? S.page.view.patZoom > 1.4 : S.page.view.patZoom < 0.8, says);
-      assert.ok(apart(S.at(held), P) < 0.01, `${says}: ${n} notches took it ${apart(S.at(held), P).toFixed(1)} px away`);
+      assert.ok(apart(S.at(held), stays) < 0.01, `${says}: ${n} notches took it ${apart(S.at(held), stays).toFixed(1)} px away`);
     }
   });
 });

@@ -10,10 +10,11 @@ import { collarsSphere, sceneSphere } from '../src/sphere.js';
 import { sphereChartGeom, sphereScaleAt, sheetOf, isSheetChart, unprojectSphere, onKnot } from '../src/sphere-chart.js';
 import { standSphere } from '../src/sphere.js';
 import { chartMarkSize, sphereMarkFade, globeMarkRadius } from '../src/sphere-marks.js';
-import { markRefScale } from '../src/marks.js';
+import { dashPen, glideInk, markRefScale, mirrorInk, themeOf } from '../src/marks.js';
 import { apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 import { exposureSpan } from '../src/chain-gl-geom.js';
+import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { softEnd } from '../src/exposure.js';
 import { parseHexRgb, rgbToLin, toColMajor3 } from '../src/gl-math.js';
 import { createTape, createTapeGL, readShaderInterface } from '../tools/lib/gl-tape.mjs';
@@ -762,6 +763,49 @@ test('sphere-gl: on the globe and the other charts of the ball a mark of the mov
     if (chart !== 'stereo' && !(most < 1.05 && least > 0.95)) said.push(`${chart} at ${v.width}, zoom ${zoom}: ${least.toFixed(2)} to ${most.toFixed(2)} of its size`);
   }
   assert.deepEqual(said, []);
+});
+
+// The dashes of the ball's lines (Fri 25 Dec 2026). A dash is as thin as the chart is large where it lies, and a point of the faces is not so fine: what is laid wider than the pen is to be as much paler for
+// it. A sheet's dashes were none of them paler, and on Mercator's strip an upright mirror of *22 was 2.6 times as bright toward the strip's ends in every picture of a drag as at rest.
+test('sphere-gl: a dash of the moving picture gives as much light across it as the pen of the rest, wherever it lies on the chart, at every zoom, by night and by day', () => {
+  const was = { document: globalThis.document, Path2D: globalThis.Path2D };
+  let faces = [];                                                              // each face: { S, fills: [{ alpha, ink, rows }] }, a row the outline of a dash in the points of the face, which is S of them wide
+  const anew = (x, y, S) => { faces.push({ S, fills: [] }); };
+  const page = { globalAlpha: 1, fillStyle: '', clearRect: anew, fillRect: anew, fill(path) { if (path?.rows) faces.at(-1).fills.push({ alpha: this.globalAlpha, ink: this.fillStyle, rows: path.rows }); } };
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy(page, PAINTS_NOTHING), __tapeSource: () => 'canvas' }) };
+  globalThis.Path2D = function Path2D() { return new Proxy({ rows: [], moveTo(x, y) { this.rows.push([[x, y]]); }, lineTo(x, y) { this.rows.at(-1).push([x, y]); } }, PAINTS_NOTHING); };
+  const rgba = (css) => /rgba?\(([^)]+)\)/.exec(css)[1].split(',').map(Number);
+  const off = [];
+  let dashes = 0;
+  try {
+    for (const chart of ['mercator', 'lee', 'globe', 'lambert', 'projdisc', 'stereo']) for (const zoom of [1, 4]) for (const [dark, fluid] of [[true, false], [false, false], [true, true]]) for (const sig of ['*22', '2x']) {
+      const G = sphereChartGeom(chart, LAPTOP.W, LAPTOP.H, [0, 0], zoom), { ground } = themeOf(dark), m = makeModel(parseSignature(sig));
+      faces = [];
+      cardPass().frame({
+        sphereChart: chart, zoom, cx: G.cx, cy: G.cy, Rpx: G.Rpx, RpxBase: G.RpxBase, canonScene: sceneSphere(m.st),
+        o: { collar: [], dark, ground, fluidMarks: fluid }, motion: { kind: 'S', ...(isSheetChart(chart) ? { peirceVel: [1.5, 0] } : { omega: turnOf(0, 2, 0) }), open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 },
+      });
+      assert.equal(faces.length, 6, `${sig} on ${chart} at ${zoom}${fluid ? ', over a fluid' : ''}: the six faces, once`);
+      const pens = [mirrorInk(dark, fluid || chart !== 'globe'), glideInk(dark, fluid || chart !== 'globe')], ofAll = ballInk(G, fluid);
+      faces.forEach(({ S, fills }, f) => fills.filter((x) => pens.includes(x.ink)).forEach(({ alpha, ink, rows }) => {
+        // (its light: over a fluid the faces hold the ink alone, and the page mixes it as a canvas mixes a line; elsewhere the ground is on them, and the moments are averaged in light)
+        const [r, g, b, a] = rgba(ink), bare = parseHexRgb(ground), of = (own) => rgbToLin(bare.map((x, i) => x + ([r, g, b][i] / 255 - x) * a * own)).reduce((s, x) => s + x), lin = (own) => of(own) - of(0);
+        const light = fluid ? alpha : lin(alpha) / lin(1);
+        for (const row of rows) {
+          const at = row.map(([x, y]) => { const u = (2 * x) / S - 1, v = (2 * y) / S - 1, { F, R, D } = CUBE_FACES[f]; const p = [0, 1, 2].map((i) => F[i] + u * R[i] + v * D[i]); return Math.max(Math.abs(u), Math.abs(v)) < 1 && p.map((c) => c / Math.hypot(...p)); });
+          if (at.some((p) => !p)) continue;
+          const mid = [0, 1, 2].map((i) => at.reduce((s, p) => s + p[i], 0)), n = Math.hypot(...mid), wide = Math.hypot(...at[0].map((x, i) => x - at.at(-1)[i]));
+          const place = apply3(VIEW, mid.map((x) => x / n)), px = isSheetChart(chart) ? sphereScaleAt(G, place) : ofAll.px();
+          dashes++;
+          off.push([wide * px * light / dashPen(fluid || chart !== 'globe'), `${sig} on ${chart} at ${zoom}, ${dark ? 'night' : 'day'}${fluid ? ', over a fluid' : ''}: ${(wide * px).toFixed(1)} px wide at ${light.toFixed(2)} of its light`]);
+        }
+      }));
+    }
+  } finally { Object.assign(globalThis, was); }
+  off.sort((a, b) => a[0] - b[0]);
+  assert.ok(dashes > 3000, `${dashes} dashes`);
+  assert.ok(off[0][0] > 0.88, `${off[0][0].toFixed(2)} of its light, ${off[0][1]}`);
+  assert.ok(off.at(-1)[0] < 1.12, `${off.at(-1)[0].toFixed(2)} of its light, ${off.at(-1)[1]}`);
 });
 
 test('sphere-gl: on Peirce\'s square one size does for all the marks, wherever the ball has turned to, but for one hard by a knot', () => {

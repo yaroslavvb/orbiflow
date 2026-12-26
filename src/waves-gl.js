@@ -207,7 +207,7 @@ vec3 screenToQPic(vec2 pos) {
   return fromDisc(z);
 }`;
 
-const FS_H = HEAD + `
+export const FS_H = HEAD + `
 layout(std140) uniform WallBlock {
   vec4 uWallW[${MAX_WALLS}];
   vec4 uWallInv0[${MAX_WALLS}];
@@ -240,7 +240,10 @@ void main() {
   // (the plane's measure of one pixel here: each chart's own)
   float upp;
   if (uDeepAxis.z > 0.5) {
-    upp = 1.0 / (deepPxPerUnitAt(pos, uSize) * uDpr);
+    float px = deepPxPerUnitAt(pos, uSize);
+    // (in Klein's chart by the way of the radius, as below: that is the shorter of its two scales there, and by the longer one every crest was thin past 16 times)
+    if (abs(uDeepAxis.z - 3.0) < 0.5) px = max(0.5, px * px * uDeepRim.y);
+    upp = 1.0 / (px * uDpr);
   } else if (uChart == 1) {
     upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
   } else if (uChart == 4) {

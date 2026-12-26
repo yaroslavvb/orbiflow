@@ -24,7 +24,7 @@ export const prepare = (page) => page.evaluate(() => {
   // (spots: where the stage has three places of the flat picture, px of the window. by: what the hand has done with the Pattern, as the stage was told it; eye: where the eye's own way has the tile by now, and goes: where the Pattern had it)
   H.stands = () => {
     const b = box(), f = H.told, kind = O.model().kind, spots = [[0, 0], [1, 0], [0, 1]].map((p) => S.spot(p)).map((s) => s && [b.left + s.x, b.top + s.y]);
-    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), eye: kind === 'H' && f?.shape?.goes ? [f.shape.camera(f.tile), f.shape.goes].map((M) => Array.from(M)) : null, spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view) };
+    return { kappa: { H: 1, E: 0, S: -1 }[kind], pole: f?.shape?.pole ?? 1, by: Array.from(f?.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), eye: kind === 'H' && f?.shape?.goes ? [f.shape.camera(f.tile), f.shape.goes].map((M) => Array.from(M)) : null, spots, zoom: O.state().zoom, level: O.disc.euclidSubtype === 'frieze', point: !!O.model().st.rosette && O.model().st.rosette !== '.', none: !f?.hand, moving: O.disc.moving(), view: Array.from(O.model().st.view) };
   };
   const send = (el, type, [x, y], more) => { H.down = type !== 'pointerup'; el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...more })); };
   /** One pointer along `way`, a place in each frame; then held for so many. */
@@ -171,12 +171,15 @@ const HANDS = {
     const now = await stands(page), went = { 1: R * Math.tanh(far / R), 0: far, [-1]: R * Math.sin(far / R) }[was.kappa], to = pxOf(now, place), off = apart(to, [at[0] - (d[0] / Math.hypot(...d)) * went, at[1] - (d[1] / Math.hypot(...d)) * went]);
     return off <= HELD ? '' : `two fingers went ${far.toFixed(0)} px, and it is ${off.toFixed(1)} px off its place`;
   },
-  /** (about the pointer; a ball is brought nearer about its middle, as the Pattern's own is) */
+  /** (about the pointer; a ball is brought nearer about its middle, as the Pattern's own is, and a rosette about the picture's middle too, wherever the pointer is: there its point stands for good. His note of Sun 6 Dec 2026,
+   *  16:00; until Fri 25 Dec a notch beside it took it along) */
   async notch(page) {
-    const at = await hand(page, 'middle'), was = await stands(page), from = was.kappa < 0 ? at : [at[0] - 70, at[1] + 34], place = placeAt(was, from);
-    await page.evaluate((from) => window.__hand.wheel(from, [0, -100], 2), from);
-    await frames(page, 60);
-    const now = await stands(page), off = apart(pxOf(now, place), from), nearer = now.zoom / was.zoom;
+    const at = await hand(page, 'middle'), was = await stands(page), from = was.kappa < 0 ? at : [at[0] - 70, at[1] + 34], place = placeAt(was, from), turn = async (to, n) => { await page.evaluate(([to, n]) => window.__hand.wheel(to, [0, -100], n), [to, n]); await frames(page, 60); return stands(page); };
+    if (was.point) {
+      const half = await turn(from, 1), now = await turn([at[0] + 60, at[1] - 50], 1), still = [[was, half], [half, now]].map(([a, b]) => { const k = b.zoom / a.zoom; return a.spots[0].map((v, i) => (b.spots[0][i] - k * v) / (1 - k)); });
+      return apart(...still) <= HELD && now.zoom / was.zoom > 1.2 ? '' : `two notches at two places were about places ${apart(...still).toFixed(1)} px apart, and it is ${(now.zoom / was.zoom).toFixed(2)} times nearer`;
+    }
+    const now = await turn(from, 2), off = apart(pxOf(now, place), from), nearer = now.zoom / was.zoom;
     return off <= HELD && nearer > 1.2 ? '' : `the place under the pointer is ${off.toFixed(1)} px off, and it is ${nearer.toFixed(2)} times nearer`;
   },
   async keys(page) {

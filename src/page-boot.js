@@ -7,6 +7,7 @@
 import { requestBeat, restedFor } from './ahead.js';
 import { loop, request } from './loop.js';
 import { makeModel, parseSignature, decode } from './model.js';
+import { named } from './page-address.js';
 import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
 
@@ -19,11 +20,13 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
   /** The surface of the address the page was opened at, or the page's own first one. */
   function openFirst() {
     let d = null;
-    try { d = decode(location.hash); } catch { /* not an address of a surface */ }
-    if (d) { try { parts.url.openLook(d, location.hash); return; } catch { /* then the page's own */ } }
+    const asked = named(location.hash);
+    try { d = decode(asked); } catch { /* not an address of a surface */ }
+    if (d) { try { parts.url.openLook(d, asked); return; } catch { /* then the page's own */ } }
     const homeModel = decode(HOME_HASH);
     if (homeModel) parts.url.openLook(homeModel, HOME_HASH);
     else parts.load.load(makeModel(parseSignature('*642')));
+    parts.sigField.refused(asked.slice(1));                                      // (an address of a surface that cannot be read says so)
   }
 
   // The comparison report embeds this same simulation and its real controls.

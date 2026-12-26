@@ -14,6 +14,7 @@
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls. The flat charts'
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
+import { linChanToSrgb, srgbChanToLin } from './gl-math.js';
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markRefScale } from './marks.js';
 import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
@@ -74,6 +75,12 @@ function parseColorLin4(str, alphaMul = 1) {
     return [lin[0], lin[1], lin[2], a * alphaMul];
   }
   return [0, 0, 0, alphaMul];
+}
+
+/** What part of `ink` to lay on a face's `ground`, for a part of the light that the whole of it makes there: a canvas mixes the values of the screen, and the moments of a turn are averaged in light. (By the green, most of what is seen.) */
+function inkShare(ink, ground) {
+  const [, i, , a] = parseColorLin4(ink), under = parseColorLin4(ground)[1], g = linChanToSrgb(under), whole = a * (linChanToSrgb(i) - g);
+  return (part) => (whole ? (linChanToSrgb(under + part * (srgbChanToLin(g + whole) - under)) - g) / whole : part);
 }
 
 // (the deep zoom's triangles: seven floats a corner, a place on the ball and a colour)
@@ -1248,15 +1255,17 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }
   }
 
-  function paintDashes(ctx, face, S, ribbons, ink, pale) {
-    if (!ribbons.length) return;
-    const path = new Path2D();
-    let any = false;
+  /** The dashes of a line, each with its own share of the ink (b.pale, by steps of a tenth of it). */
+  function paintDashes(ctx, face, S, ribbons, ink) {
+    const paths = new Map();
     for (const b of ribbons) {
       if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, b.half, face)) continue;
-      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, b.half, face, S, false)) any = true;
+      const k = Math.round(8 * Math.log2(b.pale)), path = paths.get(k) ?? new Path2D();
+      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, b.half, face, S, false)) paths.set(k, path);
     }
-    if (any) { ctx.globalAlpha = pale; ctx.fillStyle = ink; ctx.fill(path); ctx.globalAlpha = 1; }
+    ctx.fillStyle = ink;
+    for (const [k, path] of paths) { ctx.globalAlpha = 2 ** (k / 8); ctx.fill(path); }
+    ctx.globalAlpha = 1;
   }
 
   /**
@@ -1293,14 +1302,21 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const marks = marksInTex && o.marks !== false && canonScene ? markPieces(o, canonScene, rRef, rRef) : null;
     // (on a flat chart the marks at rest are in the ink that they have over a fluid: sphere-draw.js)
     const asFluid = isFluid || !!(sized && sized.flat);
-    let pale = 1;
+    const inkM = sized && sized.flat ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), inkG = glideInk(dark, asFluid);
     if (marks) {
       // (a dash is where the ball has it, and as wide as at rest. It is no narrower than a point of the face, and where it should
-      // be, deep in a zoom, it is paler for it; a sheet's own have a width for each)
-      const halfAt = (c) => (0.5 * dashPen(asFluid)) / sized.px(c);
-      const lay = (list) => list.filter((b) => { const c = [b.cx, b.cy, b.cz]; b.half = Math.max(0.0012, halfAt(c)); return sized.in(c); });
-      marks.mirrors = lay(marks.mirrors); marks.glides = lay(marks.glides);
-      if (!sized.sheet) pale = Math.min(1, halfAt(null) / 0.0012);
+      // be, deep in a zoom or toward the ends of Mercator's strip, it is paler for it. Until Fri 25 Dec 2026 a sheet's were not, and an upright
+      // mirror of the strip was up to 2.6 times as bright while the map moved. Over a fluid the faces hold the ink alone, and the page mixes it
+      // as a canvas mixes a line at rest)
+      const least = 0.0012, lay = (list, ink) => {
+        const share = isFluid ? (part) => part : inkShare(ink, ground);
+        return list.filter((b) => {
+          const c = [b.cx, b.cy, b.cz], half = (0.5 * dashPen(asFluid)) / sized.px(c);
+          b.half = Math.max(least, half); b.pale = half < least ? share(half / least) : 1;
+          return sized.in(c);
+        });
+      };
+      marks.mirrors = lay(marks.mirrors, inkM); marks.glides = lay(marks.glides, inkG);
     }
 
     function faces(targetTex, list, whole = true) {
@@ -1327,8 +1343,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           if (!layers.collarsFirst) paintCollars(ctx, face, S, layers);
         }
         if (marks) {
-          paintDashes(ctx, face, S, marks.mirrors, sized.flat ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), pale);
-          paintDashes(ctx, face, S, marks.glides, glideInk(dark, asFluid), pale);
+          paintDashes(ctx, face, S, marks.mirrors, inkM);
+          paintDashes(ctx, face, S, marks.glides, inkG);
           for (const { c, ord } of marks.cones) {
             const as = sized.mark(c);
             if (as) drawFaceMark(ctx, c, ord, as.ang, ink, ground, face, S, as.fade, asFluid ? o.colors || [] : null, as.dot);

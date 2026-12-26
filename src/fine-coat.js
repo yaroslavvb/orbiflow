@@ -97,9 +97,9 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
       do {
         const { done, value } = steps.go.next();
         if (!done) continue;
-        // (a flow that is read off some already, and has been brought so much nearer that it is given others: those are painted over the ones before, at whose places the stage has it read until it is told anew. So it goes back to
-        // the one picture first, softly. Until Fri 25 Dec 2026 its sharp pictures never stood, and as they did, a torn one was taken for its last and stood over it for a third of a second. A hand that slowed just then turned a torn figure)
-        if (on && isFlow(page.print?.kind)) { stage.keepLast?.(); on = false; tell(); }
+        // (one that is read off some already, and has been brought so much nearer that it is given others: those are painted over the ones before, at whose places the stage has it read. So it is told of the one picture first, and nothing is
+        // drawn for that: what stands there stays, sharp as it was, and only where something asks for a picture meanwhile, as a hand does, that is of the one. Until Sat 26 Dec 2026 such a hand turned a torn figure where it slowed)
+        if (on) { on = false; tell(true); }
         steps = null; set = value || { key: it.key, handed: it.handed, side: it.side, px: Infinity, closed: null };
         if (set.closed) { stage.setFine(set.closed.pictures.length, null); stage.whenLarger?.(NEARER * set.px, again); }
         break;

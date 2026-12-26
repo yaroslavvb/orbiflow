@@ -11,7 +11,7 @@ import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { rot, inv, mul, frameAt, slideOn, ORIGIN } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
-import { cusped, funnelled, standsMid, lineUnder } from './tree.js';
+import { cusped, funnelAt, funnelled, standsMid, lineUnder } from './tree.js';
 import { tileHere } from './tile-locate.js';
 import { cuspDepth, deepestCusp, depthIn, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPTH_MAX, encode } from './model.js';
 import { scene } from './pattern.js';
@@ -82,6 +82,12 @@ export function uhpHighCuspLine(m) {
   if (!(r > 1e-12)) return null;
   const F = frameAt(ORIGIN, [X[0] / r, X[1] / r, 0]);
   return { F, Fi: inv(F), len: 0 };
+}
+
+/** Round the funnel that the middle is in: along its waist, however that lies, the middle keeps its distance from it, and may go on for as long as one likes. null: it is in none. */
+export function roundFunnel({ st, geo }) {
+  const f = funnelAt(geo);
+  return f && { ...frameOfLine(f.n), len: st.cuts[f.t ? st.pants[f.t.y][f.i].c : 1].len };
 }
 
 /** The angle after which a rosette stands as it stood. */

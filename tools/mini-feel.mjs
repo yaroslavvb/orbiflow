@@ -86,12 +86,13 @@ function full({ ways, lifts }) {
         if (!(a[2] >= 1) || !(b[2] >= 1)) return false;
         const step = H.straightStep(anew ? a : S.home, a, b);
         S.V = H.mul(step.S, S.V);
-        S.home = anew ? [0, 0, 1] : step.mid;
+        S.home = anew === true ? [0, 0, 1] : step.mid;
         return true;
       },
-      onTurn(p, a) {
+      onTurn(p, a, held) {
         S.V = H.mul(H.turnAbout(p, a), S.V);
-        S.home = [0, 0, 1];
+        // Two fingers that hold the picture leave home where it stands.
+        if (!held) S.home = [0, 0, 1];
       },
       onZoom(f, x, y) {
         const next = Math.max(0.35, S.zoom * f),

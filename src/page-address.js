@@ -4,10 +4,11 @@
 //                               the bare address would have it: chartWords, printWords, placeWords, figureWords,
 //                               panelWords, playWords, in that order
 //   lookOf(hash, model, opts)   the same words read back
+//   named(hash)                 an address as somebody types one for a surface, `#532`, said as the page says it
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
-import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
+import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf } from './chart.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
@@ -161,9 +162,9 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
 }
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok, slid) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, slid) {
   const words = [];
-  if (sel.length) words.push('s=' + sel.map(tok.of).join(''));
+  if (sel.length) words.push('s=' + chosenWords(m, sel));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
   const d = decFlagOf(m, decomposing, sel.length > 0);
   if (d) words.push(d);
@@ -181,8 +182,8 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   return words;
 }
 
-/** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line, where the address says. */
-function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null }) {
+/** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line and the theme, where the address says. */
+function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null, theme = '' }) {
   const words = [...pathTokens(playPath)], at = centreAtToken(centreAt);    // (Play's path, where it is not the page's own: play-path.js)
   if (at) words.push('at=' + at);                                           // (the place Reload goes to, where one is kept)
   if (isPlayingGo) words.push('play=1');                                    // (the slide that goes on is going: a page opened on this sets it going)
@@ -192,6 +193,7 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   }
   if (debugParam === true) words.push('debug=1');
   else if (debugParam === false) words.push('debug=0');
+  if (theme) words.push('theme=' + theme);                                  // (the page is dark by itself: said only where an address asked for it, page-theme.js)
   return words;
 }
 
@@ -215,8 +217,14 @@ export function fullAddress(state) {
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
-    ...figureWords(state, tok, home.g), ...panelWords(state, tok, slid), ...playWords(state),
+    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state),
   ].join('&');
+}
+
+/** What somebody types for a surface into the browser's bar is not always k=532, but `532`, `532&print=weave`, `K=532` or `/k=532`. (Anything else without a word of the page's own, as another page's anchor is, stays as it is.) */
+export function named(hash) {
+  const words = hash.slice(1).replace(/^\W?k[=:]/i, 'k='), [first] = words.split('&');
+  return '#' + (first && !first.includes('=') && decode('k=' + first) ? 'k=' : '') + words;
 }
 
 /** What an address says beyond the shape: the print, the eye, the figure, what is chosen. */
@@ -250,7 +258,7 @@ export function lookOf(hash, model, opts) {
     eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
     // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
     unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
-    sv: /^[a-z][a-z0-9-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
+    sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
     s: q.get('s') || '',
     tabNamed: q.has('tab'),

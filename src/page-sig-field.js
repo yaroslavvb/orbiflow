@@ -93,5 +93,13 @@ export function createPageSigField({ page, parts, dom: { $ } }) {
     syncCost(sigOf(m));
     say('');
   });
-  return { syncCost };
+  /**
+   * The name of a surface that an address had (its words, without the '#') and that cannot be read stands here as though it had been typed, with what is wrong with it below. One with no k= before it too, where it looks like a
+   * name: it begins as a name can, and has a digit or a star. (`#comment-12` is another page's anchor.)
+   */
+  function refused(words) {
+    const q = new URLSearchParams(words), [first = ''] = q.keys(), name = q.get('k') ?? (/^([\d*∗(o×xfi∞.]|s\d)/i.test(first) && /[\d*∗]/.test(first) ? first : ''), { error } = name ? parseSignature(name) : {};
+    if (error) { field.value = name.slice(0, PAD_MAX).replace(/\*/g, '∗'); refuse(error); }
+  }
+  return { syncCost, refused };
 }

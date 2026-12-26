@@ -1,7 +1,7 @@
 // draw-keep.js — which drawing is up, the one of the surface the pattern shows, and his drawings in the browser's store
 // (draw-ui.js; draw-model.js has what a drawing is).
 
-import { foldedItems, packDrawing, unpackDrawing, starterDrawing } from './draw-model.js';
+import { foldedItems, joinDrawing, packDrawing, unpackDrawing, starterDrawing } from './draw-model.js';
 
 const DRAW_STORE = 'orbiflow.draw.1.';
 
@@ -10,13 +10,32 @@ const DRAW_STORE = 'orbiflow.draw.1.';
  *   frame()        the piece as it is now, with the drawing that goes with it, in `ui`; null where the print has nothing to stand on
  *   itemsFor(fr)   the things of that drawing on this piece, folded; folded(): the same on the piece that is up
  *   save(), saveNow(), saveDue()   the drawing is kept soon; now; now, if that is due
+ *   heard(key)     another tab of the browser has kept something by that name; with none, this one was asleep and may not have heard
  */
 export function createDrawKeep({ ui, parts, store, view }) {
   const drawings = new Map();           // the surface's name → its drawing
   let saveTimer = 0;
   function load(sig, kind) {
     if (!store || !sig) return null;
-    try { const text = store.getItem(DRAW_STORE + sig); return text ? unpackDrawing(JSON.parse(text), kind) : null; } catch { return null; }
+    try { const known = store.getItem(DRAW_STORE + sig), dr = known ? unpackDrawing(JSON.parse(known), kind) : null; return dr && Object.assign(dr, { known }); } catch { return null; }
+  }
+  /**
+   * What another tab of this browser has kept of the drawing that is up, since this one last read or kept it (`known`, the text that it knows of), and what is here become one (draw-model.js, joinDrawing). True where there is
+   * more here then than in the store. Until Fri 25 Dec 2026 each tab wrote its whole drawing over the other's, as soon as Draw was left, and lines that had been kept were gone.
+   */
+  function meet() {
+    const { cur } = ui, was = cur.known ?? null;
+    try { cur.known = store.getItem(DRAW_STORE + ui.sig); } catch { cur.known = null; }
+    if (cur.known === null || cur.known === was) return false;
+    const more = joinDrawing(cur, ui.kind, was, cur.known);
+    if (!parts.acts.pickedItem()) parts.acts.pick(null);
+    return more;
+  }
+  function heard(key = null) {
+    if (!store || !ui.cur || !ui.sig || (key !== null && key !== DRAW_STORE + ui.sig)) return;
+    const { rev } = ui.cur, more = meet();
+    if (ui.cur.rev !== rev) parts.acts.showPicked();
+    if (more) save();
   }
   /**
    * Whether his drawing of this surface is in the browser's store, said in the bar where it is not: '' (it is, or
@@ -31,7 +50,11 @@ export function createDrawKeep({ ui, parts, store, view }) {
     // too, so that what he cleared stays cleared)
     const { cur } = ui; if (!cur || !ui.sig || cur.starter) return;
     if (!store) { sayKept('none'); return; }
-    try { store.setItem(DRAW_STORE + ui.sig, JSON.stringify(packDrawing(cur, ui.kind))); sayKept(''); }
+    const { rev } = cur;
+    meet();
+    if (cur.rev !== rev) parts.acts.showPicked();
+    const text = JSON.stringify(packDrawing(cur, ui.kind));
+    try { if (text !== cur.known) store.setItem(DRAW_STORE + ui.sig, text); cur.known = text; sayKept(''); }
     catch (e) { sayKept(e && /quota|full/i.test(`${e.name} ${e.message}`) ? 'full' : 'refused'); }
   }
   const save = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); };
@@ -57,6 +80,7 @@ export function createDrawKeep({ ui, parts, store, view }) {
     dr.kind = fr.kind;
     drawings.set(fr.sig, dr);
     ui.cur = dr; parts.acts.pick(null); parts.hand.forget();
+    if (store && meet()) save();                                             // (one that this page has had up before may have been drawn on in another tab since)
     parts.bar.soon();
   }
   /** The view asks, each frame: the things of this piece's drawing, folded, and a word that changes when they do. */
@@ -72,5 +96,5 @@ export function createDrawKeep({ ui, parts, store, view }) {
     return fr;
   }
   const folded = () => (ui.cur && ui.set ? foldedItems(ui.cur, ui.set, ui.locate) : []);
-  return { frame, itemsFor, folded, save, saveNow, saveDue: () => { if (saveTimer) saveNow(); } };
+  return { frame, itemsFor, folded, save, saveNow, heard, saveDue: () => { if (saveTimer) saveNow(); } };
 }

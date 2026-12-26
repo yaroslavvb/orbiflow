@@ -15,6 +15,7 @@ import { createDisc } from '../src/disc.js';
 import { ringTravelPx } from '../src/chain-gl-geom.js';
 import { SOFT_FROM_PX, softEnd } from '../src/exposure.js';
 import { eMaxTravelPx } from '../src/vendor/motion/motion-60hz.js';
+import { beyondInk } from '../src/marks.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { made } from './support/made.js';
 
@@ -36,19 +37,21 @@ const PIC_DPR = Math.min(2, IPAD_DEV.dpr);
 
 function makeNoopCtx2D() {
   let clears = 0, fills = 0, strokes = 0;
+  const laid = [];                                                             // the inks of the fills it holds, since it was last cleared
   const noop = () => {};
   return {
     get clears() { return clears; },
     get fills() { return fills; },
     get strokes() { return strokes; },
+    laid,
     resetCounts() { clears = 0; fills = 0; strokes = 0; },
     save: noop, restore: noop, setTransform: noop, resetTransform: noop,
     scale: noop, translate: noop, rotate: noop, clip: noop,
-    clearRect() { clears++; },
+    clearRect() { clears++; laid.length = 0; },
     fillRect() { fills++; },
     beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
     bezierCurveTo: noop, quadraticCurveTo: noop, arc: noop, arcTo: noop, rect: noop,
-    fill() { fills++; },
+    fill() { fills++; laid.push(this.fillStyle); },
     stroke() { strokes++; },
     setLineDash: noop, drawImage: noop,
     measureText: (s) => ({ width: String(s).length * 7 }),
@@ -187,6 +190,7 @@ function makeTrackingWebGL2(canvas) {
 
 function installDomEnv(t, W = PIC_W, H = PIC_H, dpr = PIC_DPR) {
   let glRef = null;
+  const canvases = [];
   const makeCanvas = () => {
     const ctx2d = makeNoopCtx2D();
     const cv = Object.assign(new EventTarget(), {
@@ -211,6 +215,7 @@ function installDomEnv(t, W = PIC_W, H = PIC_H, dpr = PIC_DPR) {
       },
       _ctx2d: ctx2d,
     });
+    canvases.push(cv);
     return cv;
   };
   const stageEl = {
@@ -251,7 +256,7 @@ function installDomEnv(t, W = PIC_W, H = PIC_H, dpr = PIC_DPR) {
       else globalThis[k] = v;
     }
   });
-  return { c2, clocksCv, getGL: () => glRef };
+  return { c2, clocksCv, getGL: () => glRef, canvases };
 }
 
 test('Principle 0 sweep: all 7 friezes on Clocks in chart=ring keep exact copy counts, zero pops, zero re-walks, and sub-2ms mesh build across 64 spin angles at iPad size', async (t) => {
@@ -416,6 +421,54 @@ test('Principle 0 sweep: spinning all 7 friezes on Clocks in chart=ring uses nat
       assert.ok(c2._ctx2d.clears <= 1, `${key} marks=${marksOn}: #c2 cleared at most once across 8 spin frames (got ${c2._ctx2d.clears})`);
     }
     clocksView.setOn(false);
+  }
+});
+
+// The tint of the ground beyond an open strip does not turn with it. Until Fri 25 Dec 2026 a ring that turned lost it, under a hand and under Play, for the prints that have a canvas of their own (the light of the
+// whole picture fell by 8 to 21 % with the first step and came back at the stop), and had half of it under the Jets, whose marks and tint were averaged on a clear canvas.
+test('the ground beyond an open strip has one tint in every picture of the ring, on #c2 and not in what turns: at rest, turning, zoomed, by day, with the names and without', async (t) => {
+  const { c2, clocksCv, getGL, canvases } = installDomEnv(t);
+  const disc = createDisc(c2), gl = getGL();
+  assert.ok(await made(() => clockMesh(gl)));
+  const turning = { kind: 'E', X: { k: -0.5 * (-22.0) / (8 / Math.PI), br: 0, bi: 0 }, open: 1 / 60, step: 1 / 60, shutter: 1, frameT: 1 / 60, tent: true, keepTent: true };
+  const inks = [true, false].flatMap((dark) => [true, false].map((fluid) => beyondInk(dark, fluid))), tints = (cv) => cv._ctx2d.laid.filter((ink) => inks.includes(ink));
+  // (what a print has of its own: the Clocks a mesh, the Scrolls and Draw a canvas, the Jets a canvas that the page keeps apart, Chainmail none, and turns with its ground)
+  const OWN = { clocks: ['underPaint', 'underMesh'], scrolls: ['underPaint'], jets: [], chain: null };
+  for (const key of EUCLID_FRIEZES) for (const [print, own] of Object.entries(OWN)) {
+    const m = makeModel(key), base = baseFluidDomain(m);
+    disc.setEuclidSubtype('frieze'); disc.euclidChart = 'ring';
+    const view = createClocksView({ canvas: clocksCv, getModel: () => m, getBase: () => base, getPlan: (mod, b) => tcPlanOn(mod, b), getDisc: () => disc, foldedToPiece: () => picToDomMatrix(m, base).M, dark: () => true });
+    view.setOn(true);
+    const from = { underPaint: view.paintInto, underMesh: view.paintMesh }, colors = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#F0E442', '#56B4E9'];
+    const frame = (motion, { zoom = 1, dark = true, names = colors.map(() => null) } = {}) => {
+      if (motion) pan(m, [0, 0], [0.31, 0]);
+      c2._ctx2d.resetCounts();
+      for (const cv of canvases) if (cv !== c2) cv._ctx2d.laid.length = 0;
+      disc.setZoom(zoom);
+      disc.draw({
+        kind: 'E', chart: 'ring', euclidSubtype: 'frieze', scene: sceneEuclid(m.st, 12), collar: own ? [] : collarsEuclid(m.st), colors, names, orders: [0, 0, 0], dark, marks: true, fluid: !!own,
+        ...Object.fromEntries((own || []).map((k) => [k, from[k]])), rest: !motion, motion, lod: 0, drsTier: 0, zoom, model: m, st: m.st, print,
+      });
+      return { on: tints(c2), beside: canvases.filter((cv) => cv !== c2).flatMap(tints), clears: c2._ctx2d.clears, path: disc.renderPath() };
+    };
+    const still = frame(null), at = (what) => `${key} ${print}, ${what}`;
+    assert.equal(still.on.length, 1, at('at rest'));
+    for (const [what, more] of [['turning', {}], ['zoomed', { zoom: 1.4 }], ['by day', { dark: false }], ['by night again', {}], ['with the names', { names: ['A', 'B', 'C', 'D', 'E', 'F'] }], ['and without', {}]]) {
+      const rest = frame(null, more), first = frame(turning, more), next = frame(turning, more);
+      for (const f of [first, next]) {
+        assert.equal(f.path, '2d-blur', at(what));
+        if (own) assert.deepEqual([f.on, f.beside], [rest.on, []], at(`${what}: the tint of the rest, and none in the shutter`));
+        else assert.deepEqual(f.on, [], at(`${what}: it turns with its ground, which has it`));
+      }
+      if (own && !more.names) assert.equal(next.clears, 0, at(`${what}: laid once`));
+    }
+    // (the theme changes while it turns, with no picture at rest between the two)
+    const day = frame(null, { dark: false }).on; frame(null); frame(turning);
+    assert.deepEqual(frame(turning, { dark: false }).on, own ? day : [], at('by day from one picture to the next'));
+    // (and where the shutter does not take it, the picture that is laid as it is has the tint, once)
+    const night = frame(null).on, glass = disc.getChainGL(), { blurCanvas2D } = glass; glass.blurCanvas2D = () => false;
+    try { const f = frame(turning); assert.deepEqual([f.path, f.on], ['2d', night], at('turning, and no shutter takes it')); } finally { glass.blurCanvas2D = blurCanvas2D; }
+    view.setOn(false);
   }
 });
 

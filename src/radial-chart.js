@@ -137,6 +137,14 @@ export function radialDr(kind, a, rho) {
   const c = Math.cosh(rho / (2 * a));
   return 1 / (2 * a * c * c);
 }
+/**
+ * How far home may be under a hand in such a view (mid, hyp.js, straightStep; infinite: as far as in every chart). Across the way to home a hand turns the picture by tanh(mid) radians for each unit that it
+ * goes, and a unit is few px here: 51 on oooooo, where a stroke of 300 px that bends by 15 would have swung the picture by 44 degrees. So no more for a px than in the middle of Poincaré's disc, as large, far from home.
+ */
+export function radialLeash(kind, a) {
+  const share = 2 * radialDr(kind, a, 0);                                  // (of the disc's own unit there, half the radius)
+  return share < 1 ? Math.atanh(share) : Infinity;
+}
 /** f(rho) / sinh(rho): how much of the radius a step across it takes; f'(0) at the middle. */
 export function radialAcross(kind, a, rho) {
   if (rho < 1e-6) return radialDr(kind, a, 0);

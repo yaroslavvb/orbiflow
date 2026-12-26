@@ -40,6 +40,7 @@ export function createDrawInk() {
   // circle at most, or straight: see refine. 0: not known to be so.)
   let offW = 0, offH = 0;
   let wideNow = 0;                         // (the widest line or ball of the frame being drawn, as a length of the surface)
+  let wholeNow = false;                    // (the line in hand is whole however long it is, for the chart tears nothing. Not the dashed marks over a drawing: the way of a cannon's ball may be a million px long, and would be cut into dashes from end to end)
   const push = (x, y, s, ok) => { if (nRun >= X.length) grow(); X[nRun] = x; Y[nRun] = y; S[nRun] = s; OK[nRun] = ok; nRun++; };
   /**
    * The point x of the piece as the copy PM shows it, into the run. On a sheet that covers the plane with the sphere
@@ -86,14 +87,16 @@ export function createDrawInk() {
    * frame for twenty copies, of which a quarter is left (Sun 13 Dec 2026).
    */
   function refine(PM, kind, a, b, depth) {
-    if (depth >= 4) return;
+    // (zoomed in on, a stretch may be a thousand windows long, and in a chart that tears nothing it goes on being laid as two where it comes into this one. Until Sat 26 Dec 2026 one longer than 4,000 px was taken for torn, and a straight
+    // one longer than half the picture: a wheel lost its spokes on the way in, a large one at 8 to 14 times and any from about 100 times on)
+    if (depth >= (wholeNow ? 24 : 4)) return;
     const i1 = nRun - 1, i0 = i1 - 1;
-    if (!OK[i0] || !OK[i1]) { if (!(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
+    if (!OK[i0] || !OK[i1]) { if (!wholeNow && !(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
     const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1];
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    if (!(d > SUB_PX && (peirceG || d < 4000))) return;
+    if (!(d > SUB_PX && (peirceG || wholeNow || d < 4000))) return;
     if (offW > 0) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
@@ -362,7 +365,7 @@ export function createDrawInk() {
       }
       return;
     }
-    const far = pr.C.rigid || pr.C.whole ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60;
+    const far = pr.C.rigid || wholeNow ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60;
     f(1, 0, 1, 0, far);
   }
 
@@ -380,8 +383,10 @@ export function createDrawInk() {
   };
   /** A run of points of the piece through the copy PM, `px` large there, as a line `w` wide (a length of the surface; `fixedPx`: so many pixels, in every copy). */
   const line = (PM, px, pts, w, col, alpha, fade = 1, closed = false, stride = 0, fixedPx = 0) => {
+    wholeNow = offW > 0 && !!C.whole && !(fixedPx > 0);
     layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
     everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
+    wholeNow = false;
     prims++;
   };
   /** The point x of the piece through the copy PM as a dot, or as the stretch it covered from xPrev; `spot`: not counted among the balls. */

@@ -97,14 +97,17 @@ export function canCutFlat(st, x, y) {
   return { ok: true };
 }
 
+/** Two arcs are equally long where they part by less than EVEN, and turn alike, as two Twists are alike, where they part by less than ALIKE: an address has five decimals of a Length and of a Twist (carve.js has the same). */
+const EVEN = 1e-4, ALIKE = 1e-3;
 /** The shortest arc between the cone points x and y (model coordinates of its two ends), over all copies of y. */
 function arcFlat(st, x, y) {
-  const m = modelOf(st), a = m.pts[x];
+  const m = modelOf(st), a = m.pts[x], turn = (b) => Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]));
   let best = null;
   for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
     const b = copyOf(m, y, i, j), d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    // of equal arcs, the one that turns least from the +x direction of the model (a rule, so that the choice is steady)
-    if (!best || d < best.d - 1e-9 || (d < best.d + 1e-9 && Math.atan2(b[1] - a[1], b[0] - a[0]) ** 2 < Math.atan2(best.b[1] - a[1], best.b[0] - a[0]) ** 2 - 1e-9)) best = { a, b, d };
+    // of equal arcs, the one that turns least from the +x direction of the model, and of two that turn alike the first (a rule, so that the choice is steady. Until Fri 25 Dec 2026 the last digits chose, and once 2222 had been
+    // cut, joined and loaded again it offered the other of its two loops, and Cut went along that one)
+    if (!best || d < best.d - EVEN || (d < best.d + EVEN && turn(b) < turn(best.b) - ALIKE)) best = { a, b, d };
   }
   return best;
 }
@@ -139,7 +142,7 @@ export function cutFlat(st0, x, y) {
   const t0 = rowOf(rest[0]), t1 = rowOf(rest[1]);
   if (t0 === null || t1 === null) throw new Error('flat: the far fold was not found');
   // the one nearer above the arc's start comes first
-  const first = Math.abs(t0) <= Math.abs(t1) + 1e-9 ? 0 : 1;
+  const first = Math.abs(t0) <= Math.abs(t1) + ALIKE ? 0 : 1;
   st.pair = [x.f, y.f]; st.other = [rest[first], rest[1 - first]];
   st.len = L; st.tw = first === 0 ? t0 : t1;
   st.view = mul(st0.view, [e[0], nrm[0], a[0], e[1], nrm[1], a[1], 0, 0, 1]);
