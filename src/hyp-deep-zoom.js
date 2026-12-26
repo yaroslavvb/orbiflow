@@ -645,6 +645,18 @@ export function deepMiddle(d, W, H) {
 }
 
 /**
+ * The same camera for what has to tell a part of a px in single precision (the fluid's fine window): { vRef, S }, the reference height by which
+ * deepScreenToQBy stands the middle of the picture in the middle of its frame, and the way from there to the camera's own frame. That one stands
+ * on the rim, and from 16 windows away its numbers are so large that what they leave of a px is noise. (mode 2: it stands there already)
+ */
+export function deepNear(d, W, H) {
+  const at = d.mode === 2 ? null : byTheRim(d, 0, Math.max(0.1 * Math.min(W, H), d.h0Px), true);
+  if (!at) return { vRef: Math.max(1, d.vRefPx), S: I3 };
+  const v = at.p[1] + at.p[2];                                              // (how high it stands in the camera's own half-plane)
+  return { vRef: Math.max(1, d.vRefPx) * (d.mode === 3 ? v * v : v), S: ty(Math.log(v)) };
+}
+
+/**
  * Of a camera near the rim, the place eps px inside of the rim's nearest point: { T: the motion that stands it in the middle of a
  * frame that is as upright as the picture is (this camera's own stands on the rim, wherever on the screen that is), scale }.
  */
@@ -681,6 +693,24 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
   const k = d.chartId === KLEIN_ID ? Math.sqrt(0.5 * (1 / Rpx) * vRef) : vRef / (2 * (onBand ? SBase * z : Rpx));
   const T_exit = inv(mul(rot(onBand ? (d.nx + d.ny > 0 ? 0 : Math.PI) : Math.atan2(d.nx, d.ny)), ty(Math.log(k))));
   return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
+}
+
+/** The most px that a chart's own unit has where a part of a px can still be told by it in single precision. */
+const CHART_MOST_PX = 1.5e6;
+/**
+ * The picture of this camera as its chart alone would tell it, for what carries the whole of it by one motion (the passes of the fluid's shutter):
+ * { G, T }, the chart with its rim where that stands outside of the window (the fields of chartGeom, chart.js), and the way from its frame to the
+ * camera's. Far inside it is the disc about the picture's own middle. null where the chart is too large for the card's numbers.
+ */
+export function deepAsChart({ deep: d, RpxBase, SBase }, W, H) {
+  const bare = { W, H, cx: 0.5 * W, cy: 0.5 * H, Rpx: 1, y0: H, S: 1, uhpAngle: 0, cosA: 1, sinA: 0, upright: H > W };
+  if (d.mode === 2) { const s = interiorScale(d); return { G: { ...bare, chartId: DISC_ID, Rpx: 2 * s, originScale: s }, T: I3 }; }
+  if (d.chartId === UHP_ID) { const S = Math.max(1, d.vRefPx); return { G: { ...bare, chartId: UHP_ID, y0: d.h0Px + 0.5 * H, S, originScale: S }, T: I3 }; }
+  const onBand = d.chartId === BAND_ID, unit = (onBand ? SBase : RpxBase) * Math.exp(Math.min(690, d.logZ));
+  if (!(unit < CHART_MOST_PX)) return null;
+  const { viewOffX, viewOffY, T_exit: T } = exitDeepToChart(d, W, H, RpxBase, SBase);
+  if (onBand) { const off = d.h0Px - 0.5 * Math.PI * unit; return { G: { ...bare, chartId: BAND_ID, cx: 0.5 * W + off * d.nx, cy: 0.5 * H + off * d.ny, S: unit, uhpAngle: 0.5 * Math.PI, cosA: 0, sinA: 1, originScale: unit }, T }; }
+  return { G: { ...bare, chartId: d.chartId, cx: 0.5 * W + viewOffX * RpxBase, cy: 0.5 * H + viewOffY * RpxBase, Rpx: unit, originScale: d.chartId === KLEIN_ID ? unit : 0.5 * unit }, T };
 }
 
 /** The way to the nearest point of the rim, (nx, ny), turned by an angle. */
@@ -881,7 +911,8 @@ float deepPxPerUnitAt(vec2 pos, vec2 sizePx) {
   if (dm == 3) return max(0.12, kap > 1e-12 ? sqrt(2.0 * numer / kap) : numer);
   return numer;
 }
-vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
+// (by the rim the frame is a half-plane, in which the place vRef px over it stands at the height 1)
+vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
   int dm = int(uDeepAxis.z + 0.5);
   vec2 d = pos - 0.5 * sizePx;
   if (dm == 2) {
@@ -896,7 +927,6 @@ vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
   float tx = d.x * n.y - d.y * n.x;
   float eps = uDeepRim.x - (d.x * n.x + d.y * n.y);
   float kap = max(0.0, uDeepRim.y);
-  float vRef = max(1.0, uDeepRim.z);
   float u = 0.0, v = 1.0;
   if (dm == 1) {
     float halfK = 0.5 * kap;
@@ -927,6 +957,7 @@ vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
   float ur2 = u * u + v * v;
   return vec3(u / v, (ur2 - 1.0) / (2.0 * v), (ur2 + 1.0) / (2.0 * v));
 }
+vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) { return deepScreenToQBy(pos, sizePx, max(1.0, uDeepRim.z)); }
 `;
 
 export const DEEP_H_PROJECT_GLSL = `

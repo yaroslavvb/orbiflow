@@ -1,7 +1,7 @@
 // fluid-display-uniforms.js — what the display's programs are told alike: the mesh they are drawn on, the chart under a
 // pixel, the cusps' inks, the hyperbolic fine window and the inks of a colour symmetry.
 
-import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { bindDeepUniforms, deepNear } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defaultRiemannView } from './euclid-chart.js';
 import { I3, mul3 } from './gl-math.js';
@@ -23,10 +23,10 @@ export function setMeshUniforms(gl, u, cx, cy, W, H, meshMode, meshR, meshYMax) 
 }
 
 /**
- * The hyperbolic fine window (`hypOn`: it is shown), faded where the frame has many moments or moves fast. `E`: the way from
- * this frame's pose to the picture's own, where that is another moment's (sourceAt, fluid-hyp-source.js).
+ * The hyperbolic fine window (`hypOn`: it is shown) in the picture `frame`, faded where that has many moments or moves fast. `E`: the
+ * way from this frame's pose to the picture's own, where that is another moment's (sourceAt, fluid-hyp-source.js).
  */
-export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay, E = null) {
+export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, activePlay, E = null) {
   const gl = ctx.gl;
   const hypZoomGL = ctx.hypZoomGL;
   const mat3Scratch = ctx.mat3Scratch;
@@ -60,8 +60,9 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay, E
     if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, wi?.feather > 0 ? wi.feather : 0.085);
     if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, wi?.dyeW || hypZoomGL.dyeRes, wi?.dyeH || hypZoomGL.dyeRes);
     if (u.uHypChildInvC != null) {
-      const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : I3;
-      gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(E ? mul3(invC, E, childPose) : invC, mat3Scratch));
+      const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : I3, near = G.deep ? deepNear(G.deep, W, H) : null;
+      if (near && u.uHypChildNear != null) gl.uniform1f(u.uHypChildNear, near.vRef);
+      gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(near ? mul3(invC, near.S, childPose) : E ? mul3(invC, E, childPose) : invC, mat3Scratch));
     }
   } else {
     ctx.lastHypEffBlend = 0;

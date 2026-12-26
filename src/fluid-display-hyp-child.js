@@ -5,7 +5,7 @@ import { unproject as unprojectHyp, projectInto } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, reachInWindow } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, reachInWindow } from './fluid-child-plan.js';
 import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
@@ -28,7 +28,7 @@ const setProbe = (i, x, y) => { uhpProbes[i][0] = x; uhpProbes[i][1] = y; };
 
 // The half-plane's window: about the upper part of the picture, and as far as the probes across it.
 function placeUhpWindow(ctx, frame) {
-  const { W, H, zoom, G } = frame;
+  const { W, H, zoom } = frame, G = halfPlaneOf(frame.G, W, H);
   const vBot = Math.max(0.04, (G.y0 - H) / Math.max(10, G.S));
   const vTop = Math.max(vBot + 0.25, (G.y0 - 4) / Math.max(10, G.S));
   const tallOrSquare = H >= 0.9 * W;
@@ -124,7 +124,9 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   const { currentDomain, activeMovingTouch, DYE_RES, simTime } = ctx;
 
   const activePlayOrPaintH = !!(frame.playing || frame.painting);
-  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G });
+  const existingHypZoom = ctx.hypZoomGL;
+  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
+  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G, lies: hypWasActive ? existingHypZoom.winInfo?.().mode : null });
   if (G.chartId === UHP_ID && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
   const parentGridH = computeViewportPptGrid(currentDomain, chart, {
     W,
@@ -138,8 +140,6 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
   });
   const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
-  const existingHypZoom = ctx.hypZoomGL;
-  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
   const wantHalfR = askHypWindow(ctx, frame, hypPlan.wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn);
   const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = hypChildEnterOut;
   // Zoom alone can request refinement even when the whole disc is

@@ -11,7 +11,7 @@ import { featuresOf, isCorner, makeModel, refreshView, settle } from '../src/mod
 import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
-import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
+import { cornerRadius, defaultUhpAngle, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createSceneHelper } from '../src/page-scene.js';
@@ -23,12 +23,21 @@ import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { deepProjectInto, deepUnproject, encodeDeepUrlParams, parseDeepUrlParams } from '../src/hyp-deep-zoom.js';
+import { deviceView } from '../src/device-profile.js';
+import { computeHypChildPlan } from '../src/fluid-child-plan.js';
+import { createInkGrain } from '../src/fluid-hyp-grain.js';
+import { maxWinTravel } from '../src/fluid-hyp-window.js';
+import '../src/fluid-hyp-zoom-gl.js';   // (the window's flag)
+import { createHypWalls } from '../src/fluid-hyp-zoom-parts.js';
+import { createHypSync, newHypWin } from '../src/fluid-hyp-zoom-sync.js';
+import { createZoomState } from '../src/fluid-zoom-core.js';
+import { hypZoomBase } from '../src/plan-fluid-parts.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
-/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. turn: by how much the half-plane stands turned. */
-function picture(sig, chart, W, H, turn = 0) {
+/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. turn: by how much the half-plane stands turned. camAcc: who hears of the zooms. */
+function picture(sig, chart, W, H, turn = 0, camAcc = quiet()) {
   const m = makeModel(sig), box = () => ({ left: 0, top: 0, width: W, height: H });
   const canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: box });
   const page = swapGlobals({
@@ -43,7 +52,7 @@ function picture(sig, chart, W, H, turn = 0) {
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
       disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: (S) => steps.push(S) }, charts: { bandNow: () => view.bandDepth },
-      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {} }, openHand: none,
+      pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {} }, openHand: none,
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },
   });
@@ -92,6 +101,28 @@ test('zoomed past 16 times about one place and then another, slid and turned bet
       zoomTo(1, 420, 330);
       const rim = { disc: 1, klein: 3, band: 4 }[chart];
       assert.deepEqual(cameras, [rim, 2, rim, 2, rim, 0], `${sig}, ${chart}: through both cameras three times`);
+    } finally { pic.end(); }
+  }
+});
+
+// (That camera stands upright on the rim. A half-plane that opens turned, as one surface in four does, went into it as it stood, and came out at 15.5 times turned back at a stroke, by 30 degrees on 3∗∞: found as the pass over the page
+// was read, Sat 26 Dec 2026, Hub #570.)
+test('in the half-plane, however it stands turned, a zoom in through 16 times and out again takes every place where it says', () => {
+  const [W, H] = [1200, 800], [ax, ay] = [540, 320];
+  for (const [sig, turn] of [['3*∞'], ['222∞'], ['∞∞∞∞'], ['3333', 2.2], ['*642', 0]]) {
+    const pic = picture(sig, 'uhp', W, H, turn ?? defaultUhpAngle(makeModel(sig))); let through = 0;
+    try {
+      assert.ok(turn !== undefined || Math.abs(pic.view.uhpAngle) > 0.3, `${sig} opens turned by ${pic.view.uhpAngle}`);
+      while (pic.z() < 14) pic.camera.zoomPattern(1.1, ax, ay, Math.log(1.1));
+      for (const by of [...Array(12).fill(0.03), ...Array(12).fill(-0.03)]) {
+        const was = pic.mode(), places = [[90, 60], [1100, 120], [600, 400], [200, 700]].map((at) => ({ at, p: pic.disc.toPoint(...at).p }));
+        pic.mark(); pic.camera.zoomPattern(Math.exp(by), ax, ay, by); through += pic.mode() !== was;
+        for (const { at: [x, y], p } of places) {
+          const s = pic.disc.toScreen(pic.carried(p)), to = [ax + (x - ax) * Math.exp(by), ay + (y - ay) * Math.exp(by)];
+          assert.ok(Math.hypot(s[0] - to[0], s[1] - to[1]) < 1, `${sig}, turned by ${pic.view.uhpAngle.toFixed(2)}, ${by > 0 ? 'in' : 'out'} at ${pic.z().toFixed(1)} times (camera ${was} to ${pic.mode()}): what stood at ${x}, ${y} is at ${s.slice(0, 2).map((v) => v.toFixed(0))}, and the zoom says ${to.map((v) => v.toFixed(0))}`);
+        }
+      }
+      assert.equal(through, 2, sig);
     } finally { pic.end(); }
   }
 });
@@ -497,4 +528,115 @@ test('past 16 times a step of the hand is as long for the meter and for the shut
     } finally { pic.end(); }
   }
   assert.ok(seen >= 40, `${seen} steps past 16 times`);
+});
+
+/** The Jets' fine window over such a picture, asked for in every frame as the display asks (fluid-display-hyp-child.js), and without a card: `fills` is what its fillings start from, as { fresh, away: how far the piece has gone in it }. */
+function windowOver(pic, domain, chart, W, H) {
+  const dev = deviceView(), base = hypZoomBase(dev, { tabletHigh: false, simRes: null, dyeRes: 2560 }, {}), win = newHypWin(), fills = [];
+  let size = [2560, 2560, 192, 192];
+  const rt = { isReady: () => true, pollReady: () => true, resizeGrid: (...s) => { size = s.slice(0, 4); return true; }, getDyeSize: () => size.slice(0, 2), getSimSize: () => size.slice(2), getFbos: () => ({ vel: {}, dye: {} }), setPassState: noop, clearFbo: noop };
+  const grid = { dyeRes: 2560, dyeW: 2560, dyeH: 2560, simW: 192, simH: 192 }, { st } = createZoomState(rt, { simRes: 192, dyeRes: 2560, minDwellS: 0.45, activeCutoff: 0.002 });
+  const fill = (target, tex, w, h, isVel, res, from) => { if (!isVel) fills.push({ fresh: from.fresh, away: from.fresh ? 0 : maxWinTravel(from.shiftM, from) }); };
+  const sync = createHypSync({ rt, st, dev, base, win, grid, walls: createHypWalls({}, 40), anchorS: {}, maxTexSize: 4096, fill, grain: createInkGrain() });
+  const plan = () => computeHypChildPlan(chart, { W, H, uhpAngle: pic.view.uhpAngle, zoom: pic.disc.zoom, G: pic.disc.hypGeom(), lies: st.active ? win.mode : null }), stands = () => picToDomMatrix(pic.m, domain).M;
+  return {
+    win, st, fills,
+    frame(more = null) {
+      const p = plan();
+      return p.visible !== false && sync.frame(domain, { M: stands(), C: p.C, Cinv: p.Cinv, wantHalfR: p.wantHalfR, winMode: p.winMode || 0, winCenter: p.winCenter || null, winHalf: p.winHalf || null, feather: p.feather || 0.085, isUhp: chart === 'uhp', isBand: chart === 'band', zoom: pic.disc.zoom, parentPpt: 9, parentVelTex: {}, parentDyeTex: {}, parentDyeRes: 1024, dt: 1 / 60, unitPx: 1000, ...more });
+    },
+    held() { sync.trackPaused(stands(), plan().C); },
+    /** Where the point p of the picture lies in the window's own picture: 0 in its middle, 0.5 at its border. */
+    at(p) {
+      const q = apply(win.Cinv, p), [x, y] = win.mode === 1 ? [q[0] / (q[2] - q[1]), 1 / (q[2] - q[1])] : [q[0] / (1 + q[2]), q[1] / (1 + q[2])];
+      return [(x - win.center[0]) / (2 * win.half[0]), (y - win.center[1]) / (2 * win.half[1])];
+    },
+  };
+}
+
+// As a zoom passed 16 times the fine window of the Jets and of the Fluid was shut, until the rim was 16 windows away, at some 50 times. In one picture the light of 3333's streams went by 12 to 15 of 255, and from there to 50 they were
+// the whole grid's, soft. (Found as the pass over the page was read, Sat 26 Dec 2026, Hub #570.)
+test('as a zoom goes on past 16 times, and as it comes back, the fine window of the Jets stays over the picture with the ink it has, in every chart and place where it was', () => {
+  let passed = 0;
+  for (const [sig, chart, x, y, slid, size] of [['3333', 'disc', 0.5, 0.5], ['3333', 'disc', 0.3, 0.4], ['*642', 'klein', 0.42, 0.56], ['3333', 'band', 0.4, 0.45], ['*642', 'band', 0.5, 0.4, 0, [443, 771]], ['22222', 'uhp', 0.5, 0.4], ['oo', 'disc', 0.6, 0.5], ['*2223', 'klein', 0.55, 0.4, 560], ['iii', 'disc', 0.5, 0.6, 500, [820, 1100]]]) {
+    const [W, H] = size || [1200, 800];
+    const pic = picture(sig, chart, W, H), domain = buildFluidDomain(pic.m), modes = new Set();
+    try {
+      while (pic.z() < 8) pic.camera.zoomPattern(1.2, x * W, y * H, Math.log(1.2));
+      for (let left = slid || 0; left > 0; left -= 40) { const a = pic.hand.coordAt(pic.disc.toPoint(0.7 * W, 0.5 * H), 0.7 * W, 0.5 * H), b = pic.hand.coordAt(pic.disc.toPoint(0.7 * W - 40, 0.5 * H), 0.7 * W - 40, 0.5 * H); pic.camera.movePattern(a, b); }
+      const w = windowOver(pic, domain, chart, W, H); for (let i = 0; i < 60; i++) w.frame();
+      const ends = [1, -1].map((way) => { for (let i = 0; i < 400 && (way > 0 ? pic.z() < 80 : pic.z() > 12); i++) {
+        const was = pic.mode(), n = w.fills.length, at = `${sig}, ${chart}, about ${x}, ${y}, at ${pic.z().toFixed(1)} times`;
+        pic.camera.zoomPattern(Math.exp(0.02 * way), x * W, y * H, 0.02 * way);
+        assert.ok(w.frame(), `${at}: the window is shut`);
+        assert.equal(w.st.targetBlend, 1, at); assert.ok(w.st.blendAlpha > 0.9, `${at}: the window came in anew, ${w.st.blendAlpha}`);
+        for (const { fresh, away } of w.fills.slice(n)) assert.ok(!fresh && away < 0.2, `${at}: the window was filled ${fresh ? 'from the piece' : `from a place ${away.toFixed(2)} of its size away`}`);
+        if (pic.mode() || chart === 'band') for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { const p = pic.disc.toPoint(u * W, v * H)?.p; if (p) assert.ok(Math.max(...w.at(p).map(Math.abs)) < 0.47, `${at}: the window does not hold ${u}, ${v} of the picture: ${w.at(p)}`); }
+        if (pic.mode() !== was) { modes.add(`${was}${pic.mode()}`); passed++; }
+      } return pic.mode(); });
+      assert.ok(modes.size >= 2, `${sig}, ${chart}: ${[...modes]}, ends ${ends}`);
+    } finally { pic.end(); }
+  }
+  assert.ok(passed >= 24, `${passed} changes of the camera`);
+});
+
+// Some way out in the disc the window turns to lie along the rim: its grid gets another shape there, and begins anew. The middle of a picture goes farther out by a little as a zoom about a place draws it there, and about any place in a narrow
+// ring (0.55 to 0.585 of the way out, 0.845 to 0.895 in Klein's) it went over that border once on the way in and once on the way out. (Found as the pass over the page was read, Sat 26 Dec 2026, Hub #570.)
+test('past 16 times a zoom about a place in the ring where the fine window turns to lie along the rim keeps the window that it has, in and out, in the disc and in Klein\'s', () => {
+  const [W, H] = [1200, 800]; let over = 0;
+  for (const [sig, chart, out] of [['3333', 'disc', 0.555], ['*642', 'disc', 0.565], ['3333', 'disc', 0.58], ['*642', 'klein', 0.855], ['3333', 'klein', 0.87], ['*642', 'klein', 0.885]]) {
+    const pic = picture(sig, chart, W, H), domain = buildFluidDomain(pic.m), told = new Set(), x = W / 2 - 0.8 * out * pic.disc.Rpx(), y = H / 2 + 0.6 * out * pic.disc.Rpx();
+    try {
+      while (pic.z() < 13) pic.camera.zoomPattern(1.1, x, y, Math.log(1.1));
+      const w = windowOver(pic, domain, chart, W, H); for (let i = 0; i < 60; i++) w.frame();
+      for (const way of [1, -1]) for (let i = 0; i < 400 && (way > 0 ? pic.z() < 200 : pic.z() > 13); i++) {
+        const n = w.fills.length; pic.camera.zoomPattern(Math.exp(0.02 * way), x, y, 0.02 * way); w.frame();
+        if (pic.mode()) told.add(computeHypChildPlan(chart, { W, H, zoom: pic.disc.zoom, G: pic.disc.hypGeom() }).winMode);
+        assert.ok(w.st.blendAlpha > 0.9 && !w.fills.slice(n).some((f) => f.fresh), `${sig}, ${chart}, about a place ${out} of the way out, ${way > 0 ? 'in' : 'out'} at ${pic.z().toFixed(1)} times: the window began anew`);
+      }
+      over += told.size - 1;
+    } finally { pic.end(); }
+  }
+  assert.equal(over, 6, 'each of them goes over the border');
+});
+
+// A print that is stopped keeps the window it had, and one that is shut fades where it lay: both go with the picture from one camera into the next.
+test('a window that is held or fades keeps its place on the surface as the zoom passes 16 times, in and out', () => {
+  const [W, H] = [1200, 800];
+  for (const [sig, chart, x, y] of [['3333', 'disc', 0.5, 0.5], ['3333', 'disc', 0.62, 0.4], ['*642', 'klein', 0.42, 0.56], ['3333', 'band', 0.4, 0.45], ['oo', 'disc', 0.35, 0.6]]) for (const how of ['held', 'fades']) {
+    const pic = picture(sig, chart, W, H), domain = buildFluidDomain(pic.m);
+    try {
+      while (pic.z() < 14) pic.camera.zoomPattern(1.1, x * W, y * H, Math.log(1.1));
+      const w = windowOver(pic, domain, chart, W, H); for (let i = 0; i < 60; i++) w.frame();
+      const p = pic.disc.toPoint(0.45 * W, 0.55 * H).p, stood = w.at(p); pic.mark();
+      for (const way of [1, -1]) for (let i = 0; i < 40 && (way > 0 ? pic.z() < 24 : pic.z() > 13); i++) {
+        pic.camera.zoomPattern(Math.exp(0.02 * way), x * W, y * H, 0.02 * way);
+        if (how === 'held') w.held(); else w.frame({ forceFadeOut: true, dt: 1e-4 });
+        const now = w.at(pic.carried(p));
+        assert.ok(Math.hypot(now[0] - stood[0], now[1] - stood[1]) < 1e-6, `${sig}, ${chart}, ${how}, at ${pic.z().toFixed(1)} times (camera ${pic.mode()}): a place that lay at ${stood} of the window lies at ${now}`);
+      }
+    } finally { pic.end(); }
+  }
+});
+
+// The picture in which a zoom came out of that camera was drawn sharp between two that are smeared: the shutter had been told of a part of its way alone. (As the lines above, Hub #570.)
+test('the picture in which a zoom comes out of the deep camera is exposed as the ones beside it, about the place under the pointer', () => {
+  const [W, H] = [1200, 800], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 };
+  for (const chart of ['disc', 'klein']) for (const [x, y] of [[0.5, 0.5], [0.3, 0.7]]) {
+    let zoomed = [0, 0, 0]; const pic = picture('*642', chart, W, H, 0, { addZoom: (...by) => { zoomed = zoomed.map((v, i) => v + by[i]); } });
+    const domain = buildFluidDomain(pic.m), disc = { get zoom() { return pic.disc.zoom; }, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep };
+    try {
+      while (pic.z() < 17) pic.camera.zoomPattern(1.05, x * W, y * H, Math.log(1.05));
+      const shutter = createFluidShutter({ deps: { getChartKind: () => chart, getUhpAngle: () => 0, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: domain }, isWaves: () => false, devLoop: { isPhone: false } });
+      const next = () => { const [by, dx, dy] = zoomed; zoomed = [0, 0, 0]; return shutter.expose({ kind: 'H', M: picToDomMatrix(pic.m, domain).M }, pace, W, H, { deltaH: [1, 0, 0, 0, 0], ...(by && { zoomLogDelta: by, zoomDx: dx, zoomDy: dy }) }); };
+      zoomed = [0, 0, 0]; next(); let out = 0; const ways = [];
+      while (pic.z() > 14.5) {
+        const was = pic.mode(); pic.camera.zoomPattern(Math.exp(-0.03), x * W, y * H, -0.03);
+        const open = next(), at = `${chart}, about ${x}, ${y}, at ${pic.z().toFixed(2)} times (camera ${was} to ${pic.mode()})`;
+        assert.ok(open, `${at}: drawn sharp`); assert.ok(Math.abs(open.before.zoomLogDelta + 0.03) < 1e-6, at); ways.push(shutter.framePx());
+        if (was && !pic.mode()) { out++; assert.ok(Math.hypot(pic.disc.cx() - open.before.zoomOffsetX - x * W, pic.disc.cy() - open.before.zoomOffsetY - y * H) < 0.02, `${at}: about ${pic.disc.cx() - open.before.zoomOffsetX}, ${pic.disc.cy() - open.before.zoomOffsetY}`); }
+      }
+      assert.equal(out, 1); assert.ok(Math.max(...ways) < 1.35 * Math.min(...ways), `${chart}, about ${x}, ${y}: the ways of the pictures are ${ways.map((w) => w.toFixed(0))} px`);
+    } finally { pic.end(); }
+  }
 });

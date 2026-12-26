@@ -152,7 +152,9 @@ float bandUnit(vec2 pos, vec4 uhp, vec2 center) {
 float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr) {
   float screenMetric;
   if (uDeepAxis.z > 0.5) {
-    screenMetric = 1.0 / deepPxPerUnitAt(pos, uSize);
+    float s = deepPxPerUnitAt(pos, uSize);
+    // (by the rim of Klein's disc a unit has fewer px towards the rim than along it, as many as the chart's own line below says: R w^2 for R w)
+    screenMetric = 1.0 / (uDeepAxis.z > 2.5 && uDeepAxis.z < 3.5 && uDeepRim.y > 1e-12 ? max(0.12, s * s * uDeepRim.y) : s);
   } else if (chart == 1) {
     screenMetric = 1.0 / max(0.12, uhp.x - pos.y);
   } else if (chart == 4) {
@@ -291,6 +293,7 @@ uniform float uHypSparkGain;
 uniform vec2 uHypChildParams; // (halfR > 0 ? 1/(2*halfR) : 0, blendWeight)
 uniform float uHypChildDyeRes;
 uniform mat3 uHypChildInvC;
+uniform float uHypChildNear; // past 16 times: deepNear (hyp-deep-zoom.js)
 uniform int uHypChildMode;
 uniform vec2 uHypChildCenter;
 uniform vec2 uHypChildInv2Half;
@@ -326,9 +329,9 @@ vec4 hypSpark(vec2 uv) {
                  + g1.x * textureLod(uHypSpark, vec2(h1.x, h1.y), 0.0));
   return clamp(c, vec4(0.0), vec4(1.0)) * uHypSparkGain;
 }
-vec2 screenToZPicH(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
-  vec3 qChild = uHypChildInvC * screenToQPic(pos, chart, uhpParam, center, rpx);
-  return qChild.xy / max(1.0, 1.0 + qChild.z);
+// (the pixel's place in the window's frame. Past 16 times it is told from the picture's middle, near which a texel of the window has digits left)
+vec3 screenToWindowH(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
+  return uHypChildInvC * (uDeepAxis.z > 0.5 ? deepScreenToQBy(pos, uSize, uHypChildNear) : screenToQPic(pos, chart, uhpParam, center, rpx));
 }
 vec2 hypToLocalUhpH(vec3 q) {
   float den = q.y > 0.0 ? (1.0 + q.x * q.x) / max(1e-6, q.z + q.y) : max(1e-6, q.z - q.y);
@@ -341,11 +344,11 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     float keep = 1.0 - cuspInkShare();
     if (keep <= 0.002) return baseDye;
     vec2 cUv;
+    vec3 qChild = screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
     if (uHypChildMode == 1) {
-      vec3 qChild = uHypChildInvC * screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
       cUv = (hypToLocalUhpH(qChild) - uHypChildCenter) * uHypChildInv2Half + 0.5;
     } else {
-      vec2 zChild = screenToZPicH(pos, uChart, uUhp, uCenter, uRpx);
+      vec2 zChild = qChild.xy / max(1.0, 1.0 + qChild.z);
       vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);
       cUv = (zChild - uHypChildCenter) * inv2H + 0.5;
     }

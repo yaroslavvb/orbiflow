@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, cutsOf, setTw } from '../src/model.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { packSplatPktMeta } from '../src/fluid-zoom-core.js';
-import { mdot, mul, rot, tx } from '../src/hyp.js';
+import { inv, mdot, mul, rot, tx, ty } from '../src/hyp.js';
 import { flag, setFlags, resetFlags } from '../src/flags.js';
 import {
   SPHERE_ZOOM_SHADERS,
@@ -728,6 +728,24 @@ test('tabletHigh hypZoomGL uses simRes=144 and dyeRes=768 by default/scroll, upg
   resetFlags();
 });
 
+// The piece's ink is brought into the window's frame at every step on a laptop, and at every other one on an iPad and where few pressure steps are left. Ink that is a step old came in over the border as a comb of stripes: ∗642 on the band at 14
+// times, at the iPad's kind of card. (Found as the lane was settled, Sat 26 Dec 2026, Hub #570.)
+test('what comes in over the border of the fine window is taken from the piece only where its ink was brought in at this step and at the one before', () => {
+  resetFlags();
+  const domain = buildFluidDomain(makeModel(parseSignature('3333'))), tex = { attach: (u) => u, w: 512, h: 512 };
+  for (const [name, tabletHigh, pressureIters, want] of [['a laptop', false, 12, [0, 1, 1, 1, 1, 1]], ['an iPad', true, 12, [0, 0, 0, 0, 0, 0]], ['a laptop at its lowest', false, 4, [0, 0, 0, 0, 0, 0]]]) {
+    const { gl } = createMockWebGL2(), fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR }, told = []; let last = null;
+    const was = gl.uniform1f; gl.uniform1f = (at, v) => { if (at?.name === 'uInkIn') last = v; was(at, v); };
+    const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, tabletHigh, multiscale: false });
+    for (let i = 0; i < 6; i++) {
+      assert.ok(hz.syncWindow(domain, { zoom: 20, parentPpt: 9, wantHalfR: 0.11, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 512, dt: 1 / 60 }));
+      last = null; hz.step({ dt: 1 / 60, simTime: i / 60, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 512, pressureIters }); told.push(last);
+    }
+    assert.deepEqual(told, want, name);
+    hz.dispose();
+  }
+});
+
 test('a paused off-centre 3333 grid follows the camera through a wall and back without resampling', () => {
   resetFlags();
   const { gl } = createMockWebGL2();
@@ -744,6 +762,13 @@ test('a paused off-centre 3333 grid follows the camera through a wall and back w
     assert.ok(hz.childInvC().every((x, i) => Math.abs(x - expected[i]) < 1e-8));
     assert.equal(hz.dyeReprojections(), writes);
     assert.equal(hz.dyeTex(), dye);
+  }
+  // (as a zoom passes 16 times the camera is told from another frame, which stands far out on the rim, and the picture's middle with it: hyp-deep-zoom.js)
+  for (const [dx, S] of [[0.05, mul(rot(0.7), ty(-5))], [0.05, mul(rot(-2), ty(7))], [0.02, tx(0)]]) {
+    hz.trackPausedCamera({ M: mul(tx(dx), S), C: mul(inv(S), tx(2)) });
+    const expected = mul(tx(dx - 2), S), now = hz.childInvC();
+    assert.ok(now.every((x, i) => Math.abs(x - expected[i]) < 1e-6 * Math.max(1, Math.abs(expected[i]))), `${now} for ${expected}`);
+    assert.equal(hz.dyeReprojections(), writes);
   }
   hz.dispose();
 });

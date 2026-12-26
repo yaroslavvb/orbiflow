@@ -239,8 +239,9 @@ export function installFrame(ctx) {
     const stepZoom = shut ? before.zoomLogDelta || 0 : 0, zoomPx = stepZoom ? before.zoomPx ?? Infinity : 0;
     const weighed = frame.kindNow === 'H' || (frame.kindNow === 'E' && frame.euclidChartId === PLANE_ID);
     const turned = !weighed && stepZoom * ctx.stepZoomDelta <= 0 && Math.max(zoomPx, ctx.stepZoomPx) > 0.25 * (before?.wayPx || 0);
-    const stepPivotX = stepZoom ? cx - (before.zoomOffsetX || 0) : 0;
-    const stepPivotY = stepZoom ? cy - (before.zoomOffsetY || 0) : 0;
+    // (past 16 times the place is told from the picture's middle)
+    const { deep } = frame.G, stepPivotX = stepZoom ? (deep ? 0.5 * frame.W : cx) - (before.zoomOffsetX || 0) : 0;
+    const stepPivotY = stepZoom ? (deep ? 0.5 * frame.H : cy) - (before.zoomOffsetY || 0) : 0;
     if ((stepZoom || ctx.stepZoomDelta)
         && (turned || (stepZoom && ctx.stepZoomDelta && !zoomPivotHolds(stepPivotX - ctx.stepZoomPivotX, stepPivotY - ctx.stepZoomPivotY, stepZoom)))) {
       px = 0;

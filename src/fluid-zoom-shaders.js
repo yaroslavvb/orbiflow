@@ -281,6 +281,15 @@ function rk2TraceGLSL(m, suffix = '', sign = '-') {
   vec2 uvOut${suffix} = clamp(uv ${sign} (uDt * inv2R / lMid${suffix}) * vMid${suffix}, uvLo, uvHi);`;
 }
 
+/**
+ * What came in this step from beyond a hyperbolic window's border: there the piece's ink (parentCol, buildDyeAnchorBlock) is the ink. (Held to the border, all of it was read from the last texel. A few hundred times in
+ * a step is as long as a part of the picture, and a stream's front went through it as a ladder of level bands.) Where that ink is a step old, as at every other step on an iPad (hypAnchorCadence), it would come in as a
+ * comb of stripes, and the border's texel is read as before: uInkIn says which.
+ */
+const cameIn = (m, suffix = '') => (m.uniforms === WIN_UNIFORMS_GLSL ? `
+    vec2 uvFree = uv - (uDt * inv2R / lMid${suffix}) * vMid${suffix};
+    if (uInkIn > 0.5 && uvFree != clamp(uvFree, uvLo, uvHi)) cur = parentCol;` : '');
+
 function buildZoomAdvectVelFS(m, commonGlsl) {
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nout vec4 o;\n${commonGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
@@ -304,13 +313,13 @@ ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m)}
   vec4 cur = clamp(uDissip * texture(uDye, uvOut), vec4(0.0), vec4(1.0));
-  if (uAnchorParent != 0${anchorIf ? ` && ${anchorIf}` : ''}) {\n${anchorBody('uDye')}\n  }
+  if (uAnchorParent != 0${anchorIf ? ` && ${anchorIf}` : ''}) {\n${anchorBody('uDye')}${cameIn(m)}\n  }
   o = cur;
 }`;
 }
 
 function buildZoomMacCormackDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorIf, anchorBody, sizeUniform }) {
-  const anchored = anchorBody('uDyeHat');
+  const anchored = anchorBody('uDyeHat') + cameIn(m, 'B');
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform sampler2D uDyeHat;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform ${sizeUniform};\nuniform float uDt;\n${m.extent}uniform float uDissip;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(ij) + 0.5) * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;

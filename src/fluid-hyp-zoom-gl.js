@@ -105,7 +105,7 @@ export function createFluidHypZoomGL(
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
-  const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0 };
+  const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0, renewed: false, inkIn: false };
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
   const grain = createInkGrain();
   const sync = createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
@@ -213,13 +213,19 @@ export function createFluidHypZoomGL(
     }
   }
 
-  /** Bring the piece's ink into the window's frame, for the anchor, where this step is one that does (hypAnchorCadence). */
+  /**
+   * Bring the piece's ink into the window's frame, for the anchor, where this step is one that does (hypAnchorCadence). `inkIn`: it is of this step, and
+   * was of the last one at that, so that what comes in over the border may be taken from it (cameIn, fluid-zoom-shaders.js).
+   */
   function renewAnchor(parentDyeTex, parentDyeRes, simTime, iters) {
     anchorS.iters = iters;
-    if (hypAnchorCadence(dev, anchorS)) {
+    const renewed = hypAnchorCadence(dev, anchorS);
+    if (renewed) {
       fillWindow(anchorFbo, parentDyeTex, anchorRes, anchorRes, false, parentDyeRes, fromPiece(), simTime, true, rt.getFbos().dye.read);
       anchorS.anchorDirty = false;
     }
+    anchorS.inkIn = renewed && anchorS.renewed;
+    anchorS.renewed = renewed;
     anchorS.anchorTick++;
   }
 
@@ -288,7 +294,7 @@ export function createFluidHypZoomGL(
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
-    trackPausedCamera: ({ M }) => sync.trackPaused(M),
+    trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
       if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
@@ -374,9 +380,10 @@ export function createFluidHypZoomGL(
         },
         bindPressureSize: (u, w, h) => { rt.setUniform2i(u.uRes2, w, h); },
         onBeforeDyeAnchor: () => { if (!dyeOnly && parentDyeTex) renewAnchor(parentDyeTex, parentDyeRes, simTime, iters); },
-        bindDyeAdvectExtra: (u) => { gl.uniform1i(u.uParentDye, anchorFbo.attach(2)); },
+        bindDyeAdvectExtra: (u) => { gl.uniform1i(u.uParentDye, anchorFbo.attach(2)); gl.uniform1f(u.uInkIn, anchorS.inkIn ? 1 : 0); },
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, anchorFbo.attach(3));
+          gl.uniform1f(u.uInkIn, anchorS.inkIn ? 1 : 0);
           rt.setUniform2i(u.uRes2, dyeW, dyeH);
         },
       });
