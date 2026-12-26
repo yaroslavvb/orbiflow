@@ -5,13 +5,14 @@ import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det,
 import { geometry, areaOf, mirrorsIn, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { Seen, acquireSeen, releaseSeen, acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { Z_FAR, o21Err, clipKleinDomain, wallOwners, isCompactExactArea, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius } from './fluid-domain-poly.js';
 import { tightenCuspedCoreBox, extractDomainCusps, nearestCusps } from './fluid-domain-cusps.js';
 
 /** How far out the tiles are walked, in turn, until the piece is found. */
 const REACHES = [5.4, 6.8, 8.2];
-/** And how far for a closed surface whose piece is not whole by then: seven handles have walls to copies 9.2 away, a ring with four corners on each of its edges to 13.9. */
+/** And how far for a closed surface whose piece is not whole by then: seven handles have walls to copies 9.9 away, a ring with four corners on each of its edges to 13.9. */
 const FAR_REACHES = [9.4, 10.6, 11.8, 13, 14];
 const NUDGE_X = 0.137;
 const NUDGE_Y = 0.059;
@@ -27,14 +28,17 @@ export function hyperbolicDomain(model, key, frame) {
   if (st.elementary) return tubeDomain(st, key);
   if (!st.pants || !st.pants.length) return null;
 
-  const measure = areasOf(st), domPants = homePants(st, geo, measure.compact && measure.bend > SIX_HANDLES && measure.bend < NINE_HANDLES);
+  const measure = areasOf(st), fits = measure.compact && mayFit(st);
+  const domPants = homePants(st, geo, fits && measure.bend > SIX_HANDLES && measure.bend < NINE_HANDLES && !!(st.H || st.X || st.B));
   let p0 = ownPoint(geo.hex[domPants]);
   const C0 = frame ? tidy(mul(scrollIsometry(frame), toOrigin(p0))) : toOrigin(p0);
   const C0inv = inv(C0);
   if (frame) p0 = apply(C0inv, ORIGIN);
 
   let { els, poly } = findPiece(st, geo, domPants, C0, C0inv, measure), walls = collectPolyWalls(els, poly, false);
-  if (measure.compact && !(poly && isCompactExactArea(poly, measure.bend))) {
+  // (a polygon that was left with a side open may be whole by its walls all the same, for each brings its partner along: that piece stays as it is)
+  const isAll = (p) => !!p && isCompactExactArea(p, measure.bend);
+  if (fits && !isAll(poly) && !(walls && isAll(clipKleinDomain(walls)))) {
     const whole = wholePiece(st, geo, domPants, C0, C0inv, measure, poly), all = whole && collectPolyWalls(whole.els, whole.poly, false, FAR_KEPT);
     // (with more walls than the card's block holds it is no use, and the open piece is better than none)
     if (all) { ({ els, poly } = whole); walls = all; }
@@ -149,39 +153,43 @@ function tubeDomain(st, key) {
 
 // ---- the piece's own point
 
-/** For every pair of pants, how many cuts away its farthest pair of pants is (the pairs joined along their cuts). */
+/** For every pair of pants, the pairs joined along their cuts: how many cuts away its farthest pair is (`far`), and the cone points, all together (`cones`). */
 function pantsReach(st) {
-  const n = st.pants.length, at = new Map(), out = new Array(n).fill(0);
+  const n = st.pants.length, at = new Map(), far = new Array(n).fill(0), cones = new Array(n).fill(0);
   st.pants.forEach((pp, y) => { for (const e of pp) if (e && e.c !== undefined) { if (!at.has(e.c)) at.set(e.c, new Set()); at.get(e.c).add(y); } });
   const next = st.pants.map((pp, y) => { const r = new Set(); for (const e of pp) if (e && e.c !== undefined) for (const z of at.get(e.c)) if (z !== y) r.add(z); return [...r]; });
   for (let y = 0; y < n; y++) {
     const d = new Array(n).fill(-1); d[y] = 0;
     const todo = [y];
     for (let i = 0; i < todo.length; i++) for (const z of next[todo[i]]) if (d[z] < 0) { d[z] = d[todo[i]] + 1; todo.push(z); }
-    out[y] = Math.max(...d);
+    far[y] = Math.max(...d);
+    st.pants.forEach((pp, z) => { for (const e of pp) if (e && e.f !== undefined && !e.twin) cones[y] += d[z]; });
   }
-  return out;
+  return { far, cones };
 }
 
 /** −2π times the Euler characteristic of six handles and a hair more, and of nine and a turn less. */
 const SIX_HANDLES = 2 * Math.PI * 10 + 1e-6, NINE_HANDLES = 2 * Math.PI * 15 + 1e-6;
 
 /**
- * The pair of pants that the piece is laid round. `later`: of two that are equally far from the rest, the last, on which the picture mostly opens. Round
- * the first one half of the jets of seven handles were stand-ins (jets.js), and all of them stood in the upper half of the picture. It is asked only where
- * a surface is larger than six handles: none of those with two middles had a whole piece until Fri 25 Dec 2026, and on the smaller ones the offsets of a
- * link hang on where it stands. (From nine handles on the card's block does not hold the whole piece, and all is as it was.)
+ * The pair of pants that the piece is laid round: the middle of the surface, whose farthest pair is as near as can be. Of two such it is the first; `large`: the one
+ * on whose side the picture opens (tree.js, centreView), nearer to the cone points, or where there are none the last, the root of the tree. Round the other one half
+ * of the jets of seven handles were stand-ins (jets.js) in the upper half of the picture, and oooooo9 opened with none in sight. It goes by the pairs of pants alone,
+ * so that no slider and no hand moves it. It is asked only between six handles and nine, where there is a handle, a cross-cap or a mirror: none of those with two
+ * middles had a whole piece until Fri 25 Dec 2026, and on the others the offsets of a link hang on where the piece stands. (From nine handles on the card's block does
+ * not hold the whole piece, and all is as it was.)
  */
-function homePants(st, geo, later) {
+function homePants(st, geo, large) {
   if (st.mirrorDouble === 'cone-crown') {
     const topIdx = st.pants.findIndex((pp) => pp[1].twin);
     if (topIdx >= 0 && !geo.hex[topIdx].flat) return topIdx;
   }
   // Pick the non-flat, non-collar pants with minimum max-cut eccentricity to minimize rim distortion.
-  const far = pantsReach(st);
-  let best = Infinity, home = -1;
+  const { far, cones } = pantsReach(st);
+  let home = -1;
   for (let y = 0; y < geo.hex.length; y++) {
-    if (!geo.hex[y].flat && !inCollar(st.pants[y]) && (later ? far[y] <= best : far[y] < best)) { best = far[y]; home = y; }
+    if (geo.hex[y].flat || inCollar(st.pants[y])) continue;
+    if (home < 0 || far[y] < far[home] || (large && far[y] === far[home] && cones[y] <= cones[home])) home = y;
   }
   if (home < 0) home = geo.hex.findIndex((_, y) => !inCollar(st.pants[y]));
   if (home < 0) home = geo.hex.findIndex((h) => !h.flat);
@@ -282,6 +290,15 @@ function findPiece(st, geo, domPants, C0, C0inv, measure) {
   return { els: found.els, poly };
 }
 
+/**
+ * Whether the card's block may hold the whole piece of a closed surface. Euler's count gives that 12 walls for a handle, 6 for a cross-cap, 4 for a cone point
+ * and 3 for one of order 2, 5 for a mirror and 1 for a corner of it, less 6: so many without a mirror, and with one up to ten fewer. (Nine handles have 102.)
+ */
+const mayFit = ({ H, X, B, corners, orders }) => 12 * (H || 0) + 6 * (X || 0) + 5 * (B || 0) + (corners || []).length + orders.reduce((n, p) => n + (p > 2 ? 4 : 3), -6) <= MAX_FLUID_WALLS + (B ? 14 : 0);
+
+/** How far off the area of a whole piece may be, for 1 and the area. By the thousandth of the walks above seven handles passed with four of their 78 walls short, and four places lay in the piece twice. */
+const WHOLE = 2e-6;
+
 /** From this height on (cosh of the way to its copy) a wall of the whole piece is kept as it was walked to: made neat once more, a far one and the inverse of its partner lay a hundredth apart. */
 const FAR_KEPT = 40;
 
@@ -289,14 +306,14 @@ const FAR_KEPT = 40;
  * The whole piece of a closed surface that the walks above did not close, { els, poly }, or null. By the tiles alone: a copy that far out is told
  * truly by the way to its tile, and not by a product of two others. `poly`: the piece as far as it was found, or null. Only those tiles are walked
  * in which a copy may stand that still cuts it: for seven handles 7,000 of the 40,000 within that reach. (An open piece is had without its last wall
- * too, where a neck is so narrow that it stands beyond the last reach.)
+ * too, where a neck is so narrow that it stands beyond the last reach; and where a walk does not come to its end the piece is the one before, if that is whole to a thousandth.)
  */
 function wholePiece(st, geo, domPants, C0, C0inv, measure, poly) {
   const tileSeen = acquireTileSet(), walk = { geo, tileSeen, domPants, C0, startC: apply(C0, geo.hex[domPants].centre), ...computeNbCentres(geo) };
   let z = 1;                                             // (cosh of how far a tile reaches from its middle)
   for (const { verts, centre: c } of geo.hex) for (const v of verts) z = Math.max(z, v[2] * c[2] - v[0] * c[0] - v[1] * c[1]);
   const near = { corners: poly && poly.P, slack: z + Math.sqrt(z * z - 1) };
-  let piece = null;
+  let piece = null, nearly = null;
   try {
     for (const reach of FAR_REACHES) {
       const seen = acquireSeen(2e-3, 4096);
@@ -307,8 +324,9 @@ function wholePiece(st, geo, domPants, C0, C0inv, measure, poly) {
         if (home.topFlip) home.take(_bfsM, 0, 0, 0);
         const ended = walkTiles(walk, Math.cosh(reach), home.take, near), cut = found.clip();
         if (cut) { piece = { els: found.els, poly: cut }; near.corners = cut.P; }
-        if (cut && isCompactExactArea(cut, measure.bend)) return piece;
-        if (!ended) return null;
+        if (cut && isCompactExactArea(cut, measure.bend, WHOLE)) return piece;
+        if (cut && isCompactExactArea(cut, measure.bend)) nearly = piece;
+        if (!ended) return nearly;
       } finally { releaseSeen(seen); }
     }
   } finally { releaseTileSet(tileSeen); }

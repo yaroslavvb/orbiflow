@@ -1,5 +1,5 @@
 {
-  "about": "The fluid's piece of every hyperbolic surface of the catalogue and of 206 typed names as it was before Fri 25 Dec 2026 (main 7788f3a6e): how many walls, round which pair of pants, and the sums of x, y and z of the copies beyond the walls that are nearer than z = 40. A link's offsets in Time + Color hang on these. 'open': the closed ones among them whose piece was not whole then. test/fluid-domain.test.js",
+  "about": "The fluid's piece of every hyperbolic surface of the catalogue and of 207 typed names as it was before Fri 25 Dec 2026 (main 7788f3a6e): how many walls, round which pair of pants, and the sums of x, y and z of the copies beyond the walls that are nearer than z = 40. A link's offsets in Time + Color hang on these. 'open': the closed ones among them whose piece was not whole then. test/fluid-domain.test.js",
   "pieces": {
     "237": [5,0,0.3389496039,-0.4242705663,5.374500661],
     "238": [5,0,0.4871401388,-0.6963162,5.657771115],
@@ -224,7 +224,8 @@
     "3*223*45": [13,0,-14.15920198,32.93276974,96.28139973],
     "**234*2": [13,0,14.38478514,18.6604942,118.3444264],
     "o*234*23": [21,1,-101.7568777,-45.6745427,276.6481566],
-    "2*333*2": [11,0,23.19458254,21.50898704,87.21549815]
+    "2*333*2": [11,0,23.19458254,21.50898704,87.21549815],
+    "3(20)(20)(20)(20)(20)(20)(20)(20)(20)(20)(20)(20)": [44,9,0,0,0]
   },
   "open": ["ooooooo","ooooo*23","oooooo22","oooooo*2","ooooooo2","ooooooo***","oooooooo","oooooooo**","ooooooooo*","ooooooooo*22","oooooooooo3","oooooooooo*23","22xxxxxxxxxxx","22xxxxxxxxxxxx","22xxxxxxxxxxxxx","22xxxxxxxxxxxxxx","22xxxxxxxxxxxxxxx","22xxxxxxxxxxxxxxxx","o***********","*************","2**************","*22*2222","*23*44","*23*345","*24*25","*24*45","*25*35","*25*345","*33*35","*33*345","*34*44","*45*45","*222*34","*222*222","*222*2222","*223*24","*223*44","*223*333","*234*24","*234*44","*234*345","*333*44","*345*4","*345*55","*2222*23","*2222*35","*2222*234","23**333","23**345","23**2222","3*333*23","**333*45","o*345*2","2*345*45","3*2222*2","**2222*23","o*2222*45"]
 }

@@ -43,9 +43,9 @@ test('S11: decode handles malformed hashes safely and buildFluidDomain refuses t
     assert.ok(res === null || typeof res.kind === 'string', `decode(${junk}) stays safe`);
   }
 
-  // Twenty-four threes have 94 walls, and must fit. One slide more than the block holds is refused, not cut short.
+  // Twenty-four threes have 90 walls, and must fit. One slide more than the block holds is refused, not cut short.
   assert.equal(MAX_FLUID_WALLS, 96);
-  assert.equal(buildFluidDomain(makeModel(parseSignature('3'.repeat(24)))).walls.length, 94);
+  assert.equal(buildFluidDomain(makeModel(parseSignature('3'.repeat(24)))).walls.length, 90);
   const slides = (n) => { const els = Array.from({ length: n }, (_, i) => elementOf(i, mul(mul(rot((Math.PI * i) / n), tx(5)), rot((-Math.PI * i) / n)), false)); return collectPolyWalls(els, { own: els.map((e) => e.id) }, false); };
   assert.equal(slides(48).length, 96, 'each with its partner');
   assert.equal(slides(49), null, 'domain exceeding MAX_FLUID_WALLS returns null cleanly');

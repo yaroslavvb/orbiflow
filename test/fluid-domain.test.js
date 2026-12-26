@@ -21,7 +21,7 @@ import {
 } from '../src/fluid-domain.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { euclidChartGeom, projectEuclid, ringCopies, ringPeriodOf } from '../src/euclid-chart.js';
-import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
 import { clipKleinDomain, isCompactExactArea } from '../src/fluid-domain-poly.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
@@ -1177,11 +1177,12 @@ test('the seven-handle surface retains a domain across every length and twist co
 const PIECES = JSON.parse(readFileSync(new URL('./fixtures/fluid-pieces.json', import.meta.url), 'utf8'));
 /**
  * What is wrong with the piece `d` of a closed surface, or '': a side on the rim or another area than the surface's, a wall twice, a far point that does not
- * come home; and, `walked`, a wall whose partner is another than its own inverse says (a wall that was found as a product is less exact far out).
+ * come home; and, `walked`, an area that is off by the least place that the piece holds twice, or a wall whose partner is another than its own inverse says
+ * (a piece that was found by products is less exact far out).
  */
 function notWhole(d, walked = false) {
   const { walls } = d, near = (u, v) => (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2 - (u[2] - v[2]) ** 2, poly = clipKleinDomain(walls.map(({ g, w }, id) => ({ id, g, w })));
-  if (!poly || !isCompactExactArea(poly, d.bend)) return `${walls.length} walls do not close it`;
+  if (!poly || !isCompactExactArea(poly, d.bend, walked ? 2e-6 : undefined)) return `${walls.length} walls do not close it`;
   for (const { w, gInv, flip } of walls) {
     if (walls.filter((v) => v.flip === flip && near(v.w, w) < 1e-3).length !== 1) return `a wall ${Math.acosh(w[2]).toFixed(2)} away twice`;
     if (walked && !walls.some((v) => v.flip === flip && near(v.w, [gInv[2], gInv[5], gInv[8]]) < 1e-6)) return `no partner of a wall ${Math.acosh(w[2]).toFixed(2)} away`;
@@ -1195,8 +1196,11 @@ function notWhole(d, walked = false) {
   return '';
 }
 
+/** How many walls the piece of a surface without a mirror has, by Euler's count: each corner of it is met by three sides, but for a cone point. */
+const eulersWalls = ({ H, X, orders }) => 12 * (H || 0) + 6 * (X || 0) + orders.reduce((n, p) => n + (p > 2 ? 4 : 3), -6);
+
 test('the piece of a closed surface is whole: over the catalogue and typed names, those among them that were open until 25 December', () => {
-  let closed = 0;
+  let closed = 0, counted = 0;
   const open = [...PIECES.open, 'oooooooo', 'ooooooo**', '*23*45', '*234*234', '*2222*2222', '3'.repeat(24)];
   for (const n of new Set([...Object.keys(PIECES.pieces), 'oooooo', ...open])) {
     const m = makeModel(parseSignature(n)), { st } = m;
@@ -1204,16 +1208,43 @@ test('the piece of a closed surface is whole: over the catalogue and typed names
     const d = baseFluidDomain(m);
     assert.ok(d && d.walls.length <= MAX_FLUID_WALLS, `${n}: it has a piece`);
     // (from nine handles on the whole piece has more walls than the block holds: the open one stays)
-    if (d.bend > 2 * Math.PI * 15 + 1e-6 || /^o{8}[*][*]/.test(n)) { assert.ok(notWhole(d), `${n} is whole: take it off this line`); continue; }
+    if (d.bend > 2 * Math.PI * 15 + 1e-6 || /^o{8}[*][*]/.test(n)) { assert.ok(notWhole(d), `${n} is whole: take it off this line`); if (n === 'ooooooooo*22') assert.deepEqual([d.walls.length, d.domPants], [49, 15], 'as it was'); continue; }
     assert.equal(notWhole(d, open.includes(n)), '', n);
+    // (to a thousandth of its area the piece of seven handles was whole with 74 walls: four small places were in it twice)
+    if (open.includes(n) && !st.B) { assert.equal(d.walls.length, eulersWalls(st), `${n}: as many walls as it has to have`); counted++; }
     closed++;
   }
-  assert.ok(closed > 170, `${closed} closed surfaces`);
-  assert.equal(baseFluidDomain(makeModel(parseSignature('ooooooo'))).walls.length, 74);
+  assert.ok(closed > 170 && counted > 8, `${closed} closed surfaces, ${counted} of them counted`);
+  assert.equal(baseFluidDomain(makeModel(parseSignature('ooooooo'))).walls.length, 78);
+  // (a ring with four corners on each of its edges has walls more than 14 away. It has its piece without the last one, and a fifth of a degree of the rim is open, where it was 4.3 degrees)
+  const { walls } = baseFluidDomain(makeModel(parseSignature('*2345*2345'))), N = 7200, bare = (a) => !walls.some(({ w }) => w[2] - Math.cos(a) * w[0] - Math.sin(a) * w[1] < 1);
+  assert.ok(Array.from({ length: N }, (_, i) => bare((2 * Math.PI * (i + 0.5)) / N)).filter(Boolean).length < N / 1000, `${walls.length} walls`);
+});
+
+// Round which of two middles the piece of a large surface is laid decides how many of its jets stand where the picture opens. oooooo2 to oooooo9 open on their cone
+// point, and round the middle on the other side the disc of oooooo9 was black but for its rim (found as this mend was read, Sat 26 Dec 2026).
+test('the jets of a surface of six or seven handles stand near the middle of the picture as it opens, and the piece stays round one pair of pants wherever the picture is moved', () => {
+  const least = { oooooo2: 5, oooooo3: 3, oooooo4: 2, oooooo5: 1, oooooo6: 1, oooooo7: 1, oooooo8: 1, oooooo9: 1, oooooo22: 4, 'oooooo*': 8, ooooooo: 8 };
+  for (const [n, want] of Object.entries(least)) {
+    const m = makeModel(parseSignature(n)), d = baseFluidDomain(m), P = picToPieceRaw(m, d), mid = foldPoint(d, [P[2], P[5], P[8]]).q, off = (q) => mid[2] * q[2] - mid[0] * q[0] - mid[1] * q[1];
+    // (the nearest copy of a jet is in the piece, or two walls away at the most; 2.6 from the middle is 0.86 of the disc's radius)
+    const near = buildJets(m, d).jets.filter(({ q }) => off(q) < Math.cosh(2.6) || d.walls.some(({ g }) => { const p = apply(g, q); return off(p) < Math.cosh(2.6) || d.walls.some((v) => off(apply(v.g, p)) < Math.cosh(2.6)); }));
+    assert.ok(near.length >= want, `${n}: ${near.length} jets near the middle, round ${d.domPants}`);
+    // (as a hand moves the picture on, it is told from another pair of pants: that is not what the middle goes by)
+    const roots = new Set([m.st.root]);
+    for (const [x, y] of [[0.7, 0.2], [0.1, -0.8], [-0.75, 0.1], [-0.3, 0.7]]) for (let i = 0; i < 3; i++) { pan(m, [-x, -y], [x, y]); settle(m); roots.add(m.st.root); }
+    const e = baseFluidDomain(m);
+    assert.deepEqual([e.domPants, e.C0, e.walls.length], [d.domPants, d.C0, d.walls.length], `${n}, moved`);
+    assert.ok(roots.size > 2, `${n}: told from ${[...roots]}`);
+  }
 });
 
 test('and it stays whole at the ends of every Length and Twist of four, six and seven handles', () => {
-  // (but for seven handles with one of three inner cuts under 1: there a wall stands more than 14 away)
+  // (but for seven handles with one of three inner cuts under 1: there a wall stands more than 14 away. Of twelve cross-caps with one neck so narrow the
+  //  walk does not come to its end, and the piece is the one before, whole to a thousandth)
+  { const m = makeModel(parseSignature('x'.repeat(12))); setLen(m, '21', 0.6); assert.equal(notWhole(baseFluidDomain(m)), ''); }
+  // (a mirror 14 away is told for one by the parity of its tile: its matrix has no digits left for a determinant. All walls of 7∗23456 that are their own partners are mirrors)
+  { const m = makeModel(parseSignature('7*23456')); setLen(m, '3', 0.7); const own = baseFluidDomain(m).walls.filter(({ w, gInv }) => Math.hypot(gInv[2] - w[0], gInv[5] - w[1]) < 1e-6 * w[2]); assert.ok(own.length === 5 && own.at(-1).w[2] > Math.cosh(13.5) && own.every((x) => x.flip), `${own.map((x) => `${Math.acosh(x.w[2]).toFixed(1)} ${x.flip}`)}`); }
   for (const [n, few, least] of [['oooo', 1, 0.6], ['oooooo', 3, 0.6], ['ooooooo', 3, 1]]) for (const [set, values] of [[setLen, [least, 1.4, 2.6, 4.6, 6.4]], [setTw, [-0.4, 0.25]]]) {
     const ids = Object.keys(makeModel(parseSignature(n)).st.cuts);
     for (let k = 0; k < ids.length; k += few) for (const value of values) {
@@ -1230,6 +1261,10 @@ test('a piece that was whole before is the very piece that it was, for the offse
     assert.deepEqual([d.walls.length, d.domPants], was.slice(0, 2), `${n}: its walls, and the pair of pants it is laid round`);
     for (let i = 0; i < 3; i++) assert.ok(Math.abs(s[i] - was[2 + i]) < 1e-7 * (1 + Math.abs(was[4])), `${n}: where its walls stand (${s[i]} for ${was[2 + i]})`);
   }
+  // (o67 with a cut at 0.71: the walk left a side of its polygon open, and the walls with their partners were whole all the same. Found anew by the farther walk it would have two of them the other way round)
+  const m = makeModel(parseSignature('o67')); setLen(m, '2', 0.71);
+  const { walls } = baseFluidDomain(m), ways = walls.map(({ w }) => +Math.atan2(w[1], w[0]).toFixed(2));
+  assert.deepEqual([ways.slice(4, 6), notWhole({ walls, bend: baseFluidDomain(m).bend })], [[-1.66, 2.98], ''], `${ways}`);
 });
 
 test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corner/cone jets at 60 Hz without doubling wells or sparks', () => {

@@ -198,13 +198,14 @@ export const wallOwners = (poly) => [...new Set(poly.own)].filter((i) => i >= 0)
 /** How far out the fluid's grid goes for a closed piece that reaches out to rMaxP. */
 export const gridRadius = (rMaxP) => Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
 
-export function isCompactExactArea(poly, surfArea) {
+/** Whether the polygon is closed and has the area `surfArea` of the surface, within `off` for 1 and that area. */
+export function isCompactExactArea(poly, surfArea, off = 1e-3) {
   for (let i = 0; i < poly.own.length; i++) if (poly.own[i] < 0) return false;
   for (let i = 0; i < poly.P.length; i++) {
     const pp = poly.P[i];
     if (!(pp[0] * pp[0] + pp[1] * pp[1] < 1 - 1e-12)) return false;
   }
-  return Math.abs(polyAreaHyp(poly.P.map(kleinToHyp)) - surfArea) < 1e-3 * (1 + surfArea);
+  return Math.abs(polyAreaHyp(poly.P.map(kleinToHyp)) - surfArea) < off * (1 + surfArea);
 }
 
 /** The outward unit normal of the wall half-way from a piece's own point (the origin) to its copy `w`. */
