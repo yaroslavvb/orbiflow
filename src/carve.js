@@ -611,9 +611,34 @@ function cutRaw(st, x, y, walkMax, lookMax) {
   const bad = checkState(out);
   if (bad) throw new Error('carve: ' + bad);
   reroot(out);
-  const slip = snapView(st, geo, out);
+  let slip = snapView(st, geo, out);
+  if (!(slip < SLIP_MAX)) { out.root = base; out.view = view; rerootFar(out); slip = snapView(st, geo, out); }
   if (!(slip < SLIP_MAX)) throw new Error('this cut cannot be made exactly here: the shape is too stretched (the pattern would slip by ' + (slip === Infinity ? 'much' : slip.toExponential(1)) + ')');
   return { st: out, id: idCut, fresh: true, crossed: [...crossed], slip };
+}
+
+/**
+ * As reroot (tree.js), for a tree that stands far from the picture's centre and has a cut 10 long and more. Its hexagons
+ * are long and thin, and the origins of their own frames lie far off them. A walk of 6 or 7 to the centre in those
+ * frames came out up to half a unit beside its place, though every length and twist of the tree was right: of the cuts
+ * that oooo offers where a hand has slid it 1 in 140 was refused for that. So this walk goes from the middle of each
+ * hexagon to the middle of the next, as the others here do (isNew), and ends once 60 in a row have come no nearer. The
+ * tree is stood on the front hexagon whose middle is the nearest; it may be another one that holds the centre.
+ * (From 12 off and more no digit is left on this way either. A middle that comes out lower than any point is tells of
+ * it: then the tree stays where it is, and the cut is refused.)
+ */
+function rerootFar(st) {
+  const geo = geometry(st), seen = new TileSet(), heap = new Heap();
+  const add = (t) => { if (isNew(seen, t)) { t.lb = t.Mc[8]; heap.push(t); } };
+  add({ y: st.root, par: 0, Mc: mul(st.view, geo.C[st.root]) });
+  let best = null;
+  for (let count = 0, last = 0; heap.size && count - last < 60 && count < LOOK_MAX; count++) {
+    const t = heap.pop();
+    if (!(t.lb > 0.999)) return;
+    if (!t.par && (!best || t.lb < best.lb)) { best = t; last = count; }
+    for (const r of geo.nb[t.y][t.par]) add({ y: r.y, par: r.par, Mc: mul(t.Mc, r.Mc) });
+  }
+  st.root = best.y; st.view = mul(tidy(best.Mc), geo.Ci[best.y]);
 }
 
 /**
@@ -636,12 +661,14 @@ function snapView(st, geo, out) {
   // again by tidy where its root stands, swung the centre by a hundredth. And of the pairs, the best: either picture
   // holds its points only to about a ten-millionth, and a pair taken as it came, one of them at that error and the two
   // close together, turned the rest by twenty times as much. A cut of twelve cone points of order 2 was refused for
-  // the one, and slipped by 2e-6 for the other.)
+  // the one, and slipped by 2e-6 for the other. Where a waist is 6 long its copies crowd, and all fourteen points can
+  // lie within 0.3 of one another: then those that lie the farthest apart do.)
   const tw = [];
   for (const o of olds) { const b = twin(news, o, 3e-2); if (b) tw.push([unitPt(o.p), unitPt(b.q.p)]); }
+  const far = Math.max(...tw.flatMap(([o]) => tw.map(([p]) => dist(o, p)))), apart = far > 0.3 ? 0.3 : Math.max(0.1, 0.8 * far);
   let lay = null;
   for (const [o0, n0] of tw) for (const [o1, n1] of tw) {
-    if (!(dist(o0, o1) > 0.3)) continue;
+    if (!(dist(o0, o1) > apart)) continue;
     const A = mul(frameToward(o0, o1), inv(frameToward(n0, n1)));
     let w = 0;
     for (const [o, n] of tw) w = Math.max(w, dist(o, apply(A, n)));
@@ -675,7 +702,10 @@ function tilesTouching(g, R, max = 6000) {
   }
   return out;
 }
-const sameVec = (u, v) => Math.abs(u[0] - v[0]) + Math.abs(u[1] - v[1]) + Math.abs(u[2] - v[2]) < 1e-5 * (1 + Math.abs(v[2]));
+const sameVec = (u, v, by = 1e-5) => Math.abs(u[0] - v[0]) + Math.abs(u[1] - v[1]) + Math.abs(u[2] - v[2]) < by * (1 + Math.abs(v[2]));
+/** Where a cut is as long as they go, two tiles tell one line up to a thousandth beside itself; two copies of a line lie
+ *  seven thousandths apart at the least. (Taken for two, it put another out of the nine that are compared: landmarks) */
+const ONE_LINE = 1e-3;
 /**
  * Points of the pattern that no cut moves, near the picture's centre, nearest first: the copies of the cone points,
  * and (a surface of handles alone has none of those) the feet of the common perpendiculars between neighbouring
@@ -695,7 +725,7 @@ export function landmarks(state, g, R, pairMax = 4) {
     } else if (!e.twin && (e.s !== undefined || state.cuts[e.c].mir !== undefined || state.cuts[e.c].cross !== undefined)) {
       let n = apply(t.M, E.n);
       if (n[2] < 0 || (n[2] === 0 && (n[0] < 0 || (n[0] === 0 && n[1] < 0)))) n = [-n[0], -n[1], -n[2]];
-      if (!lines.some((q) => q.c === e.c && sameVec(q.n, n))) lines.push({ c: e.c, n });
+      if (!lines.some((q) => q.c === e.c && sameVec(q.n, n, ONE_LINE))) lines.push({ c: e.c, n });
     }
   }
   // (a line with normal n passes asinh |n_z| from the centre: only those within R are sure to be listed in both pictures)

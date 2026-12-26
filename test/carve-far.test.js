@@ -2,9 +2,10 @@
 // such a one, and so is any with its Lengths and Twists well away from where it opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, doCut, endTokens, makeModel, preview, setTw } from '../src/model.js';
+import { decode, doCut, endTokens, makeModel, pan, preview, setTw, settle } from '../src/model.js';
 import { cuttablePieces } from '../src/pants-cuts.js';
-import { findArc } from '../src/carve.js';
+import { cut, findArc, landmarks } from '../src/carve.js';
+import { dist } from '../src/hyp.js';
 import { geometry } from '../src/tree.js';
 
 /** Every cut that a surface offers as it opens: which are made, and of which the page says no. */
@@ -27,6 +28,31 @@ test('a cut that is offered is made, however far apart its ends are', () => {
     assert.deepEqual(refused, [], name);
     assert.ok(made >= least, `${name}: ${made} cuts`);
   }
+});
+
+test('and wherever a hand has slid the pattern', () => {
+  // (these four are 11 and 12 long. At one view in sixteen they were refused, "the shape is too stretched": every length and twist was right, and the picture was lost on the way from where the first new pants lay to its middle)
+  const PAIRS = [[{ c: 3, s: 1 }, { c: 1, s: 1 }], [{ c: 4, s: 0 }, { c: 2, s: 0 }], [{ c: 4, s: 0 }, { c: 1, s: 1 }], [{ c: 3, s: 1 }, { c: 1, s: 0 }]], refused = [];
+  let seed = 3, moved = 0;
+  const lot = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let k = 0; k < 80; k++) {
+    const m = makeModel('oooo');
+    for (let s = 0; s <= k % 5; s++) { const w = 2 * Math.PI * lot(), h = 0.2 + 0.6 * lot(); pan(m, [0, 0], [h * Math.cos(w), h * Math.sin(w)]); settle(m); }
+    const was = landmarks(m.st, geometry(m.st), 2.5).slice(0, 8);
+    let r;
+    try { r = cut(m.st, ...PAIRS[k % 4]); } catch (e) { refused.push(`${JSON.stringify(PAIRS[k % 4])}: ${e.message}`); continue; }
+    const now = landmarks(r.st, geometry(r.st), 3.2, 4.5);
+    for (const { tag, p } of was) moved = Math.max(moved, Math.min(...now.filter((q) => q.tag === tag).map((q) => dist(p, q.p))));
+  }
+  assert.deepEqual(refused, []);
+  assert.ok(moved < 1e-4, `the pattern moved by ${moved}`);
+});
+
+test('and where no digit is left for it the page says so at once', () => {
+  // (the first new pants lie 14 from the picture's middle, and the walk from them to there goes from place to place that is none)
+  const m = decode('k=ooooi&p=aAe.bBf.cCg.dDh.efi.igj.jh0&c=3.78899_0_1_o0/2_-0.12547_2_o1/5.15447_0.30795_3_o2/6.68031_0_4_o3/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&v=3_1.0110575615_3.5413995192_-1.5150225968'), tok = endTokens(m), t0 = performance.now();
+  assert.throws(() => cut(m.st, tok.end('b'), tok.end('0')), /too stretched/);
+  assert.ok(performance.now() - t0 < 5000);
 });
 
 test('two ends are found soon, also on a surface that is drawn out: the page waits for it at every step of a slider', () => {
