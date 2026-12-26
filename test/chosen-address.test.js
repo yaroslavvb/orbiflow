@@ -3,7 +3,7 @@
 // the URL encoded whatever I'm doing on the screen". (The page itself writes and reads such a link in test/address-page.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canCutM, chosenOf, chosenWords, cutsOf, decode, doCut, doJoin, encode, featuresOf, piecesOf, preview } from '../src/model.js';
+import { canCutM, chosenOf, chosenWords, cutsOf, decode, doCut, doJoin, encode, featuresOf, piecesOf, preview, viewToken } from '../src/model.js';
 import { findArc } from '../src/carve.js';
 import { apply, inv } from '../src/hyp.js';
 import { hasPants, pantsCutNames, pantsCutState } from '../src/pants-cuts.js';
@@ -108,4 +108,24 @@ test('two ends that are chosen are offered the same loop in the page that the ad
     }
   }
   assert.ok(pairs > 700 && ready > 90, `${pairs} pairs, ${ready} ready-made cuts`);
+});
+
+test('and so they are on 2222, the flat pillow, whatever it was cut along before and joined, in a page that was loaded again in between or not, and Cut leaves the same ends, Length and Twist', () => {
+  // (its two diagonals are equally long. The last digits chose between them here too until the evening of Fri 25 Dec 2026: cut about P and R, joined and loaded again it offered the other one, and Cut gave a Twist of -0.25 for 0.25)
+  const again = (m) => decode(`#${encode(m)}&v=${viewToken(m)}`), all = [0, 1, 2, 3].map((f) => ({ f })), two = all.flatMap((x) => all.filter((y) => y.f > x.f).map((y) => [x, y])), names = ([x, y]) => 'PQRS'[x.f] + 'PQRS'[y.f];
+  const cutAbout = (m, [x, y]) => { doCut(m, x, y); return encode(m).split('&e=')[1].split('_').slice(0, 3); }, joined = (m) => { doJoin(m, cutsOf(m)[0].id); return m; };
+  let pairs = 0, ties = 0;
+  for (const first of [null, ...two]) for (const second of first ? [null, ...two] : [null]) for (const loaded of second ? [false, true] : [false]) {
+    const make = () => { let m = decode('#k=2222'); for (const pair of [first, second].filter(Boolean)) { if (loaded && pair === second) m = again(m); cutAbout(m, pair); joined(m); } return m; };
+    for (const pair of two) for (const [x, y] of [pair, [...pair].reverse()]) {
+      const here = make(), there = again(here), says = `cut about ${[first, second].filter(Boolean).map(names)}${loaded ? ' and loaded in between' : ''}: ${names([x, y])}`;
+      // (a half turn about a cone point turns the line round: it is the same loop)
+      const [u, v] = [here, there].map((m) => { const p = preview(m, x, y); assert.ok(p.ok, says); return [p.b[0] - p.a[0], p.b[1] - p.a[1]]; }), off = Math.min(...[1, -1].map((k) => Math.hypot(u[0] - k * v[0], u[1] - k * v[1])));
+      assert.ok(off < 1e-3, `${says}: another loop, ${u} and ${v}`);
+      const [a, b] = [here, there].map((m) => cutAbout(m, [x, y]));
+      assert.equal(a[0], b[0], says); for (const k of [1, 2]) assert.ok(Math.abs(a[k] - b[k]) < 1e-3, `${says}: ${a} and ${b}`);
+      pairs++; if (Math.abs(Math.hypot(...u) - Math.SQRT2) < 1e-3) ties++;
+    }
+  }
+  assert.ok(pairs > 900 && ties > 300, `${pairs} pairs, ${ties} of them about a diagonal`);
 });
