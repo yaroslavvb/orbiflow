@@ -197,9 +197,13 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] + (b[1] - a[1]) * f];
   };
 
-  const ringTangentW = (localX, localY, vx, vy, Ge) => {
+  /**
+   * How far a hand at that place turns a frieze's ring as it goes by (vx, vy). Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
+   * this is the turn that comes nearest to what both of them did.
+   */
+  const ringTangentW = (localX, localY, vx, vy, Ge, r = 0, w = 0) => {
     const rx = localX - getCx(), ry = localY - getCy(), rMin = 0.25 * (Ge.Rpx || getRpx());
-    return (-ry * vx + rx * vy) / Math.max(rx * rx + ry * ry, rMin * rMin);
+    return (-ry * vx + rx * vy + r * r * w) / Math.max(rx * rx + ry * ry + r * r, rMin * rMin);
   };
   const panMultiStep = (sx, sy, source = 'drag') => {
     const d = Math.hypot(sx, sy);
@@ -273,9 +277,10 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       for (let i = 0; i < parts; i++) if (onPan(step.from, to, i + 1 < parts, stepAnew, source) === false) blocked = true;
       return !blocked;
     }
-    const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
+    // (a radial view keeps home from step to step, as the discs do under a hand. Taken anew at each, a swipe that went round three times in 60 px left the soft disc of ∗642 turned by 74 degrees)
+    const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy))), own = !!(freshReset || !isRadialChart(chart));
     let blocked = false;
-    for (let i = 0; i < parts; i++) if (onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, true, source) === false) blocked = true;
+    for (let i = 0; i < parts; i++) if (onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, own, source) === false) blocked = true;
     return !blocked;
   };
   /** Shared pointer-anchored S^2 step for spherical charts (except Peirce) and Euclidean Riemann sphere. */
@@ -355,7 +360,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       const Ge = bentGeom(), sc = planePx(Ge);
       // (Riemann's sphere goes with the place between the fingers, which away from its middle goes less far for the same turn)
       if (Ge && Ge.chartId === RIEMANN_ID && Number.isFinite(x + y)) { stepAnchoredS2(true, Ge, x, y, dx, dy, 'drag'); return; }
-      onPan([0, 0], Ge && Ge.chartId === RING_ID ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
+      onPan([0, 0], [dx / sc, -dy / sc], true);
       return;
     }
     const G = geom();
@@ -367,7 +372,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     const sd = Math.hypot(sx, sy);
     if (sd > 3) { sx *= 3 / sd; sy *= 3 / sd; }
     const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
-    for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
+    for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, false);
   };
 
   return {

@@ -22,12 +22,15 @@ function guestTakes(ev, guest, step) {
 /** guestPress(el, res): says why a press on a guest's key opened nothing (page-bar-keys.js). */
 export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const { stage, cuts, catalog, timeColor: { tcDialog }, guests: { unfOpenBtn, guestKinds, zipNow, unfNow } } = parts;
-  const { layout: { both, shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
+  const { layout: { shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
   const bookOpen = () => catalog.famous.isOpen();
   /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
   const seesPattern = () => shown2() || parts.print?.lent();
-  /** The figure has the keys, and not the pattern. */
-  const onFigure = () => shown3() && (document.activeElement === $('c3') || (!both() && page.layout.mainTab === 'surface')) && !parts.openHand.has();
+  /**
+   * The figure has the keys, and not the pattern: it is in front, or the last hand was on it. (Until Fri 25 Dec 2026, with the scissors on, both pictures up and the figure in front, + − 0 were the small pattern's, and
+   * that stands still where the figure wears it)
+   */
+  const onFigure = () => shown3() && (document.activeElement === $('c3') || page.layout.mainTab === 'surface') && !parts.openHand.has();
   /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
 
