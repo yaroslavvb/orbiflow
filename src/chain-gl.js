@@ -1746,8 +1746,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       active = want;
       glCanvas.style.visibility = want ? '' : 'hidden';
     },
-    /** The programs of the ball's flat chart, asked for before the first picture that needs them. */
-    prepareBallChart(chart) { if (ensureReady() && spherePass) spherePass.prepareChart(chart); },
+    /** The programs of the ball's flat charts, asked for before the first picture that needs them. */
+    prepareBallChart() { if (ensureReady() && spherePass) spherePass.prepareChart(); },
     /** Whether the flat charts' shutter has its program. The first to ask has it made. */
     prepareChartShutter: () => ensureReady() && !!chartShutter.ask(),
     /** ... and the fields theirs: null while they are made, false where the card has none. */
