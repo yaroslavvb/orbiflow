@@ -15,12 +15,13 @@ import { reportDetector } from './support/visual-report.js';
 
 const fourHandles = 'k=oooo&p=aAe.bBf.cCg.dDh.efi.igh&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/2_0_4_o3/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&print=scrolls&marks=0&v=3_-0.8243916748_0.7416255448_-2.9318342775';
 
-function movingLayout(viewport, chart, { pop, copyCheck, layoutCheck, tick }) {
+function movingLayout(viewport, chart, { pop, copyCheck, layoutCheck, tick, view: address }) {
   // At the recorded position the top of the half-plane and most of
   // Klein's disc can be empty. Use a central figure for these controls.
-  const m = decode(chart === 'disc' ? fourHandles : 'k=3333&p=01a.a23&c=2.63392_0_0'), base = baseFluidDomain(m);
-  const { width, height } = viewport, g = chartGeom(chart, width, height);
-  const disc = { chart, hypGeom: () => g, rect: () => viewport, toScreen: p => project(g, p), toPoint: (x, y) => unproject(g, x, y) };
+  const m = decode(address || (chart === 'disc' ? fourHandles : 'k=3333&p=01a.a23&c=2.63392_0_0')), base = baseFluidDomain(m);
+  const { width, height } = viewport;
+  let g = chartGeom(chart, width, height);
+  const disc = { chart, zoom: 1, hypGeom: () => g, rect: () => viewport, toScreen: p => project(g, p), toPoint: (x, y) => unproject(g, x, y) };
   const ctx = { setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {} };
   let travel = rot(0), slip = rot(0), walks = 0;
   const view = createClocksView({
@@ -38,7 +39,13 @@ function movingLayout(viewport, chart, { pop, copyCheck, layoutCheck, tick }) {
     if (slipped) slip = tx(0.075);
     shift(m, step); settle(m); travel = mul(step, travel); view.sync();
   }
-  return { view, move, get walks() { return walks; } };
+  /** The picture at another zoom, with the middle where it is, and moved a little as a pinch does. */
+  function zoomTo(zoom) {
+    disc.zoom = zoom; g = chartGeom(chart, width, height, 0, zoom);
+    const aside = tx(0.002);
+    shift(m, aside); settle(m); travel = mul(aside, travel); view.sync();
+  }
+  return { view, move, zoomTo, get walks() { return walks; } };
 }
 
 test('the Scrolls layout sees a jump during a small step before the next walk, without a pixel readback', () => {
@@ -151,4 +158,36 @@ test('one visible body going missing or coming back counts, a reordering, small 
   assert.equal(frame([], 5, 'proj'), null);
   assert.equal(frame([small], 5, 'proj'), null);
   assert.deepEqual(checked, [4, 3, 3, 0]);
+});
+
+// Found in the pass over the full app of 24 to 26 Dec 2026 (Hub #570): five to seven pops in each quick zoom out of the Scrolls and the Clocks,
+// where nothing pops. Where a figure had stood in the picture before was asked of the chart as it is now, at another zoom.
+test('in a zoom a figure that stays is no pop, and one that goes or comes at once is, inward and outward', () => {
+  const { viewport: { width: W, height: H } } = pick('laptop')[0], set = { r: 1 }, list = [];
+  for (let i = 0; i < 90; i++) list.push({ p: [36 * Math.sqrt(i) * Math.cos(2.4 * i), 36 * Math.sqrt(i) * Math.sin(2.4 * i), 40 - i / 4] });
+  const chartAt = (z) => ({ put(T, p, out) { out[0] = W / 2 + z * p[0]; out[1] = H / 2 + z * p[1]; out[2] = z * p[2]; return 1; } });
+  for (const by of [1.02, 1.06, 1.15, 1 / 1.02, 1 / 1.06, 1 / 1.15]) {
+    let looked = 0, z = by > 1 ? 1 : 6;
+    const audit = createFigureAudit((n) => { looked += n; }), told = [];
+    for (let n = 0; n < 12; n++, z *= by) {
+      const C = chartAt(z), o = [0, 0, 0];
+      list.forEach(({ p }, i) => { C.put(null, p, o); if (!(n === 6 && i === 3) && o[0] > -o[2] && o[0] < W + o[2] && o[1] > -o[2] && o[1] < H + o[2]) audit.add(i, o[0], o[1], o[2]); });
+      const fault = audit.finish({ set, stand: 'disc', list }, rot(0), C, W, H, null, null, false);
+      if (fault) told.push([n, fault.direction, fault.lost, fault.gained]);
+    }
+    assert.deepEqual(told, [[6, 'drop', 1, 0], [7, 'restore', 0, 1]], `${by.toFixed(2)} a picture`);
+    assert.ok(looked > 200, `${by.toFixed(2)} a picture: ${looked} figures looked at`);
+  }
+});
+
+test('the Scrolls and the Clocks count no figure in a zoom of the disc, at any pace, in and out, on every kind of surface', () => {
+  const { viewport } = pick('laptop')[0];
+  for (const k of ['*642', '3333', '2223', 'oooo', '23i', '23f', '*2223']) {
+    for (const steps of [12, 40]) {
+      const events = [], looked = [], layout = movingLayout(viewport, 'disc', { view: 'k=' + k, pop: (d) => events.push(d), layoutCheck: (n) => looked.push(n) });
+      for (let i = 0; i <= 2 * steps; i++) layout.zoomTo(6 ** (1 - Math.abs(i - steps) / steps));
+      assert.deepEqual(events.filter((e) => e.kind === 'local-figure-pop'), [], `${k}, from 1 to 6 and back in ${2 * steps} pictures`);
+      assert.ok(looked.some((n) => n > 0), `${k}: figures were looked at`);
+    }
+  }
 });
