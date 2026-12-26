@@ -1121,11 +1121,12 @@ export function attachPatternGestures(
     onMotion();
   };
   /**
-   * The middle of the picture. It is the chart's own but on a flat surface's ball, disc or ring that was zoomed in about a
-   * pointer: that has its middle elsewhere, at a thousand times half a million px outside the picture.
+   * The middle of the picture. It is the chart's own but where a zoom about a pointer has taken that aside: on a disc of the
+   * hyperbolic plane, past 16 times too, and on a flat surface's ball, disc or ring, at a thousand times half a million px
+   * outside the picture. (Until Sat 26 Dec 2026 the discs were left out here, and − left the pane empty.)
    */
   D.middle = () => {
-    const [ox, oy] = (D.kind === 'E' && D.viewOffset?.()) || [0, 0], R = ox || oy ? D.RpxBase() : 0;
+    const [ox, oy] = D.viewOffset?.() || [0, 0], R = ox || oy ? D.RpxBase() : 0;
     return [getCx() - ox * R, getCy() - oy * R];
   };
   /** A zoom asked for by a control, about the picture's middle: the + and − keys', or, `source` 'asked', to a number that was asked for (the slider of the view's card). */

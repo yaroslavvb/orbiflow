@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { apply, inv } from '../src/hyp.js';
 import { along, apart, clock, line, patternUnder, round } from './_pattern-hand.js';
 import { notches, openSheet, twoFingers } from './_open-hand-helpers.js';
 
@@ -262,6 +263,25 @@ test('a zoom in about one place and out again about another, three times, leaves
       zoom(S, [600 + 300 * by(), 400], 1 / 1.6);
     }
   }
+});
+
+test('the keys + and − zoom about the middle of the pane, wherever a wheel has been before them, past 16 times too', () => {
+  // (on a disc of the hyperbolic plane they went by the chart's own middle, which a zoom about another place takes out of the pane: + took what stood in the middle of the pane from it, and − left the pane empty. The slider of the
+  // view's card does as they do. Met in the pass of Thu 24 Dec 2026, Hub #570)
+  /** Where the place that is at `at` now stands later: by the way that the page keeps, which has the changes of the deep camera in it. */
+  const holdH = (S, at) => { const own = apply(inv(S.page.view.gone), S.disc.toPoint(...at).p); return () => S.disc.toScreen(apply(S.page.view.gone, own), at); };
+  let past16 = 0;
+  for (const [sig, chart] of [['3333', 'disc'], ['*642', 'klein'], ['*642', 'soft'], ['oooooo', 'equi'], ['3333', 'band'], ['23i', 'uhp'], ['532', 'globe'], ['432', 'stereo'], ['2222', 'plane'], ['2222', 'riemann'], ['2222', 'proj'], ['ii', 'ring']]) for (const k of [5, 12, 300]) {
+    const S = patternUnder(sig, { chart }), zoom = () => S.page.view.patZoom, was = new Set();
+    while (zoom() < k && !was.has(zoom())) { was.add(zoom()); notches(S, 1, [744, 330]); }
+    for (const by of [Math.log(1.2), -Math.log(1.2), -Math.log(1.2)]) {
+      const P = (S.m.kind === 'H' ? holdH : S.hold)(S.m.kind === 'H' ? S : [600, 400], [600, 400]), z = zoom();
+      for (let i = 0; i < (by > 0 ? 4 : 9); i++) { S.disc.zoomBy(by); S.frames(30); }
+      const [x, y] = P(), off = Math.hypot(x - 600, y - 400); past16 += zoom() > 16;
+      assert.ok(off < 0.5, `${sig} on ${chart}, ${by > 0 ? '+' : '−'} from ${z.toFixed(1)} to ${zoom().toFixed(1)} times: what stood in the middle of the pane is ${off.toFixed(1)} px beside it`);
+    }
+  }
+  assert.ok(past16 > 10);
 });
 
 test('and what stands farther aside than that, out of the deep camera or by an old link, comes in with the zoom, and does not leap', () => {
