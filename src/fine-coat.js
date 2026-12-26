@@ -97,6 +97,9 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
       do {
         const { done, value } = steps.go.next();
         if (!done) continue;
+        // (a flow that is read off some already, and has been brought so much nearer that it is given others: those are painted over the ones before, at whose places the stage has it read until it is told anew. So it goes back to
+        // the one picture first, softly. Until Fri 25 Dec 2026 its sharp pictures never stood, and as they did, a torn one was taken for its last and stood over it for a third of a second, or for as long as a hand turned it)
+        if (on && isFlow(page.print?.kind)) { stage.keepLast?.(); on = false; tell(); }
         steps = null; set = value || { key: it.key, handed: it.handed, side: it.side, px: Infinity, closed: null };
         if (set.closed) { stage.setFine(set.closed.pictures.length, null); stage.whenLarger?.(NEARER * set.px, again); }
         break;
