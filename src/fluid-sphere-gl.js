@@ -233,7 +233,11 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         const dyeMrtW = formats.dyeMrtWidth(mrtW), { dyeCube } = ball;
         if (dyeMrtW === 1 && mrtW > 1) folds.bake(domain, 1);
         folds.syncVel(mrtW);
-        folds.syncDye(dyeCube.read, dyeCube.write, dyeMrtW);
+        // (by the ink's own step, for no time at all. The program that does this alone is made when it is first asked for, and the first
+        //  press in "Time + Color" would stand still for it)
+        const { advectDyeP } = programs.dye(dyeMrtW);
+        stepper.bindAdvectDye(advectDyeP, dyeCube, 0, 1, 1, 0, 1, 1, 0);
+        targets.blitCube(dyeCube.write, advectDyeP, dyeMrtW, folds.dyeTable(dyeMrtW), 2);
         dyeCube.swap();
         ball.inkTurn++;
       }

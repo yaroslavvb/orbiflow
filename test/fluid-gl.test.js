@@ -835,9 +835,11 @@ test('an assignment put on, changed or taken off sweeps no ink off a ball, and i
       const put = (what) => {
         if (what) tcSet({ sig: tcSigOf(m), set: 0, generic: false, perms: [], n: 1, col: none, m: 1, time: none, rev: [], ...what }); else tcClear();
         const { sphereSimFaceRes: side, sphereDyeFaceRes: ink } = f.stats(), name = `${sig}, ${what ? JSON.stringify(what) : 'nothing on'}`;
+        const made = env.events.programsCompiled;
         swept = []; passes = [];
         f.setDomain(buildFluidDomain(m), { preserve: true, burst: false });
         sweep();
+        assert.equal(env.events.programsCompiled, made, `${name}: programs made in the frame of the press`);
         const carried = passes;
         f.step(1 / 60);
         const now = f.stats().sphereSimFaceRes;
