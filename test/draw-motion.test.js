@@ -241,7 +241,7 @@ test('an arrival before the half-period offset closes at an earlier shot and sur
 // (the last digit chose which of the two was asked, and where that one ran backwards or fired half a period later the way was
 //  called open: the bar said "closed in 4 steps", and the ball ended in mid air. Fri 25 Dec 2026)
 test('a cannon on a mirror, aimed along it, has two copies in every place, and its way is closed by whichever of them fires as its ball comes in', () => {
-  let onOne = 0;
+  let onOne = 0, halves = 0;
   // stood on each mirror that costs time: solved, and closed however little it stands off the mirror to either side
   for (const [sig, text] of [['*432', 't2.1.1.1'], ['*432', 't6.r3.r3.r3'], ['*442', 't2.1.1.1'], ['*632', 't2.1.1.1'], ['*632', 't2.r0.r0.r0'], ['**', 't2.1.1.0'], ['3*3', 't2.1.0'], ['*237', 't2.1.1.1'], ['*642', 't2.r0.r0.r0'], ['*2223', 't2.1.1.1.1']]) {
     const { set, locate, tc } = lay(sig, text), kind = set.kind, unit = kind === 'E' ? (set.scale || 1) : 1, p0 = fixPoint(kind, set.p0);
@@ -257,11 +257,18 @@ test('a cannon on a mirror, aimed along it, has two copies in every place, and i
         const q = fixPoint(kind, step(kind, res.el.q, left(kind, res.el.q, res.el.dir), hair * unit));
         assert.ok(closedOf(set, locate, { ...res.el, q }), `${sig} ${text}: solved on a mirror, and open ${hair} beside it`);
       }
+      // (one of the two fires half a period after the other, and the ball may come in as either does: so of a speed that fits the one or the other nothing is changed)
+      if (tc.vals[wl.vi].r) continue;
+      for (const life of [1, 1.5, 2, 2.5]) {
+        const again = solveCannon(set, locate, { ...res.el, closed: null, life, speed: res.el.closed.len / life }, T);
+        assert.ok(again.ok && Math.abs(again.el.life - life) < 1e-9, `${sig} ${text}: a ball that comes in after ${life} of a period is given ${again.el?.life}`);
+        halves++;
+      }
     }
     assert.ok(here >= 1, `${sig} ${text}: a way along a mirror closes`);
     onOne += here;
   }
-  assert.ok(onOne >= 20, `${onOne} ways along mirrors`);
+  assert.ok(onOne >= 20 && halves >= 40, `${onOne} ways along mirrors, ${halves} speeds that fit`);
   // and stood anywhere, solved, and laid again as the drawing keeps it
   for (const [sig, text] of [['*432', 't6.r3.r3.r3'], ['*432', 't2.1.1.1'], ['*223', 't4.r0.r0.2']]) {
     const { set, locate } = lay(sig, text), kind = set.kind, r = rnd(text.length * 977 + sig.length);
