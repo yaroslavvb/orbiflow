@@ -89,15 +89,19 @@ test('cusped orbifold Pebbles fill strands carry cuspE matching least(rs) - CUSP
       getFillPolyEntry(poly) { return { maxExtent: 2, maxR: 2, slot: { vertCount: 12, poly } }; },
       getPolyEntry(poly) { return { maxExtent: 2, maxR: 2, sinhMaxR: 1, hiFactor: 1, collapsed: false, lo: { vertCount: 12, poly }, hi: { vertCount: 24, poly } }; },
     };
-    drawRibbonsLayer(ctx, {
+    const lay = (byF) => drawRibbonsLayer(ctx, {
       collar, n: collar.length, byF, rimByF: null, isEuclid: false, isDisc: true, isUhp: false, isKlein: false,
       lod: 0, useBlur: false, useCull: false, colors: feats.map(() => '#8b3a80'),
       sharpLinear: false, edgeRgb: parseHexRgb('#1d1d24'), selC: new Set(), hiCol: [1, 0.8, 0, 0.95],
       W: 800, H: 800, G: chartGeom('disc', 800, 800, 0, 1), chartRpx: 340, fboDpr: 2, scaleE: 100,
       pen: 1, zWmax: 1, ribbon: 0.075, levelGap: 0, sceneR: 5, sceneIdeal: ideal,
     });
+    lay(byF);
     assert.ok(cuspCalls >= 1 && Number.isFinite(CUSP_DEEP), `${sig}: drew horodisk cap (${cuspCalls} calls)`);
     assert.ok(uploads.some((buf) => buf.length >= 16 && Number.isFinite(buf[2]) && buf[2] > 0));
+    // (high up in a cusp its disc is all that shows of a stone, and none of the stone's copies is listed: test/cusp-stones.test.js)
+    const laid = cuspCalls; cuspCalls = 0; lay(feats.map(() => []));
+    assert.equal(cuspCalls, laid, `${sig}: the discs, with no copy of any stone`);
   }
 });
 

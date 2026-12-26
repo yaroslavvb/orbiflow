@@ -18,6 +18,7 @@
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { tileHere } from './tile-locate.js';
 import { acrossCut, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
@@ -848,8 +849,9 @@ const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for
  * the pane last told (setUhpViewport). With rx = uCos x - uSin y and den = z - (uSin x + uCos y) a place (x, y, z) stands at
  * rx / den along the axis and at the height 1 / den: what reaches sh from it is in sight while den <= uMaxDen, den >=
  * uMinDen and rx is no more than sh beyond uXMin den and uXMax den. (uTile..: the same of a tile, uSeg..: of a stretch of
- * mirror; cone.. and cusp..: by feature, where the pane has measured them; idealMaxDen: of an ideal point.) Nothing within
- * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tile-walk.js), or null.
+ * mirror; cone.. and cusp..: by feature, where the pane has measured them; ideal..: of an ideal point, with the disc of a stone
+ * about it, uhpCull.discs.) Nothing within uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it
+ * (tile-walk.js), or null.
  * The band's window (chart.js; tile-walk.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
  * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
  * three numbers.
@@ -865,7 +867,7 @@ export function windowOf(geo, opts) {
   let uTileMaxDen = Infinity, uTileSh = 0;
   let uSegMaxDen = Infinity, uSegSh = 0;
   let uCoreZ = 0, uTileCoreZ = 0;
-  let idealMaxDen = Infinity;
+  let idealMaxDen = Infinity, idealSh = 0;
   let coneMaxDen = null, coneSh = null, cuspMaxDen = null, cuspSh = null;
   let tileFrustum = null, walled = false;
   if (uhpCull || (pruneOn && uhpViewportOpt)) {
@@ -959,6 +961,9 @@ export function windowOf(geo, opts) {
           uTileSh = Math.sinh(tileSlackR);
         }
         idealMaxDen = S / 1.8;
+        // (past its rim a stone at a cusp is one disc, and that is laid where the cusp's point is listed. Until Fri 25 Dec 2026 a point beside the picture was left out, however far
+        // its disc came in: zoomed in on ∞ff, the band's corners were black)
+        idealSh = uhpCull.discs || 0;
         const segSlackR = maxHexR + 0.10;
         uSegMaxDen = uhpCull.marksOnly
           ? Math.min(uTileMaxDen, uhpCull.linesTo ? (1.05 * S) / uhpCull.linesTo : (S / 7.5) * Math.exp(segSlackR))
@@ -971,7 +976,7 @@ export function windowOf(geo, opts) {
           const X = alongHalf + padPx / S, T = Math.tanh(X), ch = Math.cosh(X);
           uXMin = -T; uXMax = T;
           tileFrustum = { band: true, xHalf: X, slack: Math.asinh(uTileSh), maxDen: uTileMaxDen, coreZ: uTileCoreZ };
-          uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch;
+          uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch; idealSh /= ch;
           if (coneSh) for (let i = 0; i < coneSh.length; i++) coneSh[i] /= ch;
           if (cuspSh) for (let i = 0; i < cuspSh.length; i++) cuspSh[i] /= ch;
         } else walled = true;
@@ -996,7 +1001,7 @@ export function windowOf(geo, opts) {
   if (walled) tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
   return {
     hasUhp, inBand: hasUhp && !!uhpCull && !!uhpCull.band, hasIdealCull: hasUhp && Number.isFinite(idealMaxDen),
-    uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uTileMaxDen, uTileSh, uSegMaxDen, uSegSh, uCoreZ, uTileCoreZ, idealMaxDen,
+    uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uTileMaxDen, uTileSh, uSegMaxDen, uSegSh, uCoreZ, uTileCoreZ, idealMaxDen, idealSh,
     coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum,
   };
 }
@@ -1127,7 +1132,7 @@ const isId = (M) => M === I3 || (M[0] === 1 && M[4] === 1 && M[8] === 1 && M[1] 
 // rejects 72-94% of features via 3-mul pz + spatial dedup BEFORE computing 27-mul T/F frames or allocating tile.feats!
 // (once: a stretch of mirror that two tiles have is told once, as in what is kept. Who asks for no cache has it from both.)
 function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
-  const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
+  const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, idealSh, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
   const { zLut, zmax, zFeatMax, zSegMax, zCuspLim, shmax } = reach;
   const { cones, rows, corners, segs, edges, cusps, ideal, tips } = out;
   // Is the place in the picture, with what reaches `extra` (and sh) from it?
@@ -1145,10 +1150,10 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
     const iy = Ma[3] * X[0] + Ma[4] * X[1] + Ma[5] * X[2];
     const iz = Ma[6] * X[0] + Ma[7] * X[1] + Ma[8] * X[2];
     if (hasIdealCull) {
-      if (inBand) { if (!(Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz && ix <= uXMax * iz)) return false; }
+      if (inBand) { if (!(Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz - idealSh && ix <= uXMax * iz + idealSh)) return false; }
       else {
         const rx = uCos * ix - uSin * iy, den = iz - (uSin * ix + uCos * iy);
-        if (den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den || rx > uXMax * den)) return false;
+        if (den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den - idealSh || rx > uXMax * den + idealSh)) return false;
       }
     }
     v3[0] = ix; v3[1] = iy; v3[2] = iz;
@@ -1289,13 +1294,13 @@ export function keptInWindow(win, w, a0, a1, a2, maxDen, sh) {
   const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
   return rx >= win.uXMin * den - sh && rx <= win.uXMax * den + sh;
 }
-/** Can the window show the ideal point kept at (a0, a1, a2), whose height is iz now? */
+/** Can the window show the ideal point kept at (a0, a1, a2), whose height is iz now, or the disc that a stone has there? */
 export function idealInWindow(win, w, a0, a1, a2, iz) {
   const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
   if (!(den > 1e-6 * iz)) return true;
   if ((win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) : den) > win.idealMaxDen) return false;
   const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
-  return rx >= win.uXMin * den && rx <= win.uXMax * den;
+  return rx >= win.uXMin * den - win.idealSh && rx <= win.uXMax * den + win.idealSh;
 }
 /** The ideal points kept (of cusps, by `f`, or of corners, by `k`) that the window can show. */
 function layIdeals(src, out, key, win, w, rv, rvIsId) {
@@ -1486,6 +1491,8 @@ export function scene(model, R, opts = null) {
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs, useCache);
   }
+  // (up in a cusp, where no tile's outline comes near the picture, the tile that its middle stands in shows by its arm, and with it the disc of a stone. Until Fri 25 Dec 2026 the half-plane went black there under the Pebbles)
+  if (win.idealSh > 0 && !out.tiles.length) { const t = tileHere(geo); if (t) freshMarks(out, geo, st, [t], win, reach, true, true); }
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
   if (more && more.length) out.tiles = out.tiles.concat(more);

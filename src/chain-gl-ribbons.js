@@ -255,7 +255,8 @@ export function drawRibbonsLayer(ctx, frame) {
     const strands = strandsOf(got);
     const baseList = activeByF[f] || [], extraList = activeRimByF ? activeRimByF[f] : null;
     const totalAt = baseList.length + (extraList ? extraList.length : 0);
-    if (!totalAt) continue;
+    // (a stone at a cusp may show by its disc alone, with none of its copies near)
+    if (!totalAt && !(strands.some((s) => s && s.cuspE > 0) && frame.sceneIdeal?.some((c) => c.f === f))) continue;
 
     activeStrands.length = 0;
     fillStrands.length = 0;

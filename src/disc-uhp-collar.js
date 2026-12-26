@@ -1,8 +1,9 @@
 // disc-uhp-collar.js — the half-plane's collar radii: how far each feature's collar reaches from the copy of it the
 // scene has, which pattern.js keeps with the half-plane's tiles (setUhpCollarForTiles) to tell what lies out of sight.
 // These are D.draw's lines (src/disc.js, seam f of docs/reports/refactor/design/spec-painters.md: P1 step 2), moved as
-// they stood but for the two hand-offs, which are now the answer: disc.js hands it to setUhpCollarForTiles. It reads
-// what it is handed and keeps its answer in the cache it is handed (the disc's own, by the collar or the commas).
+// they stood but for the two hand-offs, which are now the answer: disc.js hands it to setUhpCollarForTiles; and, since
+// Fri 25 Dec 2026, for how far a stone at a cusp counts. It reads what it is handed and keeps its answer in the cache it
+// is handed (the disc's own, by the collar or the commas).
 
 import { apply, mdot } from './hyp.js';
 
@@ -39,7 +40,8 @@ export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache) {
             const poly = strands[si];
             if (!poly || !poly.length) continue;
             if (poly.rib > ribF) ribF = poly.rib;
-            for (let pi = 0; pi < poly.length; pi++) {
+            // (of a stone at a cusp the rim alone: what is past it is the disc's, which a GL painter lays wherever it shows. page-scene-reach.js, reachesOf)
+            for (let pi = 0, end = usedGL && poly.cuspE > 0 ? poly.half : poly.length; pi < end; pi++) {
               const q = poly[pi];
               if (!q) continue;
               if (q[2] > maxZ) maxZ = q[2];

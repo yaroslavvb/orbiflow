@@ -1446,7 +1446,9 @@ export function createDiscPaint2D() {
           const uhpScore = (c) => {
             const pt = projectIdeal(G, c.X);
             if (pt.atInf) return (pt.y >= 16 && pt.y <= G.y0 - 8 ? 1e9 : 1e6) - Math.abs(pt.y - (G.y0 - G.S));
-            return (pt.x >= -pt.rad && pt.x <= W + pt.rad ? 0 : -1e5) + pt.rad;
+            // (a name stands at the cusp's own point: one that lies farther beside the picture is listed for its stone's disc alone, pattern.js, windowOf)
+            const [at, end] = isBand && G.upright ? [pt.y, H] : [pt.x, W];
+            return (pt.x >= -pt.rad && pt.x <= W + pt.rad && at >= -36 && at <= end + 36 ? 0 : -1e5) + pt.rad;
           };
           for (const c of ideal) { const s = uhpScore(c), was = best.get(c.f); if (!was || s > was.s + 1e-7 * (1 + Math.abs(s))) best.set(c.f, { c, s }); }
           for (const [f, entry] of best) best.set(f, entry.c);
