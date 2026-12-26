@@ -29374,6 +29374,56 @@ By principle: 0, every print and chart, and the views that chance does not find:
 - On the iPad, first: [`532` zoomed, under Play](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&z=2.281&play=1), whether it runs as evenly as before.
 - On the laptop and the iPad: [seven handles](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=jets) and [in the soft disc](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&chart=soft&print=jets), [`oooooo22`](https://yaroslavvb.github.io/orbiflow/#k=oooooo22&print=jets), [`432` at 4](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&z=4), [`532` in the stereographic view](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&chart=stereo).
 
+### The lines go on past 16 times, nothing is missing beside a cusp, and a line keeps its width
+
+**Class.** What is laid over a hyperbolic print (mirrors, cut lines and their arrows, points, names, what is lit or chosen), and the smear of a drag: on every surface, in the disc, Klein's chart, the half-plane and the band, and beside a cusp in the four radial views too; under every print, by both painters, at every zoom, by night and by day.
+
+**What was wrong.**
+
+1. **As the zoom passed 16**, every mirror, cut line, arrow and name went at one stroke, under every print, and so did what is lit. The points stayed, some of them turned, with no lines to meet in them; by the rim they stood 120 px outside the disc. On 15 surfaces, zoomed about the very middle of the disc, the whole picture was empty.
+2. **A drag of the Jets there** lost its smear in many a picture, and the top line filled with red ghosts.
+3. **Beside a cusp** the Quotient, the Pants and the Pebbles were a black pane in the radial views from three times nearer on, and the mirrors that run up a cusp were missing in every view. In the half-plane and the band a long mirror could be missing on any surface.
+4. **Under Voronoi and its like** the lines and points grew with the zoom, three to ten times too wide, deep in a cusp at zoom 1 already, and snapped thin in one picture.
+5. **The arrows on a funnel's line** went along it by themselves under a hand, and leapt.
+6. The Commas, which old links alone open, stayed one flat tint past 16 times.
+
+**Built.**
+
+- **Past 16 times the picture has a camera of its own, and the lines are laid by it now** ([`hyp-deep-zoom.js`](src/hyp-deep-zoom.js), [`chain-gl-lines.js`](src/chain-gl-lines.js), [`disc-paint-2d.js`](src/disc-paint-2d.js)), good to a hundredth of a pixel at any depth. They meet in their points, and by the rim the lines, the points and the dots of the cusps go out as they do below 16 times. What is lit stays lit on its own mirror, in and out ([`tc-over.js`](src/tc-over.js)).
+- **A drag is smeared, and counted, by how far the picture goes in the window**, and no more by the camera's own middle, which lies thousands of pixels outside of it.
+- **What is listed goes as far as the last mirror that crosses the window** ([`page-scene-reach.js`](src/page-scene-reach.js), `pastCut`), in every view, under a slider too.
+- **The marks go over by and by** from the folded picture, where they are part of it, to where they are laid over it at their own width: from 1.2 times on (0.6 in Klein's chart), or sooner where the other painter takes over early, the one comes in as the other goes, over a third more of zoom at the most ([`domain-cell.js`](src/domain-cell.js), `marksLook`; [`domain-gl.js`](src/domain-gl.js)). The shader that folds draws the mirrors itself, by how far a pixel lies from the sides of its piece. On the surfaces with a mirror up a cusp it does so at every zoom, and there each mirror is held to its pen by its own place, so nothing changes over as a hand brings the cusp in ([`domain-gl-shaders.js`](src/domain-gl-shaders.js)).
+- **A funnel's arrows stand on the surface**, as every other line's have since the note of Sat 19 Dec, 15:11 ([`scene-by-feature.js`](src/scene-by-feature.js), [`marks-kept.js`](src/marks-kept.js)). So they stand at other places than before, about twice as many at the size a picture opens with.
+- **The Commas' own pane goes at 16 times and comes back**, so a zoom by hand shows what the address shows.
+
+**A second reader** went over the first form of this and found ten things. Nine are mended in what is told here, one of them by half; the tenth, the Commas' colors, is left. The two that weighed most: every cut line went from a hair to a full line in one picture at 1.2 times, 13 % of white in a cell and 35 on `∗23∞` in Klein's chart; and a plain drag at zoom 1 switched the whole picture of `∗23∞` over as its cusp came in. The page's own checks that go through a zoom picture by picture all have the marks hidden, so no run had shown it.
+
+**How it was checked.**
+
+- *The zoom, by hundredths, with the marks shown*, at the iPad's size, in and out: on eight surfaces and charts no cell of 8 px changes by more than 4 % of white in one picture (28 % before, on `3333`). By day 8 % in a hundred cells by the rim of `∗23∞`, where it was 39 % in 2,800.
+- *Through 16 times:* in plain Node, 81 surfaces in the four plain charts, in the middle and off it, by both painters, at 15.9 beside 16.5 times: of 1,944 looks four are apart, all in Klein's chart and by 5 % of the light. By the rim the card's own shaders are run at pixels: the lines and the points fade over the same ones on both sides.
+- *A drag* of `∗642`'s Jets at the iPad's size, at 18.6 and 56.9 times: 144 of 414 pictures were ghosts, now none. A slow drag of `∗23∞` at zoom 1 with its cusp coming in: the light changes by 1.4 % a step at the most.
+- *Mirrors that are there:* beside a cusp missing in 244 of 440 looks, now in 18, by the rim. In the half-plane and the band 42 of 2,160 looks, now 6.
+- *A phone:* a picture of a drag at the Pixel 9's size takes the mini 0.2 to 1.0 ms longer between 1.2 times and the other painter's, 0.2 at zoom 1 where the surface has a mirror up a cusp, and nothing at zoom 1 elsewhere (six looks beside the page before, by turns, 168 to 504 pictures of each).
+- *Tests:* 36 new ones. Each of the 61 parts of these mends was taken out by itself, and each is noticed by one. Of 1,909 unit tests in the 150 files near it three fail, the same three as before it.
+- *Browser:* two new sections, on the zoom with the marks shown and on the drag into a cusp. Of 446 checks in 47 sections that speak of the marks, the painters, the zoom and the cusps 22 fail: 20 of them in the same words on the page before, one there too with other numbers, and one, a zoom with the marks hidden, in four runs of five on either page.
+- *This Mac's own WebKit* makes the new programs and draws 33 of 35 looks as Chrome does, no value more than 24 of 255 apart. The other two are the Commas at 14 times, which are a drawing on a 2D canvas, and 19 pixels of the points by the rim past 16 times. (The Jets flow on between two pictures and were not compared.)
+
+By principle: 0, the lists above and not one surface; 3, the smear past 16 times; 5, a zoom by hand and an address show the same; 7, nothing goes, comes or grows in one picture; 8, the phone's drag, above; 10, the meter goes by what is in the window; 11, a hand and a print below 16 times are as they were, but for the marks told here.
+
+**Known and left.** (`QUEUE.md`, items 58 and 35.)
+
+- A pinch right after a surface or a print is chosen, before the page has rested, has one picture of 20 to 70 ms, once.
+- By the rim the outermost mirrors of a cusp are missing in some pictures, most of them in the soft disc and on a very wide window, and come in at once at 16 times; and the band and the half-plane lack a mirror that only clips the window in 39 of 1,008 views of the surfaces with the largest tiles (162 before).
+- In the disc from 8 to 16 times, by the rim beside a cusp, up to 8 places in 96 lie on no tile.
+- Where the other painter takes over, at 1.3 times at an iPad's size, the print itself still steps on some surfaces, as before: 9 % of white in 28 cells of `23f`, where a funnel is tinted, and in 79 of `∗23∞`'s Pebbles.
+- The Commas change from teal to black at 16 times.
+- Past 16 times what the card lays (Voronoi, the Quotient, the Pebbles, the Weave), the Scrolls, the Clocks and Draw have no smear, as before.
+
+**Not tried.** His iPads, his phones, the laptop, Safari itself, a finger.
+
+**Waiting for his look** · the laptop and the iPad: [`∗642` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain&marks=1), pinched slowly from 1 to 4 times; [`∗23∞`](https://yaroslavvb.github.io/orbiflow/#k=*23i&print=chain&marks=1), slid slowly up and down, so that its cusp comes in; [`∗642` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&marks=1), pinched on past 16; [`23f`](https://yaroslavvb.github.io/orbiflow/#k=23f&print=chain&marks=1), its arrows under a slide; and [`22∗∞` in the Pebbles, equal-area](https://yaroslavvb.github.io/orbiflow/#k=22*i&print=pebbles&chart=area), slid towards a cusp and pinched in.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
