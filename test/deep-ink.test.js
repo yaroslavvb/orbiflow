@@ -22,6 +22,8 @@ import * as SHEETS from '../src/chain-gl-sheets.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { FS_H as WAVES_FS } from '../src/waves-gl.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
+import { carrier } from '../src/chart-carrier.js';
+import { createDrawInk } from '../src/draw-ink.js';
 import { shader } from './_glsl-card.js';
 
 const rnd = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -430,4 +432,33 @@ test('past 16 times the walk comes to every tile whose strands may reach into th
     }
   } finally { setUhpViewport(null); }
   assert.ok(looks > 200 && taken > 10, `${looks} lists, ${taken} times one made ahead`);
+});
+
+// ---- 7. what they drew
+// (A stretch of more than 4,000 px was taken for one that the chart had torn, and a straight one of half the picture's width too, and both were left out: zoomed in on, a wheel was its hub alone. Until Sat 26 Dec 2026)
+test('a line of Draw is whole wherever it goes through the window, however far out of it its ends lie: in all four charts, below 16 times as past it, by the rim and far inside', () => {
+  const ink = createDrawInk(), R = rnd(5), modes = new Set();
+  let looked = 0, long = 0;
+  for (const chart of CHARTS) for (const place of PLACES[chart].slice(0, 3)) for (const z of [3, 8, 15.9, 16.5, 60, 140, 5000, 1e7]) {
+    const { plain, deep, at, mode } = windowAt(chart, place, z), G = z > 16 ? deep : plain, C = carrier({ hypGeom: () => G }, 'H');
+    if (z > 16) modes.add(mode);
+    for (let i = 0; i < 8; i++) {
+      // (a spoke: a straight line through a place of the window, with its ends a twentieth to three quarters of a unit from there, or below 16 times to two units)
+      const [, p, q] = threeIn(G, R), d = dist(p, q), on = (s) => p.map((v, k) => v * Math.cosh(s) + ((q[k] - Math.cosh(d) * v) / Math.sinh(d)) * Math.sinh(s)), [from, to] = [-1, 1].map((k) => k * (0.05 + (z > 16 ? 0.7 : 2) * R())), laid = [];
+      ink.begin({ C, kind: 'H', peirce: null, W, H, arcs: true }, 0.002, 0.8, { group: () => ({ cap: (...c) => { laid.push(c); }, line() {}, tri() {} }), flush() {} });
+      ink.line(I3, 300, Float64Array.from([...on(from), ...on(to)]), 0.002, '#fff', 1, 1, false, 1);
+      const [a, b] = [from, to].map((s) => projectInto(G, on(s), [0, 0, 0])), dashes = []; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 4000) long++;
+      // (and the way of a cannon's ball, which is dashed, is not cut into dashes over a thousand windows)
+      ink.begin({ C, kind: 'H', peirce: null, W, H, arcs: true }, 0.002, 0.8, { group: () => ({ cap: (...c) => { dashes.push(c); }, line() {}, tri() {} }), flush() {} });
+      ink.dashes(3, 5); ink.line(I3, 300, Float64Array.from([...on(from), ...on(to)]), 0, '#fff', 0.7, 1, false, 1, 1.25); ink.dashes(0, 0);
+      assert.ok(dashes.length < 1000, `${at}: a dashed line ${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(0)} px long is laid as ${dashes.length} dashes`);
+      for (let k = -40; k <= 40; k++) {
+        const [x, y] = projectInto(G, on((k * 25) / scaleAt(G, p)), [0, 0, 0]); if ((k * 25) / scaleAt(G, p) < from || (k * 25) / scaleAt(G, p) > to || !(x > 0 && y > 0 && x < W && y < H)) continue;
+        const off = Math.min(...laid.map(([x0, y0, x1, y1]) => { const ux = x1 - x0, uy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * ux + (y - y0) * uy) / Math.max(1e-9, ux * ux + uy * uy))); return Math.hypot(x - x0 - t * ux, y - y0 - t * uy); }));
+        looked++; assert.ok(off < 1, `${at}: a line ${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(0)} px long has no ink at ${x.toFixed(0)}, ${y.toFixed(0)}: ${laid.length} stretches are laid, the nearest ${off.toFixed(1)} px from there`);
+      }
+    }
+  }
+  assert.deepEqual([...modes].sort(), [1, 2, 3, 4]);
+  assert.ok(looked > 3000 && long > 100, `${looked} places of lines, ${long} of the lines longer than 4000 px`);
 });
