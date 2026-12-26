@@ -144,6 +144,16 @@ test('what a hand holds of the open picture stands under it, and the page tells 
   }
 });
 
+test('the hand counts how often the wall has held what was slid on a trackpad, and never what a hand holds', () => {
+  for (const sig of ['3333', '442', '532']) {
+    const S = openSheet(sig), { openHand } = S.parts, was = openHand.walls;
+    swipe(S, 6, 6, 2, [600, 430]); S.frames(30); assert.equal(openHand.walls, was, `${sig}: a short one`);
+    for (let i = 0; i < 4; i++) { swipe(S, 20, 60, 10, [600, 430]); S.frames(20); }
+    const met = openHand.walls; assert.ok(met > was + 4, `${sig}: a long one, ${met - was} times`);
+    drag(S, [300, 430], [900, 440])(); assert.equal(openHand.walls, met, `${sig}: a hand takes it where it goes`);
+  }
+});
+
 test('home at a stroke, where little motion is asked for, the page says itself that another picture comes, and in its own time it does not', () => {
   // (as the Pattern's own way home does. Till then 16 of 24 were a pop)
   for (const calm of [true, false]) {

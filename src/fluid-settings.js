@@ -1,18 +1,39 @@
 // fluid-settings.js — what the Fluid, the Jets and the Ripples are set to: the Jets' look and style, the viscosity, the wells,
 // the Ripples' inks; the numbers of the engine those come to; and the set of jets, or of pebbles, that streams into the piece.
 
-import { tcAddressText } from './fluid-domain.js';
+import { domainShapeKey, tcAddressText } from './fluid-domain.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, setJetLook, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { turnedVelFade } from './jet-look.js';
 import { jetWellPresets } from './jet-wells.js';
 import { turnFor, turnHues } from './tc-turn.js';
-import { tcInfo, tcUid } from './tc-store.js';
+import { tcInfo, tcTurns, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
 import { JETS_PEN_LOOK } from './fluid-paint.js';
 import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
+
+/**
+ * What the picture says of a law of "Time + Color" that its fluid does not keep in full, or ''. `partial`: what is wrong with the sources
+ * themselves, where some copies could be given none.
+ *
+ * A symmetry that turns time round is no law that a flow can be held to, for it loses its motion to friction whichever way its film is run. The flow is
+ * held to the symmetries that keep time's direction, and has the others by its jets, of which those in the copies whose value turns time round catch
+ * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
+ */
+export function lawSaid(domain, partial = '') {
+  const { tc } = domain;
+  if (tc.holdProblem) return tc.holdProblem;
+  if (tc.turns) {
+    // (first the sources that are not all placed: they do not keep the reversal either)
+    if (partial) return partial;
+    if (!turnFor(domain)) return 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
+  }
+  if (tc.unheld || !(tc.hold || tc.turns)) return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
+  return partial;
+}
 
 /**
  * The settings of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions, `strokeRound` the strokes
@@ -26,9 +47,14 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
 
   const PEN = { ...JETS_PEN_LOOK };                           // (tools may try other numbers: jetsTune({ pen }))
   const brushKick = () => styledJets() ? loop.styleOverrides.kick ?? 1 : 1;
-  const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook), ...loop.styleOverrides });
+  /** Whether the assignment that is on for the surface turns time round. (Told from the assignment, for an address's style is taken up before there is a piece; where the piece is there, by whether it can be worked on it.) */
+  function turned() {
+    const m = deps.getModel();
+    return tcTurns() && !!tcAddressText(m) && (!loop.fluidDomain || loop.fluidDomainKey !== domainShapeKey(m) || !!turnFor(loop.fluidDomain));
+  }
+  const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook, turned()), ...loop.styleOverrides });
   function setJetStyle(patch, quiet = false) {
-    loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch);
+    loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch, turned());
     if (!quiet) {
       if (styledJets()) applyEngineTuning('jet-style');
       deps.onJetStyle?.();
@@ -36,19 +62,25 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     return getJetStyle();
   }
 
-  const jetFade = () => strokeRound.dyeFade(styledJets() && loop.styleOverrides.trail != null
-    ? jetDyeFade(loop.styleOverrides.trail) : JET_ENGINE.dyeFade);
+  /** What of the style is not the engine's own: what a visitor has set, and where time runs backwards all of it (jet-style.js). */
+  const styleNow = () => (!styledJets() ? {} : turned() ? getJetStyle() : loop.styleOverrides);
+  function jetFade() {
+    const { trail } = styleNow();
+    return strokeRound.dyeFade(trail != null ? jetDyeFade(trail) : JET_ENGINE.dyeFade);
+  }
   /**
    * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
-   * that edge and draw it as a line.
+   * that edge and draw it as a line. And where time turns round it would keep all old ink as strong as that floor, where the stronger of two inks
+   * has a place for being the younger: half of the picture was both at once.
    */
   const jetEngineFor = (domain) => ({
     ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,
-    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay()
+    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay() || (styledJets() && turned())
       || (styledJets() && deps.isDark?.() && loop.jetsLook === 'glow') ? 0 : JET_ENGINE.seep,
-    curl: styledJets() ? loop.styleOverrides.curl ?? JET_ENGINE.curl : JET_ENGINE.curl,
+    curl: styleNow().curl ?? JET_ENGINE.curl,
     dyeFade: jetFade(),
+    ...(styledJets() && turned() ? { velFade: turnedVelFade(domain) } : null),
   });
   /** What the Fluid print is told beyond its own numbers: the two things the list of prints sets for every ink. */
   const fluidTuning = () => ({ viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false });
@@ -134,21 +166,9 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     if (!set || set.waves || !tcAddressText(m)) return '';
     const { fluidDomain } = loop, tc = fluidDomain?.tc;
     if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
-    if (tc.holdProblem) return tc.holdProblem;
     const perSource = new Map();
     for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
-    const partial = [...perSource.values()].some(n => n !== tc.N)
-      ? 'No complete loop found. Some jet copies could not be placed.' : '';
-    // (a symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its
-    //  film is run: the sources keep it, each copy running its round backwards, and the flow is held to the
-    //  symmetries that keep time's direction. Said on the picture, as every constraint the flow cannot keep is;
-    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.
-    //  Where the engine can, the copies whose value turns time round show the fluid of the others as a film run
-    //  backwards, and nothing need be said: fluid-turn-gl.js. A sphere, a frieze and a rosette have the sources alone.)
-    if (tc.turns) return partial || (turnFor(fluidDomain) ? '' : 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.');
-    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
-      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
-    return partial;
+    return lawSaid(fluidDomain, [...perSource.values()].some(n => n !== tc.N) ? 'No complete loop found. Some jet copies could not be placed.' : '');
   }
   function loopProblem() {
     if (statusUid !== tcUid() || !loop.jetSet || deps.getPrintKind() !== 'jets') return '';

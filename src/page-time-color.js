@@ -129,7 +129,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
   // a new address; the key in the list of prints says what is on)
   tcListen((_, how) => {
-    parts.printMenu.syncTimeColorKey();
+    parts.printMenu.syncTimeColorKey(); parts.printMenu.syncJetStyle();
     if (!page.view.m) return;
     parts.charts.syncRingCopies();
     // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)

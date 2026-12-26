@@ -75,6 +75,7 @@ function summary(pictures) {
     hz: beat.hz,
     pacerDiv: beat.div,
     drawHz: beat.drawHz,
+    drsScale: last.fineness,
     actions,
     primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
     // How the skips were found, by the times of the page. It cannot see what the
@@ -123,9 +124,9 @@ function summary(pictures) {
   };
 }
 
-// An episode keeps to one symbol, chart, print and grid of the flow.
+// An episode keeps to one symbol, chart, print, fineness and grid of the flow.
 // The sheet of ink follows the zoom, so it does not end one.
-const subject = ({ view, gpu }) => [view.sig, view.chart, view.print, gpu.simRes].join();
+const subject = ({ view, gpu, fineness }) => [view.sig, view.chart, view.print, gpu.simRes, fineness].join();
 
 export function telemetry(buildId, env = globalThis) {
   const dest = destination(env);

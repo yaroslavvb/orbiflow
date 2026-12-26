@@ -3,7 +3,7 @@
 // step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles, and the picture of a film run backwards.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
 import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -183,14 +183,13 @@ ${FINE_EDDIES_GLSL}
   o = sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0);
 }`;
 
-// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
-// piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL);
-// the film's layer and the mark are pictures of the piece, read where the window's place lies on it. (Until Sun 20
-// Dec 2026 the window took the piece's ink, with the film laid in it, into its own in the copies that run backwards.)
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
+// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
+// strong the two are round about, are pictures of the piece, read where the window's place lies on it.
 export const ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
-uniform sampler2D uMask;
+uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform vec2 uOrigin;
 uniform float uSpan;
@@ -199,18 +198,14 @@ uniform float uParentRes;
 uniform int uDomainType;
 uniform vec2 uRosette;
 uniform float uGain;
-uniform float uFlip;
 out vec4 o;
-` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_OVER_GLSL + `
+` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + `
 void main() {
   vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
-  if (!(uGain > 0.0)) { o = ink; return; }
   vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
-  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = ink; return; }
   vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
-  vec2 m = clamp(textureLod(uMask, pUv, 0.0).rg, 0.0, 1.0);
-  if (uFlip > 0.5) m.x = 1.0 - m.x;
-  o = turnOver(ink, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), m.x, m.y, uGain);
+  vec4 shown = meet(ink, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), textureLod(uStrong, pUv, 0.0).xy, uGain);
+  o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;
 
 const {

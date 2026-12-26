@@ -1,5 +1,5 @@
 // gl3-torus-tile.js — the pattern's tile as the torus wears it: a texture copied from the pane's canvas or from the
-// fluid. And the sharp pictures of a figure at rest, one texture to each (fine-coat.js).
+// fluid. And the sharp pictures of a figure at rest, one texture to each (fine-coat.js); and the finer parts of what an open tile wears, all in one (open-picture.js, finerParts).
 
 import { createTex2D, setAnisotropy, slantExtOf } from './gl-utils.js';
 import { bytesOf } from './canvas-bytes.js';
@@ -40,6 +40,36 @@ export function createFineTiles(gl) {
     bind(k) { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); gl.bindTexture(gl.TEXTURE_2D, held[k]?.tex ?? null); gl.activeTexture(gl.TEXTURE0); },
     drop(from = 0) { for (const it of held.splice(from)) if (it) gl.deleteTexture(it.tex); },
     sound: (n) => { for (let k = 0; k < n; k++) if (!held[k]) return false; return true; },
+  };
+}
+
+/**
+ * The finer parts of the picture that what lies open wears, side by side in one texture, which the pass reads at FINE_UNIT too (no picture has both). Those that are worn stay until the next are all there:
+ *   put(k, canvas, places)   the k-th of them, where it lies in that texture (open-picture.js, packed; one that is of another size, and there are none);   wear()  they take the place of the ones before;   bind();   drop()   the card has its room back;   drop(false)   of those that are
+ *                        not all there yet
+ *   places               those of the ones that are worn, null where none are
+ */
+export function createFinerTiles(gl) {
+  let worn = null, next = null;
+  const free = (it) => { if (it && !gl.isContextLost()) gl.deleteTexture(it.tex); return null; };
+  const at = (tex, f) => { gl.activeTexture(gl.TEXTURE0 + FINE_UNIT); gl.bindTexture(gl.TEXTURE_2D, tex); f?.(); gl.activeTexture(gl.TEXTURE0); };
+  gl.canvas.addEventListener('webglcontextlost', () => { worn = next = null; });
+  return {
+    unit: FINE_UNIT,
+    put(k, canvas, places) {
+      if (gl.isContextLost()) return;
+      if (!k) {
+        next = free(next);
+        // (in one size alone: open-picture.js, SMALL. Read slantwise too, as the picture under them is: the equidistant picture of ooo is drawn out three times as far one way as the other, and there its parts came out softer than that. Found Fri 25 Dec 2026)
+        at(null, () => { next = { places, tex: createTex2D(gl, places.wide, places.high, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, gl.CLAMP_TO_EDGE) }; setAnisotropy(gl, gl.TEXTURE_2D, slantExtOf(gl), 8); });
+      }
+      const [x, y, w, h] = places.at[k]; if (next && (canvas.width !== w || canvas.height !== h)) next = free(next);
+      if (next) at(next.tex, () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, canvas); });
+    },
+    wear() { if (!next) return; free(worn); worn = next; next = null; },
+    bind() { at(worn.tex); },
+    drop(all = true) { if (all) worn = free(worn); next = free(next); },
+    get places() { return worn?.places ?? null; },
   };
 }
 

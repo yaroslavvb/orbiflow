@@ -478,8 +478,9 @@ export function drawFullscreen(gl, fbo, w, h, perfHooks, over = false) {
  *   get(key)     the entry, now the newest (undefined if none)     take(key)    the entry, taken out of the pool
  *   set(k, v)    v the newest                                      trim(keep)   the oldest freed past the cap, but `keep`
  *   values()     the entries, oldest first                         clear()      empty, nothing freed (a lost context)
+ * held(entry): it is in use, and it stays however many there are, and all that were asked for after it.
  */
-export function createLruPool(cap, free) {
+export function createLruPool(cap, free, held = null) {
   const map = new Map();
   return {
     get(key) { const v = map.get(key); if (v !== undefined) { map.delete(key); map.set(key, v); } return v; },
@@ -489,6 +490,7 @@ export function createLruPool(cap, free) {
       if (map.size <= cap) return;
       for (const [k, v] of map) {
         if (k === keep) continue;
+        if (held && held(v)) break;
         map.delete(k);
         free(v);
         if (map.size <= cap) break;

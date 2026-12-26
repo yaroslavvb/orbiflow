@@ -300,7 +300,7 @@ function mixArrivals(color, shared, period) {
 }
 
 /**
- * Emitted jet/well packets for one simulation frame. `turned`: a film run backwards is shown (fluid-turn-gl.js), so a
+ * Emitted jet/well packets for one simulation frame. `turned`: the jets of some copies catch (fluid-turn-gl.js), so a
  * site that copies reach from both ways of time lays the arrivals of those that run forwards alone (the loop leaves
  * out the jets of the others: the first packets are the jets', one each, in their order).
  */

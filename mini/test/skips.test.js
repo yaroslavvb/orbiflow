@@ -1,11 +1,12 @@
-// timing.js, meter/skips.js, meter/screen.js and render/stopwatch.js, against a simulated
-// screen that knows which pictures it missed.
+// timing.js, meter/skips.js, meter/screen.js, render/stopwatch.js and render/fineness.js,
+// against a simulated screen that knows which pictures it missed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { total } from '../math.js';
 import { OWNER_DEVICE_IDS } from '../../src/skip-log-format.js';
 import { own, witness } from '../meter/screen.js';
 import { account } from '../meter/skips.js';
+import { finenessAfter } from '../render/fineness.js';
 import { stopwatch } from '../render/stopwatch.js';
 import { pacing, tolerance } from '../timing.js';
 import { dice } from './kit.js';
@@ -26,6 +27,7 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
   const div = hz / 60;
   const pictures = [];
   const judged = [];
+  let before = [];
   let query;
   let free = 0;
   let busy = 0;
@@ -47,14 +49,17 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
 
   function draw(now, beat) {
     const n = pictures.length;
-    const picture = { ms: n < calm ? 5 : card(n), active: active(n), of: beat.refresh };
+    const fineness = finenessAfter(before);
+    const picture = { ms: n < calm ? 5 : card(n, fineness), active: active(n), of: beat.refresh };
     const work = watch.time(() => {
       clock += script(n);
       picture.done = free = Math.max(free, clock) + picture.ms;
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.drawn({ now, beat, work, active: picture.active });
+    const record = { now, beat, work, active: picture.active, fineness };
+    before = [...before, record].slice(-180);
+    meter.drawn(record);
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh
@@ -129,6 +134,32 @@ test('the account agrees with the screen under every load, and says nothing with
     assert.ok(pairs.missed > 200);
     near(pairs.said, pairs.missed);
   }
+});
+
+test('a card that is too slow gets fewer pixels, and one that is only held up keeps them', () => {
+  // The sizes that the picture had, and what its last ten seconds lost.
+  function run(load) {
+    const { judged } = show(load);
+    return [[...new Set(judged.map((p) => p.fineness))], lostIn(judged.slice(-600))];
+  }
+  for (const hz of [60, 120]) {
+    const slow = (ms) => run({ hz, card: (n, fineness) => ms * fineness ** 2 });
+    assert.deepEqual(slow(12), [[1], 0]);
+    assert.deepEqual(slow(24), [[1, 0.7], 0]);
+    assert.deepEqual(slow(40), [[1, 0.7, 0.5], 0]);
+    for (const safari of [false, true])
+      for (const load of [
+        { card: () => 16 }, // all of its time, and yet in time
+        { card: usual(8, 45, 60) },
+        { card: (n) => (n % 60 < 24 ? 30 : 6) }, // another program has the card for a while
+        { card: (n) => (n % 600 < 40 ? 30 : 6) },
+        { card: () => 8, script: usual(1, 36, 30) },
+        { card: () => 8, stall: (k) => (k % 60 === 17 ? 90 : 0) },
+      ])
+        assert.deepEqual(run({ hz, safari, ...load })[0], [1]);
+  }
+  // It has no time to spare, but the late ones are those before which the page was held up.
+  assert.deepEqual(run({ hz: 120, card: () => 16, stall: (k) => (k % 40 === 7 ? 40 : 0) })[0], [1]);
 });
 
 test('a stop counts for what it cost, up to one second', () => {

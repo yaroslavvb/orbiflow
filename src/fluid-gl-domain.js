@@ -166,7 +166,7 @@ export function installDomain(ctx) {
   function resetSplatQueues() {
     ctx.splatQueue.length = 0;
     ctx.pendingParentSphereSplats.length = 0;
-    ctx.skippedSphereChildDt = 0;
+    ctx.skippedSphereDt = ctx.skippedSphereChildDt = 0;
   }
   function clearLastViews() {
     ctx.lastViewH = null;
@@ -285,6 +285,7 @@ export function installDomain(ctx) {
     ctx.setPassState();
 
     clearLastViews();
+    ctx.windFbo = null;
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);

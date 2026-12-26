@@ -428,7 +428,8 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     [space, 'spacesheep'],
   ]) {
     const log = visit(url);
-    for (let n = 0; n < 60; n++) log.record(record(n + 1, (n + (n > 40)) * tick), 0.5 + n / 60);
+    for (let n = 0; n < 60; n++)
+      log.record({ ...record(n + 1, (n + (n > 40)) * tick), fineness: 0.7 }, 0.5 + n / 60);
     log.close();
     assert.equal(log.wire.length, 1);
     const result = normalizeIngestPayload(log.wire[0]);
@@ -437,11 +438,12 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 60]);
     const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
     assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 1]);
-    // The collector keeps a zero for whatever is missing, and a reader would
-    // take it for a good result. So every number of motion has to be there.
+    // The collector keeps a zero for whatever is missing, or a one for the size, and a reader
+    // would take it for a good result. So every number of motion has to be there.
     const near = (key, value, from = ep) =>
       assert.ok(Math.abs(from[key] - value) < 0.05, key + ' ' + from[key]);
     for (const [key, value] of Object.entries({
+      drsScale: 0.7,
       intervalP50Ms: tick,
       intervalP95Ms: tick,
       intervalWorstMs: 2 * tick,
