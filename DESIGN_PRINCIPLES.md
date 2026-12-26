@@ -300,7 +300,7 @@ all groups"* (23:44). Each ask got a tool for the print or the fault of that day
 | `tools/clocks-sweep.mjs` (11 Dec) | the Clocks in a browser: 27 cases, his own views and one of each chart, each at rest, under a fast drag and a slow one, let go, and eight of them under Play |
 | `tools/steady.mjs` | every slider of one surface, given as an address; the Voronoi's rims |
 | `tools/tc-period.mjs` (10 Dec; 11 Dec 18:08) | Time + Color: the Jets' film against its assignment's law, a generator at a time, on the cases of a list; by hand, in real time. On 11 Dec: 11 cases of mirrors, turns and a slide on the plane, one on the sphere, two on the hyperbolic plane |
-| `tools/jets-turn.mjs` (19 Dec) | Time + Color with a time reversal: do the copies that run backwards show the others' film, run backwards? The running Jets on 17 surfaces with a film (mirrors, turns, slides and glides of the plane; mirrors, handles, a cusp and funnels of the hyperbolic plane; the colours moved) and on a sphere and a frieze, where only the sources follow; by hand, in real time |
+| `tools/jets-turn.mjs` (19 Dec) | Time + Color with a time reversal: do the copies that run backwards show the others' film, run backwards? The running Jets on 29 views (mirrors, turns, slides and glides of the plane; mirrors, handles, a cusp and funnels of the hyperbolic plane; balls, strips and rosettes; the colours moved); by hand, in real time |
 | `tools/perf/play-all-views-gate.mjs` | Jets on 18 named surfaces (`24∞` and `3333` of his 7 Dec notes among them), Pebbles on 2 |
 | `tools/perf/ghosting-metric.mjs` | nine named cases in `chain`, `jets`, `pebbles`, `commas` |
 | `tools/perceptual-audit.mjs` | the whole catalogue by formula, for the Jets' sharpness; in a browser, a few named cases |
@@ -1097,8 +1097,8 @@ stands and say so.
   quality, the ribbon's sharp side with it; or the reversal is to stay in the Jets, as the Clocks have it, whatever
   its faults turn out to be. What was built serves both as far as it goes: the stripes and the cut he saw are gone,
   and the reversal stays. Not built, and his to say: a copy that runs backwards as sharp as a forward one under a
-  zoom. The ribbon is laid in the ink of a zoom's window, which runs forwards; a copy that runs backwards shows a
-  film of the piece's own ink, 832 px across the piece on the laptop. Two ways to it. A film of the window's own ink
+  zoom. The ribbon is laid in the ink of a zoom's window, which the jets that blow have laid; the ink that is going to be caught is a
+  film of the piece's own, 832 px across the piece on the laptop. Two ways to it. A film of the window's own ink
   has the ribbon in it: 42 pictures of 1,024 px are 176 MB, the film is lost at every pan, and a copy comes into
   focus a period after the hand rests. Or the piece's film is read with a sharp side made where its ink falls off:
   cheap and at once, a smooth shape with a crisp side, and no finer than the film. (`REQUESTS.md`, the entry of Sun
@@ -1106,25 +1106,17 @@ stands and say so.
 - **Where the Jets read the same played either way, and how wide.** 20 Dec 12:02: *"The core idea is that I want
   things to be like in the Tenet movie. There may be some fluids flowing forward in time, some flowing backward in
   time, and I could also have some regions to be time-symmetric, where they look the same when I play them either
-  forward or backward."* Built: a band along every wall between a copy that runs forwards and one that runs
-  backwards, in which both are shown, the fluid and its film, each side's own ink whole and the other's under it.
-  On a mirror that turns time round the mirror's own line reads the same either way, and the band beside it nearly;
-  on a wall that no mirror stands on (442, a torus) the band shows the two ways at once and is the same either way
-  only together with the turn that carries one side to the other. The two sides change over within 1.5 nozzle radii
-  of the wall, and the other side's ink is shown three quarters of the way to a copy's middle (`TURN_ZONE`,
-  `TURN_REACH`, `src/tc-turn.js`). His to say: whether the band is the region he meant; its two widths, and whether
-  they are his to set on the card (today `orbiflow.jetsTurn({ band: { zone, reach } })`, a trial); whether the whole
-  picture can be asked to read the same either way (time's own mirror as a symmetry beside the surface's: every copy
-  then shows the fluid and its own film run backwards, at the same place); and whether a region of his choosing can,
-  which no symmetry of the picture gives. (`REQUESTS.md`, the entry of Sun 20 Dec, 12:02.)
-- **Where the wall stands on a surface with no mirror.** 20 Dec 12:02, on 442: *"I appear to have some hard
-  transition, which I think is a discontinuity, so this looks unphysical."* On a surface with mirrors a wall where
-  time turns round stands on a mirror, and the law puts it there. On 442, 2222 or a torus the symmetry that turns
-  time round is a turn or a slide, and which places run forwards is the page's choice: the sides of the surface's own
-  piece (a cell drawn round one point), where any other piece would keep the law as well. The wall he saw stood where the
-  page had put it. It is soft now and stands in the same place. His to say, once he has looked: whether that is
-  enough, or the two ways of time should be shown over the whole of such a surface, with no wall anywhere.
-  (`REQUESTS.md`, the entry of Sun 20 Dec, 12:02.)
+  forward or backward."* Built, since Fri 25 Dec 2026: one flow for both ways of time, in which a mirror that turns time round is a
+  place like any other, and its own line reads the same either way by itself. (From 20 Dec till then a band lay along every wall,
+  three quarters of the way to a copy's middle, with the fluid and its film over each other in it.) His to say: whether the
+  whole picture can be asked to read the same either way (time's own mirror as a symmetry beside the surface's: every nozzle
+  then blows and catches at once); and whether a region of his choosing can,
+  which no symmetry of the picture gives. (`REQUESTS.md`, the entries of Sun 20 Dec, 12:02, and Fri 25 Dec.)
+- **Whether the Jets are plain Navier and Stokes without a reversal too.** 24 Dec, about 09:40, of Orbiflow Mini, shown six views of before and
+  after: *"yes, plain Navier Stokes everywhere"*. That was asked of Mini and answered of it. 25 Dec: *"Back port: the changes … into
+  the full Orbiflow"*, of the change that gave Mini one fluid for both directions of time. So the full app has a plain fluid where time turns
+  round (no added swirl, more friction, a pressure that reaches from cell to cell), and every other view keeps the look he
+  chose on 21 Dec. There the plumes would be shorter and their curls neater. His to say. (`REQUESTS.md`, the entry of Fri 25 Dec.)
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
@@ -1177,11 +1169,14 @@ Settled by a later note, and kept here because the earlier one is still in the r
   *"Only the sources follow the time reversal. A fluid cannot run backwards."*, and three readings stood here for
   him. Typed that night, 22:57: *"introduce the fluid running backwards, so have some parts of the picture run
   forward and some backwards, and a way to solve for it. This is for the Jets."* And 23:21: *"It's fine to have a
-  delay when solving it … give a progress bar to show it's computing."* It is the second reading: the copies whose
-  value turns time round show the film of the others, run backwards, the pair is found by a solve under the page's
-  bar, and the picture has the law (`REQUESTS.md`, the entry of that night, Hub #451). The sphere, the friezes and
-  the rosettes keep the reversal in their sources and say so. The third reading, a fluid that loses nothing, was
-  not built.
+  delay when solving it … give a progress bar to show it's computing."* It is the second reading (`REQUESTS.md`, the entry of
+  that night, Hub #451). At first the copies whose value turns time round showed the film of the others, laid over a fluid that ran
+  forwards everywhere, and which of the two a place showed went by a wall. On surfaces with no mirror the wall stood where the page had
+  put it, and whether that was enough stood here for him. Asked on 23 Dec whether Mini's
+  time reversal was the right algorithm, that got one fluid for both directions (Hub #562), and 25 Dec:
+  *"Back port: the changes … into the full Orbiflow"*. Since that day one flow goes through all copies: half of the jets blow and the others catch, no
+  wall stands anywhere, and balls, strips and rosettes have it too (`REQUESTS.md`, the entry of Fri 25 Dec). The third reading, a fluid that
+  loses nothing, was not built.
 
 <a id="counted"></a>
 - **2222 that opens "from the front": answered.** Spoken, Sun 20 Dec 2026, 20:16: *"when I have a cut, like in the 2222, make sure the things unfold from the front so it's easier to see this way."* Asked whether it should; typed, Wed 23 Dec: *"answer is yes for all"*.

@@ -1,5 +1,5 @@
-// How long the graphics card works on each picture. The answers come some
-// pictures later. They are asked for and never waited for.
+// How long the graphics card works on each picture, and whether it is still busy with the one
+// before. The answers come some pictures later. They are asked for and never waited for.
 export function stopwatch(gl) {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'); // Safari has none
   const open = [];
@@ -12,7 +12,7 @@ export function stopwatch(gl) {
     if (query) gl.endQuery(timer.TIME_ELAPSED_EXT);
     const fence = query ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    const work = { start: performance.now() };
+    const work = { start: performance.now(), behind: open.length > 0 };
     open.push({ work, query, fence });
     return work;
   }

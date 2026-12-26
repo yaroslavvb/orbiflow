@@ -63,7 +63,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     // ---- the pictures (fluid-gl-grids.js)
     SIM_RES: BASE_SIM_RES, DYE_RES: DYE_RES_FLAT,
     resources2DReady: false, fbosClean2D: false,
-    velFbo: undefined, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
+    velFbo: undefined, windFbo: null, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
     dyeFbo: undefined, dyeTmpFbo: undefined, foldDyeFbo: undefined,
     shutSharpFbo: null, shutTmpFbo: null, shutTmpSrgb: false,
     uvCache: { key: new Float64Array(29), uhpPeriod: 0, streak: 0, valid: false, bakedDomainSeq: -1, fbo: null },
@@ -80,7 +80,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     cuspState: createCuspState(),
     lastCuspCadence: 'auto',
     lastViewE: null, lastViewH: null, lastViewS: null,
-    skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
+    skippedSphereDt: 0, skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
 
     // ---- what the fluid runs on (setTuning)
     velFade: TUNING.velFade, dyeFade: TUNING.dyeFade, curlStrength: TUNING.curl, viscosity: TUNING.viscosity,

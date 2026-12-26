@@ -145,15 +145,21 @@ test('the page counts a hand on the open tile by the picture that it moves: its 
   for (const address of ['k=oo&print=weave', 'k=o&print=jets', 'k=532&print=jets']) {
     // (it lets go while it moves, to the right and then back, and goes nowhere near what would stop its run: open-wall.js)
     const stroke = (way) => { const at = (act, k) => ({ act, x: 0.47 + way * 0.004 * k, y: 0.46 + way * 0.002 * k, type: 'mouse' }); return [at('down', 0), ...Array.from({ length: 8 }, (_, k) => at('move', k + 1)), at('up', 8)]; };
-    const [slid, episode, shut, wheeled, , nearer] = await walk(`${address}&unf=0.5`, [forget, stroke(1), rest(60), asked(METERS), asked(EPISODE), run('o.motion.set({ shutter: 0 })'), forget, stroke(-1), rest(10), asked(METERS), run('o.motion.set({ shutter: 2 })'), rest(60), forget, swipes(6, 9), rest(40), asked(EPISODE), says, wheel([0.46, 0.46], 12), rest(60), asked(METERS)]);
+    const [slid, episode, shut, wheeled, , soon, nearer] = await walk(`${address}&unf=0.5`, [forget, stroke(1), rest(60), asked(METERS), asked(EPISODE), run('o.motion.set({ shutter: 0 })'), forget, stroke(-1), rest(10), asked(METERS), run('o.motion.set({ shutter: 2 })'), rest(60), forget, swipes(6, 9), rest(40), asked(EPISODE), says, wheel([0.46, 0.46], 12), rest(4), asked(METERS), rest(80), asked(METERS)]);
     assert.ok(slid.looked > 15 && slid.moved > 10 && slid.step > 3, `${address}: ${JSON.stringify(slid)}`); assert.deepEqual([slid.ghosts, slid.pops, slid.said], [0, [], []], address);
     assert.ok(shut.ghosts > 5, `${address}, its shutter shut: ${JSON.stringify(shut)}, and open ${JSON.stringify(slid)}`);
     const { ms, actualMs, target } = step(episode, 'surface-drag') ?? {}, pan = step(wheeled, 'wheel');
     assert.ok(target === undefined && ms >= 0 && actualMs >= ms && actualMs < 60, `${address}: a drag has its time, ${JSON.stringify(step(episode, 'surface-drag'))}`); assert.ok(pan?.ms >= 0 && pan.actualMs < 60, `${address}: and a swipe, ${JSON.stringify(pan)}`);
     assert.ok(episode.panDrift.samples > 5 && !episode.panDrift.flagged && episode.panDrift.maxErrorPx < 0.1, `${address}: ${JSON.stringify(episode.panDrift)}`);
     assert.ok(episode.releaseTurn?.samples === 1 && !episode.releaseTurn.flagged && episode.releaseTurn.beforePx > 2, `${address}: ${JSON.stringify(episode.releaseTurn)}`);
-    assert.ok(slid.ppt !== 1 && slid.ppt < 2.5 && nearer.ppt > 4 * slid.ppt && slid.grade !== 'blurry' && nearer.grade === 'blurry', `${address}: ${slid.ppt} px to a texel, ${slid.grade}; brought nearer ${nearer.ppt}, ${nearer.grade}`);
+    assert.ok(slid.ppt !== 1 && slid.ppt < 2.5 && soon.ppt > 3 * slid.ppt && slid.grade !== 'blurry' && soon.grade === 'blurry', `${address}: ${slid.ppt} px to a texel, ${slid.grade}; brought nearer ${soon.ppt}, ${soon.grade}`);
+    // (once that rests, a print that stands is painted finer there: open-picture.js, finerParts. A flow is not)
+    assert.ok(/jets/.test(address) ? nearer.ppt > 4 * slid.ppt && nearer.grade === 'blurry' : nearer.ppt < 1.3 && nearer.grade === 'sharp', `${address}, brought nearer and at rest: ${nearer.ppt} px to a texel, ${nearer.grade}`);
   }
+  // (a strong swipe ends at the wall, dead, and its events go on: that is no broken rhythm)
+  const strong = Array.from({ length: 46 }, (_, i) => { const v = 90 * (i < 5 ? (i + 1) / 5 : Math.exp(-(i - 5) / 9)); return { act: 'wheel', x: 0.45, y: 0.45, dx: Math.round(-0.8 * v), dy: Math.round(0.6 * v) }; }).filter((s) => s.dx || s.dy);
+  const [held] = await walk('k=442&print=weave&unf=0.5', [forget, strong, rest(30), strong, rest(40), asked(METERS)]);
+  assert.deepEqual([held.pops, held.said, held.ghosts], [[], [], 0]); assert.ok(held.moved > 5);
   // (the end of a swipe that has turned the figure moves nothing on the tile, and a key a second later stopped its clock)
   const [turned] = await walk('k=3333&print=quotient&unf=0.45', [forget, swipes(10, 9), run('o.unfold.to(0.55)'), swipes(12, 6), rest(60), { act: 'key', key: '+' }, rest(40), asked(EPISODE)]);
   assert.deepEqual([step(turned, 'wheel').events > 20, step(turned, 'wheel').actualMs], [true, undefined], JSON.stringify(step(turned, 'wheel')));

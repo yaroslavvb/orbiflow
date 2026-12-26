@@ -40,8 +40,12 @@ export function sceneEuclid(st, R = 4, opts = null) {
   const m = modelOfEuclid(st), V = st.view, Vi = invE(V), o = apply(Vi, [0, 0, 1]);
   const coneR = Number.isFinite(opts?.coneR) && opts.coneR > R ? opts.coneR : R;
   const lineR = Number.isFinite(opts?.lineR) && opts.lineR > R ? opts.lineR : R;
-  const { a0, na, b0, nb } = latticeRange(m, o, coneR);
-  const pad = Math.max(1.5, m.L);
+  // (a copy is listed by its own place, and its figure comes from there into the picture: from no farther than half across the lattice's cell, corner to corner, which is `pad`. And `far` is how far a place of the cell may lie from the
+  // lattice point that the cell is walked by: 4.3 in ∗333, where m.L, 2, was taken for it until Fri 25 Dec 2026. A finer part of a picture, whose list ends close by, lost a band or a stone of ∗333 and 632 so, and the whole picture
+  // of 22× and 22∗ did where a slider had made their cell long)
+  const { v1, v2 } = m, pad = Math.max(1.5, m.L, v2 ? 0.5 * Math.max(Math.hypot(v1[0] + v2[0], v1[1] + v2[1]), Math.hypot(v1[0] - v2[0], v1[1] - v2[1])) : 0);
+  const far = Math.max(0, ...m.pointSites.map((s) => Math.hypot(s.x, s.y)), ...m.bandSites.map((b) => Math.hypot(b.x, b.y) + 0.5 * b.span));
+  const { a0, na, b0, nb } = latticeRange(m, o, coneR + pad + far);
   const cones = [], rims = [], rows = [], corners = [], lines = [], segs = [], glides = [];
   const pushPointSite = (s, Tr, latI = 0, latJ = 0) => {
     const T = mul(V, Tr ? mul(Tr, frameE(s.x, s.y, s.ang, s.flip)) : frameE(s.x, s.y, s.ang, s.flip));
@@ -59,10 +63,10 @@ export function sceneEuclid(st, R = 4, opts = null) {
       const tx = i * m.v1[0] + (m.v2 ? j * m.v2[0] : 0), ty = i * m.v1[1] + (m.v2 ? j * m.v2[1] : 0);
       const Tr = move(tx, ty);
       const dOrigin = Math.hypot(tx - o[0], ty - o[1]);
-      if (dOrigin <= coneR + pad + m.L) {
+      if (dOrigin <= coneR + pad + far) {
         for (const s of m.pointSites) if (Math.hypot(s.x + tx - o[0], s.y + ty - o[1]) <= coneR + pad) pushPointSite(s, Tr, i, j);
       }
-      if (m.bandSites.length && dOrigin <= R + pad + m.L) {
+      if (m.bandSites.length && dOrigin <= R + pad + far) {
         for (const b of m.bandSites) {
           if (Math.hypot(b.x + tx - o[0], b.y + ty - o[1]) > R + pad + 0.5 * b.span) continue;
           const T = mul(V, mul(Tr, frameE(b.x, b.y, b.ang, b.flip)));

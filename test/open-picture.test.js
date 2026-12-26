@@ -4,11 +4,14 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
-import { roundPicture } from '../src/open-picture.js';
+import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
+import { createPrintMeter } from '../src/fidelity-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { rot, tx } from '../src/hyp.js';
 import { moved } from '../src/open-hand.js';
 import { whole } from '../src/in-steps.js';
+import { drag, notches, openSheet } from './_open-hand-helpers.js';
+import { besideThePage } from './_print-card.js';
 
 const shapes = new Map(['*642', '237', '532', '*532', '332', '*332', '3*2', 'x', '22', '2x'].map((name) => { const m = makeModel(parseSignature(name)); whole(makeOpen(m)); return [name, { o: openOf(m), shape: openShape(m, printedUnfold(m, { inverse: [1, 0, 0, 1] }), false) }]; }));
 /** So much of the copies' way is made, and will be in a picture or two from now, when the one that is asked for is worn. */
@@ -95,4 +98,178 @@ test('where a hand has slid the open tile, the picture holds all the copies that
     assert.ok(laid >= 1 && laid <= 16, `${name}: laid anew ${laid} times on three units of the way`);
   }
   assert.ok(asked > 25, `${asked} places in the middle of the pane`);
+});
+
+// ---- the finer parts of a picture that a hand has brought nearer
+const SIZE = 2048, PANE = { width: 1200, height: 800, openW: 1200, density: 2 };
+/** A surface laid open under a hand, with its picture painted once. */
+function sheet(sig, tile, how) { const S = openSheet(sig, { tile, size: [PANE.width, PANE.height], ...how }); S.wake(); S.frames(2); return S; }
+/** Of the places of the pane: how many px of the screen one of the picture covers there, and one of what is read there with those parts. */
+function softness({ told }, parts = null, pane = PANE, size = SIZE) {
+  const look = sightOf({ ...told, parts: parts?.length ? parts : null }, pane, size), all = [];
+  for (let i = 0; i < 80; i++) for (let j = 0; j < 53; j++) { const p = look(-1 + (i + 0.5) / 40, -1 + (2 * (j + 0.5)) / 53); if (p) all.push([p.soft, p.seen]); }
+  return all;
+}
+const partOf = (all, f) => all.filter(f).length / Math.max(1, all.length);
+
+test('once a hand has rested no px of what is read covers more than 1.7 of the screen\'s, however near it has brought what lies open and wherever it has slid it, and no more parts are painted than there is room for', () => {
+  let fine = 0, asked = 0;
+  for (const [sig, tiles, how] of [['3333', [0, 0.5, 0.64, 0.78, 0.9]], ['*237', [0, 0.7, 0.9], { chart: 'klein' }], ['532', [0, 0.5]], ['x', [0, 0.9]], ['o', [0, 0.5]], ['442', [0, 0.9]], ['22i', [0, 0.9]], ['oo', [0, 0.9]]]) for (const tile of tiles) {
+    const S = sheet(sig, tile, how), says = `${sig} at ${tile}`;
+    let worn = null;
+    for (const [n, to] of [[5, [690, 470]], [9, [520, 380]], [6, [610, 500]]]) {
+      notches(S, n, [560, 440]); drag(S, [600, 440], to)(); S.frames(150);
+      const { told } = S, parts = finerParts({ ...told, parts: worn }, PANE, { size: SIZE }), places = softness(S, parts), soft = places.filter(([, read]) => read > 1.7), bare = Math.max(...places.map(([own]) => own));
+      assert.ok(places.length > 100 && parts.length <= PARTS, `${says}, ${told.zoom} times nearer: ${places.length} places seen, ${parts.length} parts`);
+      // (between two parts a strip may be left, thinner than the places that were asked stand apart)
+      assert.ok(soft.length <= 0.004 * places.length, `${says}, ${told.zoom.toFixed(1)} times nearer: ${soft.length} of ${places.length} places are soft, one ${Math.max(...soft.map(([, read]) => read))} px; without the parts ${bare}`);
+      if (bare > 2) assert.ok(parts.length && parts.every(({ k, room, at }) => k > 0.5 && k < 1.01 * bare && room.every((r) => r > 0 && r <= 1) && at.every(Number.isFinite)), says);
+      // (the finest first, for the card lays each over those that come after it)
+      assert.ok(parts.every(({ k }, i) => !i || k <= parts[i - 1].k), `${says}: ${parts.map(({ k }) => k)}`);
+      // (asked again with nothing moved, those that are worn do: nothing is painted for that)
+      assert.equal(finerParts({ ...told, parts }, PANE, { size: SIZE }) === parts || !parts.length, true, `${says}: the parts that are worn`);
+      if (parts.length && parts !== worn) { asked++; fine += partOf(places, ([, read]) => read > 1.35) < 0.01; }
+      worn = parts.length ? parts : null;
+    }
+    assert.ok(worn, `${says}: something was painted finer in the end`);
+  }
+  assert.ok(fine > 0.6 * asked, `as fine as the screen itself, or nearly, ${fine} times of ${asked}`);
+  // A picture of the plane's repeat goes on beside itself, and its parts with it: slid on, a strip between two of them 25 px high lay across the pane, of 1.9 px of the screen to one, and all the places that were asked lay beside it
+  for (const [sig, tile, width, height, size] of [['442', 0.95, 1376, 838, 1160], ['**', 0.95, 1376, 838, 1160], ['o', 0.75, 432, 438, 896]]) {
+    const pane = { width, height, openW: width, density: 2 }, S = sheet(sig, tile, { size: [width, height], fenced: false }); let worn = null, soft = 0;
+    notches(S, 8, [0.4 * width, 0.45 * height]); for (const [dx, dy] of [[0, 0], [-260, 90], [40, -200], [170, 25], [-90, -140]]) {
+      if (dx || dy) { const at = [0.5 * width, 0.5 * height], k = Math.min(1, width / 900); drag(S, at, [at[0] + k * dx, at[1] + k * dy])(); S.frames(150); }
+      worn = finerParts({ ...S.told, parts: worn }, pane, { size }); const look = sightOf({ ...S.told, parts: worn }, pane, size); for (let i = 0; i < 40; i++) for (let j = 0; j < 160; j++) for (const at of [[-1 + (i + 0.5) / 20, -1 + (j + 0.5) / 80], [-1 + (j + 0.5) / 80, -1 + (i + 0.5) / 20]]) soft += look(...at)?.seen > 1.7;
+    }
+    assert.ok(worn.length && soft < 64, `${sig} on ${width} by ${height}, slid on four times: ${soft} of 64000 places are soft`);
+  }
+  // The picture of three handles' tile is coarser in the pane's middle than at its edges, and so the pane is cut into pieces of several sizes: with equal ones a px of that covered 1.55 of the screen's on his laptop, and 1.52 on his iPad
+  for (const [width, height, size] of [[1705, 1026, SIZE], [1376, 838, 1160]]) {
+    const pane = { width, height, openW: width, density: 2 }, S = sheet('ooo', 0, { size: [width, height] }); notches(S, 9, [0.47 * width, 0.55 * height]);
+    const all = softness(S, finerParts(S.told, pane, { size }), pane, size), over = partOf(all, ([, seen]) => seen > 1.2); assert.ok(over < 0.02, `ooo on ${width} by ${height}: ${(100 * over).toFixed(0)} % of it is coarser than 1.2 px`);
+  }
+});
+
+test('nothing that was sharp under a hand goes soft as the hand rests: drawn back from close by, the middle of the pane stays as fine as it was', () => {
+  // (the one part that has all of the pane has 1.6 px of the screen to one of its own: what had been as fine as the screen, seen from nearer by, was given up for that a third of a second after the hand had stopped. Found Fri 25 Dec 2026)
+  // (The panes of his laptop, his iPad and a phone, and the picture that each of them has: the iPad's is that of a tile that no hand has brought near, as after the end of Unfold. There it was so in half of what he can come back to, for the parts were chosen one after the other, and left strips)
+  for (const [width, height, size, rows] of [[1200, 800, SIZE, [['3333', 0], ['442', 0], ['532', 0], ['3333', 0.9], ['*237', 0.3, { chart: 'klein' }], ['oo', 0]]], [1376, 838, 1160, [['3333', 0], ['3333', 0.9], ['442', 0.9], ['532', 0], ['o', 0.9]]], [1705, 1026, SIZE, [['3333', 0.9], ['ooo', 0]]], [432, 438, 896, [['442', 0], ['3333', 0]]]]) for (const [sig, tile, how] of rows) for (const back of [2, 4, 7]) {
+    const pane = { width, height, openW: width, density: 2 }, at = [0.47 * width, 0.55 * height], S = sheet(sig, tile, { size: [width, height], ...how }), says = `${sig} at ${tile} on ${width} by ${height}, ${back} notches back`; notches(S, 11, at);
+    // (all that a phone shows is one part)
+    const worn = finerParts(S.told, pane, { size }); assert.ok(width < 500 ? worn.length === 1 : worn.length, `${says}: ${worn.length} parts`);
+    notches(S, -back, at); const was = softness(S, worn, pane, size), now = softness(S, finerParts({ ...S.told, parts: worn }, pane, { size }), pane, size), sharp = was.map(([, seen], i) => [seen, now[i][1]]).filter(([seen]) => seen < 1.1);
+    assert.ok(sharp.length > 30, `${says}: ${sharp.length} places were sharp under the hand`);
+    // (three handles on one tile have a large picture, and there are not parts enough for all that is seen of it: 1.3 px, which nobody calls soft)
+    const least = sig === 'ooo' ? 1.31 : 1.2; assert.ok(partOf(sharp, ([seen, then]) => then > least && then > 1.1 * seen) < 0.01, `${says}: ${sharp.filter(([seen, then]) => then > least && then > 1.1 * seen).length} of ${sharp.length} went soft, one to ${Math.max(...sharp.map(([, then]) => then)).toFixed(2)} px`);
+  }
+  // (and the picture that a rest has painted waits for its parts, which are asked for by what is seen meanwhile)
+  const S = sheet('3333', 0); notches(S, 9, [560, 440]); const own = finerParts(S.told, PANE, { size: SIZE, now: () => ({ seen: 1 }) }), any = finerParts(S.told, PANE, { size: SIZE });
+  assert.ok(Math.max(...softness(S, own).map(([, seen]) => seen)) <= Math.max(...softness(S, any).map(([, seen]) => seen)) + 1e-9);
+});
+
+test('what the card shows at a place of the pane is what the page takes it to, by the lines of the program and the numbers that it is told: the same place of the picture, and as much of the same finer parts, wherever a hand has slid it', () => {
+  // (In the disc the copies at rest are one mesh from 0.56 of the way on, read where it lies, and until Fri 25 Dec 2026 they were taken to be read off the tile: the parts were painted for that place, and at eight times an edge was as soft with
+  // them as without. The copies on their way are read off the one nearest the picture's middle. On the plane, slid by nine repeats, the card gave no part a share of anything; and where two of them lie over one another it had the first in the list,
+  // and the page the finest)
+  // (once all of the plane is there a hand may slide it as far as it likes)
+  const FAR = { fenced: false }; let parted = 0, laid = 0;
+  for (const [sig, how, tiles] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]], ['23f', {}, [0.4, 0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
+    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
+    notches(S, 5, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
+    // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
+    for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[0, 0], [0, 20], [-20, 0], [0, 24]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {
+      const parts = finerParts(told, PANE, { size: SIZE }), frame = { ...told, parts: parts.length ? parts : null, ...(far === 3 && { partsMuch: 0.4 }) }, look = sightOf(frame, PANE, SIZE), f = printFrame(told, PANE.width, PANE.height, PANE.openW);
+      const { rest, way, none, draws, resting, ...more } = besideThePage(frame, PANE, SIZE); laid += more.laid; assert.ok(!none, `${says}, ${told.zoom.toFixed(1)} times nearer: ${none}`);
+      if (parts.length) { parted++; assert.ok(draws.every(({ uniforms }) => uniforms.uParts === parts.length), `${says}: the card is told of ${draws[0].uniforms.uParts} parts of ${parts.length}`); }
+      if (told === S.told) assert.ok(rest + way > (far ? 8 : 20) && (!told.shape.landed || f.full || (resting ? rest > 20 : tile < 0.56)), `${says}: ${resting} at rest, ${rest} and ${way}`); else { assert.ok(!resting && way > 40, `${says}: ${resting}, ${rest} and ${way}`); continue; }
+      // (the meter asks one place, that is nearest to the disc's middle, and with a hand on the sheet counts what the parts make of it)
+      const got = createPrintMeter()({ lies: f, frame, size: SIZE }, PANE.width * PANE.density, PANE.height * PANE.density).ppt, [mx, my] = f.shift.map((s) => Math.max(-1, Math.min(1, s)) || 0), seen = f.kappa > 0 && look(mx, my);
+      if (seen) assert.ok(Math.abs(got / seen.seen - 1) < 1e-6, `${says}: the meter has ${got.toFixed(2)} px to one there, and it is ${seen.seen.toFixed(2)}`);
+    }
+  }
+  assert.ok(parted > 40 && laid > 3000, `${parted} pictures with parts, and ${laid} places read off one`);
+});
+
+test('where two finer parts lie over one another the finest is seen, and by its border the one under it comes in, and not the picture', () => {
+  const part = (k, x) => ({ at: [x, 0.5], k, turn: 0, room: 1, mid: [x, 0.5], by: [k, 0, 0, k] }), two = [part(8, 0.5), part(3, 0.52)];
+  for (const [x, want] of [[0.5, [1, 8]], [0.55, [1, 8]], [0.5 + 0.475 / 8, [1, 5.5]], [0.58, [1, 3]], [0.52 + 0.475 / 3, [0.5, 1.5]], [0.75, [0, 0]]]) { const { much, k } = partsAt(two, { disc: true }, [x, 0.5]); assert.ok(Math.abs(much - want[0]) < 1e-9 && Math.abs(k - want[1]) < 1e-9, `at ${x}: ${much} of it, ${k} times finer`); }
+});
+
+test('the finer parts lie close together in their texture, and none over another, however large each is', () => {
+  let q = 5; const rnd = () => ((q = (q * 48271) % 2147483647) / 2147483647), room = () => [1, 2].map(() => Math.ceil(2048 * Math.max(0.125, rnd())) / 2048), more = [];
+  for (let n = 1; n <= PARTS; n++) for (let t = 0; t < 40; t++) {
+    const parts = Array.from({ length: n }, () => ({ room: t % 8 ? room() : [1, 1] })), { wide, high, at } = packed(parts, 2048), px = at.reduce((s, [, , w, h]) => s + w * h, 0), says = `${n}: ${at}, in ${wide} by ${high}`; assert.ok(wide <= 8192 && high <= 8192 && at.length === n, says);
+    at.forEach(([x, y, w, h], i) => { assert.ok(x >= 0 && y >= 0 && x + w <= wide && y + h <= high && w === 2048 * parts[i].room[0] && h === 2048 * parts[i].room[1], says); at.slice(i + 1).forEach(([a, b, c, d]) => assert.ok(a >= x + w || x >= a + c || b >= y + h || y >= b + d, `${says}: two lie over one another`)); });
+    assert.ok(wide * high <= 2048 * 2048 * (n === 5 ? 6 : n), `${says}: more than as many whole ones would take`); more.push((wide * high) / px);
+  }
+  more.sort((a, b) => a - b); assert.ok(more[more.length >> 1] < 1.3, `half of them take ${more[more.length >> 1]} times the px that they have`);
+  // And of several each is as large as what is asked of it, with a border
+  const pane = { width: 1376, height: 838, openW: 1376, density: 2 }; let all = 0, whole = 0; for (const [sig, n] of [['ooo', 6], ['3333', 8], ['442', 8], ['oo', 5]]) { const S = sheet(sig, 0.24, { size: [1376, 838] }); notches(S, n, [560, 440]); drag(S, [700, 480], [560, 262])(); S.frames(60); const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), { wide, high } = packed(parts, SIZE); all += wide * high; whole += parts.length * SIZE * SIZE; }
+  assert.ok(all < 0.85 * whole, `${(all / whole).toFixed(2)} of what they were as whole ones`);
+});
+
+test('a picture that is fine enough has no parts, and what stands on edge at the rim of a globe\'s picture asks for none', () => {
+  for (const [sig, tile] of [['3333', 0], ['3333', 0.5], ['532', 0], ['*237', 0]]) assert.deepEqual(finerParts(sheet(sig, tile).told, PANE, { size: SIZE }), [], `${sig} at ${tile}, at home`);
+  // (the cross-cap's tile is half a globe, seen from over its middle: a px at its rim covers any number of the screen's, and until Fri 25 Dec 2026 a part 260,000 times finer was painted for that)
+  for (const n of [0, 5, 9]) {
+    const S = sheet('x', 0.5); if (n) { notches(S, n, [560, 440]); S.frames(60); }
+    const parts = finerParts(S.told, PANE, { size: SIZE }), all = softness(S, parts);
+    if (n < 9) assert.ok(Math.max(...all.map(([own]) => own)) > 1000, 'its rim is in sight');
+    assert.ok(parts.every(({ k }) => k <= 6 * S.told.zoom), `${S.told.zoom.toFixed(1)} times nearer: ${parts.map(({ k }) => k)}`);
+    assert.ok(partOf(all, ([, read]) => read > 1.7) < 0.08, `${S.told.zoom.toFixed(1)} times nearer: ${all.filter(([, read]) => read > 1.7).length} of ${all.length} are soft`);
+  }
+});
+
+test('a picture of the plane\'s repeat begins again beside itself, and so do its parts, as far out as a hand has slid it; not across a strip', () => {
+  const part = { at: [0.9, 0.5], k: 4, turn: 0, room: 1, mid: [0.98, 0.5], by: [4, 0, 0, 4] }, cell = { inverse: [1, 0, 0, 1], basis: [1, 0, 0, 1] };
+  for (const [at, more, k] of [[[0.98, 0.5], {}, 4], [[0.05, 0.5], {}, 4], [[0.87, 0.5], {}, 4], [[0.5, 0.5], {}, 0], [[3.98, -1.5], {}, 4], [[41.98, -36.5], {}, 4], [[0.98, 0.63], {}, 0], [[0.05, 0.5], { ends: [1, 0] }, 0], [[0.98, 1.5], { ends: [1, 0] }, 4]]) assert.equal(partsAt([part], { ...cell, ...more }, at).k, k, `${at} ${JSON.stringify(more)}`);
+  assert.equal(partsAt([part], { disc: true }, [0.05, 0.5]).k, 0, 'nor in the disc');
+  // (which of them has all of a place is told with the repeat that it lies in there: between two repeats of one part a strip may lie, as between two parts)
+  const one = (at, list = [part]) => partsAt(list, cell, at).one, other = { ...part, mid: [0.5, 0.5] }; assert.ok(one([0.98, 0.5]) > 0 && one([0.98, 0.5]) === one([0.95, 0.52]) && one([0.5, 0.5]) === 0);
+  assert.equal(new Set([one([0.98, 0.5]), one([1.98, 0.5]), one([0.98, 1.5]), one([-0.02, 0.5]), one([0.5, 0.5], [part, other])]).size, 5);
+});
+
+test('the far corner of a large tile, slid to the middle of the pane, is painted as fine as the rest of it', () => {
+  // (a px of the picture covers there six times what it does in the picture's middle, and more. Until Fri 25 Dec 2026 such a place was taken for one on edge at the rim of a globe: no part was painted for it, and of 94 surfaces 27 had a smear there)
+  let far = 0;
+  for (const [sig, n] of [['ooo', 3], ['ooo', 7], ['o2222', 7], ['oo', 7], ['222222', 9], ['*iii', 7]]) {
+    const S = sheet(sig, 0, { fenced: false }), mid = [40 + PANE.width / 2, 60 + PANE.height / 2]; notches(S, n, mid); const { uv } = S.told.shape.flat, { lift } = PLANES[1]; let corner = [0, 0, 1]; for (let i = 0; i < uv.length; i += 2) { const q = lift(uv[i], uv[i + 1]); if (q[2] > corner[2] && q[2] < 60) corner = q; }
+    for (let k = 0; k < 8; k++) { const p = S.at(corner), d = [mid[0] - p[0], mid[1] - p[1]], l = Math.hypot(...d), s = Math.min(1, 420 / l); if (l < 40) break; drag(S, mid.map((v, c) => v - (d[c] * s) / 2), mid.map((v, c) => v + (d[c] * s) / 2), { moves: 8, stay: 4 })(); S.frames(40); } S.frames(60);
+    const parts = finerParts({ ...S.told, parts: null }, PANE, { size: SIZE }), all = softness(S, parts), over = partOf(all, ([, seen]) => seen > 1.7); far += partOf(all, ([own]) => own > 6 * S.told.zoom) > 0.05;
+    assert.ok(all.length > 40 && over < 0.05, `${sig}, ${S.told.zoom.toFixed(1)} times nearer: ${(100 * over).toFixed(0)} % of what is seen is soft, one px to ${Math.max(...all.map(([, seen]) => seen)).toFixed(1)}; ${parts.length} parts`);
+  }
+  assert.ok(far >= 3, `${far} of them so far out`);
+});
+
+test('no place is left to a part that is so much finer than it has px for that it gives way there to the picture', () => {
+  // (a tile that runs out to a cusp has places that want nine times finer beside places that want three, and one part for all of them would be read small at those: 6 % of the pane was soft on 26∞. Fri 25 Dec 2026)
+  let uneven = 0;
+  for (const [sig, n] of [['26∞', 8], ['2∞∞', 8], ['33∞', 5]]) {
+    const pane = { width: 1376, height: 838, openW: 1376, density: 2 }, S = sheet(sig, 0.35, { size: [1376, 838] }); notches(S, n, [560, 440]);
+    for (const to of [null, [560, 330], [900, 560]]) {
+      if (to) { drag(S, [728, 479], to)(); S.frames(60); } const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), look = sightOf({ ...S.told, parts }, pane, SIZE); let all = 0, soft = 0;
+      for (let i = 0; i < 60; i++) for (let j = 0; j < 38; j++) { const p = look(-1 + (i + 0.5) / 30, -1 + (j + 0.5) / 19); if (!p || p.soft > 6 * S.told.zoom) continue; all++; soft += p.seen > 1.65; uneven += parts.some(({ k }) => k > 2 * p.soft) && p.soft > 1.3; }
+      assert.ok(all > 500 && soft < 0.012 * all, `${sig}, ${n} notches, ${to}: ${soft} of ${all} places are soft, ${parts.length} parts`);
+    }
+  }
+  assert.ok(uneven > 100, `${uneven} places want much less than some part of their pane has`);
+});
+
+test('where its finer parts are known to end none is painted beyond that, and it is asked for by no place there', () => {
+  const S = sheet('3333', 0.95); notches(S, 6, [560, 440]); const bare = { ...S.told, parts: null }, any = finerParts(bare, PANE, { size: SIZE }), look = sightOf(bare, PANE, SIZE), out = (p) => Math.hypot(p.s[0] - 0.5, p.s[1] - 0.5);
+  const farthest = Math.max(...Array.from({ length: 40 * 26 }, (_, i) => look(-1 + (i % 40) / 19.5, -1 + Math.floor(i / 40) / 12.5)).filter(Boolean).map(out)), ends = [0.5 * farthest, 0.6 * farthest], some = finerParts(bare, PANE, { size: SIZE, ends }), worn = sightOf({ ...bare, parts: some }, PANE, SIZE); assert.ok(any.length && any.every((part) => !('ends' in part)));
+  assert.ok(some.length && some.every((part) => part.ends === ends), 'each is told where it ends');
+  let inside = 0, beyond = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 26; j++) { const p = worn(-1 + i / 19.5, -1 + j / 12.5); if (!p) continue; if (out(p) < ends[0]) { inside++; assert.ok(p.seen < 1.7, `${p.seen}`); } else if (out(p) > ends[1]) { beyond++; assert.equal(p.seen, p.soft); } }
+  assert.ok(inside > 50 && beyond > 50, `${inside} places within, ${beyond} beyond`); assert.equal(finerParts({ ...bare, parts: some }, PANE, { size: SIZE, ends }), some, 'and those that are worn do, though what lies beyond is soft');
+  assert.deepEqual(finerParts(bare, PANE, { size: SIZE, ends: [0, 1e-9] }), []);
+});
+
+test('whether the finer parts that are worn still do is asked closely only where a strip can lie between them, and not all over the pane', () => {
+  // (six thousand places three times as close as those that a part is chosen for, in one turn of the page at every rest: 40 ms of a lab machine on 4∗3, and a finger that came down then waited. Found Fri 25 Dec 2026)
+  for (const [sig, tile, n, most] of [['237', 0.94, 7, 0.3], ['*iii', 0.7, 6, 0.4], ['532', 0.6, 9, 0.6], ['442', 0.95, 12, 0.4]]) {
+    const pane = { width: 1376, height: 894, openW: 1376, density: 2 }, S = sheet(sig, tile, { size: [1376, 894] }); notches(S, n, [590, 430]); S.frames(60); S.print.rested(); S.frames(3); const bare = { ...S.told, parts: null, partsIn: null }, parts = finerParts(bare, pane, { size: SIZE }); let reads = 0;
+    const cell = Object.create(Object.getPrototypeOf(bare.cell), { ...Object.getOwnPropertyDescriptors(bare.cell), pole: { get: () => { reads++; return bare.cell.pole; }, enumerable: true } }), look = sightOf({ ...bare, cell }, pane, SIZE), nx = Math.ceil(1376 / 44), ny = Math.ceil(894 / 44);
+    for (let i = 0; i <= 3 * nx; i++) for (let j = 0; j <= 3 * ny; j++) look(-1 + (2 * i) / nx / 3, -1 + (2 * j) / ny / 3); const all = reads; reads = 0;
+    const now = finerParts({ ...bare, cell, parts }, pane, { size: SIZE }); assert.ok(parts.length && now === parts, `${sig}: ${parts.length} parts, and they do`); assert.ok(S.m.kind === 'E' || (all > 5000 && reads < most * all), `${sig}: ${reads} places are read, of ${all}`);
+  }
 });

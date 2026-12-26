@@ -487,7 +487,7 @@ function createLateProgram(gl, rt, spec) {
 /**
  * "Time + Color" with a time reversal (fluid-turn-gl.js), at a zoom window. The window's own ink is one fluid that
  * runs forwards, as the piece's is, and nothing of the film is laid into it. What the window shows is its ink and the
- * film's, each over the other by the mark: a picture made before each frame while a film is shown, on the scratch
+ * film's, of which the stronger has a place (fluid-shaders-common.js, meet): a picture made before each frame while a film is shown, on the scratch
  * picture the window's step keeps for its ink (the runtime's dyeTmpFbo, of the ink's size and kind). A step writes
  * that picture before it reads it and nothing reads it between two steps, so the film takes no memory here and
  * nothing of it can reach the window's ink.

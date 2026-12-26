@@ -11,22 +11,35 @@
 //        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels. W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
-//        or, of one that lies open and that a hand has slid or brought nearer: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels
+//        or, of one that lies open: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels. (Until Fri 25 Dec 2026 only where a hand was on it. What came back soft
+//        from the end of Unfold, with no hand on it any more, had one pixel to a texel by the page's count, and twelve in sight)
 //
 // Pure: no DOM, no GL.
 
 import { apply, mul } from './hyp.js';
+import { sightOf } from './open-picture.js';
 import { isDiscShape } from './printed-shapes.js';
 import { PLANES } from './three-planes.js';
+
+/** Places of a pane, those nearest its middle first. */
+const FROM_MIDDLE = Array.from({ length: 23 * 23 }, (_, i) => [((i % 23) - 11) / 11.5, (Math.floor(i / 23) - 11) / 11.5]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 
 /**
  * What lies open wears a picture of its tile, drawn for that as it lies there by itself, and not again under a hand that brings it nearer (page-open-hand.js). So many pixels of a canvas W wide one texel covers, whichever
  * way it is drawn out most, at the place of the pane that is nearest the middle of the disc or the globe. (Where a copy lies there that is read off the tile's own ink, as much as in the middle of the tile)
+ * Until the hand rests: then the parts of it that the pane shows are drawn finer (open-picture.js, finerParts).
  */
-function openPpt({ lies: { kappa, pole, camera, x, y, shift }, frame: { shape, cell }, size, high = size }, W) {
+function openPpt({ lies, frame, size, high = size }, W, H) {
+  const { kappa, pole, camera, x, y, shift } = lies, { shape, cell } = frame;
   const plane = PLANES[kappa], { reach = 0, lens = 1, pole: worn = 1, even = false } = cell || {}, home = plane.inv(camera);
   const seen = (u, v) => { const s = u * u + v * v; return kappa > 0 && !pole ? [u, v, 1].map((c) => c / Math.sqrt(1 - s)) : kappa < 0 ? [u, v, Math.sqrt(1 - s)] : plane.lift(u, v); };
   const [u, v] = [x, y].map((k, i) => (kappa ? Math.max(-0.65, Math.min(0.65, (Math.max(-1, Math.min(1, shift[i])) - shift[i]) / k)) : 0)), there = seen(u, v);
+  // (which of the copies lies there, and which place of the picture that is read at. Until Fri 25 Dec 2026 every one was taken to be as sharp as the middle of the tile)
+  const look = cell && shape.copies ? sightOf(frame, { width: W, height: H, density: 1, lies }, size, high) : null, spot = look?.(u * x + shift[0], v * y + shift[1]);
+  if (spot) return spot.seen;
+  // (and where a hand has slid the tile from there and no copy has come, at the place nearest to the pane's middle that has any of it. Until Fri 25 Dec 2026 it was a place beside the tile, which wears nothing: 19 px of the screen to one
+  // of ooo, whose picture was crisp)
+  if (look && frame.hand) { for (const at of FROM_MIDDLE) { const there = look(...at); if (there) return there.seen; } return 0; }
   const M = mul(shape.view, kappa && shape.alike?.() && plane.dist([0, 0, 1], apply(home, there)) > shape.reach ? plane.toOrigin(there) : home);
   /** Where a place of the pane is read, in texels: as the sheet is (gl3-printed.js, sampleAt). */
   const read = (a, b) => {
@@ -74,7 +87,7 @@ export function createPrintMeter() {
   let taken = new Float64Array(0), of = {}, W0 = 0, H0 = 0, reading = null;
   return (sample, W, H) => {
     if (!sample || !(W > 0 && H > 0 && sample.size > 0)) return null;
-    if (sample.lies) { const ppt = openPpt(sample, W); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
+    if (sample.lies) { const ppt = openPpt(sample, W, H); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
     const { vp, corners, stride, frame, size } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size;
     let still = same && W === W0 && H === H0;
     for (let i = 0; still && i < 16; i++) still = eye[i] === vp[i];
