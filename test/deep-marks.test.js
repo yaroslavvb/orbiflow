@@ -11,13 +11,13 @@ import { renderSceneContent } from '../src/chain-gl-layers.js';
 import { CONE_FLOATS, LINE_FLOATS, setFadeZUniform } from '../src/chain-gl-insts.js';
 import { CONE_FS, LINE_FS, LINE_VS } from '../src/chain-gl-shaders.js';
 import { defaultUhpAngle, projectInto, unproject, unprojectNearRim } from '../src/chart.js';
-import { framesOf } from '../src/commas.js';
-import { I3, ORIGIN, fromDisc, inv, mcross, mdot, mul, rot, toOrigin, tx } from '../src/hyp.js';
+import { figuresFor, framesOf, sizesFor } from '../src/commas.js';
+import { I3, ORIGIN, apply, fromDisc, inv, mcross, mdot, mul, rot, toOrigin, tx } from '../src/hyp.js';
 import { bindDeepUniforms, deepMiddle } from '../src/hyp-deep-zoom.js';
-import { hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, markUnits, traceHypDashedLine } from '../src/marks.js';
+import { hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, markUnits, plateInk, traceHypDashedLine } from '../src/marks.js';
 import { depthIn, featuresOf, makeModel, settle, shift } from '../src/model.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
-import { scene } from '../src/pattern.js';
+import { rims, scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { mirrorCorners, ordersWith, sceneByFeature } from '../src/scene-by-feature.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -75,7 +75,7 @@ function sceneOf({ m }, far) {
   const feats = featuresOf(m), frames = framesOf(m, feats.map(() => 0)), corners = mirrorCorners(m), n = feats.length + corners.length, sc = sceneByFeature(scene(m, far, { cache: false }), m, feats, new Map(feats.map((x) => [x.key, x])), frames);
   return { sc, n, feats, orders: ordersWith(feats, corners), unit: markUnits(sc.cones, n, true), frames: frames.concat(corners.map(() => I3)) };
 }
-/** A canvas's context that keeps what is laid: the squares of the lines, their places row by row, the middle of every small shape that is filled, how many larger ones there are, and the names. */
+/** A canvas's context that keeps what is laid: the squares of the lines, their places row by row, the middle of every small shape that is filled, how many larger ones there are, and the names, each with its ink and its plate's. */
 function recorder() {
   const lines = new Set(), rows = [], points = [], large = [], names = [], stack = []; let path = new Path(), clip = null, st = { globalAlpha: 1, lineWidth: 1, strokeStyle: '', fillStyle: '' };
   const out = (x, y) => !!clip && clip.some((rows) => !rows.some((r) => within(r, x, y))), own = {
@@ -83,7 +83,7 @@ function recorder() {
     // (a mirror, a cut and an arrow are strokes a px wide and more; the rim itself is no mark)
     stroke(p) { if (st.strokeStyle !== '#5d6b68' && st.globalAlpha > 0.2) { squares((p || path).rows, out, lines); rows.push(...(p || path).rows); } },
     fill(p) { for (const r of (p || path).rows) { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2; if (Math.max(...xs) - Math.min(...xs) >= 60) large.push(r); else if (!out(x, y)) points.push([x, y]); } },
-    createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: (t) => ({ width: 7 * t.length }), fillText(t, x, y) { names.push([t, x, y]); },
+    createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: (t) => ({ width: 7 * t.length }), roundRect() { own.plate = st.fillStyle; }, fillText(t, x, y) { names.push([t, x, y, st.fillStyle, own.plate]); },
   };
   for (const k of ['moveTo', 'lineTo', 'arc', 'closePath', 'quadraticCurveTo', 'rect']) own[k] = (...a) => path[k](...a);
   const ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : k in st ? st[k] : noop), set: (t, k, v) => { st[k] = v; return true; } });
@@ -198,26 +198,117 @@ test('farther in the two painters lay the same lines, and a corner stands where 
   assert.ok(corners >= 18, `${corners} corners`);
 });
 
-// (The page tells the 2D painter which short ways it may take. With the plain disc's among them a corner's mark stood 90 px off its mirrors, and a print that is laid there while the card's programs are in the making stood at other
-// places than the card's own, which comes a moment later.)
-test('past 16 times the page\'s own draw has the points where the camera has them, in all four charts, and no print by the 2D painter, which knows the plain charts alone', () => {
+// (The page tells the 2D painter which short ways it may take. With the plain disc's among them a corner's mark stood 90 px off its mirrors.)
+test('past 16 times the page\'s own draw has the points where the camera has them, in all four charts', () => {
   let points = 0;
   for (const chart of Object.keys(PLACES)) {
-    const pic = picture('3333', chart, PLACES[chart][1], 3), q = [0, 0, 0], collar = Object.values(printOf(pic.m, {}, 'pebbles'));
+    const pic = picture('3333', chart, PLACES[chart][1], 3), q = [0, 0, 0];
     try {
       // (about the point nearest the middle, which stays in the window)
       const near = sceneOf(pic, 6.2).sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - H / 2) - Math.hypot(b[0] - W / 2, b[1] - H / 2))[0];
-      const [below, past] = [15.9, 16.5].map((z) => {
-        pic.zoomTo(z, ...near); const sc = sceneOf(pic, 6.2), bare = drawn(pic, sc, { fluid: false }), got = drawn(pic, sc, { fluid: false, collar, colors: collar.map(() => '#0072b2') });
+      for (const z of [15.9, 16.5]) {
+        pic.zoomTo(z, ...near); const sc = sceneOf(pic, 6.2);
         const at = sc.sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).filter(([x, y]) => x > 8 && y > 8 && x < W - 8 && y < H - 8);
         // (the middle of a triangle's own box lies up to a px beside its place)
         for (const [x, y] of at) { points++; assert.ok(drawn(pic, sc).points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 1.5), `${chart} at ${z} times: the mark at ${x.toFixed(1)}, ${y.toFixed(1)} is not there`); }
-        return got.large.length + got.points.length - bare.large.length - bare.points.length;
-      });
-      assert.ok(below > 0 && past === 0, `${chart}: ${below} pieces of the print at 15.9 times, ${past} at 16.5`);
+      }
     } finally { pic.end(); }
   }
   assert.ok(points >= 8, `${points} points`);
+});
+
+/** What the 2D painter lays of a print, with none of the marks: how its shapes and lines run in the window (their squares), in what order they come: 'fill' or 'line', on what ground, and how many places they have, in the window and out of it. */
+function printed(pic, kind, more = {}) {
+  const reach = Math.min(6.2, pic.disc.radius() + 1.2), of = sceneOf(pic, reach), { m } = pic, feats = of.feats, n = of.n, blank = (l) => Array.from({ length: n }, (_, i) => l[i] ?? null), none = feats.map(() => 0);
+  const figures = kind === 'drops' ? figuresFor(m, sizesFor(m, 'drops'), 'drops') : null, made = figures ? null : kind === 'chain' ? rims(m, Object.fromEntries(feats.map((f) => [f.key, 0]))) : printOf(m, {}, kind), collar = figures ? [] : Array.isArray(made) ? made : blank(feats.map((f) => made[f.key]));
+  let ground = null, places = 0; const order = [], edges = new Set(), got = recorder(), keep = (name) => (p) => { if (!p) { ground ??= got.ctx.fillStyle; return; } order.push(name); places += p.rows.reduce((s, r) => s + r.length, 0); squares(p.rows, null, edges); }, ctx = new Proxy(got.ctx, { get: (t, k) => (k === 'fill' ? keep('fill') : k === 'stroke' ? keep('line') : t[k]) });
+  pic.hear(ctx); try {
+    pic.disc.draw({ kind: 'H', chart: pic.chart, uhpAngle: pic.uhpAngle, model: m, scene: { ...of.sc, tiles: scene(m, reach, { cache: false }).tiles }, colors: Array(Math.max(n, collar.length)).fill('#0072b2'), collar, orders: of.orders, markUnit: of.unit, names: Array(n).fill(''), rest: true, fluid: false, marks: false, theme: 'dark',
+      commas: figures ? { polys: blank(figures.polys), frames: of.frames, size: blank(sizesFor(m, 'drops')).map((v) => v ?? 0), under: null } : { polys: [], frames: of.frames, size: [] }, ...more });
+  } finally { pic.hear(null); }
+  return { order, edges, ground, places };
+}
+
+// (A page without WebGL has its prints from this painter, and one whose card is still making its programs has them from it for a moment. By the charts' own formulas they stood elsewhere past 16 times, and so were left out there:
+// from Fri 25 to Sat 26 Dec 2026 such a page had the ground and the marks alone. And of the hundreds of tiles that the camera's list has by the rim those alone are laid that may come into the window.)
+test('past 16 times a print goes on where it was by the 2D painter too, in all four charts, from the one camera into the other, and farther in', () => {
+  let looks = 0, seen = 0, most = 0; const cameras = new Set();
+  for (const [i, chart] of Object.keys(PLACES).entries()) for (const [k, kind] of ['pebbles', 'quotient', 'chain', 'drops'].entries()) {
+    const pic = picture(['3333', '*642', '2223', '22*2'][(i + k) % 4], chart, PLACES[chart][(i + k) % 2], 12);
+    try {
+      for (const [z, on] of [[15.9, 16.5], [30, 31], [64, 66]]) {
+        const [A, B] = [z, on].map((to) => { pic.zoomTo(to); const { edges, places } = printed(pic, kind); if (to > 16) most = Math.max(most, places); return edges; }), r = on / z, there = lost(A, B, r), back = lost(B, A, 1 / r), at = `${pic.m.st.key ?? ''} ${kind}, ${chart} from ${z} to ${on} times (camera ${pic.G().deep.mode})`; looks++; seen += there.n; cameras.add(pic.G().deep.mode);
+        assert.ok(there.share < 0.02 && back.share < 0.02, `${at}: of the ${there.n} squares that its edges go over ${(100 * there.share).toFixed(0)} % are gone, and of the ${back.n} there ${(100 * back.share).toFixed(0)} % are new`);
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(looks === 48 && seen > 20000 && cameras.size === 4, `${looks} looks, ${seen} squares, cameras ${[...cameras]}`);
+  assert.ok(most < 30000, `${most} places are laid for one picture`);
+});
+
+// (With the rim in the window the ball round it holds the whole of the camera's list, and every tile of that was laid: up to 3.2 million places for one picture where a fifth of them comes in. The reader of that mend, Sat 26 Dec 2026)
+test('with the rim in the window too the 2D painter lays past 16 times what comes in, where it was, and leaves out what lies beside it', () => {
+  let seen = 0; const said = [];
+  for (const [sig, kind, chart, kx, ky] of [['3333', 'quotient', 'disc', 0.95, 0.25], ['oo', 'quotient', 'klein', -0.9, 0.38], ['*237', 'pebbles', 'klein', 0.6, -0.77], ['2223', 'chain', 'disc', -0.52, -0.84], ['*642', 'quotient', 'uhp', 0.6, -0.78], ['*642', 'pebbles', 'band', 0.6, -0.78],
+    // (and the rim along the lower edge of the window, which has it whole)
+    ['*237', 'pebbles', 'disc', 0, -0.94], ['*237', 'quotient', 'klein', 0, -0.94]]) {
+    const pic = picture(sig, chart, [kx, ky], 12), round = chart === 'disc' || chart === 'klein', r = 16.5 / 15.9;
+    try {
+      const [A, B] = [15.9, 16.5].map((z) => {
+        pic.zoomTo(z); const got = printed(pic, kind), R = (pic.disc.Rpx() / pic.disc.zoom) * z, C = [W / 2 - kx * R, H / 2 + ky * R];
+        // (by the rim itself the lists of the two cameras end elsewhere)
+        return { ...got, edges: round ? new Set([...got.edges].filter((i) => R - Math.hypot((i % W) + 0.5 - C[0], Math.floor(i / W) + 0.5 - C[1]) > 30)) : got.edges, all: got.edges };
+      }), there = lost(A.edges, B.all, r), back = lost(B.edges, A.all, 1 / r), at = `${sig} ${kind}, ${chart} (camera ${pic.G().deep.mode})`; seen += there.n; said.push([B.places, at]);
+      assert.ok(there.share < 0.02 && back.share < 0.02, `${at}: of the ${there.n} squares that its edges go over at 15.9 times ${(100 * there.share).toFixed(0)} % are gone at 16.5, and of the ${back.n} there ${(100 * back.share).toFixed(0)} % are new`);
+    } finally { pic.end(); }
+  }
+  assert.ok(seen > 15000, `${seen} squares`);
+  for (const [n, at] of said) assert.ok(n < 6e5, `${at}: ${n} places are laid for one picture`);
+});
+
+// (Far in a zoom a ribbon is many windows wide, and the line that it is drawn along lies outside of them all. And a band of the Weave is told by the plain charts' formulas alone: past 16 times it is the card's)
+test('past 16 times the 2D painter lays a ribbon that comes in by its width alone, and none of a weave', () => {
+  const pic = picture('3333', 'disc', [0.1, 0.05], 12), ribbon = Object.assign([-0.01, 0.01].map((v) => [Math.sinh(v), 0, Math.cosh(v)]), { open: true, rib: 0.2 });
+  try {
+    for (const z of [12, 40, 300]) {
+      pic.zoomTo(z); const of = sceneOf(pic, 3), [p, a, b] = [[W / 2, H / 2], [100, 250], [540, 300]].map(([x, y]) => unproject(pic.G(), x, y).p), n = mcross(a, b), l = Math.sqrt(mdot(n, n));
+      // (a band through the picture, and what is laid of it beside the picture without)
+      const weave = [{ color: '#ffffff', lines: [{ n: n.map((v) => v / l), half: 0.02 }] }], [bare, woven] = [{}, { weave }].map((more) => { const { large, points } = drawn(pic, of, { fluid: false, marks: false, ...more }); return large.length + points.length; });
+      assert.equal(woven > bare, z < 16, `${z} times: ${woven - bare} shapes of a band`); if (z < 16) continue;
+      /** The strokes of one short ribbon, 0.2 to either side of its line, that lies `far` from the middle of the picture. */
+      const laid = (far) => { const T = mul(inv(toOrigin(p)), mul(rot(1), tx(far))); return drawn(pic, { ...of, n: 1, sc: { ...of.sc, cones: [{ f: 0, T, p: apply(T, ORIGIN) }], rims: [], lines: [], segs: [], corners: [] } }, { fluid: false, marks: false, names: [''], collar: [Object.assign([ribbon], { strands: true })] }).rows.length; };
+      assert.ok(laid(0.15) > 0, `${z} times: a ribbon whose line is 0.15 off is over the picture`); assert.equal(laid(0.9), 0, `${z} times: one that is 0.9 off is not`);
+    }
+  } finally { pic.end(); }
+});
+
+test('where a print has two tones of its own, the names over it keep the features\' colours on the page\'s own plate', () => {
+  // (about one of the surface's points, on both sides of 16 times)
+  const [q0, q1, q2] = scene(makeModel('3333'), 3, { cache: false }).cones.sort((a, b) => a.p[2] - b.p[2])[0].p, place = [q0 / (1 + q2), q1 / (1 + q2)];
+  for (const z of [3, 20]) {
+    const pic = picture('3333', 'disc', place, 3);
+    try {
+      pic.zoomTo(z); const sc = sceneOf(pic, 6.2), names = (more) => [...new Set(drawn(pic, sc, { fluid: false, marks: false, dark: false, colors: Array(sc.n).fill('#4fa397'), ground: '#9ad5cc', ...more }).names.map(([, , , ink, plate]) => `${ink} on ${plate}`))];
+      assert.deepEqual(names({ nameLook: { dark: true, colors: Array(sc.n).fill('#e69f00') } }), [`#e69f00 on ${plateInk(true)}`], `${z} times`); assert.deepEqual(names({}), [`#4fa397 on ${plateInk(false)}`], `${z} times, with no look of their own`);
+    } finally { pic.end(); }
+  }
+});
+
+test('a print is laid on the ground that the page gives with it, and on the page\'s own where it gives none', () => {
+  for (const z of [3, 20]) { const pic = picture('3333', 'disc', [0, 0], z > 16 ? 12 : z); try { pic.zoomTo(z); assert.deepEqual([{ ground: '#9ad5cc' }, {}].map((more) => printed(pic, 'drops', { dark: true, ...more }).ground), ['#9ad5cc', '#000000'], `${z} times`); } finally { pic.end(); } }
+});
+
+// The colours of a print come in the order of its copies, and each colour's shapes were laid right before its own lines: with the middle of the picture in a mirrored tile of ∗642 the light tiles lay over half of every line. On 26 of 54
+// looks at 2 times, on a page without WebGL. (Found Sat 26 Dec 2026, Hub #570, as it showed past 16 times, where the tile that is listed first is another.)
+test('the 2D painter lays a print\'s lines over the tiles on both their sides, whichever tile the picture\'s middle stands in', () => {
+  const first = new Set();
+  for (const [sig, chart] of [['*642', 'disc'], ['*237', 'klein'], ['22*2', 'uhp'], ['*642', 'band'], ['23∞', 'disc'], ['4*3', 'disc']]) for (const place of [[0, 0], [0.1, 0.05], [-0.2, 0.1], [0.3, 0.3], [-0.4, -0.2]]) for (const z of [2, 17]) {
+    const pic = picture(sig, chart, [0, 0], 1);
+    try {
+      shift(pic.m, toOrigin(fromDisc(...place))); settle(pic.m); pic.zoomTo(z); const { order } = printed(pic, 'quotient'), [tile] = scene(pic.m, 1, { cache: false }).tiles; if (tile.M) first.add(tile.M[0] * tile.M[4] - tile.M[1] * tile.M[3] < 0);
+      assert.ok(order.includes('fill') && order.includes('line') && order.lastIndexOf('fill') < order.indexOf('line'), `${sig}, ${chart} at ${z} times about ${place}: ${order.join(' ').replace(/\b(\w+)( \1\b)+/g, '$1s')}`);
+    } finally { pic.end(); }
+  }
 });
 
 // A mirror that runs from one corner at infinity to another was left out where both of them lay beyond one side of the picture, though it bends into it: half of ∗∞∞∞'s in the band at 1.1 times, nearly all of ∗∞∞∞∞'s in the

@@ -134,9 +134,9 @@ export function marksLook(swell, stretch) {
 }
 
 /**
- * The lines at the waists of a domain's funnels, each { n: [x, y, z], f } (pattern.js), for a finer part of a picture that the Surface wears (disc.js, setPart): the strands' painter lays them over the bands, and so they are in the
- * atlas. There the bands come from the field and lie over that. So its atlas has none of them, and the shader lays them last, as wide as the atlas has them. (Until Fri 25 Dec 2026 the line of 23f lay under the bands of its
- * Voronoi as the part came, and over them before that and at the end of Unfold.)   -> { n, way, ink } as the shader takes it, of the few that lie nearest to the domain's middle; null: it has none
+ * The lines at the waists of a domain's funnels, each { n: [x, y, z], f } (pattern.js): the strands' painter lays them over the bands, and so they are in the atlas. Where the bands come from the field they lie over that, and the
+ * shader lays the lines over them, as wide as the atlas has them at first (the atlas of a finer part of a picture that the Surface wears, disc.js, setPart, has none of them). Until Fri 25 Dec 2026 the line of 23f lay under the
+ * bands of its Voronoi as such a part came, and over them before that and at the end of Unfold.   -> { n, way, ink } as the shader takes it, of the few that lie nearest to the domain's middle; null: it has none
  */
 export function packCuffs({ funnels, colors, ground }, linear) {
   if (!funnels?.length) return null;

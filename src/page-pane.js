@@ -3,11 +3,12 @@
 import { nameView, settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
-import { apply, mul, inv, dist } from './hyp.js';
+import { I3, apply, mul, inv, dist } from './hyp.js';
 import { keyOf, cusped, funnelled } from './tree.js';
 import { sameMat9 } from './gl-math.js';
 import { tileOf, spinorOf } from './pane.js';
 import { createPattern } from './vendor/motion/pattern-ext.js';
+import { PRINT_FRONT } from './vendor/folding/palette.js';
 
 /** Beyond this hyperbolic distance from center, rebuild the pane tile to prevent extreme spinor coordinates. */
 const PANE_FAR = Math.cosh(5);
@@ -138,6 +139,20 @@ export function createPaneBridge(deps) {
     if (v) { api.B = mul(inv(v.V), m.st.view); api.V = v.V.slice(); }
   }
 
+  let askedOf = '', has = false;
+  /** Is there a tile of this surface for the pane? (It has had one, or pane.js is asked, once. One with five handles has none, and its commas are the page's own at every zoom.) */
+  function hasTile(m) {
+    const sig = sigText(m); if (sig === paneSig) return true;
+    // (asked of the surface in a plain view, for the tile is the same in all of them: an address past 16 times has the view in some seven digits, by which no edge of the tile finds its partner)
+    if (sig !== askedOf) { askedOf = sig; try { has = !!tileOf({ kind: m.kind, st: { ...m.st, view: I3.slice() } }); } catch { has = false; } }
+    return has;
+  }
+  /**
+   * The pane's two tones, its ground's and its commas', while it is away for the deep camera: the page lays the print then, and in these, so that a zoom that passes 16 changes no color. null: the page has its own.
+   * (Until Sat 26 Dec 2026 the picture went from teal to black there at one stroke.) So it is for what the figure wears, too: while that is painted the deep camera is put aside (disc.js, placed).
+   */
+  const tones = () => (away && deps.getDisc()?.placed?.().deep && takesPane() && away === sigText(page.view.m) ? PRINT_FRONT : null);
+
   /** The pane draws the commas, on the disc, of a surface with no cusp and no funnel. */
   function takesPane() {
     const m = page.view.m;
@@ -154,7 +169,7 @@ export function createPaneBridge(deps) {
     deps.ensureGeoFresh();
     const m = page.view.m;
     away = api.want && takesPane() && isDeep() ? sigText(m) : '';
-    if (away) { paneOff(); return null; }
+    if (away) { if (!hasTile(m)) away = ''; paneOff(); return null; }
     if (!api.want || !takesPane() || !ensurePane()) { paneOff(); return null; }
     const disc = deps.getDisc();
     const nowMs = performance.now();
@@ -253,6 +268,7 @@ export function createPaneBridge(deps) {
     markRefsOf,
     paneBuild,
     paneGap,
+    tones,
     paneSync,
     panePush,
     settleAll,

@@ -523,7 +523,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const wantBands = fields && !!bandsIn({ ...bakeInputOpts, cones: null }) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
-    // (and in a finer part the lines at the funnels' waists, which lie over the bands)
+    // (and in a finer part the atlas has the lines at the funnels' waists no more: the shader's are all there are)
     const wantCuffs = wantBands && opts.finer > 1 && domain.hasFunnel;
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '') + (wantCuffs ? '|waists' : '');
     const layField = (entry, bakeOpts, bands) => {
@@ -532,6 +532,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       entry.bands = packBands(bands, entry.isSrgb);
       entry.atlasRpx = bakeOpts.Rpx;
       entry.tinted = !!(bakeOpts.funnels && bakeOpts.funnels.length);
+      // (the lines at the funnels' waists lie over the bands: over the field's the shader lays them. Until Sat 26 Dec 2026 it did so in a finer part alone, and in the picture itself the line of 23f slipped behind
+      // its Voronoi as the bands came from the field, from 1.9 times on at a phone's size, and was over them again where the other painter took over, at 2.8)
+      entry.cuffs = packCuffs(bakeOpts, entry.isSrgb);
       return true;
     };
     const hit = bakeInputOpts.sliding && slid && slid.key === key ? slid : cache.get(key);
@@ -556,7 +559,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const bands = wantBands && !entry.late ? bandsIn(bakeOpts) : null;
     if (bands && layField(entry, bakeOpts, bands)) {
       if (uhp) bakeOpts = { ...bakeOpts, wholeBands: true };
-      if (wantCuffs && (entry.cuffs = packCuffs(bakeOpts, entry.isSrgb))) bakeOpts = { ...bakeOpts, noCuffs: true };
+      if (wantCuffs && entry.cuffs) bakeOpts = { ...bakeOpts, noCuffs: true };
       // (nor its bands: they are all from the field, and the atlas is there for the funnel's tint alone. Stretched nine times its own looked out from under them, a saw along every edge of 33f: found Fri 25 Dec 2026)
       if (wantCuffs) bakeOpts = { ...bakeOpts, collar: [] };
     }

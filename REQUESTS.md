@@ -29420,7 +29420,7 @@ By principle: 0, the lists above and not one surface; 3, the smear past 16 times
 - By the rim the outermost mirrors of a cusp are missing in some pictures, most of them in the soft disc and on a very wide window, and come in at once at 16 times; and the band and the half-plane lack a mirror that only clips the window in 39 of 1,008 views of the surfaces with the largest tiles (162 before).
 - In the disc from 8 to 16 times, by the rim beside a cusp, up to 8 places in 96 lie on no tile.
 - Where the other painter takes over, at 1.3 times at an iPad's size, the print itself still steps on some surfaces, as before: 9 % of white in 28 cells of `23f`, where a funnel is tinted, and in 79 of `∗23∞`'s Pebbles.
-- The Commas change from teal to black at 16 times.
+- The Commas change from teal to black at 16 times. (Mended the same day, by the last part of this pass.)
 - Past 16 times what the card lays (Voronoi, the Quotient, the Pebbles, the Weave), the Scrolls, the Clocks and Draw have no smear, as before.
 
 **Not tried.** His iPads, his phones, the laptop, Safari itself, a finger.

@@ -768,9 +768,10 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   let way = [d.nx, d.ny], hNew = hRaw, dTheta = 0;
   if ((d.mode === 1 || d.mode === 3) && kapNew > 0) {
     // (from the disc's own middle every way to the rim is as long. Until Fri 25 Dec 2026 the last digit chose one there, and a zoom about the middle of the opening view turned the camera's
-    // frame right round, seven units in one step: on 15 of the catalogue's surfaces no tile was found under it, and the picture was empty, its print and its marks)
+    // frame right round, seven units in one step: on 15 of the catalogue's surfaces no tile was found under it, and the picture was empty, its print and its marks. Until the day after it went on so where the page
+    // had been loaded again: the six digits by which an address tells the zoom and the rim put the disc's middle a hundredth of a px off. A fortieth of a px is taken for none)
     const inward = 1 - kapNew * hRaw, aside = kapNew * tShift;
-    dTheta = Math.hypot(inward, aside) < 1e-9 ? 0 : Math.atan2(aside, inward);
+    dTheta = Math.hypot(inward, aside) < 2e-6 ? 0 : Math.atan2(aside, inward);
     way = turnedBy(d, dTheta);
     hNew = rationalRimHeight(tShift, hRaw, kapNew);
   }
