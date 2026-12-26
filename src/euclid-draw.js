@@ -453,9 +453,10 @@ export function createEuclidDrawer(labelTracker) {
   }
 
   // ---- Frieze open-band tint (outside |y| > L/2 or BAND)
+  // (o.tint: false, without it; true, with it though the picture is an overlay alone; 'only', nothing but that. On a ring that turns in a shutter it lies beside what turns: disc.js, layRingBase)
   function paintOpenTint(ctx, p) {
     const { G, chartId, W, H, cx, cy, dark, isFluid, linesShown } = p;
-    const openLines = !p.over && !p.overlayOnly && linesShown && linesShown.length
+    const openLines = !p.over && (p.o.tint ?? !p.overlayOnly) && linesShown && linesShown.length
       ? linesShown.filter((l) => l && l.open && l.p && l.t)
       : NONE;
     if (!openLines.length) return;
@@ -1340,6 +1341,7 @@ export function createEuclidDrawer(labelTracker) {
     const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID;
     openChart(ctx, p, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
     paintOpenTint(ctx, p);
+    if (o.tint === 'only') { ctx.restore(); return { markStats, commaStats }; }
     paintWeave(ctx, p);
     if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
     else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
