@@ -218,7 +218,11 @@ export function spreadOf(p, X) {
   const w = Math.sqrt(1 + (n2 * n2) / nn);
   return X[2] / (2 * w * (1 + w));
 }
-/** The point half a unit to the left of a frame, where its band lies (in the frame's own coordinates). */
+/**
+ * The point half a unit to the left of a frame, where its band lies (in the frame's own coordinates). It tells a copy from the others where
+ * the place alone does not: the two sides of a mirror have one place, and so have two strips where the horocycles of length 1 touch, as on
+ * 2∞3 and ∗2∞3 at the point of order 2. (Until Fri 25 Dec 2026 one of those two was left out, and with it a turn of every rim there.)
+ */
 const BESIDE = [0, Math.sinh(0.5), Math.cosh(0.5)];
 
 export const protoStats = {
@@ -288,13 +292,15 @@ function endRecord(geo, st, y, i, collar) {
   const isRow = e.s !== undefined, isEdge = !isRow && !!cut && edgeOk && (isMirror || cut.crown !== undefined || isCross);
   const isOpen = !!(cut && cut.open), isHalfFunnelOpen = isEdge && st.mirrorDouble === 'half-funnel' && isOpen;
 
-  let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null;
+  let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null, beside0 = null, beside1 = null;
   const isCorner = e.k !== undefined, isCornerCusp = isCorner && end.kind === 'cusp';
   if (isCorner) {
     cornerT0 = cornerBase(H, i, top);
     cornerT1 = top ? mul(refl, cornerT0) : cornerT0;
     cornerP0 = posOf(cornerT0);
     cornerP1 = posOf(cornerT1);
+    beside0 = isCornerCusp ? apply(cornerT0, BESIDE) : cornerP0;
+    beside1 = isCornerCusp ? apply(cornerT1, BESIDE) : cornerP1;
   }
 
   // The frame it is laid in: its own, or for the twin of a cone point the first end's turned over.
@@ -302,7 +308,7 @@ function endRecord(geo, st, y, i, collar) {
   const kind = isCorner ? 0 : e.f !== undefined ? (E.kind === 'cusp' ? CUSP : CONE) : isOpen ? FUNNEL : cut && cut.vis ? LINE : 0;
 
   let K0 = null, K1 = null, Kp0 = null, Kp1 = null;
-  let edgeBeside0 = null, edgeBeside1 = null, edgeFlip = 0, hfPr = null;
+  let edgeFlip = 0, hfPr = null;
   if (kind === CUSP || (!isCorner && (isRow || isEdge))) {
     // Use the reflected origin of the first cuff. The twin's own frame
     // starts half a cuff away, so the nearer copy could move the source.
@@ -310,9 +316,9 @@ function endRecord(geo, st, y, i, collar) {
     K1 = mul(T1, T0 ? E.K : K0);
     Kp0 = posOf(K0);
     Kp1 = posOf(K1);
+    beside0 = apply(K0, BESIDE);
+    beside1 = apply(K1, BESIDE);
     if (isEdge) {
-      edgeBeside0 = apply(K0, BESIDE);
-      edgeBeside1 = apply(K1, BESIDE);
       edgeFlip = det(K0) < 0 ? 1 : 0;
       if (isHalfFunnelOpen) {
         hfPr = pointOn(end.K, 0.25 * (end.len || 2.4));
@@ -345,7 +351,7 @@ function endRecord(geo, st, y, i, collar) {
     isRow,
     isEdge,
     isHalfFunnelOpen,
-    edgeBeside0, edgeBeside1, edgeFlip, hfPr,
+    beside0, beside1, edgeFlip, hfPr,
     isMirror,
     isCross,
     isArc: !!(cut && cut.arc !== undefined),
@@ -476,7 +482,7 @@ export function extractTileFeats(geo, st, t) {
     const em = activeEnds[i];
     if (em.isCorner) {
       const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
-      corners = add(corners, { k: em.k, T, p: posOf(T), ideal: em.isCornerCusp });
+      corners = add(corners, { k: em.k, T, p: posOf(T), beside: apply3(Ma, par === 0 ? em.beside0 : em.beside1), ideal: em.isCornerCusp });
       if (em.isCornerCusp) tips = add(tips, { k: em.k, X: apply3(Ma, em.cornerX) });
       continue;
     }
@@ -485,7 +491,7 @@ export function extractTileFeats(geo, st, t) {
       rows = add(rows, { c: em.c, s: em.s, halfLenLim: em.halfLenLim, F, p: posOf(F) });
     } else if (em.isEdge) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
-      const beside = apply3(Ma, par === 0 ? em.edgeBeside0 : em.edgeBeside1);
+      const beside = apply3(Ma, par === 0 ? em.beside0 : em.beside1);
       edges = add(edges, { c: em.c, halfLenLim: em.halfLenLim, flip: em.edgeFlip, beside, F, p: posOf(F) });
       if (em.isHalfFunnelOpen) rows = add(rows, { c: em.c, s: par ? 1 - em.edgeFlip : em.edgeFlip, halfLenLim: em.halfLenLim, F: mul9(Ma, em.K0), p: apply3(Ma, em.hfPr) });
     }
@@ -494,7 +500,7 @@ export function extractTileFeats(geo, st, t) {
       cones = add(cones, { f: em.f, T, p: apply3(Ma, par === 0 ? em.P0 : em.P1) });
     } else if (em.kind === CUSP) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
-      cusps = add(cusps, { f: em.f, F, p: posOf(F) });
+      cusps = add(cusps, { f: em.f, F, p: posOf(F), beside: apply3(Ma, par === 0 ? em.beside0 : em.beside1) });
       ideal = add(ideal, { f: em.f, X: apply3(Ma, par === 0 ? em.X0 : em.X1) });
     } else if (em.kind === LINE) lines = add(lines, tileLine(em, Ma, par, flipOf(Ma), apply3(Ma, endLine(em, par))));
     else if (em.kind === FUNNEL) funnels = add(funnels, tileFunnel(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
@@ -821,9 +827,9 @@ function ingestTileIntoCache(fc, tf) {
     }
   };
   addXYZList(tf.cones, fc.cones, fc.seenP, 'f', null, 'p');
-  addXYZList(tf.cusps, fc.cusps, fc.seenC, 'f', null, 'p');
+  addXYZList(tf.cusps, fc.cusps, fc.seenC, 'f', null, 'beside');
   addHoroList(tf.ideal, fc.ideal, fc.seenI, 'f');
-  addXYZList(tf.corners, fc.corners, fc.seenK, 'k', null, 'p');
+  addXYZList(tf.corners, fc.corners, fc.seenK, 'k', null, 'beside');
   addHoroList(tf.tips, fc.tips, fc.seenJ, 'k');
   addXYZList(tf.rows, fc.rows, fc.seenR, 'c', 's', 'p');
   addXYZList(tf.edges, fc.edges, fc.seenE, 'c', 'flip', 'beside');
@@ -1144,6 +1150,11 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
   };
   const sc = acquireSceneScratch();
   const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, seenS, v3, hm } = sc;
+  // Is this copy of a record told for the first time? By the point beside its place on the tile Ma (BESIDE).
+  const first = (seen, key, s, em, par, Ma) => {
+    const b = par === 0 ? em.beside0 : em.beside1, b0 = b[0], b1 = b[1], b2 = b[2];
+    return seen.addXYZ(key, s, Ma[0] * b0 + Ma[1] * b1 + Ma[2] * b2, Ma[3] * b0 + Ma[4] * b1 + Ma[5] * b2, Ma[6] * b0 + Ma[7] * b1 + Ma[8] * b2);
+  };
   // The ideal point X of a record on the tile Ma, once, where the window can show it.
   const isNew = (seen, key, X, Ma) => {
     const ix = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2];
@@ -1203,7 +1214,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
           if (pz <= zLim) {
             const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
             const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
-            if (shown(px, py, pz, cusp ? 1.1 : 0, zLim) && seenK.addXYZ(em.k, 0, px, py, pz)) {
+            if (shown(px, py, pz, cusp ? 1.1 : 0, zLim) && first(seenK, em.k, 0, em, par, Ma)) {
               const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
               corners.push(cusp ? { k: em.k, T, p: [px, py, pz], ideal: true } : { k: em.k, T, p: [px, py, pz] });
             }
@@ -1222,11 +1233,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
               if (em.isRow) {
                 if (seenR.addXYZ(em.cInt, em.s, px, py, pz)) rows.push({ c: em.c, s: em.s, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
               } else {
-                const ba = par === 0 ? em.edgeBeside0 : em.edgeBeside1;
-                const bx = m0 * ba[0] + m1 * ba[1] + m2 * ba[2];
-                const by = m3 * ba[0] + m4 * ba[1] + m5 * ba[2];
-                const bz = m6 * ba[0] + m7 * ba[1] + m8 * ba[2];
-                if (seenE.addXYZ(em.cInt, em.edgeFlip, bx, by, bz)) edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
+                if (first(seenE, em.cInt, em.edgeFlip, em, par, Ma)) edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
               }
             }
           }
@@ -1259,7 +1266,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
           if (pz <= zCuspLim) {
             const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
             const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
-            if (shown(px, py, pz, 1.1, zCuspLim, ofFeature(cuspMaxDen, em.f, uMaxDen), ofFeature(cuspSh, em.f, uFeatSh)) && seenC.addXYZ(em.f, 0, px, py, pz)) {
+            if (shown(px, py, pz, 1.1, zCuspLim, ofFeature(cuspMaxDen, em.f, uMaxDen), ofFeature(cuspSh, em.f, uFeatSh)) && first(seenC, em.f, 0, em, par, Ma)) {
               cusps.push({ f: em.f, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
             }
           }

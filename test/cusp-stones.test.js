@@ -3,7 +3,8 @@
 // (src/chain-gl-ribbons.js, drawCuspHorodisks). His ask of Thu 24 Dec 2026, 20:11, for a pass over the page; found on Fri 25 Dec, as the crowns' new stones were read:
 //   - a point beside the picture was left out, however far its disc came in, and what the strips did not cover was black: the corners of the band on ∞ff, zoomed in;
 //   - high up in a cusp nothing was listed at all, and the whole half-plane was black: six up at zoom 1.2, three at zoom 3;
-//   - with the strips' own length for its reach such a stone left nothing out: every tile of the walk and every neck was listed on 22∗∞.
+//   - with the strips' own length for its reach such a stone left nothing out: every tile of the walk and every neck was listed on 22∗∞;
+//   - on 2∞3 and ∗2∞3 two horocycles touch, where two strips have one place, and one of the two was not listed, under any print: the band opened with a sixth of its stones' ground bare.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, featuresOf, standAt, settle } from '../src/model.js';
@@ -92,5 +93,19 @@ test('where a GL painter lays its disc a stone at a cusp counts as far as its ri
     assert.ok(gl.reach < 1.8 && canvas.reach > 9, `${sig}: the farthest stone reaches ${gl.reach.toFixed(2)} from its place, and ${canvas.reach.toFixed(2)} with its strips`);
     assert.ok(gl.tiles < less * canvas.tiles && gl.strips < less * canvas.strips, `${sig}: ${gl.tiles} tiles and ${gl.strips} copies of its strands, of ${canvas.tiles} and ${canvas.strips}`);
     assert.ok(gl.first < 0.95 * canvas.first, `${sig}: ${gl.first} tiles in the first picture, of ${canvas.first}`);
+  }
+});
+
+test('each turn of a cusp has its strip, and only one, also where two horocycles touch and two strips have one place: in what is kept from frame to frame, and in what is walked anew', () => {
+  for (const sig of ['2∞3', '*2∞3', '23∞', '*23∞', '2∞4', '*2∞∞', '∞∞∞', '∞ff', '22*∞']) for (const cache of [true, false]) {
+    const sc = scene(typed(sig), 4.6, { cache, skipSegs: true }), strips = [...sc.cusps.map((c) => ({ f: c.f, T: c.F })), ...sc.corners.filter((c) => c.ideal)], odd = []; let turns = 0;
+    for (const { f, k, X } of [...sc.ideal, ...sc.tips]) {
+      if (X[2] > 12) continue;
+      // (the cusp brought to the half-plane's top, and its horocycle of length 1 to the height 1: there the strips stand 1 apart)
+      const M = mul(ty(-Math.log(X[2])), rot(Math.PI / 2 - Math.atan2(X[1], X[0])));
+      const at = strips.filter((c) => c.f === f && c.k === k && c.T[8] < Math.cosh(3.4) && apply(c.T, [0, -1, 1]).every((v, i) => Math.abs(v - X[i]) < 1e-6 * X[2])).map((c) => apply(M, [c.T[2], c.T[5], c.T[8]])).map((p) => p[0] / (p[2] - p[1])).sort((a, b) => a - b);
+      for (let i = 1; i < at.length; i++) { turns++; if (Math.abs(at[i] - at[i - 1] - 1) > 1e-6) odd.push(+(at[i] - at[i - 1]).toFixed(2)); }
+    }
+    assert.ok(turns > 4 && !odd.length, `${sig}, ${cache ? 'kept' : 'walked anew'}: of ${turns} strips, ${odd.length} do not stand a turn from the one before (${odd.slice(0, 4).join(', ')})`);
   }
 });
