@@ -102,3 +102,22 @@ test('piecesBad and badDiagram produce exact Contract E 3D pieces and finite hol
     assert.ok(diag.tries.length >= 2);
   }
 });
+
+test('every sum that the picture of a bad orbifold writes at its poles is true, for each order from 2 to 99 and each two of them', () => {
+  // (until Thu 24 Dec 2026 the sheets round 7 were told as "7 × (51°) = 360°": a seventh of a turn in whole degrees, and 78 of the 98 orders do not divide 360)
+  const order = (n) => (n === Infinity ? '∞' : n > 9 ? `(${n})` : String(n)), all = [...Array.from({ length: 98 }, (_, i) => i + 2), Infinity];
+  let sums = 0;
+  for (const star of ['', '*']) for (const [i, p] of all.entries()) for (const q of [1, ...all.slice(i + 1)]) {
+    const name = star + order(p) + (q === 1 ? '' : order(q)), { topPole, botPole } = badDiagram(defaultBad(name));
+    for (const { label } of [topPole, botPole]) {
+      const m = /^(\d+) × \((2?)π\/(\d+)\) ([=≈]) (?:(\d+)°|2π)/.exec(label);
+      assert.ok(m || !/[=≈×]/.test(label), `${name}: "${label}"`);
+      if (!m) continue;
+      const [, n, two, part, is, deg = 360] = m, sum = (n * (two ? 360 : 180)) / part;
+      sums++;
+      assert.ok(is === '=' ? Number(deg) === sum : Number(deg) !== sum && Math.abs(deg - sum) <= 0.5, `${name}: "${label}", and it is ${sum}°`);
+      assert.ok(!/≠/.test(label) || Number(deg) !== 360, `${name}: "${label}"`);
+    }
+  }
+  assert.ok(sums > 15000, `${sums} sums`);
+});

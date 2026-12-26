@@ -1255,7 +1255,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     if (make) {
       // (an open funnel's distances are counted from the hypercycle its rim is measured from, `deep` beyond its cuff:
       // the floor of its cell is that curve)
-      out[key] = make({ kind: 'band', key, n: N, open: true, rs: felt, round: (a) => soften(a, (SOFT / h) ** 2), gap: (r) => h * Math.cosh(r - deep), reach: (r) => Math.abs(r - deep), i0: Math.ceil((-len / 2 - u0) / h - 1e-9), floor: 0, deep,
+      out[key] = make({ kind: 'band', key, n: N, open: true, rs: felt, round: (a) => soften(a, (SOFT / h) ** 2), gap: (r) => h * Math.cosh(r - deep), reach: (r) => Math.abs(r - deep), i0: Math.ceil((-len / 2 - u0) / h - 1e-9), floor: 0, deep, cut: c, side: sd,
         pt: (k, r) => at(first + h * k, r) });
       return;
     }

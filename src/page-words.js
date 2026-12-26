@@ -50,7 +50,7 @@ function carvedLine(m, features, made, total) {
   if (made === total) return '';
   const list = [count(H, 'handle'), points, count(F, 'open funnel', 'an'), count(B - F, 'mirror'), count(X, 'crosscap')].filter(Boolean).join(', ');
   const what = H || B || X ? `${list[0].toUpperCase() + list.slice(1)}: ${features} features${H ? ', each handle open at its waist' : ''}` : `A sphere with ${points}`;
-  return what + (m.kind === 'E' ? ' — flat torus: Length scales one handle, Twist shears it' : made ? ` — ${made} of ${total} cuts made` : '');
+  return what + (made ? ` — ${made} of ${total} cuts made` : '');
 }
 
 export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl: cutBtn, decBtn } }) {
@@ -60,7 +60,7 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
   const sub3El = $('sub3'), statusEl = $('status'), cutBtn2 = $('cut2');
   // (what stands in the page's own lines now, so that a line is written only when it changes)
   let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
-  let decTitle = null;
+  let decTitle = null, decWhy = null;
 
   function cutName(id) {
     const c = cutsOf(page.view.m).find((q) => q.id === id);
@@ -94,11 +94,13 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
   //  look grayed out. And when I click it, maybe it'll give a message, something like no adjustable parameters")
   function syncScissors() {
     const rigid = !cutLeft() && cutsOf(page.view.m).length === 0;
-    if (decBtn.dataset.none !== (rigid ? '1' : '0')) {
+    const why = !rigid ? '' : page.view.m.kind === 'B' ? 'this surface has no geometry' : 'this surface has one shape only';
+    if (decWhy !== why) {
+      decWhy = why;
       decBtn.dataset.none = rigid ? '1' : '0';
       if (!decTitle) decTitle = { title: decBtn.title, label: decBtn.getAttribute('aria-label') || '' };
-      decBtn.title = rigid ? RIGID_SAYS + ': this surface has one shape only' : decTitle.title;
-      decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, this surface has one shape only` : decTitle.label);
+      decBtn.title = rigid ? `${RIGID_SAYS}: ${why}` : decTitle.title;
+      decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, ${why}` : decTitle.label);
     }
     parts.layout.syncDecOff();
   }

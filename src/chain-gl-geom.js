@@ -945,6 +945,44 @@ export function buildHypFillMeshData(poly, finer) {
   return figureMesh(verts);
 }
 
+/** Of how many points of a stone its light mesh takes one, and in how many rows it lays a strip from its floor to its rim. */
+const LIGHT_STEP = 4, LIGHT_ROWS = 3;
+/**
+ * A stone for its copies that are drawn small (`light`: prints.js, crownPebble; chain-gl-ribbons.js, LIGHT_PX), with a tenth of the corners: every fourth of its
+ * points, straight from each to the next, and the fringe; of a closed one every second, as a fan about its middle. A strip keeps three rows, for its two ends have
+ * to follow the lines on which the next turns begin, whichever mesh those are laid with. Null where the middle does not see all of the rim.
+ */
+export function buildLightFillMeshData(poly) {
+  const half = poly.half | 0, strip = half >= 2 && poly.length === 2 * half, last = strip ? half - 1 : poly.length - 1, at = [], verts = [];
+  for (let i = 0; i <= last; i += strip ? LIGHT_STEP : LIGHT_STEP / 2) at.push(i);
+  if (strip && at[at.length - 1] !== last) at.push(last);
+  const corner = (p, o, ext, alp) => { verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp); };
+  const tri = (a, b, c) => { corner(a, a, 0, 1); corner(b, b, 0, 1); corner(c, c, 0, 1); };
+  // (row 0: the floor; the last one: the rim, or all there is of a closed one)
+  const rows = strip ? Array.from({ length: LIGHT_ROWS + 1 }, (_, r) => at.map((i) => (r === 0 ? poly[2 * half - 1 - i] : r === LIGHT_ROWS ? poly[i] : hypLerp3(poly[2 * half - 1 - i], poly[i], r / LIGHT_ROWS)))) : [at.map((i) => poly[i])];
+  const rim = rows[rows.length - 1], m = rim.length, ring = rim.slice();
+  if (strip) {
+    for (let r = LIGHT_ROWS - 1; r > 0; r--) ring.push(rows[r][m - 1]);
+    ring.push(...rows[0].slice().reverse());
+    for (let r = 1; r < LIGHT_ROWS; r++) ring.push(rows[r][0]);
+  }
+  const n = ring.length;
+  if (n < 3) return null;
+  const way = signedArea2(ring.map((p) => p[0] / (1 + p[2])), ring.map((p) => p[1] / (1 + p[2]))) >= 0 ? 1 : -1;
+  if (strip) for (let r = 0; r < LIGHT_ROWS; r++) for (let k = 0; k + 1 < m; k++) { tri(rows[r][k], rows[r][k + 1], rows[r + 1][k + 1]); tri(rows[r][k], rows[r + 1][k + 1], rows[r + 1][k]); }
+  else {
+    const c = hypNorm3(...[0, 1, 2].map((k) => ring.reduce((sum, p) => sum + p[k], 0)));
+    for (let i = 0; i < n; i++) {
+      const a = ring[i], b = ring[(i + 1) % n];
+      if (!(way * (c[0] * (a[1] * b[2] - a[2] * b[1]) + c[1] * (a[2] * b[0] - a[0] * b[2]) + c[2] * (a[0] * b[1] - a[1] * b[0])) > 1e-9)) return null;
+      tri(c, a, b);
+    }
+  }
+  const out = outwardPts(ring, way);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; corner(ring[i], ring[i], 0, 1); corner(ring[j], ring[j], 0, 1); corner(ring[j], out[j], 1, 0); corner(ring[i], ring[i], 0, 1); corner(ring[j], out[j], 1, 0); corner(ring[i], out[i], 1, 0); }
+  return figureMesh(verts);
+}
+
 /** How many pieces of curve a ladder's point leads (the other figures': 8, of half as many points). */
 const LADDER_SUB = 4;
 /**

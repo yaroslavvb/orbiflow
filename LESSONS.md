@@ -748,6 +748,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   walk filled its 60 000 with copies (Sun 20 Dec 2026). Keep the word's matrix, a product of the three mirrors of the
   first triangle in its own frame, and take the next triangle as that matrix times one mirror
   (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
+- **What the half-plane may leave out is asked of what hangs on a place, and not of the place.** Past its rim the Pebbles' stone at a cusp is
+  one disc about the cusp's own point, and a point beside the picture was left out with its disc: black corners on the band of `∞ff`, zoomed
+  in (Fri 25 Dec 2026). A cure that only took the length of the stone's strips out of the reckoning was tried in eight views and lacked
+  nothing there. In views stood on purpose, with the cusp's point beside the picture and its disc many times as large, it had opened
+  holes on four surfaces. Stand the picture where the thing is at its worst, and ask places of the picture, not copies of the list
+  (`test/cusp-stones.test.js`). And have the truth from another source than the list: on `2∞3` a strip was missing from both, and the two agreed.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 - **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
   hundreds, and only once a sweep asked all of them.

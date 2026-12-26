@@ -284,9 +284,9 @@ function drawsOf(G, ask) {
   const draws = [], { u, gl: said, names } = listener();
   let buf = new Float32Array(16), held = buf, prog = null;
   const gl = new Proxy(said, { get: (t, k) => (k === 'useProgram' ? (p) => { prog = p; } : k === 'bufferSubData' ? (_w, _o, v) => { held = Float32Array.from(v); } : k === 'drawArraysInstanced' ? (_m, _f, corners, many) => draws.push({ name: prog, u: { ...u }, corners, many, at: Array.from({ length: many }, (_, i) => held.slice(16 * i, 16 * i + 16)) }) : t[k]) });
-  const program = (name) => ({ prog: name, u: names }), none = {};
+  const program = (name) => ({ prog: name, u: names }), none = {}, hold = (n) => { if (buf.length < 16 * n) buf = new Float32Array(16 * n); };
   ask({
-    gl, groundP: program('GROUND'), funnelP: program('FUNNEL'), funnelCuffP: program('FUNNEL_CUFF'), cuspFillP: program('CUSP_FILL'), commaP: program('COMMA'), ribbonP: program('RIBBON'), get funnelBuf() { return buf; }, ensureFunnelCap: (n) => { if (buf.length < 16 * n) buf = new Float32Array(16 * n); }, ensureInstCap: () => {}, instBuf: new Float32Array(900),
+    gl, groundP: program('GROUND'), funnelP: program('FUNNEL'), funnelCuffP: program('FUNNEL_CUFF'), cuspFillP: program('CUSP_FILL'), commaP: program('COMMA'), ribbonP: program('RIBBON'), get funnelBuf() { return buf; }, ensureFunnelCap: hold, get cuspBuf() { return buf; }, ensureCuspCap: hold, ensureInstCap: () => {}, instBuf: new Float32Array(900),
     sheets: { ground: () => null, draw: () => false }, setChartUniforms: chartUniforms(gl), getFillPolyEntry: () => ({ slot: { vertCount: 3 }, maxExtent: 1, coshMaxR: 1, sinhMaxR: 0, maxScaleMul: 1, expNegMaxR: 1 }), bindCommaInstAttrib: () => {}, _frame: {}, _sceneRes: none, _rimByF: [], _p3: [0, 0, 0],
     getPolyEntry: (poly) => poly.entry, loInstBuf: new Float32Array(900), midInstBuf: new Float32Array(900), tinyInstBuf: new Float32Array(900), strandWmaxPad: () => 8, ribbonWmax: () => 8, bindInstAttrib: () => {}, _strandCounts: {},
   });

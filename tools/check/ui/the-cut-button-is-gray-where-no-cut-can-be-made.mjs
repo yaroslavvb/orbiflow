@@ -1,3 +1,4 @@
+import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, settled, open, rest } from '../harness.mjs';
 
 // (This section runs by itself, once the pool is done, as the peak latency's does. Its two sweeps ask that no band
@@ -74,6 +75,24 @@ section('his note of Sun 6 Dec 2026, 00:07: the Cut button is gray where no cut 
     const b = await btn(P);
     ok(a.none === '1' && gray(a.bg) && b.none === '0' && teal(b.bg) && (!a.shown || !b.shown || far(a.bg, b.bg) > 40), 'on a phone the same: gray on 237, the pale accent on 2345', `(237 ${txt(a.bg)}, shown ${a.shown}; 2345 ${txt(b.bg)}, shown ${b.shown})`);
     await ctx.close();
+  }
+  // -- and the key at the end of the features' row, which on a phone lies over the last of them until the row is slid (until Thu 24 Dec 2026 their names were read through its word while it waited)
+  {
+    const through = [], over = [];
+    for (const device of pickDevices('pixel-10,pixel-9,pixel-10-frame')) for (const scheme of ['dark', 'light']) for (const sig of ['oooo', 'ooooooo']) {
+      const { ctx, page: P } = await open(contextOf(device, { colorScheme: scheme }), `k=${sig}&print=chain&dec=1&theme=${scheme}`, true, false);
+      await rest(P);
+      const k = await P.evaluate(() => {
+        const b = document.getElementById('cut2'), r = b.getBoundingClientRect(), cs = getComputedStyle(b), parts = cs.backgroundColor.match(/[\d.]+/g).map(Number);
+        const under = [...document.querySelectorAll('#feats .feat')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > r.left + 2 && q.left < r.right - 2 && q.bottom > r.top && q.top < r.bottom; });
+        return { under: under.map((e) => e.textContent.trim()), waits: b.disabled && b.dataset.none !== '1', op: Number(cs.opacity) * (parts[3] ?? 1) };
+      });
+      const at = `${device.id} ${scheme} ${sig}`;
+      if (k.under.length) over.push(`${at} ${k.under.join(' ')}`);
+      if (!(k.waits && k.op === 1)) through.push(`${at}: ${k.waits ? 'waiting' : 'not waiting'}, ${k.op} of it painted, over ${k.under.join(' ') || 'nothing'}`);
+      await ctx.close();
+    }
+    ok(through.length === 0 && over.length >= 6, 'on their phones the Cut key at the end of the features\' row is solid while it waits, by night and by day: no name shows through it', through.length ? through.slice(0, 5).join('; ') : `(it lies over: ${over.join('; ') || 'nothing'})`);
   }
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 8);

@@ -99,7 +99,8 @@ test('pebbles: the cell drawn in from its walls; ripples: rings a fixed step apa
       if (A.kind !== 'cusp') for (let k = 0; k < A.n; k++) assert.ok(Math.abs(B.rs[k] - PEBBLE * A.rs[k]) < 1e-6 * (1 + A.rs[k]), `${text}: ${x.name}: ray ${k}: ${B.rs[k]} is not ${PEBBLE} of ${A.rs[k]}`);
       const e = peb[x.key];
       if (!e.length) continue;
-      assert.deepEqual(e.map((s) => s.look), ['fill', 'edge'], `${text}: ${x.name}: a filled shape and its rim`);
+      // (a crown's goes on past its neck, and has as much again there: test/crown-cells.test.js)
+      assert.deepEqual(e.map((s) => s.look), x.kind === 'crown' ? ['fill', 'edge', 'fill', 'edge'] : ['fill', 'edge'], `${text}: ${x.name}: a filled shape and its rim`);
       assert.equal(e[0].open, false);
       assert.equal(e[1].open, A.open);
       // the ripples: level by level

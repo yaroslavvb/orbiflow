@@ -2,7 +2,7 @@
 
 import { CARDS, PEOPLE } from './cards-data.js';
 import { parseSignature, classifySignature, orderText } from './signature.js';
-import { keyOfSig, list, nameOf, partingOf, turnText, word } from './describe.js';
+import { keyOfSig, list, nameOf, turnText, word } from './describe.js';
 import { LOOKS } from './famous-signs.js';
 import { BOARDS } from './famous-trays.js';
 import { kindOf } from './kinds.js';
@@ -126,8 +126,7 @@ export function factsOf(sig) {
   const cl = classifySignature(sig);
   const geometry = cl.kind === 'S' ? 'Spherical' : cl.kind === 'E' ? 'Flat' : cl.kind === 'B' ? 'No geometry' : 'Hyperbolic';
   const rosette = cl.kind === 'E' && cl.subtype === 'rosette';
-  let numbers = null;
-  if (cl.kind !== 'B') { try { numbers = partingOf(sig).numbers; } catch { numbers = null; } }
+  const numbers = cl.kind === 'B' ? null : cl.dimT;
   return { what: nameOf(sig), geometry, numbers, order: (cl.kind === 'S' || rosette) && Number.isInteger(cl.groupOrder) ? cl.groupOrder : null, flat: cl.kind === 'E', frieze: cl.kind === 'E' && cl.subtype === 'frieze', rosette };
 }
 
@@ -178,8 +177,8 @@ export function readingOf(sig) {
   }
   if (hf) out.push({ sym: '|'.repeat(Math.min(hf, 3)), text: `${cap(word(hf))} gap${hf === 1 ? '' : 's'} in the mirror, each an end that flares out for ever.` });
   if (X) out.push({ sym: '×'.repeat(X), text: X === 1 ? 'A crosscap: a way round the surface that brings the pattern back as its mirror image.' : `${cap(word(X))} crosscaps: ways round the surface that bring the pattern back as its mirror image.` });
-  // (∗238c, color-sym.js: the wall along the octagon's edge swaps two colours, the wall from its middle to a corner the other two, the third wall none)
-  if (sig.colorSym === 'star238c') out.push({ sym: 'c', text: 'Three colours that the mirrors permute: one mirror swaps two of them, another swaps the other two, and the third changes none.' });
+  // (∗238c, color-sym.js: the wall along the octagon's edge swaps two colours, the wall from its middle to a corner another two, one of them the same, the third wall none)
+  if (sig.colorSym === 'star238c') out.push({ sym: 'c', text: 'Three colours that the mirrors permute: one mirror swaps two of them, another swaps a different pair, and the third changes none.' });
   return out;
 }
 

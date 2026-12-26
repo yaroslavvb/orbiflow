@@ -6,6 +6,7 @@ import { canUndo, canRedo } from './draw-model.js';
 import { DRAW_PERIOD, CANNON, gapsOf } from './draw-motion.js';
 import { wheelSlide } from './wheel-slide.js';
 import { clamp } from './gl-math.js';
+import { walkList } from './pop-card.js';
 
 export const DRAW_TOOLS = Object.freeze(['hand', 'pen', 'eraser', 'wheel', 'cannon', 'pulse']);
 /** The inks every copy shows alike, with their names. */
@@ -62,7 +63,10 @@ export function createDrawBar({ ui, parts, doc, win, bar, stage, isOn, isDark, l
     b.addEventListener('click', () => acts.setTool(t));
     toolKeys[t] = b; rowTools.appendChild(b);
   }
+  // (the arrows go along the tools and the inks, as along every row of choices: of the tools Tab reaches the chosen one alone)
+  rowTools.addEventListener('keydown', (ev) => walkList(ev, [...rowTools.children], (b) => { b.focus(); acts.setTool(b.dataset.tool); }));
   const rowInks = el(doc, 'div', { class: 'draw-row draw-inks', role: 'radiogroup', 'aria-label': 'Color' });
+  rowInks.addEventListener('keydown', (ev) => walkList(ev, [...rowInks.querySelectorAll('.draw-ink')], (b) => { b.focus(); acts.setInk(b.dataset.ink); }));
   const rowSize = el(doc, 'div', { class: 'draw-row draw-sizes' });
   const sizeIn = el(doc, 'input', { type: 'range', min: 1, max: 40, step: 0.5, value: chosen.sizePx, class: 'draw-range', 'aria-label': 'Width', title: 'Width' });
   const alphaIn = el(doc, 'input', { type: 'range', min: 0.1, max: 1, step: 0.05, value: chosen.alpha, class: 'draw-range', 'aria-label': 'Opacity', title: 'Opacity' });

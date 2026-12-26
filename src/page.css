@@ -348,6 +348,8 @@ html.no-topline .fps-row { display: none; }
    chosen. It ends their row, at the row's right end: it takes a line of its own only where the last line of features has no room. */
 #cut2 { flex: none; margin: 0 0 0 auto; height: 32px; min-width: 48px; padding: 0 10px; border-radius: 8px; font-size: 14.5px; transition: box-shadow 0.18s, opacity 0.18s; }
 #cut2:not(:disabled) { box-shadow: 0 0 0 3px var(--hi); }
+/* (on a phone it lies over the row's last features: solid while it waits, as the key over the picture is) */
+@supports (background: color-mix(in srgb, red 50%, blue)) { #cut2:disabled { opacity: 1; background: color-mix(in srgb, var(--accent) 36%, var(--ground)); } }
 #cut2[data-none="1"]:disabled { opacity: 1; background: var(--hairline); color: var(--faint); }
 .slot { position: relative; min-width: 0; }
 .slot > .stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; max-height: none; }
@@ -360,7 +362,7 @@ html.no-topline .fps-row { display: none; }
 @media (min-width: 900px) {
   .work { --under: 70px; }
   .work[data-dec="0"] .win { width: calc((100% - 12px) * 2 / 3); justify-self: center; }
-  .app:has(> .work[data-dec="0"]) > .top, .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: calc((100% - 12px) * 2 / 3); margin-left: auto; margin-right: auto; }
+  .app:has(> .work[data-dec="0"]) > .top, .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: calc((100% - 12px) * 2 / 3); margin-left: auto; margin-right: auto; }
   .work[data-dec="1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); --under: 156px; }
   .win { position: sticky; top: 8px; }
   .slot-main { max-height: max(320px, calc(100vh - var(--main-top, 160px) - var(--under))); }
@@ -382,7 +384,7 @@ html.no-topline .fps-row { display: none; }
   /* (Draw's bar: in the column, above the bench, which is there while the scissors are on) */
   html:not(.toy) .app .draw-bar { grid-column: 2; grid-row: 5; min-width: 0; border: 1px solid var(--hairline); border-radius: 8px; margin: 0 0 8px; }
   html:not(.toy) .app .work > .side { grid-column: 2; grid-row: 7; }
-  html:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.toy):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
+  html:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.toy):not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
   html:not(.toy):not(.full) .app .slot-main { grid-column: 1; grid-row: 1 / -1; position: sticky; top: var(--side-top); width: 100%; height: calc(100vh - var(--side-top) - var(--side-bot) - var(--host-foot, 0px)); max-height: none; aspect-ratio: auto; border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; background: var(--ground); }
   @supports (height: 100dvh) { html:not(.toy):not(.full) .app .slot-main { height: calc(100dvh - var(--side-top) - var(--side-bot) - var(--host-foot, 0px)); } }
   html:not(.toy):not(.full) .app .slot-main > .stage > canvas { border-radius: 7px; }
@@ -725,8 +727,8 @@ html.full .win { position: static; }
 html.full .slot-main > .stage > .guest > .guest-keys,
 html.full .slot-main > .stage > .guest > .jbar { bottom: calc(8px + max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px))); }
 html.full .slot-main > .stage > .guest > .jpop { bottom: calc(50px + max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px))); }
-html.full .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + max(var(--host-foot, 0px), env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px))); z-index: 91; width: min(412px, calc(100vw - 16px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
-@media (pointer: coarse) { html.full .draw-bar { width: min(486px, calc(100vw - 16px)); } }
+html.full .app .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + max(var(--host-foot, 0px), env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px))); z-index: 91; width: min(412px, calc(100vw - 16px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+@media (pointer: coarse) { html.full .app .draw-bar { width: min(486px, calc(100vw - 16px)); } }
 html.full .fps-row { z-index: 92; opacity: 0; transition: opacity 0.3s; }
 html.full[data-full-seen="1"] .fps-row { opacity: 1; }
 html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
@@ -1500,7 +1502,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) main.app { --side-w: var(--col); --edge: max(8px, env(safe-area-inset-right, 0px)); --crest: max(8px, env(safe-area-inset-top, 0px)); --lift: max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px)); position: relative; display: block; width: var(--side-w); max-width: none; margin: 0 0 0 auto; padding: calc(var(--crest) + 5px) calc(var(--edge) + 8px) 8px 8px; }
   html.bleed:not(.toy) .app > .work, html.bleed:not(.toy) .app > .work > .win { display: block; }
   html.bleed:not(.toy) .app > .work > .win { position: static; width: auto; justify-self: auto; border: 0; border-radius: 0; background: none; }
-  html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html.bleed:not(.toy):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
+  html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html.bleed:not(.toy):not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
   /* (Keep every control pane piece cleanly above the fixed picture canvas on iPad WebKit, with a fast solid opaque backing:
      his notes of Sun 13 Dec 2026, 09:16 & 09:20, "control plane is always on top of the scrolls ... maybe don't use opacity
      for the sake of efficiency. And, the orbi flow little control pane maybe should just render as a blank thing") */
@@ -1531,8 +1533,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > #cut, html.bleed:not(.toy) .app .slot-main > .stage > .hint { bottom: calc(10px + var(--lift) + var(--draw-lift, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jpop { bottom: calc(50px + var(--lift)); }
   /* (Draw's bar: on the picture's lower left corner, as opaque as the card; --draw-w is wider under a finger) */
-  html.bleed:not(.toy) .app .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + var(--host-foot, 0px) + var(--lift)); z-index: 11; width: min(var(--draw-w, 412px), calc(100vw - var(--side-w) - 32px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
-  @supports (background: color-mix(in srgb, red 50%, blue)) { html.bleed:not(.toy) .app .draw-bar { background: color-mix(in srgb, var(--ground) 88%, transparent); } }
+  html.bleed:not(.toy):not(.full) .app .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + var(--host-foot, 0px) + var(--lift)); z-index: 11; width: min(var(--draw-w, 412px), calc(100vw - var(--side-w) - 32px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+  @supports (background: color-mix(in srgb, red 50%, blue)) { html.bleed:not(.toy):not(.full) .app .draw-bar { background: color-mix(in srgb, var(--ground) 88%, transparent); } }
 
   /* the keys, and the lists under them: over the picture, and with the scissors on beside the column, never over it */
   html.bleed:not(.toy) .app > .ctrl-bar { margin-bottom: 8px; }

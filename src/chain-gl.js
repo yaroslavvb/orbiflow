@@ -32,7 +32,7 @@ import { besideZoom } from './exposure.js';
 import { WAY_PARTS, isDiscChart, chartTravelPx, chartPlanePoint, chartWay, zoomGrowth } from './e-chart-motion.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
-  decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, isCollapsedPoly, buildStripData,
+  decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, buildLightFillMeshData, isCollapsedPoly, buildStripData,
   DRS_TIERS,
   blurCapOf, tier0BlurCapOf, blurOnsetRamp, tierScaleOf,
 } from './chain-gl-geom.js';
@@ -142,7 +142,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let poolDpr = 1, blurScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made ahead of the first field: fieldPrograms)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP, sheetFillP, sheetLineP;
-  let emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
+  let emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, cuspVbo, cuspVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
@@ -220,7 +220,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   let instBuf = new Float32Array(256 * 9), fineInstBuf = new Float32Array(256 * 9), loInstBuf = new Float32Array(256 * 9), midInstBuf = new Float32Array(256 * 9), tinyInstBuf = new Float32Array(256 * 9);
-  let coneBuf = new Float32Array(256 * CONE_FLOATS), funnelBuf = new Float32Array(64 * 16), lineBuf = new Float32Array(128 * LINE_FLOATS);
+  let coneBuf = new Float32Array(256 * CONE_FLOATS), funnelBuf = new Float32Array(64 * 16), cuspBuf = new Float32Array(64 * 16), lineBuf = new Float32Array(128 * LINE_FLOATS);
   let flatBuf = new Float32Array(24), weaveBuf = new Float32Array(256 * WEAVE_FLOATS), kagomeVtxBuf = new Float32Array(4096 * 3);
   const kagEnx = new Float64Array(200), kagEny = new Float64Array(200), kagCells = createKagomeCells();
   const kagCellPool = new Map(), tapsMatBuf = new Float32Array(FLOW_MAX_TAPS * 4);
@@ -256,19 +256,20 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const ensureWeaveCap = (count) => { weaveBuf = growBuf(weaveBuf, count * WEAVE_FLOATS, false, weaveInstVbo, 'weaveBuf'); };
   const ensureConeCap = (count) => { coneBuf = growBuf(coneBuf, count * CONE_FLOATS, false, coneVbo, 'coneBuf'); };
   const ensureFunnelCap = (count) => { funnelBuf = growBuf(funnelBuf, count * 16, false, funnelVbo, 'funnelBuf'); };
+  const ensureCuspCap = (count) => { cuspBuf = growBuf(cuspBuf, count * 16, false, cuspVbo, 'cuspBuf'); };
   const ensureLineCap = (count) => { lineBuf = growBuf(lineBuf, count * LINE_FLOATS, true, lineVbo, 'lineBuf'); };
   const ensureFlatCap = (floats) => { flatBuf = growBuf(flatBuf, floats, true, flatVbo, 'flatBuf'); };
   const ensureKagomeCap = (floats) => { kagomeVtxBuf = growBuf(kagomeVtxBuf, floats, false, kagomeVbo, 'kagomeVtxBuf'); };
 
   const layerCtx = {
     gl,
-    instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+    instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, cuspBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
     _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
-    ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
+    ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureCuspCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
     getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
@@ -278,9 +279,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function syncLayerCtxResources() {
     Object.assign(layerCtx, {
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, sheetFillP, sheetLineP,
-      emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
+      emptyVao, sheetInstVbo, instVbo, fineInstVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao, cuspVbo, cuspVao,
       lineVbo, lineVao, lineStripVao, lineLongVao, flatVbo, flatVao, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao,
-      instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
+      instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, cuspBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     });
   }
 
@@ -787,6 +788,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     funnelVao = gl.createVertexArray();
     funnelVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, funnelBuf.byteLength);
     bindInstFloats(funnelVao, dotVbo, funnelVbo, 4, 64);
+    cuspVao = gl.createVertexArray();              // (the cusps' own: the funnels' numbers are read again after them, for their edges)
+    cuspVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, cuspBuf.byteLength);
+    bindInstFloats(cuspVao, dotVbo, cuspVbo, 4, 64);
 
     lineVao = gl.createVertexArray();
     lineVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, lineBuf.byteLength);
@@ -895,7 +899,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     } else if (name === 'sheetFill' || name === 'sheetLine') layerCtx.sheets.withCorners(gl, draw);
     else {
       draw({
-        dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: funnelVao, line: lineStripVao, flat: flatVao,
+        dot: dotSlot.vao, cone: coneVao, funnel: funnelVao, funnelCuff: funnelVao, cuspFill: cuspVao, line: lineStripVao, flat: flatVao,
         weave: weaveVao, kagomePoly: kagomeVao,
       }[name] || emptyVao);
     }
@@ -1093,8 +1097,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function recyclePoly(entry) { recycleStrip(entry.tiny); recycleStrip(entry.mid); recycleStrip(entry.lo); recycleStrip(entry.hi); recycleStrip(entry.fine); }
-  function freeFill({ slot, fine }) {
-    for (const mesh of [slot, fine]) if (mesh) { safeDel(gl, 'deleteVertexArray', mesh.vao); safeDel(gl, 'deleteBuffer', mesh.vbo); }
+  function freeFill({ slot, light, fine }) {
+    for (const mesh of [slot, light, fine]) if (mesh) { safeDel(gl, 'deleteVertexArray', mesh.vao); safeDel(gl, 'deleteBuffer', mesh.vbo); }
   }
 
   function recyclePolyCache() {
@@ -1255,8 +1259,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!isEuclid) for (let i = 0; i < poly.length; i++) if (poly[i][2] > maxZ) maxZ = poly[i][2];
     const bounds = isEuclid ? flatBoundsOf(poly) : hypBoundsOf(maxZ);
     const mesh = !isEuclid ? buildHypFillMeshData(poly) : buildCommaMeshData([poly], ID3, false, false);
-    const slot = mesh.vertCount > 0 ? createCommaMeshVao(mesh.data, mesh.vertCount) : null;
-    entry = { slot, ...bounds };
+    const slot = mesh.vertCount > 0 ? createCommaMeshVao(mesh.data, mesh.vertCount) : null, small = poly.light && !isEuclid ? buildLightFillMeshData(poly) : null;
+    // (lightR: how far out its rim goes. A stone at infinity is as large as its rim, however deep the strip it is made of runs)
+    entry = { slot, light: small && createCommaMeshVao(small.data, small.vertCount), lightR: small && Math.sqrt(poly.slice(0, poly.half || poly.length).reduce((most, q) => Math.max(most, q[2] * q[2] - 1), 0)), ...bounds };
     fillPolyCache.set(poly, entry);
     return drawnNow(entry);
   }

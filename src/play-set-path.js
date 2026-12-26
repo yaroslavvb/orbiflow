@@ -8,7 +8,7 @@ import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe } from './play-swipe.js';
 import { slideOf } from './play-state.js';
 
-export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop }) {
+export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
 
   /** A hyperbolic line turned round: the same line, gone along the other way. → { F, Fi } */
@@ -42,6 +42,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
       }
       goAlong(q, deps.page.view.m, turned, aimed);
     }
+    syncGo();
     if (!quiet) { deps.address(); deps.request(); }
     return true;
   }

@@ -104,6 +104,7 @@
     "src/commas.js": "ripples",
     "src/copy-labels.js": "pane",
     "src/covered-clock.js": "meters",
+    "src/crown-cells.js": "ripples",
     "src/cut-band-edge.js": "sphere3d",
     "src/cut-band-jagged.js": "sphere3d",
     "src/cut-card.js": "ui",
