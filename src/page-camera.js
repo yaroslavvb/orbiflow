@@ -523,7 +523,8 @@ export function createPageCamera({ page, ask, parts }) {
     const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
     if (out) {
       const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = chartKind() === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
-      applyDeepShift(at.T_exit);
+      // (the camera stands upright on the rim, and the half-plane's chart may stand turned: that turn is put back)
+      applyDeepShift(chartKind() === 'uhp' ? mul(at.T_exit, rot(page.view.uhpAngle)) : at.T_exit);
       leaveDeep(at.logZ, [at.viewOffX, at.viewOffY]);
       // (the strip lies in the middle of the picture again, and the place is brought back under the pointer, as in zoomPlain)
       const was = held && toBand(apply(inv(at.T_exit), held.p)), now = held && pointUnder(ax, ay, null);

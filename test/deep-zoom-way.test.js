@@ -11,7 +11,7 @@ import { featuresOf, isCorner, makeModel, refreshView, settle } from '../src/mod
 import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
-import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
+import { cornerRadius, defaultUhpAngle, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createSceneHelper } from '../src/page-scene.js';
@@ -98,6 +98,28 @@ test('zoomed past 16 times about one place and then another, slid and turned bet
       zoomTo(1, 420, 330);
       const rim = { disc: 1, klein: 3, band: 4 }[chart];
       assert.deepEqual(cameras, [rim, 2, rim, 2, rim, 0], `${sig}, ${chart}: through both cameras three times`);
+    } finally { pic.end(); }
+  }
+});
+
+// (That camera stands upright on the rim. A half-plane that opens turned, as one surface in four does, went into it as it stood, and came out at 15.5 times turned back at a stroke, by 30 degrees on 3∗∞: found as the pass over the page
+// was read, Sat 26 Dec 2026, Hub #570.)
+test('in the half-plane, however it stands turned, a zoom in through 16 times and out again takes every place where it says', () => {
+  const [W, H] = [1200, 800], [ax, ay] = [540, 320];
+  for (const [sig, turn] of [['3*∞'], ['222∞'], ['∞∞∞∞'], ['3333', 2.2], ['*642', 0]]) {
+    const pic = picture(sig, 'uhp', W, H, turn ?? defaultUhpAngle(makeModel(sig))); let through = 0;
+    try {
+      assert.ok(turn !== undefined || Math.abs(pic.view.uhpAngle) > 0.3, `${sig} opens turned by ${pic.view.uhpAngle}`);
+      while (pic.z() < 14) pic.camera.zoomPattern(1.1, ax, ay, Math.log(1.1));
+      for (const by of [...Array(12).fill(0.03), ...Array(12).fill(-0.03)]) {
+        const was = pic.mode(), places = [[90, 60], [1100, 120], [600, 400], [200, 700]].map((at) => ({ at, p: pic.disc.toPoint(...at).p }));
+        pic.mark(); pic.camera.zoomPattern(Math.exp(by), ax, ay, by); through += pic.mode() !== was;
+        for (const { at: [x, y], p } of places) {
+          const s = pic.disc.toScreen(pic.carried(p)), to = [ax + (x - ax) * Math.exp(by), ay + (y - ay) * Math.exp(by)];
+          assert.ok(Math.hypot(s[0] - to[0], s[1] - to[1]) < 1, `${sig}, turned by ${pic.view.uhpAngle.toFixed(2)}, ${by > 0 ? 'in' : 'out'} at ${pic.z().toFixed(1)} times (camera ${was} to ${pic.mode()}): what stood at ${x}, ${y} is at ${s.slice(0, 2).map((v) => v.toFixed(0))}, and the zoom says ${to.map((v) => v.toFixed(0))}`);
+        }
+      }
+      assert.equal(through, 2, sig);
     } finally { pic.end(); }
   }
 });
