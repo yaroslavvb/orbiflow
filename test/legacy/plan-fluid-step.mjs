@@ -47,14 +47,6 @@ export function sphereAdvect({ stepOpts, kdAdvS, sg, ctx }) {
   return kAdvS;
 }
 
-/** How many splats the sphere keeps for its whole grid's next step, in a frame that does not step it. */
-export function sphereHeldSplatCap({ tabletSphereCadence }) {
-  //<<< src/fluid-gl-step.js:667
-    const capPending = tabletSphereCadence ? 8 : 16;
-  //>>>
-  return capPending;
-}
-
 /** Whether the sphere's zoom window sits out the frame in which the whole grid steps. */
 export function sphereChildStagger({ sphereChildDeep, runParentSphereStep, ctx, forceStep, playOrPaint, sphereMustStep }) {
   //<<< src/fluid-gl-step.js:693

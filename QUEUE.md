@@ -430,8 +430,17 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
 - The press that opens Unfold: since the finer sheets it takes 15 to 80 ms more (`22×` 85 to 152 ms, `22∗∞` 124 to 203, on the
   mini under load). Done when it is measured on the Pixel and is no longer than before.
 - `∗22∗`: the folding painter exchanges the colours of its two corners (`src/fluid-domain.js`), so they change where the other
-  painter takes over. And the closed surface of seven handles needs more than the 48 walls a domain holds: small copies near
-  the rim are read from the wrong place.
+  painter takes over.
+- **The piece of some large closed surfaces is still open**, so far places near the rim have no ink or are read from the wrong place
+  (the pass of Thu 24 Dec 2026, Hub #570). Where it needs more than the 96 walls of the card's block: from nine handles on (102), and
+  eight with two mirrors or two corners. And where a wall stands more than 14 away, past which a product of motions has no digits left: most
+  surfaces with a mirror of five corners and more, `∗345∗345`, and seven handles with one of three inner cuts under 1. On `ooooo∗23` and
+  `ooooo∗22` it is whole and stands round the other of two equal middles, so that the jets are in the upper half of the disc. A longer walk
+  is no cure. To try: close the piece from the surface's own generators, as `openKernelPiece` does (`src/fluid-domain-kernel.js`). Done when
+  `test/fluid-domain.test.js` finds the typed names with mirrors of up to eight corners whole.
+- Time + Color still gives some closed surfaces a choice that their group has not: spheres with nine and more cone points of one order,
+  and rings whose farthest mirror has no word (`∗234∗333`, `∗333∗345`, `∗2222∗345`). The halves that the card allows and those of the group
+  are counted in `test/tc-spacetime.test.js`; of 1,024 typed closed names 979 agree.
 - With the marks shown and Decompose off, Voronoi's bands still change their width at the change of painter, on the disc and on
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).
@@ -645,11 +654,8 @@ measure and a way to mend it:
   on his laptop first. And a piece of twelve walls or more opens no window in Klein under 4.5 px (`oo`, `o22`,
   `o∗∗`, `oof` rest blurry at 3.6 to 3.9 where the page opens on Klein).
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
-  the middle), and its finer window is open at 1 to no gain: the meter reads the same with it and without (the
-  middle, the sides, the ink's footprint 2.33), the middle of the picture holds less fine detail with it (the mean
-  step of light between neighbouring pixels: 26.8 and 24.5 with it, 41.4 and 33.9 without, taken in turn), and it
-  runs a second fluid. A way: cap its entry by the middle, as Peirce's is (`sphereChildEnter`,
-  `src/plan-fluid-render.js`). It is the same waste on a tablet and a phone, whose window is coarser still.
+  the middle). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
+  2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
 - **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
   them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). A way: the large cube
   for Peirce on a desk (`dyeFaceRes`) halves them, and a small window at each point would do the rest. The meter

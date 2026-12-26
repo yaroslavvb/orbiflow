@@ -26,8 +26,8 @@ import { mul, rot, tx, apply, ORIGIN } from '../src/hyp.js';
 
 // every hyperbolic surface of the catalogue but the elementary one, whose tiles are laid out and not walked
 const SURFACES = Object.values(CARDS).map((c) => c.sig).filter((sig) => { const m = makeModel(parseSignature(sig)); return m.kind === 'H' && !m.st.elementary; });
-// the reaches the two walk to (SCENE_REACH of jet-anchors-hyp.js, REACHES of fluid-domain-hyp.js: neither module exports its list)
-const JET_REACHES = [3.0, 4.4, 5.8, 7.2], DOMAIN_REACHES = [5.4, 6.8, 8.2];
+// the reaches the two walk to (SCENE_REACH of jet-anchors-hyp.js, REACHES and the first two of FAR_REACHES of fluid-domain-hyp.js: neither module exports its list)
+const JET_REACHES = [3.0, 4.4, 5.8, 7.2], DOMAIN_REACHES = [5.4, 6.8, 8.2], FAR = [9.4, 10.6];
 
 /** What every TileSet took while fn ran: for each set, from its clearing (or its first use) on, [y, par, x, y, z] of each tile it took, in order. */
 function watch(fn) {
@@ -57,6 +57,12 @@ function matchesAt(run, reaches, walkAt, memo) {
   return false;
 }
 const partsAt = (run, reaches, walkAt, memo) => reaches.map((r, i) => parts(run, (memo[i] ??= walkAt(r)))).join(', ');
+
+/** Is each tile of the walk `run` one of `all`, and none of them twice? (Come to by another way, its place has other last digits.) */
+function amongEach(run, all) {
+  const of = Map.groupBy(all, ([y, par]) => `${y} ${par}`), used = new Set();
+  return run.every(([y, par, a, b, c]) => { const t = (of.get(`${y} ${par}`) || []).find((x) => !used.has(x) && Math.hypot(x[2] - a, x[3] - b, x[4] - c) < 1e-7 * c * c); used.add(t); return t; });
+}
 
 test('jets.js walks the tiles as tilesNear does: its tiles, in its order, to the bit, on every hyperbolic surface of the catalogue', () => {
   let walks = 0;
@@ -93,11 +99,19 @@ test('fluid-domain.js walks the tiles as tilesWithin does from its own start: it
     const within = (r) => watch(() => tilesWithin(geo, Math.cosh(r), { from })).runs[0], memo = [];
     for (const run of walksOfDomain) {
       walks++;
+      // (seven handles are walked for twice more, farther out: over the tiles alone in which a copy may still cut the piece, each one of tilesWithin's)
+      const far = sig === 'ooooooo' && FAR[walksOfDomain.indexOf(run) - (walksOfDomain.length - FAR.length)];
+      if (far) { assert.ok(!matchesAt(run, DOMAIN_REACHES, within, memo) && amongEach(run, within(far)), `${sig}: a tile of the walk to ${far} is none of tilesWithin's`); continue; }
       assert.ok(matchesAt(run, DOMAIN_REACHES, within, memo),
         `${sig}: fluid-domain.js walked ${run.length} tiles, and tilesWithin's walks part from it at tiles ${partsAt(run, DOMAIN_REACHES, within, memo)} (reaches ${DOMAIN_REACHES.join(', ')})`);
     }
   }
   assert.ok(walks >= SURFACES.length, `${walks} walks of fluid-domain.js on ${SURFACES.length} surfaces`);
+  // (nine handles have a piece of 102 walls, more than the card's block holds, and so with every larger surface: nobody looks for it farther out, for a slider would pay for that at each step)
+  for (const sig of ['ooooooooo', 'oooooooooooo', 'oooooooooo**', 'x'.repeat(18)]) {
+    const m = makeModel(parseSignature(sig)), { out: { domPants, C0 }, runs } = watch(() => buildFluidDomain(m)), within = (r) => watch(() => tilesWithin(m.geo, Math.cosh(r), { from: { y: domPants, par: 0, M: C0 } })).runs[0], memo = [];
+    assert.ok(runs.every((run) => run.length === 1 || matchesAt(run, DOMAIN_REACHES, within, memo)), `${sig}: a farther walk than to ${DOMAIN_REACHES.at(-1)}`);
+  }
 });
 
 test('the tiler walks the tiles as tilesNear does: a fresh walk, the set made ahead (AHEAD_MARGIN further) and tilesAroundPoint about the middle take its tiles, in its order, to the bit', () => {

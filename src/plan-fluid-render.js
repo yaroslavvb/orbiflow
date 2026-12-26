@@ -79,7 +79,7 @@ export function sphereLowTier(dev, s) {
  */
 export function sphereChildEnter(dev, s, out) {
   const { chart, zoom, parentGridS, lowTierS, sphereFlagOn, SPHERE_CHILD_PPT_THRESHOLD } = s;
-  const enterPptS = ((chart === 'peirce' || chart === 'lee' || chart === 'mercator') && zoom < 1.35)
+  const enterPptS = ((chart === 'peirce' || chart === 'lee' || chart === 'mercator' || chart === 'stereo') && zoom < 1.35)
     ? Math.min(parentGridS.worstPpt, parentGridS.centerPpt * 1.35)
     : parentGridS.worstPpt;
   const wantSphereEnter = !lowTierS && sphereFlagOn && (zoom >= 1.48 || enterPptS > Math.max(SPHERE_CHILD_PPT_THRESHOLD, 1.85));

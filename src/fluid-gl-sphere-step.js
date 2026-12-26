@@ -44,25 +44,28 @@ function readCover(ctx, S) {
   return suppressed;
 }
 
-/** What a step of the whole cube lays: this frame's splats, or, where it has none, those that have waited; for a film of the ball, both. */
-function takeSplats(ctx, S) {
-  const { splatQueue, pendingParentSphereSplats: waiting } = ctx;
-  if (!waiting.length || (splatQueue.length && !S.filmed)) return splatQueue.length ? splatQueue : null;
-  return [...waiting, ...splatQueue];
+/** What a step of the whole cube lays: this frame's splats, and before them those that a film has let wait. */
+function takeSplats({ splatQueue, pendingParentSphereSplats: waiting }) {
+  if (waiting.length) return [...waiting, ...splatQueue];
+  return splatQueue.length ? splatQueue : null;
 }
 
-/** The whole cube, with the splats of this frame, or with those that have waited for it. */
+/**
+ * The whole cube, with the splats of this frame. Under its window its ink may stand still in it (`inkDt` 0), or make up for the frames in which it did:
+ * for a film the flow does the same.
+ */
 function stepCube(ctx, sg, devS, stepOpts, S) {
   const { pendingParentSphereSplats, perfHooks } = ctx;
   const isZooming = !!(stepOpts && stepOpts.zooming);
-  const splats = takeSplats(ctx, S);
+  const splats = takeSplats(ctx);
   if (perfHooks) {
     perfHooks.startSpan(ctx.spanAdvect);
     if (splats && splats.length) perfHooks.addCount('fluidSplats', splats.length);
   }
   try {
     const ok = sg.step({
-      dt: S.parentSphereDt,
+      dt: S.filmed ? S.parentSphereDt : S.dt,
+      inkDt: S.filmed || !(S.childCoveredS || S.waitedS > 0) ? undefined : S.runParentSphereStep ? S.parentSphereDt : 0,
       stepClock: stepOpts?.stepClock,
       splats,
       velFade: ctx.velFade,
@@ -83,7 +86,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       playing: S.isPlaying,
       painting: S.isPainting,
       // (a step that a film has waited for, or one of a long frame, is not put off again)
-      forceStep: S.forceStep || (S.filmed && (S.childCoveredS || S.dt > plan.FILMED_FRAME_MOST)),
+      forceStep: S.forceStep || (S.filmed && (S.childCoveredS || S.dt > plan.PAIRED_FRAME_MOST)),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       film: S.filmed ? ctx.ballFilm : null,
@@ -98,11 +101,10 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
   }
 }
 
-/** A frame the cube sits out: its splats wait for its next step, as many as it will take; for a film of the ball, all of them. */
-function holdSplats(ctx, S) {
-  const { splatQueue, pendingParentSphereSplats } = ctx, most = S.filmed ? splatQueue.length : plan.sphereHeldSplatCap(null, S);
-  pendingParentSphereSplats.length = 0;
-  for (let i = 0; i < splatQueue.length && i < most; i++) pendingParentSphereSplats.push(splatQueue[i]);
+/** A frame that the cube of a film sits out: its splats wait for the next step, all of them. */
+function holdSplats({ splatQueue, pendingParentSphereSplats: waiting }) {
+  waiting.length = 0;
+  for (let i = 0; i < splatQueue.length; i++) waiting.push(splatQueue[i]);
 }
 
 function stepSphereWindow(ctx, sg, devS, dt, clock, cubeStepped, suppressed, S) {
@@ -161,19 +163,19 @@ export function stepSphereFrame(ctx, dt, stepOpts, S) {
   S.waitedS = ctx.skippedSphereDt;
   const suppressed = readCover(ctx, S);
   plan.sphereStep(devS, S, S);
-  ctx.skippedSphereDt = S.filmed && !S.runParentSphereStep ? dt : 0;
+  ctx.skippedSphereDt = S.runParentSphereStep ? 0 : S.waitedS + dt;
 
-  const hadSplats = splatQueue.length > 0;
+  const hadSplats = splatQueue.length > 0, steps = S.runParentSphereStep || !S.filmed;
   let ok = true;
-  if (S.runParentSphereStep) ok = stepCube(ctx, sg, devS, stepOpts, S);
-  else if (hadSplats) holdSplats(ctx, S);
+  if (steps) ok = stepCube(ctx, sg, devS, stepOpts, S);
+  else if (hadSplats) holdSplats(ctx);
   if (hadSplats) {
     if (sphereZoomGL && sphereZoomGL.isActive()) sphereZoomGL.applySplatBatch(S.flowOnly ? splatQueue.filter((pkt) => pkt.isBrush) : splatQueue, { dyeOnly: S.dyeOnly || S.flowOnly });
     splatQueue.length = 0;
     ctx.wake(18);
   }
   if (sphereZoomGL && sphereZoomGL.isActive() && !S.flowOnly) {
-    stepSphereWindow(ctx, sg, devS, dt, stepOpts?.stepClock, !!(S.runParentSphereStep && ok), suppressed, S);
+    stepSphereWindow(ctx, sg, devS, dt, stepOpts?.stepClock, !!(steps && ok), suppressed, S);
   }
   ctx.decayEnergy(dt);
   ctx.stepCount++;
