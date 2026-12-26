@@ -1059,33 +1059,28 @@ from 1 to 60 times on `222222`, `∗237` and seventeen 2s takes the mini more th
 
 ### 60. Time + Color offers wrong generators on some typed closed names
 
-Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). On `∗2333×`, `9∗3358` and others like them the
-page's own piece of the surface is not whole. The walk over the tiles ends at a reach of 8.2 (`REACHES`,
-`src/fluid-domain-hyp.js`) with the piece still open to the rim, and nothing says so: `relationsOf` (`src/tc-kernel.js`) passes
-over the sides on the rim and calls the piece whole. The card then lists generators that do not make the group:
+Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). The page's own piece of such a surface was not whole: the
+walk over its tiles ended with the piece still open to the rim, and nothing said so. The card then listed generators that do not make
+the group. The lane of the fluid closed most of these pieces a day later (item 23): `∗2333×` and `9∗3358`, by which it was found, are
+whole, and of 1,024 typed closed names 979 have the relations of their group, where 866 had.
 
-- `∗2333×` gets five mirrors, and no row for its crosscap. Counted from its presentation the group has 4, 3 and 8 maps into
-  halves, thirds and quarters. The card allows 4, 1 and 4.
-- `9∗3358` has 2 maps into halves and the card offers 4, so `tc=t2.1.0.0.0` is taken with no word, though it is no symmetry.
-
-It is so on 5 of 489 typed closed names up to an area of 9, and on 34 of 519 up to 14 (26 and 93 have a piece that is open). Of the
-catalogue only `ooooooo`. No scroll in sight broke the law of an assignment that the card takes, so what is wrong is what it offers.
+What is left of it: the names whose piece stays open (item 23 has them), spheres with nine and more cone points of one order, and a few
+rings with a far mirror that has no word. Until they are mended `whole` should be false for such a piece, and the card say that not all
+of the generators were found.
 
 Beside it, and of the same finder: Chrome and the iPad's WebKit still list other generators on `oooo` and `ooooooo`, on one in seven
 of the typed names that have a mirror and a crosscap (36 of 250 by lot; `∗243×`, `∗263×` and `∗533×`, for instance), and on a few with
-points and a mirror's corners, such as `25∗443`. And on `ooo` after a Cut the page that a link opens lists others than the page that
-made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only
-within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for itself which of the walls the others
-give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
+points and a mirror's corners, such as `25∗443` (counted before the pieces were closed). And on `ooo` after a Cut the page that a link
+opens lists others than the page that made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths,
+and two motions are taken for one only within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for
+itself which of the walls the others give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way
+round.
 
-To try, for both: take the first generators from the surface's pairs of pants, their loops and ends, and close the piece from them
-as `openKernelPiece` does (`src/fluid-domain-kernel.js`; item 22 wants the same for corners at infinity). A longer walk is no cure:
-let out to 11, all nine names that were tried stay open, and three of them then offer what the group has not. A name whose piece
-closes today has to keep its old way, or its links change. Until then `whole` should be false for such a piece, and the card say
-that not all of the generators were found.
+To try: take the first generators from the surface's pairs of pants, their loops and ends (item 22 wants the same for corners at
+infinity). A name whose piece closes today has to keep its old way, or its links change.
 
-**Done when** on 400 typed closed names, `oooo` and `ooooooo` the card allows as many maps into halves, thirds and quarters as
-the group has, and Chrome, WebKit and the page that a link opens list the same generators there and on `ooo` after a Cut, all in a test.
+**Done when** Chrome, WebKit and the page that a link opens list the same generators on `oooo`, `ooooooo`, 400 typed closed names and
+`ooo` after a Cut, all in a test.
 
 ### 61. Round a crown's mouth the Surface's print has kinks
 

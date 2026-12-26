@@ -29312,6 +29312,68 @@ By principle: 0, every print and chart, and the views that chance does not find:
 
 **Waiting for his look** on the laptop or the iPad, each to be zoomed in past 16 and out again: [`238` in Klein's chart](https://yaroslavvb.github.io/orbiflow/#k=238&print=chain&chart=klein&z=15), [`238` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=238&print=weave&z=15), [`22222` in the Kagome weave](https://yaroslavvb.github.io/orbiflow/#k=22222&print=kagome&z=15), [`222∞` in the Pebbles, in the half-plane](https://yaroslavvb.github.io/orbiflow/#k=222i&print=pebbles&chart=uhp&z=15). And [`∗3333` in the Kagome weave at 3 times](https://yaroslavvb.github.io/orbiflow/#k=*3333&print=kagome&z=3), whose bands are purple and orange, as at 1.
 
+### The Jets on large surfaces, and on every zoomed ball
+
+**Class.** Two. (1) A closed surface whose piece is not whole, in every print that goes by the piece: the 81 of the catalogue, 1,008 typed names, some 1,400 more by lot, and every Length and Twist of four, six and seven handles. (2) A ball under its zoom window: every round chart, at the laptop's, the iPad's and the phone's size, with a time reversal and without.
+
+**What was wrong.**
+
+- `ooooooo` was bare over the lower half of the disc, and the rim of the soft disc had gray blocks. The piece that the fluid runs on had 42 of its 78 walls: the search for them ended 8.2 away, and the last stand 9.9 away. The piece also stood round the other of two equal middles, where half of the jets are stand-ins. So it was with most surfaces of more than six handles' size: `oooooo2∗` and `oooooo22` opened nearly black.
+- Under the finer window of a zoomed ball the flow took one step in 2 to 6 frames, with the jets of one frame. The window's ink goes by that flow, so the Jets were dim and short. In the stereographic view the window stood open at home already.
+
+**Built.**
+
+1. *The piece* ([`src/fluid-domain-hyp.js`](src/fluid-domain-hyp.js)). Where a closed piece is not whole, the search goes on to 14 at most, over the tiles that can still cut it, until the area is right to the last digits. The card's block holds 96 walls for 72. A piece that needs more stays open, as it was, and is not searched for.
+2. *Its middle.* Between six handles and nine the piece stands round the middle on whose side the picture opens: the one nearer to the cone points, and without cone points the root of the tree. It goes by the pairs of pants alone, so no slider and no hand moves it.
+3. *Beside it.* The Ripples hold as many walls as the fluid (48 before), and the Clocks keep far walls as they were found. Time + Color sees the corners of a piece to the rim and tells two mirrors' corner by its angle ([`src/tc-kernel.js`](src/tc-kernel.js)): a ring with corners on both edges, `∗25∗45` for one, would else have offered a half of the period that is no symmetry.
+4. *The zoomed ball* ([`src/plan-fluid-step.js`](src/plan-fluid-step.js)). Its flow goes on in every frame, pass for pass as without the window. Its own ink, which the window hides, goes on in every second frame. What it has waited for is in the next step, also where the window has gone.
+5. *The stereographic view* opens the window by its middle, as Peirce's does, and has none at home.
+
+| light of the disc as it opens, 0 to 255 | before | now |
+| --- | ---: | ---: |
+| `ooooooo` | 15 | 28 |
+| `oooooo22` | 9 | 34 |
+| `oooooo2∗` | 2 | 24 |
+| `2∗∗∗∗∗∗∗∗∗∗∗∗` | 4 | 19 |
+| `oooooo9`, which was right | 33 | 33 |
+
+| light under the window, of what it is without | before | now |
+| --- | ---: | ---: |
+| `432` at 4, laptop | 41 % | 95 % |
+| `532` at 2, laptop | 66 % | 92 % |
+| `∗532` at 3, iPad | 69 % | 96 % |
+| `532` at 2, stereographic, iPad | 61 % | 91 % |
+| `532` at 2, Pixel 10 | 77 % | 92 % |
+
+**The zoomed `532` on the iPad.** This takes back a part of what was built for his note of Fri 11 Dec 2026, 20:30 (n-1211-203052, Hub #196, #405 and #410: "zoomed in on 532 and things are super jerky"). Commit `761711c5b` spared the card by letting the ball sit out most frames, and that starved the Jets. The mends that made the window itself run at 60 pictures a second (`c2a0e422`) stay. At his view, `532` at 2.281 under Play and at the iPad's size, a frame takes the mini's card 4.9 ms now and 4.1 before, and at rest 4.2 for 3.3. The same ball at home takes 5.0. No iPad has run it, so that view comes first under "Waiting for his look".
+
+**How it was checked.**
+
+- *The piece.* Of 1,089 hyperbolic names 281 had no whole piece, and 255 of them have one now. The 808 that were whole are the same to the last bit, and so are 1,505 of 1,505 more by lot, at other Lengths too. Of the 35 mended ones without a mirror 34 have as many walls as Euler's count asks. The catalogue at 24 other shapes each: 28 of 1,233 were open, none is. Seven handles over every Length and Twist: all 900 were open, 19 are.
+- *Stills* on a page with a clock of its own: seven handles in the Jets in eight charts, three screens, day and night, and in 16 other prints; `oooooo2` to `oooooo9` and ten more large surfaces.
+- *The light* over a round of the jets: `432`, `532`, `∗532` and `332` at 2, 3 and 4 have 90 to 98 % at all three sizes, by day and by night, but for `∗532` on the Pixel, 85 to 90 %. With a time reversal it is 93 to 103 %, and there every call to the ball and its window is the one of before. The globe at home is the same picture to the last bit.
+- *The card's time* on the mini. A moving frame of seven handles takes 4.9 ms at the iPad's size for 4.2, and six handles take 5.1; at the laptop's size 11.3 for 9.2.
+- *Time + Color.* Over 3,548 shapes of closed surfaces its relations are those of the group on 3,471, before on 2,893.
+- *Tests.* Each part of the mends was taken out alone, and a test notices each of the 28. The pieces of before are pinned, 225 of them. 295 unit files: five tests fail, each on the base too. 36 browser sections on the mini's card: 314 of 326 checks pass, and the other 12 fail on the base too.
+
+**What goes with it on nearly every mended surface**, not on seven handles alone. The generators in Time + Color are others: on 121 of 125 looked at. The Jets took no assignment there before. For the Clocks 303 of 528 links with one still open, some coloured otherwise, and the others open without it. On seven handles all seven have their names in the card, where three had. A drawing saved on such a surface may stand turned.
+
+**Left** (`QUEUE.md`, item 23, but for the last).
+
+- Surfaces that need more than 96 walls (from nine handles on), most with a mirror of five corners and more, `∗345∗345`, and 19 of the 900 shapes of seven handles stay open. A piece takes the mini's processor about 6 ms at each step of a Length on seven handles, for 2 before.
+- `ooooo∗23` and `ooooo∗22` are whole at the rim, and their jets still stand in the upper half of the disc.
+- 21 of those 3,548 shapes, rings with a far mirror that has no word, had the right relations before and have one too few now.
+- The last few parts of a hundred of the light: the window lays narrower spots of ink than the ball does. With even spots it is 98 % for 92, and 94 for 88 on the Pixel. That would change the edge of every zoomed stream, so it is not built.
+
+**Not tried.** His iPads and phones, Safari.
+
+**His to decide.** In the half-plane seven handles open emptier than before, with ink on 9 % of the picture for 37 %, for the sixth and the seventh handle have no jet and stand large there. On the disc it is 17 % for 9 %.
+
+**Waiting for his look**
+
+- On the iPad, first: [`532` zoomed, under Play](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&z=2.281&play=1), whether it runs as evenly as before.
+- On the laptop and the iPad: [seven handles](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=jets) and [in the soft disc](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&chart=soft&print=jets), [`oooooo22`](https://yaroslavvb.github.io/orbiflow/#k=oooooo22&print=jets), [`432` at 4](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&z=4), [`532` in the stereographic view](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&chart=stereo).
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
