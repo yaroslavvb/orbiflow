@@ -156,3 +156,21 @@ test('a print that nobody has chosen is still nobody\'s choice once the page has
   const [rosette, next] = await walk('#k=3333&print=chain', run("o.setPrint('quotient')"), rest(5), typed('5.'), SAYS, typed('3333'), SAYS), [, after] = await again(rosette, typed('3333'), SAYS);
   assert.deepEqual(prints([rosette, next, after]), ['jets', 'quotient', 'quotient']);
 });
+
+// The Commas, which old links alone open, are drawn on the disc by a pane of their own in two tones, by night as by day. That pane knows no zoom past 16, and there the page lays the print: in the features' colours on its own ground, so that
+// the whole picture went from teal to black at one stroke. (Found Sat 26 Dec 2026, Hub #570. The first cure lost the tones again where the page was loaded anew at the words in its bar, for it asked for the pane's tile by the view that those have
+// in seven digits; and it left the names over them, and the figure, as they had not been before.)
+test('past 16 times the Commas keep the two tones of their own pane, by hand, by a link and loaded again, on the figure too, and have their pane back on the way out; where they have none they have their own colours at every zoom', async () => {
+  const hear = run('const lay = o.disc.draw; o.disc.draw = (q) => { window.__laid = q; return lay(q); }'), says = { act: 'run', js: "const s = o.state(), q = window.__laid; return JSON.stringify({ zoom: s.zoom, pane: s.pane, over: !!q.over, ground: q.ground ?? '', dark: !!q.dark, inks: [...new Set(q.colors)], names: q.nameLook ?? { dark: q.dark, colors: q.colors }, bar: decodeURIComponent(location.hash), session: {} })" };
+  const to = (zooms) => zooms.map((z) => [run(`o.setZoom(${z})`), rest(6), says]), at = (hash, zooms) => walk(hash, hear, to(zooms)), seen = ({ over, ground, dark, inks }) => ({ over, ground, dark, inks }), two = { over: false, ground: '#9ad5cc', dark: false, inks: ['#4fa397'] }, own = (s) => s.ground === '' && s.dark && s.inks.length > 1;
+  // (by the keys, which zoom about the middle of the window: that of ∗642 had no view any more once it was loaded again. And with no pane: another chart, a cusp, seven handles, and five that open there)
+  const [hand, other, link, half, seven, cusp, five] = await Promise.all([at('#k=3333&print=commas', [12, 17, 40, 12]), at('#k=*642&print=commas&dec=1', [12, 40]), at('#k=3333&print=commas&z=40', [41]), at('#k=3333&print=commas&chart=uhp', [12, 40]), at('#k=ooooooo&print=commas', [12, 40]), at('#k=23i&print=commas', [12, 40]), at('#k=ooooo&print=commas&z=40', [41])]);
+  assert.deepEqual(hand.map((s) => s.pane), [true, false, false, true], 'the pane goes at 16 and is back on the way out');
+  const back = await Promise.all([hand[2], other[1]].map((s) => visit({ address: s.bar }, hear, to([41, 12]), run('o.setZoom(22)'), rest(6), press('#tab-surface'), rest(20), says)));
+  for (const s of [hand[1], hand[2], other[1], link[0], ...back.flatMap(([in41, , figure]) => [in41, figure])]) assert.deepEqual(seen(s), two, `at ${s.zoom} times, ${s.bar}`);
+  for (const [, out] of back) assert.ok(out.pane && own(out) && out.over, `loaded again and zoomed out to 12: ${JSON.stringify(out)}`);
+  assert.ok(own(hand[0]) && own(hand[3]) && hand[0].over, 'what the page lays over the pane is as it was');
+  // (and so are the names over it: in the features' colours, on the page's own plate)
+  assert.deepEqual([hand[1].names, other[1].names], [hand[0].names, other[0].names]); assert.ok(other[0].names.dark && new Set(other[0].names.colors).size > 1);
+  for (const s of [...half, ...seven, ...cusp, ...five]) assert.ok(own(s) && !s.pane, `with no pane, at ${s.zoom} times: ${JSON.stringify(s)}`);
+});
