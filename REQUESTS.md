@@ -29077,6 +29077,93 @@ A step of a crown's Length takes 0.7 to 1.8 ms more. The graphics card takes abo
 
 **Waiting for his look** · on the laptop or the iPad: [`22∗∞`](https://yaroslavvb.github.io/orbiflow/#k=22*i&print=pebbles), [`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles) and [`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles) in the Pebbles, which look new; [`3∗3` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=3*3&print=quotient); [`22∗` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=22*&print=weave); [`∗22(99)` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=*22(99)&print=weave); [`•` in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=.&print=scrolls); [`2∞3` in the Rings on the band](https://yaroslavvb.github.io/orbiflow/#k=2i3&print=rings&chart=band).
 
+### A stopped print rests, and what it shows is right
+
+**Class.** What the page does when nothing asks for a new picture, over every print, in the Pattern and on the Surface. Beside it five faults of single pictures: a pencil's glow that stayed, the quality on an iPad (two), a ball's flat charts, and the Weave of a flat surface.
+
+**What was wrong.**
+
+- **A stopped print went on asking for frames.** The Clocks and Draw asked for 60 a second and drew nothing in them. The Jets, the Fluid and the Ripples on the Surface had their sharp pictures painted and thrown away in one frame, about four times a second, for as long as the Surface was up.
+- **The glow of a pencil's stroke stayed in a stopped print for good.** It goes out by the clock, in the pictures that are drawn meanwhile, and the page rested before it was out.
+- **On an iPad one late picture marked the card as hot for good.** The Jets were then solved in fewer turns until another surface was opened. The mark cooled by the card's own time, and Safari's engine does not tell that.
+- **The light of the moving Jets jumped by up to 8 %** as an iPad went a quality level down in the middle of a stroke (`QUEUE.md`, item 56).
+- **With the marks off a ball's flat chart came up with bands two and three times as wide**, for about a tenth of a second.
+- **The Weave and the Kagome of `××` were a torus's.** The glide of the Klein bottle laid three of their four ways of bands where there was none.
+
+**Built.**
+
+- The loops of the Clocks and of Draw end once the print is stopped and its sharp picture is up ([`src/clocks-view.js`](src/clocks-view.js), [`src/draw-view.js`](src/draw-view.js)).
+- The figure takes a new picture of a flow only when that has run, or has another look, another assignment or new ink ([`src/page-loop.js`](src/page-loop.js), [`src/torus-print.js`](src/torus-print.js)). So the Jets and the Fluid are sharp there at rest, under a hand, and as Unfold opens the figure. They go over to that softly, in a third of a second: on `∗23∞` the light fell by a tenth and more at a stroke ([`src/fine-coat.js`](src/fine-coat.js)).
+- Not where a finer window of the ink stands. It lies over one copy of the pattern alone, and read off other copies as well the print of `o∞` was torn. On a laptop that is some twenty surfaces with a funnel, a handle or several cusps, `oo` and `ooo` among them; on an iPad `o∞`; and any surface once the Pattern was zoomed. There the figure is as soft as before. The Ripples get no sharp pictures either: their rings would all go to half their width at a stroke.
+- The page draws on until the glow of a stroke is out, half a second, and then rests ([`src/fluid-loop.js`](src/fluid-loop.js), [`src/fluid-paint-light.js`](src/fluid-paint-light.js)).
+- Where the card's time is not told its queue alone cools the mark, in about a second ([`src/plan-fluid.js`](src/plan-fluid.js)).
+- The light is weighed by the pixels that the window has at level 0, at every level ([`src/fluid-gl-frame.js`](src/fluid-gl-frame.js)).
+- All flat charts of a ball are made ready once the page has rested for a second ([`src/sphere-gl.js`](src/sphere-gl.js)).
+- On `××` the bands across the glide come twice in a repeat, and those that cross its axis an odd number of times stand a quarter of a step aside ([`src/euclid-prints.js`](src/euclid-prints.js)).
+
+**How it was checked.** A test stops each of the 17 prints on the whole built page, in the Pattern and on the Surface, and no frame is asked for; five prints did before. In Chrome on the mini's card the stopped Clocks and Draw ask for 0 to 1 frame a second where it was 60, and the stopped Jets on the Surface for none where it was 30 to 40, with 250 to 350 draws. After 898 changes of the stopped Clocks, Scrolls and Draw on 11 surfaces the picture is the one from before, and after 26 changes of the stopped Jets the figure wears no old ink. Three seconds after a stroke beside the figure no glow is left on it. One heavy moment in this Mac's WebKit: the mark stayed in all 598 readings after it, and goes after 127 now. The light's step between two levels is 1.0 % at the most on six views where it was 0.8 to 8.2; on `23∞` 1.7, and on `222f` 2.1 as before. Every turn, mirror and glide of the 16 wallpapers lays bands on bands, at up to five lengths, and stills of `××` were looked at before and after. Of 660 checks in 64 browser sections 637 pass; the 23 others fail on the page before too, some of them only when the machine is busy.
+
+**Left.**
+
+- Sharp pictures of a stopped flow where a finer window of its ink stands (`QUEUE.md`, item 58).
+- A print pressed on a ball's flat chart while the Jets or the Clocks run, or within about a second of the load, still begins with the wide bands (item 50).
+- The Clocks and Draw that run out of sight, behind a Surface in Plain, still ask for 60 frames a second (item 58).
+- `∗642` with Unfold half open and the print stopped draws in every frame though nothing moves (item 47, older).
+- On `××` a strand still has another color on the other side of the glide.
+
+**Not tried.** His iPads, phones and laptop, and Safari itself. A card that is truly late: it goes hot and cool by turns now, about each second, and the telemetry should say whether such an iPad loses more pictures.
+
+**Waiting for his look**
+
+- [`××` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=xx&print=weave): it has twice as many upright bands as before.
+- [`33` in the Chain, with the marks off](https://yaroslavvb.github.io/orbiflow/#k=33&print=chain&marks=0): after a second or two choose Stereographic under View.
+- On the iPad, [`3333` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets): Pause, then 3D view, then turn the figure: it stays sharp. And let them run, with long strokes, and an eye on the light.
+- [`∗23∞` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*23i&print=jets): Pause, then 3D view: it gets sharper and a little darker by and by.
+- [`oo` in the Fluid, beside its figure](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fluid&dec=1&tab=surface): Pause, then one stroke on the small pane: the glow is gone in half a second.
+
+### Time + Color, and what goes by it
+
+**Class.** Every assignment of colours and times, on every surface of the catalogue and on typed ones, in each print that shows it (the Jets, the Clocks, the Scrolls, Draw), pressed on the open page or opened from a link, after a drag, a slider and a cut, in Chrome and in the iPad's engine.
+
+**What was wrong, and is so no more.**
+
+1. **On a ball every press in the card made the Jets black**, and their light took 1.5 to 3.5 seconds to come back. The engine took the same ball under another assignment for another ball and swept its ink off. The ink stays now and flows on, as on the flat and the hyperbolic surfaces since 11 December. `432`, `222` and a few more have a coarser grid for their flow under some assignments: the flow is carried over to it.
+2. **A link could mean other mirrors than the page that made it.** It says the generators by their places in a list, and two that go equally far stood in it by their last digit, which is another one in each browser. So half a period on the first mirror of `∗222` was on another mirror on the iPad, and the square torus's own link had its colours turned by a quarter, in any browser. They stand now in the order in which they lie round the piece. A torus's waist is called o wherever it is one of the two rows; opened from its own link neither had been.
+3. **After a cut a link opens as it was made.** In the Clocks it opened in other colours after 38 of 138 cuts: the page laid the fluid's piece of surface first, and that one took the offsets for its own generators. And on `o∞∞∞` and `∞∞∞∞` a far cusp could be taken for a plain turn by the last digits of its matrix: its row said "Rotation", and the page of the link had other rows.
+4. **The mirror that a row lights does what the row says.** Under the Clocks, the Scrolls and Draw the copy nearest the middle was lit, and where time runs backwards with an offset, or the colours are permuted, that one can be worth something else: on `∗223` a row said "backwards, ⅚ of a period later" and lit a mirror that ran ⅙ later. And after a cut the card listed the new piece's generators with the offsets of the old one's.
+5. **Draw has the colours of the card's keys.** With two on, the second was orange in the card and violet in Draw; they parted for two to six.
+6. **What Solve calls closed is closed when it is laid again.** A cannon that stands on a mirror and aims along it was "closed in 4 steps" and stood open, and its ball went out in mid air.
+7. **On a ball with its marks over a fluid** Chrome's console had five complaints at every visit: the card was asked for the smaller pictures of a cube that had not all its faces yet.
+8. **"3 rotation about a cusps"** are "3 rotations about cusps", in the tooltip and for a reader of the screen.
+
+**Links with Time + Color that open otherwise now.**
+
+- On `∗22` made in Chrome, which has the order of the iPad and of Orbiflow Mini now; on `∗222` made on the iPad, which has Chrome's; on one in seven of the typed balls `∗nn`, `∗22n` and `22n`, such as `∗88` and `2.2.18`.
+- On a torus typed without its sides: `k=o&tc=c2.1.0` colours by the other translation. The links that the page has made open as they did.
+- On `oooo`, where the offsets come to other handles, and on `ooooooo`, where such a link is refused.
+- With a slider moved, about one in a hundred on the catalogue, and up to one in six on `oof`, `ooo` and `o∞∞∞`. The last digits had the order there, and three in four of those links meant something else on the iPad already.
+- Every other surface of the catalogue means what it meant, as it opens.
+
+**How it was checked.** Each fault was seen on the page first, and each has a test that fails without its mend. A second reader took the mends out part by part and found five parts that no test asked, two of which no surface needs. And joined with that day's main the first mend was at odds with it: with a finer grid the nozzles of a reversed `432` flickered. The two parts are out, the grid is main's, and each of the 32 parts that are left is asked.
+
+- The whole page in Node, 164 walks beside main's page: 159 leave the same lines. Five part where they should: at an assignment put on a ball, at the smaller pictures of the marks' cube (three), and at the first row of `oooo`.
+- The lists: 555 names, 294 typed balls and 2,940 shapes of the catalogue with their sliders moved, in Chrome's engine and in WebKit's, and in the page that each one's link opens. 3,000 shapes with cuts by lot: 178 opened with another list before, 49 do now, 43 of them `ooo`.
+- Links on the built page: a colour pressed on 148 surfaces, of which the torus alone came back in others; and after 236 cuts in the four prints. None opens otherwise now. Links of five surfaces went from Chrome to WebKit and back.
+- What a row lights, held against the scrolls in sight: 71 of 313 assignments were wrong, none is now.
+- The Jets on a ball: of 100 changes on 27 balls 98 swept the ink before, and none does now; 22 are to another grid. On the mini's own card, seven presses on `432`, `222` and `∗532`: the colour fell to 1 to 30 % before and stays over 72 %, and the ink goes on at 63 to 114 % of its pace. In the Mac's own WebKit at the iPad's size it stays over 70 %, where it fell to 5 %. The first press makes no program. The top line counted a pop for the black, and counts none.
+- 1,950 cannons on mirrors: 44 stood open again before, none now. 87 views of balls: the card refused in 25 before, in none now.
+- Unit tests, all 6,085 on a lab machine: 35 failed, 33 of them on clean main too, one is mended since, and one is a matter of time and passes on the mini. 65 browser sections on the mini's card, 684 of 699 checks: 11 of the 15 fail on clean main too, and four failed on a busy machine and passed afterwards.
+
+**Left.**
+
+- On `oooo` and `ooooooo`, and on one in seven typed names with a mirror and a crosscap, each browser still has a list of its own, and a link made in Chrome can be refused on the iPad. On `ooo` after a cut the page of a link has another list than the page that made it, for 43 of 100 shapes. The far walls of such surfaces are inexact. `QUEUE.md`, item 60, has them, and the wrong generators that the card offers on typed names such as `∗2333×`.
+- Where few copies are worth the same, the one that a row lights may stand behind the ball, with a pale copy in sight: 3 of 96 rows on five balls, all on `223`.
+- After a press the ink of the assignment before takes some seconds to go, as on the other surfaces. Stopped Jets are made anew, as before.
+
+**Not tried.** Any device, Safari itself, a real finger or pencil, and how long a picture takes on an iPad.
+
+**Waiting for his look**, on the laptop or an iPad: [`432` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets): after some seconds press Time + Color, and ½ at P4; the picture stays lit. And [`∗223` in the Clocks](https://yaroslavvb.github.io/orbiflow/#k=*223&print=clocks&tc=t6.r5.r1.3): rest on the first row of the Time tab; the mirror that lights runs backwards, ⅚ of a period later.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
