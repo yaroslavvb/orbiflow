@@ -3,7 +3,10 @@
 // the URL encoded whatever I'm doing on the screen". (The page itself writes and reads such a link in test/address-page.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canCutM, chosenOf, chosenWords, cutsOf, decode, doCut, doJoin, encode, featuresOf, piecesOf } from '../src/model.js';
+import { canCutM, chosenOf, chosenWords, cutsOf, decode, doCut, doJoin, encode, featuresOf, piecesOf, preview } from '../src/model.js';
+import { findArc } from '../src/carve.js';
+import { apply, inv } from '../src/hyp.js';
+import { hasPants, pantsCutNames, pantsCutState } from '../src/pants-cuts.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
 import { PRINTS } from '../src/print-kinds.js';
@@ -73,4 +76,36 @@ test('the letters that an address had before are read as they were, and a word t
   assert.deepEqual(ends('∗642', 'x'), []);
   for (const words of ['', '.', '..', '.z', '.-', 'zz', '9', '.9.8', '%', 'é']) assert.deepEqual(ends('3333', words), [], words);
   for (const [sig, words] of [['∗532', 'a'], ['∗2222', 'x'], ['∗642', '']]) assert.deepEqual(ends(sig, words), [], `${sig} with s=${words}, as links had it for any of its corners`);
+});
+
+/** The arc about two ends as the hexagon has it that the first of them belongs to: the same however the picture stands. Null where they are offered no cut. */
+function arcOf(m, x, y) {
+  if (!canCutM(m, x, y).ok || !preview(m, x, y).ok) return null;
+  const { geo, inPiece, a, b } = findArc(m.st, x, y, m.geo), home = x.f !== undefined ? geo.home[x.f] : x.s !== undefined ? geo.sides[x.c][x.s] : geo.sides[x.c].find((q) => inPiece(q.y)), back = inv(geo.M[home.y]);
+  return [a, b].map((p) => { const [u, v, w] = apply(back, p); return [u / (1 + w), v / (1 + w)]; });
+}
+const apart = (p, q) => Math.max(...p.flatMap((v, i) => v.map((x, k) => Math.abs(x - q[i][k]))));
+const ALIKE = ['3333', '2345', '2225', '2333', '3434', '4455', '22222', '33333', '222222', '22223', '22233', '234567', '∞∞∞∞', '22∞∞', '222∞', '2222∞', '3∞3∞', 'oo', 'ooo', 'o22', 'o33', 'o∞∞', 'o222', 'oo2', 'oof', 'o××', '33∗23', '222f'];
+
+test('two ends that are chosen are offered the same loop in the page that the address opens, also once the surface has been cut, and a ready-made cut of the Pants is the same cut', () => {
+  // (two ends of a surface that is alike on either side have two loops of one length, and the last digits chose between them: until Fri 25 Dec 2026 a reload offered the other one on every sixth pair here)
+  let pairs = 0, ready = 0;
+  for (const sig of ALIKE) {
+    const open = decode(link(sig)), all = featuresOf(open), two = all.flatMap((x, i) => all.slice(i + 1).map((y) => [x.end, y.end])).filter(([x, y]) => canCutM(open, x, y).ok);
+    for (const made of [null, ...two.filter((_, i) => i % 3 === 0).slice(0, 4)]) {
+      const m = decode(link(sig)); if (made) doCut(m, ...made);
+      const again = decode('#' + encode(m)), [here, there] = [m, again].map((q) => featuresOf(q));
+      for (let i = 0; i < here.length; i++) for (let j = 0; j < here.length; j++) {
+        const a = i === j ? null : arcOf(m, here[i].end, here[j].end);
+        if (!a) continue;
+        const b = arcOf(again, there[i].end, there[j].end), says = `${sig}${made ? `, cut about ${made.map((e) => all.find((x) => x.end === e).name)}` : ''}: ${here[i].name} and ${here[j].name}`;
+        assert.ok(b && apart(a, b) < 1e-3, `${says}: another loop`); pairs++;
+      }
+    }
+    if (hasPants(open)) for (const name of pantsCutNames(open)) {
+      const [a, b] = [open, decode('#' + encode(open))].map((m) => encode({ ...m, st: pantsCutState(m, name) }));
+      assert.equal(b, a, `${sig}, the Pants cut ${name}`); ready++;
+    }
+  }
+  assert.ok(pairs > 700 && ready > 90, `${pairs} pairs, ${ready} ready-made cuts`);
 });
