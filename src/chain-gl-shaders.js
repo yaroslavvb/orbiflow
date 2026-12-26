@@ -463,6 +463,14 @@ ${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d - uNear, 0.0, 1.0);
   o = uInk.a > 0.0 ? uInk : vec4(foot - vAt, 0.0, 0.0);
 }`;
 
+// Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE). low: 1 over how high the place lies in the camera's half-plane
+const DEEP_LIT_GLSL = `
+float deepLow(vec3 q) { return q.y > 0.0 ? (1.0 + q.x * q.x) / (q.z + q.y) : q.z - q.y; }
+float deepLit(float low) {
+  if (abs(uDeepAxis.z - 2.0) < 0.5) return 1.0;
+  return 1.0 - (abs(uDeepAxis.z - 3.0) < 0.5 ? smoothstep(${LINES_FADE_KLEIN[0].toFixed(2)}, ${LINES_FADE_KLEIN[1].toFixed(2)}, low) : smoothstep(${LINES_FADE[0].toFixed(2)}, ${LINES_FADE[1].toFixed(2)}, low));
+}`;
+
 export const CONE_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aDot;
 layout(location=2) in vec4 aFill;
@@ -502,7 +510,7 @@ in vec2 vShape;
 ${CHART_RIM_UNIFORMS}uniform float uClipRim;
 uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${DEEP_LIT_GLSL}
 float sdSeg(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a, ba = b - a;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
@@ -549,7 +557,9 @@ void main() {
     float sCov = clamp(0.5 - (abs(dist - vRad) - 0.5 * vStrokeW) * uDpr, 0.0, 1.0) * vStroke.a;
     outC = vec4(vStroke.rgb * sCov, sCov) + outC * (1.0 - sCov);
   }
-  outC *= rimCov * hypEdgeFade();
+  // (the dots of the cusps stand on the rim itself, where no mark is seen below 16 times: past that they came in all at once, a row of white ones)
+  float lit = uDeepAxis.z > 0.5 && (uChart == 0 || uChart == 2) ? deepLit(deepLow(deepScreenToQPic(vCssPos, uSize))) : 1.0;
+  outC *= rimCov * hypEdgeFade() * lit;
   if (outC.a <= 0.002) discard;
   o = outC;
 }`;
@@ -1054,7 +1064,7 @@ in vec2 vTipLeast;
 in vec4 vEndDir;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_LIT_GLSL}
 // (asinh, by a card that takes the logarithm of x + sqrt(x x + 1): far into a zoom x is a millionth, and nothing of it is left there)
 float asinhOf(float x) { return abs(x) < 1e-3 ? x : asinh(x); }
 void main() {
@@ -1070,9 +1080,8 @@ void main() {
   float w = 1.0, lit = 1.0;
   if (uDeepAxis.z > 0.5) {
     q = deepScreenToQPic(vCssPos, uSize);
-    w = q.y > 0.0 ? (1.0 + q.x * q.x) / (q.z + q.y) : q.z - q.y;
-    if (uDeepAxis.z < 1.5 || uDeepAxis.z > 3.5) lit = 1.0 - smoothstep(${LINES_FADE[0].toFixed(2)}, ${LINES_FADE[1].toFixed(2)}, w);
-    else if (uDeepAxis.z > 2.5) lit = 1.0 - smoothstep(${LINES_FADE_KLEIN[0].toFixed(2)}, ${LINES_FADE_KLEIN[1].toFixed(2)}, w);
+    w = deepLow(q);
+    lit = deepLit(w);
   }
   if (${BENT}) {
     // (how far the place is from the line, and how far along it. By the rim the first is told by the half-plane: from the middle of the disc the place's three coordinates are so large there,

@@ -3,18 +3,22 @@
 // Here the page's own camera goes through the seam with a surface, and what the painters are told is laid on squared paper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { glsl, listener } from './_glsl-lines.js';
 import { createDisc } from '../src/disc.js';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { renderSceneContent } from '../src/chain-gl-layers.js';
-import { CONE_FLOATS, LINE_FLOATS } from '../src/chain-gl-insts.js';
+import { CONE_FLOATS, LINE_FLOATS, setFadeZUniform } from '../src/chain-gl-insts.js';
+import { CONE_FS, LINE_FS, LINE_VS } from '../src/chain-gl-shaders.js';
 import { defaultUhpAngle, projectInto, unproject, unprojectNearRim } from '../src/chart.js';
 import { framesOf } from '../src/commas.js';
 import { I3, ORIGIN, fromDisc, mcross, mdot, toOrigin } from '../src/hyp.js';
-import { markUnits } from '../src/marks.js';
+import { bindDeepUniforms } from '../src/hyp-deep-zoom.js';
+import { hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, markUnits, traceHypDashedLine } from '../src/marks.js';
 import { depthIn, featuresOf, makeModel, settle, shift } from '../src/model.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { scene } from '../src/pattern.js';
+import { printOf } from '../src/prints.js';
 import { mirrorCorners, ordersWith, sceneByFeature } from '../src/scene-by-feature.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
@@ -50,7 +54,8 @@ const within = (row, x, y) => { let odd = false; for (let i = 0, j = row.length 
 
 /** A surface in a chart with the page's own camera, the place (kx, ky) of the disc in the middle of the window (in the straight charts the pattern is moved). */
 function picture(sig, chart, [kx, ky], z) {
-  const m = makeModel(sig), quiet = () => new Proxy({}, { get: () => noop }), canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }) });
+  let heard = null;   // (what the disc's own draw lays: drawn, below)
+  const m = makeModel(sig), quiet = () => new Proxy({}, { get: (_, k) => (heard ? heard[k] : noop), set: (_, k, v) => { if (heard) heard[k] = v; return true; } }), canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }) });
   const page = swapGlobals({ document: { createElement: canvas }, window: { devicePixelRatio: 1, addEventListener: noop, matchMedia: () => ({ matches: false }) }, requestAnimationFrame: () => 1, cancelAnimationFrame: noop, Path2D: Path });
   const disc = createDisc(canvas()), none = quiet(), uhpAngle = chart === 'uhp' ? defaultUhpAngle(m) : 0, round = chart === 'disc' || chart === 'klein';
   disc.kind = 'H'; disc.setChart(chart, uhpAngle);
@@ -63,25 +68,30 @@ function picture(sig, chart, [kx, ky], z) {
     parts: { disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: noop }, charts: { bandNow: () => 0 }, pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {} }, openHand: none, aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop } },
   });
   const zoomTo = (to, x = W / 2, y = H / 2) => { while (Math.abs(Math.log(to) - view.patLogZoom) > 1e-9) { const by = Math.max(-0.4, Math.min(0.4, Math.log(to) - view.patLogZoom)); camera.zoomPattern(Math.exp(by), x, y, by); } };
-  return { m, disc, chart, uhpAngle, zoomTo, G: () => disc.hypGeom(), end: () => page.restore() };
+  return { m, disc, chart, uhpAngle, zoomTo, G: () => disc.hypGeom(), hear: (ctx) => { heard = ctx; }, end: () => page.restore() };
 }
 /** All that stands within `far` of the middle, by the surface's features, and how its marks are told. */
 function sceneOf({ m }, far) {
   const feats = featuresOf(m), frames = framesOf(m, feats.map(() => 0)), corners = mirrorCorners(m), n = feats.length + corners.length, sc = sceneByFeature(scene(m, far, { cache: false }), m, feats, new Map(feats.map((x) => [x.key, x])), frames);
   return { sc, n, feats, orders: ordersWith(feats, corners), unit: markUnits(sc.cones, n, true), frames: frames.concat(corners.map(() => I3)) };
 }
-/** The lines and the points as the 2D painter lays them over a print with a canvas of its own. */
-function by2D(pic, { sc, n, orders, unit, frames, feats }, named = false) {
-  const { m, disc, chart, uhpAngle } = pic, G = pic.G(), lines = new Set(), points = [], names = [], stack = []; let path = new Path(), clip = null, st = { globalAlpha: 1, lineWidth: 1, strokeStyle: '', fillStyle: '' };
+/** A canvas's context that keeps what is laid: the squares of the lines, their places row by row, the middle of every small shape that is filled, how many larger ones there are, and the names. */
+function recorder() {
+  const lines = new Set(), rows = [], points = [], large = [], names = [], stack = []; let path = new Path(), clip = null, st = { globalAlpha: 1, lineWidth: 1, strokeStyle: '', fillStyle: '' };
   const out = (x, y) => !!clip && clip.some((rows) => !rows.some((r) => within(r, x, y))), own = {
     save() { stack.push([{ ...st }, clip]); }, restore() { [st, clip] = stack.pop(); }, beginPath() { path = new Path(); }, clip() { clip = (clip || []).concat([path.rows]); },
     // (a mirror, a cut and an arrow are strokes a px wide and more; the rim itself is no mark)
-    stroke(p) { if (st.strokeStyle !== '#5d6b68' && st.globalAlpha > 0.2) squares((p || path).rows, out, lines); },
-    fill(p) { for (const r of (p || path).rows) { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2; if (Math.max(...xs) - Math.min(...xs) < 60 && !out(x, y)) points.push([x, y]); } },
+    stroke(p) { if (st.strokeStyle !== '#5d6b68' && st.globalAlpha > 0.2) { squares((p || path).rows, out, lines); rows.push(...(p || path).rows); } },
+    fill(p) { for (const r of (p || path).rows) { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2; if (Math.max(...xs) - Math.min(...xs) >= 60) large.push(r); else if (!out(x, y)) points.push([x, y]); } },
     createRadialGradient: () => ({ addColorStop: noop }), createLinearGradient: () => ({ addColorStop: noop }), measureText: (t) => ({ width: 7 * t.length }), fillText(t, x, y) { names.push([t, x, y]); },
   };
   for (const k of ['moveTo', 'lineTo', 'arc', 'closePath', 'quadraticCurveTo', 'rect']) own[k] = (...a) => path[k](...a);
-  const ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : k in st ? st[k] : noop), set: (t, k, v) => { st[k] = v; return true; } }), byF = Array.from({ length: n }, () => []); for (const c of sc.cones) byF[c.f].push(c);
+  const ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : k in st ? st[k] : noop), set: (t, k, v) => { st[k] = v; return true; } });
+  return { ctx, lines, rows, points, large, names };
+}
+/** The lines and the points as the 2D painter lays them over a print with a canvas of its own. */
+function by2D(pic, { sc, n, orders, unit, frames, feats }, named = false) {
+  const { m, disc, chart, uhpAngle } = pic, G = pic.G(), got = recorder(), { ctx } = got, byF = Array.from({ length: n }, () => []); for (const c of sc.cones) byF[c.f].push(c);
   const o = { kind: 'H', model: m, scene: sc, orders, commas: { polys: [], frames, size: [] }, markUnit: unit, mark: null, names: named ? feats.map((x) => x.name) : null, colors: Array(n).fill('#ffffff'), collar: [], rest: true, preview: null }, straight = chart === 'uhp' || chart === 'band';
   const p = {
     o, G, W, H, cx: disc.cx(), cy: disc.cy(), Rpx: disc.Rpx(), scaleE: 1, zoom: disc.zoom, chart, uhpAngle, isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', isRadial: false, isDisc: chart === 'disc' && !G.deep, chartScale: straight ? G.S : disc.Rpx(), baseS: G.SBase, baseR: G.RpxBase,
@@ -90,7 +100,13 @@ function by2D(pic, { sc, n, orders, unit, frames, feats }, named = false) {
     tags: { list: [], fresh: true, force: true, picked: false, carried: 0 },
   };
   const painter = createDiscPaint2D(); painter.paintOverlay(ctx, p, painter.paintPattern(ctx, p));
-  return { lines, points, names };
+  return got;
+}
+/** … and as the page's own draw has them laid (src/disc.js), a flow under them, or with `more` a print of the 2D painter's own. */
+function drawn(pic, { sc, n, orders, unit, frames, feats }, more = {}) {
+  const got = recorder(); pic.hear(got.ctx);
+  pic.disc.draw({ kind: 'H', chart: pic.chart, uhpAngle: pic.uhpAngle, model: pic.m, scene: sc, colors: Array(n).fill('#ffffff'), collar: [], orders, commas: { polys: [], frames, size: [] }, markUnit: unit, names: feats.map((x) => x.name), fluid: true, rest: true, marks: true, theme: 'dark', ...more });
+  pic.hear(null); return got;
 }
 /** … and as the card's painter is handed them, its records laid by the shader's own arithmetic (src/chain-gl-shaders.js, LINE_VS). */
 function byCard(pic, { sc, n, orders, unit, frames }, laid = 1) {
@@ -111,6 +127,29 @@ function byCard(pic, { sc, n, orders, unit, frames }, laid = 1) {
     const a = put(ends[0]); row.push(a); part(ends[0], a, ends[1], put(ends[1]), 16); squares([row], null, lines);
   }
   return { lines, points, records, dots };
+}
+/** What a program of the card's painter is told of the picture's chart: { G, told }, its uniforms by their names. to: how far out the picture's list goes. */
+function toldOf(pic, source, to) {
+  const G = pic.G(), { gl, told } = listener(source); bindDeepUniforms(gl, { uDeepAxis: 'uDeepAxis', uDeepRim: 'uDeepRim' }, G); setFadeZUniform(gl, 'uFadeZ', false, G, to);
+  return { G, told: Object.assign(told, { uChart: G.chartId, uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uDpr: 1, uSize: [W, H], uUhp: [G.y0 ?? 0, G.S ?? 1, G.cosA ?? 1, G.sinA ?? 0] }) };
+}
+/** How strong the lines of these records are together at a place of the picture, each laid over the others, by the very text of the card's shader (run by _glsl-lines.js) */
+function inkAt(pic, records, to = 6.6) {
+  const { G, told } = toldOf(pic, LINE_VS + LINE_FS, to); told.uArcStrip = +(G.chartId !== 2); told.aCorner = [0, 0];
+  const corner = glsl(LINE_VS, told), pixel = glsl(LINE_FS, told), fours = (r, k) => r.slice(4 * k, 4 * k + 4);
+  const runs = records.map((r) => { Object.assign(told, { aP0: fours(r, 0), aEndA: fours(r, 1), aColor: fours(r, 2), aDash: fours(r, 3), aTip0: fours(r, 4), aTip1: fours(r, 5), aTipLeast: r.slice(24, 26) }); return { r, told: corner('main') }; });
+  // (a line 4 px off has no ink there; by Klein's rim the px of a unit that is told is the mean of two)
+  const q = [0, 0, 0], near = ({ r: [a, b, c] }, p) => { const [n0, n1] = G.deep || G.chartId !== 1 && G.chartId !== 4 ? [a, b] : G.chartId === 1 ? [G.cosA * a + G.sinA * b, -G.sinA * a + G.cosA * b] : [b, -a]; return Math.abs(Math.asinh(n0 * p[0] + n1 * p[1] - c * p[2])) * q[2] < (G.chartId === 2 ? 25 : 4); };
+  return (x, y) => {
+    const u = unproject(G, x, y); if (!u) return 0; projectInto(G, u.p, q); let bare = 1;
+    for (const l of runs) { if (!near(l, u.p)) continue; Object.assign(told, l.told, { vCssPos: [x, y], vUv: [(x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx] }); const got = pixel('main'); if (got) bare *= 1 - got.o[3]; }
+    return 1 - bare;
+  };
+}
+/** … and how strong each of these marks is in its own middle, but for the arcs, by the card's own shader for them: { x, y, ink }. */
+function dotInks(pic, dots, to = 6.6) {
+  const { told } = toldOf(pic, CONE_FS, to), pixel = glsl(CONE_FS, told); told.uClipRim = 0;
+  return dots.filter((d) => d[12] !== -2).map((d) => { Object.assign(told, { vLocalPx: [0, 0], vCssPos: [d[0], d[1]], vRad: d[2], vStrokeW: d[3], vFill: d.slice(4, 8), vStroke: d.slice(8, 12), vShape: d.slice(12, 14) }); return { x: d[0], y: d[1], ink: pixel('main')?.o[3] ?? 0 }; });
 }
 /** … and of the places of the surface's points those that have their mark there (`at`). */
 const marked = (pic, { sc }, got) => { const q = [0, 0, 0]; return { ...got, at: sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).filter(([x, y]) => x > 0 && y > 0 && x < W && y < H && got.points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 0.6)) }; };
@@ -157,6 +196,28 @@ test('farther in the two painters lay the same lines, and a corner stands where 
     } finally { pic.end(); }
   }
   assert.ok(corners >= 18, `${corners} corners`);
+});
+
+// (The page tells the 2D painter which short ways it may take. With the plain disc's among them a corner's mark stood 90 px off its mirrors, and a print that is laid there while the card's programs are in the making stood at other
+// places than the card's own, which comes a moment later.)
+test('past 16 times the page\'s own draw has the points where the camera has them, in all four charts, and no print by the 2D painter, which knows the plain charts alone', () => {
+  let points = 0;
+  for (const chart of Object.keys(PLACES)) {
+    const pic = picture('3333', chart, PLACES[chart][1], 3), q = [0, 0, 0], collar = Object.values(printOf(pic.m, {}, 'pebbles'));
+    try {
+      // (about the point nearest the middle, which stays in the window)
+      const near = sceneOf(pic, 6.2).sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - H / 2) - Math.hypot(b[0] - W / 2, b[1] - H / 2))[0];
+      const [below, past] = [15.9, 16.5].map((z) => {
+        pic.zoomTo(z, ...near); const sc = sceneOf(pic, 6.2), bare = drawn(pic, sc, { fluid: false }), got = drawn(pic, sc, { fluid: false, collar, colors: collar.map(() => '#0072b2') });
+        const at = sc.sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).filter(([x, y]) => x > 8 && y > 8 && x < W - 8 && y < H - 8);
+        // (the middle of a triangle's own box lies up to a px beside its place)
+        for (const [x, y] of at) { points++; assert.ok(drawn(pic, sc).points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 1.5), `${chart} at ${z} times: the mark at ${x.toFixed(1)}, ${y.toFixed(1)} is not there`); }
+        return got.large.length + got.points.length - bare.large.length - bare.points.length;
+      });
+      assert.ok(below > 0 && past === 0, `${chart}: ${below} pieces of the print at 15.9 times, ${past} at 16.5`);
+    } finally { pic.end(); }
+  }
+  assert.ok(points >= 8, `${points} points`);
 });
 
 // A mirror that runs from one corner at infinity to another was left out where both of them lay beyond one side of the picture, though it bends into it: half of ∗∞∞∞'s in the band at 1.1 times, nearly all of ∗∞∞∞∞'s in the
@@ -218,7 +279,48 @@ test('and before that, from twice nearer on, the half-plane and the band list ev
   for (const sig of ['*288', '*248', '*3333', '*222222']) for (const chart of ['uhp', 'band']) for (const place of [[0.3, 0.35], [0.72, 0.1], [-0.2, 0.55]]) for (const z of [2.2, 3, 5, 15.9]) {
     const pic = picture(sig, chart, place, z); try { const { seen, gone } = unlisted(pic, z); all += seen; assert.equal(gone, 0, `${sig}, ${chart} about ${place} at ${z} times: ${gone} of the ${seen} mirrors in the window are not in the list`); } finally { pic.end(); }
   }
+  // (and of the half-plane, whose walk had to go as far, on the surfaces with the longest sides: both the mirrors in the window were missing)
+  for (const [sig, place, z] of [['*2266', [0.5, -0.4], 5], ['*2266', [-0.6, -0.3], 9]]) { const pic = picture(sig, 'uhp', place, z); try { const { seen, gone } = unlisted(pic, z); assert.ok(seen > 1 && gone === 0, `${sig}, the half-plane about ${place} at ${z} times: ${gone} of the ${seen} mirrors in the window are not in the list`); } finally { pic.end(); } }
   assert.ok(all > 200, `${all} mirrors looked for`);
+});
+
+/** Lines through two places of the window each, as a hand zooms about `spot`: what `look` says of each at those zooms, and that place. (The surface stands elsewhere before the camera from one zoom to the next: a line is told by its places) */
+function throughLines(chart, spot, zooms, look, count = 120) {
+  const pic = picture('3333', chart, [0, 0], 1); let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, at = spot(pic.G()), two = Array.from({ length: count }, () => [0, 1].map(() => [20 + rnd() * (W - 40), 20 + rnd() * (H - 40)]));
+  try {
+    return zooms.map((z) => {
+      pic.zoomTo(z, ...at); const G = pic.G(), r = z / zooms[0], flags = { W, H, cx: pic.disc.cx(), cy: pic.disc.cy(), Rpx: pic.disc.Rpx(), isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band' };
+      return two.map((places) => { const [p, q] = places.map(([x, y]) => unproject(G, at[0] + (x - at[0]) * r, at[1] + (y - at[1]) * r)?.p); if (!p || !q) return null; const n = mcross(p, q), l = Math.sqrt(mdot(n, n)), unit = n.map((v) => v / l); return look(G, flags, unit, hypLinePhase(unit, p, 0).s0, z); });
+    }).concat([at]);
+  } finally { pic.end(); }
+}
+/** How far a place of the picture lies from the line with that unit normal, px. */
+const besideLine = (G, n, x, y) => { const u = unproject(G, x, y), at = [0, 0, 0]; if (!u) return 0; projectInto(G, u.p, at); return Math.abs(Math.asinh(n[0] * u.p[0] + n[1] * u.p[1] - n[2] * u.p[2])) * at[2]; };
+
+// (By Klein's rim a unit has one length toward it and another along it: told by their mean, arrows of 5 px stood there past 16 times where below there were specks)
+test('past 16 times a line\'s arrows have the places and the sizes that they had below, by the rim too', () => {
+  let all = 0, going = 0;
+  for (const [chart, spot] of [['disc', (G) => [G.cx + 0.995 * G.Rpx, G.cy]], ['klein', (G) => [G.cx + 0.99 * G.Rpx, G.cy]], ['klein', (G) => [G.cx + 0.7 * G.Rpx, G.cy - 0.7 * G.Rpx]], ['uhp', (G) => [W / 2, G.y0 - 3]], ['band', (G) => [W / 2, G.y0 - 3]]]) {
+    const [below, past, at] = throughLines(chart, spot, [15.9, 16.5], (G, flags, n, s0) => hypLineArrowPlacements(G, flags, n, 1, hypArrowSpec(hypBasePx(G), 0, 85), s0, { size: 6.2 })), r = 16.5 / 15.9; let looked = 0, gone = 0;
+    below.forEach((a, i) => { for (const [from, to, k] of [[a, past[i], r], [past[i], a, 1 / r]]) for (const o of from || []) {
+      const x = at[0] + (o.x - at[0]) * k, y = at[1] + (o.y - at[1]) * k; if (!(o.size > 2 && x > 8 && y > 8 && x < W - 8 && y < H - 8)) continue; looked++; if (o.size < 6) going++;
+      const there = (to || []).find((c) => Math.hypot(c.x - x, c.y - y) < 1); if (!there) gone++; else assert.ok(Math.abs(there.size - o.size) < 0.9, `${chart}: the arrow at ${o.x.toFixed(0)}, ${o.y.toFixed(0)} is ${o.size.toFixed(1)} px on one side of 16 times and ${there.size.toFixed(1)} on the other`);
+    } });
+    all += looked; assert.ok(looked > 100 && gone < 0.02 * looked, `${chart}: ${gone} of ${looked} arrows are on one side alone`);
+  }
+  assert.ok(all > 1000 && going > 60, `${all} arrows, ${going} of them on their way out`);
+});
+
+// (One dash may be as long as the picture there, and a line all but straight. Two chords stood half a px and more off their line; and of a line that is told by two places, both out of the window, no run was left to stand an arrow on)
+test('past 16 times a dash is as round as its line however long it is, and the places along a line stand no farther apart than 14 px', () => {
+  let rows = 0, straight = 0;
+  for (const [chart, spot] of [['disc', (G) => [G.cx + 0.95 * G.Rpx, G.cy]], ['klein', (G) => [G.cx + 0.9 * G.Rpx, G.cy]], ['uhp', (G) => [W / 2, G.y0 - 40]], ['band', (G) => [W / 2, G.y0 - 40]]]) for (const z of [20, 100, 400]) throughLines(chart, spot, [z], (G, flags, n, s0) => {
+    const dashes = new Path(), solid = new Path(), at = `${chart} at ${z} times (camera ${G.deep.mode})`, inside = (x, y) => x > 0 && y > 0 && x < W && y < H; traceHypDashedLine(dashes, solid, G, flags, n, hypDashSpec(hypBasePx(G), 0, false), s0);
+    for (const row of [...dashes.rows, ...solid.rows]) { rows++; for (let i = 1; i < row.length; i++) { const x = (row[i - 1][0] + row[i][0]) / 2, y = (row[i - 1][1] + row[i][1]) / 2; if (inside(x, y)) assert.ok(besideLine(G, n, x, y) < 0.15, `${at}: a dash is ${besideLine(G, n, x, y).toFixed(2)} px off its line at ${x.toFixed(0)}, ${y.toFixed(0)}`); } }
+    const runs = hypLineScreenRuns(G, W, H, flags.cx, flags.cy, flags.Rpx, flags.isUhp, flags.isKlein, n, 1); assert.ok(runs.length > 0, `${at}: a line through the window has no run there`); if (G.deep.mode > 1) straight++;
+    for (const run of runs) for (let i = 1; i < run.length; i++) assert.ok(Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]) < 14.01, `${at}: ${Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]).toFixed(0)} px from one place to the next`);
+  }, 40);
+  assert.ok(rows > 1000 && straight > 100, `${rows} dashes and ${straight} lines`);
 });
 
 test('a generator that is lit, and a point\'s name, go on in the picture as the zoom passes 16', async () => {
@@ -238,6 +340,40 @@ test('a generator that is lit, and a point\'s name, go on in the picture as the 
       const [[lines, names], ...past] = said; assert.ok(lines > 60 && names > 0, `${chart}: at 15.9 times ${lines} squares of the lit mirror, and ${names} names`);
       for (const [n, k] of past) assert.ok(n > 40 && k >= names, `${chart}: ${lines} squares of the lit mirror and ${names} names at 15.9 times, ${past.map((p) => p.join(' and ')).join(', then ')} at 16.5 and 22`);
     } finally { pic.end(); }
+  }
+});
+
+// (Nobody had asked for this in a test, and the reader of these mends took it out unseen: without it every line went on to the rim itself, and they crowded there into one band of light)
+test('by the disc\'s rim the lines go out over the same px past 16 times as below, and on Klein\'s chart they stand to its last px', () => {
+  for (const [chart, inside] of [['disc', [12, 17, 24, 32]], ['klein', [3, 6]]]) {
+    const place = [0.97, 0], pic = picture('*3333', chart, place, 15.9);
+    try {
+      const told = [15.9, 16.5].map((z) => {
+        pic.zoomTo(z); const G = pic.G(), light = inkAt(pic, byCard(pic, sceneOf(pic, 7.6)).records, chart === 'klein' ? 5.2 : 6.6);
+        // (the rim's circle: where its middle is, and how large it is; a row of places along it, so many px inside)
+        const R = (pic.disc.Rpx() / pic.disc.zoom) * z, C = [W / 2 - place[0] * R, H / 2 + place[1] * R], from = Math.atan2(H / 2 - C[1], W / 2 - C[0]);
+        return inside.map((d) => { let sum = 0, n = 0; for (let along = -240; along <= 240; along += 1.5) { const a = from + along / R, x = C[0] + (R - d) * Math.cos(a), y = C[1] + (R - d) * Math.sin(a); if (!(x > 1 && y > 1 && x < W - 1 && y < H - 1)) continue; n++; sum += light(x, y); } return n > 200 ? sum / n : NaN; });
+      }), [below, past] = told, at = `${chart}, ${inside.join(', ')} px inside the rim: ${below.map((v) => v.toFixed(3)).join(' ')} of the ink at 15.9 times, ${past.map((v) => v.toFixed(3)).join(' ')} at 16.5`;
+      if (chart === 'disc') assert.ok(below[0] < 0.01 && past[0] < 0.01 && below[1] > 0.04, at); else assert.ok(below[0] > 0.2, at);
+      for (const [i, v] of below.entries()) assert.ok(Math.abs(past[i] - v) < 0.02 + 0.15 * v, at);
+    } finally { pic.end(); }
+  }
+});
+
+test('so do the points; and the dots of the cusps, which stand on the rim itself, are as faint there past 16 times as below', () => {
+  for (const [chart, kx, ky] of [['disc', 0.93, 0.29], ['klein', 0.88, 0.42]]) {
+    const pic = picture('*23∞', chart, [kx, ky], 15.9), r = 16.5 / 15.9; let onRim = 0, both = 0;
+    try {
+      const [below, past] = [15.9, 16.5].map((z) => {
+        pic.zoomTo(z); const R = (pic.disc.Rpx() / pic.disc.zoom) * z, C = [W / 2 - kx * R, H / 2 + ky * R];
+        return dotInks(pic, byCard(pic, sceneOf(pic, 6.6)).dots, chart === 'klein' ? 5.2 : 6.6).map((o) => ({ ...o, in: R - Math.hypot(o.x - C[0], o.y - C[1]) })).filter(({ x, y }) => x > 0 && y > 0 && x < W && y < H);
+      });
+      for (const [z, l] of [[15.9, below], [16.5, past]]) for (const o of l) if (o.in < 1) { onRim++; assert.ok(o.ink < 0.03, `${chart} at ${z} times: a cusp's dot on the rim at ${o.x.toFixed(0)}, ${o.y.toFixed(0)} has ${o.ink.toFixed(2)} of its ink`); }
+      // (a mark and the line round it have one place: the stronger of the two)
+      const most = (l, x, y) => l.reduce((m, o) => (Math.hypot(o.x - x, o.y - y) < 0.6 ? Math.max(m, o.ink) : m), -1);
+      for (const o of below) { const x = W / 2 + (o.x - W / 2) * r, y = H / 2 + (o.y - H / 2) * r; if (!(o.in > 1 && x > 4 && y > 4 && x < W - 4 && y < H - 4)) continue; both++; const a = most(below, o.x, o.y), b = most(past, x, y); assert.ok(Math.abs(a - b) < 0.05, `${chart}: the mark ${o.in.toFixed(0)} px inside the rim has ${a.toFixed(2)} of its ink at 15.9 times and ${b.toFixed(2)} at 16.5`); }
+    } finally { pic.end(); }
+    assert.ok(onRim > 1 && both > 3, `${chart}: ${onRim} dots on the rim and ${both} marks inside`);
   }
 });
 
