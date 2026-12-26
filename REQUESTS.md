@@ -28956,7 +28956,9 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 
 (In the middle of the work on the requests of 23 and 24 December; "this" is the Quotient on the band and the Jets that run backwards on a ball.)
 
-**Class.** Everything that the page does, over its lists: every surface, print, chart, tab and hand. Nine readers looked for faults, each from a side of its own: random walks through the built page, the pictures' own symmetry, every surface opened, hands and motion, state and addresses, Time + Color, the figure in space, words and keys, and what the queue and the failing checks already knew. They told 97, some of them twice. Others who had not found them try to refute each one, and what stands is mended in lanes, each read by somebody else.
+**Class.** Everything that the page does, over its lists: every surface, print, chart, tab and hand. Nine readers looked for faults, each from a side of its own: random walks through the built page, the pictures' own symmetry, every surface opened, hands and motion, state and addresses, Time + Color, the figure in space, words and keys, and what the queue and the failing checks already knew. They told 97. Others who had not found them tried to refute each one: five were told twice, two had been mended meanwhile, one is as he asked, and two are his to settle (`DESIGN_PRINCIPLES.md`, "His to decide": a strand of two colours in the Weave, and names whose colour cannot be read). The other 87 stood. They are mended in lanes, each read by somebody else and settled after that.
+
+The first part is the five lanes below: the row of keys, the words, the pictures, the stopped prints, and Time + Color. The second part has what is laid past a zoom of 16, the lines and marks there, hands, addresses, the figure in space, and the Jets on seven handles and on balls that are zoomed.
 
 ### First: a quick zoom on a ball no longer goes black
 
@@ -29163,6 +29165,18 @@ A step of a crown's Length takes 0.7 to 1.8 ms more. The graphics card takes abo
 **Not tried.** Any device, Safari itself, a real finger or pencil, and how long a picture takes on an iPad.
 
 **Waiting for his look**, on the laptop or an iPad: [`432` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets): after some seconds press Time + Color, and ½ at P4; the picture stays lit. And [`∗223` in the Clocks](https://yaroslavvb.github.io/orbiflow/#k=*223&print=clocks&tc=t6.r5.r1.3): rest on the first row of the Time tab; the mirror that lights runs backwards, ⅚ of a period later.
+
+### The five lanes together
+
+They were joined on one tree, and three new readers went over it beside the live page, each over one area: the flows, the pictures, the page itself. A fourth tried to refute what they told.
+
+- **One fault would have gone out with it.** With the Jets stopped, a figure that was brought 1.6 times nearer flashed a torn picture for a quarter of a second, on nine tenths of `3333`. Its new sharp pictures were painted over the old ones while the figure was still read at their places. It goes back to its one picture first now, softly ([`src/fine-coat.js`](src/fine-coat.js)). At the most 2 % of the figure is off its last picture after that. 48 walks by lot over 20 surfaces find no torn picture now, where 12 of them did.
+- **A black nick**, two pixels by four, stood in some of the new stones at a crown's corners at infinity, on `22∗2∞` and most typed crowns with a corner at infinity. It is closed ([`src/chain-gl-geom.js`](src/chain-gl-geom.js)).
+- **What held.** 465 states of the keys at 13 screens: each is in sight and can be pressed. 56 walks by lot with 3,135 presses, the same on both pages but where a sentence was changed on purpose. 149 addresses opened on both, 382 links with Time + Color, 340 surfaces cut by lot. 1,026 views of ten prints on 234 surfaces, half of them slid, turned and zoomed by lot: no ground is bare that the live page covers. 85 drags, wheels and sliders: no stone goes missing or changes its color. A drag of `22∗∞` on the band takes 27 % more script, and a step of its Length 41 %.
+
+**How it was checked.** Unit tests, all 671 files on the joined tree: 7,189 tests, 16 fail. 15 of these fail on clean main too, and one goes by the clock and passes alone. The browser's sections in which two of the lanes meet, and the smoke, on the mini's own card: 126 sections, 1,526 of 1,590 checks pass. What fails fails on clean main too, in the same words, some of it only now and then when the machine is busy. One check failed here alone, Play on a rosette, once and at a load of 130; it passed in the three rounds that followed. After the two mends the 75 test files nearest to them ran again. A still of every print at his five screens, dark and light, was looked at. The whole browser suite has not run on this tree: it runs once, when the second part is in.
+
+**Not tried.** His devices, and Safari itself.
 
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
