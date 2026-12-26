@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { makeModel, setLen } from '../src/model.js';
+import { makeModel, setLen, sigOf } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, tcPlanOn, tcSigOf, tcSetRetryMs, strokeSplats, strokeEchoes, foldPoint, foldSpherePoint } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse, tcText, tcInfo, tcImages, tcIsPlain, tcEffective, tcTurns, tcGet, TC_PERIOD } from '../src/tc-store.js';
 import {
@@ -278,6 +278,28 @@ test('the moment a mirror of time stands at is free: any offset for a generator 
   }
   assert.ok(rowsSeen > 100 && slid > 1000, `${rowsSeen} rows, ${slid} slides`);
   tcClear();
+});
+
+/** In how many ways halves of the period can be given to the generators of a closed surface: by its own presentation, and by the rows `rows` for `k` generators. */
+function halvesOf({ orders, handles = 0, cross = 0, mirrors = [] }) {
+  // (a cone of even order may have a half, and so may the sides of a mirror between two even corners, one for them all; what goes round a mirror, a handle, a cross-cap; and all of them together come back)
+  const even = orders.filter((p) => p % 2 === 0).length, sides = mirrors.reduce((n, cs) => n + Math.max(1, cs.filter((c) => c % 2 === 0).length), 0);
+  return 2 ** (2 * handles + cross + mirrors.length + even + sides - (mirrors.length || even ? 1 : 0));
+}
+function halvesBy(rows, k) {
+  const list = rows.map((r) => r.reduce((n, x, i) => (x % 2 ? n ^ (1n << BigInt(i)) : n), 0n)); let rank = 0;
+  for (let i = 0; i < k; i++) { const j = list.findIndex((x, l) => l >= rank && (x >> BigInt(i)) & 1n); if (j < 0) continue; [list[rank], list[j]] = [list[j], list[rank]]; for (let l = 0; l < list.length; l++) if (l !== rank && (list[l] >> BigInt(i)) & 1n) list[l] ^= list[rank]; rank++; }
+  return 2 ** (k - rank);
+}
+// Since the piece of a large surface is whole (Fri 25 Dec 2026, Hub #570) a ring with corners on both its edges has mirrors 9 to 14 away among its generators, and corners 5 to 7 away
+// between them. The relations of those were missed: the chart of the corners ended 4 away, and a product of ten far mirrors had no digits left. So the card gave such a mirror a half of its own.
+test('halves of the period go to the generators of a closed surface in as many ways as its group has, however far out the corners of its piece stand', () => {
+  const at = (sig, id, len) => { const s = baseOf(sig); if (!id) return s; setLen(s.m, id, len); const base = baseFluidDomain(s.m); return { m: s.m, base, grp: tcGroup(base) }; };
+  for (const [sig, id, len] of [['*25*45'], ['*44*45'], ['*222*45'], ['*234*25'], ['*234*45'], ['*234*234'], ['*345*45'], ['*2222*45'], ['*2222*234'], ['*22*45', '1', 0.8], ['*24*45', '1', 4.2], ['*45*55', '3', 1.3],
+    ['*23*45'], ['22*22'], ['2*345'], ['*2345'], ['o*22'], ['23*x'], ['oooo2'], ['ooooooo'], ['oooooo2'], ['oooooo22'], ['xxxxxxxxxxxxx'], ['**********']]) {
+    const { m, base, grp } = at(sig, id, len), k = grp.std.length;
+    assert.equal(halvesBy(tcRows(base, 0), k), halvesOf(sigOf(m)), `${sig}${id ? ` with cut ${id} at ${len}` : ''}, ${k} generators`);
+  }
 });
 
 test('the relations read off the piece (Poincaré): each multiplies out to nothing, and they hold what a ball of the group misses', () => {

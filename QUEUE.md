@@ -431,6 +431,16 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   mini under load). Done when it is measured on the Pixel and is no longer than before.
 - `∗22∗`: the folding painter exchanges the colours of its two corners (`src/fluid-domain.js`), so they change where the other
   painter takes over.
+- **The piece of some large closed surfaces is still open**, so far places near the rim have no ink or are read from the wrong place
+  (the pass of Thu 24 Dec 2026, Hub #570). Where it needs more than the 96 walls of the card's block: from nine handles on (102), and
+  eight with two mirrors or two corners. And where a wall stands more than 14 away, past which a product of motions has no digits left: most
+  surfaces with a mirror of five corners and more, `∗345∗345`, and seven handles with one of three inner cuts under 1. On `ooooo∗23` and
+  `ooooo∗22` it is whole and stands round the other of two equal middles, so that the jets are in the upper half of the disc. A longer walk
+  is no cure. To try: close the piece from the surface's own generators, as `openKernelPiece` does (`src/fluid-domain-kernel.js`). Done when
+  `test/fluid-domain.test.js` finds the typed names with mirrors of up to eight corners whole.
+- Time + Color still gives some closed surfaces a choice that their group has not: spheres with nine and more cone points of one order,
+  and rings whose farthest mirror has no word (`∗234∗333`, `∗333∗345`, `∗2222∗345`). The halves that the card allows and those of the group
+  are counted in `test/tc-spacetime.test.js`; of 1,024 typed closed names 979 agree.
 - With the marks shown and Decompose off, Voronoi's bands still change their width at the change of painter, on the disc and on
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).
