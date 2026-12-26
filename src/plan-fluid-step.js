@@ -58,6 +58,7 @@ export const PAIRED_FRAME_MOST = 1 / 24;
  * 41 % of what it is without a window, and 71 % with the push made up for: a jet goes two of its own widths in so long a step. Since Fri 25 Dec 2026
  * the flow goes on in every frame as it does without a window, with as many pressure turns, and the ink, which the window hides, in every second one.
  * While the card is late (`gpuHot`) the ink waits for as long as a step can carry it, and no more is left out: with 4 turns the light of 432 fell to 82 %.
+ * The next step has the time that was waited, also where the window has gone by then.
  * (`filmed`: a film of the whole ball is kept, "Time + Color" with a time reversal. It wants ink and flow of one moment, so there both sit
  * out one short frame at most.)
  */
@@ -68,7 +69,7 @@ export function sphereStep(dev, s, out) {
   const tabletSphereCadence = tabletTouchS && childCoveredS;
   const late = childCoveredS && ctx.gpuHot && !filmed;
   const runParentSphereStep = !childCoveredS || (waitedS > 0 && !late) || waitedS + 2 * dt > 2 * PAIRED_FRAME_MOST + 1e-9 || forceStep;
-  const parentSphereDt = childCoveredS ? dt + waitedS : dt;
+  const parentSphereDt = dt + waitedS;
   const parentAdvS = (tabletSphereCadence || (childCoveredS && ctx.gpuHot)) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
   out.tabletTouchS = tabletTouchS;
   out.tabletSphereCadence = tabletSphereCadence;

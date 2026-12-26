@@ -1596,6 +1596,27 @@ test('a step that is put off asks nothing of the film, and the one after it has 
   solver.destroy();
 });
 
+// (Hub #570, the pass of Thu 24 Dec 2026 over the full app for faults: under its window a ball's flow goes on in every frame and its ink in every second one, fluid-gl-sphere-step.js)
+test('under its window the ink of a ball goes on for as long as it is told, a swiped phone\'s step that is put off leaves it its time, and while it stands still no jet lays any', () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { isPhone: true, isTouch: true, gpuClass: 'mobile_mid' });
+  const { order, numbers } = watchDraws(gl), d = buildFluidDomain(makeModel(parseSignature('432'))), clock = { ms: 0, steps: 0 };
+  solver.setDomain(d, { preserve: false });
+  const step = (inkDt, more) => { order.length = 0; solver.step({ dt: 1 / 60, inkDt, tier: 1, splats: starterSplats(d, 2), stepClock: clock, ...more }); return order.filter((x) => /DYE/.test(x)); };
+  // (at level 1 a phone puts off every second step, as in a swipe: the first of these is taken. Its ink goes on for two frames in it, and then sits one out)
+  assert.deepEqual(step(2 / 60), ['SPLAT_DYE_FS', 'ADVECT_DYE_FS']);
+  assert.ok(Math.abs(numbers.ADVECT_DYE_FS.uDt - 2 / 60) < 1e-9 && Math.abs(numbers.ADVECT_VEL_FS.uDt - 1 / 60) < 1e-9, 'the ink has the time of two frames, and the flow its own');
+  assert.deepEqual(step(2 / 60), [], 'this step is put off');
+  assert.equal(order.length, 0);
+  assert.deepEqual(step(0), ['SPLAT_DYE_FS', 'ADVECT_DYE_FS'], 'and the next has its ink\'s time, though it is told of none');
+  assert.ok(Math.abs(numbers.ADVECT_DYE_FS.uDt - 2 / 60) < 1e-9 && Math.abs(numbers.ADVECT_VEL_FS.uDt - 2 / 60) < 1e-9, `the ink ${numbers.ADVECT_DYE_FS.uDt}, the flow ${numbers.ADVECT_VEL_FS.uDt}`);
+  step(0);
+  assert.deepEqual([step(0), order.includes('SPLAT_VEL_FS'), order.includes('ADVECT_VEL_FS')], [[], true, true], 'while it stands still the jets push the flow and lay no ink');
+  assert.deepEqual([Math.round(clock.ms * 60 / 1000), clock.steps], [4, 2], 'and the count of the jets\' time is the ink\'s');
+  step(0);
+  assert.deepEqual(step(0, { splats: [{ ...starterSplats(d, 1)[0], isBrush: true }] }), ['SPLAT_DYE_FS'], 'a stroke of the pencil is laid all the same');
+  solver.destroy();
+});
+
 test('the picture of the ball reads the cube it is handed, at rest and under both shutters, and the fluid\'s own where it is handed none', () => {
   const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' });
   const bound = [], read = [], { activeTexture, bindTexture, uniform1i, drawArrays } = gl;

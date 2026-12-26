@@ -65,7 +65,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
   try {
     const ok = sg.step({
       dt: S.filmed ? S.parentSphereDt : S.dt,
-      inkDt: S.filmed || !S.childCoveredS ? undefined : S.runParentSphereStep ? S.parentSphereDt : 0,
+      inkDt: S.filmed || !(S.childCoveredS || S.waitedS > 0) ? undefined : S.runParentSphereStep ? S.parentSphereDt : 0,
       stepClock: stepOpts?.stepClock,
       splats,
       velFade: ctx.velFade,
