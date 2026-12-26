@@ -44,22 +44,22 @@ layout(std140) uniform WallBlock {
 };`;
 
 /**
- * "Time + Color" with a time reversal (fluid-turn-gl.js): what is shown where a film runs backwards beside the fluid.
- * `y`: the fluid's own ink, which runs forwards everywhere; `f`: the film's, the same fluid seen from the copies whose
- * time is turned round (both: colour times amount, and the amount). `a`: whose side the place is on (0: the fluid's
- * own, a half: the seam, 1: the film's; it turns over within the zone); `v`: how much of the other side's ink is
- * still shown here (1 at the seam, less by degrees with the way from it, nothing deep in a copy); `g`: how much of
- * the film there is (it comes in by degrees when a solve ends).
- * Each side shows its own ink whole, and the other's under it: so no ink ends at the seam. What crosses goes on,
- * under the ink of the side it has come to, and thins out with the way from the seam. At the seam the two lie as
- * equals, which is the same picture whichever way time is read: the band where both show is the part of the picture
- * that is the same either way.
+ * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, the fluid's own, which the jets that blow have laid, and the
+ * film's, which is going to be caught (both: colour times amount, and the amount). They never share a place. Ink fades with its age, so the
+ * stronger of the two is nearer in time to its own jet, and has the place; a black one has no claim to it. The kind that is stronger round
+ * about (`about`: of the two, from a small picture of their squares) has a start, or old threads of the two would cross like those of a cloth: the
+ * one lies along the ways that the wind has blown, the other along those that it is going to. Where there is much of both the one goes over into the
+ * other by degrees, or a thread would end as if it were cut with scissors; at a plume's own side, where one of them ends, the line is sharp. `g`: how
+ * much of the film there is (it comes in by degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the
+ * law. (tc-turn.js, turnMeet, says the same.)
  */
-export const TURN_OVER_GLSL = `
-vec4 turnOver(vec4 y, vec4 f, float a, float v, float g) {
-  f *= g;
-  float ya = clamp(y.a, 0.0, 1.0), fa = clamp(f.a, 0.0, 1.0);
-  return (1.0 - a) * (y + v * f * (1.0 - ya)) + a * (f + mix(1.0, v, g) * y * (1.0 - fa));
+export const TURN_MEET_GLSL = `
+float inkStrength(vec4 c) { return min(c.a, 4.0 * max(c.r, max(c.g, c.b))); }
+vec4 meet(vec4 ink, vec4 film, vec2 squares, float g) {
+  film *= g;
+  vec2 about = sqrt(max(squares, vec2(0.0)));
+  float a = inkStrength(ink), b = inkStrength(film), lead = a - b + 2.0 * (about.x - g * about.y), soft = clamp(fwidth(lead), 0.08, 0.2) + 0.5 * min(a, b);
+  return mix(film, ink, smoothstep(-soft, soft, lead));
 }
 `;
 

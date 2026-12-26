@@ -12,7 +12,7 @@ import { packed, sightOf } from '../src/open-picture.js';
 import { PLANES, apply } from '../src/three-planes.js';
 import { inv3, mul3 } from '../src/gl-math.js';
 import { poincareOf } from '../src/disc-pole.js';
-import { beside, glsl, listener, square } from './_glsl.js';
+import { beside, glsl, listener, square } from './_glsl-lines.js';
 
 // (uSkin, uCrisp and the two colours are the stage's own, in the head that all its programs have: the print is a picture, and no fluid)
 const SOURCE = PRINTED_VERTEX + PRINTED_FRAGMENT, CAMERA = { VP: new Float32Array(16), eye: [0, 0, 5], q: [0, 0, 0, 1], dist: 5, tg: [0, 0, 0], P: new Float32Array(16).fill(1), r: [1, 0, 0], u: [0, 1, 0] };

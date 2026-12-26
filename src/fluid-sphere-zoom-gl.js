@@ -15,13 +15,13 @@ import {
   DETAIL_TAU_S, createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, lockFactorNow, smoothCurlScale,
   snapHalfSpan, stepShutFade,
 } from './fluid-zoom-core.js';
-import { createZoomRuntime } from './fluid-zoom-runtime.js';
+import { createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
 import {
   zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import {
-  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS,
+  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS,
 } from './fluid-sphere-zoom-shaders.js';
 export { MAX_SPHERE_ZOOM_GROUP, SPHERE_ZOOM_SHADERS, SPHERE_ZOOM_SPLAT_SHADERS } from './fluid-sphere-zoom-shaders.js';
 
@@ -132,6 +132,7 @@ export function createFluidSphereZoomGL(
     },
   });
 
+  const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS);
   const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
@@ -257,10 +258,35 @@ export function createFluidSphereZoomGL(
 
   const baseMethods = methods(() => {
     lastEffBlend = 0; curHalfR = 0; curB = I3.slice(); sphereShutFade = 1;
-    letGo(); lastParentVelTex = null;
+    letGo(); lastParentVelTex = null; film.off();
   });
+  /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
+  const shownTex = () => film.tex(baseMethods.dyeTex());
   return {
     ...baseMethods,
+    shownTex,
+    /**
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the film's layer and what goes
+     * with it, pictures of the ball's page (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program
+     * is begun. A place of the window comes home by the window's own table. Gives whether the picture was made.
+     */
+    showFilm(layer, simTime = 0, warm = false) {
+      film.off();
+      if (warm || layer) film.warm();
+      if (!layer?.page || !stands() || !(curHalfR > 0)) return false;
+      return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
+        gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
+        gl.uniform1i(u.uStrong, rt.bindTex(layer.strong, 2));
+        gl.uniform1f(u.uLayerRes, layer.res);
+        gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
+        gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
+        home.bind(u, 3, 4);
+        gl.uniform1i(u.uUseFold, home.useFold());
+        gl.uniform1f(u.uWinHalf, curHalfR);
+        bindView(u);
+        gl.uniform1f(u.uGain, layer.gain);
+      });
+    },
     pressureIters: PRESSURE_ITERS,
     isSplatReady,
     isSuppressed: () => suppressedByMotion,
@@ -444,7 +470,7 @@ export function createFluidSphereZoomGL(
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
       gl.useProgram(prog);
-      gl.uniform1i(u.uChildDye, rt.getFbos().dye.read.attach(0));
+      gl.uniform1i(u.uChildDye, shownTex().attach(0));
       gl.uniform1i(u.uSphereChart, Gs.chartId);
       gl.uniform1f(u.uSphereScale, Gs.S);
       gl.uniform2f(u.uPeircePan, Gs.ox, Gs.oy);
@@ -472,7 +498,8 @@ export function createFluidSphereZoomGL(
     },
 
     dispose() {
-      rt.dispose(splats.map(({ name }) => progs[name]));
+      film.dispose();
+      rt.dispose([...splats.map(({ name }) => progs[name]), film.take()]);
       for (const { name } of splats) progs[name] = null;
       home.forget();
       cubes.forget();

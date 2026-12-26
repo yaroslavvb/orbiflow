@@ -1,129 +1,207 @@
-// _glsl.js — a function of one of the page's shaders, run in Node: for a test that asks what a pixel shows by the very lines that the card runs and the numbers that it was told, and not by a copy of them that the test has.
+// _glsl.js — a shader's own text, run in Node. A test asks it what a fragment shader writes at one texel, with pictures that are functions
+// of a place: what a wrong sign, a matrix the wrong way round or a missing factor does to the picture is seen without a card.
 //
-// (The finer parts of what lies open were read otherwise by the card than the page and its tests took it: on the plane they were not read at all once a hand had slid that by nine repeats, and where two of them lie over one another
-// the coarser was seen. Every test passed. Found Fri 25 Dec 2026)
+//   const run = glsl(source);                       // the text of a fragment shader (#version 300 es)
+//   run({ uGain: 1, uMask: picture, … }, [x, y])    // the uniforms by name, gl_FragCoord.xy; gives { o: [r, g, b, a] }, each output by its name
+//   run.uniforms                                   // what it declares: [{ type, name, many }]
 //
-//   listener(source)           -> { gl, told }: a card that does nothing but keep the uniforms that it is told, by name, as they stand (every one that the source declares is there, 0 at first)
-//   glsl(source, uniforms)     -> (name, ...values) -> what that function returns, of a void one what it hands out, by name; null where the pixel is discarded.  uniforms: those, and what else the functions read by name. A sampler is a function (at, dx, dy) -> [r, g, b, a]
-//   square(values)             -> a matrix to hand to such a function, of the numbers that uniformMatrix3fv is given
-//   beside(move, f)            -> what f() returns at a pixel, with how each value changes from that to the next one across and up (dFdx, dFdy): move(0) puts what is told there, move(1) and move(2) at those two, and f is run there first
-//
-// Numbers are numbers, vectors arrays, and a matrix is its columns one after the other, as uniformMatrix3fv has it. It knows what those functions need: loops and branches, swizzles, products of vectors and matrices, and the
-// built-in functions below. How a value changes from pixel to pixel (dFdx) is nothing here, but in `beside`. A sampler says how large its picture is by its `size`.
+// A number is a number, a vector an array, a matrix { m } with its nine numbers by columns, as a uniform is given. A sampler is an object
+// with at(place) for texture and textureLod, and fetch(cell) for texelFetch. The numbers of a uniform block are given by their own names, like the
+// others. It is as much of the language as the passes of time that runs backwards use (src/fluid-turn-shaders.js, src/fluid-far-shaders.js): no
+// structs, no overloaded functions, no division of whole numbers; and it counts in doubles, where a card has 32 bits.
 
-const MAT = Symbol('columns'), mat = (n, v) => Object.assign([...v], { [MAT]: n }), isVec = Array.isArray;
-const each = (f) => (...v) => { const n = Math.max(...v.map((x) => (isVec(x) ? x.length : 0))); return n ? Array.from({ length: n }, (_, i) => f(...v.map((x) => (isVec(x) ? x[i] : x)))) : f(...v); };
-const dot = (a, b) => (isVec(a) ? a.reduce((s, v, i) => s + v * b[i], 0) : a * b), length = (a) => Math.sqrt(dot(a, a)), smooth = (a, b, x) => { const s = Math.max(0, Math.min(1, (x - a) / (b - a))); return s * s * (3 - 2 * s); };
-const column = (m, j) => m.slice(j * m[MAT], (j + 1) * m[MAT]);
-function times(a, b) {
-  const m = a?.[MAT], n = b?.[MAT];
-  if (m && n) return mat(n, Array.from({ length: n }, (_, j) => times(a, column(b, j))).flat());
-  if (m && isVec(b)) return Array.from({ length: m }, (_, i) => b.reduce((s, v, j) => s + a[j * m + i] * v, 0));
-  if (n && isVec(a)) return Array.from({ length: n }, (_, j) => dot(a, column(b, j)));
-  return each((x, y) => x * y)(a, b);
-}
-const vec = (n) => (...v) => { const l = v.flat(); return l.length === 1 ? Array(n).fill(l[0]) : l.slice(0, n); };
-const madeOf = (n) => (...v) => { const l = v.flat(); return mat(n, l.length === 1 ? Array.from({ length: n * n }, (_, i) => (i % (n + 1) ? 0 : l[0])) : l); };
-const level = each(() => 0); let slope = level;
-export function beside(move, f) {
-  try {
-    const heard = [0, 1, 2].map((n) => { const l = []; move(n); slope = (x) => { l.push(x); return level(x); }; f(); return l; }); let i = 0;
-    move(0); slope = (x, way) => { const k = i++, a = heard[0][k], b = heard[way][k]; return b === undefined ? level(x) : each((p, q) => q - p)(a, b); };
-    return f();
-  } finally { slope = level; }
-}
-const OWN = {
-  float: (x) => +(isVec(x) ? x[0] : x), int: (x) => Math.trunc(+x), vec2: vec(2), vec3: vec(3), vec4: vec(4), mat2: madeOf(2), mat3: madeOf(3), dot, length, distance: (a, b) => length(each((x, y) => x - y)(a, b)),
-  abs: each(Math.abs), min: each(Math.min), max: each(Math.max), floor: each(Math.floor), sqrt: each(Math.sqrt), log: each(Math.log), exp: each(Math.exp), pow: each(Math.pow), sin: each(Math.sin), cos: each(Math.cos), atan: each((y, x = 1) => Math.atan2(y, x)),
-  fract: each((x) => x - Math.floor(x)), clamp: each((x, a, b) => Math.min(b, Math.max(a, x))), mix: each((a, b, t) => a + (b - a) * t), step: each((a, x) => +(x >= a)), smoothstep: each(smooth), normalize: (a) => { const l = length(a); return a.map((v) => v / l); },
-  dFdx: (x) => slope(x, 1), dFdy: (x) => slope(x, 2), textureSize: (s) => s.size, texture: (s, at) => s(at), textureGrad: (s, at, dx, dy) => s(at, dx, dy),
+const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%<>=!?:;,.(){}[\]])/gy;
+const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'sampler2D', 'samplerCube', 'sampler2DArray']);
+const PRECEDENCE = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6 };
+const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
+
+/** f, a function of numbers, for vectors too: place by place, a number standing for a vector of itself. */
+const each = (f) => (...v) => {
+  const wide = v.find(Array.isArray);
+  return wide ? wide.map((_, i) => f(...v.map((x) => (Array.isArray(x) ? x[i] : x)))) : f(...v);
 };
-const DISCARD = Symbol('discard'), RETURN = Symbol('return'), BREAK = Symbol('break'), CONTINUE = Symbol('continue');
-const TYPE = /^(?:void|bool|int|float|vec[234]|mat[23])$/, ORDER = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']], PLACE = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
-const DOES = { '||': (a, b) => a || b, '&&': (a, b) => a && b, '==': (a, b) => String(a) === String(b), '!=': (a, b) => String(a) !== String(b), '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '+': each((a, b) => a + b), '-': each((a, b) => a - b), '*': times, '/': each((a, b) => a / b) };
+const dot = (a, b) => (Array.isArray(a) ? a.reduce((s, x, i) => s + x * b[i], 0) : a * b), length = (a) => Math.sqrt(dot(a, a));
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x)), fract = (x) => x - Math.floor(x);
+const made = (n, whole) => (...v) => {
+  const flat = v.flat(), out = flat.length === 1 ? Array(n).fill(flat[0]) : flat.slice(0, n);
+  return whole ? out.map(Math.trunc) : out;
+};
+const placeByPlace = each((a, b) => a * b);
+/** a * b, also with a matrix on either side. */
+function times(a, b) {
+  if (a.m && b.m) return { m: [0, 1, 2].flatMap((c) => times(a, b.m.slice(3 * c, 3 * c + 3))) };
+  if (a.m) return [0, 1, 2].map((r) => a.m[r] * b[0] + a.m[3 + r] * b[1] + a.m[6 + r] * b[2]);
+  if (b.m) return [0, 1, 2].map((c) => a[0] * b.m[3 * c] + a[1] * b.m[3 * c + 1] + a[2] * b.m[3 * c + 2]);
+  return placeByPlace(a, b);
+}
 
-/** One function's text as steps: each takes the values by name and does one thing. */
-function made(text) {
-  const words = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ' ').match(/\d*\.\d+(?:e[-+]?\d+)?|\d+\.?(?:e[-+]?\d+)?|[A-Za-z_]\w*|\+\+|--|\|\||&&|[-+*/=!<>]=|[^\s\w]/g);
-  let i = 0;
-  const next = () => words[i++], see = (w) => words[i] === w && !!++i, want = (w) => { if (words[i++] !== w) throw new Error(`${w} is wanted before ${words.slice(i - 1, i + 8).join(' ')}`); };
-  /** A place that a value may go to: { get(v), set(v, x) }. */
-  function atom() {
-    const w = next();
-    let it;
-    if (w === '(') { const e = value(); want(')'); it = { get: e }; } else if (w === '-') { const e = atom().get; return { get: (v) => times(-1, e(v)) }; } else if (w === '!') { const e = atom().get; return { get: (v) => !e(v) }; } else if (/^[\d.]/.test(w)) { const n = +w; it = { get: () => n }; } else if (see('(')) {
-      const list = []; while (!see(')')) { list.push(value()); see(','); }
-      it = { get: (v) => { const f = OWN[w] ?? v[w]; if (typeof f !== 'function') throw new Error(`${w}() is not known here`); return f(...list.map((e) => e(v))); } };
-    } else it = { get: w === 'true' ? () => true : w === 'false' ? () => false : (v) => { if (!(w in v)) throw new Error(`nobody has said what ${w} is`); return v[w]; }, set: (v, x) => { v[w] = x; } };
+/** What the made functions call by $: the arithmetic, and the language's own functions. */
+const LIB = {
+  add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), neg: each((a) => -a),
+  get: (v, names) => (names.length === 1 ? v[PLACES[names]] : [...names].map((n) => v[PLACES[n]])),
+  put(v, names, x) { const out = v.slice(); [...names].forEach((n, i) => { out[PLACES[n]] = names.length === 1 ? x : x[i]; }); return out; },
+  float: (x) => +x, int: (x) => Math.trunc(x), mat3: (...v) => ({ m: v.flat() }), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
+  dot, length, normalize: (a) => { const l = length(a); return a.map((x) => x / l); },
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each(fract), mod: each((x, y) => x - y * Math.floor(x / y)), clamp: each(clamp),
+  mix: each((a, b, t) => a + (b - a) * t), step: each((e, x) => (x < e ? 0 : 1)),
+  smoothstep: each((a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }),
+  atan: each((y, x = 1) => Math.atan2(y, x)),
+  fwidth: each(() => 0),                                   // (a cell alone does not know how much a number changes to the next)
+  ...Object.fromEntries(['abs', 'floor', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'log', 'sign'].map((name) => [name, each(Math[name])])),
+  texture: (s, at) => s.at(at), textureLod: (s, at) => s.at(at), texelFetch: (s, cell) => s.fetch(cell),
+};
+
+/** The text without its comments and its lines for the preprocessor; a #define with arguments is put in where it is called. */
+function plain(source) {
+  let text = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+  for (const [, name, args, body] of text.matchAll(/^\s*#define\s+(\w+)\(([^)]*)\)\s+(.*)$/gm)) {
+    const names = args.split(',').map((a) => a.trim());
+    text = text.replace(new RegExp(`(?<!#define\\s+)\\b${name}\\(([^()]*)\\)`, 'g'), (_, given) => names.reduce((s, a, i) => s.replace(new RegExp(`\\b${a}\\b`, 'g'), given.split(',')[i].trim()), body));
+  }
+  return text.replace(/^\s*#.*$/gm, '');
+}
+function tokensOf(text) {
+  const out = [];
+  TOKEN.lastIndex = 0;
+  while (TOKEN.lastIndex < text.length) {
+    const at = TOKEN.lastIndex, m = TOKEN.exec(text);
+    if (!m) throw new Error(`a letter that is not known: ${text.slice(at, at + 40)}`);
+    if (m[1] || m[2] || m[3]) out.push(m[0]);
+  }
+  return out;
+}
+
+/** The JavaScript of a shader: its functions, and what it declares. */
+function translate(source) {
+  const tokens = tokensOf(plain(source)), uniforms = [], outs = [], code = [], functions = new Map();
+  let at = 0;
+  const peek = (k = 0) => tokens[at + k], next = () => tokens[at++], isName = (t) => /^[A-Za-z_]/.test(t || '');
+  const eat = (t) => { if (next() !== t) throw new Error(`${t} is awaited at: ${tokens.slice(Math.max(0, at - 12), at + 6).join(' ')}`); };
+  const has = (t) => (peek() === t ? (at++, true) : false);
+  const until = (t) => { while (next() !== t); };
+
+  function list(end) { const out = []; while (!has(end)) { out.push(expression()); has(','); } return out; }
+  /** A call: of the shader's own function, whose `out` arguments are given back beside its value, or of the language's. */
+  function call(name, args) {
+    const own = functions.get(name);
+    if (!own) { if (!LIB[name]) throw new Error(`no function ${name}`); return `$.${name}(${args.join(', ')})`; }
+    const outer = own.map((isOut, i) => (isOut ? args[i] : null)).filter(Boolean);
+    return outer.length ? `($r = ${name}(${args.join(', ')}), ${outer.map((a, i) => `${a} = $r[${i + 1}]`).join(', ')}, $r[0])` : `${name}(${args.join(', ')})`;
+  }
+  function primary() {
+    const t = next();
+    let code = t;
+    if (t === '(') { code = `(${expression()})`; eat(')'); } else if (t === '-') return `$.neg(${primary()})`; else if (t === '!') return `!${primary()}`;
+    else if (isName(t) && has('(')) code = call(t, list(')'));
     for (;;) {
-      const of = it;
-      if (see('.')) { const at = [...next()].map((c) => PLACE[c]); it = { get: (v) => { const l = of.get(v); return at.length > 1 ? at.map((k) => l[k]) : l[at[0]]; }, set: (v, x) => { const l = [...of.get(v)]; at.forEach((k, n) => { l[k] = at.length > 1 ? x[n] : x; }); of.set(v, l); } }; } else if (see('[')) { const e = value(); want(']'); it = { get: (v) => { const l = of.get(v), k = e(v); return l[MAT] ? column(l, k) : l[k]; } }; } else if (see('++')) return { get: (v) => { const x = of.get(v); of.set(v, x + 1); return x; } }; else return it;
+      if (has('.')) code = `$.get(${code}, '${next()}')`; else if (has('[')) { code = `${code}[${expression()}]`; eat(']'); } else return code;
     }
   }
-  function joined(level) {
-    if (level === ORDER.length) return atom();
-    let a = joined(level + 1);
-    while (ORDER[level].includes(words[i])) { const does = DOES[next()], l = a.get, r = joined(level + 1).get, lazy = does === DOES['&&'] || does === DOES['||']; a = { get: lazy ? (v) => does(l(v), true) !== does(l(v), false) ? r(v) : l(v) : (v) => does(l(v), r(v)) }; }
-    return a;
+  const NAMES = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div' };
+  function binary(least) {
+    let left = primary();
+    while (PRECEDENCE[peek()] >= least) {
+      const op = next(), right = binary(PRECEDENCE[op] + 1);
+      left = NAMES[op] ? `$.${NAMES[op]}(${left}, ${right})` : `(${left} ${op} ${right})`;
+    }
+    return left;
   }
-  function value() {
-    const a = joined(0);
-    if (see('?')) { const yes = value(); want(':'); const no = value(); return (v) => (a.get(v) ? yes(v) : no(v)); }
-    if (/^[-+*/]?=$/.test(words[i] ?? '')) { const w = next(), e = value(), does = DOES[w[0]]; return (v) => { const x = w === '=' ? e(v) : does(a.get(v), e(v)); a.set(v, x); return x; }; }
-    return a.get;
+  function expression() {
+    const c = binary(1);
+    if (!has('?')) return c;
+    const yes = expression(); eat(':');
+    return `(${c} ? ${yes} : ${expression()})`;
   }
-  function named() {
-    if (!TYPE.test(words[i])) return value();
+  /** `x = …`, `x.yz += …`, `k++`, or a call by itself. */
+  function assignment() {
+    if (isName(peek()) && peek(1) === '++') { const name = next(); next(); return `${name}++`; }
+    const start = at, whole = next(), cell = has('[') ? `[${expression()}]` : '', name = whole + cell;
+    if (cell) eat(']');
+    const part = has('.') ? next() : '';
+    if (!/^([-+*/]?=)$/.test(peek() || '')) { at = start; return expression(); }
+    const op = next(), value = expression(), old = part ? `$.get(${name}, '${part}')` : name, now = op === '=' ? value : `$.${NAMES[op[0]]}(${old}, ${value})`;
+    return part ? `${name} = $.put(${name}, '${part}', ${now})` : `${name} = ${now}`;
+  }
+  function declaration() {
     next();
-    const list = []; do { const name = next(), e = see('=') ? value() : () => 0; list.push((v) => { v[name] = e(v); }); } while (see(','));
-    return (v) => list.forEach((f) => f(v));
+    const parts = [];
+    do {
+      const name = next();
+      if (has('[')) { parts.push(`${name} = Array(${expression()}).fill(0)`); eat(']'); } else parts.push(has('=') ? `${name} = ${expression()}` : name);
+    } while (has(','));
+    return `let ${parts.join(', ')}`;
   }
-  function step() {
-    if (see('{')) { const all = []; while (!see('}')) all.push(step()); return (v) => { for (const f of all) { const end = f(v); if (end) return end; } return null; }; }
-    if (see('if')) { want('('); const e = value(); want(')'); const yes = step(), no = see('else') ? step() : () => null; return (v) => (e(v) ? yes(v) : no(v)); }
-    if (see('for')) {
-      want('('); const first = named(); want(';'); const on = value(); want(';'); const then = value(); want(')'); const body = step();
-      return (v) => { for (first(v); on(v); then(v)) { const end = body(v); if (end === BREAK) break; if (end && end !== CONTINUE) return end; } return null; };
+  const isType = () => TYPES.has(peek()) && isName(peek(1));
+  function statement(given) {
+    if (has('{')) { let out = '{'; while (!has('}')) out += statement(given); return out + '}'; }
+    if (has('if')) { eat('('); const c = expression(); eat(')'); const yes = statement(given); return `if (${c}) ${yes}${has('else') ? ` else ${statement(given)}` : ''}`; }
+    if (has('for')) {
+      eat('('); const from = isType() ? declaration() : assignment(); eat(';'); const c = expression(); eat(';'); const step = assignment(); eat(')');
+      return `for (${from}; ${c}; ${step}) ${statement(given)}`;
     }
-    if (see('return')) { const e = see(';') ? () => 0 : value(); if (words[i - 1] !== ';') want(';'); return (v) => { v[RETURN] = e(v); return RETURN; }; }
-    for (const [w, end] of [['discard', DISCARD], ['break', BREAK], ['continue', CONTINUE]]) if (see(w)) { want(';'); return () => end; }
-    const e = named(); want(';'); return (v) => { e(v); return null; };
+    if (has('return')) { const value = has(';') ? '' : (() => { const e = expression(); eat(';'); return e; })(); return `return ${given(value)};`; }
+    if (has('break')) { eat(';'); return 'break;'; }
+    if (has('continue')) { eat(';'); return 'continue;'; }
+    has('const');
+    const out = isType() ? declaration() : assignment();
+    eat(';');
+    return out + ';';
   }
-  return step();
+  function aFunction(name) {
+    const params = [];
+    while (!has(')')) { const isOut = has('out'); has('in'); next(); params.push({ isOut, name: next() }); has(','); }
+    functions.set(name, params.map((p) => p.isOut));
+    const outer = params.filter((p) => p.isOut).map((p) => p.name), given = (value) => (outer.length ? `[${value || 'undefined'}, ${outer.join(', ')}]` : value);
+    let body = statement(given);
+    if (outer.length) body = `${body.slice(0, -1)}return ${given('')};}`;
+    code.push(`function ${name}(${params.map((p) => p.name).join(', ')}) ${body}`);
+  }
+  while (at < tokens.length) {
+    if (has('precision')) { until(';'); continue; }
+    if (has('layout')) until(')');
+    if (has('uniform')) {
+      const declared = () => {
+        if (/^(highp|mediump|lowp)$/.test(peek())) next();
+        const type = next();
+        do { const name = next(), many = has('['); if (many) until(']'); uniforms.push({ type, name, many }); } while (has(','));
+        eat(';');
+      };
+      if (peek(1) !== '{') { declared(); continue; }
+      next(); eat('{');
+      while (!has('}')) declared();
+      eat(';');
+      continue;
+    }
+    if (has('out')) { next(); outs.push(next()); eat(';'); continue; }
+    if (has('const')) { code.push(`${declaration()};`); eat(';'); continue; }
+    next();
+    const name = next();
+    eat('(');
+    aFunction(name);
+  }
+  return { uniforms, outs, code };
 }
 
-export const square = (values) => mat(Math.sqrt(values.length), values);
-
-const WIDE = { vec2: 2, vec3: 3, vec4: 4, mat2: 4, mat3: 9, mat4: 16 };
-/** The uniforms that a source declares: { name, type, wide: how many numbers one has, many: how many of them a list has, 0 where it is none }. */
-const declared = (source) => [...source.matchAll(/uniform\s+(?:highp\s+|mediump\s+)?(\w+)\s+([^;]+);/g)].flatMap(([, type, names]) => names.split(',').map((w) => w.trim().match(/^(\w+)(?:\s*\[(\d+)\])?/)).filter(Boolean).map(([, name, many]) => ({ name, type, wide: WIDE[type] ?? 1, many: +(many ?? 0) })));
-
-export function listener(source) {
-  const all = new Map(declared(source).map((u) => [u.name, u])), one = ({ wide }) => (wide > 1 ? Array(wide).fill(0) : 0), told = Object.fromEntries([...all.values()].map((u) => [u.name, u.many ? Array.from({ length: u.many }, () => one(u)) : one(u)]));
-  const keep = (name, list) => { const u = all.get(name); if (!u) return; const l = [...list]; told[name] = u.many ? Array.from({ length: u.many }, (_, i) => (i * u.wide < l.length ? (u.wide > 1 ? l.slice(i * u.wide, (i + 1) * u.wide) : l[i]) : one(u))) : u.wide > 1 ? l : +l[0]; };
-  // (the places of the uniforms are their names, and whatever else is asked of it is a number or nothing)
-  const own = { createBuffer: () => ({}), createVertexArray: () => ({}), isContextLost: () => false }, tells = (k) => (/v$/.test(k) ? (/^uniformMatrix/.test(k) ? (name, _, l) => keep(name, l) : keep) : (name, ...l) => keep(name, l));
-  return { told, gl: new Proxy(own, { get: (o, k) => (k in o ? o[k] : /^uniform\w/.test(String(k)) ? tells(k) : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) }) };
+/** What a uniform is, of the numbers a card is given for it: an array of vectors by their size, a matrix by its columns. */
+function given({ type, many }, value) {
+  if (type === 'mat3') return { m: Array.from(value.m || value) };
+  const size = { vec2: 2, vec3: 3, vec4: 4 }[type];
+  if (!many || !size) return value;
+  return Array.from({ length: value.length / size }, (_, i) => Array.from(value.slice(size * i, size * i + size)));
 }
 
-export function glsl(source, uniforms) {
-  const known = new Map(), matrices = new Map(declared(source).filter(({ type }) => type.startsWith('mat')).map(({ name, wide }) => [name, Math.sqrt(wide)]));
-  // (they may be other ones from call to call, as from pixel to pixel; and a matrix is told as the card is told it, a row of numbers)
-  const told = (k) => { const x = uniforms[k]; return matrices.has(k) && !x[MAT] ? mat(matrices.get(k), x) : x; };
-  /** The function of that name in the source: its text is read as it is first called. */
-  function find(name) {
-    if (known.has(name)) return known.get(name);
-    const m = new RegExp(`^\\s*(?:void|bool|int|float|vec[234]|mat[23])\\s+${name}\\s*\\(([^)]*)\\)\\s*\\{`, 'm').exec(source);
-    if (!m) { known.set(name, null); return null; }
-    let end = m.index + m[0].length, deep = 1; while (deep) { const c = source[end++]; if (c === '{') deep++; else if (c === '}') deep--; }
-    const names = m[1].split(',').map((p) => p.trim().split(/\s+/).at(-1)).filter(Boolean), outs = /^\s*void/.test(m[0]) ? names.filter((n) => new RegExp(`\\bout\\s+\\w+\\s+${n}\\b`).test(m[1])) : null, body = made(`{${source.slice(m.index + m[0].length, end)}`);
-    const run = (...values) => {
-      // (what it does not declare itself it reads of what was told, or finds as another function)
-      const own = Object.fromEntries(names.map((n, k) => [n, values[k]])), v = new Proxy(own, { has: (o, k) => k in o || k in uniforms || (typeof k === 'string' && !!find(k)), get: (o, k) => (k in o ? o[k] : k in uniforms ? told(k) : typeof k === 'string' ? find(k) ?? undefined : undefined) });
-      if (body(v) === DISCARD) throw DISCARD;
-      return outs ? Object.fromEntries(outs.map((n) => [n, own[n]])) : own[RETURN];
-    };
-    known.set(name, run); return run;
+export function glsl(source) {
+  const { uniforms, outs, code } = translate(source);
+  const names = uniforms.map((u) => u.name), body = `let $r, gl_FragCoord${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
+return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; main(); return { ${outs.join(', ')} }; };`;
+  // (a picture may be drawn by the same program as the one it is read for: each call that comes within another has a copy of its own)
+  const make = new Function('$', body), copies = [];
+  let within = 0;
+  function ask(values, at) {
+    const run = copies[within] ||= make(LIB);
+    within++;
+    try { return run(Object.fromEntries(uniforms.map((u) => [u.name, values[u.name] === undefined ? 0 : given(u, values[u.name])])), at); } finally { within--; }
   }
-  return (name, ...values) => { try { return find(name)(...values); } catch (e) { if (e === DISCARD) return null; throw e; } };
+  return Object.assign(ask, { uniforms });
 }

@@ -786,24 +786,25 @@ Done when he has looked at his view on the laptop and an iPad and said the sides
 a second or with uneven frames draws a ribbon without shards, the tracker and the collector name the new kind, and a
 zoom past the window is either given a window or ends there.
 
-### 37. The Jets' backward fluid: the surfaces that have none, and what the film left
+### 37. The Jets under a time reversal: what is left
 
-Under a time reversal the copies of the piece that turn time round show the film of the others, run backwards
-(`src/fluid-turn-gl.js`, `src/tc-turn.js`; `REQUESTS.md`, the entry of Sat 19 Dec 2026, 22:57, "The Jets' fluid runs
-backwards where time is turned round"). Since Sun 20 Dec 2026 the film is a second exposure of the one fluid, shown
-over it and never laid into it, and the two change over by degrees at a wall (`REQUESTS.md`, the entry of that day,
-12:02). What the two builds did not reach, from their own looks and measurements:
+Since Fri 25 Dec 2026 one flow goes through all copies where "Time + Color" turns time round, in which the jets of one half blow and those of
+the other catch (`src/fluid-turn-gl.js`, `src/tc-turn.js`; `REQUESTS.md`, the entry of that day; before it, those of Sat 19 Dec, 22:57, Sun 20
+Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their own looks and measurements:
 
-- **The sphere, the friezes and the rosettes have none.** The sources alone follow the reversal there, and the
-  picture says so (`turnFor`). The film needs the mark's walk and the carrying map on the sphere's charts and on a
-  ring. A piece with more than 40 walls (`TURN_MAX_WALLS`) gets the same sentence.
-- **Under a zoom's window a copy that runs backwards is soft.** The film is as fine as the piece's own ink grid and
+- **A hyperbolic piece with more than 40 walls has none** (`TURN_MAX_WALLS`): the sources alone follow the reversal there, and the
+  picture says so. No ball, strip or rosette is one.
+- **A strip and a rosette hold no offset beside a reversal**, as they hold none without one. The flow is right for the symmetry
+  that carries the film and for all that cost nothing beside it, and for the others only as far as the fluid keeps the offset by
+  itself: on 22∞ with half a period on its second turn (`t2.r0.1`) the law of the first turn is not to be seen on the picture.
+  The picture says that the sources alone follow the offsets. The hand that holds a wallpaper's fluid
+  (`holdOf`, `src/fluid-gl-film.js`) would do for a strip as it is, by its maps (not tried); a rosette's need not be whole numbers.
+- **Under a zoom's window the ink that is going to be caught is soft.** Its film is as fine as the piece's own ink grid and
   no finer than its memory allows (`turnInkRes`): 832 px across the piece at the laptop's size, 512 at the iPad's and
-  in the band, 256 to 512 at a phone's. A forward copy in the window has the window's ink, 2,560 px over what the
+  in the band, 256 to 512 at a phone's. The other ink has the window's, 2,560 px over what the
   screen shows. The half plane and the band have a window from their opening view, so their large copies show it at
-  once: on ∗642 at the laptop's size the copies at the top that run backwards are out of focus beside their
-  neighbours. Not tried: a film of the window's own ink. It would keep the window's ink as the piece's is kept, and a
-  place of the window in a copy that runs backwards would read it at its partner's place in the window (the fold to
+  once. Not tried: a film of the window's own ink. It would keep the window's ink as the piece's is kept, and a
+  place of the window would read it at its partner's place in the window (the fold to
   the piece, the table of the partner, and a map back from the piece to a place of the window, laid by a scatter pass
   whenever the view moves), with the piece's film where the partner is out of the window. It costs memory (42
   pictures of 1,024 px are 176 MB) and is lost at every pan, so a copy would come into focus a period after the hand
@@ -811,37 +812,39 @@ over it and never laid into it, and the two change over by degrees at a wall (`R
   laptop's 120 MB on an iPad, whose film is held to 48 (no iPad was at hand to say what it bears); and the piece's
   film read with a sharp side made where its ink falls off, which is cheap, at once, and no finer than the film. His
   note of Sun 20 Dec 2026 (the blue flow crisp beside the orange one at a zoom of eight) is this item, and which way
-  he wants, if either, is under "His to decide" in `DESIGN_PRINCIPLES.md`. Since that day the fluid's
-  own ink that has crossed a wall, as fine as the window's, shows under the film on the backward side as far as the
-  reach; the film itself is as soft as it was.
-- **The solve under a window is slow.** Every step of the solve also works the window's fluid. At the laptop's size, in headless Chrome on the mini, it took 4.5 s in the disc, 8 to 9 s in the band and in Klein's chart, 15 s in the half plane (a window of 2,560 px) and 14 s on a torus's 3D tab. Not tried:
+  he wants, if either, is under "His to decide" in `DESIGN_PRINCIPLES.md`.
+- **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
+  the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
+  Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.
+- **The solve under a window is slow.** Every step of the solve in which the ink flows also works the window's. Not tried:
   the window waiting through the steps of a frame that are not drawn, and carried once for the frame.
-- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture: not looked at. The soft mark
-  is told the 96 sides of the seam nearest the piece (`TURN_SEAM_MAX`), and on 23∞ the list is full: a place far up
-  the cusp may be nearer a side that is not in it, and its mark is then the hard one. Not looked at either.
-- **The window's pass of the two exposures covers the whole window.** Each frame one pass lays the film over the
-  window's ink at the ink's own size: 2.0 ms of a frame's 16 at the laptop's size, in headless Chrome on the mini's
-  card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
+- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture, the ink there is the fluid's own alone: what is going to be caught
+  up there is not shown.
+- **The window's pass that lets the two inks meet covers the whole window.** Each frame one pass at the ink's own size: about 2 ms of a frame's 16 at the
+  laptop's size, in headless Chrome on the mini's card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
   the motion's shutter.
+- **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's
+  takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
+  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). It would be a splat that weakens ink, which the engine has none of.
 - **A nozzle has a dim cap for up to a sixth of a second when its puff begins or ends between two pictures of the film.**
   One picture has it lit and the other dark, and neither says when it changed. It comes once a puff. With a picture every
   second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).
-- **A step at a standing clock takes a picture off the film** (`keep` in `createRing`, `src/fluid-turn-gl.js`). The newest
-  picture is written over, and no longer counts as one that stays, so the film has a gap of a third of a second there and
-  is rougher for a period. Found on Tue 22 Dec 2026 by stepping a stopped print by hand; a stroke drawn on a stopped
-  print should do it too (not tried). A picture that is written again at its own clock would have to keep its word.
-- **His devices.** Every number is headless Chrome on the mini or the M5 at his screens' sizes. The laptop's own
-  screen, the iPads, the phones and Safari were not tried; this Mac's WebKit made the film and was not measured.
+- **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
+  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
+- **A ball without a reversal still reads its ink unevenly.** The way there of the correction that carries a ball's ink
+  (`MACCORMACK_DYE_SPEC`) reads it sharper than the way back, and so gives an old plume more than it had: teeth like a comb's along its side. Where time
+  turns round both read alike since Fri 25 Dec 2026 (`uSharp`, `src/fluid-sphere-step-shaders.js`). On the other balls the added swirl hides the teeth, and
+  their look was left alone. The cure is that one uniform, and it saves nine readings a texel; their plumes would come out softer.
+- **His devices.** The iPads, the phones and Safari were not tried.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.
 - **The pencil under a finger and a pencil**, and a stroke drawn while a solve runs.
-- **No meter on his devices sees it.** The browser checks measure a cut at the seam and the film in the fluid
-  (`seamCut` and `filmLeak`, `tools/check/helpers/turn-seam.mjs`; his two views of Sun 20 Dec 2026 are among their
-  cases, and the build he saw fails both), and `orbiflow.jetsTurn()` says whether the mark is soft (`hard`, `zone`,
-  `reach`, `seam`). On his devices nothing counts a seam, nothing reads how sharp a copy that runs backwards is
+- **No meter on his devices sees it.** The browser checks read the law off the picture, a cut where time turns round and the film's ink in the fluid
+  (`tools/check/helpers/turn-law.mjs`, `turn-seam.mjs`; his two views of Sun 20 Dec 2026 are among their
+  cases), and `orbiflow.jetsTurn()` says how much of the film's flow is in the wind (`wind`) and how often a step found it without its moment
+  (`misses`). On his devices nothing reads how sharp the ink that is going to be caught is
   under a zoom, and the telemetry's episodes do not say that a film was shown: the two episodes of his report
-  counted nothing and were graded sharp. Not built: an episode that says a film was shown and whether its mark was
-  soft, which changes what the page sends.
+  counted nothing and were graded sharp. Not built: an episode that says so, which changes what the page sends.
   A frame of the solve that comes late is counted as a skip like any other, and the pace makes a few on purpose (a
   late frame is its sign to take one step fewer), so an episode cannot tell a solve's skips from the picture's own.
 - **The daily tracker does not read a reversed view's address.** A typed report's quoted link is taken as the view
@@ -849,12 +852,10 @@ over it and never laid into it, and the two change over by degrees at a wall (`R
   `r` in it, a reversal, is refused, and the report is kept with its pinned episode and no view. The two reports of
   Sun 20 Dec 2026, 12:02, are such. The parser is device code: a change to it waits for his approval of the lab's
   commit.
-- **The 3D tab** was looked at on a torus alone: the film is drawn on it, with its seam.
+- **The 3D tab** was looked at on a torus alone.
 
-Done when he has looked at a reversal on the laptop and an iPad and said what he wants of it (the band's widths, and
-where a wall stands on a surface with no mirror, among it), the half plane's large copies are as sharp backwards as
-forwards or he has said they need not be, and the sphere and the friezes either have their film or keep their
-sentence at his word.
+Done when he has looked at a reversal on the laptop and an iPad and said what he wants of it, and the half plane's large copies are as sharp backwards as
+forwards or he has said they need not be.
 
 ### 39. The zoom without end on Riemann's sphere
 

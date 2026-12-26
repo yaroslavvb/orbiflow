@@ -201,6 +201,8 @@ void main() {
 // The flow less the pressure's slope: it neither gathers nor parts now.
 export const GRAD_SUB_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
+uniform sampler2D uFar;                  // (its far part, where there is one: fluid-far-gl.js)
+uniform float uFarGain;
 uniform sampler2D uVelocity;
 uniform sampler2D uFoldSim;
 uniform int uFuseSync;
@@ -210,6 +212,10 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
   float h = 1.0 / float(uRes);
   vec2 vel = texture(uVelocity, uv).xy;` + nbr4GLSL('float', 'p', 'uPressure', '.x') + `
   vec2 grad = 0.5 * vec2(pR - pL, pT - pB);
+  if (uFarGain > 0.0) {
+    vec2 x = vec2(h, 0.0), y = vec2(0.0, h);
+    grad += 0.5 * uFarGain * vec2(textureLod(uFar, uv + x, 0.0).x - textureLod(uFar, uv - x, 0.0).x, textureLod(uFar, uv + y, 0.0).x - textureLod(uFar, uv - y, 0.0).x);
+  }
   if (uMode == 1) {
     vel -= vec2(uInv.x * grad.x + uInv.z * grad.y, uInv.y * grad.x + uInv.w * grad.y);
   } else {
@@ -223,6 +229,7 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
 // The flow carried along itself for a step.
 export const ADVECT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
+uniform sampler2D uWind;                 // (what carries it: itself, or with a time reversal the wind)
 uniform sampler2D uFoldSim;
 uniform int uFuseSync;
 ` + SIM_INV_UNIFORMS_GLSL + `
@@ -231,7 +238,7 @@ uniform float uDt;
 uniform float uDissip;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + `
 void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
-  vec2 vel = texture(uVelocity, uv).xy;
+  vec2 vel = texture(uWind, uv).xy;
   vec2 outV;
   if (uMode == 1) {
     vec2 vUv = vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y);

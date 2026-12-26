@@ -120,8 +120,13 @@ export function createFluidLoop(deps) {
     getKnob: getKnobForGl,
     asyncCompile: !!deps.asyncCompile,
     onReady: handleShadersReady,
-    // (a context that was taken away comes back without the ink. A print that runs grows it again; one that is stopped is made anew, as where its piece changes)
-    onGl: (gl) => { if (gl && isPrintPaused() && isJetsOn() && !isWaves()) loop.needsSeed = true; },
+    // (a context that was taken away comes back without the ink. A print that runs grows it again, and solves again what it had solved; one that is stopped is
+    //  made anew, as where its piece changes)
+    onGl(gl) {
+      if (!gl || !isJetsOn() || isWaves()) return;
+      solve.arm(true);
+      if (isPrintPaused()) loop.needsSeed = true;
+    },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
   });
   const wavesGL = createWavesGL(deps.canvas, {
@@ -397,7 +402,7 @@ export function createFluidLoop(deps) {
       return;
     }
     paint.flushPaintMoves();
-    if ((loop.fluidNeedsRender || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0) && loop.fluidDomain) {
+    if ((loop.fluidNeedsRender || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue()) && loop.fluidDomain) {
       const m = deps.getModel();
       const disc = deps.getDisc ? deps.getDisc() : null;
       step.run(1 / 60, { dyeOnly: false, syncSeed: true });
@@ -575,7 +580,7 @@ export function createFluidLoop(deps) {
     gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
-      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || loop.brushPending ||
+      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
        paint.isDown() || domain.isRebuilding()),
     /** What stood before a print that has just been put on is still the picture: nobody draws over it. */
     isAwaited: () => loop.awaited,

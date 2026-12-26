@@ -17,7 +17,7 @@ import { RIBBON_WIDTH_GLSL } from '../src/chain-gl-shaders.js';
 import { createClocksPaint } from '../src/clocks-paint.js';
 import { createFinerTiles } from '../src/gl3-torus-tile.js';
 import { packed } from '../src/open-picture.js';
-import { glsl } from './_glsl.js';
+import { glsl } from './_glsl-lines.js';
 
 test('o defaults to the donut, preserves an explicit figure and keeps Cut on the figure', () => {
   let m = makeModel('o'), cut = false;

@@ -24604,6 +24604,8 @@ The last two are the control: where only the sources follow, the measure says so
 
 **Waiting for his look**, on the laptop he typed from · [∗642, two mirrors turned](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2) · [∗442](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2) · [a torus, one slide turned](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tc=t2.r0.r1) · [∗333 with the colours moved](https://yaroslavvb.github.io/orbiflow/#k=*333&print=jets&tc=c2.1.1.1_t2.r0.r0.r0) · [the same ∗642 on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&print=jets&tc=t4.r1.0.r2). In each: the bar for three to five seconds, then copies in which the ink runs into the nozzles beside copies in which it runs out.
 
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
+
 ## Sun 20 Dec 2026, typed in a session, 11:33 and 11:46 PT · The Fable December Refactoring Blueprint: why the code grew, what is written many times, and seven seams · Hub #453
 
 > Analyze the Orbiflow repo and come up with ideas on how to refactor it to make it more maintainable and robust for future development. Ways to reduce code + logic duplication, etc. Create a report called "Fable Refactoring Survey" and link it from Request Hub. I recently created Orbiflow minimal and got it down to 700 lines, which is like a thousand times fewer lines than the current Orbiflow repo. I think there is some tech debt that has room to be refactored. Consider the history of requests and code evolution to give high-level directions that I can pursue to improve this. Consider the previous refactoring attempts and other reports like the "state of bloat". Call it the Fable December Refactoring Blueprint.
@@ -25206,6 +25208,8 @@ The script's time did not change (0.2 to 0.4 ms). The film with its layer measur
 
 **Waiting for his look**, on the laptop he typed from · [his ∗632 view, zoomed eight times](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8) · [his view of 442](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478) · [∗642, two mirrors turned, zoomed](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2&z=4) · [a torus, one slide turned](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tc=t2.r0.r1) · [his ∗632 view on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8). In the first, left for a minute: no striped lens between the orange flow and the blue one. In the second: no straight line across a flow; a jet that reaches the wall goes on, paler, and its image run backwards comes to meet it.
 
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
+
 ## Sun 20 Dec 2026 · n-1220-120202-2 · A hard line where a forward flow of the Jets meets a backward one: the two sides change over by degrees · Hub #454
 
 <!-- orbiflow-report visual 2026-12-20T12:02:02-08:00 35860 81296b3 -->
@@ -25214,6 +25218,8 @@ The script's time did not change (0.2 to 0.4 ms). The film with its layer measur
 The second sighting of the same typed message; its record is the entry above ("What it was", 2 and 3; "Built", 3 to 5). The episode is `35860`, on build `81296b3`: the page counted nothing. On this view the measure of a cut read 1.44 at the laptop's size (the first film 4.18), 1.07 at the iPad's (3.91) and 1.25 at the phone's (2.79).
 
 **Waiting for his look**, on the laptop · [his view of 442](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478): no straight line across a flow, and no stair.
+
+**Since Fri 25 Dec 2026** no film lies over the fluid and no band along a wall: one flow goes through all copies, as in Orbiflow Mini (the entry of that day, 08:31, Hub #573).
 
 ## Sun 20 Dec 2026 · n-1220-184108 · The Jets under a time reversal seemed to run much slower than their 6 s period: not so, by the clock or by the picture · Hub #498
 
@@ -28959,3 +28965,57 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 **Not tried.** His laptop's own card, and Safari.
 
 **Waiting for his look** on the laptop: [432 in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=432&print=scrolls), pinched quickly in and out.
+
+## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
+
+*"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
+
+The change is Mini's of Thu 24 Dec (Hub #562, the entry of Wed 23 Dec, about 23:15): one fluid of Navier and Stokes for both directions of time. The full app laid a film of a fluid that ran forwards over that same fluid, which knew nothing of the film.
+
+**Class.** Every view of the full app's Jets in which time turns round: the plane, strips, rosettes, the hyperbolic plane with its cusps and funnels, and the balls; every offset, coloring and chart; the zoom's windows; the pencil; opened running or stopped, on a desk and under a finger. The views without a reversal keep their fluid, for it was Mini's change for both directions that he asked for, and *"plain Navier Stokes everywhere"* (Thu 24 Dec) was of Mini. Whether they should follow stands under "His to decide" in `DESIGN_PRINCIPLES.md`.
+
+**Built.**
+
+- *One flow.* Where time turns round half of the jets blow and the others catch. What a jet that catches does to the fluid is what its partner blew at the mirrored moment, turned round, and a film of the last period has that. Both together are the wind, and the wind carries all there is: the flow, the ink of both kinds, the sparks, the specks and the zoom's windows. So the law holds at every place, whatever the flow does, and no wall stands anywhere (`src/fluid-turn-gl.js`, `src/tc-turn.js`).
+- *Cells that feel each other.* The pressure of the engine reaches a few texels a step. With cells that blow beside cells that catch the fluid ran out of the one kind into the other. A coarse sheet takes off what is left of long waves (`src/fluid-far-gl.js`).
+- *Two inks, one place.* What the jets have blown and what is going to be caught never share a place: the stronger one has it, as in Mini. Where there is much of both the one goes over into the other by degrees; Mini cuts there.
+- *More friction, and no added swirl.* The film stands for the next period only if the flow comes round. With Mini's friction, which is that of the app's looks, it never did on `2222`, `o`, `××` and the rosettes: the picture went by 25 to 41 of 255 from one period to the next. It is 1.8 times that here, and 2.5 times on a rosette, and each of sixteen views settles. The Swirl on the style card opens at 0 in such a view, and one that a visitor sets counts. The look whose ink never fades has a trail of 5 s there, for of two inks that do not fade nobody can say which is the younger.
+- *Balls, strips and rosettes* have it too. Another session had built a film for them on Thu 24 Dec, for his note of Tue 22 Dec, 20:23 (`n-1222-202326`: *"I tried 2, 3, 4, and I tried to do revert—do the reversal—and it says only the sources follow the tab reversal, so it failed to solve it"*), and stopped before it could land it (Hub #567). Its page for a ball, its lists of the catalogue's reversals and its checks are in this. The page no longer says that sentence on any of them.
+- *The pencil* draws into the one flow. Its stroke is caught in the turned copies by the same film, and is no longer laid there a second time.
+- *The solve* finds the flow first, with the ink standing still under the bar, and lets the ink follow. Where a link opens on nothing the jets of all copies blow for the first moments, so that the picture is lit at once; and it waits until the card has made what the film is drawn with, with the bar at 0 % meanwhile.
+
+**Found on the way.** A ball's ink got teeth like a comb's along old plumes: the correction of its carrying read the ink sharper on the way there than on the way back, and so gave it more than it had. That is mended where time turns round. On the other balls the added swirl hides it, and their look is left alone (`QUEUE.md`, 37). And a picture of the film that was taken twice at one moment forgot that it was to stay, as after a stroke on a stopped print; that had stood in the queue since Tue 22 Dec.
+
+**How it was checked.**
+
+- *The law* first: a copy in which time is turned round shows what its partner showed at the mirrored moment. By the engine's own shaders, place by place and with no blur, on twenty-four surfaces of the three geometries: the ink is 0.2 to 2.3 of 255 off, where by the other way of time it is 2 to 48. On the picture, in Chrome on the M5's own card, on twenty views: 0.4 to 6.1 of 255, and 13.2 on ×, where the other way of time gives 12.5 to 45.7; with the film hidden it is 18 to 59.
+- *The whole catalogue.* 368 reversals, up to three for each of the 125 surfaces that have one, solved in that Chrome: no error, every film whole, no moment missed, and a still of each looked at. (That found slivers of ink at the sides of the square that the fluid of 6• and ∗6• is kept on. A turn by a sixth takes the square's corners out of it, and they had been read round the other side.)
+- *Whether the flow comes round*: sixteen views with four frictions each, period by period.
+- *Where the two inks meet* there is no cut: on twenty views the picture's step from one place to the next is 0.9 to 1.8 times at such a wall what it is a little further away, and 2.0 to 2.5 times on the globe of 432 (the first film had 2.8 to 13.1). Nothing of the film is in the fluid's own ink, nothing beats in the film's rhythm, the copies keep their light in a zoom's window, and the bar says what it should: all 89 of the reversal's own checks pass.
+- *The browser's whole suite*, 404 sections, in real Chrome on the M5: 4,252 of 4,389 checks pass. Of the 137 that fail 25 are on the repository's list, and 110 more fail on clean main there, by the same words. The other two count late pictures, and three sessions' browsers shared the laptop. Run again by turns with clean main, one passed on both, three times of three. In the other, a wheel over 632 at a zoom, clean main lost 14, 15 and 15 pictures and this 11 and 12, where 8 are allowed.
+- *Units*: 6,540 tests on a lab machine, of which 37 fail. The same 37 fail on clean main there.
+- *Two fresh readers*, one for the card and the life of things, one for the mathematics. From them: a solve could run its steps before the card had made the film's programs, and a stopped print began it from a black picture; a lost context was not solved again; the flow of ∗, × and 22 had spots of noise along one circle; in Fill half of the picture was both inks at once, for its seep kept old ink as strong as new; a reversal that the group refuses changed the fluid's numbers; and a visitor's own Swirl could be lost. All are mended, each with its test. One of their points was built and taken out again: the ink between two pictures of the film carried by the wind, where it is carried by the flow of the jets that blow. On the page it was no nearer to the law, and a phone's nozzles flickered.
+- Stills of five views at his five screens in both themes, and of the same in WebKit at the iPad's size.
+
+By principle:
+
+- 0. The sweep is the class above.
+- 1. Every surface of the catalogue that has a reversal, on its opening chart; balls, strips and rosettes on other charts too.
+- 2. The pencil's stroke comes in the turned copies by the same film. A finger and a pencil were not tried.
+- 3. Motion's shutter is as it was: the picture of both inks is made before it.
+- 4. The far pressure's reach and the meeting's softness go by the piece and by the screen's px, not by numbers of my screen.
+- 5. An address opens the same view, and says nothing of the style where nothing was set. A visitor's own Swirl and Trail stay theirs.
+- 6. The bar is there a third of a second after a press on a reversal, at 0 % while the card makes the programs.
+- 7. A link opens lit from the first half second; a stopped print has its picture at once and keeps it until the solve's.
+- 8. On the M5's card a step of the fluid takes 0.67 ms on ∗642 where it took 0.57, 0.48 for 0.45 on ∗442, 1.43 for 1.26 on 432 and 1.52 for 1.29 on ∗532; the balls had no film before. Without a reversal it takes what it took (four views, by turns). A link with a reversal is lit within 0.2 s, as before. Its solve has 1,970 steps for 1,150. While other browsers ran on that card its bar ended after 3.3 to 8.2 s, and on the build before after 4.1 to 8.1. The film takes 137 to 148 MB at the laptop's size, as before, and 31 to 111 on a ball.
+- 9. One sentence went: "Only the sources follow the time reversal. The fluid does not run backwards on this surface yet." It stands only where a hyperbolic piece has more than 40 walls.
+- 10. No meter on his devices sees a film (`QUEUE.md`, 37).
+- 11. His views of 442 and of 432 are among the checks, at his screens' sizes.
+
+**Known and left.** `QUEUE.md`, 37, has the list: chiefly the softer ink of the turned copies under a zoom, a rosette that is still settling for some periods after its solve, and a strip or a rosette that holds no offset beside a reversal, which the picture says.
+
+**Not tried.** His iPads and his phones, Safari itself, a finger, a pencil, a session of hours.
+
+**His to decide.** Whether the Jets are plain Navier and Stokes without a reversal too, as he said of Mini. The plumes would be shorter and their curls neater.
+
+**Waiting for his look** · on the laptop: [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0), [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=t2.r0.r0.r0), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&tc=c2.1.0_t2.r0.0) with its two colors, as he tried it on Tue 22 Dec, and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2).

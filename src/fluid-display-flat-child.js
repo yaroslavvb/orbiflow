@@ -134,7 +134,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
     zoomChildOn = applyChildStep(
       ctx, 'lastViewE', existingZoomGL, eStep, currentDomain,
       { camX, camY, wantSpan, zoom, forceFadeOut: false, ...(isFadeE ? null : { suppress: eSuppress }) },
-      { camX, camY, wantSpan, zoom, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.shownDye(), parentDyeRes: ctx.DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFadeE ? null : { suppress: eSuppress }) },
+      { camX, camY, wantSpan, zoom, parentVelTex: ctx.carrier(), parentDyeTex: ctx.shownDye(), parentDyeRes: ctx.DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFadeE ? null : { suppress: eSuppress }) },
     );
   }
 

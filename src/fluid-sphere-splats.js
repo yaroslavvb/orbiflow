@@ -113,15 +113,15 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
     if (nPkts > 0) layBatch(nPkts, isVel, mrtW);
   }
 
-  /** The splats of a step: the pushes, in passes of simMrtW faces, then the ink, in passes of dyeMrtW. */
-  return function lay(splats, simMrtW, dyeMrtW, velPace) {
+  /** The splats of a step: the pushes, in passes of simMrtW faces, then the ink, in passes of dyeMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. */
+  return function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
       const pkt = splats[i];
       if (!pkt || pkt.kind !== 'S') continue;
       if (copiesOf(pkt).length === 0) continue;
-      dyePkts.push(pkt);
+      if (!flowOnly || pkt.isBrush) dyePkts.push(pkt);
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     layQueue(velPkts, true, simMrtW, velPace);

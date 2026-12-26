@@ -2,10 +2,11 @@
 // orbiflow.waves, orbiflow.jetsTurn).
 
 import { picToDomMatrix, foldPoint } from './fluid-domain.js';
-import { turnFor } from './tc-turn.js';
+import { turnFor, turnPastEnds } from './tc-turn.js';
 import { tcTurnSide } from './tc-kernel.js';
 import { dropsAt, waveAt, groundPoint } from './waves.js';
 import { apply } from './hyp.js';
+import { transpose3 } from './gl-math.js';
 
 const mapHueSlot = (arr, extra) => (arr || []).map((x) => ({
   f: x.fi, name: x.name, radius: x.radius,
@@ -16,7 +17,14 @@ const mapHueSlot = (arr, extra) => (arr || []).map((x) => ({
 /** What one loop tells. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions. */
 export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused }) {
   const { isJetsOn, isWaves } = ask;
-  const pointAt = (x, y) => { const disc = deps.getDisc ? deps.getDisc() : null; return disc ? disc.toPoint(x, y) : null; };
+  /** The place of the surface that a point of the picture (CSS px) shows, in the frame of the fluid's piece; null where it shows none. */
+  function placeAt(x, y) {
+    const disc = deps.getDisc ? deps.getDisc() : null, p = disc?.toPoint(x, y)?.p, m = deps.getModel(), d = loop.fluidDomain;
+    if (!p || !m || !d) return null;
+    const { M, Vi, view } = picToDomMatrix(m, d);
+    const q = d.kind === 'H' ? apply(M, p) : d.kind === 'S' ? apply(transpose3(view), p) : apply(Vi, [p[0], p[1], 1]);
+    return q.every(Number.isFinite) ? q : null;
+  }
 
   function jetsState() {
     const { jetSet, fluidDomain } = loop;
@@ -43,13 +51,10 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
     };
   }
 
-  /** Whether the copy that lies at a point of the picture (CSS px) runs backwards (1) or forwards (0); -1 where it is no point of the picture. */
+  /** Whether the copy that lies at a point of the picture (CSS px) runs backwards (1) or forwards (0); -1 where there is no picture: off the ball, past a strip's edges and a rosette's rim. */
   function turnSideAt(x, y) {
-    const m = deps.getModel(), d = loop.fluidDomain, t = turnFor(d), pt = pointAt(x, y);
-    if (!t || !m || !pt || !pt.p) return -1;
-    const pic = picToDomMatrix(m, d);
-    const q = d.kind === 'H' ? foldPoint(d, apply(pic.M, pt.p)).q : apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
-    return q && q.every(Number.isFinite) ? tcTurnSide(t, q) : -1;
+    const d = loop.fluidDomain, t = turnFor(d), at = t ? placeAt(x, y) : null, q = at && d.kind === 'H' ? foldPoint(d, at).q : at;
+    return q && q.every(Number.isFinite) && !turnPastEnds(t, q) ? tcTurnSide(t, q) : -1;
   }
 
   /** Ripples simulation/evaluation state for tests and inspector overlays. */
@@ -58,16 +63,10 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
     if (!set) return { on: false, gl: wavesGL.stats() };
     const seek = (t) => { set.t = (((Number(t) || 0) % set.loop) + set.loop) % set.loop; loop.wavesHeld = true; loop.fluidNeedsRender = true; reqFrame('waves-seek'); return set.t; };
     const hold = (on) => { loop.wavesHeld = !!on; reqFrame('waves-hold'); return loop.wavesHeld; };
-    const m = deps.getModel(), d = loop.fluidDomain;
+    const d = loop.fluidDomain;
     const at = (x, y, t = null) => {
-      const pt = pointAt(x, y);
-      if (!pt || !pt.p || !m || !d) return null;
-      const pic = picToDomMatrix(m, d);
-      let q;
-      if (d.kind === 'H') q = apply(pic.M, pt.p);
-      else if (d.kind === 'E') q = apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
-      else { const V = pic.view, p = pt.p; q = [V[0] * p[0] + V[3] * p[1] + V[6] * p[2], V[1] * p[0] + V[4] * p[1] + V[7] * p[2], V[2] * p[0] + V[5] * p[1] + V[8] * p[2]]; }
-      if (!q.every(Number.isFinite)) return null;
+      const q = placeAt(x, y);
+      if (!q) return null;
       // (a frieze's band has two edges, and its picture ends there)
       if (d.kind === 'E' && d.frieze && Math.abs(d.inv[2] * q[0] + d.inv[3] * q[1]) > 0.47) return null;
       const g = groundPoint(d, q);

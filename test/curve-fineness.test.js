@@ -22,7 +22,7 @@ import { subdivideSphereSmooth } from '../src/sphere-cube-faces.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
-import { glsl } from './_glsl.js';
+import { glsl } from './_glsl-lines.js';
 
 const PLANES = { H: ['3333', '*237', '2223', '23i', 'o2', '2'.repeat(17)], E: ['442', 'o', '*442', '2222', 'ii', '22i'], S: ['532', '*532', 'x', '*33'] };
 /** The strands of a print, their fills aside. */
