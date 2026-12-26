@@ -141,7 +141,8 @@ test('a name is the surface\'s and not the view\'s: it is the same wherever the 
   }
 });
 
-test('and in the page that the surface\'s own address opens; and on a torus of any sides and twist the slide round its waist is o', () => {
+// (a long torus with a twist has two slides that are shorter than its waist, and then neither row is o)
+test('and in the page that the surface\'s own address opens; and on a torus the slide round its waist is o, whatever its sides, where it is one of the two', () => {
   for (const [sig, , sets] of TABLE) assert.deepEqual(namesIn(decode(encode(makeModel(sig)))).labels, sets, sig);
   for (const [len, tw] of [[1.5, 0], [1.3, 0], [1.41421, 0.1], [1.2, 0.5], [1.9, 0], [0.9, 0.25]]) {
     const { labels: [names], grp } = namesAt('o', (m) => { const [{ id }] = cutsOf(m); setLen(m, id, len, true); setTw(m, id, tw, true); refresh(m); });

@@ -748,21 +748,9 @@ const TYPE_RANK = { mirror: 0, turn: 1, roto: 2, limit: 3, glide: 4, slide: 5, i
 /**
  * How far apart two numbers of a piece may be and yet be one. An address says the sides of a surface to five decimals
  * (1.41421 for the square torus's), and in the shape that it opens equal ones have come up to 1.2e-5 apart, over the
- * catalogue and 400 more; the least that are not equal differ by 7e-5. The far walls of a hyperbolic piece may be off by more,
- * for a solver found its shape. They say by how much: a wall and the one that it is paired with undo one another, and so
- * go equally far. A ball has no sides, and is known to the last digits. (`walls`: where each takes p0, `to`, where its
- * inverse does, `back`, and its `length` and `move`.)
+ * catalogue and 400 more; the least that are not equal differ by 7e-5. A ball has no sides, and is known to the last digits.
  */
-function slackOf(kind, walls, scale) {
-  if (kind === 'S') return 1e-9;
-  let off = 0;
-  if (kind === 'H') for (const w of walls) {
-    let pair = null, least = 0.02;
-    for (const x of walls) { const d = Math.hypot(w.back[0] - x.to[0], w.back[1] - x.to[1]) / x.to[2]; if (d < least) { least = d; pair = x; } }
-    if (pair) off = Math.max(off, Math.abs(w.length - pair.length), Math.abs(w.move - pair.move));
-  }
-  return Math.max(3e-5 * scale, 4 * off);
-}
+const slackOf = (kind, scale) => (kind === 'S' ? 1e-9 : 3e-5 * scale);
 /** The places of the numbers `list` in their order, those that are one (within `slack` of the next) in one place. */
 function placesOf(list, slack) {
   const at = new Map();
@@ -772,9 +760,11 @@ function placesOf(list, slack) {
 }
 /**
  * Where the way round p0 begins by which those that go equally far are put in order, radians, and which way it goes. Links
- * were made by the orders of before, and these are chosen to leave them: on every surface of the catalogue the order is the
- * one of before in Chrome, with the two that go `otherWay` (tc-kernel.js). Not so on ∗22, which has the one that the
- * iPad's WebKit had, and Orbiflow Mini; and on `oooo` and `ooooooo`, whose far walls are too inexact for one list.
+ * were made by the orders of before, and these are chosen to leave them: on every surface of the catalogue, as it opens, the
+ * order is the one of before in Chrome, with the two that go `otherWay` (tc-kernel.js). Not so on ∗22, which has the one that
+ * the iPad's WebKit had, and Orbiflow Mini; and on `oooo` and `ooooooo`, whose far walls are too inexact for one list. (With a
+ * slider moved about one shape in a hundred has another list than before, most of them of oof, ooo and o∞∞∞: there the last
+ * digits had the order, and WebKit had another one of its own.)
  */
 const ROUND = { E: [4.05, -1], S: [4.25, 1], H: [5.75, -1] };
 
@@ -797,22 +787,18 @@ const ROUND = { E: [4.05, -1], S: [4.25, 1], H: [5.75, -1] };
 export const standardGens = (...asked) => inSteps(standardGensBy(...asked)).get();
 /** The same in steps. */
 export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, otherWay = false } = {}) {
-  const cands = [], isNew = newMotions(kind, p0, scale, faces.length);
-  const walls = faces.map((M) => {
-    const Mi = invIso(kind, M), what = describeIso(kind, M);
-    return { M, Mi, what, to: apply3(M, p0), back: apply3(Mi, p0), length: what.length || 0, move: moveOf(kind, M, p0) };
-  });
-  const slack = slackOf(kind, walls, scale);
-  for (const { M: M0, Mi, what: what0, to: a, back: b } of walls) {
-    let M = M0, what = what0;
-    if (what.type === 'identity') continue;
+  const cands = [], isNew = newMotions(kind, p0, scale, faces.length), slack = slackOf(kind, scale);
+  faces.forEach((M0) => {
+    let M = M0, what = describeIso(kind, M);
+    if (what.type === 'identity') return;
+    const Mi = invIso(kind, M);
     if ((what.type === 'turn' || what.type === 'roto') && what.angle < 0 && Math.abs(Math.abs(what.angle) - Math.PI) > 1e-7) { M = Mi; what = describeIso(kind, M); }
     if (what.type === 'slide' || what.type === 'glide' || what.type === 'limit') {
-      const tie = slack * a[2];
-      if (b[0] > a[0] + tie || (Math.abs(b[0] - a[0]) <= tie && b[1] > a[1])) { M = Mi; what = describeIso(kind, M); }
+      const a = apply3(M, p0), b = apply3(Mi, p0);
+      if (b[0] > a[0] + 1e-9 || (Math.abs(b[0] - a[0]) <= 1e-9 && b[1] > a[1])) { M = Mi; what = describeIso(kind, M); }
     }
     if (isNew(M)) cands.push({ M, what, move: moveOf(kind, M, p0) });
-  }
+  });
   // (told by their places and not by the differences: with a slack one can be as long as the next, and that as the next but one, and those
   //  two not as long as one another)
   const lengths = placesOf(cands.map((c) => c.what.length || 0), slack), moves = placesOf(cands.map((c) => c.move), slack);

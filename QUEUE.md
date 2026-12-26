@@ -1061,10 +1061,12 @@ over the sides on the rim and calls the piece whole. The card then lists generat
 It is so on 5 of 489 typed closed names up to an area of 9, and on 34 of 519 up to 14 (26 and 93 have a piece that is open). Of the
 catalogue only `ooooooo`. No scroll in sight broke the law of an assignment that the card takes, so what is wrong is what it offers.
 
-Beside it, and of the same finder: on `oooo`, `ooooooo`, `∗243×`, `∗263×` and `25∗443` Chrome and the iPad's WebKit still list
-other generators. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only within two
-millionths (`Motions`, `src/tc-group.js`), so each browser finds for itself which of the walls the others give. A link with
-Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
+Beside it, and of the same finder: Chrome and the iPad's WebKit still list other generators on `oooo` and `ooooooo`, on one in seven
+of the typed names that have a mirror and a crosscap (36 of 250 by lot; `∗243×`, `∗263×` and `∗533×`, for instance), and on a few with
+points and a mirror's corners, such as `25∗443`. And on `ooo` after a Cut the page that a link opens lists others than the page that
+made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only
+within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for itself which of the walls the others
+give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
 
 To try, for both: take the first generators from the surface's pairs of pants, their loops and ends, and close the piece from them
 as `openKernelPiece` does (`src/fluid-domain-kernel.js`; item 22 wants the same for corners at infinity). A longer walk is no cure:
@@ -1073,7 +1075,7 @@ closes today has to keep its old way, or its links change. Until then `whole` sh
 that not all of the generators were found.
 
 **Done when** on 400 typed closed names, `oooo` and `ooooooo` the card allows as many maps into halves, thirds and quarters as
-the group has, and Chrome and WebKit list the same generators, both in a test.
+the group has, and Chrome, WebKit and the page that a link opens list the same generators there and on `ooo` after a Cut, all in a test.
 
 ## Waits on his word
 
