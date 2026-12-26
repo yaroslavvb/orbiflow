@@ -24,6 +24,7 @@ import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { deepProjectInto, deepUnproject, encodeDeepUrlParams, parseDeepUrlParams } from '../src/hyp-deep-zoom.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
+import { changeOf, smallPicture } from './support/meter-card.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
@@ -440,7 +441,15 @@ test('past 16 times a step of the hand is as long for the meter and for the shut
           const [c, ex, ey] = [ORIGIN, [Math.sinh(1), 0, Math.cosh(1)], [0, Math.sinh(1), Math.cosh(1)]].map((p) => pic.carried(p)), a = ex.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1)), b = ey.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1));
           const told = computeCameraFidelityMotion({ kind: 'H', chart, W, H, Rpx: pic.disc.Rpx(), fitW: W, zoom: pic.disc.zoom, prevZoom: pic.disc.zoom, deep: pic.disc.deep(), frameAccH: so21StepToPSU([a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]]) });
           assert.ok(told.flowPx > 0.7 * long && told.flowPx < 3 * long, `${at}: the meter is told ${told.flowPx.toFixed(1)} px`);
-          if (pic.mode()) { assert.ok(Math.hypot(told.shiftUv[0] * W - dx, -told.shiftUv[1] * H - dy) < 0.35 * long, `${at}: … and ${(told.shiftUv[0] * W).toFixed(1)}, ${(-told.shiftUv[1] * H).toFixed(1)}`); seen++; }
+          if (pic.mode()) {
+            assert.ok(Math.hypot(told.shiftUv[0] * W - dx, -told.shiftUv[1] * H - dy) < 0.35 * long, `${at}: … and ${(told.shiftUv[0] * W).toFixed(1)}, ${(-told.shiftUv[1] * H).toFixed(1)}`); seen++;
+            // (and the meter, which holds the picture against the one before where the camera has taken that, finds the hand's way in all of the window. Until Sat 26 Dec 2026 it looked for the disc unzoomed in
+            // the views by the rim, and let the way run out towards its edge)
+            const light = (u, v) => 0.5 + 0.3 * Math.sin(40 * u + 22 * v), was = smallPicture(light), now = smallPicture((u, v) => light(u - dx / W, v + dy / H));
+            const changed = (how) => { const b = changeOf(now, was, { uZoomRatio: 1, uAspect: W / H, ...how }); let sum = 0, n = 0; for (let i = 0; i < 64; i += 4) { sum += b[i + 3] * b[i] ** 2; n += b[i + 3]; } return [Math.sqrt(sum / n), n / 255 / 16]; };
+            const [left, looked] = changed({ uShiftUv: told.shiftUv, uDiscMask: [...told.discMask.slice(0, 3), told.discMask[3] ?? 0.5], uRotRad: told.rotRad }), [all] = changed({ uShiftUv: [0, 0] });
+            assert.ok(left < 0.4 * all + 0.6 && looked > 0.85, `${at}: a change of ${left.toFixed(1)} is left of ${all.toFixed(1)}, in ${(100 * looked).toFixed(0)} % of the window`);
+          }
           const open = shutter.expose(stands(), pace, W, H);
           assert.ok(open && shutter.framePx() > 0.7 * long && shutter.framePx() < 3 * long, `${at}: the shutter goes by ${shutter.framePx().toFixed(1)} px`);
         }
@@ -448,4 +457,22 @@ test('past 16 times a step of the hand is as long for the meter and for the shut
     } finally { pic.end(); }
   }
   assert.ok(seen >= 40, `${seen} steps past 16 times`);
+});
+
+test('past 16 times a pinch is as quick for the meter in every camera as it is in the window, and the picture ends at no circle', () => {
+  const [W, H] = [1376, 894], cameras = new Set();
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) {
+    const pic = picture('*642', chart, W, H);
+    try {
+      for (const z of [18.6, 57, 900]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.2, W / 2 + 40, H / 2 - 30, Math.min(Math.log(1.2), Math.log(z / pic.z()) + 1e-9));
+        const told = computeCameraFidelityMotion({ kind: 'H', chart, W, H, Rpx: pic.disc.Rpx(), fitW: W, zoom: 1.05 * z, prevZoom: z, deep: pic.disc.deep() }), at = `${chart} at ${z} times (camera ${pic.mode()})`;
+        // (its corner goes so far, where the pinch is about the opposite one)
+        assert.ok(Math.abs(told.zoomPx / (Math.log(1.05) * Math.hypot(W, H)) - 1) < 1e-6, `${at}: ${told.zoomPx.toFixed(1)} px`);
+        assert.deepEqual(told.discMask, [0, 0, 0], at);
+        cameras.add(pic.mode());
+      }
+    } finally { pic.end(); }
+  }
+  assert.deepEqual([...cameras].sort(), [1, 2, 3, 4]);
 });

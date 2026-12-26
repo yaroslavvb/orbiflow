@@ -66,13 +66,14 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) 
     const sparing = mobile && busy && !hadQualityTransition, hasStats = fidelity.hasValidSpatial(), kick = fidelity.pboKicks();
     fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
       shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
-      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane,
+      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isDeep: f.isDeep,
       speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, f.lodGov.velEma * 400 * f.dtSec) : 0),
-      flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
+      wayPx: camMotion.speedPx, flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
       moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || flowPx > 0.25),
-      paused: pausedNow, zooming: f.fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || f.blurNow),
+      paused: pausedNow, zooming: f.fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || f.blurNow), painted: !!f.fluid?.hasActiveBrush?.(),
       dtMs: f.dtMs, deferReadback: true, deferKick: mobile && !busy, flushPbo: !sparing, flushReadback: hadQualityTransition,
-      skipStats: sparing && !pausedNow && hasStats && kick % 3 !== 0,
+      // (a computer looks at each picture, as at those that a hand moves of the other prints: meter-probes.js)
+      lookEach: !mobile, skipStats: sparing && !pausedNow && hasStats && kick % 3 !== 0,
       maxBatchFrames: hadQualityTransition ? 1 : pausedNow ? (mobile ? 6 : 4) : mobile ? (busy ? 24 : 16) : 8, skipCompare,
       ...(cadenceSlot !== undefined ? {
         cadenceSlot, cadenceFlush: cadenceDone && !(mobile && busy),

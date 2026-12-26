@@ -64,13 +64,14 @@ uniform float uZoomRatio;
 uniform vec4 uDiscMask; // radii, flow exponent, horizontal centre in canvas UV
 uniform float uRotRad;
 uniform float uAspect;
+uniform float uRow; // where in the strip this picture's rows begin (fidelity-gl.js)
 out vec4 o;
 void main() {
-  ivec2 base = ivec2(floor(gl_FragCoord.xy)) * 16;
+  ivec2 base = ivec2(floor(gl_FragCoord.xy - vec2(0.0, uRow))) * 16;
   float invZoom = 1.0 / max(0.05, uZoomRatio), cRot = cos(uRotRad), sRot = sin(uRotRad), asp = max(0.05, uAspect);
   // UHP only, one extra row. The top and bottom 1/16 of the picture each get four looks across.
   // Compare mean fine contrast of the same patch, transported as below. A texture scrolling across
-  // the strip keeps its contrast even as individual pixels change. Keep both signs through MAX blending.
+  // the strip keeps its contrast even as individual pixels change.
   if (base.y == 64) {
     vec2 now = vec2(0.0), was = vec2(0.0), n = vec2(0.0);
     for (int j = 0; j < 8; j++) {
@@ -150,14 +151,15 @@ precision highp float;
 precision highp int;
 uniform sampler2D uCurr;
 uniform vec4 uDyeScale;
+uniform float uRow;
 out vec4 o;
 ${SCENE_FRINGE_GLSL}
 ${SCENE_BANDS_GLSL}
 void main() {
-  // The first four rows are always ordinary spatial statistics. A
+  // The first four rows (from uRow on) are always ordinary spatial statistics. A
   // separate viewport packs four luminance samples per RGBA texel, from
   // the fluid scene before labels, controls and overlays.
-  if (gl_FragCoord.y >= 4.0) {
+  if (gl_FragCoord.y - uRow >= 4.0) {
     // Short runs of consecutive pictures use a different part of the
     // same framebuffer. Each strip holds the same 16 x 16 RGB grid.
     if (uDyeScale.x < 0.0) {
@@ -182,7 +184,7 @@ void main() {
     o = luma;
     return;
   }
-  ivec2 base = ivec2(floor(gl_FragCoord.xy)) * 16;
+  ivec2 base = ivec2(floor(gl_FragCoord.xy - vec2(0.0, uRow))) * 16;
   float sumL = 0.0, sumE = 0.0, sumF = 0.0, flatSum = 0.0;
   for (int iy = 0; iy < 16; iy++) {
     for (int ix = 0; ix < 16; ix++) {
@@ -663,8 +665,9 @@ export function computeCameraFidelityMotion({
 
   if (kind === 'H' && deep) {
     // (past 16 times: by what is in the window. Until Fri 25 Dec 2026 it was by the camera's own middle, thousands of px outside of it: a drag of 12 px a picture was told as steps of 4,000 to
-    // 13,000, and every one of its pictures for a ghost; and so was a pinch, by a disc as large as the whole)
-    zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
+    // 13,000, and every one of its pictures for a ghost; and so was a pinch, by a disc as large as the whole. By the rim the camera's own radius is that of the disc unzoomed, whatever the zoom: by that a
+    // pinch was told a quarter as long as it is)
+    zoomReach = Math.hypot(safeW, safeH);
     const way = frameAccH ? deepStepPx(deep, safeW, safeH, psuToSO21Mat(frameAccH)) : null;
     if (way && way.far > 1e-3) { ({ dx, dy, far: flowPx } = way); rotRad = Math.abs(way.turn) < 1e-5 ? 0 : way.turn; }
   } else if (kind === 'H') {
@@ -763,7 +766,8 @@ export function computeCameraFidelityMotion({
     shiftUv: [Number.isFinite(dx) ? dx / safeW : 0, Number.isFinite(dy) ? -dy / safeH : 0],
     turnPx: Number.isFinite(turnPx) ? turnPx : 0,
     rotRad: Number.isFinite(rotRad) ? rotRad : 0,
-    discMask: chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW) || [0, 0, 0],
+    // (such a view ends at no circle. Until Sat 26 Dec 2026 the pictures of one by the rim were compared within the disc unzoomed alone, and as if the hand's way ran out towards its edge)
+    discMask: (deep ? null : chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW)) || [0, 0, 0],
     zoomRatio, warpZoom,
     zoomPx: Number.isFinite(zoomPx) ? zoomPx : 0,
     speedPx: Number.isFinite(speedPx) ? speedPx : 0,

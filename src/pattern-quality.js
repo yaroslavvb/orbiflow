@@ -121,7 +121,7 @@ export function createPatternQuality({
       lodChanged: sampled.transitionKind !== '' || drsChanged || renderPathChanged, zoomSettled: nonFluidZoomSettled,
       causeHint: sampled.transitionKind || (nonFluidZoomSettled ? 'quality-switch' : ''),
       blurActive: blurNow, drsScale, ppt: fidelity.ppt() || (1 / drsScale),
-      discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
+      discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette, isDeep: f.isDeep,
       stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, held: f.playCtrl.getPlay()?.kind !== 'go', t: f.t,
     });
   }

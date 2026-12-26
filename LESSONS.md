@@ -684,6 +684,15 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **"Mini does not have this" may mean that Mini lacks the part.** The liquid came from a finer picture of the ink that only the full version draws. Find the cause in the full version before you port anything.
 - **A pop is one picture that steps out of its own motion on both sides.** Two looks that stand seven pictures apart measure the motion between them. The old meter had 291 of its 321 pops from that (Thu 24 Dec 2026). Look at pictures that come one after the other, and try a meter in the rhythm in which a phone or an iPad looks as well, not only with every picture looked at.
 - **A recording made to try a rule on holds the looks of its hour.** When the look changes, record again before you explain a pop.
+- **A pop is told some twenty pictures after it happened. Read its own time (`t`), not the picture in which the count goes up.** The meter waits
+  for the pictures after it, and for the card. Three readers took the picture of the telling for the picture of the pop (Sat 26 Dec 2026):
+  so a leap of 45 of 255 was put down as not counted, and its pop, 25 pictures on, as one where nothing leaps.
+- **Record what the page tells its meter, and tell it again in Node.** With the small pictures of the flow (64 by 64) and every call to the
+  tracker written down, its count comes out the same to the last digit, any rule can be tried on 26,000 pictures in a minute, and a step
+  can be put in anywhere on purpose. `test/support/meter-card.js` makes what the meter's shaders make.
+- **A clock of the page's own has no late pictures. Try a rule of the meter where the machine is late, too.** A form that counted nothing in
+  33 sessions on such a clock counted a pop in five of six visits in this Mac's WebKit, where a picture came every 40 ms. Leave pictures
+  out of a recording by lot, and play the page in WebKit, before you call a rule quiet (Sat 26 Dec 2026).
 - **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
 - **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
 - **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.

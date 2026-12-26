@@ -64,7 +64,8 @@ function makeFakePboBytes({ l = 0, hf = 0, c = 0, w = 255 } = {}) {
   return arr;
 }
 
-function createMockWebGL2({ maxBlend = false } = {}) {
+/** `rows`: what each comparison made stays in the rows it was drawn in, as on a card, and is read from there; else a read is the next payload. */
+function createMockWebGL2({ rows = false } = {}) {
   let nextId = 1;
   let boundFbo = null;
   let boundPbo = null;
@@ -72,8 +73,8 @@ function createMockWebGL2({ maxBlend = false } = {}) {
   let boundVao = null;
   let activeTex = 0x84c0;
   let blendEnabled = false;
-  let blendEq = 0x8006; // FUNC_ADD
-  let fboPixels = new Uint8Array(64);
+  let view = [0, 0, 0, 0], lastPayload = null;
+  const strips = new Map(), stripOf = (fbo) => { if (!strips.has(fbo)) strips.set(fbo, new Uint8Array(16 * 5 * 32)); return strips.get(fbo); };
   const boundTex2D = new Map();
   const nextReadQueue = [];
   let syncStatus = 0x911c; // ALREADY_SIGNALED
@@ -96,7 +97,6 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     waitCalls: [],
     getBufferSubDataCalls: 0,
     reduceUniforms: [],
-    blendEquations: [],
   };
 
   const gl = {
@@ -122,18 +122,6 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     PIXEL_PACK_BUFFER: 0x88eb,
     PIXEL_PACK_BUFFER_BINDING: 0x88ed,
     STREAM_READ: 0x88e1,
-    ...(maxBlend ? {
-      MAX: 0x8008,
-      FUNC_ADD: 0x8006,
-      ONE: 0x0001,
-      ZERO: 0x0000,
-      BLEND_EQUATION_RGB: 0x8009,
-      BLEND_EQUATION_ALPHA: 0x883d,
-      BLEND_SRC_RGB: 0x80c9,
-      BLEND_DST_RGB: 0x80c8,
-      BLEND_SRC_ALPHA: 0x80cb,
-      BLEND_DST_ALPHA: 0x80ca,
-    } : {}),
     SYNC_GPU_COMMANDS_COMPLETE: 0x9117,
     ALREADY_SIGNALED: 0x911a,
     TIMEOUT_EXPIRED: 0x911b,
@@ -162,7 +150,7 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     getShaderParameter: () => true,
     createProgram: () => { stats.programsCreated++; return { id: nextId++, isReduce: false }; },
     deleteProgram: () => { stats.programsDeleted++; },
-    attachShader: (p, s) => { if (s.src.includes('uZoomRatio')) p.isReduce = true; },
+    attachShader: (p, s) => { if (s.src.includes('uZoomRatio')) p.isReduce = true; if (s.src.includes('uDyeScale')) p.isLook = true; },
     linkProgram: () => {},
     getProgramParameter: () => true,
     getUniformLocation: (p, name) => ({ prog: p, name }),
@@ -198,36 +186,23 @@ function createMockWebGL2({ maxBlend = false } = {}) {
     bufferData: (_t, size) => {
       if (boundPbo) boundPbo.data = new Uint8Array(size);
     },
-    viewport: () => {},
+    viewport: (...v) => { view = v; },
     isEnabled: (cap) => (cap === 0x0be2 ? blendEnabled : false),
     enable: (cap) => { if (cap === 0x0be2) blendEnabled = true; },
     disable: (cap) => { if (cap === 0x0be2) blendEnabled = false; },
     scissor: () => {},
-    ...(maxBlend ? {
-      blendEquation: (mode) => { blendEq = mode; stats.blendEquations.push(mode); },
-      blendEquationSeparate: (rgb) => { blendEq = rgb; },
-      blendFunc: () => {},
-      blendFuncSeparate: () => {},
-    } : {}),
     drawArrays: () => {
       stats.draws++;
-      if (maxBlend && boundProg && boundProg.isReduce) {
-        const payload = nextReadQueue.length ? nextReadQueue.shift() : makeFakePboBytes();
-        if (blendEnabled && blendEq === 0x8008) {
-          for (let i = 0; i < 64; i++) {
-            if (payload[i] > fboPixels[i]) fboPixels[i] = payload[i];
-          }
-        } else {
-          fboPixels.set(payload.subarray(0, 64), 0);
-        }
-      }
+      if (!rows || !boundProg) return;
+      if (boundProg.isReduce) lastPayload = nextReadQueue.length ? nextReadQueue.shift() : makeFakePboBytes();
+      if ((boundProg.isReduce || boundProg.isLook) && lastPayload) stripOf(boundFbo).set(lastPayload.subarray(0, 64), 16 * view[1]);
     },
     readPixels: (x, y, w, h, fmt, type, dst) => {
       stats.readPixelsCalls.push({ x, y, w, h, pboBound: !!boundPbo, dstType: typeof dst });
       assert.ok(boundPbo, 'readPixels MUST have PIXEL_PACK_BUFFER bound (no sync readback)');
       assert.equal(typeof dst, 'number', 'readPixels MUST pass byte offset, never a TypedArray');
-      if (maxBlend) {
-        boundPbo.data.set(fboPixels, dst);
+      if (rows) {
+        boundPbo.data.set(stripOf(boundFbo).subarray(16 * y, 16 * (y + h)), dst);
       } else {
         const payload = nextReadQueue.length ? nextReadQueue.shift() : makeFakePboBytes();
         boundPbo.data.set(payload.subarray(0, w * h * 4), dst);
@@ -253,10 +228,6 @@ function createMockWebGL2({ maxBlend = false } = {}) {
       if (p === 0x84e0) return activeTex;
       if (p === 0x8069) return boundTex2D.get(activeTex) || null;
       if (p === 0x0ba2) return new Int32Array([0, 0, 800, 600]);
-      if (maxBlend) {
-        if (p === 0x8009 || p === 0x883d) return blendEq;
-        if (p === 0x80c9 || p === 0x80c8 || p === 0x80cb || p === 0x80ca) return 0x0001;
-      }
       return null;
     },
     pushPboPayload(bytes) { nextReadQueue.push(bytes); },
@@ -441,7 +412,7 @@ test('a context that was taken away and given back is taken hold of anew, one to
   const { shaderCompile } = await import('../src/shader-compile.js');
   const { createPageMeter } = await import('../src/page-meter.js');
   for (const linking of [false, true]) {
-    const gl = createMockWebGL2({ maxBlend: true }), param = gl.getProgramParameter, DONE = 0x91B1;
+    const gl = createMockWebGL2({ rows: true }), param = gl.getProgramParameter, DONE = 0x91B1;
     let done = !linking, lost = false, emptyVao = { life: 1 };
     if (linking) gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : null);
     gl.getProgramParameter = (p, key) => (key === DONE ? done : param(p, key));
@@ -472,7 +443,7 @@ test('a context that was taken away and given back is taken hold of anew, one to
 
 test('on the page no picture links the meter\'s programs or draws with one first, in a browser that says nothing of them either: each in a turn of its own', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
-  const gl = createMockWebGL2({ maxBlend: true }), draw = gl.drawArrays, link = gl.linkProgram;
+  const gl = createMockWebGL2({ rows: true }), draw = gl.drawArrays, link = gl.linkProgram;
   let turn = 0, asked = 0, on = true;
   const made = [], count = (what) => made.push(`${what} ${asked === turn ? 'in the picture' : turn}`), clock = () => { turn++; if (on) setImmediate(clock); };
   gl.linkProgram = (p) => { count('link'); link?.(p); };
@@ -486,8 +457,8 @@ test('on the page no picture links the meter\'s programs or draws with one first
   await shaderCompile.whenIdle();
   on = false;
   const draws = made.filter((x) => x.startsWith('draw')), before = made.length;
-  assert.deepEqual([made.filter((x) => x.startsWith('link')).length, draws.length], [3, 4], 'the comparison twice: it is laid over the last as well');
-  assert.equal(new Set(draws).size, 4, 'one to a turn');
+  assert.deepEqual([made.filter((x) => x.startsWith('link')).length, draws.length], [3, 3], 'each once');
+  assert.equal(new Set(draws).size, 3, 'one to a turn');
   assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), made.length], [true, true, before]);
   pipe.disposeGL();
 });
@@ -628,19 +599,19 @@ test('a switch of the fluid that the page knows of is a pop where its picture st
   }
 });
 
-test('a pop of the fluid says how many pictures before it the step may lie: they are compared together', () => {
+test('a pop of the fluid is told of the very picture that stepped, though four of them are read together', () => {
   let now = 1000;
-  const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ maxBlend: true }), tex = { id: 10 };
+  const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ rows: true }), tex = { id: 10 };
   t.attachGL(gl, { id: 1 });
   for (const l of [0, 0, 60, 0, 0]) { gl.pushPboPayload(makeFakePboBytes({ l, hf: 0 })); t.sampleFrame(tex, 800, 600, { deferReadback: true, maxBatchFrames: 4, speedPx: 0 }); now += 17; }
   t.pollReadback(now);
-  assert.deepEqual(t.get().events.map((e) => [e.kind, Math.round(e.dtMs)]), [['visual-jump', 67]]);
+  assert.deepEqual(t.get().events.map((e) => [e.kind, e.t, Math.round(e.dtMs)]), [['visual-jump', 1000 + 3 * 17, 17]]);
 });
 
 test('on a phone twenty-four pictures of the fluid go together, and such a comparison waits for the ones after it all the same', () => {
   for (const [at, pops, what] of [[() => 30, 0, 'an even motion'], [(i) => (i === 60 ? 90 : 30), 1, 'one step in it']]) {
     let now = 1000;
-    const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ maxBlend: true }), tex = { id: 10 };
+    const t = createFidelityTracker({ nowFn: () => now }), gl = createMockWebGL2({ rows: true }), tex = { id: 10 };
     t.attachGL(gl, { id: 1 });
     for (let i = 0; i < 145; i++, now += 1000 / 60) {
       gl.pushPboPayload(makeFakePboBytes({ l: at(i), hf: 0 }));
@@ -974,10 +945,10 @@ test('fidelityMark and fidelityTitle produce expected tones, singular/plural lab
   assert.match(title, /ghost: 5 ghosts, severe \(0\.92, 14\.2px\)/);
 });
 
-test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-frame MAX blend, and detects pops in pollReadback()', () => {
+test('deferReadback decouples getBufferSubData from sampleFrame, reads the changes of four pictures together, and detects pops in pollReadback()', () => {
   let now = 5000;
   const t = createFidelityTracker({ nowFn: () => now });
-  const gl = createMockWebGL2({ maxBlend: true });
+  const gl = createMockWebGL2({ rows: true });
   t.attachGL(gl, { id: 1 });
   const tex = { id: 42 };
 
@@ -985,7 +956,7 @@ test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-f
   t.sampleFrame(tex, 800, 600, { deferReadback: true, speedPx: 0 });
   assert.equal(gl.stats.getBufferSubDataCalls, 0);
 
-  // Frame 2: pop residual on frame 2 of 4; frames 3 & 4 are quiet -> MAX blend keeps the pop!
+  // Frame 2: pop residual on frame 2 of 4; frames 3 & 4 are quiet, and each has rows of its own
   gl.pushPboPayload(makeFakePboBytes({ l: 42, hf: 12 })); // score > 0.14
   now += 16;
   t.sampleFrame(tex, 800, 600, { deferReadback: true, shiftUv: [0.01, -0.02], speedPx: 0, moving: false });
@@ -1007,7 +978,6 @@ test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-f
   t.sampleFrame(tex, 800, 600, { deferReadback: true, speedPx: 0, moving: false });
   assert.equal(gl.stats.readPixelsCalls.length, 1);
   assert.equal(gl.stats.getBufferSubDataCalls, 0);
-  assert.ok(gl.stats.blendEquations.includes(gl.MAX));
   assert.equal(t.hasPendingReadback(), true);
   assert.equal(t.hasPendingPbo(), true);
   assert.equal(t.get().pops, 0);
@@ -1018,6 +988,7 @@ test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-f
   assert.equal(gl.stats.getBufferSubDataCalls, 1);
   assert.equal(res.popsDelta, 1);
   assert.equal(res.pops, 1);
+  assert.equal(t.get().events[0].t, 5016);
   assert.equal(t.hasPendingReadback(), false);
 
   // Transition / causeHint kicks PBO immediately without waiting 4 frames
@@ -1059,12 +1030,12 @@ test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-f
 // A short gesture, slow fence or change of render state can separate the
 // time a sample was taken from the time the page can read its bytes.
 function delayedReadbacks() {
-  const gl = createMockWebGL2({ maxBlend: true }), samples = [];
+  const gl = createMockWebGL2({ rows: true }), samples = [];
   gl.stats.flushes = 0;
   gl.flush = () => gl.stats.flushes++;
   const pipe = createFidelityGL({
     useSpatialStats: true,
-    onRedBytes: (bytes, meta, t) => samples.push(['red', t, bytes[0], meta.count]),
+    onRedBytes: (bytes, meta, t) => { samples.push(['red', t, bytes[0], meta.count]); pipe.told?.(meta); },
     onStatsBytes: (_, t) => samples.push(['stats', t]),
   });
   assert.ok(pipe.attachGL(gl, {}));
@@ -1190,7 +1161,7 @@ test('the oldest fence controls delivery, with each spatial reading next to its 
 
 test('capture times govern pop suppression even when two fences drain in one poll', () => {
   for (const [second, expected] of [[90, [20]], [360, [20, 360]]]) {
-    const gl = createMockWebGL2({ maxBlend: true });
+    const gl = createMockWebGL2({ rows: true });
     const tracker = createFidelityTracker();
     tracker.attachGL(gl, {});
     for (const t of [0, 20, second]) {
@@ -1204,7 +1175,7 @@ test('capture times govern pop suppression even when two fences drain in one pol
 
 test('a newer CPU event suppresses only nearby delayed GPU measurements', () => {
   for (const [cpuTime, expected] of [[80, 1], [550, 2]]) {
-    const gl = createMockWebGL2({ maxBlend: true });
+    const gl = createMockWebGL2({ rows: true });
     const tracker = createFidelityTracker();
     tracker.attachGL(gl, {});
     tracker.sampleFrame({}, 512, 512, { t: 0, deferReadback: true });
@@ -1220,14 +1191,25 @@ test('a newer CPU event suppresses only nearby delayed GPU measurements', () => 
 });
 
 test('one extra slot protects a comparison only at a boundary, with bounded loss beyond it', () => {
-  for (const change of [{ moving: true }, { zooming: true }, { sliding: true }, { shuttering: true },
-    { isUhPlane: true }, { causeHint: 'tier-change' }, { skipCompare: true }]) {
+  // (a picture under another kind of motion goes with the ones before it, and is told with its own)
+  for (const change of [{ moving: true }, { zooming: true }, { sliding: true }, { shuttering: true }, { isUhPlane: true }]) {
+    const { pipe, frame, samples } = delayedReadbacks(), metas = [];
+    pipe.told = (meta) => metas.push(meta);
+    frame(10, 1); frame(20, 2); frame(30, 82); frame(40, 3); frame(50, 4, { ...change, skipStats: true });
+    assert.equal(pipe.getKickCount(), 2, JSON.stringify(change));
+    pipe.pollReadback(70);
+    pipe.pollReadback(80);
+    assert.deepEqual(samples.slice(-3), [['red', 30, 82, 3], ['red', 40, 3, 3], ['red', 50, 4, 3]], JSON.stringify(change));
+    assert.deepEqual(metas.slice(-3).map((m) => m[Object.keys(change)[0]]), [false, false, true]);
+    assert.equal(pipe.getDroppedComparisons(), 0);
+  }
+  for (const change of [{ causeHint: 'tier-change' }, { skipCompare: true }]) {
     const { gl, pipe, frame, samples } = delayedReadbacks();
     frame(10, 1);
     frame(20, 2);
     frame(30, 82);
     frame(40, 3);
-    assert.equal(pipe.getKickCount(), 2, 'compatible samples stay in the MAX batch');
+    assert.equal(pipe.getKickCount(), 2, 'they stay together while both slots are taken');
     frame(50, 4, { ...change, skipStats: true });
     assert.equal(pipe.getKickCount(), 3);
     assert.equal(pipe.getDroppedComparisons(), 0);
@@ -1239,20 +1221,27 @@ test('one extra slot protects a comparison only at a boundary, with bounded loss
     assert.equal(gl.stats.getBufferSubDataCalls, 0);
     gl.setSyncStatus(gl.ALREADY_SIGNALED);
     pipe.pollReadback(70);
-    assert.deepEqual(samples.slice(-2), [['red', 40, 82, 2], ['stats', 40]], JSON.stringify(change));
+    assert.deepEqual(samples.slice(-3), [['red', 30, 82, 2], ['red', 40, 3, 2], ['stats', 40]], JSON.stringify(change));
     pipe.pollReadback(80);
-    assert.equal(samples.length, change.skipCompare ? 6 : 7);
+    assert.equal(samples.length, change.skipCompare ? 7 : 8);
     assert.equal(gl.stats.flushes, 0);
     if (!change.skipCompare) assert.deepEqual(samples.at(-1), ['red', 50, 4, 1]);
     assert.equal(pipe.hasPendingReadback(), false);
   }
   const { pipe, frame } = delayedReadbacks();
   frame(10); frame(20); frame(30);
-  frame(40, 0, { moving: true });
-  frame(50, 0, { moving: true });
-  frame(60);
+  frame(40, 0, { causeHint: 'tier-change' });
+  frame(50);
+  frame(60, 0, { causeHint: 'tier-change' });
   assert.equal(pipe.getKickCount(), 3);
   assert.equal(pipe.getDroppedComparisons(), 2, 'two contributing samples in the unretained batch');
+  // (and no more than thirty-two wait for a slot)
+  const late = delayedReadbacks();
+  for (let i = 1; i <= 40; i++) late.frame(10 * i, i);
+  assert.equal(late.pipe.getKickCount(), 2);
+  assert.equal(late.pipe.getDroppedComparisons(), 6);
+  for (let i = 0; i < 3; i++) late.pipe.pollReadback(500 + i);
+  assert.deepEqual(late.samples.filter(([what]) => what === 'red').map(([, , value]) => value), Array.from({ length: 34 }, (_, i) => i + 1));
 });
 
 test('a short mobile gesture survives idle, without comparing across an idle gap', () => {
@@ -1292,7 +1281,7 @@ test('failed fences release their slots and count lost comparisons without readi
 
 test('suppression and both resets invalidate old GPU results, only a counter reset retains the same picture', () => {
   for (const boundary of ['suppress', 'reset', 'resetMetrics']) {
-    const gl = createMockWebGL2({ maxBlend: true }), tracker = createFidelityTracker({ nowFn: () => 100 });
+    const gl = createMockWebGL2({ rows: true }), tracker = createFidelityTracker({ nowFn: () => 100 });
     tracker.attachGL(gl, {});
     const frame = (t, maxBatchFrames = 1) => tracker.sampleFrame({}, 512, 512, { t, maxBatchFrames, deferReadback: true });
     frame(1);
@@ -3574,7 +3563,7 @@ test('Phase 4 telemetry: unblurredMarks ghosting on sphere and zoom-quality-pop 
 test('fidelity-gl flushPbo=false skips gl.flush(), skipStats=true halves readPixels, and <=64px speed drift keeps accumulating batch', () => {
   let now = 8000;
   const t = createFidelityTracker({ nowFn: () => now });
-  const gl = createMockWebGL2({ maxBlend: true });
+  const gl = createMockWebGL2({ rows: true });
   let flushes = 0;
   gl.flush = () => { flushes += 1; };
   t.attachGL(gl, { id: 1 });
@@ -3818,7 +3807,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     writable: true,
   });
   try {
-    const gl = createMockWebGL2({ maxBlend: true }); const emptyVao = { id: 1 };
+    const gl = createMockWebGL2({ rows: true }); const emptyVao = { id: 1 };
     let flushes = 0;
     gl.flush = () => { flushes += 1; };
     gl.MAX_TEXTURE_SIZE = 0x0D33;
@@ -3925,7 +3914,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     let tFrame = performance.now() + 2000;
     camAcc.resetFidelity({ sphereView: curSphereView });
     for (let i = 0; i < 49; i++) {
-      if (i === 1) {
+      if (i) {
         const statsBytes = new Uint8Array(64);
         for (let b = 0; b < 16; b++) {
           statsBytes[b * 4] = 8; statsBytes[b * 4 + 1] = 12; statsBytes[b * 4 + 2] = 10; statsBytes[b * 4 + 3] = 30;
@@ -4763,7 +4752,7 @@ test('observePausedStarSamples catches multi-star brightness flicker and ignores
 });
 
 test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAMEBUFFER and splits paused batches', () => {
-  const gl = createMockWebGL2({ maxBlend: true });
+  const gl = createMockWebGL2({ rows: true });
   const copies = [];
   const origBind = gl.bindFramebuffer;
   const readFbos = [], drawFbos = [];
@@ -4784,7 +4773,7 @@ test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAM
   gl.copyTexSubImage2D = (target, lvl, dx, dy, sx, sy, w, h) => copies.push({ dx, dy, sx, sy, w, h });
 
   const batches = [];
-  const pipe = createFidelityGL({ maxBlend: true, onRedBytes: (_b, meta) => batches.push(meta) });
+  const pipe = createFidelityGL({ onRedBytes: (_b, meta) => batches.push(meta) });
   assert.ok(pipe.attachGL(gl, {}));
 
   // Toggle paused across deferred sampleFrame calls -> splits batches rather than mixing live and paused frames.
@@ -4818,7 +4807,7 @@ test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAM
 test('the program of the cadence bursts is begun by the first of them and taken once it is linked: no picture waits for it', () => {
   const COMPLETION = 0x91b1;
   for (const linkedInTime of [true, false]) {
-    const gl = createMockWebGL2({ maxBlend: true }), param = gl.getProgramParameter, create = gl.createProgram;
+    const gl = createMockWebGL2({ rows: true }), param = gl.getProgramParameter, create = gl.createProgram;
     const programs = [], linked = new Set();
     let waits = 0, t = 1000, tells = false;
     gl.getExtension = (name) => (tells && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null);
@@ -4943,10 +4932,10 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
   assert.equal(fidelityMark(quarter, nowT).cadenceTone, 'bad');
 
   // 5) GPU async PBO cadence burst catches repeated pixel frames even if stepClock reports 60 Hz steps
-  const gl = createMockWebGL2({ maxBlend: true });
+  const gl = createMockWebGL2({ rows: true });
   const glTracker = createFidelityTracker({ now: () => nowT });
   assert.ok(glTracker.attachGL(gl, {}));
-  // Override readPixels so cadence 12x1 bursts receive alternating live/frozen pixel diffs while maxBlend 4x4 still works
+  // Override readPixels so cadence 12x1 bursts receive alternating live/frozen pixel diffs while each comparison's own rows still work
   const origReadPixels = gl.readPixels;
   const cadenceBytes = new Uint8Array(CADENCE_BURST_LEN * 4);
   for (let i = 0; i < CADENCE_BURST_LEN; i++) {
@@ -4998,4 +4987,20 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
   assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
   assert.equal(gl.stats.programsCreated, gl.stats.programsDeleted);
   assert.equal(gl.stats.buffersCreated, gl.stats.buffersDeleted);
+});
+
+// (Found in the pass over the full app of 24 to 26 Dec 2026, Hub #570: the Scrolls of 3333, twenty times in, had a pop of a rim as Play stopped. Such a view lies far inside of its disc.)
+test('a view past 16 times has no rim that brightens, no corners beside a disc, and is no broken picture where a third of it is black', () => {
+  let now = 1000;
+  const look = (px) => { const b = new Uint8Array(32 * 32 * 4); for (let i = 0; i < 1024; i++) b.set([...px(i % 32, i >> 5), 255], 4 * i); return b; };
+  // figures on a black ground: more of them come in at the sides, and the lowest third of the window is empty
+  const far = (x, y) => Math.hypot(x - 15.5, y - 15.5), inkAt = (more) => (x, y) => (y > 20 ? [0, 0, 0] : (x + y) % 6 < 2 || (more && far(x, y) > 11.5) ? [150, 110, 60] : [0, 0, 0]);
+  const told = (isDeep) => {
+    const meter = createFidelityTracker({ nowFn: () => now });
+    for (let i = 0; i < 40; i++, now += 1000 / 60) meter.sampleCanvasPixels(look(inkAt(i > 20)), 32, 32, { source: 'scrolls', t: now, picture: i + 1, moving: true, stepPx: 20, isHyperbolicDisc: true, isCircularOrRosette: true, isDeep });
+    now += 1000;
+    return [meter.get().events.map((e) => e.channel), meter.get().anomalies.map((a) => a.kind)].map((l) => [...new Set(l)].filter((k) => /rim|blank|stray/.test(k)));
+  };
+  assert.deepEqual(told(true), [[], []]);
+  assert.deepEqual(told(false)[0], ['rim-intensity-pop'], 'at home the same is a rim that brightens');
 });
