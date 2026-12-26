@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARTS, chartGeom, projectInto, scaleAt, sightOf, unproject } from '../src/chart.js';
 import { bindDeepUniforms, deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom, writeDeepNormal } from '../src/hyp-deep-zoom.js';
-import { I3, apply, dist, inv, mul } from '../src/hyp.js';
+import { I3, apply, dist, inv, mul, rot } from '../src/hyp.js';
 import { makeModel, refreshView } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { WEAVE } from '../src/flat-weave.js';
@@ -122,29 +122,38 @@ test('past 16 times each program of the painters lays what it lays before: a str
   assert.ok(looks > 3000, `${looks} numbers`);
 });
 
-test('past 16 times the folding painter has its bands as wide as before, whichever way they run: in Klein\'s chart too, where a unit is longer along one way than along the other', () => {
+test('past 16 times the folding painter has its bands as wide as before, whichever way they run: in Klein\'s chart too, where a unit is longer along one way than along the other, and far inside, where it no longer is', () => {
   const sh = shader(DOMAIN_H_FS), R = rnd(17), rows = [];
-  for (const chart of CHARTS) for (const place of PLACES[chart]) {
-    const { plain, deep, out, at } = windowAt(chart, place);
+  // (far inside the camera has one scale for every way, in Klein's chart as in the others: there the band is held to where that camera has its edge. border: what a band has round it, by the first look, of its own half width)
+  let border;
+  for (const [chart, place, z] of CHARTS.flatMap((c) => [...PLACES[c].map((at) => [c, at, 16.5]), [c, PLACES[c].length > 1 ? [0.4, 0.15] : [0, 0], 400]])) {
+    const { plain, deep, into, out, at, mode } = windowAt(chart, place, z);
+    assert.equal(mode === 2, z > 99, at);
     let edges = 0;
     for (let i = 0; i < 14; i++) {
       // (a band whose edge runs through a place of the window. The piece of the surface is the whole plane here, with no wall to fold by, laid about that place: `home` takes the picture to it)
-      const [, p, q] = threeIn(plain, R), d = dist(p, q), way = q.map((v, k) => (v - Math.cosh(d) * p[k]) / Math.sinh(d)), n = [p[1] * way[2] - p[2] * way[1], p[2] * way[0] - p[0] * way[2], p[1] * way[0] - p[0] * way[1]], half = 0.04, foot = [0, 1, 2].map((k) => p[k] * Math.cosh(half) - n[k] * Math.sinh(half));
+      const [, p, q] = threeIn(plain, R), d = dist(p, q), way = q.map((v, k) => (v - Math.cosh(d) * p[k]) / Math.sinh(d)), n = [p[1] * way[2] - p[2] * way[1], p[2] * way[0] - p[0] * way[2], p[1] * way[0] - p[0] * way[1]], half = (0.04 * 16.5) / z, foot = [0, 1, 2].map((k) => p[k] * Math.cosh(half) - n[k] * Math.sinh(half));
       const m = [0, 1, 2].map((k) => n[k] * Math.cosh(half) - p[k] * Math.sinh(half)), F = [way[0], m[0], foot[0], way[1], m[1], foot[1], way[2], m[2], foot[2]], home = inv(F), zoom = 4;
       // (so the band's line is the frame's own x: the field's distance from it is asinh |y|)
       const place2 = ([u, v]) => { const z = [(u - 0.5) / (0.5 * zoom), (v - 0.5) / (0.5 * zoom)], s = 1 / Math.max(1e-6, 1 - z[0] ** 2 - z[1] ** 2); return Math.asinh(Math.abs(2 * z[1] * s)); };
-      const [x, y] = projectInto(plain, p, [0, 0, 0]), shine = (G, picToDom) => {
+      const shine = (G, picToDom, x, y, most) => {
         sh.set({
           uChart: G.chartId, uUhp: [G.y0, G.S, G.cosA, G.sinA], uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uDpr: 1, uSize: [G.W, G.H], uInvPxScale: [1, 1], uPicToDom: [0, 1, 2].map((c) => [0, 1, 2].map((r) => picToDom[3 * r + c])), uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 1e9,
-          uBakeSize: 4096, uBakeZoom: zoom, uBakeTex: () => [0, 0, 0, 0], uField: (uv) => [place2(uv), 9, 9, 9], uBands: 1, uBand: [[half, 1e4, 0.5]], uBandInk: [[1, 1, 1], [1, 1, 1]], uBandLeast: half, uBandLaw: [1, 1, 1, 400], uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
+          uBakeSize: 4096, uBakeZoom: zoom, uBakeTex: () => [0, 0, 0, 0], uField: (uv) => [place2(uv), 9, 9, 9], uBands: 1, uBand: [[half, most, 0.5]], uBandInk: [[1, 1, 1], [1, 1, 1]], uBandLeast: half, uBandLaw: [1, 1, 1, 400], uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
         });
         const { u, gl, names } = listener(); if (G.deep) { bindDeepUniforms(gl, names, G); sh.set(u); }
         return (dx) => sh.run({ gl_FragCoord: [x + dx[0], G.H - y - dx[1], 0, 1] })?.o[0] ?? 0;
       };
-      // (how far out from the line the ink goes, along the way across the band on the screen)
-      const [fx, fy] = projectInto(plain, foot, [0, 0, 0]), l = Math.hypot(x - fx, y - fy), end = (ink) => { let lo = -0.9 * l, hi = 0.9 * l; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; if (ink([((x - fx) * t) / l, ((y - fy) * t) / l]) > 0.5) lo = t; else hi = t; } return lo; };
-      const was = end(shine(plain, home)), is = end(shine(deep, mul(home, out)));
-      edges++; if (Math.abs(was - is) > 0.02 * l + 0.4) rows.push(`${at}: the band ends ${(l + is).toFixed(1)} px from its line, and ${(l + was).toFixed(1)} before`);
+      // (how far out from the line the ink goes, along the way across the band on the screen: { l, to the edge, end, from there on }. thin: of its own half width so much, for it may be no wider than so many px: that is where it shows by how
+      // many the page takes a unit to have here)
+      const thin = i % 2 ? 0.6 : 1, goes = (G, picToDom, T) => {
+        const [[x, y], [fx, fy]] = [p, foot].map((v) => projectInto(G, apply(T, v), [0, 0, 0])), l = Math.hypot(x - fx, y - fy), ink = shine(G, picToDom, x, y, thin < 1 ? 2 * thin * l : 1e4);
+        let lo = -0.9 * l, hi = 0.9 * l; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; if (ink([((x - fx) * t) / l, ((y - fy) * t) / l]) > 0.5) lo = t; else hi = t; }
+        return { l, end: lo };
+      };
+      const is = goes(deep, mul(home, out), into), was = mode === 2 ? { ...is, end: ((1 + border) * thin - 1) * is.l } : goes(plain, home, I3);
+      border ??= was.end / was.l;
+      edges++; if (Math.abs(was.end - is.end) > 0.02 * is.l + 0.4) rows.push(`${at}: the band ends ${(is.l + is.end).toFixed(1)} px from its line, and ${(was.l + was.end).toFixed(1)} ${mode === 2 ? 'by the camera' : 'before'}`);
     }
     assert.equal(edges, 14, at);
   }
@@ -239,10 +248,10 @@ test('past 16 times the page lists a band as far as the window goes, narrow as t
 });
 
 // (The camera by the rim has a window in the middle of the disc high over its own half-plane, and what a pixel reckoned there of a band had no digit left for the last px or two)
-test('a band\'s edge is a clean line at every depth: the pixel\'s own words have it within a fifth of a pixel of where it is', () => {
+test('a band\'s edge is a clean line at every depth, by Klein\'s rim too: the pixel\'s own words have it within a fifth of a pixel of where it is, and as soft as a pixel is wide', () => {
   const R = rnd(4);
   let edges = 0;
-  for (const [chart, z, place] of [['disc', 16.5, [0.4, 0]], ['disc', 45, [0.2, 0.1]], ['disc', 60, [0, 0]], ['disc', 60, [0.3, -0.2]], ['uhp', 30], ['band', 30], ['klein', 45, [0.3, 0]], ['disc', 900, [0.1, 0]]]) {
+  for (const [chart, z, place] of [['disc', 16.5, [0.4, 0]], ['disc', 45, [0.2, 0.1]], ['disc', 60, [0, 0]], ['disc', 60, [0.3, -0.2]], ['uhp', 30], ['band', 30], ['klein', 45, [0.3, 0]], ['klein', 16.5, [0.97, 0.03]], ['disc', 900, [0.1, 0]]]) {
     const { G, deep, lines, at } = lookedAt('3333', chart, place, [1705, 1082], [], z), size = [1705, 1082], q = [0, 0, 0];
     // (the window is slid along until an edge of a band runs through its middle)
     const at0 = deepUnproject(deep, ...size, ...size.map((v) => v / 2)).p, near = lines.slice().sort((a, b) => Math.abs(beside(a, at0) - a.half) - Math.abs(beside(b, at0) - b.half))[0], s = 1 / Math.sqrt(near.n[0] ** 2 + near.n[1] ** 2 - near.n[2] ** 2), n = near.n.map((v) => v * s);
@@ -250,12 +259,13 @@ test('a band\'s edge is a clean line at every depth: the pixel\'s own words have
     const edge0 = [0, 1, 2].map((i) => at0[i] * Math.cosh(-off) + (t[i] / l) * Math.sinh(-off)), D = mul(slideTo(at0), inv(slideTo(edge0))), moved = apply(D, n), { passes } = sent([{ color: '#0072B2', lines: [{ n: moved, half: near.half }] }], G), band = passes[1], b = band.bands[0], h = Math.hypot(moved[0], moved[1]);
     const p0 = [(moved[2] * moved[0]) / h, (moved[2] * moved[1]) / h, h], v = [moved[1] / h, -moved[0] / h, 0], foot = Math.asinh(v[0] * at0[0] + v[1] * at0[1]), place2 = (u, far) => [0, 1, 2].map((i) => (p0[i] * Math.cosh(u) + v[i] * Math.sinh(u)) * Math.cosh(far) + moved[i] * Math.sinh(far));
     for (let i = 0; i < 60; i++) {
-      const u = foot + ((R() - 0.5) * 900) / scaleAt(G, at0), px = 1 / scaleAt(G, at0), [x, y] = deepProjectInto(deep, ...size, place2(u, side * near.half), q), [x1, y1] = deepProjectInto(deep, ...size, place2(u, side * (near.half + 20 * px)), [0, 0, 0]);
+      const u = foot + ((R() - 0.5) * 900) / scaleAt(G, at0), px = 1 / scaleAt(G, at0), [x, y] = deepProjectInto(deep, ...size, place2(u, side * near.half), q), [x1, y1] = deepProjectInto(deep, ...size, place2(u, side * (near.half + 20 * px)), [0, 0, 0]), [x2, y2] = deepProjectInto(deep, ...size, place2(u + px, side * near.half), [0, 0, 0]);
       if (!(x > 20 && x < 1685 && y > 20 && y < 1062)) continue;
-      const len = Math.hypot(x1 - x, y1 - y), ink = (d) => inkAt(band.u, b, x + (d * (x1 - x)) / len, y + (d * (y1 - y)) / len);
+      // (straight across the edge as the picture has it: in Klein's chart that is not the way straight across it in the plane)
+      const nx = y - y2, ny = x2 - x, len = Math.hypot(nx, ny) * Math.sign(nx * (x1 - x) + ny * (y1 - y)), ink = (d) => inkAt(band.u, b, x + (d * nx) / len, y + (d * ny) / len);
       edges++;
-      // (half the ink on the edge itself, all of it a pixel in and none a pixel out)
-      assert.ok(ink(-0.75) > 0.99 && ink(0.75) < 0.01 && Math.abs(ink(0) - 0.5) < 0.2, `${at}: at the edge ${ink(0).toFixed(2)}, just within it ${ink(-0.75).toFixed(2)} and just out of it ${ink(0.75).toFixed(2)}`);
+      // (half the ink on the edge itself, a quarter more and a quarter less a quarter of a pixel to either side, all of it a pixel in and none a pixel out)
+      for (const [d, want, by] of [[-0.75, 1, 0.01], [-0.25, 0.75, 0.2], [0, 0.5, 0.2], [0.25, 0.25, 0.2], [0.75, 0, 0.01]]) assert.ok(Math.abs(ink(d) - want) < by, `${at}: ${ink(d).toFixed(2)} of the ink ${d} px out from the edge, and not ${want}`);
     }
   }
   assert.ok(edges > 300, `${edges} places of an edge`);
@@ -327,10 +337,10 @@ test('past 16 times a funnel keeps its tint, its cuff and the lines beyond that,
     const was = look(plain, I3), is = look(deep, into), t = (stats[`${chart} ${mode} ${kind}`] ||= { lit: 0, dark: 0 });
     assert.ok(was.length === (kind === 'funnel' ? 2 : 1) && is.length === was.length, `${at}: ${was.map((d) => d.name)} and ${is.map((d) => d.name)}`);
     for (let i = 0; i < 120; i++) {
-      // (some of them on the very cuffs, and some within the last 4 px before the rim: a line of ink ran along it when a distance was told there by the px of a unit)
+      // (some of them on the very cuffs, and some within the last 4 px before the rim, or on the pixels that it runs through: a line of ink ran along it when a distance was told there by the px of a unit)
       const onCuff = ([, p, q]) => { const u = R(), m = [0, 1, 2].map((k) => p[k] * (1 - u) + q[k] * u), l = Math.sqrt(m[2] ** 2 - m[0] ** 2 - m[1] ** 2); return projectInto(plain, m.map((v) => v / l), [0, 0, 0]); };
-      const byRim = () => { const a = Math.atan2(H * R() - plain.cy, W * R() - plain.cx), r = plain.Rpx - 0.3 - 4 * R(); return [plain.cx + r * Math.cos(a), plain.cy + r * Math.sin(a)]; };
-      const [x, y] = i % 3 === 0 ? onCuff(some[i % 2]) : i % 3 === 1 && /disc|klein/.test(chart) ? byRim() : [W * R(), H * R()], p = unproject(plain, x, y)?.p, [x1, y1] = p ? projectInto(deep, apply(into, p), [0, 0, 0]) : [-1, -1];
+      const byRim = () => { const a = Math.atan2(H * R() - plain.cy, W * R() - plain.cx), r = plain.Rpx + 0.45 - 4 * R(); return [plain.cx + r * Math.cos(a), plain.cy + r * Math.sin(a)]; };
+      const rim = i % 3 === 1 && /disc|klein/.test(chart), [x, y] = i % 3 === 0 ? onCuff(some[i % 2]) : rim ? byRim() : [W * R(), H * R()], p = unproject(plain, x, y)?.p, [x1, y1] = p ? projectInto(deep, apply(into, p), [0, 0, 0]) : rim ? [x, y] : [-1, -1];
       if (!(Math.min(x, y, x1, y1) > 0 && Math.max(x, x1) < W && Math.max(y, y1) < H)) continue;
       const a = lightOf(was, plain, x, y), b = lightOf(is, deep, x1, y1);
       t[a[3] > 0.02 ? 'lit' : 'dark']++;
@@ -344,13 +354,15 @@ test('past 16 times a funnel keeps its tint, its cuff and the lines beyond that,
 // ---- 5. rings within rings
 // (Where they come too close on the screen, every second, fourth or eighth is drawn. In the disc their size was told by the radius of the whole disc still, which said nothing of a copy as the camera has it, and a figure of
 // rings had others past 16 times than before, or all of them. Until Fri 25 Dec 2026)
-test('past 16 times a figure of rings has as many of them as before, by their size on the screen: in all four charts', () => {
+test('past 16 times a figure of rings has as many of them as before, by their size on the screen, each of as many pieces: in all four charts', () => {
   const R = rnd(31), steps = new Set();
   for (const chart of CHARTS) for (const place of PLACES[chart].slice(0, 3)) {
     const { plain, deep, into, at } = windowAt(chart, place), copies = Array.from({ length: 40 }, () => slideTo(threeIn(plain, R)[1]));
+    const scale = scaleAt(plain, [copies[0][2], copies[0][5], copies[0][8]]);
     for (const px of [1, 2.5, 5, 12]) {
-      const strands = Array.from({ length: 8 }, (_, level) => Object.assign([[0, 0, 1], [0.01, 0, 1], [0, 0.01, 1]], { look: 'plain', level, entry: { ...Object.fromEntries(['hi', 'lo', 'mid', 'tiny'].map((k) => [k, { vertCount: level + 1 }])), hiFactor: 1, maxExtent: 0.02, coshMaxR: Math.cosh(0.02), sinhMaxR: Math.sinh(0.02), maxScaleMul: 1.02, expNegMaxR: Math.exp(-0.02) } }));
-      const rings = (G, T) => { const n = new Array(8).fill(0); for (const { name, corners, many } of drawsOf(G, (ctx) => renderSceneContent(ctx, { ...PICTURE, G, collar: [Object.assign(strands, { strands: true })], byF: [copies.map((c) => { const t = mul(T, c); return { T: t, p: [t[2], t[5], t[8]] }; })], levelGap: px / scaleAt(plain, [copies[0][2], copies[0][5], copies[0][8]]) }))) if (name === 'RIBBON') n[corners - 1] += many; return n; };
+      const strands = Array.from({ length: 8 }, (_, level) => Object.assign([[0, 0, 1], [0.01, 0, 1], [0, 0.01, 1]], { look: 'plain', level, entry: { ...Object.fromEntries(['hi', 'lo', 'mid', 'tiny'].map((k, i) => [k, { vertCount: 8 * i + level + 1 }])), hiFactor: 4 / scale, maxExtent: 0.02, coshMaxR: Math.cosh(0.02), sinhMaxR: Math.sinh(0.02), maxScaleMul: 1.02, expNegMaxR: Math.exp(-0.02) } }));
+      // (scale: by it their pieces are large enough for the finer strip, hiFactor, twice over)
+      const rings = (G, T) => { const n = new Array(32).fill(0); for (const { name, corners, many } of drawsOf(G, (ctx) => renderSceneContent(ctx, { ...PICTURE, G, collar: [Object.assign(strands, { strands: true })], byF: [copies.map((c) => { const t = mul(T, c); return { T: t, p: [t[2], t[5], t[8]] }; })], levelGap: px / scale }))) if (name === 'RIBBON') n[corners - 1] += many; return n; };
       const was = rings(plain, I3), is = rings(deep, into);
       steps.add(was.filter((v) => v > 0).length);
       assert.deepEqual(is, was, `${at}, rings ${px} px apart: of each ring ${is} copies with the camera, and ${was} with the chart`);
