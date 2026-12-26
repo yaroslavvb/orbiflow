@@ -4,6 +4,7 @@
 //                               the bare address would have it: chartWords, printWords, placeWords, figureWords,
 //                               panelWords, playWords, in that order
 //   lookOf(hash, model, opts)   the same words read back
+//   named(hash)                 an address that is a surface's name and nothing else, `#532`, said as one
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
@@ -218,6 +219,9 @@ export function fullAddress(state) {
     ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state),
   ].join('&');
 }
+
+/** What somebody types for a surface into the browser's bar is not always k=532. (Anything else without a word of the page's own, as another page's anchor is, stays as it is.) */
+export const named = (hash) => (/^#[^=&]+$/.test(hash) && decode('k=' + hash.slice(1)) ? '#k=' + hash.slice(1) : hash);
 
 /** What an address says beyond the shape: the print, the eye, the figure, what is chosen. */
 export function lookOf(hash, model, opts) {

@@ -4,6 +4,7 @@
 import { chartOf } from './chart.js';
 import { request } from './loop.js';
 import { decode } from './model.js';
+import { named } from './page-address.js';
 import { sphereChartOf } from './sphere-chart.js';
 import { euclidChartOf, euclidSubtype } from './euclid-chart.js';
 import { toyOf } from './toy.js';
@@ -190,8 +191,9 @@ function addressTyped({ page, ask, parts }) {
     const t = toyOf(location.hash);
     if (t !== null) { page.layout.toyAsked = t; layout.setToy(layout.toyDue(), { quiet: true }); }
     let d = null;
-    try { d = decode(location.hash); } catch { d = null; }
-    if (d) { try { url.openLook(d, location.hash); return; } catch { /* fall through */ } }
+    const typed = named(location.hash);
+    try { d = decode(typed); } catch { d = null; }
+    if (d) { try { url.openLook(d, typed); return; } catch { /* fall through */ } }
     const m = page.view.m;
     const ch = m && m.kind === 'S' ? sphereChartOf(location.hash) : m && m.kind === 'E' ? euclidChartOf(location.hash, euclidSubtype(m) || 'wallpaper') : chartOf(location.hash);
     if (ch === (new URLSearchParams(h).get('chart') || '').trim().toLowerCase() && ch !== ask.activeChart()) parts.charts.setChart(ch, true);

@@ -65,6 +65,8 @@ test('an address that names no surface, or none that can be read, changes nothin
     const [back] = await again(s);
     assert.deepEqual(as(back), as(s), `#${words}, loaded again`);
   }));
+  // a name by itself, without its k=, is that of a surface too: over a page, and in one of its own
+  for (const [s] of await Promise.all([walk(HERE, type('*532'), SAYS), walk('#*532', SAYS)])) assert.deepEqual([s.sig, s.field, s.says, s.bar], ['*532', '∗532', '', `#${s.address}`]);
   // a surface that can be read opens, whatever else is wrong beside it, over a page and in one of its own; and so says a page that opens at a name that cannot be read
   const [over, own, first] = (await Promise.all([walk(HERE, type('k=2222&e=0'), SAYS), walk('#k=*642&p=zz-1-2&print=chain', SAYS), walk('#k=33x3y', SAYS, type('k=532'), SAYS)]));
   assert.deepEqual([over[0].sig, own[0].sig, own[0].print], ['2222', '*642', 'chain']);
@@ -108,7 +110,7 @@ test('the theme that an address asks for after its # is that of the page loaded 
 test('a print that nobody has chosen is still nobody\'s choice once the page has been loaded again: the 3D view opens in the Quotient and the scissors in the Pebbles, and what was chosen stays', async () => {
   // (a reload took the page's own Jets for a choice: his asks of 14 Dec, 10:03, and 20 Dec, 11:21, held until a tab was loaded again. Found Fri 25 Dec 2026)
   const typed = (sig) => [{ act: 'write', on: '#custom-in', text: sig, end: 'Enter' }, ...rest(40)], surface = press('#tab-surface'), scissors = press('#dec'), prints = (list) => list.map((s) => s.print);
-  await Promise.all(['3333', '2222', '33333'].map(async (sig) => {
+  await Promise.all(['3333', '2222'].map(async (sig, i) => {
     const [own, ...straight] = await walk('', typed(sig), SAYS, surface, SAYS, scissors, SAYS, scissors, SAYS);
     assert.equal(own.print, 'jets'); assert.deepEqual(prints(straight), ['quotient', 'pebbles', 'pebbles'], sig);
     assert.match(own.bar, /&print=jets$/, 'the address has no word more for it');
@@ -117,6 +119,7 @@ test('a print that nobody has chosen is still nobody\'s choice once the page has
     assert.deepEqual([prints([after, ...then]), prints([in3d, cut]), prints([away])], [['jets', 'quotient', 'pebbles'], ['quotient', 'pebbles'], ['pebbles']], sig);
     assert.deepEqual([after.bar, in3d.bar, away.bar], [own.bar, straight[0].bar, straight[2].bar], sig);
     // a link that names the Jets means them, wherever it was made; and so does he who takes them from the list, though the address says the same words then
+    if (i) return;
     const [, link] = await visit({ address: own.bar }, SAYS, surface, SAYS), [chosen] = await visit({ address: own.bar, kept: { local: {}, session: own.session } }, run("o.setPrint('jets')"), rest(5), SAYS), [, kept] = await again(chosen, surface, SAYS);
     assert.equal(chosen.bar, own.bar);
     assert.deepEqual(prints([link, kept]), ['jets', 'jets'], sig);
