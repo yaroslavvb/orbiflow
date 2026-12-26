@@ -92,7 +92,7 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     meters.governor.suppressMotionAdaptation(1200);
     meters.getSkipLog()?.recordEvent('fullscreen', { to: on ? 'on' : 'off' });
     full = on;
-    if (on) { parts.printMenu.closePrintMenu(false); parts.popups.closeViewsNote(false); hostFoot(); }
+    if (on) { parts.popups.closePopups(); hostFoot(); }
     const holder = slotMain.parentElement;
     holder.style.minHeight = on ? `${holder.getBoundingClientRect().height}px` : '';
     rootEl.classList.toggle('full', on);

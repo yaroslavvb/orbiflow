@@ -999,7 +999,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
       setCuff: () => {}, setPose: () => {}, frame: () => {}, render: () => { self.work(cost.surface); }, eye: () => [0, 0, 5],
     });
     const pane = part('pane', { state: () => ({ glInfo: { blurActive: H.blur } }), draw: () => {} });
-    const paneBridge = part('paneBridge', { on: !!cfg.pane, stale: false });
+    const paneBridge = part('paneBridge', { on: !!cfg.pane, stale: false, isAside: () => false });
     const sceneCtrl = part('sceneCtrl', {
       wv: { W: null, at: null, picked: null, pile: null },
       weaveOf: () => null, chainOf: () => feats.map(() => [[0, 0, 1]]), sceneRadius: () => 4,

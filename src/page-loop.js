@@ -288,15 +288,17 @@ export function createPageLoop(deps) {
     easePlayExposure(t, m, stepIn);
   }
 
+  let paneDrawn = false;                                 // (the Commas' pane, in this frame)
   function syncPane(ctx) {
+    paneDrawn = false;
     if (!page.view.m || fluid.isAwaited?.()) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       const motion = fstate.zoomChanged ? disc.zoomStep(fstate.motion) : fstate.motion;
-      panePush(fstate.didMove || !!motion, motion, ctx.t);
+      paneDrawn = panePush(fstate.didMove || !!motion, motion, ctx.t);
       fstate.drewPattern2 = true;
     } else if (paneBridge.on && shown2() && paneBridge.isAside()) {
       paneBridge.pane.draw();
-      fstate.drewPattern2 = true;
+      paneDrawn = fstate.drewPattern2 = true;
     }
   }
 
@@ -402,6 +404,8 @@ export function createPageLoop(deps) {
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   function paintSurface(ctx) {
+    // (the Commas' pane draws when the view has moved, or its own place has: where neither has, it draws here. On a phone neither has as the Surface comes from the Pattern, and the figure stood black until Fri 25 Dec 2026)
+    if (fstate.drewPattern2 && paneBridge.on && !paneDrawn) paneBridge.pane.draw();
     torusPrint.paint(fstate.drewPattern2);
     renderSurface(ctx);
   }

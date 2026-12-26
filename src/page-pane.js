@@ -201,22 +201,24 @@ export function createPaneBridge(deps) {
     return { gap, far, builds: paneBuilds };
   }
 
-  /** The page moved the picture (a drag, a swipe, the target's slide): the pane follows. */
+  /** The page moved the picture (a drag, a swipe, the target's slide): the pane follows. Gives whether it has drawn, and not only asked for the browser's next frame. */
   function panePush(moving = false, motion = null, frameTs = NaN) {
     const v = api.on ? pane.getView() : null;
-    if (!v || !api.B) return;
+    if (!v || !api.B) return false;
     const m = page.view.m;
     const V = mul(m.st.view, inv(api.B));
-    if (!(V[8] < PANE_FAR)) { paneBuild(moving); return; }
+    if (!(V[8] < PANE_FAR)) { paneBuild(moving); return true; }
+    const sync = moving || !!motion || deps.getLastFrameBlurred();
     // (while the page moves the picture the pane draws at once, in this very frame: a frame late, the names and marks
     // this page draws over it would run ahead of it)
     perf.startSpan(spanPanePush);
     try {
-      pane.setView({ V, base: v.base, turned: v.turned }, { moving, sync: moving || !!motion || deps.getLastFrameBlurred(), motion, frameTs });
+      pane.setView({ V, base: v.base, turned: v.turned }, { moving, sync, motion, frameTs });
       api.V = pane.getView().V.slice(); stood = stands();
     } finally {
       perf.endSpan(spanPanePush, finishPaneGl);
     }
+    return sync;
   }
 
   /** The surface is told from another tile by what `act` does, and stands where it stood; so does the companion's view B, by the change of m.st.view alone, so that it never absorbs an unpushed move of the frame. */

@@ -101,6 +101,19 @@ test('with the picture alone on the whole screen the Tab key goes to nothing tha
     assert.deepEqual([after, focusAfter], [before, 'full-btn'], `${address} on ${device}: afterwards`);
   });
 });
+test('a card or a list that is open goes as the picture goes onto the whole screen: Tab finds nothing of it there, and one Escape brings the page back', async () => {
+  const OPENS = { 'path-pop': run('o.path.open()', 10), 'view-pop': run('o.viewCard.open()', 10), 'centre-pop': run('o.centre.open()', 10), 'tc-pop': click('#print-tc', 20), 'print-menu': click('#print-pick'), 'views-note': click('#views-key'), 'sv-board': click('#sv-key', 12) };
+  const up = ask(() => [...document.querySelectorAll('#path-pop, #view-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board')].filter((e) => !e.hidden).map((e) => e.id)), isFull = ask(() => document.documentElement.classList.contains('full'));
+  // (the key pressed by the keyboard, which moves no pointer: a press beside it shuts most of them by itself. And the list of prints takes 180 ms to shut)
+  const press = run(`const b = document.getElementById('full-btn'); b.focus(); b.click();`, 16), CASES = Object.keys(OPENS).flatMap((id) => ['laptop', 'pixel-10'].map((device) => [id, device]));
+  const said = await Promise.all(CASES.map(([id, device]) => walk({ 'tc-pop': 'k=442&print=jets', 'sv-board': 'k=ooo&print=quotient&tab=surface' }[id] ?? 'k=3333&print=quotient', [OPENS[id], up, press, up, isFull, ask(STOPS), key('Escape'), rest(2), isFull], device)));
+  CASES.forEach(([id, device], i) => {
+    const [before, alone, full, stops, after] = said[i];
+    assert.deepEqual([before, alone, full], [[id], [], true], `${id} on ${device}: what is open before, and under the picture`);
+    assert.deepEqual(stops.filter(([, where]) => where === 'under'), [], `${id} on ${device}: what Tab goes to under the picture`);
+    assert.equal(after, false, `${id} on ${device}: one Escape`);
+  });
+});
 test('on the whole screen what has faded away comes back into sight with a step of the Tab key', async () => {
   const seen = ask(() => document.documentElement.dataset.fullSeen);
   assert.deepEqual(await walk('k=3333&print=quotient', [click('#full-btn'), seen, rest(6, 600), seen, key('Tab'), rest(2), seen]), ['1', '0', '1']);
@@ -112,6 +125,19 @@ test('the Commas, which a pane of their own draws, go with the middle of the pic
   const said = await walk('k=3333&print=commas', [beside, ['#full-btn', '#full-exit', '#full-btn', '#full-exit'].map((key) => [click(key, 12), where])]);
   assert.deepEqual(said.map(([middle]) => Math.round(middle)), [853, 673, 853, 673]);
   for (const [middle, commas] of said) assert.ok(Math.abs(commas - middle) <= 1, `the middle is at ${middle}, and that of the Commas at ${commas}`);
+});
+test('the figure reads the canvas of the Commas in the very frame in which their pane has drawn: from the Pattern, each time, and after another theme, also on a phone, whose picture stands as large and in the same place under both tabs', async () => {
+  // (a card's canvas is empty once it has been seen. In WebKit that is so for every canvas, in Chrome for one that is in sight. In Node the picture would have another box under each tab: this is the Pixel 10's,
+  //  and a browser tells the pane of no new size there)
+  const box = run(`window.ResizeObserver = undefined; for (const id of ['stage2', 'c2', 'p2']) document.getElementById(id).getBoundingClientRect = () => ({ left: 11, right: 432, top: 104, bottom: 525, x: 11, y: 104, width: 421, height: 421 }); window.dispatchEvent(new Event('resize'));`, 12);
+  const watch = run(`const pat = document.querySelector('canvas.pat-gl'), gl = pat.getContext('webgl2'), draw = gl.drawArrays, proto = CanvasRenderingContext2D.prototype, lay = proto.drawImage;
+    let full = false; window.read = [];
+    gl.drawArrays = function (...a) { full = true; return draw.apply(this, a); };
+    proto.drawImage = function (from, ...a) { if (from === pat) window.read.push(full); return lay.call(this, from, ...a); };
+    const begins = () => { full = false; requestAnimationFrame(begins); }; begins();`, 2);
+  const read = ask((o) => { const said = window.read; window.read = []; return [document.getElementById('work').dataset.torus ?? '', said.length > 0, said.every(Boolean), o.paintView().cx]; });
+  const said = await walk('k=3333&print=quotient', [box, go('k=3333&print=commas', 40), watch, read, [click('#tab-surface', 40), run(`o.theme('light')`, 30), click('#tab-pattern', 40), click('#tab-surface', 40)].map((step) => [step, read])], 'pixel-10');
+  assert.deepEqual(said, [['', false, true, 210.5], ['paint', true, true, 210.5], ['paint', true, true, 210.5], ['', false, true, 210.5], ['paint', true, true, 210.5]]);
 });
 
 // ---------------------------------------------------------------------------------------------- the titles and the lines
@@ -167,14 +193,15 @@ test('a slider tells a reader of the screen the number that it shows, also where
 // ---------------------------------------------------------------------------------------------- Unfold's help, and the book
 
 test('what Unfold\'s help says of the end of the way is true in every chart of every geometry: the copies make the pattern', async () => {
-  const LIST = [...['disc', 'klein', 'band', 'uhp', 'log', 'equi', 'area', 'soft'].map((c) => ['3333', c]), ['oo', 'band'], ['*22222', 'uhp'], ['*22222', 'disc'], ['532', 'globe'], ['532', 'stereo'], ['532', 'mercator'], ['*532', 'stereo'], ['*532', 'lambert'], ['442', 'plane'], ['442', 'riemann'], ['*442', 'plane'], ['5.', 'plane']];
+  const LIST = [...['disc', 'klein', 'band', 'uhp', 'log', 'equi', 'area', 'soft'].map((c) => ['3333', c]), ['oo', 'band'], ['*22222', 'uhp'], ['*22222', 'disc'], ['532', 'globe'], ['532', 'stereo'], ['532', 'mercator'], ['*532', 'stereo'], ['*532', 'lambert'], ['442', 'plane'], ['442', 'riemann'], ['*442', 'plane'], ['5.', 'plane'], ['ooxxxxxxx', 'disc']];
   const help = ask(() => { const p = [...document.querySelectorAll('#unf-pop p')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent.replace(/\s+/g, ' ').trim()); return { p, geo: document.getElementById('unfview').dataset.geo }; });
   const said = await walk('k=237', LIST.map(([k, c]) => [go(`k=${k}&chart=${c}&print=quotient&tab=surface&unf=1`, 24), click('#unf-help', 2), help]));
   LIST.forEach(([k, c], i) => {
     const { p, geo } = said[i], way = p.filter((t) => t.startsWith('▶')), [, end] = /(?:, then|;|▶The key on lays)(.*)/.exec(way[0]) ?? [];
     assert.ok(way.length === 1 && /pattern\. The rail goes back\.$/.test(end), `${k} in ${c}: ${JSON.stringify(p)}`);
     assert.doesNotMatch(end, /disc|globe|plane|band|cover|fill/, `${k} in ${c}, ${geo}: a chart is named at the end`);
-    if (geo === 'h' && !k.startsWith('*')) assert.match(way[0], c === 'klein' ? /one tile in the Klein disc/ : /one tile in the Poincaré disc/, `${k} in ${c}: the tile itself lies in one of the two discs`);
+    if (k === 'ooxxxxxxx') assert.match(way[0], /each handle round its middle, opens the ball into one tile/, 'the line of a figure that is cut round its handles');
+    else if (geo === 'h' && !k.startsWith('*')) assert.match(way[0], c === 'klein' ? /one tile in the Klein disc/ : /one tile in the Poincaré disc/, `${k} in ${c}: the tile itself lies in one of the two discs`);
   });
 });
 test('the book tells a reader of the screen the name of every surface that is on its card', async () => {

@@ -29,7 +29,7 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
     const c2 = box(document.getElementById('c2'));
     // (what a narrow window puts behind the key of the sizes: the two sliders, and the counts of the tool that has any)
     const more = [...bar.querySelectorAll('.draw-more > .draw-row')].some((r) => !r.hidden);
-    return { print: s.print, shown: up(bar), bar: box(bar), keys, own, more, stage: box(document.getElementById('stage2')), c2, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, winH: innerHeight, winW: innerWidth, ui: d.ui || {}, on: !!d.on, drawn: d.drawn || 0, ink };
+    return { print: s.print, shown: up(bar), bar: { ...box(bar), round: getComputedStyle(bar).borderTopLeftRadius }, keys, own, more, stage: box(document.getElementById('stage2')), c2, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, winH: innerHeight, winW: innerWidth, ui: d.ui || {}, on: !!d.on, drawn: d.drawn || 0, ink };
   });
   const named = (list) => { const m = new Map(), n = {}; for (const k of list) { n[k.name] = (n[k.name] || 0) + 1; m.set(`${k.name}#${n[k.name]}`, k); } return m; };
   const off = (a, b) => Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.w - b.w), Math.abs(a.h - b.h));
@@ -101,9 +101,11 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
       } else if (key) pops.push(`${device.id} ${tool}: a wide window has a key for the sizes`);
     }
     said.push(`${device.id} ${Math.round(under.docH)}/${device.viewport.height}`);
-    // The picture alone on the whole screen: the bar is all that stays with it. (Until Thu 24 Dec 2026 it lay under the picture on the laptop and the iPad)
+    // The picture alone on the whole screen: the bar is all that stays with it, and where it lay on the picture before it stays where it was. (Until Thu 24 Dec 2026 it lay under the picture on the laptop and the iPad)
+    const beside = (await look(P)).bar;
     await press('#full-btn', 'the whole screen');
     const w = await look(P), lost = w.keys.filter((k) => !k.in || !k.hit);
+    if (!narrow && (off(w.bar, beside) > 0.6 || w.bar.round !== beside.round)) alone.push(`${device.id}: the bar stood at ${Math.round(beside.l)}, ${Math.round(beside.t)}, its corners ${beside.round} round, and stands at ${Math.round(w.bar.l)}, ${Math.round(w.bar.t)}, ${w.bar.round} round`);
     if (!(w.shown && w.keys.length >= tools.length && lost.length === 0 && w.c2.w >= w.winW - 1)) alone.push(`${device.id}: ${w.shown ? `${lost.length} of ${w.keys.length} keys of the bar out of reach` : 'no bar'}, the picture ${Math.round(w.c2.w)} px wide in a window of ${w.winW}`);
     await P.keyboard.press('Escape'); await waitFrames(P, 3);
     // A line by this device's hand, across the middle of the picture.
@@ -138,7 +140,7 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
   }
   ok(bad.length === 0 && screens >= 9 && views >= 54, 'with each of its tools chosen by the hand, every key the bar shows is inside the window and under the hand: on the laptop, the iPad and both phones, in their own windows and in Spacesheep\'s frame',
     bad.length ? bad.slice(0, 6).join('; ') : `(${views} views at ${screens} screens; the smallest key ${least.toFixed(0)} px)`);
-  ok(alone.length === 0, 'and with the picture alone on the whole screen, at each of them, the bar is over it, every key of it inside the window and under the hand', alone.slice(0, 6).join('; '));
+  ok(alone.length === 0, 'and with the picture alone on the whole screen, at each of them, the bar is over it, every key of it inside the window and under the hand; on the laptop and the iPad it stands as it stood', alone.slice(0, 6).join('; '));
   ok(small.length === 0, 'on a screen that is touched no key of the bar is under 34 px either way, an ink no more than a tool', small.slice(0, 6).join('; '));
   ok(moved.length === 0, 'the bar takes nothing from the page: the picture and every key of the page stand where they stand under the Clocks and are not covered, and the page is no taller for it, nor taller than a phone\'s window',
     moved.length ? moved.slice(0, 6).join('; ') : `(the page's height under the Clocks, of the window's: ${said.join('; ')})`);

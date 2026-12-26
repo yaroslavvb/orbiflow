@@ -152,9 +152,10 @@ export function createClocksView(deps) {
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
     pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
     pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '');
-    pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); [pic.ox, pic.oy] = peirce ? [peirce.ox, peirce.oy] : chartMiddle(disc);
+    pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
+    if (!peirce) [pic.ox, pic.oy] = chartMiddle(disc);                         // (Peirce's square has a middle of its own, set above)
   }
   /** Where the scrolls stand on the screen. `popsBefore`: the walk's count of pops as this picture began. */
   function layPicture(popsBefore) {
