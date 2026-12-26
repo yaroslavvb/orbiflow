@@ -863,7 +863,23 @@ export function setTwist(st, c, tw) {
   return st;
 }
 
-/** Set a cut's length. If the standing pair of pants has that cut, the cut's line stays where it is. */
+const footFrame = (H, i, second) => (second ? mul(H.end[i].K, tx(H.end[i].len / 2)) : H.end[i].K);
+/** Of the feet where a seam of a hexagon meets a cut, as [the end that is the cut, is it the second of that end's two?], the one whose seam or cut runs nearest by p. */
+function nearestFoot(H, p) {
+  let least = Infinity, foot = null;
+  H.end.forEach((E, i) => {
+    for (const second of E.K ? [false, true] : []) {
+      const q = apply(inv(footFrame(H, i, second)), p), off = Math.min(Math.abs(q[0]), Math.abs(q[1]));
+      if (off < least) { least = off; foot = [i, second]; }
+    }
+  });
+  return foot;
+}
+
+/**
+ * Set a cut's length. If the standing pair of pants has that cut, the cut's line stays where it is. Not so where a cut has left long tiles: there that line may be 11 off the middle of the picture, all that was in sight
+ * flew away by whole units at a hundredth of the slider, and it was not always back when the slider was. There the foot stays that is nearest to the middle.
+ */
 export function setLength(st, c, len) {
   len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
   if (st.elementary || !st.pants.length) {
@@ -877,10 +893,12 @@ export function setLength(st, c, len) {
     st._cutsVer = (st._cutsVer || 0) + 1;
     return st;
   }
-  const before = hexagon(st.pants[st.root].map((e) => endSpec(st, e))).end[i].K;
+  const long = isLong(st), told = () => hexagon(st.pants[st.root].map((e) => endSpec(st, e)), long), was = told();
+  // (one foot for the whole stroke, as long as nothing else has moved the picture: with another one halfway a slider that is taken back would not bring back what was there)
+  const held = st._held && st._held.view === st.view && st._held.c === c ? st._held.foot : null, foot = held || (long ? nearestFoot(was, apply(inv(st.view), ORIGIN)) : [i, false]), before = footFrame(was, ...foot);
   st.cuts[c].len = len;
-  const after = hexagon(st.pants[st.root].map((e) => endSpec(st, e))).end[i].K;
-  st.view = mulAll(st.view, before, inv(after));
+  st.view = mulAll(st.view, before, inv(footFrame(told(), ...foot)));
+  if (held || long) { st.view = inv(tidy(inv(st.view))); st._held = { c, foot, view: st.view }; }
   st._cutsVer = (st._cutsVer || 0) + 1;
   return st;
 }

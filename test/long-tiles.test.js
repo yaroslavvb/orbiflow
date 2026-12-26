@@ -2,9 +2,11 @@
 // marks, the Jets and the fluid's piece are made from, and the picture's own tile found from a tree that stands far off. The cut that these begin with is one that oooo offers as it opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, doCut, encode, featuresOf, makeModel, pan, settle } from '../src/model.js';
+import { cutsOf, decode, doCut, encode, featuresOf, makeModel, pan, setLen, settle } from '../src/model.js';
+import { cuttablePieces } from '../src/pants-cuts.js';
+import { landmarks } from '../src/carve.js';
 import { geometry, reroot } from '../src/tree.js';
-import { I3, ORIGIN, apply, inv, matDiff, mdot, mul } from '../src/hyp.js';
+import { I3, ORIGIN, apply, dist, inv, matDiff, mdot, mul } from '../src/hyp.js';
 import { hexagon } from '../src/pants.js';
 import { TileSet } from '../src/tile-set.js';
 import { tileHere, locate } from '../src/tile-locate.js';
@@ -151,4 +153,34 @@ test('the tile in the middle of the picture is found from a tree that stands far
     const after = geometry(off), now = tileHere(after) || locate(after, ORIGIN);
     assert.ok(matDiff(mul(now.M, after.C[now.y]), was) < 1e-4, `stood anew from ${t.y}: ${matDiff(mul(now.M, after.C[now.y]), was)}`);
   }
+});
+
+test('a Length beside a long cut leaves the middle of the picture where it is, and a slider that is taken back brings back what was there', () => {
+  // (the page held the line of the slider's own cut, and that may be 11 off the middle: all that was in sight flew away by whole units at a hundredth of the slider. And of the strokes on surfaces that were cut two to four
+  // times 1 in 140 never brought the picture back)
+  const cases = [];
+  for (const name of ['oooo', 'ooo']) for (const ends of cuttablePieces(makeModel(name).st)) for (let i = 0; i < ends.length; i++) for (let k = i + 1; k < ends.length; k++) for (const slides of [0, 3, 6]) {
+    const m = makeModel(name);
+    doCut(m, ends[i], ends[k]);
+    for (let s = 0; s < slides; s++) { const w = 2 * Math.PI * lot(), h = 0.2 + 0.6 * lot(); pan(m, [0, 0], [h * Math.cos(w), h * Math.sin(w)]); settle(m); }
+    cases.push([`${name} cut about ${JSON.stringify(ends[i])} and ${JSON.stringify(ends[k])}, slid ${slides} times`, m]);
+  }
+  const twice = makeModel('ooox');
+  doCut(twice, { c: 3, s: 0 }, { c: 1, s: 1 }); doCut(twice, { c: 2, s: 1 }, { c: 4 });
+  cases.push(['ooox cut twice', twice]);
+  let sliders = 0;
+  for (const [told, m] of cases.filter(([, m]) => m.geo.long)) {
+    const near = landmarks(m.st, m.geo, 2.5).slice(0, 8);
+    if (!near.length) continue;
+    const off = () => { const now = landmarks(m.st, geometry(m.st), 3.6, 4.5); return Math.max(...near.map(({ tag, p }) => Math.min(...now.filter((q) => q.tag === tag).map((q) => dist(p, q.p))))); };
+    for (const { id, len } of cutsOf(m)) {
+      const says = `${told}, the Length of ${id}`, far = len < 5 ? 1.4 : 4.5 - len;     // (a long one goes down to 4.5, where nothing may be long any more)
+      setLen(m, id, len + 0.01 * Math.sign(far));
+      assert.ok(!(off() > 0.05), `${says}: what is in sight went ${off()} at the first hundredth`);
+      for (let k = 1; k <= 40; k++) setLen(m, id, k === 40 ? len : len + far * Math.sin((Math.PI * k) / 40) * (len < 5 && k > 20 ? -1 : 1));
+      assert.ok(off() < 1e-4, `${says}: ${off()} off as the slider is back`);
+      sliders++;
+    }
+  }
+  assert.ok(sliders > 250, `${sliders} sliders`);
 });
