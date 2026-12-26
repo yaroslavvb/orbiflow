@@ -375,10 +375,11 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // a mark and a mirror are twice as wide, and at a half, half, as they are in the atlas the other painter lays out,
     // so that nothing changes its size where a zoom goes from one painter to the other. Elsewhere a mark and a mirror
     // keep their pixels, and the widest band grows with the zoom and does not shrink with it.
+    // wide: how many times their own width the marks and the lines have over the folding painter's picture, where they come from its atlas's by and by (domain-cell.js, marksLook)
     // px: a picture that the Surface wears has them wide by the plane's own measure, torus-print.js, penOf: so much of its
     // unit to a px, and how far that has gone over to one width all over the picture, which is what it is in the middle)
     px: penHere && [(1 - penHere[1]) * penHere[0], penHere[1] * penHere[0] * middleScale(G)], pxUnit: penHere ? penHere[0] : 0,
-    sharpLinear, pen: params.magnify && zoom > 0 ? zoom : 1, zWmax: params.wholeBands ? 1e4 : penHere ? 1 : params.magnify && zoom > 0 ? zoom : Math.max(1, Number.isFinite(zoom) && zoom > 0 ? zoom : 1),
+    sharpLinear, wide: params.pen > 0 ? params.pen : 1, pen: params.pen > 0 ? params.pen : params.magnify && zoom > 0 ? zoom : 1, zWmax: params.wholeBands ? 1e4 : penHere ? 1 : params.magnify && zoom > 0 ? zoom : Math.max(1, Number.isFinite(zoom) && zoom > 0 ? zoom : 1),
     chartScale: isEuclid ? scaleE : (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,

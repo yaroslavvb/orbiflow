@@ -1004,6 +1004,8 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 
 ### 58. Small ones of the big release of 24 December
 
+- **The cut lines of the far copies step once as a zoom passes 1.2 times** (0.6 in Klein's chart) over a print that the folding painter draws: on o2 the light of all of them together goes up by half. In its atlas they are the thinner the farther out their copy lies, and laid over it they are as wide everywhere. The mirrors go over by and by, for that shader draws them itself (`uMirrorPen`, `src/domain-gl-shaders.js`); it could draw these too. The points nearest the rim go out in the same picture.
+- **A picture that opened nearer than that, zoomed out past it,** has one picture of 20 to 30 ms, once: the atlas with the marks in it is not made ahead, as the one without them is (`planWarm`, `src/plan-pattern.js`).
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.

@@ -278,7 +278,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   };
 
   const pushHypArrows = (item, rawN, orient, size, col) => {
-    const anc = hypAnchors && hypAnchors.get(item), arrowOpts = markArrowOpts('H', G, scaleE, size, 1.1 * pen);
+    const anc = hypAnchors && hypAnchors.get(item), arrowOpts = markArrowOpts('H', G, scaleE, size * frame.wide, 1.1 * pen);
     if (anc) {
       const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
       const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
@@ -439,13 +439,13 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   let lineCount = 0;
   let hasRingCircles = false;
-  const bent = !isEuclid && !!G.deep && G.deep.mode !== 3;   // (told by how far along itself a line runs: deepRecord)
+  const wide = frame.wide, bent = !isEuclid && !!G.deep && G.deep.mode !== 3;   // (told by how far along itself a line runs: deepRecord)
   // (tip0, tip1: how the line fades at its two ends. Of a dashed line tip0 is its dashes, as the surface has them; without them
   // the dashes are dashOn and dashOff px along the screen)
   const pushLineInst = (n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, isSeg, clipRim, tip0 = null, tip1 = null) => {
     ctx.ensureLineCap(lineCount + 1);
     const b = ctx.lineBuf, o = lineCount * LINE_FLOATS;
-    b[o] = n0; b[o + 1] = n1; b[o + 2] = n2; b[o + 3] = halfW;
+    b[o] = n0; b[o + 1] = n1; b[o + 2] = n2; b[o + 3] = halfW * wide;
     b[o + 4] = ax; b[o + 5] = ay; b[o + 6] = bx; b[o + 7] = by;
     b[o + 8] = col[0]; b[o + 9] = col[1]; b[o + 10] = col[2]; b[o + 11] = col[3];
     b[o + 12] = dashOn; b[o + 13] = dashOff; b[o + 14] = isSeg; b[o + 15] = clipRim;
@@ -509,7 +509,7 @@ function drawIdealCusps(ctx, frame) {
     }
     const on = selC.has(c.f);
     if (on) hiCount++;
-    inkItems.push(pt.x, pt.y, cuspDot(pt.rad), on ? 1 : 0);
+    inkItems.push(pt.x, pt.y, cuspDot(pt.rad) * frame.wide, on ? 1 : 0);
     if (!frame.marksOff && pt.rad >= 5) {
       const [ix, iy] = cuspInward(G, pt, G.cx, G.cy, ctx._p3);
       const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);

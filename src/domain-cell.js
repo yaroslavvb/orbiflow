@@ -11,7 +11,7 @@ import { atlasWeave } from './flat-weave.js';
 import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
 import { rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
-import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
+import { FAR_TEXELS, SWOLLEN, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
 import { BAND_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
@@ -112,6 +112,17 @@ export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlas
   if (!(s > from) || from > 0.97) return null;
   const t = Math.min(1, (s - from) / (1 - from));
   return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
+}
+
+/**
+ * How the marks look that are laid over the folded picture: { pen: how many times their own width they have in the middle, gone: how far they have gone from the atlas's look, 0, to the other painter's, 1 }.
+ * In the atlas they are `swell` times too wide (domain-bake.js, bakedSwell), and SWOLLEN is where they are laid instead: from there on they come back to their pen, by twice the size or by where the other
+ * painter takes over (stretch: atlasStretch), whichever is sooner. So a zoom changes the width of a line and of a mark by and by, and never in one frame.
+ */
+export function marksLook(swell, stretch) {
+  if (!(swell > SWOLLEN)) return { pen: Math.max(1, swell), gone: 0 };
+  const u = Math.min(1, Math.max((swell - SWOLLEN) / (2 - SWOLLEN), 3 * stretch - 2)), pen = SWOLLEN - (SWOLLEN - 1) * u * u * (3 - 2 * u);
+  return { pen, gone: (swell - pen) / (swell - 1) };
 }
 
 /** The mirrors' ink as the shader takes it: in the atlas's light, and as strong over the ground as the other painter lays it. */

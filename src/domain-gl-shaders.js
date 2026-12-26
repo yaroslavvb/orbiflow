@@ -147,6 +147,8 @@ uniform vec3 uBandInk[${2 * BAND_MOST}];   // of each: its colour and its border
 uniform float uBandLeast;  // the thinnest half width
 uniform float uBandOver;   // 1: the bands are laid over the atlas's picture, which has something beside them; 0: they stand for it
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
+uniform vec4 uMirrorInk;   // the same as the other painter lays it, in sRGB
+uniform vec4 uMirrorPen;   // the disc's and Klein's lines, which are drawn here whole: their width, CSS px (0: the foot of a straight edge's alone); how often they are laid (domain-gl.js, laysOf); the atlas's disc, its middle to its rim, CSS px; and how far they have gone from the atlas's look to the other painter's, 0 to 1 (domain-cell.js, marksLook)
 uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under the atlas's picture, 2 over it
 uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
 uniform sampler2D uLineInk;         // and its ink, as the atlas has its own
@@ -169,6 +171,7 @@ float lineOff(vec2 uv) {
   ivec2 i = ivec2(at);
   return max(length(texture(uLineWay, uv).rg), length(texelFetch(uLineWay, i, 0).rg) - length(at - vec2(i) - 0.5) * 2.0 / (${BAND_FIELD_SIZE}.0 * uBakeZoom));
 }
+float lorentz(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 float fieldAt(vec2 uv, int i) {
   vec4 d = i < 4 ? textureLod(uField, uv, 0.0) : i < 8 ? textureLod(uField2, uv, 0.0) : i < 12 ? textureLod(uField3, uv, 0.0) : textureLod(uField4, uv, 0.0);
   return d[i % 4];
@@ -312,7 +315,41 @@ void main() {
   // pixel's own copy of the domain lies from each of its mirrors: as many as there are, for nothing. Without them the gray
   // band that they make at the foot (his note of Sat 5 Dec 2026, 12:12, of ∗642 on the Pixel 10) went for as long as a
   // hand was down, and by day the last pixels flashed white.
-  if (uMirror.a > 0.0) {
+  // On the disc and on Klein's chart they are drawn here from one end to the other wherever the atlas's own would come out too wide (domain-gl.js, laidOver).
+  if (uMirror.a > 0.0 && uMirrorPen.x > 0.0) {
+    // (the other painter has them as wide as the pen everywhere, a pixel soft, each laid over the others, and lets them go where a unit comes down from six px to three, chain-gl-insts.js,
+    // setFadeZUniform. In the atlas they are as much wider as this copy is larger than its piece, two pixels soft, and laid in linear light)
+    float gone = uMirrorPen.w, kb = uMirrorPen.z / (1.0 + q.z), soft = mix(2.0, 1.0, gone) / uDpr;
+    float seen = mix(1.0, smoothstep(3.3, 6.1, uDeepAxis.z > 0.5 ? unit : uRpx / (uChart == 2 ? qPic.z : 1.0 + qPic.z)), gone), near = 1e9, next = 1e9, large = 1.0;
+    vec3 nNear = vec3(0.0), nNext = vec3(0.0);
+    // (ink: how strong a line is over what lies under it, in linear light and in sRGB; and laid, how strong the atlas has it, in which a mirror may have been laid twice)
+    vec2 ink = vec2(uMirror.a, uMirrorInk.a), laid = uMirrorPen.y > 1.5 ? ink * (2.0 - ink) : ink, bare = vec2(1.0);
+    for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+      if (i >= uWallCount) break;
+      if (!(uWallInv1[i].w > 0.0)) continue;
+      // (the mirror's unit normal, out of the piece; how far the pixel lies within, and the px that it takes; and how many times larger than the atlas this copy is across the line)
+      vec3 n = (uWallW[i].xyz - vec3(0.0, 0.0, 1.0)) * uWallInv1[i].w;
+      float gap = -lorentz(q, n);
+      if (gap < -1e-3 * q.z) continue;   // (a pixel by the rim that the folding did not bring home)
+      float g = max(1e-9, length(vec2(lorentz(vx, n), lorentz(vy, n)))), off = max(0.0, gap) / g, of = 1.0 / (g * kb), wide = uMirrorPen.x * mix(of, 1.0, gone);
+      if (off < near) { next = near; nNext = nNear; near = off; nNear = n; large = of; } else if (off < next) { next = off; nNext = n; }
+      float cov = clamp((0.5 * (wide + soft) - off) / soft, 0.0, min(1.0, wide / soft));
+      vec2 rest = 1.0 - ink * cov;
+      bare *= mix(1.0 - laid * cov, uMirrorPen.y * uWallInv2[i].w > 0.5 ? rest * rest : rest, gone);
+    }
+    if (next < 1e8 && uDeepAxis.z < 0.5 && abs(lorentz(nNear, nNext) + 1.0) < 1e-3) {
+      // Two mirrors that run up one cusp: the lines close in on it, and go out where they come from three px apart to one, if there is the room for it (chain-gl-lines.js, layHypSegs, makeTip). tip: that
+      // corner at infinity; by: the picture's own middle, folded as the pixel was; away: how far the pixel is from the corner on the screen, and all: where the lines are whole, both squared
+      vec3 tip = nNear + nNext;
+      float E = lorentz(dqDx, dqDx), F = lorentz(dqDx, dqDy), G = lorentz(dqDy, dqDy), D = E * G - F * F;
+      vec3 by = qPic.z * q + ((F * dqDy.z - G * dqDx.z) * vx + (F * dqDx.z - E * dqDy.z) * vy) / D;
+      float T = max(1e-9, abs(lorentz(by, tip))), part = abs(lorentz(q, tip)) / T, all = 6.4 * uRpx / T;
+      float away = uRpx * uRpx * (uChart == 2 ? (2.0 * part - 1.0 / qPic.z) / qPic.z : 2.0 * part / (1.0 + qPic.z));
+      seen *= clamp((3.2 * away / (all * mix(large, 1.0, gone)) - 1.0) / 2.2, clamp(2.0 - 0.25 * sqrt(all), 0.0, 1.0), 1.0);
+    }
+    vec2 on = (1.0 - bare) * seen;
+    if (on.y > 0.0) c.rgb = uBakeLinear > 0.5 ? mix(mix(c.rgb, uMirror.rgb, on.x), srgbToLin(mix(linToSrgb(c.rgb), uMirrorInk.rgb, on.y)), gone) : mix(c.rgb, uMirrorInk.rgb, on.y);
+  } else if (uMirror.a > 0.0) {
     float k = max(0.0, unit), low = 1.0 - smoothstep(2.5, 5.5, k);
     if (low > 0.0) {
       // (each line is laid over the others, as the other painter lays them: where they crowd the ink is nearly whole. A

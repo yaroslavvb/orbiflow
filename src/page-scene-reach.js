@@ -89,7 +89,7 @@ export function frameReach(got) {
 }
 
 export function createPageSceneReach({
-  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors,
+  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors, leavesOut,
 }) {
   /**
    * How far out the list of what is printed goes. A rim stands off its feature, so a feature out of sight still
@@ -193,7 +193,9 @@ export function createPageSceneReach({
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
     const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill, laid = usual && !want.byTiles && laidByStars(want);
     const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn || laid));
-    want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
+    // (and over the folding painter's picture of the disc and of Klein's chart they are drawn by that painter: domain-gl.js, foldsMirrors)
+    const folded = !!want.marksAlone && m.kind === 'H' && !m.st.elementary && !straightRim(page.view.chartKind) && !(leavesOut && leavesOut());
+    want.mirrorsUnder = folded || (usual && marksOn() && !!(printHasMirrors && printHasMirrors()));
     // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
     const dirCull = marksAlone ? null : dirCullOf(want, rBase);

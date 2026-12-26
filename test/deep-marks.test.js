@@ -240,3 +240,14 @@ test('a generator that is lit, and a point\'s name, go on in the picture as the 
     } finally { pic.end(); }
   }
 });
+
+test('laid over the folding painter\'s picture the marks are so many times their own width as that says: the lines, the points and the arrows alike', () => {
+  for (const sig of ['*642', 'o2']) {
+    const pic = picture(sig, 'disc', [0, 0], 1.3);
+    try {
+      const sc = sceneOf(pic, 5), one = byCard(pic, sc), more = byCard(pic, sc, 1.15);
+      assert.ok(one.wide.length > 3 && one.wide.length === more.wide.length && more.wide.every((v, i) => Math.abs(v / one.wide[i] - 1.15) < 1e-5), `${sig}: the lines, ${one.wide[0]} and ${more.wide[0]}`);
+      const [a, b] = [one, more].map((x) => x.sizes.at(-1)); assert.ok(a > 3 && Math.abs(b / a - 1.15) < 1e-5, `${sig}: the largest mark, ${a} and ${b}`);
+    } finally { pic.end(); }
+  }
+});

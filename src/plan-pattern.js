@@ -397,7 +397,7 @@ export function* planScene(v, phase, painter, lines, c) {
   // (the half-plane's marks are never in the folding painter's picture: they are drawn over it, from a scene of the
   // marks alone. Until Sat 12 Dec 2026 it moved without one, and the marks went as a hand came down and came back when
   // it let go.)
-  const marksOverUhp = v.marks && v.kind === 'H' && straightRim(v.chart);
+  const marksOverUhp = v.marks && v.kind === 'H' && (straightRim(v.chart) || !!v.swollen);
   const needSceneForMore = !!(v.decomposing || c.cones > 0 || c.cuts > 0 || v.active !== null || (v.selected === 2 && v.preview) || (yield 'fading') || ringsAtRest || ticksAtRest);
   // The pillow's Weave identifies each band's colour by which cones it
   // separates. Keep the cones for its live selection and the 2D fallback.
@@ -541,16 +541,19 @@ export function* planLoad(l) {
 }
 planLoad.asks = done(['moving', 'play']);
 
-/** What is warmed at rest. Facts: the phase, the painter's plan and the scene's; w.canPrepare (the pane can make its GL targets ahead). */
+/** What is warmed at rest. Facts: the phase, the painter's plan and the scene's; w.canPrepare (the pane can make its GL targets ahead), w.marked (a hyperbolic picture has its marks on). */
 export function planWarm(phase, painter, scene, w) {
   const warm = phase.rest && (painter.domainGLSupported || w.canPrepare);
   // (what the folding painter will move: nothing, where the painter of the still picture moves it too)
   const folding = painter.domainGLSupported && !painter.useDomainGLNow && !painter.strandsOnly && !painter.onePainter;
+  // (and where the marks stand in the folded picture itself, the one without them, which a zoom goes over to: domain-bake.js, bakedSwell. Made in the zoom's own frame it took 23 to 70 ms)
+  const apart = !!(painter.domainGLSupported && painter.useDomainGLNow && w.marked && !scene.marksOverUhp);
   return done({
     warm: !!warm,
-    folding,
-    // the marks' scene for the half-plane's first moving frame, walked while nothing moves
-    marksAhead: !!(folding && scene.marksOverUhp),
+    folding: folding || apart,
+    apart,
+    // the marks' scene for the half-plane's first moving frame, or that zoom's, walked while nothing moves
+    marksAhead: !!((folding && scene.marksOverUhp) || apart),
   });
 }
 

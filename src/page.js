@@ -199,6 +199,7 @@ parts.places = createPagePlaces(all);
     ensureGeoFresh, both, fluidy, strandy, woven, marksOn: renderMarks, figured, styleOf, figureTheta, activeEuclidChart: renderFlatChart, isFrieze, ensureCommas, layCorners, say,
     getDisc: () => parts.disc, getFluid: () => parts.fluid, getTimes: () => times, getLodGov: () => parts.loop.lodGov, getGovernor: () => parts.meters.governor,
     isPaneOn: () => parts.pane.on, isInLodStill: () => parts.loop.isInLodStill(), fluidHasStructuralOverlay: () => parts.loop.fluidHasStructuralOverlay(), getProtoStats: () => parts.loop.protoStats, printHasMirrors: () => !!parts.copies?.mirrorsUnder(),
+    leavesOut: () => !!(parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits)?.omit,
     markDirty2AndRequest: () => { page.pane.dirty2 = true; request(); },
     setSceneState: (nextSc, stale, onlyLines, nextMoves, nextKey) => { page.pane.sc = nextSc; page.pane.scStale = stale; page.pane.scOnlyLines = onlyLines; page.pane.scMoves = nextMoves; page.pane.scKey = nextKey; },
     page,

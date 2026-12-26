@@ -5,7 +5,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import { I3 } from './hyp.js';
-import { geometry, isGeoStale } from './tree.js';
+import { geometry, isGeoStale, seamsMirror } from './tree.js';
 import { chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
@@ -13,15 +13,15 @@ import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } fro
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
-import { mirrorInk4 } from './marks.js';
+import { mirrorInk4, mirrorPen } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
-import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, wholePlane, printCell, lawOf } from './domain-bake.js';
-import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, mirrorOf, packBands, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { DOMAIN_CACHE_SLOTS, DomainBakeCache, SWOLLEN, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
+import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
 import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
@@ -424,6 +424,20 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     }
   }
 
+  /**
+   * Are the marks laid over the folded picture (layMarks), and not in its atlas? In the half-plane and the band, and wherever a baked line would come out too wide (domain-bake.js, bakedSwell). marksApart:
+   * so asked for, ahead of a zoom that will need it (plan-pattern.js, planWarm).
+   */
+  const laidOver = ({ marksApart, chart, model, zoom }) => !!marksApart || straightRim(chart) || !!(model && model.st) && bakedSwell(model, chart, zoom) > SWOLLEN;
+  /** … and of these the mirrors' lines by the folding shader itself, which knows how far each pixel lies from the sides of its piece: on the disc and on Klein's chart, where none of them is left out (gen-omit.js). */
+  const foldsMirrors = (opts) => opts.marks !== false && !straightRim(opts.chart) && laidOver(opts) && !(opts.omitGen && opts.omitGen.omit);
+
+  /**
+   * How often a mirror's line is laid, for the shader: where the surface is one side of a mirror (1), the stretches that run up a cusp are laid twice by the other painter, for each copy has its own
+   * (marks-kept.js, holdSpecial); and where it is a polygon of mirrors (2), all of them are in the atlas, by the two tiles that share them (pattern.js, freshMarks).
+   */
+  const laysOf = (model) => (!(model && model.st && model.st.mirrorDouble) ? 0 : seamsMirror(model.st) ? 2 : 1);
+
   /** An atlas of one point, which nothing reads. */
   const bareEntry = () => bare || (bare = { tex: createColorTex(gl, 1, 1, true), size: 1, isSrgb: true, bakeZoom: 1, bakeScaleE: 1 });
 
@@ -467,7 +481,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   function getOrBakeEntry(opts, domain, bakeSize) {
-    let bakeInputOpts = (domain.kind === 'H' && opts && straightRim(opts.chart) && opts.marks !== false)
+    let bakeInputOpts = (domain.kind === 'H' && opts && laidOver(opts) && opts.marks !== false)
       ? { ...opts, marks: false }
       : opts;
     // (a colour symmetry: the collars are baked in its three inks, which the painter then permutes)
@@ -630,6 +644,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (p.inkBasisD && u.uInkInv !== undefined && u.uInkInv !== null) gl.uniformMatrix3fv(u.uInkInv, false, p.inkBasisD.Minv);
     if (u.uDark !== undefined && u.uDark !== null) gl.uniform1f(u.uDark, p.dark ? 1.0 : 0.0);
     if (u.uMirror !== undefined && u.uMirror !== null) gl.uniform4f(u.uMirror, ...mirrorOf(p.mirrorInk, entry.isSrgb, p));
+    if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
+    if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.foldsMirrors ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.look ? p.look.gone : 1);
     const bands = p.bandLaw ? entry.bands : null;
     if (u.uBands !== undefined && u.uBands !== null) {
       gl.uniform1i(u.uBands, bands ? bands.n : 0);
@@ -726,11 +742,12 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    * against the rule he gave one layer at a time (3 Dec 2026 the mirror lines, 4 and 9 Dec the generators: "The
    * generators are exhibiting significant ghosting"; DESIGN_PRINCIPLES.md, principle 3).
    */
-  function layMarks(opts, domain, G, fbo, w, h, linear) {
-    if (domain.kind !== 'H' || !straightId(G.chartId) || opts.marks === false || !chainGL || typeof chainGL.renderToFbo !== 'function') return false;
-    if (![opts.cones, opts.lines, opts.segs, opts.ideal, opts.funnels].some((list) => list && list.length)) return false;
+  function layMarks(opts, domain, look, fbo, w, h, linear) {
+    if (domain.kind !== 'H' || !laidOver(opts) || opts.marks === false || !chainGL || typeof chainGL.renderToFbo !== 'function') return false;
+    const folded = foldsMirrors(opts), segs = folded ? null : opts.segs, lines = folded && opts.lines ? opts.lines.filter((l) => !l.mirror) : opts.lines;
+    if (![opts.cones, lines, segs, opts.ideal, opts.funnels].some((list) => list && list.length)) return folded;
     return !!chainGL.renderToFbo(fbo, w, h, {
-      ...opts, clear: false, drawGround: false, srgb: linear, drawCones: true, marksOff: opts.marks === false, noFunnelFill: true,
+      ...opts, lines, segs, pen: look ? look.pen : 1, clear: false, drawGround: false, srgb: linear, drawCones: true, marksOff: opts.marks === false, noFunnelFill: true,
       frames: opts.frames || (opts.commas && opts.commas.frames) || null,
       collar: [], byF: null, scene: opts.scene || null, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
       rims: null, commas: null, weave: null, selC: null, selK: null, mark: null,
@@ -901,7 +918,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let effectiveTaps = 0;
     let blurSteps = 0;
     let blurJitter = false;
-    let marksLaid = false;
+    let marksLaid = false, look = null;
     if (chainGL && typeof chainGL.beginGpuFrame === 'function') {
       chainGL.beginGpuFrame(Boolean(motion && motion.open > 0));
     }
@@ -931,13 +948,16 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           return fail('missing-M');
         }
         toColMajor3(M, mat3Buf);
+        const folds = foldsMirrors(opts);
+        look = laidOver(opts) && !straightId(G.chartId) ? marksLook(bakedSwell(opts.model, opts.chart, opts.zoom), atlasStretch(midRpx(G), dpr, bakeSize, entry.bakeZoom, domain)) : null;
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
           groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
-          mirrorInk: straightId(G.chartId) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
+          mirrorInk: (straightId(G.chartId) && opts.marks !== false) || folds ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
+          foldsMirrors: folds, lays: laysOf(opts.model), look, atlasRpx: resolveHypTargetRpx(opts, domain),
           // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
           // bands are the wider ones, and nothing laid over them would hide them)
           bandLaw: entry.fields && !(entry.tinted && G.chartId === KLEIN_ID) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
@@ -948,7 +968,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.bindVertexArray(null);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    marksLaid = layMarks(opts, domain, G, targetFbo, targetW, targetH, dstLinear > 0);
+    marksLaid = layMarks(opts, domain, look, targetFbo, targetW, targetH, dstLinear > 0);
 
     if (useBlur && sharpSlot) {
       const bRes = chainGL.applyBlurToFbo(sharpSlot.sharpTex, null, wPx, hPx, {
@@ -1012,7 +1032,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       if (chainGL && typeof chainGL.endGpuFrame === 'function') chainGL.endGpuFrame();
     }
 
-    const marksBaked = opts.marks !== false && (marksLaid || !(domain.kind === 'H' && straightId(G.chartId)));
+    const marksBaked = opts.marks !== false && (marksLaid || !(domain.kind === 'H' && laidOver(opts)));
     const atlasPpt = atlasPptOf(domain, entry, G, Ge, scaleE, dpr);
     const ppt = atlasPpt > 0 ? +(1 / atlasPpt).toFixed(3) : +(1 / Math.max(0.25, drsScale)).toFixed(3);
     return {

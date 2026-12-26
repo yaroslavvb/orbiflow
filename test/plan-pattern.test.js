@@ -15,7 +15,10 @@
 //                   surface's whole plane, Riemann's sphere and the projective disc: a slider's way, those two prints and
 //                   the disc's Weave (askFolding, strandsOnly), and the marks over a fluid's canvas, which then want no
 //                   scene (marksFolded). And since 24 Dec 2026 with a ball's marks made ahead at rest over a fluid too, and
-//                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114).
+//                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114). And since 25 Dec 2026
+//                   with the marks laid over the folded picture on the disc and on Klein's chart too, wherever the atlas's
+//                   own would come out too wide (marksOverUhp: domain-bake.js, bakedSwell; Hub #570), and that atlas
+//                   without them, with their list, made ahead at rest (apart).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -73,6 +76,7 @@ import * as plan from '../src/plan-pattern.js';
 import { createPageLoop } from '../src/page-loop.js';
 import { createPageAnswers } from '../src/page-answers.js';
 import { decode, encode as encodeModel } from '../src/model.js';
+import { SWOLLEN } from '../src/domain-bake.js';
 import { loop } from '../src/loop.js';
 import { setFlags } from '../src/flags.js';
 import { keyOf, areaOfState as areaOfStateReal } from '../src/tree.js';
@@ -424,6 +428,7 @@ const markUnits = (cones, n, hyperbolic) => { full('markUnits made', cones.lengt
 const fixedEuclidFigures = (st0, style) => { full('fixedEuclidFigures', (st0 === X.m.st) + ' ' + style); return FIXED; };
 const serializeModel = () => null;
 const psuMaxTravel = (gen, open) => { hearFull('psuMaxTravel'); full('psuMaxTravel', (gen === X.motion.X) + ' ' + open); return X.travelPx; };
+const bakedSwell = (m0, chart, zoom) => (m0 === X.m ? (chart === 'klein' ? 2 : 1) * (zoom > 0 ? zoom : 1) : NaN);   // (as the real one has it where no mirror runs up a cusp)
 const areaOfState = (st0) => { hearFull('areaOfState'); full('areaOfState: of the state', st0 === X.m.st); return X.cellArea; };
 const fluidHasStructuralOverlay = () => { getModel(); hearFull('fluidHasStructuralOverlay'); return X.structuralOverlay; };
 // what the plan is answered with: the page's own answers, given of the things above
@@ -911,7 +916,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // (the half-plane's marks are never in the folding painter's picture: they are drawn over it, from a scene of the
   // marks alone. Until Sat 12 Dec 2026 it moved without one, and the marks went as a hand came down and came back when
   // it let go.)
-  const marksOverUhp = marksOn() && m.kind === 'H' && chartNow === 'uhp';
+  const marksOverUhp = marksOn() && m.kind === 'H' && (chartNow === 'uhp' || bakedSwell(m, chartNow, patZoom) > SWOLLEN);
   const needSceneForMore = !!(decomposing || cones.size > 0 || cuts.size > 0 || active !== null || (sel.length === 2 && pv) || disc.fading() || ringsAtRest || ticksAtRest);
   const needOverlayScene = marksOverUhp || needSceneForMore || (useDomainGLNow && woven() && !m.euclid);
   const marksAlone = useDomainGLNow && marksOverUhp && !needSceneForMore && !preRaw && !rest;
@@ -1111,13 +1116,14 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     if (draw2.warmedKey !== warmKey) {
       draw2.warmedKey = warmKey;
       // (what the folding painter will move: nothing, where the painter of the still picture moves it too)
-      const warmOpts = domainGLSupported && !useDomainGLNow && !strandsOnly && !onePainter ? { ...drawOptsBase, motion: null, useDomainGL: true } : null;
-      note('warm', !!warmOpts, !!(warmOpts && marksOverUhp)); // ~
+      const apart = !!(domainGLSupported && useDomainGLNow && marksOn() && m.kind === 'H' && !marksOverUhp);
+      const warmOpts = (domainGLSupported && !useDomainGLNow && !strandsOnly && !onePainter) || apart ? { ...drawOptsBase, motion: null, useDomainGL: true, marksApart: apart } : null;
+      note('warm', !!warmOpts, !!(warmOpts && (marksOverUhp || apart))); // ~
       setTimeout(() => {
         if (getModel() && draw2.warmedKey === warmKey && !disc.moving() && !getGlide() && !playCtrl.getPlay()) {
           try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
           try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
-          try { if (warmOpts && marksOverUhp) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
+          try { if (warmOpts && (marksOverUhp || apart)) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
         }
       }, 16);
     }
@@ -1406,7 +1412,7 @@ function lookOf(f, t1) {
     kind: m.kind, st: m.st, euclid: m.euclid, encKey,
     chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
     print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
-    marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
+    marks: marksOn(), swollen: m.kind === 'H' && bakedSwell(m, chartNow, patZoom) > SWOLLEN, decomposing: f.decomposing, pane: paneBridge.on,
     selected: sel.length, active: f.active, preview: f.pv, probe: f.probe,
     motion, pendingSlide, zoomChanged: fstate.zoomChanged, sliding: base.sliding, inLodStill: f.inLodStill, preRaw: f.preRaw, allowOnlyLines: f.allowOnlyLines,
     hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
@@ -1660,10 +1666,10 @@ function noteCosts({ motion, glide, collars, times }, sc) {
   protoStats.avgCones = protoStats._coneSum / protoStats._frames;
 }
 
-function warmPlane({ phase, anchorKey }, painter, scenePlan, drawOpts) {
-  const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
+function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
+  const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets, marked: view.marks && view.kind === 'H' });
   if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
-  const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
+  const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true, marksApart: warmPlan.apart } : null;
   note('warm', !!warmOpts, warmPlan.marksAhead); // ~
   warmSoon(anchorKey, () => {
     try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
@@ -2035,8 +2041,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '49e7d261528f7d00a1b79e36d9d89a7de60eccde', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 594); assert.equal(sha1(copy('legacy')), '6fc3575d05a8d269a3d15ae9fcc3a54ce26a72b2', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '2a89c7810b635a98608ad034aaefe5c3c501f8c0', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over a swollen atlas, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 595); assert.equal(sha1(copy('legacy')), '2c3a709cb31c9b27ae5c93ff4882865e91f71b10', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over a swollen atlas, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

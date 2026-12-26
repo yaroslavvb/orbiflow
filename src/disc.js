@@ -229,6 +229,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     model: o.model || null,
     theta: o.theta || null,
     marks: o.marks !== false,
+    marksApart: !!o.marksApart,
     sliding: !!o.sliding,
     over: !!o.over,
     fluid: !!o.fluid,

@@ -2,7 +2,7 @@
 // few that are kept; and which surfaces are drawn by such a picture at all (canRenderDomainGL).
 
 import { flag } from './flags.js';
-import { featuresOf } from './model.js';
+import { cuspDepth, featuresOf } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -10,6 +10,16 @@ import { roundRim } from './chart-kinds.js';
 import { flatLawOf } from './flat-law.js';
 
 export const DOMAIN_CACHE_SLOTS = 8;
+
+/**
+ * How many times wider than its pen a line baked into the folding painter's atlas comes out in the middle of the picture: that atlas is the cell in Poincaré's disc at the size of zoom 1 (domain-cell.js,
+ * discCell), Klein's chart has a unit twice as large in its middle, and a cusp lies at the atlas's rim.
+ */
+export function bakedSwell(m, chart, zoom) {
+  return (chart === 'klein' ? 2 : 1) * (zoom > 0 ? zoom : 1) * ((m.st.corners || []).includes(Infinity) ? Math.exp(Math.max(0, cuspDepth(m))) : 1);
+}
+/** From where on the marks are laid over the picture, and not baked. */
+export const SWOLLEN = 1.2;
 
 /**
  * 8-slot (default) LRU cache for baked fundamental-domain WebGL atlas textures/FBOs.
@@ -206,6 +216,11 @@ export function packDomainWalls(domain, outBuf = null) {
     buf[stride3 + o + 1] = gInv[5];
     buf[stride3 + o + 2] = gInv[8];
     buf[stride3 + o + 3] = 0.0;
+  }
+  // (and 1 for a mirror that runs up a cusp, where it and another meet at the plane's edge: the product of their unit normals is -1)
+  for (let i = 0; i < count; i++) for (let j = 0; j < i; j++) {
+    const [a, b] = [walls[i].w, walls[j].w], [si, sj] = [buf[stride2 + 4 * i + 3], buf[stride2 + 4 * j + 3]];
+    if (si > 0 && sj > 0 && Math.abs(si * sj * (a[0] * b[0] + a[1] * b[1] - (a[2] - 1) * (b[2] - 1)) + 1) < 1e-5) buf[stride3 + 4 * i + 3] = buf[stride3 + 4 * j + 3] = 1;
   }
   const inradiusCosh = count === 0
     ? 1e9

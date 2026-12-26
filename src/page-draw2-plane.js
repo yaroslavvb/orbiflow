@@ -22,6 +22,7 @@ import {
 } from './plan-pattern.js';
 import { NAME_REST, untilRest } from './page-lod.js';
 import { density } from './browser.js';
+import { SWOLLEN, bakedSwell } from './domain-bake.js';
 
 const NOOP_GPU = () => {};
 
@@ -118,7 +119,7 @@ export function createPageDraw2Plane(deps, {
       kind: m.kind, st: m.st, euclid: m.euclid, encKey,
       chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
       print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
-      marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
+      marks: marksOn(), swollen: m.kind === 'H' && bakedSwell(m, chartNow, patZoom) > SWOLLEN, decomposing: f.decomposing, pane: paneBridge.on,
       selected: sel.length, active: f.active, preview: f.pv, probe: f.probe,
       motion, pendingSlide, zoomChanged: fstate.zoomChanged, sliding: base.sliding, inLodStill: f.inLodStill, preRaw: f.preRaw, allowOnlyLines: f.allowOnlyLines,
       hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
@@ -380,11 +381,11 @@ export function createPageDraw2Plane(deps, {
     protoStats.avgCones = protoStats._coneSum / protoStats._frames;
   }
 
-  /** Ahead of the first moving frame: the folding painter's picture of the cell, and the half-plane's marks (planWarm). */
-  function warmPlane({ phase, anchorKey }, painter, scenePlan, drawOpts) {
-    const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
+  /** Ahead of the first moving frame: the folding painter's picture of the cell, and the marks that are laid over it (planWarm). */
+  function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
+    const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets, marked: view.marks && view.kind === 'H' });
     if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
-    const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
+    const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true, marksApart: warmPlan.apart } : null;
     warmSoon(anchorKey, () => {
       try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
       try { if (warmPlan.marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }

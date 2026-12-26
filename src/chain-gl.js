@@ -1299,7 +1299,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
       scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
-      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
+      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, pen: 0, px, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
     });
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     if (asShown) layAsLight(keptSlot);
@@ -1406,7 +1406,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
-      wholeBands: !!opts.wholeBands, px: null, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
+      wholeBands: !!opts.wholeBands, pen: opts.pen || 0, px: null, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
     });
     renderSceneContent(layerCtx, sceneParams);
 
