@@ -580,7 +580,7 @@ function createSet() {
       if (!l || Math.abs(depthIn(win, l.n)) > deepest) continue;
       if (!(lines.tag[i] & 3)) { out.push(l); continue; }
       const x = cutFeat(featAt, l);
-      if (x) funnels.push({ c: l.c, orient: l.orient, n: l.n, f: x.i });
+      if (x) funnels.push({ c: l.c, orient: l.orient, n: l.n, f: x.i, dashOrigin: l.dashOrigin });
     }
     return out;
   }

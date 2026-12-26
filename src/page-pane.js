@@ -16,6 +16,8 @@ export function createPaneBridge(deps) {
   const { canvas, stage2, perf, spanPanePush, finishGlSync, page } = deps;
   let realPane = null, paneTried = false, pendingZoom = null;
   let paneGl = null, paneReach = 0, paneSig = '', paneBuilds = 0, paneMark = null;
+  let away = '';                                         // the surface that would have its pane, but for the deep camera
+  const isDeep = () => !!deps.getDisc()?.deep?.();
 
   const ensurePaneGl = () => {
     if (!paneGl && stage2) {
@@ -50,6 +52,8 @@ export function createPaneBridge(deps) {
     getZoom: () => realPane?.getZoom?.() ?? pendingZoom ?? 1,
     setZoom(z, opts) {
       pendingZoom = clampPaneZoom(z);
+      // (the pane knows no deep camera: it goes as the picture enters one, and is back as it leaves it. Until Fri 25 Dec 2026 it stood on at its 16 times, one flat tint, where an address opened the pattern)
+      if (isDeep() ? api.on : away && away === sigText(page.view.m)) paneBuild(false, true);
       if (realPane && realPane.setZoom) return realPane.setZoom(pendingZoom, opts);
       return pendingZoom;
     },
@@ -148,8 +152,10 @@ export function createPaneBridge(deps) {
    */
   function paneBuild(moving = false, fresh = false) {
     deps.ensureGeoFresh();
-    if (!api.want || !takesPane() || !ensurePane()) { paneOff(); return null; }
     const m = page.view.m;
+    away = api.want && takesPane() && isDeep() ? sigText(m) : '';
+    if (away) { paneOff(); return null; }
+    if (!api.want || !takesPane() || !ensurePane()) { paneOff(); return null; }
     const disc = deps.getDisc();
     const nowMs = performance.now();
     if (moving && !fresh && api.on && nowMs - api.buildAt < 32) return null;

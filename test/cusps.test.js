@@ -523,3 +523,48 @@ test('how deep the middle of the picture stands in a cusp is read without moving
   assert.ok(refused === 6 && m.st.root + '|' + m.st.view.map((x) => x.toFixed(9)).join() === at, `held against the cusp, no step is made and nothing moves (${refused} of 6 refused)`);
   void mul;
 });
+
+// A window that lies past the place where the tiles' outlines are cut off had nothing in its list, for the walk ended with the window: 23∞'s Quotient was a black pane in the radial views from 3 times on, and 22∗∞ had no
+// mirror in Poincaré's disc or in Klein's from 3 times to 16, nor in the half-plane and the band. In the radial views a fifth of what runs up a cusp was gone at every zoom. And in the band, under a slider, half of the
+// picture lay on no tile. (The pass over the page of 24 and 25 Dec 2026, Hub #570.)
+test('however near a cusp is looked at, every place of the picture lies in a tile, and every mirror that runs up the cusp through it is listed', async () => {
+  const { chartGeom, cornerRadius, project, unproject, radialSeen, scaleAt, viewRadius } = await import('../src/chart.js'), { createPageSceneReach } = await import('../src/page-scene-reach.js');
+  const { areaOfState } = await import('../src/tree.js'), { isRadialChart, resetRadialParams, startRadialParams } = await import('../src/radial-chart.js'), { createKeptMarks } = await import('../src/marks-kept.js');
+  const { depthIn, featuresOf, makeModel, parseSignature, settle, shift } = await import('../src/model.js'), { scene } = await import('../src/pattern.js'), { mcross, slide } = await import('../src/hyp.js');
+  const [W, H] = [1376, 894], no = () => false, up = (p, X) => -mdot(p, X);
+  let places = 0, mirrors = 0, bareBefore = 0, lostBefore = { round: 0, straight: 0 };
+  for (const [sig, deep] of [['23∞', 1.98], ['23∞', 3.4], ['∞∞∞', 1.98], ['*23∞', 1.98], ['*∞∞∞', 0.5], ['*∞∞∞', 1.98], ['22*∞', 1.98], ['333*∞', 1.98]]) {
+    const m = makeModel(parseSignature(sig)), home = scene(m, 4, { cache: false }), X0 = (home.tips.length ? home.tips : home.ideal).map((c) => c.X).sort((a, b) => a[2] - b[2])[0];
+    const d = deep - depthIn(X0), th = Math.atan2(X0[1], X0[0]); shift(m, slide([Math.sinh(d) * Math.cos(th), Math.sinh(d) * Math.sin(th), Math.cosh(d)], ORIGIN)); settle(m);
+    // (each mirror that runs up a cusp, or from one to another: its line's unit normal, the cusps, and how high over the cusp it begins)
+    const runs = ([a, b, , tips]) => { if (!tips || !tips.length) return null; const x = mcross(a, b), l = Math.sqrt(mdot(x, x)); return { n: x.map((v) => v / l), tips, from: tips.length > 1 ? Infinity : Math.max(up(a, tips[0]), up(b, tips[0])) }; };
+    const all = scene(m, 6.6, { cache: false }).segs.map(runs).filter(Boolean), same = (h, s) => [1, -1].some((k) => off(h.n, s.n.map((v) => k * v)) < 1e-4 * (1 + Math.abs(s.n[2]))) && s.tips.every((X) => h.tips.some((Y) => off(X, Y) < 1e-4 * (1 + X[2])));
+    resetRadialParams(); startRadialParams(areaOfState(m.st));
+    for (const chart of ['disc', 'klein', 'uhp', 'band', 'log', 'equi', 'area', 'soft']) for (const z of [1, 3, 8]) {
+      const G = chartGeom(chart, W, H, 0, z), at = `${sig}, ${deep} deep, ${chart} at ${z} times`, whole = z === 1 && (!isRadialChart(chart) || chart === 'soft'), straight = chart === 'uhp' || chart === 'band';
+      const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: W, height: H }) };
+      const walked = (print) => {
+        const page = { view: { m, chartKind: chart, patZoom: z }, print: { kind: print, size: [], cornerSize: [] }, pane: { collar: print === 'quotient' ? Object.assign([], { byTile: true }) : null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
+        return createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: () => print === 'jets', strandy: no, figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no })
+          .walkOf({ m, disc, preRaw: null, sliding: false, moving: false, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, byTiles: true, fluid: { hasDomain: () => true }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false } });
+      };
+      // the Quotient: a tile at each place of the window
+      const walk = walked('quotient'), got = scene(m, walk.rBase, walk), rim = isRadialChart(chart) && chart !== 'soft' ? radialSeen(G) : 3.4;
+      const bare = (tiles) => { const back = tiles.map((t) => [t.y, inv(t.Mc)]); let n = 0; for (let i = 0.5; i < 12; i++) for (let j = 0.5; j < 8; j++) { const u = unproject(G, (W * i) / 12, (H * j) / 8); if (!u || u.p[2] > Math.cosh(rim)) continue; places++; if (!back.some(([y, M]) => inside(m.geo.hex[y], apply(m.geo.C[y], apply(M, u.p)), 1e-6))) n++; } return n; };
+      assert.equal(bare(got.tiles), 0, `${at}: the places on no tile, walked ${walk.rBase.toFixed(2)} out`);
+      if (z > 1 && isRadialChart(chart) && bare(scene(m, cornerRadius(G) + 0.15, { cache: true, arms: 3.6 }).tiles)) bareBefore++;
+      if (z > 1 && chart === 'band' && bare(scene(m, viewRadius(G), { ...walk, arms: 0, cache: false }).tiles)) bareBefore++;
+      // the mirrors that run up a cusp, over it and over the Jets: those that show in the window where the next one of that cusp is 3 px off and more
+      const shows = ({ n, tips, from }) => { const h = Math.hypot(n[0], n[1]); for (let t = -7; t <= 7; t += 0.07) { const c = Math.cosh(t) / h, w = Math.sinh(t) / h, p = [n[2] * n[0] * c + n[1] * w, n[2] * n[1] * c - n[0] * w, h * h * c]; if (p[2] >= Math.cosh(rim) || up(p, tips[0]) > from) continue; const q = project(G, p); if (q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H && 0.5 * Math.min(...tips.map((X) => up(p, X))) * scaleAt(G, p) > 3) return true; } return false; };
+      if (whole) continue;                                                             // (a whole disc is let go toward its rim, where a tile is too small to be told apart)
+      const reach = Math.sinh(Math.min(rim, cornerRadius(G))), seen = all.filter((s) => Math.abs(s.n[2]) <= reach && shows(s)), feats = featuresOf(m), jets = walked('jets'), listed = [['over the Quotient', got], ['over the Jets', createKeptMarks()(m, jets, feats, new Map(feats.map((x) => [x.key, x])))], ['', scene(m, viewRadius(G), straight ? { ...jets, cache: false } : { cache: false })]];
+      assert.ok(jets.marksAlone, `${at}: over the Jets the marks have a list of their own`); mirrors += seen.length;
+      const lost = listed.map(([, sc]) => { const have = [...sc.segs].map(runs).filter(Boolean); return seen.filter((s) => !have.some((h) => same(h, s))).length; });
+      for (const k of [0, 1]) assert.equal(lost[k], 0, `${at}, ${listed[k][0]}: ${lost[k]} of the ${seen.length} mirrors that run up a cusp through the picture are not in the list`);
+      if (lost[2]) lostBefore[straight ? 'straight' : 'round']++;
+    }
+  }
+  resetRadialParams();
+  assert.ok(places > 10000 && mirrors > 1000, `${places} places and ${mirrors} mirrors looked for`);
+  assert.ok(bareBefore > 14 && lostBefore.round > 20 && lostBefore.straight > 8, `a walk that ends with the window left places on no tile in ${bareBefore} pictures, and mirrors out in ${lostBefore.round} of the round charts and ${lostBefore.straight} of the straight ones`);
+});

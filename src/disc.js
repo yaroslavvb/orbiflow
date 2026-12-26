@@ -38,7 +38,7 @@ import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
-import { createDiscPaint2D } from './disc-paint-2d.js';
+import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
@@ -916,7 +916,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.lod = lod;
     drew.drsTier = drsTier;
     drew.coarseCollar = collarFast || !!o.coarseCollar;
-    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart), isDisc = !isUhp && !isKlein && !isBand && !isRadial;
+    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart);
+    // (isDisc: a point's place is the plain disc's. Past 16 times the picture has a camera of its own)
+    const isDisc = !isUhp && !isKlein && !isBand && !isRadial && !G.deep;
     const { dark, ground, ink, edge } = themePalette(o);
     const isFluid = !!o.fluid;
     const marksOff = o.marks === false;
@@ -1797,8 +1799,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         P.get('pool').draw(o, f);
       }
       ctx.save();
-      ctx.beginPath();
-      if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); } else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
+      layPlane(ctx, p2d);
       ctx.clip();
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     }
@@ -1879,6 +1880,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.isDomainGLCrisp = (opts) => askDomainGL('isCrisp', opts);
   D.isDomainGLCoarse = (opts) => askDomainGL('isCoarse', opts);
+  D.laysMarks = (opts) => askDomainGL('laysMarks', opts);
   D.widerAt = (model, q) => domainGLPass?.widerAt?.({ model }, q) ?? null;
   D.warmDomainGL = (o) => {
     ensureDomainGLPass();

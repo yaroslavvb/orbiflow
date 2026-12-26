@@ -453,15 +453,12 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   of `22222` at zoom 2.27, 5.7 % for 5. A copy comes in there a frame later than it might: the walk, or the check's limit.
 - Two unit tests fail by turns on a busy machine, by its clock: `test/famous-desktop-swipe.test.js`, and "how long no loop had
   waited" in `test/ahead.test.js` at a load over 130.
-- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured, not
-  mended: a one-finger drag of 5 px a frame on the Jets of `*642` at the iPad's size has no shutter at zoom 18.6 and 56.9
-  (0 of 23 frames), and the meter takes the picture's step for 3,888 and 12,314 px and counts every frame as a ghost. Two
-  stills 100 px of drag apart show the picture under the finger about 115 px on, so the hand is followed and the meter's
-  step is not the screen's (not looked into; it may be the fastest place of the whole disc, most of which is off the screen
-  at such a zoom). At zoom 532 the shutter is on with no way to go (travel 0) and 23 of 23 are counted. And the same pinch
-  to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs, two of each),
-  so a check of the picture past a zoom of 8 will not repeat as it stands.
-  Done when a drag past a zoom of 8 is exposed as one below it is, and the meter's step there is the screen's.
+- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured: the
+  same pinch to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs,
+  two of each), so a check of the picture past a zoom of 8 will not repeat as it stands. Done when four runs show one.
+  (A drag there had no shutter, and the meter took its step for thousands of px: since Fri 25 Dec 2026 both go by what is in
+  the window, `deepStepPx` in `src/hyp-deep-zoom.js`. The prints that the card draws, the Scrolls, the Clocks and Draw have
+  no shutter past a zoom of 16, for there is no way of theirs through the deep camera yet.)
 - **A slider on a hyperbolic surface** still hands the fluid its new shape once in nine or ten frames (`src/slider-pace.js`;
   his note of Fri 18 Dec 2026, 10:09, on `o`, where a flat surface's ink now follows every frame: `REQUESTS.md`, that entry).
   On `o2` and `oo` the Jets' picture changes on 4 or 5 frames of 36 of a twist. Each rebuild there samples the ink anew into
@@ -720,12 +717,14 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   the painter that draws it; `test/plan-views.test.js` names the six and why.
 - (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
   and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
-- **A cusp's arms on the band.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
-  `CUSP_TRIM`), so the tiles whose arm alone comes into the picture were not walked, and a print laid by tiles had black
-  holes beside a cusp that a hand had brought near. The radial views, Poincaré's disc and Klein's have them since Tue 22 Dec
-  2026 (`src/tile-walk.js`, `cuspArms`), the band and the half-plane since Thu 24 Dec 2026 (`src/stars-kept.js`: down to where a unit has
-  3 px, and those that are wide enough to be told, `ARM_WIDE`). Where the tiles come from the tiler's list there (a slider in the hand, a thing chosen, a view deep in a zoom) the arms are still not
-  walked, and the holes have the print's mean colour in them; on a surface with an open end beside its cusps they show the ground.
+- **What stands beside a cusp.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
+  `CUSP_TRIM`), so in a window past the cut a walk found no tile, and none of the mirrors that run up the cusp, which are
+  listed by their tiles. Since Fri 25 Dec 2026 every chart has both at every zoom, from the tiler's list as from the kept stars
+  (`src/page-scene-reach.js`, `pastCut`; `src/tile-walk.js`, `cuspArms`). Two things are left. In Poincaré's disc from 8 to
+  16 times, where the window lies by the rim beside a cusp, up to 8 places in 96 lie on no tile: the arms are looked for 3.6
+  out, and for the rest up to seven tenths more tiles would be laid. And by the rim the outermost mirrors of a cusp are missing
+  in some pictures: in the soft disc at 1 to 4 times, and in a window as wide as a large screen's in Poincaré's disc, the
+  equidistant and the equal-area view too (at 2560 by 1300 and 2.6 times `22∗∞` lacks 18 of 106 in the disc, 28 of 173 in the soft one).
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
@@ -1007,12 +1006,16 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 
 ### 58. Small ones of the big release of 24 December
 
-- **The arrows on the cuts vanish as the zoom passes 16 times**, and stay away: ooo's disc has 28 at 15.8 times and 1 at 16.4. `hypLineSeen` (`src/marks.js`) judges by the disc in the middle of the window and not by the deep camera's own frame.
+- **A pinch right after a surface or a print is chosen, before the page has rested,** has one picture of 20 to 70 ms: a zoom goes over from the picture of the cell with the marks to the one without, and the second is made in it. Later both are there (`planWarm`, `src/plan-pattern.js`).
+- **By day the last px by the rim change in one picture where the other painter takes over**, at 1.3 times at an iPad's size: 8 % of white in a hundred cells of `∗23∞`, 6 % in fourteen of `23∞`. It is the bands that differ there, and no more the marks (39 % in 2,800 cells before Sat 26 Dec 2026). By night too the print steps there on some surfaces: 9 % in 28 cells of `23f`, where a funnel is tinted, and in 79 of `∗23∞`'s Pebbles.
+- **By the rim beside a cusp the last mirrors come in at once as the zoom passes 16** (`#k=*23i&z=15.9&pan=-14.9_1`): below it the list ends 6.6 from the disc's middle, and past it where the window does.
+- **The band and the half-plane lack a mirror that only clips the window**, on surfaces with large tiles (`∗2277`, `∗2266`, `∗3388`, `∗33∞`) at 1.5 to 3 times: 39 of 1,008 views of twelve of them, 162 before 25 December. The walk ends where the picture does (`viewRadius`, `src/chart.js`), and a tile whose middle lies past that reaches in. Going 0.8 farther leaves 8, for twice the tiles.
+- **The Commas, which old links alone open, change from the pane's teal to black at 16 times**, and have the teal again on the way out only once the deep camera is left (`src/page-pane.js`).
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.
-- **On a surface with a cusp the walk past 16 times could be shorter.** It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
+- **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.

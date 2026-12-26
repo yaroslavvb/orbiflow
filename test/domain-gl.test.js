@@ -1,24 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { makeModel, parseSignature, pan, shift, featuresOf } from '../src/model.js';
+import { cuspDepth, makeModel, parseSignature, pan, settle as settleModel, shift, featuresOf } from '../src/model.js';
 import { flag, setFlags, resetFlags } from '../src/flags.js';
 import { CHARTS, chartGeom } from '../src/chart.js';
-import { apply, det, inv, rot, mul, tx } from '../src/hyp.js';
+import { apply, det, dist, inv, rot, mul, tx } from '../src/hyp.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint } from '../src/fluid-domain.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { planFlat } from '../src/plan-pane.js';
 import { CARDS } from '../src/cards-data.js';
-import { rims } from '../src/pattern.js';
+import { rims, scene } from '../src/pattern.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { DOMAIN_MAX_WALLS, DOMAIN_H_VS, DOMAIN_H_FS, DOMAIN_E_VS, DOMAIN_E_FS, BAND_MOST, CUFF_MOST } from '../src/domain-gl-shaders.js';
-import { DOMAIN_CACHE_SLOTS, DomainBakeCache, buildDomainBakeKey, litBandsOf, packDomainWalls, computeEuclidBakeMetrics, canRenderDomainGL, FAR_TEXELS, farTexels } from '../src/domain-bake.js';
+import { DOMAIN_CACHE_SLOTS, DomainBakeCache, SWOLLEN, bakedSwell, buildDomainBakeKey, litBandsOf, packDomainWalls, computeEuclidBakeMetrics, canRenderDomainGL, computeHypBakeZoom, FAR_TEXELS, farTexels } from '../src/domain-bake.js';
 import { foldStepsForDomain, createDomainGLPass } from '../src/domain-gl.js';
-import { fieldBandsOf, fieldLinesOf, bandLaw } from '../src/domain-cell.js';
+import { atlasStretch, fieldBandsOf, fieldLinesOf, bandLaw, marksLook } from '../src/domain-cell.js';
 import { computeHypSampleAndJacobian, computeEuclidSampleAndJacobian } from './support/domain-gl-reference.js';
 
 function relDiff2(a, b) {
@@ -360,6 +361,9 @@ test('buildDomainBakeKey is view-invariant across pan/chart/zoom but tracks them
 
   const kMarks = buildDomainBakeKey({ kind: 'H', model: m, dark: true, colors: ['#111'], marks: false }, d2, 1024, 1.0);
   assert.notEqual(k1, kMarks);
+  // (nor is the picture whose mirrors the shader draws the one that has them: a surface with a mirror up a cusp has the one, and the other while one of its mirrors is lit)
+  const kMirrors = buildDomainBakeKey({ kind: 'H', model: m, dark: true, colors: ['#111'], marks: true, mirrors: false }, d2, 1024, 1.0);
+  assert.ok(kMirrors !== k1 && kMirrors !== kMarks);
 
   const kZeroTheta = buildDomainBakeKey({ kind: 'H', model: m, dark: true, colors: ['#111'], marks: true, theta: [0, 0, 0] }, d2, 1024, 1.0);
   assert.equal(k1, kZeroTheta);
@@ -518,15 +522,16 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
   assert.equal(gl._stats().mipmapCalls, 1);
   assert.ok(gl._stats().texParams.some(([p, v]) => p === 0x84fe && v === 8), 'anisotropy set to 8x');
 
-  // Pan and switch to Klein -> MUST hit cache without re-baking!
+  // Pan and switch to Klein's chart, which is twice as large in the middle: the marks are laid over it there (domain-bake.js, bakedSwell), and its atlas is the one without them, made once
   pan(m, [0, 0], [0.35, -0.22]);
-  const res2 = pass.render({
-    kind: 'H', model: m, W: 800, H: 800, dpr: 2, chart: 'klein', dark: true, colors: ['#e06040', '#40a0e0', '#60c060'],
-    motion: { X: { k: 0, br: 1.5, bi: 0 }, open: 1 / 30, tent: true, taps: 12 },
-  });
+  const klein = { kind: 'H', model: m, W: 800, H: 800, dpr: 2, chart: 'klein', dark: true, colors: ['#e06040', '#40a0e0', '#60c060'] };
+  assert.equal(pass.render(klein).cacheHit, false);
+  assert.equal(lastBakeOpts.drawLines, false, 'with no mirror in it');
+  sharpNotes = 1;
+  const res2 = pass.render({ ...klein, motion: { X: { k: 0, br: 1.5, bi: 0 }, open: 1 / 30, tent: true, taps: 12 } });
   assert.equal(res2.rendered, true);
   assert.equal(res2.cacheHit, true);
-  assert.equal(bakeCalls, 1);
+  assert.equal(bakeCalls, 2);
   assert.equal(blurCalls, 1);
   assert.equal(res2.blurActive, true);
   assert.equal(res2.blurPasses, 2);
@@ -543,7 +548,7 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
 
   // Verify uOpaqueRim: 0 for crisp Disc, 1 for blurred Disc/Klein, 0 for blurred UHP
   const opaqueRimSeq = gl._stats().uniform1fCalls.filter(([name]) => name === 'uOpaqueRim').map(([, v]) => v);
-  assert.deepEqual(opaqueRimSeq, [0, 1], 'uOpaqueRim=0 crisp Disc, uOpaqueRim=1 blurred Klein');
+  assert.deepEqual(opaqueRimSeq, [0, 0, 1], 'uOpaqueRim=0 crisp Disc and Klein, uOpaqueRim=1 blurred Klein');
   const resDiscBlur = pass.render({
     kind: 'H', model: m, W: 800, H: 800, dpr: 2, chart: 'disc', dark: true, colors: ['#e06040', '#40a0e0', '#60c060'],
     motion: { X: { k: 0, br: 1.5, bi: 0 }, open: 1 / 30, tent: true, taps: 12 },
@@ -591,7 +596,7 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
   const st = pass.cacheStats();
   assert.equal(st.size, 3);
   assert.equal(st.maxSlots, DOMAIN_CACHE_SLOTS);
-  assert.equal(st.hits, 3);
+  assert.equal(st.hits, 4);
 
   pass.destroy();
   assert.equal(gl._stats().deletedTextures.length, 3);
@@ -768,7 +773,9 @@ test('the bands\' field: the half-plane has it beside an atlas of its own, the d
   assert.deepEqual(a.ints.slice(6), [4, 4], 'and the bands from the field on the way to the other painter');
   assert.ok(a.laws[4][0] > 0.3 && a.laws[4][0] < 0.9 && a.laws[4][1] === 1 && a.laws[4][2] === 2, `half way there: ${a.laws[4]}`);
   a.draw({ chart: 'disc', zoom: 2, marks: true });
-  assert.deepEqual([a.baked.slice(4).map((b) => b.field), a.ints.slice(8)], [[0], [0]], 'with the marks on, which are in the disc\'s atlas over the bands, the atlas alone');
+  assert.deepEqual([a.baked.slice(4).map((b) => b.field), a.ints.slice(8)], [[], [4]], 'with the marks on the same atlas and its field, where they are laid over the picture');
+  a.draw({ chart: 'disc', marks: true });
+  assert.deepEqual([a.baked.slice(4).map((b) => b.field), a.ints.slice(9)], [[0], [0]], 'and at zoom 1, where they are in the disc\'s atlas over the bands, that atlas alone');
   a.draw({ chart: 'uhp', model: eight.m, collar: eight.collar, colors: eight.collar.map(() => '#40a0e0') });
   assert.deepEqual(a.baked.slice(5).map((b) => b.field), [4, 4, 0], 'eight features take two textures');
   const fff = voronoiOf('fff'), tinted = { model: fff.m, collar: fff.collar, colors: fff.collar.map(() => '#40a0e0') }; a.draw({ chart: 'uhp', ...tinted });
@@ -789,12 +796,12 @@ test('the bands\' field: the half-plane has it beside an atlas of its own, the d
 
 // His notes of Thu 3 Dec 2026, 18:38 (the mirror line), Fri 4 Dec, 08:48, and Wed 9 Dec, 11:11 (the generators: "exhibiting
 // significant ghosting"): everything drawn on the picture moves through the picture's exposure (DESIGN_PRINCIPLES.md, 3).
-test('the half-plane\'s marks and mirrors are laid over the folded picture before the shutter, by the still picture\'s painter; with no marks nothing is laid; and on the disc, whose atlas has them, neither', () => {
+test('the half-plane\'s marks and mirrors are laid over the folded picture before the shutter, by the still picture\'s painter; with no marks nothing is laid; and on the disc, whose atlas has them, neither, but where it would have them too wide', () => {
   resetFlags();
   const { m, collar } = voronoiOf('*2345'), did = [], sharp = { id: 'sharp' };
   const chain = {
     isReady: () => true, setVisible() {}, noteSharpFrame() {}, markDefaultFboDrawn() {},
-    renderToFbo: (fbo, w, h, o) => { did.push(o.clear === false ? { lay: fbo && fbo.id, at: [w, h], ground: o.drawGround, light: o.srgb, cones: o.cones.length, lines: o.lines.length, collar: o.collar.length, figures: o.commas, lit: [o.selC, o.mark] } : 'bake'); return true; },
+    renderToFbo: (fbo, w, h, o) => { did.push(o.clear === false ? { lay: fbo && fbo.id, at: [w, h], ground: o.drawGround, light: o.srgb, cones: o.cones.length, lines: o.lines.length, collar: o.collar.length, figures: o.commas, lit: [o.selC, o.mark], strong: o.laid } : 'bake'); return true; },
     getBlurTarget: (w, h) => ({ sharpFbo: sharp, sharpTex: {}, tmpFbo: {}, tmpTex: {}, w, h, sharpSrgb: true, tmpSrgb: true }),
     applyBlurToFbo: () => { did.push('shutter'); return { blurred: true, passes: 2, taps: 12 }; },
   };
@@ -802,15 +809,136 @@ test('the half-plane\'s marks and mirrors are laid over the folded picture befor
   const draw = (o) => { did.length = 0; return pass.render({ kind: 'H', chart: 'uhp', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: collar.map(() => '#40a0e0'), collar, commas: {}, marks: true, selC: new Set([1]), ...marks, ...o }); };
   const motion = { kind: 'H', X: { k: 0, br: 0.6, bi: 0 }, open: 1 / 60, frameT: 1 / 60 };
   const still = draw({});
-  assert.deepEqual(did.filter((x) => x !== 'bake'), [{ lay: null, at: [1800, 1400], ground: false, light: false, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null] }], 'a picture too slow for the shutter has them on it, sharp as it is');
+  assert.deepEqual(did.filter((x) => x !== 'bake'), [{ lay: null, at: [1800, 1400], ground: false, light: false, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null], strong: 1 }], 'a picture too slow for the shutter has them on it, sharp as it is');
   const moved = draw({ motion });
-  assert.deepEqual(did, [{ lay: 'sharp', at: [1800, 1400], ground: false, light: true, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null] }, 'shutter'], 'into the picture the shutter reads, and before it');
+  assert.deepEqual(did, [{ lay: 'sharp', at: [1800, 1400], ground: false, light: true, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null], strong: 1 }, 'shutter'], 'into the picture the shutter reads, and before it');
   for (const r of [still, moved]) assert.deepEqual([r.drewCones, r.drewLines, r.drewSegs, r.drewIdeal], [true, true, true, true], 'so that the canvas over it draws none of them again, and the meter of ghosts hears of none left sharp');
   const bare = draw({ motion, marks: false, cones: [], lines: [], segs: [], ideal: [] });
   assert.deepEqual([did, bare.drewCones], [['shutter'], false]);
   const disc = draw({ motion, chart: 'disc' });
   assert.deepEqual([did.filter((x) => x !== 'bake'), disc.drewCones], [['shutter'], true]);
+  // (zoomed in the disc's would come out as much too wide as it is zoomed, and Klein's twice that: there they are laid over the picture like the half-plane's, before the shutter, the stronger the farther they have gone
+  // over from the atlas's. Hub #570, 25 Dec 2026)
+  const domain = buildFluidDomain(m), strong = (chart, zoom) => marksLook(bakedSwell(chart, zoom), atlasStretch(chartGeom(chart, 900, 700, 0, zoom).Rpx, 2, 2048, computeHypBakeZoom(domain), domain)).laid, seen = [];
+  for (const [chart, zooms] of [['disc', [1, 1.02, 1.1, 1.2, 1.3, 1.5, 3]], ['klein', [0.5, 0.59, 0.65, 0.72, 0.79, 1, 2]]]) for (const zoom of zooms) {
+    const got = draw({ motion, chart, zoom }), want = strong(chart, zoom), at = `${chart} at ${zoom} times`; seen.push(want);
+    assert.deepEqual([did.filter((x) => x !== 'bake').map((x) => (x.lay ? [x.lay, x.strong] : x)), got.drewCones, got.drewSegs], [want > 0 ? [['sharp', want], 'shutter'] : ['shutter'], true, true], at);
+    assert.equal(pass.laysMarks({ kind: 'H', chart, model: m, W: 900, H: 700, dpr: 2, marks: true, zoom }), want > 0, `${at}: and so the page is told, which has their list to make`);
+  }
+  assert.ok(seen[0] === 0 && seen[6] === 1 && seen[7] === 0 && seen[13] === 1 && seen.filter((v) => v > 0 && v < 1).length >= 4, `none at zoom 1 and at half in Klein's, all of them far in, and by and by between: ${seen}`);
+  assert.deepEqual([pass.laysMarks({ kind: 'H', chart: 'disc', model: m, W: 900, H: 700, dpr: 2, marks: false, zoom: 3 }), pass.laysMarks({ kind: 'H', chart: 'uhp', model: m, W: 900, H: 700, dpr: 2, marks: true, zoom: 1 })], [false, true]);
   pass.destroy();
+});
+
+// The marks in the atlas are as wide as it is drawn at zoom 1, and swelled with every zoom, twice as much in Klein's chart: ∗642's mirrors were 5 times as wide at 3.6 times as the still picture's painter has them, and
+// snapped thin as that one took over (the pass over the page of 24 and 25 Dec 2026, Hub #570). For a day they changed over at 1.2 times, in one frame: far out, where the atlas has a line the thinner, o2's cut lines came
+// out three times as strong.
+test('the marks go over from the atlas to where they are laid over it by and by, as the picture is zoomed: begun where a line comes out a fifth too wide, over where the other painter takes over, and at no step by more than a tenth', () => {
+  assert.deepEqual([bakedSwell('disc', 1), bakedSwell('disc', 3), bakedSwell('klein', 1), bakedSwell('disc', 0)], [1, 3, 2, 1]);
+  // (over: at which zoom the other painter takes over, by the surface and the screen, from just past 1 on his laptop to 10 on his phone)
+  for (const chart of ['disc', 'klein']) for (const over of [1.05, 1.07, 1.19, 1.3, 1.5, 1.82, 2.27, 4.2, 10.35]) {
+    let was = 0, begun = 0, done = 0;
+    for (let z = 0.3; z < over; z *= 1.01) {
+      const { gone, laid } = marksLook(bakedSwell(chart, z), z / over), at = `${chart}, the other painter from ${over} times on, at ${z.toFixed(3)}: ${gone} gone, ${laid} laid`;
+      assert.ok(gone >= was && gone <= 1 && gone - was < (over < 1.1 ? 0.35 : over < 1.3 ? 0.13 : 0.06) && laid >= gone && laid <= 1 && (gone > 0) === (laid > 0), at);
+      if (chart === 'disc' && z <= 1) assert.equal(gone, 0, `${at}: nothing changes at zoom 1 and below`);
+      if (gone > 0 && !begun) begun = z; if (gone > 0.999 && !done) done = z; was = gone;
+      // (a line that is in both is as strong in the middle of its way as at the ends: an ink of 0.6 to 0.8)
+      for (const a of [0.62, 0.74, 0.78]) { const both = 1 - (1 - a * (1 - gone)) * (1 - a * laid); assert.ok(Math.abs(both / a - 1) < 0.09, `${at}: an ink of ${a} comes out as ${both.toFixed(3)}`); }
+    }
+    assert.ok(begun * bakedSwell(chart, 1) <= SWOLLEN * 1.03 && marksLook(bakedSwell(chart, over), 1).gone === 1 && (!done || done * bakedSwell(chart, 1) <= SWOLLEN * 1.36), `${chart}, ${over}: begun at ${begun}, done at ${done}`);
+  }
+  // (where the other painter takes over within three hundredths of zoom 1 there is no way to go by, and they are the atlas's until then)
+  assert.deepEqual([1.01, 1.02].map((over) => marksLook(over * 0.999, 0.999)), [{ gone: 0, laid: 0 }, { gone: 0, laid: 0 }]);
+});
+
+test('every mirror of the gallery\'s hyperbolic surfaces is a side of the piece that is folded to, and is told for one: the folding shader draws its line by that', () => {
+  let places = 0, surfaces = 0;
+  for (const sig of new Set(Object.values(CARDS).map((c) => c.ascii || c.sig))) {
+    const m = makeModel(parseSignature(sig)); if (m.kind !== 'H' || m.st.elementary) continue;
+    const dom = buildFluidDomain(m), { buf, wallCount } = packDomainWalls(dom), M = picToDomMatrix(m, dom).M, sinh = (i) => buf[4 * (2 * DOMAIN_MAX_WALLS + i) + 3], sc = scene(m, 2.4, { cache: false }), on = [];
+    for (const [a, b] of sc.segs) { const L = Math.min(6, dist(a, b)); if (L > 0.01) for (const t of [0.2, 0.55, 0.8]) on.push(a.map((v, c) => (Math.sinh((1 - t) * L) * v + Math.sinh(t * L) * b[c]) / Math.sinh(L))); }
+    for (const { n } of sc.lines.filter((l) => l.mirror)) { const h = Math.hypot(n[0], n[1]); for (const s of [-0.6, 0.1, 0.5]) on.push([(n[2] * n[0] * Math.cosh(s) + n[1] * Math.sinh(s)) / h, (n[2] * n[1] * Math.cosh(s) - n[0] * Math.sinh(s)) / h, h * Math.cosh(s)]); }
+    let worst = 0;
+    for (const p of on) {
+      if (!(p[2] < 5)) continue;
+      const q = apply(M, p), way = (w) => q[2] * w[2] - q[0] * w[0] - q[1] * w[1];
+      for (let k = 0; k < 90; k++) { let best = -1, least = q[2] * (1 - 1e-9); for (let i = 0; i < wallCount; i++) { const d = way(dom.walls[i].w); if (d < least) { least = d; best = i; } } if (best < 0) break; const r = apply(dom.walls[best].gInv, q); r.forEach((v, c) => { q[c] = v; }); }
+      let off = Infinity; for (let i = 0; i < wallCount; i++) if (sinh(i) > 0) off = Math.min(off, Math.abs(Math.asinh((way(dom.walls[i].w) - q[2]) * sinh(i))));
+      worst = Math.max(worst, off); places++;
+    }
+    if (on.length) surfaces++;
+    assert.ok(worst < 1e-4, `${sig}: a place of a mirror lies ${worst} from the nearest side that is one`);
+  }
+  assert.ok(surfaces >= 30 && places > 4000, `${surfaces} surfaces with mirrors, ${places} places`);
+});
+
+/** A pass over a card that keeps what the shader is told of the mirrors and the marks, by name, and a painter over it that keeps what it was handed, in `laid`, and what each atlas was made with, in `made`. */
+function listening(more = {}) {
+  const gl = createMockGL(), laid = [], made = [], told = {}, link = gl.linkProgram, keep = (loc, ...v) => { if (loc) told[loc.name] = v.length > 1 ? v : v[0]; };
+  gl.linkProgram = (p) => { link(p); p.uniformNames.push('uMirror', 'uMirrorInk', 'uMirrorPen', 'uFadeZ', 'uMarked', 'uMarkedTex', 'uBands'); };
+  Object.assign(gl, { uniform2f: keep, uniform4f: keep, uniform1f: keep, uniform1i: keep, uniform2fv() {}, uniform3fv() {}, uniform4fv() {} });
+  const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, ...more, renderToFbo: (fbo, w, h, o) => { if (o.clear === false) laid.push(o); else { made.push(o); if (more.fails && more.fails(o)) return false; } return true; } };
+  return { gl, chain, laid, made, told, pass: createDomainGLPass(gl, { id: 4 }, chain) };
+}
+const thick = (told) => told.uMirrorPen[0], strong = (told) => told.uMirrorInk[3];
+
+test('where the disc\'s and Klein\'s marks lie over the folded picture the shader has the mirrors, and the painter over it is handed none; but for one that is left out', () => {
+  resetFlags();
+  const m = makeModel(parseSignature('*2345')), { gl, chain, laid, told, pass } = listening();
+  const draw = (o) => { laid.length = 0; const got = pass.render({ kind: 'H', chart: 'disc', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [{}, {}], lines: [{}, { mirror: true }], segs: [[], [], []], ideal: [], ...o }); return [laid.flatMap((o) => [o.cones.length, o.lines.length, o.segs ? o.segs.length : 0]), strong(told) > 0, thick(told), got.drewSegs]; };
+  assert.deepEqual(draw({}), [[], false, 0, true], 'at zoom 1 the disc\'s atlas has them all'); assert.equal(told.uMarked, 0);
+  for (const more of [{ zoom: 3 }, { chart: 'klein' }]) assert.deepEqual(draw(more), [[2, 1, 0], true, 1.3, true], `${JSON.stringify(more)}: the points and the cut lines are laid over it`);
+  const ink = strong(told); assert.deepEqual([laid[0].laid, told.uMarked, told.uMirrorPen[3]], [1, 0, 1], 'as strong as the other painter has them, and as wide: the atlas that has them is not read');
+  // (and they end where the page's list does, as the other painter's: chain-gl-insts.js, setFadeZUniform)
+  assert.deepEqual(told.uFadeZ, [0, 0]); draw({ zoom: 3, sceneR: 6 }); assert.ok(told.uFadeZ.every((v, i) => Math.abs(v / Math.cosh([5.35, 5.97][i]) - 1) < 1e-6), String(told.uFadeZ));
+  // (on the way there the picture with them is seen for the rest, and the mirrors come in as the others do)
+  let was = 0; for (const zoom of [1.06, 1.12, 1.2, 1.28]) { draw({ zoom }); const { laid: by } = laid[0]; assert.ok(by > was && by < 1 && Math.abs(strong(told) / ink - by) < 1e-9 && told.uMarked > 0 && told.uMarked < 1 && told.uMarkedTex > 0 && told.uMirrorPen[3] === 1, `${zoom} times: laid ${by}, the mirrors ${strong(told)}, ${told.uMarked} of the atlas with them`); was = by; }
+  assert.deepEqual(draw({ zoom: 3, cones: [], lines: [{ mirror: true }] }), [[], true, 1.3, true], 'and nothing where there is nothing but mirrors: the canvas over it has none to draw either');
+  assert.deepEqual(draw({ zoom: 3, omitGen: { omit: { key: 'a mirror that is lit' } } }), [[2, 2, 3], false, 0, true], 'with one of them left out, for it is lit, they are laid by the list, which knows which');
+  assert.deepEqual(draw({ chart: 'uhp' }), [[2, 2, 3], true, 0, true], 'the half-plane\'s are laid, and the shader has the foot of its edge alone');
+  assert.deepEqual(draw({ zoom: 3, marks: false }), [[], false, 0, false], 'with the marks off there are none');
+  // (the atlas without the marks takes longer to make than a picture has: it is made while the one that has them stands, and the zoom finds it)
+  let ahead = createDomainGLPass(gl, { id: 5 }, chain); const asked = (o) => ({ kind: 'H', chart: 'disc', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [], lines: [], segs: [], ideal: [], ...o }), made = () => ahead.cacheStats().misses;
+  for (const [first, chart] of [[1, 'disc'], [3, 'disc'], [1, 'klein'], [0.4, 'klein']]) {
+    ahead = createDomainGLPass(gl, { id: 5 }, chain); ahead.render(asked({ zoom: first, chart })); assert.equal(made(), 1); ahead.warm(asked({ zoom: first, chart })); assert.equal(made(), 2, `opened at ${first} times, ${chart}: made ahead`);
+    for (const zoom of [3, 1.5, 1.3, 1.1, 0.9, 0.7, 0.5, 0.65, 1.2]) ahead.render(asked({ zoom, chart })); assert.equal(made(), 2, 'and nothing is made as the zoom goes in, nor as it goes out');
+  }
+  // (and the page walks none for them)
+  const none = () => false, G = chartGeom('disc', 900, 700, 0, 3), disc = { Rpx: () => G.Rpx, cornerAt: () => 2, radius: () => 2, chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 900, height: 700 }) };
+  const walk = (chartKind, omits) => createPageSceneReach({ page: { view: { m, chartKind, patZoom: 3 }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar: [] }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } }, getDisc: () => disc, both: none, fluidy: none, strandy: () => true, figured: none, marksOn: () => true, isFrieze: none, activeEuclidChart: () => null, fluidHasStructuralOverlay: none, getProtoStats: () => null, printHasMirrors: none, leavesOut: () => omits })
+    .walkOf({ m, disc, marksAlone: true, moving: true, fluid: { hasDomain: none }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false } });
+  assert.deepEqual([walk('disc', false), walk('klein', false), walk('disc', true), walk('uhp', false)].map((w) => [w.marksAlone, w.skipSegs]), [[true, true], [true, true], [true, false], [true, false]]);
+});
+
+/** The surface with its picture's middle so many units deep in the nearest cusp, a little to the side. */
+function inCusp(sig, depth, aside = 0.07) {
+  const m = makeModel(parseSignature(sig)), X = scene(m, 3, { cache: false }).tips.map((c) => c.X).sort((a, b) => a[2] - b[2])[0], turn = Math.atan2(X[1], X[0]), d = depth + Math.log(X[2]), across = rot(turn + Math.PI / 2);
+  shift(m, mul(rot(turn), mul(tx(-d), rot(-turn)))); shift(m, mul(across, mul(tx(aside), inv(across)))); settleModel(m); assert.ok(Math.abs(cuspDepth(m) - depth) < 0.02, `${sig}: ${cuspDepth(m)} deep`); return m;
+}
+// (Beside a cusp with a mirror an atlas's lines are seven times as wide two units in. For a day all of a picture's marks were laid over it from 0.18 deep on: a plain drag of ∗23∞ at zoom 1 passed that every 300 px, and in one
+// frame white dots stood at every cusp and the net grew brighter. The pass over the page of 24 to 26 Dec 2026, Hub #570)
+test('on a surface with a mirror up a cusp the shader has the mirrors at every zoom, from an atlas without them, and nothing goes over as a hand brings the cusp in', () => {
+  for (const sig of ['*23∞', '*∞∞∞', '22*∞', '*2∞∞']) {
+    resetFlags(); const { made, laid, told, pass } = listening(), seen = new Set(), base = { kind: 'H', chart: 'disc', W: 1376, H: 894, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [{}], lines: [], segs: [[], []], ideal: [{}] };
+    for (const depth of [0.05, 0.17, 0.2, 0.6, 1.2, 1.9]) { const m = inCusp(sig, depth), got = pass.render({ ...base, model: m }); assert.equal(got.rendered, true); seen.add(JSON.stringify([laid.length, told.uMirrorPen, told.uMirrorInk, told.uMarked, got.drewSegs, got.drewIdeal])); }
+    assert.equal(seen.size, 1, `${sig}: ${[...seen].join(' then ')}`); assert.ok(laid.length === 0 && thick(told) === 1.3 && told.uMirrorPen[3] === 0 && told.uMarked === 0, `${sig}: as the atlas has them, and the shader draws them`);
+    assert.ok(made.length === 1 && made[0].segs.length === 0 && !made[0].lines.some((l) => l.mirror) && made[0].drawLines === true, `${sig}: one atlas, with all its marks but those`);
+    // (zoomed in the points and the cusps' dots go over as everywhere; the mirrors are there throughout, and come to their pen by the same way)
+    const ink = strong(told), ways = [1.05, 1.1, 1.2].map((zoom) => { laid.length = 0; pass.render({ ...base, model: inCusp(sig, 0.6), zoom }); assert.ok(laid.length === 1 && laid[0].segs === null && Math.abs(strong(told) - ink) < 1e-9, `${sig} at ${zoom} times`); return told.uMirrorPen[3]; }); assert.ok(ways[0] > 0 && ways[2] > ways[1] && ways[1] > ways[0], `${sig}: ${ways}`);
+    pass.destroy();
+  }
+});
+
+// One view had two looks: opened with its marks on, a picture asked for no field, and the atlas without them was kept as it was made, before the fields' programs were there; with the marks hidden once and shown again it had one.
+test('the bands have their field too where the marks are laid over the picture, and the atlas that was made before the field\'s programs were there gets it as soon as they are', () => {
+  resetFlags(); const { m, collar } = voronoiOf('3333'), colors = ['#e06040', '#40a0e0', '#60c060', '#c0a040']; let there = null, asked = 0;
+  const { gl, made, told, pass } = listening({ prepareFields: () => { asked++; return there; }, fails: (o) => !!o.bandField && !there }); Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b }); const ext = gl.getExtension; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name));
+  const draw = (more) => { const got = pass.render({ kind: 'H', chart: 'disc', model: m, W: 1376, H: 894, dpr: 2, dark: true, colors, collar, commas: {}, marks: true, cones: [{}], lines: [], segs: [], ideal: [], zoom: 1.8, ...more }); return [got.rendered, told.uBands]; };
+  assert.deepEqual(draw({}), [true, 0], 'opened with its marks on it is drawn, the bands as the atlas has them'); assert.ok(asked > 0, 'and the programs are asked for'); const n = made.length;
+  draw({}); assert.equal(made.length, n, 'nothing is tried again until they are there'); there = true;
+  assert.deepEqual(draw({}), [true, 4], 'then they come from the field'); assert.deepEqual(made.slice(n).map((o) => !!o.bandField), [true], 'which is all that is made'); draw({}); assert.equal(made.length, n + 1, 'once');
+  assert.deepEqual(draw({ marks: false }), [true, 4], 'as in the same picture with its marks hidden'); assert.equal(made.length, n + 1, 'which is that very atlas');
 });
 
 // His note of Fri 11 Dec 2026, 22:04: "the outline of the thing just appears and disappears". In the moving half-plane the

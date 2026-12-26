@@ -37,7 +37,8 @@ export function sceneByFeature(raw, m, feats, featAt, frames) {
   if (rawFunnels) {
     for (let i = 0; i < rawFunnels.length; i++) {
       const l = rawFunnels[i], x = cutFeat(featAt, l);
-      if (x) funnels.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i });
+      // (dashOrigin: where its arrows are counted from, marks.js, getHypLineAnchors. Left out here until Sat 26 Dec 2026, they stood by the window, and drifted over the surface as it moved)
+      if (x) funnels.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i, dashOrigin: l.dashOrigin });
     }
   }
   if (rawEdges) {

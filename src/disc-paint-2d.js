@@ -7,11 +7,11 @@
 //   - Overlay layers: cut preview, fading feature names/tags, outer rim, and ideal cusp dots
 // What the painters of the other charts paint by too is in paint-2d.js, and which copy bears a name in copy-labels.js.
 
-import { footOf, mcross, mdot, unitLn } from './hyp.js';
+import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
-import { layDeepSide } from './hyp-deep-zoom.js';
+import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
@@ -22,6 +22,11 @@ import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNamePill } from './copy-la
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
+/**
+ * Past 16 times the camera's own middle lies far outside of the picture, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
+ * two are one. (Until Fri 25 Dec 2026 the names went by the camera's: none was left in the picture as the zoom passed 16.)
+ */
+const aboutMiddle = (G, W, H) => { const from = G && G.deep ? deepMiddle(G.deep, W, H).T : null; return from && { from, to: inv(from) }; };
 
 /** A run of places, laid into a path. */
 const layPts = (path, pts) => { for (let i = 0; i < pts.length; i++) { if (i) path.lineTo(pts[i][0], pts[i][1]); else path.moveTo(pts[i][0], pts[i][1]); } };
@@ -62,6 +67,16 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
     return Math.abs(a) < 1e-3 ? null : { x: G.cx + G.S * (nx / a), y: G.y0, r: G.S / Math.abs(a) };
   }
   return { x: cx + (Rpx * n0) / n2, y: cy - (Rpx * n1) / n2, r: Rpx / Math.abs(n2) };
+}
+
+/** What of the picture is plane, as a path, for all that is painted to be clipped to: the disc, the half-plane or the strip, and past 16 times the plane's side of the horizon as the deep camera has it. */
+export function layPlane(ctx, { o, G, W, H, cx, cy, Rpx, isUhp, isBand }) {
+  ctx.beginPath();
+  if (o.kind !== 'H') ctx.rect(0, 0, W, H);
+  else if (G && G.deep) { if (G.deep.mode === 2) ctx.rect(0, 0, W, H); else layDeepSide(ctx, G.deep, W, H); }
+  else if (isUhp) ctx.rect(0, 0, W, G.y0);
+  else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); }
+  else ctx.arc(cx, cy, Rpx, 0, TAU);
 }
 
 /** Stroke a line's dashes, and `solid`, the stretches where they would be too fine to tell apart, fainter by the dashes' share of the line. */
@@ -110,8 +125,8 @@ export function createDiscPaint2D() {
   // the deeper. A funnel's entry is { c, n, f }: its cuff's line with n towards the pattern, f its feature.
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL, finer = 1 } = p;
-    const funnelArt = new Map();
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL, finer = 1 } = p;
+    const funnelArt = new Map(), bare = isFluid || !!G.deep;   // (the tint is a print's, and past 16 times those are the card's alone: paintPattern)
     if (!funnels) return funnelArt;
     // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
     //  the side away from the pattern, which is where the normal shows)
@@ -198,7 +213,8 @@ export function createDiscPaint2D() {
     };
     const curve = isKlein ? curveKlein : curveDisc;
     const layCuff = (path, n) => {
-      if (isUhp) traceUhpGeodesic(path, G, W, n);
+      if (G.deep) layPts(path, deepLine(G.deep, W, H, unitLn(n), p.sight));
+      else if (isUhp) traceUhpGeodesic(path, G, W, n);
       else if (isBand) layPts(path, bandCurve(G, n));
       else if (isRadial) layPts(path, radialCurve(G, n));
       else curve(path, n, 0);
@@ -208,6 +224,7 @@ export function createDiscPaint2D() {
       else if (isRadial) layPts(path, radialCurve(G, n, -depth));
       else curve(path, n, Math.sinh(depth));
     };
+    const about = aboutMiddle(G, W, H);
     for (const l of funnels) {
       const n = l.n;
       funnelView(G, n, Rpx, funnelSeen);
@@ -215,11 +232,10 @@ export function createDiscPaint2D() {
       const rho = funnelSeen[2], showLevels = funnelSeen[1] === 1;
       let g = funnelArt.get(l.f);
       if (!g) funnelArt.set(l.f, (g = usedGL ? { best: null, cuff: null } : { area: new Path2D(), cuff: new Path2D(), levels: FUNNEL_LEVELS.map(() => new Path2D()), has: FUNNEL_LEVELS.map(() => false), best: null }));
-      const p0 = footOf(n);
       if (!usedGL) {
-        if (isUhp && !isFluid) addUhpFunnel(g, n, showLevels);
+        if (isUhp && !bare) addUhpFunnel(g, n, showLevels);
         else {
-          if (!isFluid) {
+          if (!bare) {
             if (isBand) { layPts(g.area, bandBeyond(G, n)); g.area.closePath(); }
             else if (isRadial) radialBeyond(g.area, n);
             else {
@@ -237,10 +253,10 @@ export function createDiscPaint2D() {
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
       // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in)
-      const was = g.best;
-      if (!was || (Math.abs(n[2] - was.n[2]) > 1e-7 * (1 + Math.abs(n[2])) ? n[2] > was.n[2] : Math.abs(p0[1] - was.p0[1]) > 1e-6 * (1 + p0[2]) ? p0[1] > was.p0[1] : p0[0] < was.p0[0])) g.best = { n, p0, rho, openInf: isUhp && (n[2] - (G.sinA * n[0] + G.cosA * n[1]) >= 0) };
+      const near = about ? apply(about.to, n) : n, p0 = footOf(near), was = g.best;
+      if (!was || (Math.abs(near[2] - was.near[2]) > 1e-7 * (1 + Math.abs(near[2])) ? near[2] > was.near[2] : Math.abs(p0[1] - was.p0[1]) > 1e-6 * (1 + p0[2]) ? p0[1] > was.p0[1] : p0[0] < was.p0[0])) g.best = { n, near, p0, foot: about ? apply(about.from, p0) : p0, rho, openInf: isUhp && (n[2] - (G.deep ? n[1] : G.sinA * n[0] + G.cosA * n[1]) >= 0) };
     }
-    if (!usedGL && !isFluid) for (const [f, g] of funnelArt) {
+    if (!usedGL && !bare) for (const [f, g] of funnelArt) {
       const on = selC.has(f);
       ctx.fillStyle = o.colors[f];
       ctx.globalAlpha = (dark ? 0.16 : 0.1) * (on ? 2 : 1); ctx.fill(g.area);
@@ -1049,9 +1065,9 @@ export function createDiscPaint2D() {
     }
   }
 
-  const traceHypLine = (target, n, { G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial }) => {
-    if (G && G.deep) return;
-    if (isUhp) traceUhpGeodesic(target, G, W, n);
+  const traceHypLine = (target, n, { G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, sight }) => {
+    if (G.deep) layPts(target, deepLine(G.deep, W, H, unitLn(n), sight));
+    else if (isUhp) traceUhpGeodesic(target, G, W, n);
     else if (isBand) { if (bandLineScale(G, n)) layPts(target, bandCurve(G, n)); }
     else if (isRadial) { if (radialLineSeen(G, n)) layPts(target, radialCurve(G, n)); }
     else if (isKlein) {
@@ -1084,14 +1100,14 @@ export function createDiscPaint2D() {
 
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
   function paintLinesAndRungs(ctx, p) {
-    const { o, G, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
-    const hyp = o.kind === 'H', deep = !!(G && G.deep), sample = lineSampler(p);
+    const { o, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
+    const hyp = o.kind === 'H', sample = lineSampler(p);
     p.generatorLine = null;
     if (glDrewLines && p.isDomainGL && hyp && !over && selK.size && linesShown && linesShown.length) paintChosenLines(ctx, p);
-    if (!glDrewLines && hyp && !over && !deep) paintHypLines(ctx, p, sample);
+    if (!glDrewLines && hyp && !over) paintHypLines(ctx, p, sample);
     if (showRungs) paintRungs(ctx, p);
     if (!glDrewLines && o.kind === 'E' && !over) paintPlaneLines(ctx, p, sample);
-    if (!glDrewSegs && hyp && !over && !deep && segsShown && segsShown.length) paintCrownMirrors(ctx, p, sample);
+    if (!glDrewSegs && hyp && !over && segsShown && segsShown.length) paintCrownMirrors(ctx, p, sample);
   }
 
   /** For a Fluid whose page asks how its generators show: what takes a line drawn, a 'mirror' or a 'translation', and notes it in p.generatorLine (marks.js generatorLineSample). Else null. */
@@ -1289,7 +1305,26 @@ export function createDiscPaint2D() {
       tipPathCache.set(T, f.path);
       return f.path;
     };
+    // (past 16 times the picture has a camera of its own: a stretch is laid by its places as far as the window shows it, and between two corners by halves, each under the fade of its own)
+    const radius = G.deep ? deepRadius(G.deep, W, H) : 0, layDeep = (a, b, spread, tips) => {
+      const thin = spread !== undefined && 4 * radius * spread <= FADE_LO && !(tips && tips.some((T) => projectIdeal(G, T).atInf)), on = thin ? null : stretchBetween(p.sight, a, b);
+      if (!on) return;
+      const lay = (path, s0, s1) => {
+        const pts = deepLine(G.deep, W, H, on.n, p.sight, Math.max(on.s0, s0), Math.min(on.s1, s1)), last = pts.at(-1);
+        if (!pts.length || Math.hypot(last[0] - pts[0][0], last[1] - pts[0][1]) < 0.35) return;
+        layPts(path, pts);
+        p.generatorStroke = true;
+        if (sample && !p.generatorLine) sample('mirror', ...pts[0], ...last);
+      };
+      const first = tips ? fanOf(tips[0]) : plain, second = tips && tips.length > 1 ? fanOf(tips[1]) : first;
+      if (first === second) { lay(first, on.s0, on.s1); return; }
+      // (mid: where the line is as far from the one corner's horocycle as from the other's)
+      const p0 = footOf(on.n), mid = 0.5 * Math.log(mdot(p0, tips[on.turned ? 0 : 1]) / mdot(p0, tips[on.turned ? 1 : 0]));
+      lay(on.turned ? second : first, on.s0, mid);
+      lay(on.turned ? first : second, mid, on.s1);
+    };
     for (const [a, b, spread, tips] of segsShown) {
+      if (G.deep) { layDeep(a, b, spread, tips); continue; }
       if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
       let ax, ay, bx, by;
       if (isDisc) {
@@ -1379,7 +1414,8 @@ export function createDiscPaint2D() {
     const pv = o.preview;
     ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8; ctx.strokeStyle = pv.ok ? ink : refusedInk(dark);
     ctx.beginPath();
-    if (o.kind === 'H' && !isKlein) {
+    if (G && G.deep) { const on = stretchBetween(p.sight, pv.a, pv.b); if (on) layPts(ctx, deepLine(G.deep, W, H, on.n, p.sight, on.s0, on.s1)); }
+    else if (o.kind === 'H' && !isKlein) {
       // the geodesic from a to b
       const a = pv.a, b = pv.b, c = -(a[0] * b[0] + a[1] * b[1] - a[2] * b[2]), d = Math.acosh(Math.max(1, c)), sh = Math.sinh(d) || 1;
       // (an arc to a cusp runs on to the rim: a long way, with most of its bend near the middle of the picture)
@@ -1439,11 +1475,14 @@ export function createDiscPaint2D() {
       }
       tags.list = tags.list.filter((t) => t.c);
       if (needPick) {
-        const nearest = new Array(n).fill(null);
+        const nearest = new Array(n).fill(null), about = hyp ? aboutMiddle(G, W, H) : null;
         const sooner = (a, b) => (Math.abs(a[1] - b[1]) > 1e-6 * (1 + a[2]) ? a[1] > b[1] : a[0] < b[0]);
-        for (const c of sc.cones) { if (c.cusp) continue; const d = hyp ? c.p[2] : Math.hypot(c.p[0], c.p[1]), was = nearest[c.f]; if (!was || d < was.d - 1e-7 * (1 + d) || (Math.abs(d - was.d) <= 1e-7 * (1 + d) && sooner(c.p, was.c.p))) nearest[c.f] = { c, d }; }
+        for (const c of sc.cones) { if (c.cusp) continue; const q = about ? apply(about.to, c.p) : c.p, d = hyp ? q[2] : Math.hypot(q[0], q[1]), was = nearest[c.f]; if (!was || d < was.d - 1e-7 * (1 + d) || (Math.abs(d - was.d) <= 1e-7 * (1 + d) && sooner(q, was.q))) nearest[c.f] = { c, d, q }; }
         const best = new Map();
-        if (isUhp || isBand) {
+        if (about) {
+          for (const c of ideal) { const z = apply(about.to, c.X)[2], was = best.get(c.f); if (!was || z < was.z) best.set(c.f, { c, z }); }
+          for (const [f, entry] of best) best.set(f, entry.c);
+        } else if (isUhp || isBand) {
           const uhpScore = (c) => {
             const pt = projectIdeal(G, c.X);
             if (pt.atInf) return (pt.y >= 16 && pt.y <= G.y0 - 8 ? 1e9 : 1e6) - Math.abs(pt.y - (G.y0 - G.S));
@@ -1491,13 +1530,18 @@ export function createDiscPaint2D() {
         if (!vp) continue;
         projectPt2D(G, vp, hyp, isDisc, cx, cy, Rpx, scaleE, _proj);
         const px = _proj[0], py = _proj[1], k = _proj[2];
-        if ((isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || py < (isBand && !G.upright ? G.yTop + 8 : 8) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
+        if (G.deep ? px < -20 || px > W + 20 || py < 8 || py > H + 20 : (isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || py < (isBand && !G.upright ? G.yTop + 8 : 8) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
         const ringOff = ords && isRingOrder(ords[t.f]) ? 22 : (over ? 19 : 13);
         put(t, px, py - ringOff, clamp01((k - k0) / (0.3 * k0)));
       } else if (t.kind === 'x') {
         const vx = freezeTags ? t.v : (c ? (t.v = [c.X[0], c.X[1], c.X[2]]) : t.v);
         if (!vx) continue;
-        if (isUhp || isBand) {
+        if (G.deep) {
+          // (its own camera: in the middle of the horocycle's disc, as in each chart; at the half-plane's point at infinity over the horocycle)
+          const pt = projectIdeal(G, vx);
+          if (pt.atInf) put(t, G.cx, Math.max(24, pt.y - 24), pt.y >= 12 && pt.y <= H + 24 ? 1 : 0);
+          else put(t, pt.x + pt.rad * pt.inward[0], pt.y + pt.rad * pt.inward[1], clamp01((pt.rad - 15) / 5));
+        } else if (isUhp || isBand) {
           const pt = projectIdeal(G, vx);
           if (pt.atInf) {
             const ly = Math.max(24, Math.min(G.y0 - 22, pt.y - 24));
@@ -1521,14 +1565,14 @@ export function createDiscPaint2D() {
       } else if (c) {
         // an open funnel's name: in its largest copy, a little beyond the cuff, where the middle's foot on it is
         t.v = [c.n[0], c.n[1], c.n[2]];
-        if (c.n[2] < 0 && !c.openInf && c.rho < 60) continue;
+        if (c.near[2] < 0 && !c.openInf && c.rho < 60) continue;
         const d = FUNNEL_NAME_AT;
-        _projV[0] = c.p0[0] * Math.cosh(d) - c.n[0] * Math.sinh(d);
-        _projV[1] = c.p0[1] * Math.cosh(d) - c.n[1] * Math.sinh(d);
-        _projV[2] = c.p0[2] * Math.cosh(d) - c.n[2] * Math.sinh(d);
+        _projV[0] = c.foot[0] * Math.cosh(d) - c.n[0] * Math.sinh(d);
+        _projV[1] = c.foot[1] * Math.cosh(d) - c.n[1] * Math.sinh(d);
+        _projV[2] = c.foot[2] * Math.cosh(d) - c.n[2] * Math.sinh(d);
         projectInto(G, _projV, _proj);
         const fx = _proj[0], fy = _proj[1];
-        if ((isUhp || isBand) && (fx < (isBand && G.upright ? G.xLeft + 10 : 10) || fx > (isBand && G.upright ? G.xRight - 10 : W - 10) || fy < (isBand && !G.upright ? G.yTop + 10 : 14) || fy > (isBand && G.upright ? H - 10 : G.y0 - 10))) continue;
+        if (G.deep ? fx < 10 || fx > W - 10 || fy < 14 || fy > H - 10 : (isUhp || isBand) && (fx < (isBand && G.upright ? G.xLeft + 10 : 10) || fx > (isBand && G.upright ? G.xRight - 10 : W - 10) || fy < (isBand && !G.upright ? G.yTop + 10 : 14) || fy > (isBand && G.upright ? H - 10 : G.y0 - 10))) continue;
         put(t, fx, fy, 1);
       }
     }
@@ -1579,31 +1623,24 @@ export function createDiscPaint2D() {
    * Leaves `ctx` saved & clipped so either blur handover or `paintOverlay` closes it cleanly.
    */
   function paintPattern(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, ground, isFluid, over, usedGL } = p;
+    const { o, G, W, H, ground, isFluid, over, usedGL } = p, deep = G && G.deep;
+    p.sight = deep ? deepSight(deep, W, H) : null;
     ctx.save();
-    ctx.beginPath();
-    if (o.kind === 'H') {
-      if (G && G.deep) {
-        if (G.deep.mode === 2) {
-          ctx.rect(0, 0, W, H);
-        } else {
-          layDeepSide(ctx, G.deep, W, H);
-        }
-      } else if (isUhp) ctx.rect(0, 0, W, G.y0);
-      else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); }
-      else ctx.arc(cx, cy, Rpx, 0, TAU);
-    } else ctx.rect(0, 0, W, H);
+    layPlane(ctx, p);
     if (!over && !usedGL && !isFluid) { ctx.fillStyle = ground; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
     const funnelArt = paintFunnels(ctx, p);
     paintFriezeTint(ctx, p);
-    const outlineFirst = outlinesFirst(o.collar);
-    if (outlineFirst) paintCollars(ctx, p);
-    paintCommas(ctx, p);
-    paintWeave(ctx, p);
-    if (!outlineFirst) paintCollars(ctx, p);
+    // (the prints here know the charts' own formulas alone: past 16 times they would stand at other places than the card's, for as long as its programs are in the making)
+    if (!deep) {
+      const outlineFirst = outlinesFirst(o.collar);
+      if (outlineFirst) paintCollars(ctx, p);
+      paintCommas(ctx, p);
+      paintWeave(ctx, p);
+      if (!outlineFirst) paintCollars(ctx, p);
+    }
     paintCones(ctx, p);
     paintFunnelCuffs(ctx, p, funnelArt);
     paintLinesAndRungs(ctx, p);

@@ -230,6 +230,7 @@ export const FILES = [
   'meters/the-meter-looks-at-a-picture-that-moves-and-the-page-never.mjs',
   'pane/zoomed-by-hundredths-from-0-4-to-4-and-back-no-figure.mjs',
   'pane/the-disc-and-kleins-chart-change-their-painter-at-a-zoom-of.mjs',
+  'pane/the-marks-go-over-by-and-by-in-a-zoom-and-nothing-does-as-a-cusp-comes-in.mjs',
   'pane/in-a-slow-drag-over-a-wallpaper-nothing-but-the-place-of-the.mjs',
   'pane/the-picture-a-hand-leaves-is-the-picture-it-had-no-band.mjs',
   'pane/with-the-scissors-out-with-something-chosen-and-with-rungs.mjs',

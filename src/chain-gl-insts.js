@@ -30,6 +30,8 @@ export const CROSS_H = inksOf(crossInk), ARC_H = inksOf(arcInk);
 export const ZERO4 = [0, 0, 0, 0];
 const ONE_PX = Object.freeze([0, 1]);
 
+/** An ink at the strength a mark of its size has, or one that is laid by and by. */
+export const faded = (col, alpha) => (alpha < 0.99 ? [col[0], col[1], col[2], col[3] * alpha] : col);
 export const toColor3 = (rgb, sharpLinear) => (sharpLinear ? rgbToLin(rgb) : rgb);
 export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
   if (!sharpLinear) return rgba;

@@ -233,6 +233,44 @@ export function deepProjectInto(d, W, H, p, out) {
   return out;
 }
 
+/**
+ * A point of the rim as this camera shows it (chart.js, projectIdeal), by its horocycle, the null vector X: { x, y, rad: the radius of the horocycle's disc, px, inward: the way from
+ * there into the plane, a unit vector of the screen, atInf }. The half-plane's point at infinity (atInf) is told by how high its horocycle lies. Far inside, in mode 2, no rim is near: rad is 0.
+ */
+export function deepIdeal(d, W, H, X) {
+  if (d.mode === 2) return { x: 1e6 * W, y: 1e6 * H, atInf: false, rad: 0, u: 0, inward: [0, -1] };
+  const down = X[2] - X[1], up = X[2] + X[1], vRef = Math.max(1, d.vRefPx), kap = d.kap > 0 ? d.kap : 0, sg = 0.5 * kap * vRef, u = X[0] / Math.max(1e-12, down);
+  if (!(kap > 0) && !(down > 1e-6 * X[2])) return { x: 0.5 * W, y: 0.5 * H + d.h0Px - vRef * X[2], atInf: true, rad: Infinity, u: 0, inward: [0, -1] };
+  // (tx px along the rim from its nearest point and eps px in from it there; ax and ae, the way into the plane, in the same two)
+  let tx, eps = 0, rad, ax = 0, ae = 1;
+  if (d.mode === 4) {
+    const D = down - sg * sg * up;                                             // (less than nothing: it is on the band's other edge)
+    tx = Math.log(Math.abs((down + sg * X[0]) / (down - sg * X[0]))) / kap;
+    if (D < 0) { eps = Math.PI / kap; ae = -1; }
+    rad = vRef / Math.max(1e-9, Math.abs(D));
+  } else {
+    if (d.mode === 3) { const D = down + sg * up; tx = (2 * Math.sqrt(sg) * X[0]) / (kap * D); eps = (vRef * up) / D; rad = 1 / (kap + (D * D) / (2 * vRef)); }
+    else { const D = down + sg * sg * up; tx = (vRef * X[0]) / D; eps = (sg * vRef * up) / D; rad = vRef / (D + 2 * sg); }
+    ax = -kap * tx; ae = 1 - kap * eps;
+  }
+  return { x: 0.5 * W + tx * d.ny + (d.h0Px - eps) * d.nx, y: 0.5 * H - tx * d.nx + (d.h0Px - eps) * d.ny, atInf: false, rad, u, inward: [ax * d.ny - ae * d.nx, -ax * d.nx - ae * d.ny] };
+}
+
+/**
+ * What the motion S of the plane, told in this camera's frame, does to the picture: { dx, dy: how far the middle of the window goes, px, turn: by what angle the picture turns there,
+ * counter-clockwise, far: the longest way of the window's middle, its corners and the middles of its sides }. By the frame's own middle none of it can be told: that lies thousands of px
+ * outside of the picture.
+ */
+export function deepStepPx(d, W, H, S) {
+  const out = { dx: 0, dy: 0, turn: 0, far: 0 }, to = [0, 0, 0];
+  const goes = (x, y) => { const at = deepUnproject(d, W, H, x, y); if (!at) return null; deepProjectInto(d, W, H, apply(S, at.p), to); return Number.isFinite(to[0] + to[1]) ? [to[0] - x, to[1] - y] : null; };
+  for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) { const way = goes(x * W, y * H); if (way) out.far = Math.max(out.far, Math.hypot(way[0], way[1])); }
+  const mid = goes(0.5 * W, 0.5 * H), left = goes(0.5 * W - 8, 0.5 * H), right = goes(0.5 * W + 8, 0.5 * H);
+  if (mid) [out.dx, out.dy] = mid;
+  if (left && right) out.turn = Math.atan2(left[1] - right[1], 16 + right[0] - left[0]);
+  return out;
+}
+
 /** Local CSS pixels per hyperbolic unit at CSS pixel (px, py). */
 export function deepPixelScale(d, W, H, px, py) {
   if (!d) return 1;
@@ -348,6 +386,9 @@ export function layDeepSide(ctx, d, W, H) {
   const { nx, ny, h0Px, kap } = d, span = Math.hypot(W, H) + 8;
   const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
   const tx0 = ny, ty0 = -nx; // tangent along rim
+  // (in from the rim as far as the window's far side, however far away the rim is: from the middle of the disc it is 8,400 px at 16.5 times. Until Fri 25 Dec 2026 it was two windows wide
+  // from there, and past 16 times this lay outside of the picture: no line, no mark and no name was seen under it)
+  const inward = Math.max(0, h0Px) + 2 * span;
   const steps = 24;
   for (let i = 0; i <= steps; i++) {
     const s = -span + (2 * span * i) / steps;
@@ -357,31 +398,117 @@ export function layDeepSide(ctx, d, W, H) {
     const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
-  ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
-  ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
+  ctx.lineTo(hcx + tx0 * span - nx * inward, hcy + ty0 * span - ny * inward);
+  ctx.lineTo(hcx - tx0 * span - nx * inward, hcy - ty0 * span - ny * inward);
   ctx.closePath();
 }
 
-/** Screen angle (radians, y-down) of the tangent (v0, v1, v2) at local hyperboloid point p. */
+/**
+ * How far out the marks' lines go by the rim: 1 over how high a place lies in the camera's own half-plane, where they begin to fade and where they are gone. The chart's own picture
+ * lists them 6.6 from its middle, and at 16 times the card lets them go there from 35 px off the disc's rim to 19. Here they are listed to the rim itself, and would crowd into one
+ * band of light: so they go out over the same px at every depth. (Klein's chart lists them 5.2 out, a px and a half from its rim.)
+ */
+export const LINES_FADE = [12.05, 22.35], LINES_FADE_KLEIN = [16.7, 31.1];
+/**
+ * What the window shows of the plane, for the marks that are cut to it: a ball { c, r } about its middle, 24 px larger than it is, and, where the rim is in the window, how far to either
+ * side of the camera's own half-plane it goes (`side`) and how high (`high`), a little more than it does. The ball is then about the camera's own middle and as large as the walk of the
+ * tiles. Elsewhere the two are endless. (end: past which no line is drawn, LINES_FADE)
+ */
+export function deepSight(d, W, H) {
+  const all = { c: [0, 0, 1], r: 6.6, side: Infinity, high: Infinity, end: (d.mode === 3 ? LINES_FADE_KLEIN : LINES_FADE)[1] };
+  if (d.mode === 2) return { ...all, r: Math.min(6.6, (Math.hypot(0.5 * W, 0.5 * H) + 24) / interiorScale(d)) };
+  const corners = [[0, 0], [W, 0], [0, H], [W, H]], mid = deepUnproject(d, W, H, 0.5 * W, 0.5 * H), at = corners.map(([x, y]) => deepUnproject(d, W, H, x, y));
+  if (mid && at.every(Boolean)) {
+    const c = mid.p, least = Math.min(...corners.map(([x, y]) => deepPixelScale(d, W, H, x, y)));
+    all.r = Math.min(6.6, Math.acosh(Math.max(1, ...at.map(({ p }) => p[2] * c[2] - p[0] * c[0] - p[1] * c[1]))) + 24 / least);
+    if (all.r < 6.6) { all.c = c; return all; }
+  }
+  let side = 0, high = 0;
+  for (const [x, y] of corners) {
+    const near = deepUnproject(d, W, H, x, y, true), v = near ? 1 / (near.p[2] - near.p[1]) : Infinity;
+    side = Math.max(side, near ? Math.abs(near.p[0]) * v : Infinity); high = Math.max(high, v);
+  }
+  return { ...all, side: 1.15 * side + 0.05, high: 1.3 * high + 0.05 };
+}
+/** Where the line with the unit normal (n0, n1, n2) is in that ball: [from, to], by the way along it from its point nearest the camera's own middle; null where it is not, or lies past where the lines go (LINES_FADE). */
+export function runIn({ c, r, side, end }, n0, n1, n2) {
+  if (side < Infinity && Math.abs(n2 - n1) > end) return null;
+  // (off: the sinh of how far it passes from the ball's middle. By sinh all along, for far into a zoom the window is a millionth wide, and the cosh of that is 1)
+  const off = n0 * c[0] + n1 * c[1] - n2 * c[2], R = Math.sinh(r), h = Math.hypot(n0, n1);
+  if (!(R > Math.abs(off))) return null;
+  const mid = Math.atanh((n1 * c[0] - n0 * c[1]) / (h * h * c[2] - n2 * (n0 * c[0] + n1 * c[1]))), on = Math.asinh(Math.sqrt(((R - off) * (R + off)) / (1 + off * off)));
+  return [mid - on, mid + on];
+}
+/** Does the stretch between two points lie past `end`, all of it? (wa, wb: 1 over how high the two lie; c: the cosh of the way between them) */
+function pastTheLines(wa, wb, c, end) {
+  if (!(wa > end && wb > end)) return false;
+  return wb >= c * wa || wa >= c * wb || 2 * c * wa * wb - wa * wa - wb * wb > end * end * (c * c - 1);   // (its highest place is an end of it, or lies between them)
+}
+/**
+ * The stretch between the points a and b as far as the window shows it (`sight`: deepSight): { n: the unit normal of its line, s0, s1: from where to where, by the way along that from its
+ * point nearest the camera's own middle, turned: a is the end at s1 and b the one at s0 }; null where nothing of it does, or it lies past where the lines go.
+ */
+export function stretchBetween(sight, a, b) {
+  const { c, r, side, high, end } = sight, far = a[2] * b[2] - a[0] * b[0] - a[1] * b[1];
+  if (side < Infinity) {
+    const wa = a[2] - a[1], wb = b[2] - b[1], ua = a[0] / wa, ub = b[0] / wb;
+    if ((ua > side && ub > side) || (ua < -side && ub < -side) || (wa * high < 1 && wb * high < 1) || pastTheLines(wa, wb, far, end)) return null;
+  } else if (Math.min(a[2] * c[2] - a[0] * c[0] - a[1] * c[1], b[2] * c[2] - b[0] * c[0] - b[1] * c[1]) > 2 * Math.cosh(r) * far) return null;
+  const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[1] * b[0] - a[0] * b[1], l = Math.sqrt(x * x + y * y - z * z);
+  if (!(l > 0)) return null;
+  const n = [x / l, y / l, z / l], run = runIn(sight, n[0], n[1], n[2]);
+  if (!run) return null;
+  const h = Math.hypot(n[0], n[1]), sa = Math.asinh((n[1] * a[0] - n[0] * a[1]) / h), sb = Math.asinh((n[1] * b[0] - n[0] * b[1]) / h);
+  const s0 = Math.max(run[0], Math.min(sa, sb)), s1 = Math.min(run[1], Math.max(sa, sb));
+  return s1 > s0 ? { n, s0, s1, turned: sa > sb } : null;
+}
+/** The point at s on the line with the unit normal n, by the way along it from its point nearest the camera's own middle, into `out`. */
+export function pointAlong(n, s, out) {
+  const h = Math.hypot(n[0], n[1]), c = Math.cosh(s) / h, t = Math.sinh(s) / h;
+  out[0] = n[2] * n[0] * c + n[1] * t; out[1] = n[2] * n[1] * c - n[0] * t; out[2] = h * h * c;
+  return out;
+}
+/** Where the line with the unit normal n runs in the window, from s0 to s1 along it at the most: its places [x, y], px, so many that it lies within a tenth of a px of them. */
+export function deepLine(d, W, H, n, sight, s0 = -Infinity, s1 = Infinity) {
+  const run = runIn(sight, n[0], n[1], n[2]), lo = run ? Math.max(run[0], s0) : 0, hi = run ? Math.min(run[1], s1) : 0, out = [];
+  if (!(hi > lo)) return out;
+  const p = [0, 0, 0], q = [0, 0, 0], at = (s) => { deepProjectInto(d, W, H, pointAlong(n, s, p), q); return [q[0], q[1]]; };
+  const part = (sa, a, sb, b, k) => {
+    const sm = (sa + sb) / 2, m = at(sm), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    const off = l > 1e-9 ? Math.abs((m[0] - a[0]) * dy - (m[1] - a[1]) * dx) / l : Math.hypot(m[0] - a[0], m[1] - a[1]);
+    if (k > 0 && off > 0.1) { part(sa, a, sm, m, k - 1); part(sm, m, sb, b, k - 1); } else out.push(b);
+  };
+  const from = at(lo), to = at(hi);
+  // (four pieces to begin with, but for a short one: a line of the band bends one way and then the other, and has its middle on its chord)
+  const N = hi - lo > 1 || Math.hypot(to[0] - from[0], to[1] - from[1]) > 9 ? 4 : 1;
+  out.push(from);
+  for (let i = 1, a = from; i <= N; i++) {
+    const b = i < N ? at(lo + ((hi - lo) * i) / N) : to;
+    if (N > 1) part(lo + ((hi - lo) * (i - 1)) / N, a, lo + ((hi - lo) * i) / N, b, 9); else out.push(b);
+    a = b;
+  }
+  return out;
+}
+/**
+ * How large a disc, px, about the camera's own middle would show some place of the window as large as it is here, at the most: by it is told how near the lines to one corner at infinity
+ * come to each other (pattern.js, spreadOf).
+ */
+export function deepRadius(d, W, H) {
+  if (d.mode === 2) return 2 * interiorScale(d);
+  let most = 0;
+  for (const x of [0, W]) for (const y of [0, H]) { const at = deepUnproject(d, W, H, x, y, true); most = Math.max(most, at ? deepPixelScale(d, W, H, x, y) * (1 + at.p[2]) : 0); }
+  return most;
+}
+
+/**
+ * Screen angle (radians, y-down) of the tangent (v0, v1, v2) at local hyperboloid point p: the way the picture goes there along it. (Until Fri 25 Dec 2026 each camera had a formula of
+ * its own. The one by the disc's rim turned a mark the wrong way with the rim's bend, by up to 21 degrees at 16 times, and those of Klein's disc and of the band left the bend out.)
+ */
 export function deepMarkAngle(d, v0, v1, v2, p) {
-  if (d.mode === 2) {
-    const w = 1 + p[2];
-    return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
-  }
-  // Base angle in local UHP coordinates (u right, v up -> screen angle in (tx, -eps) rotated by n)
-  const den = p[2] - p[1];
-  const dden = v2 - v1;
-  const rx = p[0];
-  let angU = Math.atan2(dden, v0 * den - rx * dden);
-  if (d.mode === 1) {
-    const vRef = Math.max(1, d.vRefPx), halfK = 0.5 * Math.max(0, d.kap);
-    const u = rx / Math.max(1e-12, den), v = 1 / Math.max(1e-12, den);
-    // dw/dU = 1 / (1 - i * halfK * U)^2 rotates tangent by +2 * atan(halfK*Ux, 1 + halfK*Uy) in Y-up => -2 in Y-down
-    const rotW = Math.atan2(-halfK * u * vRef, 1 + halfK * v * vRef);
-    angU -= 2 * rotW;
-  }
-  // Rotate from (tx, -eps) frame to CSS (dx, dy) via (dx, dy) = (tx*ny - (-eps)*nx, -tx*nx + (-eps)*ny)
-  return angU + Math.atan2(-d.nx, d.ny);
+  const e = 1e-5, a = [0, 0, 0], b = [0, 0, 0];
+  deepProjectInto(d, 0, 0, [p[0] + e * v0, p[1] + e * v1, p[2] + e * v2], a);
+  deepProjectInto(d, 0, 0, [p[0] - e * v0, p[1] - e * v1, p[2] - e * v2], b);
+  return Math.atan2(a[1] - b[1], a[0] - b[0]);
 }
 
 /** The point that the disc, or Klein's (chartId 2), shows at (u, v), its u^2 + v^2 held in at r2. */
@@ -640,7 +767,10 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
 
   let way = [d.nx, d.ny], hNew = hRaw, dTheta = 0;
   if ((d.mode === 1 || d.mode === 3) && kapNew > 0) {
-    dTheta = Math.atan2(kapNew * tShift, 1 - kapNew * hRaw);
+    // (from the disc's own middle every way to the rim is as long. Until Fri 25 Dec 2026 the last digit chose one there, and a zoom about the middle of the opening view turned the camera's
+    // frame right round, seven units in one step: on 15 of the catalogue's surfaces no tile was found under it, and the picture was empty, its print and its marks)
+    const inward = 1 - kapNew * hRaw, aside = kapNew * tShift;
+    dTheta = Math.hypot(inward, aside) < 1e-9 ? 0 : Math.atan2(aside, inward);
     way = turnedBy(d, dTheta);
     hNew = rationalRimHeight(tShift, hRaw, kapNew);
   }
