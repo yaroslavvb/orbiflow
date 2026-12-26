@@ -29028,6 +29028,55 @@ By principle: 0, the lists above; 2, the arrows; 6, no key that nobody sees; 7, 
 
 **Waiting for his look** · the laptop and the iPad: [`3333` in Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw) and [`532` in the Clocks](https://yaroslavvb.github.io/orbiflow/#k=532&print=clocks), onto the whole screen and back; the phone: [`oooo` under the scissors](https://yaroslavvb.github.io/orbiflow/#k=oooo&dec=1).
 
+### The pictures: ten faults in the Pebbles, the Quotient, the Weave, the Scrolls and the Pants, and at cusps
+
+**Class.** A print leaves ground bare where the surface has something to show: every print that is laid by copies, over every surface, chart, shape and screen.
+
+**What was wrong, and is so no more.**
+
+1. **Black Pebbles.** On `∞ff` and `∞fff` they came up black when they were chosen after another print, and on `∞∞f`, `∞∞ff` and `f∗∞` a stone had a bite out of it. The discs at the cusps were laid into the funnels' own numbers, which are read once more after them. They have numbers of their own now ([`src/chain-gl-ribbons.js`](src/chain-gl-ribbons.js)).
+2. **Holes at the edge of a flat picture.** `3∗3` opened in the Quotient with a black corner, `22∗` at Length 1 had two black blocks, and in the Pebbles there a whole window had no stone. The list goes by where the places lie now, and as far past the picture as the print in hand reaches ([`src/euclid-scene.js`](src/euclid-scene.js), [`src/flat.js`](src/flat.js)).
+3. **Black behind a crown's neck.** On `22∗∞`, `333∗∞` and `o∗∞` a third to a half of the disc was black in the Pebbles. The crown's stone goes on to its mirrors, in one ink on this side of them and another on the other, and each corner has a stone of its own, at infinity too ([`src/crown-cells.js`](src/crown-cells.js), new).
+4. **Black high up in a cusp.** On `23∞` and its like the half-plane was black in the Pebbles from three up at zoom 3, and from six at 1.2. Zoomed in on `∞ff`, the corners of the band were black. What fills a stone out to its cusp is one disc, and it was left out where its own point lay beside the picture. It is laid now wherever it shows ([`src/pattern.js`](src/pattern.js)).
+5. **Broken rings on `2∞3` and `∗2∞3`.** In the half-plane and on the band the rings, ripples, chains and stones at the cusps opened with pieces missing. Where the rims of two cusps touch, two pieces have one place, and the list held only one of them.
+6. **A ball's Weave on one side only.** It took 16 to 24 of the meridians, whatever the order, so `∗22(50)` had a bare side. All are laid, and none is wider than its room.
+7. **Stones that shrink away.** On `22n`, `∗22n` and `2∗n` the stones of the points of order 2 were gone from order 70 on. The gap round a stone is a quarter of its room at the most.
+8. **A Weave of one way.** `22∗` and `22×` opened as bands side by side with nothing across them. Both sides of the cell have a full band now, at every Length.
+9. **A scroll cut off.** The bare plane `•` opened with its one scroll half out of the picture. It stands in the middle.
+10. **Pants with nothing in them.** `22f` listed the Pants and showed only its funnel's tint. It lists them no more, and an old link opens in Voronoi.
+
+**How it was checked.**
+
+- *Tests.* One for each fault. 27 parts of the mends were taken out in turn, and each time a test failed. The whole unit suite fails nothing on the final tree that clean main does not, but for three tests that go by the clock and pass alone.
+- *Sweeps.* The flat list beside a plain count of every cell, and the edges of 700 windows. 1,520 typed crowns at three shapes, with no stone on another. Up into every cusp of twelve surfaces as a hand goes, 12,012 views, and 1,152 pictures of drags, flicks and wheels, with no place of a stone bare.
+- *Stills.* Some 360 views in Chrome before and after, at the sizes of the laptop, the iPad and the Pixel 10, light and dark, and 96 pictures in this Mac's own WebKit. What shares a changed line is the same to the last pixel. Only the lowest row of the half-plane has another shade where a surface has a cusp.
+- *The browser's own checks.* 74 sections, 762 checks: 34 fail, and the same ones fail on clean main.
+- *A second reader* found that 3 had cost more in the half-plane and on the band than was told, five parts with no test, and the teeth named below. Faults 4 and 5 came to light while that was mended.
+
+Black in the disc at the laptop's size: 53 to 24 in 100 on `22∗∞`, 37 to 26 on `333∗∞`, 31 to 16 on `o∗∞`.
+
+| Script of a picture in a drag, in ms | before | now |
+| --- | ---: | ---: |
+| `22∗∞` in the disc | 1.7 | 1.9 |
+| `22∗∞` in the half-plane | 3.1 | 4.3 |
+| `22∗∞` on the band | 4.1 | 5.9 |
+| `333∗∞` in the half-plane | 3.1 | 3.4 |
+| `o∗∞` on the band | 3.0 | 3.6 |
+| `23∞` on the band | 4.8 | 4.5 |
+
+A step of a crown's Length takes 0.7 to 1.8 ms more. The graphics card takes about the same in a drag, and up to 1.1 ms more at such a step. A flat picture as it opens lists 2.5 in 100 places more on the average of the views, and a quarter more in the worst one.
+
+**Left.**
+
+- On the Surface of [`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&tab=surface) and [`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles&tab=surface) the new stones end in teeth round the crown's mouth. The figure lays every print there with these kinks. The Pebbles were black there, so nobody had seen it (`QUEUE.md`, 61).
+- Under the Length, `o` has one way in the Weave from 2 on, `∗∗` from 3 and `∗2222` from 2.
+- Two neighbors in a ball's Weave may have one ink, as before (`QUEUE.md`, 41).
+- A link to `•` that was slid or zoomed shows its scroll lower than before.
+
+**Not tried.** His devices, and Safari itself.
+
+**Waiting for his look** · on the laptop or the iPad: [`22∗∞`](https://yaroslavvb.github.io/orbiflow/#k=22*i&print=pebbles), [`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles) and [`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles) in the Pebbles, which look new; [`3∗3` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=3*3&print=quotient); [`22∗` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=22*&print=weave); [`∗22(99)` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=*22(99)&print=weave); [`•` in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=.&print=scrolls); [`2∞3` in the Rings on the band](https://yaroslavvb.github.io/orbiflow/#k=2i3&print=rings&chart=band).
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
