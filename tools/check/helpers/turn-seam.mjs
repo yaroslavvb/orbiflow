@@ -1,7 +1,7 @@
 // ---- The seam of the Jets under a time reversal ("Time + Color"), read off the Jets' own picture.
 //
-// The seam is where a copy whose time runs forwards meets one whose time runs backwards. The picture is one fluid
-// that runs forwards and its film run backwards, each over the other across the seam (src/tc-turn.js, "The seam";
+// The seam is where a copy whose time runs forwards meets one whose time runs backwards. Since Fri 25 Dec 2026 one flow goes through both and
+// carries two inks, of which a place shows the stronger: the fluid's own, and what is going to be caught, which is on film (src/tc-turn.js;
 // src/fluid-turn-gl.js). Two faults of the first film are measured here, on a stopped print the check steps itself:
 //
 //   a cut    the picture stepped at the seam: a copy showed the fluid or the film, a yes or a no for each cell of the
@@ -101,11 +101,13 @@ export async function seamCut(page, { shots = 6, apart = 61, lines = 28 } = {}) 
  *            second period, the third and the fourth: how far the fluid is from the same picture a period on, with no
  *            film anywhere
  *   shown    the same for the three periods after them: the same, after a period with the film shown
+ *   half     the same of two readings half a period apart, the film hidden: how much the picture goes through in between
  *   lit      the mean colour of the last reading: how much there is to see
  *
  * A film that never reaches the fluid leaves `shown` what `hidden` is. Measured Sun 20 Dec 2026 on the six views of
  * its section: the first film, laid into the fluid's ink at every step, gave a `shown` of 20.0 to 28.2 against a
- * `hidden` of 4.8 to 8.9; the two exposures 2.1 to 6.8 against 3.3 to 8.5. The film is shown again when this ends.
+ * `hidden` of 4.8 to 8.9; the two exposures 2.1 to 6.8 against 3.3 to 8.5; and the one flow of Fri 25 Dec 0.1 to 4.3 for
+ * both. The film is shown again when this ends.
  *
  * Three periods of each kind. A zoom's flat window goes its own way from run to run: over eleven periods of one page its picture
  * went by 1.0 to 14.3 with the film hidden and by 1.0 to 13.9 with it shown (his two views, two builds, Thu 24 Dec 2026), and a
@@ -116,16 +118,17 @@ export function filmLeak(page, { chunk = 4 } = {}) {
     const f = window.orbiflow, T = Math.round(60 * (f.tc().period || 6));
     const frame = () => new Promise((r) => requestAnimationFrame(r));
     const own = async () => { f.jetsTurn({ band: { ink: 0 } }); await frame(); await frame(); return f.shot().data; };
-    const period = async (ink) => {
+    const period = async (ink, midway = null) => {
       f.jetsTurn({ band: { ink } });
-      for (let k = 0; k < T; k += chunk) { f.jetsStep(Math.min(chunk, T - k)); await frame(); }
+      for (let k = 0; k < T; k += chunk) { f.jetsStep(Math.min(chunk, T - k)); await frame(); if (midway && k < T / 2 && k + chunk >= T / 2) midway(await own()); }
       return own();
     };
     const apart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (3 * a.length / 4); };
     const hidden = [], shown = [];
-    let last = await period(0);
+    let last = await period(0), half = 0;
+    const midway = (now) => { half ||= apart(last, now); };
     for (const [ink, into] of [[0, hidden], [0, hidden], [0, hidden], [1, shown], [1, shown], [1, shown]]) {
-      const now = await period(ink);
+      const now = await period(ink, half ? null : midway);
       into.push(apart(last, now));
       last = now;
     }
@@ -133,6 +136,6 @@ export function filmLeak(page, { chunk = 4 } = {}) {
     await frame();
     let lit = 0;
     for (let i = 0; i < last.length; i += 4) lit += last[i] + last[i + 1] + last[i + 2];
-    return { hidden, shown, lit: lit / (3 * last.length / 4) };
+    return { hidden, shown, half, lit: lit / (3 * last.length / 4) };
   }, { chunk });
 }

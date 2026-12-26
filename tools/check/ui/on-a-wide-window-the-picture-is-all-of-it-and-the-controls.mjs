@@ -5,7 +5,7 @@ import { standHelpers } from '../helpers/stand-helpers.mjs';
 for (const host of ['pages', 'frame']) {
   section(`his notes of Fri 11 Dec 2026, 16:38 and 18:24: on a wide window the picture is all of it and the controls stand on a card over its top right corner ("use the whole space ... the OrbiFlow control can be on the top right"); ${host === 'pages' ? 'the laptop and the iPad' : 'the same in Spacesheep\'s frame'}: every pane, with everything that opens over it`, async () => {
     const err0 = errors.length, { wide, near, outOfLine, strayed, px, addLine, look, pressWith, still, OPENS, PANES, THREE, up } = standHelpers();
-    const whole = [], moved = [], covers = [], stays = [], presses = [], twins = [], strips = [], crooked = [], said = [];
+    const whole = [], moved = [], covers = [], stays = [], presses = [], twins = [], strips = [], crooked = [], lines = [], said = [];
     let looked = 0, opened = 0;
     for (const device of wide(host)) {
       const touch = device.touch, { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
@@ -66,6 +66,9 @@ for (const host of ['pages', 'frame']) {
           await press('#full-btn'); await rest(P);
           const f = await look(P);
           if (!(near(f.pic, { l: 0, t: 0, r: f.W, b: f.H }) && f.under.every((u) => !/^full-exit/.test(u)))) whole.push(`${device.id}, full screen: ${px(f.pic)} in ${f.W}×${f.H}`);
+          // (the line of the meter comes up there with the Tab key, which goes to it. Until Fri 25 Dec 2026 it was 0 px wide on these windows)
+          const line = await P.evaluate(() => { const r = document.getElementById('fps-meter').getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width) }; });
+          if (!(line.w >= 100 && line.l >= 0 && line.t >= 0)) lines.push(`${device.id}: ${line.w} px wide at ${line.l}, ${line.t}`);
           await P.keyboard.press('Escape'); await P.waitForFunction(() => !document.documentElement.classList.contains('full')); await rest(P);
           await pane('the pattern, back from full screen');
           await P.keyboard.press('d'); await waitFrames(P, 3);
@@ -98,6 +101,7 @@ for (const host of ['pages', 'frame']) {
     }
     const list = (v) => (v.length ? `${v.length}: ${v.slice(0, 6).join('; ')}` : '');
     ok(whole.length === 0 && looked >= 24, 'in every pane (the pattern, the Surface, Unfold, Zip it up, the scissors with none, one and three cuts) the picture is the whole window from edge to edge, with the scissors on all of it but the column of keys; full screen is the whole screen, and back it is as it was; nothing scrolls, the cuts\' cards and their sliders are all in sight', whole.length ? list(whole) : `(${said.join('; ')})`);
+    ok(lines.length === 0, 'on the full screen the line of the meter has its width', list(lines));
     ok(moved.length === 0, 'the full-screen key stands at the right end of its row, and it, the field and the two tabs at one place in every pane', list(moved));
     ok(covers.length === 0 && opened >= 40, 'nothing that opens (the prints with the viscosity, the views, Time + Color, Play\'s card, the question mark of Unfold, the ⓘ, the catalogue) lies on a key or leaves the window, and no key in any pane is under anything', covers.length ? list(covers) : `(${opened} opened)`);
     ok(stays.length === 0, 'a tap outside puts each of them away', list(stays));

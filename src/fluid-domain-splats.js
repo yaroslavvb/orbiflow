@@ -318,7 +318,7 @@ export function strokeEcho(domain, s, M, back = false) {
  * under the Jets, the scrolls' own over the Clocks (fluid-paint.js, echoNow). A symmetry that turns time round
  * carries what is laid at the time t into the time −t + its offset, so its wait is not one number: it is that time
  * less now, counted round the period, and what was laid later comes sooner. The copy of a whole stroke is then the
- * stroke drawn backwards.
+ * stroke drawn backwards. Such a splat says so (`back`): where the fluid has jets that catch, the film brings that copy (fluid-feed.js, echoes).
  */
 export function strokeEchoes(domain, splats, now = 0) {
   const tc = domain && domain.tc, out = [];
@@ -336,6 +336,7 @@ export function strokeEchoes(domain, splats, now = 0) {
       const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
       const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M, !!rel.r);
       const lag = tc.m > 1 ? (rel.t / tc.m) * T : 0;
+      if (echo && rel.r) echo.back = true;
       if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 ? rel.p.slice() : null, s: echo });
     }
   }

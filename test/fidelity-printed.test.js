@@ -10,7 +10,9 @@ import { torusCell } from '../src/torus-print.js';
 import { skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { finerParts, sightOf } from '../src/open-picture.js';
 import { shapeOf } from './_open-helpers.js';
+import { drag, notches, openSheet } from './_open-hand-helpers.js';
 
 const HIS_OO = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0';
 /** A camera on the closed figure, straight on: `px` of the canvas to one of the figure's own units, `turn` about the upright. */
@@ -107,9 +109,25 @@ test('what lies open is as sharp as it is seen: brought nearer a texel covers as
       if (cell.lens > 1 && !cell.even) assert.ok(Math.abs(apart / less - 1) < 0.01 && Math.abs(less - 1) > 0.15, `${what}, each in its own colours: ${apart} of ${less}`);
     }
     assert.equal(read({ lies: lie(shape), frame: { shape, cell: cells[0] }, size: 0 }, W, H), null, 'a print that is a rule has no texels');
+    // (and where a hand has rested, a finer part of the picture may be read there: open-picture.js, finerParts, which finds the place and its softness by itself)
+    const [cell] = cells, hand = { by: I, zoom: 1, off: [0, 0] }, frame = { shape, cell, t: 0, tile: 1e-9, zoom: 8, off: [0, 0], cellScale: 1, hand }, sample = { lies: lie(shape, 8), frame, size: 2000 }, { ppt } = read(sample, W, H);
+    const { s, soft } = sightOf(frame, { width: W / 2, height: H / 2, openW: W / 2, density: 2 }, 2000)(0, 0), of = (mid) => read({ ...sample, frame: { ...frame, parts: [{ k: 5, mid, by: [5, 0, 0, 5] }] } }, W, H).ppt / ppt;
+    assert.ok(Math.abs(soft / ppt - 1) < 0.01, `${sig}: ${ppt} px to a texel, and by the other count ${soft}`);
+    assert.ok(Math.abs(of(s) - 0.2) < 1e-9 && of(s.map((v) => v + 0.3)) === 1, `${sig}: with a part five times finer there it is ${of(s)}, and with one elsewhere ${of(s.map((v) => v + 0.3))}`);
   }
   // (where a zoom about another place has brought the disc's middle out of the pane it is read at the place that is nearest to that. A copy lies there, by so much smaller than the tile in the middle, and as finely printed)
   const shape = shapeOf(makeModel('237')), at = (off) => { const lies = printFrame({ shape, t: 0, tile: 1e-9, zoom: 1, off: [off, 0], cellScale: 1, hand: { by: I, zoom: 1, off: [0, 0] } }, W / 2, H / 2); return { ppt: read({ lies, frame: { shape, cell: { lens: 1.6 } }, size: 2000 }, W, H).ppt, u: Math.min(0.65, Math.max(0, (-1 - lies.shift[0]) / lies.x)) }; };
   const middle = at(0), beside = at(-3); assert.deepEqual([middle.u, beside.u], [0, 0.65]);
   assert.ok(Math.abs(beside.ppt / middle.ppt / (1 - 0.65 ** 2) - 1) < 0.02, `${beside.ppt} of ${middle.ppt}`);
+});
+
+test('where a hand has slid the open tile aside, and nothing lies in the middle of the pane, it is as sharp as what is seen nearest to that; and with nothing in sight there is nothing to say', () => {
+  // (it was asked about a place beside the tile, which wears nothing: 19 px of the screen to one on ooo, whose picture was crisp. Found Fri 25 Dec 2026)
+  const width = 1376, height = 894, size = 2048, pane = { width, height, openW: width, density: 2 }, read = (frame) => createPrintMeter()({ lies: printFrame({ ...frame, tile: frame.tile || 1e-9 }, width, height, width), frame, size }, 2 * width, 2 * height);
+  for (const [sig, strokes] of [['ooo', [[688, 500, 1200, 860], [688, 500, 1100, 700]]], ['oo', [[688, 500, 1200, 860], [688, 500, 1100, 700]]], ['442', [[688, 500, 1200, 860]]]]) {
+    const S = openSheet(sig, { size: [width, height] }); S.wake(); S.frames(2); notches(S, 3, [728, 507]); for (const [a, b, c, d] of strokes) { drag(S, [40 + a, 60 + b], [40 + c, 60 + d], { moves: 8, stay: 4 })(); S.frames(60); }
+    const bare = { ...S.told, parts: null, partsIn: null }, frame = { ...bare, parts: finerParts(bare, pane, { size }) }, look = sightOf(frame, pane, size), seen = Array.from({ length: 60 * 40 }, (_, i) => look(-1 + ((i % 60) + 0.5) / 30, -1 + (Math.floor(i / 60) + 0.5) / 20)?.seen).filter((v) => v > 0), got = read(frame).ppt;
+    assert.ok(!look(0, 0) && seen.length > 20, `${sig}: ${seen.length} places in sight, and one in the middle`); assert.ok(got >= 0.99 * Math.min(...seen) && got <= 1.01 * Math.max(...seen), `${sig}: ${got} px to one, and what is seen has ${Math.min(...seen)} to ${Math.max(...seen)}`);
+    assert.equal(read({ ...frame, hand: { ...frame.hand, by: [1, 0, 0, 0, 1, 0, 0, 0, 1].map((v, i) => (S.m.kind === 'E' && i === 2 ? 90 : v)) }, ...(S.m.kind === 'E' ? {} : { hand: { ...frame.hand, by: PLANES[1].toOrigin([Math.sinh(14), 0, Math.cosh(14)]) } }) }), null, `${sig}: out of sight`);
+  }
 });

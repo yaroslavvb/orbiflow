@@ -16,7 +16,7 @@ const GO_SAYS = {
 };
 const STOP_SAYS = ['Stop the pattern', 'Stop the pattern'];
 
-export function createPlayKeys({ deps, isOn }) {
+export function createPlayKeys({ deps, isOn, isAimed }) {
   let printPaused = false;                              // (the print itself held still: Space, pausePattern)
   let asleep = false;                                   // (nothing moves until the page wakes)
 
@@ -43,7 +43,8 @@ export function createPlayKeys({ deps, isOn }) {
     const [name, title] = on ? STOP_SAYS : GO_SAYS[what];
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.setAttribute('aria-label', name);
-    b.title = title;
+    // (the words after the name are of the page's own path; with another one chosen in Play's card they would be false)
+    b.title = isAimed() ? name : title;
   }
 
   const canPausePrint = () => {

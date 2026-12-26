@@ -23,6 +23,9 @@ export function freeTargets(gl, list) {
   }
 }
 
+/** How a picture of the piece is read past its sides: a torus begins again there, a strip does so along itself, and a piece of the disc and a ball's page end. */
+export const wrapOf = (gl, { kind, frieze }) => (kind === 'E' ? [gl.REPEAT, frieze ? gl.CLAMP_TO_EDGE : gl.REPEAT] : gl.CLAMP_TO_EDGE);
+
 /** Programs by name. `make(name)` gives one, or null while the card is still making it; one that cannot be made is asked for once. */
 export function waitedPrograms(make) {
   let progs = {};
@@ -34,8 +37,8 @@ export function waitedPrograms(make) {
       return progs[name];
     },
     has: (name) => !!progs[name],
-    /** Whether one that was asked for cannot be made. */
-    failed: () => failed.size > 0,
+    /** Whether one that was asked for cannot be made; `names`: one of these. */
+    failed: (names = null) => (names ? names.some((name) => failed.has(name)) : failed.size > 0),
     forget() { progs = {}; failed.clear(); },
   };
 }

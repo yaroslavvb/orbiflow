@@ -150,10 +150,10 @@ function baseOf(m) {
 /**
  * Has this hyperbolic surface pairs of pants to show? One that is no bare tube. And not a mirror's polygon that
  * nothing cuts (∗642, ∗237, a cone point in a crown of one corner): it is one piece in one tone (pants-print.js), and
- * the layer would be one colour from rim to rim.
+ * the layer would be one colour from rim to rim. Nor 22f, whose one pair is squeezed flat onto its cuff, with no ground.
  */
 export const hasTreePants = (m) => !!m && m.kind === 'H' && !!m.st && !m.st.elementary && !!m.st.pants && m.st.pants.length > 0 && !!m.geo
-  && !(m.st.mirrorDouble && Object.keys(m.st.cuts || {}).length === 0);
+  && !(m.st.mirrorDouble && Object.keys(m.st.cuts || {}).length === 0) && m.geo.hex.some((H) => !H.flat);
 /**
  * Has this surface pairs of pants for the layer to show? The hyperbolic ones above, and the flat ones a cut parts in
  * two (pants-flat.js: 2222, ∗2222, 2∗22). His note of Sat 19 Dec 2026, on the layer's first evening: "why don't I

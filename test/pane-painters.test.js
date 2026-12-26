@@ -208,6 +208,14 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
   assert.equal(D.renderPath(), ROWS.reproject.path);
 });
 
+// (a finer part of what the open tile wears goes by it: torus-print.js, paintParts)
+test('the disc says how far out the strands\' last picture has its print whole: they let go of it over the last 0.65 of their list', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), sc = { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] };
+  Object.assign(chain, { isReady: () => true, render: () => true, setVisible() {}, blurInfo: () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true }) });
+  const draw = (sceneR) => { D.draw({ kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })], scene: sc, useDomainGL: false, rest: true, sceneR }); return D.wholeTo(); };
+  assert.equal(draw(5), 4.35); assert.equal(D.renderPath(), ROWS['strands-gl'].path); assert.equal(draw(2.4), Infinity, 'a list so short has no such end'); assert.equal(draw(undefined), Infinity);
+});
+
 // (Until Tue 22 Dec 2026 the two rows that hand a finished picture to chain-gl's shutter did not say that the picture stood in the deep
 // camera, past 16 times. That camera has no shutter; it was exposed along the plain disc's way instead, and under a hand a deep picture
 // of the Clocks was smeared across the way it went.)

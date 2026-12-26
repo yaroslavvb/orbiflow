@@ -24,10 +24,11 @@ function anglesOf(mirrored, p, q) {
       ? { top: `${2 * p} × (π/${p}) = 2π (closes)`, foot: 'ideal corner ∗∞ (cannot close finitely)', ratio: 0 }
       : { top: `${p} × (2π/${p}) = 2π (closes)`, foot: 'cusp ∞ (cannot close finitely)', ratio: 0 };
   }
-  const deg = Math.round((360 * p) / q);
+  // (a seventh of a turn is no whole number of degrees: the angles are told by π, and a sum that is rounded says so)
+  const sum = (360 * p) / q, deg = Math.round(sum), is = deg === sum ? '=' : '≈';
   return mirrored
-    ? { top: `${2 * p} × (π/${p}) = 360° (closes)`, foot: q === 1 ? `${2 * p} sheets vs 2-sheet mirror (${deg}° ≠ 360°)` : `${2 * p} × (π/${q}) = ${deg}° ≠ 360° (needs ${2 * q} sheets)`, ratio: p / q }
-    : { top: `${p} × (${Math.round(360 / p)}°) = 360° (closes)`, foot: q === 1 ? `${p} sheets at smooth pole (${deg}° ≠ 360°)` : `${p} × (2π/${q}) = ${deg}° ≠ 360° (needs ${q} sheets)`, ratio: p / q };
+    ? { top: `${2 * p} × (π/${p}) = 360° (closes)`, foot: q === 1 ? `${2 * p} sheets vs 2-sheet mirror (${deg}° ≠ 360°)` : `${2 * p} × (π/${q}) ${is} ${deg}° ≠ 360° (needs ${2 * q} sheets)`, ratio: p / q }
+    : { top: `${p} × (2π/${p}) = 360° (closes)`, foot: q === 1 ? `${p} sheets at smooth pole (${deg}° ≠ 360°)` : `${p} × (2π/${q}) ${is} ${deg}° ≠ 360° (needs ${q} sheets)`, ratio: p / q };
 }
 
 export function badDiagram(st) {

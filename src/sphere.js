@@ -441,6 +441,7 @@ function buildAxialData(spec) {
       );
     }
   };
+  // (the Weave has them all, up to order 99. A part of them has not the surface's symmetry: 16 of 17 leave a gap, and the first 24 of 50 one side of the ball bare)
   const addMeridians = (arr, m) => { for (let k = 0; k < m; k++) { const a = (Math.PI * k) / m; arr.push([-Math.sin(a), Math.cos(a), 0]); } };
   const setPolarComma = (th, phi, clear) => { commaAt = norm3([Math.sin(th) * Math.cos(phi), Math.sin(th) * Math.sin(phi), Math.cos(th)]); commaClear = clear; };
 
@@ -466,34 +467,34 @@ function buildAxialData(spec) {
     pushTurns();
     features = featList(coneDefs([n, n]));
     pushPolar(0, 1, n, false);
-    weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
+    weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, n);
     setPolarComma(0.95, 0.45 * Math.min(0.6, Math.PI / n), Math.min(0.32, (0.7 * Math.PI) / n));
   } else if (fam === '*nn') {
     pushTurns([MY, true]);
     features = featList(cornerDefs([n, n]));
     pushPolar(0, 1, n, true);
     addMeridians(mirrorNormals, n);
-    weaveNormals = mirrorNormals.slice(0, Math.min(n, 24));
+    weaveNormals = mirrorNormals.slice();
     setPolarComma(1.05, (0.5 * Math.PI) / n, Math.min(0.28, (0.42 * Math.PI) / n));
   } else if (fam === 'n*') {
     pushTurns([MZ, true]);
     features = featList([...coneDefs([n]), rimDef(1, 'mirror', '∗')]);
     pushPolar(0, 0, n, false, true);
     bandSites.push({ f: 1, T: I3.slice(), flip: false, kind: 'mirror' }, { f: 1, T: MZ.slice(), flip: true, kind: 'mirror' });
-    mirrorNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
+    mirrorNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, n);
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.26, (0.65 * Math.PI) / n));
   } else if (fam === 'nx') {
     for (let m = 0; m < 2 * n; m++) { const R = rotZ((Math.PI * m) / n), flip = (m & 1) === 1; pushG(flip ? mul(R, MZ) : R, flip); }
     features = featList([...coneDefs([n]), rimDef(1, 'cross', '×')]);
     pushPolar(0, 0, n, false, true, [Math.cos(Math.PI / n), Math.sin(Math.PI / n), 0]);
     bandSites.push({ f: 1, T: I3.slice(), flip: false, kind: 'cross' }, { f: 1, T: mul(rotZ(Math.PI / n), MZ), flip: true, kind: 'cross' });
-    glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
+    glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, n);
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.26, (0.65 * Math.PI) / n));
   } else if (fam === '22n') {
     pushTurns([HX, false]);
     features = featList(coneDefs([n, 2, 2]));
     pushPolar(0, 0, n, false); pushEq2Folds(1, 2, false);
-    weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 20));
+    weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, n);
     setPolarComma(0.85, (0.5 * Math.PI) / n, Math.min(0.24, (0.45 * Math.PI) / n));
   } else if (fam === '*22n') {
     pushTurns([MY, true], [MZ, true], [HX, false]);
@@ -501,7 +502,7 @@ function buildAxialData(spec) {
     features = featList(cornerDefs([n, 2, 2]).map((d, k) => ({ ...d, name: k ? '∗2' + subNum(k) : '∗' + ordStr(n) })));
     pushPolar(0, 0, n, true); pushEq2Folds(1, 2, true);
     mirrorNormals.push([0, 0, 1]); addMeridians(mirrorNormals, n);
-    weaveNormals = mirrorNormals.slice(0, Math.min(mirrorNormals.length, 25));
+    weaveNormals = mirrorNormals.slice();
     setPolarComma(0.95, (0.5 * Math.PI) / n, Math.min(0.22, (0.35 * Math.PI) / n));
   } else if (fam === '2*n') {
     const halfStep = rotZ(Math.PI / n), S_rotRefl = mul(halfStep, MZ), S_halfTurn = mul(halfStep, HX);
@@ -513,7 +514,7 @@ function buildAxialData(spec) {
       pointSites.push({ f: 0, p, T: frameOnS2(p, [0, 0, 1], (m & 1) === 1), flip: (m & 1) === 1, order: 2, corner: false });
     }
     addMeridians(mirrorNormals, n);
-    weaveNormals = mirrorNormals.slice(0, Math.min(n, 24));
+    weaveNormals = mirrorNormals.slice();
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.22, (0.35 * Math.PI) / n));
   } else {
     throw new Error('sphere: unknown axial family ' + fam);
@@ -1009,7 +1010,8 @@ export function weaveSphere(st) {
   const data = getGroupData(st.spec);
   const normals = data.weaveNormals;
   const count = normals.length;
-  const half = clamp(0.052 * Math.sqrt(6 / Math.max(3, count)), 0.014, 0.055);
+  // (where many run through the poles, as wide as the room between two at the equator and no wider: from 39 on)
+  const half = Math.min(clamp(0.052 * Math.sqrt(6 / Math.max(3, count)), 0.014, 0.055), Math.PI / (4 * count));
   const hasEq = normals.some((n) => Math.abs(n[2]) > 0.99);
   const polyAxis = st.spec && (st.spec.family === '432' || st.spec.family === '*432');
 

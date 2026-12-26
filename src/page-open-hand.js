@@ -13,7 +13,7 @@
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
 //   stoodBy(stand)  the ball is stood for another chart, by stand()
 //   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
-//   takes(ev)       will this pointer's or wheel's event have hold of what lies open? For the episode, which hears it first (skip-log-capture.js)
+//   takes(ev)       will this pointer's or wheel's event have hold of what lies open? For the episode, which hears it first (skip-log-capture.js);  walls: so often the wall has held it (page-fidelity.js)
 //
 // What the hand does is done to the Pattern itself, which stands behind this stage as it will at the end: its view, its zoom and its middle. The hand's px are told to it in the picture as it is seen here, which is
 // larger and higher up as yet (disc.js, seenAs).
@@ -75,7 +75,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
    * What lies open stays in sight (open-wall.js): what is thrown, or slid on a trackpad, goes no farther, and what stood beyond already (`given`) is no farther then. But what a hand has hold of stays under it, wherever
    * that is, and comes in once it is let go of (stepIn). (A rosette stands about its point, which nothing slides)
    */
-  function keepIn(given) { const back = !disc.hasHand() && wall(given)?.back; if (back) { inward = true; try { parts.camera.carryBy(back); } finally { inward = false; } } }
+  let walls = 0;
+  function keepIn(given) { const back = !disc.hasHand() && wall(given)?.back; if (back) { walls++; inward = true; try { parts.camera.carryBy(back); } finally { inward = false; } } }
   const wall = (given) => (print().hand && on() && !isRosette(page.view.m) ? stage.sheetSeen(given)?.wall ?? null : null), over = () => wall()?.over ?? 0;
   /**
    * Is that motion one that a hand is not to make? (page-camera.js, moveStep) In the hyperbolic plane it takes the picture no farther than FARTHEST from where that stood: one finger that goes from rim to rim of the disc
@@ -395,5 +396,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
   }
 
-  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes };
+  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
 }

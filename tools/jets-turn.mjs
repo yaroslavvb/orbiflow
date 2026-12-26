@@ -28,7 +28,8 @@
 //
 // Where half of the copies show the film, `turned` is as small as `round` (the fluid is not quite the same from one
 // period to the next, and a copy that runs backwards shows what was), and far below `onward`, `still` and `half`.
-// Where only the sources follow the reversal (a sphere, a frieze; any surface before the film was built), it is not.
+// Where only the sources follow the reversal (a hyperbolic piece of more than 40 walls; any surface before the film was
+// built), it is not.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,8 +61,13 @@ const TABLE = [
   // near the rim, where the small picture's blur covers more of the surface than at the middle, and `turned` is the
   // larger for it: 11 against 35 at 160 px, and 7.0 against 44 with --px=480, where ∗642 gives 4.8 against 30)
   it('hfff', 'k=fff&print=jets&tc=t2.r0', { reach: 2.6 }),
-  // (the sources alone: the film is not run backwards on these)
-  it('s532', 'k=*532&print=jets&tc=t2.r0.r0.r0', { reach: 0.9 }), it('frieze', 'k=*∞∞&print=jets&tc=t2.r0'),
+  // (the balls, since Thu 24 Dec 2026: his 432 first, on its globe and on the stereographic view; three whose generator carries
+  // the globe's middle out of sight are read on the stereographic view)
+  it('s432', 'k=432&print=jets&tc=c2.1.0_t2.r0.0'), it('s432s', 'k=432&print=jets&chart=stereo&tc=c2.1.0_t2.r0.0'), it('s532', 'k=*532&print=jets&tc=t2.r0.r0.r0', { reach: 0.9 }),
+  it('s2s3', 'k=2*3&print=jets&tc=t2.r0.1'), it('s226', 'k=226&print=jets&tc=t2.r0.0'),
+  it('sm', 'k=*&print=jets&chart=stereo&tc=t2.r0'), it('sx', 'k=x&print=jets&chart=stereo&tc=t2.r0'), it('s22', 'k=22&print=jets&chart=stereo&tc=t2.r0'),
+  // (strips and rosettes)
+  it('fmii', 'k=*∞∞&print=jets&tc=t2.r0'), it('f22i', 'k=22∞&print=jets&tc=t2.r0.0'), it('rm4', 'k=*4.&print=jets&tc=t2.r0.r0'), it('rm5', 'k=*5.&print=jets&tc=t2.r0.r0'),
 ];
 const cases = names.length ? TABLE.filter((s) => names.some((n) => s.name === n || s.name.startsWith(n))) : TABLE;
 if (!cases.length) { console.error('no such case; the table has: ' + TABLE.map((s) => s.name).join(' ')); process.exit(2); }

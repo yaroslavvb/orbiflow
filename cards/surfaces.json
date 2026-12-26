@@ -1461,7 +1461,7 @@
         {
           "field": "topology",
           "head": "A handle with two open rims",
-          "text": "Start with a torus and cut two holes out of it, leaving both rims as smooth mirror walls. Two copies sewn along both walls close into a two-handled surface."
+          "text": "Start with a torus and cut two holes out of it, leaving both rims as smooth mirror walls. Two copies sewn along both walls close into a three-handled surface."
         },
         {
           "field": "craft",
@@ -1471,7 +1471,7 @@
       ],
       "kin": [
         {
-          "id": "oo",
+          "id": "ooo",
           "why": "two of them sewn along both walls"
         },
         {

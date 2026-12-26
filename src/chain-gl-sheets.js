@@ -17,7 +17,7 @@
 //     last    what the last frame came to: { tiles, draws, corners }, of the stars as many as were laid for `tiles`
 
 import { GLSL_HEAD, HYP_EDGE_FADE_GLSL, createGlBuffer, createLruPool, safeDel } from './gl-utils.js';
-import { CHART_RIM_UNIFORMS, CHART_RIM_COV_GLSL, PROJ_GLSL, NDC_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
+import { CHART_RIM_UNIFORMS, CHART_RIM_COV_GLSL, PROJ_GLSL, NDC_GLSL, ACROSS_PX_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
 import { dist, mul } from './hyp.js';
 import { scaleMax } from './chart.js';
 import { parseCssColor, rimRgb } from './chain-gl-geom.js';
@@ -93,7 +93,7 @@ out float vHalfW;
 out float vVis;
 float uRib2, uWmax, uThin;
 const vec2 uPass = vec2(0.0);
-${RIBBON_WIDTH_GLSL}
+${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec4 look = uLook[int(aTag.w + 0.5)];
@@ -103,24 +103,8 @@ void main() {
   vec2 P = proj(p, k), d = proj(p + 0.02 * (T * aWay), k1) - P;
   float dl = length(d);
   vec2 u = dl > 1e-6 ? d / dl : vec2(1.0, 0.0), bn = vec2(-u.y, u.x);
-  float kWidth = k;
-  if (uChart == 2) {
-    float invZ = 1.0 / max(1.0, p.z);
-    vec2 q = p.xy * invZ;
-    float qt = q.x * bn.y + q.y * bn.x;
-    kWidth = (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
-  }
-  if (uChart == 5) {
-    float sh = length(p.xy);
-    if (sh > 1e-6) {
-      float rho = asinh(sh);
-      float along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh;
-      float bnr = dot(bn, vec2(p.x, -p.y) / sh);
-      kWidth = sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
-    }
-  }
   float aaPad;
-  ribbonWidthAndVis(kWidth, p.z, vHalfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(p, P, bn, k), p.z, vHalfW, aaPad, vVis);
   vAcrossPx = side * aaPad;
   vInk = inkHere();
   vec2 pos = P + bn * vAcrossPx;

@@ -6,9 +6,10 @@ import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { edgeInk } from '../src/paint-2d.js';
 import { commasSphere } from '../src/sphere.js';
-import { chartGeom, project } from '../src/chart.js';
+import { chartGeom, project, projectIdeal } from '../src/chart.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { printOf } from '../src/prints.js';
 import { apply, mul, rot, tx, ORIGIN } from '../src/hyp.js';
 import { swapGlobals } from './_dom.js';
 
@@ -24,7 +25,7 @@ function notingCanvas() {
   }
   const strokes = [], fills = [], own = new Path();
   const ctx = new Proxy({ canvas: { width: W, height: H } }, {
-    get: (o, k) => (k in o ? o[k] : k === 'stroke' ? (p = own) => { strokes.push({ ink: o.strokeStyle, path: p }); } : k === 'fill' ? (p = own) => { if (typeof p === 'object') fills.push({ ink: o.fillStyle, path: p }); }
+    get: (o, k) => (k in o ? o[k] : k === 'stroke' ? (p = own) => { strokes.push({ ink: o.strokeStyle, path: p, width: o.lineWidth }); } : k === 'fill' ? (p = own) => { if (typeof p === 'object') fills.push({ ink: o.fillStyle, path: p }); }
       : k === 'measureText' ? () => ({ width: 10 }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : () => {}),
     set: (o, k, v) => { o[k] = v; return true; },
   });
@@ -52,6 +53,17 @@ test('a collar whose strands have colours of their own has every one of them, in
   }
 });
 
+test('near by the outlines of the stones are cut finer here too, but not while a slider makes other ones at every step', () => {
+  const m = makeModel(parseSignature('3333')), sc = scene(m, 3), collar = Object.values(printOf(m, {}, 'pebbles')), G = chartGeom('disc', W, H, 0, 8);
+  const points = (more) => {
+    const { ctx, strokes, Path } = notingCanvas();
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf('disc', m, sc, { collar, ...more }), G, zoom: 8, Rpx: G.Rpx, baseR: G.Rpx, chartScale: G.Rpx }));
+    return strokes.reduce((k, s) => k + s.path.pts.length, 0);
+  };
+  const near = points(), slid = points({ sliding: true });
+  assert.ok(slid > 100 && near > 1.3 * slid, `${near} points, and ${slid} under a slider`);
+});
+
 test('a weave in the band runs along the strip: each band of it is laid by the strip\'s own curves, and not by the arcs of a disc', () => {
   const m = makeModel(parseSignature('3333')), sc = scene(m, 3), n = [Math.cosh(0.2), 0, Math.sinh(0.2)], half = 0.05;
   for (const [chart, arcs] of [['band', false], ['disc', true]]) {
@@ -70,6 +82,20 @@ test('a weave in the band runs along the strip: each band of it is laid by the s
   }
 });
 
+// (since Fri 25 Dec 2026 the scene lists a cusp's point too that lies beside the picture with the disc of a stone reaching into it: test/cusp-stones.test.js. The largest of them would have had the name, out of sight)
+test('in the half-plane and on the band the name of a cusp stands at a point of it that is in the picture, though a larger one lies beside', () => {
+  const m = makeModel(parseSignature('23∞')), uhp = (x0, h) => [2 * x0 / h, (x0 * x0 - 1) / h, (x0 * x0 + 1) / h], band = (along, size) => [size * Math.sinh(along), size, size * Math.cosh(along)];
+  for (const [chart, wide, high, near, far] of [['uhp', W, H, uhp(1, 0.4), uhp(-3, 4)], ['band', W, H, band(0.5, 2.5), band(3.2, 0.4)], ['band', 400, 700, band(0.5, 2.5), band(3.4, 0.4)]]) {
+    const { ctx, Path } = notingCanvas(), said = [], G = chartGeom(chart, wide, high, 0, 1), at = [near, far].map((X) => projectIdeal(G, X)), out = (q) => q.x < 0 || q.x > wide || q.y < 0 || q.y > high;
+    assert.ok(at[1].rad > 3 * at[0].rad && out(at[1]) && !out(at[0]), `${chart}: a small one in the picture and a large one beside it`);
+    ctx.fillText = (text, x, y) => said.push([text, x, y]);
+    const sc = { cones: [], ideal: [{ f: 0, X: far }, { f: 0, X: near }] };
+    withPath2D(Path, () => createDiscPaint2D(null).paintOverlay(ctx, { ...frameOf(chart, m, sc, { names: ['C∞'] }), G, W: wide, H: high, tags: { at: 0, list: [], fresh: true }, glDrewIdeal: true }, new Map()));
+    assert.equal(said.length, 1, `${chart}: the name is written once`);
+    assert.ok(Math.abs(said[0][1] - at[0].x) < 1.2 * at[0].rad && Math.abs(said[0][2] - at[0].y) < 1.2 * at[0].rad, `${chart}: at ${said[0].slice(1).map(Math.round)}, and the point in the picture is at ${Math.round(at[0].x)}, ${Math.round(at[0].y)}`);
+  }
+});
+
 test('on the 2D globe each pinwheel and each drop lies on its dark edge, as every other painter lays it; a comma has none', () => {
   // (by reading, until Tue 22 Dec 2026 the larger figure under each was filled in the figure's own colour)
   for (const [style, edged] of [['pinwheels', true], ['drops', true], ['commas', false]]) {
@@ -83,5 +109,14 @@ test('on the 2D globe each pinwheel and each drop lies on its dark edge, as ever
     assert.ok(own >= 0, `${style}: the figures are filled in their colour`);
     assert.equal(dark >= 0, edged, `${style}: ${edged ? 'their edges are there' : 'no edges'}`);
     if (edged) assert.ok(dark < own, `${style}: the edges under them`);
+  }
+});
+
+test('in a finer part of a picture that the Surface wears the lines of a funnel are as wide as in the picture itself', () => {
+  // (the Kagome is painted here on a surface with a funnel. The line at the waist of 33f went from 10 px to 4 as its parts came: found Fri 25 Dec 2026)
+  const m = makeModel(parseSignature('33f')), sc = scene(m, 3), widths = (chart, finer) => { const { ctx, strokes, Path } = notingCanvas(); withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, {}), funnels: sc.funnels.map((l) => ({ ...l, f: 0 })), finer })); return strokes.map(({ width }) => width); };
+  for (const chart of ['disc', 'klein']) {
+    const whole = widths(chart); assert.ok(whole.includes(1.6) && whole.includes(1), `${chart}: the waist and the lines beyond it, ${whole}`);
+    for (const k of [2.5, 9]) assert.deepEqual(widths(chart, k).map((w) => +(w / k).toFixed(6)), whole, `${chart}, ${k} times finer`);
   }
 });

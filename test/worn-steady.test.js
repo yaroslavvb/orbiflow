@@ -164,6 +164,16 @@ test('where a surface does not open as it stands, and has no sheet of paper eith
   assert.ok(unfoldKey());
 });
 
+test('one that does not open and has no Length to change is not told of its Lengths: a thin triangle of mirrors has one shape only', () => {
+  const page = { print: {}, view: { m: null } }, { unfoldKey, unfoldWhy } = createPageGuests({ page, ask: {}, parts: { stage: { setTorusUnfold() {} } }, dom: { $: () => null } });
+  for (const sig of ['*23(80)', '*23(99)', '*2(99)(99)', '*(97)(98)(99)']) {
+    page.view.m = model(sig);
+    for (const _ of makeOpen(page.view.m));
+    assert.equal(cutsOf(page.view.m).length, 0, `${sig}: no card with a Length`);
+    assert.deepEqual([unfoldKey(), unfoldWhy()], [null, 'No unfolding yet'], sig);
+  }
+});
+
 test('a handle, a mirror and a funnel beside a cross-cap leave the body by the neck that the bare figure has: the outline of the two is one', () => {
   const theme = { front: [1, 1, 1], back: [1, 1, 1], ink: [0, 0, 0], hi: [1, 1, 0], mirror: [1, 0, 0] }, N = 220;
   for (const sig of ['ox', 'o2x', '2*x', '**x', 'ffx', '3fx', 'o4fxx']) {

@@ -45,7 +45,15 @@ To build the page after a change to `page.src.html`, `page.css` or a figure, run
 
 The checks read the `src/` of the clone they are in, so they set the page against the app as that checkout has it. The
 page was written from commit 8c6b1a60, and every link into the code is pinned there. At a later commit, a check that
-fails names the claim the app has moved away from.
+fails names the claim the app has moved away from: since Fri 25 Dec 2026 the Jets have one flow for both directions of time, and
+the seam and the solve's length are no longer as the page has them. To set the page against the app it describes:
+
+```sh
+git worktree add --detach /tmp/orbiflow-then 8c6b1a60
+cp -R docs/reports/time-reversal /tmp/orbiflow-then/docs/reports/
+ln -s "$PWD/node_modules" /tmp/orbiflow-then/node_modules
+node /tmp/orbiflow-then/docs/reports/time-reversal/code/check.mjs
+```
 
 ## The scripts
 

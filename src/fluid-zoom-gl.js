@@ -251,11 +251,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       if (!dye) return false;
       return film.show(dye.read, size[0], size[1], (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
-        gl.uniform1i(u.uMask, rt.bindTex(layer.mark, 2));
+        gl.uniform1i(u.uStrong, rt.bindTex(layer.strong, 2));
         bindWindow(u);
         cell.bindForInk(u, layer.res);
         gl.uniform1f(u.uGain, layer.gain);
-        gl.uniform1f(u.uFlip, layer.flip);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

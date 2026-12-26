@@ -59,6 +59,9 @@ test('the names of the cuts, and where the layer is listed', () => {
   // (the flat surfaces a cut parts in two have it since his note of the same evening: test/pants-flat.test.js)
   for (const sig of ['2222', '*2222', '2*22']) assert.equal(listed(sig), true, `${sig}: flat, and two pairs of pants`);
   for (const sig of ['*642', '*237', '*23∞']) assert.equal(listed(sig), false, `${sig}: a mirror's polygon that nothing cuts would be one colour from rim to rim`);
+  // (his ask of Thu 24 Dec 2026, 20:11, for a pass over the page: the list had the Pants on 22f, and under them nothing but the funnel's tint)
+  assert.equal(listed('22f'), false, '22f: its one pair of pants is squeezed onto its cuff, and has no ground');
+  for (const sig of ['23f', '222f', '22ff', '2∞∞', '22222']) assert.equal(listed(sig), true, `${sig}: a pair of pants with ground, beside a squeezed one or by itself`);
   assert.deepEqual(pantsOf(makeModel('632')), [], 'and there the layer is nothing');
   assert.equal(pantsInfo(makeModel('*642')), null);
 });
@@ -75,6 +78,7 @@ test('every hyperbolic surface of the catalogue: its own cut is two entries a pa
     const P = m.st.pants.length;
     assert.ok(out.byTile === true && out.byPar === P && out.length === 2 * P && out.cut === 'own', `${e.sig}: an entry for the front tiles and one for the back tiles of each of its ${P} pairs of pants`);
     assertStrands(out, e.sig);
+    assert.ok(out.reduce((sum, entry) => sum + areaIn(entry), 0) > 0.1, `${e.sig}: listed, and so there is something to see`);
     for (let k = 0; k < 2 * P; k++) {
       const H = m.geo.hex[k % P], want = tileArea(H), got = areaIn(out[k]);
       assert.ok(Math.abs(got - want) < 2e-5 * (1 + want), `${e.sig}, tile ${k}: its pieces have the area ${got.toFixed(6)}, the tile ${want.toFixed(6)}`);

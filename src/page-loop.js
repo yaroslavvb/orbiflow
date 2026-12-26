@@ -72,6 +72,7 @@ export function createPageLoop(deps) {
     drawLit,
     getTimes,
     onPaint,
+    scrollReach,
     busy,
     page,
   } = deps;
@@ -112,7 +113,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.() });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => fluid.getWaveInks?.(), scrollReach });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -288,12 +289,17 @@ export function createPageLoop(deps) {
     easePlayExposure(t, m, stepIn);
   }
 
+  let paneDrawn = false;                                 // (the Commas' pane, in this frame)
   function syncPane(ctx) {
+    paneDrawn = false;
     if (!page.view.m || fluid.isAwaited?.()) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       const motion = fstate.zoomChanged ? disc.zoomStep(fstate.motion) : fstate.motion;
-      panePush(fstate.didMove || !!motion, motion, ctx.t);
+      paneDrawn = panePush(fstate.didMove || !!motion, motion, ctx.t);
       fstate.drewPattern2 = true;
+    } else if (paneBridge.on && shown2() && paneBridge.isAside()) {
+      paneBridge.pane.draw();
+      paneDrawn = fstate.drewPattern2 = true;
     }
   }
 
@@ -399,6 +405,8 @@ export function createPageLoop(deps) {
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   function paintSurface(ctx) {
+    // (the Commas' pane draws when the view has moved, or its own place has: where neither has, it draws here. On a phone neither has as the Surface comes from the Pattern, and the figure stood black until Fri 25 Dec 2026)
+    if (fstate.drewPattern2 && paneBridge.on && !paneDrawn) paneBridge.pane.draw();
     torusPrint.paint(fstate.drewPattern2);
     renderSurface(ctx);
   }

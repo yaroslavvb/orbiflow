@@ -4,7 +4,7 @@
 // "the OOO ... using the same fan coloring, things are quite pixelated and blurry, so that needs to be improved" (12:04);
 // "I'm looking at OOO, and when I'm rotating, the surface gets pixelated a little bit, and it's visible, so it's just the
 // pixelation on the border between black and white. Maybe the quality could be improved on my laptop" (12:04).
-import { section, ok, openBare, rest, state, waitFrames } from '../harness.mjs';
+import { section, ok, mainTab, openBare, rest, state, waitFrames } from '../harness.mjs';
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { decodePng } from '../../lib/png.mjs';
 import { decode, makeModel } from '../../../src/model.js';
@@ -141,4 +141,19 @@ section('a print that the companion pane draws lies on the surface with the line
     const commas = await zoomOf('commas'), voronoi = await zoomOf('chain'), again = await zoomOf('commas');
     ok(commas[1] && again[1] && commas[0] === 1 && again[0] === 1 && voronoi[0] > 1, 'the stage is the whole disc for the commas, and near for the Voronoi between them', `(zoom ${commas[0]}, ${voronoi[0]?.toFixed?.(2)}, ${again[0]})`);
   } finally { await ctx.close(); }
-}, 6);
+  // (a phone's picture stands as large and in the same place under both tabs, and nothing told that pane to draw for the figure: from the Pattern the pillow came up black until Fri 25 Dec 2026)
+  const { ctx: xp, page: P } = await openBare(contextOf(pick('pixel-10')[0]), 'k=3333&print=commas');
+  try {
+    const light = [];
+    for (const tab of ['surface', 'pattern', 'surface']) {
+      await mainTab(P, tab); await rest(P); await waitFrames(P, 6);
+      if (tab === 'pattern') continue;
+      const middle = await P.evaluate(() => { const r = document.getElementById('c3').getBoundingClientRect(); return { x: Math.round(r.left + 0.36 * r.width), y: Math.round(r.top + 0.42 * r.height), width: Math.round(0.28 * r.width), height: Math.round(0.2 * r.height) }; });
+      const { rgba, w, h } = await figureOf(P, middle);
+      let sum = 0;
+      for (let i = 0; i < rgba.length; i += 4) sum += rgba[i] + rgba[i + 1] + rgba[i + 2];
+      light.push(Math.round(sum / (3 * w * h)));
+    }
+    ok(light.every((v) => v > 100), 'on the Pixel 10 the figure wears the commas as it comes from the Pattern, the first time and the second', `(the middle of it is ${light.join(' and ')} of 255 light)`);
+  } finally { await xp.close(); }
+}, 10);

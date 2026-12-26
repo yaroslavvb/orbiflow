@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SPHERE_FAMILIES, sphereKey, defaultSphere, featuresSphere, piecesSphere,
-  panSphere, stepSphere, recentreSphere, sceneSphere, collarsSphere, commasSphere,
+  panSphere, stepSphere, recentreSphere, sceneSphere, collarsSphere, commasSphere, sphereGroup,
   weaveSphere, viewTokenSphere, applyViewSphere, pickSphere, rippleStepSphere,
 } from '../src/sphere.js';
 
@@ -208,6 +208,25 @@ test('spherical commas, great-circle weaves, SO(3) camera pan/step/viewToken, an
 
   recentreSphere(st2);
   assert.ok(matErrO3(st2.view) < 1e-12);
+});
+
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page. Until then the Weave took 16, 20 or 24 of a ball's meridians, whatever its order: 17 and more have the symmetry of no such number, and past 24
+// they were the first ones, all neighbors, so that ∗22(50) had its strands on one side of the ball and ∗22(99) in a fan at its edge.
+test('the strands of the Weave are laid as the surface has them: every motion of the group carries them onto one another, at every order, and none lies on the next', () => {
+  const axial = { nn: (n) => `(${n})(${n})`, '*nn': (n) => `*(${n})(${n})`, 'n*': (n) => `(${n})*`, nx: (n) => `(${n})x`, '22n': (n) => `22(${n})`, '*22n': (n) => `*22(${n})`, '2*n': (n) => `2*(${n})` };
+  const orders = [2, 3, 4, 5, 7, 9, 12, 16, 17, 18, 20, 21, 24, 25, 26, 32, 40, 50, 73, 99], names = SPHERE_FAMILIES.flatMap((f) => (axial[f] ? orders.map(axial[f]) : [f]));
+  for (const sig of names) {
+    const st = defaultSphere(sig); assert.ok(st, sig);
+    const { bands } = weaveSphere(st), lines = bands.map((b) => b.n), on = (a, b) => Math.abs(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) - 1) < 1e-9;
+    const strays = sphereGroup(st).group.filter((M) => lines.some((n) => { const q = [0, 3, 6].map((i) => M[i] * n[0] + M[i + 1] * n[1] + M[i + 2] * n[2]); return !lines.some((l) => on(l, q)); }));
+    assert.equal(strays.length, 0, `${sig}: ${strays.length} motions of the group carry a strand to where there is none`);
+    // (of those through the poles the next one lies nearest at the equator: as much room is left between two as a strand is wide, and none of the ball is without)
+    const about = bands.filter((b) => Math.abs(b.n[2]) < 1e-9).map((b) => ((Math.atan2(b.n[1], b.n[0]) % Math.PI) + Math.PI) % Math.PI).sort((a, b) => a - b), apart = about.map((a, i) => (about[i + 1] ?? about[0] + Math.PI) - a);
+    if (axial[SPHERE_FAMILIES.find((f) => axial[f] && f === st.spec.family)]) {
+      assert.ok(Math.max(...apart) - Math.min(...apart) < 1e-9, `${sig}: its ${about.length} meridians stand ${Math.min(...apart).toFixed(4)} to ${Math.max(...apart).toFixed(4)} from one another`);
+      assert.ok(4 * bands[0].half <= apart[0] + 1e-12, `${sig}: strands ${(2 * bands[0].half).toFixed(4)} wide, ${apart[0].toFixed(4)} apart`);
+    }
+  }
 });
 
 test('spherical Voronoi cells partition S^2 with exact solid angle 4*pi and satisfy bisector inequalities', () => {

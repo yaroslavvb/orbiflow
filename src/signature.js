@@ -600,9 +600,14 @@ export function parseSignature(text) {
 
   // Reject any unexpected characters early (including '-', '!', letters other than o/x/f, stray '_', etc.)
   const badChar = norm.match(/[^0-9oxf*|∞()\s,;·.]/);
+  // (the dot is a sign, where it ends a rosette: the field makes one of a full stop as it is typed, also on the way to 2.3.13)
+  if (badChar && /[•∙●]/.test(badChar[0])) {
+    const big = /^(\*?)\s*([1-9]\d)\s*[•∙●]$/.exec(norm);
+    return { error: big ? `for orders 10 or more, use parentheses: ${big[1] ? '∗' : ''}(${big[2]})•` : 'a dot ends a rosette (5•, ∗5•) or parts two orders (2.3.13)' };
+  }
   if (badChar) {
     return {
-      error: `unexpected character "${badChar[0]}": type handles (o), cone orders (2 to ${MAX_ORDER}, or ∞ / i), funnels (f), mirrors (* or s), half-funnels (|) and crosscaps (x)`,
+      error: `unexpected character "${badChar[0]}": type handles (o), cone orders (2 to ${MAX_ORDER}, or ∞ / i), funnels (f), mirrors (* or s), half-funnels (|), crosscaps (x), and a dot at the end for a rosette (5.)`,
     };
   }
 

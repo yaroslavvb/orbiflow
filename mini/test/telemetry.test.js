@@ -65,6 +65,7 @@ test('only real visits on the two published pages can send', () => {
   for (const [url, opts] of [
     [github, { webdriver: true }],
     [github, { userAgent: 'Mozilla/5.0 (Macintosh) HeadlessChrome/158.0 Safari/537.36' }],
+    [github, { process: globalThis.process }],
     [space, { disabled: true }],
     [github + '#k=*642&repro=7'],
     [space + '?lab=budget'],
@@ -110,7 +111,7 @@ test('a report says each thing once', () => {
   assert.equal(said.length, 2, 'the address at the start and at the end');
 });
 
-test('grid changes seal the old episode and report actual sizes', () => {
+test('another grid or fineness seals the old episode, and each reports its sizes', () => {
   const log = visit(github);
   log.record(record(1, 0));
   const slow = record(2, tick);
@@ -121,14 +122,23 @@ test('grid changes seal the old episode and report actual sizes', () => {
   delete next.work.ms;
   next.gpu = { ...next.gpu, simRes: 226, dyeRes: 904 };
   log.record(next);
+  log.record({ ...record(4, 3 * tick), gpu: next.gpu, fineness: 0.7 });
   log.close();
   assert.deepEqual(
     log
       .episodes()
-      .map(({ frames, gpuMetrics: g }) => [frames, g.simRes, g.dyeRes, g.shutTaps, g.timerSupported]),
+      .map(({ frames, drsScale, gpuMetrics: g }) => [
+        frames,
+        drsScale,
+        g.simRes,
+        g.dyeRes,
+        g.shutTaps,
+        g.timerSupported,
+      ]),
     [
-      [2, 160, 640, 1, true],
-      [1, 226, 904, 1, false],
+      [2, 1, 160, 640, 1, true],
+      [1, 1, 226, 904, 1, false],
+      [1, 0.7, 226, 904, 1, true],
     ],
   );
 });

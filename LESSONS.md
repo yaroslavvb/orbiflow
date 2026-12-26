@@ -748,6 +748,12 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   walk filled its 60 000 with copies (Sun 20 Dec 2026). Keep the word's matrix, a product of the three mirrors of the
   first triangle in its own frame, and take the next triangle as that matrix times one mirror
   (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
+- **What the half-plane may leave out is asked of what hangs on a place, and not of the place.** Past its rim the Pebbles' stone at a cusp is
+  one disc about the cusp's own point, and a point beside the picture was left out with its disc: black corners on the band of `∞ff`, zoomed
+  in (Fri 25 Dec 2026). A cure that only took the length of the stone's strips out of the reckoning was tried in eight views and lacked
+  nothing there. In views stood on purpose, with the cusp's point beside the picture and its disc many times as large, it had opened
+  holes on four surfaces. Stand the picture where the thing is at its worst, and ask places of the picture, not copies of the list
+  (`test/cusp-stones.test.js`). And have the truth from another source than the list: on `2∞3` a strip was missing from both, and the two agreed.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 - **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
   hundreds, and only once a sweep asked all of them.
@@ -1050,6 +1056,21 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   window's in those two charts at once, where the disc and Klein's chart showed nothing of it until they were zoomed
   (Sun 20 Dec 2026, found after the checks had passed). A thing that lives in the piece's grid is opened in the half
   plane and in the band before it is called sharp.
+- **Two layers that ought to touch are one simulation, or they pass through each other.** The Jets under a time reversal were a fluid that ran
+  forwards, and a film of it over the copies that run backwards. Each picture was right by itself, every check of the law passed, and still each
+  fluid went through the other's copies as if nothing stood there (his word of Tenet's examples, Tue 22 Dec 2026: *"it just looks like two layers superimposed on each
+  other"*). What the backward jets do to the fluid is their partners' work at the mirrored moment, turned round: so it is on film already, and it is
+  added to the flow that carries everything (`src/fluid-turn-gl.js`). Then the law holds at every place whatever the flow does, and the checks that had
+  measured a seam had nothing left to measure.
+- **A film stands for the next period only where the flow comes round.** With the look's friction and its added swirl the flow of one period was 14 to 47 in a
+  hundred off the last on `o2`, `2∗∞`, the balls and the rosettes, and the two directions of time parted by as much. A steady pull to the last
+  period made it worse; a running mean of the film much worse. What cured it was in the fluid: more friction and no added swirl (`turnedVelFade`, `src/jet-look.js`;
+  `defaultJetStyle`, `src/jet-style.js`). Before a hand is laid on a flow that wanders, try the numbers that make it wander.
+- **A pressure of few rounds is a wall to nobody.** Jacobi's rounds reach a few texels. With all jets alike nobody saw it; with cells that blow beside cells that catch the
+  wind went from all of the one into all of the other, 4 to 12 in a hundred of their area a second. The long waves are taken off on a coarse sheet (`src/fluid-far-gl.js`),
+  as a push of each step and never as a part of the pressure that is remembered: there it grew. And it grew where a piece runs out to the rim, for a texel there is as long as the arm is wide.
+- **What is asked twice at one moment is asked in a test.** The ball's step may be taken in two parts, and each part keeps the flow for the film: the second time the newest picture forgot that
+  it was to stay, and the film never filled. The same fault had stood since 22 Dec for a stroke on a stopped print, written down and not mended.
 - **What is only shown is never laid into what is simulated.** The first film of the reversed Jets laid its ink into
   the fluid's own ink in the copies that run backwards. It was the short way to show it: the display, the zoom's
   windows and the motion's shutter read that ink already. The fluid's flow does not stop at a wall between two

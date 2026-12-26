@@ -4,6 +4,7 @@ import { makeModel, setLen } from '../src/model.js';
 import { printOf } from '../src/prints.js';
 import { FRIEZES, WALLPAPERS } from '../src/signature.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
+import { collars } from '../src/pattern.js';
 import { SPHERE_FAMILIES, sceneSphere, ordStr } from '../src/sphere.js';
 import { apply, I3 } from '../src/vendor/sym/geom.js';
 
@@ -45,6 +46,22 @@ test('Pebbles split sparse globes into small stones, invariant under the whole s
     for (const { M } of scene.tiles) for (const { f, points } of world) {
       for (const q of points) assert.ok(vertices.has(id(f, apply(M, q))), key + ' same shape and colour');
     }
+  }
+});
+
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page: the gap round a stone was 0.022 however narrow its cell, so the stones of the 2-fold points went out by an eighth of their room on ∗22(60), and from ∗22(70) on there were none:
+// one blue cap on a black ball.
+test('a 2-fold point has a stone at every order, with a gap round it', () => {
+  for (const sig of ['22', '*22', '2*']) for (const n of [3, 5, 9, 12, 20, 24, 31, 40, 55, 69, 70, 71, 86, 99]) {
+    const key = `${sig}(${n})`, m = makeModel(key), cells = collars(m, 1, {}, { own: 1, make: (x) => x }), print = printOf(m, {}, 'pebbles');
+    let two = 0;
+    cells.forEach((cell, f) => {
+      const [rim] = stones(print[f], key), at = cell.pt(0, 0), out = rim.map((q) => 2 * Math.asin(Math.min(1, Math.hypot(q[0] - at[0], q[1] - at[1], q[2] - at[2]) / 2))), k = cell.rs.indexOf(Math.min(...cell.rs));
+      for (let i = 0; i < cell.n; i++) assert.ok(cell.rs[i] - out[i] >= Math.min(0.022, 0.25 * cell.rs[i]) - 1e-9, `${key}, stone ${f}: ${out[i].toFixed(4)} out of ${cell.rs[i].toFixed(4)}`);
+      assert.ok(out[k] > 0.35 * cell.rs[k], `${key}, stone ${f}: ${out[k].toFixed(4)} of the ${cell.rs[k].toFixed(4)} to the nearest wall`);
+      if (cell.rs[k] < 1.01 * Math.PI / (2 * n)) two++;
+    });
+    assert.ok(two >= 1, `${key}: ${two} stones in cells as narrow as the order makes them`);
   }
 });
 

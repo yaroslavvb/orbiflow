@@ -148,19 +148,46 @@ uniform float uThin;
 uniform vec2 uFadeZ;
 `;
 
-/** uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). */
+/**
+ * uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). uLinePen: the same of one that a line has at the
+ * least, and pales below, and of the lines of a funnel: a px of the picture itself, but in a finer part of a picture that the Surface wears (disc.js, setPart) as wide as that picture has it. (Until Fri 25 Dec 2026 the faint outlines
+ * under the Commas were half as wide in it, and the line at a funnel's waist went from thick to a hair as the part came)
+ */
 export const RIBBON_WIDTH_GLSL = `
 uniform vec2 uPen;
+uniform vec2 uLinePen;
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
-  float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y;
-  float w = max(uThin > 2.5 ? 0.8 : 0.5, min(w0, uWmax * pen));
+  float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y, least = uLinePen.x * kWidth + uLinePen.y;
+  float w = max((uThin > 2.5 ? 0.8 : 0.5) * least, min(w0, uWmax * pen));
   float add = max(uPass.x * pen, w * uPass.y);
   if (uThin > 0.5 && uThin < 1.5) add = max(w * uPass.y, min(uPass.x * pen, 0.55 * w0));
   halfW = 0.5 * (w + add);
   aaPad = halfW + 1.0 / uDpr;
-  float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / 0.5) : 1.0);
+  float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0 / least) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / (0.5 * least)) : 1.0);
   float edgeFade = (uChart != 1 && uChart != 3 && uChart != 4 && uFadeZ.y > uFadeZ.x) ? (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, zRef)) : 1.0;
   vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade;
+}`;
+
+/**
+ * How many px the plane's unit has across a ribbon or a line at a corner of its strip: p the place of the plane, P where it stands on the screen, bn the way across there, k the scale that proj tells. In Klein's disc and in a
+ * radial view a unit has one scale along the radius and another across it, and a line the one that its normal makes of the two. (Both the ribbons and the lines of the sheets, chain-gl-sheets.js, go by it. Each had it for itself
+ * until Fri 25 Dec 2026, and in both every line of Klein's disc was gone past 16 times: in the deep camera's window uRpx is 1)
+ */
+export const ACROSS_PX_GLSL = `
+float acrossPx(vec3 p, vec2 P, vec2 bn, float k) {
+  if (uChart == 2 && uDeepAxis.z > 0.5) return deepKleinAcross(P, uSize, bn, k);
+  if (uChart == 2) {
+    float invZ = 1.0 / max(1.0, p.z);
+    vec2 q = p.xy * invZ;
+    float qt = q.x * bn.y + q.y * bn.x;
+    return (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
+  }
+  float sh = length(p.xy);
+  if (uChart == 5 && sh > 1e-6) {
+    float rho = asinh(sh), along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh, bnr = dot(bn, vec2(p.x, -p.y) / sh);
+    return sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
+  }
+  return k;
 }`;
 
 // (in a radial view a unit has one scale along the radius and another across it. radialWay: at the place q the two, in the
@@ -216,7 +243,8 @@ void main() {
     return;
   }
   float bandD = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float d = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandD : (length(pos - uCenter) - uRpx);
+  // (a window deep in a zoom has a rim of its own. Until Fri 25 Dec 2026 its ground was a disc of one px, and past 16 times the pane's black turned to the page's dark grey)
+  float d = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandD : (length(pos - uCenter) - uRpx);
   if (uChart != 1 && uChart != 4 && uOpaqueRim > 0.5) {
     float padRim = 4.0 / max(1.0, uDpr);
     if (d > padRim) discard;
@@ -255,7 +283,7 @@ out float vCapPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec3 pCurr = T * aCurr;
@@ -268,27 +296,8 @@ ${STRIP_WAYS_GLSL}
   vec2 n1 = vec2(-u1.y, u1.x), n2 = vec2(-u2.y, u2.x);
   vec2 sumN = n1 + n2;
 ${STRIP_MITER_GLSL}
-  float kWidth = kCurr;
-  if (uChart == 2) {
-    float invZ = 1.0 / max(1.0, pCurr.z);
-    vec2 q = pCurr.xy * invZ;
-    float qt = q.x * bn.y + q.y * bn.x;
-    kWidth = (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
-  }
-  if (uChart == 5) {
-    // (a radial view: across a ribbon that runs round the middle a unit has the radius's scale, across one that runs
-    //  along the radius the other's, and between the two as its normal stands)
-    float sh = length(pCurr.xy);
-    if (sh > 1e-6) {
-      float rho = asinh(sh);
-      float along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh;
-      float bnr = dot(bn, vec2(pCurr.x, -pCurr.y) / sh);
-      kWidth = sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
-    }
-  }
-
   float halfW, aaPad;
-  ribbonWidthAndVis(kWidth, dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
   vec2 tangent = aMeta.y > 0.5 ? u2 : u1;
   vec2 pos = PCurr + bn * (aMeta.x * aaPad * miter) + tangent * (aMeta.z * aaPad);
 
@@ -597,15 +606,18 @@ in vec4 vNorm;
 in vec4 vCol;
 in vec4 vMeta;
 ${extraIn}${CHART_RIM_UNIFORMS}${extraUniform}uniform vec2 uFadeZ;
+uniform vec2 uLinePen;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}`;
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
+float linePen(vec2 uv) { float in2 = max(0.0, 1.0 - dot(uv, uv)); return uLinePen.y + (uLinePen.x > 0.0 ? uLinePen.x * uRpx * (uChart == 2 ? pow(in2, 0.75) : 0.5 * in2) : 0.0); }
+`;
 
 export const FUNNEL_FS = `${funnelFsHead('in vec4 vTint;\n', '')}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  float scalePx = pxOfUv(uv);
+  float scalePx = pxOfUv(uv), pen = linePen(uv);
   float sd0Px = funnelDist(uv, vNorm.xyz, 0.0) * scalePx;
   float areaCov = clamp(0.5 + sd0Px * uDpr, 0.0, 1.0);
   float fillA = vTint.a * areaCov;
@@ -615,7 +627,7 @@ void main() {
     const float FADE_L[6] = float[6](1.0, 0.74, 0.5476, 0.405224, 0.29986576, 0.221900662);
     for (int j = 0; j < 6; j++) {
       float dPx = abs(funnelDist(uv, vNorm.xyz, SINH_L[j])) * scalePx;
-      float la = vMeta.y * FADE_L[j] * clamp(0.5 - (dPx - 0.5) * uDpr, 0.0, 1.0);
+      float la = vMeta.y * FADE_L[j] * clamp(0.5 - (dPx - 0.5 * pen) * uDpr, 0.0, 1.0);
       outC = vec4(vCol.rgb * la, la) + outC * (1.0 - la);
     }
   }
@@ -629,13 +641,13 @@ void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  float d0Px = abs(funnelDist(uv, vNorm.xyz, 0.0)) * pxOfUv(uv);
+  float d0Px = abs(funnelDist(uv, vNorm.xyz, 0.0)) * pxOfUv(uv), pen = linePen(uv);
   vec4 outC = vec4(0.0);
   if (vMeta.x > 0.5) {
-    float hiCov = clamp(0.5 - (d0Px - 3.0) * uDpr, 0.0, 1.0) * uHiCol.a;
+    float hiCov = clamp(0.5 - (d0Px - 3.0 * pen) * uDpr, 0.0, 1.0) * uHiCol.a;
     outC = vec4(uHiCol.rgb * hiCov, hiCov);
   }
-  float cuffCov = clamp(0.5 - (d0Px - 0.8) * uDpr, 0.0, 1.0);
+  float cuffCov = clamp(0.5 - (d0Px - 0.8 * pen) * uDpr, 0.0, 1.0);
   outC = vec4(vCol.rgb * cuffCov, cuffCov) + outC * (1.0 - cuffCov);
   outC *= rimCov * hypEdgeFade();
   if (outC.a <= 0.002) discard;

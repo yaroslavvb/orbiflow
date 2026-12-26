@@ -36,6 +36,8 @@ import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSp
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const EDGE_MIN = 0.85;
+/** The triangles of a zoomed ball are made once for every zoom: none of their lines stands farther than this from its curve, in radians, a quarter of a px where the ball's radius has 8,000 (an iPad's at 8 times has 6,200). */
+const ZOOM_WITHIN = 3e-5;
 
 // The map's texture is made at rest as large as a fast turn of the view asks for: a quarter of a radian a step, and an
 // exposure of two steps, its soft end and all (exposure.js).
@@ -215,6 +217,19 @@ function globeSight(W, H, cx, cyUp, Rpx, pad) {
     if (angCorner < 0.92) tanCorner = Math.tan(angCorner);
   }
   return { toward, tanCorner };
+}
+
+/** The same of the ball's two flat discs, where the Surface wears them: which way the middle of the picture looks, and how far round from there it goes. */
+function discSight(chartId, W, H, cx, cyUp, Rpx) {
+  const lies = (x, y) => {
+    const u = (x - cx) / Math.max(1, Rpx), v = (y - cyUp) / Math.max(1, Rpx), r = u * u + v * v;
+    if (chartId === PROJDISC_ID) return [(2 * u) / (1 + r), (2 * v) / (1 + r), (1 - r) / (1 + r)];
+    const k = 2 * Math.sqrt(Math.max(0, 1 - r));
+    return r < 1 ? [k * u, k * v, 1 - 2 * r] : [0, 0, -1];
+  };
+  const toward = lies(W / 2, H / 2), at = [0, 0.5, 1].flatMap((i) => [0, 0.5, 1].map((j) => [i * W, j * H])).concat(cx > 0 && cx < W && cyUp > 0 && cyUp < H ? [[cx, cyUp]] : []);
+  const far = Math.acos(Math.max(-1, Math.min(...at.map(([x, y]) => dot3(lies(x, y), toward)))));
+  return { toward, tanCorner: far < 0.92 ? Math.tan(far) : 99 };
 }
 
 /** A flat chart's scale at the middle of the picture, in CSS px to the radian of the ball. */
@@ -911,7 +926,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   /** The collars, the last feature's first: ONE base ribbon per strand, plus pre-rotated bounding-cap centers per copy! */
-  function collarLayer(o, canonScene, colors, edge, rRef) {
+  function collarLayer(o, canonScene, colors, edge, rRef, within) {
     const nS = featureCount(o);
     const selCS = (o.sel && o.sel.cones) || new Set();
     const RIB_S = o.ribbon || 0.075;
@@ -957,7 +972,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
             }
             items.push({ look, poly: smoothPoly, open, bAng, copyCenters: centersOf([bcx, bcy, bcz]), col: itCol, edgeCol: itEdgeCol, flipCol: itFlipCol, flipEdgeCol: itFlipEdgeCol, hasFlip });
           } else {
-            const base = buildBaseRibbon(poly, !open);
+            const base = buildBaseRibbon(poly, !open, within);
             if (!base) continue;
             let borderH = 0, bodyH = 0, hiH = 0;
             if (look === 'edge') {
@@ -982,10 +997,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     return collarTiersPre;
   }
 
-  /** All the canonical S^2 shapes of a scene, made ONCE: outside the 6-face loop, and for the deep zoom's triangles. */
-  function precomputeSphereLayers(o, canonScene, rRef) {
+  /** All the canonical S^2 shapes of a scene, made ONCE: outside the 6-face loop, and for the deep zoom's triangles (`within`: those have rounder lines, ZOOM_WITHIN). */
+  function precomputeSphereLayers(o, canonScene, rRef, within = 0) {
     const colors = o.colors || [], edge = edgeOf(o);
-    const collarTiersPre = collarLayer(o, canonScene, colors, edge, rRef);
+    const collarTiersPre = collarLayer(o, canonScene, colors, edge, rRef, within);
     return {
       ground: groundOf(o), edge, colors,
       hiStroke: glowInk(o.dark),
@@ -1089,7 +1104,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function ensureEntryZoomMesh(entry) {
     if (!entry || entry.zoomVbo || !entry.meshArgs) return;
     const { o, canonScene, rRef } = entry.meshArgs;
-    Object.assign(entry, buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, rRef)));
+    Object.assign(entry, buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, rRef, ZOOM_WITHIN)));
     entry.meshArgs = null;
   }
 
@@ -1253,7 +1268,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh, sized = null) {
     const paint = facesOf(o, canonScene, S, RpxRef, marksInTex, sized);
     paint.faces(targetTex, [0, 1, 2, 3, 4, 5]);
-    if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, paint.layers);
+    if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, Math.max(80, RpxRef || 220), ZOOM_WITHIN));
     return { zoomVbo: null, zoomVertCount: 0, groundLin: parseColorLin4(groundOf(o), 1), groundSrgb: parseHexRgb(groundOf(o)) };
   }
   /** What a bake paints, worked out once: { layers, faces(targetTex, list) }, the second paints some of the six (CUBE_FACES). */
@@ -1410,7 +1425,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   function render({
     o, canonScene, viewS, W, H, fitW = 0, dpr, cx, cy, Rpx, RpxBase = 0,
     sphereChart = 'globe', peircePan = null, zoom = 1,
-    motion = null, lowTier = false, isPhone = false,
+    motion = null, lowTier = false, isPhone = false, worn = false,
   }) {
     if (!shadersReady || disposed || !restP) return null;
     const wPx = Math.max(2, Math.round(W * dpr));
@@ -1466,8 +1481,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const pxDiam = 2 * (chartId === GLOBE_ID ? Rpx : flatScaleAtMiddle(G, W, H, cx, cyUp, Rpx)) * dpr;
     const wantZoomSize = zoomSideWanted(lowTier, isPhone);
     // Determine whether hardware gnomonic zoom patch (zoomTex) engages to keep deep zoom <= 1.0 ppt
-    const sight = chartId === GLOBE_ID && !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize
-      ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0) : null;
+    // (and for what the Surface wears of a ball, which is painted once: an open tile of 532 had one px of these faces for three of the picture, and a part of it that a hand has brought near one for twenty)
+    const patched = !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize, sight = !patched ? null : chartId === GLOBE_ID
+      ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0)
+      : worn && !hasMotion && (chartId === PROJDISC_ID || chartId === LAMBERT_ID) ? discSight(chartId, W, H, cx, cyUp, Rpx) : null;
     const wantZoomPatch = !!sight && sight.tanCorner < 1.15;
 
     // At deep zoom where zoomTex covers the full viewport, render motion-blurred marks directly into

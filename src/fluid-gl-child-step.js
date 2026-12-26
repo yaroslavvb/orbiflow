@@ -27,7 +27,7 @@ function stepWindow(ctx, child, dt, dyeAdvect, pressureIters, dyeOnly, trackLast
     jetRadius: ctx.jetRadius,
     dt, simTime: ctx.simTime, velFade: ctx.velFade, dyeFade: ctx.dyeFade,
     curlStrength: ctx.curlStrength, viscosity: ctx.viscosity,
-    parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
+    parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
     dyeAdvect, pressureIters, dyeOnly,
   });
   if (advanced && !dyeOnly) recordZoomStep(clock, dt);
@@ -78,7 +78,7 @@ export function stepHypWindow(ctx, clock, S) {
       M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
       enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
       winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085,
-      parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, simTime: ctx.simTime, dt: childDt,
+      parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, simTime: ctx.simTime, dt: childDt,
       forceFadeOut: !!lvH.forceFadeOut, dyeOnly: S.dyeOnly,
     }, ctx.pendingTransitions);
   }
@@ -105,7 +105,7 @@ export function stepFlatWindow(ctx, clock, S) {
   if (lvE && !lvE.synced) {
     syncPendingChild(zoomGL, lvE, ctx.currentDomain, {
       camX: lvE.camX, camY: lvE.camY, wantSpan: lvE.wantSpan, zoom: lvE.zoom,
-      parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
+      parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
       simTime: ctx.simTime, dt: childDt, forceFadeOut: !!lvE.forceFadeOut,
     }, ctx.pendingTransitions);
   }

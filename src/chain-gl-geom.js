@@ -779,8 +779,9 @@ const figureMesh = (verts) => ({ data: new Float32Array(verts), vertCount: verts
  * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
  * between the paired rim and floor curves (eliminating giant ear-clipping chords under Möbius
  * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
+ * `finer`: { within }, for a side in the finer pieces of its line (smooth.js, subdivideH2).
  */
-export function buildHypFillMeshData(poly) {
+export function buildHypFillMeshData(poly, finer) {
   const verts = [];
   const pushV = (p, o, ext, alp) => {
     verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
@@ -813,7 +814,7 @@ export function buildHypFillMeshData(poly) {
     // The line follows a smooth open curve. Add the same samples to the
     // fill, pairing each new point with the same fraction of its floor step.
     // subdivideH2 retains the original points, including both endpoints.
-    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next })).pts;
+    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next }), finer).pts;
     // 1. Subdivide along the strip so every rim/floor step has short hyperbolic length
     const MAX_U_H = 0.16;
     const rimPts = [rimSrc[0]];
@@ -880,7 +881,7 @@ export function buildHypFillMeshData(poly) {
   // between the original points left wedges of ground under the curved line,
   // especially at the top of the half plane (Sat 12 Dec, 17:52).
   const ring = [];
-  for (const pt of subdivideH2(poly).pts) {
+  for (const pt of subdivideH2(poly, finer).pts) {
     if (!ring.length || hypDist3(ring[ring.length - 1], pt) > 1e-6) ring.push(pt);
   }
   while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();
@@ -941,6 +942,44 @@ export function buildHypFillMeshData(poly) {
     }
   }
   fringe(ring, outwardPts(ring, 1));
+  return figureMesh(verts);
+}
+
+/** Of how many points of a stone its light mesh takes one, and in how many rows it lays a strip from its floor to its rim. */
+const LIGHT_STEP = 4, LIGHT_ROWS = 3;
+/**
+ * A stone for its copies that are drawn small (`light`: prints.js, crownPebble; chain-gl-ribbons.js, LIGHT_PX), with a tenth of the corners: every fourth of its
+ * points, straight from each to the next, and the fringe; of a closed one every second, as a fan about its middle. A strip keeps three rows, for its two ends have
+ * to follow the lines on which the next turns begin, whichever mesh those are laid with. Null where the middle does not see all of the rim.
+ */
+export function buildLightFillMeshData(poly) {
+  const half = poly.half | 0, strip = half >= 2 && poly.length === 2 * half, last = strip ? half - 1 : poly.length - 1, at = [], verts = [];
+  for (let i = 0; i <= last; i += strip ? LIGHT_STEP : LIGHT_STEP / 2) at.push(i);
+  if (strip && at[at.length - 1] !== last) at.push(last);
+  const corner = (p, o, ext, alp) => { verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp); };
+  const tri = (a, b, c) => { corner(a, a, 0, 1); corner(b, b, 0, 1); corner(c, c, 0, 1); };
+  // (row 0: the floor; the last one: the rim, or all there is of a closed one)
+  const rows = strip ? Array.from({ length: LIGHT_ROWS + 1 }, (_, r) => at.map((i) => (r === 0 ? poly[2 * half - 1 - i] : r === LIGHT_ROWS ? poly[i] : hypLerp3(poly[2 * half - 1 - i], poly[i], r / LIGHT_ROWS)))) : [at.map((i) => poly[i])];
+  const rim = rows[rows.length - 1], m = rim.length, ring = rim.slice();
+  if (strip) {
+    for (let r = LIGHT_ROWS - 1; r > 0; r--) ring.push(rows[r][m - 1]);
+    ring.push(...rows[0].slice().reverse());
+    for (let r = 1; r < LIGHT_ROWS; r++) ring.push(rows[r][0]);
+  }
+  const n = ring.length;
+  if (n < 3) return null;
+  const way = signedArea2(ring.map((p) => p[0] / (1 + p[2])), ring.map((p) => p[1] / (1 + p[2]))) >= 0 ? 1 : -1;
+  if (strip) for (let r = 0; r < LIGHT_ROWS; r++) for (let k = 0; k + 1 < m; k++) { tri(rows[r][k], rows[r][k + 1], rows[r + 1][k + 1]); tri(rows[r][k], rows[r + 1][k + 1], rows[r + 1][k]); }
+  else {
+    const c = hypNorm3(...[0, 1, 2].map((k) => ring.reduce((sum, p) => sum + p[k], 0)));
+    for (let i = 0; i < n; i++) {
+      const a = ring[i], b = ring[(i + 1) % n];
+      if (!(way * (c[0] * (a[1] * b[2] - a[2] * b[1]) + c[1] * (a[2] * b[0] - a[0] * b[2]) + c[2] * (a[0] * b[1] - a[1] * b[0])) > 1e-9)) return null;
+      tri(c, a, b);
+    }
+  }
+  const out = outwardPts(ring, way);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; corner(ring[i], ring[i], 0, 1); corner(ring[j], ring[j], 0, 1); corner(ring[j], out[j], 1, 0); corner(ring[i], ring[i], 0, 1); corner(ring[j], out[j], 1, 0); corner(ring[i], out[i], 1, 0); }
   return figureMesh(verts);
 }
 

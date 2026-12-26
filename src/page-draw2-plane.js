@@ -122,7 +122,7 @@ export function createPageDraw2Plane(deps, {
       marks: marksOn(), swollen: m.kind === 'H' && bakedSwell(m, chartNow, patZoom) > SWOLLEN, decomposing: f.decomposing, pane: paneBridge.on,
       selected: sel.length, active: f.active, preview: f.pv, probe: f.probe,
       motion, pendingSlide, zoomChanged: fstate.zoomChanged, sliding: base.sliding, inLodStill: f.inLodStill, preRaw: f.preRaw, allowOnlyLines: f.allowOnlyLines,
-      hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
+      hasFolding: !!disc.canUseDomainGL, worn: !!coat.px, refolds: !!disc.folded, domainGL: flag('domain.gl'), commasGlRest: flag('commas.glRest'),
     };
     return { extraCorners, phase, box, chartNow, omitGen, anchorKey, view };
   }

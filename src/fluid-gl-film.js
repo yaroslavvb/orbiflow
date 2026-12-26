@@ -1,4 +1,4 @@
-// fluid-gl-film.js — "Time + Color" in the engine: when the hand on the flow (fluid-hold-gl.js) and the film run backwards
+// fluid-gl-film.js — "Time + Color" in the engine: when the hand on the flow (fluid-hold-gl.js) and time that runs backwards
 // (fluid-turn-gl.js) are made, what they are told, and what they say.
 
 import { createHoldGL, HOLD_RATE, HOLD_RATE_S } from './fluid-hold-gl.js';
@@ -7,7 +7,7 @@ import { turnFor } from './tc-turn.js';
 
 /** What the hand and the film say of themselves before there is one. */
 const NO_HOLD = { kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false };
-const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, flip: 0, bytes: 0, problem: '', stuck: false };
+const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, wind: 0, bytes: 0, problem: '', stuck: false };
 
 /** What an engine with no card answers. */
 export const filmStub = () => ({
@@ -40,47 +40,60 @@ export function installFilm(ctx) {
     return holdGL.step(ctx, dt, h, ctx.currentDomain);
   }
 
-  // With a time reversal: the film run backwards in the copies whose value turns time round. Made when the loop asks for
+  // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnClock = 0, turnGain = 0, turnFlip = 0, turnNozzle = 0, turnPicture = null;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGain = 0, turnNozzle = 0, turnPicture = null;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
-    turnPicture = null;
+    turnPicture = ctx.windFbo = null;
   }
   function turnNow() {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
     if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, createFbo: ctx.createFbo });
-    turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setFlip(turnFlip); turnGL.setNozzle(turnNozzle);
+    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle);
     return t;
   }
 
   Object.assign(ctx, {
     holdStep,
-    turnFlow() { const t = turnNow(); return t ? turnGL.flow(ctx, t, ctx.currentDomain) : false; },
-    // (a step is another fluid: the picture with the film in it is made again before the next frame is drawn)
-    turnInk() { turnPicture = null; const t = turnNow(); return t ? turnGL.ink(ctx, t, ctx.currentDomain) : false; },
-    // The film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame of a flat or
-    // a hyperbolic piece is drawn, turnShow makes the picture of the piece that is shown: the fluid's own ink and the
-    // film's, each over the other by the mark. displayDye gives it to what draws the piece; turnLayer gives a zoom
-    // window the film's layer and the mark, by which it shows its own fine ink the same way. A frame that did not ask
-    // shows the fluid's own.
+    /** In a step, after the rounds of the pressure: its far part, or null where no time runs backwards. */
+    turnFar() { const t = turnNow(); return t ? turnGL.far(ctx, t, ctx.currentDomain) : null; },
+    /** And then, where there was one: the wind, or null (the flow is the wind). `keeps`: the film keeps the flow of this step. */
+    turnWind(keeps) { const t = turnNow(); return t ? turnGL.wind(ctx, t, ctx.currentDomain, keeps) : null; },
+    /** At a step's end. (A step is another fluid: the picture with the film in it is made again before the next frame is drawn.) `keeps`: the ink has moved in this step, and the film keeps it. */
+    turnInk(keeps = true) { turnPicture = null; const t = turnNow(); if (t) turnGL.ink(ctx, t, ctx.currentDomain, keeps); },
+    /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
+    carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
+    // The film's ink is a picture of its own, never laid into the fluid's (fluid-turn-gl.js). Before a frame is drawn,
+    // turnShow makes the picture of the piece that is shown: at each place the fluid's own ink or the film's; on the ball it
+    // is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
+    // handed it (fluid-display-sphere.js); turnLayer gives a zoom window the film's layer, which its own fine ink
+    // meets in the same way. A frame that did not ask shows the fluid's own.
     turnShow() {
       turnPicture = null;
       const t = turnGain > 0 ? turnNow() : null;
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.shownDye());
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
+      // (no room for the picture: all of the film is given back, and the wind with it)
+      if (t && !turnPicture && turnGL.isStuck(ctx, t, ctx.currentDomain)) ctx.windFbo = null;
       return turnPicture;
     },
+    /** The three for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
+    ballFilm: { far: () => ctx.turnFar(), wind: (keeps) => ctx.turnWind(keeps), keep: (keeps) => ctx.turnInk(keeps) },
+    /** Whether the ball's step works for a film: one is wanted, and this card is not known to be without the room for it. */
+    ballFilmed() { const d = ctx.currentDomain, t = turnOn ? turnFor(d) : null; return !!t && !turnGL?.isStuck(ctx, t, d); },
+    /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
+    turnMade: () => !!turnGL?.made(),
     displayDye: () => turnPicture || ctx.shownDye(),
     turnLayer: () => (turnPicture && turnGL ? turnGL.layer() : null),
-    // (a film may come to be shown on this piece: a zoom window begins the program that weighs its ink with it)
+    // (a film may come to be shown on this piece: a zoom window begins the program by which its ink meets it)
     turnWanted: () => turnOn && !!turnFor(ctx.currentDomain),
     /** Another card's context: their programs and pictures are gone. */
     filmLost() {
       if (holdGL) holdGL.lost();
       if (turnGL) turnGL.lost();
-      turnPicture = null;
+      turnPicture = ctx.windFbo = null;
     },
   });
 
@@ -93,33 +106,35 @@ export function installFilm(ctx) {
       return holdGL ? holdGL.setRate(ctx.holdRate) : ctx.holdRate ?? HOLD_RATE;
     },
     /**
-     * "Time + Color" with a time reversal, the film run backwards (fluid-turn-gl.js): whether the film is kept at all
-     * (`on`: it is not until it is asked for, and its pictures are let go when it is asked for no longer), the jets'
-     * clock at the end of the step that follows, how much of the film is shown (0: the fluid's own everywhere, while
-     * the film is kept), whether the other half of the copies is the one shown backwards, and the nozzles' radius,
-     * by which the zone at the seam is sized (tc-turn.js, TURN_ZONE). Only what is given is changed.
+     * "Time + Color" with a time reversal (fluid-turn-gl.js): whether time runs backwards at all
+     * (`on`: it does not until it is asked for, and its pictures are let go when it is asked for no longer), whether there is to be a
+     * film of it (`films`: none while the jets of all copies blow), the jets'
+     * clock at the end of the step that follows, how much of the film's ink is shown (0: the fluid's own everywhere, while
+     * the film is kept), and the nozzles' radius. Only what is given is changed.
      */
-    setTurn({ on, clock, gain, flip, band, nozzle } = {}) {
+    setTurn({ on, films, clock, gain, band, nozzle } = {}) {
       if (on !== undefined) {
         turnOn = !!on;
         if (!turnOn && turnGL) letTurnGo();
       }
+      if (films !== undefined) turnFilms = !!films;
       if (Number.isFinite(clock)) turnClock = clock;
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
-      if (flip !== undefined) turnFlip = flip ? 1 : 0;
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
       if (band && turnGL) turnGL.setBand(band);
     },
+    /** Whether there can be no film yet: the card is still making what it is drawn with, or no step has asked for it. (Asking has it made.) */
+    turnAwaited() { const t = turnNow(); return !t || turnGL.isAwaited(ctx, t, ctx.currentDomain); },
     /**
      * What the film is doing: { on (the piece asks for it and the engine can), ready (a period of it is kept), covered,
-     * need, kept, slots, gain, flip, bytes, problem, touch }. `touch`: the film is sized for a device under a finger
+     * need, kept, slots, gain, wind, bytes, problem, touch }. `touch`: the film is sized for a device under a finger
      * (fluid-turn-gl.js, turnInkRes); the loop gives its solve that device's pace by the same word, and asks no
      * device of its own.
      */
     turnStats() {
       const d = ctx.currentDomain, want = turnOn && !!(d && d.tc && d.tc.turns), can = turnOn && !!turnFor(d);
       const touch = !!(ctx.dev && ctx.dev.isTouch);
-      return { ...(turnGL && can ? turnGL.stats() : { ...NO_TURN, gain: turnGain, flip: turnFlip }), want, can, touch };
+      return { ...(turnGL && can ? turnGL.stats() : { ...NO_TURN, gain: turnGain }), want, can, touch };
     },
     /** What the hand is doing: { on, rate, kept, slots, pulls, weights } (on: the piece of surface asks for it). */
     holdStats() {

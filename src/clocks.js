@@ -742,7 +742,7 @@ function pairWalls(walls, p0, N, mulTab) {
 /** buildClocks for the piece `base` of a surface (fluid-domain.js, baseFluidDomain), with what the piece says of its plane and of its open ends. */
 export function clocksOn(base, grp, tc) {
   const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
-  return buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel));
+  return buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel), base.rosette ? [0.5 * base.rosette.cell, 0.5 * base.rosette.cell, 1] : null);
 }
 /**
  * The print's own account of a surface's piece.
@@ -752,13 +752,15 @@ export function clocksOn(base, grp, tc) {
  *         long walk; and a frieze's strip, which the scroll stays in (the strip lies along y = 0, stripHalf either way).
  *   open: the piece goes on for ever (a rosette's wedge; a surface with a funnel or a half-funnel: the fluid's own
  *         piece says so, `rosette` and `hasFunnel`). Its scroll stands on the piece's own point (roomiest).
+ *   middle: the middle of a rosette's square, on which its picture opens: where the one scroll of the bare plane stands.
  * Gives { kind, p0, walls: [{ g, gInv, w, vi }], N, n, m, period, vals, mul, q, r, fr, bodies: the scroll's outline
  * as points of the model at the home copy, one for each of SCROLLS (fine to coarse), nodes: CLOCK_NODES there, tc
  * (what tcLocate reads a point's copy from) }, or null.
  */
-export function buildClocks(grp, tc = null, flat = null, open = false) {
+export function buildClocks(grp, tc = null, flat = null, open = false, middle = null) {
   // (a surface with no symmetry at all, the sphere 1 or the rosette 1•, has one copy, the whole of it, and no wall:
-  // its one scroll stands at its point)
+  // its one scroll stands at the sphere's point, and on the plane in the middle. The plane's own point is there to tell the
+  // wedges of a rosette by, 1.34 above the middle: until Fri 25 Dec 2026 the scroll stood on it, and the picture's top cut it off)
   if (!grp || !grp.faces || (!grp.faces.length && grp.kind === 'H')) return null;
   const kind = grp.kind, p0 = Array.from(grp.p0), on = !!(tc && tc.walls && tc.walls.length === grp.faces.length);
   const walls = on
@@ -769,7 +771,7 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   const edge = kind === 'E' && flat && flat.frieze && flat.stripHalf > 0 ? (x) => flat.stripHalf - Math.abs(x[1]) : null;
   const most = kind === 'S' ? CLOCK_SPHERE_MOST : kind === 'H' ? CLOCK_HYP_MOST : Infinity;
   const turn = flat?.scrollAngle || 0;
-  let found = roomiest(kind, p0, walls, edge, most / CLOCK_FILL, open === true, turn);
+  let found = middle && !walls.length ? { q: middle, room: Infinity } : roomiest(kind, p0, walls, edge, most / CLOCK_FILL, open === true, turn);
   // A frieze's strip lies along y = 0. Where the scroll has as much room on the middle line of the strip as where
   // the balance put it, it stands on that line, as the Jets' band stands in the middle of the picture. His note of
   // Fri 11 Dec 2026, 22:11: "The star Infinity Infinity Clocks visualization is not centered. It should be
