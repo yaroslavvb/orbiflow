@@ -241,3 +241,19 @@ test('the light mesh covers what the fine one does, as near as a copy ten pixels
   }
   assert.ok(looked >= 30, `${looked} looked at`);
 });
+
+test('a stone at infinity ends on the same line whichever mesh it is laid with, for its next turn begins there', () => {
+  /** How far from q the corner of a mesh is that comes before it on the way there from p. */
+  const before = ({ data, vertCount }, p, q) => { let far = Infinity; for (let i = 0; i < vertCount; i++) { const o = 8 * i, v = [data[o], data[o + 1], data[o + 2]], d = dist(v, q); if (data[o + 6] === 0 && d > 0.02 && Math.abs(dist(p, v) + d - dist(p, q)) < 1e-3) far = Math.min(far, d); } return far; };
+  let looked = 0;
+  for (const sig of ['22*i', '22*2i', '22*3i', '333*i', 'o*i']) for (const [key, e] of Object.entries(printOf(makeModel(sig), {}, 'pebbles'))) for (const s of e) {
+    if (!s.light || !(s.cuspE > 0)) continue;
+    const fine = buildHypFillMeshData(s), light = buildLightFillMeshData(s), half = s.half;
+    for (const [rim, floor] of [[s[0], s[2 * half - 1]], [s[half - 1], s[half]]]) {
+      const [a, b] = [fine, light].map((x) => before(x, floor, rim));
+      assert.ok(a < 1.5 && Math.abs(a - b) < 0.01, `${sig}, ${key}: the first corner inward from the rim is ${b.toFixed(2)} away, and ${a.toFixed(2)} in the fine mesh. Between the two the ground is bare`);
+      looked++;
+    }
+  }
+  assert.ok(looked >= 10, `${looked} ends looked at`);
+});
