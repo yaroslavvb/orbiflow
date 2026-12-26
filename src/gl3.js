@@ -1448,7 +1448,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     lastRenderedAt = at;
     ensureSize();
     const wasMoving = isAnim();
-    stepRun(now, dtOverrideMs);
+    stepRun(now, dtOverrideMs); madeX = madeY = 0;
     const stillWheeling = stepWheel(now, dtOverrideMs);
     standAt(at);
     const moving = easeFrame() || stillWheeling || !!run || !!kept || moves?.since >= 0;
@@ -1691,6 +1691,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = calmMotion();
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
+  let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
   stopMotion = () => { run = null; twinGo = null; wStop(); if (onIdle) onIdle(); };
   canvas.addEventListener('pointerdown', (ev) => {
     try { canvas.setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the drag works without */ }
@@ -1737,7 +1738,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (p.soft) {
         wRemH += dx * TURN; wRemV += dy * TURN; kick();
       } else {
-        turner.turn(dx * TURN, dy * TURN, t); request();
+        turner.turn(dx * TURN, dy * TURN, t); madeX += dx; madeY += dy; request();
       }
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1783,7 +1784,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (calm) return false;
     const fv = flingVelocity(trail, up, { isPen });
     if (!fv) return false;
-    run = { vx: fv.vx, vy: fv.vy, prev: 0, direct };
+    // (what a mouse or a pen has done in this very frame, as it let go, is so much of it that the run has not: the last step of the one and the first of the other were 14.6 degrees where the hand went 7.3)
+    run = { vx: fv.vx, vy: fv.vy, prev: 0, direct, spent: direct ? (madeX * fv.vx + madeY * fv.vy) / (fv.vx * fv.vx + fv.vy * fv.vy) : 0 };
     if (direct) request();
     else kick();
     return true;
@@ -1801,7 +1803,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function stepRun(now, dtOverrideMs = NaN) {
     if (!run) return;
     const t = Number.isFinite(now) ? now : performance.now();
-    const dt = clock.ofRun(run, t, dtOverrideMs);
+    let dt = clock.ofRun(run, t, dtOverrideMs);
+    if (run.spent > 0) { dt = Math.max(0, dt - run.spent); run.spent = 0; if (!dt) return; }
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
@@ -1838,7 +1841,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     pts.delete(ev.pointerId);
     if (!p) return;
-    if (pts.size === 1) { trail = []; return; }     // (of two fingers one is left: it turns on from where it is, and its speed is measured from here)
+    // (of two fingers one is left: it turns on from where it is, and its speed is measured from here. It was measured from where the other had come down, and a slip of a px at the lift threw the figure by 30 degrees.
+    // Of three two are left: they pinch on from where they are)
+    if (pts.size === 1) { trail = []; crossed = false; lastDeadPt = null; return; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); pinch0 = pinchD / zoom; pinchA = null; return; }
     if (pts.size !== 0) return;
     const pair = twinGo; twinGo = null;
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
