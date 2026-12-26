@@ -4,6 +4,7 @@
 //   - a point beside the picture was left out, however far its disc came in, and what the strips did not cover was black: the corners of the band on ∞ff, zoomed in;
 //   - high up in a cusp nothing was listed at all, and the whole half-plane was black: six up at zoom 1.2, three at zoom 3;
 //   - with the strips' own length for its reach such a stone left nothing out: every tile of the walk and every neck was listed on 22∗∞;
+//   - and past 16 times, where the picture has a camera of its own, all of a stone goes on counting (found on Sat 26 Dec, before it went live): by its rim alone the stone that the whole band of 23∞ stood in was left out from 26 times on;
 //   - on 2∞3 and ∗2∞3 two horocycles touch, where two strips have one place, and one of the two was not listed, under any print: the band opened with a sixth of its stones' ground bare.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,14 +15,18 @@ import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
 import { chartGeom, cornerRadius, project, unproject, viewRadius } from '../src/chart.js';
 import { apply, inv, mul, rot, ty, uhpTranslate } from '../src/hyp.js';
+import { deepCornerRadius, deepUnproject, deepViewRadius, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const no = () => false, yes = () => true, noop = () => {};
 const typed = (sig) => makeModel(parseSignature(sig));
 /** The Pebbles on a surface as far as the scene's builder asks the page, and the pane's part of it: after a picture it tells how far the strands reach. gl: a GL painter draws it, and not the 2D canvas. */
-function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true } = {}) {
+function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true, far = false } = {}) {
   const { width: W, height: H } = pick(device)[0].viewport, m = typed(sig), feats = featuresOf(m), corners = mirrorCorners(m), n = feats.length + corners.length, G = chartGeom(chart, W, H, 0, zoom), told = new WeakMap();
   const disc = { Rpx: () => G.Rpx, radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), chainGL: () => gl, hasChainGL: () => gl, rect: () => ({ width: W, height: H }), cellScale: 1 };
+  // (far: past 16 times, by the camera that the pane has there: the walk ends with its window)
+  const deep = far ? enterDeepFromChart(G, W, H, Math.log(zoom)).deep : null;
+  if (deep) Object.assign(disc, { deep: () => deep, radius: () => deepViewRadius(deep, W, H), cornerAt: () => deepCornerRadius(deep, W, H) });
   const page = {
     view: { m, moves: 0, feats, featAt: new Map(feats.map((x) => [x.key, x])), chartKind: chart, uhpAngle: 0, patZoom: zoom }, print: { kind: 'pebbles', size: [], cornerSize: [], corner: [], theta: feats.map(() => 0) },
     pane: { collar: null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern', decomposing: false }, hand: { probe: null },
@@ -39,12 +44,12 @@ function pebblesOn(sig, chart, { zoom = 1, device = 'laptop', gl = true } = {}) 
     try {
       helper.buildSceneForCurrent();
       const byF = Array.from({ length: n }, () => []); for (const c of sc.cones) byF[c.f].push(c);
-      setUhpCollarForTiles(sc.tiles, info = uhpCollarInfo({ collar }, sc, byF, n, 0.075, gl, told));
+      setUhpCollarForTiles(sc.tiles, info = uhpCollarInfo({ collar }, sc, byF, n, 0.075, gl, told, far));
     } finally { setUhpViewport(null); }
     return sc;
   };
   return {
-    m, G, W, H, collar, all: (R) => sceneByFeature(scene(m, R, { cache: false, skipSegs: true }), m, feats, page.view.featAt, feats.map(() => null)),
+    m, G, W, H, deep, collar, all: (R) => sceneByFeature(scene(m, R, { cache: false, skipSegs: true }), m, feats, page.view.featAt, feats.map(() => null)),
     // (the first picture is walked by an estimate, the ones after it by what the pane has measured)
     first: picture, list() { picture(); picture(); return picture(); }, reach: () => info.maxR,
     atInfinity: [...feats.map((x) => x.order), ...corners].flatMap((order, f) => (order === Infinity ? [f] : [])),
@@ -85,6 +90,25 @@ test('a stone at a cusp is whole in the half-plane and on the band, wherever bes
     assert.equal(bare.length, 0, `${sig}, ${chart}, ${W} by ${H} at zoom ${zoom}, ${up ? `${up.toFixed(1)} up in the cusp` : `the cusp's point ${x0.toFixed(2)} beside the middle, its horocycle ${h.toFixed(1)} high`}: ${bare.length} places of a stone are bare (${bare.slice(0, 3).join('; ')})`);
   }
   assert.ok(asked > 15000, `${asked} places of stones asked`);
+});
+
+test('past 16 times no stone of a point or a neck is left out of the list that the picture stands in, in the half-plane or on the band', () => {
+  let seed = 5, asked = 0; const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const sig of ['23∞', '2∞3', '22*∞']) for (const chart of ['uhp', 'band']) for (const zoom of [17, 30, 60]) for (let k = 0; k < 6; k++) {
+    const P = pebblesOn(sig, chart, { zoom, far: true }), { deep, W, H } = P;
+    // (the view from which it was found, 30 times on the band; and others as far out, by lot)
+    standAt(P.m, k ? mul(mul(rot(6.28 * next()), ty(3.2 * next())), P.m.st.view) : [-3.077888, 11.148311, -11.522076, -1.04056, 0.010238, -0.28787, 3.091304, -11.103375, 11.568971]);
+    // (by the copies of their strips alone, for no disc is laid there, chain-gl-ribbons.js, drawCuspHorodisks. And the stones at the points and round the necks: deep in its cusp that stone itself has places without a strip)
+    const own = (c) => !P.atInfinity.includes(c.f), strips = (sc, only = () => true) => stonesOf(P, { ...sc, ideal: [], cones: sc.cones.filter(only), rims: sc.rims.filter(only) });
+    const here = strips(P.all(7), own), pictures = [strips(P.first()), strips(P.list())], bare = [0, 0];
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+      const p = deepUnproject(deep, W, H, ((i + 0.5) * W) / 9, ((j + 0.5) * H) / 7)?.p;
+      if (!p || p[2] > Math.cosh(5) || !here(p)) continue;
+      asked++; pictures.forEach((listed, n) => { if (!listed(p)) bare[n]++; });
+    }
+    assert.deepEqual(bare, [0, 0], `${sig}, ${chart}, ${zoom} times, view ${k}: so many of 63 places of a stone are bare in the first picture and in those after it`);
+  }
+  assert.ok(asked > 1500, `${asked} places of stones asked`);
 });
 
 test('where a GL painter lays its disc a stone at a cusp counts as far as its rim goes, and leaves out what is out of the picture; on the 2D canvas, which has the strips alone, it counts to their end', () => {

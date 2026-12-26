@@ -7,7 +7,8 @@ import { FAMOUS } from '../src/famous-data.js';
 import { makeModel } from '../src/model.js';
 import { rims, collars, scene, CUSP_DEEP } from '../src/pattern.js';
 import { PEBBLE, printOf } from '../src/prints.js';
-import { dist } from '../src/hyp.js';
+import { I3, dist } from '../src/hyp.js';
+import { deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { chartGeom } from '../src/chart.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { createChainGL } from '../src/chain-gl.js';
@@ -149,6 +150,42 @@ test('a funnel has its edge by the numbers that its ground was laid by, whatever
       }
     } finally { page.restore(); }
   }
+});
+
+// The same ask. Past 16 times the picture has another camera (hyp-deep-zoom.js), and since that day the points of the cusps beside the picture are listed too, for the stones' discs that come in from there. Laid by the plain camera's
+// numbers such a disc, far away, covered all of 23∞ on the band in the cusp's ink, from 25 times on, where another stone stood.
+test('past a zoom of 16 no disc is laid for a cusp that is out of the picture, in any chart', () => {
+  const W = 900, H = 700, { gl, draws } = cardThatReads(), canvas = fakeCanvas({ gl, width: W, height: H }), overlay = fakeCanvas({ width: W, height: H, parentElement: canvas.parentElement });
+  const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: false }) } });
+  try {
+    const m = makeModel('23i'), feats = featuresOf(m), made = printOf(m, {}, 'pebbles'), cusp = feats.findIndex((x) => x.kind === 'cusp'), chain = createChainGL(overlay), E = Math.max(...made[feats[cusp].key].map((s) => s.cuspE || 0));
+    /** What the picture is laid with, where the disc of a cusp is at X, and one copy of its stone in the middle. */
+    const laid = (chart, zoom, deep, X) => {
+      draws.length = 0;
+      assert.ok(chain.render({
+        W, H, dpr: 1, cx: W / 2, cy: H / 2, Rpx: 330 * zoom, zoom, deep, scaleE: 100, kind: 'H', chart, dark: true, ground: '#000000', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075,
+        collar: feats.map((x) => made[x.key] || null), byF: feats.map((x) => (x.i === cusp ? [{ f: cusp, T: I3, p: [0, 0, 1] }] : [])), rims: [], colors: feats.map((x) => x.color), selC: new Set(), selK: new Set(), n: feats.length, orders: feats.map(() => 0),
+        cones: [], lines: [], segs: [], ideal: X ? [{ f: cusp, X }] : [], funnels: [], sceneR: 5,
+      }));
+      return draws.map((d) => d.program);
+    };
+    assert.ok(E > 0);
+    for (const chart of ['disc', 'klein', 'uhp', 'band']) {
+      // (the disc comes first of what a stone is laid with)
+      const without = laid(chart, 1, null, null), disc = laid(chart, 1, null, [0.6 * E, 0, 0.6 * E]).find((q) => !without.includes(q));
+      assert.ok(disc, `${chart}: a disc in the middle of the plain picture is laid`);
+      const { deep } = enterDeepFromChart(chartGeom(chart, W, H, 0, 20), W, H, Math.log(20)), at = [];
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = deepUnproject(deep, W, H, (i * W) / 12, (j * H) / 12); if (q) at.push(q.p); }
+      let out = 0;
+      for (let k = 0; k < 16; k++) for (const far of [1.3, 2, 4, 9, 30]) {
+        const X = [far * E * Math.cos((k * Math.PI) / 8), far * E * Math.sin((k * Math.PI) / 8), far * E];
+        if (!at.every((p) => X[2] * p[2] - X[0] * p[0] - X[1] * p[1] > 1.2 * E)) continue;
+        out++;
+        assert.ok(!laid(chart, 20, deep, X).includes(disc), `${chart}, 20 times: the disc of a cusp ${Math.log(far).toFixed(1)} away is laid over the picture`);
+      }
+      assert.ok(at.length > 40 && out > 40, `${chart}: ${out} cusps out of the picture`);
+    }
+  } finally { page.restore(); }
 });
 
 test('non-cusp Pebbles keep >= 0.022 margin and <= PEBBLE wall fraction across all FAMOUS H and E cells', () => {

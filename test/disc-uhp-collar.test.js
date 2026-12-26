@@ -329,7 +329,7 @@ export const UNTOLD = Object.freeze([
   ['D.draw: Math.max -> Math.min #4', 'rP = sample.port ? Math.max(dP, rO) : dP;', 'rP = sample.port ? Math.min(dP, rO) : dP;'],
   ['D.draw: 0 -> 1 #52', 'for (let pi = 0, end = ', 'for (let pi = 1, end = '],
   // (and the new rule told of the 2D canvas too, whose painter lays no disc)
-  ['a stone at a cusp', 'end = usedGL && poly.cuspE > 0 ?', 'end = poly.cuspE > 0 ?'],
+  ['a stone at a cusp', 'end = usedGL && !deep && poly.cuspE > 0 ?', 'end = !deep && poly.cuspE > 0 ?'],
   ['D.draw: === -> !== #44', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (sc.rims[ri] && sc.rims[ri].f !== f) {'],
   ['D.draw: && -> || #165', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (sc.rims[ri] || sc.rims[ri].f === f) {'],
   ['D.draw: if turned round #61', 'if (sc.rims[ri] && sc.rims[ri].f === f) {', 'if (!(sc.rims[ri] && sc.rims[ri].f === f)) {'],

@@ -284,7 +284,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     pat2dCtx.clearRect(0, 0, W, H);
     return patScale;
   };
-  const uhpCollarInfoCache = new WeakMap();
+  const uhpCollarInfoCache = new WeakMap(), deepCollarInfoCache = new WeakMap();
   const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1, ringCopies: EUCLID_RING_COPIES, shutter: 2 };   // (shutter: how long a moving picture is exposed, in frames of a sixtieth: the page's setting, by which a zoom's exposure goes too)
   const labelTracker = createFeatureLabelTracker();
   D.takeLabelJump = labelTracker.take;
@@ -1596,7 +1596,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.glDrewSegs = glDrewSegs; f.glDrewIdeal = glDrewIdeal;
 
     if (o.kind === 'H' && (isUhp || isBand) && !over && sc && sc.tiles) {
-      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache);
+      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, deepState ? deepCollarInfoCache : uhpCollarInfoCache, !!deepState);
       if (info) setUhpCollarForTiles(sc.tiles, info);
     }
 

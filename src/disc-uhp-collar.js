@@ -12,8 +12,9 @@ import { apply, mdot } from './hyp.js';
  * coneR, originR, is2D, hasWeave, complete }: kept in `uhpCollarInfoCache` by the collar, or by the commas where there
  * is no collar, and made again where it was not complete or was made for the other painter or weave); the weave's
  * alone where there is neither; null where there is nothing to hand. `usedGL`: whether a GL painter drew the frame.
+ * `deep`: whether the picture had the camera of a zoom past 16 times, which has a cache of its own: no disc is laid there, and all of a stone counts.
  */
-export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache) {
+export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache, deep = false) {
   if (o.collar && o.collar.byTile) return null;
   const hasWeave = !!(o.weave && o.weave.length);
   const cacheKey = (o.collar && o.collar.length ? o.collar : null) || (o.commas && o.commas.polys ? o.commas : null);
@@ -41,7 +42,7 @@ export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache) {
             if (!poly || !poly.length) continue;
             if (poly.rib > ribF) ribF = poly.rib;
             // (of a stone at a cusp the rim alone: what is past it is the disc's, which a GL painter lays wherever it shows. page-scene-reach.js, reachesOf)
-            for (let pi = 0, end = usedGL && poly.cuspE > 0 ? poly.half : poly.length; pi < end; pi++) {
+            for (let pi = 0, end = usedGL && !deep && poly.cuspE > 0 ? poly.half : poly.length; pi < end; pi++) {
               const q = poly[pi];
               if (!q) continue;
               if (q[2] > maxZ) maxZ = q[2];

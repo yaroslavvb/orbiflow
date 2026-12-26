@@ -291,8 +291,11 @@ export function createPageSceneReach({
     const G = chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom), band = chartKind === 'band';
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0, discs = 0;
+    // (past 16 times the picture has a camera of its own and the walk ends with its window, while this box is the plain camera's: there all that a stone has counts, so that it leaves nothing out, and no disc
+    // is laid. With the rim alone the stone that the whole band stood in was gone on 23∞ from 26 times on)
+    const plain = !(disc.deep && disc.deep());
     if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {
-      const { all, rim, disc: past } = reachesOf(got), laid = disc.chainGL();
+      const { all, rim, disc: past } = reachesOf(got), laid = plain && disc.chainGL();
       if (got.reach > maxReach) maxReach = got.reach;
       fromFrame = Math.max(fromFrame, laid ? rim : all);
       if (laid) discs = Math.max(discs, past);
