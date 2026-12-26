@@ -178,16 +178,25 @@ float fieldAt(vec2 uv, int i) {
   return d[i % 4];
 }
 // Klein's chart is wider along one way than along the other: how many CSS px the plane's unit has across the band i.
-float acrossKlein(vec2 uv, int i, vec3 qPic, vec2 dzDx, vec2 dzDy) {
-  float e = 1.0 / ${BAND_FIELD_SIZE}.0, invZ = 1.0 / qPic.z;
+// (unit: what it has here across the radius. Past 16 times uRpx is no radius, and the place in the disc is told by where the
+// pixel stands beside the rim; far inside, camera 2, the picture is a disc about its own middle, of one scale)
+float acrossKlein(vec2 uv, int i, vec3 qPic, vec2 dzDx, vec2 dzDy, vec2 pos, float unit) {
+  float e = 1.0 / ${BAND_FIELD_SIZE}.0, invZ = 1.0 / qPic.z, R = uRpx;
+  vec2 at = qPic.xy * invZ;
+  if (uDeepAxis.z > 0.5) {
+    if (uDeepAxis.z < 2.5) return unit;
+    R = 1.0 / max(1e-12, uDeepRim.y);
+    invZ = unit / R;
+    at = vec2(1.0, -1.0) * ((pos - 0.5 * uSize) / R + uDeepAxis.xy * (1.0 - uDeepRim.x / R));
+  }
   vec2 g = vec2(fieldAt(uv + vec2(e, 0.0), i) - fieldAt(uv - vec2(e, 0.0), i), fieldAt(uv + vec2(0.0, e), i) - fieldAt(uv - vec2(0.0, e), i));
   vec2 n = vec2(dot(g, dzDx), -dot(g, dzDy));
-  float qn = dot(qPic.xy * invZ, n) / max(1e-9, length(n));
-  return uRpx * invZ * sqrt(max(invZ * invZ, 1.0 - qn * qn));
+  float qn = dot(at, n) / max(1e-9, length(n));
+  return R * invZ * sqrt(max(invZ * invZ, 1.0 - qn * qn));
 }
 // The bands from the field. k: how many CSS px the plane's unit has here; kb: in the atlas, where a band has one width
 // for each place of the domain, whatever the copy.
-vec4 bandsAt(vec2 uv, float k, float kb, vec3 qPic, vec2 dzDx, vec2 dzDy) {
+vec4 bandsAt(vec2 uv, float k, float kb, vec3 qPic, vec2 dzDx, vec2 dzDy, vec2 pos) {
   vec4 d[4], c = vec4(0.0);
   d[0] = texture(uField, uv);
   if (uBands > 4) d[1] = texture(uField2, uv);
@@ -196,7 +205,7 @@ vec4 bandsAt(vec2 uv, float k, float kb, vec3 qPic, vec2 dzDx, vec2 dzDy) {
   for (int i = min(uBands, ${BAND_MOST}) - 1; i >= 0; i--) {
     float off = d[i / 4][i % 4], rib2 = 2.0 * uBand[i].x, kHere = k;
     if (off > 2.0 * rib2) continue;   // (no band is as wide as that, and the field ends a little further out)
-    if (uChart == 2) kHere = acrossKlein(uv, i, qPic, dzDx, dzDy);
+    if (uChart == 2) kHere = acrossKlein(uv, i, qPic, dzDx, dzDy, pos, k);
     vec2 w = bandWide(rib2 * kHere, uBand[i].y * uBandLaw.z, uBand[i].z);
     if (uBandLaw.x < 1.0 || uBandOver > 0.5) {
       vec2 atlas = bandWide(rib2 * kb, uBand[i].y, uBand[i].z) * (kHere / kb);
@@ -292,7 +301,7 @@ void main() {
     // against the rim and still long, nearer to it)
     float k = max(1e-3, uDeepAxis.z > 0.5 || uChart == 1 || uChart == 4 ? unit : uRpx / (uChart == 2 ? qPic.z * qPic.z : 1.0 + qPic.z));
     float seen = uChart == 1 || uChart == 4 ? smoothstep(0.5, 0.75, 2.0 * uBandLeast * k) : uChart == 2 ? smoothstep(0.8, 1.6, k) : smoothstep(1.5, 3.0, k);
-    vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy);
+    vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy, pos);
     c = mix(c, b + uBandOver * c * (1.0 - b.a), uBandLaw.y * seen);
     for (int i = 0; i < uCuffs; i++) {
       // (half of it is 0.8 px of the atlas: chain-gl-shaders.js, FUNNEL_CUFF_FS)

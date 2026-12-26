@@ -46,6 +46,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
+import { deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
@@ -284,7 +285,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     pat2dCtx.clearRect(0, 0, W, H);
     return patScale;
   };
-  const uhpCollarInfoCache = new WeakMap(), deepCollarInfoCache = new WeakMap();
+  const uhpCollarInfoCache = new WeakMap();
   const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1, ringCopies: EUCLID_RING_COPIES, shutter: 2 };   // (shutter: how long a moving picture is exposed, in frames of a sixtieth: the page's setting, by which a zoom's exposure goes too)
   const labelTracker = createFeatureLabelTracker();
   D.takeLabelJump = labelTracker.take;
@@ -430,7 +431,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     });
   };
   function syncUhpViewport(G0 = null) {
-    if (hypChart() === 'band' && W > 2 && H > 2) {
+    if (deepState && straightRim(hypChart()) && W > 2 && H > 2) setUhpViewport(deepViewport(deepState, W, H));
+    else if (hypChart() === 'band' && W > 2 && H > 2) {
       const G = G0 || geom();
       setUhpViewport({ band: true, upright: !!G.upright, W: G.W, H: G.H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? G.H : G.W) / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, (G.upright ? G.W : G.H) / (2 * G.S))) });
     } else if (hypChart() === 'uhp' && W > 2 && H > 2) {
@@ -1615,7 +1617,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.glDrewSegs = glDrewSegs; f.glDrewIdeal = glDrewIdeal;
 
     if (o.kind === 'H' && (isUhp || isBand) && !over && sc && sc.tiles) {
-      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, deepState ? deepCollarInfoCache : uhpCollarInfoCache, !!deepState);
+      const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache);
       if (info) setUhpCollarForTiles(sc.tiles, info);
     }
 

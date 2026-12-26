@@ -290,6 +290,59 @@ export function deepCornerRadius(d, W, H) {
   return d.mode === 2 ? Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d))) : windowReach(d, W, H);
 }
 
+/** The window as a ball of the plane, in the camera's own frame: { c, its middle, r, how far its farthest corner lies from there }; about the camera's own middle and 6.6 out, as far as anything is listed, where the rim is in it. */
+export function deepWindow(d, W, H) {
+  const at = (x, y) => deepUnproject(d, W, H, x * W, y * H), mid = at(0.5, 0.5), corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => at(x, y));
+  if (!mid || corners.some((q) => !q)) return { c: [0, 0, 1], r: 6.6 };
+  const c = mid.p;
+  return { c, r: Math.min(6.6, Math.acosh(Math.max(1, ...corners.map(({ p }) => p[2] * c[2] - p[0] * c[0] - p[1] * c[1])))) };
+}
+/**
+ * The window by which the half-plane's list and the band's leave out what lies beside it (page-scene-reach.js, uhpCullOf; pattern.js, windowOf), told in both as the band tells its own. Past 16 times it stands on the upright line through
+ * the camera's middle, high over the rim, however the chart itself is turned. xHalf: how far it goes to either side of that line, by the plane's measure; at: the place in its own middle; S: the px to a unit in it. (By the half-plane's
+ * own window, turned as the chart is, the stones and rings of 222∞, ∞∞f and their like went as the zoom passed 16. Until Fri 25 Dec 2026)
+ */
+export function deepViewport(d, W, H) {
+  const at = (x, y) => deepUnproject(d, W, H, x * W, y * H, true)?.p, side = (x, y) => Math.asinh(Math.abs(at(x, y)?.[0] ?? 999));
+  return { band: true, upright: false, W, H, cx: W / 2, cy: H / 2, S: Math.max(1, d.scalePx), cosA: 1, sinA: 0, xHalf: Math.max(side(0, 0), side(1, 0), side(0, 1), side(1, 1)), at: at(0.5, 0.5) };
+}
+/** Where the line with the unit normal (n0, n1, n2), or what lies within `beside` of it, is in that ball: [from, to], by the way along it from its point nearest the camera's own middle; null where it is not. */
+export function stretchIn({ c, r }, n0, n1, n2, beside = 0) {
+  const h = Math.hypot(n0, n1), a = h * c[2] - (n2 * (n0 * c[0] + n1 * c[1])) / h, b = (n0 * c[1] - n1 * c[0]) / h;
+  const near = Math.sqrt(Math.max(1, a * a - b * b)), far = Math.cosh(r + beside);
+  if (!(far > near)) return null;
+  const mid = Math.atanh(-b / a), on = Math.acosh(far / near);
+  return [mid - on, mid + on];
+}
+
+/**
+ * A line's unit normal, or a point of the rim, as a pixel of this camera asks for it (chain-gl-shaders.js, deepBeside), into buf at o. By the rim that is by x, z - y and z + y: the camera stands on its own half-plane
+ * there, over which the middle of the disc is so high that of y and z alone the card has no digit left for the last px.
+ */
+export function writeDeepNormal(buf, o, d, x, y, z) { buf[o] = x; buf[o + 1] = d.mode === 2 ? y : z - y; buf[o + 2] = d.mode === 2 ? z : z + y; }
+const spotOut = [0, 0, 0];
+/**
+ * Where the window shows what lies within a circle of the camera's half-plane, of the radius r about (u, up): a square that holds it, into out: [the middle's x and y, half its side], px. up = 0 is what a line cuts off,
+ * and up = r a horocycle's disc. All of the window for a large one (r = Infinity: the rest beside a line), and false where it shows nothing of it.
+ */
+export function deepSquare(d, W, H, u, up, r, out) {
+  const kap = d.mode === 2 ? Infinity : Math.max(0, d.kap) * Math.max(1, d.vRefPx), size = Math.abs(u) + up + r;
+  let x0 = 0, x1 = W, y0 = 0, y1 = H;
+  // (so near the rim's nearest point the picture hardly bends the half-plane, and the circle is told by a few of its places)
+  if (size * (d.mode === 3 ? Math.sqrt(0.5 * kap) : 0.5 * kap) < 0.5) {
+    x0 = y0 = Infinity; x1 = y1 = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      const a = (Math.PI * (i + 0.5)) / 12;
+      deepProjectInto(d, W, H, atLocalUhp(u + r * Math.cos(a), Math.max(1e-5 * r, up + r * Math.sin(a))).p, spotOut);
+      x0 = Math.min(x0, spotOut[0]); x1 = Math.max(x1, spotOut[0]); y0 = Math.min(y0, spotOut[1]); y1 = Math.max(y1, spotOut[1]);
+    }
+    const pad = 0.05 * Math.max(x1 - x0, y1 - y0) + 5;
+    x0 = Math.max(0, x0 - pad); x1 = Math.min(W, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(H, y1 + pad);
+  }
+  out[0] = 0.5 * (x0 + x1); out[1] = 0.5 * (y0 + y1); out[2] = 0.5 * Math.max(x1 - x0, y1 - y0);
+  return x1 > x0 && y1 > y0;
+}
+
 /** The plane's side of the horizon in a window W x H, as a closed path: by the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
 export function layDeepSide(ctx, d, W, H) {
   const { nx, ny, h0Px, kap } = d, span = Math.hypot(W, H) + 8;

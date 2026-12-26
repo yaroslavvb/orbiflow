@@ -2,7 +2,7 @@
 // fills, the discs at a cusp, and the bands and lines of a field.
 
 import { scaleMax } from './chart.js';
-import { deepPixelScale, deepProjectInto, deepUnproject } from './hyp-deep-zoom.js';
+import { deepPixelScale, deepProjectInto, deepSquare, deepUnproject, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
@@ -112,8 +112,6 @@ function drawRibbonBatchPass(ctx, frame, { poly, entry, geom, instCount, vbo, by
 function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
   if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
-  // (past 16 times the picture has another camera, which the disc's program does not know: laid by the numbers of the plain one it covered all of it in its own ink, on 23∞ on the band from 25 times on)
-  if (G.deep) return;
   let cuspE = 0;
   for (let fi = 0; fi < fillStrands.length; fi++) {
     const e = fillStrands[fi].poly.cuspE;
@@ -127,12 +125,16 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   ctx.ensureCuspCap(capCount);
   const buf = ctx.cuspBuf;
   let count = 0;
-  const invE = 1 / cuspE;
+  const invE = 1 / cuspE, deep = G.deep ? deepWindow(G.deep, W, H) : null, seen = [0, 0, 0];
   for (let i = 0; i < sceneIdeal.length; i++) {
     const item = sceneIdeal[i];
     if (item.f !== f || !item.X) continue;
     const x0 = item.X[0] * invE, x1 = item.X[1] * invE, x2 = item.X[2] * invE;
-    if (useCull) {
+    if (deep) {
+      // (past 16 times: the disc as the camera has it on its own half-plane, 1 / a high over the rim, by the square of the window that it is seen in)
+      const { c, r } = deep, a = x2 - x1, high = a > 1e-9 * x2 ? 1 / a : Infinity;
+      if ((x2 * c[2] - x0 * c[0] - x1 * c[1]) * Math.exp(-r) > 1.02 || !deepSquare(G.deep, W, H, high < Infinity ? x0 * high : 0, high, high, seen)) continue;
+    } else if (useCull) {
       if (isDisc) {
         const rPx = G.Rpx / (1 + x2);
         if (rPx < cullPxMin * 0.5) continue;
@@ -158,6 +160,7 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
     buf[o + 4] = 0; buf[o + 5] = 0; buf[o + 6] = 0; buf[o + 7] = 0;
     buf[o + 8] = 0; buf[o + 9] = 0; buf[o + 10] = 0; buf[o + 11] = 0;
     buf[o + 12] = colLin[0]; buf[o + 13] = colLin[1]; buf[o + 14] = colLin[2]; buf[o + 15] = 1;
+    if (deep) { writeDeepNormal(buf, o, G.deep, x0, x1, x2); buf[o + 7] = seen[0]; buf[o + 10] = seen[1]; buf[o + 11] = seen[2]; }
     count++;
   }
   if (!count) return;
@@ -272,7 +275,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
         const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
         if (levelCulled(sm)) continue;
         if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
-        const sLod = isKlein && c.p ? G.Rpx / (c.p[2] * Math.sqrt(Math.max(1, c.p[2]))) : sm;
+        const sLod = isKlein && c.p && !G.deep ? G.Rpx / (c.p[2] * Math.sqrt(Math.max(1, c.p[2]))) : sm;
         if (entry.hi && (!c.p || entry.hiFactor * sLod >= hiPxMin)) bucket = 3;
         else if (useLodHere) {
           const radPx = (k0 > 0 ? k0 : sm) * entry.sinhMaxR;

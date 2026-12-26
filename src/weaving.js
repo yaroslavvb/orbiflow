@@ -230,7 +230,8 @@ function famsOf(memo, opts) {
  * The colour of class k by what it is (memo keeps it): a feature's own (opts.own), by its place in the list
  * (opts.loose), gray for a mirror, its handles' colour (THROUGH) for a band through handles, gray for a waist
  * (opts.plain), else by what it parts (partOf, colorOf). Undefined is never returned; a colour that could not be told
- * yet (no copy of a feature in sight) is not kept, and is asked again at the next picture.
+ * yet (no copy of a feature in sight) is not kept, and is asked again at the next picture. opts.sure: what a class
+ * parts is kept only where this says of it that no wider scene can say otherwise (tellColours).
  */
 function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
   const c = W.classes[k], known = memo.get(c.key);
@@ -243,13 +244,31 @@ function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
   if (c.mirror) {
     // (a polygon of mirrors: a side between two right angles has the colour of what it parts, opts.side)
     const part = partOf(lines, k, pts, nF, opts.wit || []);
-    if (!part) return PLAIN;                                               // (no corner in sight yet: asked again at the next picture)
+    if (!part || (opts.sure && !opts.sure(part))) return PLAIN;            // (no corner in sight yet: asked again at the next picture)
     return keep(part.on && opts.side(part.on) ? colorOf(part, nF, opts.colors) : PLAIN);
   }
   if (famOf(c) > 0) return keep(THROUGH[(famOf(c) - 1) % THROUGH.length]);
   if (opts.plain && opts.plain(c)) return keep(PLAIN);
   const part = partOf(lines, k, pts, nF, opts.wit || []), color = colorOf(part, nF, opts.colors);
+  if (opts.sure) return part && opts.sure(part) ? keep(color) : color;
   return part || (nF < 1 && !(opts.wit && opts.wit.length)) ? keep(color) : color;      // (nothing to tell by yet: asked again at the next picture)
+}
+
+/**
+ * The bands of the weave that have no colour yet are told theirs, all at once, in sight or not. A colour is told once and kept (memo), so it may not go by what a window happens to show:
+ * until Fri 25 Dec 2026 a page opened at a zoom of 3 had other colours than the same place zoomed in to by hand, one deep in a zoom was gray, and both kept them for the whole picture.
+ * What is in hand ({ lines, pts, wit }, or null) tells it where that settles the matter: two copies of one point lie on different sides of the band, or every feature is in sight and the
+ * surface falls in two along any closed line (opts.divides). For the others, or for bands out of sight, `afar` is asked, once for a class: such a scene, wide enough.
+ *   bandOf   weave.js bandOf
+ */
+export function tellColours(W, bandOf, inHand, afar, nF, memo, opts) {
+  const asked = memo.asked || (memo.asked = new Set()), famOf = famsOf(memo, opts), untold = (k) => !memo.has(W.classes[k].key);
+  let ks = W.classes.map((_, k) => k).filter((k) => bandOf(W, k).half > 0 && untold(k) && !asked.has(W.classes[k].key));
+  if (!ks.length) return;
+  if (inHand) for (const k of ks) kindColour(W, k, inHand.lines, inHand.pts, nF, memo, { ...opts, wit: inHand.wit, sure: (part) => !part.sep || opts.divides }, famOf);
+  ks = ks.filter(untold);
+  const far = ks.length ? afar() : null;
+  for (const k of ks) { asked.add(W.classes[k].key); kindColour(W, k, far.lines, far.pts, nF, memo, { ...opts, wit: far.wit }, famOf); }
 }
 
 /** The lines of every class, by its place in the weave's list, as they come. */
@@ -293,7 +312,7 @@ const bandAlong = (l, half) => (l.n ? { n: l.n, half } : { p: l.p, t: l.t, half 
  *   opts.wit     partOf's other points to tell by
  *   opts.grow  (key) -> 0..1: how far a class that has just been found has grown (1: all the way)
  *   opts.lit   (class) -> whether it is shown as chosen
- * memo keeps what a class is (its colour by kind, which no slider changes); memo.fam, which handles it runs through;
+ * memo keeps what a class is (its colour by kind, which no slider changes); memo.fam, which handles it runs through; memo.asked, which were asked of a wider scene (tellColours);
  * memo.shown, the colour it was last drawn in (the same, but for the bands through handles, whose colour says how
  * long they are). A group has z, its place in the pile.
  */
@@ -642,7 +661,7 @@ export function kagomeStatus(model, W = null, kagomeResult = null) {
  * The kagome weave (Smooth Clearance-Gated Kagome), as groups for disc.js: bottom first, each a colour with the lines
  * of its bands in sight, how wide each is, and `over`: the places (in this list) of the groups above it that it lies
  * over, where it is painted again.
- *   W, lines    weave.js: the weave and linesOf's list (every class in sight: what tells a class's colour)
+ *   W, lines    weave.js: the weave and linesOf's list (what is in sight of it, which tells a class's colour if memo has none)
  *   pts, nF     as partOf takes them; memo as groupsOf keeps it (memo.cross: which classes cross, by their keys)
  *   opts        groupsOf's: colors, loose, through, plain, own, wit, lit; and
  *     draw      the lines to draw, if not `lines` (flat 2222: the lines half way between the cone points)
@@ -664,13 +683,14 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   if (!(W.lmin > 0)) return out;
   const cut = W.cut > 1 ? W.cut : W.CUT || 1.9, f0 = 1 + (cut - 1) * K.FULL;
   const fadeOf = (c) => { const x = c.len / W.lmin; return 1 - smooth((x - f0) / (cut - f0)); };
-  // every class of the window with a colour, by colour (a class not yet told stays out until it is)
+  // every class with a colour, by colour (a class not yet told stays out until it is), in sight or not where it was told before: which bands are drawn may not go by what a window shows. (Until Fri 25 Dec 2026
+  // it did. Far into a zoom a band came that is hidden by another one of its colour, which does not run through the window, and with one band in sight the page said that there is no Kagome.)
   const seenK = new Set();
   for (const l of lines) seenK.add(l.k);
   const fams = new Map(), items = [];
   let inferredHandles = !!(opts.hasHandles || (opts.wit && opts.wit.length));
   W.classes.forEach((c, k) => {
-    if (!c || c.lost || !seenK.has(k)) return;
+    if (!c || c.lost || (!seenK.has(k) && (opts.loose || !memo.has(c.key)))) return;
     const f = fadeOf(c) * (opts.born ? opts.born(c, k) : 1);
     if (!(f > 0)) return;
     const color = kindColour(W, k, lines, pts, nF, memo, opts, famOf);
