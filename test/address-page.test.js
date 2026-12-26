@@ -26,18 +26,19 @@ after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 // ---- what is asked of the page: written here, and run there
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js: `${js}; return '';` }), press = (on, n = 0) => [{ act: 'click', on, n }, ...rest(6)];
 /** The words in the browser's bar, and what the page says of itself. */
-const SAYS = { act: 'run', js: `const s = o.state(), says = document.getElementById('custom-pop'); return JSON.stringify({ bar: decodeURIComponent(location.hash), sig: s.sig, print: s.print, chart: s.chart, zoom: s.zoom, tab: s.main, dec: s.dec, sel: s.sel, dark: s.dark, address: String(s.address).replace(/^[^#]*#/, ''), field: document.getElementById('custom-in').value, says: says.hidden ? '' : says.textContent });` };
+const SAYS = { act: 'run', js: `const s = o.state(), says = document.getElementById('custom-pop'); return JSON.stringify({ bar: decodeURIComponent(location.hash), sig: s.sig, print: s.print, chart: s.chart, zoom: s.zoom, tab: s.main, dec: s.dec, sel: s.sel, dark: s.dark, address: String(s.address).replace(/^[^#]*#/, ''), field: document.getElementById('custom-in').value, says: says.hidden ? '' : says.textContent, session: Object.fromEntries(Array.from({ length: sessionStorage.length }, (_, i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i))])) });` };
 /** Another address typed over the page's own, and the time that the page takes to answer. */
 const type = (hash) => [{ act: 'address', hash }, ...rest(50)];
-/** The page opened at an address (its # with it), and what it says at each SAYS of the steps. */
-async function walk(address, ...steps) {
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'an address', device: 'laptop', address, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
+/** The page opened at an address (its # with it), and what it says at each SAYS of the steps. kept: { local, session }, what the browser has of its earlier visits. */
+async function walk(address, ...steps) { return visit({ address }, ...steps); }
+async function visit({ address, kept }, ...steps) {
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'an address', device: 'laptop', address, kept, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
   assert.equal(fell, undefined);
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   return lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
 }
-/** The page loaded again: at the words that are in its bar. */
-const again = (s, ...steps) => walk(s.bar, SAYS, ...steps);
+/** The page loaded again in its tab, at the words that are in its bar. */
+const again = (s, ...steps) => visit({ address: s.bar, kept: { local: {}, session: s.session } }, SAYS, ...steps);
 
 test('what is chosen in the row of features is chosen after a reload, with the scissors on: a corner of a mirror, a mirror, the ends of a tube, whatever has no letter of its own', async () => {
   // (∗642 and its like open with the scissors off, and their key is off: a hand comes there from another surface, with them on)
@@ -102,4 +103,25 @@ test('the theme that an address asks for after its # is that of the page loaded 
     assert.equal(first.dark, true); assert.doesNotMatch(first.bar, /theme/, 'and where nobody asked there is no word of it');
     assert.deepEqual([more[0].dark, more[0].sig, more[0].print], [true, '632', 'weave'], 'typed by itself it changes the theme alone');
   }
+});
+
+test('a print that nobody has chosen is still nobody\'s choice once the page has been loaded again: the 3D view opens in the Quotient and the scissors in the Pebbles, and what was chosen stays', async () => {
+  // (a reload took the page's own Jets for a choice: his asks of 14 Dec, 10:03, and 20 Dec, 11:21, held until a tab was loaded again. Found Fri 25 Dec 2026)
+  const typed = (sig) => [{ act: 'write', on: '#custom-in', text: sig, end: 'Enter' }, ...rest(40)], surface = press('#tab-surface'), scissors = press('#dec'), prints = (list) => list.map((s) => s.print);
+  await Promise.all(['3333', '2222', '33333'].map(async (sig) => {
+    const [own, ...straight] = await walk('', typed(sig), SAYS, surface, SAYS, scissors, SAYS, scissors, SAYS);
+    assert.equal(own.print, 'jets'); assert.deepEqual(prints(straight), ['quotient', 'pebbles', 'pebbles'], sig);
+    assert.match(own.bar, /&print=jets$/, 'the address has no word more for it');
+    // at each step a page that is loaded again shows what it showed, and goes on as it would have
+    const [after, ...then] = await again(own, surface, SAYS, scissors, SAYS), [in3d, cut] = await again(straight[0], scissors, SAYS), [away] = await again(straight[2]);
+    assert.deepEqual([prints([after, ...then]), prints([in3d, cut]), prints([away])], [['jets', 'quotient', 'pebbles'], ['quotient', 'pebbles'], ['pebbles']], sig);
+    assert.deepEqual([after.bar, in3d.bar, away.bar], [own.bar, straight[0].bar, straight[2].bar], sig);
+    // a link that names the Jets means them, wherever it was made; and so does he who takes them from the list, though the address says the same words then
+    const [, link] = await visit({ address: own.bar }, SAYS, surface, SAYS), [chosen] = await visit({ address: own.bar, kept: { local: {}, session: own.session } }, run("o.setPrint('jets')"), rest(5), SAYS), [, kept] = await again(chosen, surface, SAYS);
+    assert.equal(chosen.bar, own.bar);
+    assert.deepEqual(prints([link, kept]), ['jets', 'jets'], sig);
+  }));
+  // and the one that he chose comes back with the next surface that has it, though a reload came between: a rosette has no Quotient, and shows the Jets
+  const [rosette, next] = await walk('#k=3333&print=chain', run("o.setPrint('quotient')"), rest(5), typed('5.'), SAYS, typed('3333'), SAYS), [, after] = await again(rosette, typed('3333'), SAYS);
+  assert.deepEqual(prints([rosette, next, after]), ['jets', 'quotient', 'quotient']);
 });

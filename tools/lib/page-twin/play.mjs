@@ -149,7 +149,7 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
     askAll();
     return opened;
   };
-  const { kept } = await open(walk.address);
+  const { kept } = await open(walk.address, walk.kept);     // (`kept`: { local, session }, what stands in its storage before)
   for (const step of steps) {
     if (step.act === 'mark') { askAll(); say(`-- ${step.words}`); continue; }
     if (step.act !== 'rest') say(`> ${JSON.stringify(step)}`);

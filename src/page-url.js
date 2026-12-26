@@ -11,7 +11,7 @@
 //   noteFresh(v)            a surface has opened with no address: how it stands is what a bare one shows
 
 import { encode, endTokens } from './model.js';
-import { PRINTS } from './print-kinds.js';
+import { PRINTS, entryOf } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
@@ -51,6 +51,23 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
       theme: parts.theme.word(),
     });
+  }
+
+  /**
+   * Did he choose the print that is up, and which does he want where the surface shows another? No address says it: one that names a print means it (page-load.js, takePrint), and nearly each would be longer for this. The tab
+   * remembers it, by the words of the address that it wrote. Until Fri 25 Dec 2026 a reload took the page's own Jets for a choice of his, and from then on the Surface did not open in the Quotient, nor the scissors in the Pebbles.
+   */
+  const WHOSE = 'orbiflow.print.whose';
+  let whose = null;
+  function rememberWhose(words) {
+    const { printWant: want, printExplicit: chosen } = page.choice, now = chosen && want === entryOf(print.kind) ? '' : JSON.stringify({ words, want, chosen });
+    if (now === whose) return;
+    whose = now;
+    try { if (now) sessionStorage.setItem(WHOSE, now); else sessionStorage.removeItem(WHOSE); } catch { /* where a tab may keep nothing it is his choice, as in a link */ }
+  }
+  /** { want, chosen }, as the tab remembers them of this address, or null. */
+  function whoseIn(hash) {
+    try { const its = JSON.parse(sessionStorage.getItem(WHOSE)); return its.words === decodeURIComponent(hash.replace(/^#/, '')) && PRINTS.includes(its.want) ? its : null; } catch { return null; }
   }
 
   // No address is written while a picture moves, for the motion pays for it. The browser draws its bar anew, and whatever
@@ -101,6 +118,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (inBar() !== bar) { bar = inBar(); touch(); return; }
     let a;
     try { a = fullAddress(); } catch { return; }
+    rememberWhose(a);
     if (a === page.layout.addrLast) return;
     const previous = page.layout.addrLast;
     page.layout.addrLast = a;
@@ -111,7 +129,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }
-  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
+  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); look.whose = look.named ? whoseIn(hash) : null; parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
 
   return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
 }
