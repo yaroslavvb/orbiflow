@@ -47,7 +47,7 @@ node screen.mjs                               # while a finger moves the picture
 node screen.mjs --probe probes/pinch.js       # two made-up fingers, the hardest for the chip
 ```
 
-Run the second one after every change of a shader. A `break` out of a loop of four had passed all checks in a browser, and cost 27 to 54 refreshes in eight seconds here. On 24 December 2026 the pinch missed 2 to 15 of the 1,200 refreshes in ten seconds, five at the median of thirteen recordings, with the chip busy for 66 to 85 % of the time (`*642` with flowing Jets).
+Run the second one after every change of a shader. A `fineness` under 1 in what it says means that the chip could not keep up and [got fewer pixels](../mini/README.md#how-a-picture-moves), so the count is that of a softer picture. A `break` out of a loop of four had passed all checks in a browser, and cost 27 to 54 refreshes in eight seconds here. On 24 December 2026 the pinch missed 2 to 15 of the 1,200 refreshes in ten seconds, five at the median of thirteen recordings, with the chip busy for 66 to 85 % of the time (`*642` with flowing Jets).
 
 ## Telemetry
 

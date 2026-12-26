@@ -721,6 +721,12 @@ The daily report also excludes marked runs from matching notes, establishing att
 These marks describe what a run declared. A tool hiding WebDriver or driving a real phone without a lab mark
 can still look like a visitor. Keep the launch protections and the local copies without an endpoint.
 
+**A page that plays in Node.** A tool can run a page's modules without a browser, under a stand-in for the window. No door
+stands before the collector there. On Thu 24 Dec 2026, 15:47 to 16:41 PT, a probe of Orbiflow Mini did so under the live
+address with a stand-in for `sendBeacon` and none for `fetch`: 146 visits of build `x`, 525,829 pictures and none lost,
+marked `human`. Leave them out of any count. Mini sends nothing from Node since Fri 25 Dec 2026 (`mini/meter/delivery.js`).
+A stand-in for the full app gets no live address, and a `fetch` of its own.
+
 **How many skips.** Each episode's primary causes, cause counts and dashboard breakdown describe the same skips.
 Sum each map separately. A short count leaves the difference unknown. When a map claims too many, the whole map
 is ambiguous and all its skips are unknown. We do this before grouping, including on reads of old rows. An older

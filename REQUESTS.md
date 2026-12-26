@@ -28803,7 +28803,7 @@ The first surface of another geometry takes as long as before, 0.35 s in Chrome 
 
 **Not taken, and why.**
 
-- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.**
+- Fewer pixels for a card that cannot keep up, as the full app has them. That is 30 lines and an idea of its own, and on a busy evening his laptop would show a softer picture for twenty seconds. **His to decide.** (His word of Fri 25 Dec 2026: yes. The entry of that day has it, in a form that leaves his laptop alone.)
 - Only the box round a disc is drawn: 17 lines, where two in the shader give as much.
 - Programs made ahead for the next press. Safari's engine would stand still for them for a second or more.
 - One pass of the blur less in a flick. It was in the first build. On a dense screen at 60 pictures a second, as his laptop's, `*642` was then 4.54 levels off the sharp pictures at 300 px a picture. The limit is 4.5, and before it was 4.30.
@@ -29021,3 +29021,40 @@ By principle:
 **His to decide.** Whether the Jets are plain Navier and Stokes without a reversal too, as he said of Mini. The plumes would be shorter and their curls neater.
 
 **Waiting for his look** · on the laptop: [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0), [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=t2.r0.r0.r0), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&tc=c2.1.0_t2.r0.0) with its two colors, as he tried it on Tue 22 Dec, and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2).
+
+## Fri 25 Dec 2026, about 14:20, typed · A softer picture where the graphics card cannot keep up, and the new Orbiflow Mini on the iPad · Hub #574
+
+*"Regarding the question yes to all, except the daily tracker. I'm not sure what this daily tracker is."*
+
+His answer to four questions at the end of the work on speed (the entries of Wed 23 Dec, 12:40, and Thu 24 Dec, 15:15): may the iPad go softer when its graphics card can't keep up, may Orbiflow Mini do the same on weak cards, shall the daily tracker be repaired, and shall the new Mini go on his iPad.
+
+**Class.** A picture that comes late because the graphics card is still at work, on every surface, print and chart: in the full app on an iPad, in Mini on any card. Not a picture that is late for another reason, for fewer pixels would only cost him sharpness there.
+
+### Orbiflow Mini: a weak card gets fewer pixels
+
+**Built.**
+
+1. **The rule.** A card is too slow when it was still busy with the last picture as the next one was due, for most of the pictures of three seconds, and some came late for that. Then the picture goes down to half as many pixels, and to a quarter if that is not enough ([`mini/render/fineness.js`](mini/render/fineness.js)). It goes by a fiftieth of its side at a time, in a quarter of a second, so nothing leaps. It stays so until another surface, print, chart or Time + Color is opened, and is whole again then. Nothing goes up and down under his eyes.
+2. **The telemetry tells where it acts.** Each size is an episode of its own, with its `drsScale`.
+3. **A page of Mini that plays in Node sends no report** (below, "What went wrong").
+
+| `*642` in the Jets, 3144 by 1868 pixels, in a drag | lost in a second, before | after |
+| --- | ---: | ---: |
+| his laptop's card made so slow that a picture takes 28 ms | up to 17 | up to 2 |
+| 40 ms | up to 13 | up to 1 |
+| 80 ms | up to 40 | up to 28 |
+| as in the iPad app, at 120 pictures a second: 28 ms | up to 42 | up to 2 |
+
+**How it was checked.** `npm test` in `mini/`, 179 of 179, with simulated cards and screens, and the 112 tests of the Motion Blur Lab and of Mini beside the full app. In Chrome on the M5 with its card slowed on purpose, and in WebKit with the switch of the iPad app: the table. On the same card not slowed, in the largest window that he uses (5292 by 3082) and as in the iPad app, sixteen of the heaviest views never changed their size. All of Mini's browser checks, on the mini.
+
+**The first form was wrong.** It counted seven late pictures in sixty, whoever had made them late. Held against his visits of the week it would have taken pixels from his laptop four times, each time as the window was being covered. It also mistook the longest of thirty-one times for the usual one, and so took pixels from the laptop's card in a test with nothing to slow it. Three readers found that before it went anywhere, and one of them wrote the form that is built. It is also shorter.
+
+**The price.** 32 lines, 9,394 are 9,426.
+
+**Not taken.** Safari does not tell the page that its card is behind, so a weak card gets nothing there. A sign of its own for it would have helped only the slowest cards. A print that stands still keeps the smaller size at rest: to be whole there it would have to leap at every stroke.
+
+**What went wrong.** On Thu 24 Dec, 15:47 to 16:41, a probe of mine played Mini's page in plain Node under the live address, and one of the two ways in which a report leaves was still open. So 146 visits that nobody made stand in the telemetry: build `x`, 525,829 pictures and none lost. That is against his word of 13 Dec, *"the cloudflare database should only be used for user events"*. They are still there, for nothing of it is deleted without his word. Leave build `x` out of any count.
+
+By principle: 7, the picture gets softer by steps that one does not see, once in a view, and never sharper again by itself; 8, a weak card keeps its sixty pictures; 10, the telemetry says at which size a picture was drawn.
+
+**Not tried.** A card that is weak by itself, Firefox, Windows, and his devices. The app on his iPad has none of this until it is deployed.

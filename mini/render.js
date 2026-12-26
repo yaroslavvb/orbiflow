@@ -3,6 +3,7 @@
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
+import { finenessAfter } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
@@ -14,7 +15,7 @@ import { stopwatch } from './render/stopwatch.js';
 // thinner.
 const swift = 3000 / pictureHz;
 const coarse = 0.7;
-// How many pixels of the screen two places on the way of a point may be apart in the end.
+// How many pixels of the picture two places on the way of a point may be apart in the end.
 // With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
 const close = pictureHz > 60 ? 3 : 2;
 
@@ -57,7 +58,7 @@ const pictureGLSL = `
   uniform vec4 camera, tile;
   uniform vec3 lens;
   uniform float time;
-  uniform float fine; // the size of this picture beside that of the screen
+  uniform float fine; // the size of this pass beside that of the canvas
   void main() {
     vec2 z = through(lens);
     vec3 q = toModel(z);
@@ -121,6 +122,8 @@ export function renderer(canvas, run, rebuilt) {
         pass: display.pass(code.join('\n'), values),
         smear: display.pass([...looking, smearGLSL].join('\n')),
         simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
+        before: [], // the last pictures of this view, of which more is known later
+        fineness: 1, // that it has come to
       };
       // A shader that fails leaves the last view alone.
       memory.build();
@@ -139,16 +142,20 @@ export function renderer(canvas, run, rebuilt) {
   function draw(picture) {
     let drawn;
     const work = watch.time(() => (drawn = paint(picture)));
-    if (drawn) current.work = work;
-    picture.work = current.work;
+    picture.work = drawn ? work : current.before.at(-1).work;
+    if (drawn) current.before = [...current.before, picture].slice(-3 * pictureHz);
   }
   function paint(picture) {
     const { views, size, time, smear } = picture;
     const [{ matrix, copy, center, radius }] = views;
     const { scene, simulation } = current;
-    const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
+    const fineness = finenessAfter(current.before);
+    // Go there by a little at every picture, for the eye sees a leap.
+    current.fineness = Math.max(fineness, current.fineness - 0.02);
+    const ratio = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
+    const dpr = current.fineness * ratio;
     // Not to and fro at every other picture of a hand that goes at about that speed.
-    small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
+    small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
     const { grid, solved, anew, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
@@ -156,7 +163,7 @@ export function renderer(canvas, run, rebuilt) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, fineness, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);

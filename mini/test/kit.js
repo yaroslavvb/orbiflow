@@ -225,6 +225,7 @@ export function record(id, now, hz = 60) {
     active: true,
     action: 'pan',
     beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60, refresh: Math.round((now * hz) / 1000) },
+    fineness: 1,
     gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 },
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
@@ -235,9 +236,13 @@ export function record(id, now, hz = 60) {
 }
 
 // A visit on a wire in memory.
-export function visit(url, { webdriver = false, userAgent, disabled = false, status = () => 200 } = {}) {
+export function visit(
+  url,
+  { webdriver = false, userAgent, process, disabled = false, status = () => 200 } = {},
+) {
   const wire = [];
   const env = Object.assign(new EventTarget(), {
+    process,
     fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
     location: new URL(url),
     navigator: { webdriver, userAgent },
