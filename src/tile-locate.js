@@ -33,8 +33,11 @@ const _locatePool = [], _locM = new Float64Array(9), _locInv = new Float64Array(
 export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-9, flatOk = false, cross = null, out = null) {
   if (geo.st.elementary) return null;
   const startM = from ? from.M : geo.M[geo.st.root];
-  const highAlt = Math.abs(startM[8]) > 512;
   const start = from ? { y: from.y, par: from.par, M: from.M, rel: I3 } : { y: geo.st.root, par: 0, M: startM, rel: I3 };
+  // (from middle to middle where the tiles are long, Mc: the origin of such a hexagon's own frame lies far off it, and each step by those frames cost five digits)
+  if (geo.long) start.Mc = mul(startM, geo.C[start.y]);
+  // (high up in a cusp. Without one a root so far off is a long tile's, or that of a tree which is to be stood here)
+  const highAlt = Math.abs((start.Mc || startM)[8]) > 512 && (!geo.long || geo.hex[start.y].cusped), byMiddles = geo.long && !highAlt;
   const seen = _locatePool.pop() || new TileSet(512);
   seen.clear();
   try {
@@ -85,10 +88,10 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
             push({ y: r.y, par: r.par, rel: nRel, M: nM }, scoreOf(nM, geo.hex[r.y], -mdot(_locV, x)));
           }
         } else {
-          const nM = mulInto(_locM, t.M, r.M).slice();
+          const nMc = byMiddles ? mul(t.Mc, r.Mc) : null, nM = nMc ? mul(nMc, geo.Ci[r.y]) : mulInto(_locM, t.M, r.M).slice();
           applyInto(_locV, nM, geo.hex[r.y].centre);
           if (seen.add(r.y, r.par, _locV)) {
-            push({ y: r.y, par: r.par, M: nM }, -mdot(_locV, x));
+            push({ y: r.y, par: r.par, M: nM, Mc: nMc }, -mdot(_locV, x));
           }
         }
       }

@@ -162,6 +162,10 @@ export function findArcFlat(st, x, y) {
 export function cutFlat(st0, x, y) {
   const A = findArcFlat(st0, x, y), m = modelOf(st0), st = cloneFlat(st0);
   if (A.tooLong) throw new Error('these two are too far apart: the cut round them would be ' + A.len.toFixed(1) + ' long (this page goes to ' + FLAT_LEN_MAX + ')');
+  st.born = (st0.born || 0) + 1; st.vis = st.born;
+  // (the cut that is there already, asked for by its other two points, or by the same two the other way round: it is shown, and the pillow goes on as it was told. Until Fri 25 Dec 2026 it was told from those points then:
+  // its halves changed places, and with them the colours of the figure and of the pattern, and an assignment of "Time + Color", which goes by the pair that the pillow is told from, was lost)
+  if (Math.abs(A.len - st0.len) < 1e-9 && st0.pair.includes(x.f) === st0.pair.includes(y.f)) return { st, id: 1, fresh: false };
   const a = A.model.a, b = A.model.b, e = [(b[0] - a[0]) / A.d, (b[1] - a[1]) / A.d], nrm = [-e[1], e[0]];
   const rest = [0, 1, 2, 3].filter((f) => f !== x.f && f !== y.f);
   // the new frame: its origin at a, its x axis along the arc. The other two cone points: their copies in the next row up.
@@ -184,9 +188,7 @@ export function cutFlat(st0, x, y) {
   st.pair = [x.f, y.f]; st.other = [rest[first], rest[1 - first]];
   st.len = L; st.tw = first === 0 ? t0 : t1;
   st.view = mul(st0.view, [e[0], nrm[0], a[0], e[1], nrm[1], a[1], 0, 0, 1]);
-  st.born = (st0.born || 0) + 1; st.vis = st.born;
-  const same = Math.abs(L - st0.len) < 1e-9 && ((x.f === st0.pair[0] || x.f === st0.pair[1]) === (y.f === st0.pair[0] || y.f === st0.pair[1]));
-  return { st, id: 1, fresh: !same };
+  return { st, id: 1, fresh: true };
 }
 export function joinFlat(st0) { const st = cloneFlat(st0); st.vis = 0; return st; }
 

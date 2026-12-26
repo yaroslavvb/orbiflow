@@ -133,6 +133,21 @@ test('how many steps a patch has: none for a kaleidoscope, whose one tile has no
   for (const text of ['*', '3*2', '2*22', '2*∞∞']) assert.ok(count(text) >= 1, text + ' has a step');
 });
 
+test('a mirror and its corners alone: a disc with as many mirror edges as it has corners, two on ∗22', () => {
+  const alone = (s) => s.orders && !s.orders.length && s.mirrors.length === 1 && s.mirrors[0].length > 0 && ![s.handles, s.cross, s.funnels, s.halfFunnels].some((n) => n > 0);
+  const names = [...new Set([...FAMOUS.entries.map((e) => e.ascii), '*22', '*33', '*77', '*(12)(12)', '*25', '*5', '*2ii'])].filter((t) => alone(parseSignature(t)));
+  let two = 0;
+  for (const t of names) {
+    const { sig, feats } = featsOf(t), p = patchOf(feats), ends = feats.filter((x) => x.kind === 'end').length, corners = sig.mirrors[0].length;
+    if (ends) continue;                                  // (a frieze's or a rosette's mirror is open in places too: below)
+    assert.deepEqual(p.tokens, Array.from({ length: corners }, (_, i) => `m${i + 1}!`), t);
+    assert.deepEqual([p.free, p.parts.map((q) => q.e), stepCountOf(p)], [corners, [corners], 0], t);
+    assert.equal(tidyOf(census(p.words)[0]).star, 1, t + ': one disc with one rim');
+    two += corners === 2 ? 1 : 0;
+  }
+  assert.ok(names.length > 25 && two >= 5, `${names.length} such mirrors, ${two} of two corners`);
+});
+
 // ---- The open flat surfaces (the friezes and the rosettes), and what an audit of every surface found beside them.
 // His note of Sat 5 Dec 2026, 22:54, of a rosette's Surface: "does it make sense to use the cone and the zipper tape?
 // Also, I also need to check if it's correct."

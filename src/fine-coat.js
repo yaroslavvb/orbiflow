@@ -34,7 +34,8 @@ const SPARE = 4;
 
 export function createFineCoat({ stage, page, busy, subject, paint, tell, inSight = () => false }) {
   // set: { key, root, figure px, places: [{ from, lens }], closed, open: the two meshes in parts, painted: how many of the pictures are }
-  let set = null, steps = null, on = false, timer = 0, since = 0;
+  // told: the pattern's view by which what is half made is told
+  let set = null, steps = null, told = null, on = false, timer = 0, since = 0;
 
   function wait(ms = REST) {
     if (timer) return;
@@ -90,6 +91,10 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     const it = subject();
     if (!it) { steps = null; return false; }
     if (busy() || nowMs() - since < REST - 8) { wait(120); return false; }
+    // (What is made in many turns is told by one view of the pattern. Has a chart been taken since, or the pattern slid, it is begun again. Until Fri 25 Dec 2026 it went on: the places told half by the one
+    // view and half by the other left o∗642 and ooo soft, or threw, and a sheet told so was read at other places of the pattern, until the surface had another shape)
+    const { view } = it.model.st;
+    if (!told || view.some((x, i) => x !== told[i])) { told = view.slice(); steps = null; if (set) set.going = null; }
     // Where they are to stand. (A figure brought much nearer wants more of them.)
     if (!set || set.key !== it.key || set.handed !== it.handed || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
       if (steps?.key !== it.key || steps.handed !== it.handed) steps = { key: it.key, handed: it.handed, go: laidFor(it) };

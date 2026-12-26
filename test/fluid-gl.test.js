@@ -1999,7 +1999,8 @@ test('after a cut of 2222 the finer window of a zoom is filled anew, for it lies
     // (a slider's piece leaves it: it is filled anew by the piece's key, in the next picture)
     const slid = makeModel(parseSignature('2222')); slid.st.len = 2.02; f.setDomain(buildFluidDomain(slid), { preserve: true }); assert.equal(f.stats().zoomActive, true, 'under a slider');
     f.setDomain(first, { preserve: true }); goesOn('and back');
-    for (const [a, b] of [[0, 3], [1, 2], [0, 1]]) { const next = cut(a, b); f.setDomain(next, { preserve: true, burst: false }); assert.equal(f.stats().zoomActive, false, `cut about ${a} and ${b}`); goesOn(`${a} and ${b}, a few pictures later`); if (b === 1) assert.equal(next.key, first.key, 'the key of the first piece again'); }
+    // (the cut about 1 and 2 is the one about 0 and 3, which is there: it changes nothing, cutFlat, and the window is its own still)
+    for (const [a, b, isAnew] of [[0, 3, true], [1, 2, false], [0, 1, true]]) { const next = cut(a, b); f.setDomain(next, { preserve: true, burst: false }); assert.equal(f.stats().zoomActive, !isAnew, `cut about ${a} and ${b}`); goesOn(`${a} and ${b}, a few pictures later`); if (b === 1) assert.equal(next.key, first.key, 'the key of the first piece again'); }
   } finally { env.restore(); }
 });
 

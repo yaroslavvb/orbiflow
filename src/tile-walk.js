@@ -4,7 +4,7 @@
 
 import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { locate, tileHere, barred } from './tile-locate.js';
 
 /** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
@@ -161,7 +161,7 @@ export function tilesWithin(geo, zmax, { from = null, cross = null, max = 60000,
   }
   const start = from || rootTile(geo);
   const seen = _twSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const out = [start], hex = geo.hex, nb = geo.nb;
   try {
     const s0 = hex[start.y].centre, sM = start.M;
@@ -345,7 +345,7 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
   const start = from || tileHere(geo) || rootTile(geo);
   const zFront = dirCull ? dirCull.zFront : Math.cosh(R), shFront = Math.sqrt(Math.max(0, zFront * zFront - 1));
   const seen = _tnSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const rFront = dirCull ? dirCull.rFront : R, rBack = dirCull ? dirCull.rBack : R, rSpan = rFront - rBack;
   const ux = dirCull ? dirCull.ux : 0, uy = dirCull ? dirCull.uy : 0, stats = dirCull ? dirCull.stats : null;
   let zLut = null, shLut = null;
@@ -463,7 +463,7 @@ export function tilesAroundPoint(geo, pt, R, max = 320) {
   const zLim = fillZLim(hc, zR, shR, 1 + 1e-9);
   const firstTMc = mul(T, mul(start.M, geo.C[start.y]));
   const seen = _tnSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const out = [{ y: start.y, par: start.par, M: start.M, TMc: firstTMc }];
   try {
     seen.addXYZ(start.y, start.par, firstTMc[2], firstTMc[5], firstTMc[8]);

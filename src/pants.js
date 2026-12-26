@@ -16,7 +16,7 @@
 // (where seam i+1 arrives) to its OUT-foot b_i (where seam i+2 leaves), the hexagon on its left; K_i is the frame
 // at a_i heading to b_i.
 //
-//   hexagon(ends) -> { ends, w: [3 normals], refl: [3 mirrors], gen: [3 motions], end: [3 { kind, order | len, P | (K, a, b, n) }],
+//   hexagon(ends, exact) -> { ends, w: [3 normals], refl: [3 mirrors], gen: [3 motions], end: [3 { kind, order | len, P | (K, a, b, n) }],
 //                      verts, sides, centre, radius, area, flat }
 //   glue(hexA, i, hexB, j, tw) -> the motion that carries B's standard position next to A's, across A's cuff i
 
@@ -60,10 +60,15 @@ export function exists(ends) {
   return 1 - c[0] * c[0] - c[1] * c[1] - c[2] * c[2] - 2 * c[0] * c[1] * c[2] < -1e-12;
 }
 
-export function hexagon(ends) {
+/**
+ * exact: its third end is gone to along seam 0. Found from the two seams alone, as their common perpendicular, it is right to nine places and no more where they run on beside each other for 6 and
+ * farther. Everything that is told from it, from tile to tile, is then as far off, and more with every step: see tree.js, LONG.
+ */
+export function hexagon(ends, exact = false) {
   const [e0, e1, e2] = ends;
   const d = seamLength(e0, e1, e2);
   const end = [null, null, null], w = [null, null, [0, -1, 0]];
+  let along = null;
   // end 0, at x = -d / 2, and seam 1 leaving it: the hexagon lies on the right of that heading
   // (a cusp: the ideal point at that end of the x axis; its horocycle of length 1 crosses the axis at -d / 2)
   if (isCusp(e0)) { const b = Math.exp(d / 2) / 2; w[1] = [-b, 1, b]; }
@@ -87,11 +92,12 @@ export function hexagon(ends) {
       S = mulAll(K, tx(e1.cuff / 2), rot(Math.PI / 2));
       end[1] = cuffEnd(e1.cuff, K);
     }
-    w[0] = neg(leftOf(S));
+    w[0] = neg(leftOf(S)); along = S;
   }
   // end 2: where seams 0 and 1 meet, or their common perpendicular
   if (isCusp(e2)) { /* below, with the other cusps */ }
   else if (isCone(e2)) end[2] = { kind: 'cone', order: e2.cone, P: meet(w[0], w[1]) };
+  else if (exact && along) end[2] = cuffEnd(e2.cuff, mulAll(along, tx(seamLength(e1, e2, e0)), rot(Math.PI / 2)));
   else {
     const n = commonPerp(w[0], w[1]), a = unitPt(mcross(w[0], n)), b = unitPt(mcross(w[1], n));
     end[2] = cuffEnd(e2.cuff, frameToward(a, b));

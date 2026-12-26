@@ -892,6 +892,8 @@ function decodeState(opens, sig, pants, cuts) {
   // Keep default home pair when decoded pants match default pants, so reloaded URL centers identically.
   else if (Number.isInteger(opens.home) && opens.home >= 0 && opens.home < st.pants.length && samePants(st.pants, opens.pants)) st.root = opens.home;
   st.home = st.root;
+  // (a link to a surface that nobody has cut: tree.js, LONG)
+  st.asOpened = samePants(st.pants, opens.pants) && Object.entries(st.cuts).every(([id, c]) => c.len <= LEN_MAX || Math.abs(c.len - opens.cuts[id]?.len) < 1e-4);
   centreView(st);
   reroot(st);
   return st;

@@ -1,7 +1,8 @@
 // tile-set.js — a set of tiles, looked up by where their centres lie in the disc: a flat hash table over typed arrays,
 // made once and emptied, so that a walk of a moving picture makes nothing.
 
-const TS_Q = 262144;
+/** Cells of the disc in a unit of its radius; and of a set that matches loosely (clear), where one has to be as wide as the match. */
+const TS_Q = 262144, WIDE_Q = 512;
 /** The hash of a cell (ix, iy) of the disc and a whole number `tag`: here for the tiles, in weave.js for the lines, in fluid-domain-seen.js for the points of a walk. */
 export function tsHash(ix, iy, tag) {
   let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(tag, 1597334677)) | 0;
@@ -10,6 +11,14 @@ export function tsHash(ix, iy, tag) {
   h ^= h >>> 13;
   return h;
 }
+
+/**
+ * How loosely the set of a walk over the tiles of a surface matches them at the least (TileSet, clear). Where a cut is so long that its tiles are long and thin (tree.js, LONG) two ways to one tile
+ * come out up to a thousandth apart: the walk goes in turn, and the fewest steps may lead 9 out and back. Taken for two, both were walked on from, until the list was full. (oooo cut about o₁⁺ and o₃⁺,
+ * 11.87 long: 60,000 tiles where there are 234, every line of the pattern a fan of its copies, and a drag stood still for a third of a second at a time. Until Sat 26 Dec 2026.) No two copies of a
+ * tile have their middles so near.
+ */
+export const knownWithin = (geo) => (geo.long ? 1e-3 : 0);
 
 export class TileSet {
   constructor(initialCap = 256) {
@@ -20,6 +29,7 @@ export class TileSet {
     this.limit = (cap * 0.625) | 0;
     this.gen = 1;
     this.n = 0;
+    this.loose = 0; this.cells = TS_Q;
     this.slotGen = new Int32Array(cap);
     this.slotIx = new Int32Array(cap);
     this.slotIy = new Int32Array(cap);
@@ -31,9 +41,10 @@ export class TileSet {
   /** How loosely a place of height z (cosh of its distance from the origin) may be matched: what rounding leaves of it, with room. */
   static slack(z) { return Math.max(1e-6, 4e-13 * z * z); }
 
-  /** O(1) reset using generation tags. */
-  clear() {
+  /** O(1) reset using generation tags. loose: no place is matched more strictly than so until the next (knownWithin). */
+  clear(loose = 0) {
     this.n = 0;
+    this.loose = loose; this.cells = loose ? WIDE_Q : TS_Q;
     this.gen++;
     if (this.gen >= 0x7fffffff) {
       this.slotGen.fill(0);
@@ -69,10 +80,11 @@ export class TileSet {
   }
 
   _probeXYZ(y, par, c0, c1, c2, near) {
+    if (near < this.loose) near = this.loose;
     const k = 1 / (1 + c2), x = c0 * k, w = c1 * k;
     if (!Number.isFinite(x + w)) return -2147483648;
-    const fx = x * TS_Q, fy = w * TS_Q, ix = Math.floor(fx), iy = Math.floor(fy), tag = y * 2 + par;
-    const tol = 1e-10 + (near < 0.02 ? near : 0.02) * (1 - x * x - w * w), tq = tol * TS_Q;
+    const cells = this.cells, fx = x * cells, fy = w * cells, ix = Math.floor(fx), iy = Math.floor(fy), tag = y * 2 + par;
+    const tol = 1e-10 + (near < 0.02 ? near : 0.02) * (1 - x * x - w * w), tq = tol * cells;
     const g = this.gen, mask = this.mask;
     const slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotTag = this.slotTag, slotX = this.slotX, slotW = this.slotW;
     const h0 = tsHash(ix, iy, tag);
@@ -136,7 +148,7 @@ export class TileSet {
 
   deleteAt(y, par, c0, c1, c2, idx) {
     const k = 1 / (1 + c2), x = c0 * k, w = c1 * k;
-    const ix = Math.floor(x * TS_Q), iy = Math.floor(w * TS_Q), tag = y * 2 + par;
+    const ix = Math.floor(x * this.cells), iy = Math.floor(w * this.cells), tag = y * 2 + par;
     const g = this.gen, mask = this.mask, slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotTag = this.slotTag, slotIdx = this.slotIdx;
     const slotX = this.slotX, slotW = this.slotW;
     let s = tsHash(ix, iy, tag) & mask;

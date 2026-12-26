@@ -1,7 +1,7 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants: a surface's state and its shape, its cuts and their
 // lengths, its pieces. (Its tiles: tile-walk.js finds them, tile-locate.js the one that holds a point, tiler.js keeps them.)
 
-import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, tidyHigh } from './hyp.js';
+import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, mcross, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, footOf, frameAt, tidy, tidyHigh } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
@@ -13,7 +13,13 @@ defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and sc
 
 const TW_HALF = 0.5;
 export const LEN_MIN = 0.6, LEN_MAX = 7;
-export const LEN_FLOOR = 0.05, LEN_CEIL = 13;
+/** And what an address may say of one. (A cut leaves hidden ones up to 14 long. Until Sat 26 Dec 2026 the most was 13, and of the surfaces that were cut two or three times 1 in 50 came back as another one when the page was loaded again) */
+export const LEN_FLOOR = 0.05, LEN_CEIL = 17;
+/**
+ * A cut longer than any slider makes it, visible or not, leaves long thin tiles on either side: what is told by them is told with care (geometry, `long`). But not on a surface as it opens (`asOpened`: nobody has cut it):
+ * with ten cone points and more it has such cuts of its own, nothing is astray there, and the offsets of a link hang on the last digits.
+ */
+const LONG = LEN_MAX, isLong = (st) => !st.asOpened && Object.values(st.cuts).some((c) => c.len > LONG);
 export const wrapTw = (t) => { let r = t - Math.round(t); if (r <= -0.5 + 1e-12) r += 1; return Math.abs(r) < 1e-13 ? 0 : r; };
 
 export const keyOf = (e) => (e.f !== undefined ? 'f' + e.f : e.k !== undefined ? 'k' + e.k : 'c' + e.c + (e.twin ? '~' : e.s === 0 ? '-' : e.s === 1 ? '+' : ''));
@@ -172,7 +178,7 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
   const st = {
     orders: orders.slice(), H, B, F, X, halfFunnels: hf, mirrorDouble: null, elementary: null,
     ...(colorSym ? { colorSym, colorPerm: [0, 1, 2] } : {}),
-    corners: [], crowns: [], pants: [], cuts: {}, root: 0, view: I3.slice(), nextCut: 1, born: 0,
+    corners: [], crowns: [], pants: [], cuts: {}, root: 0, view: I3.slice(), nextCut: 1, born: 0, asOpened: true,
   };
 
   if (hf > 0) {
@@ -414,7 +420,7 @@ export function centreView(st) {
   return st;
 }
 
-export const cloneState = (st) => ({ orders: st.orders.slice(), H: st.H || 0, B: st.B || 0, F: st.F || 0, X: st.X || 0, halfFunnels: st.halfFunnels || 0, mirrorDouble: st.mirrorDouble || null, elementary: st.elementary || null, corners: (st.corners || []).slice(), crowns: (st.crowns || []).map((c) => (c ? { neck: c.neck, corners: c.corners.slice() } : c)), pants: st.pants.map((p) => p.map((e) => ({ ...e }))), cuts: Object.fromEntries(Object.entries(st.cuts).map(([k, v]) => [k, { ...v }])), root: st.root, view: st.view.slice(), nextCut: st.nextCut, born: st.born });
+export const cloneState = (st) => ({ orders: st.orders.slice(), H: st.H || 0, B: st.B || 0, F: st.F || 0, X: st.X || 0, halfFunnels: st.halfFunnels || 0, mirrorDouble: st.mirrorDouble || null, elementary: st.elementary || null, corners: (st.corners || []).slice(), crowns: (st.crowns || []).map((c) => (c ? { neck: c.neck, corners: c.corners.slice() } : c)), pants: st.pants.map((p) => p.map((e) => ({ ...e }))), cuts: Object.fromEntries(Object.entries(st.cuts).map(([k, v]) => [k, { ...v }])), root: st.root, view: st.view.slice(), nextCut: st.nextCut, born: st.born, asOpened: !!st.asOpened });
 /** Is the cut c a handle's waist? A mirror? A crosscap? An arc? A half-funnel? All are there for good. */
 export const isWaist = (st, c) => !!st.cuts[c] && st.cuts[c].o !== undefined;
 export const isMirror = (st, c) => !!st.cuts[c] && st.cuts[c].mir !== undefined;
@@ -509,10 +515,33 @@ function spreadRootMatrices(st, sides, glueOf) {
   return M;
 }
 
+/** FLIP_X, and after it D: the one of the two ways to lie across a cut, or the other. */
+const turned = (D) => (D === ROT_PI ? FLIP_Y : ROT_PI);
+/**
+ * The steps across a cut from the end i of pants y to the end o.i of pants o.y, on a surface with long tiles: step(u, D) -> { M, Mc }, as in geo.nb; u: how far along the
+ * cut from the one's in-foot the other's stands, D: how it lies there. From in-foot to in-foot that is a product of motions as long as the cut and longer, and of a cut
+ * 14 long the fourth place was wrong. So it goes from the foot of the one middle on the cut's line to the foot of the other, and only what is left between the two is made a motion.
+ */
+function acrossLong(hex, C, Ci, y, i, o) {
+  const foot = (y, i) => {
+    const { K, n } = hex[y].end[i], v = apply(inv(K), hex[y].centre), line = apply(Ci[y], n), p = footOf(line);
+    return { F: frameAt(p, mcross(line, p)), s: Math.asinh(v[0] / Math.sqrt(1 + v[1] * v[1])) };                // (the line from there on, in the frame at the middle; and how far from the in-foot that is)
+  };
+  const A = foot(y, i), B = foot(o.y, o.i), Bi = inv(B.F);
+  return (u, D) => { const Mc = mulAll(A.F, tx(D === ROT_PI ? u - A.s - B.s : u - A.s + B.s), D, Bi); return { M: mulAll(C[y], Mc, Ci[o.y]), Mc }; };
+}
+
+/** The step through a cross-cap L long, the end i of pants y: { M, Mc }. */
+function through({ hex, C, Ci, long }, y, i, L) {
+  if (long) return acrossLong(hex, C, Ci, y, i, { y, i })(L / 2, ROT_PI);
+  const Ki = hex[y].end[i].K, G = mulAll(Ki, tx(L / 2), ROT_PI, inv(Ki));
+  return { M: G, Mc: mulAll(Ci[y], G, C[y]) };
+}
+
 /**
  * Everything the pictures need of a state. cross(c) says which cuts a walk over tiles may cross (default: all).
  *   hex[y], M[y] (where pants y stands), nb[y][par] = [{ M, y, par, via }] the tiles next to a tile of pants y
- *   (multiply the tile's motion by M on the right); via = { seam } or { cut }.
+ *   (multiply the tile's motion by M on the right); via = { seam } or { cut }. long: it has long tiles.
  */
 export function geometry(st) {
   if (st.elementary) {
@@ -524,7 +553,7 @@ export function geometry(st) {
     };
   }
   const { sides, home, corner } = incidence(st);
-  const hex = st.pants.map((p) => hexagon(p.map((e) => endSpec(st, e))));
+  const long = isLong(st), hex = st.pants.map((p) => hexagon(p.map((e) => endSpec(st, e)), long));
   const nb = st.pants.map(() => [[], []]);
   const glueOf = {};
   const Ci = hex.map((H) => toOrigin(H.centre)), C = Ci.map(inv);
@@ -533,8 +562,8 @@ export function geometry(st) {
     nb[y][0].push({ M: Rf, Mc: Rc, y, par: 0, via }); nb[y][1].push({ M: Rf, Mc: Rc, y, par: 1, via });
   };
   const pushCrossNb = (y, i, c, extra) => {
-    const L = st.cuts[c].len, Ki = hex[y].end[i].K, G = mulAll(Ki, tx(L / 2), ROT_PI, inv(Ki)), Gc = mulAll(Ci[y], G, C[y]), via = { cross: c, i, ...extra };
-    nb[y][0].push({ M: G, Mc: Gc, y, par: 1, via }); nb[y][1].push({ M: G, Mc: Gc, y, par: 0, via });
+    const step = through({ hex, C, Ci, long }, y, i, st.cuts[c].len), via = { cross: c, i, ...extra };
+    nb[y][0].push({ ...step, y, par: 1, via }); nb[y][1].push({ ...step, y, par: 0, via });
   };
 
   for (let y = 0; y < st.pants.length; y++) {
@@ -547,14 +576,15 @@ export function geometry(st) {
       if (st.cuts[e.c].cross !== undefined) { pushCrossNb(y, i, e.c); continue; }
       const cut = st.cuts[e.c], L = cut.len, o = acrossCut(sides, e.c, y, i);
       const HB = hex[o.y], s = L / 2 + cut.tw * L, Ki = H.end[i].K, Kji = inv(HB.end[o.i].K), eps = 1e-9 * L;
-      glueOf[y + ':' + i] = mulAll(Ki, tx(s), ROT_PI, Kji);
+      const far = long ? acrossLong(hex, C, Ci, y, i, o) : null;
+      glueOf[y + ':' + i] = far ? far(s, ROT_PI).M : mulAll(Ki, tx(s), ROT_PI, Kji);
       const Ac = mul(Ci[y], Ki), Bc = mul(Kji, C[o.y]);
       for (let m = -2; m <= 2; m++) {
         const u = s + m * L;
         const cands = [{ D: ROT_PI, par: 0, lo: u - L / 2, hi: u }, { D: FLIP_Y, par: 1, lo: u, hi: u + L / 2 }];
         for (const cd of cands) {
-          if (Math.min(cd.hi, L / 2) - Math.max(cd.lo, 0) > eps) nb[y][0].push({ M: mulAll(Ki, tx(u), cd.D, Kji), Mc: mul(mul(Ac, mul(tx(u), cd.D)), Bc), y: o.y, par: cd.par, via: { cut: e.c, i, m, d: cd.par } });
-          if (Math.min(cd.hi, 0) - Math.max(cd.lo, -L / 2) > eps) nb[y][1].push({ M: mulAll(Ki, tx(-u), FLIP_X, cd.D, Kji), Mc: mul(mul(Ac, mulAll(tx(-u), FLIP_X, cd.D)), Bc), y: o.y, par: cd.par, via: { cut: e.c, i, m, d: cd.par } });
+          if (Math.min(cd.hi, L / 2) - Math.max(cd.lo, 0) > eps) nb[y][0].push({ ...(far ? far(u, cd.D) : { M: mulAll(Ki, tx(u), cd.D, Kji), Mc: mul(mul(Ac, mul(tx(u), cd.D)), Bc) }), y: o.y, par: cd.par, via: { cut: e.c, i, m, d: cd.par } });
+          if (Math.min(cd.hi, 0) - Math.max(cd.lo, -L / 2) > eps) nb[y][1].push({ ...(far ? far(-u, turned(cd.D)) : { M: mulAll(Ki, tx(-u), FLIP_X, cd.D, Kji), Mc: mul(mul(Ac, mulAll(tx(-u), FLIP_X, cd.D)), Bc) }), y: o.y, par: cd.par, via: { cut: e.c, i, m, d: cd.par } });
         }
       }
     }
@@ -579,7 +609,7 @@ export function geometry(st) {
     };
   });
   const cuffs = st.pants.map((p) => { const a = []; p.forEach((e, i) => { if (e.c !== undefined && st.cuts[e.c].open) a.push(i); }); return a.length ? a : null; });
-  return { st, hex, nb, M, sides, home, corner, glueOf, C, Ci, hc, open: cuffs.some(Boolean) ? cuffs : null, cam: I3.slice(), camEpoch: 0, camPrev: null, _expectedView: st.view.slice(), _expectedRoot: st.root, _cutsVer: st._cutsVer || 0 };
+  return { st, hex, nb, M, sides, home, corner, glueOf, C, Ci, hc, open: cuffs.some(Boolean) ? cuffs : null, long, cam: I3.slice(), camEpoch: 0, camPrev: null, _expectedView: st.view.slice(), _expectedRoot: st.root, _cutsVer: st._cutsVer || 0 };
 }
 
 export function reposition(geo, st) {
@@ -605,8 +635,7 @@ export function stepOf(geo, y, par, via) {
   if (via.seam !== undefined) return { M: H.refl[via.seam], Mc: reflect(apply(Ci[y], H.w[via.seam])), y, par: 1 - par };
   if (via.flip) return { M: FLIP_X, Mc: reflect(apply(Ci[y], [1, 0, 0])), y, par };
   if (via.cross !== undefined) {
-    const i = via.i, L = st.cuts[via.cross].len, Ki = H.end[i].K, G = mulAll(Ki, tx(L / 2), ROT_PI, inv(Ki));
-    return { M: G, Mc: mulAll(Ci[y], G, C[y]), y, par: 1 - par };
+    return { ...through(geo, y, via.i, st.cuts[via.cross].len), y, par: 1 - par };
   }
   if (via.twin) {
     if (via.i !== undefined && via.mirror !== undefined) return { M: reflect(H.end[via.i].n), Mc: reflect(apply(Ci[y], H.end[via.i].n)), y, par };
@@ -617,6 +646,7 @@ export function stepOf(geo, y, par, via) {
   if (via.mirror !== undefined) return { M: reflect(H.end[i].n), Mc: reflect(apply(Ci[y], H.end[i].n)), y, par };
   const e = st.pants[y][i], cut = st.cuts[e.c], L = cut.len, o = acrossCut(sides, e.c, y, i);
   const Ki = H.end[i].K, Kji = inv(hex[o.y].end[o.i].K), u = L / 2 + cut.tw * L + via.m * L, D = via.d ? FLIP_Y : ROT_PI;
+  if (geo.long) return { ...acrossLong(hex, C, Ci, y, i, o)(par === 0 ? u : -u, par === 0 ? D : turned(D)), y: o.y, par: via.d };
   const Ac = mul(Ci[y], Ki), Bc = mul(Kji, C[o.y]);
   if (par === 0) return { M: mulAll(Ki, tx(u), D, Kji), Mc: mul(mul(Ac, mul(tx(u), D)), Bc), y: o.y, par: via.d };
   return { M: mulAll(Ki, tx(-u), FLIP_X, D, Kji), Mc: mul(mul(Ac, mulAll(tx(-u), FLIP_X, D)), Bc), y: o.y, par: via.d };
@@ -659,6 +689,8 @@ const plain = (q) => (det(q.M) > 0) === (q.par === 0);
 /** Is the point x on the border of the tile t that holds it: within `near` of one of its sides? (Then another tile holds it too.) */
 const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); return geo.hex[t.y].sides.some((s) => s.chord === undefined && mdot(loc, s.n) > -near); };
 
+/** The frame of a tile near the picture's middle made a motion again. Of a long tile what is put right at the origin of its own frame, which lies far off it, is wrong here: so what stands in the middle stays there. */
+export const neatTile = (geo, M) => (geo.long ? inv(tidy(inv(M))) : tidyHigh(M));
 /** Stand the tree on the tile that holds the picture's centre, so that numbers stay small. The pattern does not change. */
 export function reroot(st, geo = null) {
   if (st.elementary) {
@@ -705,7 +737,7 @@ export function reroot(st, geo = null) {
   if (!out.funnel && !plain(t) && atBorder(geo, t, ORIGIN)) t = locate(geo, ORIGIN, null, 4000, plain) || t;
   // (tidy: a motion reached by a long walk back from far away is no longer exactly a motion; make it one again)
   const oldView = st.view;
-  if (t.par === 0) { st.root = t.y; st.view = tidyHigh(t.M); }
+  if (t.par === 0) { st.root = t.y; st.view = neatTile(geo, t.M); }
   else {
     st.root = t.y;
     const H = geo.hex[t.y];
@@ -721,7 +753,7 @@ export function reroot(st, geo = null) {
         if (err < bestErr - 1e-6) { bestErr = err; bestM = cand; }
       }
     }
-    st.view = tidyHigh(bestM);
+    st.view = neatTile(geo, bestM);
   }
   if (st.colorSym === 'star238c') advanceStar238cPerm(st, geo, oldView, st.view);
   return st;
@@ -831,7 +863,23 @@ export function setTwist(st, c, tw) {
   return st;
 }
 
-/** Set a cut's length. If the standing pair of pants has that cut, the cut's line stays where it is. */
+const footFrame = (H, i, second) => (second ? mul(H.end[i].K, tx(H.end[i].len / 2)) : H.end[i].K);
+/** Of the feet where a seam of a hexagon meets a cut, as [the end that is the cut, is it the second of that end's two?], the one whose seam or cut runs nearest by p. */
+function nearestFoot(H, p) {
+  let least = Infinity, foot = null;
+  H.end.forEach((E, i) => {
+    for (const second of E.K ? [false, true] : []) {
+      const q = apply(inv(footFrame(H, i, second)), p), off = Math.min(Math.abs(q[0]), Math.abs(q[1]));
+      if (off < least) { least = off; foot = [i, second]; }
+    }
+  });
+  return foot;
+}
+
+/**
+ * Set a cut's length. If the standing pair of pants has that cut, the cut's line stays where it is. Not so where a cut has left long tiles: there that line may be 11 off the middle of the picture, all that was in sight
+ * flew away by whole units at a hundredth of the slider, and it was not always back when the slider was. There the foot stays that is nearest to the middle.
+ */
 export function setLength(st, c, len) {
   len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
   if (st.elementary || !st.pants.length) {
@@ -845,10 +893,12 @@ export function setLength(st, c, len) {
     st._cutsVer = (st._cutsVer || 0) + 1;
     return st;
   }
-  const before = hexagon(st.pants[st.root].map((e) => endSpec(st, e))).end[i].K;
+  const long = isLong(st), told = () => hexagon(st.pants[st.root].map((e) => endSpec(st, e)), long), was = told();
+  // (one foot for the whole stroke, as long as nothing else has moved the picture: with another one halfway a slider that is taken back would not bring back what was there)
+  const held = st._held && st._held.view === st.view && st._held.c === c ? st._held.foot : null, foot = held || (long ? nearestFoot(was, apply(inv(st.view), ORIGIN)) : [i, false]), before = footFrame(was, ...foot);
   st.cuts[c].len = len;
-  const after = hexagon(st.pants[st.root].map((e) => endSpec(st, e))).end[i].K;
-  st.view = mulAll(st.view, before, inv(after));
+  st.view = mulAll(st.view, before, inv(footFrame(told(), ...foot)));
+  if (held || long) { st.view = inv(tidy(inv(st.view))); st._held = { c, foot, view: st.view }; }
   st._cutsVer = (st._cutsVer || 0) + 1;
   return st;
 }

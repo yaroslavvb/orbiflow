@@ -30,7 +30,7 @@
 
 import { I3, mul, mulInto, inv, invInto, apply, dist, fromOrigin, unitPt } from './hyp.js';
 import { KEEP, JUMP, SOONER, PART, MOST, farthest, loose, grown, wayOf, oneFrame } from './marks-kept.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { tileHere } from './tile-locate.js';
 import { rootTile, geoMaxHexR } from './tile-walk.js';
 import { wholeOf } from './hyp-pieces.js';
@@ -176,7 +176,7 @@ function createSet() {
   /** The set is begun anew where the view stands, from the copy under its middle: that is in the picture, whatever tend finds round it. */
   function begin(g, kinds) {
     if (told !== kinds) { told = kinds; out = new Uint8Array(room * told.nbs); }
-    at.clear(); is.fill(0, 0, top); free.length = 0; top = live = 0;
+    at.clear(knownWithin(g)); is.fill(0, 0, top); free.length = 0; top = live = 0;
     if (!g.cam) { g.cam = I3.slice(); g._expectedView = g.st.view.slice(); g._expectedRoot = g.st.root; }
     camWas = g.cam; epoch = g.camEpoch || 0; rootWas = g.st.root;
     rv.set(I3); mulInto(root, g.M[g.st.root], g.C[g.st.root]);

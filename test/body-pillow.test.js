@@ -4,12 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, mul } from '../src/hyp.js';
 import { AREA, modelOf } from '../src/flat.js';
-import { decode, doCut, doJoin, encode, makeModel, preview, setLen, setTw } from '../src/model.js';
+import { canCutM, decode, doCut, doJoin, encode, featuresOf, makeModel, piecesOf, preview, setLen, setTw } from '../src/model.js';
 import { createBodyFigure, wordOf } from '../src/body-figure.js';
 import { asItOpens, isPillow } from '../src/body-pillow.js';
 import { figureOf, giveFigure, printedShape } from '../src/printed-shapes.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
+import { tcAddressText, tcSigOf } from '../src/fluid-domain-key.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 
 const PAIRS = [[0, 1], [0, 3], [0, 2], [1, 2], [2, 3], [1, 3]];
 /** A pillow, its figure, and what the page does to the two. */
@@ -63,6 +65,30 @@ test('a cut about any two of its points opens there, as wide everywhere, and the
     const shut = p.shape().mesh.at(1).pos, home = pillow().shape().mesh.at(1).pos;
     for (let i = 0; i < home.length; i++) assert.ok(Math.abs(shut[i] - home[i]) < 1e-6, `${says}: closed`);
   }
+});
+
+// (R2 and S2 stand on one side of the pillow's cut and P2 and Q2 on the other, so it is one cut by either name. By the other name blue and green had changed places on the shape and in the pattern, and Time + Color was gone)
+test('a cut that is there already, asked for by the two ends on either side of it and in either order, is shown and changes nothing else: on 2222 as elsewhere', () => {
+  const told = ({ kind, st }) => JSON.stringify(kind === 'E' ? [st.pair, st.other, st.len, st.tw, st.view] : [st.pants, Object.entries(st.cuts).map(([id, { len, tw }]) => [id, len, tw]), st.root, st.view]);
+  // (the pillow as it opens, drawn out and twisted, and told from another pair since a cut)
+  const pillows = [() => {}, (m) => { setLen(m, 1, 1.6); setTw(m, 1, 0.4); }, (m) => { doCut(m, { f: 1 }, { f: 2 }); doJoin(m, 1); }];
+  for (const [sig, ...ways] of [['2222', ...pillows], ['3333', () => {}], ['22222', () => {}], ['o22', () => {}]]) for (const way of ways) {
+    const made = () => { const m = makeModel(sig); way(m); return m; }, ends = featuresOf(made()).map((x) => x.end);
+    let shown = 0;
+    for (const x of ends) for (const y of ends) {
+      const m = made();
+      if (!canCutM(m, x, y).ok) continue;
+      tcSet({ ...tcParse('c2.1'), sig: tcSigOf(m) });
+      const was = told(m), { fresh } = doCut(m, x, y), says = `${sig}, cut about ${JSON.stringify([x, y])}`;
+      if (fresh) continue;
+      shown++;
+      assert.equal(told(m), was, says);
+      assert.equal(tcAddressText(m), 'c2.1', `${says}: Time + Color goes on`);
+      assert.equal(piecesOf(m).length, 2, says);
+    }
+    assert.ok(shown >= (sig === '2222' ? 4 : 2), `${sig}: ${shown}`);
+  }
+  tcClear();
 });
 
 test('the loop about any two of its points closes, however the pillow stands and is told', () => {

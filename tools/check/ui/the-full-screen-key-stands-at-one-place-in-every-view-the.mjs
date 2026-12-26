@@ -18,12 +18,14 @@ section('the survey of the live page, Sat 12 Dec 2026, 3, 5, 6 and 8, on his pho
       await pg.tap(key); await pg.waitForTimeout(700); await still(pg);
       // (the drawer slides open, and in the frame the page goes up after it: the end of both is waited for)
       for (let was = '', same = 0, i = 0; i < 60 && same < 4; i++) { const now = await pg.evaluate((s) => `${window.scrollY} ${document.querySelector(s).getBoundingClientRect().bottom}`, sel); same = now === was ? same + 1 : 0; was = now; await pg.waitForTimeout(80); }
-      const g = await look(pg), m = await pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(), b = document.querySelector('.win-bar').getBoundingClientRect(), p = document.getElementById('slot-main').getBoundingClientRect(), line = document.querySelector('body > [data-ss-colophon]'); return { l: r.left, t: r.top, r: r.right, b: r.bottom, barT: b.top, barB: b.bottom, picB: p.bottom, foot: line ? line.getBoundingClientRect().top : innerHeight }; }, sel);
+      const g = await look(pg), m = await pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(), b = document.querySelector('.win-bar').getBoundingClientRect(), p = document.getElementById('slot-main').getBoundingClientRect(), line = document.querySelector('body > [data-ss-colophon]'); return { l: r.left, t: r.top, r: r.right, b: r.bottom, barT: b.top, barB: b.bottom, picB: p.bottom, foot: line ? line.getBoundingClientRect().top : innerHeight, half: document.getElementById('views-key').offsetHeight / 2 }; }, sel);
       said.push(`${device.id} ${name} ${Math.round(m.b - m.t)} px under the bar`);
       if (!(m.t >= m.barB - 2 && m.t <= m.barB + 16 && m.t >= m.picB && m.l >= 0 && m.r <= g.W && m.b <= m.foot + 1 && m.barT >= 0 && m.b - m.t > 50 && g.sideways <= 0)) lists.push(`${device.id}, ${name}: from ${Math.round(m.t)} to ${Math.round(m.b)} px, the bar from ${Math.round(m.barT)} to ${Math.round(m.barB)}, the picture ends at ${Math.round(m.picB)}, the window at ${Math.round(m.foot)}`);
-      // (in the phone's own window the list finds its room without the page moving under the hand; the frame is 50 px
-      //  lower, and there the page goes up by what the list lacks)
-      if (!framed && !near(g.pic, before.pic)) lists.push(`${device.id}, ${name}, open: the page moved, the picture ${px(g.pic)}, it was ${px(before.pic)}`);
+      // (in the phone's own window the list finds its room without the page moving under the hand. Only the views' may take the page up, by half of their key at the most, which is under the finger still: four of
+      //  them stand in one column for that, as he asked on Tue 8 Dec 2026, "I think they can all fit vertically" (REQUESTS.md, n-1223-173149). The frame is 50 px lower, and there the page goes up by what the
+      //  list lacks)
+      const up = before.pic.t - g.pic.t, most = sel === '#views-note' ? m.half : 0;
+      if (!framed && !(up > -1 && up <= most + 1 && near({ ...g.pic, t: g.pic.t + up, b: g.pic.b + up }, before.pic))) lists.push(`${device.id}, ${name}, open: the page moved, the picture ${px(g.pic)}, it was ${px(before.pic)}`);
       await pg.tap(key); await pg.waitForTimeout(500); await still(pg); await rest(pg);
       await pg.evaluate(() => window.scrollTo(0, 0)); await waitFrames(pg, 3);
       const after = await look(pg);
@@ -53,7 +55,7 @@ section('the survey of the live page, Sat 12 Dec 2026, 3, 5, 6 and 8, on his pho
   }
   const some = (v) => (v.length ? `${v.length}: ${v.slice(0, 5).join('; ')}` : '');
   ok(moved.length === 0, 'at his three phone sizes the full-screen key stands at the right edge of its row and at one place, and the field beside it, in every view: the pattern, the Surface, Unfold, Zip it up, the scissors with none, one and three cuts', some(moved));
-  ok(lists.length === 0, 'the prints\' list and the views\' list both open right under the bar, not over the picture, all of it in sight above the window\'s foot (and the viewer\'s line in the frame), with nothing on the page moved in the phones\' own windows; and put away they leave the page as it was', lists.length ? some(lists) : `(${said.join('; ')})`);
+  ok(lists.length === 0, 'the prints\' list and the views\' list both open right under the bar, not over the picture, all of it in sight above the window\'s foot (and the viewer\'s line in the frame), with nothing on the page moved in the phones\' own windows, but up by half of its key at the most for the views\' list; and put away they leave the page as it was', lists.length ? some(lists) : `(${said.join('; ')})`);
   ok(as.length === 0, 'the picture stands where it stood, and as large, in every one of those views, and no key is under anything', some(as));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

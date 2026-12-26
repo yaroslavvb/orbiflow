@@ -3,7 +3,7 @@
 
 import { I3, mul, mulInto, inv, invInto, tidy, det } from './hyp.js';
 import { inv3, sameMat9 } from './gl-math.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { elementaryTiles, rootTile, geoMaxHexR, bandWindow, normalizeUhpFrustum, NO_FRUSTUM, startInWindow, uhpPointInFrustum, uhpFrustumCovers, uhpFrustumEqual, coshGapRow, coshGapLe, fillZLim } from './tile-walk.js';
 import { cusped } from './tree.js';
 import { tileHere } from './tile-locate.js';
@@ -142,7 +142,7 @@ export function createIncrementalTiler() {
 
   function fullRebuild(geo, R, max, relViewIn, needM, why = '', uf = null) {
     dropAhead();
-    activeSet.clear();
+    activeSet.clear(knownWithin(geo));
     releaseActive();
     queue.length = 0;
     while (evicted.length) releaseTile(evicted.pop());
@@ -319,7 +319,7 @@ export function createIncrementalTiler() {
       if (job.stage === 0) {
         job.set = spareSet || new TileSet(1024);
         spareSet = null;
-        job.set.clear();
+        job.set.clear(knownWithin(geo));
         job.list = [];
         initBfs(job, geo, R + AHEAD_MARGIN, job.y, job.par, job.M, aheadUf);
         job.stage = 1;

@@ -23,7 +23,7 @@ import { I3, mul, mulInto, inv, invInto, apply, mdot, neg, flipOf } from './hyp.
 import { cusped, funnelled } from './tree.js';
 import { sameMat9 } from './gl-math.js';
 import { keptDashOrigin } from './marks.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { tileHere } from './tile-locate.js';
 import { rootTile, coshGapRow } from './tile-walk.js';
 import { featuresBy, cornerNo, cutFeat } from './scene-by-feature.js';
@@ -215,7 +215,7 @@ function createSet() {
       next = new Int32Array(room * Math.max(1, told.nbs));
       held = new Int32Array(room * Math.max(1, told.held));
     }
-    at.clear(); is.fill(0, 0, top); free.length = queue.length = 0; top = live = 0;
+    at.clear(knownWithin(g)); is.fill(0, 0, top); free.length = queue.length = 0; top = live = 0;
     for (const s of [points, ideals, lines, ends, segs]) s.clear();
     special.length = specialFree.length = 0;
     if (!g.cam) { g.cam = I3.slice(); g._expectedView = g.st.view.slice(); g._expectedRoot = g.st.root; }

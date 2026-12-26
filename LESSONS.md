@@ -831,6 +831,34 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     change of name (`src/tc-kernel.js`, `tcToldAnew`) has to be put back as it was (`tcStandAgain`).
   - A test of a word of the address that does by hand what the page does with it passes with the page's own line gone. Make
     the link on the built page, and open it (`test/open-hand-link.test.js`).
+- **What a long cut cost** (Sat 26 Dec 2026). A cut may be 12 long, and the tiles beside it are thin and reach three units and
+  more from their middles. The Pattern then drew each tile some 250 times, and one later cut in six was refused, "the shape is too
+  stretched". All of it was lost digits:
+  - The root: the third end of a hexagon was found from the two seams that it joins, and those run on beside each other for six and
+    farther. It was right to nine places where the rest is right to fourteen, and every step from tile to tile is told by it. Go to
+    it along a seam (`hexagon(ends, exact)`, `src/pants.js`). Five causes farther on were mended before anybody saw this one. What
+    showed it was the same sums done in seventy digits (whole numbers, `BigInt`) beside the page's, one hexagon at a time. Begin there.
+  - A step across the cut went from in-foot to in-foot, a product of motions as long as the cut: at 14.5 its fourth place was
+    wrong. Go from the foot of one middle on the cut's line to the foot of the other (`acrossLong`, `src/tree.js`).
+  - The origin of a long tile's own frame lies three to four units off the tile. Walk by its middle, and make its motion true again by
+    what stands in the picture's middle (`neatTile`).
+  - Two ways to one tile come out apart, more so the farther out the ways led. A walk that knows its tiles again to a millionth
+    lists them for ever (`knownWithin`, `src/tile-set.js`). Its cells must be as wide as what it lets pass: it looks one cell on.
+  - From 15 units on a distance comes out as 0, and a search that takes the nearest first follows it for ever. Say too how near
+    a thing can be at the least, by its middle (`gapTo`, `src/carve.js`). And never tell how far apart two far places are by the
+    `acosh` of their product: an error in the twelfth place reads as a tenth. Compare them in the disc.
+  - What is left beside a long cut and is cut by the nearest end may get a hidden cut of 17. Look for the end that leaves a
+    short one before you refuse.
+  - A Length slider held the line of its own cut in place, and beside a long one that is up to 11 off the middle: all that was in
+    sight flew away. Hold what is nearest to the middle, and one thing for the whole stroke (`nearestFoot`, `src/tree.js`). Chosen anew at
+    every step, the picture was not back when the slider was.
+  - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
+    they open, and the offsets of a link hang on the last digit of such a one.
+  - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:
+    two addresses in a reader's notes did. Ask such cases again before you take a part out.
+  - A test that tells cuts one after another by their numbers tells others once a tie is broken otherwise, by another lane's rule
+    or by WebKit's last digit. Try it on the joined tree, and in WebKit's own engine, which every Mac has without a browser
+    (`jsc -m`, as in `test/color-address.test.js`).
 
 ## 5. Adding a print
 

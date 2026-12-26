@@ -545,8 +545,6 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 
 - **A drawing in a link.** The browser keeps a drawing for each surface; the address does not carry it, so a link shows
   the reader's own drawing of that surface, or the one a surface comes with. Done when a link he copies opens his drawing.
-- **A phone on its side.** The bar stands in the column beside the picture, 302 px tall in a window of 443, and the
-  column scrolls. Done when the bar there is the phone's own two rows.
 - **The eraser takes whole things**, never a part of a line; and the Pencil's pressure is not read.
 - **Peirce's square and the charts that wind** are painted line by line, so a drawing of many lines costs there what it
   cost everywhere before the tiles.
@@ -1012,6 +1010,7 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **The band and the half-plane lack a mirror that only clips the window**, on surfaces with large tiles (`∗2277`, `∗2266`, `∗3388`, `∗33∞`) at 1.5 to 3 times: 39 of 1,008 views of twelve of them, 162 before 25 December. The walk ends where the picture does (`viewRadius`, `src/chart.js`), and a tile whose middle lies past that reaches in. Going 0.8 farther leaves 8, for twice the tiles.
 - **The Commas, which old links alone open, change from the pane's teal to black at 16 times**, and have the teal again on the way out only once the deep camera is left (`src/page-pane.js`).
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
+- **A Length throws what stands in the middle of the picture**, on surfaces that nobody has cut. Of 873 sliders on 129 of them, as they open and slid by a hand, 48 move it by a tenth or more at a hundredth of the slider, up to 0.4 (ooox, x∗23, 22xx, ooooo). So it was before 25 Dec, too. The line that is held (`setLength`, `src/tree.js`) is 2 to 5 off the middle there. His rule of 30 Nov is that the middle of the view holds still under a slider (`DESIGN_PRINCIPLES.md`). Beside a long cut, where the picture was lost by it, what is nearest to the middle is held since Sat 26 Dec (`nearestFoot`). To build: the same for every surface, and what is held where an end is a cone point or a cusp, which has no foot there.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.

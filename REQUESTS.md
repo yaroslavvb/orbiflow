@@ -4939,7 +4939,8 @@ once a pencil has been seen, which would end the two gaps named below.
   it at a second place moves the picture, as two fingers do. And a touch of that hand later than 350 ms after the
   lift draws. The rule also lives in Draw alone: the Jets' ink has none (`QUEUE.md`, item 29).
 - A fast ball, one that flies 5 to 9 of the surface's own lengths in a period, is not always closed by Solve.
-- A phone on its side: the bar stands in the column, 302 px tall, and the column scrolls.
+- A phone on its side: the bar stands in the column, 302 px tall, and the column scrolls. (Built Fri 25 Dec 2026: it
+  has its two rows there too, and is all in the window.)
 - With the scissors on, nothing can be stood exactly on a mark, because the tap is the mark's.
 
 **Not tried.** His iPad, his Pixel 10 and his laptop: no frame count from any of them, and from the Pixel 9 only
