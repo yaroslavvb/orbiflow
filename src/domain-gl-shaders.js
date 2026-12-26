@@ -157,7 +157,7 @@ uniform vec3 uBand[${BAND_MOST}];       // of each: half its width in the plane'
 uniform vec3 uBandInk[${2 * BAND_MOST}];   // of each: its colour and its border's, in the atlas's light
 uniform float uBandLeast;  // the thinnest half width
 uniform float uBandOver;   // 1: the bands are laid over the atlas's picture, which has something beside them; 0: they stand for it
-uniform int uCuffs;        // the lines at the funnels' waists that lie over the bands (domain-cell.js, packCuffs), and of each the line, as funnelDist has it, and its ink, in the atlas's light
+uniform int uCuffs;        // the lines at the funnels' waists, that lie over the bands (domain-cell.js, packCuffs), and of each the line, as funnelDist has it, and its ink, in the atlas's light
 uniform vec3 uCuff[${CUFF_MOST}], uCuffInk[${CUFF_MOST}];
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
 uniform vec4 uMirrorInk;   // the same as the other painter lays it, in sRGB
@@ -316,13 +316,14 @@ void main() {
     // against the rim and still long, nearer to it)
     float k = max(1e-3, uDeepAxis.z > 0.5 || uChart == 1 || uChart == 4 ? unit : uRpx / (uChart == 2 ? qPic.z * qPic.z : 1.0 + qPic.z));
     float seen = uChart == 1 || uChart == 4 ? smoothstep(0.5, 0.75, 2.0 * uBandLeast * k) : uChart == 2 ? smoothstep(0.8, 1.6, k) : smoothstep(1.5, 3.0, k);
-    vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy, pos);
-    c = mix(c, b + uBandOver * c * (1.0 - b.a), uBandLaw.y * seen);
+    vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy, pos), over = b + uBandOver * c * (1.0 - b.a);
     for (int i = 0; i < uCuffs; i++) {
-      // (half of it is 0.8 px of the atlas: chain-gl-shaders.js, FUNNEL_CUFF_FS)
-      float off = abs(asinh(uCuff[i].z * q.z - dot(uCuff[i].xy, q.xy))) * k, wide = 0.8 * k * (1.0 + q.z) / uBandLaw.w;
-      c = mix(c, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, 1.0));
+      // (half of it is 0.8 px of the atlas, chain-gl-shaders.js, FUNNEL_CUFF_FS; and as the bands go over to the other painter's width so does it, to 0.8 px of the picture. One of less than a pixel keeps that, and pales.
+      // Beside the bands the picture has it from the atlas; but a finer part's atlas has none, and there it is laid all along)
+      float off = abs(asinh(uCuff[i].z * q.z - dot(uCuff[i].xy, q.xy))) * k, wide = mix(0.8 * k * (1.0 + q.z) / uBandLaw.w, 0.8, uBandLaw.x);
+      over = mix(over, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, min(1.0, 2.0 * wide * uDpr)) * (uBandLaw.x > 0.0 ? b.a : 1.0));
     }
+    c = mix(c, over, uBandLaw.y * seen);
   }
   if (uMarked > 0.0) c = mix(c, textureGrad(uMarkedTex, uv, ddx, ddy), uMarked);
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;

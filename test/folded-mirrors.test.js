@@ -1,10 +1,13 @@
 // The mirrors' lines as the folding painter's shader draws them on the disc and on Klein's chart (src/domain-gl-shaders.js, DOMAIN_H_FS), where they are in no atlas (src/domain-gl.js, marksOf): the shader's own text run
 // at pixels, by the walls of a surface's piece. On a surface with a mirror up a cusp it draws them at every zoom, as the atlas would have them but none much wider than the pen; the others once they have gone over.
+// And the lines at the funnels' waists, which it lays over the bands where those come from a field of distances and would hide the atlas's own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
 import { chartGeom, project } from '../src/chart.js';
-import { packDomainWalls, SWOLLEN } from '../src/domain-bake.js';
+import { computeHypBakeZoom, packDomainWalls, SWOLLEN } from '../src/domain-bake.js';
+import { discCell, packCuffs } from '../src/domain-cell.js';
 import { DOMAIN_H_FS, DOMAIN_MAX_WALLS } from '../src/domain-gl-shaders.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { toColMajor3 } from '../src/gl-math.js';
@@ -33,7 +36,7 @@ function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, mo
   const at = (x, y) => { told.gl_FragCoord = [x * dpr, (H - y) * dpr, 0, 1]; const got = run('main'); return !got ? 0 : gone > 0.5 ? srgb(got.o[0]) : got.o[0]; };
   // (how many times as large as in its piece the picture shows the place p of the plane, whichever copy it lies in)
   const M = picToDomMatrix(m, dom).M, larger = (p) => { const q = foldPoint(dom, apply(M, p)).q; return ((chart === 'klein' ? 2 : 1) * zoom * (1 + q[2])) / (1 + p[2]); };
-  return { G, at, larger };
+  return { G, at, larger, told };
 }
 /** Where the surface's mirrors cross the picture's row y: { x, p: the place of the plane, lean: how much longer than across it the row goes over a line, up: it runs up a cusp }, from left to right. */
 function crossings(m, G, y, far = 4.6) {
@@ -136,4 +139,38 @@ test('by the rim beside a cusp the lines go on where a pixel lies more mirrors f
     }
   }
   assert.ok(far > 150 && inky > 30, `${far} places, ${inky} of them with ink`);
+});
+
+// (The first cure of the line that slipped behind the bands laid it as strong as those had come in, over an atlas that had it under them by so much: half way there it was a quarter paler. And by the rim, where a copy has a px or two, the
+// line of every one was as wide as the pen.)
+test('over the bands of the field the line at a funnel\'s waist is whole from the first on, and goes from the atlas\'s width to the other painter\'s; beside them, and by the rim, there is no more of it than the atlas has', () => {
+  const sh = shader(DOMAIN_H_FS); let places = 0, rim = 0, thin = 0;
+  for (const [sig, zoom] of [['23f', 2.2], ['33f', 1.8], ['fff', 1.3], ['f*23', 2.6]]) {
+    const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { funnels } = discCell({ kind: 'H', model: m, W, H, dpr, chart: 'disc', marks: false, collar: [], zoom: 1, Rpx: 329 }, dom, 2048, true, computeHypBakeZoom(dom)), { n, way, ink } = packCuffs({ funnels, colors: Array(9).fill('#ffffff'), ground: '#000000' }, true), three = (l) => Array.from({ length: n }, (_, i) => Array.from(l.slice(3 * i, 3 * i + 3)));
+    // (a band everywhere, or nowhere, grey; a white line in the atlas at the place asked for, and of the atlas elsewhere another grey)
+    let line = 1, band = 0; const atlas = () => [line, line, line, 1], look = (law, near = zoom) => {
+      const { told, ...is } = inked(m, { zoom: near, more: { uMirror: [0, 0, 0, 0], uBakeTex: atlas, uBands: 1, uField: () => [band, 9, 9, 9], uBand: [[0.075, 11, 0]], uBandInk: [[0.2, 0.2, 0.2], [0.2, 0.2, 0.2]], uBandLeast: 0.075, uBandOver: 1, uBandLaw: [...law, near, 329], uCuffs: n, uCuff: three(way), uCuffInk: three(ink) } });
+      sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) }); return { ...is, at: (x, y) => sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] })?.o[0] ?? 0 };
+    };
+    // (the law: how far the widths have gone over, and how much of the field is seen. [0, 1] is a finer part's, whose atlas has no line)
+    for (const law of [[0.004, 0.3], [0.02, 0.6], [0.1, 1], [0.5, 1], [1, 1], [0, 1]]) {
+      const { G, at, larger } = look(law);
+      for (const { n: l } of scene(m, 3.4, { cache: false }).funnels) for (const s of [-1.6, -0.9, -0.2, 0.4, 1.2, 1.9]) {
+        const h = Math.hypot(l[0], l[1]), to = (t) => { const c = Math.cosh(t) / h, u = Math.sinh(t) / h; return [l[2] * l[0] * c + l[1] * u, l[2] * l[1] * c - l[0] * u, h * h * c]; }, p = to(s), [x, y, k] = project(G, p), [x2, y2] = project(G, to(s + 1e-3)), d = Math.hypot(x2 - x, y2 - y), nx = (y2 - y) / d, ny = (x - x2) / d; if (!(x > 12 && y > 12 && x < W - 12 && y < H - 12 && k > 40)) continue;
+        places++; line = 1; const on = at(x, y); assert.ok(on > 0.97, `${sig} at ${zoom} times, ${law}: ${on.toFixed(3)} of its ink at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+        line = 0.2; let wide = 0; for (let t = -9; t < 9; t += 0.125) wide += ((at(x + t * nx, y + t * ny) - 0.2) / 0.8) * 0.125; const want = 1.6 * (larger(p) * (1 - law[0]) + law[0]) * law[1]; assert.ok(Math.abs(wide - want) < 0.05 * want + 0.05, `${sig} at ${zoom} times, ${law}: ${wide.toFixed(2)} px of ink across it at ${x.toFixed(1)}, ${y.toFixed(1)}, for ${want.toFixed(2)}`);
+        band = 9; line = 0.6; const beside = at(x, y); band = 0; assert.ok(law[0] ? Math.abs(beside - 0.6) < 1e-6 : beside > 0.97, `${sig} at ${zoom} times, ${law}: ${beside.toFixed(3)} beside the bands, where the atlas has 0.6`);
+      }
+    }
+    // (far out, where a copy has a dozen px, the line is a tenth of one wide: as pale as that, and no wider than a pixel has it)
+    line = 0.2; const far = look([0.02, 1], 0.7);
+    for (const { n: l } of scene(m, 4.8, { cache: false }).funnels) for (const s of [-0.8, 0, 0.8]) {
+      const h = Math.hypot(l[0], l[1]), to = (t) => { const c = Math.cosh(t) / h, u = Math.sinh(t) / h; return [l[2] * l[0] * c + l[1] * u, l[2] * l[1] * c - l[0] * u, h * h * c]; }, p = to(s), [x, y, k] = project(far.G, p), [x2, y2] = project(far.G, to(s + 1e-3)), d = Math.hypot(x2 - x, y2 - y), nx = (y2 - y) / d, ny = (x - x2) / d, want = 1.6 * (far.larger(p) * 0.98 + 0.02);
+      if (!(x > 6 && y > 6 && x < W - 6 && y < H - 6 && k > 6 && want < 0.25)) continue;   // (nearer to the rim the band itself pales)
+      thin++; let wide = 0; for (let t = -1.5; t < 1.5; t += 1 / 32) wide += (far.at(x + t * nx, y + t * ny) - 0.2) / 0.8 / 32; assert.ok(Math.abs(wide - want) < 0.1 * want + 0.004, `${sig}: ${wide.toFixed(3)} px of ink across a line at ${x.toFixed(1)}, ${y.toFixed(1)}, for ${want.toFixed(3)}`);
+    }
+    line = 0.37; const { G, at } = look([1, 1]);
+    for (let a = 0; a < 6.28; a += 0.11) { const r = G.Rpx - 1.3, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a); if (!(x > 0 && y > 0 && x < W && y < H)) continue; rim++; assert.ok(Math.abs(at(x, y) - 0.37) < 1e-6, `${sig}: ${at(x, y)} by the rim, where the atlas has 0.37`); }
+  }
+  assert.ok(places > 60 && thin > 30, `${places} places on the lines, ${thin} where they are thin, ${rim} by the rim`);
 });

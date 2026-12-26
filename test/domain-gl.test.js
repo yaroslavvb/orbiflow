@@ -721,7 +721,25 @@ test('how much wider a line of the cell\'s picture is at a place, by the plane\'
   const flat = makeModel(parseSignature('442')), pass = createDomainGLPass(createMockGL(), { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true }); assert.equal(pass.widerAt({ model: flat }, [0, 0, 1]), null); pass.destroy();
 });
 
-test('the line at a funnel\'s waist lies over the bands of a finer part as it does over those of the picture, in its own ink and as wide: the atlas goes without it there, and the shader lays it last', () => {
+// Zoomed in, the bands of the Pattern come from the field before the other painter takes over, and lay over the atlas with its line: on the Voronoi of 23f, on a phone, that was behind them from 1.9 to 2.8 times, and over them
+// before and after. (Found Sat 26 Dec 2026, Hub #570: with the marks hidden it had been so before, and since their lines are laid over the picture with them shown as well.)
+test('the line at a funnel\'s waist lies over the bands wherever those come from the field, with the marks and without: the shader lays it, for the atlas has it under them', () => {
+  let from = 0, before = 0;
+  for (const sig of ['23f', '33f', 'fff', '222f', 'ff', 'of', '23f*', 'f*23']) for (const marks of [false, true]) {
+    const { m, collar } = voronoiOf(sig), gl = createMockGL(), baked = []; resetFlags(); let told = {}, there = null;
+    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform3fv: (loc, v) => { if (loc) told[loc.name] = [...v]; }, uniform4fv() {}, uniform1i: (loc, v) => { if (loc) told[loc.name] = v; } });
+    const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name)); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver', 'uCuffs', 'uCuff', 'uCuffInk'); };
+    const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, prepareFields: () => there, renderToFbo: (_fbo, _w, _h, opts) => { if (!opts.bandField && opts.clear !== false) baked.push(opts); return true; } });
+    // (marks: true asks for no field, so the first picture may be drawn before its programs are there. It has the line from its atlas then, over the bands of that)
+    const draw = (zoom) => { told = {}; const got = pass.render({ kind: 'H', model: m, W: 443, H: 700, dpr: 2, dark: true, chart: 'disc', marks, cones: [], lines: [], segs: [], ideal: [], commas: {}, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 208 * zoom }); return got.rendered ? told : null; };
+    const early = draw(2.2); if (early) assert.deepEqual([early.uBands, early.uCuffs], [0, 0], `${sig}: from the atlas, as long as there is no field`); else assert.equal(marks, false, sig); there = true;
+    for (const zoom of [0.6, 1, 1.5, 2.2, 2.7]) { const { uBands, uCuffs, uCuff } = draw(zoom); assert.equal(uCuffs > 0, uBands > 0, `${sig}${marks ? ' with its marks' : ''} at ${zoom} times: ${uBands} bands from the field, and ${uCuffs} lines over them`); if (uBands) { from++; assert.ok(uCuff.slice(0, 3).some((v) => v !== 0)); } else before++; }
+    assert.ok(baked.every((o) => o.funnels.length && !o.noCuffs && o.collar.length), `${sig}: the atlas is as it was, with the line and the bands, for where the field is not seen`); pass.destroy();
+  }
+  assert.ok(from > 20 && before > 15, `${from} pictures with the field, ${before} without`);
+});
+
+test('and in a finer part of a picture that the Surface wears it does so too, in its own ink and as wide: the atlas goes without it there, and the shader\'s is all there is', () => {
   // (the bands of a finer part come from the field and are laid over the atlas, which had the line in it: on the Voronoi of 23f it went under them as the part came. Found Fri 25 Dec 2026)
   for (const sig of ['23f', 'ff', 'of']) {
     const { m, collar } = voronoiOf(sig), gl = createMockGL(), baked = []; resetFlags(); let told = {};
@@ -729,7 +747,8 @@ test('the line at a funnel\'s waist lies over the bands of a finer part as it do
     const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name)); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver', 'uCuffs', 'uCuff', 'uCuffInk'); };
     const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, _w, _h, opts) => { if (!opts.bandField) baked.push(opts); return true; } }), base = { kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, collar, colors: featuresOf(m).map((_, i) => ['#e06040', '#40a0e0', '#60c060', '#c0a040'][i % 4]) };
     const draw = (more) => { told = {}; assert.equal(pass.render({ ...base, ...more }).rendered, true, sig); return told; };
-    assert.equal(draw({ zoom: 1, Rpx: 329 }).uCuffs, 0, `${sig}: the picture itself has it from the atlas`); assert.ok(baked.at(-1).funnels.length && !baked.at(-1).noCuffs);
+    // (ff's cell is coarse at its ends at any zoom, and its bands are the field's from the first)
+    const itself = () => { const { uCuffs, uBands } = draw({ zoom: 0.6, Rpx: 200 }); assert.equal(uCuffs > 0, uBands > 0, `${sig}: the picture itself has it from the atlas, where the bands are that's too`); }; itself(); assert.ok(baked.at(-1).funnels.length && !baked.at(-1).noCuffs);
     const part = draw({ finer: 6, zoom: 6, Rpx: 329 * 6 }), { funnels, colors } = baked.at(-1); assert.ok(baked.at(-1).noCuffs && baked.length === 2, `${sig}: an atlas of its own`);
     // (nor has that the bands, for they lie over it: stretched nine times they looked out from under those, a saw along every edge of 33f. Found Fri 25 Dec 2026)
     assert.ok(baked[0].collar.length && !baked[1].collar.length && part.uBands > 0, `${sig}: ${baked[1].collar.length} strands in the atlas, and ${part.uBands} in the field`); assert.ok(part.uCuffs > 0 && part.uCuffs <= CUFF_MOST, `${sig}: ${part.uCuffs} lines`);
@@ -737,12 +756,11 @@ test('the line at a funnel\'s waist lies over the bands of a finer part as it do
     const ways = Array.from({ length: part.uCuffs }, (_, i) => part.uCuff.slice(3 * i, 3 * i + 3)), off = (n) => Math.asinh(Math.abs(n[2]));
     ways.forEach((w, i) => { const l = funnels.find(({ n }) => n.slice(0, 3).every((v, c) => Math.abs(v - w[c]) < 1e-5)); assert.ok(l, `${sig}: line ${i}`); const hex = colors[l.f].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); assert.ok(part.uCuffInk.slice(3 * i, 3 * i + 3).every((v, c) => Math.abs(v - hex[c]) < 1e-2 || Math.abs(v - hex[c] ** 2.2) < 0.03), `${sig}: in the ink of its end`); });
     assert.ok(funnels.every(({ n }) => off(n) >= off(ways.at(-1)) - 1e-6 || ways.some((w) => n.slice(0, 3).every((v, c) => Math.abs(v - w[c]) < 1e-5))), `${sig}: none is nearer`);
-    draw({ finer: 9, zoom: 9, Rpx: 329 * 9 }); assert.equal(baked.length, 2, `${sig}: baked once`); assert.equal(draw({ zoom: 1, Rpx: 329 }).uCuffs, 0, `${sig}: and the picture again`);
+    draw({ finer: 9, zoom: 9, Rpx: 329 * 9 }); assert.equal(baked.length, 2, `${sig}: baked once`); itself();
     // (in Klein's disc its bands cannot lie over a funnel's tint, and the other painter draws the part)
     assert.equal(pass.isCrisp({ ...base, chart: 'klein', finer: 12, zoom: 12, Rpx: 329 * 12 }), false, sig); if (sig === '23f') assert.equal(pass.isCrisp({ ...base, finer: 12, zoom: 12, Rpx: 329 * 12 }), true);
     pass.destroy();
   }
-  assert.match(DOMAIN_H_FS, /uBandLaw\.y \* seen\);\s+for \(int i = 0; i < uCuffs; i\+\+\)/, 'after the bands');
 });
 
 test('the bands\' field: the half-plane has it beside an atlas of its own, the disc and Klein\'s chart beside theirs; baked once, for every pan and zoom, freed with it, and done without where the card cannot draw it', () => {
