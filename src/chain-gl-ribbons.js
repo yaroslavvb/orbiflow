@@ -7,6 +7,7 @@ import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
 import { radialDr } from './radial-chart.js';
 import { DISC_ID, RADIAL_ID } from './chart-ids.js';
+import { deepSquare, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
@@ -58,12 +59,16 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   ctx.ensureFunnelCap(capCount * 16);
   const buf = ctx.funnelBuf;
   let count = 0;
-  const invE = 1 / cuspE;
+  const invE = 1 / cuspE, deep = G.deep ? deepWindow(G.deep, W, H) : null, seen = [0, 0, 0];
   for (let i = 0; i < sceneIdeal.length; i++) {
     const item = sceneIdeal[i];
     if (item.f !== f || !item.X) continue;
     const x0 = item.X[0] * invE, x1 = item.X[1] * invE, x2 = item.X[2] * invE;
-    if (useCull) {
+    if (deep) {
+      // (past 16 times: the disc as the camera has it on its own half-plane, 1 / a high over the rim, by the square of the window that it is seen in)
+      const { c, r } = deep, a = x2 - x1, high = a > 1e-9 * x2 ? 1 / a : Infinity;
+      if ((x2 * c[2] - x0 * c[0] - x1 * c[1]) * Math.exp(-r) > 1.02 || !deepSquare(G.deep, W, H, high < Infinity ? x0 * high : 0, high, high, seen)) continue;
+    } else if (useCull) {
       if (isDisc) {
         const rPx = G.Rpx / (1 + x2);
         if (rPx < cullPxMin * 0.5) continue;
@@ -89,6 +94,7 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
     buf[o + 4] = 0; buf[o + 5] = 0; buf[o + 6] = 0; buf[o + 7] = 0;
     buf[o + 8] = 0; buf[o + 9] = 0; buf[o + 10] = 0; buf[o + 11] = 0;
     buf[o + 12] = colLin[0]; buf[o + 13] = colLin[1]; buf[o + 14] = colLin[2]; buf[o + 15] = 1;
+    if (deep) { writeDeepNormal(buf, o, G.deep, x0, x1, x2); buf[o + 7] = seen[0]; buf[o + 10] = seen[1]; buf[o + 11] = seen[2]; }
     count++;
   }
   if (!count) return;
@@ -176,7 +182,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
         const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
         if (levelCulled(sm)) continue;
         if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
-        const sLod = isKlein && c.p ? G.Rpx / (c.p[2] * Math.sqrt(Math.max(1, c.p[2]))) : sm;
+        const sLod = isKlein && c.p && !G.deep ? G.Rpx / (c.p[2] * Math.sqrt(Math.max(1, c.p[2]))) : sm;
         if (entry.hi && (!c.p || entry.hiFactor * sLod >= hiPxMin)) bucket = 3;
         else if (useLodHere) {
           const radPx = (k0 > 0 ? k0 : sm) * entry.sinhMaxR;

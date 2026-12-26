@@ -791,8 +791,9 @@ export function viewRadius(G) {
  */
 export function sightOf(G, half, bandMin = 0.6) {
   if (G.deep) {
-    const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
-    return Math.min(6.6, Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)));
+    const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx), corner = deepCornerRadius(G.deep, G.W, G.H);
+    // (and to the window's own end where the rim is out of it. A window about the middle of the disc lies nearly 5 from the camera by the rim: on a phone some narrow bands were beyond their sight there)
+    return Math.min(6.6, Math.max(Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)), corner < Infinity ? corner + 0.2 : 0));
   }
   if (G.chartId === UHP_ID) {
     const uMax = G.W / (2 * G.S);
