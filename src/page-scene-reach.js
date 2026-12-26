@@ -18,6 +18,7 @@ import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
 import { starsOf } from './stars-kept.js';
 import { screenDensity } from './browser.js';
+import { deepViewport } from './hyp-deep-zoom.js';
 import { sheetOf } from './tile-sheet.js';
 
 /**
@@ -287,7 +288,8 @@ export function createPageSceneReach({
     if (!(m.kind === 'H' && !preRaw && !paneOn && straightRim(chartKind) && !inLodStill)) return null;
     const box = disc.rect();
     if (!(box && box.width > 0 && box.height > 0)) return null;
-    const G = chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom), band = chartKind === 'band';
+    const deep = disc.deep && disc.deep(), band = chartKind === 'band' || !!deep;
+    const G = deep ? deepViewport(deep, box.width, box.height) : chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom);
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0, discs = 0;
     if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {

@@ -297,6 +297,15 @@ export function deepWindow(d, W, H) {
   const c = mid.p;
   return { c, r: Math.min(6.6, Math.acosh(Math.max(1, ...corners.map(({ p }) => p[2] * c[2] - p[0] * c[0] - p[1] * c[1])))) };
 }
+/**
+ * The window by which the half-plane's list and the band's leave out what lies beside it (page-scene-reach.js, uhpCullOf; pattern.js, windowOf), told in both as the band tells its own. Past 16 times it stands on the upright line through
+ * the camera's middle, high over the rim, however the chart itself is turned. xHalf: how far it goes to either side of that line, by the plane's measure; at: the place in its own middle; S: the px to a unit in it. (By the half-plane's
+ * own window, turned as the chart is, the stones and rings of 222∞, ∞∞f and their like went as the zoom passed 16. Until Fri 25 Dec 2026)
+ */
+export function deepViewport(d, W, H) {
+  const at = (x, y) => deepUnproject(d, W, H, x * W, y * H, true)?.p, side = (x, y) => Math.asinh(Math.abs(at(x, y)?.[0] ?? 999));
+  return { band: true, upright: false, W, H, cx: W / 2, cy: H / 2, S: Math.max(1, d.scalePx), cosA: 1, sinA: 0, xHalf: Math.max(side(0, 0), side(1, 0), side(0, 1), side(1, 1)), at: at(0.5, 0.5) };
+}
 /** Where the line with the unit normal (n0, n1, n2), or what lies within `beside` of it, is in that ball: [from, to], by the way along it from its point nearest the camera's own middle; null where it is not. */
 export function stretchIn({ c, r }, n0, n1, n2, beside = 0) {
   const h = Math.hypot(n0, n1), a = h * c[2] - (n2 * (n0 * c[0] + n1 * c[1])) / h, b = (n0 * c[1] - n1 * c[0]) / h;

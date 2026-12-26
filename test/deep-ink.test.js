@@ -4,10 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARTS, chartGeom, projectInto, scaleAt, sightOf, unproject } from '../src/chart.js';
-import { bindDeepUniforms, deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom, writeDeepNormal } from '../src/hyp-deep-zoom.js';
-import { I3, apply, dist, inv, mul, rot } from '../src/hyp.js';
-import { makeModel, refreshView } from '../src/model.js';
-import { scene } from '../src/pattern.js';
+import { bindDeepUniforms, deepProjectInto, deepUnproject, deepViewport, enterDeepFromChart, stepDeepZoom, writeDeepNormal } from '../src/hyp-deep-zoom.js';
+import { I3, apply, dist, inv, mul, rot, tx } from '../src/hyp.js';
+import { makeModel, refreshView, settle, shift } from '../src/model.js';
+import { idealInWindow, keptInWindow, scene, setUhpViewport, windowOf, windowOfKept } from '../src/pattern.js';
+import { tilesNear } from '../src/tile-walk.js';
+import { createIncrementalTiler } from '../src/tiler.js';
 import { WEAVE } from '../src/flat-weave.js';
 import { bandOf, linesOf, weave } from '../src/weave.js';
 import { bindChartProgram, writeInstMat3 } from '../src/chain-gl-insts.js';
@@ -369,4 +371,63 @@ test('past 16 times a figure of rings has as many of them as before, by their si
     }
   }
   assert.ok(steps.size >= 3, `rings of ${[...steps]} kinds`);
+});
+
+// ---- 6. what the lists of the half-plane and of the band leave out
+// (They went by the chart's own window, turned as the chart is: test/deep-zoom-way.test.js has what the page then lost)
+test('past 16 times the half-plane\'s window and the band\'s leave out nothing that comes into them: neither what reaches there from its place, however far, nor the disc of a stone at a cusp', () => {
+  const R = rnd(27), { geo } = makeModel('23∞'), modes = new Set();
+  let asked = 0, out = 0;
+  try {
+    for (const { viewport: { width: W, height: H } } of DEVICES) for (const chart of ['uhp', 'band']) for (const z of [16.5, 40, 400]) for (const reach of [0.4, 1.2, 2.6]) {
+      const { deep } = enterDeepFromChart(chartGeom(chart, W, H, 6.3 * R(), z), W, H, Math.log(z)), at = `${chart}, ${W} by ${H} at ${z} times, ${reach} far`, view = deepViewport(deep, W, H);
+      modes.add(`${chart} ${deep.mode}`); setUhpViewport(view);
+      geo._uhpCollarR = { maxR: reach, coneR: [reach], originR: [reach], cullMaxDen: Infinity, cullS: 0 };
+      const win = windowOf(geo, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: 1e9, uMax: 9, reach, discs: 1 } }), w = windowOfKept(win, I3, true), within = ([x, y, h], den, sh) => h <= win.uCoreZ || keptInWindow(win, w, x, y, h, den, sh);
+      for (let i = 0; i < 400; i++) {
+        // (a place of the window, one of its corners one time in two, and what comes to it just so)
+        const [x, y] = [R(), R()].map((v) => (i % 2 ? v : Math.round(v))), q = deepUnproject(deep, W, H, x * W, y * H).p, a = 2 * Math.PI * R(), far = reach * (0.95 + 0.049 * R());
+        const M = mul(slideTo(q), rot(a)), p = apply(M, [Math.sinh(far), 0, Math.cosh(far)]), size = 0.95 + 0.049 * R(), t = size / (q[2] - q[0] * Math.cos(a) - q[1] * Math.sin(a)), X = [t * Math.cos(a), t * Math.sin(a), t];
+        asked++;
+        assert.ok(within(p, win.uMaxDen, win.uFeatSh) && within(p, win.coneMaxDen[0], win.coneSh[0]) && within(p, win.cuspMaxDen[0], win.cuspSh[0]), `${at}: what stands at ${p.map((v) => v.toFixed(2))} and comes to ${(x * W).toFixed(0)}, ${(y * H).toFixed(0)} is left out`);
+        assert.ok(idealInWindow(win, w, ...X, X[2]), `${at}: a disc that comes to ${(x * W).toFixed(0)}, ${(y * H).toFixed(0)} is left out, that of the cusp's point ${X.map((v) => v.toFixed(3))}`);
+        // (and what lies half as far again to the side comes to no place of it, and is left out, but about the camera's own middle, where nothing is. The sides that the band asks by part farther out)
+        const up = Math.sinh(6 * R()), side = 1.5 * (Math.sinh(reach + view.xHalf + 0.1) + Math.sinh(view.xHalf) * Math.hypot(1, up)), p2 = [side, up, Math.hypot(1, side, up)];
+        if (p2[2] > win.uCoreZ) { out++; assert.ok(!within(p2, win.uMaxDen, win.uFeatSh), `${at}: what stands at ${p2.map((v) => v.toFixed(2))} is let in`); }
+      }
+    }
+  } finally { setUhpViewport(null); }
+  assert.deepEqual([...modes].sort(), ['band 2', 'band 4', 'uhp 1', 'uhp 2']);
+  assert.ok(asked > 20000 && out > 20000, `${asked} that come in and ${out} that do not`);
+});
+
+// (A walk goes from tile to tile through those that the window lets in. With the camera's own middle deep in a cusp, high over the rim, those round it lay beside the window and none led on to the ones in it: one such picture in ten was empty,
+// on the band for as long as it had its window. And none led in again as the window came out of a cusp. Until Fri 25 Dec 2026)
+test('past 16 times the walk comes to every tile whose strands may reach into the window, with the camera\'s own middle deep in a cusp too: walked afresh, and kept from picture to picture', () => {
+  const R = rnd(31), reach = 1.2, far = 5.6;
+  let looks = 0, taken = 0;
+  try {
+    for (const sig of ['222∞', '∞∞∞∞', '2∞3']) for (const chart of ['uhp', 'band']) for (const [i, { viewport: { width: W, height: H } }] of DEVICES.entries()) {
+      const z = i % 2 ? 16.5 : 60, m = makeModel(sig), { X } = scene(m, 5).ideal[0], a = Math.atan2(X[1], X[0]), deepIn = 1.5 + 0.35 * i, places = [], at = `${sig}, ${chart}, ${W} by ${H} at ${z} times, the camera's middle ${deepIn.toFixed(1)} deep in a cusp`;
+      m.st.view = mul(rot(6.3 * R()), mul(mul(tx(-deepIn - Math.log(X[2])), rot(-a)), m.st.view)); refreshView(m);
+      const { geo } = m, { deep } = enterDeepFromChart(chartGeom(chart, W, H, 6.3 * R(), z), W, H, Math.log(z)); setUhpViewport(deepViewport(deep, W, H));
+      const uhpFrustum = windowOf(geo, { uhpCull: { band: true, cosA: 1, sinA: 0, maxDen: 1e9, uMax: 9, reach, discs: 1 } }).tileFrustum;
+      for (let j = 0; j <= 8; j++) for (let k = 0; k <= 8; k++) places.push(deepUnproject(deep, W, H, (W * j) / 8, (H * k) / 8, true).p);
+      const among = (list) => { const got = new Map(); for (const { y, par, Mc } of list) { const k = 2 * y + par; if (!got.has(k)) got.set(k, []); got.get(k).push(Mc); } return ({ y, par, Mc }) => (got.get(2 * y + par) ?? []).some((M) => [2, 5, 8].every((c) => Math.abs(M[c] - Mc[c]) < 1e-6 * Mc[8])); };
+      const holds = (list, what) => {
+        const all = tilesNear(geo, far), listed = among(list), there = among(all), come = all.filter(({ y, Mc: [, , u, , , v, , , h] }) => places.some((q) => q[2] * h - q[0] * u - q[1] * v <= Math.cosh(geo.hc[y].radius + reach - 0.02))), left = come.filter((t) => !listed(t)).length, astray = list.filter((t) => !there(t)).length;
+        looks++; assert.equal(left, 0, `${at}, ${what}: ${left} of ${come.length} tiles whose strands may come into the window are not among the ${list.length} listed`);
+        assert.equal(astray, 0, `${at}, ${what}: ${astray} of the ${list.length} listed are out of the walk's reach, or beside their place`);
+      };
+      holds(tilesNear(geo, far, { uhpFrustum }), 'walked afresh');
+      // (and on it goes, as far a picture as a quick hand takes it, by the list that is kept, whose next one is made ahead)
+      const way = 6.3 * R(), step = mul(mul(rot(way), tx(0.03 + 0.06 * R())), rot(-way)), tiler = createIncrementalTiler(), opts = { uhpFrustum, defer: (fn) => { while (fn(Infinity)); } };
+      for (let q = 0; q < 36; q++) {
+        const { tiles, swapped } = tiler.update(geo, far, null, null, opts);
+        if (swapped) taken++; if (swapped || q % 5 === 0) holds(tiles, `kept for ${q} pictures`);
+        shift(m, step); settle(m);
+      }
+    }
+  } finally { setUhpViewport(null); }
+  assert.ok(looks > 200 && taken > 10, `${looks} lists, ${taken} times one made ahead`);
 });

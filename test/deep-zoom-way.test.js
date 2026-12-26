@@ -7,11 +7,14 @@ import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPanDrift } from '../src/pan-drift.js';
-import { featuresOf, isCorner, makeModel, settle } from '../src/model.js';
-import { protoStats, scene } from '../src/pattern.js';
+import { featuresOf, isCorner, makeModel, refreshView, settle } from '../src/model.js';
+import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
+import { mirrorCorners } from '../src/scene-by-feature.js';
+import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
+import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { createSceneHelper } from '../src/page-scene.js';
 import { createPageWeave } from '../src/page-weave.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
@@ -19,8 +22,8 @@ import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
-/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. */
-function picture(sig, chart, W, H) {
+/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. turn: by how much the half-plane stands turned. */
+function picture(sig, chart, W, H, turn = 0) {
   const m = makeModel(sig), box = () => ({ left: 0, top: 0, width: W, height: H });
   const canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: box });
   const page = swapGlobals({
@@ -28,8 +31,8 @@ function picture(sig, chart, W, H) {
     requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
   });
   const disc = createDisc(canvas()), none = new Proxy({}, { get: () => noop }), steps = [];
-  disc.kind = 'H'; disc.setChart(chart, 0);
-  const view = { m, chartKind: chart, patZoom: 1, patLogZoom: 0, uhpAngle: 0, home: ORIGIN.slice(), gone: [1, 0, 0, 0, 1, 0, 0, 0, 1], trip: 0, moves: 0, movedAt: 0, bandDepth: 0 };
+  disc.kind = 'H'; disc.setChart(chart, turn);
+  const view = { m, chartKind: chart, patZoom: 1, patLogZoom: 0, uhpAngle: turn, home: ORIGIN.slice(), gone: [1, 0, 0, 0, 1, 0, 0, 0, 1], trip: 0, moves: 0, movedAt: 0, bandDepth: 0 };
   const camera = createPageCamera({
     page: { view, hand: { inTick: false, glide: null }, choice: { pv: null }, pane: {} },
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
@@ -199,6 +202,63 @@ test('past 16 times the walk goes as far as the window does: every tile that sho
     assert.equal(unproject(pic.disc.hypGeom(), W / 2, H), null, 'the rim is in the picture');
     assert.equal(viewRadius(pic.disc.hypGeom()), 6.6); assert.equal(cornerRadius(pic.disc.hypGeom()), Infinity);
   } finally { pic.end(); }
+});
+
+/** What the page lists of a print in that picture (page-scene.js), as it stands now; `whole`: with no window to leave anything out by. And `holds`: which places lie within a stone or a ring of such a list, or in the disc that a stone has at a cusp. */
+function listOf(pic, kind) {
+  const { m, disc, view } = pic, no = () => false, yes = () => true, feats = featuresOf(m), n = feats.length + mirrorCorners(m).length, told = new WeakMap(), flat = (p) => [p[0] / p[2], p[1] / p[2]];
+  const page = { view: Object.assign(view, { feats, featAt: new Map(feats.map((x) => [x.key, x])) }), print: { kind, size: [], cornerSize: [], corner: [], theta: feats.map(() => 0) }, pane: { collar: null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern', decomposing: false }, hand: { probe: null } };
+  let sc = null, whole = false;
+  const pane = Object.assign(Object.create(disc), { chainGL: yes, hasChainGL: yes, rect: () => (whole ? { width: 0, height: 0 } : disc.rect()) });
+  const helper = createSceneHelper({
+    page, ensureGeoFresh: noop, getDisc: () => pane, getFluid: () => ({ hasDomain: no }), getLodGov: () => ({ jsEma: 0, lod: 0, hasDir: false }), getGovernor: () => null, isPaneOn: no, isInLodStill: no, strandy: yes, both: no, fluidy: no, marksOn: no, isFrieze: no,
+    activeEuclidChart: noop, fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no, figureTheta: () => feats.map(() => 0), figured: no, ensureCommas: noop, layCorners: noop, styleOf: () => null, setSceneState: (made) => { sc = made; },
+  });
+  const collar = page.pane.collar = helper.chainOf();
+  const rings = collar.map((got) => (got ? (got.strands ? got : [got]) : []).filter((s) => !s.open && s.length > 2 && (kind !== 'pebbles' || s.look === 'fill')).map((s) => s.map(flat))), sizes = collar.map((got) => Math.max(0, ...(got?.strands ? got : []).map((s) => s.cuspE || 0)));
+  return {
+    list(all = false) {
+      whole = all;
+      helper.buildSceneForCurrent();
+      const byF = Array.from({ length: n }, () => []); for (const c of sc.cones) byF[c.f].push(c);
+      if (!all) setUhpCollarForTiles(sc.tiles, uhpCollarInfo({ collar }, sc, byF, n, 0.075, true, told));
+      return sc;
+    },
+    holds: ({ cones, rims, ideal }) => {
+      const copies = [...cones, ...rims].filter((c) => rings[c.f]?.length).map((c) => [rings[c.f], inv(c.T)]);
+      return (p) => ideal.some(({ f, X }) => X[2] * p[2] - X[0] * p[0] - X[1] * p[1] <= sizes[f]) || copies.some(([polys, back]) => {
+        const [x, y] = flat(apply(back, p));
+        return polys.some((poly) => { let on = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > y) !== (poly[j][1] > y) && x < poly[i][0] + ((y - poly[i][1]) * (poly[j][0] - poly[i][0])) / (poly[j][1] - poly[i][1])) on = !on; return on; });
+      });
+    },
+  };
+}
+
+// (What lies out of the window is left out of the half-plane's list and of the band's. Past 16 times it was the chart's own window still, turned as the chart is, and the picture stands in the camera's: as the zoom passed 16 the green stone of
+// 222∞ went from the half-plane with a fifth of the pane, ∞∞f lost a ring, and on a phone fff nine tenths of its picture. A second reader's find, Fri 25 Dec 2026)
+test('past 16 times the page lists every stone and every ring that comes into the half-plane and the band, however the chart is turned, and not the thousands beside it', () => {
+  let seed = 12345; const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647, modes = new Set();
+  let held = 0, listed = 0, whole = 0;
+  for (const [i, sig] of ['222∞', '∞∞f', 'fff', '*642', '22*∞'].entries()) for (const chart of ['uhp', 'band']) for (const [k, kind] of ['pebbles', 'chain'].entries()) {
+    const [W, H] = (i + k) % 2 ? [412, 915] : [1376, 894], pic = picture(sig, chart, W, H, chart === 'uhp' ? 2 * Math.PI * R() : 0);
+    try {
+      pic.m.st.view = mul(mul(mul(rot(6.3 * R()), tx(1.6 * R())), rot(6.3 * R())), pic.m.st.view); refreshView(pic.m);
+      const { list, holds } = listOf(pic, kind), [x, y] = [W * R(), H * R()];
+      for (const z of [16.5, 24, 200]) {
+        // (a step in the half-plane below 16 goes by its rim, and may come past 16 before the camera is there)
+        while (!pic.mode() || pic.z() < z - 1e-9) { const by = Math.max(0.01, Math.min(0.3, Math.log(z / pic.z()))); pic.camera.zoomPattern(Math.exp(by), x, y, by); }
+        modes.add(`${chart} ${pic.mode()}`);
+        const G = pic.disc.hypGeom(), places = []; for (let a = 0; a <= 12; a++) for (let b = 0; b <= 8; b++) { const p = unproject(G, (W * a) / 12, (H * b) / 8)?.p; if (p) places.push(p); }
+        // (the first picture is walked by an estimate of how far the strands reach, and those after it by what the pane has measured)
+        const first = list(), atFirst = holds(first), nFirst = first.tiles.length; list(); const then = list(), later = holds(then), nThen = then.tiles.length, all = list(true), there = holds(all), lost = [];
+        for (const p of places) if (there(p)) { held++; if (!atFirst(p) || !later(p)) lost.push(p); }
+        if (pic.mode() !== 2) { listed += nFirst + nThen; whole += 2 * all.tiles.length; }
+        assert.equal(lost.length, 0, `${sig}, ${chart} turned by ${pic.view.uhpAngle.toFixed(2)}, ${kind}, ${W} by ${H} at ${pic.z().toFixed(1)} times about ${x.toFixed(0)}, ${y.toFixed(0)}: ${lost.length} of ${places.length} places are bare that lie on one, ${nFirst} and ${nThen} tiles listed of ${all.tiles.length}`);
+      }
+    } finally { pic.end(); }
+  }
+  assert.deepEqual([...modes].sort(), ['band 2', 'band 4', 'uhp 1', 'uhp 2']);
+  assert.ok(held > 2000 && listed < 0.2 * whole, `${held} places on stones and in rings; ${listed} tiles listed, of ${whole} with no window`);
 });
 
 // (An open funnel is listed by its cuff, and is all that lies beyond it. With a walk no longer than the window, a picture that stood whole in a

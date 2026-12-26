@@ -754,6 +754,16 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   nothing there. In views stood on purpose, with the cusp's point beside the picture and its disc many times as large, it had opened
   holes on four surfaces. Stand the picture where the thing is at its worst, and ask places of the picture, not copies of the list
   (`test/cusp-stones.test.js`). And have the truth from another source than the list: on `2∞3` a strip was missing from both, and the two agreed.
+- **What a window leaves out is told by the camera that draws the picture.** Past 16 times the half-plane's picture stands in a frame of that
+  camera's own, upright, and its list was still cut by the chart's window, which is turned as the chart is: as the zoom passed 16 a stone of
+  `222∞` went, with a fifth of the pane, and a ring of `∞∞f` (Fri 25 Dec 2026). A sweep over eight surfaces, four charts and 1,110 looks had
+  found nothing, for none of the eight stands turned in the half-plane. The ones with a cusp often do (`defaultUhpAngle`, `src/chart.js`), and
+  some with a funnel: take `222∞` and `∞∞f` into every sweep of that chart.
+- **A walk needs a way in.** The tiles of a picture are found one from the next, from the one under its own middle, through those that the
+  window lets in. Past 16 times that middle stands up to four units from the window, in the half-plane and on the band. Where it was deep in
+  a cusp none of the tiles round it led on, and the pane was empty: one such view in ten, but one in a thousand of those taken by chance, so
+  that sweeps had passed it by (Fri 25 Dec 2026). The walk sets out from the window's own tile too (`startInWindow`, `src/tile-walk.js`).
+  Stand the picture's middle deep in a cusp on purpose.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 - **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
   hundreds, and only once a sweep asked all of them.
