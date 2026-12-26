@@ -79,6 +79,8 @@ function makeDefaultSpatial() {
  */
 const onDisc = (meta) => !meta?.isDeep && Boolean(meta?.isHyperbolicDisc || (Array.isArray(meta?.discMask) && meta.discMask[0] > 0 && meta.discMask[1] > 0));
 const discInside = (meta) => !(Array.isArray(meta?.discMask) && (meta.discMask[0] + Math.abs((meta.discMask[3] ?? 0.5) - 0.5) >= 0.49 || meta.discMask[1] >= 0.49));
+/** Does the picture end at a disc that leaves a corner of the canvas free? One that is larger than the canvas is as good as none. */
+const endsWithin = (meta) => { const m = discMaskOf(meta); return m !== null && ((0.5 + Math.abs((m[3] ?? 0.5) - 0.5)) / m[0]) ** 2 + (0.5 / m[1]) ** 2 > 1; };
 
 const positiveOr = (v, other) => (Number.isFinite(v) && v > 0 ? v : other);
 
@@ -468,7 +470,7 @@ export function createFidelityTracker({
         return;
       }
     }
-    changes.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, waitMs: Math.max(LOOK_WAITS_MS, 2.2 * (meta.count || 1) * PICTURE_MS), known: isQualityHint, moving: Boolean(meta.moving), uneven, ms: meta.pair.ms, ownPx: meta.speedPx, judged: false });
+    changes.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, waitMs: Math.max(LOOK_WAITS_MS, 2.2 * (meta.count || 1) * PICTURE_MS), known: isQualityHint, moving: Boolean(meta.moving), uneven, ms: meta.pair.ms, ownPx: meta.speedPx, judged: Boolean(meta.pair.inked) });
     if (changes.length > 2 * STEPS_APART + 1) changes.shift();
     judgeChanges(nowT);
   }
@@ -675,7 +677,8 @@ export function createFidelityTracker({
   // it are there.
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
     // (a look at the whole pane and one at the disc in it measure two things)
-    if (looks.length && !discMaskOf(looks[looks.length - 1].meta) !== !discMaskOf(meta)) looks.length = 0;
+    const before = looks[looks.length - 1]?.meta;
+    if (looks.length && !discMaskOf(before) !== !discMaskOf(meta) && (endsWithin(before) || endsWithin(meta))) looks.length = 0;
     const was = looks[looks.length - 1], srcName = String(opts?.source || source || ''), isFluid = srcName.startsWith('fluid');
     const stepPx = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
     const renderPath = String(meta?.renderPath || ''), hint = String(meta?.causeHint || '');
@@ -696,7 +699,7 @@ export function createFidelityTracker({
     looks.push({
       ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
       ms, pictures, px, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
-      nearZoom: nowT - lastZoomAt <= 450,
+      nearZoom: nowT - lastZoomAt <= 450, inked: was?.meta?.inkLaid !== meta?.inkLaid,
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
       // which stand and still go on, are looked at every half second, and what they do in that time their looks tell. Of a flow that is
       // looked at in every picture only those next to each other do: far in a zoom its light goes by a tenth of white in eight)
@@ -716,7 +719,7 @@ export function createFidelityTracker({
       if (l.moved && (l.going || l.self) && looks.length - 1 - i < LOOKS_AFTER && now - l.t < LOOK_WAITS_MS
         && !looks.some((x, j) => j > i && !x.going && !x.self)) return;
       l.judged = true;
-      fineStep(i);
+      if (!l.inked) fineStep(i);
       compareLooks(i);
     }
   }
@@ -853,7 +856,8 @@ export function createFidelityTracker({
 
     if (abruptBlankPop) best = { kind: 'blank-pop', score: 1.0, thresh: 0.5, ratio: 2.0, sign: -1 };
     else if (partialBlankPop) best = { kind: 'partial-blank-pop', score: st.botBlackFrac, thresh: 0.88, ratio: st.botBlackFrac / 0.88, sign: -1 };
-    else if (was.lumaStd < 0.015 && st.lumaStd < 0.015 && was.lumaMean < 0.05 && st.lumaMean < 0.05) return;
+    // (where the pencil's ink came in between the two it explains whatever changed, but a picture that is gone)
+    else if (st.inked || (was.lumaStd < 0.015 && st.lumaStd < 0.015 && was.lumaMean < 0.05 && st.lumaMean < 0.05)) return;
     else if (groundStep >= 0.012) {
       raiseMaxima(groundStep, groundStep);
       emitOrNearMiss(t, 'luma-pop', groundStep, 0.012, { ...fields, dBgL }, {
@@ -953,6 +957,8 @@ export function createFidelityTracker({
   }
 
   function applySpatialSnapshot(st, nowT, meta = null, opts = {}) {
+    // (a phone's look at a pair of pictures is for a step of the light alone: how sharp the picture is it says by the looks that it makes now and then)
+    if (meta?.beside) return evaluateAppearancePop(st, nowT, meta, opts);
     spatial.valid = true;
     for (const k of SPATIAL_NUMERIC_KEYS) {
       if (k === 'seamScore') { if (Number.isFinite(st.seamScore)) spatial.seamScore = st.seamScore; }

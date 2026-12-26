@@ -50,6 +50,12 @@ function parseShiftUv(shiftUv) {
   return [0, 0];
 }
 
+/** The step of a picture in four numbers of which a part can be taken: along the window and up it, its turn, and the logarithm of its zoom. */
+function stepOf({ shiftUv, rotRad, warpZoom, zoomRatio }) {
+  const zoom = [warpZoom, zoomRatio].find((z) => Number.isFinite(z) && z > 0.05 && z < 20) ?? 1;
+  return [...parseShiftUv(shiftUv), Number.isFinite(rotRad) ? rotRad : 0, Math.log(zoom)];
+}
+
 /** The `px` that a picture went, as one way: along the window and up it, round its middle, and in or out. */
 function wayOf({ shiftUv, rotRad, zoomRatio, aspect }, px) {
   const [sx, sy] = parseShiftUv(shiftUv), asp = aspect > 0 ? aspect : 1, half = 0.5 * Math.hypot(asp, 1);
@@ -58,20 +64,37 @@ function wayOf({ shiftUv, rotRad, zoomRatio, aspect }, px) {
 }
 
 /**
+ * How a picture went, which came after `was`, and where it stands: an exposed one in the middle of the way that its shutter was open for, `exposed`
+ * steps long (exposure.js), so `behind` its camera by half of that, and smeared by all of it (`smear`, px). A hand that has stopped holds on to
+ * the exposure of its last step for two pictures (fluid-shutter.js).
+ */
+function goingOf(was, opts, now) {
+  const step = stepOf(opts), way = wayOf(opts, now.wayPx), exposed = now.shuttering ? opts.exposed ?? 1 : 0, held = exposed > 0 && now.wayPx < 0.5;
+  const over = held ? was.over : step, overPx = held ? was.overPx : way;
+  return { ...now, step, way, over, overPx, behind: over.map((x) => 0.5 * exposed * x), smear: overPx.map((x) => exposed * x) };
+}
+const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, shuttering: false, inkLaid: 0, t: 0, ...Object.fromEntries(['way', 'over', 'overPx', 'behind', 'smear'].map((k) => [k, [0, 0, 0, 0]])) };
+
+/**
+ * By how much the picture before has to be taken on to stand where this one does (as stepOf). Until Sat 26 Dec 2026 it was by this one's step, as
+ * if both stood where their cameras do. A hand that rubs a picture to and fro brakes before each turn: at 26 px after 38 the two were held
+ * against each other 12 px off, and each turn or two was a pop.
+ */
+const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.behind[i]);
+
+/**
  * How two pictures went that are held against each other: as the newer one, or as the one before where that went more than twice as far,
  * for then its blur is what they differ by. A finger that catches a flick stops the picture within one of its steps: by the pace of the
  * picture that stands, 16 of the 22 pops of an evening on his phone were such catches (Thu 24 Dec 2026). `uneven`: no pair beside them is
- * their like, for their paces are so far apart or they went two ways, as when a hand turns back, or one of them alone was exposed, or a
- * pencil has laid paint in the newer one. (How far each went is `wayPx`. The pace that a flow is told with, speedPx, runs out by and by: by
- * that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.) `ms`: how long after the one
- * before the newer one came.
+ * their like, for one of them alone was exposed, or their ways or their smears are so far apart, as when a hand stops, or brakes by a third
+ * within one picture. `inked`: ink of the pencil's came in between. (How far each went is `wayPx`. The pace that a flow is told with,
+ * speedPx, runs out by and by: by that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.)
+ * `ms`: how long after the one before the newer one came.
  */
 function pairOf(was, now) {
-  // (each of them stands in the middle of its own way, so by half of what their ways are apart they are held against each other in the wrong
-  // place: by 12 px at the most, which is less than a pixel of the small pictures)
-  const least = Math.min(was.wayPx, now.wayPx), apart = Math.hypot(...now.way.map((x, i) => x - was.way[i]));
-  const uneven = now.painted || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
-  return { ...(uneven && was.wayPx > now.wayPx ? was : now), uneven, ms: now.t - was.t };
+  const apart = Math.max(...['way', 'smear'].map((k) => Math.hypot(...now[k].map((x, i) => x - was[k][i])))), least = Math.min(...[was, now].map((x) => Math.max(x.wayPx, Math.hypot(...x.smear))));
+  const inked = now.inkLaid !== was.inkLaid, uneven = inked || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
+  return { ...(uneven && was.wayPx > now.wayPx ? was : now), uneven, inked, ms: now.t - was.t };
 }
 
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */
@@ -127,7 +150,7 @@ export function createFidelityGL({
   const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
   let head = 0, queued = 0, droppedComparisons = 0;
   let redKickCount = 0, dsWriteSlot = 0, prevValid = false;
-  let taken = 0, went = { speedPx: 0, flowPx: 0, wayPx: 0, way: [0, 0, 0, 0], shuttering: false };   // how the picture before this one went
+  let taken = 0, went = STOOD;   // how the picture before this one went, and where it stands
   // One CPU transfer per fence. The looks start at the same offset however
   // many pictures go together, and for every chart.
   const LOOKS_AT = CHANGE_BYTES * TOGETHER;
@@ -278,7 +301,7 @@ export function createFidelityGL({
   function submitRedToPbo(g, meta, currIdx, flush = true) {
     const slot = slots[(head + queued) % slots.length], last = meta.count - 1;
     // (where not each of them was looked at it is the last one that is)
-    if (statsProg && !meta.skipStats && !meta.each[last].looked) { lookAt(g, currIdx, last); meta.each[last].looked = true; }
+    if (statsProg && !meta.skipStats) { if (!meta.each[last].looked) lookAt(g, currIdx, last); Object.assign(meta.each[last], { looked: true, beside: false }); }
     g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
     g.readPixels(0, 0, BLK_SIZE, CHANGE_ROWS * last + (meta.each[last].isUhPlane ? CHANGE_ROWS : BLK_SIZE), g.RGBA, g.UNSIGNED_BYTE, 0);
@@ -354,14 +377,14 @@ export function createFidelityGL({
 
     const curEpoch = getEpoch(), curPpt = getPpt();
     const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0, curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
-    const wayPx = Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed;
-    const goes = { speedPx: curSpeed, flowPx: curFlowPx, wayPx, way: wayOf(opts, wayPx), shuttering: Boolean(opts.shuttering), painted: Boolean(opts.painted), t: nowT }, pair = pairOf(went, goes);
+    const goes = goingOf(went, opts, { speedPx: curSpeed, flowPx: curFlowPx, wayPx: Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed, shuttering: Boolean(opts.shuttering), inkLaid: opts.inkLaid ?? 0, t: nowT });
+    const pair = pairOf(went, goes), [sx, sy, rotRad, zoomLog] = carriedBy(went, goes), warpZoom = Math.exp(zoomLog);
     went = goes;
     const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curDiscMask = Array.isArray(opts.discMask) ? opts.discMask : null;
     taken++;
     // (picture: its number, where each is looked at)
     const own = {
-      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering,
+      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, inkLaid: goes.inkLaid,
       causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
       looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
     };
@@ -371,11 +394,16 @@ export function createFidelityGL({
     if (prevValid && !opts.skipCompare && (deferReadback ? batch.count >= TOGETHER : queued >= NORMAL_SLOTS)) {
       droppedComparisons++;
     } else if (prevValid && !opts.skipCompare) {
-      const [sx, sy] = parseShiftUv(opts.shiftUv);
-      const zoomRatio = Number.isFinite(opts.zoomRatio) && opts.zoomRatio > 0.05 && opts.zoomRatio < 20 ? opts.zoomRatio : 1.0;
-      const warpZoom = Number.isFinite(opts.warpZoom) && opts.warpZoom > 0.05 && opts.warpZoom < 20 ? opts.warpZoom : zoomRatio;
       const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(TOGETHER, Math.round(opts.maxBatchFrames))) : 4;
 
+      // (a phone looks at one picture in some seventy. But where no pair beside two of them is their like, as when a finger comes down, sets out or stops, and where
+      // the page changes the quality, it looks at both: what a sharp picture and a blurred one differ in says little of a step of the light, and their light tells it.
+      // `beside`: a look for that alone)
+      if (statsProg && !opts.lookEach && (pair.uneven || activeHint)) {
+        const last = batch.each[batch.count - 1];
+        if (last && !last.looked) { lookAt(g, prevIdx, batch.count - 1); last.looked = last.beside = true; }
+        own.looked = own.beside = true;
+      }
       if (deferReadback && batch.count > 0 && (activeHint || batch.epoch !== curEpoch)) finishBatch(g, prevIdx);
 
       const curAspect = Number.isFinite(opts.aspect) && opts.aspect > 0 ? opts.aspect : wPx / Math.max(1, hPx);
@@ -396,7 +424,7 @@ export function createFidelityGL({
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, currTarget.tex); g.uniform1i(redLocCurr, 0);
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, prevTarget.tex); g.uniform1i(redLocPrev, 1);
       g.uniform2f(redLocShift, sx, sy); g.uniform1f(redLocZoom, warpZoom);
-      if (redLocRot !== null) g.uniform1f(redLocRot, Number.isFinite(opts.rotRad) ? opts.rotRad : 0);
+      if (redLocRot !== null) g.uniform1f(redLocRot, rotRad);
       if (redLocAspect !== null) g.uniform1f(redLocAspect, curAspect);
       if (redLocDiscMask !== null && typeof g.uniform4f === 'function') {
         g.uniform4f(redLocDiscMask,
@@ -417,7 +445,8 @@ export function createFidelityGL({
       const cadSlot = opts.cadenceSlot;
       if (Number.isInteger(cadSlot) && cadSlot >= 0 && cadSlot < CADENCE_BURST_LEN) {
         recordCadenceSample(g, currTarget.tex, prevTarget.tex, cadSlot, {
-          sx, sy, warpZoom, rotRad: Number.isFinite(opts.rotRad) ? opts.rotRad : 0, curAspect, curDiscMask,
+          // (by the step alone, as the limits of the rhythm were set)
+          sx: goes.step[0], sy: goes.step[1], rotRad: goes.step[2], warpZoom: Math.exp(goes.step[3]), curAspect, curDiscMask,
           epoch: curEpoch, capturedAt: nowT, dtMs: opts.dtMs, moving: curMoving, zooming: curZooming,
           paused: curPaused, speedPx: curSpeed, childActive: Boolean(opts.childActive), childBlend: opts.childBlend,
           steps: opts.steps, childSteps: opts.childSteps, source: opts.source || '', flush: Boolean(opts.cadenceFlush),

@@ -661,7 +661,9 @@ export function computeCameraFidelityMotion({
   const zoomRatio = safeZoom / safePrevZoom;
   const deepScale = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : Math.max(1, deep.vRefPx)) : 0;
   const effRpx = deepScale > 0 ? deepScale : (Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom);
-  let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = effRpx;
+  // (a zoom takes what is in the window as far as the window is large, however large the disc is. Until Sat 26 Dec 2026 a pinch was told by the disc's rim: at 15 times as four times as long as it is, and at 16, where
+  // the page takes the camera of the depth, as long as it is. So its pace broke off there within one picture, and a step of the light in that picture went for its blur's)
+  let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
 
   if (kind === 'H' && deep) {
     // (past 16 times: by what is in the window. Until Fri 25 Dec 2026 it was by the camera's own middle, thousands of px outside of it: a drag of 12 px a picture was told as steps of 4,000 to
@@ -699,7 +701,6 @@ export function computeCameraFidelityMotion({
   } else if (kind === 'E') {
     const Ge = euclidChartGeom(chart, safeW, safeH, { subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW });
     if (chart === 'riemann') {
-      zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
       if (riemannView && prevRiemannView) {
         // (the ball's middle, `ballAt`, is far outside a picture that was zoomed in a thousand times about a pointer: what counts is what is in the picture)
         const ball = ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge;

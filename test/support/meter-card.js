@@ -91,6 +91,8 @@ export function meterCard() {
     enable: nothing, disable: nothing, flush: nothing, viewport: (...v) => { view = v; },
     drawArrays() {
       const [first, second] = textures, to = target?.texture;
+      // (a program that is told another row than the one it draws into takes its sixteenths from outside the picture)
+      if (program.makes === 'change' || program.makes === 'look') assert.equal(program.told.uRow ?? 0, view[1], `${program.makes}: the row it is told, and the one it draws into`);
       if (program.makes === 'small') to.px.set(first.picture);
       else if (program.makes === 'change') { to.px.set(changeOf(first.px, second.px, program.told), row(to, view[1])); if (view[3] > 4) to.px.set(edgesOf(first.px, second.px, program.told), row(to, view[1] + 4)); }
       else if (program.makes === 'look') to.px.set(looksOf(first.px), row(to, view[1]));

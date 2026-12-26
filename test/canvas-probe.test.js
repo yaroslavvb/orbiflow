@@ -117,6 +117,8 @@ test('nor can one that the pane\'s own card read: a look of the view before is n
     }),
     isShown2: () => true, isInTick: () => false, activeChart: () => 'plane', fluidy: () => false, getC2El: () => null,
   });
+  // (a view from past 16 times is told as one: it ends at no disc)
+  for (const isDeep of [true, false]) { meter.maybeScheduleNonFluidProbe({ force: true, source: 'kagome', isDeep }); assert.equal(asked.at(-1).isDeep, isDeep); meter.runNonFluidProbe(); }
   const looks = () => meter.fidelity.get().readbacks, look = () => meter.maybeScheduleNonFluidProbe({ force: true, source: 'kagome' });
   const another = () => { meter.fidelity.resetMetrics(); meter.markViewSwitch(); };      // (as src/page-meters.js tells of another view)
   for (const change of [another, meter.fidelity.reset, meter.fidelity.suppress]) {

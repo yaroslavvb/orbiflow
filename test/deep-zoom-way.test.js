@@ -25,6 +25,10 @@ import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { deepProjectInto, deepUnproject, encodeDeepUrlParams, parseDeepUrlParams } from '../src/hyp-deep-zoom.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 import { changeOf, smallPicture } from './support/meter-card.js';
+import { createFidelityTracker } from '../src/fidelity.js';
+import { createFrameTravel } from '../src/frame-travel.js';
+import { createPatternQuality } from '../src/pattern-quality.js';
+import { createWavesProbe } from '../src/waves-probe.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
@@ -475,4 +479,42 @@ test('past 16 times a pinch is as quick for the meter in every camera as it is i
     } finally { pic.end(); }
   }
   assert.deepEqual([...cameras].sort(), [1, 2, 3, 4]);
+});
+
+test('a pinch is as long for the meter in the last picture before the camera of the depth as in the first after it, in every chart', () => {
+  // (until Sat 26 Dec 2026 it was told by the disc's rim up to there: four times as long, and a step of the light in that very picture went for the blur of a pace that fell to a quarter)
+  const [W, H] = [1376, 894];
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) {
+    const pic = picture('*642', chart, W, H);
+    try {
+      const told = (z) => computeCameraFidelityMotion({ kind: 'H', chart, W, H, Rpx: pic.disc.Rpx(), fitW: W, zoom: z, prevZoom: z / 1.03, deep: pic.disc.deep() }).zoomPx, to = (z) => { while (pic.z() < z) pic.camera.zoomPattern(1.03, W / 2 + 40, H / 2 - 30, Math.min(Math.log(1.03), Math.log(z / pic.z()) + 1e-9)); };
+      const home = told(1); to(8); const half = told(8); to(15.9); assert.equal(pic.disc.deep() || null, null, 'not there yet'); const before = told(15.9); to(16.3); assert.ok(pic.disc.deep(), 'there');
+      assert.ok(Math.abs(before / told(16.3) - 1) < 1e-6 && Math.abs(half / before - 1) < 1e-6, `${chart}: ${before.toFixed(1)} px, and then ${told(16.3).toFixed(1)}`);
+      assert.ok(home < 0.5 * before, `${chart}: at home by the disc, ${home.toFixed(1)} px`);
+    } finally { pic.end(); }
+  }
+});
+
+test('that a view is one from past 16 times goes from its camera to the meter of every print: none has a rim that brightens there', () => {
+  const pic = picture('*642', 'disc', 1200, 800), page = { view: { m: pic.m }, print: { kind: 'scrolls' } }, told = [];
+  try {
+    const travel = createFrameTravel({ page, meter: { fidelity: {} }, tell: {}, activeChart: () => 'disc', isRosette: () => false, getSkipLog: () => null });
+    const canvas = { width: 1200, height: 800, parentElement: { querySelector: () => ({ width: 1200, height: 800 }) } }, asked = { recordAnomaly() {}, noteTransition() {}, ppt: () => 1, drsScale: () => 1, pops: () => 0, grade: () => 'sharp', sampleCanvasPixels: (b, w, h, o) => told.push(o) };
+    const quality = createPatternQuality({ page, c2El: canvas, meter: { fidelity: asked, maybeScheduleNonFluidProbe: (o) => told.push(o) }, tell: { metrics() {} }, getDisc: () => pic.disc, getFstate: () => ({}), getLodGov: () => ({}), getLastFrameBlurred: () => false, getSkipLog: () => null, noteResChanged() {}, isClocksBallActive: () => false, activeRenderPath: () => 'chain-gl', isPageHiddenNow: () => false });
+    let frames = 0;
+    const waves = createWavesProbe({ page, tell: {}, c2El: canvas, isShown2: () => true, isPageHiddenNow: () => false, getSkipLog: () => null, meter: { inTurn: () => (then) => then(), fidelity: asked, shrink() {}, lookSoon() {}, createRuns: () => ({ due: () => true, picture: 1, last: true }), looker: { lookAt: (el, own, take) => { take(new Uint8Array(4096)); return true; } } } });
+    const looks = () => {
+      const f = { t: 1000, m: pic.m, disc: pic.disc, fstate: { didMove: true }, box: { width: 1200, height: 800 }, camMotion: null, shown2Now: true, stepPx: 20, sampled: { drsScale: 1, transitionKind: '' }, playCtrl: { getPlay: () => null }, fluid: { apiSlice: () => ({ waves: () => ({ gl: { frames: ++frames } }) }) } };
+      told.length = 0; travel.readChart(f); quality.look(f); waves.look(f);
+      return told.map((o) => {
+        // figures on a black ground, and more of them at the sides from the twentieth picture on
+        let now = 1000; const meter = createFidelityTracker({ nowFn: () => now }), far = (x, y) => Math.hypot(x - 15.5, y - 15.5);
+        for (let i = 0; i < 40; i++, now += 1000 / 60) { const b = new Uint8Array(4096); for (let k = 0; k < 1024; k++) { const [x, y] = [k % 32, k >> 5], on = y <= 20 && ((x + y) % 6 < 2 || (i > 20 && far(x, y) > 11.5)); b.set(on ? [150, 110, 60, 255] : [0, 0, 0, 255], 4 * k); } meter.sampleCanvasPixels(b, 32, 32, { ...o, source: 'scrolls', renderPath: 'chain-gl', discMask: null, t: now, picture: i + 1 }); }
+        now += 1000; return [o.isDeep, meter.get().events.some((e) => e.channel === 'rim-intensity-pop')];
+      });
+    };
+    assert.deepEqual(looks(), [[false, true], [false, true]], 'at home');
+    while (pic.z() < 40) pic.camera.zoomPattern(1.2, 640, 370, Math.log(1.2));
+    assert.deepEqual(looks(), [[true, false], [true, false]], 'past 16 times');
+  } finally { pic.end(); }
 });

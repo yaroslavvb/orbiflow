@@ -1193,12 +1193,13 @@ test('a newer CPU event suppresses only nearby delayed GPU measurements', () => 
 test('one extra slot protects a comparison only at a boundary, with bounded loss beyond it', () => {
   // (a picture under another kind of motion goes with the ones before it, and is told with its own)
   for (const change of [{ moving: true }, { zooming: true }, { sliding: true }, { shuttering: true }, { isUhPlane: true }]) {
-    const { pipe, frame, samples } = delayedReadbacks(), metas = [];
+    const { pipe, frame, samples: all } = delayedReadbacks(), metas = [];
     pipe.told = (meta) => metas.push(meta);
     frame(10, 1); frame(20, 2); frame(30, 82); frame(40, 3); frame(50, 4, { ...change, skipStats: true });
     assert.equal(pipe.getKickCount(), 2, JSON.stringify(change));
     pipe.pollReadback(70);
     pipe.pollReadback(80);
+    const samples = all.filter(([what]) => what === 'red');
     assert.deepEqual(samples.slice(-3), [['red', 30, 82, 3], ['red', 40, 3, 3], ['red', 50, 4, 3]], JSON.stringify(change));
     assert.deepEqual(metas.slice(-3).map((m) => m[Object.keys(change)[0]]), [false, false, true]);
     assert.equal(pipe.getDroppedComparisons(), 0);
@@ -1223,9 +1224,10 @@ test('one extra slot protects a comparison only at a boundary, with bounded loss
     pipe.pollReadback(70);
     assert.deepEqual(samples.slice(-3), [['red', 30, 82, 2], ['red', 40, 3, 2], ['stats', 40]], JSON.stringify(change));
     pipe.pollReadback(80);
-    assert.equal(samples.length, change.skipCompare ? 7 : 8);
+    // (at a change of the quality both pictures are looked at, however seldom the page asks for a look)
+    assert.equal(samples.length, change.skipCompare ? 7 : 9);
     assert.equal(gl.stats.flushes, 0);
-    if (!change.skipCompare) assert.deepEqual(samples.at(-1), ['red', 50, 4, 1]);
+    if (!change.skipCompare) assert.deepEqual(samples.slice(-2), [['red', 50, 4, 1], ['stats', 50]]);
     assert.equal(pipe.hasPendingReadback(), false);
   }
   const { pipe, frame } = delayedReadbacks();
@@ -4751,7 +4753,7 @@ test('observePausedStarSamples catches multi-star brightness flicker and ignores
   assert.deepEqual(stepObs(mk(), [[0.44, 0.50], [0.44, 0.50], [0.50, 0.44], [0.44, 0.50]], { source: 'clocks' }), []);
 });
 
-test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAMEBUFFER and splits paused batches', () => {
+test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAMEBUFFER and keeps a paused picture apart from a live one', () => {
   const gl = createMockWebGL2({ rows: true });
   const copies = [];
   const origBind = gl.bindFramebuffer;
@@ -4776,7 +4778,7 @@ test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAM
   const pipe = createFidelityGL({ onRedBytes: (_b, meta) => batches.push(meta) });
   assert.ok(pipe.attachGL(gl, {}));
 
-  // Toggle paused across deferred sampleFrame calls -> splits batches rather than mixing live and paused frames.
+  // Toggle paused across deferred sampleFrame calls -> the two go together, and each is told with its own.
   curDraw = { sentinel: true };
   pipe.sampleFrame({}, 640, 480, { deferReadback: true, moving: true, paused: false, speedPx: 3 }, 0); // sets prevValid
   pipe.sampleFrame({}, 640, 480, { deferReadback: true, moving: true, paused: false, speedPx: 3 }, 16);
@@ -4995,12 +4997,82 @@ test('a view past 16 times has no rim that brightens, no corners beside a disc, 
   const look = (px) => { const b = new Uint8Array(32 * 32 * 4); for (let i = 0; i < 1024; i++) b.set([...px(i % 32, i >> 5), 255], 4 * i); return b; };
   // figures on a black ground: more of them come in at the sides, and the lowest third of the window is empty
   const far = (x, y) => Math.hypot(x - 15.5, y - 15.5), inkAt = (more) => (x, y) => (y > 20 ? [0, 0, 0] : (x + y) % 6 < 2 || (more && far(x, y) > 11.5) ? [150, 110, 60] : [0, 0, 0]);
-  const told = (isDeep) => {
+  const told = (isDeep, at = inkAt) => {
     const meter = createFidelityTracker({ nowFn: () => now });
-    for (let i = 0; i < 40; i++, now += 1000 / 60) meter.sampleCanvasPixels(look(inkAt(i > 20)), 32, 32, { source: 'scrolls', t: now, picture: i + 1, moving: true, stepPx: 20, isHyperbolicDisc: true, isCircularOrRosette: true, isDeep });
+    for (let i = 0; i < 40; i++, now += 1000 / 60) meter.sampleCanvasPixels(look(at(i > 20)), 32, 32, { source: 'scrolls', t: now, picture: i + 1, moving: true, stepPx: 20, isHyperbolicDisc: true, isCircularOrRosette: true, isDeep });
     now += 1000;
     return [meter.get().events.map((e) => e.channel), meter.get().anomalies.map((a) => a.kind)].map((l) => [...new Set(l)].filter((k) => /rim|blank|stray/.test(k)));
   };
   assert.deepEqual(told(true), [[], []]);
   assert.deepEqual(told(false)[0], ['rim-intensity-pop'], 'at home the same is a rim that brightens');
+  // (and ink along the window's edges, with a ground between that has nothing on it, is no ink that has run out of a disc)
+  const frame = () => (x, y) => (Math.min(x, y, 31 - x, 31 - y) < 1 ? [150, 110, 60] : [0, 0, 0]);
+  assert.deepEqual([told(true, frame)[1], told(false, frame)[1]], [[], ['border-stray-ink']]);
+  // (nor has a picture lost its foot, where the last figure goes out of the window below. In a chart that has no disc at home that is a picture half gone)
+  const foot = (gone) => (x, y) => (gone && y > 15 ? [0, 0, 0] : (x + y) % 6 < 2 ? [150, 110, 60] : [40, 40, 40]), half = (isDeep) => {
+    const meter = createFidelityTracker({ nowFn: () => now }); for (let i = 0; i < 40; i++, now += 1000 / 60) meter.sampleCanvasPixels(look(foot(i > 20)), 32, 32, { source: 'scrolls', t: now, picture: i + 1, moving: true, stepPx: 20, isUhPlane: true, isDeep }); now += 1000;
+    return meter.get().events.some((e) => /partial-blank/.test(e.kind + e.channel));
+  };
+  assert.deepEqual([half(true), half(false)], [false, true]);
+});
+
+test('where the page takes the camera of the depth the picture is looked at still: a disc that is larger than the pane is as good as none', () => {
+  // figures that stand, a third lighter from the picture on in which the disc of 16 times goes for none, or comes back
+  const look = (by) => { const b = new Uint8Array(4096); for (let i = 0; i < 1024; i++) { const on = ((i % 32 >> 2) + (i >> 7)) % 3 === 0; b.set([on ? 150 : 22, on ? 95 : 24, on ? 60 : 30].map((v) => v * by), 4 * i); b[4 * i + 3] = 255; } return b; };
+  const wide = [4.39, 7.3, 1, 0.5], home = [0.28, 0.47, 1, 0.5], none = [0, 0, 0];
+  for (const [from, to, by, pops] of [[wide, none, 1.35, 1], [none, wide, 1.35, 1], [wide, none, 0.7, 1], [none, wide, 0.7, 1], [wide, none, 1, 0], [home, none, 1.35, 0]]) {
+    let now = 1000; const meter = createFidelityTracker({ nowFn: () => now });
+    for (let i = 0; i < 40; i++, now += 1000 / 60) meter.sampleCanvasPixels(look(i < 20 ? 1 : by), 32, 32, { source: 'weave', t: now, picture: i + 1, moving: true, zooming: true, stepPx: 70, isHyperbolicDisc: true, isDeep: (i < 20 ? from : to) === none, discMask: i < 20 ? from : to });
+    now += 1000;
+    assert.equal(meter.get().pops, pops, `${from} to ${to}, ${by} times as light`);
+  }
+});
+
+test('a phone looks at one picture in many, and at both of two that no pair beside them is like; a computer at each', () => {
+  const looked = (more, each = {}) => {
+    const { pipe, frame, samples } = delayedReadbacks();
+    for (let i = 1; i <= 12; i++) frame(10 * i, i, { maxBatchFrames: 12, skipStats: true, ...each, ...(i === 6 && more) });
+    pipe.pollReadback(200, { flush: true }); pipe.pollReadback(210);
+    assert.equal(pipe.getKickCount(), more?.causeHint ? 3 : 1, 'in as many transfers as without the looks');
+    return samples.filter(([what]) => what === 'stats').map(([, t]) => t);
+  };
+  assert.deepEqual(looked(null), []);
+  // (it is exposed for one picture: the one before, the one itself, and the one after it, which is sharp again)
+  assert.deepEqual(looked({ shuttering: true, wayPx: 14, speedPx: 14 }), [50, 60, 70]);
+  assert.deepEqual(looked({ causeHint: 'tier-change' }), [50, 60]);
+  assert.deepEqual(looked({ shuttering: true, wayPx: 14, speedPx: 14 }, { lookEach: true, skipStats: false }), Array.from({ length: 12 }, (_, i) => 10 * (i + 1)));
+});
+
+test('the picture before is taken on to where the newer one stands: by half of the first step and of the last, by the whole of one that goes on, and back over a held exposure', () => {
+  const gl = createMockWebGL2({ rows: true }), pipe = createFidelityGL({}), taken = []; let told = {};
+  gl.getUniformLocation = (p, name) => name; gl.uniform1f = (name, v) => { told[name] = v; }; gl.uniform2f = (name, x, y) => { told[name] = [x, y]; }; const draw = gl.drawArrays; gl.drawArrays = (...a) => { if (told.uShiftUv) taken.push([told.uShiftUv[0], told.uRotRad, Math.log(told.uZoomRatio)]); told = {}; draw?.(...a); };
+  assert.ok(pipe.attachGL(gl, {}));
+  let t = 0; const frame = (part, exposed, wayPx = 30 * part) => pipe.sampleFrame({}, 512, 512, { deferReadback: true, maxBatchFrames: 32, moving: true, speedPx: 30, wayPx, shiftUv: [0.06 * part, 0], rotRad: 0.2 * part, warpZoom: Math.exp(0.1 * part), shuttering: exposed > 0, exposed }, t += 16);
+  // it stands; sets out, exposed over its step; goes on, the second time over two steps; stops, and holds on to that; and is sharp
+  frame(0, 0); frame(1, 1); frame(1, 1); frame(1, 2); frame(1, 2); frame(0, 1.7); frame(0, 0); frame(0, 0);
+  const parts = [0.5, 1, 0.5, 1, 0.15, 0.85, 0];
+  assert.equal(taken.length, parts.length);
+  parts.forEach((part, i) => [0.06, 0.2, 0.1].forEach((whole, k) => assert.ok(Math.abs(taken[i][k] - part * whole) < 1e-9, `picture ${i + 1}: ${taken[i][k]} of ${whole}, not ${part}`)));
+});
+
+test('how a pair of pictures went is said by the one that went further, whatever pace the flow is told with; and the dye is looked at from the strip\'s first row', () => {
+  const pairs = [], pipe = createFidelityGL({ useSpatialStats: true, onRedBytes: (_, meta) => pairs.push(meta.pair) }), gl = createMockWebGL2({ rows: true });
+  let program = null, view = [], drawn = []; const rows = new Map(), use = gl.useProgram, draw = gl.drawArrays, port = gl.viewport;
+  gl.getUniformLocation = (p, name) => ({ p, name }); gl.uniform1f = (at, v) => { if (at?.name === 'uRow') rows.set(at.p, v); };
+  gl.useProgram = (p) => { program = p; use?.(p); }; gl.viewport = (...v) => { view = v; port?.(...v); }; gl.drawArrays = (...a) => { drawn.push([view[1], rows.get(program)]); draw?.(...a); };
+  assert.ok(pipe.attachGL(gl, {}));
+  const frame = (t, more) => pipe.sampleFrame({}, 512, 512, { deferReadback: true, maxBatchFrames: 8, lookEach: true, moving: true, ...more }, t);
+  frame(0, { speedPx: 60, wayPx: 60 }); frame(16, { speedPx: 48, wayPx: 0 }); frame(33, { speedPx: 38, wayPx: 0 }); frame(50, { speedPx: 34, wayPx: 34 });
+  drawn = [];
+  assert.ok(pipe.sampleDye({}, 640, 960, { w: 320, h: 480, pitch: 2, receive() {} }));
+  assert.deepEqual(drawn, [[4, 0]], 'after a look at the fourth picture');
+  pipe.pollReadback(60, { flush: true }); pipe.pollReadback(70);
+  assert.deepEqual(pairs.map((p) => [p.speedPx, p.uneven]), [[60, true], [38, false], [34, true]]);
+  // (and two that are smeared over 24 and 40 px are alike, as two that stand sharp and go so far are)
+  pairs.length = 0; frame(100, { wayPx: 12, shuttering: true, exposed: 2, shiftUv: [12 / 512, 0] }); frame(116, { wayPx: 20, shuttering: true, exposed: 2, shiftUv: [20 / 512, 0] }); pipe.pollReadback(120, { flush: true }); pipe.pollReadback(130);
+  assert.deepEqual(pairs.map((p) => p.uneven), [true, false]);
+  // (and pictures that come together are one read)
+  const meter = createFidelityTracker(), card = createMockWebGL2({ rows: true }); assert.ok(meter.attachGL(card, {}));
+  for (let i = 0; i <= 16; i++) { meter.sampleFrame({}, 512, 512, { t: 16 * i, deferReadback: true, maxBatchFrames: 8, moving: true }); meter.pollReadback(16 * i); }
+  assert.equal(meter.get().readbacks, 2);
 });

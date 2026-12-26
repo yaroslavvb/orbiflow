@@ -12,7 +12,7 @@ const wavesExposure = ({ wStats, wBlur }) => ({
   active: !!(wBlur?.blurActive || wStats?.blurActive), taps: wBlur?.effectiveTaps ?? wBlur?.blurTaps ?? wStats?.shutTaps ?? 0,
   passes: wBlur?.blurPasses || 0, jitter: !!wBlur?.blurJitter, steps: wBlur?.blurSteps ?? 1,
 });
-function dyeExposure(motion) {
+export function dyeExposure(motion) {
   const flow = motion?.flowTaps, taps = flow?.effective ?? flow?.n2 ?? motion?.shut?.taps ?? 0;
   return {
     active: taps > 0, taps, passes: flow?.passes || (flow ? 2 : taps ? 1 : 0), jitter: flow ? !!flow.jitter : taps > 0,

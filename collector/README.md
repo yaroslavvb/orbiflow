@@ -96,10 +96,11 @@ the simulation at the live service.
 Thu 24 Dec 2026.
 
 - **4**, since Sat 26 Dec 2026: the pictures that step out of their own motion, and each picture of a flow (the Fluid, the Jets) is held
-  against the one before it.
+  against the one before it, where that one stands. Ink of the pencil's that comes in is no pop.
 - **3**, until then: the same, but a flow's pictures were compared eight together on a computer and twenty-four on a phone. So a wave of ink
-  that crossed the window was a pop, and a leap among quick pictures was none: of 287 steps put into recordings of the Jets on purpose it
-  finds 158 and rule 4 finds 268. In a quick zoom out it counted figures as new that had stood there all along.
+  that crossed the window was a pop, and a leap among quick pictures was none. Of 1,695 steps put into recordings of the Jets and the Fluid
+  on purpose it finds 762 and rule 4 finds 1,459, and with nothing put in, in 29,036 pictures, it counts 80 pops and rule 4 none. In a quick
+  zoom out it counted figures as new that had stood there all along.
 - **2**, the builds of Thu 24 Dec 2026 alone: as 3, and with them the finger that catches a flick of a fluid's print, which stops the
   picture within one of its steps. 16 of the 22 pops of an evening on a phone were such catches.
 - **1**, an episode without the field: whatever had changed over some pictures, which is mostly the motion itself, and uneven steps of

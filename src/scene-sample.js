@@ -1,10 +1,11 @@
 // scene-sample.js — The flow's own picture, read frame against frame: on which frames it is read, and the rhythm of the solver's steps in it.
 
 import { CADENCE_BURST_LEN } from './fidelity.js';
+import { dyeExposure } from './pattern-ghost.js';
 
 const childBlendOf = (fm) => (Number.isFinite(fm?.childBlend) ? fm.childBlend : 0);
 
-export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) {
+export function createSceneSample({ meter, paintMode, isMobileFidelityDevice, fluidMotion }) {
   const { fidelity, scheduleFidelityReadback } = meter;
 
   /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
@@ -70,7 +71,9 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) 
       speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, f.lodGov.velEma * 400 * f.dtSec) : 0),
       wayPx: camMotion.speedPx, flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
       moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || flowPx > 0.25),
-      paused: pausedNow, zooming: f.fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || f.blurNow), painted: !!f.fluid?.hasActiveBrush?.(),
+      paused: pausedNow, zooming: f.fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || f.blurNow),
+      // (how many of its steps its shutter was open for: by half of that it stands behind its camera. And how much ink the pencil has laid)
+      exposed: fstate.fluidShutNow ? dyeExposure(fluidMotion(f.fluid)).steps : 0, inkLaid: f.fluid?.inkLaid?.() ?? 0,
       dtMs: f.dtMs, deferReadback: true, deferKick: mobile && !busy, flushPbo: !sparing, flushReadback: hadQualityTransition,
       // (a computer looks at each picture, as at those that a hand moves of the other prints: meter-probes.js)
       lookEach: !mobile, skipStats: sparing && !pausedNow && hasStats && kick % 3 !== 0,

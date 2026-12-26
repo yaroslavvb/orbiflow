@@ -5,6 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFidelityTracker } from '../src/fidelity.js';
+import { createFidelityGL } from '../src/fidelity-gl.js';
+import { softEnd } from '../src/exposure.js';
 import { createSceneSample } from '../src/scene-sample.js';
 import { meterCard, smallPicture } from './support/meter-card.js';
 
@@ -14,12 +16,14 @@ const PICTURE_MS = 1000 / 60, smooth = (t) => { const x = Math.max(0, Math.min(1
 const film = (n, light) => Array.from({ length: n }, (_, i) => smallPicture((u, v) => light(i, u, v)));
 /**
  * A film told to the meter as the page does it (src/scene-sample.js): `together` of its pictures go in one transfer, each looked at or, on a
- * phone, one of a third of the transfers. `told(i)`: what is told of picture i beside that (null: it never came). → [kind, picture] of each pop.
+ * phone, one of a third of the transfers. `told(i)`: what is told of picture i beside that (null: it never came). → [kind, picture] of each pop, or
+ * the names of what else was `odd`, and how many looks at the picture's sharpness there were. `late`: so many times the card is asked for a transfer before it is through.
  */
-function counted(pictures, { together = 8, phone = together > 8, told = () => ({}) } = {}) {
-  let now = 1000;
+function counted(pictures, { together = 8, phone = together > 8, told = () => ({}), odd = false, late = 0 } = {}) {
+  let now = 1000, asked = 0; const card = meterCard();
+  card.clientWaitSync = () => (asked++ % (late + 1) < late ? card.TIMEOUT_EXPIRED : card.CONDITION_SATISFIED);
   const meter = createFidelityTracker({ nowFn: () => now, spatialStats: true, log: 100 });
-  assert.ok(meter.attachGL(meterCard(), {}));
+  assert.ok(meter.attachGL(card, {}));
   for (let i = 0; i < pictures.length; i++, now += PICTURE_MS) {
     const own = told(i);
     if (!own) continue;
@@ -28,10 +32,10 @@ function counted(pictures, { together = 8, phone = together > 8, told = () => ({
       t: now, deferReadback: true, maxBatchFrames: together, lookEach: !phone, skipStats: phone && Math.floor(i / together) % 3 > 0,
       moving: true, speedPx: 4, wayPx: 0, flowPx: 0, shiftUv: [0, 0], zoomRatio: 1, warpZoom: 1, rotRad: 0, aspect: 1.5, discMask: [0, 0, 0], ...own,
     });
-    meter.pollReadback(now, {});
+    meter.pollReadback(now, {}); meter.pops();
   }
-  now += 1000; meter.pollReadback(now, { flush: true }); meter.pollReadback(now);
-  return meter.get().events.map((e) => [e.kind, Math.round((e.t - 1000) / PICTURE_MS)]);
+  now += 1000; meter.pollReadback(now, { flush: true }); for (let k = 0; k <= late; k++) meter.pollReadback(now);
+  return odd ? [meter.get().anomalies.map((a) => a.kind), meter.get({ episode: true }).imageSamples] : meter.get().events.map((e) => [e.kind, Math.round((e.t - 1000) / PICTURE_MS)]);
 }
 
 /** The same film in the rhythm of a computer and in that of a phone: both have to count these. */
@@ -68,6 +72,50 @@ test('a picture that comes late shows the way and the time of two or three, and 
   counts(pictures, [], 'under a hand', { told: (i) => (late(i) ? null : { speedPx: pace(i, 14), wayPx: pace(i, 14), flowPx: pace(i, 14), shuttering: true }) });
 });
 
+/**
+ * What the page draws and tells of stripes under a hand that goes ways[i] px in picture i: each picture is the mean of the way that its shutter was open for (src/exposure.js), and where a hand has just
+ * stopped, of the last step still, for two pictures more and shorter each time (src/fluid-shutter.js). → { pictures, told }
+ */
+function rubbed(ways, { stripes = [[0.026, 0.12], [0.052, 0.1], [0.08, 0.08]] } = {}) {
+  const at = [0], shots = ways.map((way, i) => { if (i) at.push(at[i - 1] + way); return { way, open: 0, over: 0 }; }), soft = (x) => (Math.abs(x) > 1e-9 ? Math.sin(x) / x : 1);
+  shots.forEach((s, i) => {
+    const was = shots[i - 1];
+    if (Math.abs(s.way) >= 0.5) { s.over = s.way; s.open = 1 + softEnd(Math.abs(s.way), 2, was && was.way * s.way > 0 ? Math.abs(was.way) : 0, 800); }
+    else if (was && Math.abs(was.over) >= 4 && (was.held ?? 0) < 2) { s.held = (was.held ?? 0) + 1; s.over = was.over; s.open = (s.held === 1 ? 0.85 : 0.6 / 0.85) * was.open; }
+  });
+  const pictures = film(ways.length, (i, u) => {
+    const { over, open } = shots[i], end = Math.max(0, open - 1) * over, box = Math.min(1, open) * over;
+    return stripes.reduce((l, [k, a]) => l + a * soft((k * box) / 2) * soft((k * end) / 2) * Math.sin(k * (1200 * u - at[i] + (open * over) / 2)), 0.42);
+  });
+  const told = (i) => { const px = Math.abs(ways[i]); return { speedPx: Math.max(4, px), wayPx: px, flowPx: px, shiftUv: [ways[i] / 1200, 0], shuttering: shots[i].open > 0, exposed: shots[i].open }; };
+  return { pictures, told };
+}
+
+test('a hand that rubs the picture to and fro brakes before it turns, and none of it is a pop: a picture stands in the middle of the way that its shutter was open for', () => {
+  const half = [1, 12, 20, 34, 41, 40, 38, 26, 18, 12], still = Array(20).fill(0), ways = [...still, ...[1, -1, 1, -1, 1, -1].flatMap((d) => half.map((px) => d * px)), ...still];
+  counts(rubbed(ways).pictures, [], 'to and fro', { told: rubbed(ways).told });
+  // (an uneven hand, 40 px a picture more or less, that turns back at once)
+  let s = 7; const by = () => { s = (s * 1103515245 + 12345) % 2147483648; return 40 * (1 + 0.35 * (2 * (s / 2147483648) - 1)); }, uneven = [...still, ...Array.from({ length: 60 }, (_, i) => (Math.floor(i / 15) % 2 ? -by() : by())), ...still];
+  counts(rubbed(uneven).pictures, [], 'unevenly', { told: rubbed(uneven).told });
+  // (a brake by a third within one picture, from 45 px to 30: what was smeared over 90 px is over 60, and has finer lines)
+  const brake = rubbed([...still, ...Array(25).fill(45), 30, 2, -6, -12, -20, ...Array(15).fill(-30), ...still], { stripes: [[0.09, 0.24]] });
+  counts(brake.pictures, [], 'braked by a third', { told: brake.told });
+  // (and one that all but stands at the turn is exposed over its own step of 0.7 px, not over the one before it)
+  const creeps = rubbed([...still, ...Array(20).fill(19), 0.7, -9, -14, -17, ...Array(15).fill(-19), ...still], { stripes: [[0.05, 0.36]] });
+  counts(creeps.pictures, [], 'all but at rest at the turn', { told: creeps.told });
+  // (round a corner, as quick after it as before: what stood smeared across its lines goes along them now, and is sharp)
+  const along = rubbed([...still, ...Array(25).fill(28)], { stripes: [[0.12, 0.2]] }), up = film(1, (i, u) => 0.42 + 0.2 * Math.sin(0.12 * (1200 * u - 25 * 28 + 28)))[0], turned = (i) => ({ ...along.told(44), shiftUv: [0, 28 / 800] });
+  counts([...along.pictures, ...Array(30).fill(up)], [], 'round a corner', { told: (i) => (i < 45 ? along.told(i) : turned(i)) });
+});
+
+test('a finger that stops a quick picture and holds it is no pop: it is exposed over its last step for two pictures more', () => {
+  const ways = [...Array(20).fill(0), ...Array(25).fill(32), ...Array(25).fill(0)], { pictures, told } = rubbed(ways), bold = rubbed(ways, { stripes: [[0.045, 0.38]] });
+  counts(pictures, [], 'it stops', { told }); counts(bold.pictures, [], 'over bold stripes', { told: bold.told });
+  // (and the light that comes with the finger, a seventh of white, is one, on a phone too, which looks at both of the two)
+  const lit = pictures.map((p, i) => (i < 45 ? p : p.map((v, k) => (k % 4 ? v : Math.min(255, v + 35)))));
+  counts(lit, [['luma-pop', 45]], 'the light comes with it', { told });
+});
+
 test('a zoom that goes by steps, with pictures between them that stand, has no pop in it, and one step alone is one', () => {
   // (the picture is another one after each step, as finer lines come into it, and has the same light)
   const stepped = (every, n) => (i, u, v) => 0.4 + 0.3 * Math.sin(2 * Math.PI * (u + v) - 1.4 * Math.min(n, Math.floor(i / every)));
@@ -85,10 +133,56 @@ test('the first picture of a hand that sets out, and the one in which a finger s
   counts(pictures, [], 'with a change of the quality', { told: (i) => ({ ...told(i), ...(i === 31 && { causeHint: 'tier-change', flushReadback: true }) }) });
 });
 
-test('a pencil that is set down is no pop, and the same light of itself is one', () => {
+test('ink of the pencil that comes in between two pictures is no pop, and the same light of itself is one', () => {
   const dab = (i, u, v) => 0.3 + (i >= 40 && Math.hypot(1.5 * (u - 0.37), v - 0.37) < 0.085 ? 0.65 : 0);
-  counts(film(80, dab), [], 'a dab', { told: (i) => ({ painted: i >= 40 && i < 50 }) });
+  counts(film(80, dab), [], 'a dab', { told: (i) => ({ inkLaid: i < 40 ? 3 : 4 }) });
   assert.ok(counted(film(80, dab)).some(([kind, at]) => kind === 'visual-jump' && at === 40), 'of itself');
+  // (as of 80 pieces the mean light goes up by a twentieth of white within one picture)
+  const wash = (i) => 0.3 + (i >= 40 ? 0.06 : 0);
+  counts(film(80, wash), [], 'a wash', { told: (i) => ({ inkLaid: i < 40 ? 0 : 80 }) });
+  assert.deepEqual(counted(film(80, wash)).map(([, at]) => at), [40], 'as much light of itself');
+  // a picture of the stroke that no ink came into is held against its like, as any other; and one that goes black is a pop though ink comes in
+  const leaps = (i, u, v) => dab(i, u, v) + (i >= 50 ? 0.2 : 0), stroke = (i) => ({ inkLaid: i < 40 ? 0 : i < 60 ? Math.floor(i / 4) : 15 });
+  assert.deepEqual(counted(film(90, leaps), { told: (i) => stroke(i === 50 ? 49 : i) }).map(([, at]) => at), [50], 'a leap between two pieces of ink');
+  assert.deepEqual(counted(film(80, (i, u, v) => (i === 44 ? 0 : 0.3 + 0.2 * Math.sin(9 * u + 5 * v))), { told: (i) => ({ inkLaid: i }) }), [['blank-pop', 44]], 'black');
+});
+
+test('ink that comes in while the picture is zoomed is no finer detail that leaps, and two black pictures are no blank screen in a pair of looks of a phone either', () => {
+  const fine = (i, u) => 0.3 + (i >= 40 ? 0.22 : 0.04) * Math.sin(150 * u);
+  counts(film(80, fine), [], 'fine lines of ink', { told: (i) => ({ inkLaid: i < 40 ? 0 : 1, zooming: true }) });
+  assert.deepEqual(counted(film(80, fine), { told: () => ({ zooming: true }) }).map(([, at]) => at), [40], 'the same of themselves');
+  // (what lasts for some looks is counted in looks that lie a twelfth of a second apart. The two that a phone takes of a pair lie next to each other, and are for a step of the light
+  // alone: by them the Jets at rest on the Pixel 10 were called blurry)
+  const gone = film(120, (i, u, v) => (i === 85 || i === 86 ? 0 : 0.3 + 0.2 * Math.sin(9 * u + 5 * v))), stops = (i) => ({ shuttering: i < 86, exposed: i < 86 ? 1 : 0, speedPx: i < 86 ? 14 : 4, wayPx: i < 86 ? 14 : 0 });
+  for (const [together, looks] of [[8, 119], [24, 1]]) assert.deepEqual(counted(gone, { together, told: stops, odd: true }), [[], looks], `${together} together`);
+});
+
+test('a picture that is shown twice under a quick hand is a pop, though the next one changes as much again', () => {
+  // (the hand goes evenly, 26 px a picture; picture 50 is 49 once more)
+  const ways = [...Array(12).fill(0), ...Array(70).fill(26), ...Array(12).fill(0)], { pictures, told } = rubbed(ways);
+  counts(pictures, [], 'evenly', { told });
+  // (in the middle of the way, and as soon as one picture has gone as this one does: then the two after both tell)
+  for (const at of [50, 15]) counts(pictures.map((p, i) => (i === at ? pictures[at - 1] : p)), [['visual-jump', at]], `${at} shown twice`, { told });
+});
+
+test('a picture that goes further changes by more, and the first ones of a hand that has set out have none before them to be held against', () => {
+  // the flow's own change goes with the pace that it is told with: one picture goes 26 px, and the ones beside it 14
+  const at = [0], pace = (i) => (i === 50 ? 26 : 14); for (let i = 1; i < 90; i++) at.push(at[i - 1] + 0.0214 * pace(i));
+  const flow = film(90, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - at[i]));
+  counts(flow, [], 'one that goes further', { told: (i) => ({ speedPx: pace(i), wayPx: pace(i) }) });
+  counts(flow, [['visual-jump', 50]], 'the same change at an even pace', { told: () => ({ speedPx: 14, wayPx: 14 }) });
+  // a hand sets out at 31: its first picture is the least smeared, and changes by the most
+  const goes = (i) => i > 30, phase = [0]; for (let i = 1; i < 80; i++) phase.push(phase[i - 1] + (i < 31 ? 0 : i < 33 ? 0.62 : 0.3));
+  counts(film(80, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - phase[i])), [], 'it sets out', { told: (i) => ({ speedPx: goes(i) ? 26 : 4, wayPx: goes(i) ? 26 : 0, shuttering: goes(i), exposed: goes(i) ? 2 : 0 }) });
+});
+
+test('a computer looks at each picture of a transfer, and so a small step of the light is told of its own; and a phone waits for the pictures of the next transfer', () => {
+  // (a thirtieth of white, which is less than two pictures may differ by)
+  const { length } = Array(90), step = film(length, (i, u, v) => 0.4 + 0.2 * Math.sin(5 * u + 3 * v) + (i >= 44 ? 0.032 : 0));
+  assert.deepEqual(counted(step), [['luma-pop', 44]]);
+  // the flow goes on four times as quick from the last picture of a transfer on: the page asks at each picture, and the two after that one come 24 pictures later, when the card is through
+  const at = [0]; for (let i = 1; i < 120; i++) at.push(at[i - 1] + (i < 48 ? 0.15 : 0.6));
+  assert.deepEqual(counted(film(120, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - at[i])), { together: 24, late: 3 }), []);
 });
 
 test('a light that comes up over eight pictures that were not looked at is no pop', () => {
@@ -105,16 +199,17 @@ test('a hand that turns back within one picture, or is much slower at once, is n
   }
 });
 
-test('what the page tells of a picture: how far the camera went by itself, a pencil that paints, a deep view; and a computer looks at each one', () => {
+test('what the page tells of a picture: how far the camera went by itself, how long its shutter was open, the ink that was laid, a deep view; and a computer looks at each one', () => {
   for (const phone of [false, true]) {
     const said = [], fidelity = { hasValidSpatial: () => true, pboKicks: () => 1, hasPendingReadback: () => false, sampleFrame: (tex, w, h, o) => said.push(o) };
-    const scene = createSceneSample({ meter: { fidelity, scheduleFidelityReadback() {} }, paintMode: () => false, isMobileFidelityDevice: () => phone });
+    const scene = createSceneSample({ meter: { fidelity, scheduleFidelityReadback() {} }, paintMode: () => false, isMobileFidelityDevice: () => phone, fluidMotion: (fluid) => fluid.motion });
     const picture = (t, more) => scene.frame({
-      t, dtMs: PICTURE_MS, dtSec: PICTURE_MS / 1000, disc: { moving: () => true, holding: () => false }, fstate: { didMove: true, fluidRunning: true }, box: { width: 1200, height: 800 },
+      t, dtMs: PICTURE_MS, dtSec: PICTURE_MS / 1000, disc: { moving: () => true, holding: () => false }, fstate: { didMove: true, fluidRunning: true, fluidShutNow: true }, box: { width: 1200, height: 800 },
       camMotion: { shiftUv: [0, 0], rotRad: 0, discMask: [0, 0, 0], speedPx: 3, flowPx: 3, zoomRatio: 1, warpZoom: 1 }, fm: { wPx: 1200, hPx: 800 }, sceneTex: {}, slidingNow: false, pausedNow: false,
-      hadQualityTransition: false, playCtrl: { getPlay: () => null }, lodGov: { velEma: 2 }, print: { kind: 'jets' }, activeDraw: true, isDeep: true, fluid: { hasActiveBrush: () => true }, ...more,
+      hadQualityTransition: false, playCtrl: { getPlay: () => null }, lodGov: { velEma: 2 }, print: { kind: 'jets' }, activeDraw: true, isDeep: true, fluid: { inkLaid: () => 7, motion: { flowTaps: { n2: 4, steps: 1.8, coveredSteps: 1.5 } } }, ...more,
     });
-    picture(1000); picture(1016.7, { isDeep: false, fluid: {} });
-    assert.deepEqual(said.map((o) => [o.lookEach, o.wayPx, o.speedPx > o.wayPx, o.painted, o.isDeep]), [[!phone, 3, true, true, true], [!phone, 3, true, false, false]], phone ? 'a phone' : 'a computer');
+    // (and without a shutter the painter's last word of one counts for nothing)
+    picture(1000); picture(1016.7, { isDeep: false, fluid: { motion: { shut: { taps: 5 } } } }); picture(1033.4, { fluid: { motion: { flowTaps: { n2: 4, steps: 2 } } }, fstate: { didMove: true, fluidRunning: true } });
+    assert.deepEqual(said.map((o) => [o.lookEach, o.wayPx, o.speedPx > o.wayPx, o.exposed, o.inkLaid, o.isDeep]), [[!phone, 3, true, 1.5, 7, true], [!phone, 3, true, 1, 0, false], [!phone, 3, true, 0, 0, true]], phone ? 'a phone' : 'a computer');
   }
 });

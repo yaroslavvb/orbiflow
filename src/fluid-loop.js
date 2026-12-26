@@ -588,7 +588,7 @@ export function createFluidLoop(deps) {
     /** What stood before a print that has just been put on is still the picture: nobody draws over it. */
     isAwaited: () => loop.awaited,
     isJetsOn, isPainting, hasDomain: () => !!loop.fluidDomain, getDomain: () => loop.fluidDomain, getDomainKey: () => loop.fluidDomainKey,
-    hasActiveBrush: paint.isDown,
+    hasActiveBrush: paint.isDown, inkLaid: () => glCall('inkLaid', 0),
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),
     getMode: () => inkMode(), setMode: setFluidMode,
     getJetsLook: settings.getJetsLook, setJetsLook: settings.setJetsLook, getViscosity: settings.getViscosity, setViscosity: settings.setViscosity, getMultiscale: settings.getMultiscale, setMultiscale: settings.setMultiscale,

@@ -160,7 +160,7 @@ export function createPageFidelity(deps) {
   const surfaceQuality = createSurfaceQuality({
     page, meter, guests, c3El, getStage, getCutSelection: deps.getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
   });
-  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
+  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice, fluidMotion });
   const patternGhost = createPatternGhost({
     meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
   });

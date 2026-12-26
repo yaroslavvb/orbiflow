@@ -693,6 +693,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A clock of the page's own has no late pictures. Try a rule of the meter where the machine is late, too.** A form that counted nothing in
   33 sessions on such a clock counted a pop in five of six visits in this Mac's WebKit, where a picture came every 40 ms. Leave pictures
   out of a recording by lot, and play the page in WebKit, before you call a rule quiet (Sat 26 Dec 2026).
+- **A script's hand is even, and a real one brakes before it turns.** A form of that rule that was quiet under forty such hands counted ten times
+  as many pops as the page before as Playwright's own mouse rubbed the picture to and fro in real time (48 and 5 in eleven rounds each). Rub the
+  picture, by turns with the page before, tap it and stroke it with the pencil, and record that too: the count was the rule's and not the machine's.
+- **An exposed picture stands behind its camera, by half of the way that its shutter was open for.** Whoever holds two of them against each other
+  carries the older one over by the step, less half of the newer one's exposure, and half of the older one's more. For a hand that brakes the step
+  alone was 12 px off. The painter says how many steps long it exposed (`flowTaps.coveredSteps`). The place where two pictures were the least
+  unlike each other lay within 3 px of that in each of nineteen pairs tried.
 - **A moving picture that is painted smaller weighs its averages by the window's pixels** and not by its own, or its light changes with its size. Measure the light with the glow off as well: a glow held down in motion hid half of it.
 - **A change to a page's first seconds is timed on the visit after as well**, for every painter. A wait that costs nothing beside a first draw costs a picture's time at each step once the card knows them all.
 - **A stand-in card has to say that a fence has passed.** One that answered with an empty object let every first draw wait out its limit of eight seconds, and one file of tests took fifteen minutes. A file that is suddenly slow is read before the suite is run again.
