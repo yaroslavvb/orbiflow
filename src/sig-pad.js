@@ -69,8 +69,9 @@ export function padPress(state, id, max = PAD_MAX) {
  */
 export function formatTypedSig(value, caret = null) {
   const v = String(value ?? '');
-  const text = v
-    .replace(/infinity|inf/gi, '∞')
+  // (typed letter by letter the i is an ∞ before the word is whole: ∞nf, and then ∞∞n∞ty)
+  const words = (s) => s.replace(/infinity|inf|∞nf|∞∞n∞ty/gi, '∞');
+  const text = words(v)
     .replace(/i/gi, '∞')
     .replace(/s/gi, '∗')
     .replace(/\.(?![0-9(∞])/g, '•')
@@ -78,6 +79,6 @@ export function formatTypedSig(value, caret = null) {
   if (text === v) return { text: v, caret, changed: false };
   const cut = caret === null || caret === undefined
     ? null
-    : caret - (v.slice(0, caret).length - v.slice(0, caret).replace(/infinity|inf/gi, '∞').length);
+    : words(v.slice(0, caret)).length;
   return { text, caret: cut, changed: true };
 }

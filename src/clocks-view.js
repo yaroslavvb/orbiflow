@@ -30,7 +30,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -155,6 +155,7 @@ export function createClocksView(deps) {
     pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
+    if (!peirce) [pic.ox, pic.oy] = chartMiddle(disc);                         // (Peirce's square has a middle of its own, set above)
   }
   /** Where the scrolls stand on the screen. `popsBefore`: the walk's count of pops as this picture began. */
   function layPicture(popsBefore) {

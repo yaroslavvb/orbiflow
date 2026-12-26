@@ -21,11 +21,12 @@ import fs from 'node:fs';
 import { parseSignature as modelParseSignature, makeModel, sigText } from '../src/model.js';
 import { parseSignature, sigTextOf, sigTokenOf, classifySignature } from '../src/signature.js';
 import { FAMOUS } from '../src/famous-data.js';
-import { famousTree, createFamous, WHY, SHOWCASE, TWO_FEATURES } from '../src/famous.js';
+import { CATALOG_TABS, famousTree, createFamous, quickTrays, WHY, SHOWCASE, TWO_FEATURES } from '../src/famous.js';
 import { LOOKS, FAMILY_TURN, TRAY_TURN, lookOf, SIGNS, luminance, deepOf, fillOf } from '../src/famous-signs.js';
 import { sigWidth, widthClass, PEEK_WIDE, peekOf, peekPlain, PEEK_SWAP, hasMore, CELLS, GAP, BAG_MIN, BAG_MAX, rowsOf, bagLayout, BOARDS, TRAY_WIDE, traysOf, TRAY, trayLayout } from '../src/famous-trays.js';
 import { CARDS } from '../src/cards-data.js';
 import { keyOfSig } from '../src/describe.js';
+import { trayFault } from './support/tray-says.js';
 import { SOURCE, OWN, TARGET, render, whyOf, listOf, EXCLUDED_CATEGORIES, SIGNIFICANT_EVENTS, storyIdsOf } from '../tools/build-famous.mjs';
 
 // (the showcase's data, and the list the page is made of: the showcase's with this page's own groups set in, the
@@ -515,6 +516,25 @@ test('the rules of a tray: mirrors in the upper line, a group over its own rotat
   // (∗|∗|∗ stands over fff, which is two of it)
   const funnels = traysOf(tree.cats.find((c) => c.id === 'funnels-schottky')).find((t) => t.id === 'funnels');
   assert.equal(funnels.lines[0].findIndex((e) => e && e.sig === '∗|∗|∗'), funnels.lines[1].findIndex((e) => e && e.sig === 'fff'));
+});
+
+test('what a tray is called is true of every surface that lies on it: the tiling it belongs to, the turn it has, the parts it is made of', () => {
+  let said = 0;
+  const rest = new Set();
+  for (const t of [...tree.cats.flatMap(traysOf), ...CATALOG_TABS.flatMap((tab) => quickTrays(tab, tree.entries))]) for (const e of t.lines.flat().filter(Boolean)) {
+    const fault = trayFault(t.says, e.ascii);
+    if (fault === null) { rest.add(t.says); continue; }
+    said++;
+    assert.equal(fault, '', `${e.sig} on "${t.says}"`);
+  }
+  assert.ok(said >= 100, `${said} surfaces asked`);
+  // (what these say is for an eye to read: a new name is counted above, or is read beside its surfaces before it stands here)
+  assert.deepEqual([...rest], ['The icosahedron and the dodecahedron', 'The cube and the octahedron', 'The tetrahedron', 'Prisms', 'Antiprisms and rotoreflections', 'The pentagonal prism', 'Modular subgroups with cone points',
+    'A pillow with cusps, or with a crown that reaches infinity', 'A handle with cusps, or with a crown that reaches infinity', 'Four cones of order 3 on a sphere', 'Quadrilaterals and four-cone pillows', 'A handle with mirrors or cone points',
+    'A brick, a tennis ball, the pillow and the projective plane', 'Escher’s Circle Limits, I to IV', 'Regular tilings: hexagons, pentagons, octagons', 'The triangles of Hurwitz, Bolza and Bring', 'The modular surface and the ideal triangle', 'Closed surfaces, a punctured torus and a pillow']);
+  // (and the question can tell: names that trays had until Thu 24 Dec 2026, and names of now beside a surface that is not theirs)
+  for (const [says, sig] of [['Pentagons, four at a corner', '335'], ['Quadrilaterals, three at a corner', '337'], ['Quadrilaterals, three at a corner', '433'], ['Funnels and nothing else', '***'], ['Funnels and nothing else', '*|*|*'], ['A fifth of a turn', '337'], ['No turn', '3*3'],
+    ['One axis or none', '222'], ['One axis or none', '2*2'], ['Cusps and mirrors', '222'], ['Two turns and a cusp', '2ii'], ['Two turns and a cusp', '222i'], ['Five or six corners', '2223'], ['Five or six corners', '*2223']]) assert.ok(trayFault(says, sig), `${sig} on "${says}"`);
 });
 
 test('a list that grows, or loses a group, still has every group on a tray', () => {

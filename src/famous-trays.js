@@ -117,10 +117,11 @@ export function bagLayout(w, h, n = 8) {
  * ∗238, with 3∗4 in it at index 2, and their rotations 238 and 433 ({8,3}); ∗239, 2 3 13, 2 3 30, each alone; ∗245
  * (written twice in the list), its rotations, and ∗552 in it at index 2 ({5,4}); ∗642 with 4∗3 and 2∗32 in it at
  * index 2 and ∗3333 at index 8 ({6,4}). (n∗m is in ∗n(2m)2 at index 2: the mirror through its cone point and its
- * corner halves it.)
+ * corner halves it.) Two trays have a guest of another tiling, ∗335 with its rotations and 337, and are called by
+ * the turns that all of theirs have.
  * The cusped ones: one cusp and two cone points (the Hecke groups 2 q ∞, with ∗23∞ over 23∞); more cusps (∗∞∞∞
  * over ∞∞∞); and the roomier ones, a pillow or a handle with a cusp, each under its own crown.
- * The funnels by what else the surface has: nothing (∗|∗|∗ over fff), cusps, cone points, handles.
+ * The funnels by what else the surface has: nothing, or mirrors (∗|∗|∗ over fff), cusps, cone points, handles.
  * The closed surfaces: handles alone; pillows (∗22222 over 22222); a handle with cone points; and those with a
  * mirror or a crosscap (333∗ over 333×).
  * A kind this table does not know, and any group it leaves out, is handled by traysOf.
@@ -133,7 +134,7 @@ export const BOARDS = {
     { id: 'prisms', sign: 'prism', says: 'Prisms', lines: [['star-222', 'star-223', 'star-226'], ['222', '223', '226']] },
     { id: 'antiprisms', sign: 'antiprism', says: 'Antiprisms and rotoreflections', lines: [['2-star-2', '2-star-3'], ['2x', '3x']] },
     { id: 'pentagonal', sign: 'prism5', says: 'The pentagonal prism', lines: [['star-225'], ['225']] },
-    { id: 'plain', sign: 'ball', says: 'Mirrors, pyramids and single axes', lines: [['star-hemi', '2-star', 'star-22', 'star-33'], ['cross-rp2', 'trivial-1', '22', '33']] },
+    { id: 'plain', sign: 'ball', says: 'One axis or none', lines: [['star-hemi', '2-star', 'star-22', 'star-33'], ['cross-rp2', 'trivial-1', '22', '33']] },
   ],
   rosettes: [
     { id: 'one', sign: 'turn1', says: 'No turn', lines: [['rosette-star-1'], ['rosette-1']] },
@@ -161,18 +162,18 @@ export const BOARDS = {
     { id: 'heptagons', sign: 'gon7', says: 'Heptagons, three at a corner', lines: [['star-237'], ['237']] },
     { id: 'octagons', sign: 'gon8', says: 'Octagons, three at a corner', lines: [['star-238', 'star-238c', 'star-248', 'star-288'], ['238', null, '248', '288']] },
     { id: 'thirty', sign: 'gon30', says: 'Polygons of 30 sides, three at a corner', lines: [['2-3-30']], at: 'bottom' },
-    { id: 'pentagons', sign: 'gon5x', says: 'Pentagons, four at a corner', lines: [['star-245', 'star-335', 'star-552'], ['245', '335', '552']] },
-    { id: 'quartets', sign: 'gon43', says: 'Quadrilaterals, three at a corner', lines: [['star-433', '3-star-4'], ['433', '337']] },
+    { id: 'pentagons', sign: 'gon5x', says: 'A fifth of a turn', lines: [['star-245', 'star-335', 'star-552'], ['245', '335', '552']] },
+    { id: 'quartets', sign: 'gon43', says: 'A third of a turn, with a quarter or a seventh', lines: [['star-433', '3-star-4'], ['433', '337']] },
   ],
   'modular-cusped': [
-    { id: 'hecke', sign: 'modular', says: 'Two cone points and a cusp', lines: [['star-23i', null, null, null], ['23i', '24i', '25i', '26i']] },
-    { id: 'cusps', sign: 'ideal', says: 'Spheres with cusps only', lines: [['star-iii', null], ['iii', 'iiii']] },
+    { id: 'hecke', sign: 'modular', says: 'Two turns and a cusp', lines: [['star-23i', null, null, null], ['23i', '24i', '25i', '26i']] },
+    { id: 'cusps', sign: 'ideal', says: 'Cusps and mirrors', lines: [['star-iii', null], ['iii', 'iiii']] },
     { id: 'congruence', sign: 'triangle', says: 'Modular subgroups with cone points', lines: [['33i', '2ii', '3ii']], at: 'bottom' },
     { id: 'roomy', sign: 'pillow', says: 'A pillow with cusps, or with a crown that reaches infinity', lines: [['22stari', '333stari'], ['222i', '22ii']] },
     { id: 'handles', sign: 'horn', says: 'A handle with cusps, or with a crown that reaches infinity', lines: [['ostari', null, null], ['oi', 'oii', 'oiii']] },
   ],
   'funnels-schottky': [
-    { id: 'funnels', sign: 'flare', says: 'Funnels and nothing else', lines: [['star-star-star', 'star-bar-3', null], ['ff', 'fff', 'ffff']] },
+    { id: 'funnels', sign: 'flare', says: 'Funnels and mirrors', lines: [['star-star-star', 'star-bar-3', null], ['ff', 'fff', 'ffff']] },
     { id: 'cusps', sign: 'flarecusp', says: 'Funnels and cusps', lines: [['ffi', 'fii']], at: 'bottom' },
     { id: 'cones', sign: 'flarecone', says: 'Cone points and a funnel', lines: [['2fstar', null, null], ['22f', '23f', '222f']] },
     { id: 'handles', sign: 'flarehandle', says: 'Handles and a funnel', lines: [['of', 'off', 'oof']], at: 'bottom' },
@@ -181,7 +182,7 @@ export const BOARDS = {
     { id: 'handles', sign: 'torus2', says: 'Handles and nothing else', lines: [['oo', 'ooo', 'oooo', 'ooooooo']], at: 'bottom' },
     { id: 'pillow3', sign: 'pillow', says: 'Four cones of order 3 on a sphere', lines: [['3333']], at: 'bottom' },
     { id: 'quads', sign: 'quad', says: 'Quadrilaterals and four-cone pillows', lines: [['star-2223', 'star-2225', 'star-2233'], ['2223', '2225', '2233']] },
-    { id: 'polygons', sign: 'poly6', says: 'Polygons with five or six right angles', lines: [['star-22222', 'star-222222'], ['22222', '222222']] },
+    { id: 'polygons', sign: 'poly6', says: 'Five or six corners', lines: [['star-22222', 'star-222222'], ['22222', '222222']] },
     { id: 'coned', sign: 'toruscone', says: 'A handle with mirrors or cone points', lines: [['o-star-star', null, null], ['o2', 'o22', 'o33']] },
     { id: 'crossed', sign: 'crosscap', says: 'Mirrors and crosscaps', lines: [['star-22-star', '23-star'], ['23x', 'xxx']] },
   ],

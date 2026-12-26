@@ -64,6 +64,7 @@ import {
   tick,
   visit,
 } from '../mini/test/kit.js';
+import { trayFault } from './support/tray-says.js';
 
 // The same surface as the full app reads it.
 const reference = (sig, metric) => readModel(new URLSearchParams({ k: sig, ...metric }));
@@ -88,6 +89,23 @@ test('the two apps have the same screens, period and symbols', () => {
   for (const { key, sig } of Object.values(FRIEZE_INFO))
     for (const text of [key, sig]) assert.throws(() => surface(text), /Friezes/);
   for (const sig of Object.keys(WALLPAPER_INFO)) assert.equal(surface(sig).kind, 'E', sig);
+});
+
+test('what a tray of Mini is called is true of every surface that lies on it', () => {
+  let said = 0;
+  const rest = new Set();
+  for (const { name, lines } of [...bags, ...tabs].flatMap(({ trays }) => trays))
+    for (const sig of lines.split(/[ /]/).filter((text) => text !== '-')) {
+      const fault = trayFault(name, sig);
+      if (fault === null) { rest.add(name); continue; }
+      said++;
+      assert.equal(fault, '', `${sig} on "${name}"`);
+    }
+  assert.ok(said >= 90, `${said} surfaces asked`);
+  // (what these say is for an eye to read, as those of the full app are: famous.test.js)
+  assert.deepEqual([...rest], ['The icosahedron and the dodecahedron', 'The cube and the octahedron', 'The tetrahedron', 'Prisms', 'Antiprisms and rotoreflections', 'The pentagonal prism', 'Modular subgroups with cone points', 'Pillows with cusps', 'A handle with cusps',
+    'Four cones of order 3 on a sphere', 'Quadrilaterals and pillows', 'A handle with mirrors or cone points', 'Brick, tennis ball, pillow and projective plane', 'Escher’s Circle Limits', 'Regular tilings', 'The triangles of Hurwitz, Bolza and Bring',
+    'The modular surface and the ideal triangle', 'Closed surfaces, a punctured torus and a pillow']);
 });
 
 // The full app has a rosette, a frieze and a colored triangle group more. What it says of

@@ -92,11 +92,13 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
     meters.governor.suppressMotionAdaptation(1200);
     meters.getSkipLog()?.recordEvent('fullscreen', { to: on ? 'on' : 'off' });
     full = on;
-    if (on) { parts.printMenu.closePrintMenu(false); parts.popups.closeViewsNote(false); hostFoot(); }
+    if (on) { parts.popups.closePopups(); hostFoot(); }
     const holder = slotMain.parentElement;
     holder.style.minHeight = on ? `${holder.getBoundingClientRect().height}px` : '';
     rootEl.classList.toggle('full', on);
     fullBtn.setAttribute('aria-pressed', String(on));
+    // (the page's keys lie under the picture then: Tab went through them all the same, and nobody saw where it was)
+    for (const el of document.querySelectorAll('.top, .ctrl-bar, .win-foot, .feat-bar, #startover, .side')) el.inert = on;
     seen.stop();
     fullExit.hidden = !on;
     if (on) rootEl.dataset.fullSeen = '0'; else delete rootEl.dataset.fullSeen;
@@ -121,6 +123,8 @@ export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) 
   document.addEventListener('fullscreenchange', left);
   document.addEventListener('webkitfullscreenchange', left);
   slotMain.addEventListener('pointermove', (ev) => { if (full && ev.pointerType === 'mouse' && !ev.buttons) seen.show(); }, { passive: true });
+  // (and after each step of the Tab key: the line of the meter, which it goes to as well, comes up with that key)
+  document.addEventListener('keydown', (ev) => { if (full && ev.key === 'Tab') seen.show(); });
   slotMain.addEventListener('pointerdown', (ev) => { if (full) fullDown = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp }; }, { passive: true });
   slotMain.addEventListener('pointerup', (ev) => {
     const d = fullDown;

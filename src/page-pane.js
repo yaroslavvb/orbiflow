@@ -26,6 +26,9 @@ export function createPaneBridge(deps) {
   };
   /** Where the page's disc stands, CSS px: the pane's is the same one. (Until Thu 24 Dec 2026 the pane's stood in the middle of the window, and a zoom about the hand parted the two.) */
   const stands = () => { const d = deps.getDisc(); return d && !d.deep() ? { cx: d.cx(), cy: d.cy(), R: d.Rpx() } : null; };
+  let stood = null;                                      // (and where it stood when the page last had the pane draw)
+  /** Does it stand elsewhere since, with nothing of the view moved: the picture has gone to the middle of the whole screen, or back beside the controls. */
+  const isAside = () => { const at = stood && stands(); return !!at && (at.cx !== stood.cx || at.cy !== stood.cy || at.R !== stood.R); };
   const clampPaneZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.25, Math.min(16, z)) : 1);
   const ensurePane = () => {
     if (realPane || paneTried) return realPane;
@@ -50,7 +53,7 @@ export function createPaneBridge(deps) {
       if (realPane && realPane.setZoom) return realPane.setZoom(pendingZoom, opts);
       return pendingZoom;
     },
-    draw() { if (realPane) return realPane.draw(); },
+    draw() { stood = stands(); if (realPane) return realPane.draw(); },
     resetView() { if (realPane && realPane.resetView) return realPane.resetView(); },
     state: () => (realPane ? realPane.state() : { glInfo: null }),
   };
@@ -172,7 +175,7 @@ export function createPaneBridge(deps) {
       else p.set(model, { keepView: true, moving, carry: spinorOf(mul(inv(mul(v.V, v.base)), T.Ci)) });
     } catch { paneOff(); return null; }
     if (p && p.setZoom) p.setZoom(page.view.patZoom, { sync: false });
-    api.on = true; stage2.dataset.pane = '1'; paneBuilds++;
+    api.on = true; stage2.dataset.pane = '1'; paneBuilds++; stood = stands();
     ensurePaneGl();
     paneSync();
     // (for the checks: one cone point of the pattern, in the frame of the tile the pane now has)
@@ -198,22 +201,24 @@ export function createPaneBridge(deps) {
     return { gap, far, builds: paneBuilds };
   }
 
-  /** The page moved the picture (a drag, a swipe, the target's slide): the pane follows. */
+  /** The page moved the picture (a drag, a swipe, the target's slide): the pane follows. Gives whether it has drawn, and not only asked for the browser's next frame. */
   function panePush(moving = false, motion = null, frameTs = NaN) {
     const v = api.on ? pane.getView() : null;
-    if (!v || !api.B) return;
+    if (!v || !api.B) return false;
     const m = page.view.m;
     const V = mul(m.st.view, inv(api.B));
-    if (!(V[8] < PANE_FAR)) { paneBuild(moving); return; }
+    if (!(V[8] < PANE_FAR)) { paneBuild(moving); return true; }
+    const sync = moving || !!motion || deps.getLastFrameBlurred();
     // (while the page moves the picture the pane draws at once, in this very frame: a frame late, the names and marks
     // this page draws over it would run ahead of it)
     perf.startSpan(spanPanePush);
     try {
-      pane.setView({ V, base: v.base, turned: v.turned }, { moving, sync: moving || !!motion || deps.getLastFrameBlurred(), motion, frameTs });
-      api.V = pane.getView().V.slice();
+      pane.setView({ V, base: v.base, turned: v.turned }, { moving, sync, motion, frameTs });
+      api.V = pane.getView().V.slice(); stood = stands();
     } finally {
       perf.endSpan(spanPanePush, finishPaneGl);
     }
+    return sync;
   }
 
   /** The surface is told from another tile by what `act` does, and stands where it stood; so does the companion's view B, by the change of m.st.view alone, so that it never absorbs an unpushed move of the frame. */
@@ -236,6 +241,7 @@ export function createPaneBridge(deps) {
     buildAt: 0,
     getGl: () => paneGl,
     finishPaneGl,
+    isAside,
     paneOff,
     designOf,
     markRefsOf,
