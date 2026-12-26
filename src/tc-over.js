@@ -18,7 +18,8 @@ import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
 import { marked, turnTails, arrowHeadPath, arrowHeadHalves, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
-import { layDeepSide } from './hyp-deep-zoom.js';
+import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
+import { foldPoint } from './fluid-domain-fold.js';
 import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { walkPlaces } from './clocks.js';
@@ -493,7 +494,11 @@ export function createTcOverlay(deps) {
       for (const k of d.group || []) { const q = apply3(k, grp.p0), v = dot3(q, c); if (v > bd) { bd = v; best = k; } }
       return best ? Array.from(best) : null;
     }
-    return null;
+    // (past 16 times the surface stands by the deep camera's own middle, as far outside of the window as that is, and nothing that is lit was in the picture)
+    const G = geomOf(deps.getDisc(), 'hypGeom');
+    if (!G || !G.deep || !d.walls) return null;
+    const T = deepMiddle(G.deep, G.W, G.H).T, over = invIso('H', foldPoint(d, apply3(P.M, [T[2], T[5], T[8]])).M);
+    return d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
   }
 
   /**

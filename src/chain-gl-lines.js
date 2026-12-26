@@ -6,6 +6,7 @@ import { projectInto, projectIdeal, funnelView, bandLineScale, radialLineEnd } f
 import { radialAcross } from './radial-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
+import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
@@ -178,6 +179,18 @@ function radialRunPx(G, n0, n1, n2, run, p, q) {
   return [p[0], p[1], q[0], q[1]];
 }
 
+const deepAt = [0, 0, 0];
+/**
+ * What LINE_VS and LINE_FS are handed of a line past 16 times, where the picture has the deep camera (hyp-deep-zoom.js) and the line the unit normal n in its frame, from s0 to s1 along it:
+ * those two, and the line by the camera's half-plane, in two numbers told here. (Of the normal's own the card has too few digits left in the middle of the disc: at 40 times a line was
+ * 4 px off.) In Klein's chart by the rim it is straight, as in the whole chart, and is told by where its two ends stand, px.
+ */
+function deepRecord(G, n, s0, s1) {
+  if (G.deep.mode !== 3) return [s0, s1, n[2] - n[1], n[2] + n[1]];
+  const a = projectInto(G, pointAlong(n, s0, deepAt), [0, 0, 0]), b = projectInto(G, pointAlong(n, s1, deepAt), [0, 0, 0]);
+  return [a[0], a[1], b[0], b[1]];
+}
+
 /**
  * How much of a handle's axis is shown in a radial view, 0 to 1, by where it comes nearest the middle. Far out such a line is a
  * hairpin from the rim, and a large surface has hundreds: on oooooo they lay over the print's last fifth as one veil. So one is
@@ -197,13 +210,18 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const crossColH = toColor4Over(inkOf(CROSS_H, dark), sharpLinear, gRgb, gCol);
   const arcColH = toColor4Over(inkOf(ARC_H, dark), sharpLinear, gRgb, gCol);
   const vTopUhp = (G.y0 + 8) / G.S;
-  const baseHyp = hypBasePx(G);
+  const baseHyp = hypBasePx(G), sight = G.deep ? deepSight(G.deep, W, H) : null;
   const hypAnchors = frame.scene && frame.model ? getHypLineAnchors(frame.scene, frame.model) : null;
   const emitHypLine = (rawN, halfW, col, dashOn, dashOff, dashTip = null) => {
     let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
     const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
     if (!(nn > 1e-9)) return;
     n0 /= nn; n1 /= nn; n2 /= nn;
+    if (sight) {
+      const run = runIn(sight, n0, n1, n2);
+      if (run) pushLineInst(n0, n1, n2, halfW, ...deepRecord(G, [n0, n1, n2], ...run), col, dashOn, dashOff, 0, 1, dashTip);
+      return;
+    }
     if (isUhp) {
       const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
       n0 = rx; n1 = ry;
@@ -347,6 +365,17 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     tipCache.set(T, tip);
     return tip;
   };
+  if (G.deep) {
+    // (its own camera: each stretch as far as the window shows it)
+    const sight = deepSight(G.deep, W, H), radius = deepRadius(G.deep, W, H);
+    for (const [a, b, spread, tips] of segs) {
+      const tip0 = tips ? makeTip(tips[0]) : null, tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
+      if (spread !== undefined && 4 * radius * spread <= FADE_LO && !(tip0?.atInf || tip1?.atInf)) continue;
+      const on = stretchBetween(sight, a, b);
+      if (on) pushLineInst(...on.n, halfWidth, ...deepRecord(G, on.n, on.s0, on.s1), mirrorCol, 0, 0, 1, 1, tip0, tip1);
+    }
+    return;
+  }
   // (the kept marks tell theirs by the numbers of the two ends, and each end, where several stretches meet, is brought into the
   // picture once. One loop for them and for a list of stretches: with its body as a function that both called, WebKit's engine
   // laid *642 in 1.2 ms, not .4, for the first 700 pictures)
@@ -410,6 +439,7 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   let lineCount = 0;
   let hasRingCircles = false;
+  const bent = !isEuclid && !!G.deep && G.deep.mode !== 3;   // (told by how far along itself a line runs: deepRecord)
   // (tip0, tip1: how the line fades at its two ends. Of a dashed line tip0 is its dashes, as the surface has them; without them
   // the dashes are dashOn and dashOff px along the screen)
   const pushLineInst = (n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, isSeg, clipRim, tip0 = null, tip1 = null) => {
@@ -422,7 +452,7 @@ export function drawLinesAndIdealLayer(ctx, frame) {
     if (dashOn > 0 && tip0) writeLineDash(b, o, tip0); else writeLineTip(b, o, 16, 24, tip0);
     writeLineTip(b, o, 20, 25, tip1);
     if ((frame.fluidMarks || (isEuclidRing && isFluidMarks)) && !frame.generatorLine && (col === mirrorCol || col === transCol)) {
-      const ends = isRadial ? radialRunPx(G, n0, n1, n2, [ax, ay], ctx._pA, ctx._pB) : [ax, ay, bx, by];
+      const ends = isRadial || bent ? radialRunPx(G, n0, n1, n2, [ax, ay], ctx._pA, ctx._pB) : [ax, ay, bx, by];
       frame.generatorLine = generatorLineSample(col === mirrorCol ? 'mirror' : 'translation', col,
         dark, sharpLinear, W, H, ...ends);
     }
@@ -443,12 +473,12 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   if (lineCount || arrowInsts.length) frame.submitted = true;
   if (lineCount > 0) {
-    // (a radial view bends its lines most, and has a strip of twice the pieces)
-    const useArcStrip = (!isEuclid && !isKlein) || hasRingCircles;
+    // (a radial view bends its lines most, and has a strip of twice the pieces; and so has the deep camera, whose lines run from the rim to the rim)
+    const long = isRadial || bent, useArcStrip = (!isEuclid && !isKlein) || hasRingCircles;
     uploadSubBuf(gl, lineVbo, ctx.lineBuf, lineCount * LINE_FLOATS);
-    bindChartProgram(ctx, frame, lineP, isRadial ? lineLongVao : useArcStrip ? lineStripVao : lineVao);
+    bindChartProgram(ctx, frame, lineP, long ? lineLongVao : useArcStrip ? lineStripVao : lineVao);
     if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, useArcStrip ? 1.0 : 0.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, isRadial ? WEAVE_VERTS : useArcStrip ? LINE_STRIP_VERTS : 4, lineCount);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, long ? WEAVE_VERTS : useArcStrip ? LINE_STRIP_VERTS : 4, lineCount);
   }
 
   if (arrowInsts.length > 0) {

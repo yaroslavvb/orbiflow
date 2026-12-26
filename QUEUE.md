@@ -1003,7 +1003,6 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 
 ### 58. Small ones of the big release of 24 December
 
-- **The arrows on the cuts vanish as the zoom passes 16 times**, and stay away: ooo's disc has 28 at 15.8 times and 1 at 16.4. `hypLineSeen` (`src/marks.js`) judges by the disc in the middle of the window and not by the deep camera's own frame.
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.

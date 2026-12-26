@@ -370,7 +370,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     isEuclidRing: !!(isEuclid && params.euclidChart === 'ring' && params.euclidGeom),
     euclidGeom: params.euclidGeom || null,
     isFluidMarks: !!params.isFluidMarks,
-    isDisc: !isEuclid && G.chartId === DISC_ID, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID, isRadial: !isEuclid && G.chartId === RADIAL_ID,
+    isDisc: !isEuclid && G.chartId === DISC_ID && !G.deep, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID, isRadial: !isEuclid && G.chartId === RADIAL_ID,
     // (pen: what a pixel of the picture at zoom 1 is here. A wallpaper's zoom is a magnifying glass: at zoom 2 a band,
     // a mark and a mirror are twice as wide, and at a half, half, as they are in the atlas the other painter lays out,
     // so that nothing changes its size where a zoom goes from one painter to the other. Elsewhere a mark and a mirror

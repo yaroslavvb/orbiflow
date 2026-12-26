@@ -15,7 +15,7 @@ import { mul, rot, ty, fromDisc, toDisc, uhpTranslate, bandPoint } from './hyp.j
 import { makeModel, sigOf, sigText } from './model.js';
 import { scene } from './pattern.js';
 import {
-  deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
+  deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
 } from './hyp-deep-zoom.js';
 import {
   RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
@@ -560,6 +560,7 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
  * Project an ideal boundary null vector X (X[2] > 0) into chart screen info { x, y, atInf, rad, ... }.
  */
 export function projectIdeal(G, X) {
+  if (G.deep) return deepIdeal(G.deep, G.W, G.H, X);
   if (G.chartId === UHP_ID) {
     const rx = G.cosA * X[0] - G.sinA * X[1];
     const ry = G.sinA * X[0] + G.cosA * X[1];
