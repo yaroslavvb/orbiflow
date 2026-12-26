@@ -817,9 +817,9 @@ function linkOf(prev, base, link, cut) {
 // cut about any but the first two put out all its colours and times.
 const AS_OPENED = [1, 0, 0, 1, 0, 0];
 /** How the state `st` of 2222 is told: { at, word }, or the likeliest. */
-export const tcToldFrom = (st) => standings.get(st)?.told || { at: likelyTold(st), word: '' };
+export const tcToldFrom = (st) => standings.get(st)?.told || { at: likelyTold(st), word: '', turned: '' };
 const likelyTold = (st) => { const [a, b, c, d, x, y] = markOf(st); return toldBack([a, b, c, d, x / 2, y / 2]); };
-const keptTold = (st, at) => ({ at, word: likelyTold(st).every((v, i) => v === at[i]) ? '' : at.map((v) => v || 0).join('_') });
+const keptTold = (st, at) => { const said = (n) => (likelyTold(st).every((v, i) => i >= n || v === at[i]) ? '' : at.map((v) => v || 0).join('_')); return { at, word: said(6), turned: said(4) }; };
 /** The mark of it (flat.js), which counts in steps: two are a slide. */
 export const tcPillowMark = (st) => { const [a, b, c, d, x, y] = toldBack(tcToldFrom(st).at); return [a, b, c, d, 2 * x, 2 * y]; };
 /** Of two such q first, then p; what one makes of a place; and one the other way round. */
@@ -1606,9 +1606,11 @@ export function tcStandAgain(st, list) { if (list) standings.set(st, list); else
  * surface opens on. A view is told from whatever tile its middle is on,
  * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
  */
-export function tcCopyWord(list, now) {
-  // (of 2222 it is how that lies to the square pillow, which nothing else in an address says: with a guess the shape, and what Unfold lays open, had the colours of another copy)
-  if (list?.told) return list.told.word;
+export function tcCopyWord(list, now, shown = true) {
+  // (of 2222 it is how that lies to the square pillow, which nothing else in an address says: with a guess the shape, and what Unfold lays open, had the colours of another copy. With no colours shown a slide of it is the same shape,
+  // and is not said; turned, the names on its points stood on their heads in the link, and after a second cut the bands went round it another way)
+  if (list?.told) return shown ? list.told.word : list.told.turned;
+  if (!shown) return '';
   const tc = now ?? list?.get(tcUid())?.tc;
   // (a flat surface and a round one have none: they are told from one tile)
   const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;

@@ -1,7 +1,7 @@
 // draw-keep.js — which drawing is up, the one of the surface the pattern shows, and his drawings in the browser's store
 // (draw-ui.js; draw-model.js has what a drawing is).
 
-import { foldedItems, joinDrawing, packDrawing, unpackDrawing, starterDrawing } from './draw-model.js';
+import { drawingNo, foldedItems, joinDrawing, packDrawing, unpackDrawing, starterDrawing } from './draw-model.js';
 
 const DRAW_STORE = 'orbiflow.draw.1.';
 
@@ -17,16 +17,31 @@ export function createDrawKeep({ ui, parts, store, view }) {
   let saveTimer = 0;
   function load(sig, kind) {
     if (!store || !sig) return null;
-    try { const known = store.getItem(DRAW_STORE + sig), dr = known ? unpackDrawing(JSON.parse(known), kind) : null; return dr && Object.assign(dr, { known }); } catch { return null; }
+    try { const known = store.getItem(DRAW_STORE + sig), dr = known ? unpackDrawing(JSON.parse(known), kind) : null; return dr && takenOver(Object.assign(dr, { known, no: drawingNo(known) }), sig, kind); } catch { return null; }
+  }
+  /**
+   * One that a page of before Sat 26 Dec 2026 has kept gets a number of its own, and stands in the store with that from now on, for the next tab. A tab that was opened on such a page, and theirs stay open for days, names nothing and
+   * never hears of what is drawn elsewhere. So its drawing and the one that is up here stay two, and the one that is kept last is in the store, as it was then. Made one, a line that it did not know of went from the picture here, and
+   * a step back brought others twice.
+   */
+  function takenOver(dr, sig, kind) {
+    if (dr.no) return dr;
+    dr.no = 2 + Math.floor(Math.random() * 1e9); dr.known = JSON.stringify(packDrawing(dr, kind));
+    try { store.setItem(DRAW_STORE + sig, dr.known); } catch { /* it stays there as it was */ }
+    return dr;
   }
   /**
    * What another tab of this browser has kept of the drawing that is up, since this one last read or kept it (`known`, the text that it knows of), and what is here become one (draw-model.js, joinDrawing). True where there is
    * more here then than in the store. Until Fri 25 Dec 2026 each tab wrote its whole drawing over the other's, as soon as Draw was left, and lines that had been kept were gone.
    */
   function meet() {
-    const { cur } = ui, was = cur.known ?? null;
-    try { cur.known = store.getItem(DRAW_STORE + ui.sig); } catch { cur.known = null; }
-    if (cur.known === null || cur.known === was) return false;
+    const { cur } = ui, was = cur.known ?? null; let now;
+    try { now = store.getItem(DRAW_STORE + ui.sig); } catch { now = null; }
+    const no = now === null ? 0 : drawingNo(now);
+    if (now !== null && (!no || (no !== (cur.no || 1) && !cur.starter))) return false;       // (another drawing: takenOver)
+    cur.known = now;
+    if (now === null || now === was) return false;
+    cur.no = no;
     const more = joinDrawing(cur, ui.kind, was, cur.known);
     if (!parts.acts.pickedItem()) parts.acts.pick(null);
     return more;
@@ -54,7 +69,7 @@ export function createDrawKeep({ ui, parts, store, view }) {
     meet();
     if (cur.rev !== rev) parts.acts.showPicked();
     const text = JSON.stringify(packDrawing(cur, ui.kind));
-    try { if (text !== cur.known) store.setItem(DRAW_STORE + ui.sig, text); cur.known = text; sayKept(''); }
+    try { if (text !== store.getItem(DRAW_STORE + ui.sig)) store.setItem(DRAW_STORE + ui.sig, text); cur.known = text; sayKept(''); }
     catch (e) { sayKept(e && /quota|full/i.test(`${e.name} ${e.message}`) ? 'full' : 'refused'); }
   }
   const save = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); };

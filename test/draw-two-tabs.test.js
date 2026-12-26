@@ -108,7 +108,7 @@ test('a thing that one tab has moved or changed is one thing in the other, whate
   // (a drawing that an older build has kept names nothing, and it is so there too)
   for (const old of [false, true]) {
     const B = browser();
-    if (old) { const T = tab({ ...B, tabs: [] }); draws(T); tick(); const o = JSON.parse(B.held.get(KEY)); for (const x of o.items) delete x.id; B.held.set(KEY, JSON.stringify(o)); }
+    if (old) { const T = tab({ ...B, tabs: [] }); draws(T); tick(); const o = JSON.parse(B.held.get(KEY)); for (const x of o.items) delete x.id; delete o.no; B.held.set(KEY, JSON.stringify(o)); }
     const a = tab(B), b = tab(B), own = draws(b), mine = () => b.names().includes(own); tick();
     const chosen = b.ui.pickedId = b.ui.cur.items.find((x) => x.type === 'wheel').id;
     does(a, { at: [0.7, 0.4, 1] }); tick();
@@ -137,13 +137,41 @@ test('a thing that one tab has moved or changed is one thing in the other, whate
   // two dots on one spot in a drawing that an older build has kept are two
   {
     const B = browser(), T = tab(browser()), dot = () => makeStroke('E', [2.5, 0.1, 1], { ink: 'c1', w: 0.02 }); addItem(T.ui.cur, dot()); addItem(T.ui.cur, dot());
-    const o = JSON.parse(JSON.stringify(packDrawing(T.ui.cur, 'E'))); for (const x of o.items) delete x.id; B.held.set(KEY, JSON.stringify(o));
+    const o = JSON.parse(JSON.stringify(packDrawing(T.ui.cur, 'E'))); for (const x of o.items) delete x.id; delete o.no; B.held.set(KEY, JSON.stringify(o));
     const a = tab(B), b = tab(B), dots = (T) => T.names().filter((l) => l === 'l2500').length; assert.equal(dots(a), 2); removeItems(a.ui.cur, [a.ui.cur.items.at(-1).id]); a.changed(); tick(); assert.deepEqual([dots(a), dots(b)], [1, 1]);
   }
   // what was made here, and moved there, goes by a step back here
   const B = browser(), a = tab(B), b = tab(B), pulse = makeElement('E', 'pulse', [0.5, 0.5, 1], null, {}), pulses = (T) => T.ui.cur.items.filter((x) => x.type === 'pulse').length;
   addItem(b.ui.cur, pulse); b.changed(); tick(); const its = a.ui.cur.items.find((x) => x.type === 'pulse'); replaceItem(a.ui.cur, its.id, { ...its, at: [1, 1, 1] }); a.changed(); tick();
   assert.deepEqual([pulses(a), pulses(b)], [1, 1]); back(b); assert.deepEqual([pulses(a), pulses(b)], [0, 0]); back(a); assert.deepEqual([pulses(a), pulses(b)], [1, 1], 'and is there again by one there');
+});
+
+// (theirs stay open for days, and a new page beside an old one is what they have right after a release. Two readers of the joined page, Sat 26 Dec 2026)
+test('a tab that still has the page of before is left apart: nothing that it keeps takes a thing from the picture here or brings one twice, not even once it is loaded anew, and what is drawn here is kept as before', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = () => t.mock.timers.tick(400);
+  for (const kind of ['E', 'H', 'S']) {
+    const B = browser(kind), key = 'orbiflow.draw.1.' + SIG[kind], POINT = { E: (x) => [2 + x, 0.4, 1], H: (x) => [0.8, 0.6 + x, Math.hypot(1, 0.8, 0.6 + x)], S: (x) => [Math.cos(x), 0, Math.sin(x)] }[kind];
+    const stroke = (x) => makeStroke(kind, [...POINT(0), ...POINT(x)], { ink: 'c1', w: 0.02 }), adds = (T, it) => { addItem(T.ui.cur, it); T.changed(); tick(); return it.id; }, ids = (T) => T.ui.cur.items.map((x) => x.id), had = () => JSON.parse(B.held.get(key)).items;
+    /** The page of before keeps these things: with no names, and the ninth place of a heading another one, for it reads and writes them anew. */
+    const older = (items) => { const its = JSON.parse(JSON.stringify(items)); for (const it of its) { delete it.id; if (it.d) it.d = it.d.map((v) => v + 1e-9); } const text = JSON.stringify({ v: 1, kind, items: its }); B.held.set(key, text); for (const T of B.tabs) T.keep.heard(key); return text; };
+    const a = tab(B); adds(a, stroke(0.1)); const wheel = adds(a, makeElement(kind, 'wheel', POINT(0.5), null, { r: 0.11 })), before = had(), two = adds(a, stroke(0.2)), all = ids(a), steps = a.ui.cur.past.length;
+    // it does not know of the second line, and keeps one of its own; it has carried the wheel; it leaves Draw; it has cleared its drawing
+    for (const items of [[...before, { ...before.at(-2), w: 0.031 }], before.map((it) => (it.id === wheel ? { ...it, q: POINT(0.7).slice(0, it.q.length) } : it)), before, []]) {
+      const text = older(items);
+      assert.deepEqual([ids(a), a.ui.cur.past.length], [all, steps], `${kind}: ${text}`);
+      a.keep.saveNow(); assert.deepEqual(had().map((x) => x.id), all, 'and as Draw is left here, that is what is kept, as before');
+    }
+    // a step back takes the last line and nothing else, one forward brings it, and what is drawn next is in the store with all the others
+    undo(a.ui.cur); a.changed(); tick(); assert.deepEqual(ids(a), all.filter((l) => l !== two)); redo(a.ui.cur); a.changed(); tick(); older(before);
+    const three = adds(a, stroke(0.3)); assert.deepEqual(ids(a), [...all, three]); assert.deepEqual(had().map((x) => x.id), [...all, three]);
+    // two new tabs are one drawing, whatever the old one keeps in between: what is drawn, and what is taken away
+    const b = tab(B); older(before); const four = adds(b, stroke(0.4)); for (const T of [a, b]) assert.deepEqual(new Set(ids(T)), new Set([...all, three, four]), kind);
+    older(before); removeItems(b.ui.cur, [two]); b.changed(); tick(); for (const T of [a, b]) assert.ok(!ids(T).includes(two) && ids(T).length === all.length + 1);
+    // the old one is loaded anew: it has what it kept, and those two have theirs, whoever draws; and what is opened next is one with it
+    older(before); const mine = ids(a), c = tab(B), d = tab(B), five = adds(c, stroke(0.5)); assert.equal(c.ui.cur.items.length, before.length + 1); assert.deepEqual([ids(a), new Set(ids(b))], [mine, new Set(mine)], kind); assert.deepEqual(ids(d), ids(c));
+    const six = adds(a, stroke(0.6)); assert.ok(ids(b).includes(six) && !ids(c).includes(six) && ids(d).includes(five)); assert.deepEqual(ids(tab(B)), ids(a));
+  }
 });
 
 test('where the store is full or refused nothing that is on the screen goes, and what waited is kept once there is room', (t) => {

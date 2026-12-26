@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { createPageState } from '../src/page-state.js';
 import { createPageUrl } from '../src/page-url.js';
 import { decode, piecesOf, cutsOf } from '../src/model.js';
+import { tcStandOn } from '../src/tc-kernel.js';
 
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
@@ -201,6 +202,12 @@ test('the telemetry\'s question does not have a slider\'s figure made before its
   assert.notEqual(url.addressNow(), last);
   go(600);
   assert.equal(url.addressNow(), page.layout.addrLast);
+}));
+
+test('the address says how 2222 lies after its cuts where nothing else does, under a print that shows no "Time + Color" too; and nothing where it lies as anybody would guess, or a slide aside', () => pageAt(({ page, url }) => {
+  // (until Sat 26 Dec 2026 only beside an assignment: in the page of the link the names on its points stood on their heads, and after a second cut the bands went round it another way)
+  const said = (copy) => { page.view.m = decode('k=2222&e=01.32_2_0_1'); if (copy) tcStandOn(page.view.m.st, copy); return /copy=([^&]*)/.exec(url.fullAddress())?.[1] ?? ''; };
+  assert.deepEqual(['', '-1_0_0_-1_0_1', '1_0_0_1_1_0', '-1_0_0_-1_1_1'].map(said), ['', '-1_0_0_-1_0_1', '', '-1_0_0_-1_1_1']);
 }));
 
 test('the page\'s script takes its own element out of the document before it does anything else', () => {

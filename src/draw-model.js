@@ -416,8 +416,10 @@ const unpackPts = (kind, a) => {
 };
 const nums = (a) => Array.isArray(a) && a.every(Number.isFinite);
 
-/** The drawing as a plain object (JSON), for the browser's store: { v, kind, items }. */
-export const packDrawing = (dr, kind) => ({ v: DRAW_VERSION, kind, items: dr.items.map((it) => packItem(kind, it)) });
+/** The drawing as a plain object (JSON), for the browser's store: { v, kind, no, items }. `no`: which drawing this is a state of (draw-keep.js, meet): 1, or the number of its own that one has which an older page had kept. */
+export const packDrawing = (dr, kind) => ({ v: DRAW_VERSION, kind, no: dr.no || 1, items: dr.items.map((it) => packItem(kind, it)) });
+/** That number, of a text in the store; 0: an older page has kept it. (What cannot be read has the usual one) */
+export function drawingNo(text) { try { return JSON.parse(text).no || 0; } catch { return 1; } }
 /** A thing stands in the store as it was read there, or as it was first written. (Read and written anew the ninth place of a heading was another one, and two tabs know by its text whether a thing was changed: joinDrawing) */
 const asKept = new WeakMap();
 function packItem(kind, it) {
