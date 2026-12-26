@@ -14,6 +14,7 @@
 //   a cannon   { type: 'cannon', ink, w, a, at, aim, r (a ball's size), n (balls a period), speed (a ball's way in a
 //                period), life (periods a ball lasts), phase }
 //   a pulse    { type: 'pulse', ink, w, a, at, aim, n (rings a period), speed (a ring's growth in a period), life }
+// Each has a name besides, its `id`, and keeps it whatever is done to it: at another visit, and in another tab of the browser (joinDrawing).
 // So a drawing knows nothing of the surface's symmetries, and stays what it is when a slider gives the surface another
 // shape or "Time + Color" another assignment: it is the same line in the plane, wrapped onto the surface anew.
 //
@@ -36,7 +37,8 @@ const DRAW_VERSION = 1;
 const DRAW_UNDO_MOST = 200;
 
 let serial = 0;
-const nextId = () => 'd' + (++serial).toString(36) + Math.floor(Math.random() * 1296).toString(36);
+/** A name for a new thing, that no other tab gives and no later visit: it goes into the store with the thing. */
+const nextId = () => 'd' + (++serial).toString(36) + Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0');
 
 /** An empty drawing: { items, rev (counts every change), past, future (for undo and redo) }. */
 export function createDrawing() {
@@ -416,26 +418,32 @@ const nums = (a) => Array.isArray(a) && a.every(Number.isFinite);
 
 /** The drawing as a plain object (JSON), for the browser's store: { v, kind, items }. */
 export const packDrawing = (dr, kind) => ({ v: DRAW_VERSION, kind, items: dr.items.map((it) => packItem(kind, it)) });
-/** A thing stands in the store as it was read there, or as it was first written. (Read and written anew the ninth place of a heading was another one, and two tabs know a thing by its text: joinDrawing) */
+/** A thing stands in the store as it was read there, or as it was first written. (Read and written anew the ninth place of a heading was another one, and two tabs know by its text whether a thing was changed: joinDrawing) */
 const asKept = new WeakMap();
 function packItem(kind, it) {
   if (!asKept.has(it)) asKept.set(it, packed(kind, it));
   return asKept.get(it);
 }
 function packed(kind, it) {
-  if (it.type === 'stroke') return { t: 's', ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6) };
+  if (it.type === 'stroke') return { t: 's', id: it.id, ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6) };
   // (a moving thing's place to nine places: a cannon that Solve has closed is still closed when it is read again)
-  const o = { t: it.type[0], ink: it.ink, w: r9(it.w), a: r6(it.a), q: packPts(kind, it.at, r9), d: [r9(it.aim[0]), r9(it.aim[1]), r9(it.aim[2])], n: it.n, sp: it.speed, ph: it.phase };
+  const o = { t: it.type[0], id: it.id, ink: it.ink, w: r9(it.w), a: r6(it.a), q: packPts(kind, it.at, r9), d: [r9(it.aim[0]), r9(it.aim[1]), r9(it.aim[2])], n: it.n, sp: it.speed, ph: it.phase };
   if (it.type === 'wheel') o.r = it.r;
   if (it.type === 'cannon') { o.r = it.r; o.life = it.life; }
   if (it.type === 'pulse') o.life = it.life;
   return o;
 }
 
+/** What a thing is called that has no name in the store (until the evening of Fri 25 Dec 2026 none was kept), and one that a surface comes with: by its place, which is the same in every tab. */
+const nameByPlace = (o) => `${o.t}${(o.p ?? o.q).slice(0, 2)}`;
 /** A drawing from what packDrawing made, or null where it is not one for a surface of this kind. */
 export function unpackDrawing(o, kind) {
   if (!o || o.v !== DRAW_VERSION || o.kind !== kind || !Array.isArray(o.items)) return null;
-  const dr = createDrawing(), read = (it, thing) => { asKept.set(thing, it); dr.items.push(thing); };
+  const dr = createDrawing(), names = new Set(), read = (it, thing) => {
+    let id = typeof it.id === 'string' && /^[\w.,-]{1,80}$/.test(it.id) ? it.id : nameByPlace(it);
+    while (names.has(id)) id += '-';
+    names.add(id); thing.id = id; asKept.set(thing, it); dr.items.push(thing);
+  };
   for (const it of o.items) {
     if (!it || typeof it !== 'object') continue;
     if (it.t === 's') {
@@ -454,39 +462,34 @@ export function unpackDrawing(o, kind) {
   return dr;
 }
 
-/** The things of a drawing in the store, each by its own text; null where that is no drawing for a surface of this kind. */
-function textsOf(text, kind) {
-  try { return unpackDrawing(JSON.parse(text), kind).items.map((it) => JSON.stringify(packItem(kind, it))); } catch { return null; }
-}
-/** What is in the list `a` and not in `b`, or more often. */
-function without(a, b) {
-  const n = new Map();
-  for (const t of b) n.set(t, (n.get(t) ?? 0) + 1);
-  return a.filter((t) => { const k = n.get(t) ?? 0; n.set(t, k - 1); return k < 1; });
+/** The things of a drawing in the store; null where that is no drawing for a surface of this kind. */
+function itemsOf(text, kind) {
+  try { return unpackDrawing(JSON.parse(text), kind).items; } catch { return null; }
 }
 /**
  * One drawing in two tabs of a browser (draw-keep.js). `was`: its text as this page last read or kept it, null where there was none; `now`: as another tab has kept it since. What was drawn there comes in, at every step of the
- * history too, so that no step back takes it away; what was taken away there goes, and one step back brings it; what this page has changed since stays. The drawing that a surface comes with, nobody's, gives way. True where
- * there is more here then than in `now`.
+ * history too, so that no step back takes it away; what was moved or changed there is so at every step, and one thing as before; what was taken away there goes, and one step back brings it; what this page has made, changed or
+ * taken away since stays so. The drawing that a surface comes with, nobody's, gives way. True where there is more here then than in `now`.
  */
 export function joinDrawing(dr, kind, was, now) {
-  const there = textsOf(now, kind), before = textsOf(was, kind) ?? [];
+  const there = itemsOf(now, kind), byName = (list) => new Map(list.map((it) => [it.id, it])), before = byName(itemsOf(was, kind) ?? []);
   if (!there) return false;
   if (dr.starter) { dr.items = []; dr.starter = false; }
-  // (a thing that this page has, or had, is that one again: it may be the one that is chosen, or in the hand)
-  const had = dr.items, named = new Map(), textOf = new Map();
-  for (const it of new Set([had, dr.past, dr.future].flat(2))) { const t = JSON.stringify(packItem(kind, it)); textOf.set(it, t); named.set(t, [...(named.get(t) ?? []), it]); }
-  const thing = (t) => named.get(t)?.shift() ?? unpackDrawing({ v: DRAW_VERSION, kind, items: [JSON.parse(t)] }, kind).items[0];
-  const here = had.map((it) => textOf.get(it)), left = without(before, here), mine = without(without(here, before), without(there, before));
-  const items = [...without(there, left), ...mine].map(thing).filter(Boolean), came = items.filter((it) => !had.includes(it));
-  // (and a step that would change nothing now is none)
-  const all = (list) => [...list, ...came.filter((it) => !list.includes(it))], alike = (a, b) => a.length === b.length && a.every((it, i) => it === b[i]);
-  const steps = (lists) => lists.filter((list, i) => !alike(list, lists[i + 1] ?? items));
-  dr.past = steps([...dr.past.map(all), ...(had.every((it) => items.includes(it)) ? [] : [all(had)])]);
-  dr.future = steps(dr.future.map(all));
+  const texts = new Map(), textOf = (it) => { if (!texts.has(it)) texts.set(it, JSON.stringify(packItem(kind, it))); return texts.get(it); }, had = dr.items, mine = byName(had), theirs = byName(there);
+  const asItWas = (it) => before.has(it.id) && textOf(it) === textOf(before.get(it.id));   // (as the two last had it)
+  // (a thing that this page has, or had, in the very form is that one again: it may be the one that is in the hand, and a step that changes nothing is known by it)
+  const forms = new Map([...new Set([had, dr.past, dr.future].flat(2))].map((it) => [it.id + textOf(it), it])), own = (it) => forms.get(it.id + textOf(it)) ?? it;
+  const items = there.filter((it) => mine.has(it.id) || !asItWas(it)).map((it) => { const here = mine.get(it.id); return here && !asItWas(here) ? here : own(it); });
+  items.push(...had.filter((it) => !theirs.has(it.id) && !asItWas(it)));
+  const is = byName(items), came = items.filter((it) => !mine.has(it.id));
+  const all = (list) => { const names = byName(list); return [...list.map((it) => (mine.get(it.id) === it && is.get(it.id)) || it), ...came.filter((it) => !names.has(it.id))]; };
+  // (what was here until now is a step: with what was taken away there. And one that would change nothing, but for the order, is none)
+  const alike = (a, b) => { const its = new Set(b); return a.length === b.length && a.every((it) => its.has(it)); }, steps = (lists) => lists.map(all).filter((list, i, those) => !alike(list, those[i + 1] ?? items));
+  dr.past = steps([...dr.past, had]);
+  dr.future = steps(dr.future);
   dr.items = items;
   dr.rev++;
-  return mine.length + left.length > 0;
+  return items.length !== there.length || items.some((it) => !theirs.has(it.id) || textOf(it) !== textOf(theirs.get(it.id)));
 }
 
 /** The room a first drawing is made for, at most: on a plane and in the disc; on a sphere. */
@@ -543,6 +546,7 @@ export function starterDrawing(kind, c, room) {
   }
   const stroke = makeStroke(kind, pts, { ink: '#f2b134', w: 0.045 * r, a: 1 });
   dr.items = [stroke, wheel, cannon].filter(Boolean);
+  for (const it of dr.items) it.id = nameByPlace(packed(kind, it));
   dr.starter = true;
   return dr;
 }

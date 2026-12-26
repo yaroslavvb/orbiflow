@@ -145,6 +145,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   pattern (`test/euclid-sites.test.js`). It failed on `∗632` and on `∗442`, whose second 2-fold corner had the
   same fault and whose pebble, nearly a square, had hidden it. Write the rule's test over the list before the
   fix, and expect it to name cases no note has.
+- **A walk by lot finds only what its acts can do.** Draw open in two tabs was tried by 300 walks that drew, erased and
+  stepped back and forward, and all passed. None of them carried a wheel or changed its count, and a second reader soon saw
+  a wheel that one tab had carried stand twice in the other (Fri 25 Dec 2026). With those two acts in them 143 walks of 400
+  ended so. List what a hand can do to the thing and give the walk every act on the list. Then take the parts of the mend
+  out one at a time: six of 23 were still asked by no test.
 - **A measure of the picture is tried on the build before, too.** The same night two readings of where the
   Clocks' scrolls stand were written from the picture and thrown out: the fill comes and goes with the time, and
   "not the ground's colour" was the whole picture, which passed on the build with the fault. The print's own

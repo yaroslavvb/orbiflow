@@ -115,7 +115,8 @@ const SECOND_VISIT_FRAMES = 24, STEP_MS = 1000 / 60, ALL_EVERY = 40;
 /**
  * Play a walk: { html, walk, seed, things } → its log. `where`: keep the page's functions beside each line; `writeOut`: the
  * frame whose calls to the canvases are written out, as [visit, frame]; `names`: and `lacking`, the names of a browser that the
- * page asked for and this one has not.
+ * page asked for and this one has not. A walk that is `brief` asks the page what its own steps ask and no more, and opens it once:
+ * for a test that has many of them.
  */
 export async function play({ html, walk, seed, things, where = false, writeOut = null, names = false }) {
   Object.assign(log, { lines: [], looked: [], where: where ? [] : null });
@@ -129,11 +130,12 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
     written.on = isWritten(n + 1);
     const beats = ms ? 1 : world.screen.beats;
     for (let i = 0; i < beats; i++) await frame(i ? null : act, ms || STEP_MS / beats);
-    askPage(++n > 0 && n % ALL_EVERY === 0);
+    n++;
+    if (!walk.brief) askPage(n > 0 && n % ALL_EVERY === 0);
     say(`${FRAME}${n}`);
   };
   // (between two frames: what is said there belongs to the next one)
-  const askAll = () => { written.on = isWritten(n + 1); askPage(true); };
+  const askAll = () => { written.on = isWritten(n + 1); if (!walk.brief) askPage(true); };
   const open = async (address, kept) => {
     const url = `${place.url.replace(/[?#].*$/, '')}${address}`;
     visit++;
@@ -155,6 +157,7 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
     if (step.act !== 'rest') say(`> ${JSON.stringify(step)}`);
     await next(() => ACTS[step.act](step), step.ms);
   }
+  if (walk.brief) return { lines: log.lines };
   askAll();
   ask('tier', tierOf);
   // the second visit, at the address the first one ended at
