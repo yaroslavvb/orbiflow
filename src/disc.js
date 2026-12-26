@@ -271,7 +271,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   const themePalette = (o) => {
     const dark = !!o.dark, { ground, ink, edge } = themeOf(dark);
-    return { dark, ground, ink: o.ink || ink, edge };
+    return { dark, ground: o.ground || ground, ink: o.ink || ink, edge };
   };
   /** chain-gl's targets for a picture painted on a canvas: the first pool's size, the screen's (wPx, hPx) and every pool's. */
   const prepPools = (wPx, hPx) => chainGL.prepare2DTargets(patPools[0].canvas.width, patPools[0].canvas.height, wPx, hPx, dpr, patPools.map((p) => [p.canvas.width, p.canvas.height]));

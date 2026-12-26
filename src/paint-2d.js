@@ -270,7 +270,11 @@ export function collarTiers(got, strands, col, viewFlip) {
   return { base, byCol, many, of };
 }
 
-/** Paint a collar's tiers, colour by colour: under them all the glow of a chosen feature (sel). fine: a ribbon thinner than half a pixel is drawn that much fainter. */
+/**
+ * Paint a collar's tiers: under them all the glow of a chosen feature (sel), then what is filled, in every colour, and then the lines, colour by colour. fine: a ribbon thinner than half a pixel is drawn that much
+ * fainter. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
+ * lines: where the first copy listed was the dark one of a mirrored pair, or the first piece a dark one, the light tiles lay over half of every line of the Quotient, on a page without WebGL.)
+ */
 export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
   if (sel) {
     ctx.strokeStyle = glowInk(dark);
@@ -282,8 +286,8 @@ export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
   }
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
-  for (const [col, { buckets, lines, plains, body }] of byCol) {
-    if (body) { ctx.fillStyle = col; ctx.fill(body); }
+  for (const [col, { body }] of byCol) if (body) { ctx.fillStyle = col; ctx.fill(body); }
+  for (const [col, { buckets, lines, plains }] of byCol) {
     ctx.strokeStyle = edgeInk(col, edge);
     for (const bp of buckets.values()) {
       const w = Math.max(0.5, bp.w);

@@ -10,7 +10,7 @@
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
-import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
+import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
@@ -27,6 +27,18 @@ const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
  * two are one. (Until Fri 25 Dec 2026 the names went by the camera's: none was left in the picture as the zoom passed 16.)
  */
 const aboutMiddle = (G, W, H) => { const from = G && G.deep ? deepMiddle(G.deep, W, H).T : null; return from && { from, to: inv(from) }; };
+
+/**
+ * Past 16 times: may what goes `far` from the place (x, y, z) of the plane come into the window? sight: what that shows of the plane (hyp-deep-zoom.js, deepSight), or null, and then nobody knows. By the rim the camera's list goes out to
+ * where its own middle lies, a dozen windows away, and of the four hundred tiles of 3333 on the band six come in: all of them laid, a picture took this painter 80 ms. With the rim itself in the window the ball round it has the whole
+ * list in it, and what comes in is told on the camera's half-plane, where the circle round the place is a circle too: is it too far to a side, or all of it too high up?
+ */
+function comesNear(sight, x, y, z, far) {
+  if (!sight) return true;
+  const { c, r, side, high } = sight, down = z - y;   // (1 / down: how high the place lies there)
+  if (side < Infinity) return Math.abs(x) - Math.sinh(far) < side * down && Math.exp(-far) < high * down;
+  return c[2] * z - c[0] * x - c[1] * y < Math.cosh(r + far);
+}
 
 /** A run of places, laid into a path. */
 const layPts = (path, pts) => { for (let i = 0; i < pts.length; i++) { if (i) path.lineTo(pts[i][0], pts[i][1]); else path.moveTo(pts[i][0], pts[i][1]); } };
@@ -126,7 +138,7 @@ export function createDiscPaint2D() {
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL, finer = 1 } = p;
-    const funnelArt = new Map(), bare = isFluid || !!G.deep;   // (the tint is a print's, and past 16 times those are the card's alone: paintPattern)
+    const funnelArt = new Map(), bare = isFluid || !!G.deep;   // (the tint knows the charts' own formulas alone, and past 16 times it is the card's, as the weaves are: paintPattern)
     if (!funnels) return funnelArt;
     // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
     //  the side away from the pattern, which is where the normal shows)
@@ -291,7 +303,7 @@ export function createDiscPaint2D() {
   // (a print of motifs.js gives each feature's figures a dark edge besides, o.commas.under: the same figures a little
   // larger, in the feature's colour darkened, painted first and under them all)
   function paintCommas(ctx, p) {
-    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, isRadial, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats } = p;
+    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, isRadial, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats, sight = null } = p;
     if (!o.commas || isFluid || (usedGL && glCommas)) return;
     const isHypC = o.kind === 'H';
     for (let f = n - 1; f >= 0; f--) {
@@ -326,6 +338,7 @@ export function createDiscPaint2D() {
         for (const c of list) {
           let k;
           if (isHypC) {
+            if (!comesNear(sight, c.p[0], c.p[1], c.p[2], hypR)) continue;
             projectInto(G, c.p, _proj);
             const cx0 = _proj[0];
             k = _proj[2];
@@ -677,7 +690,7 @@ export function createDiscPaint2D() {
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   function paintCollars(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile);
     const activeByF = tileMode ? collarByF : byF;
@@ -762,9 +775,13 @@ export function createDiscPaint2D() {
         const euRad = spE ? subE2.getRad(spE) * scaleE + 20 : 0;
         const wE = Math.max(0.5, Math.min(wmax, rib * 2 * scaleE));
         const dE = !tiers.many && spE && poly.level === undefined ? pathIn(tiers.base, look, wE) : null;
+        let top = 1;                                                              // (how far the strand goes from its copy's place, with the half of its width)
+        if (sight) for (let j = 0; j < m; j++) if (poly[j][2] > top) top = poly[j][2];
+        const far = Math.acosh(top) + 2 * rib;
         if (!isEuclid) ensureBuf(m);
         for (const c of at) {
           const T = c.T;
+          if (!comesNear(sight, T[2], T[5], T[8], far)) continue;
           // (a ring of ripples drawn small)
           if (poly.level !== undefined && levelGap > 0) {
             const gap = levelGap * (o.kind === 'H' ? (isDisc ? Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : scaleE);
@@ -1446,7 +1463,7 @@ export function createDiscPaint2D() {
   // pattern moves; when the pattern rests the names are picked anew, as a fresh page shows them (see `tags` in
   // disc.js): a name whose copy is still the one stays as it is, another comes up where it belongs, the old one goes.
   function paintNames(ctx, p, funnelArt, ideal) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isRadial, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isRadial, isDisc, ink, over, fastLod, sc, n, byF, selC, tags } = p;
     if (!o.names) return;
     const ords = o.orders || null;
     const nowT = performance.now(), dt = tags.at ? Math.min(64, Math.max(0, nowT - tags.at)) : 0, hyp = o.kind === 'H';
@@ -1509,12 +1526,13 @@ export function createDiscPaint2D() {
         tags.fresh = false; tags.force = false; tags.picked = true;
       }
     }
-    const plate = plateInk(dark);
+    // (nameLook: the page's theme and the features' colours, told where the print and its ground have two tones of their own, as the commas past 16 times: the names look there as they do over the commas' pane)
+    const { dark: night, colors } = o.nameLook ?? o, plate = plateInk(!!night), chosen = o.nameLook ? themeOf(!!night).ink : ink;
     const put = (t, x, y, room) => {
       t.x = x; t.y = y; t.seen = t.a * room;
       if (!(t.seen > 0.004)) return;
       ctx.globalAlpha = t.seen;
-      drawNamePill(ctx, o.names[t.f], x, y, plate, selC.has(t.f) ? ink : o.colors[t.f], textWidths);
+      drawNamePill(ctx, o.names[t.f], x, y, plate, selC.has(t.f) ? chosen : colors[t.f], textWidths);
       ctx.globalAlpha = 1;
     };
     const k0 = !hyp ? 1 : isUhp || isBand ? 0.14 * baseS : 0.07 * baseR;
@@ -1633,14 +1651,13 @@ export function createDiscPaint2D() {
 
     const funnelArt = paintFunnels(ctx, p);
     paintFriezeTint(ctx, p);
-    // (the prints here know the charts' own formulas alone: past 16 times they would stand at other places than the card's, for as long as its programs are in the making)
-    if (!deep) {
-      const outlineFirst = outlinesFirst(o.collar);
-      if (outlineFirst) paintCollars(ctx, p);
-      paintCommas(ctx, p);
-      paintWeave(ctx, p);
-      if (!outlineFirst) paintCollars(ctx, p);
-    }
+    // (past 16 times each point goes through the camera's own projection, as in a radial view, whatever the chart is: by the charts' own formulas a print stood at other places than the card has it. The weaves know those alone,
+    // and are the card's there)
+    const laid = deep ? { ...p, isUhp: false, isBand: false, isKlein: false, isDisc: false, isRadial: true } : p, outlineFirst = outlinesFirst(o.collar);
+    if (outlineFirst) paintCollars(ctx, laid);
+    paintCommas(ctx, laid);
+    if (!deep) paintWeave(ctx, p);
+    if (!outlineFirst) paintCollars(ctx, laid);
     paintCones(ctx, p);
     paintFunnelCuffs(ctx, p, funnelArt);
     paintLinesAndRungs(ctx, p);
