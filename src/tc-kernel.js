@@ -214,6 +214,11 @@ const isNothing = (kind, D, tol, scale = 1) => {
  *                      was missed. (A sphere's piece can reach beyond the chart; its ball is the whole group.)
  */
 export const tcRelations = (base) => { const grp = tcGroup(base); return grp ? relationsOf(grp) : { words: [], whole: false }; };
+/** The two mirrors A and B of the hyperbolic plane meet at the angle π/n: n, or 0. Told by the angle between them, for a corner 5 away and more has no digits left after 2n mirrorings. */
+function mirrorTurns(A, B) {
+  const n = Math.PI / Math.acos(Math.max(-1, Math.min(1, ((A[8] - 1) * (B[8] - 1) - A[2] * B[2] - A[5] * B[5]) / (2 * Math.sqrt((A[8] - 1) * (B[8] - 1)))))), k = Math.round(n);
+  return k > 1 && Math.abs(n - k) < 1e-4 ? k : 0;
+}
 function relationsOf(grp) {
   if (grp.rels) return grp.rels;
   const kind = grp.kind, F = grp.faces, nF = F.length, std = grp.std, scale = grp.scale;
@@ -249,8 +254,9 @@ function relationsOf(grp) {
     const w = wallW[j];
     if (w && !(w.length === 1 && w[0][0] === si && w[0][1] === 1)) add(w.concat([[si, -1]]));
   });
-  // the corners: the sides of the piece in order round it (a wall each; the chart's own far edges left out)
-  const cell = dirichletCell(kind, grp.p0, F), side = [];
+  // the corners: the sides of the piece in order round it (a wall each; the chart's own far edges left out), the far ones too: a ring with corners on both its edges
+  // has them 7 away, and without them a mirror beyond was free of the others in the card
+  const cell = dirichletCell(kind, grp.p0, F, true), side = [];
   if (cell) {
     const P = cell.poly, own = cell.own, n = P.length;
     for (let i = 0; i < n; i++) {
@@ -266,6 +272,8 @@ function relationsOf(grp) {
   if (at.some((e) => e < 0) || new Set(side).size !== side.length) whole = false;
   const nS = side.length;
   for (let u0 = 0; u0 < nS && nS > 1; u0++) {
+    const a = side[(u0 + nS - 1) % nS], b = side[u0], n = kind === 'H' && a !== b && [a, b].every((x) => flips[x] && pair[x] === x) ? mirrorTurns(F[a], F[b]) : 0;
+    if (n) { add(cat(Array.from({ length: 2 * n }, (_, i) => wallW[i & 1 ? b : a]))); continue; }
     // (round the corner between the sides u0 − 1 and u0, across u0 first: in each copy the corner is one of the
     //  piece's own, `u`, and the walk goes on across the other side there; `d`: which way round, in that copy)
     let u = u0, d = 1, G = I3.slice();

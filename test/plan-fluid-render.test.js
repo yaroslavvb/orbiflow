@@ -7,6 +7,12 @@ import * as plan from '../src/plan-fluid-render.js';
 import * as legacy from './legacy/plan-fluid-render.mjs';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
 import { DEVICE_ROWS } from '../src/device-profile.js';
+import { SPHERE_CHARTS } from '../src/sphere-chart.js';
+import { computeViewportPptGrid } from '../src/fluid-ppt.js';
+import { SPHERE_CHILD_PPT_THRESHOLD } from '../src/fluid-quality.js';
+import { buildFluidDomain } from '../src/fluid-domain.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-render.js), each by its id,
 // with the reason.
@@ -103,4 +109,22 @@ test('plan-fluid-render.js: on a desk at the full level every disc opens its win
   assert.equal(at(touchDesk, {}).enterPptH, 2.05);
   assert.equal(at(tablet, {}).enterPptH, 2.05);
   assert.equal(at(phone, {}).enterPptH, 2.75);
+});
+
+// (his typed ask of Thu 24 Dec 2026, 20:11: a pass over the full app for faults, Hub #570. In the stereographic view the window of finer ink stood open at a zoom of 1 at every
+// screen: the picture's sides are its coarse part, and none of that lies under the window, which has a sixth of the picture in the middle, where a texel is a third of a
+// pixel. On an iPad the ball's own ink went down a level for it, and the sides with it)
+test('plan-fluid-render.js: near a zoom of 1 a ball has no finer window where only the sides of the picture are coarse, for it would stand in the middle', () => {
+  const domain = buildFluidDomain(makeModel(parseSignature('532'))), view = [1, 0, 0, 0, 1, 0, 0, 0, 1], opens = {};
+  for (const { id, viewport: { width, height }, dpr, touch } of DEVICES) for (const chart of SPHERE_CHARTS) for (const zoom of [0.6, 0.8, 1, 1.15, 1.3, 1.5]) {
+    const phone = width < 600, W = width, H = phone ? width : height, dyeFaceRes = phone ? 256 : 768;
+    const parentGridS = computeViewportPptGrid(domain, chart, { W, H, fitW: W, zoom, dpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, view });
+    const { wantSphereEnter } = plan.sphereChildEnter({ isPhone: phone, isTouch: touch }, { chart, zoom, parentGridS, lowTierS: false, sphereFlagOn: true, SPHERE_CHILD_PPT_THRESHOLD }, {});
+    const at = `${chart} at ${zoom}, ${id}: ${parentGridS.centerPpt.toFixed(2)} px to a texel in the middle, ${parentGridS.worstPpt.toFixed(2)} at the worst`;
+    if (zoom === 1.5) assert.equal(wantSphereEnter, true, `${at}: zoomed in it opens in every chart`);
+    // (the globe and the two round discs lie under the window nearly whole, and are asked at their worst place)
+    else if (!['globe', 'projdisc', 'lambert'].includes(chart)) assert.equal(wantSphereEnter, false, at);
+    else if (wantSphereEnter) opens[chart] = true;
+  }
+  assert.ok(opens.globe, 'on a phone the globe has it from a zoom of 1 on');
 });

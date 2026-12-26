@@ -712,24 +712,30 @@ test('432 under his note\'s assignment, through the page\'s engine: ball and win
   } finally { p.restore(); }
 });
 
-test('432 on the stereographic view, whose window is open at home: the jets and the time all come to the ball that is filmed; and a print that stands takes no pass over the ball for a frame', () => {
+test('432 on the stereographic view, at home and under its window: the jets and the time all come to the ball that is filmed; and a print that stands takes no pass over the ball for a frame', () => {
   const p = jetsOnPaper('432', 'c2.1.0_t2.r0.0', { chart: 'stereo' });
   try {
     solveOnPaper(p);
-    const pace = sphereChartPace('stereo'), before = p.at.given;
-    let laid = 0, carried = 0, steps = 0, layers = 0;
-    for (let i = 0; i < 120; i++) {
-      for (const x of p.step()) {
-        // (a pass of the ink writes three faces, and one of the flow six: the first of the two is counted)
-        if (x.tag === 'SPLAT_DYE_FS' && !x.set.uFaceBase) laid += x.set.uPktCount;
-        if (x.tag === 'ADVECT_VEL_FS') { carried += x.set.uDt / pace; steps++; }
+    const pace = sphereChartPace('stereo');
+    // (at home the ball's own picture is as fine as the screen, and it has no window: plan-fluid-render.js, sphereWindow)
+    for (const [zoom, most, how] of [[1, 120, 'in every frame'], [2, 60, 'in every second frame']]) {
+      p.at.zoom = zoom;
+      for (let i = 0; i < 30; i++) { p.step(); p.draw(); }                     // (until the window has come)
+      const before = p.at.given;
+      let laid = 0, carried = 0, steps = 0, layers = 0;
+      for (let i = 0; i < 120; i++) {
+        for (const x of p.step()) {
+          // (a pass of the ink writes three faces, and one of the flow six: the first of the two is counted)
+          if (x.tag === 'SPLAT_DYE_FS' && !x.set.uFaceBase) laid += x.set.uPktCount;
+          if (x.tag === 'ADVECT_VEL_FS') { carried += x.set.uDt / pace; steps++; }
+        }
+        layers += p.draw().filter((x) => x.tag === 'film:layer').length;
       }
-      layers += p.draw().filter((x) => x.tag === 'film:layer').length;
+      assert.equal(laid, p.at.given - before, `zoom ${zoom}: every packet of two seconds is laid on the ball`);
+      assert.ok(Math.abs(carried - 2) < 1e-9, `zoom ${zoom}: and its flow is carried for ${carried.toFixed(3)} s`);
+      assert.equal(steps, most, `zoom ${zoom}: ${how}`);
+      assert.equal(layers, 120, `zoom ${zoom}: and the film moves in every one`);
     }
-    assert.equal(laid, p.at.given - before, 'every packet of two seconds is laid on the ball');
-    assert.ok(Math.abs(carried - 2) < 1e-9, `and its flow is carried for ${carried.toFixed(3)} s`);
-    assert.equal(steps, 60, 'in every second frame');
-    assert.equal(layers, 120, 'and the film moves in every one');
     // (a slow screen, and one whose pictures stand for a sixtieth of a second to a fifth: over a whole period, in which the film's time comes twice
     //  to the clock's own, no picture finds the film missing)
     for (const beat of [[1 / 25], [1 / 20], [1 / 60, 0.15, 1 / 40, 1 / 25, 0.2, 1 / 60, 1 / 60, 0.07, 1 / 30, 1 / 25, 0.11]]) for (let t = 0, i = 0; t < 2 * p.period; i++) {
@@ -743,7 +749,7 @@ test('432 on the stereographic view, whose window is open at home: the jets and 
     const home = p.at.view, turned = (a) => ({ ...home, view: mul3([Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], home.view) });
     p.draw();
     for (const a of [0.01, 0.02, 0.03]) { p.at.view = turned(a); assert.deepEqual(films(p.draw()), ['film:window'], 'the window\'s own picture, which a hand moves over the ball'); }
-    p.at.chart = 'globe'; p.at.view = turned(0);
+    p.at.chart = 'globe'; p.at.zoom = 1; p.at.view = turned(0);
     for (let i = 0; i < 90; i++) { p.step(); p.draw(); }                       // (until the window has gone)
     for (const a of [0.01, 0.02, 0.03]) { p.at.view = turned(a); const frame = p.draw(); assert.deepEqual(films(frame), []); assert.deepEqual(frame.find((x) => x.tag === 'DISPLAY_FS').film, ['uDyeCube'], 'and the ball still shows the film'); }
     p.fluid.clear();

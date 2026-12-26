@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weave, linesOf, bandOf, crossingsOf } from '../src/weave.js';
-import { partOf, rankOf, colorOf, groupsOf, crossOf, rightRun, shadeOf, rampOf, rampStep, PARTS, PLAIN, ALONE, THROUGH, RAMPS, RAMP_SPAN, RAMP_STEPS } from '../src/weaving.js';
+import { partOf, rankOf, colorOf, groupsOf, crossOf, rightRun, shadeOf, rampOf, rampStep, tellColours, PARTS, PLAIN, ALONE, THROUGH, RAMPS, RAMP_SPAN, RAMP_STEPS } from '../src/weaving.js';
 import { makeModel, parseSignature, decode, featuresOf, piecesOf, doCut, setTw, setLen, refresh } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { rng } from './support.js';
@@ -112,6 +112,33 @@ test('a band keeps its colour whatever cut is made, and while the numbers move',
     for (const [key, colour] of memo2) if (memo.has(key)) { assert.equal(colour, memo.get(key), `${sig}: class ${key} after the numbers moved`); same++; }
     assert.ok(same >= 2, `${sig}: ${same} classes compared`);
   }
+});
+
+test('tellColours: what is in sight tells a band its colour where no wider scene could say otherwise, and for the others one is asked, once for each band', () => {
+  /** A picture that goes R out tells the bands' colours, with a scene 6.6 wide behind it: the colours by the bands' lengths, and how often that was asked. */
+  const tell = (m, R, divides, memo = new Map()) => {
+    const near = picture(m, R), wide = picture(m, 6.6), opts = { colors: near.colors, through: near.through, plain: near.plain, divides };
+    let asked = 0;
+    const once = () => { const was = asked; tellColours(near.W, bandOf, near, () => { asked++; return wide; }, near.nF, memo, opts); return asked - was; };
+    const n = once();
+    return { n, once, near, memo, list: near.W.classes.filter((c, k) => bandOf(near.W, k).half > 0).map((c) => `${c.len.toFixed(5)} ${memo.get(c.key)}`).sort() };
+  };
+  let wide = 0;
+  for (const [sig, divides] of [['3333', true], ['22222', true], ['2223', true], ['oo33', false], ['o22', false], ['oo', false]]) {
+    const m = model(sig), whole = tell(m, 6, divides), small = tell(m, 0.8, divides);
+    // (four cone points in sight say all there is to say of 3333. That a band falls on one side of a handle is only known from farther off)
+    assert.equal(whole.n, divides ? 0 : 1, `${sig}, all of it in sight: ${whole.n} wide scenes`);
+    assert.ok(small.n <= 1, `${sig}, a small window: ${small.n} wide scenes`); wide += small.n;
+    assert.ok(whole.list.length > 1 && !whole.list.some((l) => l.endsWith('undefined')), `${sig}: ${whole.list}`);
+    assert.deepEqual(small.list, whole.list, `${sig}: the small window has the colours of the whole`);
+    assert.equal(small.once(), 0, `${sig}: they are kept`);
+  }
+  assert.ok(wide >= 4, `${wide} of six small windows do not say all`);
+  // (one that not even the wide scene tells is not asked for again, and stays without a colour)
+  const m = model('3333'), near = picture(m, 0.8), memo = new Map(), none = { lines: [], pts: [], wit: [] };
+  let asked = 0;
+  for (let i = 0; i < 3; i++) tellColours(near.W, bandOf, none, () => { asked++; return none; }, near.nF, memo, { colors: near.colors, through: near.through, plain: near.plain, divides: true });
+  assert.deepEqual([asked, memo.size], [1, 0]);
 });
 
 test('handles: a band that runs through a handle crosses its waist an odd number of times, and no band that divides the surface does', () => {

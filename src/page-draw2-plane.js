@@ -148,6 +148,7 @@ export function createPageDraw2Plane(deps, {
       crisp: () => disc.isDomainGLCrisp && disc.isDomainGLCrisp(domProbeOpts),
       ringOrders: () => feats.some((x) => (x.kind === 'cone' || x.kind === 'corner') && isRingOrder(x.order)),
       coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
+      laid: () => disc.laysMarks && disc.laysMarks(domProbeOpts),
       cellArea: () => areaOfState(m.st),
     });
   }
@@ -380,9 +381,9 @@ export function createPageDraw2Plane(deps, {
     protoStats.avgCones = protoStats._coneSum / protoStats._frames;
   }
 
-  /** Ahead of the first moving frame: the folding painter's picture of the cell, and the half-plane's marks (planWarm). */
-  function warmPlane({ phase, anchorKey }, painter, scenePlan, drawOpts) {
-    const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
+  /** Ahead of the first moving frame: the folding painter's pictures of the cell, and the marks that are laid over it (planWarm). */
+  function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
+    const warmPlan = planWarm(view, phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
     if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
     const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
     warmSoon(anchorKey, () => {

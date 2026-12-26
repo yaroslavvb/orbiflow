@@ -8,9 +8,11 @@ import { projectInto, uhpReachSeen, funnelView, bandReachSeen } from './chart.js
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
 import { ringEdges } from './euclid-draw.js';
 import { cornerFrom } from './chart-common.js';
+import { deepSquare, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
+import { unitLn } from './hyp.js';
 import { rimRgb, isCollapsedPoly } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
-import { DEFAULT_RING_HALF, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
+import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
 import { drawRibbonsLayer, drawBandField, drawLineField, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
@@ -122,19 +124,29 @@ function drawEuclidOpenTintLayer(ctx, frame) {
   }
 }
 
+const seenIn = [0, 0, 0];
+/** Past 16 times: the square of the window that a funnel's tint, its cuff and its levels are seen in, into seenIn; false where that is out of it. n: its cuff's normal, towards the pattern; win: deepWindow. */
+function funnelSquare({ G: { deep }, W, H }, { c, r }, n) {
+  if (Math.asinh(n[0] * c[0] + n[1] * c[1] - n[2] * c[2]) > r + 0.1) return false;
+  // (in the camera's half-plane the cuff is half a circle on its foot, and the funnel lies within it, or is all the rest)
+  const a = n[1] - n[2], wide = a > 1e-9 ? 1 / a : Infinity;
+  return deepSquare(deep, W, H, wide < Infinity ? -n[0] * wide : 0, 0, wide, seenIn);
+}
+
 function drawFunnelTintLayer(ctx, frame) {
-  const { isEuclid, funnels, dark, G, selC, colors, gRgb, gCol, sharpLinear } = frame;
+  const { isEuclid, funnels, dark, G, W, H, selC, colors, gRgb, gCol, sharpLinear } = frame;
   let funnelCount = 0;
   if (isEuclid || !funnels || !funnels.length) return 0;
 
   ctx.ensureFunnelCap(funnels.length);
   const funnelBuf = ctx.funnelBuf;
+  const win = G.deep ? deepWindow(G.deep, W, H) : null;
   const baseTint = dark ? 0.16 : 0.1;
   const baseLevel = dark ? 0.5 : 0.42;
   for (let i = 0; i < funnels.length; i++) {
     const l = funnels[i], fn = l.n;
     funnelView(G, fn, G.Rpx, funnelSeen);
-    if (funnelSeen[0]) continue;
+    if (funnelSeen[0] || (win && !funnelSquare(frame, win, unitLn(fn)))) continue;
     const showLevels = funnelSeen[1];
     let nx = fn[0], ny = fn[1];
     const nz = fn[2];
@@ -157,6 +169,7 @@ function drawFunnelTintLayer(ctx, frame) {
     funnelBuf[o + 4] = fc[0]; funnelBuf[o + 5] = fc[1]; funnelBuf[o + 6] = fc[2]; funnelBuf[o + 7] = tintC4[3];
     funnelBuf[o + 8] = on ? 1 : 0; funnelBuf[o + 9] = levelAL; funnelBuf[o + 10] = 0; funnelBuf[o + 11] = 0;
     funnelBuf[o + 12] = tintC4[0]; funnelBuf[o + 13] = tintC4[1]; funnelBuf[o + 14] = tintC4[2]; funnelBuf[o + 15] = tintC4[3];
+    if (win) { writeDeepNormal(funnelBuf, o, G.deep, ...unitLn(fn));   /* (the camera's frame is not the chart's) */ funnelBuf[o + 7] = seenIn[0]; funnelBuf[o + 10] = seenIn[1]; funnelBuf[o + 11] = seenIn[2]; }
     funnelCount++;
   }
   if (funnelCount > 0) {
@@ -240,9 +253,6 @@ function drawFunnelCuffsLayer(ctx, frame, funnelCount) {
 
 // ---- Cone-point & corner marks ----
 
-/** An ink at the strength a mark of its size has. */
-const faded = (col, alpha) => (alpha < 0.99 ? [col[0], col[1], col[2], col[3] * alpha] : col);
-
 function drawConesLayer(ctx, frame) {
   const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, colors, isEuclid, isEuclidRing, euclidGeom, isFluidMarks, G, pen, scaleE, W, H } = frame;
   if (!drawCones) return false;
@@ -252,7 +262,7 @@ function drawConesLayer(ctx, frame) {
   // (`rim`: the line round a mark, as disc-paint-2d.js, paintCones, has it)
   const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks)), rim = fluid && !frame.scene?.mirrorsUnder;
   const outline = rim && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
-  const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], markFill(fluid)], sharpLinear, gRgb, gCol);
+  const coneMarkCol = faded(toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], markFill(fluid)], sharpLinear, gRgb, gCol), frame.laid);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
   const ringHalf = euclidGeom?.ringHalf || DEFAULT_RING_HALF;
@@ -370,17 +380,18 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     isEuclidRing: !!(isEuclid && params.euclidChart === 'ring' && params.euclidGeom),
     euclidGeom: params.euclidGeom || null,
     isFluidMarks: !!params.isFluidMarks,
-    isDisc: !isEuclid && G.chartId === DISC_ID, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID, isRadial: !isEuclid && G.chartId === RADIAL_ID,
+    isDisc: !isEuclid && G.chartId === DISC_ID && !G.deep, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID, isRadial: !isEuclid && G.chartId === RADIAL_ID,
     // (pen: what a pixel of the picture at zoom 1 is here. A wallpaper's zoom is a magnifying glass: at zoom 2 a band,
     // a mark and a mirror are twice as wide, and at a half, half, as they are in the atlas the other painter lays out,
     // so that nothing changes its size where a zoom goes from one painter to the other. Elsewhere a mark and a mirror
     // keep their pixels, and the widest band grows with the zoom and does not shrink with it.
+    // laid: how strong the marks and the lines are over the folding painter's picture, where they come in as those of its atlas go (domain-cell.js, marksLook)
     // px: a picture that the Surface wears has them wide by the plane's own measure, torus-print.js, penOf: so much of its
     // unit to a px, and how far that has gone over to one width all over the picture, which is what it is in the middle.
     // finer: a part of such a picture, painted so many times as large as the picture, disc.js, setPart: its pixels are the picture's. linePen: so is a px of the lines that go by no other rule, chain-gl-shaders.js; and
     // where the folding painter drew that picture, it is as wide by the plane's measure as in its cell, torus-print.js, foldedPen)
     finer, linePen: folded && penHere ? [penHere[0], 0] : [0, finer], px: penHere && [(1 - penHere[1]) * penHere[0], penHere[1] * penHere[0] * middleScale(G)], pxUnit: penHere ? penHere[0] : 0,
-    sharpLinear, pen: penHere ? 1 : params.magnify ? whole * finer : finer, zWmax: params.wholeBands ? 1e4 : penHere ? 1 : (params.magnify ? whole : Math.max(1, whole)) * finer,
+    sharpLinear, laid: params.laid ?? 1, pen: penHere ? 1 : params.magnify ? whole * finer : finer, zWmax: params.wholeBands ? 1e4 : penHere ? 1 : (params.magnify ? whole : Math.max(1, whole)) * finer,
     chartScale: isEuclid ? scaleE : (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,

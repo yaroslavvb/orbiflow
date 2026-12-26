@@ -9,9 +9,10 @@
 // The chart maps here are the fluid's, written out again: the fluid's engine is not asked for anything (it does not
 // run under this print), and its shaders can change without this picture changing, but for the step over a wall of
 // the hyperbolic ground, which is the same text in both and is taken from fluid-shaders-common.js (overWallXYGLSL).
-// The search for that wall (the Ripples' block holds 48 walls, the fluid's 72) and the screen's map (it reads this
-// shader's uniforms, and at the rim lets fromDisc measure the point again) are not the fluid's text, so they stay
-// written out here (sw-33). tools/check.mjs compares what is drawn with waves.js's own sum at points the page itself
+// The search for that wall and the screen's map (it reads this shader's uniforms, and at the rim lets fromDisc measure
+// the point again) are not the fluid's text, so they stay written out here (sw-33). (The block had a limit of its own,
+// 48 walls, until Fri 25 Dec 2026: of the 66 of six handles the far ones were left out, and a sixth of the rim was
+// read from the wrong place.) tools/check.mjs compares what is drawn with waves.js's own sum at points the page itself
 // places (window.orbiflow.waves().at).
 //
 // The canvas is this file's own, put in beside the fluid's, under the page's marks.
@@ -32,11 +33,11 @@ import {
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
-const MAX_WALLS = 48;
 const INKS = JET_INKS.length;
 const VS = QUAD_VS;
 
@@ -207,7 +208,7 @@ vec3 screenToQPic(vec2 pos) {
   return fromDisc(z);
 }`;
 
-const FS_H = HEAD + `
+export const FS_H = HEAD + `
 layout(std140) uniform WallBlock {
   vec4 uWallW[${MAX_WALLS}];
   vec4 uWallInv0[${MAX_WALLS}];
@@ -240,7 +241,10 @@ void main() {
   // (the plane's measure of one pixel here: each chart's own)
   float upp;
   if (uDeepAxis.z > 0.5) {
-    upp = 1.0 / (deepPxPerUnitAt(pos, uSize) * uDpr);
+    float px = deepPxPerUnitAt(pos, uSize);
+    // (in Klein's chart by the way of the radius, as below: that is the shorter of its two scales there, and by the longer one every crest was thin past 16 times)
+    if (abs(uDeepAxis.z - 3.0) < 0.5) px = max(0.5, px * px * uDeepRim.y);
+    upp = 1.0 / (px * uDpr);
   } else if (uChart == 1) {
     upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
   } else if (uChart == 4) {

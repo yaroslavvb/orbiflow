@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { pick } from '../tools/lib/devices.mjs';
 import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
-import { buildFluidDomain } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
 import { chartGeom } from '../src/chart.js';
@@ -78,7 +78,7 @@ function makeMockGLCanvasEnv() {
     createBuffer() { return {}; },
     bindBuffer() {},
     bufferData() {},
-    bufferSubData(target, offset, data) { subDatas.push({ offset, byteLength: data.byteLength }); },
+    bufferSubData(target, offset, data) { subDatas.push({ offset, byteLength: data.byteLength, data }); },
     bindBufferBase() {},
     createTexture() { const t = {}; texCreates.push(t); return t; },
     bindTexture() {},
@@ -221,6 +221,25 @@ test('waves-gl keeps canvas dimensions constant across tier switches, slices UBO
   } finally {
     env.restore();
   }
+});
+
+// (until Fri 25 Dec 2026 the block had 48 places of its own: the far walls of six handles were left out, and a sixth of the rim was read from the wrong place. Hub #570)
+test('the card is handed every wall of the Ripples\' ground: the 66 of six handles and the 90 of eight', () => {
+  const env = makeMockGLCanvasEnv();
+  try {
+    const wgl = createWavesGL(env.overlay), W = 900, H = 700; let count = 0;
+    wgl.setVisible(true);
+    Object.assign(env.gl, { getProgramParameter: (p, what) => (what === env.gl.ACTIVE_UNIFORMS ? 1 : true), getActiveUniform: () => ({ name: 'uWallCount' }), getUniformLocation: (p, name) => name, uniform1i: (where, v) => { if (where === 'uWallCount') count = v; } });
+    for (const [sig, walls] of [['oooooo', 66], ['oooooooo', 90]]) {
+      const m = makeModel(parseSignature(sig)), domain = buildFluidDomain(m), set = buildWaves(m, domain);
+      env.subDatas.length = 0;
+      assert.equal(wgl.render({ W, H, dpr: 1, dark: true, set, domain, picToDom: picToDomMatrix(m, domain), view: { chart: 'disc', geom: chartGeom('disc', W, H) }, tier: 0 }), true);
+      const block = env.subDatas.find(({ data }) => data.byteLength === 96 * 64);
+      assert.equal(count, walls, `${sig}: the shader looks at so many`);
+      assert.equal(domain.walls.length, walls);
+      domain.walls.forEach(({ w }, i) => assert.deepEqual([...block.data.slice(4 * i, 4 * i + 3)], [...new Float32Array(w)], `${sig}: wall ${i}`));
+    }
+  } finally { env.restore(); }
 });
 
 test('far in on Riemann\'s sphere the shutter is as long as the way that the picture shows of a turn, and not as the ball\'s far edge goes', () => {

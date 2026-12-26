@@ -10,6 +10,8 @@ import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
 import { radialTravelPx } from './exposure.js';
+import { deepStepPx } from './hyp-deep-zoom.js';
+import { inv, mul } from './hyp.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
 import { isSphereDiscChart, roundRim } from './chart-kinds.js';
 
@@ -141,9 +143,10 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   function stepTravelPx(before, now, camPx, disc) {
     const { pic, chart, zoom, W, H, radius } = now;
     const deepNow = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
-    const effRadius = deepNow ? (deepNow.mode === 2 ? Math.max(1, deepNow.scalePx) : Math.max(1, deepNow.vRefPx)) : radius;
+    // (past 16 times: by what is in the window. The camera's own middle, by which `travel` goes, is far outside of it, and many a step was taken for one too short to blur)
+    if (deepNow) return deepStepPx(deepNow, W, H, mul(inv(before.M), pic.M)).far + camPx;
     // (the band's middle line is drawn as a disc's of twice its unit is)
-    const chartScale = deepNow ? 1.0 : (pic.kind === 'H' && (chart === 'klein' || isRadialChart(chart)) ? 2.0 : pic.kind === 'H' && chart === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radius : 1.0);
+    const chartScale = pic.kind === 'H' && (chart === 'klein' || isRadialChart(chart)) ? 2.0 : pic.kind === 'H' && chart === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radius : 1.0;
     if (pic.kind === 'E' && chart === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
       const rk = Ge && Ge.ringKappa > 0 ? Ge.ringKappa : (8 / Math.PI);
@@ -151,7 +154,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
       const r1 = rMid * Math.exp(((loop.fluidDomain && loop.fluidDomain.stripHalf) || 1.5) / rk);
       return ((before.travel || 0) / rk) * r1;
     }
-    return before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : effRadius) + camPx;
+    return before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : radius) + camPx;
   }
 
   // The hand holds the picture still after a fast step: the last exposure, fading over two beats, and then none.

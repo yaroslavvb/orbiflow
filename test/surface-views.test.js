@@ -15,8 +15,11 @@ import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ROOM } from '../src/gl3-model.js';
 import { parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
-import { makeModel } from '../src/model.js';
+import { encode, makeModel } from '../src/model.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
+import { lookOf } from '../src/page-address.js';
+import { PRINTS } from '../src/print-kinds.js';
+import { movingShapes } from '../src/printed-shapes.js';
 import { createSurfacePics } from '../src/surface-view-pics.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -348,6 +351,15 @@ test('the key and its board: on the Surface once, with no words of their own; a 
     for (const w of words.slice(1)) assert.ok(PERSONS.includes(w) || w === w.toLowerCase(), `${id}: "${name}": a capital inside a name is a person's`);
   }
   assert.equal(new Set(Object.values(DRAWING_NAMES)).size, Object.keys(DRAWING_NAMES).length);
+});
+
+test('an address that names a drawing brings it: every name that the board can write is one that the address reads', () => {
+  // (until Fri 25 Dec 2026 a name with a _ in it was none: of these five a link, and a reload, showed the page's own figure in their place, great_dodecahedron, trunc_tetra, torus_cusp, torus_2cusp, pillow_horn)
+  const m = makeModel(parseSignature('oooo')), OPTS = { prints: PRINTS, eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
+  const names = [...new Set([...Object.keys(DRAWING_NAMES), ...listed().map((d) => d.id), ...Object.keys(movingShapes), 'figure'])];
+  assert.ok(names.length >= 34, `${names.length} names`);
+  for (const id of names) assert.equal(lookOf(`#${encode(m)}&print=jets&sv=${id}&tab=surface`, m, OPTS).sv, id, id);
+  for (const word of ['', 'Boy', '_x', 'a b', 'x'.repeat(25), '"><i>']) assert.equal(lookOf(`#k=oooo&sv=${encodeURIComponent(word)}`, m, OPTS).sv, '', word);
 });
 
 test('the upper-left key is hidden whenever drawingsOf offers no choice, regardless of prior surface or initial DOM state', (t) => {

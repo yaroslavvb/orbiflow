@@ -114,7 +114,7 @@ section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the b
   ['the same at his iPad\'s size', 'ipad-chrome', HIS_432, { most: 3 }],
   ['the same at his phone\'s size', 'pixel-10', HIS_432, { most: 3 }],
   ['zoomed 4 times, a zoom\'s round window', 'laptop', HIS_432 + '&z=4'],
-  ['on the stereographic view, whose window is open at home', 'laptop', HIS_432 + '&chart=stereo'],
+  ['on the stereographic view, in its window', 'laptop', HIS_432 + '&chart=stereo&z=2'],
 ], 'on 432 (3 times at his iPad\'s and his phone\'s size, where a yes or a no for each side gives 4)'), 60);
 
 section('his report of Sun 20 Dec 2026, 12:02 ("some hard transition"), on the other balls, a strip and a rosette: ∗532, ∗, ∗∞∞ on its ring and ∗5• on Riemann\'s sphere have no cut where the two ways of time meet', () => cutOn([
@@ -136,6 +136,6 @@ section('his report of Sun 20 Dec 2026, 12:02 ("in the orange flow running in re
 section('his report of Sun 20 Dec 2026, 12:02 ("there are ripples"), on the ball of his note of Tue 22 Dec, 20:23, and on a strip: nothing of the film reaches the fluid of 432, on the globe, in its zoom\'s window or on the stereographic view, nor that of ∗∞∞', () => leakOn([
   ['his 432 on the globe', 'laptop', HIS_432],
   ['zoomed 4 times, a zoom\'s round window', 'laptop', HIS_432 + '&z=4'],
-  ['on the stereographic view, whose window is open at home', 'laptop', HIS_432 + '&chart=stereo'],
+  ['on the stereographic view, in its window', 'laptop', HIS_432 + '&chart=stereo&z=2'],
   ['a strip, ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0'],
 ], 'on 432 and on ∗∞∞'), 60);

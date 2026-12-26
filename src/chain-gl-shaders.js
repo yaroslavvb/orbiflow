@@ -3,7 +3,7 @@
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
 
 export const FLOW_MAX_TAPS = 44;
@@ -81,6 +81,13 @@ vec2 radialAt(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u) {
   return vec2(uCenter.x + uRpx * k.x, uCenter.y - uRpx * k.y);
 }${stripAlong('radial')}`;
 
+// The same in the deep camera: the place at u, the way along the line from its point nearest the camera's own middle.
+const DEEP_LINE_GLSL = `
+vec2 deepAt(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u) {
+  float k;
+  return deepProject((p0 * cosh(u) + v * sinh(u)) * ch + n * sh, uSize, k);
+}${stripAlong('deep')}`;
+
 export const CHART_RIM_COV_GLSL = `
 float chartRimCov(vec2 cssPos) {
   if (uChart == 3) return 1.0;
@@ -147,6 +154,45 @@ uniform vec2 uPass;
 uniform float uThin;
 uniform vec2 uFadeZ;
 `;
+
+// Past 16 times: how far a place of the picture is from a line of the plane, by its sinh, less than nothing on the side that
+// the line's normal n points away from; and for a point X of the rim in the place of n less its height over X's horocycle.
+// m: n as the painter tells it (hyp-deep-zoom.js, writeDeepNormal), far inside as it is, and by the rim n.x, n.z - n.y and
+// n.z + n.y: times z + y and z - y of the place they stay as small as what they come to. (y n.y - z n.z does not: in the
+// middle of the disc at 40 times and more it had no px left, and the edges of the woven bands were torn.)
+const DEEP_BESIDE_GLSL = `
+bool farInside() { return abs(uDeepAxis.z - 2.0) < 0.5; }
+vec3 deepNormal(vec3 m) { return farInside() ? m : vec3(m.x, 0.5 * (m.z - m.y), 0.5 * (m.z + m.y)); }
+float deepBeside(vec2 css, vec3 m) {
+  vec3 q = deepScreenToQPic(css, uSize);
+  if (farInside()) return m.x * q.x + m.y * q.y - m.z * q.z;
+  float most = q.z + abs(q.y), least = (1.0 + q.x * q.x) / most;
+  return m.x * q.x - 0.5 * (q.y > 0.0 ? m.y * most + m.z * least : m.y * least + m.z * most);
+}
+// … and how many px the unit has there the way that this grows, where it grows by so much a unit. (Klein's chart by its rim
+// has two scales at a place: there it is seen by the pixels beside this one)
+float deepPxAlong(vec2 css, vec3 m, float byUnit) {
+  if (abs(uDeepAxis.z - 3.0) > 0.5) return deepPxPerUnitAt(css, uSize);
+  vec2 e = vec2(1.0, 0.0);
+  return byUnit / max(1e-9, 0.5 * length(vec2(deepBeside(css + e, m) - deepBeside(css - e, m), deepBeside(css + e.yx, m) - deepBeside(css - e.yx, m))));
+}`;
+
+// How far a pixel lies, px, beyond where deepBeside is -s: a funnel's cuff (s = 0), one of the levels past it, or a horocycle
+// (s = 1). deepLook, once for the pixel, has deepBeside and the px of a unit there, a px further in and a px along the rim. Of
+// the two something is made that is nothing on the line and as even as a square up to the rim, and by how much it grows from
+// place to place tells the px. (By the distance times the px of a unit, all lines lay in the last px before the rim.)
+const DEEP_BEYOND_GLSL = `
+vec3 deepUnit, deepBy;
+void deepLook(vec2 css, vec3 m) {
+  // (a pixel that the rim runs through goes by what is just within it)
+  vec2 n = uDeepAxis.xy, a = css - n * max(0.0, 0.5 + deepDistRimAt(css, uSize)), b = a - n, c = a + vec2(n.y, -n.x);
+  deepUnit = vec3(deepPxPerUnitAt(a, uSize), deepPxPerUnitAt(b, uSize), deepPxPerUnitAt(c, uSize));
+  deepBy = deepUnit * vec3(deepBeside(a, m), deepBeside(b, m), deepBeside(c, m));
+}
+float deepBeyond(float s) {
+  vec3 past = s > 0.0 ? -deepBy * abs(deepBy) - s * s * deepUnit * deepUnit : -deepBy;
+  return past.x / max(1e-9, length(past.yz - past.x));
+}`;
 
 /**
  * uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). uLinePen: the same of one that a line has at the
@@ -417,6 +463,14 @@ ${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d - uNear, 0.0, 1.0);
   o = uInk.a > 0.0 ? uInk : vec4(foot - vAt, 0.0, 0.0);
 }`;
 
+// Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE). low: 1 over how high the place lies in the camera's half-plane
+const DEEP_LIT_GLSL = `
+float deepLow(vec3 q) { return q.y > 0.0 ? (1.0 + q.x * q.x) / (q.z + q.y) : q.z - q.y; }
+float deepLit(float low) {
+  if (abs(uDeepAxis.z - 2.0) < 0.5) return 1.0;
+  return 1.0 - (abs(uDeepAxis.z - 3.0) < 0.5 ? smoothstep(${LINES_FADE_KLEIN[0].toFixed(2)}, ${LINES_FADE_KLEIN[1].toFixed(2)}, low) : smoothstep(${LINES_FADE[0].toFixed(2)}, ${LINES_FADE[1].toFixed(2)}, low));
+}`;
+
 export const CONE_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aDot;
 layout(location=2) in vec4 aFill;
@@ -456,7 +510,7 @@ in vec2 vShape;
 ${CHART_RIM_UNIFORMS}uniform float uClipRim;
 uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${DEEP_LIT_GLSL}
 float sdSeg(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a, ba = b - a;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
@@ -503,7 +557,9 @@ void main() {
     float sCov = clamp(0.5 - (abs(dist - vRad) - 0.5 * vStrokeW) * uDpr, 0.0, 1.0) * vStroke.a;
     outC = vec4(vStroke.rgb * sCov, sCov) + outC * (1.0 - sCov);
   }
-  outC *= rimCov * hypEdgeFade();
+  // (the dots of the cusps stand on the rim itself, where no mark is seen below 16 times: past that they came in all at once, a row of white ones)
+  float lit = uDeepAxis.z > 0.5 && (uChart == 0 || uChart == 2) ? deepLit(deepLow(deepScreenToQPic(vCssPos, uSize))) : 1.0;
+  outC *= rimCov * hypEdgeFade() * lit;
   if (outC.a <= 0.002) discard;
   o = outC;
 }`;
@@ -523,7 +579,11 @@ out vec4 vTint;
 ${NDC_GLSL}
 void main() {
   vec2 uv, pos;
-  if (uChart == 1) {
+  if (uDeepAxis.z > 0.5) {
+    // (past 16 times the square of the window that holds what is seen of it: chain-gl-layers.js)
+    pos = clamp(vec2(aCol.w, aMeta.z) + aMeta.w * aCorner, vec2(0.0), uSize);
+    uv = vec2(0.0);
+  } else if (uChart == 1) {
     float a = aNorm.z - aNorm.y;
     if (a < -1e-4) {
       float padPx = 3.5 + 1.0 / uDpr;
@@ -608,17 +668,18 @@ in vec4 vMeta;
 ${extraIn}${CHART_RIM_UNIFORMS}${extraUniform}uniform vec2 uFadeZ;
 uniform vec2 uLinePen;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
 float linePen(vec2 uv) { float in2 = max(0.0, 1.0 - dot(uv, uv)); return uLinePen.y + (uLinePen.x > 0.0 ? uLinePen.x * uRpx * (uChart == 2 ? pow(in2, 0.75) : 0.5 * in2) : 0.0); }
-`;
+// How far the pixel lies beyond the cuff, px, or beyond the level that lies so far past it that s is the sinh of it.
+float beyondPx(vec2 uv, float s) { return uDeepAxis.z > 0.5 ? deepBeyond(s) : funnelDist(uv, vNorm.xyz, s) * pxOfUv(uv); }`;
 
 export const FUNNEL_FS = `${funnelFsHead('in vec4 vTint;\n', '')}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  float scalePx = pxOfUv(uv), pen = linePen(uv);
-  float sd0Px = funnelDist(uv, vNorm.xyz, 0.0) * scalePx;
+  if (uDeepAxis.z > 0.5) deepLook(vCssPos, vNorm.xyz);
+  float sd0Px = beyondPx(uv, 0.0), pen = linePen(uv);
   float areaCov = clamp(0.5 + sd0Px * uDpr, 0.0, 1.0);
   float fillA = vTint.a * areaCov;
   vec4 outC = vec4(vTint.rgb * fillA, fillA);
@@ -626,7 +687,7 @@ void main() {
     const float SINH_L[6] = float[6](0.521095305, 1.175201194, 2.129279455, 3.626860408, 6.050204481, 10.017874927);
     const float FADE_L[6] = float[6](1.0, 0.74, 0.5476, 0.405224, 0.29986576, 0.221900662);
     for (int j = 0; j < 6; j++) {
-      float dPx = abs(funnelDist(uv, vNorm.xyz, SINH_L[j])) * scalePx;
+      float dPx = abs(beyondPx(uv, SINH_L[j]));
       float la = vMeta.y * FADE_L[j] * clamp(0.5 - (dPx - 0.5 * pen) * uDpr, 0.0, 1.0);
       outC = vec4(vCol.rgb * la, la) + outC * (1.0 - la);
     }
@@ -641,7 +702,8 @@ void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  float d0Px = abs(funnelDist(uv, vNorm.xyz, 0.0)) * pxOfUv(uv), pen = linePen(uv);
+  if (uDeepAxis.z > 0.5) deepLook(vCssPos, vNorm.xyz);
+  float d0Px = abs(beyondPx(uv, 0.0)), pen = linePen(uv);
   vec4 outC = vec4(0.0);
   if (vMeta.x > 0.5) {
     float hiCov = clamp(0.5 - (d0Px - 3.0 * pen) * uDpr, 0.0, 1.0) * uHiCol.a;
@@ -656,6 +718,8 @@ void main() {
 
 export const CUSP_FILL_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aNorm;
+layout(location=2) in vec4 aCol;
+layout(location=3) in vec4 aMeta;
 layout(location=4) in vec4 aTint;
 ${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
@@ -665,7 +729,10 @@ out vec4 vTint;
 ${NDC_GLSL}
 void main() {
   vec2 uv, pos;
-  if (uChart == 1) {
+  if (uDeepAxis.z > 0.5) {
+    pos = clamp(vec2(aCol.w, aMeta.z) + aMeta.w * aCorner, vec2(0.0), uSize);
+    uv = vec2(0.0);
+  } else if (uChart == 1) {
     float padPx = 2.0 / uDpr;
     float rx = uUhp.z * aNorm.x - uUhp.w * aNorm.y;
     float ry = uUhp.w * aNorm.x + uUhp.z * aNorm.y;
@@ -747,13 +814,16 @@ in vec4 vNorm;
 in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}
+${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
-  float sd;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  if (uChart == 5) {
+  float sd, px = pxOfUv(uv);
+  if (uDeepAxis.z > 0.5) {
+    deepLook(vCssPos, vNorm.xyz);
+    sd = -deepBeyond(1.0); px = 1.0;
+  } else if (uChart == 5) {
     vec3 q = radialToQ(uv);
     vec4 way = radialWay(q, vNorm.xyz);
     sd = -log(max(1e-9, vNorm.z * q.z - dot(vNorm.xy, q.xy))) / length(way.zw / way.xy);
@@ -775,11 +845,22 @@ void main() {
     float rc = 1.0 / (1.0 + vNorm.z);
     sd = rc - length(vUv - vNorm.xy * rc);
   }
-  float areaCov = clamp(0.5 + sd * pxOfUv(uv) * uDpr, 0.0, 1.0);
+  float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
   float a = areaCov * rimCov * vTint.a * hypEdgeFade();
   if (a <= 0.002) discard;
   o = vec4(vTint.rgb * a, a);
 }`;
+
+/** A line past 16 times that the deep camera bends, all but Klein's by the rim (mode 3), which is straight there as in the whole chart (chain-gl-lines.js, deepRecord). */
+const BENT = 'uDeepAxis.z > 0.5 && (uDeepAxis.z < 2.5 || uDeepAxis.z > 3.5)';
+// Such a line: the place at u, the way along it from its point nearest the camera's own middle. (sinh by its series where u is small: far into a zoom the window has a millionth of the
+// plane's unit, of which exp has no digit left)
+const BENT_LINE_GLSL = `
+float sinhOf(float x) { return abs(x) < 0.01 ? x * (1.0 + x * x / 6.0) : sinh(x); }
+vec2 bentAt(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u) {
+  float k;
+  return deepProject(p0 * cosh(u) + v * sinhOf(u), uSize, k);
+}${stripAlong('bent')}`;
 
 export const LINE_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aP0;
@@ -800,7 +881,7 @@ out vec4 vTip0;
 out vec4 vTip1;
 out vec2 vTipLeast;
 out vec4 vEndDir;
-${NDC_GLSL}${BAND_LINE_GLSL}${RADIAL_LINE_GLSL}
+${NDC_GLSL}${BAND_LINE_GLSL}${RADIAL_LINE_GLSL}${BENT_LINE_GLSL}
 // (where along the line a place of the picture lies, as bandAt counts it)
 float bandU(vec3 v, vec2 css) {
   vec2 z = ${bandXY('css')};
@@ -858,7 +939,13 @@ void main() {
   vec2 uv = vec2(0.0), pos = vec2(0.0), ab = aEndA.zw - aEndA.xy, way = ab / max(1e-5, length(ab));
   vec4 endDir = vec4(way, -way);
 
-  if (uChart == 2 || uChart == 3) {
+  if (${BENT}) {
+    // (from aEndA.x to aEndA.y along the line, counted from its point nearest the camera's own middle: chain-gl-lines.js, deepRecord)
+    vec3 n = aP0.xyz;
+    float h = length(n.xy);
+    vec3 p0 = vec3(n.z * n.xy / h, h), v = vec3(n.y / h, -n.x / h, 0.0);
+    pos = bentStrip(p0, v, n, 1.0, 0.0, aEndA.x, aEndA.y, 16.0, 0.5 * aCorner.x + 0.5, aCorner.y, padPx);
+  } else if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && aP0.z > 0.0) {
       if (uArcStrip > 0.5 && aP0.z > padPx + 2.0) {
         vec2 outA = vec2(cos(aEndA.x), -sin(aEndA.x));
@@ -977,7 +1064,9 @@ in vec2 vTipLeast;
 in vec4 vEndDir;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_LIT_GLSL}
+// (asinh, by a card that takes the logarithm of x + sqrt(x x + 1): far into a zoom x is a millionth, and nothing of it is left there)
+float asinhOf(float x) { return abs(x) < 1e-3 ? x : asinh(x); }
 void main() {
   float rimCov = vDash.w < 0.5 ? 1.0 : chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -986,7 +1075,23 @@ void main() {
   // lines of a frieze's ring alone are dashed along the screen, by sPx)
   float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
-  if (uChart == 2 || uChart == 3) {
+  // (past 16 times: the place as the deep camera has it, 1 over how high it lies in the camera's half-plane, and how much of a line is left there by the rim)
+  vec3 q = vec3(0.0, 0.0, 1.0);
+  float w = 1.0, lit = 1.0;
+  if (uDeepAxis.z > 0.5) {
+    q = deepScreenToQPic(vCssPos, uSize);
+    w = deepLow(q);
+    lit = deepLit(w);
+  }
+  if (${BENT}) {
+    // (how far the place is from the line, and how far along it. By the rim the first is told by the half-plane: from the middle of the disc the place's three coordinates are so large there,
+    // and the line's, that their products have no px left)
+    float off = uDeepAxis.z > 1.5 && uDeepAxis.z < 2.5 ? dot(vP0.xy, q.xy) - vP0.z * q.z : vP0.x * q.x - 0.5 * (vEndA.z * (q.z + q.y) + vEndA.w * w);
+    sSurf = asinhOf((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
+    kPx = deepPxPerUnitAt(vCssPos, uSize);
+    dPerp = abs(asinhOf(off)) * kPx;
+    if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
+  } else if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && vP0.z > 0.0) {
       vec2 dpC = vCssPos - vP0.xy;
       dPerp = abs(length(dpC) - vP0.z);
@@ -1008,6 +1113,12 @@ void main() {
         if (uChart == 3) {
           kPx = max(1e-5, vTip0.w);
           sSurf = vTip0.z + (projT / sqrt(ba2)) / kPx;
+        } else if (uDeepAxis.z > 0.5) {
+          // (past 16 times: how far along by the deep camera's own frame, and the px of a unit there by the place in the disc, whose radius is 1 / uDeepRim.y)
+          vec2 at = (vCssPos - 0.5 * uSize) * uDeepRim.y + uDeepAxis.xy * (1.0 - uDeepRim.x * uDeepRim.y), t = normalize(ba);
+          float wide = deepPxPerUnitAt(vCssPos, uSize), aside = at.x * t.y - at.y * t.x;
+          sSurf = asinhOf((vP0.y * q.x - vP0.x * q.y) / max(1e-5, length(vP0.xy)));
+          kPx = wide * wide * uDeepRim.y * inversesqrt(max(1e-6, 1.0 - aside * aside));
         } else {
           vec2 uv = vUv;
           float r2 = clamp(dot(uv, uv), 0.0, 0.99998);
@@ -1079,7 +1190,7 @@ void main() {
     if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
     if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
   }
-  float a = cov * rimCov * fade * vColor.a * hypEdgeFade();
+  float a = cov * rimCov * fade * lit * vColor.a * hypEdgeFade();
   if (a <= 0.002) discard;
   o = vec4(vColor.rgb * a, a);
 }`;
@@ -1110,7 +1221,7 @@ out vec2 vUv;
 out vec2 vCssPos;
 out vec3 vN;
 out float vSh;
-${NDC_GLSL}${BAND_LINE_GLSL}
+${NDC_GLSL}${BAND_LINE_GLSL}${DEEP_LINE_GLSL}${DEEP_BESIDE_GLSL}
 void main() {
   vec2 pos, uv = vec2(0.0);
   vec3 vn = aBand.xyz;
@@ -1130,13 +1241,11 @@ void main() {
     float ch = cosh(halfW), sh = sinh(halfW);
     vsh = sh;
     if (uDeepAxis.z > 0.5) {
-${WEAVE_EDGE_GLSL}      float kC, kE;
-      vec2 pC = deepProject(C3, uSize, kC);
-      vec2 pE = deepProject(E3, uSize, kE);
-      vec2 d = pE - pC;
-      float dl = length(d);
-      vec2 outDir = dl > 1e-4 ? (d / dl) : vec2(0.0, aStrip.y);
-      pos = pE + outDir * (2.0 / uDpr + 1.5);
+      // (over the stretch of the band that is in the window alone: chain-gl-weaves.js)
+      vec3 n = deepNormal(vn);
+      float h = sqrt(1.0 + n.z * n.z);
+      vec3 p0 = vec3(n.z * n.x, n.z * n.y, 1.0 + n.z * n.z) / h, v = vec3(n.y, -n.x, 0.0) / h;
+      pos = deepStrip(p0, v, n, ch, aStrip.y * sh, aSpan.x, aSpan.y, 16.0, 0.5 * aStrip.x + 0.5, -aStrip.y, 2.0 / uDpr + 1.5);
     } else if (uChart == 4) {
       vec3 n = vec3(vn.y, -vn.x, vn.z);
       float h = length(n.xy), padPx = 2.0 / uDpr + 1.0;
@@ -1182,7 +1291,7 @@ in float vSh;
 ${CHART_RIM_UNIFORMS}uniform vec4 uColor;
 uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_BESIDE_GLSL}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -1192,9 +1301,8 @@ void main() {
     vec2 dp = vCssPos - vN.xy, nm = vec2(-vUv.y, vUv.x);
     sd = vN.z - abs(dot(dp, nm));
   } else if (uDeepAxis.z > 0.5) {
-    vec3 q = deepScreenToQPic(vCssPos, uSize);
-    float signedD = q.x * vN.x + q.y * vN.y - q.z * vN.z;
-    sd = (asinh(vSh) - asinh(abs(signedD))) * deepPxPerUnitAt(vCssPos, uSize);
+    float by = deepBeside(vCssPos, vN);
+    sd = (asinh(vSh) - asinh(abs(by))) * deepPxAlong(vCssPos, vN, sqrt(1.0 + by * by));
   } else if (uChart == 2) {
     float L = vN.z - dot(vN.xy, vUv), r2 = dot(vUv, vUv), s2 = vSh * vSh;
     sd = ((s2 * (1.0 - r2) - L * L) / (2.0 * max(1e-5, length(L * vN.xy - s2 * vUv)))) * uRpx;

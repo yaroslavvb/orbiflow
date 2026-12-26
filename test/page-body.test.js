@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageBody } from '../src/page-body.js';
 import { figureOf, giveFigure } from '../src/printed-shapes.js';
-import { canCutM, doCut, doJoin, makeModel, piecesOf, setLen } from '../src/model.js';
+import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
@@ -153,4 +153,6 @@ test('under Plain a surface that the bare figure shows otherwise is on the shape
     page.layout.decomposing = true; body.take();
     assert.equal(figureOf(m), figure, `${name}: the same one at the next press`);
   }
+  // (and so it is in a page that its own address opens. With five decimals of a Length each of these was taken for one that had been slid, and with a cusp the two shapes are not alike: until Fri 25 Dec 2026)
+  for (const name of ['∞∞∞∞', '22∞∞', '222∞', '2222∞', '3333', '2345', '33333', '2223']) assert.equal(pageOf(model(name)).body.ownInPlain(decode(encode(model(name)))), false, `${name}, by its address`);
 });

@@ -728,7 +728,7 @@ test('zoomed in on the disc and on Klein\'s chart, every band in sight is in the
   }
   // (a figure reaches 0.83 of its size from its place, and the prints that draw neither keep the scene they had)
   const G = chartGeom('disc', 688, 894, 0, 3), helper = (over) => createSceneHelper({
-    page: { view: { m: { kind: 'H' }, chartKind: 'disc' }, pane: { collar: [] }, print: { kind: 'commas', size: [0.4, 1], cornerSize: [0.3] } },
+    page: { view: { m: { kind: 'H', st: { orders: [] } }, chartKind: 'disc' }, pane: { collar: [] }, print: { kind: 'commas', size: [0.4, 1], cornerSize: [0.3] } },
     getDisc: () => ({ radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), hasChainGL: () => true }),
     strandy: no, figured: no, getGovernor: none, ...over,
   }).sceneRadius();

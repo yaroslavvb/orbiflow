@@ -4,9 +4,11 @@ import {
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepMiddle,
   deepUnproject, deepProjectInto, deepDistRim, deepPixelScale,
   sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams, DEEP_H_PROJECT_GLSL,
+  deepIdeal, deepLine, deepSight, deepStepPx, layDeepSide, pointAlong, runIn, stretchBetween, LINES_FADE, LINES_FADE_KLEIN,
 } from '../src/hyp-deep-zoom.js';
-import { chartGeom, unproject, projectInto, scaleAt } from '../src/chart.js';
-import { apply, inv, mul, ORIGIN } from '../src/hyp.js';
+import { chartGeom, unproject, project, projectIdeal, projectInto, scaleAt, markAngleChart } from '../src/chart.js';
+import { apply, fromOrigin, inv, mul, rot, tx, ORIGIN } from '../src/hyp.js';
+import { cuspInward, screenScaleAt } from '../src/marks.js';
 import { carrier } from '../src/chart-carrier.js';
 import { frameAt, outFrom } from '../src/clocks.js';
 
@@ -321,5 +323,100 @@ test('zoomed out of a deep picture that a hand has slid or an address opened, th
     projectInto(geo(out.zoom, out.viewOffX * RpxBase, out.viewOffY * RpxBase), p, s);
     assert.ok(Math.hypot(s[0] - ax, s[1] - ay) < 1e-3, `${chart} from ${from}, ${fitW} px wide: the place under the pointer went to ${s}`);
     assert.ok(Math.abs(out.zoom - z1) < 1, `${chart}: at ${out.zoom} times`);
+  }
+});
+
+// ---- The marks past 16 times. They were laid by the plain chart's numbers, or not at all: every mirror, cut line and arrow of a hyperbolic picture went as the zoom passed 16, a corner's mark was turned by up to 21
+// degrees in the disc and 61 in Klein's, and a drag of 12 px was told as one of 7,000 (the pass over the page of 24 and 25 Dec 2026, Hub #570).
+/** The camera of each chart as it is at 16 times, by the rim and in the middle of the disc and of Klein's: { G: the plain chart's geometry, D: the camera's, d, T: what takes its points to the chart's }. */
+const SEAMS = [['disc', 0], ['disc', 0.5], ['disc', 'rim'], ['klein', 0], ['klein', 0.6], ['klein', 'rim'], ['uhp', 0], ['uhp', 0, 0.7], ['band', 0]].map(([chart, out, ang = 0]) => {
+  const R = (16 * 0.94 * Math.min(W, H)) / 2, off = out === 'rim' ? R - 0.2 * Math.min(W, H) : out * R, geo = (d) => chartGeom(chart, W, H, ang, 16, W, d ? 0 : -off * Math.cos(0.7), d ? 0 : off * Math.sin(0.7), d);
+  const G = geo(null), { deep: d, T_enter: T } = enterDeepFromChart(G, W, H, Math.log(16));
+  return { chart, ang, G, D: geo(d), d, T, back: inv(T), name: `${chart} ${out}${ang ? ' turned' : ''}, camera ${d.mode}` };
+});
+/** Numbers from 0 to 1, the same ones at each run. */
+const numbers = (seed) => () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+
+test('at 16 times a cusp\'s dot, a mark\'s turn and the px of a place are in the deep camera what the chart has, in all four', () => {
+  const rnd = numbers(3); let cusps = 0, marks = 0;
+  for (const { chart, ang, G, D, d, back, name } of SEAMS) for (let i = 0; i < 160; i++) {
+    const [x, y] = [rnd() * W, rnd() * H], at = unproject(G, x, y); if (!at) continue;
+    const T = mul(fromOrigin(at.p), rot(2 * Math.PI * rnd())), here = apply(back, at.p), turned = markAngleChart(chart, ang, T, null, at.p, false) - markAngleChart(chart, ang, mul(back, T), null, here, false, d);
+    assert.ok(Math.abs(Math.sin(turned / 2)) < 1e-6, `${name}: a mark at ${x | 0}, ${y | 0} is turned by ${(57.3 * turned).toFixed(2)} degrees`); marks++;
+    assert.ok(Math.abs(screenScaleAt('H', D, x, y) / screenScaleAt('H', G, x, y) - 1) < 1e-6, `${name}: the px of a unit at a place of the screen`);
+    // (a cusp that a line through the place runs out to, its horocycle a good way off)
+    const [a, b] = apply(T, [1, 0, 1]).map((v) => v * Math.exp(1 + 4 * rnd())), X = [a, b, Math.hypot(a, b)], A = projectIdeal(G, X), B = projectIdeal(D, apply(back, X));
+    if (A.atInf || !(Math.hypot(A.x - W / 2, A.y - H / 2) < 3 * W)) continue;
+    const ia = cuspInward(G, A, G.cx, G.cy, [0, 0]), ib = cuspInward(D, B, D.cx, D.cy, [0, 0]); cusps++;
+    assert.ok(Math.hypot(A.x - B.x, A.y - B.y) < 1e-3 && Math.abs(B.rad / A.rad - 1) < 1e-6 && Math.hypot(ia[0] - ib[0], ia[1] - ib[1]) < 1e-6, `${name}: a cusp at ${A.x.toFixed(1)}, ${A.y.toFixed(1)} is at ${B.x.toFixed(1)}, ${B.y.toFixed(1)}`);
+  }
+  assert.ok(cusps > 100 && marks > 900, `${cusps} cusps and ${marks} marks`);
+  // (and the half-plane's own point at infinity, by how high its horocycle lies)
+  const { G, D, back } = SEAMS[6], X = [0, 1, 1].map((v) => 3 * v), A = projectIdeal(G, X), B = projectIdeal(D, apply(back, X));
+  assert.ok(A.atInf && B.atInf && Math.abs(A.y - B.y) < 1e-6, `the corner at infinity: ${A.y} and ${B.y}`);
+});
+
+test('past 16 times a line is laid within a tenth of a px of where it runs, from one side of the window to the other, at every depth', () => {
+  const rnd = numbers(11), q = [0, 0, 0], p = [0, 0, 0]; let laid = 0, passed = 0;
+  for (const { G, d: d0, name } of SEAMS) for (const z of [16, 25, 60, 2000, 1e9]) {
+    let d = d0; while (Math.log(z) - d.logZ > 1e-9) d = stepDeepZoom(d, W, H, Math.min(0.5, Math.log(z) - d.logZ), W / 2 + 3, H / 2 + 2, G.RpxBase, G.SBase).deep;
+    const sight = deepSight(d, W, H), klein = d.mode === 3, end = d.mode === 2 ? Infinity : (klein ? LINES_FADE_KLEIN : LINES_FADE)[0], at = `${name} at ${z} times (${d.mode})`;
+    for (let i = 0; i < 24; i++) {
+      // (a line through a place of the window or near it, any way)
+      const u = deepUnproject(d, W, H, (1.2 * rnd() - 0.1) * W, (1.2 * rnd() - 0.1) * H); if (!u) continue;
+      const M = mul(fromOrigin(u.p), rot(2 * Math.PI * rnd())), n = [M[1], M[4], M[7]], run = runIn(sight, ...n), places = deepLine(d, W, H, n, sight);
+      const off = (x, y) => { const v = deepUnproject(d, W, H, x, y); return v ? Math.abs(n[0] * v.p[0] + n[1] * v.p[1] - n[2] * v.p[2]) * deepPixelScale(d, W, H, x, y) : 0; };
+      if (!places.length) { passed++; } else laid++;
+      for (let k = 1; k < places.length; k++) { const [a, b] = [places[k - 1], places[k]]; if (![a, b].every(([x, y]) => x > -40 && y > -40 && x < W + 40 && y < H + 40) || deepDistRim(d, W, H, ...a) > -2 || deepDistRim(d, W, H, ...b) > -2) continue; assert.ok(off((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < 0.25, `${at}: a piece from ${a.map((v) => v.toFixed(1))} to ${b.map((v) => v.toFixed(1))} lies ${off((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).toFixed(2)} px off its line`); }
+      // every place of it that the window shows lies in what is laid (by the rim: as far as the lines go)
+      const own = Math.asinh((n[1] * u.p[0] - n[0] * u.p[1]) / Math.hypot(n[0], n[1])), unit = 1 / deepPixelScale(d, W, H, W / 2, H / 2);
+      for (let k = -400; k <= 400; k++) {
+        const s = own + (d.mode === 2 ? k * 6 * unit : k * 0.02); deepProjectInto(d, W, H, pointAlong(n, s, p), q);
+        if (!(q[0] > 0 && q[1] > 0 && q[0] < W && q[1] < H) || p[2] - p[1] > end) continue;
+        assert.ok(run && s >= run[0] - 1e-9 && s <= run[1] + 1e-9, `${at}: the place ${q[0].toFixed(1)}, ${q[1].toFixed(1)} of a line is not laid`);
+      }
+      // … and of a stretch of it as much, whichever of its ends is told first
+      if (!run) continue;
+      const [s0, s1] = [run[0] + 0.3 * (run[1] - run[0]), run[0] + 0.7 * (run[1] - run[0])], a = pointAlong(n, s0, []), b = pointAlong(n, s1, []);
+      for (const [from, to] of [[a, b], [b, a]]) { const got = stretchBetween(sight, from, to), same = got && got.n[0] * n[0] + got.n[1] * n[1] > 0, told = got && (same ? [got.s0, got.s1] : [-got.s1, -got.s0]); assert.ok(got && Math.abs(told[0] - s0) + Math.abs(told[1] - s1) < 1e-6 * (1 + s1 - s0) + 1e-9 / unit, `${at}: a stretch from ${s0} to ${s1} is told as ${told}`); }
+    }
+  }
+  assert.ok(laid > 500, `${laid} lines laid, ${passed} passed by`);
+});
+
+test('past 16 times a step of the hand is told as long as it is on the screen, at every depth', () => {
+  for (const { G, d: d0, T, back, name } of SEAMS) for (const z of [16, 30, 1000, 1e6]) {
+    let d = d0; while (Math.log(z) - d.logZ > 1e-9) d = stepDeepZoom(d, W, H, Math.min(0.5, Math.log(z) - d.logZ), W / 2 + 3, H / 2 + 2, G.RpxBase, G.SBase).deep;
+    const from = deepUnproject(d, W, H, W / 2, H / 2), to = deepUnproject(d, W, H, W / 2 + 9, H / 2 - 5); if (!from || !to) continue;
+    // (the slide along the line through the two)
+    const F = fromOrigin(from.p), v = apply(inv(F), to.p), R = rot(Math.atan2(v[1], v[0])), S = [F, R, tx(Math.asinh(Math.hypot(v[0], v[1]))), inv(R), inv(F)].reduce(mul), way = deepStepPx(d, W, H, S), at = `${name} at ${z} times (${d.mode})`;
+    assert.ok(Math.hypot(way.dx - 9, way.dy + 5) < 0.05, `${at}: a step of 9, -5 px is told as ${way.dx.toFixed(2)}, ${way.dy.toFixed(2)}`);
+    // (and the longest way of the window's places: by the plain chart's own numbers, where that can tell them)
+    let far = 0; const P = mul(T, mul(S, back)); if (z === 16) for (const x of [0, W / 2, W]) for (const y of [0, H / 2, H]) { const at = unproject(G, x, y), q = at && project(G, apply(P, at.p)); if (q) far = Math.max(far, Math.hypot(q[0] - x, q[1] - y)); }
+    assert.ok(way.far >= Math.hypot(9, 5) - 0.05 && (z === 16 ? Math.abs(way.far - far) < 0.05 : way.far < 90), `${at}: the longest way is told as ${way.far.toFixed(1)} px, and is ${far.toFixed(1)}`);
+  }
+});
+
+test('a zoom about the very middle of the disc and of Klein\'s leaves the camera\'s frame beside the picture', () => {
+  // (from there every way to the rim is as long, and what rounding leaves of the pointer's own way has any direction: the frame went right round to the other side, seven units in one step, and on 15 of the catalogue's
+  // surfaces no tile was found from there. The picture was empty, its print and its marks: 2∗32 at 16.5 times)
+  for (const [w, h] of [[640, 560], [1376, 894], [443, 771], [W, H]]) for (const chart of ['disc', 'klein']) for (const by of [0.02, 0.037, 0.17, 0.4]) {
+    const G = chartGeom(chart, w, h, 0, 16, w, 0, 0), s = [0, 0, 0]; let { deep: d } = enterDeepFromChart(G, w, h, Math.log(16)), p = deepUnproject(d, w, h, w / 2 + 40, h / 2 - 20).p, f = 1;
+    for (let i = 0; i < 5; i++) {
+      const st = stepDeepZoom(d, w, h, by, w / 2, h / 2, G.RpxBase, G.SBase), far = Math.acosh(Math.max(1, st.S_picToOld[8]));
+      assert.ok(far < 0.5 + 2 * by || st.deep.mode !== d.mode, `${chart} ${w} by ${h}, step ${i} of ${by}: the frame went ${far.toFixed(1)}`);
+      p = apply(inv(st.S_picToOld), p); d = st.deep; f *= Math.exp(by);
+    }
+    deepProjectInto(d, w, h, p, s);
+    assert.ok(Math.hypot(s[0] - w / 2 - 40 * f, s[1] - h / 2 + 20 * f) < 0.5, `${chart} ${w} by ${h}, steps of ${by}: what stood 40, -20 px off the middle stands ${(s[0] - w / 2).toFixed(1)}, ${(s[1] - h / 2).toFixed(1)} off it, for ${(40 * f).toFixed(1)}, ${(-20 * f).toFixed(1)}`);
+  }
+});
+
+test('the plane\'s side of the rim, which every mark is cut to, holds the window however far away the rim is', () => {
+  for (const { d, name } of SEAMS) for (const h0Px of [-0.3 * H, 0, 0.3 * H, 3 * W, d.h0Px]) {
+    if (d.mode === 2 || h0Px > 20 * W) continue;
+    const row = [], one = { ...d, h0Px }; layDeepSide({ moveTo: (x, y) => row.push([x, y]), lineTo: (x, y) => row.push([x, y]), closePath() {} }, one, W, H);
+    const holds = (x, y) => { let odd = false; for (let i = 0, j = row.length - 1; i < row.length; j = i++) { const [xi, yi] = row[i], [xj, yj] = row[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd; } return odd; };
+    for (let i = 0.5; i < 9; i++) for (let j = 0.5; j < 7; j++) { const [x, y] = [(W * i) / 9, (H * j) / 7], out = deepDistRim(one, W, H, x, y); if (Math.abs(out) > 3) assert.equal(holds(x, y), out < 0, `${name}, the rim ${h0Px | 0} px off: the place ${x | 0}, ${y | 0}, ${out.toFixed(0)} px beyond it`); }
   }
 });

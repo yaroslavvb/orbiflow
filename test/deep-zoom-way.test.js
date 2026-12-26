@@ -7,20 +7,28 @@ import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPanDrift } from '../src/pan-drift.js';
-import { featuresOf, makeModel, settle } from '../src/model.js';
-import { protoStats, scene } from '../src/pattern.js';
+import { featuresOf, isCorner, makeModel, refreshView, settle } from '../src/model.js';
+import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
+import { mirrorCorners } from '../src/scene-by-feature.js';
+import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
 import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
+import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { createSceneHelper } from '../src/page-scene.js';
 import { createPageWeave } from '../src/page-weave.js';
+import { computeCameraFidelityMotion } from '../src/fidelity-math.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { createFluidShutter } from '../src/fluid-shutter.js';
+import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
+import { deepProjectInto, deepUnproject, encodeDeepUrlParams, parseDeepUrlParams } from '../src/hyp-deep-zoom.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
-/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. */
-function picture(sig, chart, W, H) {
+/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. turn: by how much the half-plane stands turned. */
+function picture(sig, chart, W, H, turn = 0) {
   const m = makeModel(sig), box = () => ({ left: 0, top: 0, width: W, height: H });
   const canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: box });
   const page = swapGlobals({
@@ -28,8 +36,8 @@ function picture(sig, chart, W, H) {
     requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
   });
   const disc = createDisc(canvas()), none = new Proxy({}, { get: () => noop }), steps = [];
-  disc.kind = 'H'; disc.setChart(chart, 0);
-  const view = { m, chartKind: chart, patZoom: 1, patLogZoom: 0, uhpAngle: 0, home: ORIGIN.slice(), gone: [1, 0, 0, 0, 1, 0, 0, 0, 1], trip: 0, moves: 0, movedAt: 0, bandDepth: 0 };
+  disc.kind = 'H'; disc.setChart(chart, turn);
+  const view = { m, chartKind: chart, patZoom: 1, patLogZoom: 0, uhpAngle: turn, home: ORIGIN.slice(), gone: [1, 0, 0, 0, 1, 0, 0, 0, 1], trip: 0, moves: 0, movedAt: 0, bandDepth: 0 };
   const camera = createPageCamera({
     page: { view, hand: { inTick: false, glide: null }, choice: { pv: null }, pane: {} },
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
@@ -201,6 +209,63 @@ test('past 16 times the walk goes as far as the window does: every tile that sho
   } finally { pic.end(); }
 });
 
+/** What the page lists of a print in that picture (page-scene.js), as it stands now; `whole`: with no window to leave anything out by. And `holds`: which places lie within a stone or a ring of such a list, or in the disc that a stone has at a cusp. */
+function listOf(pic, kind) {
+  const { m, disc, view } = pic, no = () => false, yes = () => true, feats = featuresOf(m), n = feats.length + mirrorCorners(m).length, told = new WeakMap(), flat = (p) => [p[0] / p[2], p[1] / p[2]];
+  const page = { view: Object.assign(view, { feats, featAt: new Map(feats.map((x) => [x.key, x])) }), print: { kind, size: [], cornerSize: [], corner: [], theta: feats.map(() => 0) }, pane: { collar: null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern', decomposing: false }, hand: { probe: null } };
+  let sc = null, whole = false;
+  const pane = Object.assign(Object.create(disc), { chainGL: yes, hasChainGL: yes, rect: () => (whole ? { width: 0, height: 0 } : disc.rect()) });
+  const helper = createSceneHelper({
+    page, ensureGeoFresh: noop, getDisc: () => pane, getFluid: () => ({ hasDomain: no }), getLodGov: () => ({ jsEma: 0, lod: 0, hasDir: false }), getGovernor: () => null, isPaneOn: no, isInLodStill: no, strandy: yes, both: no, fluidy: no, marksOn: no, isFrieze: no,
+    activeEuclidChart: noop, fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no, figureTheta: () => feats.map(() => 0), figured: no, ensureCommas: noop, layCorners: noop, styleOf: () => null, setSceneState: (made) => { sc = made; },
+  });
+  const collar = page.pane.collar = helper.chainOf();
+  const rings = collar.map((got) => (got ? (got.strands ? got : [got]) : []).filter((s) => !s.open && s.length > 2 && (kind !== 'pebbles' || s.look === 'fill')).map((s) => s.map(flat))), sizes = collar.map((got) => Math.max(0, ...(got?.strands ? got : []).map((s) => s.cuspE || 0)));
+  return {
+    list(all = false) {
+      whole = all;
+      helper.buildSceneForCurrent();
+      const byF = Array.from({ length: n }, () => []); for (const c of sc.cones) byF[c.f].push(c);
+      if (!all) setUhpCollarForTiles(sc.tiles, uhpCollarInfo({ collar }, sc, byF, n, 0.075, true, told));
+      return sc;
+    },
+    holds: ({ cones, rims, ideal }) => {
+      const copies = [...cones, ...rims].filter((c) => rings[c.f]?.length).map((c) => [rings[c.f], inv(c.T)]);
+      return (p) => ideal.some(({ f, X }) => X[2] * p[2] - X[0] * p[0] - X[1] * p[1] <= sizes[f]) || copies.some(([polys, back]) => {
+        const [x, y] = flat(apply(back, p));
+        return polys.some((poly) => { let on = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > y) !== (poly[j][1] > y) && x < poly[i][0] + ((y - poly[i][1]) * (poly[j][0] - poly[i][0])) / (poly[j][1] - poly[i][1])) on = !on; return on; });
+      });
+    },
+  };
+}
+
+// (What lies out of the window is left out of the half-plane's list and of the band's. Past 16 times it was the chart's own window still, turned as the chart is, and the picture stands in the camera's: as the zoom passed 16 the green stone of
+// 222∞ went from the half-plane with a fifth of the pane, ∞∞f lost a ring, and on a phone fff nine tenths of its picture. A second reader's find, Fri 25 Dec 2026)
+test('past 16 times the page lists every stone and every ring that comes into the half-plane and the band, however the chart is turned, and not the thousands beside it', () => {
+  let seed = 12345; const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647, modes = new Set();
+  let held = 0, listed = 0, whole = 0;
+  for (const [i, sig] of ['222∞', '∞∞f', 'fff', '*642', '22*∞'].entries()) for (const chart of ['uhp', 'band']) for (const [k, kind] of ['pebbles', 'chain'].entries()) {
+    const [W, H] = (i + k) % 2 ? [412, 915] : [1376, 894], pic = picture(sig, chart, W, H, chart === 'uhp' ? 2 * Math.PI * R() : 0);
+    try {
+      pic.m.st.view = mul(mul(mul(rot(6.3 * R()), tx(1.6 * R())), rot(6.3 * R())), pic.m.st.view); refreshView(pic.m);
+      const { list, holds } = listOf(pic, kind), [x, y] = [W * R(), H * R()];
+      for (const z of [16.5, 24, 200]) {
+        // (a step in the half-plane below 16 goes by its rim, and may come past 16 before the camera is there)
+        while (!pic.mode() || pic.z() < z - 1e-9) { const by = Math.max(0.01, Math.min(0.3, Math.log(z / pic.z()))); pic.camera.zoomPattern(Math.exp(by), x, y, by); }
+        modes.add(`${chart} ${pic.mode()}`);
+        const G = pic.disc.hypGeom(), places = []; for (let a = 0; a <= 12; a++) for (let b = 0; b <= 8; b++) { const p = unproject(G, (W * a) / 12, (H * b) / 8)?.p; if (p) places.push(p); }
+        // (the first picture is walked by an estimate of how far the strands reach, and those after it by what the pane has measured)
+        const first = list(), atFirst = holds(first), nFirst = first.tiles.length; list(); const then = list(), later = holds(then), nThen = then.tiles.length, all = list(true), there = holds(all), lost = [];
+        for (const p of places) if (there(p)) { held++; if (!atFirst(p) || !later(p)) lost.push(p); }
+        if (pic.mode() !== 2) { listed += nFirst + nThen; whole += 2 * all.tiles.length; }
+        assert.equal(lost.length, 0, `${sig}, ${chart} turned by ${pic.view.uhpAngle.toFixed(2)}, ${kind}, ${W} by ${H} at ${pic.z().toFixed(1)} times about ${x.toFixed(0)}, ${y.toFixed(0)}: ${lost.length} of ${places.length} places are bare that lie on one, ${nFirst} and ${nThen} tiles listed of ${all.tiles.length}`);
+      }
+    } finally { pic.end(); }
+  }
+  assert.deepEqual([...modes].sort(), ['band 2', 'band 4', 'uhp 1', 'uhp 2']);
+  assert.ok(held > 2000 && listed < 0.2 * whole, `${held} places on stones and in rings; ${listed} tiles listed, of ${whole} with no window`);
+});
+
 // (An open funnel is listed by its cuff, and is all that lies beyond it. With a walk no longer than the window, a picture that stood whole in a
 // funnel had none in its list, for a tap or a name to find: seen on Thu 24 Dec 2026, before the shorter walk went out.)
 test('past 16 times a picture that stands in a funnel has the funnel in its list, however far away the cuff is', () => {
@@ -262,30 +327,75 @@ test('past 16 times a picture that stands in a cusp has the mirrors that run thr
   assert.ok(lost >= 6 && bare >= 1, `a walk that ends with the window lost mirrors in ${lost} pictures and tiles in ${bare}`);
 });
 
-// (A weave tells each band its colour by the points on its two sides, once, and keeps it. From the few points about a window some bands got another one,
-// and kept it when the zoom was over: the Weave chosen on o33 at 16.4 times had 9 of its 75 bands orange, and not gray, with the whole picture back.
-// On Klein's disc none of 3333's could be told, all were gray, and there was no Kagome.)
-test('a weave that is chosen past 16 times has the colours of the whole picture', () => {
-  const [W, H] = [1705, 1026], no = () => false;
-  for (const [sig, chart, ax, ay, z] of [['o33', 'disc', 0.74, 0.35, 16.4], ['3333', 'klein', 0.7, 0.4, 25]]) {
-    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone');
+// (A weave tells each band its colour by the points on its two sides, once, and keeps it. Until Fri 25 Dec 2026 it told it from what stood in the window: opened at 3 times ∗3333 had a gray band for a purple one, 2×× a
+// blue one for a gray, and deep in a zoom 3333, 22222 and 222222 were gray all over. And the Kagome, which draws of the bands of one colour that cross but one, chose among those that the window had.)
+test('a weave has the colours of the whole picture, and the Kagome its bands, at whatever zoom and place it is opened: as the picture that is zoomed in by hand has them', () => {
+  const [W, H] = [1705, 1026], no = () => false, cameras = new Set();
+  let opened = 0;
+  for (const [sig, chart, ax, ay, zs] of [
+    ['*3333', 'disc', 0.5, 0.5, [3, 66]], ['2xx', 'disc', 0.6, 0.45, [3]], ['333x', 'disc', 0.5, 0.5, [3, 12]], ['o**', 'klein', 0.55, 0.6, [3]], ['*22*', 'uhp', 0.5, 0.5, [3]], ['*222222', 'disc', 0.45, 0.55, [3, 800]], ['22**', 'band', 0.4, 0.5, [3]], ['ooooooo', 'disc', 0.5, 0.5, [3]],
+    ['o33', 'disc', 0.74, 0.35, [16.4]], ['3333', 'klein', 0.7, 0.4, [25, 1800]], ['22222', 'disc', 0.62, 0.55, [66, 5000]], ['222222', 'disc', 0.4, 0.3, [30, 900]], ['oo', 'disc', 0.55, 0.52, [200]], ['2223', 'band', 0.45, 0.6, [40, 700]],
+  ]) {
+    const pic = picture(sig, chart, W, H), { m, disc } = pic, feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), corners = feats.filter(isCorner);
     const page = { view: { ...pic.view, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'weave', size: [], cornerSize: [] }, pane: { collar: null } };
     const { sceneRadius } = createPageSceneReach({ page, getDisc: () => disc, strandy: no, figured: no, marksOn: no });
-    /** The colour of each band that comes near the window, of a weave just chosen, by its line: told from a scene that goes r out. */
-    const coloursFrom = (r, near) => {
-      const { wv, weaveOf } = createPageWeave({ page, getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius: () => r }), out = {};
-      Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), nF: points.length, colors: points.map((x) => x.color) });
-      for (const g of weaveOf(scene(m, r, { cache: false }), new Set())) for (const { n } of g.lines) if (Math.abs(n[2]) < Math.sinh(near)) out[n.map((v) => (v * Math.sign(n[0])).toFixed(4))] = g.color;
-      return out;
+    /** The page's weave as a page has it that is opened now, and what it says of the picture as it stands: each band's colour, how much of its width the Kagome draws, and whether there is a Kagome, asked before one is drawn and after. */
+    const open = () => {
+      const parts = [0, 1].map(() => createPageWeave({ page, getDisc: () => disc, getTimes: () => ({}), ensureGeoFresh: noop, woven: no, say: noop, markDirty2AndRequest: noop }, { sceneRadius })), all = points.concat(corners);
+      for (const { wv } of parts) Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), cornerAt: new Map(corners.map((x, j) => [x.corner, points.length + j])), nF: all.length, colors: all.map((x) => x.color) });
+      const { wv, weaveOf, getKagomeState } = parts[0], words = ({ ok, bands, crossings }) => `${ok}, of ${bands} bands and ${crossings} crossings`, asked = words(parts[1].evalKagomeStatus(true));
+      return () => {
+        const at = {};
+        for (const kind of ['weave', 'kagome']) { page.print.kind = kind; weaveOf(scene(m, sceneRadius(), { cache: false }), new Set()); }
+        for (const { classes } of wv.picked) for (const c of classes) at[c.key] = [wv.memo.get(c.key), c.drawn.toFixed(3)];
+        return { at, asked, drawn: words(getKagomeState()) };
+      };
     };
     try {
-      while (pic.z() < z) { const by = Math.min(Math.log(1.12), Math.log(z / pic.z()) + 1e-9); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
-      const short = viewRadius(disc.hypGeom()), whole = coloursFrom(6.9, short - 0.1), at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times`;
-      assert.ok(Object.keys(whole).length > 9, `${at}: ${Object.keys(whole).length} bands`);
-      assert.deepEqual(coloursFrom(sceneRadius(), short - 0.1), whole, `${at}: the bands' colours, told ${sceneRadius().toFixed(2)} out`);
-      assert.notDeepEqual(coloursFrom(short, short - 0.1), whole, `${at}: from a walk that ends with the window`);
+      const byHand = open(), whole = byHand();
+      assert.ok(Object.keys(whole.at).length > 1, `${sig}: ${Object.keys(whole.at).length} bands`);
+      assert.equal(whole.asked, whole.drawn, `${sig}: has it a Kagome, asked before one is drawn and after`);
+      for (const z of zs) {
+        while (pic.z() < z - 1e-9) { const by = Math.min(Math.log(1.3), Math.log(z / pic.z())); pic.camera.zoomPattern(Math.exp(by), ax * W, ay * H, by); }
+        const at = `${sig}, ${chart} at ${pic.z().toFixed(1)} times (camera ${pic.mode()})`;
+        cameras.add(pic.mode()); opened++;
+        assert.deepEqual(open()(), whole, `${at}: opened there`);
+        assert.deepEqual(byHand(), whole, `${at}: zoomed in to`);
+      }
     } finally { pic.end(); }
   }
+  assert.ok(opened > 18 && cameras.size === 5, `${opened} pages, in the cameras ${[...cameras]}`);
+});
+
+// (six decimals of the view whatever the zoom: at a million times a page opened at its own address 130 to 300 px beside the place that had been on the screen, and at 66 million times thousands. Found Fri 25 Dec 2026)
+test('an address says where a deep picture stands to less than half a px, in every chart, far inside and by the rim, up to a thousand million times; and it is no longer than that asks', () => {
+  const [W, H] = [1705, 1026], R = 0.94 * H / 2, seen = new Map();
+  for (const sig of ['*642', '3333', 'oo', '234567', 'ooooooo']) for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [dx, dy] of [[0, 0], [205, 82], [0.6 * R, 0.8 * R], [0, R]]) {
+    const pic = picture(sig, chart, W, H);
+    try {
+      pic.camera.movePattern([0, 0], [-0.1, 0.55], false, true);
+      while (pic.z() < 1e9) {
+        pic.camera.zoomPattern(2.3, W / 2 + dx, H / 2 + dy, Math.log(2.3));
+        const d = pic.disc.deep(), V = pic.m.st.view;
+        if (!d) continue;
+        const words = encodeDeepUrlParams(d, V, null, d.vRefPx), { dm } = parseDeepUrlParams(new URLSearchParams(words.join('&'))), gone = mul(dm, inv(V)), s = [0, 0, 0];
+        for (const [x, y] of [[0.5, 0.5], [0.3, 0.4], [0.7, 0.65], [0.5, 0.2]]) {
+          const q = deepUnproject(d, W, H, x * W, y * H);
+          if (!q) continue;
+          deepProjectInto(d, W, H, apply(gone, q.p), s);
+          assert.ok(Math.hypot(s[0] - x * W, s[1] - y * H) < 0.5, `${sig}, ${chart}, about ${dx},${dy} at ${pic.z().toExponential(1)} times (camera ${d.mode}): the place lies ${Math.hypot(s[0] - x * W, s[1] - y * H).toFixed(1)} px off by ${words.join('&')}`);
+        }
+        const places = Math.max(...words.find((w) => w.startsWith('dm=')).split('_').map((w) => (w.split('.')[1] ?? '').length));
+        if (pic.z() < 200) assert.ok(places <= 7, `${sig}, ${chart} at ${pic.z().toFixed(0)} times: ${places} decimals`);
+        seen.set(chart + d.mode, Math.max(places, seen.get(chart + d.mode) ?? 0));
+        for (const w of encodeDeepUrlParams(d, V, null, d.vRefPx, true)) assert.match(w, /^[a-z]+=[A-Za-z0-9_.-]+$/, 'letters that an address passes on as they are');
+      }
+    } finally { pic.end(); }
+  }
+  assert.equal(seen.size, 8, `${[...seen]}: both cameras of every chart`);
+  // (by the rim a length of the surface stays as large as it is, however far one goes in: but for the way along the rim of Klein's disc)
+  for (const by of ['disc1', 'band4', 'uhp1']) assert.ok(seen.get(by) <= 7, `${[...seen]}`);
+  assert.ok(seen.get('disc2') >= 12 && Math.max(...seen.values()) <= 14, `${[...seen]}`);
 });
 
 // (his 642 on the band, Wed 23 Dec 2026, 17:42: 50 px of drift were told of a drag that held)
@@ -309,4 +419,33 @@ test('the page\'s own camera tells the meter of a slide in the coordinates that 
       assert.ok(maxErrorPx < 0.05 && !told.length, `${at}: exact slides are told ${maxErrorPx} px off`);
     } finally { pic.end(); }
   }
+});
+
+// The step of a picture was told past 16 times by the camera's own middle, which lies thousands of px outside of it: a drag of 12 px was one of 4,000 to 13,000 for the meter, so that each of its pictures was counted for a
+// ghost, and a step too short to blur for the shutter of the Jets, which left the exposure out of many a picture. (The pass over the page of 24 and 25 Dec 2026, Hub #570.)
+test('past 16 times a step of the hand is as long for the meter and for the shutter as it is on the screen, in all four charts', () => {
+  const [W, H] = [1376, 894], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 }; let seen = 0;
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) {
+    const pic = picture('*642', chart, W, H), domain = buildFluidDomain(pic.m);
+    try {
+      for (const z of [12, 18.6, 57, 900]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.2, W / 2 + 40, H / 2 - 30, Math.min(Math.log(1.2), Math.log(z / pic.z()) + 1e-9));
+        const disc = { zoom: pic.disc.zoom, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep }, stands = () => ({ kind: 'H', M: picToDomMatrix(pic.m, domain).M });
+        const shutter = createFluidShutter({ deps: { getChartKind: () => chart, getUhpAngle: () => 0, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: domain }, isWaves: () => false, devLoop: { isPhone: false } });
+        shutter.expose(stands(), pace, W, H);
+        for (const [dx, dy] of [[12, 0], [0, 12], [-8, 5], [3, -4]]) {
+          const x = 0.45 * W, y = 0.48 * H, at = `${chart} at ${z} times (camera ${pic.mode()}), a step of ${dx}, ${dy} px`, long = Math.hypot(dx, dy);
+          pic.mark(); pic.camera.movePattern(pic.hand.coordAt(pic.disc.toPoint(x, y), x, y), pic.hand.coordAt(pic.disc.toPoint(x + dx, y + dy), x + dx, y + dy));
+          // (the step as a motion, by where three points went)
+          const [c, ex, ey] = [ORIGIN, [Math.sinh(1), 0, Math.cosh(1)], [0, Math.sinh(1), Math.cosh(1)]].map((p) => pic.carried(p)), a = ex.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1)), b = ey.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1));
+          const told = computeCameraFidelityMotion({ kind: 'H', chart, W, H, Rpx: pic.disc.Rpx(), fitW: W, zoom: pic.disc.zoom, prevZoom: pic.disc.zoom, deep: pic.disc.deep(), frameAccH: so21StepToPSU([a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]]) });
+          assert.ok(told.flowPx > 0.7 * long && told.flowPx < 3 * long, `${at}: the meter is told ${told.flowPx.toFixed(1)} px`);
+          if (pic.mode()) { assert.ok(Math.hypot(told.shiftUv[0] * W - dx, -told.shiftUv[1] * H - dy) < 0.35 * long, `${at}: … and ${(told.shiftUv[0] * W).toFixed(1)}, ${(-told.shiftUv[1] * H).toFixed(1)}`); seen++; }
+          const open = shutter.expose(stands(), pace, W, H);
+          assert.ok(open && shutter.framePx() > 0.7 * long && shutter.framePx() < 3 * long, `${at}: the shutter goes by ${shutter.framePx().toFixed(1)} px`);
+        }
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(seen >= 40, `${seen} steps past 16 times`);
 });

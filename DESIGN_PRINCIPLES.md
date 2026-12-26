@@ -500,6 +500,11 @@ black first view of `o` (7 Dec 09:39, principle 4).
 - `unf` is the place that a page which opens on this picture has on the way: that is laid out as Unfold opens, by how far
   the Pattern has to go at its end. While Unfold stands open `dec` says which shape it has opened: the one that the
   scissors cut comes with them, and has its copies another way round than the page's own.
+- `s` has a letter or a digit for an end that has one, and for any other a dot and its place in the row of features (`.0`
+  to `.z`; the corners of a mirror have only that, since 25 Dec 2026). A Length or a Twist that nobody has changed is read
+  as the surface opens with it, to the last digit. `theme` stays where an address asked for it. That nobody has chosen the
+  print is not said in the address, for the daily tracker refuses a link with a word it does not know: the tab remembers
+  it (`whoseIn` in `src/page-url.js`).
 - `copy`, with Time + Color, and `dp`, on ∗238c, say which copy of the pattern `v` is told from: the page tells it from
   whatever tile the middle is on, and until 25 Dec 2026 a link made after a drag came in other colours.
 - Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,

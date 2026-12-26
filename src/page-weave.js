@@ -9,13 +9,16 @@
 //                             are let in
 //   throughOf(m, c)           which handles a class of the weave runs through
 
-import { encode, COLORS } from './model.js';
+import { encode, sigOf, COLORS } from './model.js';
+import { I3 } from './hyp.js';
 import { scene } from './pattern.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
 import { funnelled } from './tree.js';
-import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, KAGOME } from './weaving.js';
+import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, tellColours, KAGOME } from './weaving.js';
 
+/** How far out the points and the lines are looked for by which the bands have their colours, where what is in hand does not settle them. (4.6 is not enough and 6.6 is: 4018ec6a.) */
+const TOLD_FROM = 6.6;
 const GROW_MS = 320, SEARCH_CHEAP = 8, WEAVE_NARROW = 0.032, LOOSE_SEEN = 0.25;
 const WEAVE_LOOSE = { simple: false, CUT: 1.4, FADE0: 1.15 };
 const LOOSE_WIDE = { simple: false, CUT: 2.2, FADE0: 2.1 }, LOOSE_NEXT = { CUT: 1.12, FADE0: 1.02 };
@@ -123,6 +126,16 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     return { lines, pts, wit };
   }
 
+  /**
+   * The bands' colours, told once for each and kept (weaving.js, tellColours), where what is in hand does not settle them from a wide scene about the surface's own middle, wherever the picture stands. Past 16 times
+   * from that alone: a link has the view there in six digits (page-load.js, openDeep), and by those a cone point that lies on a band's line is a little beside it, one copy to the left and another to the right.
+   */
+  function tellAll(m, W, strands, memo, kinds) {
+    const { handles, cross, mirrors } = sigOf(m), y = m.st.pants[m.st.home] ? m.st.home : 0;
+    const afar = () => strandsIn(m, W, scene(m, TOLD_FROM, { cache: false, skipSegs: true, from: { y, par: 0, M: I3.slice() } }), TOLD_FROM);
+    tellColours(W, bandOf, getDisc()?.deep?.() ? null : strands, afar, wv.nF, memo, { ...kinds, divides: !handles && !cross && mirrors.length < 2 });
+  }
+
   function kagomeIn(m, W, { lines, pts }, R, memo, kinds) {
     const k0 = kagomeWidth(W);
     const draw = m.kind === 'E' ? linesBetween(m, W, R) : null;
@@ -153,8 +166,9 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
       const byWeave = kagomeStaticStatus(m, W);
       if (byWeave) return byWeave;
     }
-    const R = 4.6, strands = strandsIn(m, W, scene(m, R), R);
-    return kagomeStatus(m, W, kagomeIn(m, W, strands, R, new Map(), kindsOf(strands.wit)));
+    const R = 4.6, strands = strandsIn(m, W, scene(m, R), R), memo = new Map(), kinds = kindsOf(strands.wit);
+    if (m.kind === 'H') tellAll(m, W, strands, memo, kinds);
+    return kagomeStatus(m, W, kagomeIn(m, W, strands, R, memo, kinds));
   }
 
   function weaveOf(raw, lit) {
@@ -184,6 +198,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     let growing = false;
     const grow = (k) => { const t0 = wv.born.get(k); if (t0 === undefined) return wide; const u = (now - t0) / GROW_MS; if (u >= 1) { wv.born.delete(k); return wide; } growing = true; return wide * u * u * (3 - 2 * u); };
     const kinds = { ...kindsOf(wit.length ? wit : null, lit), loose: wv.loose };
+    if (m.kind === 'H' && !wv.loose) tellAll(m, W, strands, wv.memo, kinds);
     let groups;
     if (kagome && wv.loose) {
       groups = []; wv.picked = []; wv.pile = [];

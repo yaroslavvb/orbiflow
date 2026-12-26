@@ -174,26 +174,50 @@ const LOOSE = 1e-4, isNew = (seen, { y, par, Mc }) => seen.add(y, par, [Mc[2], M
 /** No walk crosses a mirror or a crosscap, nor a cut that is not allowed(c). */
 const shut = (via, allowed) => via.mirror !== undefined || via.cross !== undefined || (via.cut !== undefined && !allowed(via.cut));
 
+/** Two arcs are equally long where their lengths part by less than EVEN (an address has five decimals of a Length, and of a Twist), and two places are one where they part by less than ONE. */
+const EVEN = 1e-4, ONE = 1e-4;
+/** Does the arc of a hit come to its end between the seams of the tile it was found in? (Not asked of its cuffs: a pair of pants with two cone points of order 2 is squeezed onto a segment, and has no more of the arc than its end.) */
+function comesIn(geo, { tile, a, b, d }) {
+  const p = apply(inv(tile.M), pointOn(frameToward(b, a), Math.min(0.05, d / 2)));
+  return geo.hex[tile.y].sides.every((s) => s.seam === undefined || mdot(p, s.n) <= 1e-5);
+}
+/** Is the start an end of this tile too? Then the arc is a seam of it, and its cut one that the surface has already, hidden. */
+const hasStart = (geo, start, { y, M }) => geo.hex[y].end.some((E) => (start.kind === 'pt' ? E.kind === 'cone' && dist(apply(M, E.P), start.p) < 1e-4 : start.kind === 'horo' ? E.kind === 'cusp' && Math.abs(mdot(apply(M, E.X), start.X)) < 1e-6 : E.kind === 'cuff' && Math.abs(Math.abs(mdot(apply(M, E.n), start.n)) - 1) < 1e-8));
 /**
- * The nearest copy of any of the `targets` (ends of the piece), walking the tiles outward from `from`.
+ * Which of several arcs is taken that are equally long. About two ends of a surface that is alike on either side there are two loops of one length (3333, about P and R), and until Fri 25 Dec 2026 the last digits chose between them:
+ * once the page was loaded again it offered the other loop, and Safari another one than Chrome, and Cut went along that one. Now the cut that is there already, hidden, comes first; then the arc over the hexagons of parity 1, the side of
+ * the shape that faces the eye (over the others 22222 showed no loop about Q and S), but between two cuts the one over the others, where a Twist's line has its room (body-twist.js). Of the copies of one arc about a cone point it is the one that ends nearest `near`, the middle of the hexagon that the point belongs to;
+ * and what is left then goes by the place where it ends.
+ */
+function firstOf(geo, start, even, near) {
+  if (even.length < 2) return even[0];
+  const own = even.filter((h) => comesIn(geo, h)), told = (own.length ? own : even).map((h) => {
+    const cuts = start.kind === 'seg' && geo.hex[h.tile.y].end[h.i].kind === 'cuff';
+    return { h, key: [hasStart(geo, start, h.tile) ? 0 : 1, h.tile.par === (cuts ? 0 : 1) ? 0 : 1, near ? dist(h.b, near) : 0, h.b[0] / (1 + h.b[2]), h.b[1] / (1 + h.b[2])] };
+  });
+  return told.reduce((p, q) => { const k = q.key.findIndex((x, i) => Math.abs(x - p.key[i]) > ONE); return k >= 0 && q.key[k] < p.key[k] ? q : p; }).h;
+}
+
+/**
+ * The nearest copy of any of the `targets` (ends of the piece), walking the tiles outward from `from`; of several that are equally near the one that firstOf takes.
  * allowed(c): may the walk cross the cut c; limit: how far to look (tiles farther off are not walked: their number
  * grows like e^distance). Returns { d, a, b, tile, i, end } or null.
  */
-function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX) {
+function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX, near = null) {
   const seen = new TileSet(), heap = new Heap();
   const add = (t) => { if (!isNew(seen, t)) return; t.lb = gapTo(start, geo.hex[t.y], t.M); if (t.lb <= limit) heap.push(t); };
   add({ y: from.y, par: from.par, M: from.M, Mc: mul(from.M, geo.C[from.y]) });
-  let best = null, count = 0;
+  let least = Infinity, count = 0, even = [];
   while (heap.size) {
     const t = heap.pop();
-    if (best && t.lb > best.d + 1e-9) break;
+    if (t.lb > least + EVEN) break;
     if (++count > max) throw new Error('these two are too far apart: no shortest arc between them was found');
     const H = geo.hex[t.y], ends = st.pants[t.y];
     for (let i = 0; i < 3; i++) {
       const tg = targets.find((q) => same(q, ends[i]));
       if (!tg) continue;
       const r = reach(start, targetOf(H.end[i], t.M));
-      if (r && r.d > 1e-9 && (!best || r.d < best.d - 1e-9)) best = { ...r, tile: t, i, end: tg };
+      if (r && r.d > 1e-9 && r.d <= least + EVEN) { even.push({ ...r, tile: t, i, end: tg }); least = Math.min(least, r.d); }
     }
     for (const r of geo.nb[t.y][t.par]) {
       if (shut(r.via, allowed)) continue;
@@ -201,7 +225,7 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
       add({ y: r.y, par: r.par, M: mul(Mc, geo.Ci[r.y]), Mc });
     }
   }
-  return best;
+  return firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near) ?? null;
 }
 
 /** The tiles that touch a segment (walking from the tile that holds its first point). */
@@ -377,7 +401,7 @@ export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK
   if (Li) { start = carried(Li, start); xTile = { y: home.y, par: 0, M: Li }; }
   // (no farther than the arc of a cut of the greatest length this page makes)
   const reachMax = seamLength(sx, sy, { cuff: CUT_LEN_MAX }) + 1e-6;
-  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax, walkMax);
+  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax, walkMax, start.kind === 'pt' ? apply(xTile.M, geo.hex[home.y].centre) : null);
   if (!hit) throw new Error('these two are too far apart: the cut round them would be longer than this page goes to (' + CUT_LEN_MAX + ')');
   if (start.kind === 'seg') {
     const r = refine(st, geo, fr, start, hit, inP, hidden);

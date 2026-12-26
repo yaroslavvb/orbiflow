@@ -7,17 +7,18 @@
 //                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, whether there is
 //                   nothing to walk for (empty), and what the kept tiles of a print laid by them are told, where they serve (stars)
 
-import { cutsOf, funnelDepth } from './model.js';
+import { cuspDepth, cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
-import { isWoven, usesScrollLayout } from './print-kinds.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
 import { starsOf } from './stars-kept.js';
 import { screenDensity } from './browser.js';
+import { deepViewport } from './hyp-deep-zoom.js';
 import { sheetOf } from './tile-sheet.js';
 
 /**
@@ -32,6 +33,21 @@ const TILE_PX = 4, STRETCH_PX = 4.8;
 const RADIAL_MOST = 9.6;
 /** How many tiles, about, are walked in a radial view for the cells that reach into it from past its rim. */
 const PAST_RIM = 2000;
+/**
+ * How far out the tiles are walked at the least where the surface has a cusp and the picture's farthest corner lies `to` from the middle. A tile's outline is cut off on the way into a cusp (pants.js,
+ * CUSP_TRIM), and a window past the cut lies in the tiles' long arms alone: the nearest outline is as far off as the middle lies past it, and from that the other tiles are found (tile-walk.js,
+ * cuspArms). A hand brings the middle 2 deep into a cusp (model.js, CUSP_DEPTH_MAX), and a zoom about a place farther in brings it there. But a mirror that runs up a corner at infinity is listed by
+ * its tile, from the cusp's own horocycle on. In the half-plane with that corner up at infinity and the middle at the height 1, the picture goes sinh(to) to each side and the horocycle lies at the
+ * height q: so far off is the last mirror that crosses the picture. No farther than `most`, past which no two of them are told apart in that chart. (Until Fri 25 Dec 2026 none of this was asked:
+ * 23∞'s Quotient was a black pane in the radial views from 3 times on, and 22∗∞ had no mirror in the disc.)
+ */
+function pastCut(m, to, most) {
+  if (!cusped(m.st)) return 0;
+  const depth = cuspDepth(m), arms = Math.max(1.4, depth - Math.LN2 + 0.1);
+  if (!(m.st.corners || []).includes(Infinity)) return arms;
+  const q = Math.exp(-depth), C = Math.cosh(to);
+  return Math.max(arms, q < C ? Math.min(most, Math.acosh((C * C + q * q) / (2 * q))) : 0);
+}
 /** How far out the arms of the tiles round a cusp are looked for in Poincaré's disc and in Klein's: past it one is a hair at the rim, and there are thousands. */
 const ARMS_TO = 3.6;
 
@@ -83,7 +99,7 @@ function reachesOf(got) {
 export const frameReach = (got) => reachesOf(got).all;
 
 export function createPageSceneReach({
-  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors,
+  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors, leavesOut,
 }) {
   /**
    * How far out the list of what is printed goes. A rim stands off its feature, so a feature out of sight still
@@ -109,23 +125,23 @@ export function createPageSceneReach({
     // disc all that happens at its rim. Zoomed in until they lie inside, it happened in the picture: on 3333 at zoom 2.5,
     // at the iPad's size, 6 of the 82 bands in sight were gone and 28 pale, until Sat 12 Dec 2026)
     if (figured(print.kind)) reach = 0.83 * [...print.size, ...print.cornerSize].reduce((most, size) => (size > most ? size : most), 0);
-    const corner = reach > 0 && disc.cornerAt ? disc.cornerAt() : Infinity;
-    const whole = Number.isFinite(corner) ? corner + reach + 0.65 : 0;
+    const corner = disc.cornerAt ? disc.cornerAt() : Infinity, inside = Number.isFinite(corner);
+    const whole = inside && reach > 0 ? corner + reach + 0.65 : 0;
     // (an open funnel is listed by its cuff, and is all that lies beyond it: past 16 times the picture may stand in one whole, and the cuff farther
     // away than the window reaches)
     const deep = disc.deep && disc.deep(), cuff = deep ? funnelDepth(m) + 0.1 : 0;
     const before = deep && deep.mode !== 2 && toldFromAfar(m) ? 6.6 : 0;
-    return Math.min(7.4, Math.max(whole, cuff, before, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
+    const cut = inside ? pastCut(m, corner, 5.2) : 0;
+    return Math.min(7.4, Math.max(whole, cuff, before, cut, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
   /**
    * Is something of the window told by what may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js, deepViewRadius), and for
-   * these it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
+   * this it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
    * round it and the stretches of the mirrors are cut off on the way there, and in a window past the cut every tile and every mirror went at one stroke,
-   * and the cusp's own tint; and a weave, whose bands have each a colour by the points on its two sides, told once and kept (weaving.js, partOf): from
-   * a few points about the window some got another, and kept it.
+   * and the cusp's own tint. (A weave's bands have their colours from a scene of their own, page-weave.js, tellAll.)
    */
-  const toldFromAfar = (m) => cusped(m.st) || isWoven(page.print.kind);
+  const toldFromAfar = (m) => cusped(m.st);
 
   /**
    * A radial view (radial-chart.js) is not the disc: its rim is a circle of the plane, where a tile is as large as any and is
@@ -156,7 +172,7 @@ export function createPageSceneReach({
     let reach = 0;
     if ((strandy() || figured(print.kind)) && collar && !collar.byTile) for (const p of collar) if (p && p.reach > reach) reach = p.reach;
     if (figured(print.kind)) for (const s of [...print.size, ...print.cornerSize]) reach = Math.max(reach, 0.83 * s);
-    const to = Math.min(radialSeen(Gr) + 0.15, disc.cornerAt ? disc.cornerAt() + 0.15 : Infinity, end), far = to + reach;
+    const to = Math.min(radialSeen(Gr) + 0.15, disc.cornerAt ? disc.cornerAt() + 0.15 : Infinity, end), far = Math.max(to + reach, pastCut(page.view.m, to, 6.6));
     // (how far so many tiles go: the plane's area so far out over a tile's, and three times as many as that, for a tile counts from its nearest point)
     const { geo, st } = page.view.m, many = geo && geo.hc ? Math.acosh(1 + (PAST_RIM * Math.max(0.05, areaOfState(st) || 400)) / (12 * Math.PI * geo.hc.length)) : far;
     const walk = Math.min(far, Math.max(to, many));
@@ -186,7 +202,9 @@ export function createPageSceneReach({
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
     const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill, laid = usual && !want.byTiles && laidByStars(want);
     const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn || laid));
-    want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
+    // (and over the folding painter's picture of the disc and of Klein's chart they are drawn by that painter: domain-gl.js, foldsMirrors)
+    const folded = !!want.marksAlone && m.kind === 'H' && !m.st.elementary && !straightRim(page.view.chartKind) && !(leavesOut && leavesOut());
+    want.mirrorsUnder = folded || (usual && marksOn() && !!(printHasMirrors && printHasMirrors()));
     // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
     const dirCull = marksAlone ? null : dirCullOf(want, rBase);
@@ -208,8 +226,9 @@ export function createPageSceneReach({
     // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far. The figures, and the chain that stands in for a fluid, go no farther than it has them anyway)
     const hung = m.kind === 'E' && strandy() && page.pane.collar, reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
-    // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
-    const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
+    // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms: in the half-plane and the band from where their edges are out of the picture)
+    const byTile = m.kind === 'H' && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), corner = uhpCull && disc.cornerAt ? disc.cornerAt() : rBase;
+    const arms = byTile && corner < Infinity ? (radial ? radial.to : Math.min(corner, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
     const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
@@ -288,19 +307,18 @@ export function createPageSceneReach({
     if (!(m.kind === 'H' && !preRaw && !paneOn && straightRim(chartKind) && !inLodStill)) return null;
     const box = disc.rect();
     if (!(box && box.width > 0 && box.height > 0)) return null;
-    const G = chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom), band = chartKind === 'band';
+    const deep = disc.deep && disc.deep(), band = chartKind === 'band' || !!deep;
+    const G = deep ? deepViewport(deep, box.width, box.height) : chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom);
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0, discs = 0;
-    // (past 16 times the picture has a camera of its own and the walk ends with its window, while this box is the plain camera's: there all that a stone has counts, so that it leaves nothing out, and no disc
-    // is laid. With the rim alone the stone that the whole band stood in was gone on 23∞ from 26 times on)
-    const plain = !(disc.deep && disc.deep());
     if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {
-      const { all, rim, disc: past } = reachesOf(got), laid = plain && disc.chainGL();
+      const { all, rim, disc: past } = reachesOf(got), laid = disc.chainGL();
       if (got.reach > maxReach) maxReach = got.reach;
       fromFrame = Math.max(fromFrame, laid ? rim : all);
       if (laid) discs = Math.max(discs, past);
     }
-    const marksOnly = !!marksAlone || few || (fluidy() && !strandy());
+    // (past 16 times the picture may stand high over a cusp, where a mirror passes whose tile lies far to the side: there the tiles are looked for as widely as a print's are)
+    const marksOnly = (!!marksAlone || few || (fluidy() && !strandy())) && !(disc.deep && disc.deep() && (m.st.corners || []).includes(Infinity));
     const reach = maxReach > 0 ? maxReach : marksOnly ? 0.12 : 1.6;
     const er = Math.exp(reach + (marksOnly ? 0.15 : 0.6));
     return {

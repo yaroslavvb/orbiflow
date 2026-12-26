@@ -430,8 +430,17 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
 - The press that opens Unfold: since the finer sheets it takes 15 to 80 ms more (`22×` 85 to 152 ms, `22∗∞` 124 to 203, on the
   mini under load). Done when it is measured on the Pixel and is no longer than before.
 - `∗22∗`: the folding painter exchanges the colours of its two corners (`src/fluid-domain.js`), so they change where the other
-  painter takes over. And the closed surface of seven handles needs more than the 48 walls a domain holds: small copies near
-  the rim are read from the wrong place.
+  painter takes over.
+- **The piece of some large closed surfaces is still open**, so far places near the rim have no ink or are read from the wrong place
+  (the pass of Thu 24 Dec 2026, Hub #570). Where it needs more than the 96 walls of the card's block: from nine handles on (102), and
+  eight with two mirrors or two corners. And where a wall stands more than 14 away, past which a product of motions has no digits left: most
+  surfaces with a mirror of five corners and more, `∗345∗345`, and seven handles with one of three inner cuts under 1. On `ooooo∗23` and
+  `ooooo∗22` it is whole and stands round the other of two equal middles, so that the jets are in the upper half of the disc. A longer walk
+  is no cure. To try: close the piece from the surface's own generators, as `openKernelPiece` does (`src/fluid-domain-kernel.js`). Done when
+  `test/fluid-domain.test.js` finds the typed names with mirrors of up to eight corners whole.
+- Time + Color still gives some closed surfaces a choice that their group has not: spheres with nine and more cone points of one order,
+  and rings whose farthest mirror has no word (`∗234∗333`, `∗333∗345`, `∗2222∗345`). The halves that the card allows and those of the group
+  are counted in `test/tc-spacetime.test.js`; of 1,024 typed closed names 979 agree.
 - With the marks shown and Decompose off, Voronoi's bands still change their width at the change of painter, on the disc and on
   Klein's chart: the marks are in the picture of one piece, over the bands.
 - A fast flick of the Clocks lets a few dots of 2.5 to 4 px in at once (`222×` at the Pixel 9's size, 3 of 15 flicks).
@@ -444,15 +453,12 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   of `22222` at zoom 2.27, 5.7 % for 5. A copy comes in there a frame later than it might: the walk, or the check's limit.
 - Two unit tests fail by turns on a busy machine, by its clock: `test/famous-desktop-swipe.test.js`, and "how long no loop had
   waited" in `test/ahead.test.js` at a load over 130.
-- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured, not
-  mended: a one-finger drag of 5 px a frame on the Jets of `*642` at the iPad's size has no shutter at zoom 18.6 and 56.9
-  (0 of 23 frames), and the meter takes the picture's step for 3,888 and 12,314 px and counts every frame as a ghost. Two
-  stills 100 px of drag apart show the picture under the finger about 115 px on, so the hand is followed and the meter's
-  step is not the screen's (not looked into; it may be the fastest place of the whole disc, most of which is off the screen
-  at such a zoom). At zoom 532 the shutter is on with no way to go (travel 0) and 23 of 23 are counted. And the same pinch
-  to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs, two of each),
-  so a check of the picture past a zoom of 8 will not repeat as it stands.
-  Done when a drag past a zoom of 8 is exposed as one below it is, and the meter's step there is the screen's.
+- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured: the
+  same pinch to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs,
+  two of each), so a check of the picture past a zoom of 8 will not repeat as it stands. Done when four runs show one.
+  (A drag there had no shutter, and the meter took its step for thousands of px: since Fri 25 Dec 2026 both go by what is in
+  the window, `deepStepPx` in `src/hyp-deep-zoom.js`. The prints that the card draws, the Scrolls, the Clocks and Draw have
+  no shutter past a zoom of 16, for there is no way of theirs through the deep camera yet.)
 - **A slider on a hyperbolic surface** still hands the fluid its new shape once in nine or ten frames (`src/slider-pace.js`;
   his note of Fri 18 Dec 2026, 10:09, on `o`, where a flat surface's ink now follows every frame: `REQUESTS.md`, that entry).
   On `o2` and `oo` the Jets' picture changes on 4 or 5 frames of 36 of a twist. Each rebuild there samples the ink anew into
@@ -645,11 +651,8 @@ measure and a way to mend it:
   on his laptop first. And a piece of twelve walls or more opens no window in Klein under 4.5 px (`oo`, `o22`,
   `o∗∗`, `oof` rest blurry at 3.6 to 3.9 where the page opens on Klein).
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
-  the middle), and its finer window is open at 1 to no gain: the meter reads the same with it and without (the
-  middle, the sides, the ink's footprint 2.33), the middle of the picture holds less fine detail with it (the mean
-  step of light between neighbouring pixels: 26.8 and 24.5 with it, 41.4 and 33.9 without, taken in turn), and it
-  runs a second fluid. A way: cap its entry by the middle, as Peirce's is (`sphereChildEnter`,
-  `src/plan-fluid-render.js`). It is the same waste on a tablet and a phone, whose window is coarser still.
+  the middle). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
+  2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
 - **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
   them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). A way: the large cube
   for Peirce on a desk (`dyeFaceRes`) halves them, and a small window at each point would do the rest. The meter
@@ -714,12 +717,14 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   the painter that draws it; `test/plan-views.test.js` names the six and why.
 - (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
   and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
-- **A cusp's arms on the band.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
-  `CUSP_TRIM`), so the tiles whose arm alone comes into the picture were not walked, and a print laid by tiles had black
-  holes beside a cusp that a hand had brought near. The radial views, Poincaré's disc and Klein's have them since Tue 22 Dec
-  2026 (`src/tile-walk.js`, `cuspArms`), the band and the half-plane since Thu 24 Dec 2026 (`src/stars-kept.js`: down to where a unit has
-  3 px, and those that are wide enough to be told, `ARM_WIDE`). Where the tiles come from the tiler's list there (a slider in the hand, a thing chosen, a view deep in a zoom) the arms are still not
-  walked, and the holes have the print's mean colour in them; on a surface with an open end beside its cusps they show the ground.
+- **What stands beside a cusp.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
+  `CUSP_TRIM`), so in a window past the cut a walk found no tile, and none of the mirrors that run up the cusp, which are
+  listed by their tiles. Since Fri 25 Dec 2026 every chart has both at every zoom, from the tiler's list as from the kept stars
+  (`src/page-scene-reach.js`, `pastCut`; `src/tile-walk.js`, `cuspArms`). Two things are left. In Poincaré's disc from 8 to
+  16 times, where the window lies by the rim beside a cusp, up to 8 places in 96 lie on no tile: the arms are looked for 3.6
+  out, and for the rest up to seven tenths more tiles would be laid. And by the rim the outermost mirrors of a cusp are missing
+  in some pictures: in the soft disc at 1 to 4 times, and in a window as wide as a large screen's in Poincaré's disc, the
+  equidistant and the equal-area view too (at 2560 by 1300 and 2.6 times `22∗∞` lacks 18 of 106 in the disc, 28 of 173 in the soft one).
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
@@ -1001,12 +1006,16 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 
 ### 58. Small ones of the big release of 24 December
 
-- **The arrows on the cuts vanish as the zoom passes 16 times**, and stay away: ooo's disc has 28 at 15.8 times and 1 at 16.4. `hypLineSeen` (`src/marks.js`) judges by the disc in the middle of the window and not by the deep camera's own frame.
+- **A pinch right after a surface or a print is chosen, before the page has rested,** has one picture of 20 to 70 ms: a zoom goes over from the picture of the cell with the marks to the one without, and the second is made in it. Later both are there (`planWarm`, `src/plan-pattern.js`).
+- **By day the last px by the rim change in one picture where the other painter takes over**, at 1.3 times at an iPad's size: 8 % of white in a hundred cells of `∗23∞`, 6 % in fourteen of `23∞`. It is the bands that differ there, and no more the marks (39 % in 2,800 cells before Sat 26 Dec 2026). By night too the print steps there on some surfaces: 9 % in 28 cells of `23f`, where a funnel is tinted, and in 79 of `∗23∞`'s Pebbles.
+- **By the rim beside a cusp the last mirrors come in at once as the zoom passes 16** (`#k=*23i&z=15.9&pan=-14.9_1`): below it the list ends 6.6 from the disc's middle, and past it where the window does.
+- **The band and the half-plane lack a mirror that only clips the window**, on surfaces with large tiles (`∗2277`, `∗2266`, `∗3388`, `∗33∞`) at 1.5 to 3 times: 39 of 1,008 views of twelve of them, 162 before 25 December. The walk ends where the picture does (`viewRadius`, `src/chart.js`), and a tile whose middle lies past that reaches in. Going 0.8 farther leaves 8, for twice the tiles.
+- **The Commas, which old links alone open, change from the pane's teal to black at 16 times**, and have the teal again on the way out only once the deep camera is left (`src/page-pane.js`).
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.
-- **On a surface with a cusp the walk past 16 times could be shorter.** It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
+- **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in.
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.
@@ -1053,33 +1062,28 @@ from 1 to 60 times on `222222`, `∗237` and seventeen 2s takes the mini more th
 
 ### 60. Time + Color offers wrong generators on some typed closed names
 
-Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). On `∗2333×`, `9∗3358` and others like them the
-page's own piece of the surface is not whole. The walk over the tiles ends at a reach of 8.2 (`REACHES`,
-`src/fluid-domain-hyp.js`) with the piece still open to the rim, and nothing says so: `relationsOf` (`src/tc-kernel.js`) passes
-over the sides on the rim and calls the piece whole. The card then lists generators that do not make the group:
+Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). The page's own piece of such a surface was not whole: the
+walk over its tiles ended with the piece still open to the rim, and nothing said so. The card then listed generators that do not make
+the group. The lane of the fluid closed most of these pieces a day later (item 23): `∗2333×` and `9∗3358`, by which it was found, are
+whole, and of 1,024 typed closed names 979 have the relations of their group, where 866 had.
 
-- `∗2333×` gets five mirrors, and no row for its crosscap. Counted from its presentation the group has 4, 3 and 8 maps into
-  halves, thirds and quarters. The card allows 4, 1 and 4.
-- `9∗3358` has 2 maps into halves and the card offers 4, so `tc=t2.1.0.0.0` is taken with no word, though it is no symmetry.
-
-It is so on 5 of 489 typed closed names up to an area of 9, and on 34 of 519 up to 14 (26 and 93 have a piece that is open). Of the
-catalogue only `ooooooo`. No scroll in sight broke the law of an assignment that the card takes, so what is wrong is what it offers.
+What is left of it: the names whose piece stays open (item 23 has them), spheres with nine and more cone points of one order, and a few
+rings with a far mirror that has no word. Until they are mended `whole` should be false for such a piece, and the card say that not all
+of the generators were found.
 
 Beside it, and of the same finder: Chrome and the iPad's WebKit still list other generators on `oooo` and `ooooooo`, on one in seven
 of the typed names that have a mirror and a crosscap (36 of 250 by lot; `∗243×`, `∗263×` and `∗533×`, for instance), and on a few with
-points and a mirror's corners, such as `25∗443`. And on `ooo` after a Cut the page that a link opens lists others than the page that
-made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only
-within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for itself which of the walls the others
-give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
+points and a mirror's corners, such as `25∗443` (counted before the pieces were closed). And on `ooo` after a Cut the page that a link
+opens lists others than the page that made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths,
+and two motions are taken for one only within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for
+itself which of the walls the others give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way
+round.
 
-To try, for both: take the first generators from the surface's pairs of pants, their loops and ends, and close the piece from them
-as `openKernelPiece` does (`src/fluid-domain-kernel.js`; item 22 wants the same for corners at infinity). A longer walk is no cure:
-let out to 11, all nine names that were tried stay open, and three of them then offer what the group has not. A name whose piece
-closes today has to keep its old way, or its links change. Until then `whole` should be false for such a piece, and the card say
-that not all of the generators were found.
+To try: take the first generators from the surface's pairs of pants, their loops and ends (item 22 wants the same for corners at
+infinity). A name whose piece closes today has to keep its old way, or its links change.
 
-**Done when** on 400 typed closed names, `oooo` and `ooooooo` the card allows as many maps into halves, thirds and quarters as
-the group has, and Chrome, WebKit and the page that a link opens list the same generators there and on `ooo` after a Cut, all in a test.
+**Done when** Chrome, WebKit and the page that a link opens list the same generators on `oooo`, `ooooooo`, 400 typed closed names and
+`ooo` after a Cut, all in a test.
 
 ### 61. Round a crown's mouth the Surface's print has kinks
 
@@ -1093,6 +1097,25 @@ figure shows (`src/skin-map.js`, on the sheet of `src/skin-twin.js`).
 
 **Done when** in stills of the Quotient and of the Pebbles on `333∗∞`, `o∗∞` and `22∗∞`, at the laptop's size and close to the mouth, no
 line and no edge of a stone has a spike.
+
+### 62. Small ones of the pass for faults (26 December)
+
+Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
+
+- **Draw on `2222` changes its drawing at a cut.** A cut about another pair of points puts up the drawing that belongs to that pair, at first the
+  page's own. The one before is not lost: a cut about P and Q brings it back. A drawing is kept by the two points that the surface is told from,
+  for its places are in that plane. The scrolls and the jets have one name for all of these since this pass (`tcPillowAnew`, `src/tc-kernel.js`). A
+  drawing needs the same, in `src/draw-keep.js` and `src/draw-model.js`, and the address has to say how its plane lies.
+- **At such a cut the ink of the Jets leaps**, by a quarter turn for P and S, and is painted over within seconds. The old grid is laid on the new
+  one by its sides alone (`src/fluid-gl-domain.js`). `tcToldFrom` (`src/tc-kernel.js`) has the motion between the two now, and the shader would need a shift as well.
+- **A link made in the Jets after a cut gives some jets another color or time**, on every surface that can be cut. On `3333` cut about P and R the
+  jet of R is vermilion and that of S emerald, and by the link both are azure. What a jet has taken over from the piece before it (`tcc`,
+  `tct` and `tcr` in `src/jet-copies.js`) is in no address.
+- **The meter counts five to seven pops in a quick zoom out of the Scrolls and the Clocks** where nothing pops (`local-figure-pop`): many small
+  figures come in at once by the rim.
+
+**Done when** a drawing on `2222` stands through ten cuts and a link; the ink goes on at a cut with no step of more than 4 % of white in a
+cell; the link after a cut on ten surfaces has the jets of the page that made it; and the zoom out counts none.
 
 ## Waits on his word
 

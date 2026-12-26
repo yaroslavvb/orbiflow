@@ -6,7 +6,7 @@
 // the coarser was seen. Every test passed. Found Fri 25 Dec 2026)
 //
 //   listener(source)           -> { gl, told }: a card that does nothing but keep the uniforms that it is told, by name, as they stand (every one that the source declares is there, 0 at first)
-//   glsl(source, uniforms)     -> (name, ...values) -> what that function returns, of a void one what it hands out, by name; null where the pixel is discarded.  uniforms: those, and what else the functions read by name. A sampler is a function (at, dx, dy) -> [r, g, b, a]
+//   glsl(source, uniforms)     -> (name, ...values) -> what that function returns, of a void one what it hands out, by name, and of main() all that it has by then, what it writes among it; null where the pixel is discarded.  uniforms: those, and what else the functions read by name. A sampler is a function (at, dx, dy) -> [r, g, b, a]
 //   square(values)             -> a matrix to hand to such a function, of the numbers that uniformMatrix3fv is given
 //   beside(move, f)            -> what f() returns at a pixel, with how each value changes from that to the next one across and up (dFdx, dFdy): move(0) puts what is told there, move(1) and move(2) at those two, and f is run there first
 //
@@ -35,13 +35,13 @@ export function beside(move, f) {
   } finally { slope = level; }
 }
 const OWN = {
-  float: (x) => +(isVec(x) ? x[0] : x), int: (x) => Math.trunc(+x), vec2: vec(2), vec3: vec(3), vec4: vec(4), mat2: madeOf(2), mat3: madeOf(3), dot, length, distance: (a, b) => length(each((x, y) => x - y)(a, b)),
-  abs: each(Math.abs), min: each(Math.min), max: each(Math.max), floor: each(Math.floor), sqrt: each(Math.sqrt), log: each(Math.log), exp: each(Math.exp), pow: each(Math.pow), sin: each(Math.sin), cos: each(Math.cos), atan: each((y, x = 1) => Math.atan2(y, x)),
+  float: (x) => +(isVec(x) ? x[0] : x), int: (x) => Math.trunc(+x), vec2: vec(2), vec3: vec(3), vec4: vec(4), ivec2: (...v) => vec(2)(...v).map(Math.trunc), ivec3: (...v) => vec(3)(...v).map(Math.trunc), mat2: madeOf(2), mat3: madeOf(3), dot, length, distance: (a, b) => length(each((x, y) => x - y)(a, b)),
+  abs: each(Math.abs), min: each(Math.min), max: each(Math.max), floor: each(Math.floor), sqrt: each(Math.sqrt), log: each(Math.log), exp: each(Math.exp), pow: each(Math.pow), sin: each(Math.sin), cos: each(Math.cos), asin: each(Math.asin), acos: each(Math.acos), sinh: each(Math.sinh), cosh: each(Math.cosh), asinh: each(Math.asinh), sign: each(Math.sign), inversesqrt: each((x) => 1 / Math.sqrt(x)), mod: each((x, y) => x - y * Math.floor(x / y)), atan: each((y, x = 1) => Math.atan2(y, x)),
   fract: each((x) => x - Math.floor(x)), clamp: each((x, a, b) => Math.min(b, Math.max(a, x))), mix: each((a, b, t) => a + (b - a) * t), step: each((a, x) => +(x >= a)), smoothstep: each(smooth), normalize: (a) => { const l = length(a); return a.map((v) => v / l); },
   dFdx: (x) => slope(x, 1), dFdy: (x) => slope(x, 2), textureSize: (s) => s.size, texture: (s, at) => s(at), textureGrad: (s, at, dx, dy) => s(at, dx, dy),
 };
 const DISCARD = Symbol('discard'), RETURN = Symbol('return'), BREAK = Symbol('break'), CONTINUE = Symbol('continue');
-const TYPE = /^(?:void|bool|int|float|vec[234]|mat[23])$/, ORDER = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']], PLACE = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
+const TYPE = /^(?:void|bool|int|float|i?vec[234]|mat[23])$/, ORDER = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']], PLACE = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
 const DOES = { '||': (a, b) => a || b, '&&': (a, b) => a && b, '==': (a, b) => String(a) === String(b), '!=': (a, b) => String(a) !== String(b), '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '+': each((a, b) => a + b), '-': each((a, b) => a - b), '*': times, '/': each((a, b) => a / b) };
 
 /** One function's text as steps: each takes the values by name and does one thing. */
@@ -54,8 +54,9 @@ function made(text) {
     const w = next();
     let it;
     if (w === '(') { const e = value(); want(')'); it = { get: e }; } else if (w === '-') { const e = atom().get; return { get: (v) => times(-1, e(v)) }; } else if (w === '!') { const e = atom().get; return { get: (v) => !e(v) }; } else if (/^[\d.]/.test(w)) { const n = +w; it = { get: () => n }; } else if (see('(')) {
-      const list = []; while (!see(')')) { list.push(value()); see(','); }
-      it = { get: (v) => { const f = OWN[w] ?? v[w]; if (typeof f !== 'function') throw new Error(`${w}() is not known here`); return f(...list.map((e) => e(v))); } };
+      // (what a function hands out by an `out` goes to the name that stands there)
+      const list = [], names = []; while (!see(')')) { names.push(words[i]); list.push(value()); see(','); }
+      it = { get: (v) => { const f = OWN[w] ?? v[w]; if (typeof f !== 'function') throw new Error(`${w}() is not known here`); const x = f(...list.map((e) => e(v))); for (const [k, name] of f.hands ?? []) v[names[k]] = f.had[name]; return x; } };
     } else it = { get: w === 'true' ? () => true : w === 'false' ? () => false : (v) => { if (!(w in v)) throw new Error(`nobody has said what ${w} is`); return v[w]; }, set: (v, x) => { v[w] = x; } };
     for (;;) {
       const of = it;
@@ -115,7 +116,7 @@ export function glsl(source, uniforms) {
   /** The function of that name in the source: its text is read as it is first called. */
   function find(name) {
     if (known.has(name)) return known.get(name);
-    const m = new RegExp(`^\\s*(?:void|bool|int|float|vec[234]|mat[23])\\s+${name}\\s*\\(([^)]*)\\)\\s*\\{`, 'm').exec(source);
+    const m = new RegExp(`^\\s*(?:void|bool|int|float|i?vec[234]|mat[23])\\s+${name}\\s*\\(([^)]*)\\)\\s*\\{`, 'm').exec(source);
     if (!m) { known.set(name, null); return null; }
     let end = m.index + m[0].length, deep = 1; while (deep) { const c = source[end++]; if (c === '{') deep++; else if (c === '}') deep--; }
     const names = m[1].split(',').map((p) => p.trim().split(/\s+/).at(-1)).filter(Boolean), outs = /^\s*void/.test(m[0]) ? names.filter((n) => new RegExp(`\\bout\\s+\\w+\\s+${n}\\b`).test(m[1])) : null, body = made(`{${source.slice(m.index + m[0].length, end)}`);
@@ -123,8 +124,10 @@ export function glsl(source, uniforms) {
       // (what it does not declare itself it reads of what was told, or finds as another function)
       const own = Object.fromEntries(names.map((n, k) => [n, values[k]])), v = new Proxy(own, { has: (o, k) => k in o || k in uniforms || (typeof k === 'string' && !!find(k)), get: (o, k) => (k in o ? o[k] : k in uniforms ? told(k) : typeof k === 'string' ? find(k) ?? undefined : undefined) });
       if (body(v) === DISCARD) throw DISCARD;
-      return outs ? Object.fromEntries(outs.map((n) => [n, own[n]])) : own[RETURN];
+      run.had = own;
+      return name === 'main' ? own : outs ? Object.fromEntries(outs.map((n) => [n, own[n]])) : own[RETURN];
     };
+    run.hands = names.flatMap((n, k) => (new RegExp(`\\bout\\s+\\w+\\s+${n}\\b`).test(m[1]) ? [[k, n]] : []));
     known.set(name, run); return run;
   }
   return (name, ...values) => { try { return find(name)(...values); } catch (e) { if (e === DISCARD) return null; throw e; } };

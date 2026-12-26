@@ -981,7 +981,7 @@ export function windowOf(geo, opts) {
           const alongHalf = vp.xHalf > 0 ? vp.xHalf : Math.max(vp.cx, vp.W - vp.cx) / S;
           const X = alongHalf + padPx / S, T = Math.tanh(X), ch = Math.cosh(X);
           uXMin = -T; uXMax = T;
-          tileFrustum = { band: true, xHalf: X, slack: Math.asinh(uTileSh), maxDen: uTileMaxDen, coreZ: uTileCoreZ };
+          tileFrustum = { band: true, xHalf: X, slack: Math.asinh(uTileSh), maxDen: uTileMaxDen, coreZ: uTileCoreZ, at: vp.at };
           uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch; idealSh /= ch;
           if (coneSh) for (let i = 0; i < coneSh.length; i++) coneSh[i] /= ch;
           if (cuspSh) for (let i = 0; i < cuspSh.length; i++) cuspSh[i] /= ch;

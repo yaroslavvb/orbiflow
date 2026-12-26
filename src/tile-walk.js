@@ -74,7 +74,7 @@ export function bandWindow(xHalf, slack, maxDen, coreZ) {
  */
 export function normalizeUhpFrustum(raw, geo) {
   if (!raw || !flag('uhp.frustumPrune')) return null;
-  if (raw.band) return bandWindow(raw.xHalf, raw.slack, raw.maxDen, raw.coreZ || 0);
+  if (raw.band) return { ...bandWindow(raw.xHalf, raw.slack, raw.maxDen, raw.coreZ || 0), at: raw.at };
   let cosA = 1, sinA = 0, xMin = -Infinity, xMax = Infinity, maxDen, sh, coreZ = 0;
   if (Array.isArray(raw)) {
     xMin = Number.isFinite(raw[0]) ? raw[0] : -Infinity;
@@ -107,6 +107,13 @@ export function normalizeUhpFrustum(raw, geo) {
 
 /** The numbers of a walk with no such window. */
 export const NO_FRUSTUM = { cosA: 0, sinA: 0, xMin: -Infinity, xMax: Infinity, maxDen: Infinity, sh: 0, coreZ: 0, band: false };
+
+/**
+ * Where a walk in a window sets out besides the tile `start` under the picture's own middle: the tile under the window's, uf.at. Past 16 times that stands as much as four units from there (hyp-deep-zoom.js, deepViewport), and where the
+ * middle is deep in a cusp the tiles round it may all lie beside the window, so that no way led on to those in it. (Until Fri 25 Dec 2026: one such view in ten had an empty pane, on the band as in the half-plane.) null where the window
+ * says no such place, or no tile is found there: in an open funnel is none.
+ */
+export const startInWindow = (geo, uf, start) => (uf && uf.at ? locate(geo, uf.at, start, 400) : null);
 
 export function uhpPointInFrustum(uf, cx, cy, cz) {
   if (uf.coreZ > 0 && cz <= uf.coreZ) return true;
@@ -354,6 +361,8 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
   const first = { y: start.y, par: start.par, M: start.M, Mc: firstMc }, out = [first];
   try {
     seen.addXYZ(first.y, first.par, firstMc[2], firstMc[5], firstMc[8]);
+    const more = startInWindow(geo, uf, start), moreMc = more && mul(more.M, geo.C[more.y]);
+    if (more && coshGapLe(hc[more.y], moreMc[6], moreMc[7], moreMc[8], zFront, shFront) && seen.addXYZ(more.y, more.par, moreMc[2], moreMc[5], moreMc[8], TileSet.slack(moreMc[8]))) out.push({ y: more.y, par: more.par, M: more.M, Mc: moreMc });
     for (let q = 0; q < out.length && out.length < max; q++) {
       const t = out[q], list = nb[t.y][t.par], a = t.Mc;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
