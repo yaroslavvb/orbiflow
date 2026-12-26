@@ -23,6 +23,7 @@ import { FAMOUS } from '../src/famous-data.js';
 import { euclidChartGeom, projectEuclid, ringCopies, ringPeriodOf } from '../src/euclid-chart.js';
 import { baseFluidDomain, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
 import { clipKleinDomain, isCompactExactArea } from '../src/fluid-domain-poly.js';
+import { mayCut } from '../src/fluid-domain-hyp.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
 import { ringWrapConflict } from '../src/ring-wrap.js';
@@ -1251,6 +1252,26 @@ test('and it stays whole at the ends of every Length and Twist of four, six and 
       const m = makeModel(parseSignature(n)); set(m, ids[k], value);
       assert.equal(notWhole(baseFluidDomain(m)), '', `${n}, cut ${ids[k]} at ${value}`);
     }
+  }
+});
+
+// The walk for the whole piece asks this of some 25,000 tiles at each step of a slider. With a look at each of the 78 corners it was half of what seven handles took there, and a Length was dragged with a jerk (found as the pass was read, Sat 26 Dec 2026).
+test('whether a tile may still cut the piece is told by a few of its corners, as it is by all of them', () => {
+  for (const [n, most] of [['ooooooo', 9], ['oooooo22', 9], ['*345*345', 9], ['23456789', 9], ['ooooo', 9]]) {
+    const { P } = clipKleinDomain(baseFluidDomain(makeModel(parseSignature(n))).walls);
+    let seed = 7, looks = 0, tiles = 0, may = 0, at = 0, far = 3;
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const slack of [1.5, 4, 30]) {
+      const near = { corners: new Proxy(P, { get: (t, k) => { if (k !== 'length') looks++; return t[k]; } }), slack };
+      // (from each tile to one beside it, as the walk goes, and now and then to one anywhere)
+      for (let i = 0; i < 4000; i++, tiles++) {
+        at += i % 40 ? 0.3 * (next() - 0.5) : 2 * Math.PI * next(); far = Math.min(14, Math.max(0.1, far + 1.2 * (next() - 0.5)));
+        const c = [Math.sinh(far) * Math.cos(at), Math.sinh(far) * Math.sin(at), Math.cosh(far)], byAll = P.some(([x, y]) => c[2] - x * c[0] - y * c[1] <= slack);
+        assert.equal(mayCut(near, c), byAll, `${n}, ${far.toFixed(2)} away at ${at.toFixed(3)}, slack ${slack}`); may += byAll;
+      }
+    }
+    assert.ok(may > 1000 && may < tiles - 1000, `${n}: ${may} of ${tiles} may`);
+    assert.ok(looks / 2 / tiles < most, `${n}: ${(looks / 2 / tiles).toFixed(1)} looks a tile, of ${P.length} corners`);
   }
 });
 

@@ -336,11 +336,22 @@ function wholePiece(st, geo, domPants, C0, C0inv, measure, poly) {
 /**
  * Whether a copy in the tile with its middle at `c` may have a wall that still cuts the polygon: where some corner of it is nearer to the copy than to
  * the piece's own point. All tiles on the way from here to such a copy pass this too. (A corner is a place of Klein's disc, on the rim or not.)
+ * The corners stand round a convex piece, so the nearest is had by going from corner to corner as long as they come nearer, from the one that was nearest
+ * to the tile before (`near.at`): three looks for 78. (With a look at each, half of the time that seven handles take under a slider went here.)
  */
-function mayCut({ corners, slack }, c) {
+export function mayCut(near, c) {
+  const { corners, slack } = near;
   if (!corners) return true;
-  for (let i = 0; i < corners.length; i++) if (c[2] - corners[i][0] * c[0] - corners[i][1] * c[1] <= slack) return true;
-  return false;
+  const n = corners.length, x = c[0], y = c[1], z = c[2], even = 1e-13 * z;
+  let i = near.at < n ? near.at : 0, least = z - corners[i][0] * x - corners[i][1] * y;
+  for (let way = 1; way < n && least > slack; way += n - 2) for (let k = 1, j = i; k < n && least > slack; k++) {
+    j = (j + way) % n;
+    const off = z - corners[j][0] * x - corners[j][1] * y;
+    if (off > least + even) break;
+    if (off < least) { least = off; i = j; }
+  }
+  near.at = i;
+  return least <= slack;
 }
 
 /** The sides of the polygon that lie on the rim, and in how many stretches. */
