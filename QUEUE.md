@@ -539,8 +539,6 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 
 - **A drawing in a link.** The browser keeps a drawing for each surface; the address does not carry it, so a link shows
   the reader's own drawing of that surface, or the one a surface comes with. Done when a link he copies opens his drawing.
-- **A phone on its side.** The bar stands in the column beside the picture, 302 px tall in a window of 443, and the
-  column scrolls. Done when the bar there is the phone's own two rows.
 - **The eraser takes whole things**, never a part of a line; and the Pencil's pressure is not read.
 - **Peirce's square and the charts that wind** are painted line by line, so a drawing of many lines costs there what it
   cost everywhere before the tiles.

@@ -35,7 +35,9 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
   const off = (a, b) => Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.w - b.w), Math.abs(a.h - b.h));
   const bad = [], moved = [], small = [], lines = [], kept = [], pops = [], said = [];
   let screens = 0, views = 0, popped = 0, least = Infinity;
-  for (const device of pickDevices('all')) {
+  // (and his phones on their side, where the bar stands in the column beside the picture: until Fri 25 Dec 2026 all of it stood open there, and Solve lay under the window's edge)
+  const turned = [{ id: 'the Pixel 10 on its side', viewport: { width: 771, height: 443 }, dpr: 2.44, touch: true }, { id: 'the Pixel 9 on its side', viewport: { width: 875, height: 412 }, dpr: 2.25, touch: true }];
+  for (const device of [...pickDevices('all'), ...turned]) {
     const { ctx, page: P } = await openBare(contextOf(device), 'k=*632&print=clocks');
     await rest(P);
     const cdp = device.touch ? await ctx.newCDPSession(P) : null;
@@ -54,7 +56,7 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
     await waitFrames(P, 4);
     const tools = await P.evaluate(() => [...document.querySelectorAll('#draw-bar [data-tool]')].map((b) => b.dataset.tool));
     screens++;
-    const narrow = device.viewport.width < 640;
+    const narrow = device.viewport.width < 640 || turned.includes(device);
     for (const tool of tools) {
       if (!(await press(`#draw-bar [data-tool="${tool}"]`, tool))) continue;
       const g = await look(P);
@@ -131,7 +133,7 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
     if (!(g4.print === 'draw' && g4.ui.strokes === g3.ui.strokes && g4.ui.wheels === g3.ui.wheels && g4.ui.cannons === g3.ui.cannons && g4.ui.tool === 'pen')) kept.push(`${device.id}: ${g3.ui.strokes} lines, ${g3.ui.wheels} wheels, ${g3.ui.cannons} cannons and the pen before; ${g4.ui.strokes}, ${g4.ui.wheels}, ${g4.ui.cannons} and the ${g4.ui.tool} after`);
     await ctx.close();
   }
-  ok(bad.length === 0 && screens >= 9 && views >= 54, 'with each of its tools chosen by the hand, every key the bar shows is inside the window and under the hand: on the laptop, the iPad and both phones, in their own windows and in Spacesheep\'s frame',
+  ok(bad.length === 0 && screens >= 11 && views >= 66, 'with each of its tools chosen by the hand, every key the bar shows is inside the window and under the hand: on the laptop, the iPad and both phones, in their own windows and in Spacesheep\'s frame, and on both phones on their side',
     bad.length ? bad.slice(0, 6).join('; ') : `(${views} views at ${screens} screens; the smallest key ${least.toFixed(0)} px)`);
   ok(small.length === 0, 'on a screen that is touched no key of the bar is under 34 px either way, an ink no more than a tool', small.slice(0, 6).join('; '));
   ok(moved.length === 0, 'the bar takes nothing from the page: the picture and every key of the page stand where they stand under the Clocks and are not covered, and the page is no taller for it, nor taller than a phone\'s window',
