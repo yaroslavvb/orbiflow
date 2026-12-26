@@ -301,3 +301,28 @@ test('a rosette stands with its point in the middle of the pane, wherever it is 
     assert.ok(apart(O.at(own), mid) < 0.01, `${sig} lying open, ${how}: ${apart(O.at(own), mid).toFixed(1)} px from the middle`);
   }
 });
+
+test('Play goes on after a flick, whichever way it goes, on the surfaces with funnels', () => {
+  // (Play came to the end of a funnel, or into a cusp, under the hand's own run, and went out by itself some seconds later: after seven flicks in eight on fff. Where the picture came to rest there it had no line to go on by
+  // either: on 222f after one flick in three, and in two on the band, which goes level where both ways lead deeper. At a funnel's end it goes on round the funnel; in a cusp, fii's, it waits for the hand. far: half the
+  // flick's way, px)
+  const all = (n) => Array.from({ length: n }, (_, k) => (360 * (k + 0.5)) / n);
+  for (const [sig, chart, angles = all(4), far = 72] of [['fff', 'disc'], ['23f', 'disc'], ['oof', 'klein'], ['fff', 'soft'], ['222f', 'disc', all(8)], ['fii', 'band', [195, 200], 153], ...['fff', '23f', '2ff', 'f*2', 'offf', 'ff'].map((sig) => [sig, 'band', all(8)])]) for (const [k, deg] of angles.entries()) {
+    const S = patternUnder(sig, { chart, plays: true }), a = (deg * Math.PI) / 180, { play } = S.parts, way = line([600 - far * Math.cos(a), 400 - far * Math.sin(a)], [600 + far * Math.cos(a), 400 + far * Math.sin(a)], 9), name = `${sig} on ${chart}, a flick at ${Math.round(deg)} degrees`;
+    play.goOn(true); S.frames(50);
+    assert.ok(play.getPlay(), `${sig} on ${chart} plays`);
+    along(S, way, { stay: 0 })();
+    let was = null, turned = 0; const pace = [];
+    for (let i = 1; i <= 340; i++) {
+      const P = S.hold([600, 400]); S.frames(); assert.ok(play.getPlay(), `${name}: Play went out ${i} frames after it`);
+      const [x, y] = P(), now = [x - 600, y - 400]; pace.push(Math.hypot(...now)); if (was && !S.disc.moving()) turned = Math.max(turned, Math.abs(wrap(((Math.atan2(now[1], now[0]) - Math.atan2(was[1], was[0])) * 180) / Math.PI))); was = S.disc.moving() ? null : now;
+    }
+    // (and round it the way that it was going, as nearly as that can be: it does not turn back; and evenly, also while the hand's run presses on against the funnel's end)
+    assert.ok(turned < 100, `${name}: its way turns by ${turned.toFixed(0)} degrees from one frame to the next`);
+    const stumbles = pace.filter((v, i) => v < 0.2 && pace[i - 1] > 1 && pace[i + 1] > 1).length; assert.equal(stumbles, 0, `${name}: it stumbles ${stumbles} times`);
+    if (chart !== 'band' || k % 4) continue;
+    // (nor is it a dead key where the picture stands then)
+    play.stopPlay(); S.frames(3); play.goOn(true); const P = S.hold([600, 400]); S.frames(40);
+    assert.ok(play.getPlay() && apart(P(), [600, 400]) > 10, `${sig} on ${chart}, pressed after a flick at ${Math.round(deg)} degrees: Play is ${play.getPlay() ? 'on' : 'off'}, and the picture has gone ${apart(P(), [600, 400]).toFixed(0)} px`);
+  }
+});

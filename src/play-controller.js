@@ -40,7 +40,7 @@ import { createPlayBlend, smooth } from './play-blend.js';
 import { createPlayLead, coasting } from './play-lead.js';
 import { createPlayStep } from './play-step.js';
 import { createPlayAvoid } from './play-avoid.js';
-import { createPlaySwipe } from './play-swipe.js';
+import { createPlaySwipe, handOn } from './play-swipe.js';
 import { createPlayResync } from './play-resync.js';
 import { createPlayKeys } from './play-keys.js';
 import { createPlayStop } from './play-stop.js';
@@ -202,7 +202,13 @@ export function createPlayController(deps) {
     if (!(by > 0)) { stopPlay(); return false; }
     lookAhead(q, now);
     if (q.blend ? stepBlend(q, dt, by) : playStep(q, by)) q.blocked = 0;
-    else if (!stepAround(q, now, by)) { stopPlay(); return false; }
+    else if (!stepAround(q, now, by)) {
+      // (a hand, or what it threw, may still press the picture into a cusp or a funnel, where no line leads on: Play waits, and takes one anew from where that comes to rest. It went out by itself after seven of
+      // eight flicks on fff)
+      if (!handOn(now.disc)) { stopPlay(); return false; }
+      q.blocked = 0; q.resync = true; q.why = 'blocked';
+      return true;
+    }
     measureMotion(q, dt, false, m.kind === 'H' ? 0 : by);
     q.done += by;
     if (q.orbit || q.spin || (q.horo && m.kind === 'H') || (m.kind === 'S' && !q.pan)) {
