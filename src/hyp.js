@@ -220,8 +220,8 @@ export function straightStep(mid, a, b) {
   const F = frameToward(mid, next);
   return { S: slideTwice(F, d, mid, next), mid: leashed(next), to: next, F, d };
 }
-/** Home on its leash: the point itself, or the one HOME_LEASH from the middle on its line to the middle. */
-const leashed = (p) => (p[2] > Math.cosh(HOME_LEASH) ? pointOn(frameToward(ORIGIN, p), HOME_LEASH) : p);
+/** Home on its leash: the point itself, or the one HOME_LEASH, or `most`, from the middle on its line to the middle. */
+export const leashed = (p, most = HOME_LEASH) => (p[2] > Math.cosh(most) ? pointOn(frameToward(ORIGIN, p), most) : p);
 /**
  * A part of a step of the rule (what straightStep returned, with a line): mid goes `go` of the way d along that line,
  * and the picture slides along it by twice as far. The pictures on the way are pictures of the rule too (each is home
