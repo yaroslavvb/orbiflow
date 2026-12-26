@@ -4,7 +4,8 @@
 // themselves). And a figure at rest is read off several sharp pictures of its print (fine-coat.js), until the print is another one. The page draws a flow in
 // every frame, whatever that is for, and each time was another picture to the figure: under the Jets, the Fluid and the Ripples the sharp ones were painted,
 // thrown away in the frame that showed them and painted again, about four times a second. What makes a flow another picture is that it has run, or that its
-// look was changed (page-loop.js, flowWord). After each of those it has to be painted anew, or the figure wears an old one.
+// look was changed (page-loop.js, flowWord). After each of those it has to be painted anew, or the figure wears an old one. And what goes on in it by the clock has to
+// be over before the page rests: the light of a stroke stood on the figure for good.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -95,6 +96,24 @@ test('and so is the Fluid whose context was lost, which nothing makes anew: the 
   const { lost } = await parts('#k=23i&print=fluid', 'ipad-chrome', [['lost', [run(`${CANVAS}.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))`), ...rest(20), run(`${CANVAS}.dispatchEvent(new Event("webglcontextrestored"))`), ...looks(180)]]]);
   assert.ok(lost.said.some((s) => s.startsWith('soft 0 of ')), lost.said.join(', '));
   assert.match(lost.said.at(-1), /^sharp (\d+) of \1$/);
+});
+
+/** From here on the pictures of the fluid are told apart by what the card is told of a stroke's light in them: how often there was some, and how often there was none since. */
+const WATCH = run(`const gl = ${CANVAS}.getContext("webgl2"), tell = gl.uniform1i; let lit = 0, dark = 0; gl.uniform1i = function (where, v) { if (where?.uniform_ === "uShineCount") { if (v) { lit++; dark = 0; } else dark++; } return tell.call(this, where, v); }; window.lights = () => [lit, dark]`);
+/** A stroke of the pencil from the middle of the Pattern's own pane, in front or beside the figure. */
+const STROKE = [{ act: 'pointerdown', on: '#c2', type: 'mouse' }, ...Array.from({ length: 10 }, (_, i) => ({ act: 'pointerslip', type: 'mouse', dx: 5 * i + 5, dy: 3 * i + 3 })), { act: 'pointerup', type: 'mouse', dx: 50, dy: 30 }];
+
+test('the light that a stroke of the pencil gives off goes out under a print that is stopped, in the Pattern and beside the figure, and the page rests then', async () => {
+  for (const [address, device] of [['#k=oo&print=fluid&dec=1&tab=surface', 'laptop'], ['#k=23i&print=jets', 'ipad-chrome'], ['#k=442&print=fluid', 'laptop'], ['#k=532&print=jets', 'laptop']]) {
+    const steps = [...rest(50), run(STOP), ...rest(110), run('o.setFluidMode("draw")'), ...rest(3), WATCH, ...STROKE, ...rest(110), mark('left'), run('const { on, painted } = o.motion.coat(), [lit, dark] = lights(); return [lit, dark, on, painted].join()'), ...rest(20), mark('over')];
+    const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a stroke on what is stopped', device, address, theme: 'dark', steps } }), words = `${address}, ${device}`;
+    assert.equal(fell, undefined);
+    const left = lines.slice(lines.indexOf('-- left'), lines.indexOf('-- over')), [lit, dark, on, painted] = left.find((l) => l.startsWith('  gives ')).slice(9, -1).split(',');
+    assert.ok(+lit > 0 && +dark > 0, `${words}: it shone, and it is out (${lit}, ${dark})`);
+    assert.deepEqual(left.filter((l) => /^frame \d+ runs/.test(l)), [], `${words}: nobody asks for a frame`);
+    // (each of the figure's sharp pictures is one more, and has none of it. Until Fri 25 Dec 2026 all of them had: three green glows with torn edges on oo)
+    if (address.includes('dec=1')) assert.ok(on === 'true' && +dark > +painted, `${words}: sharp again, ${painted} pictures, ${dark} without the light`);
+  }
 });
 
 test('where a finer window lies over the ink the figure is read off the one picture: the window is over one copy of the pattern, the other copies have streams of another shape, and read off both the print was torn', async () => {

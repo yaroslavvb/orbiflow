@@ -38,7 +38,9 @@ export function createPaintShine({ deps, fluidGL }) {
     paintShines.set(pid, { lx, ly, rgb, radUv: Math.max(0.025, Math.min(0.085, 22 / Math.max(120, Math.min(W, H)))), strength: isTap ? 1.25 : 1.05, t: readRealNow() });
     shineListDirty = true;
   };
-  return { sync, note };
+  /** Is one still to go out? It does by the clock, in a frame that is drawn (sync). */
+  const isOn = () => paintShines.size > 0;
+  return { sync, note, isOn };
 }
 
 /** The sparks of a loop's strokes. `loop` is the loop's record (fluid-loop-state.js), `strokeRound` the strokes that come again. */
