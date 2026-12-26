@@ -62,7 +62,7 @@ export function patchOf(feats) {
   };
   // Pure mirror plate (only corners/half-funnels, no cones/handles/crosscaps/other rims): already one open flat disc
   if (corners.length && crownsOf.length === 1 && !rims.length && bare) {
-    const stretches = Math.max(3, corners.length);
+    const stretches = corners.length;   // (from each corner to the next round the rim: two on ∗22, which was a triangle until Fri 25 Dec 2026)
     if (farEnds.length) for (const t of roundRim(corners.length, farEnds.length)) { tokens.push(t); free++; }
     else for (let s = 0; s < stretches; s++) { tokens.push('m' + (s + 1) + '!'); free++; }
     parts.push({ type: 'rim', kind: 'plate', t0: 0, e: tokens.length, sym: '∗' + corners.map((c) => (c.kind === 'halfFunnel' ? '|' : orderSym(c.order))).join('') + farEnds.map((x) => x.name || '∞').join(''), color: corners[0].color || GREY });
