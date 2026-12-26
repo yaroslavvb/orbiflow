@@ -1106,16 +1106,25 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
   page's own. The one before is not lost: a cut about P and Q brings it back. A drawing is kept by the two points that the surface is told from,
   for its places are in that plane. The scrolls and the jets have one name for all of these since this pass (`tcPillowAnew`, `src/tc-kernel.js`). A
   drawing needs the same, in `src/draw-keep.js` and `src/draw-model.js`, and the address has to say how its plane lies.
-- **At such a cut the ink of the Jets leaps**, by a quarter turn for P and S, and is painted over within seconds. The old grid is laid on the new
-  one by its sides alone (`src/fluid-gl-domain.js`). `tcToldFrom` (`src/tc-kernel.js`) has the motion between the two now, and the shader would need a shift as well.
-- **A link made in the Jets after a cut gives some jets another color or time**, on every surface that can be cut. On `3333` cut about P and R the
-  jet of R is vermilion and that of S emerald, and by the link both are azure. What a jet has taken over from the piece before it (`tcc`,
-  `tct` and `tcr` in `src/jet-copies.js`) is in no address.
+- **What a jet took over at a cut lasts only while the Jets stay up**, and a link does not say it (`tcc`, `tct` and `tcr` in `src/jet-copies.js`),
+  on every surface that can be cut. On `3333` cut about P and R the jet of R is vermilion and that of S emerald, and by the link both are azure.
+  On one page it is so too: a cut in the Jets, the Scrolls and back, and 3 to 9 of the 12 jets of `3333` have another color or time, 2 of 10 on
+  `22222`, 2 to 4 of 8 on `2222`; and after a cut under another print 4 to 19 of the 19 nearest on `2222`, in half of the walks.
+- **The closed figure of `3333` and `22222` has other colors by a link** that was made after a cut with Time + Color: 87 and 81 % of the lit
+  places. On `2222` the link says how the shape lay before the cut (`copy=`, `tcPillowMark`), and it has them.
+- **A slider takes half of a stopped picture away where time turns round.** With the Jets stopped, what the jets that run backwards have caught
+  is dark after the first step of a Length or a Twist, on `2222` and `22222` alike, and until they run again: it is on a film of the piece that goes.
+  After a cut the picture is made anew (`rebuildNow`, `src/fluid-loop-domain.js`). A slider makes a piece at every step, so it would have to be
+  asked for once it rests (`follow`, `src/fluid-turn-solve.js`).
+- **A stopped picture that is zoomed in is coarser after a cut of `2222`**, until the Jets run: the window of finer ink is filled from the piece's
+  own again. In the plane at 3 times a fifth to a quarter of the lit places change by more than a fifth of white, at 8 times a sixteenth to a
+  seventh, and at 1 none. By the far point of Riemann's sphere none do, at 6, 20 and 100 times.
 - **The meter counts five to seven pops in a quick zoom out of the Scrolls and the Clocks** where nothing pops (`local-figure-pop`): many small
   figures come in at once by the rim.
 
-**Done when** a drawing on `2222` stands through ten cuts and a link; the ink goes on at a cut with no step of more than 4 % of white in a
-cell; the link after a cut on ten surfaces has the jets of the page that made it; and the zoom out counts none.
+**Done when** a drawing on `2222` stands through ten cuts and a link; after a cut on ten surfaces the link, and the way to another print and
+back, have the jets of the page, and the link its closed figure; a stopped picture keeps its light under a slider where time turns round; and
+the zoom out counts none.
 
 ## Waits on his word
 
