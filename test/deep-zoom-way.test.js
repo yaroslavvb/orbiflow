@@ -527,3 +527,25 @@ test('a window that is held or fades keeps its place on the surface as the zoom 
     } finally { pic.end(); }
   }
 });
+
+// The picture in which a zoom came out of that camera was drawn sharp between two that are smeared: the shutter had been told of a part of its way alone. (As the lines above, Hub #570.)
+test('the picture in which a zoom comes out of the deep camera is exposed as the ones beside it, about the place under the pointer', () => {
+  const [W, H] = [1200, 800], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 };
+  for (const chart of ['disc', 'klein']) for (const [x, y] of [[0.5, 0.5], [0.3, 0.7]]) {
+    let zoomed = [0, 0, 0]; const pic = picture('*642', chart, W, H, 0, { addZoom: (...by) => { zoomed = zoomed.map((v, i) => v + by[i]); } });
+    const domain = buildFluidDomain(pic.m), disc = { get zoom() { return pic.disc.zoom; }, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep };
+    try {
+      while (pic.z() < 17) pic.camera.zoomPattern(1.05, x * W, y * H, Math.log(1.05));
+      const shutter = createFluidShutter({ deps: { getChartKind: () => chart, getUhpAngle: () => 0, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: domain }, isWaves: () => false, devLoop: { isPhone: false } });
+      const next = () => { const [by, dx, dy] = zoomed; zoomed = [0, 0, 0]; return shutter.expose({ kind: 'H', M: picToDomMatrix(pic.m, domain).M }, pace, W, H, { deltaH: [1, 0, 0, 0, 0], ...(by && { zoomLogDelta: by, zoomDx: dx, zoomDy: dy }) }); };
+      zoomed = [0, 0, 0]; next(); let out = 0; const ways = [];
+      while (pic.z() > 14.5) {
+        const was = pic.mode(); pic.camera.zoomPattern(Math.exp(-0.03), x * W, y * H, -0.03);
+        const open = next(), at = `${chart}, about ${x}, ${y}, at ${pic.z().toFixed(2)} times (camera ${was} to ${pic.mode()})`;
+        assert.ok(open, `${at}: drawn sharp`); assert.ok(Math.abs(open.before.zoomLogDelta + 0.03) < 1e-6, at); ways.push(shutter.framePx());
+        if (was && !pic.mode()) { out++; assert.ok(Math.hypot(pic.disc.cx() - open.before.zoomOffsetX - x * W, pic.disc.cy() - open.before.zoomOffsetY - y * H) < 0.02, `${at}: about ${pic.disc.cx() - open.before.zoomOffsetX}, ${pic.disc.cy() - open.before.zoomOffsetY}`); }
+      }
+      assert.equal(out, 1); assert.ok(Math.max(...ways) < 1.35 * Math.min(...ways), `${chart}, about ${x}, ${y}: the ways of the pictures are ${ways.map((w) => w.toFixed(0))} px`);
+    } finally { pic.end(); }
+  }
+});

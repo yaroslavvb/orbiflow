@@ -1,7 +1,8 @@
 // fluid-display-hyp-shut.js — a frame of the hyperbolic plane that moves: one sharp picture averaged along the isometry of
 // the step in two or three passes, or, where those cannot run, every moment folded in one.
 
-import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { bindDeepUniforms, deepAsChart, deepStepPx } from './hyp-deep-zoom.js';
+import { inv as hypInv, mul as hypMul } from './hyp.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 import { movingScale, softFlowPlan } from './fluid-quality.js';
@@ -161,8 +162,18 @@ const hypFlowLowBlurS = { tapCap: 0, tierR: 0, gpuHot: false, G: null, wPx: 0, h
 const flowPassesS = { fastTouchShut: false, tabletUhpFlow: false, lowBlur: false, tentTravel: 0, FLOW_MAX_TAPS, shortPasses: false };
 const flowPassesOut = { n0: 1, n1: 0, n2: 0, passes: 2 };
 
+/**
+ * The frame as its flow is told: itself, or, for a slide past 16 times, the same picture told by its chart (`toCamera`: the way from the chart's
+ * frame to the deep camera's), so that a slide goes through the same passes there as before. (Until Sat 26 Dec 2026 such a slide was exposed in
+ * one pass of eight moments, and the fine window over it in none: the streams stood in it as sharp as at rest, one picture beside the next.)
+ */
+function flowFrameOf(frame) {
+  const { G, W, H, shut, before } = frame, c = G.deep && shut && before.M && !before.zoomLogDelta ? deepAsChart(G, W, H) : null;
+  return c ? Object.assign(Object.create(frame), { G: c.G, cx: c.G.cx, cy: c.G.cy, Rpx: c.G.Rpx, toCamera: c.T, camera: G.deep }) : frame;
+}
+
 function measureHypFlow(frame, M, f) {
-  const { W, H, cx, cy, Rpx, G, before, shut, useFastShutter } = frame;
+  const { W, H, cx, cy, Rpx, G, before, shut, useFastShutter, camera, toCamera } = frame;
   const stepOpen = f.stepOpen = frameShutStep(frame);
   // Always measure the exposed step. Halving a double turn's chord can
   // make a half turn look stationary and disable the flow passes entirely.
@@ -185,8 +196,8 @@ function measureHypFlow(frame, M, f) {
     f.flowTravelPx = maxR * Math.abs(radial) * stepOpen;
   } else if (!G.deep && shut && useFastShutter && before && before.M && M) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
-    f.flowX = genLog(so21StepToPSU(Sstep), 1.0);
-    f.flowTravelPx = hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
+    f.flowX = genLog(so21StepToPSU(camera ? hypMul(hypInv(toCamera), hypMul(Sstep, toCamera)) : Sstep), 1.0);
+    f.flowTravelPx = camera ? deepStepPx(camera, W, H, Sstep).far * stepOpen : hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
     if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
 }
@@ -376,18 +387,18 @@ function runHypPasses(ctx, frame, F, f, p, source) {
 
 // The frame's one sharp picture (fluid-hyp-source.js): the middle moment's of its exposure `p`, and as far past the window as the
 // rest of it is read. (The last 15 % of a whole soft end have a fiftieth of the light: it is not made coarser for them.)
-// Where the plane is not carried, under a zoom alone or in a deep view, it is this frame's own; and so is an even slide's along
+// Where the plane is not carried, under a zoom alone, it is this frame's own, and in a deep view; and so is an even slide's along
 // the band, which is read at the texels' own centres (bandOuterPairs).
 function sourceOf(ctx, frame, F, f, p) {
-  const { W, H, G } = frame, { flowX } = f, half = p.reachT / 2;
-  const own = Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12 && (Math.abs(flowX.br) <= 1e-12 || (G.chartId === BAND_ID && !(p.soft > 0)));
+  const { W, H, G, camera } = frame, { flowX } = f, half = p.reachT / 2;
+  const own = !!camera || Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12 && (Math.abs(flowX.br) <= 1e-12 || (G.chartId === BAND_ID && !(p.soft > 0)));
   return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before);
 }
 
-// The frame, by the passes along its flow.
-function exposeHypFlow(ctx, frame, F, f) {
-  const { W, H, cx, cy, G, before } = frame, gl = ctx.gl;
-  const p = planHypPasses(ctx, frame, f), source = sourceOf(ctx, frame, F, f, p);
+// The frame, by the passes along its flow (`seen`: the frame as that is told, flowFrameOf).
+function exposeHypFlow(ctx, frame, seen, F, f) {
+  const { W, H, cx, cy, G, before } = seen, gl = ctx.gl;
+  const p = planHypPasses(ctx, seen, f), source = sourceOf(ctx, seen, F, f, p);
   // 1. Render ONE sharp frame (single fold/px) with opaque disc interior into shutSharpFbo.
   gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.shutSharpFbo.fbo);
   ctx.syncViewport(f.shutW, f.shutH);
@@ -401,7 +412,7 @@ function exposeHypFlow(ctx, frame, F, f) {
   // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
   //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (stepOpen, in
   //    steps: 1 is the whole way back to `before`), and behind it, where the frame is fast, the soft end.
-  runHypPasses(ctx, frame, F, f, p, source);
+  runHypPasses(ctx, seen, F, f, p, source);
   const history = ctx.lastHypFlow;
   history.at = ctx.renderCount;
   history.domain = ctx.domainSeq;
@@ -412,8 +423,8 @@ function exposeHypFlow(ctx, frame, F, f) {
   history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
   history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
   countPasses(ctx, p.passes);
-  // (a view deep in the plane only grows or shrinks, about a point: its picture is right as it is)
-  tellStray(ctx, F, G.deep ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
+  // (what a deep view takes from past the window is left out of a moment, not taken from elsewhere: visibleTap, fluid-shaders-flow-h.js)
+  tellStray(ctx, F, frame.G.deep ? 0 : strayLight(G, W, H, f.flowX, p.reachT, p.soft, source.back, source, f.before));
 }
 
 // How much of the frame's light belongs elsewhere (ghost-model.js, STRAY_SEEN): the shutter's part of it, `share`, or the
@@ -432,17 +443,17 @@ function exposeHypOnce(ctx, frame, F, f) {
     passes: 1, jitter: true, steps: stepOpen,
   } : null;
   const once = displayPass;
-  once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = frame.mAlphaR; once.activePlay = !!frame.playing;
-  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = f.flowX; once.source = null;
+  once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = shut ? frame.mAlphaR : 0; once.activePlay = !!frame.playing;   // (drawn sharp, it has nothing to hide its window by)
+  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = frame.G.deep ? null : f.flowX; once.source = null;
   drawDisplayHPass(ctx, frame, F, frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(), once);
   if (shut) tellStray(ctx, F, 0);
 }
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
 export function drawHypPicture(ctx, frame, F) {
-  const { shut, useFastShutter, shutOpen } = frame, f = hypFlow;
-  measureHypFlow(frame, F.M, f);
-  sizeHypShutter(ctx, frame, f);
+  const { shut, useFastShutter, shutOpen } = frame, f = hypFlow, seen = flowFrameOf(frame);
+  measureHypFlow(seen, F.M, f);
+  sizeHypShutter(ctx, seen, f);
   const flowProgReady = ctx.peekFlowFluidHP
     ? ctx.peekFlowFluidHP
     : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
@@ -450,6 +461,6 @@ export function drawHypPicture(ctx, frame, F) {
     shut && useFastShutter && f.flowX && f.flowTravelPx * shutOpen >= 0.35 * f.stepOpen
     && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH)
   );
-  if (canFlowBlur) exposeHypFlow(ctx, frame, F, f);
+  if (canFlowBlur) exposeHypFlow(ctx, frame, seen, F, f);
   else exposeHypOnce(ctx, frame, F, f);
 }

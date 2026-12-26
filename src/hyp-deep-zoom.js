@@ -695,6 +695,24 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
   return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
 }
 
+/** The most px that a chart's own unit has where a part of a px can still be told by it in single precision. */
+const CHART_MOST_PX = 1.5e6;
+/**
+ * The picture of this camera as its chart alone would tell it, for what carries the whole of it by one motion (the passes of the fluid's shutter):
+ * { G, T }, the chart with its rim where that stands outside of the window (the fields of chartGeom, chart.js), and the way from its frame to the
+ * camera's. Far inside it is the disc about the picture's own middle. null where the chart is too large for the card's numbers.
+ */
+export function deepAsChart({ deep: d, RpxBase, SBase }, W, H) {
+  const bare = { W, H, cx: 0.5 * W, cy: 0.5 * H, Rpx: 1, y0: H, S: 1, uhpAngle: 0, cosA: 1, sinA: 0, upright: H > W };
+  if (d.mode === 2) { const s = interiorScale(d); return { G: { ...bare, chartId: DISC_ID, Rpx: 2 * s, originScale: s }, T: I3 }; }
+  if (d.chartId === UHP_ID) { const S = Math.max(1, d.vRefPx); return { G: { ...bare, chartId: UHP_ID, y0: d.h0Px + 0.5 * H, S, originScale: S }, T: I3 }; }
+  const onBand = d.chartId === BAND_ID, unit = (onBand ? SBase : RpxBase) * Math.exp(Math.min(690, d.logZ));
+  if (!(unit < CHART_MOST_PX)) return null;
+  const { viewOffX, viewOffY, T_exit: T } = exitDeepToChart(d, W, H, RpxBase, SBase);
+  if (onBand) { const off = d.h0Px - 0.5 * Math.PI * unit; return { G: { ...bare, chartId: BAND_ID, cx: 0.5 * W + off * d.nx, cy: 0.5 * H + off * d.ny, S: unit, uhpAngle: 0.5 * Math.PI, cosA: 0, sinA: 1, originScale: unit }, T }; }
+  return { G: { ...bare, chartId: d.chartId, cx: 0.5 * W + viewOffX * RpxBase, cy: 0.5 * H + viewOffY * RpxBase, Rpx: unit, originScale: d.chartId === KLEIN_ID ? unit : 0.5 * unit }, T };
+}
+
 /** The way to the nearest point of the rim, (nx, ny), turned by an angle. */
 function turnedBy(d, by) {
   const c = Math.cos(by), s = Math.sin(by), x = d.nx * c + d.ny * s, y = d.ny * c - d.nx * s, l = Math.hypot(x, y) || 1;
