@@ -1015,7 +1015,7 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.
-- **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
+- **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in.
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.
@@ -1097,6 +1097,25 @@ figure shows (`src/skin-map.js`, on the sheet of `src/skin-twin.js`).
 
 **Done when** in stills of the Quotient and of the Pebbles on `333∗∞`, `o∗∞` and `22∗∞`, at the laptop's size and close to the mouth, no
 line and no edge of a stone has a spike.
+
+### 62. Small ones of the pass for faults (26 December)
+
+Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
+
+- **Draw on `2222` changes its drawing at a cut.** A cut about another pair of points puts up the drawing that belongs to that pair, at first the
+  page's own. The one before is not lost: a cut about P and Q brings it back. A drawing is kept by the two points that the surface is told from,
+  for its places are in that plane. The scrolls and the jets have one name for all of these since this pass (`tcPillowAnew`, `src/tc-kernel.js`). A
+  drawing needs the same, in `src/draw-keep.js` and `src/draw-model.js`, and the address has to say how its plane lies.
+- **At such a cut the ink of the Jets leaps**, by a quarter turn for P and S, and is painted over within seconds. The old grid is laid on the new
+  one by its sides alone (`src/fluid-gl-domain.js`). `tcToldFrom` (`src/tc-kernel.js`) has the motion between the two now, and the shader would need a shift as well.
+- **A link made in the Jets after a cut gives some jets another color or time**, on every surface that can be cut. On `3333` cut about P and R the
+  jet of R is vermilion and that of S emerald, and by the link both are azure. What a jet has taken over from the piece before it (`tcc`,
+  `tct` and `tcr` in `src/jet-copies.js`) is in no address.
+- **The meter counts five to seven pops in a quick zoom out of the Scrolls and the Clocks** where nothing pops (`local-figure-pop`): many small
+  figures come in at once by the rim.
+
+**Done when** a drawing on `2222` stands through ten cuts and a link; the ink goes on at a cut with no step of more than 4 % of white in a
+cell; the link after a cut on ten surfaces has the jets of the page that made it; and the zoom out counts none.
 
 ## Waits on his word
 
