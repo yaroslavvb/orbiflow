@@ -29502,6 +29502,113 @@ By principle: 0, each over its whole list; 6, a cut that is offered is made, and
 
 **Waiting for his look** · the laptop and the iPad in Chrome: [`oooo`](https://yaroslavvb.github.io/orbiflow/#k=oooo&print=quotient&dec=1), cut about o₁⁺ and o₃⁺, then the pattern dragged and the Length of a waist moved; [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&dec=1), cut about o₁⁻ and o₂⁺ and then about that cut and o₃⁻; [`∗2225`, a tenth open](https://yaroslavvb.github.io/orbiflow/#k=*2225&print=quotient&tab=surface&unf=0.1), the red line at the left; [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=quotient&tab=surface&dec=1): tap R2 and S2, press Cut, and the colours stay. A phone on its side: [`3333` under Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw).
 
+### Three small ones, and an empty pane past 16 times
+
+**Class.** What two painters lay of one picture, where the one takes over from the other: the line at the waist of every surface with a funnel, on the disc, in a zoom and in a drag; every print past 16 times on a page that has no WebGL, in the four plain charts; and the Commas' ground, ink and names on every surface that has a pane for them, in the Pattern and on the figure, by hand, by a link and loaded again. And every way on from the middle of the disc past 16 times, on every surface.
+
+**What was wrong.**
+
+1. **In the middle of a zoom the thin line at a funnel's waist slipped behind Voronoi's bands** and came back over them in one picture: on a phone from 1.9 to 2.8 times on `23f`, from 1.7 to 2.5 on `33f`, on an iPad up to 1.3. With the marks hidden it had always done so; since this pass with them shown as well.
+2. **Without WebGL there was no print past 16 times**, only the ground and the marks. (The page before this pass had an empty pane there to about 50 times.) And at any zoom half of every line of the Quotient could be missing: the light tiles lay over it. So it was in 26 of 54 looks at 2 times, always on `3333`, and on the flat `3∗3` too.
+3. **The Commas**, which old links alone open, went from teal to black at one stroke as the zoom passed 16.
+4. **An empty pane past 16 times**, on the live page too, met while 3 was mended. It needs the disc in the middle of its window, as on a phone and on the whole screen, and a zoom of 17 to 47 times about that middle: a link with a zoom and no place, or the keys. Two fingers about another place then left nothing in the pane on the surfaces with two half turns side by side: `2223`, `2224`, `2233`, `22222`, `22∗3`, `2∗32`, `222∗`, `2∗222`, `22∞2` and `222∞`. Each notch took from a tenth of a second to four. And a page that was loaded again at such a place leapt by up to 40 px at the next zoom, or lost its picture for good, `3333` and `∗642` among them (from some 35 times on, in a window much wider than high).
+
+**Why.** (1) Zoomed in, the card draws the bands from a field of distances, over the picture of the cell, and the line is in that picture. (2) That painter knew the charts' own formulas alone, and past 16 times the picture has a camera of its own. The half lines are another matter: each color was filled right before its own lines, in the order in which the tiles are listed, so it went by the tile that comes first. (3) Their own pane, in two tones, knows no zoom past 16, and the page lays them there in the features' colors on its own ground. (4) The camera stands where the rim is nearest. From the middle of the disc that place changes at once, and takes the camera's frame seven to nine units away. From so far off the search for the tile under the picture went round and round the half turns, through 16,000 tiles, and gave up. The mend of Friday held the camera at the very middle; but an address tells the zoom in six digits, which put that middle a hundredth of a px off, and the view in seven, and of those nothing was left after a motion of this size.
+
+**Built.**
+
+- The shader lays the line over the bands, as it did already in the finer parts of an open tile ([`src/domain-gl.js`](src/domain-gl.js), [`src/domain-gl-shaders.js`](src/domain-gl-shaders.js)). It comes in with them, and goes from the cell's width to the other painter's as they do. Beside the bands nothing is other than before.
+- The painter without WebGL takes each point through the camera ([`src/disc-paint-2d.js`](src/disc-paint-2d.js)), and leaves out the tiles that cannot come into the window, with the rim in it too. It fills all the colors first and draws the lines after ([`src/paint-2d.js`](src/paint-2d.js)), as the card does.
+- Past 16 times the page lays the Commas in the pane's two tones, by night as by day, in the Pattern and on the figure ([`src/page-pane.js`](src/page-pane.js), `tones`; [`src/page-draw2-plane.js`](src/page-draw2-plane.js)). The names over them stay in the features' colors on the page's own plate.
+- The camera's far turns are made in goes of three units, and after each the page stands on the tile it has come to ([`src/page-camera.js`](src/page-camera.js), `inGoes`). A fortieth of a px from the disc's middle counts as the middle ([`src/hyp-deep-zoom.js`](src/hyp-deep-zoom.js)).
+
+**How it was checked.**
+
+- *The zoom*, in steps of 2 and 3 %, cells of 8 px that change by more than 8 % of white in one step, the page before beside this one: `23f` on a phone 80 and 31, `33f` 107 and 71, `23f` on the iPad 44 and none, `222f` on the laptop 73 and 27, and `23f` by day with the marks hidden 87 and 38. The three steps at which the line slipped are gone. What is left is the step where the other painter takes over, an older one. On `fff` and `23f∗`, by night and by day, and on `33f` on the laptop, `oof` and `f∗23` there are no more than before.
+- With the disc's rim in view, at the same address, the two pages are the same but for 0.2 % of the places at the most. In the middle of a drag the line stays over the bands (`23f` by night, `33f` by day). On the 33 surfaces with a funnel that were asked, every such line that crosses the piece is among the eight that the shader is told. This Mac's WebKit makes all the programs, says no error, and has the line of `23f` over the bands at 1.95 and at 2.4 times.
+- *Without WebGL* (a Chrome whose pages are refused it), beside the card's picture, 16 pairs of a surface and a chart in seven prints, from 17.5 to 1,000 times: 0 to 4.2 % of the places are other, where the whole pane could be other before. The few percent are most likely Voronoi's widths, which that painter has in steps of an eighth at every zoom. Six other flat surfaces and a ball are as they were.
+- *What is left out there:* in 1,760 looks beside all tiles laid, half of them with the rim in the window, nothing is missing. One picture has 7,000 places in the middle of all looks, 110,000 with the rim in the window, and 850,000 at the most, where all tiles laid came to 3.6 million. `oo` in the Quotient on Klein's chart, dragged by the rim at 18 times, takes a lab machine 150 ms of script a picture, 360 before the tiles beside the window were left out, and 50 at 14 times.
+- *The Commas* on `3333`, `∗642` and `22222`, by night and by day, by hand and by a link; loaded again at the page's own address on this Mac's card, on `3333` and `∗642`: the teals stay, and the pane is back at 10 times. The figure is teal at 22 times by night and by day. In the half-plane, on `23∞`, on five handles and on seven, where there is no such pane, they are as before.
+- *The empty pane*, in plain Node: zoomed about the middle, on by 2 % about four other places, ten surfaces with two half turns side by side: of 200 tries 90 had no tile on the live page, now none. Loaded again and then zoomed, slid or zoomed out, eight surfaces in four charts, 2,784 looks: on the live page 6 lost the picture and 8 more leapt by 2 to 40 px, now none is a px off. In Chrome, at a phone's size, `2223` by a link at 28 times and a pinch: nothing in the pane on the live page, the whole picture here.
+- *Tests:* eleven new ones, and two that said the old way say the new. Each part of the mends was taken out by itself, and each is noticed by one. Of 5,844 unit tests in the 524 files that reach these mends 36 fail on a lab machine: 35 on the live main too, and one by the clock, which passes alone.
+- *Browser:* of 387 checks in the 44 sections that speak of the disc's painters, the zoom, the marks, the Commas and the funnels 25 fail, on this Mac's own card, and the live main, run again for them, fails each by the same words. The section on the finer parts of an open tile, whose line this shader has laid last since yesterday, passes.
+
+By principle: 0, the lists above; 1, every print that this painter lays, in four charts; 5, loaded again the page shows what it showed, and goes on as it would have; 7, nothing slips under, comes back or turns its color in one picture; 8, the cost by the rim is told above; 11, beside the bands, and below 16 times wherever there is WebGL, the pictures are as they were.
+
+**Left.** (`QUEUE.md`, item 58.)
+
+- In the middle of a zoom on a phone the thin line has two widths in one picture: over the bands it grows thin with them, beside them it is as wide as in the cell's picture (`23f` at 2.75 times: 1.5 px and 4.5 to 5), with a notch at each band's edge. Where the other painter takes over, all of it is 1.5.
+- Without WebGL a weave, and the tint beyond a funnel, are still missing past 16 times.
+- The outlines round the pieces of the Commas are fainter from 16 times on, and grey, and a point has the page's own mark, a small one.
+- Met on the way: on Klein's chart the Rings, which old links open, are twice as wide by the card as by the other painter, at 3 times.
+
+**Not tried.** The iPads, the phones, the laptop, Safari itself, a finger; a machine that truly has no WebGL.
+
+**Waiting for his look** · the phone: [`23f` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=23f&print=chain&marks=1), pinched slowly from 1 to 3 times: the thin green line stays over the bands; and [`2223` at 28 times](https://yaroslavvb.github.io/orbiflow/#k=2223&print=chain&marks=1&z=28), pinched on about another place: the picture stays.
+
+### The Jets stay sharp past 16 times
+
+**Class.** The picture of the Jets and the Fluid on the hyperbolic plane as a zoom goes through 16 times and on: in and out, in all four charts, in the middle and by the rim, on every screen, running, under Play and stopped, in a hand and at rest.
+
+**What was wrong.** Up to 16 times the streams are drawn from a window of finer ink. There a camera of its own takes over, and the window was shut until the rim was 16 pictures away, at some 50 times. The picture stepped there, and again where the window came back, and was soft all the way between. That camera stands on the rim, and its numbers are so large that a card has no digit left for a texel.
+
+Met on the way, and mended too:
+
+- The window could begin again from soft ink in the middle of a zoom: on any surface past 16, on one with twelve walls or more before it, and about a place in a narrow ring half way out.
+- With the print stopped it went to another copy of the pattern at 16.
+- By the rim of Klein's disc the light changed at 16.
+- On a band that stands upright (a phone's whole screen, an iPad held upright) the window lay across the strip from the first zoom on: the head and the foot of the picture were blurred, with an edge.
+- A half-plane that stands turned, as one surface in four opens it, turned back at a stroke as a zoom came out at 15.5: by 30 degrees on `3∗∞`. That is older.
+
+**Built.**
+
+- The window is told about the middle of the picture, lies as it did in the chart before 16, and keeps the part of the plane that it had there, up to half a unit to either side ([`fluid-child-plan.js`](src/fluid-child-plan.js), [`hyp-deep-zoom.js`](src/hyp-deep-zoom.js), [`fluid-hyp-zoom-sync.js`](src/fluid-hyp-zoom-sync.js)). What flows in from beyond its border is the piece's own ink, but on an iPad and where the quality is low ([`fluid-zoom-shaders.js`](src/fluid-zoom-shaders.js)).
+- A drag past 16, and Play, are smeared in the same passes as before it, up to the rim ([`fluid-display-hyp-shut.js`](src/fluid-display-hyp-shut.js), [`fluid-shaders-flow-h.js`](src/fluid-shaders-flow-h.js)). A drag had been exposed in eight moments, and the window in none.
+- The picture in which a zoom comes out of the far camera is smeared like its neighbors, in the disc and Klein's disc ([`fluid-shutter.js`](src/fluid-shutter.js)).
+- The half-plane's turn is put back on the way out ([`page-camera.js`](src/page-camera.js)).
+
+**A second reader** went over the first form and found six things; all six are mended in what is told here. Two weighed most:
+
+- By the rim a drag, or Play, turned the pattern into flat colored bars, over 28 px at 300 times and 94 at 1,000.
+- The first window went on shrinking with the picture. Just after a zoom the streams were sharp in it. After two seconds at rest they were as soft as with no window at all, from 100 times on softer than before, and a stream's front went through the picture as a ladder of level bands.
+
+The first form had been measured just after a zoom, and its passes by the page's functions and not by the card's own program. The cure for the ladder, which the reader had tried too, then laid a comb of stripes over the iPad's picture, below 16 times as well: the piece's ink is a step old there at every other step. That was found at the last look, and the ink is taken now only where it is of the same step.
+
+**How it was checked.** In Chrome on the mini's card, on the page's own clock.
+
+| How far a picture goes beyond the ones beside it, cells of 8 px, of 255, at the most | before | now |
+| --- | ---: | ---: |
+| in, at 16 | 12.3 | 0.2 |
+| out, at 16 (on the band and in the half-plane that one picture is drawn sharp) | 2.8 | 1.5 |
+| out, where the camera changes | 34.7 | 0.4 |
+
+| How steep the sides of the streams are, levels a px | before | now |
+| --- | ---: | ---: |
+| just after a zoom: 17, 25, 40 and 65 times | 9.8, 3.2, 5.5, 3.4 | 16.7, 5.7, 12.3, 11.0 |
+| at rest for one to six seconds: 40, 110 and 200 times | 2.3, 0.27, 0.25 | 3.3, 0.51, 0.55 |
+
+- *The first table:* a wheel from 13 to 72 times and back, 18 views of ten surfaces in four charts. Five of them at the iPad's size and with the print stopped the same. Under Play, where a picture goes by 8 to 18 of 255 in any case, 1.5 at 16 (3.3 before) and 3.5 where the camera changes, as before.
+- *The second:* `∗642` and `3333` just after a zoom, the steepest hundredth over 2 px; `3333`, `22222`, `2∗33` and `oo` at rest, over 24 px. At the iPad's kind of card, `∗642` and `3333` at rest: 1.6 times as steep as before at 40 times, 1.9 at 110, 1.7 at 200.
+- *A hand by lot* between 5 and 90 times, 5,408 pictures on four surfaces: one picture leaps (five before), and the window is away in ten of them, below 16 times (in 1,985 before).
+- *Tests:* fifteen new ones. 27 parts of the lane were taken out, each by itself, and each time one fails. Of 2,114 unit tests in the 146 files near it nine fail, and fail on clean `main` in the same words.
+- *Browser:* 27 sections, 232 checks, eleven fail. Nine of them fail on clean `main` too. The other two, the beat of `3333`'s light at zoom 1 and a pop on the flat `4∗2`, pass and fail by turns on either page. Five sections once more after the last change, the ribbon's of 19 Dec among them: nothing new.
+- *Stills:* a front at 323 times, drags and Play by the rim at 100 and 1,000 times, the Fluid painted by the rim, a phone's whole screen. In this Mac's own WebKit seven stills past 16 times at the iPad's size: the window is open, and no error is told.
+- *The card* takes at 25 times what it takes at 14, 11.9 and 11.6 ms at the laptop's density (5.6 before, with no window), and 12.2 for 9.8 at 70. That was measured on the first form. The settled one has a window of as many texels, and took about as much by turns on a busy card.
+
+By principle: 0, the class above and not `3333` alone; 3, the smear of a drag and of Play past 16 times; 7, nothing steps at 16 nor where the camera changes, but in Klein's disc away from its middle; 8, the card's time, above; 10, the top line counts the window's texels and not the sides of the streams, so on a screen of two pixels to a px it says soft from some 25 to 30 times on and blurry from some 40 to 70 (before: blurry from 16 on); 11, below 16 times the picture is as it was, but for the upright band, for surfaces of twelve walls or more, and for ink that comes in a little sharper at the window's border on a laptop.
+
+**Known and left.** (`QUEUE.md`, item 36.)
+
+- A stream whose nozzle stands more than half a unit off is soft past 16, as it is below. On an iPad a stream beside its nozzle is up to a third less steep from 100 times on than a smaller window would have it, and a sharp front comes in with faint steps, as below 16.
+- Klein's disc leaps where the camera far inside takes over, in every print, away from its middle: 14 px in the picture's corners at a fifth of the way out, 90 at half of it, 228 at 0.7. It did before.
+- A slide past 16 over the place where the window turns to lie along the rim lets it begin anew. A zoom and Play at once have only the zoom smeared, and two fingers that slide and pinch only the pinch.
+- With the disc's rim in the picture a quick drag is smeared a little aside of its way at 1,000 times, and by half of it at 3,000.
+- A well of ink in a far corner of a typed surface has square bites out of it, as before. It was not looked at.
+
+**Not tried.** An iPad, a phone, Safari itself, a drag or a pinch in WebKit, real time.
+
+**Waiting for his look** on the laptop or the iPad, each to be zoomed in past 16, left alone for some seconds, dragged, and zoomed out again: [`2∗33`](https://yaroslavvb.github.io/orbiflow/#k=2*33&print=jets), [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets), [`∗642` in Klein's disc](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&chart=klein), and by the rim of the disc [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets) again.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
