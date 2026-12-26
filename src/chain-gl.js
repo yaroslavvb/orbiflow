@@ -1735,6 +1735,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Does it lay this print tile by tile, by the tiles of the scene it is handed (chain-gl-sheets.js)? */
     laysTiles: (collar) => !!(inited && ready && !lost && collar && layerCtx.sheets.lays(layerCtx, collar)),
     isReady: () => (inited ? (ready && !lost) : canUse),
+    /** Are its programs on their way? The 2D canvas stands in for it until they are there. */
+    isComing: () => !!compileJob,
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,

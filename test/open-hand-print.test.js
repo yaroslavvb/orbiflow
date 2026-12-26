@@ -745,6 +745,26 @@ test('where the rest has the picture itself painted finer, what was sharp stays 
   }
 });
 
+test('while the 2D canvas stands in for a painter whose programs are on their way no part is painted, and all of them come once it is there', (t) => {
+  const go = withTurns(t);
+  for (const sig of ['3333', '532', '442']) {
+    const S = sheet(sig, 0.4, { size: [1200, 800], apart: true }); let waits = true; S.disc.awaitsPainter = () => waits; S.wake(); go(S, 4); nearer(S, go, S.m.kind === 'E' ? 14 : 9); stands(S, go, 120);
+    assert.equal(S.said.apart.length, 0, `${sig}: ${S.said.apart.length} painted by the stand-in`); assert.ok(!S.told.parts);
+    waits = false; S.wake(); go(S, 60); assert.ok(S.told.parts?.length > 0 && S.said.apart.length >= S.told.parts.length, `${sig}: none once the painter is there`);
+  }
+});
+
+test('on an iPad the Scrolls are sent to the card no larger under a hand that has brought them nearer than before it, for they are painted again many times in a swipe, and their finer parts have them sharp at rest', (t) => {
+  const go = withTurns(t);
+  for (const [sig, notch] of [['732', 9], ['3333', 6]]) {
+    const S = sheet(sig, 0.95, { size: [1200, 800], apart: true, kind: 'scrolls' }), { stage } = S.parts, { setTorusTile } = stage; let sent = []; S.said.reach = 0.3; stage.card = () => 'mobile'; stage.setTorusTile = (c, ...more) => { if (c) sent.push(c.width); return setTorusTile(c, ...more); };
+    S.print.reset('paint', 1); S.wake(); go(S, 4); nearer(S, go, notch); stands(S, go, 60); assert.ok(S.told.parts?.length, sig);
+    const look = sightOf(S.told, PANE, 1160), soft = Array.from({ length: 24 * 16 }, (_, i) => look(-0.6 + (i % 24) / 20, -0.6 + Math.floor(i / 24) / 13)).filter((p) => p?.seen > 1.7).length; assert.ok(soft < 8, `${sig}: ${soft} of 384 places are soft at rest`);
+    sent = []; S.say('pointerdown', 1, [900, 440]); for (let k = 1; k <= 60; k++) { S.say('pointermove', 1, [900 - 9 * k, 440]); go(S, 1); }
+    assert.ok(sent.length > 0 && sent.every((w) => w === 1160), `${sig}: ${sent}`); S.say('pointerup', 1, [360, 440]);
+  }
+});
+
 test('while a picture that has been drawn is on its way from the card no part is painted of the one before it', (t) => {
   // (in WebKit it comes a tenth of a second after it was drawn. The parts of the one before were painted meanwhile, worn for one frame, and gone with that: found on 33f, Fri 25 Dec 2026)
   t.mock.timers.enable({ apis: ['setTimeout'] }); const { afterPicture } = loop, turns = []; loop.afterPicture = (key, fn, ...more) => (key === 'finer parts' ? turns.push(fn) : afterPicture(key, fn, ...more)); t.after(() => { loop.afterPicture = afterPicture; });

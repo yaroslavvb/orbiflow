@@ -196,9 +196,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /**
    * Has a hand brought what lies open so much nearer that its picture is soft? Then that is made anew once the hand rests (rested), as fine as the first class of cards has it (plan-surface.js), and stays so
-   * until it rests again. A print that runs is drawn in every frame, and stays as it is.
+   * until it rests again. A print that runs is drawn in every frame, and stays as it is. So do the Scrolls: they are painted again some ten times in a swipe, and at 2048 px WebKit takes 18 ms to send each to the card, at an iPad's 1160 seven
+   * (found Fri 25 Dec 2026, before it was live). Their finer parts have them sharp at rest.
    */
-  const broughtNearer = () => !!hand && !!laidOpen() && zoom > 1.25 * hand.zoom && !runsOn(page.print.kind);
+  const broughtNearer = () => !!hand && !!laidOpen() && zoom > 1.25 * hand.zoom && !isFlow(page.print.kind) && !usesScrollLayout(page.print.kind);
   /** The hand rests. */
   function rested() { settled = true; restAt = nowMs(); if (shape?.kappa) lying = null; finer = broughtNearer(); layAnew(); if (fill()) onCellChange?.(); partsSoon(); }
   /**
@@ -859,8 +860,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const pane = wantsParts() ? stage.sheetSeen?.() : null;
     // (no part of anything is wanted here: and one that has waited for its own waits no longer)
     if (!pane) { breakOff(); held?.wear(); return false; }
-    // (a picture that is on its way asks for its parts itself, as it is worn)
-    if (busy() || page.pane.dirty2 || onWay || !isIt(laid)) { breakOff(); if (!onWay) partsSoon(120); return false; }
+    // (a picture that is on its way asks for its parts itself, as it is worn. And where the 2D canvas stands in for a painter whose programs are not there yet, as in the first moments of a page, that one's first picture asks for them: a
+    // part of ooo in the Chain takes the stand-in 50 to 230 ms in WebKit, and the painter one)
+    if (busy() || page.pane.dirty2 || onWay || disc.awaitsPainter?.() || !isIt(laid)) { breakOff(); if (!onWay) partsSoon(120); return false; }
     settled = true;
     // (of the picture that is worn, by the name that the page has for it now; or of the one that waits)
     const now = [held ? laid.cell : cell, hand, zoom, journey.tile, tile.width, pane.width, pane.height, pane.openW], asked = now.every((v, i) => v === askedOf[i]);
