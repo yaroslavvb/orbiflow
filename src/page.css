@@ -362,7 +362,7 @@ html.no-topline .fps-row { display: none; }
 @media (min-width: 900px) {
   .work { --under: 70px; }
   .work[data-dec="0"] .win { width: calc((100% - 12px) * 2 / 3); justify-self: center; }
-  .app:has(> .work[data-dec="0"]) > .top, .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: calc((100% - 12px) * 2 / 3); margin-left: auto; margin-right: auto; }
+  .app:has(> .work[data-dec="0"]) > .top, .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: calc((100% - 12px) * 2 / 3); margin-left: auto; margin-right: auto; }
   .work[data-dec="1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); --under: 156px; }
   .win { position: sticky; top: 8px; }
   .slot-main { max-height: max(320px, calc(100vh - var(--main-top, 160px) - var(--under))); }
@@ -384,7 +384,7 @@ html.no-topline .fps-row { display: none; }
   /* (Draw's bar: in the column, above the bench, which is there while the scissors are on) */
   html:not(.toy) .app .draw-bar { grid-column: 2; grid-row: 5; min-width: 0; border: 1px solid var(--hairline); border-radius: 8px; margin: 0 0 8px; }
   html:not(.toy) .app .work > .side { grid-column: 2; grid-row: 7; }
-  html:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.toy):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
+  html:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html:not(.toy):not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
   html:not(.toy):not(.full) .app .slot-main { grid-column: 1; grid-row: 1 / -1; position: sticky; top: var(--side-top); width: 100%; height: calc(100vh - var(--side-top) - var(--side-bot) - var(--host-foot, 0px)); max-height: none; aspect-ratio: auto; border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; background: var(--ground); }
   @supports (height: 100dvh) { html:not(.toy):not(.full) .app .slot-main { height: calc(100dvh - var(--side-top) - var(--side-bot) - var(--host-foot, 0px)); } }
   html:not(.toy):not(.full) .app .slot-main > .stage > canvas { border-radius: 7px; }
@@ -1502,7 +1502,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) main.app { --side-w: var(--col); --edge: max(8px, env(safe-area-inset-right, 0px)); --crest: max(8px, env(safe-area-inset-top, 0px)); --lift: max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px)); position: relative; display: block; width: var(--side-w); max-width: none; margin: 0 0 0 auto; padding: calc(var(--crest) + 5px) calc(var(--edge) + 8px) 8px 8px; }
   html.bleed:not(.toy) .app > .work, html.bleed:not(.toy) .app > .work > .win { display: block; }
   html.bleed:not(.toy) .app > .work > .win { position: static; width: auto; justify-self: auto; border: 0; border-radius: 0; background: none; }
-  html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html.bleed:not(.toy):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
+  html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html.bleed:not(.toy):not(.full):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
   /* (Keep every control pane piece cleanly above the fixed picture canvas on iPad WebKit, with a fast solid opaque backing:
      his notes of Sun 13 Dec 2026, 09:16 & 09:20, "control plane is always on top of the scrolls ... maybe don't use opacity
      for the sake of efficiency. And, the orbi flow little control pane maybe should just render as a blank thing") */

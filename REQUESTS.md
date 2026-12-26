@@ -28996,6 +28996,38 @@ By principle: 0, every key and every state, not the scissors under Unfold alone;
 
 **Waiting for his look** · the iPad in Chrome: [`3333` on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=band&print=quotient&tab=surface): go to and fro between the two tabs, press Unfold, then the scissors.
 
+### What the page says, and what the whole screen left behind
+
+**Class.** Every sentence, title, name and number that the page writes of a surface, a print or a key, on every surface, in every view and at every screen, and what it tells a reader of the screen; what the keyboard reaches; and all that has to come along when the picture is alone on the whole screen, or goes from the Pattern to the Surface.
+
+**What was wrong, and is so no more.**
+
+1. **On the whole screen part of the picture stayed behind.** On the laptop and the iPad the lines of Draw stood 180 px beside their wheels, the Clocks and Scrolls of a ball or a rosette beside their circle, and so again on the way back; Draw's bar lay under the picture. All of it comes along now, and the bar stays where it stood. So do the Commas, which had the same fault and were found when every print was sent through. On a phone the figure in the Commas, which only an address brings since 15 Dec, was black when one came from the Pattern; it wears them now.
+2. **Tab went through ten keys that lie under the picture there**, and Enter pressed them unseen. A card that was open stayed so underneath, with 13 keys more, and the first Escape shut it and nothing one could see. What is open goes now, Tab finds only what is in sight, what has faded comes back with it, and one Escape leads out.
+3. **`2222` under the scissors was a "flat torus: Length scales one handle".** It is a sphere with four cone points, and that is all the line says.
+4. **On a phone the names of the features were read through the Cut key.** It is solid while it waits.
+5. **Draw's tools and inks** go by the arrows, as every other row of choices does.
+6. **Numbers and sums.** `23∗22` has three numbers of shape, not two, and so with every surface that has a mirror of two corners or more beside other features. Two copies of `o∗∗` close into three handles, not two. `335` has the field of `245` and another algebra. `∗226` has twice the motions of `∗223`, 24 and 12, and not twice its mirrors, which are 7 and 4. The pole of `7` wrote 7 × 51° = 360°; it writes 7 × (2π/7).
+7. **Words left over from another surface or view.** Unfold's help filled the Poincaré disc, or a globe, in the band and on a map too; it ends with "copies make the pattern" everywhere. The scissors of a bad orbifold said "one shape only", where there is no geometry. Play's key went on naming the geodesic after another path was chosen. `∗23(99)` was told of Lengths that it does not have. The second mirror of `∗238c` swaps another pair of its colours. "The pictures name them" had left out half-funnels and corners at infinity.
+8. **The field.** On the way to `2.3.13` the dot was an "unexpected character"; `12.` is told how it is written, `(12)•`; `infinity` can be typed, and not only pasted.
+9. **For a reader of the screen**: the name on a surface's card, where four of the old ones were false; seven trays by what all of their surfaces have, in Mini too ("A fifth of a turn", "Funnels and mirrors", "Cusps and mirrors", "One axis or none"); and the number that a slider shows, not its logarithm.
+
+10. **The line of the meter on the whole screen.** On the laptop and the iPad it had no width since 13 Dec, by a slip of the style sheet, and Tab stopped at it. It comes up there again for 2.6 s after each move of the hand, as it does on a phone.
+
+"No adjustable parameters" stays.
+
+**How it was checked.** Each fault was seen on the page first, and each has a test that fails on the page before. Thirteen of them ask the whole built page in Node; others go over the list itself: every sum from 2 to 99, every tray, every relative on every card that is told by a part or a multiple, every view for the Clocks, the Scrolls and Draw. Three browser sections have a new question at their screens: Draw's bar on the whole screen, the Cut key on his phones, and the Commas on the Pixel 10. In Chrome 98 views of 16 prints went into the whole screen and back, each beside the same picture laid anew. The whole screen, the bar, an open card and the Commas were looked at in this Mac's own WebKit too, at the iPad's size and a phone's. Of 7,009 unit tests 41 fail on a lab machine, 40 of them on clean main there too and one by the clock, which passes alone. Of 722 checks in 63 browser sections, on the mini's own card, 46 fail, all of them on clean main as well.
+
+A second reader went over it. They found one unit test that fails here and not on main (a stand-in had no answer to a new question), the cards under the picture, the black figure, and a few words. Their cure for the black figure was right in Chrome. In WebKit, which the iPad has, it left the figure black where it had been right, so another was made.
+
+By principle: 0, the lists above; 2, the arrows; 6, no key that nobody sees; 7, the picture goes whole; 9, the words.
+
+**Left.** Some thin triangles still do not open: of `∗23n` those of 66 to 71, 80, 82 to 90 and 92 to 99. An address with `99.` in it is still read as 99.
+
+**Not tried.** A real reader of the screen, his devices, Safari itself.
+
+**Waiting for his look** · the laptop and the iPad: [`3333` in Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw) and [`532` in the Clocks](https://yaroslavvb.github.io/orbiflow/#k=532&print=clocks), onto the whole screen and back; the phone: [`oooo` under the scissors](https://yaroslavvb.github.io/orbiflow/#k=oooo&dec=1).
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
