@@ -1043,8 +1043,8 @@ And met while the open tile's picture was made as fine as the screen and the cur
   small Scroll is a soft dot there, where the Pattern has a scroll.
 - **Seventeen 2s have two slow pictures in a zoom**, at 1.34 times (19 ms) and 2.69 (34 to 37), with next to nothing sent to the card in them. The cause is not looked for.
 - **In WebKit a pinch at `unf=0.8` sends the open tile's picture to the card again about every 40 ms** while it glides, some 97 times in four seconds. Nothing is painted there in Node.
-- **A finer part is painted in one turn of the page**: 10 ms on the mini for `532`, 15 for `ooo`, 25 to 37 for `237` in the Scrolls. A finger that comes down in just that turn, a
-  third of a second after a rest, waits for the end of it. The plan before it goes in turns of 4 ms (`src/torus-print.js`, `paintParts`); the painters have no such steps yet.
+- **A finer part is painted in one turn of the page**: 10 ms on the mini for `532`, 15 for `ooo`, 25 to 37 for `237` in the Scrolls. In WebKit on the M5 a finger that comes down some
+  0.7 s after the last one lifted, while they are painted, waits up to 40 ms on `oo` in the Chain (`3333`, `442`, `532` and the Scrolls: one or two ms). The plan before it goes in turns of 4 ms (`src/torus-print.js`, `paintParts`); the painters have no such steps yet.
 - **The card holds 80 to 200 MB more** at an iPad's size while the next finer parts are made and the ones before are still worn (by the page twin's account: 506 MB where it was 359 on `3333`).
 - **The finer triangles of a zoomed ball are made in one go once it rests**: `99` takes a lab machine 96 ms, 240 the first time (60 and 148 before the curves were round).
 
