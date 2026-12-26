@@ -21,6 +21,7 @@
 // Pure: no DOM, no WebGL.
 
 import { ORIGIN, mulInto, tx } from './hyp.js';
+import { invMove, modelOf } from './flat.js';
 import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
@@ -750,7 +751,7 @@ export function tcDepth(tc) {
  * The new piece laid over the last one: { A, Ai } with A carrying the new piece's coordinates into the last
  * piece's, or null where the two cannot be laid over one another.
  *   the plane        a point keeps its place in the lattice (the lattices' own coordinates, U: the new lattice's
- *                    sides counted in the old one's)
+ *                    sides counted in the old one's); on 2222 the place that it had before a Cut told it anew (tcPillowAnew)
  *   the hyperbolic plane   through the pair of pants that each piece stands on. After a Cut the pairs of pants are other
  *                    ones, and the last piece is told by one of those since then (`cut`: tcCutAnew). The new piece's own point
  *                    is then laid within the last piece, and `stands` is the copy of that which it lay in: there the view
@@ -765,9 +766,13 @@ function linkOf(prev, base, link, cut) {
     // (how a piece's two sides are made of the two slides that the sliders give, which stay themselves however far one is
     // pulled: the pillow's are the shortest two of its lattice, every other surface's are those)
     const sides = (d) => (d.euclidKey ? U : d.gaussU), P = sides(ob), Q = sides(base);
-    if (P && Q && ob.euclidKey === base.euclidKey && ob.gaussPair === base.gaussPair) {
-      const d = P[0] * P[3] - P[1] * P[2];
-      U = [(P[3] * Q[0] - P[1] * Q[2]) / d, (P[3] * Q[1] - P[1] * Q[3]) / d, (P[0] * Q[2] - P[2] * Q[0]) / d, (P[0] * Q[3] - P[2] * Q[1]) / d];
+    let at = [0, 0];
+    if (P && Q && ob.euclidKey === base.euclidKey) {
+      const since = toldSince(prev, base, link);
+      if (!since) return null;
+      const [a, b, c, e, x, y] = since, d = P[0] * P[3] - P[1] * P[2], [q0, q1, q2, q3] = [a * Q[0] + b * Q[2], a * Q[1] + b * Q[3], c * Q[0] + e * Q[2], c * Q[1] + e * Q[3]];
+      U = [(P[3] * q0 - P[1] * q2) / d, (P[3] * q1 - P[1] * q3) / d, (P[0] * q2 - P[2] * q0) / d, (P[0] * q3 - P[2] * q1) / d];
+      at = [(P[3] * x - P[1] * y) / d, (P[0] * y - P[2] * x) / d];
     } else if (!base.frieze) {
       const oi = ob.inv, m00 = oi[0] * base.e1[0] + oi[1] * base.e1[1], m01 = oi[0] * base.e2[0] + oi[1] * base.e2[1];
       const m10 = oi[2] * base.e1[0] + oi[3] * base.e1[1], m11 = oi[2] * base.e2[0] + oi[3] * base.e2[1];
@@ -776,7 +781,10 @@ function linkOf(prev, base, link, cut) {
     }
     const bi = base.inv;
     const c = [U[0] * bi[0] + U[1] * bi[2], U[0] * bi[1] + U[1] * bi[3], U[2] * bi[0] + U[3] * bi[2], U[2] * bi[1] + U[3] * bi[3]];
-    const A = [ob.e1[0] * c[0] + ob.e2[0] * c[2], ob.e1[0] * c[1] + ob.e2[0] * c[3], 0, ob.e1[1] * c[0] + ob.e2[1] * c[2], ob.e1[1] * c[1] + ob.e2[1] * c[3], 0, 0, 0, 1];
+    const A = [
+      ob.e1[0] * c[0] + ob.e2[0] * c[2], ob.e1[0] * c[1] + ob.e2[0] * c[3], ob.e1[0] * at[0] + ob.e2[0] * at[1],
+      ob.e1[1] * c[0] + ob.e2[1] * c[2], ob.e1[1] * c[1] + ob.e2[1] * c[3], ob.e1[1] * at[0] + ob.e2[1] * at[1], 0, 0, 1,
+    ];
     return { A, Ai: affInv(A), U };
   }
   const frames = link && link.frames;
@@ -788,6 +796,28 @@ function linkOf(prev, base, link, cut) {
   if (!prev.pantsKey || prev.pantsKey !== link.pantsKey || !frames[ob.domPants]) return null;
   const A = overBy({ tc: prev }, base, frames);
   return { A, Ai: invIso('H', A) };
+}
+
+// 2222 is told from two of its points (flat.js), and after a Cut from the two that this goes round: the same picture has other
+// coordinates in the plane then, and the surface other slides. How it was told before is kept with its state (`standings`), as
+// { from, at }: `from`, the points that it was told from as the page opened it, and `at`, [a, b, c, d, x, y]: the place that is u
+// of the one slide and v of the other now was a u + b v + x of the one and c u + d v + y of the other then. Counted in the
+// slides it stays so however the sliders pull the surface afterwards.
+//
+// Until Sat 26 Dec 2026 an assignment went by the two points, as though the surface were another one with every pair of them, and a
+// cut about any but the first two put out all its colours and times.
+const AS_OPENED = [1, 0, 0, 1, 0, 0];
+/** How the state `st` of 2222 is told: { from, at }. */
+export const tcToldFrom = (st) => standings.get(st)?.told || { from: `${st.pair}.${st.other}`, at: AS_OPENED };
+/** Of two such q first, then p; what one makes of a place; and one the other way round. */
+const thenTold = ([a, b, c, d, x, y], [e, f, g, h, z, w]) => [a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h, a * z + b * w + x, c * z + d * w + y];
+const toldAs = ([a, b, c, d, x, y], [u, v]) => [a * u + b * v + x, c * u + d * v + y];
+const toldBack = ([a, b, c, d, x, y]) => { const k = a * d - b * c; return [d / k, -b / k, -c / k, a / k, (b * y - d * x) / k, (c * x - a * y) / k]; };
+/** Where a place counted in the slides of the piece `base` was counted in those of the last plan's: there too, but for a Cut of 2222 in between. Null where nobody knows what came between. */
+function toldSince(prev, base, link) {
+  const was = prev.told, now = link?.told;
+  if (!was || !now) return prev.base.gaussPair === base.gaussPair ? AS_OPENED : null;
+  return was.from === now.from ? thenTold(toldBack(was.at), now.at) : null;
 }
 
 /** By which pair of pants the piece of a plan is told, and how it lies from there: its own, or since a Cut one of those that there are now (tcCutAnew). */
@@ -886,6 +916,9 @@ function goOnFrom(tc) {
   const { laid = null, first = tc } = last?.uid === tc.uid ? last : {};
   last = { sig: tc.sig, uid: tc.uid, tc, laid: tc.clocks ? tc : laid, first };
 }
+
+/** The piece in whose generators the offsets in force are said, for the surface `sig`: the last plan's own. Null where none was made of them yet. */
+export const tcSaidOn = (sig) => (last && last.sig === sig && last.uid === tcUid() ? last.tc.base : null);
 
 /**
  * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
@@ -1114,7 +1147,7 @@ function planOf(base, sig, link, clocks) {
     // (offsets are asked for that the engine holds no fluid to: a strip's and a rosette's, fluid-gl-film.js, holdOf)
     unheld: !!(base.frieze || base.rosette) && heldSet(kind, gens, images, m).some(heldCosts),
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
-    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, prev: null, laid: null,
+    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null,
   };
   if (carry) {
     // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
@@ -1608,6 +1641,35 @@ export function tcCutAnew(st, M, next, N) {
   }
   if (last) last.laid = null;
   standings.set(next, told);
+}
+
+/**
+ * The same of 2222 (tcToldFrom). `was` and `now`: its states before the Cut and after it, and the picture is the same; `base`: its
+ * own piece now. Returns the view of `now`: told from another tile, where the point that this piece lies round would else be on
+ * another copy than the last piece's own. (Which copy a flat surface stands on is said by its view and by nothing else.)
+ */
+export function tcPillowAnew(was, now, base) {
+  const told = tcToldFrom(was), p = modelOf(was), q = modelOf(now), put = (s, [u, v]) => [u * s.v1[0] + v * s.v2[0], v * s.v2[1], 1];
+  const count = ([x, y]) => { const v = y / p.v2[1]; return [(x - v * p.v2[0]) / p.v1[0], v]; };
+  const own = ({ pieceUV: [u, v], gaussU: [a, b, c, d] }) => [a * u + b * v, c * u + d * v];
+  let R = mul3(invMove(was.view), now.view), { view } = now;                  // (R: from the plane of now to that of before)
+  const on = last?.uid === tcUid() && last.tc.told?.from === told.from ? last.tc : null;
+  if (on && base?.pieceUV) {
+    const home = put(p, toldAs(thenTold(toldBack(told.at), on.told.at), own(on.base))), x = apply3(R, put(q, own(base)));
+    let near = null, least = Infinity;
+    for (const s of [1, -1]) {
+      const [i0, j0] = count([home[0] - s * x[0], home[1] - s * x[1]]).map(Math.round);
+      for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) {
+        const [dx, dy] = put(p, [i, j]), far = Math.hypot(s * x[0] + dx - home[0], s * x[1] + dy - home[1]);
+        if (far < least - 1e-9) { least = far; near = [s, 0, dx, 0, s, dy, 0, 0, 1]; }
+      }
+    }
+    if (near[0] < 0 || near[2] || near[5]) { R = mul3(near, R); view = mul3(was.view, R); }
+  }
+  const at = (u, v) => count(apply3(R, put(q, [u, v]))), [o, e, f] = [at(0, 0), at(1, 0), at(0, 1)], half = (v) => Math.round(2 * v) / 2;
+  const step = [e[0] - o[0], f[0] - o[0], e[1] - o[1], f[1] - o[1]].map(Math.round);
+  standings.set(now, Object.assign(new Map(), { told: { from: told.from, at: thenTold(told.at, [...step, half(o[0]), half(o[1])]) } }));
+  return view;
 }
 
 /**

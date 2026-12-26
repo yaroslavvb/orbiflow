@@ -1,4 +1,4 @@
-// "Time + Color" on a hyperbolic surface, through what the page does with it: a slider that goes away and comes back, a cut, and the Clocks and the Jets one after the other. Each place keeps its colour and its time,
+// "Time + Color" on a hyperbolic surface and on 2222, the flat one that can be cut, through what the page does with it: a slider that goes away and comes back, a cut, and the Clocks and the Jets one after the other. Each place keeps its colour and its time,
 // and the card and the address say the offsets in the generators of the surface as it stands. The page's own parts have it all here: its state, the Jets' loop (on a card that draws nothing), "Time + Color" and the cuts.
 //
 // Found on Fri 25 Dec 2026, after the view had come to stand on a copy that is counted (test/tc-view.test.js): the count was each plan's own. The plan that the Jets hold was drawn by again when the slider was back at
@@ -11,7 +11,10 @@ import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
-import { cutsOf, makeModel, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, settle, shift } from '../src/model.js';
+import { cutsOf, decode, encode, makeModel, pan, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, setTw, settle, shift, sigOf, viewToken } from '../src/model.js';
+import { buildJets } from '../src/jets.js';
+import { modelOf } from '../src/flat.js';
+import { planeSublatticeVectors } from '../src/plane-sublattice.js';
 import { build } from '../src/figure-layout.js';
 import { tcLocate, tcStanding } from '../src/tc-kernel.js';
 import { tcClear, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
@@ -28,12 +31,12 @@ const noop = () => {}, quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k 
 const onH = (x, y) => [x, y, Math.hypot(1, x, y)], PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2], [-0.5, -1.4], [2, 1], [-2, 1.5]].map(([x, y]) => onH(x, y));
 
 /** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. (bare: opened in the Clocks, and it has none) */
-function pageOf(t, sig, law, cut = false, bare = false) {
+function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig), frame = null) {
   const canvas = fakeCanvas({ gl: createProxyMockGl(), getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
   t.after(() => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); });
   resetFlags(); tcSetRetryMs(0); tcClear();
-  const m = makeModel(sig), page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
-  page.view.m = m; print.kind = 'jets';
+  const page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
+  page.view.m = m; print.kind = 'jets'; print.scrollFrame = frame;
   // (as page.js has it: under another print the assignment waits, and nobody has a plan)
   tcSetLiveTest(() => takesTc(print.kind));
   const fluid = createFluidLoop({
@@ -51,13 +54,15 @@ function pageOf(t, sig, law, cut = false, bare = false) {
     take(kind) { print.kind = kind; if (kind === 'jets') fluid.ensureDomain(true, null, { force: true }); },
     /** The value of the copy that each of a few places of the picture lies on, for the print that is up; null where there is no plan. */
     look() {
-      if (print.kind === 'jets') { const d = fluid.getDomain(), T = d.tc && mul(d.midInv || I3, picToDomMatrix(m, d).M); return T && valuesAt(d.tc, T); }
+      if (print.kind === 'jets') { const d = fluid.getDomain(), P = picToDomMatrix(m, d), T = d.tc && (P.Vi ?? mul(d.midInv || I3, P.M)); return T && valuesAt(d.tc, T); }
       const base = parts.timeColor.scrollBase(), tc = parts.timeColor.clocksPlan(m, base)?.tc;
       return tc ? valuesAt(tc, pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM) : null;
     },
     go(d, a = m.st.elementary ? 0 : 6.28 * lot()) { for (let k = 0; k < 16; k++) { shift(m, mul(mul(rot(a), tx(d / 16)), rot(-a))); if (!m.st.elementary && !(rootAt(m)[2] < ROOT_NEAR)) settle(m); it.look(); } },
     slider(to, steps, each = it.look) { const [{ id, len }] = cutsOf(m); for (let k = 1; k <= steps; k++) { setLen(m, id, len + ((to - len) * k) / steps, true); refresh(m); each(k); } setLen(m, id, to); each(steps); },
     says: () => tcAddressText(m),
+    /** The piece that the scrolls stand on, and the assignment's plan on a piece. */
+    piece: () => parts.timeColor.scrollBase(), planOn: (base) => parts.timeColor.clocksPlan(m, base),
     /** Does the view stand on another copy than the first? */
     isAway: () => tcStanding(m.st).get(tcUid()).vi !== 0,
   };
@@ -68,7 +73,7 @@ function pageOf(t, sig, law, cut = false, bare = false) {
   assert.ok(it.look(), `${sig} takes ${law}: ${tcInfo().problem}`);
   return it;
 }
-const valuesAt = (tc, T) => PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, x)).vi])).join(' ');
+const valuesAt = (tc, T) => PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, tc.kind === 'E' ? [x[0], x[1], 1] : x)).vi])).join(' ');
 
 /** What the address says opens the map that is on now: the values of the walls of the piece, by where they lead. */
 function opensTheSame(it, says) {
@@ -163,4 +168,91 @@ test('cuts and sliders under a print without colours: the next print that has so
     assert.deepEqual(goes(false), goes(true), `${sig} under ${law}, ${order}, ${k}`);
   }
   assert.ok(made > 60, `${made} cuts`);
+});
+
+// ---- 2222: flat, and yet it can be cut. Told from the first two of its points as it opens, and from the two that a cut went round after that (flat.js); an assignment went by the two, and any other cut put out all its colours and
+// times. A reader of the pass over the page told of it, Fri 25 Dec 2026.
+const PILLOW_LAWS = ['c2.1.0.0_t2.0.0.1', 'c2.0.1.1', 'p3.102.021.102', 't2.r0.1.r0', 'c4.2.0.2_t4.2.2.0'], ENDS = [0, 1, 2, 3].flatMap((a) => [0, 1, 2, 3].filter((b) => b !== a).map((b) => [a, b]));
+/** The jets of 2222 near the middle of the picture, by their place, their heading and their point: the colour of each, its part of the period, and whether its round runs backwards. */
+function jetsSeen(m, d) {
+  const V = m.st.view, out = new Map(), round = (v) => (Math.round(v * 40) / 40 + 0).toFixed(2);
+  for (const j of buildJets(m, d).jets) for (const { M, t, A } of d.syms) for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+    const u = M[0] * j.uv[0] + M[1] * j.uv[1] + t[0] + a, v = M[2] * j.uv[0] + M[3] * j.uv[1] + t[1] + b, p = apply(V, [u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1]);
+    if (Math.hypot(p[0], p[1]) > 1.6) continue;
+    const h = apply(V, [A[0] * j.ahead[0] + A[1] * j.ahead[1], A[2] * j.ahead[0] + A[3] * j.ahead[1], 0]);
+    out.set(`${round(p[0])} ${round(p[1])} ${round(h[0])} ${round(h[1])} ${j.fi}`, `${j.tccNow} ${j.tph}${j.tback ? ' back' : ''}`);
+  }
+  return out;
+}
+
+test('2222: a cut about any two of its points leaves every scroll its colour and its time, wherever the pattern has been slid; and so do a Join, the next cut, and a slider that comes back', (t) => {
+  let made = 0;
+  for (const law of PILLOW_LAWS) for (const kind of ['clocks', 'scrolls']) {
+    const it = pageOf(t, '2222', law, false, true), { m, page, lot } = it;
+    page.print.kind = kind;
+    for (const [a, b] of ENDS) {
+      pan(m, [0, 0], [6 * lot() - 3, 6 * lot() - 3]);
+      const right = it.look(), was = m.st, says = `${law} in the ${kind}, cut about ${a} and ${b}`;
+      it.cutRound({ f: a }, { f: b });
+      assert.notEqual(m.st, was, says); made++;
+      assert.equal(it.look(), right, says);
+      assert.ok(it.says(), `${says}: the address has the assignment`);
+      // (a place by the surface's own slides: a Twist slides the view along with it, and back by another way)
+      const { len, tw } = m.st, inside = () => { const { v1, v2 } = modelOf(m.st), base = it.piece(), { tc } = it.planOn(base); return PLACES.map(([x, y]) => valKey(tc.vals[tcLocate(tc, [x * v1[0] + y * v2[0], y * v2[1], 1]).vi])).join(' '); }, at = inside(), then = it.says();
+      for (const steps of [1, 7]) { for (const [l, w] of [[1.1 + 2 * lot(), lot() - 0.5], [len, tw]]) { const from = [m.st.len, m.st.tw]; for (let k = 1; k <= steps; k++) { setLen(m, 1, from[0] + ((l - from[0]) * k) / steps); setTw(m, 1, from[1] + ((w - from[1]) * k) / steps); it.look(); } } assert.equal(inside(), at, `${says}: a slider there and back in ${steps} steps`); assert.equal(it.says(), then, says); }
+      const cut = it.look(); it.join(); assert.equal(it.look(), cut, `${says}: and joined`);
+    }
+  }
+  assert.equal(made, 120);
+});
+
+test('2222: the slides that a moving picture is wrapped by leave each scroll its colour and its time after a cut too', (t) => {
+  // (the offsets are said for the piece that the scrolls stand on, and that is another than the surface's own since a cut)
+  let own = 0;
+  for (const law of PILLOW_LAWS) for (const [a, b] of ENDS) {
+    const it = pageOf(t, '2222', law, false, true), { m } = it;
+    it.look(); it.cutRound({ f: a }, { f: b }); it.look();
+    const { tc } = it.planOn(it.piece()), at = ([x, y]) => valKey(tc.vals[tcLocate(tc, [x, y, 1]).vi]), slides = planeSublatticeVectors(m, modelOf(m.st), 'clocks');
+    for (const [dx, dy] of slides) for (const [x, y] of PLACES) assert.equal(at([x + dx, y + dy]), at([x, y]), `${law}, cut about ${a} and ${b}`);
+    const [[x, y], [z, w]] = slides; own += Math.abs(x * w - y * z) < 4.01;
+  }
+  assert.ok(own < 60, 'with most laws the pattern returns after more than one of the bare slides');
+});
+
+test('2222: a cut leaves every jet its colour and its time, and the scrolls that are taken after it have those of the picture that was there', (t) => {
+  let near = 0, borders = 0;
+  for (const law of PILLOW_LAWS) for (const [a, b] of ENDS) {
+    const it = pageOf(t, '2222', law), { m, fluid } = it, says = `${law}, cut about ${a} and ${b}`;
+    it.take('jets'); pan(m, [0, 0], [0.3, -0.2]);
+    const before = jetsSeen(m, fluid.getDomain()), V = m.st.view.slice(), { tc: old } = fluid.getDomain();
+    it.cutRound({ f: a }, { f: b });
+    const after = jetsSeen(m, fluid.getDomain());
+    assert.ok(before.size > 12, says);
+    for (const [place, what] of before) assert.equal(after.get(place), what, `${says}: the jet at ${place}`);
+    // (each scroll at its new place: the colour and the time that the copy there had. A scroll may come to stand on the border of two)
+    it.take('clocks');
+    const { tc } = it.planOn(it.piece()), { base, p0 } = tc, inPicture = (q) => apply(m.st.view, q), there = (p) => { const x = p[0] - V[2], y = p[1] - V[5]; return [V[0] * x + V[3] * y, V[1] * x + V[4] * y, 1]; };
+    for (const s of [1, -1]) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const q = [s * p0[0] + i * base.e1[0] + j * base.e2[0], s * p0[1] + i * base.e1[1] + j * base.e2[1], 1], w = there(inPicture(q)), now = valKey(tc.vals[tcLocate(tc, q).vi]);
+      const round = [[0, 0], [1e-6, 0], [0, 1e-6], [-1e-6, 0], [0, -1e-6]].map(([x, y]) => valKey(old.vals[tcLocate(old, [w[0] + x, w[1] + y, 1]).vi]));
+      assert.ok(round.includes(now), `${says}: a scroll has ${now}, and there was ${round[0]}`);
+      if (new Set(round).size > 1) borders++; else near++;
+    }
+  }
+  assert.ok(near > 4 * borders, `${near} scrolls, and ${borders} on a border`);
+});
+
+test('2222: after any cuts and sliders its link opens it with the colours and the times that it had, and Start over gives it those of its beginning again, and the offsets', (t) => {
+  for (const law of PILLOW_LAWS) for (const kind of ['clocks', 'jets']) for (const cuts of [1, 3]) for (const what of ['its link', 'Start over']) {
+    if (what === 'its link' && kind === 'jets') continue;
+    const it = pageOf(t, '2222', law, false, true), { m, page, lot } = it, says = `${law} in the ${kind}, ${cuts} cuts: ${what}`;
+    it.take(kind);
+    const first = it.look(), words = it.says();
+    for (let n = 0; n < cuts; n++) { if (m.st.vis) it.join(); it.cutRound(...ENDS[Math.floor(12 * lot())].map((f) => ({ f }))); it.look(); setLen(m, 1, 1 + 2 * lot()); setTw(m, 1, lot() - 0.5); it.take(kind); it.look(); }
+    pan(m, [0, 0], [lot(), lot()]);
+    if (what === 'its link') { const right = it.look(); assert.equal(pageOf(t, '2222', it.says(), false, true, decode(`${encode(m)}&v=${viewToken(m)}`), page.print.scrollFrame).look(), right, says); continue; }
+    // (page-load.js: another state, and the scrolls stand where the surface puts them)
+    m.st = makeModel(sigOf(m)).st; page.print.scrollFrame = null; it.take(kind);
+    assert.equal(it.look(), first, says); assert.equal(it.says(), words, says);
+  }
 });

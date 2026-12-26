@@ -13,7 +13,7 @@ export function tcSigOf(model) {
   if (!model || model.kind === 'B' || !model.st) return '';
   const st = model.st;
   if (model.kind === 'S') return 'S|' + (st.key || '');
-  if (model.kind === 'E') return model.euclid ? 'E|' + (st.key || '') : 'E|2222:' + (Array.isArray(st.pair) ? st.pair.join(',') : '');
+  if (model.kind === 'E') return 'E|' + (model.euclid ? st.key || '' : '2222');
   return 'H|' + sigText(model);
 }
 

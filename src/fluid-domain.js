@@ -8,7 +8,7 @@ import { norm3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcToldFrom } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
@@ -34,11 +34,13 @@ export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); 
 
 /**
  * How the surface's pairs of pants stand in the picture, and which they are: with these an assignment is followed
- * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Null off the hyperbolic plane.
+ * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Of 2222: how it was told before a
+ * Cut (tcToldFrom). Null for every other flat surface and for a ball.
  * `shape` is the surface as it is now, to be kept with its piece: what a step from tile to tile goes by there (tree.js, stepOf),
  * and the length of a tube's turn.
  */
 function tcLinkOf(model) {
+  if (model?.kind === 'E' && !model.euclid) return { st: model.st, told: tcToldFrom(model.st), pantsKey: '' };
   if (!(model && model.kind === 'H' && model.st)) return null;
   const { st } = model, geo = model.geo || geometry(st), { hex, sides, C, Ci } = geo, { pants } = st;
   if (st.elementary || !Array.isArray(pants)) return { st, geo, shape: { turn: geo.len } };

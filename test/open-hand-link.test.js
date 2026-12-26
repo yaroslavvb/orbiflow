@@ -105,6 +105,21 @@ return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), ro
   }
 });
 
+// (an assignment went by the two points that 2222 is told from, and a cut about any other two put out all its colours and times, in every print, and took them out of the address. Told by a reader, Fri 25 Dec 2026)
+test('and a cut of 2222 leaves the colours and the times on, in every print that has them, and its link has them too', async () => {
+  const seen = { act: 'run', js: `o.tcCard('color'); const { text, index, card } = o.tc(), rows = card.gens.map((g) => [g.label, g.col].join(' +')); o.tcCard(false); const c = o.clocks(1.3), at = (c.at || []).map((p) => [p.x, p.y, c.classes[p.vi]?.colour, c.classes[p.vi]?.phase]);
+return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), text, index, rows, at, pair: o.model().st.pair.join('') });` };
+  for (const [kind, a, b] of [['clocks', 0, 3], ['jets', 1, 2], ['draw', 1, 3]]) {
+    const what = `2222 in ${kind}, cut about ${a} and ${b}`, [was, made] = await walk(`k=2222&print=${kind}&tc=c2.1.0.0_t2.0.0.1&dec=1`, seen, run(`o.choose(null); o.choose({ f: ${a} }); o.choose({ f: ${b} }); o.cut()`), rest(40), seen), [again] = await walk(made.address, seen);
+    assert.equal(made.pair, `${a}${b}`, what);
+    assert.ok(word(made, 'tc') && made.text === word(made, 'tc') && made.index === was.index, `${what}: ${made.text || 'the assignment is gone'}, ${made.index} of ${was.index} copies`);
+    assert.deepEqual([again.text, again.index, again.rows], [made.text, made.index, made.rows], `${what}: by the link`);
+    if (kind !== 'clocks') continue;
+    assert.ok(was.at.length > 100, `${what}: ${was.at.length} scrolls`);
+    for (const [then, how] of [[made, 'over the cut'], [again, 'by the link']]) assert.equal(was.at.filter(([x, y, ...its]) => !then.at.some((p) => Math.hypot(p[0] - x, p[1] - y) < 1.5 && its.every((v, i) => v === p[2 + i]))).length, 0, `${what}: scrolls of another colour or time ${how}`);
+  }
+});
+
 test('a link to ∗238c made after a drag opens in the same order of its three colours', async () => {
   const [s] = await walk('k=*238c&print=pebbles', many(2), rest(40), says);
   assert.equal(word(s, 'dp'), s.perm.join('')); assert.notEqual(word(s, 'dp'), '012');
