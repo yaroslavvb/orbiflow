@@ -12,7 +12,7 @@
 //   countOn()              the copies are counted on to the surface as it is now, before a cut and after it
 
 import { request, later, soon } from './loop.js';
-import { usesScrollLayout } from './print-kinds.js';
+import { runsOn, usesScrollLayout } from './print-kinds.js';
 import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
 import { isGeoStale } from './tree.js';
@@ -72,7 +72,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: groundUnder, picToDom: picToDomMatrix,
     getDomain: (row) => { const b = row ? tcListed() : null; return b && b !== tcCardBase() ? b : tcFluidDomain() || (fluidy() ? null : tcCardBase()); },
     getGroup: (row) => { const b = row ? tcListed() : tcCardBase(); return b ? tcGroup(b) : null; },
-    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; },
+    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; }, still: () => !runsOn(print.kind),
     defer: (fn) => later('tc-over', fn), soon: (fn) => soon('tc-look', fn),
     // (a frame that is only asked for draws nothing: frame-state.js, gate)
     again: () => { page.pane.dirty2 = true; request('tc-over'); },

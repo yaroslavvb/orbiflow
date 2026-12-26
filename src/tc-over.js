@@ -472,7 +472,8 @@ function cutByGap(rows, globe, gap, bins, heads) {
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide(). It has no loop of its own: the
  * page's calls frame() when it has drawn the pattern (page-loop.js, 'pattern.lit'), so that the two are of one picture.
  * show(M, { row: true }): a row of the card tells of M. Then getDomain and getGroup are asked for the piece that the card
- * lists, and getPlan for the assignment's plan on it (tc-kernel.js; null: none is on, or the domain has it).
+ * lists, getPlan for the assignment's plan on it (tc-kernel.js; null: none is on, or the domain has it), and still() whether
+ * the print shows its colours alone.
  */
 export function createTcOverlay(deps) {
   const canvas = deps.canvas;
@@ -507,8 +508,10 @@ export function createTcOverlay(deps) {
    * period later", and the mirror that it lit ran ⅙ later.)
    */
   function homeAlike(kind, tc, q, home) {
-    const { N, mul, p0 } = tc, fix = fixOf(kind), valueOf = (g) => tcLocate(tc, fix(apply3(g, p0))).vi, x = valueOf(shown.M);
-    const alike = (v) => mul[v * N + x] === mul[x * N + v];
+    const { N, mul, vals, p0 } = tc, fix = fixOf(kind), valueOf = (g) => tcLocate(tc, fix(apply3(g, p0))).vi, x = valueOf(shown.M);
+    // (in a print that stands still only the colours are to be seen)
+    const same = deps.still?.() ? (a, b) => vals[a].p.every((c, i) => c === vals[b].p[i]) : (a, b) => a === b;
+    const alike = (v) => same(mul[v * N + x], mul[x * N + v]);
     if (home && alike(valueOf(home))) return home;
     const at = tcLocate(tc, q);
     let best = null, least = Infinity;

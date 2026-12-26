@@ -16,6 +16,8 @@ import { pieceFrames } from '../src/print-canvas.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { makeModel, applyView, doCut, pan, settle } from '../src/model.js';
+import { scene } from '../src/pattern.js';
+import { namedPlaces } from '../src/gen-names.js';
 import { scrollFrameAfter } from '../src/scroll-frame.js';
 import { chartGeom, project } from '../src/chart.js';
 import { cardPage } from './support/card-page.js';
@@ -309,6 +311,51 @@ function overlayOn({ kind, model, domain, group, disc, P }) {
   });
 }
 
+// ---- the rows of the card, and the generator that each lights (page-time-color.js), under the prints that are laid scroll by scroll
+/** The page's part of the card, over a pane of its own on a canvas that draws nothing: { on, over(i): a mouse comes over the row i }. */
+function cardRows(t) {
+  const { pop, key, over } = cardPage(t), canvas = { getContext: () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }), clientWidth: W, clientHeight: H, width: W, height: H, hidden: true };
+  const asked = globalThis.requestAnimationFrame, none = () => {};
+  globalThis.requestAnimationFrame = () => 1;
+  t.after(() => { if (asked) globalThis.requestAnimationFrame = asked; else delete globalThis.requestAnimationFrame; });
+  /**
+   * The surface `sig` in the print `kind` with the assignment `text` on ('': none), cut round two of its points where `cut` has them; the card is
+   * open at `tab`, and `does({ m, page, pane, own })` is asked. (The card is shut whatever comes of that: its clock would go on, and the file never end.)
+   */
+  function on({ sig, kind, text = '', cut = [], tab = 'time' }, does) {
+    const m = makeModel(sig), page = createPageState(), pane = paneOf(m.kind, { scale: scaleFor(tcGroup(baseFluidDomain(m))) });
+    page.view.m = m; page.print.kind = kind;
+    tcClear(); if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+    const own = createPageTimeColor({
+      page, ask: { fluidy: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
+      parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null }, printMenu: { syncTimeColorKey: none, syncJetStyle: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
+    });
+    if (cut.length) {
+      // (as page-cuts.js makes one)
+      const before = { ...m }, oldBase = own.scrollBase();
+      own.countOn(); doCut(m, { f: cut[0] }, { f: cut[1] });
+      page.print.scrollFrame = scrollFrameAfter(before, oldBase, m, own.tcBase()); own.countOn();
+    }
+    own.tcDialog.open(tab);
+    try { does({ m, page, pane, own }); } finally { own.tcDialog.close(); tcClear(); }
+  }
+  return { on, over };
+}
+/** The picture is dragged a step on, along a wide bend, and told from the tile that has come under its middle. */
+function dragOn(m, step, scale) {
+  const a = 0.35 * step, r = m.kind === 'E' ? 0.5 * scale : 0.6, k = m.kind === 'H' ? Math.sinh(r) : r;
+  if (step) { pan(m, [k * Math.cos(a), k * Math.sin(a), m.kind === 'H' ? Math.cosh(r) : m.kind === 'S' ? Math.sqrt(1 - r * r) : 1], [0, 0, 1]); settle(m); }
+}
+/** What is lit once it has been drawn, which the page does within seven of its pictures; null where the piece's own point is out of sight. */
+function drawn({ tcOverlay }) {
+  for (let k = 0; k < 8; k++) tcOverlay.frame(1000 + 16 * k);
+  const now = tcOverlay.state();
+  return now.at ? now : null;
+}
+const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** Places of the canvas, round its middle. */
+const ROUND_MIDDLE = Array.from({ length: 40 }, (_, k) => [W / 2 + 14 * Math.sqrt(k) * Math.cos(2.4 * k), H / 2 + 14 * Math.sqrt(k) * Math.sin(2.4 * k)]);
+
 // (where the values do not commute a copy of the generator beside another copy of the piece is worth something else: on ∗223 under t6.r5.r1.3 the row
 //  said "backwards, ⅚ of a period later", and the mirror that it lit over the globe ran ⅙ later. And after a Cut the rows were those of the surface's
 //  new piece, with the offsets of the old one's generators: after 9 of the 16 cuts of 3333 and 22222 some row said another one's. Fri 25 Dec 2026)
@@ -319,60 +366,97 @@ test('the generator that a row of the card lights does what the row says, wherev
     ['*433', 't3.r2.r2.r1'], ['2223', 't3.2.r1.0'], ['*2223', 't6.r2.3.r0.3'], ['*642', 'p3.021.102.012'], ['3333', 'p4.2130.2013.1203'], ['oo', 't4.r3.1.1.r3'],
     ['3333', 't3.1.0.0', 1, 2], ['3333', 'p4.2130.2013.1203', 0, 2], ['22222', 'c2.1.0.1.0', 2, 4], ['22222', 't2.1.1.0.0', 0, 3], ['2223', 't3.2.r1.0', 1, 3], ['2222', 't4.r3.r1.r2', 0, 1],
   ];
-  const { pop, key, over } = cardPage(t), canvas = { getContext: () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }), clientWidth: W, clientHeight: H, width: W, height: H, hidden: true };
-  const asked = globalThis.requestAnimationFrame;
-  globalThis.requestAnimationFrame = () => 1;
-  t.after(() => { if (asked) globalThis.requestAnimationFrame = asked; else delete globalThis.requestAnimationFrame; });
-  const none = () => {}, pts = Array.from({ length: 40 }, (_, k) => [W / 2 + 14 * Math.sqrt(k) * Math.cos(2.4 * k), H / 2 + 14 * Math.sqrt(k) * Math.sin(2.4 * k)]);
-  let lit = 0, elsewhere = 0;
+  const { on, over } = cardRows(t);
+  let lit = 0, elsewhere = 0, near = 0;
   for (const [n, [sig, text, ...cut]] of SURFACES.entries()) {
-    const m = makeModel(sig), page = createPageState(), pane = paneOf(m.kind, { scale: scaleFor(tcGroup(baseFluidDomain(m))) }), colors = /^[cp]/.test(text);
-    page.view.m = m; page.print.kind = ['clocks', colors ? 'scrolls' : 'clocks', 'draw'][n % 3];
-    tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
-    const own = createPageTimeColor({
-      page, ask: { fluidy: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
-      parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null }, printMenu: { syncTimeColorKey: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
-    });
-    if (cut.length) {
-      // (as page-cuts.js makes one)
-      const before = { ...m }, oldBase = own.scrollBase();
-      own.countOn(); doCut(m, { f: cut[0] }, { f: cut[1] });
-      page.print.scrollFrame = scrollFrameAfter(before, oldBase, m, own.tcBase()); own.countOn();
-    }
-    const base = own.scrollBase(), tc = own.clocksPlan(m, base).tc, { N, mul, inv } = tc, fix = fixOf(m.kind);
-    own.tcDialog.open(colors ? 'color' : 'time');
-    const card = own.tcDialog.state();
-    for (let step = 0; step < 14; step++) {
-      // (the picture is dragged along a wide bend, and told from the tile that has come under its middle)
-      const a = 0.35 * step, r = m.kind === 'E' ? 0.5 * (tcGroup(base).scale || 1) : 0.6, k = m.kind === 'H' ? Math.sinh(r) : r;
-      if (step) { pan(m, [k * Math.cos(a), k * Math.sin(a), m.kind === 'H' ? Math.cosh(r) : m.kind === 'S' ? Math.sqrt(1 - r * r) : 1], [0, 0, 1]); settle(m); }
-      // the value of the copy at a place of the canvas, as the print that is up has it there (print-canvas.js, pieceFrames); -1: hard by a wall, where the last digit says which copy it is
-      const { toPieceM } = pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc);
-      const valueAt = (s) => {
-        const x = fix(apply3(toPieceM, pane.toPoint(s[0], s[1]).p)), at = tcLocate(tc, x), y = fix(apply3(at.f, x)), room = gapOf(m.kind, y, tc.p0);
-        return tc.walls.some((wl) => gapOf(m.kind, y, wl.w) < room + 1e-3 * (tc.scale || 1)) ? -1 : at.vi;
-      };
-      card.gens.forEach((row, i) => {
-        over(i);
-        const to = own.tcOverlay.carry(pts, 2.5), label = `${sig} ${text}${cut.length ? ` cut round ${cut}` : ''}, the row of ${row.label}, place ${step}`;
-        let seen = 0;
-        pts.forEach((s, j) => {
-          const from = valueAt(s), into = to[j] ? valueAt(to[j]) : -1;
-          if (from < 0 || into < 0) return;
-          const does = tc.vals[mul[into * N + inv[from]]];
-          assert.equal(does.t * card.m, colors ? 0 : row.time * tc.m, `${label}: its offset`);
-          assert.equal(!!does.r, row.back, `${label}: the way time runs`);
-          assert.equal(permCycles(does.p), row.perm ?? permCycles(permShift(does.p.length, row.col)), `${label}: the colors`);
-          seen++;
+    const colors = /^[cp]/.test(text), kind = ['clocks', colors ? 'scrolls' : 'clocks', 'draw'][n % 3];
+    on({ sig, kind, text, cut, tab: colors ? 'color' : 'time' }, ({ m, pane, own }) => {
+      const base = own.scrollBase(), tc = own.clocksPlan(m, base).tc, { N, mul, inv } = tc, fix = fixOf(m.kind), card = own.tcDialog.state();
+      for (let step = 0; step < 14; step++) {
+        dragOn(m, step, tcGroup(base).scale || 1);
+        // the value of the copy at a place of the canvas, as the print that is up has it there (print-canvas.js, pieceFrames); -1: hard by a wall, where the last digit says which copy it is
+        const { toPieceM } = pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc);
+        const valueAt = (s) => {
+          const x = fix(apply3(toPieceM, pane.toPoint(s[0], s[1]).p)), at = tcLocate(tc, x), y = fix(apply3(at.f, x)), room = gapOf(m.kind, y, tc.p0);
+          return tc.walls.some((wl) => gapOf(m.kind, y, wl.w) < room + 1e-3 * (tc.scale || 1)) ? -1 : at.vi;
+        };
+        const q = fix(apply3(toPieceM, [0, 0, 1])), here = tcLocate(tc, q), farOf = (g) => gapOf(m.kind, fix(apply3(g, tc.p0)), q);
+        card.gens.forEach((row, i) => {
+          over(i);
+          const to = own.tcOverlay.carry(ROUND_MIDDLE, 2.5), label = `${sig} ${text}${cut.length ? ` cut round ${cut}` : ''}, the row of ${row.label}, place ${step}`;
+          let seen = 0;
+          // (on the hyperbolic plane, where no slide brings the piece home first: nor does a copy next door to the middle, that is worth the same, stand nearer to it than the one that is lit)
+          const lit0 = m.kind === 'H' ? drawn(own) : null;
+          if (lit0) {
+            const stands = gapOf('H', fix(apply3(toPieceM, pane.toPoint(...lit0.at).p)), q), x = tcLocate(tc, fix(apply3(tc.gens[i].M, tc.p0))).vi;
+            for (const wl of [{ g: IDENTITY, vi: 0 }, ...tc.walls]) {
+              const v = mul[here.vi * N + wl.vi];
+              if (mul[v * N + x] === mul[x * N + v]) assert.ok(stands < farOf(mul3(here.g, wl.g)) + 1e-3, `${label}: a nearer copy of the same worth`);
+            }
+            near++;
+          }
+          ROUND_MIDDLE.forEach((s, j) => {
+            const from = valueAt(s), into = to[j] ? valueAt(to[j]) : -1;
+            if (from < 0 || into < 0) return;
+            const does = tc.vals[mul[into * N + inv[from]]];
+            assert.equal(does.t * card.m, colors ? 0 : row.time * tc.m, `${label}: its offset`);
+            assert.equal(!!does.r, row.back, `${label}: the way time runs`);
+            assert.equal(permCycles(does.p), row.perm ?? permCycles(permShift(does.p.length, row.col)), `${label}: the colors`);
+            seen++;
+          });
+          if (seen) lit++;
         });
-        if (seen) lit++;
-      });
-      if (tcLocate(tc, fix(apply3(toPieceM, [0, 0, 1]))).vi) elsewhere++;
-    }
-    own.tcDialog.close();
+        if (tcLocate(tc, fix(apply3(toPieceM, [0, 0, 1]))).vi) elsewhere++;
+      }
+    });
   }
-  tcClear();
-  assert.ok(lit > 800 && elsewhere > 200, `${lit} lit ones were followed, and another copy than the home one was in the middle ${elsewhere} times`);
+  assert.ok(lit > 800 && elsewhere > 200 && near > 300, `${lit} lit ones were followed, ${near} of them by how near they stand, and another copy than the home one was in the middle ${elsewhere} times`);
+});
+
+// (after a Cut the rows are of the piece that these prints go on with. What was lit was the same generator of the surface's new piece, about another
+//  point than the one that the row names: 38 of 58 rows with nothing on. Fri 25 Dec 2026)
+test('after a cut a row lights the turn about the very point that it names, with nothing on, too', (t) => {
+  const { on, over } = cardRows(t);
+  let asked = 0;
+  for (const kind of ['clocks', 'scrolls', 'draw']) for (const [sig, text, ...cut] of [['3333', '', 1, 2], ['3333', '', 0, 2], ['3333', '', 1, 3], ['22222', '', 2, 4], ['22222', '', 0, 3], ['2223', '', 1, 3], ['2222', '', 0, 1], ['3333', 'c3.1.0.0', 1, 2]]) {
+    on({ sig, kind, text, cut, tab: 'color' }, ({ m, pane, own }) => {
+      for (let step = 0; step < 6; step++) {
+        dragOn(m, step, tcGroup(own.scrollBase()).scale || 1);
+        const places = namedPlaces(m), { cones } = scene(m, m.kind === 'E' ? 9 : 4.6, { cache: false, skipSegs: true });
+        own.tcDialog.state().gens.forEach((row, i) => {
+          const { f } = places.find((p) => p.label === row.label), its = cones.filter((c) => c.f === f && !c.port).map((c) => pane.toScreen(c.p)).filter(Boolean);
+          over(i);
+          const off = own.tcOverlay.carry(its).map((to, j) => (to ? Math.hypot(to[0] - its[j][0], to[1] - its[j][1]) : Infinity)), least = Math.min(...off), what = `${sig} cut round ${cut} in ${kind}, place ${step}, the row of ${row.label}`;
+          assert.ok(least < 0.01, `${what}: what it lights keeps no copy of ${row.label}, the nearest of ${its.length} goes ${least.toFixed(1)} px`);
+          // (the pane leaves out the marks that what is lit stands for: those of that point, and no others)
+          drawn(own);
+          const { omit, fromMat } = own.tcOverlay.omitFilter(), fix = fixOf(m.kind);
+          assert.deepEqual(cones.filter((c) => !c.port && omit.hasPoint(fix(apply3(fromMat, c.p))) !== (c.f === f)).map((c) => places.find((p) => p.f === c.f).label), [], `${what}: the marks that make room for it`);
+          asked++;
+        });
+      }
+    });
+  }
+  assert.ok(asked > 350, `${asked} rows`);
+});
+
+// (223 under t6.2.r4 lit a turn behind the ball, for the sake of times that nothing in this print shows. Fri 25 Dec 2026)
+test('the Scrolls stand still: times that are on change nothing of what a row lights there', (t) => {
+  const { on, over } = cardRows(t);
+  let asked = 0, other = 0;
+  for (const [sig, both, colors] of [['223', 't6.2.r4', ''], ['*223', 't6.r5.r1.3', ''], ['*433', 't3.r2.r2.r1', ''], ['2222', 't4.r3.r1.r2', ''], ['3333', 't3.1.0.0', ''], ['*642', 'p3.021.102.012_t2.r0.r0.r0', 'p3.021.102.012']]) {
+    const seen = {};
+    for (const [kind, text] of [['scrolls', both], ['scrolls', colors], ['clocks', both]]) {
+      const list = seen[`${kind} ${text}`] = [];
+      on({ sig, kind, text, tab: 'color' }, ({ m, own }) => {
+        const scale = tcGroup(own.scrollBase()).scale || 1, { gens } = own.tcDialog.state();
+        for (let step = 0; step < 14; step++) { dragOn(m, step, scale); gens.forEach((row, i) => { over(i); list.push(own.tcOverlay.carry(ROUND_MIDDLE)); }); }
+      });
+    }
+    const apart = (a, b) => a.some((q, i) => q && b[i] && Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) > 0.1), still = seen[`scrolls ${colors}`];
+    seen[`scrolls ${both}`].forEach((to, i) => { assert.ok(!apart(to, still[i]), `${sig} ${both}: row and place ${i}`); asked++; if (apart(seen[`clocks ${both}`][i], still[i])) other++; });
+  }
+  assert.ok(asked > 200 && other > 10, `${asked} rows, of which the Clocks light ${other} elsewhere`);
 });
 
 test('nothing is carried while no generator is drawn', () => {
