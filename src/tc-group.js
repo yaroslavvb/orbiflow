@@ -594,12 +594,16 @@ export function describeIso(kind, M) {
     const ax = unit3(nullVec(M, -1)), angle = angleAbout(M, ax), n = orderOfAngle(angle);
     return { type: 'roto', flip, angle, order: n % 2 ? 2 * n : n, centre: ax };
   }
-  // H: by the trace
-  const tr = M[0] + M[4] + M[8];
+  // H: by the trace, which is 3 for a turn about a cusp
+  // (a far matrix has numbers of 2000, and the sum of three of them may be off by a thousandth. Nothing else comes so near to 3: a
+  //  turn by a 99th of a round, the least there is, stands 4e-3 under it, and a slide of 0.05, the shortest that a cut may be, 2.5e-3
+  //  over it. Until Fri 25 Dec 2026 a billionth made a plain turn of it, and those stand first in a list: of o∞∞∞ and ∞∞∞∞ after a Cut
+  //  the page that made a link had other generators than the one that it opened)
+  const tr = M[0] + M[4] + M[8], CUSP = 2e-3;
   // (the vector the matrix keeps, or turns over, for the form x² + y² − z²: a null vector of Mᵀ J − lam J is not needed —
   //  M N = lam N is asked for directly)
   if (!flip) {
-    if (tr < 3 - 1e-9) {
+    if (tr < 3 - CUSP) {
       const kept = nullVec(M, 1);
       if (mdot(kept, kept) < 0) {
         // the turn's angle, in the frame that has the centre at the origin
@@ -607,7 +611,7 @@ export function describeIso(kind, M) {
         return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: c };
       }
     }
-    if (tr > 3 + 1e-7) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
+    if (tr > 3 + CUSP) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
     return { type: 'limit', flip, at: nullVec(M, 1) };
   }
   const n = unitLn(nullVec(M, -1));

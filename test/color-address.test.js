@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cutsOf, decode, encode, makeModel, piecesOf, rangeOf, refresh, refreshView, setLen, setTw, settle } from '../src/model.js';
+import { cutsOf, decode, doCut, encode, featuresOf, makeModel, piecesOf, rangeOf, refresh, refreshView, setLen, setTw, settle } from '../src/model.js';
 import { apply, mul, rot, tx } from '../src/hyp.js';
 import { tcGroup } from '../src/tc-kernel.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -120,4 +120,24 @@ test('the page that a surface\'s own address opens lists them so too, as it open
   }
   assert.deepEqual(other, []);
   assert.ok(asked >= 300, `${asked} addresses`);
+});
+
+// (a turn about a cusp has trace 3, and of a far one's matrix the trace was a millionth off: it was taken for a turn about a point, which
+//  stands first in the list, in the page that made a link or in the one that opened it. Fri 25 Dec 2026)
+test('and after a cut on a surface with cusps, whose walls lie far out: no cusp is listed as a point', () => {
+  const other = [];
+  let asked = 0;
+  for (const sig of ['oiii', 'iiii', 'iiiii', '23ii']) {
+    const ends = featuresOf(makeModel(sig)).map((f) => f.end), points = sig === '23ii' ? 2 : 0;
+    for (const [i, a] of ends.entries()) for (const b of ends.slice(i + 1)) for (const len of [0, 5]) {
+      const m = makeModel(sig);
+      try { doCut(m, a, b); } catch { continue; }                       // (there is none round those two)
+      if (len) { setLen(m, cutsOf(m).at(-1).id, len, true); refresh(m); }
+      const words = encode(m), here = listOf(m), there = listOf(decode(words));
+      asked++;
+      if (!alike(here, there) || here.filter((g) => g[0].startsWith('turn')).length > points) other.push(`${words}: ${told(here)}; there ${told(there)}`);
+    }
+  }
+  assert.deepEqual(other, []);
+  assert.ok(asked >= 50, `${asked} cuts`);
 });
