@@ -5,6 +5,7 @@ import { collars, rims, scene, pick } from '../src/pattern.js';
 import { areaOf } from '../src/tree.js';
 import { apply, inv, toOrigin, dist, fromDisc, mdot } from '../src/hyp.js';
 import { cutFlat, defaultFlat, sceneFlat, modelOf } from '../src/flat.js';
+import { decodeEuclid } from '../src/euclidean.js';
 import { FAMOUS } from '../src/famous-data.js';
 
 test('signatures', () => {
@@ -143,6 +144,9 @@ test('a surface as it opens comes back from its address as it opens, every Lengt
     numbers(decode(encode(m))).forEach((v, i) => { assert.ok(Math.abs(v - slid[i]) < 6e-6, `${sig}, slid: ${v} for ${slid[i]}`); if (slid[i] !== opens[i]) assert.equal(v, five(slid[i]), sig); });
   }
   assert.ok(some >= 20, `${some} open with a number that five decimals do not hold`);
+  // (none of them is a Twist: a torus is given one that opens so)
+  const o = makeModel(parseSignature('o')); o.st.tw = 1 / 3;
+  decodeEuclid(o.st, { e: encode(o).split('&e=')[1] }); assert.equal(o.st.tw, 1 / 3);
 });
 
 // his ask, Sun 29 Nov 2026: "make sure that the URL encoded whatever I'm doing on the screen"

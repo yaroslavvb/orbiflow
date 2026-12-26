@@ -142,9 +142,15 @@ test('a print that nobody has chosen is still nobody\'s choice once the page has
     assert.deepEqual([after.bar, in3d.bar, away.bar], [own.bar, straight[0].bar, straight[2].bar], sig);
     // a link that names the Jets means them, wherever it was made; and so does he who takes them from the list, though the address says the same words then
     if (i) return;
-    const [, link] = await visit({ address: own.bar }, SAYS, surface, SAYS), [chosen] = await visit({ address: own.bar, kept: { local: {}, session: own.session } }, run("o.setPrint('jets')"), rest(5), SAYS), [, kept] = await again(chosen, surface, SAYS);
+    const tab = { local: {}, session: own.session }, [, link] = await visit({ address: own.bar }, SAYS, surface, SAYS), [other] = await visit({ address: own.bar, kept: tab }, type('k=33333&print=jets'), surface, SAYS), [chosen] = await visit({ address: own.bar, kept: tab }, run("o.setPrint('jets')"), rest(5), SAYS), [, kept] = await again(chosen, surface, SAYS);
     assert.equal(chosen.bar, own.bar);
-    assert.deepEqual(prints([link, kept]), ['jets', 'jets'], sig);
+    assert.deepEqual([other.sig, ...prints([link, other, kept])], ['33333', 'jets', 'jets', 'jets'], sig);
+    // while Play goes on each word of the browser's has another address written. As the page is left it writes one more, which the browser that loads it again does not look at: it opens the one before. And one that was put away and thrown
+    // away opens the last. (The tab remembered the last alone, and in Chrome a reload in the middle of any motion took the Jets for a choice again: the evening of the same day)
+    const told = (js) => run(`window.dispatchEvent(${js})`), hides = run("Object.assign(document, { hidden: true, visibilityState: 'hidden' }); document.dispatchEvent(new Event('visibilitychange'))");
+    const [key, left] = await visit({ address: own.bar, kept: tab }, press('#go2'), rest(40), told("new KeyboardEvent('keydown', { key: 'Meta', metaKey: true })"), SAYS, rest(3), told("new Event('blur')"), rest(3), told("new Event('pagehide')"), hides, SAYS);
+    assert.notEqual(left.bar, key.bar, 'it went on');
+    for (const at of [key.bar, left.bar]) { const [, in3] = await visit({ address: at, kept: { local: {}, session: left.session } }, SAYS, surface, SAYS); assert.equal(in3.print, 'quotient', at); }
   }));
   // and the one that he chose comes back with the next surface that has it, though a reload came between: a rosette has no Quotient, and shows the Jets
   const [rosette, next] = await walk('#k=3333&print=chain', run("o.setPrint('quotient')"), rest(5), typed('5.'), SAYS, typed('3333'), SAYS), [, after] = await again(rosette, typed('3333'), SAYS);
