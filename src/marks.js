@@ -646,14 +646,19 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
     if (cur && cur.length >= 2) runs.push(cur);
     return runs;
   };
-  if (G && (G.deep || G.chartId === BAND_ID)) {
-    if (!G.deep && !bandLineScale(G, [n0, n1, n2], 24)) return [];
-    // (as many places as the curve needs, and no two of them that show farther apart than 14 px: where it is all but straight there were two in a picture, and no run between them)
-    const curve = G.deep ? deepLine(G.deep, W, H, [n0, n1, n2], deepSight(G.deep, W, H)) : bandCurve(G, [n0, n1, n2], 0, 24), pts = [];
-    for (const [x, y] of curve) {
+  if (G && G.deep) {
+    // (as many places as the line needs, and no two of them that show farther apart than 14 px: where it is all but straight there are two in a picture, and no run between them)
+    const pts = [];
+    for (const [x, y] of deepLine(G.deep, W, H, [n0, n1, n2], deepSight(G.deep, W, H))) {
       const [x0, y0] = pts.at(-1) || [x, y], N = Math.max(1, Math.min(400, Math.ceil(Math.hypot(x - x0, y - y0) / 14)));
       for (let i = 1; i <= N; i++) pts.push([x0 + ((x - x0) * i) / N, y0 + ((y - y0) * i) / N]);
     }
+    if (sgn < 0) pts.reverse();
+    return splitRuns(pts);
+  }
+  if (G && G.chartId === BAND_ID) {
+    if (!bandLineScale(G, [n0, n1, n2], 24)) return [];
+    const pts = bandCurve(G, [n0, n1, n2], 0, 24);
     if (sgn < 0) pts.reverse();
     return splitRuns(pts);
   }

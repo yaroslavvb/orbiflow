@@ -12,7 +12,7 @@ import { FUNNEL, LINE, endLine, getSceneMeta, protoStats, scene, setUhpViewport,
 import { ordersWith, mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { framesOf } from '../src/commas.js';
 import { chartGeom, cornerRadius, projectIdeal, projectInto, scaleAt, unproject, viewRadius } from '../src/chart.js';
-import { MARK_SHAPE_MIN, MARK_UNIT, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
+import { MARK_SHAPE_MIN, MARK_UNIT, getHypLineAnchors, hypArrowSpec, hypBasePx, hypLineArrowPlacements, hypLinePhase, isBend, isPort, markRefScale, markTurn, markUnits, marked, plainMarkSize } from '../src/marks.js';
 import { ORIGIN, apply, det, dist, footOf, inv, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
 import { locate } from '../src/tile-locate.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -375,4 +375,22 @@ test('whoever asks for more than the marks has the whole scene: a thing chosen, 
   disc.deep = yes; assert.ok(whole(v.make(true, false)), 'past 16 times'); disc.deep = no;
   assert.ok(!whole(v.make(true, false)), 'and the marks alone again');
   assert.ok(!whole(jetsOver('*642', 'disc', { print: 'clocks' }).make(true, false)), 'over the Clocks');
+});
+
+// (The scene that the page makes for its painters had left out where a funnel's arrows are counted from. So they stood by the window: under a hand they went along the line by themselves, and leapt. The arrows of every other line had been
+// put on the surface by then, for a note of Sat 19 Dec 2026, 15:11. Hub #570)
+test('the arrows on a funnel\'s line stay where they are on the surface as a hand slides the picture, in the list that is kept and in one made from nothing', () => {
+  let all = 0;
+  for (const [sig, chart] of [['23f', 'disc'], ['33f', 'band'], ['23f', 'klein'], ['222f', 'uhp']]) {
+    const page = jetsOver(sig, chart), { G, m } = page, flags = { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band' }; let looked = 0, off = 0;
+    const arrows = (sc) => { const anchors = getHypLineAnchors(sc, m); return sc.funnels.flatMap((l) => { const from = anchors?.get(l); assert.ok(from, `${sig}, ${chart}: nobody says where the arrows of a funnel's line are counted from`); const spec = hypArrowSpec(hypBasePx(G), from.stepL, 85); return hypLineArrowPlacements(G, flags, l.n, l.orient, spec, hypLinePhase(l.n, from.q, spec.periodH).s0, { size: 6.2 }); }); };
+    arrows(page.fromNothing());
+    for (let i = 0, was = arrows(page.step(0.01, 0.3)); i < 30; i++) {
+      const dir = 0.3 + 0.17 * i, d = 0.012, by = mul(rot(dir), mul(tx(d), rot(-dir))), now = arrows(page.step(d, dir)), at = [0, 0, 0];
+      for (const a of was) { const u = a.size > 4 && unproject(G, a.x, a.y); if (!u) continue; projectInto(G, apply(by, u.p), at); if (!(at[0] > 16 && at[1] > 16 && at[0] < W - 16 && at[1] < H - 16)) continue; looked++; if (!now.some((b) => Math.hypot(b.x - at[0], b.y - at[1]) < 0.7)) off++; }
+      was = now;
+    }
+    all += looked; assert.ok(looked > 20 && off <= 0.01 * looked, `${sig}, ${chart}: ${off} of ${looked} arrows did not go with the surface`);
+  }
+  assert.ok(all > 400, `${all} arrows`);
 });
