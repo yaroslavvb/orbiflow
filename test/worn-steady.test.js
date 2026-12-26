@@ -205,3 +205,25 @@ test('a red line that pales does so evenly: only its near side is seen, and not 
   draw(createRails(line), mesh(0.4), 1, 0.1, 0.1, [1, 0, 0], 0);
   assert.deepEqual(told.splice(0), ['unseen', 'draw', 'seen', 'LEQUAL', 'draw', 'LESS'], 'of one that pales the depth is laid first');
 });
+
+test('a red line that runs all round is nowhere wrung: as thick where its end meets its beginning as at a corner', () => {
+  // (the frame that goes round with it comes back turned, by 179 degrees on ∗2225, where a hundredth of the thickness was left)
+  const SIDES = 8, WIDE = 12, thick = 0.02;
+  for (const sig of ['*2225', '*238', '*237', '*3456']) {
+    const m = model(sig);
+    for (const _ of makeOpen(m));
+    const { rails, mesh, rims } = openOf(m);
+    assert.ok(rims.some((r) => r.closed), sig);
+    for (const t of [0.95, 0.9, 0.8, 0.6, 0.3]) {
+      rails.lay(mesh.at(t), thick, thick, [1, 0, 0]);
+      const at = (v) => rails.verts.subarray(WIDE * v, WIDE * v + 3), middle = (r) => [0, 1, 2].map((k) => { let sum = 0; for (let j = 0; j < SIDES; j++) sum += at(SIDES * r + j)[k]; return sum / SIDES; }), wide = new Map();
+      // (half-way from each ring to the next, along the sides that the card is told of: how far the farthest stands from the line's middle)
+      for (let i = 0; i < rails.tri.length; i += 6) {
+        const [a, b] = rails.tri.subarray(i, i + 2), [A, B] = [a, b].map((v) => middle(Math.floor(v / SIDES))), off = Math.hypot(...[0, 1, 2].map((k) => (at(a)[k] + at(b)[k] - A[k] - B[k]) / 2)) / thick, key = Math.floor(a / SIDES);
+        wide.set(key, Math.max(off, wide.get(key) || 0));
+      }
+      const least = Math.min(...wide.values());
+      assert.ok(least > 0.7, `${sig}, ${t} shut: ${(100 * least).toFixed(0)} % of the thickness is left at one place`);
+    }
+  }
+});
