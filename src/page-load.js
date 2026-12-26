@@ -1,7 +1,7 @@
 // page-load.js — a surface is opened: from an address, or in the place of another. load() is the whole of it, in steps.
 
 import { request } from './loop.js';
-import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner, sigOf, sigText } from './model.js';
+import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf, isCorner, sigOf, sigText } from './model.js';
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
@@ -169,8 +169,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const targetTab = look ? look.tab : (page.layout.tabForBad && m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
     if (look && look.named) {
       print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
-      page.choice.printWant = entryOf(look.print);
-      page.choice.printExplicit = true;
+      page.choice.printWant = look.whose?.want ?? entryOf(look.print);
+      page.choice.printExplicit = true;                                      // (one that nobody chose, too, is laid as the address has it: load, below)
     } else if (targetTab === 'surface' && printedShape(m) && !(cutting && isPainted(printedShape(m))) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(m, SURFACE_PRINT)) {
       // The 3D view's own print, the Quotient, where he has chosen none (n-1220-112153; the print he wants in the 2D view, printWant, stays).
       // One that he chose goes on to the next surface: "When I switch to a different surface, I want it to keep the same pattern as the
@@ -295,12 +295,14 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) stage.view = { ...look.eye };
     parts.loop.setDraw3First(true);
     writeCards(keepField);
-    if (look && look.s) { const tok = endTokens(page.view.m); page.choice.sel = [...look.s].map((ch) => tok.end(ch)).filter(Boolean).slice(-2); parts.cuts.refreshPreview(); }
+    if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
     parts.words.say(); parts.cards.syncCards(); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put(look.hand); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
+    if (look?.whose) page.choice.printExplicit = look.whose.chosen;
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
     parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);

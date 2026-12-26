@@ -827,16 +827,23 @@ export function bindDeepUniforms(gl, u, G) {
   return !!d;
 }
 
-/** Serialize deep camera state for URL hash sharing (`lz`, `dr`, `da`, `dm`, `dp`). exact: with ten places, for an open tile that a hand has slid lies by this view (page-address.js; in six it lay a px aside at 30 times). */
+/**
+ * Serialize deep camera state for URL hash sharing (`lz`, `dr`, `da`, `dm`, `dp`). exact: with ten places, for an open tile that a hand has slid lies by this view (page-address.js; in six it lay a px aside at 30 times).
+ * The view itself (`dm`) has as many as the picture asks for, six at the least: so that a place comes back to within a part of a px. In six at every depth an address that was made a million times in opened 130 to 300 px away until
+ * Fri 25 Dec 2026, and at 66 million times thousands.
+ */
 export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400, exact = false) {
   if (!d) return [];
-  const places = exact ? 1e10 : 1e6, told = (v) => String(Math.round(v * places) / places);
+  const unit = Math.max(1, baseUnit), least = exact ? 10 : 6, tell = (v, places) => String(Math.round(v * 10 ** places) / 10 ** places), told = (v) => tell(v, least);
   const parts = ['lz=' + told(d.logZ)];
-  parts.push('dr=' + told(d.h0Px / Math.max(1, baseUnit)));
+  parts.push('dr=' + told(d.h0Px / unit));
   parts.push('da=' + told(Math.atan2(d.nx, d.ny)));
-  if (d.mode === 2) parts.push('ls=' + told(d.logScalePx - Math.log(Math.max(1, baseUnit))));
+  if (d.mode === 2) parts.push('ls=' + told(d.logScalePx - Math.log(unit)));
   if (stView && stView.length === 9) {
-    parts.push('dm=' + stView.map((x) => told(x)).join('_'));
+    // (by how much the picture magnifies a digit of the view: far inside as the zoom does. By the rim the view is told from a place there: by the square of how far that is away, and along the rim of Klein's disc by the root of the zoom too)
+    const away = Math.log(Math.max(1, d.h0Px / unit)), size = d.mode === 2 ? d.logScalePx - Math.log(unit) : d.mode === 3 ? away + 0.5 * (Math.LN2 + d.logZ) : 2 * away;
+    const places = Math.min(15, Math.max(least, 3 + Math.ceil((size + Math.log(Math.max(1, ...stView.map(Math.abs)))) / Math.LN10)));
+    parts.push('dm=' + stView.map((x) => tell(x, places)).join('_'));
   }
   if (colorPerm && colorPerm.length === 3 && (colorPerm[0] !== 0 || colorPerm[1] !== 1 || colorPerm[2] !== 2)) {
     parts.push('dp=' + colorPerm.join(''));

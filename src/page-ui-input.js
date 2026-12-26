@@ -4,6 +4,7 @@
 import { chartOf } from './chart.js';
 import { request } from './loop.js';
 import { decode } from './model.js';
+import { named } from './page-address.js';
 import { sphereChartOf } from './sphere-chart.js';
 import { euclidChartOf, euclidSubtype } from './euclid-chart.js';
 import { toyOf } from './toy.js';
@@ -185,25 +186,31 @@ function addressTyped({ page, ask, parts }) {
     { const tCfg = parseTierConfig('', location.hash); if (tCfg.explicit) meters.holdTier(tCfg.mode === 'manual' ? tCfg.tier : 'auto'); }
     let h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch { /* as it is */ }
+    parts.theme.typed(h);
     if (h === url.fullAddress()) return;
     const t = toyOf(location.hash);
     if (t !== null) { page.layout.toyAsked = t; layout.setToy(layout.toyDue(), { quiet: true }); }
     let d = null;
-    try { d = decode(location.hash); } catch { d = null; }
-    if (d) { try { url.openLook(d, location.hash); return; } catch { /* fall through */ } }
+    const typed = named(location.hash);
+    try { d = decode(typed); } catch { d = null; }
+    if (d) { try { url.openLook(d, typed); return; } catch { /* fall through */ } }
     const m = page.view.m;
     const ch = m && m.kind === 'S' ? sphereChartOf(location.hash) : m && m.kind === 'E' ? euclidChartOf(location.hash, euclidSubtype(m) || 'wallpaper') : chartOf(location.hash);
-    if (ch !== ask.activeChart()) parts.charts.setChart(ch, true);
-    if (t !== null) url.address();
+    if (ch === (new URLSearchParams(h).get('chart') || '').trim().toLowerCase() && ch !== ask.activeChart()) parts.charts.setChart(ch, true);
+    // (no surface that can be read: this one stays as it is, and its own address goes back into the bar. Until Fri 25 Dec 2026 what was typed stayed there, the picture went back to the disc, and the page that was loaded again opened its first surface)
+    page.layout.addrLast = '';
+    url.address();
+    parts.sigField.refused(typed.slice(1));
   });
 }
 
 /** The address is about to be read: the page goes out of sight, the keys go to the browser's bar, or a chord of the browser's begins (reload, copy the address). What waits for the pictures to rest is written first. */
 function addressRead({ parts: { url } }) {
-  const now = () => { if (url.waits()) url.flush(); };
+  // (whether a change waits or not: the Pattern says that it has changed only once its motion ends. Until Fri 25 Dec 2026 a reload in the middle of a flick, a drag or Play went back to where that had begun)
+  const now = () => url.flush();
   document.addEventListener('visibilitychange', () => { if (document.hidden) now(); });
   window.addEventListener('blur', now);
-  window.addEventListener('keydown', (ev) => { if (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'F5') now(); }, { capture: true, passive: true });
+  window.addEventListener('keydown', (ev) => { if (!ev.repeat && (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'F5')) now(); }, { capture: true, passive: true });
 }
 
 /** The pictures' places and sizes are read anew when the window, the bar over them or the pattern's own canvas changes. */

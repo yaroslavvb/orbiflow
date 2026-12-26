@@ -3,6 +3,8 @@
 //   isDark()         which it is
 //   setTheme(want)   'dark' or 'light', kept for the next visit
 //   theme()          everything that is painted takes the theme's colours
+//   word()           what an address asked for after its '#', as a word of the page's own (page-url.js)
+//   typed(words)     another address has been typed over the page's own
 
 import { request } from './loop.js';
 
@@ -48,5 +50,19 @@ export function createPageTheme({ page, parts, dom: { rootEl } }) {
     parts.fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request();
   }
 
-  return { FRAMED_ELSEWHERE, isDark, setTheme, theme };
+  const askedIn = (words) => { const v = new URLSearchParams(words).get('theme'); return v === 'light' || v === 'dark' ? v : ''; };
+  // (it is said for as long as that is what is shown. Until Fri 25 Dec 2026 the first change of the address dropped it, and a light page was dark once it had been loaded again)
+  let asked = askedIn(location.hash.replace(/^#/, ''));
+  const word = () => (asked === rootEl.dataset.theme ? asked : '');
+  function typed(words) {
+    const want = askedIn(words);
+    if (!want) return;
+    asked = want;
+    if (isDark() === (want === 'dark')) return;
+    parts.meters.fidelity.suppress(450);
+    rootEl.dataset.theme = want;
+    theme();
+  }
+
+  return { FRAMED_ELSEWHERE, isDark, setTheme, theme, word, typed };
 }

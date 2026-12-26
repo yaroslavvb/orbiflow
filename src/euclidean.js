@@ -179,6 +179,11 @@ export function pickEuclid(st, sc, x, rC = 0.42, rL = 0.14) {
 
 /** A length or a twist as an address says it, to five places. */
 export const num = (v) => String(Math.round(v * 1e5) / 1e5);
+/**
+ * And as it is read. opens: the one that the surface opens with. Where an address says that one so rounded, it is that one to its last digit: whoever asked whether a surface stood as it opens was told no by the sixth, and until
+ * Fri 25 Dec 2026 the horns of ∞∞∞∞ were thinner under Plain once the page had been loaded again.
+ */
+export const numOf = (text, opens) => (text === num(opens) ? opens : Number(text));
 
 /** size: how a number of it is written (model.js, encode). */
 export function encodeEuclid(st, size = num) {
@@ -192,9 +197,9 @@ export function decodeEuclid(st, q) {
   if (!q) return st;
   const e = typeof q.get === 'function' ? q.get('e') : q.e;
   if (e) {
-    const parts = String(e).split('_').map(Number);
-    if (Number.isFinite(parts[0])) setLengthEuclid(st, parts[0]);
-    if (parts.length > 1 && Number.isFinite(parts[1])) setTwistEuclid(st, parts[1]);
+    const parts = String(e).split('_'), len = numOf(parts[0], st.len), tw = numOf(parts[1], st.tw);
+    if (Number.isFinite(len)) setLengthEuclid(st, len);
+    if (Number.isFinite(tw)) setTwistEuclid(st, tw);
   }
   const v = typeof q.get === 'function' ? q.get('v') : q.v;
   if (v) applyViewEuclid(st, v);

@@ -36,7 +36,7 @@ function pageAt(run) {
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
       guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
       play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
-      places: { keptPlace: () => null }, copies: nothing(),
+      places: { keptPlace: () => null }, copies: nothing(), theme: { word: () => '' },
     };
     const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
     const ask = { viewOf, activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', marksOn: () => true, marksDefault: () => true };

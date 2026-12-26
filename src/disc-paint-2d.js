@@ -1385,7 +1385,10 @@ export function createDiscPaint2D() {
       // (an arc to a cusp runs on to the rim: a long way, with most of its bend near the middle of the picture)
       const N = Math.max(24, Math.min(240, Math.ceil(d * 8)));
       for (let i = 0; i <= N; i++) { const t = (i / N) * d, ka = d > 30 ? (t < d / 2 ? Math.exp(-t) : 0) : Math.sinh(d - t) / sh, kb = d > 30 ? (t > d / 2 ? Math.exp(t - d) : 0) : Math.sinh(t) / sh; _projV[0] = a[0] * ka + b[0] * kb; _projV[1] = a[1] * ka + b[1] * kb; _projV[2] = a[2] * ka + b[2] * kb; projectInto(G, _projV, _proj); if (i) ctx.lineTo(_proj[0], _proj[1]); else ctx.moveTo(_proj[0], _proj[1]); }
-    } else { projectInto(G, pv.a, _proj); ctx.moveTo(_proj[0], _proj[1]); projectInto(G, pv.b, _proj); ctx.lineTo(_proj[0], _proj[1]); }
+    } else {
+      // (the flat plane has a scale of its own: by the disc's, until Fri 25 Dec 2026, the line on 2222 lay 21 px beside both of its points)
+      for (const q of [pv.a, pv.b]) { projectPt2D(G, q, o.kind === 'H', false, cx, cy, p.Rpx, scaleE, _proj); if (q === pv.a) ctx.moveTo(_proj[0], _proj[1]); else ctx.lineTo(_proj[0], _proj[1]); }
+    }
     ctx.stroke();
     const line = o.kind === 'H' ? (pv.line ? { n: pv.line } : null) : (pv.p ? { p: pv.p, t: pv.t } : null);
     if (line) {

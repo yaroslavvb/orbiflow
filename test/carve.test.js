@@ -2,11 +2,12 @@
 // `node --test` runs it beside this file; the helpers both share are in _carve-helpers.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dist, mdot } from '../src/hyp.js';
+import { apply, dist, frameToward, inv, mdot, pointOn } from '../src/hyp.js';
 import { defaultState, geometry, checkState, pieces, partOf, cloneState, setTwist, setLength } from '../src/tree.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { cut, join, canCut, findArc, SLIP_MAX } from '../src/carve.js';
-import { decode } from '../src/model.js';
+import { decode, featuresOf } from '../src/model.js';
+import { locate } from '../src/tile-locate.js';
 import { rng, SIGS, randomState } from './support.js';
 import { copies, samePattern, pick } from './_carve-helpers.js';
 
@@ -87,6 +88,19 @@ test('a cut joined and made again is the same cut; sliders after a cut still giv
   }
 });
 
+test('a cut joined and made again is the same cut also where another loop is as long', () => {
+  let tried = 0;
+  for (const sig of ['3333', '2345', '22222', '222222', '22233', 'iiii', '2222i', 'o33', 'o222', 'oo', 'ooo']) {
+    const st = decode('#k=' + sig).st, ends = featuresOf(decode('#k=' + sig)).map((q) => q.end);
+    for (const [i, x] of ends.entries()) for (const y of ends.slice(i + 1)) {
+      if (!canCut(st, x, y).ok) continue;
+      const r = cut(st, x, y), again = cut(join(r.st, r.id), x, y);
+      assert.ok(!again.fresh && again.id === r.id, `${sig} about ${JSON.stringify(x)} and ${JSON.stringify(y)}: another cut`); tried++;
+    }
+  }
+  assert.ok(tried > 90, `${tried} pairs`);
+});
+
 test('what cannot be cut is refused with a reason', () => {
   const st = defaultState([2, 3, 7]);
   assert.equal(canCut(st, { f: 0 }, { f: 1 }).ok, false);
@@ -108,6 +122,34 @@ test('the arc found is the shortest: no copy of the other end is nearer', () => 
       assert.ok(Math.abs(mdot(A.line, A.line) - 1) < 1e-9);
     }
   }
+});
+
+test('of two arcs that are equally long the same one is found whatever the last digits, and it is the one on the side in sight', () => {
+  // (about P and R of 3333 there are two loops of one length, and so about many two ends of a surface that is alike on either side. The last digits chose between them until Fri 25 Dec 2026: Safari's engine offered another loop
+  // than Chrome's on 38 pairs of 236, and a page that was loaded again another one than before, for an address has five decimals of a Length)
+  const inDisc = ([u, v, w]) => [u / (1 + w), v / (1 + w)];
+  /** The arc, as the hexagon has it that the first end belongs to, and which parity the hexagon has that holds its middle. */
+  const arc = (st, x, y) => {
+    const { geo, a, b, d } = findArc(st, x, y), { y: home } = x.f !== undefined ? geo.home[x.f] : geo.sides[x.c][x.s], back = inv(geo.M[home]);
+    return { d, home, at: [a, b].flatMap((q) => inDisc(apply(back, q))), par: () => locate(geo, pointOn(frameToward(a, b), 0.45 * d), { y: st.root, par: 0, M: geo.M[st.root] }, 6000).par };
+  };
+  const moved = (st, how) => { const s = cloneState(st); Object.values(s.cuts).forEach(how); return s; }, apart = (p, q) => Math.max(...p.at.map((v, i) => Math.abs(v - q.at[i])));
+  let ties = 0, seams = 0;
+  for (const sig of ['3333', '2345', '22222', '222222', '22233', 'iiii', '2222i', 'o33', 'oii', 'o222', 'oo', 'ooo']) {
+    const st = decode('#k=' + sig).st, ends = featuresOf(decode('#k=' + sig)).map((q) => q.end);
+    for (const x of ends) for (const y of ends) {
+      if (x === y || !canCut(st, x, y).ok) continue;
+      const own = arc(st, x, y), says = `${sig} about ${JSON.stringify(x)} and ${JSON.stringify(y)}`;
+      for (const e of [-4e-15, 3e-14, 1e-9, 4e-6]) assert.ok(apart(own, arc(moved(st, (c, i) => { c.len *= 1 + (i % 2 ? -e : e); }), x, y)) < 1e-3, `${says}: another arc with the Lengths moved by ${e}`);
+      // (of an arc's copies about a cone point it is the one along that hexagon, where the two are ends of it: the line between their two names in the picture, and not one that leaves for the rim)
+      const hex = geometry(st).hex[own.home], [p, q] = [x, y].map((e) => hex.end[st.pants[own.home].findIndex((o) => o.f !== undefined && o.f === e.f)]);
+      if (p?.P && q?.P) { seams++; assert.ok(apart(own, { at: [...inDisc(p.P), ...inDisc(q.P)] }) < 1e-6, `${says}: the arc is not where the hexagon has them`); }
+      // (where there are two, a hair of a Twist makes the one shorter, and a hair to the other side the other)
+      if (![1e-3, -1e-3].every((e) => arc(moved(st, (c) => { if (!(c.mir >= 0)) c.tw += e; }), x, y).d < own.d - 1e-5)) continue;
+      ties++; assert.equal(own.par(), x.c !== undefined && y.c !== undefined ? 0 : 1, `${says}: it is the loop on the far side`);
+    }
+  }
+  assert.ok(ties > 80 && seams > 15, `${ties} pairs with two arcs, ${seams} along a seam`);
 });
 
 test('every cut of a shape with a long chain is made, whatever the last digits of its lengths', { timeout: 300000 }, () => {
