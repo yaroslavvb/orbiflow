@@ -9,6 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
 import { PLAIN } from '../src/weaving.js';
+import { unproject } from '../src/chart.js';
+import { apply, dist, inv, mul } from '../src/hyp.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { locate } from '../src/tile-locate.js';
+import { tilesWithin } from '../src/tile-walk.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let dir = '';
@@ -51,4 +56,25 @@ test('a link to a place deep in the Weave or the Kagome opens it in the colours 
   // (the reader's own link, 1,808 times in)
   const [its] = await walk('k=3333&p=01a.a23&c=2.63392_0_0&print=weave&v=0_-2.3962954365_0.6063665979_2.2672262063&lz=7.5&dr=1399.815448&da=1.052161&ls=6.753514&dm=1.081036_0.235567_-0.473424_-0.046251_1.090294_-0.4369_-0.413252_-0.4942_1.189543', says);
   assert.ok(its.zoom > 1800 && its.bands.length === 4 && !its.bands.some((b) => b.endsWith(PLAIN)), `${its.bands}`);
+});
+
+// (Found on Sat 26 Dec 2026, by the ground's shade on either side of 16 times: on the band such a link opened on bare ground, for the camera had taken the picture before the band was put on its line. And the page
+// had forgotten the turn that this camera had made: a phone's band left for the disc came to stand on its side.)
+test('a link that says a zoom past 16 times and no place opens where one with a little less does, in every chart', async () => {
+  const there = { act: 'run', js: 'const d = o.disc, r = d.rect(), { M } = o.model().geo; return JSON.stringify({ M: Object.entries(M).map(([y, T]) => [y, Array.from(T)]), gone: o.gone(), G: d.hypGeom(), W: r.width, H: r.height, deep: !!d.deep() });' };
+  await Promise.all([['3333', 'disc'], ['3333', 'klein'], ['3333', 'uhp'], ['3333', 'band'], ['2223', 'band'], ['23f', 'band']].map(async ([sig, chart]) => {
+    const home = makeModel(parseSignature(sig)), tiles = tilesWithin(home.geo, 40), of = `${sig}, ${chart}`;
+    /** A place of the opening picture on its tile. (A page far in a zoom may stand on a copy that lies far out of its picture.) */
+    const onTile = (x) => { const t = locate(home.geo, x); return [t.y, apply(inv(t.M), x)]; };
+    const apart = ([y, a], [z, b]) => { const x = apply(home.geo.M[y], a); return Math.min(...tiles.filter((t) => t.y === z).map((t) => dist(x, apply(t.M, b)))); };
+    /** What a point of the pane shows: by the tile that the page stands on, and by the way that the page says it has come from its opening. */
+    const shown = ({ M: [[y, T]], gone, G, W, H }, dx, dy) => { const p = unproject(G, W / 2 + dx, H / 2 + dy).p; return [mul(home.geo.M[y], inv(T)), inv(gone)].map((back) => onTile(apply(back, p))); };
+    const [[near], [far]] = await Promise.all([15.8, 16.2].map((z) => walk(`k=${sig}&print=chain&marks=0&chart=${chart}&z=${z}`, there)));
+    assert.ok(!near.deep && far.deep, `${of}: by the two cameras`);
+    for (const [dx, dy] of [[0, 0], [300, 0]]) {
+      const [a, wayA] = shown(near, dx, dy), [b, wayB] = shown(far, dx, dy);
+      assert.ok(apart(a, b) < 0.02, `${of}: ${apart(a, b).toFixed(2)} away from what is there a little farther out`);
+      assert.ok(apart(a, wayA) < 1e-6 && apart(b, wayB) < 1e-6, `${of}: the page knows the way that it has come (${apart(a, wayA).toFixed(3)} and ${apart(b, wayB).toFixed(3)} off)`);
+    }
+  }));
 });

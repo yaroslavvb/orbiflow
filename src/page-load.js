@@ -254,16 +254,17 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // the picture
     standInChart(look, surfaceWas, saved);
-    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) openDeep(look.deep); else openZoom(look);
+    parts.camera.standAnew();
+    // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
+    const tokOpen = viewToken(page.view.m);
+    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look.deep); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
     parts.views.syncChartUI();
-    disc.stop(); stage.stop(); disc.resetNames(); parts.camera.standAnew();
+    disc.stop(); stage.stop(); disc.resetNames();
     aim.top = aim.bot = aim.loose = false; aim.travel = 0; aim.turns = 0;
     if (aims()) { const off = aimLook(); aim.top = Math.abs(off.top) < AIM.TOL; aim.bot = Math.abs(off.bot) < AIM.TOL; }
-    const tokOpen = viewToken(page.view.m);
-    openBand(look);
     clearChoice();
     countFeatures();
     // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
