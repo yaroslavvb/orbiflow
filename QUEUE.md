@@ -1034,6 +1034,19 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 **Done when** a link to the donut has the colours of the page that made it, in a test on the built page; a stone of `∗237` at
 eight times is round to half a pixel; and the third is not to be seen in stills of ten surfaces at that place.
 
+### 61. Round a crown's mouth the Surface's print has kinks
+
+Met on 25 December, in the pass over the prints (`REQUESTS.md`, Hub #570), and older than it. On `333∗∞` and `o∗∞` the mirror's loop
+narrows toward its corner at infinity, and there a line of the print runs over the Surface in spikes: the lines of the Quotient, and since
+that day the edges of the Pebbles' stones, which end in teeth
+([`333∗∞`](https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&tab=surface),
+[`o∗∞`](https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles&tab=surface)). Until then the Pebbles were black at that place, so
+nobody had seen it. In the Pattern the same stones have smooth edges: what is at fault is which place of the pattern each point of the
+figure shows (`src/skin-map.js`, on the sheet of `src/skin-twin.js`).
+
+**Done when** in stills of the Quotient and of the Pebbles on `333∗∞`, `o∗∞` and `22∗∞`, at the laptop's size and close to the mouth, no
+line and no edge of a stone has a spike.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
