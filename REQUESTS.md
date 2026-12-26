@@ -28875,14 +28875,26 @@ In the third:
 - **A link opens what he has.** With Time + Color put on beside a slid tile, or another print taken there, it had opened another copy of the tile, up to 728 px off, or other colours; where Unfold had laid open the shape that the scissors cut, `∗22222` stood up to 215 px off; and one made after a pause of Play in between was up to 34 px off at the end of its room. Copies that are equally near had come in the order of their last digits, so half of `22222`'s were on their way from other sides in a page that a link opened, with no hand on it as well: they have one order now, and one way round.
 - **The meters.** An empty pane is told again after a flick, and is no fault while a hand holds the tile out of sight. A slide that stops on a phone and a way home with little motion asked for are no pops. The open tile of `o` in the Jets is not called sharp at every zoom any more.
 
+In the fourth, made after his look:
+
+- **What a hand has brought nearer is painted as fine as the screen once it rests.** The print of the open tile was one picture of 2048 px, and from about twice nearer on it was soft and stayed so: at 4.7 times nearer one of its px covered 3.6 of the screen's on `3333`, 2.5 on `532` and 10 on `ooo`. Now, a third of a second after the last move, the parts of it that the pane shows are painted again, each as many times finer as it takes, and are read in its place: 1.1 to 1.2 on all three. On most hyperbolic surfaces that holds out to the far corner of the tile too. A print that runs (the Jets, the Clocks) stays as it was.
+- **A curve that is brought near is round.** From about four times nearer on the outline of a stone was a polygon, in the Pattern itself as well, and the Scrolls, the Commas, the bands and the lines had the same straight pieces. A curve is cut as fine now as its copy is large on the screen, no place of it farther than a quarter of a px from where it belongs. What a surface opens with is as it was, and a zoom sends its finer curves to the card a few at a time.
+- **Nothing is missing on a flat tile.** A figure that comes into a small picture from a cell outside it could be left out: on `22×` and `22∗` with their Length moved to 0.8 or 1.1 the open tile had no bands at all and lacked some stones, and in the finer parts `∗333` and `632` would have lost a band. 0 of the copies of 284 shapes are lost now, in nine prints.
+- **Klein's disc keeps its lines past 16 times**, and both discs their black ground. The Rings and the Voronoi had left a blank pane there, and the ground had gone from black to grey.
+- **The meters.** A swipe on a trackpad that ends where the tile's room ends is no broken rhythm.
+
+Fresh readers tried to break the first two in four rounds, before anything of it was live. They found more than forty faults, large and small: a leap or a line of another width as the finer parts came, a band cut off where two of them meet, a late picture as a zoom passed a doubling. The largest was the last: under a hand that went far the old parts lay over the picture painted anew, softer than that, for as long as the finger was down. Each is mended, or the finer parts are left out there and the picture stays as it was.
+
+Checked: over 306 views of the catalogue under long strokes no place is softer than it would be without the finer parts, and in 1,377 rests none is painted twice. In WebKit at an iPad's size, on the M5: swipes that follow each other after 0.2 to 1.1 seconds come through as promptly as before, one of them 15 ms late; no pop in eleven pairs of surface and print. Not tried: his iPads and phones, Safari itself.
+
 **Known and left.**
 
 - With the Draw print, or the Fluid's pencil, a finger slides the open tile, and paints only at the very end, where the Pattern itself is.
 - Near a cusp or a funnel the hand meets a wall, as in the Pattern, and by the Pattern's own place. Until the end that is not the one in the middle of the pane, so the wall may come a little early or late.
 - A surface whose cut has been pulled so far that its sheet has no digits left opens as a sheet of paper, and that turns in space, as before.
 - The donut's tile lies in the middle of the pane by itself, and is no place of its pattern. On the way back from the end the picture slides there, by half a repeat at the most, and the Pattern with it.
-- From about twice nearer on, the print of the open tile is soft until the end, where the Pattern itself is painted: it is one picture of 2048 px. A finer one of what the pane shows, painted once the hand rests, is built and works; a reader found eleven faults in it, and it comes when those are mended.
-- Three older faults that were met beside this are in `QUEUE.md`, item 59.
+- Nothing gets sharper while a finger stays on the glass. It comes a third of a second after the picture has come to rest, and after a pinch that is let go of in motion that is up to three seconds later, for so long the Pattern's own run goes on. And under one long stroke what was sharp goes back to what it was in the build before, by and by, where its lines would be of another width: it is sharp again after the next rest.
+- Older faults that were met beside this, and what the sharper picture leaves, are in `QUEUE.md`, item 59.
 - The Pebbles of the donut count one pop on the way back, half-way up the fold, and did before.
 
 **Not tried.** His iPads and his phones, Safari itself, a real finger, two real fingers on a trackpad, a pencil, a screen at 120 Hz.

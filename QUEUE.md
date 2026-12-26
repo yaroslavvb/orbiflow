@@ -1026,8 +1026,6 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
   (`k=o&print=scrolls&tc=c2.1.0`). The address says its side as 1.41421, so one side is the shorter by 7e-6, and
   `standardGensBy` (`src/tc-group.js`) takes two slides as equal only within 1e-9 and puts the shorter first. A wider
   tolerance there would open the links that exist as they were made. Told by the colours at two places in Node; not looked at.
-- **The Pebbles have corners of straight pieces from four to seven times nearer on**, in the Pattern itself: plain to see on
-  `∗237` at 7 times. A side of a stone is laid in steps of one length at every zoom (`src/hyp-pieces.js`, `sideSteps`).
 - **By the rim of the disc two copies of an open tile that lie at one depth show through one another as dots**: `2∗32` in the
   Pebbles at `unf=0.86`, three and a half times nearer (`src/gl3-printed.js`, `tiles`).
 
@@ -1037,9 +1035,21 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 - **As the copies fold in again under the thumb, what comes in by itself turns round from one picture to the next**: the Weave of
   `332` at 0.74 goes 4 px a picture one way and then 6 the other. Its nearest copy becomes another one, it seems (`src/open-wall.js`).
 
-**Done when** a link to the donut has the colours of the page that made it, in a test on the built page; a stone of `∗237` at
-eight times is round to half a pixel; the third is not to be seen in stills of ten surfaces at that place; and the page counts no
-ghost and no jerk in the last two.
+And met while the open tile's picture was made as fine as the screen and the curves round (the same day):
+
+- **Some views stay a little soft.** Six finer parts are the most, so the far corner of `o∗i`, `333∗i` and, with an iPad's smaller picture, `oooo`
+  has one of its px over two and more of the screen's, and some views of `oo` 1.6 (`src/open-picture.js`, `finerParts`). By the rim of the disc a
+  small Scroll is a soft dot there, where the Pattern has a scroll.
+- **Seventeen 2s have two slow pictures in a zoom**, at 1.34 times (19 ms) and 2.69 (34 to 37), with next to nothing sent to the card in them. The cause is not looked for.
+- **In WebKit a pinch at `unf=0.8` sends the open tile's picture to the card again about every 40 ms** while it glides, some 97 times in four seconds. Nothing is painted there in Node.
+- **A finer part is painted in one turn of the page**: 10 ms on the mini for `532`, 15 for `ooo`, 25 to 37 for `237` in the Scrolls. A finger that comes down in just that turn, a
+  third of a second after a rest, waits for the end of it. The plan before it goes in turns of 4 ms (`src/torus-print.js`, `paintParts`); the painters have no such steps yet.
+- **The card holds 80 to 200 MB more** at an iPad's size while the next finer parts are made and the ones before are still worn (by the page twin's account: 506 MB where it was 359 on `3333`).
+- **The finer triangles of a zoomed ball are made in one go once it rests**: `99` takes a lab machine 96 ms, 240 the first time (60 and 148 before the curves were round).
+
+**Done when** a link to the donut has the colours of the page that made it, in a test on the built page; the dots are not to be seen in
+stills of ten surfaces at that place; the page counts no ghost and no jerk in the two of the Jets and the Weave; no picture of a zoom
+from 1 to 60 times on `222222`, `∗237` and seventeen 2s takes the mini more than 16 ms; and nothing holds the page for more than 8 ms after a rest.
 
 ## Waits on his word
 
