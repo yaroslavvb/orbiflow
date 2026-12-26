@@ -561,7 +561,7 @@ export function bandOf(W, k) {
   const c = W.classes[k];
   if (!c || !(W.lmin > 0) || c.lost) return { half: 0, t: 0 };
   const x = c.len / W.lmin;
-  return { half: W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0))), t: Math.max(0, Math.min(1, (x - 1) / (W.CUT - 1))) };
+  return { half: c.whole ? W.W0 : W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0))), t: Math.max(0, Math.min(1, (x - 1) / (W.CUT - 1))) };
 }
 const shown = (W, k) => bandOf(W, k).half > 0;
 

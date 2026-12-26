@@ -18,6 +18,7 @@
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { tileHere } from './tile-locate.js';
 import { acrossCut, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
 import { createIncrementalTiler } from './tiler.js';
@@ -217,7 +218,11 @@ export function spreadOf(p, X) {
   const w = Math.sqrt(1 + (n2 * n2) / nn);
   return X[2] / (2 * w * (1 + w));
 }
-/** The point half a unit to the left of a frame, where its band lies (in the frame's own coordinates). */
+/**
+ * The point half a unit to the left of a frame, where its band lies (in the frame's own coordinates). It tells a copy from the others where
+ * the place alone does not: the two sides of a mirror have one place, and so have two strips where the horocycles of length 1 touch, as on
+ * 2∞3 and ∗2∞3 at the point of order 2. (Until Fri 25 Dec 2026 one of those two was left out, and with it a turn of every rim there.)
+ */
 const BESIDE = [0, Math.sinh(0.5), Math.cosh(0.5)];
 
 export const protoStats = {
@@ -287,13 +292,15 @@ function endRecord(geo, st, y, i, collar) {
   const isRow = e.s !== undefined, isEdge = !isRow && !!cut && edgeOk && (isMirror || cut.crown !== undefined || isCross);
   const isOpen = !!(cut && cut.open), isHalfFunnelOpen = isEdge && st.mirrorDouble === 'half-funnel' && isOpen;
 
-  let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null;
+  let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null, beside0 = null, beside1 = null;
   const isCorner = e.k !== undefined, isCornerCusp = isCorner && end.kind === 'cusp';
   if (isCorner) {
     cornerT0 = cornerBase(H, i, top);
     cornerT1 = top ? mul(refl, cornerT0) : cornerT0;
     cornerP0 = posOf(cornerT0);
     cornerP1 = posOf(cornerT1);
+    beside0 = isCornerCusp ? apply(cornerT0, BESIDE) : cornerP0;
+    beside1 = isCornerCusp ? apply(cornerT1, BESIDE) : cornerP1;
   }
 
   // The frame it is laid in: its own, or for the twin of a cone point the first end's turned over.
@@ -301,7 +308,7 @@ function endRecord(geo, st, y, i, collar) {
   const kind = isCorner ? 0 : e.f !== undefined ? (E.kind === 'cusp' ? CUSP : CONE) : isOpen ? FUNNEL : cut && cut.vis ? LINE : 0;
 
   let K0 = null, K1 = null, Kp0 = null, Kp1 = null;
-  let edgeBeside0 = null, edgeBeside1 = null, edgeFlip = 0, hfPr = null;
+  let edgeFlip = 0, hfPr = null;
   if (kind === CUSP || (!isCorner && (isRow || isEdge))) {
     // Use the reflected origin of the first cuff. The twin's own frame
     // starts half a cuff away, so the nearer copy could move the source.
@@ -309,9 +316,9 @@ function endRecord(geo, st, y, i, collar) {
     K1 = mul(T1, T0 ? E.K : K0);
     Kp0 = posOf(K0);
     Kp1 = posOf(K1);
+    beside0 = apply(K0, BESIDE);
+    beside1 = apply(K1, BESIDE);
     if (isEdge) {
-      edgeBeside0 = apply(K0, BESIDE);
-      edgeBeside1 = apply(K1, BESIDE);
       edgeFlip = det(K0) < 0 ? 1 : 0;
       if (isHalfFunnelOpen) {
         hfPr = pointOn(end.K, 0.25 * (end.len || 2.4));
@@ -344,7 +351,7 @@ function endRecord(geo, st, y, i, collar) {
     isRow,
     isEdge,
     isHalfFunnelOpen,
-    edgeBeside0, edgeBeside1, edgeFlip, hfPr,
+    beside0, beside1, edgeFlip, hfPr,
     isMirror,
     isCross,
     isArc: !!(cut && cut.arc !== undefined),
@@ -475,7 +482,7 @@ export function extractTileFeats(geo, st, t) {
     const em = activeEnds[i];
     if (em.isCorner) {
       const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
-      corners = add(corners, { k: em.k, T, p: posOf(T), ideal: em.isCornerCusp });
+      corners = add(corners, { k: em.k, T, p: posOf(T), beside: apply3(Ma, par === 0 ? em.beside0 : em.beside1), ideal: em.isCornerCusp });
       if (em.isCornerCusp) tips = add(tips, { k: em.k, X: apply3(Ma, em.cornerX) });
       continue;
     }
@@ -484,7 +491,7 @@ export function extractTileFeats(geo, st, t) {
       rows = add(rows, { c: em.c, s: em.s, halfLenLim: em.halfLenLim, F, p: posOf(F) });
     } else if (em.isEdge) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
-      const beside = apply3(Ma, par === 0 ? em.edgeBeside0 : em.edgeBeside1);
+      const beside = apply3(Ma, par === 0 ? em.beside0 : em.beside1);
       edges = add(edges, { c: em.c, halfLenLim: em.halfLenLim, flip: em.edgeFlip, beside, F, p: posOf(F) });
       if (em.isHalfFunnelOpen) rows = add(rows, { c: em.c, s: par ? 1 - em.edgeFlip : em.edgeFlip, halfLenLim: em.halfLenLim, F: mul9(Ma, em.K0), p: apply3(Ma, em.hfPr) });
     }
@@ -493,7 +500,7 @@ export function extractTileFeats(geo, st, t) {
       cones = add(cones, { f: em.f, T, p: apply3(Ma, par === 0 ? em.P0 : em.P1) });
     } else if (em.kind === CUSP) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
-      cusps = add(cusps, { f: em.f, F, p: posOf(F) });
+      cusps = add(cusps, { f: em.f, F, p: posOf(F), beside: apply3(Ma, par === 0 ? em.beside0 : em.beside1) });
       ideal = add(ideal, { f: em.f, X: apply3(Ma, par === 0 ? em.X0 : em.X1) });
     } else if (em.kind === LINE) lines = add(lines, tileLine(em, Ma, par, flipOf(Ma), apply3(Ma, endLine(em, par))));
     else if (em.kind === FUNNEL) funnels = add(funnels, tileFunnel(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
@@ -820,9 +827,9 @@ function ingestTileIntoCache(fc, tf) {
     }
   };
   addXYZList(tf.cones, fc.cones, fc.seenP, 'f', null, 'p');
-  addXYZList(tf.cusps, fc.cusps, fc.seenC, 'f', null, 'p');
+  addXYZList(tf.cusps, fc.cusps, fc.seenC, 'f', null, 'beside');
   addHoroList(tf.ideal, fc.ideal, fc.seenI, 'f');
-  addXYZList(tf.corners, fc.corners, fc.seenK, 'k', null, 'p');
+  addXYZList(tf.corners, fc.corners, fc.seenK, 'k', null, 'beside');
   addHoroList(tf.tips, fc.tips, fc.seenJ, 'k');
   addXYZList(tf.rows, fc.rows, fc.seenR, 'c', 's', 'p');
   addXYZList(tf.edges, fc.edges, fc.seenE, 'c', 'flip', 'beside');
@@ -848,8 +855,9 @@ const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for
  * the pane last told (setUhpViewport). With rx = uCos x - uSin y and den = z - (uSin x + uCos y) a place (x, y, z) stands at
  * rx / den along the axis and at the height 1 / den: what reaches sh from it is in sight while den <= uMaxDen, den >=
  * uMinDen and rx is no more than sh beyond uXMin den and uXMax den. (uTile..: the same of a tile, uSeg..: of a stretch of
- * mirror; cone.. and cusp..: by feature, where the pane has measured them; idealMaxDen: of an ideal point.) Nothing within
- * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tile-walk.js), or null.
+ * mirror; cone.. and cusp..: by feature, where the pane has measured them; ideal..: of an ideal point, with the disc of a stone
+ * about it, uhpCull.discs.) Nothing within uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it
+ * (tile-walk.js), or null.
  * The band's window (chart.js; tile-walk.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
  * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
  * three numbers.
@@ -865,7 +873,7 @@ export function windowOf(geo, opts) {
   let uTileMaxDen = Infinity, uTileSh = 0;
   let uSegMaxDen = Infinity, uSegSh = 0;
   let uCoreZ = 0, uTileCoreZ = 0;
-  let idealMaxDen = Infinity;
+  let idealMaxDen = Infinity, idealSh = 0;
   let coneMaxDen = null, coneSh = null, cuspMaxDen = null, cuspSh = null;
   let tileFrustum = null, walled = false;
   if (uhpCull || (pruneOn && uhpViewportOpt)) {
@@ -959,6 +967,9 @@ export function windowOf(geo, opts) {
           uTileSh = Math.sinh(tileSlackR);
         }
         idealMaxDen = S / 1.8;
+        // (past its rim a stone at a cusp is one disc, and that is laid where the cusp's point is listed. Until Fri 25 Dec 2026 a point beside the picture was left out, however far
+        // its disc came in: zoomed in on ∞ff, the band's corners were black)
+        idealSh = uhpCull.discs || 0;
         const segSlackR = maxHexR + 0.10;
         uSegMaxDen = uhpCull.marksOnly
           ? Math.min(uTileMaxDen, uhpCull.linesTo ? (1.05 * S) / uhpCull.linesTo : (S / 7.5) * Math.exp(segSlackR))
@@ -971,7 +982,7 @@ export function windowOf(geo, opts) {
           const X = alongHalf + padPx / S, T = Math.tanh(X), ch = Math.cosh(X);
           uXMin = -T; uXMax = T;
           tileFrustum = { band: true, xHalf: X, slack: Math.asinh(uTileSh), maxDen: uTileMaxDen, coreZ: uTileCoreZ };
-          uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch;
+          uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch; idealSh /= ch;
           if (coneSh) for (let i = 0; i < coneSh.length; i++) coneSh[i] /= ch;
           if (cuspSh) for (let i = 0; i < cuspSh.length; i++) cuspSh[i] /= ch;
         } else walled = true;
@@ -996,7 +1007,7 @@ export function windowOf(geo, opts) {
   if (walled) tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
   return {
     hasUhp, inBand: hasUhp && !!uhpCull && !!uhpCull.band, hasIdealCull: hasUhp && Number.isFinite(idealMaxDen),
-    uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uTileMaxDen, uTileSh, uSegMaxDen, uSegSh, uCoreZ, uTileCoreZ, idealMaxDen,
+    uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uTileMaxDen, uTileSh, uSegMaxDen, uSegSh, uCoreZ, uTileCoreZ, idealMaxDen, idealSh,
     coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum,
   };
 }
@@ -1127,7 +1138,7 @@ const isId = (M) => M === I3 || (M[0] === 1 && M[4] === 1 && M[8] === 1 && M[1] 
 // rejects 72-94% of features via 3-mul pz + spatial dedup BEFORE computing 27-mul T/F frames or allocating tile.feats!
 // (once: a stretch of mirror that two tiles have is told once, as in what is kept. Who asks for no cache has it from both.)
 function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
-  const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
+  const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, idealSh, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
   const { zLut, zmax, zFeatMax, zSegMax, zCuspLim, shmax } = reach;
   const { cones, rows, corners, segs, edges, cusps, ideal, tips } = out;
   // Is the place in the picture, with what reaches `extra` (and sh) from it?
@@ -1139,16 +1150,21 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
   };
   const sc = acquireSceneScratch();
   const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, seenS, v3, hm } = sc;
+  // Is this copy of a record told for the first time? By the point beside its place on the tile Ma (BESIDE).
+  const first = (seen, key, s, em, par, Ma) => {
+    const b = par === 0 ? em.beside0 : em.beside1, b0 = b[0], b1 = b[1], b2 = b[2];
+    return seen.addXYZ(key, s, Ma[0] * b0 + Ma[1] * b1 + Ma[2] * b2, Ma[3] * b0 + Ma[4] * b1 + Ma[5] * b2, Ma[6] * b0 + Ma[7] * b1 + Ma[8] * b2);
+  };
   // The ideal point X of a record on the tile Ma, once, where the window can show it.
   const isNew = (seen, key, X, Ma) => {
     const ix = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2];
     const iy = Ma[3] * X[0] + Ma[4] * X[1] + Ma[5] * X[2];
     const iz = Ma[6] * X[0] + Ma[7] * X[1] + Ma[8] * X[2];
     if (hasIdealCull) {
-      if (inBand) { if (!(Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz && ix <= uXMax * iz)) return false; }
+      if (inBand) { if (!(Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz - idealSh && ix <= uXMax * iz + idealSh)) return false; }
       else {
         const rx = uCos * ix - uSin * iy, den = iz - (uSin * ix + uCos * iy);
-        if (den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den || rx > uXMax * den)) return false;
+        if (den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den - idealSh || rx > uXMax * den + idealSh)) return false;
       }
     }
     v3[0] = ix; v3[1] = iy; v3[2] = iz;
@@ -1198,7 +1214,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
           if (pz <= zLim) {
             const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
             const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
-            if (shown(px, py, pz, cusp ? 1.1 : 0, zLim) && seenK.addXYZ(em.k, 0, px, py, pz)) {
+            if (shown(px, py, pz, cusp ? 1.1 : 0, zLim) && first(seenK, em.k, 0, em, par, Ma)) {
               const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
               corners.push(cusp ? { k: em.k, T, p: [px, py, pz], ideal: true } : { k: em.k, T, p: [px, py, pz] });
             }
@@ -1217,11 +1233,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
               if (em.isRow) {
                 if (seenR.addXYZ(em.cInt, em.s, px, py, pz)) rows.push({ c: em.c, s: em.s, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
               } else {
-                const ba = par === 0 ? em.edgeBeside0 : em.edgeBeside1;
-                const bx = m0 * ba[0] + m1 * ba[1] + m2 * ba[2];
-                const by = m3 * ba[0] + m4 * ba[1] + m5 * ba[2];
-                const bz = m6 * ba[0] + m7 * ba[1] + m8 * ba[2];
-                if (seenE.addXYZ(em.cInt, em.edgeFlip, bx, by, bz)) edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
+                if (first(seenE, em.cInt, em.edgeFlip, em, par, Ma)) edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
               }
             }
           }
@@ -1254,7 +1266,7 @@ function freshMarks(out, geo, st, tiles, win, reach, skipSegs, once) {
           if (pz <= zCuspLim) {
             const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
             const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
-            if (shown(px, py, pz, 1.1, zCuspLim, ofFeature(cuspMaxDen, em.f, uMaxDen), ofFeature(cuspSh, em.f, uFeatSh)) && seenC.addXYZ(em.f, 0, px, py, pz)) {
+            if (shown(px, py, pz, 1.1, zCuspLim, ofFeature(cuspMaxDen, em.f, uMaxDen), ofFeature(cuspSh, em.f, uFeatSh)) && first(seenC, em.f, 0, em, par, Ma)) {
               cusps.push({ f: em.f, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
             }
           }
@@ -1289,13 +1301,13 @@ export function keptInWindow(win, w, a0, a1, a2, maxDen, sh) {
   const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
   return rx >= win.uXMin * den - sh && rx <= win.uXMax * den + sh;
 }
-/** Can the window show the ideal point kept at (a0, a1, a2), whose height is iz now? */
+/** Can the window show the ideal point kept at (a0, a1, a2), whose height is iz now, or the disc that a stone has there? */
 export function idealInWindow(win, w, a0, a1, a2, iz) {
   const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
   if (!(den > 1e-6 * iz)) return true;
   if ((win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) : den) > win.idealMaxDen) return false;
   const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
-  return rx >= win.uXMin * den && rx <= win.uXMax * den;
+  return rx >= win.uXMin * den - win.idealSh && rx <= win.uXMax * den + win.idealSh;
 }
 /** The ideal points kept (of cusps, by `f`, or of corners, by `k`) that the window can show. */
 function layIdeals(src, out, key, win, w, rv, rvIsId) {
@@ -1486,6 +1498,8 @@ export function scene(model, R, opts = null) {
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs, useCache);
   }
+  // (up in a cusp, where no tile's outline comes near the picture, the tile that its middle stands in shows by its arm, and with it the disc of a stone. Until Fri 25 Dec 2026 the half-plane went black there under the Pebbles)
+  if (win.idealSh > 0 && !out.tiles.length) { const t = tileHere(geo); if (t) freshMarks(out, geo, st, [t], win, reach, true, true); }
   // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
   const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
   if (more && more.length) out.tiles = out.tiles.concat(more);

@@ -8,12 +8,16 @@
 // a curve within its collar (collars-h.js, neckDepth), as an open funnel is from one beyond its cuff.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, mdot, dist, det, tx } from '../src/hyp.js';
+import { apply, mdot, dist, det, tx, inv as inverse } from '../src/hyp.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { geometry } from '../src/tree.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, setLen, setTw, encode, decode } from '../src/model.js';
 import { scene, rims, neckDepth, NECK_SHARE, FUNNEL_DEEP, RMAX, OVERLAP } from '../src/pattern.js';
-import { printOf, CELL_PRINTS } from '../src/prints.js';
+import { printOf, CELL_PRINTS, PEBBLE } from '../src/prints.js';
+import { crownCells } from '../src/crown-cells.js';
+import { sceneByFeature, mirrorCorners } from '../src/scene-by-feature.js';
+import { createSceneHelper } from '../src/page-scene.js';
+import { inCollar } from '../src/tree.js';
 
 const HIS = 'k=22*22&p=01a.zyb.aAb&c=2.4_0_1_c0/2.4_0.25_0_a0';
 const FLAT = ['22*2', '22*3', '22*6', '22*22', '22*23', '22*33', '22*222', '22*∞', '22*2∞', '22*∞∞'];
@@ -181,20 +185,21 @@ function profiles(m) {
   return out;
 }
 
-test('no cell of 22*N jumps as the neck is made longer or shorter, or turned: over the whole run of both sliders', () => {
-  const apart = (M, A, B = null) => { let worst = 0, where = ''; for (const key of Object.keys(M)) { if (!A[key] || A[key].length !== M[key].length) return { d: Infinity, where: key }; let d = 0; for (let k = 0; k < M[key].length; k++) d = Math.max(d, Math.abs(M[key][k] - (B ? (A[key][k] + B[key][k]) / 2 : A[key][k]))); if (d > worst) { worst = d; where = key; } } return { d: worst, where }; };
-  const jumps = (addr, set, lo, hi, steps, tol = 0.03) => {
-    const shape = (v) => { const m = decode(addr); set(m, v); return profiles(m); }, found = [];
-    const check = (va, A, vb, B, depth) => {
-      const vm = (va + vb) / 2, M = shape(vm), off = apart(M, A, B);
-      if (off.d <= tol / 2) return;
-      if (vb - va < 1e-6 || depth > 22) { found.push(`at ${vm.toFixed(5)} the rim of ${off.where} jumps by ${apart(A, B).d.toFixed(3)}`); return; }
-      check(va, A, vm, M, depth + 1); check(vm, M, vb, B, depth + 1);
-    };
-    let va = lo, A = shape(lo);
-    for (let i = 1; i <= steps; i++) { const vb = lo + ((hi - lo) * i) / steps, B = shape(vb); check(va, A, vb, B, 0); va = vb; A = B; }
-    return found;
+const apart = (M, A, B = null) => { let worst = 0, where = ''; for (const key of Object.keys(M)) { if (!A[key] || A[key].length !== M[key].length) return { d: Infinity, where: key }; let d = 0; for (let k = 0; k < M[key].length; k++) d = Math.max(d, Math.abs(M[key][k] - (B ? (A[key][k] + B[key][k]) / 2 : A[key][k]))); if (d > worst) { worst = d; where = key; } } return { d: worst, where }; };
+const jumps = (addr, set, lo, hi, steps, tol = 0.03, told = profiles) => {
+  const shape = (v) => { const m = decode(addr); set(m, v); return told(m); }, found = [];
+  const check = (va, A, vb, B, depth) => {
+    const vm = (va + vb) / 2, M = shape(vm), off = apart(M, A, B);
+    if (off.d <= tol / 2) return;
+    if (vb - va < 1e-6 || depth > 22) { found.push(`at ${vm.toFixed(5)} the rim of ${off.where} jumps by ${apart(A, B).d.toFixed(3)}`); return; }
+    check(va, A, vm, M, depth + 1); check(vm, M, vb, B, depth + 1);
   };
+  let va = lo, A = shape(lo);
+  for (let i = 1; i <= steps; i++) { const vb = lo + ((hi - lo) * i) / steps, B = shape(vb); check(va, A, vb, B, 0); va = vb; A = B; }
+  return found;
+};
+
+test('no cell of 22*N jumps as the neck is made longer or shorter, or turned: over the whole run of both sliders', () => {
   for (const text of ['22*3', '22*22', '22*∞', '22*2∞', '22*2']) {
     const m = modelOf(text), neck = neckOf(m), addr = encode(m);
     assert.deepEqual(jumps(addr, (mm, v) => setLen(mm, neck.id, v), 0.6, 7, 16), [], `${text}: the neck's Length`);
@@ -224,5 +229,121 @@ test('the other prints of 22*N: a pebble, a ring and ripples for each cone point
         for (const s of e) assert.ok(s.length >= 2 && s.every((q) => q.every(Number.isFinite) && Math.abs(q[0] * q[0] + q[1] * q[1] - q[2] * q[2] + 1) < 1e-6 * q[2] * q[2]), `${text}, ${kind}: ${x.name}: points of the plane`);
       }
     }
+  }
+});
+
+// ---- the Pebbles past a crown's neck (Fri 25 Dec 2026). A crown's stone ended in a straight cut along its neck, and from there to the mirrors and their
+// corners nothing was laid at all: 53 % of the disc was black on 22∗∞, 37 on 333∗∞, 31 on o∗∞. Now it goes on to the mirrors, and each corner has a stone.
+const CROWNS = ['22*∞', '333*∞', 'o*∞', '22*22', '22*7', '22*23', '22*234', '22*2∞', '2f*23', '*23*45*67', '3f*∞'];
+/** Every stone of the Pebbles whose place is within R, as an outline in Klein's disc, where a side is straight: { key, color, poly, box }. */
+function stonesOf(m, R) {
+  const F = featuresOf(m), at = new Map(F.map((x) => [x.key, x])), peb = printOf(m, {}, 'pebbles'), sc = sceneByFeature(scene(m, R, { cache: false, skipSegs: true }), m, F, at, F.map(() => null));
+  const out = [], all = [...F, ...mirrorCorners(m).map((_, k) => ({ key: 'k' + k, i: F.length + k }))];
+  for (const x of all) for (const c of [...sc.cones, ...sc.rims].filter((q) => q.f === x.i)) for (const s of peb[x.key] || []) {
+    if (s.look !== 'fill') continue;
+    const flip = det(c.T) < 0, poly = s.map((q) => { const p = apply(c.T, q); return [p[0] / p[2], p[1] / p[2]]; });
+    out.push({ key: x.key, color: (flip && (s.flipColor || peb[x.key].flipColor)) || s.color || x.color, poly, box: [Math.min(...poly.map((p) => p[0])), Math.max(...poly.map((p) => p[0])), Math.min(...poly.map((p) => p[1])), Math.max(...poly.map((p) => p[1]))] });
+  }
+  return out;
+}
+const holds = ({ poly, box }, [x, y]) => {
+  if (x < box[0] || x > box[1] || y < box[2] || y > box[3]) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > y) !== (poly[j][1] > y) && x < poly[i][0] + ((y - poly[i][1]) * (poly[j][0] - poly[i][0])) / (poly[j][1] - poly[i][1])) inside = !inside;
+  return inside;
+};
+
+test('the Pebbles go on past a crown\'s neck to its mirrors, and each of its corners has a stone: no wide place is bare, and no two stones lie on each other', () => {
+  for (const text of CROWNS) for (const L of [null, 0.7, 4]) {
+    const m = modelOf(text);
+    if (L) for (const c of cutsOf(m)) if (c.crown !== undefined) setLen(m, c.id, L);
+    const said = `${text}${L ? ', neck ' + L : ''}`, laid = stonesOf(m, 4.6), geo = m.geo, open = (m.st.F || 0) > 0;
+    // places spread evenly over the plane within 1.8 of the middle, and each asked what lies on it
+    let bare = 0, all = 0;
+    for (let i = 0; i < 700; i++) {
+      const r = Math.acosh(1 + (Math.cosh(1.8) - 1) * ((i + 0.5) / 700)), a = i * 2.399963229728653, p = [Math.tanh(r) * Math.cos(a), Math.tanh(r) * Math.sin(a)];
+      // (the two sides of a handle's waist go a hair over it, each its own ink)
+      const on = laid.filter((s) => holds(s, p)), kinds = new Set(on.map((s) => s.key.replace(/[+-]$/, '')));
+      assert.ok(kinds.size <= 1, `${said}: at ${p.map((v) => v.toFixed(3))} lie the stones of ${[...new Set(on.map((s) => s.key))].join(' and ')}`);
+      if (on.length > 1 && /^[ck]\d+$/.test(on[0].key)) assert.ok(new Set(on.map((s) => s.color)).size === 1, `${said}: at ${p.map((v) => v.toFixed(3))} two inks lie on each other`);
+      all++; if (!on.length) bare++;
+    }
+    // (an open funnel's far side has no stone, as on every surface with one)
+    if (!open) assert.ok(bare / all < 0.46, `${said}: ${((100 * bare) / all).toFixed(0)} % of the plane about the middle is bare`);
+    // and past every neck: a little way along its row, and of the way to the mirror a third and two thirds
+    for (const id of Object.keys(m.st.cuts)) {
+      if (m.st.cuts[id].crown === undefined) continue;
+      const sd = geo.sides[id].find((x) => x && !inCollar(m.st.pants[x.y])), cells = crownCells(m, id, sd), len = m.st.cuts[id].len;
+      const e = scene(m, 4.6, { cache: false, skipSegs: true }).edges.filter((q) => String(q.c) === id).sort((a, b) => a.p[2] - b.p[2])[0];
+      for (let k = 0; k < 24; k++) for (const share of [0.33, 0.66]) {
+        const u = -len / 2 + (len * (k + 0.5)) / 24, r = share * cells.inside(u), p = apply(e.F, [Math.sinh(u) * Math.cosh(r), -Math.sinh(r), Math.cosh(u) * Math.cosh(r)]);
+        if (r > neckDepth(m, id) && p[2] < Math.cosh(3)) assert.ok(laid.some((s) => holds(s, [p[0] / p[2], p[1] / p[2]])), `${said}: bare ${r.toFixed(2)} past the neck, ${u.toFixed(2)} along it`);
+      }
+    }
+  }
+});
+
+test('the cells past a crown\'s neck, by the picture\'s own list: the crown\'s ends at the mirrors, and between it and a corner, and between two corners, halfway', () => {
+  for (const text of CROWNS) for (const L of [null, 0.7, 4]) {
+    const m = modelOf(text);
+    if (L) for (const c of cutsOf(m)) if (c.crown !== undefined) setLen(m, c.id, L);
+    const sc = scene(m, 6.8, { cache: false }), said = `${text}${L ? ', neck ' + L : ''}`;
+    for (const id of Object.keys(m.st.cuts)) {
+      if (m.st.cuts[id].crown === undefined) continue;
+      const sd = m.geo.sides[id].find((x) => x && !inCollar(m.st.pants[x.y])), { inside, corners } = crownCells(m, id, sd), len = m.st.cuts[id].len;
+      assert.deepEqual(corners.map((c) => c.key).sort(), m.st.crowns.find((c) => c && String(c.neck) === id).corners.map((k) => 'k' + k).sort(), `${said}: a cell for each corner`);
+      const e = sc.edges.filter((q) => String(q.c) === id).sort((a, b) => a.p[2] - b.p[2])[0], Fi = inverse(e.F);
+      const walls = sc.segs.map(([p, q]) => apply(Fi, [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[1] * q[0] - p[0] * q[1]]));
+      const places = sc.corners.filter((c) => m.st.crowns.find((x) => x && String(x.neck) === id).corners.includes(c.k)).map((c) => (c.ideal ? { X: apply(Fi, apply(c.T, [0, -2, 2])) } : { p: apply(Fi, c.p) }));
+      for (let k = 0; k < 41; k++) {
+        const u = -len / 2 + (len * k) / 40, r = inside(u), x = [Math.sinh(u) * Math.cosh(r), -Math.sinh(r), Math.cosh(u) * Math.cosh(r)];
+        // to the nearest line of mirror straight in, or as far from a corner as from the neck
+        const wall = walls.reduce((d, n) => { const t = -(n[0] * Math.sinh(u) - n[2] * Math.cosh(u)) / n[1]; return t < -1e-9 && t > -1 ? Math.min(d, Math.atanh(-t)) : d; }, RMAX);
+        const off = places.reduce((d, c) => Math.min(d, c.p ? dist(c.p, x) : Math.log(-mdot(c.X, x))), Infinity);
+        assert.ok(near(r, wall, 1e-5) || near(r, off, 1e-5) || r === RMAX, `${said}: ${u.toFixed(2)} along the neck its ground ends ${r.toFixed(4)} in: the mirror is ${wall.toFixed(4)} in, a corner ${off.toFixed(4)} off`);
+        assert.ok(r <= wall + 1e-5 && off >= r - 1e-5, `${said}: ${u.toFixed(2)} along the neck its ground goes over the mirror or into a corner's`);
+      }
+      // a corner's cell, in the copy nearest the middle: each point of its rim is as far from the corner as from the nearest neck or other corner of all that are listed
+      const necks = sc.edges.filter((q) => m.st.cuts[q.c].crown !== undefined).map((q) => apply(q.F, [0, 1, 0]));
+      const ends = sc.corners.map((q) => (q.ideal ? { at: apply(q.T, [0, -2, 2]), off: (x) => Math.log(-mdot(apply(q.T, [0, -2, 2]), x)) } : { at: q.p, off: (x) => dist(q.p, x) }));
+      for (const c of corners) {
+        const own = sc.corners.filter((q) => 'k' + q.k === c.key).sort((q, r) => q.p[2] - r.p[2])[0], here = own.ideal ? apply(own.T, [0, -2, 2]) : own.p;
+        const rest = ends.filter((q) => !q.at.every((v, i) => Math.abs(v / q.at[2] - here[i] / here[2]) < 1e-7));
+        for (let k = 0; k < c.n; k++) {
+          const r = c.rs[k], x = apply(own.T, c.pt(k, r)), off = Math.min(...necks.map((n) => Math.abs(Math.asinh(mdot(n, x)))), ...rest.map((q) => q.off(x)));
+          if (x[2] < Math.cosh(4.4)) assert.ok(near(r, off, 1e-4) || (r === RMAX && off > r - 1e-4), `${said}: ${c.key}, ray ${k}: its cell ends ${r.toFixed(4)} from it, and ${off.toFixed(4)} from the next thing`);
+        }
+      }
+    }
+  }
+});
+
+test('the page has a stone for every feature and behind them, where the scene lists the corners, one for every corner past a crown\'s neck', () => {
+  for (const text of CROWNS) {
+    const m = modelOf(text), feats = featuresOf(m), ends = mirrorCorners(m), page = { view: { m, feats }, print: { kind: 'pebbles', theta: feats.map(() => 0) } };
+    const chain = createSceneHelper(new Proxy({ page, fluidy: () => false }, { get: (o, k) => o[k] ?? (() => null) })).chainOf(), made = printOf(m, {}, 'pebbles');
+    assert.equal(chain.length, feats.length + ends.length, `${text}: ${feats.length} features and ${ends.length} corners`);
+    [...feats.map((x) => x.key), ...ends.map((_, k) => 'k' + k)].forEach((key, f) => assert.deepEqual(chain[f]?.map((s) => Array.from(s)), made[key].map((s) => Array.from(s)), `${text}: the ${f + 1}. of them is the stone of ${key}`));
+  }
+});
+
+test('nothing past a crown\'s neck jumps while its Length or its Twist goes from end to end, and its inks stay', () => {
+  for (const text of ['22*∞', '333*∞', 'o*∞', '22*23', '22*2∞']) {
+    const base = modelOf(text), neck = neckOf(base), addr = encode(base), inks = new Set();
+    const told = (m) => {
+      const sd = m.geo.sides[neck.id].find((x) => x && !inCollar(m.st.pants[x.y])), { inside, corners } = crownCells(m, neck.id, sd), len = m.st.cuts[neck.id].len;
+      return { inside: Array.from({ length: 33 }, (_, k) => inside(-len / 2 + (len * k) / 32)), ...Object.fromEntries(corners.map((c) => [c.key, c.rs])) };
+    };
+    assert.deepEqual(jumps(addr, (m, v) => setLen(m, neck.id, v), 0.6, 6, 14, 0.03, told), [], `${text}: the neck's Length`);
+    assert.deepEqual(jumps(addr, (m, v) => setTw(m, neck.id, v), -0.5, 0.5, 6, 0.03, told), [], `${text}: the neck's Twist`);
+    for (const L of [0.5, 0.9, 1.6, 2.4, 3.6, 5]) {
+      const m = decode(addr); setLen(m, neck.id, L);
+      const peb = printOf(m, {}, 'pebbles');
+      const crown = featuresOf(m).find((x) => x.kind === 'crown'), second = peb[crown.key].flipColor, theirs = mirrorCorners(m).map((_, k) => peb['k' + k].map((s) => s.color));
+      assert.ok(second && second !== crown.color, `${text}, neck ${L}: the crown's stone is ${crown.color} on this side of a mirror and ${second} on the other`);
+      theirs.forEach((of, k) => assert.ok(of.every((c) => c && c === of[0] && c !== second && c !== crown.color), `${text}, neck ${L}: the stone of corner ${k} has an ink of its own, ${of.join(' and ')}`));
+      inks.add([second, ...theirs.map((of) => of[0])].join());
+    }
+    assert.equal(inks.size, 1, `${text}: the crown's second ink and its corners' are the same at every shape: ${[...inks].join(' | ')}`);
   }
 });

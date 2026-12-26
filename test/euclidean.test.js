@@ -8,6 +8,7 @@ import { collarsEuclid, rippleStepEuclid } from '../src/euclid-collars.js';
 import { commasEuclid, weaveEuclid, linesWeaveEuclid } from '../src/euclid-prints.js';
 import { makeModel } from '../src/model.js';
 import { PARTS } from '../src/sphere.js';
+import { bandOf } from '../src/weave.js';
 
 const ALL_EUCLID = [...EUCLID_WALLPAPERS, ...EUCLID_FRIEZES];
 const ONE_D = ['**', '*x', 'xx', '22*', '22x', '*2222', '2*22'];
@@ -369,7 +370,7 @@ test('a wallpaper band keeps its colour and crossing order through Length and Tw
       const w = weaveEuclid(st);
       const order = [...new Set(linesWeaveEuclid(st, w).map(l => l.k))].map(k => w.classes[k]);
       const where = sig + ' at ' + st.len + ', ' + st.tw;
-      assert.equal(order.length, w.classes.filter(c => c.len < w.cut * w.lmin).length, where);
+      assert.equal(order.length, w.classes.filter(c => c.whole || c.len < w.cut * w.lmin).length, where);
       assert.equal(new Set(order.map(c => c.color)).size, order.length, where);
       assert.equal(w.classes[0].len, w.lmin, where);
       for (let i = 0; i < order.length; i++) {
@@ -393,6 +394,32 @@ test('a wallpaper band keeps its colour and crossing order through Length and Tw
         setTwistEuclid(st, i / 1000);
         check();
       }
+    }
+  }
+});
+
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page: 22∗ and 22× opened with bands side by side and nothing across them. Their second way is twice as long as the first, and the bands ended at 1.9.
+test('the Weave of every wallpaper opens with two ways that cross, in bands as wide as each other, and on 22∗ and 22× it keeps them at every Length', () => {
+  const waysOf = (st) => { const W = weaveEuclid(st), at = new Map(linesWeaveEuclid(st, W, 6).map((l) => [l.k, l])); return [...at.values()].sort((a, b) => b.half - a.half || W.classes[a.k].len - W.classes[b.k].len).map((l) => ({ ...l, ...W.classes[l.k], full: l.half / W.W0 })); };
+  const crossing = (sig, st) => {
+    const [first, second] = waysOf(st), said = `${sig} at Length ${st.len}`;
+    assert.ok(second, `${said}: one way alone, and nothing to weave it with`);
+    assert.ok(first.full > 0.99 && second.full > 0.99, `${said}: the two widest have ${first.full.toFixed(2)} and ${second.full.toFixed(2)} of a band`);
+    assert.ok(Math.abs(first.t[0] * second.t[1] - first.t[1] * second.t[0]) > 0.5, `${said}: they cross`);
+    assert.notEqual(first.color, second.color, said);
+  };
+  for (const sig of EUCLID_WALLPAPERS) crossing(sig, defaultEuclid(sig));
+  // (and as wide by the rule that Unfold, the Surface and the Kagome weave ask: weave.js, bandOf)
+  for (const sig of ['22*', '22x']) { const W = weaveEuclid(defaultEuclid(sig)); for (const k of [0, 1]) assert.equal(bandOf(W, k).half, W.W0, `${sig}: way ${k} in Unfold and on the Surface`); }
+  for (const sig of ['22*', '22x']) {
+    const st = defaultEuclid(sig), { lo, hi } = rangeEuclid(st), was = new Map();
+    for (let i = Math.round(lo * 100); i <= Math.round(hi * 100); i++) {
+      setLengthEuclid(st, i / 100);
+      crossing(sig, st);
+      // (and no band leaps in its width as the slider goes: the ways aslant come and go by degrees, as they did)
+      const now = new Map(waysOf(st).map((w) => [w.key, w.full]));
+      if (was.size) for (const key of new Set([...was.keys(), ...now.keys()])) assert.ok(Math.abs((now.get(key) || 0) - (was.get(key) || 0)) < 0.06, `${sig} at Length ${st.len}: the way ${key} goes from ${(was.get(key) || 0).toFixed(2)} of a band to ${(now.get(key) || 0).toFixed(2)}`);
+      was.clear(); for (const [key, full] of now) was.set(key, full);
     }
   }
 });

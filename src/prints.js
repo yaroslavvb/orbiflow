@@ -6,7 +6,8 @@ import { areaOf, mirrorsIn } from './tree.js';
 import { AREA } from './flat.js';
 import { COLORS } from './signature.js';
 import { featuresOf } from './model.js';
-import { I3 } from './hyp.js';
+import { I3, offAxis } from './hyp.js';
+import { crownCells } from './crown-cells.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { rippleStepEuclid } from './euclid-collars.js';
 import { rippleStepSphere, sceneSphere } from './sphere.js';
@@ -87,14 +88,16 @@ function pebbleOf(info) {
   // On long cells, averaging the radii can take a shoulder past the wall
   // (24 twos: 101.6% of the wall distance); on tight cells, even PEBBLE * wall
   // can sit within the stroke width. Keep both PEBBLE and `gap` inside the wall
-  // along each ray while scaling the smooth shape uniformly.
+  // along each ray while scaling the smooth shape uniformly. (In a cell so narrow
+  // that this gap would be most of it, a quarter of the room, as pebbles.js,
+  // sphereStone: until Fri 25 Dec 2026 no stone was left on 22n past order 69.)
   if (info.kind !== 'cusp') {
     let scale = 1;
     for (let k = 0; k < info.n; k++) {
       const span = info.rs[k] - floor;
       if (!(span > 0)) continue;
       const wall = floor + span / PEBBLE;
-      const limit = Math.max(floor, Math.min(info.rs[k], wall - gap));
+      const limit = Math.max(floor, Math.min(info.rs[k], wall - Math.min(gap, 0.25 * (wall - floor))));
       if (rs[k] > limit && rs[k] > floor) scale = Math.min(scale, (limit - floor) / (rs[k] - floor));
     }
     if (scale < 1) for (let k = 0; k < info.n; k++) rs[k] = floor + (rs[k] - floor) * scale;
@@ -107,6 +110,21 @@ function pebbleOf(info) {
     Object.assign(body, { open: false, look: 'fill', h, half: info.open ? rim.length : 0, ...(cuspE > 0 ? { cuspE } : {}), ...seam }),
     Object.assign(rim, { open: info.open, look: 'edge', h, i0: info.i0, rib, wmax: 1.5, ...seam }),
   ], info.reach(top));
+}
+
+/**
+ * pebbles, of a crown (`info`: its neck, seen from outside): its stone goes on past the neck to its mirrors, and each of their corners has a stone of its own, put into
+ * `corners` by its key (crown-cells.js). Until Fri 25 Dec 2026 the stone was cut off along the neck, and all that lies past it was black: half of the disc on 22∗∞.
+ */
+function crownPebble(model, info, corners) {
+  const { inside, corners: cells } = crownCells(model, info.cut, info.side, PEBBLE), stone = pebbleOf(info);
+  // (inward from the neck, or from the curve past it that the rest of the stone is measured from: on 22∗∞ the cone points lie on the neck itself)
+  const along = (k) => { const p = info.pt(k, info.deep); return Math.atanh(p[0] / p[2]); }, from = info.deep - SEAM;
+  const inner = pebbleOf({ ...info, rs: Array.from({ length: info.n }, (_, k) => inside(along(k))), gap: (r) => info.gap(r + info.deep), reach: (r) => r, pt: (k, r) => offAxis(along(k), -Math.max(r, from)) });
+  for (const x of cells) corners[x.key] = pebbleOf(x);
+  // (twice as much ground as before, and most copies of it a few pixels large: those are laid with a light mesh, chain-gl-geom.js)
+  for (const s of [stone, inner, ...cells.map((x) => corners[x.key])].flat()) if (s.look === 'fill') s.light = true;
+  return entry([...stone, ...inner], Math.max(stone.reach, inner.reach));
 }
 
 function cellOutlineOf(info) {
@@ -350,7 +368,7 @@ function h2EdgeTouches(sites, lines, i, j) {
   return hi - lo > 1e-5;
 }
 
-function tagHypPebbleFlipColors(model, out, feats) {
+function tagHypPebbleFlipColors(model, out, feats, slot) {
   const st = model && model.st;
   if (!st || !(st.B > 0 || st.X > 0 || st.halfFunnels > 0 || st.mirrorDouble)) return;
   const coneFeats = feats.filter((ft) => ft.kind === 'cone' && out[ft.key]);
@@ -360,7 +378,7 @@ function tagHypPebbleFlipColors(model, out, feats) {
       .map((ft) => ft.cut).filter((x) => x !== undefined),
   );
   const scByRoot = new Map();
-  let nextSlot = feats.length;
+  let nextSlot = slot;
   for (const ft of coneFeats) {
     const home = model.geo && model.geo.home && model.geo.home[ft.i];
     const rootY = home && Number.isInteger(home.y) ? home.y : (st.root || 0);
@@ -397,6 +415,18 @@ function tagHypPebbleFlipColors(model, out, feats) {
   }
 }
 
+/**
+ * A crown's stone lies along its own mirror image, so its two hands have an ink each; and each of its corners' stones, which go into `out` here, has one of its own. These
+ * are the inks behind the features': the same at every shape, where a cone point has a second one only while two of its stones touch. The answer: which ink comes next.
+ */
+function tagCrownColors(out, feats, corners) {
+  const keys = Object.keys(corners).sort((a, b) => a.slice(1) - b.slice(1));
+  let slot = feats.length;
+  if (keys.length) for (const ft of feats) if (ft.kind === 'crown' && out[ft.key]) out[ft.key].flipColor = COLORS[slot++ % COLORS.length];
+  for (const key of keys) { const color = COLORS[slot++ % COLORS.length]; for (const s of (out[key] = corners[key])) s.color = color; }
+  return slot;
+}
+
 function tagBandPebbleColors(entries) {
   let nextSlot = entries.length;
   for (let f = 0; f < entries.length; f++) {
@@ -431,11 +461,12 @@ export function printOf(model, starts, kind, opts = null) {
   const run = (overlap, opts) => (model.kind === 'H' ? rims(model, starts, overlap, opts) : collars(model, overlap, starts, opts));
   if (kind === 'rings') return run(OVERLAP, { raw: true, make: ringOf });
   if (kind === 'pebbles') {
-    const sparse = model.kind === 'S' && spherePebbles(model.st, PEBBLE);
+    const corners = {}, sparse = model.kind === 'S' && spherePebbles(model.st, PEBBLE);
     const out = sparse || run(PEBBLE, { own: PEBBLE, make: info => {
       if (info.kind === 'band' && (model.kind === 'E' || model.st.elementary)) {
         return bandPebbles(info, model.st.key === 'ii' ? 2 : 4);
       }
+      if (info.side && !model.st.mirrorDouble && model.st.cuts[info.cut].crown !== undefined) return crownPebble(model, info, corners);
       return pebbleOf(info);
     } });
     if (model.kind === 'E' && model.euclid && Array.isArray(out)) {
@@ -448,7 +479,7 @@ export function printOf(model, starts, kind, opts = null) {
       if (!sparse) tagSpherePebbleFlipColors(model, out);
     } else if (model.kind === 'H' && out && typeof out === 'object') {
       const feats = featuresOf(model);
-      tagHypPebbleFlipColors(model, out, feats);
+      tagHypPebbleFlipColors(model, out, feats, tagCrownColors(out, feats, corners));
       tagBandPebbleColors(feats.map((x) => out[x.key] || null));
     }
     return out;

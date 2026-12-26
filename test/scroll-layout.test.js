@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { precoded } from '../tools/jets-list.mjs';
 import { makeModel, doCut, doJoin, preview, encode, viewToken, decode, setLen, setTw, rangeOf } from '../src/model.js';
-import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
+import { EUCLID_WALLPAPERS, ROSETTE_VIEW, ROSETTE_WHOLE, flatFit, rosetteWhole } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { AREA, modelOf } from '../src/flat.js';
 import { readScrollFrame, scrollFrameAfter, scrollToPiece } from '../src/scroll-frame.js';
 import { baseFluidDomain, scrollLayoutDomain, ROSETTE_SYMS } from '../src/fluid-domain.js';
 import { tcGroup } from '../src/tc-kernel.js';
 import { apply3, dirichletCell } from '../src/tc-group.js';
-import { buildClocks, clockCopies, clockDist, roomAt, SCROLLS } from '../src/clocks.js';
+import { buildClocks, clockCopies, clockDist, clocksOn, roomAt, SCROLLS } from '../src/clocks.js';
 import { apply, inv } from '../src/hyp.js';
 
 // Every preset and catalog surface, plus the entire input range of cyclic and
@@ -56,6 +56,20 @@ test('Scrolls places one copy in each wedge of all 198 rosettes without lifting 
     for (let i = 1; i < count; i++) {
       assert.ok(Math.abs(angles[i] - angles[i - 1] - 2 * Math.PI / count) < 1e-8, `${sig} equal wedge spacing`);
     }
+  }
+});
+
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page: the bare plane has one scroll, and it stood 1.34 above the middle, its bar and the top of its curl over the edge of the picture at every screen.
+test('a scroll of every rosette stands whole in the picture that opens, and the one of the bare plane in its middle', () => {
+  for (let n = 1; n <= 99; n++) for (const mirror of [false, true]) {
+    const sig = `${mirror ? '*' : ''}(${n}).`, m = makeModel(sig), base = scrollLayoutDomain(m), set = clocksOn(base, tcGroup(base), null), key = m.st.rosette, whole = rosetteWhole(key);
+    // (the room beside the bar at the laptop and the iPad, and the Pixel 10's picture, by which disc.js fits a rosette)
+    for (const [W, H] of [[1345, 1082], [1016, 894], [421, 421]]) {
+      const px = flatFit(W, H, { whole: whole ? ROSETTE_WHOLE : 0, cover: whole ? 0 : ROSETTE_VIEW }), at = set.bodies[0].map((p) => apply(m.st.view, p)), xs = at.map((p) => p[0] * px), ys = at.map((p) => p[1] * px);
+      assert.ok(Math.max(...xs.map(Math.abs)) < W / 2 && Math.max(...ys.map(Math.abs)) < H / 2, `${sig}, ${W} by ${H}: the scroll goes from ${Math.min(...xs).toFixed(0)}, ${Math.min(...ys).toFixed(0)} to ${Math.max(...xs).toFixed(0)}, ${Math.max(...ys).toFixed(0)}`);
+      if (n < 2 && !mirror) assert.ok(Math.hypot(Math.max(...xs) + Math.min(...xs), Math.max(...ys) + Math.min(...ys)) < 0.1 * H, `${sig}, ${W} by ${H}: as much room to each side of it`);
+    }
+    assert.equal(clockCopies(set, () => true, null, 2 * n + 1).length, mirror ? 2 * n : n, `${sig}: and as many as before`);
   }
 });
 

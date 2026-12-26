@@ -83,6 +83,8 @@ const OUTLINE_STRENGTH = 0.42;
  * a hundred-thousandth along the edge they share, and part at its ends, where each is a line by itself and no darker.
  */
 const LINE_NEAR = 0.0008;
+/** How far out from its place, in px, a copy of a stone goes at the most that is laid with the light mesh, where the stone has one. (A sixth of a pixel off there. At 20 px slits were seen where a turn of the other mesh begins.) */
+const LIGHT_PX = 10;
 
 // ---- 6. Chainmail ribbons, fills, and collapsed dots ----
 
@@ -119,9 +121,9 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   let capCount = 0;
   for (let i = 0; i < sceneIdeal.length; i++) if (sceneIdeal[i].f === f) capCount++;
   if (!capCount) return;
-  const { gl, cuspFillP, funnelVbo, funnelVao } = ctx;
-  ctx.ensureFunnelCap(capCount * 16);
-  const buf = ctx.funnelBuf;
+  const { gl, cuspFillP, cuspVbo, cuspVao } = ctx;
+  ctx.ensureCuspCap(capCount);
+  const buf = ctx.cuspBuf;
   let count = 0;
   const invE = 1 / cuspE;
   for (let i = 0; i < sceneIdeal.length; i++) {
@@ -157,8 +159,8 @@ function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
     count++;
   }
   if (!count) return;
-  uploadSubBuf(gl, funnelVbo, buf, count * 16);
-  bindChartProgram(ctx, frame, cuspFillP, funnelVao, false, frame.chartRpx, true);
+  uploadSubBuf(gl, cuspVbo, buf, count * 16);
+  bindChartProgram(ctx, frame, cuspFillP, cuspVao, false, frame.chartRpx, true);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
 }
 
@@ -185,7 +187,7 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
     const lined = frame.nearer && line && !isEuclid ? ctx.getPolyEntry(line) : null, off = lined && (frame.noLines ? ctx.standsOff(lined, line, false) : lined.off);
     // (a stone that runs into a cusp or a funnel is filled far beyond its line)
     const sight = lined && sightFor(G, line, lined, frame.ribbon, Math.max(entry.maxR, lined.maxR));
-    let count = 0, near = null, finePx = 0;
+    let count = 0, small = 0, near = null, finePx = 0;      // (small: from the list's end back, the copies that are laid with the light mesh)
     for (let li = 0; li < 2; li++) {
       const list = li === 0 ? baseList : extraList;
       if (!list || !list.length) continue;
@@ -193,30 +195,34 @@ function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, tot
         const c = list[i], T = c.T;
         if (flipFilter && ((T[0] * T[4] - T[1] * T[3] < 0) ? -1 : 1) !== flipFilter) continue;
         if (cosetFilter >= 0 && (c.coset ?? 0) !== cosetFilter) continue;
+        let light = false;
         if (isEuclid) {
           if (c.p) {
             const px = G.cx + scaleE * c.p[0], py = G.cy - scaleE * c.p[1];
             if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
           }
         } else {
-          if (cullHypBall(frame, entry, T, 0.92, cullPad) < 0 || (sight && isBeside(T, sight))) continue;
+          const k0 = cullHypBall(frame, entry, T, 0.92, cullPad);
+          if (k0 < 0 || (sight && isBeside(T, sight))) continue;
           const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
           if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
+          light = !!entry.light && (k0 > 0 ? k0 : sm) * entry.lightR <= LIGHT_PX;
         }
-        if (off > 0 && (!sight || comesInto(line, T, sight))) {
+        if (!light && off > 0 && (!sight || comesInto(line, T, sight))) {
           const k = largestPx(G, [T[2], T[5], T[8]], entry), short = fillShort(frame, k);
           // (in the half-plane as fine at once as its top wants it: a hand brings the copies up there, and each step would be another mesh)
           if (off * k > short) { (near ??= []).push(T); finePx = Math.max(finePx, ((isUhp ? G.y0 : k) * FINE_PX) / short); continue; }
         }
-        writeInstMat3(instBuf, count++, T, matG);
+        writeInstMat3(instBuf, light ? totalAt - ++small : count++, T, matG);
       }
     }
-    const draw = (mesh, many) => {
-      uploadSubBuf(gl, instVbo, instBuf, many * 9, byteOff);
-      ctx.bindCommaInstAttrib(mesh, instVbo, byteOff);
+    const draw = (mesh, many, from = 0) => {
+      uploadSubBuf(gl, instVbo, from ? instBuf.subarray(from * 9) : instBuf, many * 9, byteOff + from * 36);
+      ctx.bindCommaInstAttrib(mesh, instVbo, byteOff + from * 36);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.vertCount, many);
     };
     if (count) draw(entry.slot, count);
+    if (small) draw(entry.light, small, totalAt - small);
     if (near) { near.forEach((T, i) => writeInstMat3(instBuf, i, T, matG)); draw(ctx.finerFill(entry, poly, finePx), near.length); }
   }
 }
@@ -343,7 +349,8 @@ export function drawRibbonsLayer(ctx, frame) {
     const strands = strandsOf(got);
     const baseList = activeByF[f] || [], extraList = activeRimByF ? activeRimByF[f] : null;
     const totalAt = baseList.length + (extraList ? extraList.length : 0);
-    if (!totalAt) continue;
+    // (a stone at a cusp may show by its disc alone, with none of its copies near)
+    if (!totalAt && !(strands.some((s) => s && s.cuspE > 0) && frame.sceneIdeal?.some((c) => c.f === f))) continue;
 
     activeStrands.length = 0;
     fillStrands.length = 0;

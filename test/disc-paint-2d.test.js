@@ -6,7 +6,7 @@ import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { edgeInk } from '../src/paint-2d.js';
 import { commasSphere } from '../src/sphere.js';
-import { chartGeom, project } from '../src/chart.js';
+import { chartGeom, project, projectIdeal } from '../src/chart.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
@@ -79,6 +79,20 @@ test('a weave in the band runs along the strip: each band of it is laid by the s
     const curve = []; for (let i = -400; i <= 400; i++) for (const s of [-1, 1]) curve.push(at(i / 60, s));
     const off = Math.max(...pts.filter(([x]) => x > 5 && x < W - 5).map(([x, y]) => Math.min(...curve.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
     assert.ok(pts.length > 20 && off < 2.5, `band: ${pts.length} points, at most ${off.toFixed(2)} px off the two curves beside the line`);
+  }
+});
+
+// (since Fri 25 Dec 2026 the scene lists a cusp's point too that lies beside the picture with the disc of a stone reaching into it: test/cusp-stones.test.js. The largest of them would have had the name, out of sight)
+test('in the half-plane and on the band the name of a cusp stands at a point of it that is in the picture, though a larger one lies beside', () => {
+  const m = makeModel(parseSignature('23∞')), uhp = (x0, h) => [2 * x0 / h, (x0 * x0 - 1) / h, (x0 * x0 + 1) / h], band = (along, size) => [size * Math.sinh(along), size, size * Math.cosh(along)];
+  for (const [chart, wide, high, near, far] of [['uhp', W, H, uhp(1, 0.4), uhp(-3, 4)], ['band', W, H, band(0.5, 2.5), band(3.2, 0.4)], ['band', 400, 700, band(0.5, 2.5), band(3.4, 0.4)]]) {
+    const { ctx, Path } = notingCanvas(), said = [], G = chartGeom(chart, wide, high, 0, 1), at = [near, far].map((X) => projectIdeal(G, X)), out = (q) => q.x < 0 || q.x > wide || q.y < 0 || q.y > high;
+    assert.ok(at[1].rad > 3 * at[0].rad && out(at[1]) && !out(at[0]), `${chart}: a small one in the picture and a large one beside it`);
+    ctx.fillText = (text, x, y) => said.push([text, x, y]);
+    const sc = { cones: [], ideal: [{ f: 0, X: far }, { f: 0, X: near }] };
+    withPath2D(Path, () => createDiscPaint2D(null).paintOverlay(ctx, { ...frameOf(chart, m, sc, { names: ['C∞'] }), G, W: wide, H: high, tags: { at: 0, list: [], fresh: true }, glDrewIdeal: true }, new Map()));
+    assert.equal(said.length, 1, `${chart}: the name is written once`);
+    assert.ok(Math.abs(said[0][1] - at[0].x) < 1.2 * at[0].rad && Math.abs(said[0][2] - at[0].y) < 1.2 * at[0].rad, `${chart}: at ${said[0].slice(1).map(Math.round)}, and the point in the picture is at ${Math.round(at[0].x)}, ${Math.round(at[0].y)}`);
   }
 });
 

@@ -61,17 +61,26 @@ function pieceSize(collar) {
   return size;
 }
 
-/** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
-const frameReaches = new WeakMap();
-export function frameReach(got) {
-  let r = frameReaches.get(got);
+/**
+ * How far a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each: `all` their points; `rim`, those of a stone at a cusp to its rim alone; and `disc`, how
+ * large the disc is that a GL painter lays for what is past that rim, by the length of its horocycle (chain-gl-ribbons.js, drawCuspHorodisks; 0: it has none). The strip that such a stone is made of runs nine
+ * down the cusp. With that for its reach nothing was left out of the half-plane's list and the band's: 5,600 tiles on 22∗∞ in place of 4,300.
+ */
+const strandReaches = new WeakMap();
+function reachesOf(got) {
+  let r = strandReaches.get(got);
   if (r === undefined) {
-    let z = 1;
-    for (const s of got.strands ? got : [got]) if (s) for (const q of s) if (q && q[2] > z) z = q[2];
-    frameReaches.set(got, (r = Math.acosh(z)));
+    let z = 1, zRim = 1, disc = 0;
+    for (const s of got.strands ? got : [got]) if (s) {
+      const past = s.cuspE > 0 ? s.half : s.length;
+      if (s.cuspE > disc) disc = s.cuspE;
+      s.forEach((q, i) => { if (q && q[2] > z) z = q[2]; if (q && i < past && q[2] > zRim) zRim = q[2]; });
+    }
+    strandReaches.set(got, (r = { all: Math.acosh(z), rim: Math.acosh(zRim), disc }));
   }
   return r;
 }
+export const frameReach = (got) => reachesOf(got).all;
 
 export function createPageSceneReach({
   page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors,
@@ -196,13 +205,15 @@ export function createPageSceneReach({
         lineR = riemannLineRadius(Ge);
       }
     }
+    // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far. The figures, and the chain that stands in for a fluid, go no farther than it has them anyway)
+    const hung = m.kind === 'E' && strandy() && page.pane.collar, reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
     const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**
@@ -279,8 +290,13 @@ export function createPageSceneReach({
     if (!(box && box.width > 0 && box.height > 0)) return null;
     const G = chartGeom(chartKind, box.width, box.height, page.view.uhpAngle, page.view.patZoom), band = chartKind === 'band';
     const collar = page.pane.collar;
-    let maxReach = 0, fromFrame = 0;
-    if (!marksAlone && strandy() && collar) for (let i = 0; i < collar.length; i++) if (collar[i]) { if (collar[i].reach > maxReach) maxReach = collar[i].reach; fromFrame = Math.max(fromFrame, frameReach(collar[i])); }
+    let maxReach = 0, fromFrame = 0, discs = 0;
+    if (!marksAlone && strandy() && collar) for (const got of collar) if (got) {
+      const { all, rim, disc: past } = reachesOf(got), laid = disc.chainGL();
+      if (got.reach > maxReach) maxReach = got.reach;
+      fromFrame = Math.max(fromFrame, laid ? rim : all);
+      if (laid) discs = Math.max(discs, past);
+    }
     const marksOnly = !!marksAlone || few || (fluidy() && !strandy());
     const reach = maxReach > 0 ? maxReach : marksOnly ? 0.12 : 1.6;
     const er = Math.exp(reach + (marksOnly ? 0.15 : 0.6));
@@ -292,6 +308,8 @@ export function createPageSceneReach({
       uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
       // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
       reach: Math.max(reach, fromFrame),
+      // (the largest disc that a stone has at a cusp: it comes into the window from a point that lies beside it, pattern.js, windowOf)
+      discs,
       marksOnly, linesTo,
     };
   }
