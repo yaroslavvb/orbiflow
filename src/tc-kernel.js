@@ -21,7 +21,7 @@
 // Pure: no DOM, no WebGL.
 
 import { ORIGIN, mulInto, tx } from './hyp.js';
-import { invMove, modelOf } from './flat.js';
+import { invMove, isMark, markOf, modelOf } from './flat.js';
 import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
@@ -807,16 +807,21 @@ function linkOf(prev, base, link, cut) {
 }
 
 // 2222 is told from two of its points (flat.js), and after a Cut from the two that this goes round: the same picture has other
-// coordinates in the plane then, and the surface other slides. How it was told before is kept with its state (`standings`), as
-// { from, at }: `from`, the points that it was told from as the page opened it, and `at`, [a, b, c, d, x, y]: the place that is u
-// of the one slide and v of the other now was a u + b v + x of the one and c u + d v + y of the other then. Counted in the
-// slides it stays so however the sliders pull the surface afterwards.
+// coordinates in the plane then, and the surface other slides. How these lie to those of the square pillow that the page opens with
+// is kept with its state (`standings`), as { at, word }. `at`, [a, b, c, d, x, y]: the place that is u of the one slide and v of the
+// other now is a u + b v + x and c u + d v + y of the square one's. Counted in the slides it stays so however the sliders pull the
+// surface afterwards. `word`: the same for an address (tcCopyWord). Where nobody knows, as in a link that says nothing of it, the
+// likeliest is taken (flat.js, markOf), and so an address has nothing to say where that is right.
 //
 // Until Sat 26 Dec 2026 an assignment went by the two points, as though the surface were another one with every pair of them, and a
 // cut about any but the first two put out all its colours and times.
 const AS_OPENED = [1, 0, 0, 1, 0, 0];
-/** How the state `st` of 2222 is told: { from, at }. */
-export const tcToldFrom = (st) => standings.get(st)?.told || { from: `${st.pair}.${st.other}`, at: AS_OPENED };
+/** How the state `st` of 2222 is told: { at, word }, or the likeliest. */
+export const tcToldFrom = (st) => standings.get(st)?.told || { at: likelyTold(st), word: '' };
+const likelyTold = (st) => { const [a, b, c, d, x, y] = markOf(st); return toldBack([a, b, c, d, x / 2, y / 2]); };
+const keptTold = (st, at) => ({ at, word: likelyTold(st).every((v, i) => v === at[i]) ? '' : at.map((v) => v || 0).join('_') });
+/** The mark of it (flat.js), which counts in steps: two are a slide. */
+export const tcPillowMark = (st) => { const [a, b, c, d, x, y] = toldBack(tcToldFrom(st).at); return [a, b, c, d, 2 * x, 2 * y]; };
 /** Of two such q first, then p; what one makes of a place; and one the other way round. */
 const thenTold = ([a, b, c, d, x, y], [e, f, g, h, z, w]) => [a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h, a * z + b * w + x, c * z + d * w + y];
 const toldAs = ([a, b, c, d, x, y], [u, v]) => [a * u + b * v + x, c * u + d * v + y];
@@ -827,7 +832,7 @@ export const tcToldSince = (was, now) => thenTold(toldBack(was.at), now.at);
 function toldSince(prev, base, link) {
   const was = prev.told, now = link?.told;
   if (!was || !now) return prev.base.gaussPair === base.gaussPair ? AS_OPENED : null;
-  return was.from === now.from ? tcToldSince(was, now) : null;
+  return tcToldSince(was, now);
 }
 
 /** By which pair of pants the piece of a plan is told, and how it lies from there: its own, or since a Cut one of those that there are now (tcCutAnew). */
@@ -1602,13 +1607,22 @@ export function tcStandAgain(st, list) { if (list) standings.set(st, list); else
  * and until Fri 25 Dec 2026 a link made after a drag had it stand on the first copy there: all of the picture had other colours, or other times.
  */
 export function tcCopyWord(list, now) {
+  // (of 2222 it is how that lies to the square pillow, which nothing else in an address says: with a guess the shape, and what Unfold lays open, had the colours of another copy)
+  if (list?.told) return list.told.word;
   const tc = now ?? list?.get(tcUid())?.tc;
   // (a flat surface and a round one have none: they are told from one tile)
   const vi = list && tc?.kind === 'H' && standsIn(list, tc), value = vi ? valKey(tc.vals[vi]) : tc || list?.since ? '' : list?.named;
   return value ? value.replace('|', '_') : '';
 }
 /** And read back ('': the first copy): the view of the state `st` stands there as it is told now, for whichever plan looks by it first. */
-export function tcStandOn(st, word) { standings.set(st, Object.assign(new Map(), { named: word.replace('_', '|') })); }
+export function tcStandOn(st, word) {
+  const list = new Map();
+  standings.set(st, list);
+  if (!st.pair) { list.named = word.replace('_', '|'); return; }
+  // (2222: how it lies to the square one. Six numbers that somebody has typed may be those of no pillow, or of one that is told from other points)
+  const at = word.split('_').map(Number), [a, b, c, d, x, y] = toldBack(at);
+  if (isMark(st, [a, b, c, d, 2 * x, 2 * y])) list.told = keptTold(st, at);
+}
 
 /**
  * The view of the state `st` is told from another tile by now, and the picture is the same. `was`: where the surface's pairs of
@@ -1665,7 +1679,7 @@ export function tcPillowAnew(was, now, base) {
   const count = ([x, y]) => { const v = y / p.v2[1]; return [(x - v * p.v2[0]) / p.v1[0], v]; };
   const own = ({ pieceUV: [u, v], gaussU: [a, b, c, d] }) => [a * u + b * v, c * u + d * v];
   let R = mul3(invMove(was.view), now.view), { view } = now;                  // (R: from the plane of now to that of before)
-  const on = last?.uid === tcUid() && last.tc.told?.from === told.from ? last.tc : null;
+  const on = last?.uid === tcUid() && last.tc.told ? last.tc : null;
   if (on && base?.pieceUV) {
     const home = put(p, toldAs(thenTold(toldBack(told.at), on.told.at), own(on.base))), x = apply3(R, put(q, own(base)));
     let near = null, least = Infinity;
@@ -1680,7 +1694,7 @@ export function tcPillowAnew(was, now, base) {
   }
   const at = (u, v) => count(apply3(R, put(q, [u, v]))), [o, e, f] = [at(0, 0), at(1, 0), at(0, 1)], half = (v) => Math.round(2 * v) / 2;
   const step = [e[0] - o[0], f[0] - o[0], e[1] - o[1], f[1] - o[1]].map(Math.round);
-  standings.set(now, Object.assign(new Map(), { told: { from: told.from, at: thenTold(told.at, [...step, half(o[0]), half(o[1])]) } }));
+  standings.set(now, Object.assign(new Map(), { told: keptTold(now, thenTold(told.at, [...step, half(o[0]), half(o[1])])) }));
   return view;
 }
 

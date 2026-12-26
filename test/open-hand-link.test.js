@@ -120,6 +120,17 @@ return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), te
   }
 });
 
+// (the shape goes by how 2222 was told before its cuts, and the link has that in copy=. The page has to have read it before it makes the shape: with a guess in its place another tile lay open in the middle of Unfold, and nine
+// tenths of the picture had other colours. The reader of that mend, Sat 26 Dec 2026)
+test('and its Unfold opens the same tile by the link, with the colours that it had, also where a hand has slid it', async () => {
+  for (const [law, a, b] of [['c2.1.0.0', 0, 2], ['c2.0.1.1', 1, 2]]) {
+    const what = `2222 under ${law}, cut about ${a} and ${b}`, [s, slid] = await walk(`k=2222&print=clocks&tc=${law}&dec=1`, run(`o.choose(null); o.choose({ f: ${a} }); o.choose({ f: ${b} }); o.cut()`), rest(40), run('o.setDecompose(false); o.setMain("surface")'), rest(60), run('o.unfold.open(0.6)'), rest(100), says, drag(120, -40), rest(60), says);
+    assert.match(word(s, 'copy') ?? '', /^-?\d+(_-?\d+(\.5)?){5}$/, `${what}: the link says how it was told`);
+    assert.ok(!s.by && slid.by && word(slid, 'hand'), what); assert.equal(word(slid, 'copy'), word(s, 'copy'), `${what}: under a hand too`);
+    await opensAgain(s, what); await opensAgain(slid, `${what}, slid`);
+  }
+});
+
 test('a link to ∗238c made after a drag opens in the same order of its three colours', async () => {
   const [s] = await walk('k=*238c&print=pebbles', many(2), rest(40), says);
   assert.equal(word(s, 'dp'), s.perm.join('')); assert.notEqual(word(s, 'dp'), '012');

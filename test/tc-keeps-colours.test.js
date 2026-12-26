@@ -16,7 +16,10 @@ import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
 import { planeSublatticeVectors } from '../src/plane-sublattice.js';
 import { build } from '../src/figure-layout.js';
-import { tcLocate, tcStanding } from '../src/tc-kernel.js';
+import { createBodyFigure, figureAhead } from '../src/body-figure.js';
+import { whole } from '../src/in-steps.js';
+import { lookOf } from '../src/page-address.js';
+import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { tcClear, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { apply, mul, rot, tx } from '../src/hyp.js';
@@ -337,5 +340,47 @@ test('where time turns round a cut of the stopped Jets has their picture made an
     assert.deepEqual(kept, [!(stopped && law.includes('r'))], says);
     // (and a Join, which leaves the piece as it is, takes nothing away)
     it.join(); it.look(); assert.ok(kept.slice(1).every(Boolean), `${says}: and joined`);
+  }
+});
+
+/** The values of the copies on which forty points of the page's own shape lie, by the plan of the print that is up: which colours are where on it. */
+function onShape({ m, piece, planOn }, figure = createBodyFigure(m)) {
+  const { mesh, home } = figure.record(m), { places } = mesh.at(1), { tc } = planOn(piece());
+  return Array.from({ length: 40 }, (_, i) => valKey(tc.vals[tcLocate(tc, apply(home, [places[111 * i], places[111 * i + 1], 1])).vi])).join(' ');
+}
+const wordOf = (m, page = null) => { const word = tcCopyWord(tcStanding(m.st), page); return word && `&copy=${word}`; };
+
+// (the shape guessed by which points the surface was told: any guess shows the same pattern, but another copy of it. On a phone, where the 3D view is not in sight while he cuts, the blue figure came back orange; and so did
+// the figure of a link, and another tile lay open in the middle of its Unfold. The reader of this mend, Sat 26 Dec 2026)
+test('2222: the shape that is made after a cut has each colour and each time where the shape had it before, and so has the one of its link, after a second cut and a slider too', (t) => {
+  let said = 0, silent = 0;
+  for (const law of PILLOW_LAWS) for (const [k, [a, b]] of ENDS.entries()) {
+    const it = pageOf(t, '2222', law, false, true), { m, page, lot } = it, says = `${law}, cut about ${a} and ${b}`;
+    let right = onShape(it);
+    const [c, d] = ENDS[(5 * k + 3) % 12];
+    for (const ends of [[a, b], [c, d]]) {
+      it.cutRound(...ends.map((f) => ({ f }))); it.look();
+      it.join(); it.look();
+      assert.equal(onShape(it), right, `${says}, ${ends}`); assert.equal(onShape(it, whole(figureAhead(m))), right, `${says}, ${ends}: made ahead`);
+      // (a slider pulls the scrolls apart, and by the edge between two of them a place comes to the other one)
+      setLen(m, 1, 1 + 2 * lot()); setTw(m, 1, lot() - 0.5); it.look(); right = onShape(it);
+    }
+    // the page that its link opens (page-load.js): the word is read before the shape is made
+    const hash = `#${encode(m)}&v=${viewToken(m)}${wordOf(m)}`, again = decode(hash.slice(1)), { copy } = lookOf(hash, again, { prints: [], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' });
+    if (wordOf(m)) said++; else silent++;
+    assert.equal(copy ? `&copy=${copy}` : '', wordOf(m), `${says}: the word is read`);
+    tcStandOn(again.st, copy);
+    const link = pageOf(t, '2222', it.says(), false, true, again, page.print.scrollFrame);
+    assert.equal(onShape(link), right, `${says}: by its link, ${hash}`); assert.equal(wordOf(again), wordOf(m), `${says}: which says the same again`);
+  }
+  assert.ok(said > 30 && silent > 0, `${said} links say how it was told, and for ${silent} it goes without saying`);
+});
+
+test('2222: six numbers in an address that are of no pillow, or of one that is told from other points, change nothing', () => {
+  const opts = { prints: [], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' }, formOf = (m) => createBodyFigure(m).formOf(m);
+  for (const [e, ok, ...others] of [['01.32_2_0_0', '-1_0_0_-1_0_1', '1_0_0_1_0.5_0', '2_0_0_1_0_0', '1_0_0_1_0', '1_0_0_1_0_0_0', '1_0_0_1_0_0.3', '0_0_0_0_0_0', 'a_0_0_1_0_0'], ['02.13_2.82843_0.25_0', '-1_-1_1_0_1_0', '-1_-1_1_0_0.5_0', '1_0_0_1_0_0', '-1_0_0_-1_0_0']]) {
+    const m = decode(`k=2222&e=${e}`), bare = formOf(m), read = (word) => { const n = decode(`k=2222&e=${e}`); tcStandOn(n.st, lookOf(`#k=2222&e=${e}&copy=${word}`, n, opts).copy); return n; };
+    assert.notEqual(formOf(read(ok)), bare, `${e}: ${ok} is one`);
+    for (const word of others) { const n = read(word); assert.equal(formOf(n), bare, `${e}: ${word}`); assert.equal(wordOf(n), '', `${e}: ${word}`); }
   }
 });

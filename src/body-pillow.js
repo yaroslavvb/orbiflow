@@ -14,7 +14,7 @@
 //   makingPillow(model, pause)    in steps (in-steps.js) -> its figure: it answers all that the one of createBodyFigure does (body-figure.js)
 
 import { apply, mul } from './hyp.js';
-import { AREA, findArcFlat, invMove } from './flat.js';
+import { AREA, CONES, findArcFlat, invMove, stepsOf } from './flat.js';
 import { coursesOf, CUFF, fromRims, GAP, hitOn, numbersOn } from './body-cut.js';
 import { openingOf } from './body-spread.js';
 import { evenCuffs } from './body-cuffs.js';
@@ -26,6 +26,7 @@ import { createRest, keep, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel } from './model.js';
 import { wornShape } from './skin-sheet.js';
 import { skinStart } from './skin-print.js';
+import { tcPillowMark } from './tc-kernel.js';
 
 /** So long a cut takes to open, or to close, ms: as on the others (body-figure.js). */
 const OPENS = 900;
@@ -38,8 +39,6 @@ const BY_CUFF = 0.01;
 
 export const isPillow = (m) => !!m && m.kind === 'E' && !m.euclid && !!m.st?.pair;
 export const pillowWord = ({ st }) => `${st.pair}|${st.other}|${st.len}|${st.tw || 0}`;
-/** Where the cone points of the square pillow are, in steps along and up it. */
-const CONES = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const OPEN = pillowWord({ st: { pair: [0, 1], other: [3, 2], len: 2, tw: 0 } });
 export const asItOpens = (m) => pillowWord(m) === OPEN;
 
@@ -47,27 +46,8 @@ const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3
 
 // ---- its places, in steps -----------------------------------------------------------------------------------------------
 
-/** A step along the pillow st is [w, 0] in the pattern, and one up it [s, h]. */
-const stepsOf = ({ len, tw }) => ({ w: len / 2, s: (tw || 0) * len, h: AREA / len });
 /** What a mark makes of a place u, v of the square pillow: the pillow's own steps. */
 const marked = ([a, b, c, d, x, y], u, v) => [a * u + b * v + x, c * u + d * v + y];
-/**
- * The mark of a pillow whose cuts' history is not known, as an address has it: its cone points say which steps are odd and which even, and of all marks that fit, it is the one that draws the pattern out the
- * least from where the square pillow has it. By the Length and Twist, that is, which such a cut has as it comes out of the square pillow, and not by those that he has slid it to: else the cut would be
- * another on the shape when he comes back to it by its address. (It was at 60 of 165 places of the two sliders: a level cut came back winding round the pillow. A reader found it, Thu 24 Dec 2026)
- */
-function markOf(st) {
-  const [p, q] = st.pair, to = [], { w, s, h } = stepsOf((p + q) % 2 ? { len: 2, tw: 0 } : { len: 2 * Math.SQRT2, tw: p < q ? 0.25 : -0.25 }), even = (v) => v % 2 === 0;
-  to[st.pair[0]] = [0, 0]; to[st.pair[1]] = [1, 0]; to[st.other[0]] = [0, 1]; to[st.other[1]] = [1, 1];
-  const [x, y] = to[0];
-  let best = [1, 0, 0, 1, x, y], least = Infinity;
-  for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let c = -4; c <= 4; c++) for (let d = -4; d <= 4; d++) {
-    if (a * d - b * c !== 1 || !CONES.every(([u, v], f) => even(a * u + b * v + x - to[f][0]) && even(c * u + d * v + y - to[f][1]))) continue;
-    const m = [a * w + c * s, b * w + d * s, c * h, d * h], cost = m.reduce((q, v) => q + v * v, 0) + 1e-6 * ((m[0] - 1) ** 2 + m[1] ** 2 + m[2] ** 2 + (m[3] - 1) ** 2);
-    if (cost < least - 1e-12) { least = cost; best = [a, b, c, d, x, y]; }
-  }
-  return best;
-}
 /** The mark after a cut or a join: the pattern has stood still, and is told by another fold. null where it has not. */
 function markAfter(mark, before, now) {
   const R = mul(invMove(now.st.view), before.st.view), p = stepsOf(before.st), q = stepsOf(now.st);
@@ -206,7 +186,9 @@ function curveOn({ tri, twin }, own) {
 export function* makingPillow(model, pause) {
   const base = yield* squareOf(pause), { home, worn, size, tips } = base, { id } = worn, stance = { id, start: worn.start };
   const bare = { ...base, node: base.twin, band: new Int8Array(base.tri.length / 3).fill(-1), sides: [], cuts: [], open: null };
-  let mark = markOf(model.st), latest = model, cut = null, pos = null, norm = null, step = 0, token = {}, stood = '', apart = 0;
+  // (by what is known of how it was told before, tc-kernel.js: the shape has the places that it had before a cut, or before a link was made. Any other that fits shows the same pattern, but under "Time + Color" another
+  // copy of it: until Sat 26 Dec 2026 it was guessed, and in a link, or on a phone after the cut, blue and orange had changed places)
+  let mark = tcPillowMark(model.st), latest = model, cut = null, pos = null, norm = null, step = 0, token = {}, stood = '', apart = 0;
   /** Is it cut, and how far have the halves come out: 0 to 1; on their way since `at` (−1: with the next picture), from `was`. */
   let open = false, ajar = 0, way = null;
   let said = '', m = null, told = null, parts = null, shade = null, loop = null, loopFor = '';
@@ -349,12 +331,12 @@ export function* makingPillow(model, pause) {
   function* foresee(now, [a, b]) {
     const before = { ...now, st: { ...now.st } }, next = { ...before };
     try { doCut(next, a, b); } catch { return null; }
-    return yield* cutBy(markAfter(mark, before, next) ?? markOf(next.st), createRest());
+    return yield* cutBy(markAfter(mark, before, next) ?? tcPillowMark(next.st), createRest());
   }
   /** The model has been cut another way, or its cut was joined. */
   function after(before, now) {
     latest = now;
-    const next = markAfter(mark, before, now) ?? markOf(now.st);
+    const next = markAfter(mark, before, now) ?? tcPillowMark(now.st);
     if (next.join() !== mark.join()) { mark = next; said = loopFor = ''; loop = null; }
     cutAs(now);
     return true;
