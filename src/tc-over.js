@@ -14,6 +14,7 @@
 
 import { mdot as mink } from './hyp.js';
 import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, squareTo, onH, fixOf, toMiddleH } from './tc-group.js';
+import { tcLocate } from './tc-kernel.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
@@ -470,6 +471,9 @@ function cutByGap(rows, globe, gap, bins, heads) {
  * picture of what is lit }.
  * show(M) draws the generator M (a matrix in the frame of the fluid's domain) until hide(). It has no loop of its own: the
  * page's calls frame() when it has drawn the pattern (page-loop.js, 'pattern.lit'), so that the two are of one picture.
+ * show(M, { row: true }): a row of the card tells of M. Then getDomain and getGroup are asked for the piece that the card
+ * lists, getPlan for the assignment's plan on it (tc-kernel.js; null: none is on, or the domain has it), and still() whether
+ * the print shows its colours alone.
  */
 export function createTcOverlay(deps) {
   const canvas = deps.canvas;
@@ -497,6 +501,32 @@ export function createTcOverlay(deps) {
   }
 
   /**
+   * The same for a generator that a row tells of, on the surface's own piece under an assignment `tc`: of the symmetries after which it is
+   * worth what it is at home `home`, where that is one, else the one that brings the piece nearest the place q. Every copy of a generator is
+   * a generator too, but where the values do not commute (a reversal with offsets, permutations) one of another offset or permutation.
+   * (Until Fri 25 Dec 2026 the nearest copy was lit whatever it was worth: on ∗223 under t6.r5.r1.3 the row said "backwards, ⅚ of a
+   * period later", and the mirror that it lit ran ⅙ later.)
+   */
+  function homeAlike(kind, tc, q, home) {
+    const { N, mul, vals, p0 } = tc, fix = fixOf(kind), valueOf = (g) => tcLocate(tc, fix(apply3(g, p0))).vi, x = valueOf(shown.M);
+    // (in a print that stands still only the colours are to be seen)
+    const same = deps.still?.() ? (a, b) => vals[a].p.every((c, i) => c === vals[b].p[i]) : (a, b) => a === b;
+    const alike = (v) => same(mul[v * N + x], mul[x * N + v]);
+    if (home && alike(valueOf(home))) return home;
+    const at = tcLocate(tc, q);
+    let best = null, least = Infinity;
+    const look = (g, vi) => {
+      if (!alike(mul[at.vi * N + vi])) return;
+      const h = mul3(at.g, g), far = gapOf(kind, fix(apply3(h, p0)), q);
+      if (far < least) { least = far; best = h; }
+    };
+    // (from the copy that q lies in: that one, a near one of each value, of which one leads to a value that commutes with all, and those next door)
+    tc.reps.forEach(look);
+    for (const wl of tc.walls) look(wl.g, wl.vi);
+    return best;
+  }
+
+  /**
    * The maps the drawing uses between the frame of the fluid's domain and the canvas, in css pixels: `at` (a point of
    * the model to the canvas, with the picture's own point there as its third; null where the chart does not show it), `back`
    * (the other way; null off the chart), and `far` (how far a point of the canvas is from the middle of the picture, in the
@@ -504,10 +534,13 @@ export function createTcOverlay(deps) {
    * plane).
    */
   function mapsOf(m, d, grp, disc) {
-    const kind = grp.kind, P = deps.picToDom(m, d);
+    // (an assignment on the surface's own piece: the copies are counted from the one that the picture is told from, tcViewInto, and it is
+    //  not brought home by the walls, for that would lose the count)
+    const kind = grp.kind, tc = shown.row && !d.tc ? deps.getPlan() : null, P = deps.picToDom(m, tc ? { ...d, tc, walls: [] } : d);
     if (!P) return null;
-    const h = homeMotion(kind, d, grp, P, m), hi = h ? invIso(kind, h) : null;
-    const from = fromPicture(kind, m, d, P), to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
+    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m);
+    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, [0, 0, 1])), home) : home, hi = h ? invIso(kind, h) : null;
+    const to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
     const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
     // (of Riemann's sphere over a flat surface the pane's map gives the far side too: nothing is drawn through the ball)
@@ -547,7 +580,7 @@ export function createTcOverlay(deps) {
    * hyperbolic plane, a globe) that lies, or whose copy lies, farther than `reach` from the middle of the picture.
    */
   function carry(pts, reach = Infinity) {
-    const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
+    const m = deps.getModel(), d = deps.getDomain(shown?.row), grp = deps.getGroup(shown?.row), disc = deps.getDisc();
     if (!shown || !Array.isArray(pts) || !disc || !fits(m, d, grp)) return null;
     const mp = mapsOf(m, d, grp, disc);
     if (!mp) return null;
@@ -650,7 +683,7 @@ export function createTcOverlay(deps) {
 
   /** The generator's figure made, if it is not yet, and the view it is seen in: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
   function viewNow() {
-    const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
+    const m = deps.getModel(), d = deps.getDomain(shown?.row), grp = deps.getGroup(shown?.row), disc = deps.getDisc();
     const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, key: '' };
     if (!shown || !disc || !fits(m, d, grp)) return v;
     if (!shown.shapes || shown.grp !== grp) {
@@ -1044,8 +1077,8 @@ export function createTcOverlay(deps) {
   }
   function show(M, look = {}) {
     if (!M) { hide(); return; }
-    if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
-    shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
+    if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.row === !!look.row && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
+    shown = { M: Array.from(M), row: !!look.row, shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
     drawnKey = ''; way = null; seat = { G: null, t: -Infinity, stepPx: 0 };
     t0 = nowMs();
     canvas.hidden = false;
@@ -1066,7 +1099,7 @@ export function createTcOverlay(deps) {
    */
   function omitFilter() {
     if (!shown || !shown.drawn) return null;
-    const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup();
+    const m = deps.getModel(), d = deps.getDomain(shown.row), grp = deps.getGroup(shown.row);
     if (!fits(m, d, grp)) return null;
     const kind = grp.kind;
     if (!omitCache || omitCache.grp !== grp || omitCache.M !== shown.M) {

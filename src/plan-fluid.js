@@ -428,9 +428,11 @@ export function gpuHotWatched(dev, s) {
 
 /**
  * Whether the card counts as hot (which halves the cusps' cadence and lets the step's surrogate in): hot at once over
- * 13.0 ms of its own time or 14.5 ms of its queue's; cool again after 30 frames in a row under 10.5 and 10.0. A latch:
- * its last state comes in s (gpuHot, gpuHotCoolFrames) with the monitor's two times the engine read (ms, qMs), and the
- * engine stores the new state, both fields, where it stored them. Reads no view.
+ * 13.0 ms of its own time or 14.5 ms of its queue's; cool again after 30 readings in a row under 10.5 and 10.0. Where the
+ * browser tells no time of the card (ms 0: WebKit, so every iPad) the queue alone cools it, in 120, two to a picture and so
+ * a second: until Fri 25 Dec 2026 nothing did, and after one late picture the Jets were solved in fewer turns until another
+ * surface was opened. A latch: its last state comes in s (gpuHot, gpuHotCoolFrames) with the monitor's two times the engine
+ * read (ms, qMs), and the engine stores the new state, both fields, where it stored them. Reads no view.
  */
 export function gpuHotNext(dev, s, out) {
   const { ms, qMs } = s;
@@ -438,9 +440,9 @@ export function gpuHotNext(dev, s, out) {
     if (ms > 13.0 || qMs > 14.5) {
       gpuHot = true;
       gpuHotCoolFrames = 0;
-    } else if (gpuHot && ms > 0 && ms < 10.5 && qMs < 10.0) {
+    } else if (gpuHot && ms < 10.5 && qMs < 10.0) {
       gpuHotCoolFrames++;
-      if (gpuHotCoolFrames >= 30) {
+      if (gpuHotCoolFrames >= (ms > 0 ? 30 : 120)) {
         gpuHot = false;
         gpuHotCoolFrames = 0;
       }
@@ -972,12 +974,12 @@ export const LEVERS = Object.freeze({
     dev: 'none',
     when: 'frame',
     reads: ['ms', 'qMs', 'gpuHot', 'gpuHotCoolFrames'],
-    // (no time, a small one, and each number at, under and over; the cool count where the next frame reaches 30)
+    // (no time, a small one, and each number at, under and over; the cool count where the next reading reaches 30, and 120)
     edges: {
       ms: [0, 1, 10.4, 10.5, 10.6, 12.9, 13.0, 13.1],
       qMs: [0, 9.9, 10.0, 10.1, 14.4, 14.5, 14.6],
       gpuHot: [false, true],
-      gpuHotCoolFrames: [0, 28, 29, 30],
+      gpuHotCoolFrames: [0, 28, 29, 30, 118, 119, 120],
     },
     odd: '',
   },

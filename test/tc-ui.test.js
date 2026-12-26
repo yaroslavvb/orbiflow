@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fracText, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, tcSummary, inkCss, tcKeyOff } from '../src/tc-ui.js';
-import { createGenNamer, namesOf } from '../src/gen-names.js';
+import { createGenNamer, namesOf, KIND_WORDS } from '../src/gen-names.js';
 import { genIconHtml, genChipHtml } from '../src/gen-chip.js';
 import { tcGenShapes, motionSteps } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
@@ -58,6 +58,14 @@ test('a generator and a set of generators in a few words', () => {
   assert.equal(setLabel(s2223[0]), '3-fold rotation + two 2-fold rotations', 'a count before a number is said in a word');
   assert.equal(setLabel(groupOf('o').sets[0]), '2 translations');
   assert.equal(setLabel(groupOf('xx').sets[0]), '2 glide reflections');
+  // (one word is a phrase: the key of a set on o∞∞∞ said "3 rotation about a cusps + 2 translations")
+  assert.deepEqual(groupOf('oiii').sets.map(setLabel), ['3 rotations about cusps + 2 translations', '2 rotations about cusps + 2 translations']);
+  const many = { mirror: 'mirrors', turn: 'rotations', roto: 'rotoreflections', slide: 'translations', glide: 'glide reflections', limit: 'rotations about cusps' };
+  assert.deepEqual(Object.keys(many), Object.keys(KIND_WORDS), 'each kind has its plural here');
+  for (const type of Object.keys(many)) {
+    const g = { what: { type } };
+    assert.deepEqual([setLabel([g]), setLabel([g, g, g])], [KIND_WORDS[type], `3 ${many[type]}`]);
+  }
   assert.equal(genLabel({ type: 'roto', antipodal: true }), 'point reflection');
   assert.equal(genLabel({ type: 'roto', order: 4 }), '4-fold rotoreflection');
   assert.equal(genLabel({ type: 'turn' }), 'rotation');

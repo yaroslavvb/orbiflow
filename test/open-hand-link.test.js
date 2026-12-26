@@ -77,6 +77,34 @@ test('an assignment that is put on while a hand has slid the open tile: the link
   }
 });
 
+test('the square torus\'s own link has the colours of the page that made it', async () => {
+  // (it says a side as 1.41421, so one of two equal sides was the shorter by 7e-6 in the page that it opened, and the first generator there: 35 of 79 scrolls had the other colour. Until Fri 25 Dec 2026)
+  const scrolls = { act: 'run', js: `const c = o.clocks(); return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), at: c.at.map((p) => [p.x, p.y, c.classes[p.vi].colour]) });` };
+  const [made] = await walk('k=o&print=scrolls&tc=c2.1.0', scrolls), [again] = await walk(made.address, scrolls);
+  assert.match(made.address, /e=1\.41421_0/);
+  assert.equal(new Set(made.at.map((p) => p[2])).size, 2, 'two colours are on');
+  const there = made.at.map(([x, y]) => again.at.find((p) => Math.hypot(p[0] - x, p[1] - y) < 1.5));
+  assert.ok(made.at.length > 60 && there.every(Boolean), `${made.at.length} scrolls, each where it was`);
+  assert.equal(made.at.filter((p, i) => p[2] !== there[i][2]).length, 0, 'scrolls of another colour');
+});
+
+// (after a Cut the Scrolls, the Clocks and Draw go on round the place where they stood, and an assignment is said for the generators of that piece. The page that a link opened laid the Clocks' fluid first, which stands on the
+//  surface's new piece, and took the offsets for that one's: of 138 links made in the Clocks after a cut 38 opened in other colours. Fri 25 Dec 2026)
+test('and so has a link made after a cut, in the Clocks and in Draw', async () => {
+  const seen = { act: 'run', js: `o.tcCard('color'); const rows = o.tc().card.gens.map((g) => [g.label, g.col].join(' +')); o.tcCard(false); const c = o.clocks(1.3), at = (c.at || []).slice(0, 90).map((p) => [p.x, p.y, c.classes[p.vi]?.colour]);
+return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), rows, at, cuts: o.state().cuts.length });` };
+  for (const [sig, kind, a, b, law] of [['3333', 'clocks', 0, 2, 'c3.1.0.0'], ['22222', 'clocks', 0, 3, 'c2.1.1.0.0'], ['3333', 'draw', 0, 2, 'c3.1.0.0']]) {
+    const what = `${sig} in ${kind}, ${law} put on after a cut round ${a} and ${b}`;
+    const [made] = await walk(`k=${sig}&print=${kind}&dec=1`, run(`o.choose(null); o.choose({ f: ${a} }); o.choose({ f: ${b} }); o.cut()`), rest(40), run(`o.tc('${law}')`), rest(20), seen), [again] = await walk(made.address, seen);
+    assert.equal(word(made, 'tc'), law, what); assert.ok(word(made, 'sf'), `${what}: the print stands on a piece of its own`);
+    assert.deepEqual(again.rows, made.rows, `${what}: what the card's rows say`);
+    if (kind === 'draw') continue;
+    const there = made.at.map(([x, y]) => again.at.find((p) => Math.hypot(p[0] - x, p[1] - y) < 1.5)).filter(Boolean);
+    assert.ok(there.length > 0.8 * made.at.length && made.at.length > 20, `${what}: ${there.length} of ${made.at.length} scrolls stand where they stood`);
+    assert.equal(made.at.filter(([x, y, c]) => there.some((p) => Math.hypot(p[0] - x, p[1] - y) < 1.5 && p[2] !== c)).length, 0, `${what}: scrolls of another colour`);
+  }
+});
+
 test('a link to ∗238c made after a drag opens in the same order of its three colours', async () => {
   const [s] = await walk('k=*238c&print=pebbles', many(2), rest(40), says);
   assert.equal(word(s, 'dp'), s.perm.join('')); assert.notEqual(word(s, 'dp'), '012');

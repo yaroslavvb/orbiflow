@@ -115,3 +115,15 @@ test('on the Surface a typed figure is up in the ground of the Jets, or the Ripp
   const from = lines.findIndex((l) => l.startsWith('> {"act":"address"')), to = lines.findIndex((l, i) => i > from && l === 'data #stage2 programme = jets');
   assert.ok(from > 0 && to > from && lines.slice(from, to).some((l) => /^set canvas~\d+\.width = 8$/.test(l)), 'by an address');
 });
+
+// Until Fri 25 Dec 2026 only the chart that was up had its programs made ahead, and the globe has none: with the marks off (with them on, each is made for the marks) the first picture of a flat chart was
+// the canvas's painter's, its bands two and three times as wide, and the right one came a tenth of a second later. The programs are of two makings: the three discs' and Peirce's, and the two sheets'.
+test('the first picture of a ball\'s flat chart is the painter\'s that draws it from then on, with the marks off too', async () => {
+  const file = builtPage(), chart = (name) => ({ act: 'run', js: `o.setChart("${name}")` }), by = { act: 'run', js: 'return o.disc.renderPath()' };
+  for (const [at, charts] of [['#k=33&print=chain&marks=0', ['stereo', 'mercator']], ['#k=*432&print=weave&marks=0', ['lee', 'projdisc']]]) {
+    const { lines, fell } = await playApart({ file, walk: { id: 'what stands', device: 'laptop', address: at, theme: 'dark', steps: [...rest(100), ...charts.flatMap((name) => [chart(name), ...Array(8).fill(by)])] } });
+    assert.equal(fell, undefined);
+    assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.error)/.test(l)), [], `${at}: the page runs without an error`);
+    assert.deepEqual(lines.filter((l) => l.startsWith('  gives ')), Array(16).fill('  gives "sphere-gl"'), `${at}: ${charts}`);
+  }
+});

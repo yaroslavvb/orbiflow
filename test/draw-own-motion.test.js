@@ -10,6 +10,7 @@
 // (tools/check/meters/).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createClocksView } from '../src/clocks-view.js';
 import { createDrawView } from '../src/draw-view.js';
 import { createPageCopies } from '../src/page-copies.js';
 import { foldedItems, makeElement } from '../src/draw-model.js';
@@ -72,7 +73,7 @@ function browser(t) {
   }
   setFramesAhead(false);
   t.after(() => setFramesAhead(true));
-  return { timeline, beat() { timeline.currentTime += 1000 / 60; for (const fn of asked.splice(0)) fn(timeline.currentTime); return timeline.currentTime; } };
+  return { timeline, asks: () => asked.length, beat() { timeline.currentTime += 1000 / 60; for (const fn of asked.splice(0)) fn(timeline.currentTime); return timeline.currentTime; } };
 }
 const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
 const plain = { kind: 'E', euclidChart: 'plane', rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), unitAt: () => 0.01, toScreen: (p) => [400 + 100 * p[0], 300 - 100 * p[1]], toPoint: (x, y) => [(x - 400) / 100, (300 - y) / 100, 1] };
@@ -139,6 +140,52 @@ test('and one that it makes while the Clocks go on by themselves is told to the 
     if (order === 'first') assert.equal(told.frames.length, want.length, 'and none of them twice');
     assert.equal(told.idles, 0);
     clocksView.setOn(false);
+  }
+});
+
+// (Until Fri 25 Dec 2026 a print that was stopped by its key asked for a frame at every refresh of the screen, and drew nothing in it)
+test('a print that is stopped asks for no frame, the Clocks and Draw alike; a picture of it that went through a shutter it still looks after, and let go it runs on from where it stood', (t) => {
+  for (const [name, create] of [['the Clocks', createClocksView], ['Draw', createDrawView]]) {
+    const b = browser(t), told = { frames: 0, idles: 0, asked: 0, drawn: 0 }, { m, base } = lay('2222');
+    t.mock.method(performance, 'now', () => b.timeline.currentTime);
+    const wheel = { ...makeElement('E', 'wheel', [0.1, 0.1, 1], [1, 0, 0], { r: 0.2, speed: 1 }), id: 1 };
+    const own = new Proxy({}, { get: (o, k) => (k === 'clearRect' ? () => { told.drawn++; } : k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    const view = create({
+      canvas: { hidden: true, width: 0, height: 0, style: {}, getContext: () => own }, isShown: () => true, pictureDue: () => true, paneAnimating: () => false,
+      requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame: () => {},
+      onFrame: () => { told.frames++; }, onIdle: () => { told.idles++; }, onPaneFrame: () => true, redraw: () => { told.asked++; },
+      getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => plain,
+      getItems: (fr) => ({ items: foldedItems({ items: [wheel] }, fr.set, fr.locate), rev: 1 }), getPicked: () => null, onSet: () => {}, dark: () => true,
+    });
+    const drawn = () => { const n = told.drawn; told.drawn = 0; return n > 0; }, atRest = () => view.sync({ kind: 'E', rest: true });
+    view.setOn(true); atRest();
+    for (let i = 0; i < 4; i++) { b.beat(); assert.equal(b.asks(), 1, `${name}: while it runs each frame asks for the next`); }
+    // stopped before a frame in which the pane draws, too: the page is told that its motion is over
+    view.pause(true); const at = view.time(), next = b.timeline.currentTime + 1000 / 60;
+    b.timeline.currentTime = next; atRest(); b.timeline.currentTime = next - 1000 / 60;
+    assert.equal(b.beat(), next);
+    assert.deepEqual([b.asks(), told.idles], [0, 1], `${name}: stopped, it asks no more`);
+    for (let i = 0; i < 30; i++) b.beat();
+    assert.deepEqual([b.asks(), told.idles, view.time()], [0, 1, at], name);
+    // whatever is changed about it comes with a picture of the pane, or from the hand
+    drawn(); m.st.view = [1, 0, 0.3, 0, 1, 0.1, 0, 0, 1]; atRest();
+    assert.deepEqual([drawn(), b.asks()], [true, 0], `${name}: it is drawn as the pane is`);
+    view.seek(at + 1); assert.deepEqual([drawn(), b.asks()], [true, 0], `${name}: at another moment`);
+    // the pane has it in a picture of its own, exposed: should the sharp one not come, it is asked for
+    assert.equal(view.paintInto(ctx), true); view.sync({ kind: 'E', motion: { kind: 'E', open: 1 / 60 } });
+    assert.equal(b.asks(), 1, `${name}: a picture through a shutter is looked after`);
+    for (let i = 0; i < 16; i++) b.beat();
+    assert.deepEqual([b.asks(), told.asked > 0], [1, true], name);
+    atRest(); b.beat();
+    assert.equal(b.asks(), 0, `${name}: the sharp one is there`);
+    const frames = told.frames;
+    view.pause(false);
+    assert.equal(b.asks(), 1, `${name}: let go`);
+    for (let i = 0; i < 6; i++) b.beat();
+    assert.deepEqual([b.asks(), told.frames - frames], [1, 6], `${name}: and it runs`);
+    assert.ok(Math.abs(view.time() - (at + 1) - 0.1) < 1e-6, `${name}: from where it stood`);
+    view.setOn(false);
+    performance.now.mock.restore();
   }
 });
 

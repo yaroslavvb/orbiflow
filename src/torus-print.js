@@ -737,9 +737,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * begins to open, and when it is shut. While it opens a painter may draw it once or twice more, of itself, and for a hand that slides it as often as it moves. (Oftener: the print runs)
    * And it is another where its lines are of another width on the surface, as they are under the scissors (as.pen, penOf). Until Thu 24 Dec 2026 the figure that the scissors had been taken from kept, at
    * rest, the sharp pictures that were painted under them: its bands were a third wider than before the scissors, until the Pattern had been in front once.
+   * A flow is drawn again in every frame of the page, whatever that is for, and is another picture where it has moved on, which its word says (inks). Until Fri 25 Dec 2026 each one was: with the Jets stopped
+   * the sharp pictures were painted and thrown away in one frame, about four times a second, for as long as the Surface was up.
    */
   function another(as) {
-    const now = lookOf(as), same = now === look && (relaid || (!!journey && (more < 2 || (!!hand && !flowsOrCopies(page.print.kind)))));
+    const now = lookOf(as), same = now === look && (relaid || isFlow(page.print.kind) || (!!journey && (more < 2 || (!!hand && !flowsOrCopies(page.print.kind)))));
     more = relaid ? 0 : more + 1; relaid = false; look = now;
     return !same;
   }
@@ -748,6 +750,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const { print, view: { m: model } } = page;
     if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || isAwaited() || alike(model) !== true) return null;
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
+    // (nor a flow that is another picture from nearer by: page-loop.js, flowWord)
+    if (isFlow(print.kind) && !inks()) return null;
     const mesh = shape.mesh.at(1);
     return {
       model, mesh, key: mesh, side: tile.width, handed: otherInk(),

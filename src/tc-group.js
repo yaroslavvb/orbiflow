@@ -594,12 +594,16 @@ export function describeIso(kind, M) {
     const ax = unit3(nullVec(M, -1)), angle = angleAbout(M, ax), n = orderOfAngle(angle);
     return { type: 'roto', flip, angle, order: n % 2 ? 2 * n : n, centre: ax };
   }
-  // H: by the trace
-  const tr = M[0] + M[4] + M[8];
+  // H: by the trace, which is 3 for a turn about a cusp
+  // (a far matrix has numbers of 2000, and the sum of three of them may be off by a thousandth. Nothing else comes so near to 3: a
+  //  turn by a 99th of a round, the least there is, stands 4e-3 under it, and a slide of 0.05, the shortest that a cut may be, 2.5e-3
+  //  over it. Until Fri 25 Dec 2026 a billionth made a plain turn of it, and those stand first in a list: of o∞∞∞ and ∞∞∞∞ after a Cut
+  //  the page that made a link had other generators than the one that it opened)
+  const tr = M[0] + M[4] + M[8], CUSP = 2e-3;
   // (the vector the matrix keeps, or turns over, for the form x² + y² − z²: a null vector of Mᵀ J − lam J is not needed —
   //  M N = lam N is asked for directly)
   if (!flip) {
-    if (tr < 3 - 1e-9) {
+    if (tr < 3 - CUSP) {
       const kept = nullVec(M, 1);
       if (mdot(kept, kept) < 0) {
         // the turn's angle, in the frame that has the centre at the origin
@@ -607,7 +611,7 @@ export function describeIso(kind, M) {
         return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: c };
       }
     }
-    if (tr > 3 + 1e-7) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
+    if (tr > 3 + CUSP) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
     return { type: 'limit', flip, at: nullVec(M, 1) };
   }
   const n = unitLn(nullVec(M, -1));
@@ -742,18 +746,48 @@ export function cellOutline(kind, p0, els, per = 8) {
 const TYPE_RANK = { mirror: 0, turn: 1, roto: 2, limit: 3, glide: 4, slide: 5, identity: 9 };
 
 /**
+ * How far apart two numbers of a piece may be and yet be one. An address says the sides of a surface to five decimals
+ * (1.41421 for the square torus's), and in the shape that it opens equal ones have come up to 1.2e-5 apart, over the
+ * catalogue and 400 more; the least that are not equal differ by 7e-5. A ball has no sides, and is known to the last digits.
+ */
+const slackOf = (kind, scale) => (kind === 'S' ? 1e-9 : 3e-5 * scale);
+/** The places of the numbers `list` in their order, those that are one (within `slack` of the next) in one place. */
+function placesOf(list, slack) {
+  const at = new Map();
+  let place = 0, last = -Infinity;
+  for (const x of [...list].sort((a, b) => a - b)) { if (x - last > slack) place++; at.set(x, place); last = x; }
+  return list.map((x) => at.get(x));
+}
+/**
+ * Where the way round p0 begins by which those that go equally far are put in order, radians, and which way it goes. Links
+ * were made by the orders of before, and these are chosen to leave them: on every surface of the catalogue, as it opens, the
+ * order is the one of before in Chrome, with the two that go `otherWay` (tc-kernel.js). Not so on ∗22, which has the one that
+ * the iPad's WebKit had, and Orbiflow Mini; and on `oooo` and `ooooooo`, whose far walls are too inexact for one list. (With a
+ * slider moved about one shape in a hundred has another list than before, most of them of oof, ooo and o∞∞∞: there the last
+ * digits had the order, and WebKit had another one of its own.)
+ */
+const ROUND = { E: [4.05, -1], S: [4.25, 1], H: [5.75, -1] };
+
+/**
  * The surface's standard generators, from the elements across the walls of the piece of surface round p0 (`faces`:
  * matrices; with each, its inverse is among them or is itself). Mirrors first, then the turns, the greatest order
  * first, then turns about points at infinity, glides, slides, the shortest first; of a turn and its inverse the
  * counter-clockwise one. One that the ones before it already give is left out: so a sphere with three cone points
  * has the turns about two of them, and a torus its two shortest slides.
  *
+ * An assignment is said by the places in this list, in a link too, so the list has to be the same in every browser and
+ * in the page that the link opens. Those that are equally long and go equally far, as two mirrors of ∗222 do, differ by a
+ * last digit there, which is another in each browser. They are one (slackOf), and come in the order in which they stand
+ * round p0 (`otherWay`: in the other). (Until Fri 25 Dec 2026 the last digit put them in order: a link to ∗222 with half a
+ * period on its first mirror had it on another one on the iPad, and the square torus's own link had its colours turned
+ * by a quarter.)
+ *
  * Returns [{ M, what: describeIso(…), move: how far it carries p0 }…].
  */
 export const standardGens = (...asked) => inSteps(standardGensBy(...asked)).get();
 /** The same in steps. */
-export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity } = {}) {
-  const cands = [], isNew = newMotions(kind, p0, scale, faces.length);
+export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity, otherWay = false } = {}) {
+  const cands = [], isNew = newMotions(kind, p0, scale, faces.length), slack = slackOf(kind, scale);
   faces.forEach((M0) => {
     let M = M0, what = describeIso(kind, M);
     if (what.type === 'identity') return;
@@ -765,10 +799,17 @@ export function* standardGensBy(kind, p0, faces, { scale = 1, reach = Infinity }
     }
     if (isNew(M)) cands.push({ M, what, move: moveOf(kind, M, p0) });
   });
+  // (told by their places and not by the differences: with a slack one can be as long as the next, and that as the next but one, and those
+  //  two not as long as one another)
+  const lengths = placesOf(cands.map((c) => c.what.length || 0), slack), moves = placesOf(cands.map((c) => c.move), slack);
+  const [from, way] = ROUND[kind], u = kind === 'S' ? squareTo(p0) : [1, 0, 0], v = kind === 'S' ? cross3(p0, u) : [0, 1, 0];
+  const at = new Map(cands.map((c, i) => {
+    const q = apply3(c.M, p0), d = kind === 'E' ? [q[0] - p0[0], q[1] - p0[1], 0] : q;
+    return [c, { length: lengths[i], move: moves[i], round: mod((otherWay ? -way : way) * (Math.atan2(dot3(d, v), dot3(d, u)) - from), TAU) }];
+  }));
   cands.sort((a, b) => (TYPE_RANK[a.what.type] - TYPE_RANK[b.what.type])
     || ((a.what.type === 'turn' || a.what.type === 'roto') ? (b.what.order || 1e9) - (a.what.order || 1e9) : 0)
-    || ((a.what.length || 0) - (b.what.length || 0) > 1e-9 ? 1 : (b.what.length || 0) - (a.what.length || 0) > 1e-9 ? -1 : 0)
-    || (a.move - b.move));
+    || at.get(a).length - at.get(b).length || at.get(a).move - at.get(b).move || at.get(a).round - at.get(b).round);
   const kept = [];
   let far = 0;
   for (const c of cands) far = Math.max(far, c.move);

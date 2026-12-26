@@ -958,8 +958,10 @@ export function buildLightFillMeshData(poly) {
   if (strip && at[at.length - 1] !== last) at.push(last);
   const corner = (p, o, ext, alp) => { verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp); };
   const tri = (a, b, c) => { corner(a, a, 0, 1); corner(b, b, 0, 1); corner(c, c, 0, 1); };
-  // (row 0: the floor; the last one: the rim, or all there is of a closed one)
-  const rows = strip ? Array.from({ length: LIGHT_ROWS + 1 }, (_, r) => at.map((i) => (r === 0 ? poly[2 * half - 1 - i] : r === LIGHT_ROWS ? poly[i] : hypLerp3(poly[2 * half - 1 - i], poly[i], r / LIGHT_ROWS)))) : [at.map((i) => poly[i])];
+  // (row 0: the floor; the last one: the rim, or all there is of a closed one. The strip of a stone at a cusp runs nine down, and past its rim's own row it has the disc: next to the rim it has the row of the full mesh, the last of
+  //  twelve, so that its ends lie on those of the turns that are laid with that. By thirds a black nick stood there, 2 px wide and 5 long, on 22∗2∞ and 22∗3∞)
+  const part = (r) => (r === LIGHT_ROWS - 1 && poly.cuspE > 0 ? 11 / 12 : r / LIGHT_ROWS);
+  const rows = strip ? Array.from({ length: LIGHT_ROWS + 1 }, (_, r) => at.map((i) => (r === 0 ? poly[2 * half - 1 - i] : r === LIGHT_ROWS ? poly[i] : hypLerp3(poly[2 * half - 1 - i], poly[i], part(r))))) : [at.map((i) => poly[i])];
   const rim = rows[rows.length - 1], m = rim.length, ring = rim.slice();
   if (strip) {
     for (let r = LIGHT_ROWS - 1; r > 0; r--) ring.push(rows[r][m - 1]);

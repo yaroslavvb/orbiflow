@@ -127,9 +127,35 @@ function movingLeastNextUpdated(args) {
   return { leastShutScale, farShutScale: gpuClassNow === 'tablet_high' && tierR >= 1 && shut && hyp && !playOrPaintR ? 0.62 : 1.0 };
 }
 
+// gpuHotNext intentionally diverged from df5c945 on Fri 25 Dec 2026: where the browser tells no time of the card (ms 0: WebKit, so
+// every iPad) its queue alone cools it, in 120 readings. What heats it, and every cell with a time in it, is the old lines'.
+function gpuHotNextUpdated({ ms, qMs, gpuHot, gpuHotCoolFrames }) {
+  if (ms > 0 || !gpuHot || !(qMs < 10)) return legacy.gpuHotNext({ ms, qMs, gpuHot, gpuHotCoolFrames });
+  return gpuHotCoolFrames + 1 < 120 ? { gpuHot, gpuHotCoolFrames: gpuHotCoolFrames + 1 } : { gpuHot: false, gpuHotCoolFrames: 0 };
+}
+
+test('a card that tells no time of its own is cool again a second after its last late picture, and one that does in thirty readings', () => {
+  const card = () => ({ gpuHot: false, gpuHotCoolFrames: 0 });
+  /** `n` readings of these two times → in how many of them the card was hot. */
+  const read = (it, ms, qMs, n = 1) => { let hot = 0; for (let i = 0; i < n; i++) { plan.gpuHotNext(null, { ...it, ms, qMs }, it); hot += it.gpuHot; } return hot; };
+  const ipad = card();
+  assert.equal(read(ipad, 0, 2, 50), 0, 'its queue is calm');
+  assert.equal(read(ipad, 0, 16.7), 1, 'one late picture');
+  assert.equal(read(ipad, 0, 2, 600), 119, 'and then calm for ten seconds');
+  assert.equal(read(ipad, 0, 16.7), 1);
+  assert.equal(read(ipad, 0, 0, 100), 100, 'not cool yet');
+  assert.equal(read(ipad, 0, 16.7), 1, 'late again: the count begins anew');
+  assert.equal(read(ipad, 0, 0, 600), 119);
+  assert.equal(read(ipad, 0, 16.7), 1);
+  assert.equal(read(ipad, 0, 12, 600), 600, 'a queue that is neither long nor calm cools nothing');
+  const desk = card();
+  assert.equal(read(desk, 4, 16.7), 1);
+  assert.equal(read(desk, 4, 2, 600), 29);
+});
+
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated },
+  legacy: { ...legacy, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated, gpuHotNext: gpuHotNextUpdated },
   planFile: new URL('../src/plan-fluid.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid.mjs', import.meta.url),
   free: {

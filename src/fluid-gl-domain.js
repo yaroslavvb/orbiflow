@@ -4,7 +4,7 @@
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { jetVelocityRes } from './jet-velocity-grid.js';
-import { unimodularLatticeRemap, tcLatticeRemap } from './fluid-domain.js';
+import { unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
@@ -262,7 +262,8 @@ export function installDomain(ctx) {
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }
     const { kind } = domain, oldDomain = ctx.currentDomain;
-    const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || oldDomain.key === domain.key));
+    // (on a ball the ink stays where it is, whatever assignment is on: the same ball by its key without that one's number)
+    const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || shapeOfKey(oldDomain.key) === shapeOfKey(domain.key)));
     if (kind !== 'S' && !fitGrids(domain, kept)) { wait(ctx.resources2DReady ? preserve : false); return; }
     // (a slider keeps the specks where they are on the surface; the sparks it keeps on a flat one only)
     const keepsRow = kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze;
