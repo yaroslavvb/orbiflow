@@ -8,7 +8,7 @@ import { norm3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcToldFrom } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
@@ -24,7 +24,7 @@ export { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 export { picToDomMatrix, picToDomBefore, picToDomBeforeExact } from './fluid-domain-frame.js';
 export { MAX_SPLAT_COPIES, nearbySplatCopiesS, tangentBasis, pushforwardVel, nearbySplatCopiesS2, nearbySplatCopies, nearbySplatCopies2 } from './fluid-domain-copies.js';
 export { brushTargetPx, FLAT_PEN, flatTileInradius, viewSplatRadius, viewScale, strokeSplats, strokeEcho, strokeEchoes, starterSplats } from './fluid-domain-splats.js';
-export { unimodularLatticeRemap, tcLatticeRemap } from './fluid-domain-remap.js';
+export { unimodularLatticeRemap, tcLatticeRemap, cutRemap } from './fluid-domain-remap.js';
 
 // (an assignment that the fluid could not take on a piece of surface: on the same surface reshaped it is tried again
 // only now and then, so that a slider does not wait for a piece that will not be made)
@@ -34,11 +34,13 @@ export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); 
 
 /**
  * How the surface's pairs of pants stand in the picture, and which they are: with these an assignment is followed
- * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Null off the hyperbolic plane.
+ * from the last piece of surface to this one while a slider reshapes it (tc-kernel.js). Of 2222: how it was told before a
+ * Cut (tcToldFrom). Null for every other flat surface and for a ball.
  * `shape` is the surface as it is now, to be kept with its piece: what a step from tile to tile goes by there (tree.js, stepOf),
  * and the length of a tube's turn.
  */
 function tcLinkOf(model) {
+  if (model?.kind === 'E' && !model.euclid) return { st: model.st, told: tcToldFrom(model.st), pantsKey: '' };
   if (!(model && model.kind === 'H' && model.st)) return null;
   const { st } = model, geo = model.geo || geometry(st), { hex, sides, C, Ci } = geo, { pants } = st;
   if (st.elementary || !Array.isArray(pants)) return { st, geo, shape: { turn: geo.len } };
@@ -83,6 +85,8 @@ export function buildFluidDomain(model) {
   if (!base) return base;
   const sig = tcSigOf(model);
   base.tcSig = sig;
+  // (2222: how it is told, by which the ink is carried over a Cut, fluid-domain-remap.js)
+  if (base.gaussU) base.told = tcToldFrom(model.st);
   if (!tcApplies(sig)) return base;
   const uid = tcUid();
   const refuse = (problem) => { tcSetInfo({ sig, problem, index: 1 }); tcRefused = { sig, uid, key: base.key, at: nowMs() }; return base; };

@@ -5,14 +5,14 @@ import { swapGlobals } from './_dom.js';
 import { installKeyboard } from '../src/page-keyboard.js';
 
 /** The keyboard over a page that stands so: tab, the picture in front; both, is the other up beside it (a wide window with the scissors on); on, the element that has the focus. → press(key): what was done, in words */
-function keysOver({ tab, both, on = 'body', hand = false }) {
+function keysOver({ tab, both, on = 'body', hand = false, zip = false }) {
   const heard = {}, done = [], none = () => false, c3 = { id: 'c3' }, body = { id: 'body' };
   const g = swapGlobals({ document: { activeElement: on === 'c3' ? c3 : body, addEventListener() {} }, window: { addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } } });
   installKeyboard({
     page: { hand: {}, layout: { decomposing: both, mainTab: tab } }, ask: {}, dom: { $: (id) => (id === 'c3' ? c3 : null) },
     parts: {
       stage: { zoomBy: (by) => done.push(`the figure ${by > 1 ? 'nearer' : 'farther'}`) }, openHand: { has: () => hand, zoomBy: (log) => done.push(`the pattern ${log > 0 ? 'nearer' : 'farther'}`) },
-      places: { wayHome: () => done.push('the pattern home') }, print: { lent: none }, play: { isOn: none }, cuts: {}, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: none } }, guests: { zipNow: () => null, unfNow: () => null },
+      places: { wayHome: () => done.push('the pattern home') }, print: { lent: none }, play: { isOn: none }, cuts: {}, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: none } }, guests: { zipNow: () => (zip ? { zoomBy: (by) => done.push(`the patch ${by > 1 ? 'nearer' : 'farther'}`) } : null), unfNow: () => null },
       layout: { both: () => both, shown2: () => both || tab === 'pattern', shown3: () => both || tab === 'surface', resetFigure: () => done.push('the figure home') },
       printMenu: { isPrintMenuOpen: none }, chrome: { isFull: none }, about: { infoUp: none }, paths: { pathPop: { leftOn: none, isOpen: none } },
     },
@@ -33,6 +33,9 @@ test('+ − 0 are the keys of the picture in front, with the other one up beside
       assert.deepEqual(K.press('q'), ['nothing', false], says);
     } finally { K.end(); }
   }
+  // (Zip it up lies over the figure, which would go nearer unseen)
+  const Z = keysOver({ tab: 'surface', both: false, zip: true });
+  try { assert.deepEqual(['+', '=', '-', '_'].map((k) => Z.press(k)[0]), ['the patch nearer', 'the patch nearer', 'the patch farther', 'the patch farther']); } finally { Z.end(); }
   // (what Unfold has laid open is the pattern's, whichever tab is in front)
   const K = keysOver({ tab: 'surface', both: false, hand: true });
   try { assert.deepEqual([K.press('+'), K.press('0')], [['the pattern nearer', true], ['the figure home', true]]); } finally { K.end(); }

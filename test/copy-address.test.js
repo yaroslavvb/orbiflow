@@ -130,6 +130,19 @@ function slidOpen(sig, law, { far = 3, strokes = 3, tile = 0.4 } = {}) {
   assert.ok(S.print.hand, sig);
   return Object.assign(S, { look });
 }
+// (how 2222 was told before a cut is kept in the same place, and a hand changes nothing of it: dropped where the end of Unfold came before the picture was home, it had the next cut change all colours. The reader of that mend, Sat 26 Dec 2026)
+test('2222 under a hand: how it was told before a cut stays, whether the picture comes home or the end of Unfold comes first, and the address says it all the while', (t) => {
+  t.after(tcClear);
+  const word = '-1_0_0_-1_0_1', saidOf = (list) => tcCopyWord(list, null);
+  for (const ended of [false, true]) {
+    const S = openSheet('2222', { tile: 0.4, kind: 'scrolls', ready: (m) => { tcClear(); tcSet({ ...tcParse('c2.0.1.1'), sig: tcSigOf(m) }); tcStandOn(m.st, word); } }), { m } = S;
+    assert.equal(saidOf(tcStanding(m.st)), word);
+    stroke(S, [500, 480], [760, 440], { moves: 10, stay: 4 })(); S.frames(40);
+    assert.ok(S.print.hand); assert.equal(saidOf(S.parts.openHand.part().stood), word, 'under the hand');
+    if (ended) { S.parts.openHand.comeBack(); S.frames(6); S.toEnd(); S.frames(4); } else goHome(S);
+    assert.equal(S.print.hand, null); assert.equal(saidOf(tcStanding(m.st)), word, ended ? 'at the end' : 'home');
+  }
+});
 const goHome = (S) => { S.parts.openHand.comeBack(); for (let k = 0; S.print.hand && k < 90; k++) S.frames(); assert.equal(S.print.hand, null); };
 
 test('another print under the hand and back, and another chart and back, leave each place in its colours', (t) => {

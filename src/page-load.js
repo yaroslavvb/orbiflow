@@ -269,6 +269,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     countFeatures();
     // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
     if (look) parts.guests.guestKinds.load(look.gk); else parts.guests.guestKinds.sync();
+    // (how 2222 was told before its cuts: its drawing is made by that, and so is told of it before the assignment is, takeFluid)
+    if (look?.copy && page.view.m.kind === 'E') tcStandOn(page.view.m.st, look.copy);
     // (one that is cut another way than it opens with has a drawing by this: page-body.js)
     // (typed or chosen, with the scissors on: that figure is made in steps, page-print.js, takeUp)
     parts.body.take(look, !look);

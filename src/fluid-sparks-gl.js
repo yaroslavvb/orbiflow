@@ -356,22 +356,30 @@ export function createSparkSystem(deps) {
     remapState(u);
   }
 
-  function remapE(remapP, Uinv, dyeRes, dyeTmpFbo) {
+  function remapE(remapP, { Uinv, Tinv = [0, 0] }, dyeRes, dyeTmpFbo) {
     const gl = deps.getGl(), u = remapP.u;
-    if (ok && inkFbo && dyeTmpFbo && glowUntil > 0) {
+    if (ok && inkFbo && dyeTmpFbo && (glowUntil > 0 || inkDirty)) {
       gl.uniform1i(u.uSrc, inkFbo.attach(0));
       gl.uniform1i(u.uRes, dyeRes);
       gl.uniform1i(u.uIsVel, 0);
       deps.blit(dyeTmpFbo.fbo, dyeRes, dyeRes);
       gl.uniform4f(u.uEuclidU, 1, 0, 0, 1);
+      gl.uniform3f(u.uEuclidT, 0, 0, 0);
       gl.uniform1i(u.uSrc, dyeTmpFbo.attach(0));
       deps.blit(inkFbo.fbo, dyeRes, dyeRes);
     }
     if (ok && stateFbo && (aliveUntil > 0 || specks.n > 0)) {
       gl.uniform4f(u.uEuclidU, Uinv[0], Uinv[1], Uinv[2], Uinv[3]);
+      gl.uniform3f(u.uEuclidT, Tinv[0], Tinv[1], 0);
       remapState(u);
     }
   }
+
+  /**
+   * The picture of both made again, once the ink under it has been carried over. (A step does it anyway. While the print is stopped there is none, and until Sat 26 Dec 2026 the picture of the last step was shown on the
+   * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides)
+   */
+  const layAgain = () => { if (lit && litFbo) layOverDye(); };
 
   // ---- what may be set, and what is said
 
@@ -436,6 +444,7 @@ export function createSparkSystem(deps) {
     remapOldInk,
     remapH,
     remapE,
+    layAgain,
     resetOnInit: resetState,
     onContextLost: resetState,
     wrapTextures(list) {

@@ -281,7 +281,7 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
-    copy: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('copy') || '') ? q.get('copy') : '',
+    copy: /^(?:[0-7](?:\.[0-7]){0,7}_\d{1,2}r?|-?\d{1,7}(?:_-?\d{1,7}(?:\.5)?){5})$/.test(q.get('copy') || '') ? q.get('copy') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
   };

@@ -121,19 +121,21 @@ const REMAP_CATMULL_GLSL = buildCatmull5TapGLSL({
   sample: (c) => `textureLod(tex, clamp(${c}, lo, hi), 0.0)`,
 });
 
-// (REMAP_FS on the plane: a place goes over by the change of the lattice's basis, uEuclidU. uIsVel: 1 the flow, 0 the ink, 2 the
+// (REMAP_FS on the plane: a place goes over by the change of the lattice's basis, uEuclidU, and after a Cut of 2222 aside by
+// uEuclidT.xy, with the flow turned back by the angle uEuclidT.z: fluid-domain-remap.js. uIsVel: 1 the flow, 0 the ink, 2 the
 // sparks, whose picture holds their places) …
 const REMAP_PLANE_GLSL = `  if (uMode == 1) {
     if (uIsVel == 2) {
       vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
       if (s.z >= 1.0e5) { o = s; return; }
-      vec2 nuv = fract(vec2(uEuclidU.x * s.x + uEuclidU.y * s.y, uEuclidU.z * s.x + uEuclidU.w * s.y));
+      vec2 nuv = fract(vec2(uEuclidU.x * s.x + uEuclidU.y * s.y, uEuclidU.z * s.x + uEuclidU.w * s.y) + uEuclidT.xy);
       o = vec4(nuv, s.z, s.w);
       return;
     }
     vec2 uv = gl_FragCoord.xy / float(uRes);
-    vec2 oldUv = fract(vec2(uEuclidU.x * uv.x + uEuclidU.y * uv.y, uEuclidU.z * uv.x + uEuclidU.w * uv.y));
+    vec2 oldUv = fract(vec2(uEuclidU.x * uv.x + uEuclidU.y * uv.y, uEuclidU.z * uv.x + uEuclidU.w * uv.y) + uEuclidT.xy);
     o = texture(uSrc, oldUv);
+    if (uEuclidT.z != 0.0) { float c = cos(uEuclidT.z), s = sin(uEuclidT.z); o.xy = vec2(c * o.x + s * o.y, c * o.y - s * o.x); }
     return;
   }`;
 
@@ -170,6 +172,7 @@ uniform int uRes;
 uniform int uIsVel;
 uniform int uMode;
 uniform vec4 uEuclidU;
+uniform vec3 uEuclidT;
 uniform mat3 uRemapM;
 uniform mat3 uRemapInv;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + FOLD_DYE_GLSL + `

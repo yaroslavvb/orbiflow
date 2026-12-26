@@ -118,8 +118,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   /**
    * With Time + Color, which copy the Pattern stands on told from the tile of before the hand: so it stood there, under whatever assignment is on now. (Kept as the hand came, it said nothing of one that was put on beside the slid
    * tile, and the link opened in other colours: Fri 25 Dec 2026)
+   * (In the plane no hand changes it. What is kept there of 2222 is how that was told before a Cut; until Sat 26 Dec 2026 it was dropped where the end of Unfold came before the picture was home, and the next cut had other colours)
    */
-  const stoodThen = ({ by, ...name }) => (kappaOf() > 0 ? whileNamed(page.view.m, { ...name, view: mul(by, name.view) }, () => tcStanding(page.view.m.st)) : null);
+  const stoodThen = ({ by, ...name }) => (kappaOf() > 0 ? whileNamed(page.view.m, { ...name, view: mul(by, name.view) }, () => tcStanding(page.view.m.st)) : tcStanding(page.view.m.st));
   function giveBack() {
     if (!aside) return;
     const { deep, log, zoom, off, ...name } = aside;

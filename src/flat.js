@@ -86,6 +86,44 @@ export function neighboursFlat(st, f, r) {
   return out;
 }
 
+// ---- how a pillow is told, from the square one
+//
+// The square pillow that the page opens with has its places counted in steps, from cone point to cone point: along its fold, and up. One that he has cut counts its own steps along its own fold, and these are whole
+// combinations of the first. Its mark [a, b, c, d, x, y] makes of the place u, v of the square one its own a u + b v + x and c u + d v + y. By it the page's shape knows which place of the pattern lies where on it
+// (body-pillow.js), and "Time + Color" on which copy (tc-kernel.js, tcToldFrom).
+
+/** Where the cone points of the square pillow are, in steps along and up it. */
+export const CONES = [[0, 0], [1, 0], [1, 1], [0, 1]];
+/** A step along the pillow st is [w, 0] in the pattern, and one up it [s, h]. */
+export const stepsOf = ({ len, tw }) => ({ w: len / 2, s: (tw || 0) * len, h: AREA / len });
+/** Where the pillow st has the four, in its own steps. */
+const conesOf = ({ pair, other }) => { const to = []; to[pair[0]] = [0, 0]; to[pair[1]] = [1, 0]; to[other[0]] = [0, 1]; to[other[1]] = [1, 1]; return to; };
+const even = (v) => v % 2 === 0;
+/** Is that a mark of the pillow st: does each cone point come to where that has it? */
+export function isMark(st, [a, b, c, d, x, y]) {
+  const to = conesOf(st);
+  return a * d - b * c === 1 && CONES.every(([u, v], f) => even(a * u + b * v + x - to[f][0]) && even(c * u + d * v + y - to[f][1]));
+}
+const likely = new Map();
+/**
+ * The mark of a pillow whose cuts' history is not known, as an address has it: its cone points say which steps are odd and which even, and of all marks that fit, it is the one that draws the pattern out the
+ * least from where the square pillow has it. By the Length and Twist, that is, which such a cut has as it comes out of the square pillow, and not by those that he has slid it to: else the cut would be
+ * another on the shape when he comes back to it by its address. (It was at 60 of 165 places of the two sliders: a level cut came back winding round the pillow. A reader found it, Thu 24 Dec 2026)
+ */
+export function markOf(st) {
+  const word = `${st.pair}.${st.other}`;
+  if (likely.has(word)) return likely.get(word);
+  const [p, q] = st.pair, { w, s, h } = stepsOf((p + q) % 2 ? { len: 2, tw: 0 } : { len: 2 * Math.SQRT2, tw: p < q ? 0.25 : -0.25 }), [x, y] = conesOf(st)[0];
+  let best = [1, 0, 0, 1, x, y], least = Infinity;
+  for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let c = -4; c <= 4; c++) for (let d = -4; d <= 4; d++) {
+    if (a * d - b * c !== 1 || !isMark(st, [a, b, c, d, x, y])) continue;
+    const m = [a * w + c * s, b * w + d * s, c * h, d * h], cost = m.reduce((q, v) => q + v * v, 0) + 1e-6 * ((m[0] - 1) ** 2 + m[1] ** 2 + m[2] ** 2 + (m[3] - 1) ** 2);
+    if (cost < least - 1e-12) { least = cost; best = [a, b, c, d, x, y]; }
+  }
+  likely.set(word, best);
+  return best;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 export const piecesFlat = (st) => (st.vis ? [{ ends: [{ f: st.pair[0] }, { f: st.pair[1] }, { c: 1 }] }, { ends: [{ f: st.other[0] }, { f: st.other[1] }, { c: 1 }] }] : [{ ends: [0, 1, 2, 3].map((f) => ({ f })) }]);
 

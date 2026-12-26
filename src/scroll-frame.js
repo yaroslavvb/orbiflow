@@ -16,8 +16,10 @@ export function readScrollFrame(token) {
 export function scrollFrameAfter(before, base, model, next) {
   if (!base || !next) return null;
   if (model.kind === 'E') {
-    // On 2222 the new origin lies at another half-turn. Use the same
-    // lattice point modulo translations, and turn the axes back.
+    // On 2222 the new origin lies at another half-turn. Use the very
+    // same point, and turn the axes back. (A whole translation of the
+    // lattice further on the scroll looks alike, but its colour and its
+    // time may be another copy's: until Sat 26 Dec 2026 it was one there.)
     const change = mul(invMove(model.st.view), before.st.view);
     const [x, y] = apply(change, tcGroup(base).p0);
     // Save fractions of the two model translations. A rounded length in
@@ -25,8 +27,7 @@ export function scrollFrameAfter(before, base, model, next) {
     const { v1, v2 } = modelOf(model.st);
     const v = y / v2[1], u = (x - v * v2[0]) / v1[0];
     const angle = (base.scrollAngle || 0) - Math.atan2(change[3], change[0]);
-    const wrap = t => t - Math.floor(t);
-    return [wrap(u), wrap(v), wrapPi(angle), 1];
+    return [u, v, wrapPi(angle), 1];
   }
   const from = scrollToPiece(before, base), to = picToDomMatrix(model, next).M;
   const F = tidy(mul(from, inv(to)));

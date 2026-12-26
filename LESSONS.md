@@ -1086,6 +1086,10 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   as a push of each step and never as a part of the pressure that is remembered: there it grew. And it grew where a piece runs out to the rim, for a texel there is as long as the arm is wide.
 - **What is asked twice at one moment is asked in a test.** The ball's step may be taken in two parts, and each part keeps the flow for the film: the second time the newest picture forgot that
   it was to stay, and the film never filled. The same fault had stood since 22 Dec for a stroke on a stopped print, written down and not mended.
+- **What is shown may be a picture made of the one you mended.** Over a cut of `2222` the ink was carried to its place, by a test to five
+  digits, and in Chrome the stopped Jets leapt as before. While sparks or specks are about, the eye is given the ink with them laid over it
+  (`layOverDye`, `src/fluid-sparks-gl.js`). A step makes that, and a stopped print takes none (Sat 26 Dec 2026). Look at the picture itself, stopped
+  and running.
 - **What is only shown is never laid into what is simulated.** The first film of the reversed Jets laid its ink into
   the fluid's own ink in the copies that run backwards. It was the short way to show it: the display, the zoom's
   windows and the motion's shutter read that ink already. The fluid's flow does not stop at a wall between two

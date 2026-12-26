@@ -10,9 +10,9 @@
 
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { inksCopies, takesTc } from './print-kinds.js';
-import { baseFluidDomain, domainShapeKey, tcSigOf } from './fluid-domain.js';
+import { baseFluidDomain, domainShapeKey, shapeOfKey, tcSigOf } from './fluid-domain.js';
 import { tcGet, tcEffective, tcImages, tcText } from './tc-store.js';
-import { tcGroup, tcGens, tcCheck, tcWallWords, valuedWalls, tablesOf, powersOf, slideValue, tcApplies, tcLocate, CLOCK_MAX_INDEX } from './tc-kernel.js';
+import { tcGroup, tcGens, tcCheck, tcWallWords, valuedWalls, tablesOf, powersOf, slideValue, tcApplies, tcLocate, tcSaidOn, CLOCK_MAX_INDEX } from './tc-kernel.js';
 import { imageOf } from './tc-group.js';
 
 /**
@@ -87,6 +87,7 @@ export function computeFlatTcSublattice(base, assignment) {
 }
 
 let memoKey = '';
+let memoSaid = null;
 let memoVecs = null;
 
 /**
@@ -102,18 +103,22 @@ export function planeSublatticeVectors(model, fm, printKind) {
   if (!takesTc(printKind) || (model.st && model.st.colorSym)) return fallback;
   const sig = tcSigOf(model);
   if (!tcApplies(sig)) return fallback;
-  const a = tcGet();
-  const key = `${domainShapeKey(model)}|${a.set}|${a.generic ? 1 : 0}|${tcText(a)}`;
-  if (key === memoKey && memoVecs) return memoVecs;
-  const base = baseFluidDomain(model);
+  const a = tcGet(), shape = domainShapeKey(model);
+  // (the piece that the offsets are said on: since a Cut of 2222 the Scrolls, the Clocks and Draw have another than the surface's own, scroll-frame.js)
+  const on = tcSaidOn(sig), said = on && shapeOfKey(on.key) === shapeOfKey(shape) ? on : null;
+  const key = `${shape}|${a.set}|${a.generic ? 1 : 0}|${tcText(a)}`;
+  if (key === memoKey && said === memoSaid && memoVecs) return memoVecs;
+  const base = said || baseFluidDomain(model);
   const sub = base ? computeFlatTcSublattice(base, a) : null;
   const vecs = sub && sub.e1 ? [sub.e1, sub.frieze ? null : sub.e2] : fallback;
   memoKey = key;
+  memoSaid = said;
   memoVecs = vecs;
   return vecs;
 }
 
 export function resetPlaneSublatticeMemo() {
   memoKey = '';
+  memoSaid = null;
   memoVecs = null;
 }
