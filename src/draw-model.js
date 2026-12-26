@@ -415,31 +415,33 @@ const unpackPts = (kind, a) => {
 const nums = (a) => Array.isArray(a) && a.every(Number.isFinite);
 
 /** The drawing as a plain object (JSON), for the browser's store: { v, kind, items }. */
-export function packDrawing(dr, kind) {
-  return {
-    v: DRAW_VERSION, kind,
-    items: dr.items.map((it) => {
-      if (it.type === 'stroke') return { t: 's', ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6) };
-      // (a moving thing's place to nine places: a cannon that Solve has closed is still closed when it is read again)
-      const o = { t: it.type[0], ink: it.ink, w: r9(it.w), a: r6(it.a), q: packPts(kind, it.at, r9), d: [r9(it.aim[0]), r9(it.aim[1]), r9(it.aim[2])], n: it.n, sp: it.speed, ph: it.phase };
-      if (it.type === 'wheel') o.r = it.r;
-      if (it.type === 'cannon') { o.r = it.r; o.life = it.life; }
-      if (it.type === 'pulse') o.life = it.life;
-      return o;
-    }),
-  };
+export const packDrawing = (dr, kind) => ({ v: DRAW_VERSION, kind, items: dr.items.map((it) => packItem(kind, it)) });
+/** A thing stands in the store as it was read there, or as it was first written. (Read and written anew the ninth place of a heading was another one, and two tabs know a thing by its text: joinDrawing) */
+const asKept = new WeakMap();
+function packItem(kind, it) {
+  if (!asKept.has(it)) asKept.set(it, packed(kind, it));
+  return asKept.get(it);
+}
+function packed(kind, it) {
+  if (it.type === 'stroke') return { t: 's', ink: it.ink, w: r9(it.w), a: r6(it.a), b: it.beads || 0, sp: it.speed, r: r9(it.r || 0), p: packPts(kind, it.raw, r6) };
+  // (a moving thing's place to nine places: a cannon that Solve has closed is still closed when it is read again)
+  const o = { t: it.type[0], ink: it.ink, w: r9(it.w), a: r6(it.a), q: packPts(kind, it.at, r9), d: [r9(it.aim[0]), r9(it.aim[1]), r9(it.aim[2])], n: it.n, sp: it.speed, ph: it.phase };
+  if (it.type === 'wheel') o.r = it.r;
+  if (it.type === 'cannon') { o.r = it.r; o.life = it.life; }
+  if (it.type === 'pulse') o.life = it.life;
+  return o;
 }
 
 /** A drawing from what packDrawing made, or null where it is not one for a surface of this kind. */
 export function unpackDrawing(o, kind) {
   if (!o || o.v !== DRAW_VERSION || o.kind !== kind || !Array.isArray(o.items)) return null;
-  const dr = createDrawing();
+  const dr = createDrawing(), read = (it, thing) => { asKept.set(thing, it); dr.items.push(thing); };
   for (const it of o.items) {
     if (!it || typeof it !== 'object') continue;
     if (it.t === 's') {
       if (!nums(it.p)) continue;
       const raw = unpackPts(kind, it.p);
-      if (raw.length >= 3) dr.items.push(strokeOf({ ink: it.ink, w: it.w, a: it.a, beads: it.b, speed: it.sp, r: it.r }, raw));
+      if (raw.length >= 3) read(it, strokeOf({ ink: it.ink, w: it.w, a: it.a, beads: it.b, speed: it.sp, r: it.r }, raw));
       continue;
     }
     const type = it.t === 'w' ? 'wheel' : it.t === 'c' ? 'cannon' : it.t === 'p' ? 'pulse' : '';
@@ -447,9 +449,44 @@ export function unpackDrawing(o, kind) {
     const at = unpackPts(kind, it.q);
     if (at.length < 3) continue;
     const el = makeElement(kind, type, at.slice(0, 3), it.d.slice(0, 3), { ink: it.ink, w: it.w, a: it.a, phase: it.ph, r: it.r, n: it.n, speed: it.sp, life: it.life });
-    if (el) dr.items.push(el);
+    if (el) read(it, el);
   }
   return dr;
+}
+
+/** The things of a drawing in the store, each by its own text; null where that is no drawing for a surface of this kind. */
+function textsOf(text, kind) {
+  try { return unpackDrawing(JSON.parse(text), kind).items.map((it) => JSON.stringify(packItem(kind, it))); } catch { return null; }
+}
+/** What is in the list `a` and not in `b`, or more often. */
+function without(a, b) {
+  const n = new Map();
+  for (const t of b) n.set(t, (n.get(t) ?? 0) + 1);
+  return a.filter((t) => { const k = n.get(t) ?? 0; n.set(t, k - 1); return k < 1; });
+}
+/**
+ * One drawing in two tabs of a browser (draw-keep.js). `was`: its text as this page last read or kept it, null where there was none; `now`: as another tab has kept it since. What was drawn there comes in, at every step of the
+ * history too, so that no step back takes it away; what was taken away there goes, and one step back brings it; what this page has changed since stays. The drawing that a surface comes with, nobody's, gives way. True where
+ * there is more here then than in `now`.
+ */
+export function joinDrawing(dr, kind, was, now) {
+  const there = textsOf(now, kind), before = textsOf(was, kind) ?? [];
+  if (!there) return false;
+  if (dr.starter) { dr.items = []; dr.starter = false; }
+  // (a thing that this page has, or had, is that one again: it may be the one that is chosen, or in the hand)
+  const had = dr.items, named = new Map(), textOf = new Map();
+  for (const it of new Set([had, dr.past, dr.future].flat(2))) { const t = JSON.stringify(packItem(kind, it)); textOf.set(it, t); named.set(t, [...(named.get(t) ?? []), it]); }
+  const thing = (t) => named.get(t)?.shift() ?? unpackDrawing({ v: DRAW_VERSION, kind, items: [JSON.parse(t)] }, kind).items[0];
+  const here = had.map((it) => textOf.get(it)), left = without(before, here), mine = without(without(here, before), without(there, before));
+  const items = [...without(there, left), ...mine].map(thing).filter(Boolean), came = items.filter((it) => !had.includes(it));
+  // (and a step that would change nothing now is none)
+  const all = (list) => [...list, ...came.filter((it) => !list.includes(it))], alike = (a, b) => a.length === b.length && a.every((it, i) => it === b[i]);
+  const steps = (lists) => lists.filter((list, i) => !alike(list, lists[i + 1] ?? items));
+  dr.past = steps([...dr.past.map(all), ...(had.every((it) => items.includes(it)) ? [] : [all(had)])]);
+  dr.future = steps(dr.future.map(all));
+  dr.items = items;
+  dr.rev++;
+  return mine.length + left.length > 0;
 }
 
 /** The room a first drawing is made for, at most: on a plane and in the disc; on a sphere. */
