@@ -899,7 +899,7 @@ const sharedFeet = new Feet();
  * W must be of the model's present numbers (weave(model, W) first, after a slider moved). A line is listed from the
  * tile that holds the foot of the picture's centre on it: one tile, or the few that share that point.
  * The list carries capped: true where it is not to be trusted (never for numbers the sliders reach): it was handed
- * more tiles than a picture has, or tiles that are the same tile over and over (tilesNear, where a cut is 12 long
+ * more tiles than a picture has, or tiles that are the same tile over and over (tilesNear, where all cuts are 15 long
  * and more, runs to its own limit of 60 000 tiles).
  */
 export function linesOf(model, W, tiles, R) {

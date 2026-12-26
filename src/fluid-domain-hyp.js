@@ -3,6 +3,7 @@
 
 import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tx } from './hyp.js';
 import { geometry, areaOf, mirrorsIn, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
+import { knownWithin } from './tile-set.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
 import { Seen, acquireSeen, releaseSeen, acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
@@ -439,8 +440,8 @@ function computeNbCentres(geo) {
 }
 
 /** The walk's first tile: the piece's own, in the frame C0. */
-function startWalk({ tileSeen, domPants, C0, startC }) {
-  tileSeen.clear();
+function startWalk({ geo, tileSeen, domPants, C0, startC }) {
+  tileSeen.clear(knownWithin(geo));
   _v3[0] = startC[0]; _v3[1] = startC[1]; _v3[2] = startC[2];
   tileSeen.add(domPants, 0, _v3);
   _bfsY[0] = domPants;

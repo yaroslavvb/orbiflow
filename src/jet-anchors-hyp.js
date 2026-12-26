@@ -3,7 +3,7 @@
 
 import { mul, apply, mdot, horo, rot, det, dist, frameToward, tx, FLIP_X, I3, ORIGIN } from './hyp.js';
 import { cornerFrame } from './collars-h.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { coshGap } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
@@ -300,7 +300,7 @@ function createAnchorWalk(geo, meta, start, { slots, coneSlot, cuspSlot, rowSlot
     bestIdeal.fill(0);
     foundInCheckR.fill(0);
     ptCount = 0;
-    seen = { tiles: acquireTileSet(512), points: acquireTileSet(256), corners: acquireTileSet(256), cusps: acquireTileSet(64), rows: acquireTileSet(64), edges: acquireTileSet(64) };
+    seen = { tiles: acquireTileSet(512, knownWithin(geo)), points: acquireTileSet(256), corners: acquireTileSet(256), cusps: acquireTileSet(64), rows: acquireTileSet(64), edges: acquireTileSet(64) };
     try {
       // Seed walk identically to tilesNear(geo, R, { from: start })
       _jwMc.set(mul(start.M, geo.C[start.y]));
