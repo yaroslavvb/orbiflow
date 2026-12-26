@@ -285,6 +285,8 @@ export function createFluidSphereZoomGL(
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
         gl.uniform1f(u.uGain, layer.gain);
+        // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
+        gl.uniform1f(u.uWide, Math.SQRT2 * (layer.page.half[0] + layer.page.half[1]) / layer.res / (4 * curHalfR / DYE_RES));
       });
     },
     pressureIters: PRESSURE_ITERS,

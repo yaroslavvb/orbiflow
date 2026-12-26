@@ -11,9 +11,12 @@ import { createMockGl } from './_gl-mock.js';
 const desktop = { gpuClass: 'desktop_high', isPhone: false, isTouch: false };
 const full = { tier: 0, displayFilter: 'catmull', stepRate: 1 };
 
-test('the narrow cone in the three-phase 733 disc raises velocity resolution on a high-end desktop', () => {
-  const model = decode('k=733&p=012&c=&print=jets&tc=c3.0.1_t3.0.1&v=0_-1.9472213641_0.5929975752_0.020598347&z=1.154&eye=-0.256_-0.924_1_0.547');
-  tcSet({ ...tcParse('c3.0.1_t3.0.1'), sig: tcSigOf(model) });
+test('the narrow corners in the two-phase *773 disc raise velocity resolution on a high-end desktop, and the cones of 733, whose streams are as wide as any, need no more than the others', () => {
+  const cones = decode('k=733&p=012&c=&print=jets&tc=c3.0.1_t3.0.1&v=0_-1.9472213641_0.5929975752_0.020598347&z=1.154&eye=-0.256_-0.924_1_0.547');
+  tcSet({ ...tcParse('c3.0.1_t3.0.1'), sig: tcSigOf(cones) });
+  try { const d = buildFluidDomain(cones); assert.equal(jetVelocityGrid(d, buildJets(cones, d)), null); } finally { tcClear(); }
+  const model = decode('k=*773&c=&print=jets&tc=t2.1.1.1');
+  tcSet({ ...tcParse('t2.1.1.1'), sig: tcSigOf(model) });
   try {
     const domain = buildFluidDomain(model);
     const jets = buildJets(model, domain);

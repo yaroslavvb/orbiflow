@@ -1539,40 +1539,44 @@ function watchDraws(gl) {
   gl.uniform1f = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1f(loc, v); };
   gl.uniform1i = (loc, v) => { if (loc) (numbers[tag] ??= {})[loc.name] = v; uniform1i(loc, v); };
   const cube = { attach: () => 7 }, says = (what, gives) => () => { order.push(what); return gives; };
-  return { order, numbers, film: { far: says('the pressure\'s far part', { cube }), wind: says('the wind', cube), keep: says('a picture for the film') } };
+  return { order, numbers, far: says('the pressure\'s far part', { cube, gain: 0.5 }), film: { wind: says('the wind', cube), keep: says('a picture for the film') } };
 }
 
-test('a step with a film of the ball: the pressure\'s far part after its rounds, the wind once the flow is free of both, a picture for the film after the last of the ink, and no eddies of noise', () => {
+test('a step of the Jets on the ball: no swirl and no eddies of noise, the pressure\'s far part after its rounds; with a film the wind once the flow is free of both, and a picture for the film after the last of the ink', () => {
   const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' });
-  const { order, numbers, film } = watchDraws(gl);
+  const { order, numbers, far, film } = watchDraws(gl);
   // (2∗3 under a reversal and an offset beside it: the forward half has its hand. The hand's program has no name here, and draws once there is a period to pull to)
   const { d } = pieceUnder('2*3', 't2.r0.1');
   assert.ok(d.tc.turn && d.tc.hold.list.length, 'the hand and the film are both asked for');
   solver.setDomain(d, { preserve: false });
   let clock = 0;
-  const step = (more) => { order.length = 0; clock += 1 / 60; assert.equal(solver.step({ dt: 1 / 60, splats: starterSplats(d, 2), holdClock: clock, ...more }), true); return order.slice(); };
+  const step = (more) => { order.length = 0; clock += 1 / 60; assert.equal(solver.step({ dt: 1 / 60, splats: starterSplats(d, 2), holdClock: clock, curlStrength: 0, far, ...more }), true); return order.slice(); };
   for (let i = 0; i < 400; i++) step({ film });
-  const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['CURL_FS', 'VORTICITY_FS', 'DIVERGENCE_FS', 'PRESSURE_FS', 'the pressure\'s far part', 'GRAD_SUB_FS', 'the wind', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
+  const ink = ['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'], flow = ['DIVERGENCE_FS', 'PRESSURE_FS', 'the pressure\'s far part', 'GRAD_SUB_FS', 'the wind', 'ADVECT_VEL_FS', 'SYNC_VEL_FS'];
   assert.deepEqual(step({ film }), ['SPLAT_VEL_FS', 'SPLAT_DYE_FS', 'unknown', 'SYNC_VEL_FS', ...flow, ...ink, 'a picture for the film']);
-  assert.equal(numbers.VORTICITY_FS.uCalm, 1);
+  assert.equal(numbers.GRAD_SUB_FS.uFarGain, 0.5, 'so much of the far part is taken off as it says');
   assert.equal(numbers.ADVECT_DYE_FS.uSharp, 0, 'the ink is read on the way there as on the way back');
   // (a step that the chart's pace takes in two parts: each has its wind, and one picture is kept of both)
-  order.length = 0; solver.step({ dt: 1 / 15, film, chart: 'stereo', dyeAdvect: 'semilag' });
-  assert.equal(order.filter((x) => x === 'CURL_FS').length, 2);
+  order.length = 0; solver.step({ dt: 1 / 15, far, film, curlStrength: 0, chart: 'stereo', dyeAdvect: 'semilag' });
+  assert.equal(order.filter((x) => x === 'DIVERGENCE_FS').length, 2);
   assert.equal(numbers.ADVECT_DYE_FS.uSharp, 1, 'where there is no way back it is read sharp');
   assert.deepEqual(order.filter((x) => /film|wind|far/.test(x)), ['the pressure\'s far part', 'the wind', 'the pressure\'s far part', 'the wind', 'a picture for the film']);
   assert.equal(order[order.length - 1], 'a picture for the film');
 
-  // under a reversal alone there is no hand, and the eddies are left out for the film's sake; with no film they are there
+  // under a reversal alone there is no hand; and with no film the step is the same but for the film's own
   const alone = pieceUnder('432', 'c2.1.0_t2.r0.0').d;
   assert.equal(alone.tc.hold, null);
   solver.setDomain(alone, { preserve: false });
   const own = step({ film: null });
-  assert.equal(numbers.VORTICITY_FS.uCalm, 0);
-  assert.equal(numbers.ADVECT_DYE_FS.uSharp, 1, 'a ball without a film keeps its look');
-  assert.ok(!own.some((x) => /film|wind|far/.test(x)));
-  assert.deepEqual(step({ film }).filter((x) => !/film|wind|far/.test(x)), own, 'and not a pass of the step is another for the film');
-  assert.equal(numbers.VORTICITY_FS.uCalm, 1);
+  assert.equal(numbers.ADVECT_DYE_FS.uSharp, 0);
+  assert.ok(own.includes('the pressure\'s far part') && !own.some((x) => /film|wind|CURL|VORTICITY/.test(x)), own.join(', '));
+  assert.deepEqual(step({ film }).filter((x) => !/film|wind/.test(x)), own, 'and not a pass of the step is another for the film');
+  // (the Fluid print, and a visitor's own swirl: its eddies, with the noise where nothing asks for a calm flow, and no far part unless it is asked for)
+  const swirls = step({ film: null, far: null, curlStrength: 12 });
+  assert.deepEqual(swirls.filter((x) => /CURL|VORTICITY|far/.test(x)), ['CURL_FS', 'VORTICITY_FS']);
+  assert.deepEqual([numbers.VORTICITY_FS.uCalm, numbers.GRAD_SUB_FS.uFarGain, numbers.ADVECT_DYE_FS.uSharp], [0, 0, 1], 'it keeps its look');
+  step({ film, curlStrength: 12 });
+  assert.deepEqual([numbers.VORTICITY_FS.uCalm, numbers.ADVECT_DYE_FS.uSharp], [1, 0]);
   solver.destroy();
 });
 

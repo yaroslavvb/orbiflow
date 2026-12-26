@@ -1,16 +1,17 @@
-// The far part of the pressure (src/fluid-far-gl.js, src/fluid-far-shaders.js), where some jets blow and others catch: the rounds of the pressure
-// reach a few texels, and what they left was of long waves, the fluid that went over from the copies of the one kind into those of the
-// other. Its two shaders are run here, text and all (_glsl.js), on flows that are given by a formula.
+// The far part of the pressure (src/fluid-far-gl.js, src/fluid-far-shaders.js): the rounds of the pressure reach a few texels, and what they left was of long
+// waves. Where some jets blow and others catch it was the fluid that went over from the copies of the one kind into those of the other. Its two shaders are run
+// here, text and all (_glsl.js), on flows that are given by a formula. (Which prints have it: test/fluid-sphere-turn.test.js, on the card that keeps account.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { FAR_GRID, farSide } from '../src/fluid-far-gl.js';
+import { FAR_GRID, farSide, createFarGL } from '../src/fluid-far-gl.js';
 import { FAR_PLACES, FAR_PROGRAMS, FAR_REACH } from '../src/fluid-far-shaders.js';
 import { cubeDirJS } from '../src/fluid-sphere-gl.js';
 import { dot3, norm3 } from '../src/gl-math.js';
+import { FAMOUS } from '../src/famous-data.js';
 
 const run = Object.fromEntries(['surplusE', 'farE', 'farH', 'placesH', 'ballSurplus1', 'ballFar1'].map((name) => [name, glsl(FAR_PROGRAMS[name][1])]));
 /** A picture of n by n numbers that goes round, read between its cells as a card reads it. */
@@ -103,4 +104,30 @@ test('a cell of the coarse sheet is a part of the surface\'s own piece, never le
   assert.equal(farSide(2, 320), 2 * FAR_GRID.across);
   assert.equal(farSide(100, 320), 80);
   assert.equal(farSide(0.1, 320), FAR_GRID.least);
+});
+
+test('on every hyperbolic surface of the catalogue the sheet is fine enough where the surface has its area, and where a texel of it is too long to tell a wave by it takes nothing', () => {
+  // (on ooo the sheet had twelve texels a side, for it was counted by the length at the disc's middle: a fluid that was left alone went twice as fast after a second. Sat 26 Dec 2026)
+  const told = {}, gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(k) ? (name, ...v) => { told[name] = v.length > 1 ? v : v[0]; } : () => ({})) });
+  const program = () => ({ prog: {}, u: new Proxy({}, { get: (_, k) => k }) }), createFbo = (w, h) => ({ w, h, attach: () => 0 });
+  let tried = 0, least = Infinity;
+  for (const { ascii } of FAMOUS.entries) {
+    const m = makeModel(ascii);
+    if (m.kind !== 'H') continue;
+    tcClear();
+    const d = buildFluidDomain(m);
+    if (!d) continue;
+    const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.96, d.rBox || 0.96], fmt = { internal: 'R16F' };
+    const ctx = { SIM_RES: 160, scalarFmt: fmt, lutFmt: fmt, velFbo: { read: createFbo(1, 1) }, pressureFbo: { read: createFbo(1, 1) }, blit() {}, domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }) };
+    const out = createFarGL({ gl, createFbo }).lay(ctx, d, program), texel = (h[0] + h[1]) / told.uRes, long = (r2) => 2 * texel / (1 - r2), arms = d.hasIdeal || d.hasFunnel;
+    assert.ok(out && told.uRes <= 40, ascii);
+    // (a round piece of that area about the middle ends there)
+    if (!arms) assert.ok(long(d.area / (d.area + 4 * Math.PI)) < 0.45, `${ascii}: a texel of ${told.uRes} is ${long(d.area / (d.area + 4 * Math.PI)).toFixed(2)} long there`);
+    const [whole, none] = told.uEnds;
+    assert.ok(whole > 0 && whole < none && none < 1, `${ascii}: it ends between ${whole.toFixed(2)} and ${none.toFixed(2)}`);
+    assert.ok(long(whole) < 0.6 + 1e-9 && long(none) < 1.1 + 1e-9, `${ascii}: it is whole where a texel is ${long(whole).toFixed(2)} long, and none is left where it is ${long(none).toFixed(2)}`);
+    if (arms) assert.ok(none <= 0.62, ascii);
+    least = Math.min(least, whole); tried++;
+  }
+  assert.ok(tried > 70, `${tried} surfaces`);
 });

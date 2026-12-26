@@ -36,7 +36,7 @@ const DISC_GLSL = HYP_MINKOWSKI_GLSL + `
 uniform int uRes;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
-uniform vec2 uEnds;                      // (a piece that runs out to the rim: from where to where the far pressure ends, by the square of the way from the middle)
+uniform vec2 uEnds;                      // (from where to where the far pressure ends, by the square of the way from the disc's middle)
 uniform float uReach;                    // (how far the circle is)
 float farShare(vec2 z) { return uEnds.y > 0.0 ? 1.0 - smoothstep(uEnds.x, uEnds.y, dot(z, z)) : 1.0; }
 float circleAt(vec2 uv) { return min(0.5 * uReach * lamH(uv, uDomCenter, uDomHalf), 0.5); }`;
@@ -175,3 +175,6 @@ export const FAR_PROGRAMS = Object.freeze({
     [`ballFar${w}`, program(buildFaceShader(FAR_S_SPEC, w), `scalars${w}`)],
   ])),
 });
+/** What a flat and a hyperbolic piece need of them, by its part in it; and the ball, where a pass writes `w` faces of the flow. */
+export const FAR_ON = Object.freeze({ E: Object.freeze({ surplus: 'surplusE', far: 'farE' }), H: Object.freeze({ places: 'placesH', surplus: 'surplusH', far: 'farH' }) });
+export const farOnBall = (w) => ({ surplus: `ballSurplus${w}`, far: `ballFar${w}` });

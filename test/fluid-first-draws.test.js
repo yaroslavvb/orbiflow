@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
+import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
@@ -50,7 +52,7 @@ function watchViewports(gl) {
   return astray;
 }
 
-const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs]));
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6) };
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
@@ -62,7 +64,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
   const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -200,6 +202,20 @@ for (const khr of [true, false]) {
     }
   });
 }
+
+test('the first step of the Jets has the far part of the pressure: its programs are made with those of the first picture', async () => {
+  // (made later, the flow would run without it for some steps, and it would come in by degrees after them)
+  for (const [sig, chart] of [['442', 'plane'], ['22i', 'plane'], ['*642', 'disc'], ['23i', 'uhp'], ['532', 'globe']]) {
+    const v = visit();
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(6);
+      const draws = (which) => [...v.events.drawsByTag].reduce((n, [tag, k]) => n + (which.test(tag) ? k : 0), 0), far = draws(/^far (farE|farH|ballFar)/), steps = draws(/GRAD_SUB/);
+      assert.ok(steps > 3, `${sig}: ${steps} steps`);
+      assert.equal(far, steps, `${sig} in ${chart}: the far part was laid in ${far} of ${steps} steps`);
+    } finally { v.restore(); }
+  }
+});
 
 test('the first drag makes no target, and a step of the quality, down or up, draws with nothing that has not been drawn with', async () => {
   for (const [sig, chart, opts] of [['*642', 'disc'], ['*23∞', 'disc'], ['732', 'klein'], ['632', 'plane'], ['*442', 'riemann', { window: true }], ['*532', 'globe']]) {
@@ -548,7 +564,7 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });
         const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
-        assert.deepEqual(late, later ? ['film ballFar', 'film ballShow', 'film ballSurplus', 'film ballWind', 'film layer', 'film pageShot', 'film pageShot', 'film pageStrong'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film keep', 'film layer', 'film pageShot', 'film pageShot', 'film pageStrong'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
         holds(name + ' at rest', v.frames(6), { window: true, still: true });
         holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
         holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });

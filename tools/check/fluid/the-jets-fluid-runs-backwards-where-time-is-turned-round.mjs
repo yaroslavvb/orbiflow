@@ -203,6 +203,29 @@ section('his report of Sun 20 Dec 2026, 12:02 ("the blue flow is kind of smooth,
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
 
+// (Two pixels apart, for what a zoom magnifies is soft from one pixel to the next. Until Sat 26 Dec 2026 the film copied the fluid's own ink, whose edges are five or six cells
+// wide after some seconds, and a zoom drew each cell of it three and more pixels wide.)
+section('his ask of Sat 26 Dec 2026 ("see if you can make the backwards jets also sharper"): under a zoom the ink that is going to be caught is nearly as fine as the ink that is blown, on the plane, the hyperbolic plane and a ball', async () => {
+  const err0 = errors.length, bad = [], said = [];
+  for (const [what, id, hash, reach, least] of [
+    ['quarter turns, 442', 'laptop', 'k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478', 1.4, 0.75],
+    ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t4.r1.0.r2&z=3', 1.4, 0.7],
+    ['a hyperbolic mirror, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.1.1.r0&z=3', 0.9, 0.7],
+    ['a ball, 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0&z=2.5', 0.9, 0.7],
+  ]) {
+    const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
+    const solved = await solvedAtOnce(page);
+    if (solved) { await page.evaluate(() => window.orbiflow.jetsStep(60)); await waitFrames(page, 60); }
+    const r = solved ? await filmFine(page, { px: 2, reach, PER: 8 }) : null, z = await page.evaluate(() => window.orbiflow.state().zoom);
+    const line = r ? `${what}, ${dev.name}, ${Number(z).toFixed(1)} times: two pixels apart the light changes by ${r.back.toFixed(2)} backwards and ${r.forth.toFixed(2)} forwards, ${r.share.toFixed(2)} of it (${r.pairs} pairs, eight readings)` : `${what}, ${dev.name}: no film to read`;
+    said.push(line);
+    if (!(r && r.pairs >= 100 && r.forth > 0.5 && r.share >= least && r.share <= 1.4)) bad.push(line);
+    await ctx.close();
+  }
+  ok(bad.length === 0, 'over a whole period the light changes from pixel to pixel nearly as much in the copies that run backwards as in their partners', bad.length ? bad.join(' | ') : said.join(' | '));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 60);
+
 section('his note of Tue 22 Dec 2026, 20:23, under a zoom: the window over 432 shows the film too, at his laptop\'s and his iPad\'s size, and the picture does not jump as it comes and goes', async () => {
   const err0 = errors.length, seen = await underZoom([['his 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0'], ['his 432 at his iPad\'s size', 'ipad-chrome', 'k=432&print=jets&tc=c2.1.0_t2.r0.0']]);
   ok(seen.every((x) => x.kept), 'in the round window the copies that run backwards keep their light beside the others, two periods on', seen.map((x) => x.line).join(' | '));

@@ -1169,7 +1169,7 @@ test('the seven-handle surface retains a domain across every length and twist co
 });
 
 test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corner/cone jets at 60 Hz without doubling wells or sparks', () => {
-  for (const sig of ['*248', '*238', '248', '237']) {
+  for (const sig of ['*248', '*238', '*237', '*288']) {
     const m = makeModel(parseSignature(sig));
     const d = buildFluidDomain(m);
     const set = buildJets(m, d);
@@ -1192,7 +1192,8 @@ test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corn
     for (const p of first) assert.ok(!p.sparks, `${sig}: first substep does not spawn sparks`);
   }
 
-  for (const sig of ['336', '23∞', '24∞', '33∞', '3333', '2222', '333']) {
+  // (the streams about a cone point are as wide as any other since Sat 26 Dec 2026)
+  for (const sig of ['248', '237', '336', '23∞', '24∞', '33∞', '3333', '2222', '333']) {
     const m = makeModel(parseSignature(sig));
     const d = buildFluidDomain(m);
     const set = buildJets(m, d);

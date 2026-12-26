@@ -1,22 +1,24 @@
-// fluid-far-gl.js — the far part of the pressure on a flat or a hyperbolic piece, for a fluid in which some jets blow and others catch
-// (fluid-turn-gl.js).
+// fluid-far-gl.js — the far part of the pressure, on a flat or a hyperbolic piece (on the ball: fluid-sphere-far.js; who asks for it: fluid-gl-far.js).
 //
-// The rounds of the pressure reach a few texels from each. What is left is of long waves: in a view with cells of two kinds the wind blew from
-// all of the one into all of the other, and their inks never met at a wall. So a coarse sheet has how much the flow still parts after the
-// rounds, and the pressure of that is a sum over the places round about (fluid-far-shaders.js). Its slope is taken off the flow with the
-// other's (fluid-shaders-sim.js, GRAD_SUB_FS), over texels of the flow's own: slopes over the sheet's would stir it.
+// A fluid cannot be squeezed: what a jet pushes ahead of it has to go somewhere at once, and what it leaves behind is made up from all round. The
+// pressure sees to that, but its rounds reach a few texels each. What is left is of long waves, and a plume then parts and gathers as if the fluid had room
+// to spare. Worst it was in a view where some jets blow and others catch (fluid-turn-gl.js): the wind blew from all cells of the one kind into all of the
+// other, and their inks never met. So a coarse sheet has how much the flow still parts after the rounds, and the pressure of that is a sum over the places
+// round about (fluid-far-shaders.js). Its slope is taken off the flow with the other's (fluid-shaders-sim.js, GRAD_SUB_FS), over texels of the flow's own:
+// slopes over the sheet's would stir it.
 //
 // It is a push of each step, and never a part of the pressure that the next step begins from: there it would grow, in corners where many cells
-// of the two kinds meet. And it ends where a piece runs out to the rim, in a cusp or a funnel: a texel of the sheet is as long as the arm is
-// wide there, and what it takes for a wave is none.
+// of the two kinds meet. And it ends far out in the disc, where a texel of the sheet is too long to tell a wave by, and sooner where a piece runs out to the
+// rim, in a cusp or a funnel, for the arm is soon no wider than one. What it took for a wave there was none, and the push fed the flow: on `ooo`, whose sheet
+// had twelve texels a side, a fluid that was left alone went twice as fast after a second (Sat 26 Dec 2026).
 
 import { freeTargets, wrapOf } from './fluid-kept-gl.js';
 import { FAR_PLACES, FAR_REACH } from './fluid-far-shaders.js';
 
 /** A texel of the sheet is so much of the side of a square as large as the surface's own piece, and so many of the flow's at least. */
 export const FAR_GRID = Object.freeze({ across: 16, texels: 4, least: 12 });
-/** Where it ends on a piece that runs out to the rim, by the square of the way from the disc's middle: whole up to the first, and none from the second on. */
-const FAR_ENDS = [0.4, 0.62];
+/** Where it ends on a hyperbolic piece, by how long a texel of the sheet is there: whole up to the first, and none from the second on. And in a cusp or a funnel, by the square of the way from the disc's middle. */
+const FAR_TEXEL = [0.6, 1.1], FAR_ARMS = [0.4, 0.62];
 
 /** How many texels a side the sheet has, where `cells` squares as large as the surface's own piece stand side by side across a grid of `res`. */
 export const farSide = (cells, res) => Math.max(FAR_GRID.least, Math.min(Math.round(res / FAR_GRID.texels), Math.round(FAR_GRID.across * cells)));
@@ -34,9 +36,11 @@ export function createFarGL({ gl, createFbo }) {
 
   function drop() { freeTargets(gl, [surplus, far, places]); surplus = far = places = placesOf = null; dims = ''; }
   function fit(ctx, domain, half) {
-    const flat = domain.kind === 'E', res = ctx.SIM_RES, { N } = domain.tc, { scalarFmt: f } = ctx;
-    // (the side of the piece's grid, beside that of a square as large as one of the copies on it: on the disc by its measure at the middle)
-    const cells = flat ? Math.sqrt(N * Math.max(1, domain.syms?.length || 1)) : 2 * half * Math.sqrt(N / (domain.area > 0 ? domain.area : 2.5));
+    const flat = domain.kind === 'E', res = ctx.SIM_RES, N = domain.tc?.N || 1, { scalarFmt: f } = ctx;
+    // (the side of the piece's grid, beside that of a square as large as one of the copies on it: on the disc by its measure where a round piece of that area ends,
+    //  1 + area / 4π of the one at the middle, for there most of a large piece lies)
+    const area = domain.area > 0 ? domain.area : 2.5;
+    const cells = flat ? Math.sqrt(N * Math.max(1, domain.syms?.length || 1)) : 2 * half * Math.sqrt(N / area) * (1 + area / (4 * Math.PI));
     const n = farSide(cells, res), wrap = wrapOf(gl, domain), now = `${n}|${f.internal}|${f.type}|${wrap}`;
     if (far && now === dims) return true;
     drop();
@@ -54,7 +58,7 @@ export function createFarGL({ gl, createFbo }) {
     lay(ctx, domain, program) {
       const flat = domain.kind === 'E', box = flat ? null : ctx.domainBox(domain), half = flat ? 0 : box.hx + box.hy, res = ctx.SIM_RES;
       if (!fit(ctx, domain, half)) return null;
-      const ends = !flat && (domain.hasIdeal || domain.hasFunnel) ? FAR_ENDS : [0, 0];
+      const arms = !flat && (domain.hasIdeal || domain.hasFunnel), ends = FAR_TEXEL.map((most, k) => Math.min(1 - 2 * half / side / most, arms ? FAR_ARMS[k] : 1));
       const begin = ({ prog, u }) => {
         gl.useProgram(prog);
         gl.uniform1i(u.uRes, side);
@@ -87,8 +91,6 @@ export function createFarGL({ gl, createFbo }) {
       return out;
     },
     side: () => side,
-    bytes: () => (far ? 2 * 2 * side * side : 0) + (places ? 8 * places.w * places.h : 0),
-    drop,
     /** The card's context is gone, and the pictures with it. */
     lost() { surplus = far = places = placesOf = null; dims = ''; },
   };

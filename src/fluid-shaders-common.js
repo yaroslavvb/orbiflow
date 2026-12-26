@@ -64,6 +64,28 @@ vec4 meet(vec4 ink, vec4 film, vec2 squares, float g) {
 `;
 
 /**
+ * The film's ink where a zoom window magnifies it: `c`, read softly, at the place u of a picture whose cells are `cell` wide in its own coordinates and `wide`
+ * pixels of the window. Its edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
+ * slope are asked for, and the way from the one to the other is made as short as a pixel or two. A place where the colour goes on evenly stays as it
+ * is, for it lies in the middle between its two; and so does one where there is no slope.
+ */
+export const STEEPEN_GLSL = `
+// (by how much a picture is read so, whose cells are so many pixels wide: one that is hardly magnified is read crisply as it is)
+float steepBy(float wide) { return smoothstep(1.2, 2.0, wide); }
+vec4 steepen(sampler2D t, vec2 u, vec2 cell, float wide, vec4 c) {
+  vec2 x = vec2(1.5 * cell.x, 0.0), y = vec2(0.0, 1.5 * cell.y);
+  vec4 gx = textureLod(t, u + x, 0.0) - textureLod(t, u - x, 0.0), gy = textureLod(t, u + y, 0.0) - textureLod(t, u - y, 0.0);
+  // (the way in which the four numbers change most: the first axis of their slopes' squares)
+  float a = dot(gx, gx), b = dot(gx, gy), d = dot(gy, gy), l = 0.5 * (a + d) + sqrt(0.25 * (a - d) * (a - d) + b * b);
+  vec2 n = a > d ? vec2(l - d, b) : vec2(b, l - a);
+  n *= 1.75 / max(1e-9, length(n));
+  vec4 low = textureLod(t, u - n * cell, 0.0), way = textureLod(t, u + n * cell, 0.0) - low;
+  float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(1.4 * wide, 1.0, 6.0), 0.0, 1.0);
+  return clamp(c + (mix(to, to * to * (3.0 - 2.0 * to), 0.5) - at) * way * smoothstep(1e-4, 4e-3, far), vec4(0.0), vec4(1.0));
+}
+`;
+
+/**
  * Poincaré's disc and the hyperboloid (fromDisc, toDisc; e1Vec and e2Vec: the disc's two directions at a place), the box of
  * the disc that the piece's pictures show (uvToZ, zToUv), and how long the disc's unit is there (lamH). The zoom window has
  * its own of these (HYP_COMMON_GLSL, fluid-hyp-zoom-shaders.js), and they keep a place off the rim by other bounds.

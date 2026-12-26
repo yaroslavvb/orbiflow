@@ -577,16 +577,31 @@ test('a cusp has throat jets aimed into it and no synthetic deep wells flooding 
   }
 });
 
-test('the streams round a point share a width: the higher the order, the narrower each', () => {
-  const part = (sig) => of(sig).set.jets.map((j) => j.radius / j.base);
+test('the streams round a corner share a width: the higher the order, the narrower each', () => {
   // (TUNE.share nozzle widths between the n of them, never more than one each, never under TUNE.thin)
   const want = (n) => Math.max(TUNE.thin, Math.min(1, TUNE.share / n));
-  part('2345').forEach((x, k) => assert.ok(Math.abs(x - want(k + 2)) < 1e-9, `2345: the jet of order ${k + 2} is ${x.toFixed(3)} of a nozzle wide`));
-  assert.ok(Math.abs(part('238')[2] - TUNE.thin) < 1e-9 && Math.abs(part('*238')[2] - TUNE.thin) < 1e-9, 'order 8: as thin as a nozzle goes');
+  for (const sig of ['*2222', '*333', '*442', '*632', '*238', '*245']) {
+    for (const j of of(sig).set.jets) assert.ok(Math.abs(j.radius / j.base - want(j.order)) < 1e-9, `${sig}: the jet of order ${j.order} is ${(j.radius / j.base).toFixed(3)} of a nozzle wide`);
+  }
+  assert.equal(want(8), TUNE.thin, 'order 8: as thin as a nozzle goes');
   assert.ok(want(2) === 1 && want(3) === 1 && want(4) < 1);
-  // so the ring of an order-8 point is no wider than that of an order-3 one, in the surface's own measure
-  const { set } = of('238'), ring = (j) => { const w = set.wells.find((x) => x.key === keyOf(j)), c = w.copies.map((k) => k.q).reduce((a, b) => (dH(b, j.q) < dH(a, j.q) ? b : a)); return dH(c, j.q); };
-  assert.ok(ring(set.jets[2]) < 1.35 * ring(set.jets[1]), `238: the ring of order 8 is ${(ring(set.jets[2]) / ring(set.jets[1])).toFixed(2)} of the ring of order 3`);
+});
+
+test('round a cone point the streams are as wide as the others, and turned the less the more of them there are', () => {
+  // (Sat 26 Dec 2026: no swirl is added to the flow any more. With one turn for all, 0.9, and thinner streams the whirl of four or more shut itself,
+  // and there were rings and black discs in place of the pinwheels on 5•, 442, 532 and 732)
+  let n = 0;
+  for (const sig of ['2222', '333', '442', '632', '2•', '3•', '4•', '5•', '6•']) {
+    const { m, d } = of(sig);
+    for (const x of jetNozzles(m, d).filter((x) => x.kind === 'cone')) {
+      const [w] = x.wells, away = Math.atan2(x.J[5] - w.J[5], x.J[2] - w.J[2]), turn = Math.atan2(x.J[3], x.J[0]) - away;
+      assert.equal(x.radius, x.base, `${sig}: order ${x.order}`);
+      assert.ok(Math.abs(turn - 2 * Math.PI * Math.round(turn / 2 / Math.PI) - 4 * TUNE.tilt / x.order ** 2) < 1e-9, `${sig}: the streams of order ${x.order} are turned by ${turn.toFixed(3)}`);
+      n++;
+    }
+  }
+  assert.equal(n, 18);
+  for (const sig of GEOMETRIC) for (const j of of(sig).set.jets) if (j.kind === 'cone') assert.ok(j.radius <= 2.2 * j.base * (1 + 1e-9) && j.radius >= TUNE.thin * j.base * (1 - 1e-9), `${sig}: order ${j.order}, ${(j.radius / j.base).toFixed(2)}`);   // (wider where the grid is coarse, thinner where there is no room)
 });
 
 test('a cone point\'s nozzle stands off the lines to its neighbours, and off the lines midway between them', () => {

@@ -575,7 +575,8 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
     SIM_RES: sim, DYE_RES: dye, inradiusCosh: 1.2, dev: { isTouch: false },
     lutFmt: fmt('RGBA32F', 'FLOAT'), displayUvFmt: fmt('RGBA16F', 'HALF_FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'),
     domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
-    foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'),
+    foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'), dyeFade: 1,
+    farRefused: () => false, farAwaited: () => false, carrier: () => ctx.velFbo.read,
     blit(target, w, h2) {
       const pictures = Object.fromEntries(Object.entries(set).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]]));
       passes.push({ prog, target, w, h: h2, set: { ...set }, pictures });
@@ -589,9 +590,9 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
     /** A step of the fluid as the engine takes it (fluid-gl-step.js): the passes it took, and the wind that it gave. */
     step(dt = 1 / 60) {
       passes.length = 0; clock += dt; film.setClock(clock);
-      const far = film.far(ctx, turn, d), wind = far && film.wind(ctx, turn, d, true);
+      const wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
-      return { far, wind, passes: passes.slice() };
+      return { wind, passes: passes.slice() };
     },
     /** A frame's picture: what was shown, and the passes it took. */
     frame() { passes.length = 0; const shown = film.show(ctx, turn, d, ctx.dyeFbo.read); return { shown, passes: passes.slice() }; },

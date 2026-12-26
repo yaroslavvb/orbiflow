@@ -770,7 +770,7 @@ test('Jets turbulence round trips all slider stops as a single bounded replay ev
   const run = trace => runner.run({ ...ep, trace }, { mount: false, settleAfterMs: 0 });
   const values = JET_TRAILS.map(trail => ({ ...JET_KICK, trail }));
   const trace = values.map((to, i) => formatUiEventStep('jetStyle', { from: defaultJetStyle(), to }, i * 10, 0));
-  assert.equal(trace[0].from, '6_28_1_2.56_0');
+  assert.equal(trace[0].from, '0_28_1_2.56_0');
   assert.equal(trace[1].to, '12_28_2.5_0.7_1');
   assert.equal((await run(trace)).parity, 'full');
   const token = jetStyleToken(JET_KICK);

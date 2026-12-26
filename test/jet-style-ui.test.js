@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPrintMenuUI } from '../src/page-print-menu.js';
-import { JET_KICK, JET_TRAILS, defaultJetStyle, jetOverrides } from '../src/jet-style.js';
+import { JET_LOOKS } from '../src/jet-look.js';
+import { JET_KICK, JET_TRAILS, defaultJetStyle, jetOverrides, jetStyleToken, parseJetStyle } from '../src/jet-style.js';
 
 // Use the menu's own event handlers, controls and style validation without a renderer.
 function setup(t) {
@@ -85,10 +86,11 @@ test('Turbulence ranges report real values, including zero curl and infinite dye
   for (const key of ['curl', 'speed', 'kick', 'trail']) {
     const id = 'jet-' + key, range = els[id];
     for (let n = +range.min; n <= +range.max; n += +range.step) {
-      const value = key === 'trail' ? JET_TRAILS[n] : n;
+      const value = key === 'trail' ? JET_TRAILS[n] : n, moves = fluid.getJetStyle()[key] !== value;
       range.value = String(n);
       fire(id, 'input');
       assert.equal(fluid.getJetStyle()[key], value);
+      if (!moves) continue;                                  // (where it stood already nothing is told: the swirl opens at nought)
       assert.equal(events.at(-1).to[key], value);
       assert.equal(updates.at(-1), 'touch');
     }
@@ -102,20 +104,43 @@ test('Turbulence ranges report real values, including zero curl and infinite dye
 
 test('only chosen departures override the Glow or Fill look and all finite trails halve at the stated time', async () => {
   const { jetDyeFade } = await import('../src/jet-style.js');
-  assert.deepEqual(jetOverrides('glow', {}, { kick: 1, speed: 28, curl: 6, fresh: false, trail: 2.56 }), {});
+  assert.deepEqual(jetOverrides('glow', {}, { kick: 1, speed: 28, curl: 0, fresh: false, trail: 2.56 }), {});
   assert.deepEqual(jetOverrides('fill', {}, { kick: 4, trail: 0 }), { kick: 4 });
-  assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 0, fresh: true }), { speed: 14, curl: 0, fresh: true });
+  assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 3, fresh: true }), { speed: 14, curl: 3, fresh: true });
   assert.deepEqual(jetOverrides('glow', { speed: 14 }, { curl: 90, fresh: true }), { speed: 14 });
   // (a number of his own that the look's own happens to be where time turns round is his still, when another is moved there)
-  assert.deepEqual(jetOverrides('glow', { curl: 0 }, { kick: 2 }, true), { curl: 0, kick: 2 });
-  assert.deepEqual(jetOverrides('glow', { curl: 0, kick: 2 }, { curl: 0 }, true), { kick: 2 }, 'and one that is put back is none');
+  assert.deepEqual(jetOverrides('fill', { trail: 5 }, { kick: 2 }, true), { trail: 5, kick: 2 });
+  assert.deepEqual(jetOverrides('fill', { trail: 5, kick: 2 }, { trail: 5 }, true), { kick: 2 }, 'and one that is put back is none');
   assert.equal(jetDyeFade(0), 1);
   assert.equal(jetDyeFade(2.56), 0.9955);
   for (const seconds of JET_TRAILS.filter(Boolean))
     assert.ok(Math.abs(Math.pow(jetDyeFade(seconds), seconds * 60) - 0.5) < 0.001);
 });
 
-test('where time turns round the style opens with no added swirl and an ink that fades, and the flow has more friction and no seep; a visitor\'s own numbers count; the address says what is no default', async () => {
+test('the Jets are plain Navier and Stokes in every view (Sat 26 Dec 2026): no swirl is added under either look, wherever time turns round or not, and the pressure reaches from cell to cell', () => {
+  for (const look of ['glow', 'fill']) {
+    assert.deepEqual([JET_LOOKS[look].curl, JET_LOOKS[look].far], [0, true], look);
+    for (const turned of [false, true]) assert.equal(defaultJetStyle(look, turned).curl, 0);
+  }
+  const [, value] = readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8').match(/id="jet-curl"[^>]* value="(\d+)"/);
+  assert.equal(+value, 0, 'and the slider stands there');
+});
+
+test('in an address of before, a swirl of 6 is what every page had then and nobody\'s wish; one that is asked for now is told in another way', () => {
+  // (his own link of Wed 23 Dec 2026, whose only wish is the brush's force; and the Kick, whose swirl is one)
+  assert.deepEqual(parseJetStyle('6_28_2.75_2.56_0'), { ...defaultJetStyle('glow'), kick: 2.75 });
+  assert.deepEqual(parseJetStyle('12_28_2.5_0.7_1'), JET_KICK);
+  const all = new Set();
+  for (let curl = 0; curl <= 24; curl++) {
+    const style = { ...defaultJetStyle('glow'), curl }, token = jetStyleToken(style);
+    assert.deepEqual(parseJetStyle(token), style, token);
+    all.add(token);
+  }
+  assert.equal(all.size, 25);
+  for (const text of ['06', '006_28_1_2.56_0', '07_28_1_2.56_0', '6_28_1_2.56', '6_6_28_1_2.56_0', '60_28_1_2.56_0']) assert.equal(parseJetStyle(text), null, text);
+});
+
+test('where time turns round the ink that stays opens as one that fades, and the flow has more friction and no seep; a visitor\'s own numbers count; the address says what is no default', async () => {
   const { makeModel } = await import('../src/model.js'), { buildFluidDomain, domainShapeKey, tcSigOf, tcAddressText } = await import('../src/fluid-domain.js');
   const { tcSet, tcClear, tcParse } = await import('../src/tc-store.js'), { createLoopState } = await import('../src/fluid-loop-state.js'), { createFluidSettings } = await import('../src/fluid-settings.js');
   const { fullAddress } = await import('../src/page-address.js'), { build } = await import('../src/figure-layout.js'), { cutsOf, piecesOf } = await import('../src/model.js'), { setJetLook } = await import('../src/jets.js');
@@ -141,18 +166,18 @@ test('where time turns round the style opens with no added swirl and an ink that
       // (one that the group refuses turns nothing round, as the piece shows once it is there)
       Object.assign(loop, { fluidDomain: lay('*642', 't5.r1.r3.r2'), fluidDomainKey: domainShapeKey(m) });
       const { curl, velFade } = settings.numbersFor('jets', loop.fluidDomain);
-      assert.deepEqual([curl, velFade], [6, 0.992], look + ', refused');
+      assert.deepEqual([curl, velFade], [0, 0.992], look + ', refused');
       Object.assign(loop, { fluidDomain: null, fluidDomainKey: '' });
       assert.equal(tuneOf(), null, look + ': as it opens the address says nothing of the style');
       assert.deepEqual(numbers('*4.', 't2.r0.r0'), [0, 0.98, turnedFade], look + ', a rosette');
       // (offsets alone, or none: the look as it was)
-      for (const text of ['t2.1.0.1', '']) { assert.deepEqual(numbers('*642', text), [6, 0.992, fades], `${look}, "${text}"`); assert.equal(tuneOf(), null); }
+      for (const text of ['t2.1.0.1', '']) { assert.deepEqual(numbers('*642', text), [0, 0.992, fades], `${look}, "${text}"`); assert.equal(tuneOf(), null); }
     }
     loop.jetsLook = setJetLook('glow');
     lay('*642', 't4.r1.0.r2');
     assert.equal(settings.getJetStyle().curl, 0, 'the card shows it');
     settings.setJetStyle({ curl: 6 }, true);
-    assert.deepEqual([settings.numbersFor('jets', buildFluidDomain(m)).curl, tuneOf()], [6, '6_28_1_2.56_0'], 'a visitor\'s own swirl counts, and the address has it');
+    assert.deepEqual([settings.numbersFor('jets', buildFluidDomain(m)).curl, tuneOf()], [6, '06_28_1_2.56_0'], 'a visitor\'s own swirl counts, and the address has it');
     settings.setJetStyle('reset', true);
     assert.deepEqual([settings.getJetStyle().curl, tuneOf()], [0, null]);
     // (an address with the style in it is taken up before there is a piece: by the assignment)

@@ -1069,6 +1069,14 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **A pressure of few rounds is a wall to nobody.** Jacobi's rounds reach a few texels. With all jets alike nobody saw it; with cells that blow beside cells that catch the
   wind went from all of the one into all of the other, 4 to 12 in a hundred of their area a second. The long waves are taken off on a coarse sheet (`src/fluid-far-gl.js`),
   as a push of each step and never as a part of the pressure that is remembered: there it grew. And it grew where a piece runs out to the rim, for a texel there is as long as the arm is wide.
+- **Leave a fluid alone and see whether it calms down.** With no friction and its jets stopped a flow may only get weaker. The coarse sheet of the pressure's far part was counted by the length at
+  the disc's middle, so the larger a surface the coarser its sheet, while most of a large surface lies far out. On `ooo` a flow that was left alone went twice as fast after a second, live for a day under every
+  reversal there, and no picture had looked wrong. All 559 plain views were tried so in half an hour, with no picture drawn (Sat 26 Dec 2026). A size on the hyperbolic plane goes by where the area is.
+- **New ink is told from old by the fluid's own picture of a moment before, not by the film's.** The film of the reversed Jets keeps an ink of its own, which stays sharp where the fluid's goes soft. What a jet has laid
+  since the last picture has to be taken from the fluid. By the difference of the two inks every old edge seemed a little new, and each picture left a row of ticks along it. The fluid now, less the fluid then carried along the
+  same way, is what is new and nothing else.
+- **What was added hides what is wrong under it.** The added swirl of the Jets had carried the streams of a pinwheel out of their own whirl, and had broken a ball's plumes into eddies that hid the teeth of its ink. Taken away,
+  the pinwheels of four streams and more shut into rings and black discs (`5•`, `442`, `532`, `732`). Orbiflow Mini had met the same two days before, and its entry of Hub #565 names it: read what the other version met first.
 - **What is asked twice at one moment is asked in a test.** The ball's step may be taken in two parts, and each part keeps the flow for the film: the second time the newest picture forgot that
   it was to stay, and the film never filled. The same fault had stood since 22 Dec for a stroke on a stopped print, written down and not mended.
 - **What is only shown is never laid into what is simulated.** The first film of the reversed Jets laid its ink into

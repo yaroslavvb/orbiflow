@@ -31,6 +31,7 @@ import { installPrograms } from './fluid-gl-compile.js';
 import { installGrids } from './fluid-gl-grids.js';
 import { installDomain } from './fluid-gl-domain.js';
 import { filmStub, installFilm } from './fluid-gl-film.js';
+import { installFar } from './fluid-gl-far.js';
 import { stepFluidFrame } from './fluid-gl-step.js';
 import { installFrame } from './fluid-gl-frame.js';
 import { installPace } from './fluid-gl-pace.js';
@@ -49,7 +50,7 @@ defineFlag('fluid.swipeSurrogate', true, { desc: 'Use half-cadence 2D PDE steppi
 /** What the fluid runs on now, as setTuning says it. */
 const tuningOf = (ctx) => ({
   velFade: ctx.velFade, dyeFade: ctx.dyeFade, curl: ctx.curlStrength, viscosity: ctx.viscosity,
-  seep: ctx.seepRate, seepCap: ctx.seepCap, seepReach: ctx.seepReach, multiscale: ctx.multiscale, dyeOnly: ctx.dyeOnly,
+  seep: ctx.seepRate, seepCap: ctx.seepCap, seepReach: ctx.seepReach, multiscale: ctx.multiscale, dyeOnly: ctx.dyeOnly, far: ctx.farOn,
 });
 
 /** The engine where there is no page, or no canvas to stand over: it answers, and draws nothing. */
@@ -169,6 +170,7 @@ function setTuning(ctx, t = null) {
   ctx.multiscale = bool(t?.multiscale, ctx.multiscale, TUNING.multiscale);
   if (ctx.multiscale !== was && ctx.dropZooms) ctx.dropZooms();
   ctx.dyeOnly = bool(t?.dyeOnly, ctx.dyeOnly, false);
+  ctx.farOn = bool(t?.far, false, false);
   const out = tuningOf(ctx);
   for (const s of [ctx.cuspGL, ctx.zoomGL, ctx.hypZoomGL, ctx.sphereZoomGL]) {
     if (s && typeof s.setTuning === 'function') s.setTuning(out);
@@ -215,6 +217,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   }));
   installGrids(ctx);
   installChildren(ctx);
+  installFar(ctx);
   const film = installFilm(ctx);
   installFrame(ctx);
   installContext(ctx);
