@@ -29454,6 +29454,54 @@ By principle: 0, the other flat surfaces cannot be cut, and their sliders were s
 
 **Waiting for his look** · on the laptop: [`2222` in the Clocks with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&print=clocks&tc=c2.1.0.0_t2.0.0.1&dec=1): choose P and S, and Cut. And [in the Jets](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=c2.0.1.1&dec=1): stop them, choose P and R, and Cut. Nothing is to move.
 
+### The figure, long cuts, and Draw's bar on a phone's side
+
+**Class.** What the figure shows while it rests, while it opens and as it is cut, on every surface of the catalogue and on typed ones, at any Lengths and Twists. What a cut leaves behind: the next cut, every print, the address and the sliders. The row of features on every surface. Draw's bar in every window.
+
+**What was wrong, and is so no more.**
+
+- **A cut that is offered is made, the first and every one after it** ([`carve.js`](src/carve.js)). Of the second to sixth cuts on handles and on twelve cone points more than 1 in 6 was refused, and of the first ones on `oooo`, slid about by a hand, 1 in 140, with the words of his note of Sat 12 Dec, 17:54 ("too stretched"), which was of a third cut. The shape was right every time. Only the way from the new cut to the middle of the picture was told too coarsely to lay the new picture on the old one.
+- **After a long cut the Pattern is drawn once** ([`tree.js`](src/tree.js), [`tile-set.js`](src/tile-set.js)). `oooo`, cut about o₁⁺ and o₃⁺ as it opens, was drawn some 250 times over: 60,000 tiles where there are 234, every line a fan of its copies, and a drag stood still for up to 0.45 s. 88 of 985 surfaces that cuts had left were like that.
+- **The root of both** ([`pants.js`](src/pants.js)). One end of each hexagon was found from two seams that run on beside each other, and was right to nine places where the others are right to fourteen. Every step from tile to tile is told by it. It is gone to along a seam now. A surface that nobody has cut is told as before, to the last digit, for the offsets of a link hang on it.
+- **Beside a long cut a Length leaves the middle of the picture where it is** (`nearestFoot` in [`tree.js`](src/tree.js)). It held the line of its own cut, which may be 11 off the middle there, and all that was in sight flew away at a hundredth of the slider. After two to four cuts 12 of 1,672 strokes never brought it back. His rule is of 30 Nov: the middle of the view holds still under a slider. This was not on the list. It is a commit of its own.
+- **A surface that was cut comes back by its address.** A hidden cut over 13 long came back as one of 13, and so 16 of 735 surfaces came back as another one.
+- **A figure at rest gets sharp whatever is done as it does** ([`fine-coat.js`](src/fine-coat.js)). At rest the print is painted again from nearer by, and where from is worked out in steps, for a tenth of a second and up to half of one. Where a chart was chosen or the pattern slid in that moment, half of the steps went by the one view and half by the other. `o∗642` and `oooo` stayed soft then, most often with an error, and `ooo` a third softer than it is, until its shape changed. Now the steps begin again, and so do those of the sheet that opens.
+- **The red rail is whole as a surface opens** ([`open-rims.js`](src/open-rims.js)). On `∗2225`, `∗238` and `∗238c` it had a bite at one place, from the press of Unfold until the tile lay nearly flat: 1 to 10 % of its thickness was left there.
+- **On `2222` a cut that is there already changes nothing** ([`flat.js`](src/flat.js)). Cut about R2 and S2 is the loop about P2 and Q2. Blue and green changed places over the whole figure and in the Pattern, Time + Color was lost from the picture and from the address, and what he had drawn went out of sight. All of it stays now.
+- **An address typed by hand that makes every cut of `oo` about 12 long** no longer keeps the page at work for minutes ([`open-sheet.js`](src/open-sheet.js), `PIECES`): the border of its tile comes in thousands of pieces, the numbers have no digit left, and the sheet of paper opens for it. At 11.5 it was so before. No slider and no cut leads there.
+- **An open end lights in the row when it is chosen** ([`page-cards.js`](src/page-cards.js)): •, ∞ and 1, 27 keys on 25 rosettes, strips and the bare sphere. A cone point beside them always did.
+- **On a phone on its side all of Draw's bar is in the window** ([`page.css`](src/page.css), [`draw-bar.js`](src/draw-bar.js)): it has the upright phone's two rows there. The foot of it with Solve had been 28 to 68 px under the edge on both of his phones. (It was "Not built" in Draw's own entry, which says so now, and the second point of item 29 in `QUEUE.md`.)
+- **Zip it up on a mirror with two corners**, `∗22` or `∗33`, has a patch of two edges ([`zipword.js`](src/zipword.js)); it was a triangle. Only a link leads there.
+
+**As he asked, so only the check changed.** On the Pixel 10 the page goes up by 11 px for the four views of a ball, and comes back. That is n-1223-173149: one column, and no more than half of the key's height. The section that looks where the keys stand was older than that and asked for none.
+
+**How it was checked.** Every mend has a test that fails without it, and so has each of the 24 parts of what was done about long cuts.
+
+- *The cuts, by lot.* 985 one after another on 29 surfaces: none refused (119 before). 9,342 more, half of them on this lane laid together with the pass: none. 5,497 first cuts on eleven surfaces: none (23 before). 12,950 over all 53 surfaces that can be cut, at any Lengths and Twists: 3 refused (159 before), each with the picture 6 to 8 down a funnel, where the page lets no hand go. Nothing of the pattern moves by more than 2e-5. The engine of Safari, asked without a browser, makes the 96 of the test as well, laid together with the pass.
+- *What they leave.* After each of those 985 cuts every place of the picture lies in one tile and no more, out to 4.2 from the middle, and after every fourth out to 7.2. After every third no line and no point of the Pattern is in its lists twice.
+- *In Chrome:* 5,660 tiles on the page for 57,135, and the longest frame of a drag 17 ms for 83 to 100. Four such surfaces looked at under ten prints and in four charts, at the laptop's, the iPad's and the phone's size.
+- *The Lengths.* 1,672 sliders after two to four cuts: every stroke comes back, and at the first hundredth nothing in sight goes by a tenth where a cut is over 7 long (132 did before, 3 do on the others). With the page's own slider in Chrome, on two surfaces, the lines in the middle go by 0.004 for 1.8, and by nothing for 0.17.
+- *The sharp pictures:* in Chrome the walk that threw, on `o∗642` and `oooo`: 11 of 13 runs before, none of 13 now. The band chosen under the scissors on all 122 hyperbolic surfaces: each is sharp again, but `∗238c`, which never was.
+- *The rail:* between every two rings, on the 33 surfaces that have one all round, at eleven places of the way: 71 % of its thickness at the least, where a corner bends it. 36 stills, at the laptop's and the iPad's size, light and dark.
+- *`2222`:* all four ways to name the cut, under the Quotient and the Clocks in two colours. Of the 736 cuts that the surfaces offer as they open, 178 are there already, and none of them changes anything else.
+- *The row:* every key on 151 surfaces. *Draw's bar:* eleven sizes of a low window, plain, with four colours, with the scissors and on the whole screen; the section for his screens has both phones on their side now.
+- All 564 unit files of test/: 5,533 of 5,553 tests pass, three are skipped, 15 fail on main in the same words, and two that go by the clock were late on the busy machine and pass alone. 66 browser sections: 929 of 955 checks pass, and the other 26 fail on main in the same words.
+- *Laid together with the pass,* on a lab machine: 5,922 of 5,966 unit tests pass, and of the 31 that fail 30 fail there without this lane too. The other was the pass's own new test of the zoom's finer window, which cut `2222` about one loop twice; it cuts about three loops now. 14 browser sections about cuts on that page: 250 of 252 checks pass, and the other two fail on main too.
+
+By principle: 0, each over its whole list; 6, a cut that is offered is made, and a key that is pressed lights; 7, a cut that is there changes nothing, and a figure that rests stays as sharp as it was; 9, no new words; and the rule of 30 Nov, that the middle of the view holds still under a slider, where a cut is long.
+
+**Left.**
+
+- A cut on `2222` about another pair, four of the six, still puts another drawing up in Draw (`QUEUE.md`, item 62). Time + Color stays there now: that is the lane of 2222's cuts.
+- Where no cut is over 7 long a Length may throw the middle of the picture too, as before: 48 of 873 sliders on 129 surfaces that nobody has cut, by a tenth or more at a hundredth of the slider, and up to 0.4 (item 58).
+- Which generators Time + Color lists where a cut is over 7 long still hangs on the last digits (item 60). By the link of the page that made it such a surface has others on 52 of 96, and had on 45 of 79. On 42 of 63 they are others than before this lane, so an older link with colours or times on such a surface may open otherwise. No address that is written down in the repository is one.
+- With the scissors on, a phone on its side still scrolls for the row of features.
+- Met beside this, and on main too: with the scissors on, the figure in the Pebbles goes soft twice for a quarter of a second in the first four seconds after a load, though nothing moves. The Pattern is painted again then, and the figure takes that for another print (`another`, `torus-print.js`).
+
+**Not tried.** A real iPad, real phones, a real finger, Safari itself, Spacesheep's frame.
+
+**Waiting for his look** · the laptop and the iPad in Chrome: [`oooo`](https://yaroslavvb.github.io/orbiflow/#k=oooo&print=quotient&dec=1), cut about o₁⁺ and o₃⁺, then the pattern dragged and the Length of a waist moved; [`ooo`](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=quotient&dec=1), cut about o₁⁻ and o₂⁺ and then about that cut and o₃⁻; [`∗2225`, a tenth open](https://yaroslavvb.github.io/orbiflow/#k=*2225&print=quotient&tab=surface&unf=0.1), the red line at the left; [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=quotient&tab=surface&dec=1): tap R2 and S2, press Cut, and the colours stay. A phone on its side: [`3333` under Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw).
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*

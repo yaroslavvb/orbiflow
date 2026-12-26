@@ -1120,6 +1120,14 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
   seventh, and at 1 none. By the far point of Riemann's sphere none do, at 6, 20 and 100 times.
 - **The meter counts five to seven pops in a quick zoom out of the Scrolls and the Clocks** where nothing pops (`local-figure-pop`): many small
   figures come in at once by the rim.
+- **The Quotient of `oo2∞`, cut twice, is one dark torn picture past 16 times** where such an address is typed into a page that is open, its cusp
+  two deep under the middle (`#k=oo2i&p=aBc.dbA.c0e.de1&c=2_-0.16562_1_o0/2_0.16562_2_o1/9.16359_0.18366_3/7.1315_-0.28188_0/9.76023_0.08567_4&v=3_-0.070692961_7.1239643293_1.5916002691&print=quotient&z=20`,
+  after the same with `z=12`). By a wheel, and in a page that opens there, it is right. The cause is not known.
+- **Time + Color goes out over a first cut that is longer than 7**: over 36 of 65 by lot, asked of the model alone.
+- **After one long cut in seventeen the scrolls of the Clocks jump to another place**: no piece can be laid round their own point then
+  (`scrollLayoutDomain`, `src/fluid-domain.js`, gives none).
+- **On the band a Length that is slid there and back leaves the picture elsewhere along its line**, 57 of 66 of them.
+- **A well of ink in a far corner of a typed surface has square bites out of it** (`#k=3*9667&print=jets&marks=0&v=3_-1.0335835808_4.6411960525_1.4021946587`).
 
 **Done when** a drawing on `2222` stands through ten cuts and a link; after a cut on ten surfaces the link, and the way to another print and
 back, have the jets of the page, and the link its closed figure; a stopped picture keeps its light under a slider where time turns round; and
