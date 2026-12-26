@@ -711,12 +711,13 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   the painter that draws it; `test/plan-views.test.js` names the six and why.
 - (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
   and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
-- **A cusp's arms on the band.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
-  `CUSP_TRIM`), so the tiles whose arm alone comes into the picture were not walked, and a print laid by tiles had black
-  holes beside a cusp that a hand had brought near. The radial views, Poincaré's disc and Klein's have them since Tue 22 Dec
-  2026 (`src/tile-walk.js`, `cuspArms`), the band and the half-plane since Thu 24 Dec 2026 (`src/stars-kept.js`: down to where a unit has
-  3 px, and those that are wide enough to be told, `ARM_WIDE`). Where the tiles come from the tiler's list there (a slider in the hand, a thing chosen, a view deep in a zoom) the arms are still not
-  walked, and the holes have the print's mean colour in them; on a surface with an open end beside its cusps they show the ground.
+- **What stands beside a cusp.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
+  `CUSP_TRIM`), so in a window past the cut a walk found no tile, and none of the mirrors that run up the cusp, which are
+  listed by their tiles. Since Fri 25 Dec 2026 every chart has both at every zoom, from the tiler's list as from the kept stars
+  (`src/page-scene-reach.js`, `pastCut`; `src/tile-walk.js`, `cuspArms`). Two things are left. In Poincaré's disc from 8 to
+  16 times, where the window lies by the rim beside a cusp, up to 8 places in 96 lie on no tile: the arms are looked for 3.6
+  out, and for the rest up to seven tenths more tiles would be laid. And in a whole picture of the soft disc the outermost
+  mirrors of a cusp are missing.
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
@@ -1007,7 +1008,7 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.
-- **On a surface with a cusp the walk past 16 times could be shorter.** It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
+- **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in. A weave could be told its colors once from a wide scene and be drawn from the short one.
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.

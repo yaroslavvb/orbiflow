@@ -10,9 +10,10 @@ import { renderSceneContent } from '../src/chain-gl-layers.js';
 import { CONE_FLOATS, LINE_FLOATS } from '../src/chain-gl-insts.js';
 import { defaultUhpAngle, projectInto, unproject, unprojectNearRim } from '../src/chart.js';
 import { framesOf } from '../src/commas.js';
-import { I3, ORIGIN, fromDisc, toOrigin } from '../src/hyp.js';
+import { I3, ORIGIN, fromDisc, mcross, mdot, toOrigin } from '../src/hyp.js';
 import { markUnits } from '../src/marks.js';
-import { featuresOf, makeModel, settle, shift } from '../src/model.js';
+import { depthIn, featuresOf, makeModel, settle, shift } from '../src/model.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { scene } from '../src/pattern.js';
 import { mirrorCorners, ordersWith, sceneByFeature } from '../src/scene-by-feature.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -179,6 +180,45 @@ test('a mirror from one corner at infinity to another is laid wherever it crosse
     } finally { pic.end(); }
   }
   assert.ok(seen > 1500, `${seen} squares`);
+});
+
+/** Of the mirrors that cross the window, those that the page's own list has not (page-scene-reach.js), over a print with a canvas of its own: { seen, gone }. */
+function unlisted(pic, zoom) {
+  const none = () => false, { m, disc, chart, uhpAngle } = pic, G = pic.G(), page = { view: { m, chartKind: chart, uhpAngle, patZoom: zoom }, print: { kind: 'jets', size: [], cornerSize: [] }, pane: { collar: null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
+  const walk = createPageSceneReach({ page, getDisc: () => disc, both: none, fluidy: () => true, strandy: none, figured: none, marksOn: () => true, isFrieze: none, activeEuclidChart: () => null, fluidHasStructuralOverlay: none, getProtoStats: () => null, printHasMirrors: none })
+    .walkOf({ m, disc, preRaw: null, sliding: false, moving: true, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, fluid: { hasDomain: () => true }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false } });
+  const corners = [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => unproject(G, x, y)).filter(Boolean).map((u) => u.p), q = [0, 0, 0];
+  // (by its line's unit normal, where a place of the stretch lies in the window)
+  const crossing = (segs) => [...segs].map(([a, b]) => {
+    const x = mcross(a, b), l = Math.sqrt(mdot(x, x)), n = x.map((v) => v / l), side = corners.map((p) => Math.sign(mdot(n, p))); if (side.length === 4 && Math.abs(side[0] + side[1] + side[2] + side[3]) === 4) return null;
+    const h = Math.hypot(n[0], n[1]), at = (p) => Math.asinh((n[1] * p[0] - n[0] * p[1]) / h), from = Math.max(-8, Math.min(at(a), at(b))), to = Math.min(8, Math.max(at(a), at(b)));
+    for (let t = from; t <= to; t += 0.02) { const c = Math.cosh(t) / h, w = Math.sinh(t) / h; projectInto(G, [n[2] * n[0] * c + n[1] * w, n[2] * n[1] * c - n[0] * w, h * h * c], q); if (q[0] > 2 && q[1] > 2 && q[0] < W - 2 && q[1] < H - 2) return n; }
+    return null;
+  }).filter(Boolean);
+  const have = crossing(scene(m, walk.rBase, walk).segs), seen = crossing(scene(m, 6.6, { cache: false }).segs);
+  return { seen: seen.length, gone: seen.filter((n) => !have.some((o) => [1, -1].some((k) => o.every((v, i) => Math.abs(k * v - n[i]) < 1e-4 * (1 + Math.abs(n[2])))))).length };
+}
+
+// Beside a cusp the page's own list had none of the mirrors that run up it once the window lay past where the tiles' outlines are cut off (test/cusps.test.js), and past 16 times it was so too; in the half-plane and the band
+// one of them could be missing whose tile lies far to the side of a window high over the cusp.
+test('past 16 times beside a cusp the page lists every mirror that runs up it through the window, in all four charts', () => {
+  let all = 0;
+  for (const sig of ['*23∞', '22*∞', '333*∞']) for (const chart of Object.keys(PLACES)) {
+    const X = scene(makeModel(sig), 4, { cache: false }).tips.map((c) => c.X).sort((a, b) => a[2] - b[2])[0], r = Math.tanh((1.98 - depthIn(X)) / 2) / Math.hypot(X[0], X[1]), pic = picture(sig, chart, [r * X[0], r * X[1]], 12);
+    try {
+      for (const z of [16.5, 40, 150]) { pic.zoomTo(z, 0.7 * W, 0.4 * H); const { seen, gone } = unlisted(pic, z); all += seen; assert.equal(gone, 0, `${sig}, ${chart} at ${z} times (camera ${pic.G().deep.mode}): ${gone} of the ${seen} mirrors in the window are not in the list`); }
+    } finally { pic.end(); }
+  }
+  assert.ok(all > 60, `${all} mirrors looked for`);
+});
+
+// (On ∗288's band one was missing at 15.9 times and came at 16: the straight charts walked an arm's length where the round ones walk 1.8.)
+test('and before that, from twice nearer on, the half-plane and the band list every mirror that crosses the window, also where both its ends lie far outside', () => {
+  let all = 0;
+  for (const sig of ['*288', '*248', '*3333', '*222222']) for (const chart of ['uhp', 'band']) for (const place of [[0.3, 0.35], [0.72, 0.1], [-0.2, 0.55]]) for (const z of [2.2, 3, 5, 15.9]) {
+    const pic = picture(sig, chart, place, z); try { const { seen, gone } = unlisted(pic, z); all += seen; assert.equal(gone, 0, `${sig}, ${chart} about ${place} at ${z} times: ${gone} of the ${seen} mirrors in the window are not in the list`); } finally { pic.end(); }
+  }
+  assert.ok(all > 200, `${all} mirrors looked for`);
 });
 
 test('a generator that is lit, and a point\'s name, go on in the picture as the zoom passes 16', async () => {

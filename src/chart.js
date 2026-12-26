@@ -654,10 +654,13 @@ export function bandReachSeen(G, x, y, k, r, pad = 0) {
   return at(d - r) + pad >= 0 && at(d + r) - pad <= G.H;
 }
 
-/** How far the picture's farthest corner lies from the middle, on the disc and on Klein's chart: Infinity where it lies outside them. */
+/** How far the picture's farthest corner lies from the middle: Infinity where it lies outside the plane. */
 export function cornerRadius(G) {
   if (G.deep) return deepCornerRadius(G.deep, G.W, G.H);
-  if (G.chartId === UHP_ID) return Infinity;
+  if (G.chartId === UHP_ID) {
+    const u = G.W / (2 * G.S), far = (v) => (v > 0 ? Math.acosh((1 + u * u + v * v) / (2 * v)) : Infinity);
+    return Math.max(far(G.y0 / G.S), far((G.y0 - G.H) / G.S));
+  }
   if (G.chartId === BAND_ID) {
     const y = (G.upright ? Math.max(G.cx, G.W - G.cx) : Math.max(G.cy, G.H - G.cy)) / G.S;
     const x = (G.upright ? Math.max(G.cy, G.H - G.cy) : Math.max(G.cx, G.W - G.cx)) / G.S;
@@ -748,13 +751,13 @@ export function viewRadius(G) {
     const vMax = Math.max(1, G.y0 / G.S);
     const zBot = (1 + uMax * uMax) / vMin;
     const zTop = (1 + uMax * uMax + vMax * vMax) / (2 * vMax);
-    return Math.min(6.6, Math.acosh(Math.max(1.5, zBot, zTop)));
+    return Math.min(6.6, Math.max(1.8, Math.acosh(Math.max(1, zBot, zTop))));
   }
   if (G.chartId === BAND_ID) {
     // (out to where a unit has 3.2 px, or to the picture's own corner where the edges are out of it)
     const cross = G.upright ? G.W : G.H, along = G.upright ? G.H : G.W;
     const cMin = Math.max(3.2 / G.S, Math.cos(Math.min(HALF_PI, cross / (2 * G.S))));
-    return Math.min(6.6, Math.acosh(Math.max(1.5, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin))));
+    return Math.min(6.6, Math.max(1.8, Math.acosh(Math.max(1, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin)))));
   }
   if (G.chartId === RADIAL_ID) {
     // (out to the picture's corner or its rim, and no farther than where a unit across the radius has under a third of
