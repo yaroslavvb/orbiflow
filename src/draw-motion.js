@@ -199,7 +199,11 @@ function offBy(kind, x, d, y, e) {
 /**
  * Where the ball of a cannon stood at (q, d) ends after the length len, against the nearest copy of that cannon:
  * { off: [along, across, turn], gap (one number: how far off, the turn counted as a length by `reach`), hv (the
- * value of the symmetry that carries the cannon to that copy, as the piece has the cannon), legs }.
+ * value of the symmetry that carries the cannon to that copy, as the piece has the cannon), hvs, legs }.
+ * `hvs`: that value, and those of the other copies that the ball comes in at (closedWithin). A cannon that stands on a
+ * mirror and is aimed along it has two copies in every place, one of them the other's mirror image, and a mirror may
+ * turn time round or shift it. Which of the two is the nearer is the last digit's word. (Until Fri 25 Dec 2026 that
+ * one alone was asked: 19 of 300 cannons that Solve closed on ∗432 under t6.r3.r3.r3 stood open once they were laid again.)
  * The cannon may stand in any copy: it is taken into the piece first, and its way is the way from there (the
  * picture of a way under a symmetry is the way of the picture).
  * `locate`: tc-kernel.js, tcLocate on the set's tc.
@@ -210,15 +214,18 @@ export function closing(set, locate, q, d, len, reach = 1) {
   const loc = locate(fixPoint(kind, q)), q0 = fixPoint(kind, apply3(loc.f, q)), d0 = fixDir(kind, q0, apply3(loc.f, d)) || someDir(kind, q0);
   const legs = flight(set, q0, d0, len), end = alongFlight(kind, legs, len), last = legs[legs.length - 1];
   let best = null;
+  const ends = [];
   const look = (g, gv) => {
     const y = g ? fixPoint(kind, apply3(g, q0)) : q0, e = g ? fixDir(kind, y, apply3(g, d0)) || d0 : d0;
-    const off = offBy(kind, end.x, end.d, y, e), gap = Math.hypot(off[0], off[1], reach * off[2]);
-    if (!best || gap < best.gap) best = { off, gap, gv };
+    const off = offBy(kind, end.x, end.d, y, e), at = { off, gap: Math.hypot(off[0], off[1], reach * off[2]), gv };
+    ends.push(at);
+    if (!best || at.gap < best.gap) best = at;
   };
   look(null, 0);
   for (const wl of set.walls) look(wl.g, wl.vi);
-  const hv = mulT ? mulT[last.hv * N + best.gv] : 0;
-  return { off: best.off, gap: best.gap, hv, legs };
+  const valueOf = (gv) => (mulT ? mulT[last.hv * N + gv] : 0), within = closedWithin(set, len), hv = valueOf(best.gv);
+  const hvs = [...new Set([hv, ...ends.filter((at) => at.gap <= within).map((at) => valueOf(at.gv))])];
+  return { off: best.off, gap: best.gap, hv, hvs, legs };
 }
 
 /**
@@ -534,12 +541,18 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv)
     const back = restand(set, locate, el, s.q, s.d);
     // (the ball comes in as the copy fires: after a whole number of the times between two balls, and the copy's own
     // offset; as near the speed he gave it as a cannon may have. A way no such time fits is not this cannon's.)
-    const lag = tauOf(c.hv, back.hv);
-    if (lag === null) continue;
-    const timed = cannonTiming(s.len, el.speed, el.n, lag);
+    let timed = null, lags = 0;
+    for (const hv of c.hvs) {
+      const lag = tauOf(hv, back.hv);
+      if (lag === null) continue;
+      lags++;
+      const fit = cannonTiming(s.len, el.speed, el.n, lag);
+      if (fit && !(timed && Math.abs(timed.speed - el.speed) <= Math.abs(fit.speed - el.speed))) timed = { ...fit, hv };
+    }
+    if (!lags) continue;
     if (!timed) { untimed++; continue; }
-    const { life, speed } = timed;
-    const solved = { ...back, life, speed, closed: { len: s.len, legs: c.legs.length, gap: c.gap, hv: c.hv } };
+    const { life, speed, hv } = timed;
+    const solved = { ...back, life, speed, closed: { len: s.len, legs: c.legs.length, gap: c.gap, hv } };
     return { ok: true, steps, el: solved, gap: c.gap, why: '', moved: Math.hypot(w.run.z[0], w.run.z[1]) };
   }
   return fail(untimed ? 'No valid flight time found for the paths tried.' : 'No closed path found near this aim.');
@@ -568,11 +581,14 @@ export function closedOf(set, locate, el) {
   if (!(c.gap <= closedWithin(set, len))) return null;
   // (the cannon as the piece has it: `closing` took it there, and its own value went with it)
   const N = set.N || 1, at = set.mul ? set.mul[(el.hv || 0) * N + locate(fixPoint(set.kind, el.q)).vi] : 0;
-  const tau = firingOffset(set, c.hv, at);
-  if (tau === null) return null;
-  const k = (el.life - tau) * el.n, whole = Math.round(k);
-  if (!Number.isFinite(k) || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) return null;
-  return { len, legs: c.legs.length, gap: c.gap, hv: c.hv };
+  for (const hv of c.hvs) {
+    const tau = firingOffset(set, hv, at);
+    if (tau === null) continue;
+    const k = (el.life - tau) * el.n, whole = Math.round(k);
+    if (!Number.isFinite(k) || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) continue;
+    return { len, legs: c.legs.length, gap: c.gap, hv };
+  }
+  return null;
 }
 
 /**

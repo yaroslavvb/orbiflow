@@ -32,7 +32,7 @@ export function inkCss(ink, tc, src, dark = true) {
   if (ink[0] === '#') return ink;
   const c = ink.charCodeAt(1) - 48, n = tc && tc.n > 1 ? tc.n : 0;
   const k = n ? tc.vals[src].p[c % n] : c;
-  const rgb = clockInk(Math.max(n, 8), k);
+  const rgb = clockInk(n || 8, k);
   // (by day the inks are taken a little darker, to stand on a light ground)
   return css(dark ? rgb : rgb.map((x) => 0.82 * x));
 }

@@ -198,6 +198,10 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
     if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); tcStandOn(page.view.m.st, look.copy); } else if (tcGet().sig) tcClear(); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
+    // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
+    //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
+    //  after a Cut opened in other colours)
+    if (print.scrollFrame) parts.timeColor.countOn();
     if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
     if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);
     if (look) fluid.setWaveInks(look.inks || 'kind', true);

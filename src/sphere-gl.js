@@ -15,7 +15,7 @@
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markRefScale } from './marks.js';
-import { createSheetLut, LUT_SPECS, SPHERE_CHART_IDS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
+import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf } from './gl-utils.js';
 import { nowMs } from './browser.js';
@@ -1271,7 +1271,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (buildMesh && paint.layers) return buildZoomMeshFromLayers(o, precomputeSphereLayers(o, canonScene, Math.max(80, RpxRef || 220), ZOOM_WITHIN));
     return { zoomVbo: null, zoomVertCount: 0, groundLin: parseColorLin4(groundOf(o), 1), groundSrgb: parseHexRgb(groundOf(o)) };
   }
-  /** What a bake paints, worked out once: { layers, faces(targetTex, list) }, the second paints some of the six (CUBE_FACES). */
+  /**
+   * What a bake paints, worked out once: { layers, faces(targetTex, list, whole) }, the second paints some of the six (CUBE_FACES). `whole`:
+   * the cube has all six then, and its smaller pictures are made. Of fewer a card makes none, and refuses the call.
+   */
   function facesOf(o, canonScene, S, RpxRef, marksInTex, sized) {
     const isFluid = !!o.fluidMarks;
     const dark = !!o.dark, ground = groundOf(o), ink = inkOf(o);
@@ -1300,7 +1303,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       if (!sized.sheet) pale = Math.min(1, halfAt(null) / 0.0012);
     }
 
-    function faces(targetTex, list) {
+    function faces(targetTex, list, whole = true) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -1336,7 +1339,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
       if (isFluid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       if (!isFluid && !marksInTex) lastBareKey = bareKey;
-      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+      if (whole) gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     }
     return { layers, faces };
@@ -1736,9 +1739,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (entry.left) paintLeft(entry, 1);
     return entry.left ? 'more' : true;
   }
-  /** `count` of the faces that a set still lacks. */
+  /** `count` of the faces that a set still lacks. (One that was whole before is shown while it is painted over, and has its smaller pictures made with each.) */
   function paintLeft(entry, count) {
-    entry.paint.faces(entry.tex, entry.left.splice(0, count));
+    entry.paint.faces(entry.tex, entry.left.splice(0, count), entry.whole || !entry.left.length);
     if (!entry.left.length) { entry.left = null; entry.paint = null; }
   }
 
@@ -1789,8 +1792,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     render,
     warmMarks,
     warmPipelines,
-    /** The programs of the flat chart that is up, asked for before the first picture that needs them. */
-    prepareChart: (chart) => { const id = SPHERE_CHART_IDS[chart]; if (id) programsOf(id).ask(); },   // (the globe itself has none of its own)
+    /**
+     * The programs of the flat charts, asked for before the first picture that needs them: of all of them, for each is one press away,
+     * whichever is up. (Until Fri 25 Dec 2026 of the one that was up, and the globe has none. The marks have them made too; with those off
+     * the first picture of a chart was the canvas's painter's, with bands twice as wide on 33, and jumped to this one's a moment later)
+     */
+    prepareChart: () => { flat.ask(); sheets.ask(); },
     invalidate,
     dispose,
     get faceSize() { return lastFaceSize; },

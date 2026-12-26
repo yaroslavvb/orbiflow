@@ -873,7 +873,7 @@ What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide
 
 - On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
 - The prints that stay a picture in the Surface are still soft at a handle's far end: 6 px to a texel on oo, 11 on ooo. One small picture for each hexagon, drawn about its own middle, would give a unit there 250 px on oo (now 120) and 170 on ooo (now 21); or a print at a time drawn as a rule, as the Quotient is.
-- On a round name outside the catalogue, such as `∗88` or `2.2.10`, two generators stand equally far, and the last digit of a number puts them in order (`standardGens` in `src/tc-group.js`). Orbiflow Mini has the two the other way round on 15 of 368 such names, so a link with Time + Color says something else there. A tolerance in that sort would settle it, and would change what a link with colours means now on such a name.
+- In Orbiflow Mini the two half turns of a typed ball such as `2.2.10` stand equally far, and the last digit of a number still puts them in order (`preference` in `mini/surface/presentation.js`). On 28 of the 98 names `22n` up to 99 it has them the other way round than the full app, so a link with Time + Color says something else there. The full app has one order for every browser since 25 December, by which way they stand round the piece's point (`standardGens` in `src/tc-group.js`).
 
 ### 42. The iPad keeps the Jets at a level that its card cannot hold
 
@@ -892,8 +892,6 @@ What level 2 takes off, on the mini's M4 at the iPad's size, by turns:
 | ∗642 and 433 on the disc, under a hand | 7.9 and 10.0 ms | 8.4 and 7.7 ms |
 
 (Means, with other work on the machine.) It helps on the band and hardly on the disc, and it is seen: 1594 by 1035 pixels in place of 2237 by 1453, for as long as the view is up. So it waits on his word (`DESIGN_PRINCIPLES.md`, "His to decide"). If yes: `winLost / (winFrames + winLost)` in `tierCeiling` (`src/plan-governor.js`) in place of the share of runs, on the charts where it helps.
-
-Beside it, no word needed: the iPad's heat mark never goes out in WebKit. `gpuHotNext` (`src/plan-fluid.js`) cools only where the card's time is told, and WebKit tells none. Once the queue has passed 14.5 ms the solver stays at 6 turns until another surface is opened (85 of 174 visits, 14 s in at the median).
 
 ### 43. In WebKit a fence waits for the card
 
@@ -947,7 +945,9 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - On Riemann's sphere five large programs take 50 to 100 ms each at their first draw, on a card that never saw them.
 - The ball's first picture can stand for 150 ms where nothing could be made ahead, under Play from the first moment.
 - Draw with more than 24,000 parts links inside a picture.
-- While the Clocks or the Scrolls run by themselves the page never rests, and `prepareAhead` (`src/page-copies.js`) does not go on.
+- While the Clocks or the Jets run by themselves the page never rests, and `prepareAhead` (`src/page-copies.js`) does not go on. So on a
+  ball's flat chart a print that is pressed while they run begins with the canvas's painter for some 0.15 s, whose bands are two and three
+  times as wide (`drawStereoRibbonRuns`, `stampPeirceRibbon`, `src/sphere-draw.js`: 11 px are half a band there, and a whole one on the card).
 - Unfold's drawing context is opened in its first picture.
 - A hand that begins just as the first draws do loses 9 or 10 pictures, once in a visit, on 3333.
 - `pollPixelProbe` waits 2 to 19 ms for the card.
@@ -997,12 +997,6 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **The Jets' first draws have no key** in the list of what this card has built (`orbiflow.card`), so later visits still give them a few at a time.
 - On an iPad: time how long a finger waits that lands while the row at rest is running.
 
-### 56. The light steps where the governor goes a level down
-
-In the middle of a stroke the moving Jets go from 78 % of their size to 62 in one picture on a tablet, and their light steps with it: by up to 24 % on 3333, 12 on iii and 5 on ∗642. The page before does the same, and the meter mostly misses it (`judgeBatches`, `src/fidelity.js`).
-
-A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fluid-display-uniforms.js`) counts `uCoarser` from the pixels of the canvas that was made smaller. Counted from those of level 0 the step is 0.3 to 1.9 %. It was tried on the laptop's size alone. Before it lands: with the print running, whose ink gets a smaller grid once the hand lifts; on a tablet at level 2; on a phone; in the light theme. At level 0 the picture has to stay the same to the bit.
-
 ### 58. Small ones of the big release of 24 December
 
 - **The cut lines of the far copies step once as a zoom passes 1.2 times** (0.6 in Klein's chart) over a print that the folding painter draws: on o2 the light of all of them together goes up by half. In its atlas they are the thinner the farther out their copy lies, and laid over it they are as wide everywhere. The mirrors go over by and by, for that shader draws them itself (`uMirrorPen`, `src/domain-gl-shaders.js`); it could draw these too. The points nearest the rim go out in the same picture.
@@ -1015,6 +1009,16 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.
+- **The Clocks and Draw that run out of sight**, behind a Surface in Plain, ask for a frame at every refresh and draw nothing in it (seen in
+  Node on 25 Dec, while the same was mended for a print that is stopped: `goOn`, `src/clocks-view.js` and `src/draw-view.js`). `isShown` would
+  have to end the loop there, and every way that brings the pattern back into sight take it up again: the pane's own picture does (`sync`).
+- **The Jets and the Fluid that are stopped stay as soft on the Surface as they were where a finer window of their ink stands**: at a laptop's size
+  on some twenty surfaces with a funnel, a handle or several cusps (oo and ooo among them), at an iPad's on o∞, and anywhere once the Pattern
+  was zoomed or they were stopped beside the figure. Everywhere else the figure is read off sharp pictures at rest since 25 Dec (`flowWord`,
+  `src/page-loop.js`). The window lies over one copy of the pattern, and read off other copies too the print of o∞ was torn. Tried: the
+  sharp pictures by the piece's own ink alone (`stepChildLifecycle`, `src/fluid-display-child.js`). Nothing is torn then, on 33f a stream changes
+  its shape; but under a window the ink of a small piece stays at 512 texels a side (`dyeResUnderChild`, `src/plan-fluid.js`), softer than the
+  one picture. A Fluid that has come to rest by itself has its ink's grid made larger and smaller again for those pictures (23∞ on an iPad).
 - **Tools that add pops of both rules:** `tools/perf/verify-telemetry-pops.mjs` expects the old rule, and `tools/verdicts.mjs --compare --meter pops` pools the two.
 - **The sentence "pops counted a new way since 24 December 2026"** on the daily page (`POPS_CHANGED`, `tools/jerk-daily/lib/score.mjs`) can go after two weeks, on 7 Jan 2027.
 
@@ -1022,10 +1026,6 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 
 Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 
-- **The square donut's own link has its colours turned by 90 degrees**, with any Time + Color, and so has a reload
-  (`k=o&print=scrolls&tc=c2.1.0`). The address says its side as 1.41421, so one side is the shorter by 7e-6, and
-  `standardGensBy` (`src/tc-group.js`) takes two slides as equal only within 1e-9 and puts the shorter first. A wider
-  tolerance there would open the links that exist as they were made. Told by the colours at two places in Node; not looked at.
 - **By the rim of the disc two copies of an open tile that lie at one depth show through one another as dots**: `2∗32` in the
   Pebbles at `unf=0.86`, three and a half times nearer (`src/gl3-printed.js`, `tiles`).
 
@@ -1047,9 +1047,38 @@ And met while the open tile's picture was made as fine as the screen and the cur
 - **The card holds 80 to 200 MB more** at an iPad's size while the next finer parts are made and the ones before are still worn (by the page twin's account: 506 MB where it was 359 on `3333`).
 - **The finer triangles of a zoomed ball are made in one go once it rests**: `99` takes a lab machine 96 ms, 240 the first time (60 and 148 before the curves were round).
 
-**Done when** a link to the donut has the colours of the page that made it, in a test on the built page; the dots are not to be seen in
-stills of ten surfaces at that place; the page counts no ghost and no jerk in the two of the Jets and the Weave; no picture of a zoom
+**Done when** the dots are not to be seen in stills of ten surfaces at that place; the page counts no ghost and no jerk in the two of the Jets and the Weave; no picture of a zoom
 from 1 to 60 times on `222222`, `∗237` and seventeen 2s takes the mini more than 16 ms; and nothing holds the page for more than 8 ms after a rest.
+
+### 60. Time + Color offers wrong generators on some typed closed names
+
+Met on 25 December, in the pass over Time + Color (`REQUESTS.md`, Hub #570). On `∗2333×`, `9∗3358` and others like them the
+page's own piece of the surface is not whole. The walk over the tiles ends at a reach of 8.2 (`REACHES`,
+`src/fluid-domain-hyp.js`) with the piece still open to the rim, and nothing says so: `relationsOf` (`src/tc-kernel.js`) passes
+over the sides on the rim and calls the piece whole. The card then lists generators that do not make the group:
+
+- `∗2333×` gets five mirrors, and no row for its crosscap. Counted from its presentation the group has 4, 3 and 8 maps into
+  halves, thirds and quarters. The card allows 4, 1 and 4.
+- `9∗3358` has 2 maps into halves and the card offers 4, so `tc=t2.1.0.0.0` is taken with no word, though it is no symmetry.
+
+It is so on 5 of 489 typed closed names up to an area of 9, and on 34 of 519 up to 14 (26 and 93 have a piece that is open). Of the
+catalogue only `ooooooo`. No scroll in sight broke the law of an assignment that the card takes, so what is wrong is what it offers.
+
+Beside it, and of the same finder: Chrome and the iPad's WebKit still list other generators on `oooo` and `ooooooo`, on one in seven
+of the typed names that have a mirror and a crosscap (36 of 250 by lot; `∗243×`, `∗263×` and `∗533×`, for instance), and on a few with
+points and a mirror's corners, such as `25∗443`. And on `ooo` after a Cut the page that a link opens lists others than the page that
+made it, on 43 of 100 shapes by lot. The far walls are inexact, on `oooo` by up to 6 thousandths, and two motions are taken for one only
+within two millionths (`Motions`, `src/tc-group.js`), so each browser, and each page, finds for itself which of the walls the others
+give. A link with Time + Color on `oooo` made in Chrome is refused on the iPad, and the other way round.
+
+To try, for both: take the first generators from the surface's pairs of pants, their loops and ends, and close the piece from them
+as `openKernelPiece` does (`src/fluid-domain-kernel.js`; item 22 wants the same for corners at infinity). A longer walk is no cure:
+let out to 11, all nine names that were tried stay open, and three of them then offer what the group has not. A name whose piece
+closes today has to keep its old way, or its links change. Until then `whole` should be false for such a piece, and the card say
+that not all of the generators were found.
+
+**Done when** on 400 typed closed names, `oooo` and `ooooooo` the card allows as many maps into halves, thirds and quarters as
+the group has, and Chrome, WebKit and the page that a link opens list the same generators there and on `ooo` after a Cut, all in a test.
 
 ### 61. Round a crown's mouth the Surface's print has kinks
 
@@ -1110,6 +1139,17 @@ line and no edge of a stone has a spike.
 
 ## Done
 
+- **The light steps where the governor goes a level down** (item 56, 25 Dec): the average of the ink's light is weighed by the pixels
+  that the window has at level 0, at every level (`sizePicture`, `src/fluid-gl-frame.js`; `REQUESTS.md`, Thu 24 Dec 2026, 20:11). On the
+  iPad's size and card the step from level 1 to 2 in the middle of a stroke is 1.0 % at the most on six views where it was 0.8 to 8.2, with
+  the print stopped and running, in both themes; at level 0 the picture is the same to the bit. A second reader found 1.7 % on 23∞ and 2.1
+  on 222f, as before, and with an Intel laptop's card 1.3 to 2.5 where it was 5.5 to 9.0.
+- **The iPad's heat mark goes out in WebKit** (beside item 42, 25 Dec): with no time of the card told its queue alone cools it, in 120
+  readings (`gpuHotNext`, `src/plan-fluid.js`). To look for in the telemetry: whether an iPad that is truly late loses more pictures now that
+  the solver gets its turns back a second after the last late one.
+- **Two generators that stand equally far have one order** (a bullet each of items 41 and 59, 25 Dec): in Chrome, on the iPad and in the page
+  that a link opens (`standardGens`, `src/tc-group.js`; `REQUESTS.md`, Thu 24 Dec 2026, 20:11). So the square donut's own link has the colours
+  of the page that made it, and the mirrors of `∗88` and its like stand as in Orbiflow Mini.
 - **On a twisted handle every line with arrows is a loop of the surface** (item 57, 24 Dec): the back of the pants tells the line as it lies there
   (`loopRecord` and `endLine`, `src/pattern.js`; `REQUESTS.md`, Wed 23 Dec 2026, 17:42). Two sessions came to the same cure apart from each other.
 - **The tiler on the band under a hand** (item 46, 24 Dec): the walk keeps its tiles and asks for each neighbor once. A drag of `642`'s and `oo`'s Quotient on the band costs the script half of what it did, and 28 random walks over 4.7 million tiles lose none (`REQUESTS.md`, Wed 23 Dec 2026, part 16).

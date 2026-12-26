@@ -94,7 +94,9 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
   bindDeepUniforms(gl, u, G);
   bindRadialUniform(gl, u, G);
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((wPx / frame.W) / (outW / W)));
+  // (by the pixels that the window has at level 0, at any level. Until Fri 25 Dec 2026 it was by those of the canvas, which a
+  // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter)
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }

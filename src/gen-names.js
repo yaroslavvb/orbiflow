@@ -163,6 +163,8 @@ export function tellApart(list) {
  * of what the picture does as Play goes: along a mirror, a cut or a strip, and round the middle of a rosette.)
  */
 export const KIND_WORDS = { mirror: 'mirror', turn: 'rotation', roto: 'rotoreflection', slide: 'translation', glide: 'glide reflection', limit: 'rotation about a cusp' };
+/** Several of a kind: "3 mirrors", "2 rotations about cusps". */
+export const manyOf = (word) => (word === KIND_WORDS.limit ? 'rotations about cusps' : `${word}s`);
 /** With a capital, as a name or a sentence begins. */
 export const capital = (s) => s[0].toUpperCase() + s.slice(1);
 /**
@@ -377,12 +379,13 @@ export function createGenNamer(m, base, p0 = null) {
     }
     if (what.type !== 'mirror' && what.type !== 'glide' && what.type !== 'slide') return null;
     if (what.type === 'slide' && kind === 'E') {
-      // (a slide of the plane has no line of its own: a handle's waist is the slide by one step along the cut's lines)
+      // (a slide of the plane has no line of its own: a handle's waist is the slide along the cut's lines by the cut's own length. Until
+      //  Fri 25 Dec 2026 the way from line to line was asked, the same on the square torus alone: opened from its own link none was o)
       const u = what.axis.dir;
       for (const l of (sc && sc.lines) || []) {
         if (!l.waist || !l.t) continue;
         const h = Math.hypot(l.t[0], l.t[1]) || 1, par = Math.abs((u[0] * l.t[1] - u[1] * l.t[0]) / h);
-        if (par < 1e-6 && Math.abs(what.length - (l.step || 0)) < 1e-6 * (1 + what.length)) {
+        if (par < 1e-6 && Math.abs(what.length - m.st.len) < 1e-6 * (1 + what.length)) {
           const port = places.find((p) => p.kind === 'port');
           if (port) return nameFrom('slide', places.filter((p) => p.kind === 'port' && p.cut === port.cut), handleName(port.label));
         }

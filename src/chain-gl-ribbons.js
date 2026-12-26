@@ -112,6 +112,8 @@ function drawRibbonBatchPass(ctx, frame, { poly, entry, geom, instCount, vbo, by
 function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
   if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
+  // (past 16 times the picture has another camera, which the disc's program does not know: laid by the numbers of the plain one it covered all of it in its own ink, on 23∞ on the band from 25 times on)
+  if (G.deep) return;
   let cuspE = 0;
   for (let fi = 0; fi < fillStrands.length; fi++) {
     const e = fillStrands[fi].poly.cuspE;

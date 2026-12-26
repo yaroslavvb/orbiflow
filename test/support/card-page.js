@@ -4,7 +4,8 @@
 /**
  * The stand-ins, which are put back after the test `t`: `pop`, the card's element; `key`, the key that opens it, which is shown; `writes()`,
  * how often the card was written since it was last asked; `press(data)`, a click on a control of the card that has that
- * data; and `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown').
+ * data; `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown'); and `over(i)`, a mouse that
+ * comes over the row of the generator i.
  */
 export function cardPage(t) {
   const el = () => ({
@@ -18,7 +19,7 @@ export function cardPage(t) {
   for (const [k, v] of Object.entries({ window: win, document: doc, getComputedStyle: styles, Element })) { const was = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v; t.after(() => { if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k]; }); }
   /** An element that keeps who listens to it, and how it is told. */
   const heardBy = (e) => { const heard = {}; e.addEventListener = (type, f) => { (heard[type] ||= []).push(f); }; return (type, ev) => { for (const f of heard[type] || []) f(ev); }; };
-  const pop = el(), key = el(), tellPop = heardBy(pop), tellKey = heardBy(key);
+  const pop = el(), key = el(), tellPop = heardBy(pop), tellKey = heardBy(key), tellWin = heardBy(win);
   let html = '', n = 0;
   Object.defineProperty(pop, 'innerHTML', { get: () => html, set: (v) => { html = v; n++; } });
   pop.ownerDocument = doc; key.hidden = false;
@@ -26,5 +27,6 @@ export function cardPage(t) {
     pop, key, writes: () => { const w = n; n = 0; return w; },
     press: (dataset) => { const chip = Object.assign(new Element(), { dataset, closest: () => chip, getAttribute: () => null }); tellPop('click', { target: chip }); },
     come: (type) => tellKey(type, { type }),
+    over: (i) => { const row = Object.assign(new Element(), { dataset: { gen: String(i) }, closest: (sel) => (sel === '.tc-gen' ? row : null) }); pop.contains = (x) => x === row; tellWin('pointermove', { target: row, pointerType: 'mouse', buttons: 0 }); },
   };
 }

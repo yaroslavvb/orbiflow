@@ -387,7 +387,7 @@ test('under a long smear the moving picture goes on down to its far size, by the
 test('a smaller picture of a moving frame is told by how many levels its pixels are larger, and one of the window\'s size that they are not', () => {
   const told = (outW, outH) => {
     const set = {}, gl = new Proxy({}, { get: () => (name, ...v) => { set[name] = v; } }), u = new Proxy({}, { get: (_, name) => name });
-    const frame = { W: 1376, H: 894, wPx: 2237, hPx: 1453, cx: 688, cy: 447, Rpx: 420, curDpr: 2237 / 1376, G: chartGeom('disc', 1376, 894) };
+    const frame = { W: 1376, H: 894, wPx: 2237, hPx: 1453, fullW: 2237, cx: 688, cy: 447, Rpx: 420, curDpr: 2237 / 1376, G: chartGeom('disc', 1376, 894) };
     bindHypScreenUniforms({ gl, domCx: 0, domCy: 0, domHx: 1, domHy: 1 }, frame, { meshMode: 0, meshR: 0, meshYMax: 0 }, u, outW, outH);
     return { coarser: set.uCoarser[0], byDpr: Math.log2(frame.curDpr / set.uDpr[0]) };
   };
