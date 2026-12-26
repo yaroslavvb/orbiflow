@@ -408,7 +408,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // A fully open printed sheet and all of its tiles use screen coordinates.
   // No eye turns them, and a hand on them is not the eye's but the Pattern's (page-open-hand.js): until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
-  S.setTorusUnfold = (journey) => {
+  // (quietly: no other picture is asked for. What stands on the stage stays, though it is not what is told now, until something asks for the next one)
+  let unseen = false;
+  S.setTorusUnfold = (journey, quietly = false) => {
     if (!journey && !torusUnfold) return;
     // (a slide of the pattern moves the print on the same mesh)
     if (bodyOf(journey) !== bodyOf(torusUnfold)) meshDirty = true;
@@ -421,7 +423,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!flat && screenFixed()) { run = null; wStop(); }
     leftAt = -1;
     tileDirty = true;
-    request();
+    if (quietly) unseen = true; else request();
   };
   let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
@@ -486,7 +488,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * that it takes to go, less where the copies are on their way, which would be seen twice.
    */
   S.keepLast = (moving = false, goes = GOES_OVER_MS) => {
-    if (!cam || !S.pose || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
+    if (!cam || !S.pose || unseen || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
     ensureSize();
     if (!(rectW > 2 && rectH > 2)) return;
     const at = lastRenderedAt;
@@ -1451,7 +1453,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (fromRaf && !drawnIn(at, pace)) return;
     const dtOverrideMs = fromRaf ? pace.stepSec * 1000 : NaN;
     before = null;
-    dirty = false;
+    dirty = unseen = false;
     lastRenderedAt = at;
     ensureSize();
     const wasMoving = isAnim();
