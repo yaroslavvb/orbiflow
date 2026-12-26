@@ -281,6 +281,8 @@ export function* planPainter(v, phase) {
     || (allowFiguredRest && isDomainGLCrisp)
     || (v.kind === 'E' && v.euclidChart !== 'plane')
   ));
+  // (on the disc and on Klein's chart the marks are in its picture of the cell, and swell with every zoom: from some zoom on they are laid over it, domain-gl.js, marksOf)
+  const marksLaid = !!(useDomainGLNow && v.marks && v.kind === 'H' && !straightRim(v.chart) && (yield 'laid'));
   return done({
     painter: useDomainGLNow ? 'folding' : 'strands',
     isWallpaper,
@@ -298,9 +300,10 @@ export function* planPainter(v, phase) {
     steadyVoronoi,
     useDomainGLNow,
     marksFolded,
+    marksLaid,
   });
 }
-planPainter.asks = done(['folding', 'crisp', 'ringOrders', 'coarse', 'cellArea']);
+planPainter.asks = done(['folding', 'crisp', 'ringOrders', 'coarse', 'cellArea', 'laid']);
 
 const NO_REPROJECT = done({
   painter: null, why: null, mayReproject: false, reproject: false,
@@ -398,7 +401,7 @@ export function* planScene(v, phase, painter, lines, c) {
   // (the half-plane's marks are never in the folding painter's picture: they are drawn over it, from a scene of the
   // marks alone. Until Sat 12 Dec 2026 it moved without one, and the marks went as a hand came down and came back when
   // it let go.)
-  const marksOverUhp = v.marks && v.kind === 'H' && (straightRim(v.chart) || !!v.swollen);
+  const marksOverUhp = v.marks && v.kind === 'H' && (straightRim(v.chart) || painter.marksLaid);
   const needSceneForMore = !!(v.decomposing || c.cones > 0 || c.cuts > 0 || v.active !== null || (v.selected === 2 && v.preview) || (yield 'fading') || ringsAtRest || ticksAtRest);
   // The pillow's Weave identifies each band's colour by which cones it
   // separates. Keep the cones for its live selection and the 2D fallback.
@@ -542,19 +545,18 @@ export function* planLoad(l) {
 }
 planLoad.asks = done(['moving', 'play']);
 
-/** What is warmed at rest. Facts: the phase, the painter's plan and the scene's; w.canPrepare (the pane can make its GL targets ahead), w.marked (a hyperbolic picture has its marks on). */
-export function planWarm(phase, painter, scene, w) {
+/** What is warmed at rest. Facts: the view, the phase, the painter's plan and the scene's; w.canPrepare (the pane can make its GL targets ahead). */
+export function planWarm(v, phase, painter, scene, w) {
   const warm = phase.rest && (painter.domainGLSupported || w.canPrepare);
   // (what the folding painter will move: nothing, where the painter of the still picture moves it too)
   const folding = painter.domainGLSupported && !painter.useDomainGLNow && !painter.strandsOnly && !painter.onePainter;
-  // (and where the marks stand in the folded picture itself, the one without them, which a zoom goes over to: domain-bake.js, bakedSwell. Made in the zoom's own frame it took 23 to 70 ms)
-  const apart = !!(painter.domainGLSupported && painter.useDomainGLNow && w.marked && !scene.marksOverUhp);
+  // (and its picture of the cell with the marks and the one without, of which a zoom goes from the one to the other: marksLaid. Made in the zoom's own frame either took 23 to 70 ms)
+  const both = !!(painter.useDomainGLNow && v.marks && v.kind === 'H' && !straightRim(v.chart));
   return done({
     warm: !!warm,
-    folding: folding || apart,
-    apart,
-    // the marks' scene for the half-plane's first moving frame, or that zoom's, walked while nothing moves
-    marksAhead: !!((folding && scene.marksOverUhp) || apart),
+    folding: folding || both,
+    // the marks' scene for the half-plane's first moving frame, or for that zoom, walked while nothing moves
+    marksAhead: !!((folding && scene.marksOverUhp) || (both && !scene.marksOverUhp)),
   });
 }
 

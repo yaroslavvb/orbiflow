@@ -4,6 +4,7 @@
 import { WALL_UBO_GLSL, RIEMANN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { MAX_FLUID_WALLS } from './fluid-domain.js';
+import { SWOLLEN } from './domain-bake.js';
 import { LAW_MOST } from './flat-law.js';
 import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
@@ -114,6 +115,14 @@ export const SCREEN_TO_Q_GLSL = `void screenToQPicWithDeriv(
 }
 `;
 
+// (g, the length of a stretch, and t, where its middle stands, are told by the way from one line to the next: the lines stand at the whole numbers)
+const LAW_INK_GLSL = `
+// The part of the stretch that lies on lines of the width w.
+float lawInk(float t, float w, float g) {
+  vec2 x = t - floor(t + 0.5) + vec2(-0.5, 0.5) * g, r = floor(x + 0.5), F = w * r + clamp(x - r, -0.5 * w, 0.5 * w);
+  return clamp((F.y - F.x) / g, 0.0, 1.0);
+}`;
+
 export const DOMAIN_H_FS = `${GLSL_HEAD}` + WALL_UBO_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `
 uniform sampler2D uBakeTex;
 uniform int uChart;        // 0: Disc, 1: UHP, 2: Klein, 4: Band
@@ -152,14 +161,17 @@ uniform int uCuffs;        // the lines at the funnels' waists that lie over the
 uniform vec3 uCuff[${CUFF_MOST}], uCuffInk[${CUFF_MOST}];
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
 uniform vec4 uMirrorInk;   // the same as the other painter lays it, in sRGB
-uniform vec4 uMirrorPen;   // the disc's and Klein's lines, which are drawn here whole: their width, CSS px (0: the foot of a straight edge's alone); how often they are laid (domain-gl.js, laysOf); the atlas's disc, its middle to its rim, CSS px; and how far they have gone from the atlas's look to the other painter's, 0 to 1 (domain-cell.js, marksLook)
+uniform vec4 uMirrorPen;   // the disc's and Klein's lines, which are drawn here whole: their width, CSS px (0: the foot of a straight edge's alone); how often they are laid (domain-gl.js, laysOf); the atlas's disc, its middle to its rim, CSS px; and how far they have gone from the atlas's look to the other painter's, 0 to 1
+uniform vec2 uFadeZ;       // where those lines begin to go out toward the rim, and where they are gone, by the third coordinate of a place, as the other painter's do (chain-gl-insts.js, setFadeZUniform). 0: they do not
+uniform sampler2D uMarkedTex;   // the same piece's picture with its marks in it, where a zoom goes over from that to the marks that are laid over the picture (domain-cell.js, marksLook)
+uniform float uMarked;          // and how much of it is seen: 0, it is not read
 uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under the atlas's picture, 2 over it
 uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
 uniform sampler2D uLineInk;         // and its ink, as the atlas has its own
 uniform vec2 uLineLaw;     // twice half their width in the plane's unit, and the widest they are drawn, CSS px
 uniform vec4 uBandLaw;     // bandLaw: how far the widths have gone from the atlas's to the other painter's, 0 to 1; how much of the field is seen; how many times 11 px the widest is; and the atlas's disc, its middle to its rim, CSS px
 out vec4 o;
-` + SRGB_GLSL + `
+` + SRGB_GLSL + LAW_INK_GLSL + `
 // A band's width and what its border adds, as the other painter has them (chain-gl-shaders.js, RIBBON_WIDTH_GLSL, and
 // the passes of chain-gl-layers.js, drawRibbonsLayer). least: nothing for a \`fine\` strand, whose border goes with it and
 // which pales under half a pixel. The Rings keep half a pixel, their ink and the whole of their border.
@@ -312,6 +324,7 @@ void main() {
       c = mix(c, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, 1.0));
     }
   }
+  if (uMarked > 0.0) c = mix(c, textureGrad(uMarkedTex, uv, ddx, ddy), uMarked);
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;
   if (uColorSym != 0 && c.a > 1e-4 && !(perm.x == 0 && perm.y == 1)) {
     // (a colour symmetry, color-sym.js: the triangle this pixel lies in shows the slot k of the three inks in the
@@ -333,39 +346,67 @@ void main() {
   // pixel's own copy of the domain lies from each of its mirrors: as many as there are, for nothing. Without them the gray
   // band that they make at the foot (his note of Sat 5 Dec 2026, 12:12, of ∗642 on the Pixel 10) went for as long as a
   // hand was down, and by day the last pixels flashed white.
-  // On the disc and on Klein's chart they are drawn here from one end to the other wherever the atlas's own would come out too wide (domain-gl.js, laidOver).
+  // On the disc and on Klein's chart they are drawn here from one end to the other where they are in no atlas (domain-gl.js, marksOf).
   if (uMirror.a > 0.0 && uMirrorPen.x > 0.0) {
-    // (the other painter has them as wide as the pen everywhere, a pixel soft, each laid over the others, and lets them go where a unit comes down from six px to three, chain-gl-insts.js,
-    // setFadeZUniform. In the atlas they are as much wider as this copy is larger than its piece, two pixels soft, and laid in linear light)
+    // (the other painter has them as wide as the pen everywhere, a pixel soft, each laid over the others, and lets them go toward the rim where its list ends. In the atlas they are as much wider as this copy is larger than its piece, two pixels soft, and laid in linear light. So they are here before they have gone over, but none much too wide:
+    // beside a cusp a copy is e times as large for every unit that the picture stands deeper in it, and the lines that run up it were seven times as wide as the pen, and closed up)
     float gone = uMirrorPen.w, kb = uMirrorPen.z / (1.0 + q.z), soft = mix(2.0, 1.0, gone) / uDpr;
-    float seen = mix(1.0, smoothstep(3.3, 6.1, uDeepAxis.z > 0.5 ? unit : uRpx / (uChart == 2 ? qPic.z : 1.0 + qPic.z)), gone), near = 1e9, next = 1e9, large = 1.0;
+    float seen = mix(1.0, uDeepAxis.z > 0.5 ? smoothstep(3.3, 6.1, unit) : uFadeZ.y > uFadeZ.x ? 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, qPic.z) : 1.0, gone), near = 1e9, next = 1e9, large = 1.0, gapNear = 0.0;
     vec3 nNear = vec3(0.0), nNext = vec3(0.0);
-    // (ink: how strong a line is over what lies under it, in linear light and in sRGB; and laid, how strong the atlas has it, in which a mirror may have been laid twice)
-    vec2 ink = vec2(uMirror.a, uMirrorInk.a), laid = uMirrorPen.y > 1.5 ? ink * (2.0 - ink) : ink, bare = vec2(1.0);
+    // (ink: how strong a line is over what lies under it, in linear light and in sRGB; laid, how strong the atlas has it, in which a mirror may have been laid twice; and bare: how much is seen past the lines, past
+    // the two nearest told apart)
+    vec2 ink = vec2(uMirror.a, uMirrorInk.a), laid = uMirrorPen.y > 1.5 ? ink * (2.0 - ink) : ink, bare = vec2(1.0), pastNear = vec2(1.0), pastNext = vec2(1.0);
     for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
       if (i >= uWallCount) break;
       if (!(uWallInv1[i].w > 0.0)) continue;
-      // (the mirror's unit normal, out of the piece; how far the pixel lies within, and the px that it takes; and how many times larger than the atlas this copy is across the line)
+      // (the mirror's unit normal, out of the piece; how far the pixel lies within, and in px, where a pixel that is not home lies past it by less than nothing; and how many times larger than the atlas this copy is
+      // across the line)
       vec3 n = (uWallW[i].xyz - vec3(0.0, 0.0, 1.0)) * uWallInv1[i].w;
-      float gap = -lorentz(q, n);
-      if (gap < -1e-3 * q.z) continue;   // (a pixel by the rim that the folding did not bring home)
-      float g = max(1e-9, length(vec2(lorentz(vx, n), lorentz(vy, n)))), off = max(0.0, gap) / g, of = 1.0 / (g * kb), wide = uMirrorPen.x * mix(of, 1.0, gone);
-      if (off < near) { next = near; nNext = nNear; near = off; nNear = n; large = of; } else if (off < next) { next = off; nNext = n; }
-      float cov = clamp((0.5 * (wide + soft) - off) / soft, 0.0, min(1.0, wide / soft));
-      vec2 rest = 1.0 - ink * cov;
-      bare *= mix(1.0 - laid * cov, uMirrorPen.y * uWallInv2[i].w > 0.5 ? rest * rest : rest, gone);
+      float gap = -lorentz(q, n), g = max(1e-9, length(vec2(lorentz(vx, n), lorentz(vy, n)))), off = gap / g, of = 1.0 / (g * kb), wide = uMirrorPen.x * mix(min(of, ${SWOLLEN.toFixed(1)}), 1.0, gone);
+      float cov = clamp((0.5 * (wide + soft) - abs(off)) / soft, 0.0, min(1.0, wide / soft));
+      vec2 rest = 1.0 - ink * cov, past = mix(1.0 - laid * cov, uMirrorPen.y * uWallInv2[i].w > 0.5 ? rest * rest : rest, gone);
+      if (off < near) { bare *= pastNext; pastNext = pastNear; next = near; nNext = nNear; pastNear = past; near = off; nNear = n; large = of; gapNear = gap; }
+      else if (off < next) { bare *= pastNext; pastNext = past; next = off; nNext = n; }
+      else bare *= past;
+    }
+    // (a pixel that the folding did not bring home lies beside a cusp, past one of the two mirrors that run up it: the other counts then, however near a third may be)
+    if (near < -1.0) {
+      float least = 1e9;
+      bare *= pastNext; pastNext = vec2(1.0);
+      for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+        if (i >= uWallCount) break;
+        vec3 n = (uWallW[i].xyz - vec3(0.0, 0.0, 1.0)) * uWallInv1[i].w;
+        float all = -lorentz(q, nNear + n);
+        if (uWallInv1[i].w > 0.0 && all < least && abs(lorentz(nNear, n) + 1.0) < 1e-3) { least = all; nNext = n; }
+      }
     }
     if (next < 1e8 && uDeepAxis.z < 0.5 && abs(lorentz(nNear, nNext) + 1.0) < 1e-3) {
       // Two mirrors that run up one cusp: the lines close in on it, and go out where they come from three px apart to one, if there is the room for it (chain-gl-lines.js, layHypSegs, makeTip). tip: that
-      // corner at infinity; by: the picture's own middle, folded as the pixel was; away: how far the pixel is from the corner on the screen, and all: where the lines are whole, both squared
+      // corner at infinity; apart: the px from one line to the next. All of them are lines of one grating, for they go on to either side at even steps, as these two stand, and the pixel stands at the place t of it,
+      // from the one, 0, to the other, 1. z: how high the place lies that is so many steps back, between these two
       vec3 tip = nNear + nNext;
-      float E = lorentz(dqDx, dqDx), F = lorentz(dqDx, dqDy), G = lorentz(dqDy, dqDy), D = E * G - F * F;
-      vec3 by = qPic.z * q + ((F * dqDy.z - G * dqDx.z) * vx + (F * dqDx.z - E * dqDy.z) * vy) / D;
-      float T = max(1e-9, abs(lorentz(by, tip))), part = abs(lorentz(q, tip)) / T, all = 6.4 * uRpx / T;
-      float away = uRpx * uRpx * (uChart == 2 ? (2.0 * part - 1.0 / qPic.z) / qPic.z : 2.0 * part / (1.0 + qPic.z));
-      seen *= clamp((3.2 * away / (all * mix(large, 1.0, gone)) - 1.0) / 2.2, clamp(2.0 - 0.25 * sqrt(all), 0.0, 1.0), 1.0);
+      float all = -lorentz(q, tip), t = gapNear / all, apart = all / max(1e-9, length(vec2(lorentz(vx, nNear) - t * lorentz(vx, tip), lorentz(vy, nNear) - t * lorentz(vy, tip))));
+      float back = floor(t), z = q.z + all * back * (nNear.z + (0.5 * back - t) * tip.z);
+      large = apart * (1.0 + z) / (all * uMirrorPen.z);
+      // (in the disc they begin to go out at 3.2 px, and where they stand farther apart, and the pixel lies between the two, each is as it was told above: that is most of the picture, and it saves the rest of the work. In Klein's
+      // chart they go out from another distance at every place. A pixel beyond the two, near the rim, is more of them from its piece than the folding has steps, and the lines are there too: left out, there were black lobes on
+      // both sides of each cusp)
+      if (uChart == 2 || near < -1.0 || apart < 4.0 * mix(max(1.0, large), 1.0, gone)) {
+        float wide = uMirrorPen.x * mix(min(large, ${SWOLLEN.toFixed(1)}), 1.0, gone), on = lawInk(t, min(1.0, wide / apart), soft / apart);
+        vec2 rest = 1.0 - ink * on;
+        pastNear = mix(1.0 - laid * on, uMirrorPen.y > 0.5 ? rest * rest : rest, gone);
+        pastNext = vec2(1.0);
+        // (by: the picture's own middle, folded as the pixel was; away: how far the pixel is from the corner on the screen, and whole: where the lines are whole, both squared. E, F, G: the chart's own measure of a css px there,
+        // squared, by its formula: of dqDx and dqDy themselves it is the difference of large numbers, and in the last px by the rim nothing but noise)
+        vec2 k = uChart == 2 ? qPic.xy : vec2(0.0);
+        float s = (uChart == 2 ? qPic.z : 1.0 + qPic.z) / uRpx, E = s * s * (1.0 + k.x * k.x), F = -s * s * k.x * k.y, G = s * s * (1.0 + k.y * k.y), D = s * s * s * s * (1.0 + dot(k, k));
+        vec3 by = qPic.z * q + ((F * dqDy.z - G * dqDx.z) * vx + (F * dqDx.z - E * dqDy.z) * vy) / D;
+        float T = max(1e-9, abs(lorentz(by, tip))), part = all / T, whole = 6.4 * uRpx / T;
+        float away = uRpx * uRpx * (uChart == 2 ? (2.0 * part - 1.0 / qPic.z) / qPic.z : 2.0 * part / (1.0 + qPic.z));
+        seen *= clamp((3.2 * away / (whole * mix(large, 1.0, gone)) - 1.0) / 2.2, clamp(2.0 - 0.25 * sqrt(whole), 0.0, 1.0), 1.0);
+      }
     }
-    vec2 on = (1.0 - bare) * seen;
+    vec2 on = (1.0 - bare * pastNear * pastNext) * seen;
     if (on.y > 0.0) c.rgb = uBakeLinear > 0.5 ? mix(mix(c.rgb, uMirror.rgb, on.x), srgbToLin(mix(linToSrgb(c.rgb), uMirrorInk.rgb, on.y)), gone) : mix(c.rgb, uMirrorInk.rgb, on.y);
   } else if (uMirror.a > 0.0) {
     float k = max(0.0, unit), low = 1.0 - smoothstep(2.5, 5.5, k);
@@ -408,12 +449,7 @@ void main() {
  * whole numbers). Whatever g is, what comes out is the stretch's own share: at a high zoom a border is one pixel soft,
  * and where a pixel holds many lines it has the mean of them all.
  */
-const LINES_GLSL = `
-// The part of the stretch that lies on lines of the width w.
-float lawInk(float t, float w, float g) {
-  vec2 x = t - floor(t + 0.5) + vec2(-0.5, 0.5) * g, r = floor(x + 0.5), F = w * r + clamp(x - r, -0.5 * w, 0.5 * w);
-  return clamp((F.y - F.x) / g, 0.0, 1.0);
-}
+const LINES_GLSL = `${LAW_INK_GLSL}
 // Its part past an even line less its part past an odd one. (Where the lines stand under two pixels apart it is let go,
 // before the steps of the pixels and of the lines make a pattern of their own.)
 float lawSide(float t, float g) {

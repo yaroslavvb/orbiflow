@@ -43,7 +43,7 @@ export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.1
       drawLines: true, W, H, G, zoom, scaleE, model: m, scene: sc, view: m.st.view, isEuclid: flat, isEuclidRing: false, isFluidMarks: false, fluidMarks: false,
       isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
       gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: null, colors: [], ideal: null, selK: null, selC: new Set(),
-      useCull: false, marksOff: true, pen: 1, wide: 1, fboDpr: 1, sceneR: 3.2, chartRpx: G.Rpx,
+      useCull: false, marksOff: true, pen: 1, laid: 1, fboDpr: 1, sceneR: 3.2, chartRpx: G.Rpx,
     };
     drawLinesAndIdealLayer(ctx, frame);
     const records = Array.from({ length: ctx.count }, (_, i) => Array.from(ctx.lineBuf.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS)));

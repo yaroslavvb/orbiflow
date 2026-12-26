@@ -2,7 +2,7 @@
 // few that are kept; and which surfaces are drawn by such a picture at all (canRenderDomainGL).
 
 import { flag } from './flags.js';
-import { cuspDepth, featuresOf } from './model.js';
+import { featuresOf } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -13,12 +13,10 @@ export const DOMAIN_CACHE_SLOTS = 8;
 
 /**
  * How many times wider than its pen a line baked into the folding painter's atlas comes out in the middle of the picture: that atlas is the cell in Poincaré's disc at the size of zoom 1 (domain-cell.js,
- * discCell), Klein's chart has a unit twice as large in its middle, and a cusp lies at the atlas's rim.
+ * discCell), and Klein's chart has a unit twice as large in its middle.
  */
-export function bakedSwell(m, chart, zoom) {
-  return (chart === 'klein' ? 2 : 1) * (zoom > 0 ? zoom : 1) * ((m.st.corners || []).includes(Infinity) ? Math.exp(Math.max(0, cuspDepth(m))) : 1);
-}
-/** From where on the marks are laid over the picture, and not baked. */
+export const bakedSwell = (chart, zoom) => (chart === 'klein' ? 2 : 1) * (zoom > 0 ? zoom : 1);
+/** How much too wide a line may be: from there on the marks go over to where they are laid over the picture (domain-cell.js, marksLook), and beside a cusp a mirror is held to it (domain-gl-shaders.js). */
 export const SWOLLEN = 1.2;
 
 /**
@@ -332,7 +330,7 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const markUnits = Array.isArray(opts.markUnit) ? opts.markUnit.map((v) => Number(v).toFixed(3)).join(',') : '';
   const litBands = litBandsOf(opts), litTag = litBands ? '|lit=' + Array.from(litBands).sort((a, b) => a - b).join(',') : '';
   const omitTag = (opts.marks !== false && opts.omitGen && opts.omitGen.omit) ? '|og=' + opts.omitGen.omit.key : '';
-  const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : 1}${omitTag}`;
+  const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : opts.mirrors === false ? 2 : 1}${omitTag}`;
   const pat = patternFingerprint(opts);
   const rTag = ((opts.kind || 'H') === 'H' && opts && Number.isFinite(opts.Rpx) && opts.Rpx > 0)
     ? '|r=' + resolveHypTargetRpx(opts, domain)

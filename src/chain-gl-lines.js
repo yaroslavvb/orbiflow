@@ -10,7 +10,7 @@ import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
-import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
+import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, faded, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
 /** The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. */
 function writeLineTip(buf, o, rOff, lOff, tip) {
@@ -278,7 +278,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   };
 
   const pushHypArrows = (item, rawN, orient, size, col) => {
-    const anc = hypAnchors && hypAnchors.get(item), arrowOpts = markArrowOpts('H', G, scaleE, size * frame.wide, 1.1 * pen);
+    const anc = hypAnchors && hypAnchors.get(item), arrowOpts = markArrowOpts('H', G, scaleE, size, 1.1 * pen);
     if (anc) {
       const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
       const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
@@ -439,15 +439,15 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   let lineCount = 0;
   let hasRingCircles = false;
-  const wide = frame.wide, bent = !isEuclid && !!G.deep && G.deep.mode !== 3;   // (told by how far along itself a line runs: deepRecord)
+  const { laid } = frame, bent = !isEuclid && !!G.deep && G.deep.mode !== 3;   // (told by how far along itself a line runs: deepRecord)
   // (tip0, tip1: how the line fades at its two ends. Of a dashed line tip0 is its dashes, as the surface has them; without them
   // the dashes are dashOn and dashOff px along the screen)
   const pushLineInst = (n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, isSeg, clipRim, tip0 = null, tip1 = null) => {
     ctx.ensureLineCap(lineCount + 1);
     const b = ctx.lineBuf, o = lineCount * LINE_FLOATS;
-    b[o] = n0; b[o + 1] = n1; b[o + 2] = n2; b[o + 3] = halfW * wide;
+    b[o] = n0; b[o + 1] = n1; b[o + 2] = n2; b[o + 3] = halfW;
     b[o + 4] = ax; b[o + 5] = ay; b[o + 6] = bx; b[o + 7] = by;
-    b[o + 8] = col[0]; b[o + 9] = col[1]; b[o + 10] = col[2]; b[o + 11] = col[3];
+    b[o + 8] = col[0]; b[o + 9] = col[1]; b[o + 10] = col[2]; b[o + 11] = col[3] * laid;
     b[o + 12] = dashOn; b[o + 13] = dashOff; b[o + 14] = isSeg; b[o + 15] = clipRim;
     if (dashOn > 0 && tip0) writeLineDash(b, o, tip0); else writeLineTip(b, o, 16, 24, tip0);
     writeLineTip(b, o, 20, 25, tip1);
@@ -485,7 +485,7 @@ export function drawLinesAndIdealLayer(ctx, frame) {
     ctx.ensureConeCap(arrowInsts.length);
     for (let i = 0; i < arrowInsts.length; i++) {
       const a = arrowInsts[i];
-      writeConeInst(ctx.coneBuf, i, a.x, a.y, a.r, 0, a.col, ZERO4, -1, a.ang);
+      writeConeInst(ctx.coneBuf, i, a.x, a.y, a.r, 0, faded(a.col, laid), ZERO4, -1, a.ang);
     }
     drawConeInsts(ctx, frame, arrowInsts.length, isEuclidRing ? 0.0 : 1.0, frame.fluidMarks && isEuclid);
   }
@@ -509,7 +509,7 @@ function drawIdealCusps(ctx, frame) {
     }
     const on = selC.has(c.f);
     if (on) hiCount++;
-    inkItems.push(pt.x, pt.y, cuspDot(pt.rad) * frame.wide, on ? 1 : 0);
+    inkItems.push(pt.x, pt.y, cuspDot(pt.rad), on ? 1 : 0);
     if (!frame.marksOff && pt.rad >= 5) {
       const [ix, iy] = cuspInward(G, pt, G.cx, G.cy, ctx._p3);
       const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);
@@ -526,8 +526,8 @@ function drawIdealCusps(ctx, frame) {
       if (inkItems[i + 3]) writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2] + 2.6, 0, hiCuspCol, ZERO4);
     }
   }
-  const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
-  const cuspArrow4 = [inkLin[0], inkLin[1], inkLin[2], 0.82];
+  const ink4 = [inkLin[0], inkLin[1], inkLin[2], frame.laid];
+  const cuspArrow4 = [inkLin[0], inkLin[1], inkLin[2], 0.82 * frame.laid];
   for (let i = 0; i < inkItems.length; i += 4) {
     writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2], 0, ink4, ZERO4);
   }

@@ -93,13 +93,13 @@ function by2D(pic, { sc, n, orders, unit, frames, feats }, named = false) {
   return { lines, points, names };
 }
 /** … and as the card's painter is handed them, its records laid by the shader's own arithmetic (src/chain-gl-shaders.js, LINE_VS). */
-function byCard(pic, { sc, n, orders, unit, frames }, pen = 0) {
-  const { m, disc } = pic, G = pic.G(), held = {}, records = [], points = [], sizes = []; let bound = null;
+function byCard(pic, { sc, n, orders, unit, frames }, laid = 1) {
+  const { m, disc } = pic, G = pic.G(), held = {}, records = [], points = [], dots = []; let bound = null;
   const gl = new Proxy({}, { get: (t, k) => (k === 'ARRAY_BUFFER' ? 1 : k === 'bindBuffer' ? (_, b) => { bound = b; } : k === 'bufferSubData' ? (_, off, d) => { held[bound] = Float32Array.from(d); } : k === 'useProgram' ? (p) => { t.prog = p; } : k === 'drawArraysInstanced' ? (mode, first, verts, count) => {
-    for (let i = 0; i < count; i++) { if (t.prog === 'line') records.push(Array.from(held.line.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS))); else if (t.prog === 'cone') { points.push(Array.from(held.cone.subarray(i * CONE_FLOATS, i * CONE_FLOATS + 2))); sizes.push(held.cone[i * CONE_FLOATS + 2]); } } } : noop), set: (t, k, v) => { t[k] = v; return true; } });
+    for (let i = 0; i < count; i++) { if (t.prog === 'line') records.push(Array.from(held.line.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS))); else if (t.prog === 'cone') { points.push(Array.from(held.cone.subarray(i * CONE_FLOATS, i * CONE_FLOATS + 2))); dots.push(Array.from(held.cone.subarray(i * CONE_FLOATS, (i + 1) * CONE_FLOATS))); } } } : noop), set: (t, k, v) => { t[k] = v; return true; } });
   const prog = (name) => ({ prog: name, u: {} }), room = (key, floats) => function ensure(k) { if (this[key].length < k * floats) { const b = new Float32Array(2 * k * floats); b.set(this[key]); this[key] = b; } };
   renderSceneContent({ gl, _frame: {}, _rimByF: [], _sceneRes: {}, lineP: prog('line'), coneP: prog('cone'), groundP: prog('ground'), lineVbo: 'line', coneVbo: 'cone', lineBuf: new Float32Array(0), coneBuf: new Float32Array(0), _pA: [0, 0, 0], _pB: [0, 0, 0], _p3: [0, 0, 0], setChartUniforms: noop, sheets: { ground: () => null }, ensureLineCap: room('lineBuf', LINE_FLOATS), ensureConeCap: room('coneBuf', CONE_FLOATS) },
-    { W, H, targetW: W, targetH: H, fboDpr: 1, G, isEuclid: false, sharpLinear: false, ground: '#000000', edge: '#0c1211', ink: '#e8e8ee', dark: true, ribbon: 0.075, collar: [], byF: [], colors: Array(n).fill('#ffffff'), selC: new Set(), selK: new Set(), n, cones: sc.cones, mark: null, mirrorInk: null, funnels: sc.funnels, orders, frames, markUnit: unit, lines: sc.lines, segs: sc.segs, glides: null, ideal: sc.ideal, scene: sc, model: m, view: m.st.view, zoom: disc.zoom, scaleE: 1, sceneR: 0, drawCones: true, drawLines: true, useCull: true, drawGround: false, pen }, true);
+    { W, H, targetW: W, targetH: H, fboDpr: 1, G, isEuclid: false, sharpLinear: false, ground: '#000000', edge: '#0c1211', ink: '#e8e8ee', dark: true, ribbon: 0.075, collar: [], byF: [], colors: Array(n).fill('#ffffff'), selC: new Set(), selK: new Set(), n, cones: sc.cones, mark: null, mirrorInk: null, funnels: sc.funnels, orders, frames, markUnit: unit, lines: sc.lines, segs: sc.segs, glides: null, ideal: sc.ideal, scene: sc, model: m, view: m.st.view, zoom: disc.zoom, scaleE: 1, sceneR: 0, drawCones: true, drawLines: true, useCull: true, drawGround: false, laid }, true);
   const lines = new Set(), at = [0, 0, 0];
   for (const [r0, r1, n2, , ax, ay, bx, by, , , , , , , isSeg] of records) {
     if (G.deep && G.deep.mode === 3) { squares([[[ax, ay], [bx, by]]], null, lines); continue; }
@@ -110,7 +110,7 @@ function byCard(pic, { sc, n, orders, unit, frames }, pen = 0) {
     const part = (sa, a, sb, b, deep) => { const sm = (sa + sb) / 2, c = put(sm); if (deep > 0 && (deep > 9 || (Math.hypot(b[0] - a[0], b[1] - a[1]) > 3 && [a, c, b].some(([x, y]) => x > -300 && y > -300 && x < W + 300 && y < H + 300)))) { part(sa, a, sm, c, deep - 1); part(sm, c, sb, b, deep - 1); } else row.push(b); };
     const a = put(ends[0]); row.push(a); part(ends[0], a, ends[1], put(ends[1]), 16); squares([row], null, lines);
   }
-  return { lines, points, wide: records.map((r) => r[3]), sizes: sizes.sort((a, b) => a - b) };
+  return { lines, points, records, dots };
 }
 /** … and of the places of the surface's points those that have their mark there (`at`). */
 const marked = (pic, { sc }, got) => { const q = [0, 0, 0]; return { ...got, at: sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).filter(([x, y]) => x > 0 && y > 0 && x < W && y < H && got.points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 0.6)) }; };
@@ -241,13 +241,20 @@ test('a generator that is lit, and a point\'s name, go on in the picture as the 
   }
 });
 
-test('laid over the folding painter\'s picture the marks are so many times their own width as that says: the lines, the points and the arrows alike', () => {
-  for (const sig of ['*642', 'o2']) {
-    const pic = picture(sig, 'disc', [0, 0], 1.3);
+test('laid over the folding painter\'s picture by and by the marks have so much of their ink as that says, and their own size: the lines, the points, their arrows, and the dots and arcs at the cusps', () => {
+  let most = 0;
+  for (const [sig, z] of [['*642', 1.3], ['o2', 1.3], ['*23∞', 1.6]]) {
+    const pic = picture(sig, 'disc', [0, 0], z);
     try {
-      const sc = sceneOf(pic, 5), one = byCard(pic, sc), more = byCard(pic, sc, 1.15);
-      assert.ok(one.wide.length > 3 && one.wide.length === more.wide.length && more.wide.every((v, i) => Math.abs(v / one.wide[i] - 1.15) < 1e-5), `${sig}: the lines, ${one.wide[0]} and ${more.wide[0]}`);
-      const [a, b] = [one, more].map((x) => x.sizes.at(-1)); assert.ok(a > 3 && Math.abs(b / a - 1.15) < 1e-5, `${sig}: the largest mark, ${a} and ${b}`);
+      const sc = sceneOf(pic, 5), all = byCard(pic, sc), some = byCard(pic, sc, 0.3), kinds = { line: 0, point: 0, arrow: 0, arc: 0 };
+      assert.ok(all.records.length > 3 && all.dots.length > 3 && all.records.length === some.records.length && all.dots.length === some.dots.length, `${sig}: ${all.records.length} lines and ${all.dots.length} marks`);
+      // (of a line's record the ink is the numbers from the ninth on, of a mark's from the fifth, and the last of its four is how strong it is; a mark says at its thirteenth what it is)
+      for (const [name, at, A, B] of [['line', 8, all.records, some.records], ['mark', 4, all.dots, some.dots]]) for (const [i, a] of A.entries()) {
+        const b = B[i], kind = name === 'line' ? 'line' : a[12] === -1 ? 'arrow' : a[12] === -2 ? 'arc' : 'point'; kinds[kind]++;
+        for (let k = 0; k < a.length; k++) assert.ok(Math.abs(b[k] - (k === at + 3 ? 0.3 : 1) * a[k]) < 1e-5 * (1 + Math.abs(a[k])), `${sig}, ${kind} ${i}: its number ${k} is ${b[k]} where three tenths are laid, ${a[k]} where all is`);
+      }
+      most += Object.values(kinds).filter(Boolean).length; assert.ok(kinds.line && kinds.point, `${sig}: ${JSON.stringify(kinds)}`);
     } finally { pic.end(); }
   }
+  assert.ok(most >= 8, `${most} kinds of marks`);
 });

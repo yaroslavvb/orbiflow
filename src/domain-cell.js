@@ -62,18 +62,19 @@ function discCellReach(collar, domain, bz) {
   return Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
 }
 
-/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). */
+/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). opts.mirrors false: with all its marks but the mirrors, which the shader draws (domain-gl.js, marksOf). */
 export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   const canonSt = { ...opts.model.st, root: domain.domPants || 0, view: domain.C0 ? domain.C0.slice() : I3.slice() };
   const canonModel = { ...opts.model, st: canonSt, geo: geometry(canonSt) }, feats = featuresOf(opts.model);
   const bz = Math.max(1.0, bakeZoom || 1.0), targetRpx = resolveHypTargetRpx(opts, domain), canonW = (2 * targetRpx) / bz;
-  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
+  const unmirrored = opts.marks === false || opts.mirrors === false;
+  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(unmirrored ? { skipSegs: true } : null) });
   const frames = framesOf(canonModel, opts.theta || []);
   const extraCorners = mirrorCorners(canonModel);
   const cell = cellOpts(opts, feats, extraCorners, canonW, bakeSize / canonW, isSrgb), { marksOff, mark: lit } = cell;
   const all = sceneByFeature(raw, canonModel, feats, new Map(feats.map((x) => [x.key, x])), frames);
   const shown = (list) => (!marksOff ? list : lit && lit.size ? list.filter((c) => lit.has(c.f)) : []);
-  let marks = { cones: shown(all.cones), lines: marksOff ? [] : raw.lines || [], segs: marksOff ? [] : raw.segs || [] };
+  let marks = { cones: shown(all.cones), lines: marksOff ? [] : (raw.lines || []).filter((l) => !(unmirrored && l.mirror)), segs: unmirrored ? [] : raw.segs || [] };
   if (!marksOff && opts.omitGen && opts.omitGen.omit) {
     const { cones, lines, segs } = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, { ...marks, lit });
     marks = { cones, lines, segs };
@@ -118,14 +119,18 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
 }
 
 /**
- * How the marks look that are laid over the folded picture: { pen: how many times their own width they have in the middle, gone: how far they have gone from the atlas's look, 0, to the other painter's, 1 }.
- * In the atlas they are `swell` times too wide (domain-bake.js, bakedSwell), and SWOLLEN is where they are laid instead: from there on they come back to their pen, by twice the size or by where the other
- * painter takes over (stretch: atlasStretch), whichever is sooner. So a zoom changes the width of a line and of a mark by and by, and never in one frame.
+ * How the marks go over from the atlas's look to the other painter's, as the disc or Klein's chart is zoomed into: { gone: how far they have gone, 0 to 1; laid: how strong those are that are laid over the
+ * folded picture, in the other painter's own way (0: none is) }. The atlas that has the marks is seen for the rest, 1 - gone (domain-gl-shaders.js, uMarked).
+ *
+ * In the atlas they are `swell` times as wide as they should be in the middle (domain-bake.js, bakedSwell), and the thinner the farther out their copy lies; and a small point there has its shape, where the
+ * other painter has a dot. So whatever is changed at one zoom changes in one frame, somewhere in the picture. The one comes in as the other goes, over a third more of zoom: from SWOLLEN on, or from two thirds
+ * of where the other painter takes over (stretch: atlasStretch, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
+ * hundredths of where this would begin the marks are the atlas's until it does. (laid: so much more than `gone` that a line that is in both keeps its light)
  */
 export function marksLook(swell, stretch) {
-  if (!(swell > SWOLLEN)) return { pen: Math.max(1, swell), gone: 0 };
-  const u = Math.min(1, Math.max((swell - SWOLLEN) / (2 - SWOLLEN), 3 * stretch - 2)), pen = SWOLLEN - (SWOLLEN - 1) * u * u * (3 - 2 * u);
-  return { pen, gone: (swell - pen) / (swell - 1) };
+  const over = swell / Math.max(1e-6, stretch), from = Math.min(SWOLLEN, over > 1 ? Math.max(1, (2 / 3) * over) : (2 / 3) * over), to = Math.min(over, (4 / 3) * from);
+  const t = to > 1.03 * from ? Math.min(1, Math.max(0, (swell - from) / (to - from))) : 0, gone = t * t * (3 - 2 * t);
+  return { gone, laid: gone / (1 - 0.7 * (1 - gone)) };
 }
 
 /**

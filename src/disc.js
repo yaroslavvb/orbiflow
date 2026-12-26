@@ -230,7 +230,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     model: o.model || null,
     theta: o.theta || null,
     marks: o.marks !== false,
-    marksApart: !!o.marksApart,
     sliding: !!o.sliding,
     over: !!o.over,
     fluid: !!o.fluid,
@@ -1881,6 +1880,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.isDomainGLCrisp = (opts) => askDomainGL('isCrisp', opts);
   D.isDomainGLCoarse = (opts) => askDomainGL('isCoarse', opts);
+  D.laysMarks = (opts) => askDomainGL('laysMarks', opts);
   D.widerAt = (model, q) => domainGLPass?.widerAt?.({ model }, q) ?? null;
   D.warmDomainGL = (o) => {
     ensureDomainGLPass();
