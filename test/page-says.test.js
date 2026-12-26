@@ -101,6 +101,21 @@ test('with the picture alone on the whole screen the Tab key goes to nothing tha
     assert.deepEqual([after, focusAfter], [before, 'full-btn'], `${address} on ${device}: afterwards`);
   });
 });
+test('Zip it up lies over the figure, and the Tab key does not go to it there: by its key and from an address, from Unfold and back to it, on the whole screen; and it does again as soon as the figure is back, however that comes', async () => {
+  // (Unfold is the figure itself as it opens: that stays among them. The keyboard goes to the strip as the patch comes, and back to the key that opened it)
+  const pictures = ask((o) => [...document.querySelectorAll('canvas[tabindex]')].filter((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], [inert]')).map((e) => e.id).concat(o.zip.state().open ? 'zip' : o.unfold.state().open ? 'unf' : '', document.activeElement.id));
+  const WAYS = [
+    ['k=22f&tab=surface', click('#unf-open', 60), ['zipc', 'zip', 'zip-next'], key('Escape'), ['c3', '', 'unf-open']],
+    ['k=3333&print=quotient&tab=surface&zip=1', rest(30), ['zipc', 'zip', 'zip-next'], click('#zip-kind', 60), ['c3', 'unf', '*'], click('#unf-kind', 60), ['zipc', 'zip', '*'], click('#tab-pattern', 20), click('#tab-surface', 40), ['c3', '', '*']],
+    ['k=3333&print=quotient&tab=surface&zip=1', click('#full-btn', 10), ['zipc', 'zip', 'full-exit'], key('Escape'), ['zipc', 'zip', 'full-btn'], go('k=22222&print=quotient&tab=surface', 40), ['c3', '', '*']],
+  ];
+  const said = await Promise.all(WAYS.map(([address, ...steps]) => walk(address, steps.map((s) => (typeof s[0] === 'string' ? [rest(20), pictures] : s)))));
+  WAYS.forEach(([address, ...steps], i) => steps.filter((s) => typeof s[0] === 'string').forEach((want, k) => { const at = said[i][k]; assert.deepEqual(want.at(-1) === '*' ? at.slice(0, -1) : at, want.at(-1) === '*' ? want.slice(0, -1) : want, `${address}, the ${k + 1}. look`); }));
+});
+test('and its patch has the keys + and −, with the keyboard on nothing too: the figure under it stays as large as it was', async () => {
+  const zooms = ask((o) => [o.stage.view.zoom, o.zip.state().zoom].map((v) => +v.toFixed(2))), nowhere = run('document.activeElement.blur()', 2);
+  assert.deepEqual(await walk('k=3333&print=quotient&tab=surface&zip=1', [rest(20), nowhere, zooms, key('+'), rest(4), zooms, key('-'), key('-'), rest(4), zooms]), [[1, 1], [1, 1.2], [1, 0.83]]);
+});
 test('a card or a list that is open goes as the picture goes onto the whole screen: Tab finds nothing of it there, and one Escape brings the page back', async () => {
   const OPENS = { 'path-pop': run('o.path.open()', 10), 'view-pop': run('o.viewCard.open()', 10), 'centre-pop': run('o.centre.open()', 10), 'tc-pop': click('#print-tc', 20), 'print-menu': click('#print-pick'), 'views-note': click('#views-key'), 'sv-board': click('#sv-key', 12) };
   const up = ask(() => [...document.querySelectorAll('#path-pop, #view-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board')].filter((e) => !e.hidden).map((e) => e.id)), isFull = ask(() => document.documentElement.classList.contains('full'));

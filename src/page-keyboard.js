@@ -84,7 +84,8 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
 
   /** What a key does to the picture that has the keys: nearer, farther, or back to the view that it opens with. */
   function whatPictureDoes(key) {
-    const figure = onFigure(), nearer = (by) => () => (figure ? stage.zoomBy?.(by) : parts.openHand.zoomBy(Math.log(by)));
+    // (Zip it up lies over the figure, and the patch has the keys. Until Sat 26 Dec 2026 + and − brought the figure under it nearer where the keyboard was on nothing, as after a click on a key in Safari)
+    const figure = onFigure(), zip = zipNow(), nearer = (by) => () => (zip ? zip.zoomBy(by) : figure ? stage.zoomBy?.(by) : parts.openHand.zoomBy(Math.log(by)));
     if (!figure && !shown2() && !parts.openHand.has()) return null;
     // (a figure that cannot be drawn, with no WebGL, has no zoomBy)
     if (key === '+' || key === '=') return nearer(1.2);
