@@ -8,6 +8,7 @@ import { collarsEuclid, rippleStepEuclid } from '../src/euclid-collars.js';
 import { commasEuclid, weaveEuclid, linesWeaveEuclid } from '../src/euclid-prints.js';
 import { makeModel } from '../src/model.js';
 import { PARTS } from '../src/sphere.js';
+import { bandOf } from '../src/weave.js';
 
 const ALL_EUCLID = [...EUCLID_WALLPAPERS, ...EUCLID_FRIEZES];
 const ONE_D = ['**', '*x', 'xx', '22*', '22x', '*2222', '2*22'];
@@ -408,6 +409,8 @@ test('the Weave of every wallpaper opens with two ways that cross, in bands as w
     assert.notEqual(first.color, second.color, said);
   };
   for (const sig of EUCLID_WALLPAPERS) crossing(sig, defaultEuclid(sig));
+  // (and as wide by the rule that Unfold, the Surface and the Kagome weave ask: weave.js, bandOf)
+  for (const sig of ['22*', '22x']) { const W = weaveEuclid(defaultEuclid(sig)); for (const k of [0, 1]) assert.equal(bandOf(W, k).half, W.W0, `${sig}: way ${k} in Unfold and on the Surface`); }
   for (const sig of ['22*', '22x']) {
     const st = defaultEuclid(sig), { lo, hi } = rangeEuclid(st), was = new Map();
     for (let i = Math.round(lo * 100); i <= Math.round(hi * 100); i++) {

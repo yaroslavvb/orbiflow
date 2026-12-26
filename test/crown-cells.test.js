@@ -16,6 +16,7 @@ import { scene, rims, neckDepth, NECK_SHARE, FUNNEL_DEEP, RMAX, OVERLAP } from '
 import { printOf, CELL_PRINTS, PEBBLE } from '../src/prints.js';
 import { crownCells } from '../src/crown-cells.js';
 import { sceneByFeature, mirrorCorners } from '../src/scene-by-feature.js';
+import { createSceneHelper } from '../src/page-scene.js';
 import { inCollar } from '../src/tree.js';
 
 const HIS = 'k=22*22&p=01a.zyb.aAb&c=2.4_0_1_c0/2.4_0.25_0_a0';
@@ -317,6 +318,15 @@ test('the cells past a crown\'s neck, by the picture\'s own list: the crown\'s e
   }
 });
 
+test('the page has a stone for every feature and behind them, where the scene lists the corners, one for every corner past a crown\'s neck', () => {
+  for (const text of CROWNS) {
+    const m = modelOf(text), feats = featuresOf(m), ends = mirrorCorners(m), page = { view: { m, feats }, print: { kind: 'pebbles', theta: feats.map(() => 0) } };
+    const chain = createSceneHelper(new Proxy({ page, fluidy: () => false }, { get: (o, k) => o[k] ?? (() => null) })).chainOf(), made = printOf(m, {}, 'pebbles');
+    assert.equal(chain.length, feats.length + ends.length, `${text}: ${feats.length} features and ${ends.length} corners`);
+    [...feats.map((x) => x.key), ...ends.map((_, k) => 'k' + k)].forEach((key, f) => assert.deepEqual(chain[f]?.map((s) => Array.from(s)), made[key].map((s) => Array.from(s)), `${text}: the ${f + 1}. of them is the stone of ${key}`));
+  }
+});
+
 test('nothing past a crown\'s neck jumps while its Length or its Twist goes from end to end, and its inks stay', () => {
   for (const text of ['22*∞', '333*∞', 'o*∞', '22*23', '22*2∞']) {
     const base = modelOf(text), neck = neckOf(base), addr = encode(base), inks = new Set();
@@ -329,7 +339,10 @@ test('nothing past a crown\'s neck jumps while its Length or its Twist goes from
     for (const L of [0.5, 0.9, 1.6, 2.4, 3.6, 5]) {
       const m = decode(addr); setLen(m, neck.id, L);
       const peb = printOf(m, {}, 'pebbles');
-      inks.add([...featuresOf(m).filter((x) => x.kind === 'crown').map((x) => peb[x.key].flipColor), ...mirrorCorners(m).map((_, k) => peb['k' + k][0].color)].join());
+      const crown = featuresOf(m).find((x) => x.kind === 'crown'), second = peb[crown.key].flipColor, theirs = mirrorCorners(m).map((_, k) => peb['k' + k].map((s) => s.color));
+      assert.ok(second && second !== crown.color, `${text}, neck ${L}: the crown's stone is ${crown.color} on this side of a mirror and ${second} on the other`);
+      theirs.forEach((of, k) => assert.ok(of.every((c) => c && c === of[0] && c !== second && c !== crown.color), `${text}, neck ${L}: the stone of corner ${k} has an ink of its own, ${of.join(' and ')}`));
+      inks.add([second, ...theirs.map((of) => of[0])].join());
     }
     assert.equal(inks.size, 1, `${text}: the crown's second ink and its corners' are the same at every shape: ${[...inks].join(' | ')}`);
   }

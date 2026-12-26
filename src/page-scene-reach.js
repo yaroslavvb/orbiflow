@@ -205,9 +205,8 @@ export function createPageSceneReach({
         lineR = riemannLineRadius(Ge);
       }
     }
-    // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far)
-    const hung = m.kind === 'E' && (strandy() || figured(page.print.kind) || (fluidy() && !fluidOn)) && page.pane.collar;
-    const reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
+    // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far. The figures, and the chain that stands in for a fluid, go no farther than it has them anyway)
+    const hung = m.kind === 'E' && strandy() && page.pane.collar, reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;

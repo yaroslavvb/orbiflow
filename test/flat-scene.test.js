@@ -10,8 +10,10 @@ import { sceneEuclid } from '../src/euclid-scene.js';
 import { modelOf, sceneFlat } from '../src/flat.js';
 import { apply } from '../src/hyp.js';
 import { hasPants } from '../src/pants-cuts.js';
-import { scene } from '../src/pattern.js';
-import { printOf } from '../src/prints.js';
+import { collars, scene } from '../src/pattern.js';
+import { printOf, voronoiOutlineOf } from '../src/prints.js';
+import { figuresFor, fixedEuclidFigures, polysFor, sizesFor } from '../src/commas.js';
+import { MOTIFS } from '../src/motifs.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 
 const numbers = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -73,4 +75,22 @@ test('no place of the window is bare under the prints that cover the plane, at a
     }
   }
   assert.ok(windows > 700, `${windows} windows looked at`);
+});
+
+// (page-scene-reach.js, walkOf, tells the scene how far the strands of the print in hand go, and of these three nothing)
+test('the figures, the faint outlines under them and the chain that stands in for a fluid come into the picture from no farther than a flat scene has places anyway', () => {
+  let looked = 0;
+  for (const shape of [...EUCLID_WALLPAPERS, '2222'].flatMap(shapesOf).concat(EUCLID_FRIEZES.map((k) => [k]), [['.'], ['5.'], ['*3.']])) {
+    const m = surface(...shape), pillow = m.euclid ? null : modelOf(m.st), theta = [0, 0, 0, 0], places = pillow ? pillow.pts : [];
+    // (disc.js, D.radius: half a unit past the picture's corner; and euclid-scene.js and flat.js: so much farther)
+    const anyway = 0.5 + (pillow ? 1 : Math.max(1.5, modelOfEuclid(m.st).L)), far = (q, f) => Math.hypot(q[0] - (places[f]?.[0] || 0), q[1] - (places[f]?.[1] || 0));
+    const strands = (list) => (Array.isArray(list) ? list : Object.values(list)).flatMap((got, f) => (got?.strands ? got : [got]).flatMap((s) => (Array.isArray(s) ? s.map((q) => far(q, f)) : [])));
+    const figures = ['commas', ...MOTIFS].flatMap((style) => { const { polys, frames = [] } = !pillow ? fixedEuclidFigures(m.st, style) : style === 'commas' ? { polys: polysFor(m, sizesFor(m, style)) } : figuresFor(m, sizesFor(m, style), style); return polys.flatMap((of, f) => (of || []).flatMap((poly) => poly.map((q) => { const p = apply(frames[f] || [1, 0, 0, 0, 1, 0, 0, 0, 1], q); return Math.hypot(p[0], p[1]); }))); });
+    for (const [what, reaches] of [['the chain', strands(collars(m, undefined, theta, {}))], ['the outlines', strands(voronoiOutlineOf(m, theta))], ['the figures', figures]]) {
+      const most = reaches.reduce((a, b) => Math.max(a, b), 0);
+      assert.ok(most <= anyway, `${said(shape)}: ${what} go ${most.toFixed(2)} from their places, and the scene has the places ${anyway.toFixed(2)} past the picture's corner`);
+      looked += reaches.length;
+    }
+  }
+  assert.ok(looked > 50000, `${looked} points looked at`);
 });
