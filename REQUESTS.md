@@ -29426,6 +29426,33 @@ By principle: 0, the lists above and not one surface; 3, the smear past 16 times
 
 **Waiting for his look** · the laptop and the iPad: [`∗642` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain&marks=1), pinched slowly from 1 to 4 times; [`∗23∞`](https://yaroslavvb.github.io/orbiflow/#k=*23i&print=chain&marks=1), slid slowly up and down, so that its cusp comes in; [`∗642` in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&marks=1), pinched on past 16; [`23f`](https://yaroslavvb.github.io/orbiflow/#k=23f&print=chain&marks=1), its arrows under a slide; and [`22∗∞` in the Pebbles, equal-area](https://yaroslavvb.github.io/orbiflow/#k=22*i&print=pebbles&chart=area), slid towards a cusp and pinched in.
 
+### A cut of 2222 leaves the picture, and what the Tab key goes to is seen
+
+**Class.** Every cut of the one flat surface that can be cut, in each print with colours, times or ink, running and stopped, in the Pattern, on the shape, in Unfold and in the link. Every state that lays one picture over another, for somebody with a keyboard. Every surface with a point at infinity, as it opens.
+
+**What was wrong.** 2222 is told from two of its points, and after a cut from the two that it went round. Time + Color took each pair for another surface: a cut about any but P and Q put out all its colours and times, and took them out of the address. At such a cut the ink of the Jets leapt, by up to a quarter of a turn. While they were stopped it stayed so, and so did a stroke of the pencil over the Clocks. With Zip it up open the Tab key stopped at the figure, which lies unseen under the patch. Under the Commas, and at the end of Unfold in another chart, the Tab key went to the picture and nothing showed it.
+
+**Built.**
+
+1. **2222 has one name.** How it lies to the square that it opens as is kept with it, and the offsets are carried over by that ([`src/tc-kernel.js`](src/tc-kernel.js), `tcToldFrom`, `tcPillowAnew`). Each scroll and each jet keeps its colour and its time over a cut, a Join, the next cut, a slider and Start over.
+2. **The shape and the link go by the same.** The 3D view that is made after a cut, as on a phone, and Unfold have the colours of before. A link says how it lies in `copy=`, as six numbers, where the likeliest is not right. Older links open as they did.
+3. **The ink stays where it is**, stopped or running ([`src/fluid-domain-remap.js`](src/fluid-domain-remap.js), `cutRemap`): every field is carried over by the motion between the two planes. Where time turns round a stopped picture is made anew after a cut, on every surface that can be cut. Half of it had gone dark until it ran again.
+4. **With the pencil's ink over the Clocks the address goes on** after a cut, on hyperbolic surfaces too. It had stood still for as long as there was ink.
+5. **The figure under Zip it up is out of the way** of the Tab key until it is back, and + and − are the patch's there.
+6. **The ring stands over the picture** where the canvas that has the keyboard is clear.
+
+**Left as it is.** The notch in the rim of 22∗∞ at three quarters of Unfold. Round a point at infinity each ring of copies brings one more on either side, so two bites stand there and close last: 0.09 of the disc's radius at 0.75, 0.03 at 0.80. Every surface with such a point has them, and none lacks a copy.
+
+**How it was checked.** A second reader found the stopped ink, the link's figure, the hand that dropped what was kept, and two lines with no test. Twelve cuts one after another of the stopped Jets, under three laws and none: 0 to 0.5 % of the lit places are otherwise at each, 85 to 99 in most before. By the far point of Riemann's sphere, at 6, 20 and 100 times: 0 to 0.4, 72 to 100 before. In WebKit at the iPad's size: 0.0. The 3D view, Unfold at four places and Zip it up by their links: 0.0. By lot 390 walks with 1,444 cuts and 2,158 links, no place otherwise. 5,926 of 5,943 unit tests; the 14 that fail do so without this too. 50 browser sections, 679 checks: the 8 that fail do so on the page of before as well. Twice 164 walks of the whole page in Node beside the one of before. The Tab key round 111 states at three sizes. Stills.
+
+By principle: 0, the other flat surfaces cannot be cut, and their sliders were swept; 5, a choice stays over a cut and is in the address; 6, no key goes to what is not seen; 7, a cut leaves the picture, a stopped one too. 3, 4, 8 and 10 are not touched.
+
+**Known and left** (`QUEUE.md`, item 62). A cut of 2222 still puts another drawing up in Draw; the one before comes back with a cut about P and Q. What a jet took over at a cut lasts only while the Jets stay up: after another print and back, or by a link, some points' jets have another colour or time, on every surface that can be cut. By such a link the closed figure of 3333 and 22222 has other colours. A slider under the stopped Jets takes half of the picture away where time turns round, until they run. Zoomed in on the plane, a stopped picture is coarser after a cut.
+
+**Not tried.** His devices, Safari itself, a keyboard on the iPad, the wide sweep.
+
+**Waiting for his look** · on the laptop: [`2222` in the Clocks with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&print=clocks&tc=c2.1.0.0_t2.0.0.1&dec=1): choose P and S, and Cut. And [in the Jets](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=c2.0.1.1&dec=1): stop them, choose P and R, and Cut. Nothing is to move.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
