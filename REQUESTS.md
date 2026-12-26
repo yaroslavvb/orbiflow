@@ -29172,7 +29172,7 @@ They were joined on one tree, and three new readers went over it beside the live
 
 - **One fault would have gone out with it.** With the Jets stopped, a figure that was brought 1.6 times nearer flashed a torn picture for a quarter of a second, on nine tenths of `3333`. Its new sharp pictures were painted over the old ones while the figure was still read at their places. It goes back to its one picture first now, softly ([`src/fine-coat.js`](src/fine-coat.js)). At the most 2 % of the figure is off its last picture after that. 48 walks by lot over 20 surfaces find no torn picture now, where 12 of them did.
 - **A black nick**, two pixels by four, stood in some of the new stones at a crown's corners at infinity, on `22∗2∞` and most typed crowns with a corner at infinity. It is closed ([`src/chain-gl-geom.js`](src/chain-gl-geom.js)).
-- **And one that no reader had met.** Counting the page's own pops under a quick zoom, on a quiet machine, gave two in every round on `23∞` on the band, where the live page has none. From 25 times on the picture turned from the ink of the stone it stood in to that of the cusp, and with that away it was black. Past 16 times the page has a camera of its own; the mends of the pictures had been tried up to 12 times, and the readers went to 9. There no disc is laid now, and all of a stone counts, as on the live page ([`src/chain-gl-ribbons.js`](src/chain-gl-ribbons.js), [`src/page-scene-reach.js`](src/page-scene-reach.js)). 576 views of twelve surfaces with cusps from 13 to 400 times, in four charts: nowhere is more ground bare than on the live page, and the ink under the pointer stays the same all the way in. The Quotient, the Chain, the Weave, the Rings and the Pants are the same as on the live page there. And 86 views of ten prints, zoomed and flicked quickly on both pages: 46 pops on the live one and 53 here; of the 13 views that had more here none had more in three further rounds.
+- **And one that no reader had met.** Counting the page's own pops under a quick zoom, on a quiet machine, gave two in every round on `23∞` on the band, where the live page has none. From 25 times on the picture turned from the ink of the stone it stood in to that of the cusp, and with that away it was black. Past 16 times the page has a camera of its own; the mends of the pictures had been tried up to 12 times, and the readers went to 9. There no disc was laid from then on, and all of a stone counted, as on the live page, until the second part gave the discs the camera that the picture has there ([`src/chain-gl-ribbons.js`](src/chain-gl-ribbons.js), [`src/page-scene-reach.js`](src/page-scene-reach.js)). 576 views of twelve surfaces with cusps from 13 to 400 times, in four charts: nowhere is more ground bare than on the live page, and the ink under the pointer stays the same all the way in. The Quotient, the Chain, the Weave, the Rings and the Pants are the same as on the live page there. And 86 views of ten prints, zoomed and flicked quickly on both pages: 46 pops on the live one and 53 here; of the 13 views that had more here none had more in three further rounds.
 - **What held.** 465 states of the keys at 13 screens: each is in sight and can be pressed. 56 walks by lot with 3,135 presses, the same on both pages but where a sentence was changed on purpose. 149 addresses opened on both, 382 links with Time + Color, 340 surfaces cut by lot. 1,026 views of ten prints on 234 surfaces, half of them slid, turned and zoomed by lot: no ground is bare that the live page covers. 85 drags, wheels and sliders: no stone goes missing or changes its color. A drag of `22∗∞` on the band takes 27 % more script, and a step of its Length 41 %.
 
 **How it was checked.** Unit tests, all 671 files on the joined tree: 7,189 tests, 16 fail. 15 of these fail on clean main too, and one goes by the clock and passes alone. The browser's sections in which two of the lanes meet, and the smoke, on the mini's own card: 126 sections, 1,526 of 1,590 checks pass. What fails fails on clean main too, in the same words, some of it only now and then when the machine is busy. One check failed here alone, Play on a rosette, once and at a load of 130; it passed in the three rounds that followed. After the three mends the 222 test files nearest to them ran again. A still of every print at his five screens, dark and light, was looked at. The whole browser suite has not run on this tree: it runs once, when the second part is in.
@@ -29261,6 +29261,56 @@ By principle: 0, every feature, drawing, chart, pair of ends and motion, not the
 **Not tried.** His laptop, iPads and phones; Safari itself; Spacesheep's own frame.
 
 **Waiting for his look** · the laptop or the iPad: [`22222` under the scissors](https://yaroslavvb.github.io/orbiflow/#k=22222&print=quotient&tab=surface&dec=1): choose Q2 and S2, look at the loop, load the page again. [`∗2223`](https://yaroslavvb.github.io/orbiflow/#k=*2223&print=quotient&tab=surface&dec=1): choose two corners and load it again. [`3333` in Draw](https://yaroslavvb.github.io/orbiflow/#k=3333&print=draw) in two windows side by side: draw in each, carry a wheel in one, step back in the other.
+
+### Past a zoom of 16 every print goes on as it was, and a weave has one set of colors
+
+**Class.** What a print lays on a hyperbolic surface past a zoom of 16, where a camera of its own takes the place of the chart: every print, on all four charts, by the rim and far inside, however the chart is turned and wherever a cusp lies, zoomed in to by hand or opened by a link. And the colors of a weave, which the page told from what stood in its window.
+
+**What was wrong.** Past 16 times:
+
+- In Klein's chart Voronoi's bands went, and the Quotient and the Pebbles lost their lines. On `3333` the bands had 81 % of the pane at 15.9 times and nothing at 16.5. (Mended on `main` first, by another session: `d4aada94c`, `50c0ee98a`.)
+- The Weave lost bands, or bent them, on all four charts. The Kagome laid its crossings thousands of px aside in the disc, and one could cover the whole picture.
+- In the half-plane stones, bands and rings went on the surfaces that stand turned there: on `222∞` a stone with a fifth of the pane, on `∞∞f` a ring with a quarter, on a phone nine tenths of `fff`. And deep in a cusp the pane could be bare, on the band too.
+- In the disc and in Klein's chart the pane went a step lighter. A funnel lost its tint, its cuff and its levels, and at a cusp the Pebbles had two holes.
+
+And at lesser zooms:
+
+- In Draw a wheel lost its spokes on the way in, for a line longer than half the picture counted as torn. The one that Draw opens with had four of five on `3333`'s band at 6 times, a large one had none at 14, and any was its hub alone from about 100 times on.
+- From about 2.5 times on a page opened with other colors in the Weave, and with other bands in the Kagome, than the same place zoomed in to by hand: 241 of 1,140 pictures. A link deep into a zoom opened gray.
+
+**Why.** Past 16 times the picture has another camera, and much still went by the chart: the programs of the card by a radius that the disc no longer has, the list of copies by the chart's window. The colors are another matter. A band has its color by the features on its two sides, and it was told once, from the few that stood in the window, and kept.
+
+**Built.**
+
+- The programs go by the camera ([`src/chain-gl-shaders.js`](src/chain-gl-shaders.js), [`src/domain-gl-shaders.js`](src/domain-gl-shaders.js), [`src/waves-gl.js`](src/waves-gl.js)).
+- The half-plane's list and the band's go by the camera's own window (`deepViewport`, [`src/hyp-deep-zoom.js`](src/hyp-deep-zoom.js)), and are no longer than before. The walk from tile to tile sets out from that window too: deep in a cusp no way led there from the picture's middle ([`src/tiler.js`](src/tiler.js)).
+- A woven band is laid over the stretch that the window shows, and the others are not sent: on `222222` at 20 times 21 strips go to the card, for 27,225 before.
+- A line of Draw is laid as two as often as it takes, where it comes into the window, at every zoom ([`src/draw-ink.js`](src/draw-ink.js)).
+- A band has its color from the whole surface (`tellColours`, [`src/weaving.js`](src/weaving.js)). Where what is in sight does not settle it a wide scene is looked at, once for each band.
+- The stopgap of the first part of this pass goes: a stone's disc at a cusp is laid past 16 times again.
+
+**How it was checked.**
+
+- The shaders' own text runs in Node, told once by the chart and once by the camera over the same window, and lays the same. The page's lists are held to those of a page with no window. Each of 46 parts of the change, taken out by itself, fails a test.
+- From 15.9 to 16.5 times on the mini's card, 1,110 looks: 8 surfaces, 14 prints, 4 charts. In 1,076 under 1 % of the places are otherwise, and mostly none. 32 of the others lie by the disc's rim (2.8 % at the most), for below 16 times the picture ends some 20 px short of it. The last two are the first under "Left".
+- The same for surfaces with cusps and funnels in the half-plane and on the band, 157 looks: 2.2 % at the most, where 16 of them had lost more than 5 % and one 89 %.
+- The lists by themselves, in Node: 9,720 looks at fifteen surfaces, 2,592 in the middle of a drag, a pinch or a turn, and 2,880 deep in a cusp. Nothing that shows is missing. Deep in a cusp one look in six had lacked something.
+- Below 16 times 1,608 pictures at 1, 3 and 12 times are those of the build before, but for five pixels at the pane's round corners, which flicker there too. Draw alone is another at 6 and 12 times where a spoke was missing, in 4 of 144 pictures, and a weave has other colors only where a page had opened wrongly.
+- Twelve surfaces with cusps up to 700 times, 576 views: nowhere is more ground bare than before this part. Under a quick wheel the page counts no more pops.
+- In this Mac's WebKit 21 views: every program is made, no error, and they go on past 16.
+- Every unit file, 6,156 tests: 16 fail. 15 of them fail on clean main too, by the same words. The last is Mini's build test, which wants a package that the folder of this part had not.
+- Of 727 checks in 83 browser sections 41 fail, 39 of them without this part too. The other two go by the clock, and failed while the machine was busy: a zoom on the band to its end, in two of thirteen runs (without this part in none of twelve), and a stall of the Clocks under a pinch, which passes four times of four on a calm machine.
+
+By principle: 0, every print and chart, and the views that chance does not find: a chart that stands turned, a picture deep in a cusp; 5, a link has the colors that it was left in; 7, the picture goes on at 16; 8, the `222222` of the Weave costs the script some 2 ms a picture at 20 times, for 13. The price: the first picture of a weave takes 3 ms more in the middle, and in one of twenty 22 (on the busy mini).
+
+**Left.**
+
+- In the half-plane the faint outlines under the Drops and the Pinwheels of `3333` go between 9 and 16 times and are back past it.
+- Klein's chart leaps by one step where the camera far inside takes over, somewhere from 126 to 557 times.
+
+**Not tried.** His devices; a browser without WebGL2.
+
+**Waiting for his look** on the laptop or the iPad, each to be zoomed in past 16 and out again: [`238` in Klein's chart](https://yaroslavvb.github.io/orbiflow/#k=238&print=chain&chart=klein&z=15), [`238` in the Weave](https://yaroslavvb.github.io/orbiflow/#k=238&print=weave&z=15), [`22222` in the Kagome weave](https://yaroslavvb.github.io/orbiflow/#k=22222&print=kagome&z=15), [`222∞` in the Pebbles, in the half-plane](https://yaroslavvb.github.io/orbiflow/#k=222i&print=pebbles&chart=uhp&z=15). And [`∗3333` in the Kagome weave at 3 times](https://yaroslavvb.github.io/orbiflow/#k=*3333&print=kagome&z=3), whose bands are purple and orange, as at 1.
 
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
