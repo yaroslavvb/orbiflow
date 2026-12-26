@@ -12,8 +12,8 @@ import { CONE_FLOATS, LINE_FLOATS, setFadeZUniform } from '../src/chain-gl-insts
 import { CONE_FS, LINE_FS, LINE_VS } from '../src/chain-gl-shaders.js';
 import { defaultUhpAngle, projectInto, unproject, unprojectNearRim } from '../src/chart.js';
 import { framesOf } from '../src/commas.js';
-import { I3, ORIGIN, fromDisc, mcross, mdot, toOrigin } from '../src/hyp.js';
-import { bindDeepUniforms } from '../src/hyp-deep-zoom.js';
+import { I3, ORIGIN, fromDisc, inv, mcross, mdot, mul, rot, toOrigin, tx } from '../src/hyp.js';
+import { bindDeepUniforms, deepMiddle } from '../src/hyp-deep-zoom.js';
 import { hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, markUnits, traceHypDashedLine } from '../src/marks.js';
 import { depthIn, featuresOf, makeModel, settle, shift } from '../src/model.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
@@ -341,6 +341,39 @@ test('a generator that is lit, and a point\'s name, go on in the picture as the 
       for (const [n, k] of past) assert.ok(n > 40 && k >= names, `${chart}: ${lines} squares of the lit mirror and ${names} names at 15.9 times, ${past.map((p) => p.join(' and ')).join(', then ')} at 16.5 and 22`);
     } finally { pic.end(); }
   }
+});
+
+// (It is the copy nearest the middle of the chart that is lit below 16 times, and past them the one in the middle of the window. From the one to the other it leapt to another mirror of the picture as the zoom passed 16, half of the times on ∗642)
+test('what is lit stays lit on its own copy as a hand zooms in past 16 times and out again', async () => {
+  const { createTcOverlay } = await import('../src/tc-over.js'), { baseFluidDomain, picToDomMatrix, tcSetRetryMs } = await import('../src/fluid-domain.js'), { tcGenSets, tcGroup } = await import('../src/tc-kernel.js'); tcSetRetryMs(0);
+  let looks = 0, seen = 0, gone = 0;
+  for (const [chart, place, sig] of [['disc', [0, 0]], ['disc', [0.42, 0.2]], ['disc', [-0.3, 0.12]], ['klein', [0.05, 0.02]], ['klein', [0.5, 0.25]], ['uhp', [0.3, 0.35]], ['band', [0.3, 0.35]], ...Object.keys(PLACES).map((c) => [c, [0.3, 0.2], '*237'])].map((l) => [...l, '*642'])) for (const g of [0, 1, 2]) {
+    const pic = picture(sig, chart, place, 15.2), { m, disc } = pic, late = [];
+    try {
+      // (its own stroke is the one over the dark one that is wider; the arrowheads and the ghosts of what moves have others)
+      let row = [], clip = null, on = new Set(), under = 0;
+      const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'clearRect' ? () => { on = new Set(); } : k === 'beginPath' ? () => { row = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => { row.push([x, y]); } : k === 'arc' ? () => { clip = null; row = []; } : k === 'clip' ? () => { clip = row.length > 2 ? row : null; } : k === 'stroke' ? () => { const wide = t.lineWidth; if (under > 5.5 && wide >= 3 && wide < 4) squares([row], clip && ((x, y) => !within(clip, x, y)), on); under = wide; } : noop), set: (t, k, v) => { t[k] = v; return true; } });
+      const base = baseFluidDomain(m), grp = tcGroup(base), lit = () => {
+        const over = createTcOverlay({ canvas: { getContext: () => ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => disc, picToDom: picToDomMatrix, defer: (fn) => late.push(fn), again() {} });
+        over.show(tcGenSets(base).flat()[g].M); for (let i = 0; i < 20 && late.length; i++) for (const fn of late.splice(0)) while (fn()); return over;
+      };
+      let was = null, at = 1000; const over = lit();
+      for (const z of [15.6, 15.95, 16.3, 16.8, 16.3, 15.95, 15.1, 14.6]) {
+        pic.zoomTo(z); over.frame((at += 17), null, true); looks++;
+        // (where a good part of it is in the picture)
+        if (was && was.on.size > 60) { seen++; const gone = lost(was.on, on, z / was.z); assert.ok(gone.n < 40 || gone.share < 0.1, `${sig}, ${chart} about ${place}, generator ${g}: from ${was.z} to ${z} times ${(100 * gone.share).toFixed(0)} % of the ${gone.n} squares that were lit are not`); }
+        was = { on: new Set(on), z };
+      }
+      // (then slid round past 16 times by a hand's strides. In the very picture in which what is lit goes out the copy in the middle is lit, as on a page that opens there: `apart`, one that is kept lies elsewhere)
+      pic.zoomTo(17); over.frame((at += 17), null, true); let apart = false;
+      for (let i = 0; i < 24; i++) {
+        const G = pic.G(), T = deepMiddle(G.deep, W, H).T, q = [0, 0, 0], turn = 1 + g + 1.7 * Math.floor(i / 8); projectInto(G, [T[2], T[5], T[8]], q);
+        shift(m, mul(mul(T, mul(rot(turn), mul(tx(110 / q[2]), rot(-turn)))), inv(T))); settle(m); over.frame((at += 17), null, true); const here = on.size; lit().frame((at += 17), null, true); const there = on.size;
+        assert.ok(here > 0 || there < 90, `${sig}, ${chart} about ${place}, generator ${g}: after ${i + 1} strides nothing is lit in the picture, where a page that opens there has ${there} squares of it`); if (apart && here === there) gone++; apart = here !== there;
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(looks > 100 && seen > 50 && gone > 5, `${looks} looks, ${seen} of them with something lit before, and ${gone} times it went out of the picture`);
 });
 
 // (Nobody had asked for this in a test, and the reader of these mends took it out unseen: without it every line went on to the rim itself, and they crowded there into one band of light)
