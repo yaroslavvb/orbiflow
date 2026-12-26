@@ -20,6 +20,7 @@
 import { afterPicture } from './loop.js';
 import { nowMs } from './browser.js';
 import { inv, mul } from './hyp.js';
+import { isFlow } from './print-kinds.js';
 import { finePlaces, fineParts } from './fine-pictures.js';
 
 /** How long the page has stood still, ms, before the first of them is painted (the names have come to rest by then, page-lod.js). */
@@ -55,6 +56,14 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     if (!subject()) return;
     if (busy()) { wait(120); return; }
     afterPicture('fine coat', turn, SPARE);
+  }
+  /**
+   * From here on the figure is read off them. A flow that is stopped goes over to them by and by, as any picture of the figure gives way to another (gl3.js, keepLast). Where its ink is thin the one picture is the brighter,
+   * for much of it is the average of the light there (fluid-shaders-parts-h.js, applyHyperbolicRimAndMip): ∗23∞ lost a seventh of its light, and at a stroke, half a second after the 3D view had come up.
+   */
+  function putOn() {
+    if (isFlow(page.print?.kind)) stage.keepLast?.();
+    on = true; tell();
   }
   /** The view of a picture, told for the pair of pants that the model stands on now (tree.js, reroot): any copy of the place does. */
   function seenNow({ st, geo }, from, root) {
@@ -100,10 +109,10 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
       const k = set.painted, last = k === pictures.length - 1;
       if (!paint({ from: seenNow(it.model, pictures[k].from, set.root), lens: pictures[k].lens }, k, last || inSight())) return false;
       set.painted++;
-      if (last) { on = true; tell(); }
+      if (last) putOn();
       return true;
     }
-    if (!on) { on = true; tell(); }
+    if (!on) putOn();
     // And the figure that opens is read off them as well, once it is made.
     const sheet = it.open();
     if (sheet && set.opened !== sheet.mesh) {

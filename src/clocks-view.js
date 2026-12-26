@@ -96,7 +96,7 @@ export function createClocksView(deps) {
   const fronts = createFrontExposure();
   function holdAt(t) {
     if (t != null) { held = Number(t) || 0; fronts.reset(); }
-    else if (held !== null) { t0 = clock() - held * 1000; held = null; fronts.reset(); }
+    else if (held !== null) { t0 = clock() - held * 1000; held = null; fronts.reset(); goOn(); }
   }
   /** How far the fronts go in this frame's exposure: not at all where the time stands. */
   function clocksExposure(W, H, maxPx) {
@@ -241,6 +241,7 @@ export function createClocksView(deps) {
   function lentToPane() {
     shutter.hide(); ball.hide(); fold.hide();
     baked = nowMs(); bakedNow = true; own = false; ownSharp = false;
+    goOn();
   }
   /** The canvas here, at the picture's size, and empty. */
   function clear({ W, H }, forShutter = false) {
@@ -369,6 +370,7 @@ export function createClocksView(deps) {
   /** The scrolls stand on the shutter's own canvas, exposed with this soft end, the pane's marks (`overlay`) with them. */
   function onShutter(soft, overlay) {
     baked = nowMs(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
+    goOn();
     return true;
   }
   function sphereSharpGL() {
@@ -472,9 +474,12 @@ export function createClocksView(deps) {
     } else {
       endIdleAnim();
     }
-    if (!still || baked) raf = reqTick(tick);
-    else endIdleAnim();
+    goOn();
+    if (!raf) endIdleAnim();
   };
+  // (the loop goes on while the print's time runs, and while a picture of it that went through a shutter waits for the sharp one. Until
+  // Fri 25 Dec 2026 it asked for a frame at every refresh of the screen under a print that was stopped, too, and drew nothing in it)
+  const goOn = () => { if (on && !raf && ((!still && held === null) || baked > 0)) raf = reqTick(tick); };
   function setOn(want, staticFill = false) {
     want = !!want;
     if (want === on && staticFill === still) return;
@@ -522,8 +527,6 @@ export function createClocksView(deps) {
       cancelWarm();
       syncedAt = clock();
       if (o?.motion?.open > 0) fronts.moved(exposureSpan(o.motion), syncedAt);
-      // A static print needs only the sharp-frame recovery after a shutter.
-      if (still && !raf && (bakedNow || o?.motion)) raf = reqTick(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
       if (o && o.kind === 'S' && sphereShutter(o.shown ?? o.motion, o.sphereOverlay)) {
         // Leave the sharp layer intact when the shutter cannot draw.

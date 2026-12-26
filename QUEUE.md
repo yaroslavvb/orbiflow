@@ -895,8 +895,6 @@ What level 2 takes off, on the mini's M4 at the iPad's size, by turns:
 
 (Means, with other work on the machine.) It helps on the band and hardly on the disc, and it is seen: 1594 by 1035 pixels in place of 2237 by 1453, for as long as the view is up. So it waits on his word (`DESIGN_PRINCIPLES.md`, "His to decide"). If yes: `winLost / (winFrames + winLost)` in `tierCeiling` (`src/plan-governor.js`) in place of the share of runs, on the charts where it helps.
 
-Beside it, no word needed: the iPad's heat mark never goes out in WebKit. `gpuHotNext` (`src/plan-fluid.js`) cools only where the card's time is told, and WebKit tells none. Once the queue has passed 14.5 ms the solver stays at 6 turns until another surface is opened (85 of 174 visits, 14 s in at the median).
-
 ### 43. In WebKit a fence waits for the card
 
 `fenceSync` in the Jets' frame takes 2 to 3 ms at the median on the mini's M4, and up to 13 ms in one frame of twenty (3333 on the band). The page asks for one after each picture to know how long the card's queue is, and the meter for two (`src/gpu-monitor.js`): without those two a picture at rest took 3.4 ms of the page's thread where it takes 5. Set at the start of the next picture, after its script, a fence might wait for nothing. To measure in WebKit, by turns, before anything is changed.
@@ -949,7 +947,9 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - On Riemann's sphere five large programs take 50 to 100 ms each at their first draw, on a card that never saw them.
 - The ball's first picture can stand for 150 ms where nothing could be made ahead, under Play from the first moment.
 - Draw with more than 24,000 parts links inside a picture.
-- While the Clocks or the Scrolls run by themselves the page never rests, and `prepareAhead` (`src/page-copies.js`) does not go on.
+- While the Clocks or the Jets run by themselves the page never rests, and `prepareAhead` (`src/page-copies.js`) does not go on. So on a
+  ball's flat chart a print that is pressed while they run begins with the canvas's painter for some 0.15 s, whose bands are two and three
+  times as wide (`drawStereoRibbonRuns`, `stampPeirceRibbon`, `src/sphere-draw.js`: 11 px are half a band there, and a whole one on the card).
 - Unfold's drawing context is opened in its first picture.
 - A hand that begins just as the first draws do loses 9 or 10 pictures, once in a visit, on 3333.
 - `pollPixelProbe` waits 2 to 19 ms for the card.
@@ -999,12 +999,6 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **The Jets' first draws have no key** in the list of what this card has built (`orbiflow.card`), so later visits still give them a few at a time.
 - On an iPad: time how long a finger waits that lands while the row at rest is running.
 
-### 56. The light steps where the governor goes a level down
-
-In the middle of a stroke the moving Jets go from 78 % of their size to 62 in one picture on a tablet, and their light steps with it: by up to 24 % on 3333, 12 on iii and 5 on ∗642. The page before does the same, and the meter mostly misses it (`judgeBatches`, `src/fidelity.js`).
-
-A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fluid-display-uniforms.js`) counts `uCoarser` from the pixels of the canvas that was made smaller. Counted from those of level 0 the step is 0.3 to 1.9 %. It was tried on the laptop's size alone. Before it lands: with the print running, whose ink gets a smaller grid once the hand lifts; on a tablet at level 2; on a phone; in the light theme. At level 0 the picture has to stay the same to the bit.
-
 ### 58. Small ones of the big release of 24 December
 
 - **The arrows on the cuts vanish as the zoom passes 16 times**, and stay away: ooo's disc has 28 at 15.8 times and 1 at 16.4. `hypLineSeen` (`src/marks.js`) judges by the disc in the middle of the window and not by the deep camera's own frame.
@@ -1016,6 +1010,16 @@ A cure of one line was tried in the built page. `bindHypScreenUniforms` (`src/fl
 - **The half-plane's edges** still give false pops (`uhp-top-pop`, `uhp-bottom-pop`), as they did before.
 - **While a context is away** the pattern's disc is empty until something moves: the painter is not told that it can paint on the 2D canvas meanwhile. And a print on the 2D canvas is wiped when the window changes its size while the Jets are awaited.
 - **In a hidden tab** the meter's timer for what it has read goes on.
+- **The Clocks and Draw that run out of sight**, behind a Surface in Plain, ask for a frame at every refresh and draw nothing in it (seen in
+  Node on 25 Dec, while the same was mended for a print that is stopped: `goOn`, `src/clocks-view.js` and `src/draw-view.js`). `isShown` would
+  have to end the loop there, and every way that brings the pattern back into sight take it up again: the pane's own picture does (`sync`).
+- **The Jets and the Fluid that are stopped stay as soft on the Surface as they were where a finer window of their ink stands**: at a laptop's size
+  on some twenty surfaces with a funnel, a handle or several cusps (oo and ooo among them), at an iPad's on o∞, and anywhere once the Pattern
+  was zoomed or they were stopped beside the figure. Everywhere else the figure is read off sharp pictures at rest since 25 Dec (`flowWord`,
+  `src/page-loop.js`). The window lies over one copy of the pattern, and read off other copies too the print of o∞ was torn. Tried: the
+  sharp pictures by the piece's own ink alone (`stepChildLifecycle`, `src/fluid-display-child.js`). Nothing is torn then, on 33f a stream changes
+  its shape; but under a window the ink of a small piece stays at 512 texels a side (`dyeResUnderChild`, `src/plan-fluid.js`), softer than the
+  one picture. A Fluid that has come to rest by itself has its ink's grid made larger and smaller again for those pictures (23∞ on an iPad).
 - **Tools that add pops of both rules:** `tools/perf/verify-telemetry-pops.mjs` expects the old rule, and `tools/verdicts.mjs --compare --meter pops` pools the two.
 - **The sentence "pops counted a new way since 24 December 2026"** on the daily page (`POPS_CHANGED`, `tools/jerk-daily/lib/score.mjs`) can go after two weeks, on 7 Jan 2027.
 
@@ -1111,6 +1115,14 @@ line and no edge of a stone has a spike.
 
 ## Done
 
+- **The light steps where the governor goes a level down** (item 56, 25 Dec): the average of the ink's light is weighed by the pixels
+  that the window has at level 0, at every level (`sizePicture`, `src/fluid-gl-frame.js`; `REQUESTS.md`, Thu 24 Dec 2026, 20:11). On the
+  iPad's size and card the step from level 1 to 2 in the middle of a stroke is 1.0 % at the most on six views where it was 0.8 to 8.2, with
+  the print stopped and running, in both themes; at level 0 the picture is the same to the bit. A second reader found 1.7 % on 23∞ and 2.1
+  on 222f, as before, and with an Intel laptop's card 1.3 to 2.5 where it was 5.5 to 9.0.
+- **The iPad's heat mark goes out in WebKit** (beside item 42, 25 Dec): with no time of the card told its queue alone cools it, in 120
+  readings (`gpuHotNext`, `src/plan-fluid.js`). To look for in the telemetry: whether an iPad that is truly late loses more pictures now that
+  the solver gets its turns back a second after the last late one.
 - **On a twisted handle every line with arrows is a loop of the surface** (item 57, 24 Dec): the back of the pants tells the line as it lies there
   (`loopRecord` and `endLine`, `src/pattern.js`; `REQUESTS.md`, Wed 23 Dec 2026, 17:42). Two sessions came to the same cure apart from each other.
 - **The tiler on the band under a hand** (item 46, 24 Dec): the walk keeps its tiles and asks for each neighbor once. A drag of `642`'s and `oo`'s Quotient on the band costs the script half of what it did, and 28 random walks over 4.7 million tiles lose none (`REQUESTS.md`, Wed 23 Dec 2026, part 16).

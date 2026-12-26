@@ -268,6 +268,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     // The main solver grid before camera motion, child blending and bloom.
     getTcDye: () => onCard() && ctx.dyeFbo?.read?.tex && ctx.currentDomain?.tc?.hold && ctx.currentDomain.kind !== 'S'
       ? { tex: ctx.dyeFbo.read.tex, domain: ctx.currentDomain, clock: ctx.holdClock, epoch: ctx.dyeEpoch } : null,
+    /** How often the ink was begun anew: a card that took its context away gives it back empty. */
+    getInkEpoch: () => ctx.dyeEpoch,
     getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao } : null),
     consumeTransitions: () => ctx.pendingTransitions.splice(0, ctx.pendingTransitions.length),
     // Read only after a successful render. A requested shutter can fail

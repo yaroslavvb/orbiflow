@@ -266,8 +266,9 @@ test('one fetch serves the figure and the sheet beside it, and the canvas serves
 
 test('the engine is not taken for hot by a card that has still to make the picture on its way', () => {
   // (the page waited for the card in each of those pictures before, and found it done with the last. In WebKit, which has no timer,
-  // nothing cools the latch: the Jets of the figure were softer from the first hiccup on, 14 % on o and 19 % on 2222)
-  const s = print(), ctx = { canvas: s.c.canvas, devGl: deviceView({}, 'tablet_high'), gpuHot: false, gpuHotCoolFrames: 0, gpuMonitor: { snapshot: () => ({ gpuMs: 0, gpuQueueMs: 16.7 }) } };
+  // nothing cooled the latch: the Jets of the figure were softer from the first hiccup on, 14 % on o and 19 % on 2222)
+  let queue = 16.7;
+  const s = print(), ctx = { canvas: s.c.canvas, devGl: deviceView({}, 'tablet_high'), gpuHot: false, gpuHotCoolFrames: 0, gpuMonitor: { snapshot: () => ({ gpuMs: 0, gpuQueueMs: queue }) } };
   installPace(ctx);
   for (let k = 0; k < 3; k++) s.next();
   assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [true, false]);
@@ -275,6 +276,12 @@ test('the engine is not taken for hot by a card that has still to make the pictu
   assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [false, true], 'with none on its way it is, as on the Pattern alone');
   s.next(); s.next();
   assert.deepEqual([onItsWay(s.c.canvas), ctx.updateGpuHot()], [true, true], 'and it stays what it was');
+  // (hot as the figure put it on, it stayed so until Fri 25 Dec 2026 for as long as that wore it)
+  queue = 2; let hot = 0;
+  while (ctx.updateGpuHot() && hot < 1000) hot++;
+  assert.deepEqual([onItsWay(s.c.canvas), hot], [true, 119], 'until its queue has been calm for a second');
+  queue = 16.7;
+  assert.equal(ctx.updateGpuHot(), false, 'cool, it is not taken for hot there');
 });
 
 test('a context that is lost takes the picture on its way with it, and the next run begins anew', () => {

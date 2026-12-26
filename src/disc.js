@@ -1900,7 +1900,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.prepareAhead = () => {
     if (!chainGL) return;
     D.prepareGL();
-    if (D.kind === 'S') chainGL.prepareBallChart(D.sphereChart);
+    if (D.kind === 'S') chainGL.prepareBallChart();
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };

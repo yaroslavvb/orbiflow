@@ -21,6 +21,12 @@ function placeAsAsked(G, args) {
   if (args.Rpx !== undefined) G.Rpx = args.Rpx;
 }
 
+/** The card's pixels to a CSS pixel, for a picture of W x H that may have `most` of them. */
+function dprWithin(most, W, H, dpr) {
+  const rawArea = W * H * dpr * dpr;
+  return dpr * (rawArea > most ? Math.sqrt(most / rawArea) : 1.0);
+}
+
 export function installFrame(ctx) {
   const { canvas } = ctx;
   let shutTurn = 0;                                      // (which of its 64 turns the shutter's jitter is at)
@@ -30,7 +36,7 @@ export function installFrame(ctx) {
   // display's own, kept from one frame to the next.)
   const frame = {
     uhpPeriod: null, foldDomain: -1, foldDue: 0, directDue: 0,
-    args: null, W: 0, H: 0, wPx: 0, hPx: 0, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
+    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
     chart: 'disc', uhpAngle: 0, zoom: 1, G: null, Ge: null, euclidChartId: 0, subtypeE: null,
     picToDom: null, dark: false, before: null, useBilinear: 0, tierR: 0, activeDrs: 1,
     zooming: false, playing: false, painting: false, movingTouch: false, overlay: false,
@@ -84,14 +90,13 @@ export function installFrame(ctx) {
     S.useBilinear = fluidPlan.keepSharp(devNow, S);
     const kDrs = Number.isFinite(args.drsScale) ? args.drsScale : knobNow('fluid.drsScaleOverride');
     const activeDrs = Number.isFinite(kDrs) && kDrs > 0 ? kDrs : ctx.drsScale;
-    // (the picture's budget: src/plan-fluid.js, `maxRenderArea`)
-    S.tier = S.tierR = tierR;
+    // (the picture's budget: src/plan-fluid.js, `maxRenderArea`; and first how wide the picture would be at level 0, by whose pixels
+    // the average of the ink's light is weighed at every level: fluid-display-uniforms.js, uCoarser)
     S.renderer = args.renderer || ctx.glRenderer;
-    const maxArea = fluidPlan.maxRenderArea(devNow, S);
-
-    const rawArea = W * H * dpr * dpr;
-    const areaScale = rawArea > maxArea ? Math.sqrt(maxArea / rawArea) : 1.0;
-    const effDpr = dpr * areaScale * activeDrs;
+    S.tier = 0;
+    const fullW = Math.max(2, Math.round(W * dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr)));
+    S.tier = S.tierR = tierR;
+    const effDpr = dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr) * activeDrs;
     const wPx = Math.max(2, Math.round(W * effDpr));
     const hPx = Math.max(2, Math.round(H * effDpr));
     if (canvas.width !== wPx || canvas.height !== hPx || ctx.lastCanvasW !== wPx || ctx.lastCanvasH !== hPx) {
@@ -103,7 +108,7 @@ export function installFrame(ctx) {
     S.wPx = wPx; S.hPx = hPx;
     frame.args = args; frame.devNow = devNow; frame.tierR = tierR;
     frame.useBilinear = S.useBilinear; frame.activeDrs = activeDrs;
-    frame.W = W; frame.H = H; frame.wPx = wPx; frame.hPx = hPx; frame.curDpr = wPx / W;
+    frame.W = W; frame.H = H; frame.wPx = wPx; frame.hPx = hPx; frame.fullW = fullW; frame.curDpr = wPx / W;
     frame.dark = dark;
   }
 

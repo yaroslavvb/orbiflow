@@ -399,7 +399,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
 
   return {
     onPaintStart, onPaintMove, onPaintEnd,
-    pickStep, stepHeldPaint, flushPaintMoves, syncPaintShine: shine.sync,
+    pickStep, stepHeldPaint, flushPaintMoves, syncPaintShine: shine.sync, isShining: shine.isOn,
     /** A pointer is down, or what it drew is still to be laid. */
     isDown: () => paintHue.size > 0 || pendingPaintMoves.size > 0 || heldPaint.size > 0,
     /** The same, but for a stroke that has only begun: a pointer that holds a place, or has moved. */
