@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { along, apart, clock, line, patternUnder, round } from './_pattern-hand.js';
-import { openSheet } from './_open-hand-helpers.js';
+import { notches, openSheet, twoFingers } from './_open-hand-helpers.js';
 
 const FRAME = 1000 / 60, wrap = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const FLAT = [['442', 'plane'], ['2222', 'proj'], ['2222', 'riemann'], ['*22i', 'plane']], BALL = ['globe', 'stereo', 'projdisc', 'lambert', 'peirce', 'lee', 'mercator'].map((chart) => ['*532', chart]);
@@ -234,5 +234,70 @@ test('a rosette that a mouse throws round goes on turning evenly, from wherever 
     const name = `${sig} from ${from.toFixed(1)}, ${way > 0 ? 'against the clock' : 'with the clock'}: ${steps.slice(6).map((s) => s.toFixed(2)).join(' ')} for ${pace.toFixed(2)} a frame`;
     if (stops) { S.frames(40); assert.ok(Math.abs(wrap(deg() - began) - way * 9 * pace) < 0.2, `${name}, and it stands ${(wrap(deg() - began)).toFixed(2)} from where it began for ${(way * 9 * pace).toFixed(2)}`); }
     else assert.ok(Math.max(...steps.slice(6)) < 1.12 * pace && Math.min(...steps.slice(6)) > 0.85 * pace, name);
+  }
+});
+
+/** Two fingers spread, or a wheel turned, over a place: the picture k times as large. */
+const ZOOMS = {
+  'two fingers': (S, [x, y], k) => { const from = k > 1 ? 40 : 40 / k, to = from * k; twoFingers(S, [[x - from, y], [x + from, y]], [[x - to, y], [x + to, y]])(); S.frames(60); },
+  'a wheel': (S, at, k) => notches(S, Math.round((9 * Math.log(k)) / Math.log(4)), at),
+};
+
+test('a zoom in about one place and out again about another, three times, leaves the picture in the pane, and on the way in the place under the hand stays', () => {
+  // (each round took it a radius farther, until it was out of the pane, where no hand reaches it: a tap on Centre or the key 0 alone brought it back)
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'klein'], ['*642', 'soft'], ['oooooo', 'equi'], ['2222', 'proj'], ['2222', 'riemann'], ['5•', 'riemann'], ['ii', 'ring']]) for (const [how, zoom] of Object.entries(ZOOMS)) {
+    const S = patternUnder(sig, { chart }), R = S.disc.Rpx(), aside = 0.7 * Math.min(R, 380), name = `${sig} on ${chart}, ${how}`;
+    for (let k = 1; k <= 3; k++) {
+      zoom(S, [600 - aside, 400], 4); zoom(S, [600 + aside, 400], 1 / 4);
+      const far = Math.hypot(S.disc.cx() - 600, S.disc.cy() - 400) / R;
+      assert.ok(far <= Math.max(1, S.page.view.patZoom) + 1e-9, `${name}, round ${k}: its middle is ${far.toFixed(2)} radii from the pane's`);
+    }
+    // (from wherever it stands: a place of the picture by lot, and in)
+    const by = lot(5);
+    for (let k = 0; k < 4; k++) {
+      S.page.view.patZoom < 1 && zoom(S, [S.disc.cx(), S.disc.cy()], 4);
+      let at; do at = [600 + 560 * by(), 400 + 360 * by()]; while (Math.hypot(at[0] - S.disc.cx(), at[1] - S.disc.cy()) > 0.9 * S.disc.Rpx());
+      const P = S.hold(at); zoom(S, at, 1.6);
+      assert.ok(apart(P(), at) < 0.1, `${name}: the place under the hand at ${at.map(Math.round)} slips by ${apart(P(), at).toFixed(2)} px at zoom ${S.page.view.patZoom.toFixed(2)}`);
+      zoom(S, [600 + 300 * by(), 400], 1 / 1.6);
+    }
+  }
+});
+
+test('and what stands farther aside than that, out of the deep camera or by an old link, comes in with the zoom, and does not leap', () => {
+  // (the deep camera has no such bound: zoomed in at the rim to 16 times and more, and out again elsewhere, the picture went up to 291 px aside in the frame in which it came out of it. An old link went 765 at its first notch)
+  const rimOf = (disc) => { const d = disc.deep(), [w, h] = [disc.rect().width, disc.rect().height]; if (d) return w / 2 + d.h0Px / d.nx; const dy = h / 2 - disc.cy(); return disc.cx() + Math.sqrt(Math.max(0, disc.Rpx() ** 2 - dy * dy)); };
+  /** One notch of a wheel at a place: the most that the rim went in a frame beside the way that the zoom has it go. */
+  const notch = (S, n, at) => { let most = 0; const d = n > 0 ? -4.000244 : 4.000244; S.say('wheel', 0, at, { deltaX: 0, deltaY: d, deltaMode: 0, wheelDeltaY: d < 0 ? 120 : -120 }); for (let j = 0; j < 4; j++) { const x = rimOf(S.disc), z = S.page.view.patLogZoom; S.frames(); most = Math.max(most, Math.abs(at[0] + Math.exp(S.page.view.patLogZoom - z) * (x - at[0]) - rimOf(S.disc))); } return most; };
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'klein']]) for (const u of [0.9, 0.985]) for (const k of [32, 44]) for (const v of [-0.9, 0]) {
+    const S = patternUnder(sig, { chart }), R = S.disc.Rpx(); let most = 0, deep = false;
+    for (let i = 0; i < k; i++) most = Math.max(most, notch(S, 1, [600 + u * R, 400])); deep = S.page.view.patZoom > 16;
+    for (let i = 0; i < k + 4; i++) most = Math.max(most, notch(S, -1, [600 + v * R, 400]));
+    S.frames(60); const far = Math.hypot(S.disc.cx() - 600, S.disc.cy() - 400) / R;
+    assert.ok(deep && most < 30 && far < 1.02, `${sig} on ${chart}, in at ${u} of the radius and out at ${v}: ${most.toFixed(0)} px aside in a frame, and it ends ${far.toFixed(2)} radii from the middle`);
+  }
+  const S = patternUnder('*642', { chart: 'disc' }), R = S.disc.Rpx(), far = () => Math.hypot(S.disc.cx() - 600, S.disc.cy() - 400) / R;
+  S.disc.setViewOffset(3.04, 0); const most = [1, 1, -1, -1, -1, -1, -1, -1, -1].map((n) => notch(S, n, [500, 400]));
+  assert.ok(Math.max(...most) < 90 && far() < 2, `an old link, 3.04 radii aside: ${most.map((v) => v.toFixed(0)).join(' ')} px in a frame, and it comes in to ${far().toFixed(2)}`);
+});
+
+test('so it does on the open tile, and at the end of Unfold', () => {
+  for (const [sig, more = {}] of [['*642'], ['3333', { chart: 'klein' }], ['3333', { chart: 'soft' }]]) for (const [how, zoom] of Object.entries(ZOOMS)) {
+    const S = openSheet(sig, { tile: 0.7, ...more }), { mid, r } = S.picture(), far = () => { const now = S.picture(); return Math.hypot(now.mid[0] - mid[0], now.mid[1] - mid[1]) / Math.max(r, now.r); };
+    for (let k = 1; k <= 3; k++) { zoom(S, [mid[0] - 330, mid[1]], 2.3); zoom(S, [mid[0] + 330, mid[1]], 1 / 2.3); assert.ok(far() < 1.001, `${sig}, ${how}, round ${k}: the picture's middle is ${far().toFixed(2)} radii from where it stood`); }
+    S.toEnd(); S.frames(5);
+    const { width, height } = S.disc.rect(), end = Math.hypot(S.disc.cx() - width / 2, S.disc.cy() - height / 2) / Math.max(S.disc.Rpx(), S.disc.RpxBase());
+    assert.ok(end < 1.001, `${sig}, ${how}: at the end it is ${end.toFixed(2)} radii from the pane's middle`);
+  }
+});
+
+test('a rosette stands with its point in the middle of the pane, wherever it is zoomed, on the Pattern and lying open', () => {
+  // (his notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00. A slide has kept it there since; a zoom about a place aside took it along)
+  for (const sig of ['*6•', '5•', '*7•']) for (const [how, zoom] of Object.entries(ZOOMS)) {
+    const S = patternUnder(sig, {}), point = S.hold([600, 400]);
+    for (const [at, k] of [[[380, 300], 3], [[900, 600], 1 / 3], [[700, 200], 2], [[60, 60], 1 / 4]]) { zoom(S, at, k); assert.ok(apart(point(), [600, 400]) < 0.01, `${sig}, ${how} at ${at}: its point is ${apart(point(), [600, 400]).toFixed(1)} px from the middle`); }
+    const O = openSheet(sig, { tile: 0.7 }), { mid } = O.picture(), own = O.under(mid);
+    zoom(O, [mid[0] - 330, mid[1]], 2.3); zoom(O, [mid[0] + 300, mid[1] + 100], 1 / 2.3);
+    assert.ok(apart(O.at(own), mid) < 0.01, `${sig} lying open, ${how}: ${apart(O.at(own), mid).toFixed(1)} px from the middle`);
   }
 });

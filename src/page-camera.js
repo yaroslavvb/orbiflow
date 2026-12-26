@@ -595,7 +595,8 @@ export function createPageCamera({ page, ask, parts }) {
     const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
     // (about the middle of the picture, which a ball that was zoomed in about a pointer has its own far away from)
     if (flat && !Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle();
-    const pointed = !!m && m.kind !== 'B' && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
+    // (a rosette is zoomed about its point, wherever the hand is: that stands in the middle of the picture for good. His notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00)
+    const pointed = !!m && m.kind !== 'B' && !(flat && lockedRosette()) && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
     const held = pointed && !onScreen, G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);

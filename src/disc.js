@@ -474,10 +474,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
+      // (what stands farther aside already than it may below, as it comes out of the deep camera or from an old link, comes in as it grows smaller, and does not leap)
+      const over = Math.max(0, Math.hypot(viewOffX, viewOffY) - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
       viewOffX = (nextCx - baseCx) / RpxBase;
       viewOffY = (nextCy - baseCy) / RpxBase;
+      // (the pane keeps its middle on the picture, or, of one that is smaller than at zoom 1, in the disc that it was then. A zoom in about one place and out again about another, three times, had taken it out of the
+      // pane, where no hand reaches it. From zoom 1 on no place of the picture is held back by this on the way in, and on the way out only once the rim is at the pane's middle)
+      const far = Math.hypot(viewOffX, viewOffY), most = Math.max(1, nz) + over;
+      if (far > most) { viewOffX *= most / far; viewOffY *= most / far; }
     }
     D.zoom = nz;
     logZoom = Math.log(nz);
