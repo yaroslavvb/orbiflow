@@ -29,10 +29,17 @@ const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (j
 const SAYS = { act: 'run', js: `const s = o.state(), says = document.getElementById('custom-pop'); return JSON.stringify({ bar: decodeURIComponent(location.hash), sig: s.sig, print: s.print, chart: s.chart, zoom: s.zoom, tab: s.main, dec: s.dec, sel: s.sel, dark: s.dark, address: String(s.address).replace(/^[^#]*#/, ''), field: document.getElementById('custom-in').value, says: says.hidden ? '' : says.textContent, session: Object.fromEntries(Array.from({ length: sessionStorage.length }, (_, i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i))])) });` };
 /** Another address typed over the page's own, and the time that the page takes to answer. */
 const type = (hash) => [{ act: 'address', hash }, ...rest(50)];
+/** Two pages at a time: each takes some 200 MB, and with all of them open at once this file took 3 GB, for which a busy machine ends it. */
+let pages = 0;
+const waiting = [];
+async function inTurn(play) {
+  if (pages >= 2) await new Promise((go) => waiting.push(go)); else pages++;
+  try { return await play(); } finally { if (waiting.length) waiting.shift()(); else pages--; }
+}
 /** The page opened at an address (its # with it), and what it says at each SAYS of the steps. kept: { local, session }, what the browser has of its earlier visits. */
 async function walk(address, ...steps) { return visit({ address }, ...steps); }
 async function visit({ address, kept }, ...steps) {
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'an address', device: 'laptop', address, kept, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
+  const { lines, fell } = await inTurn(() => playApart({ file: builtPage(), walk: { id: 'an address', device: 'laptop', address, kept, theme: 'dark', brief: true, steps: [...rest(40), ...steps.flat(Infinity)] } }));
   assert.equal(fell, undefined);
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   return lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
@@ -43,9 +50,10 @@ const again = (s, ...steps) => visit({ address: s.bar, kept: { local: {}, sessio
 test('what is chosen in the row of features is chosen after a reload, with the scissors on: a corner of a mirror, a mirror, the ends of a tube, whatever has no letter of its own', async () => {
   // (∗642 and its like open with the scissors off, and their key is off: a hand comes there from another surface, with them on)
   const ROWS = [['*2223', 0, 2], ['*642', 0], ['*532', 1], ['*2222', 3], ['3*4', 1], ['**', 1], ['ff', 0], ['*5.', 0], ['*33x', 1, 2], ['3333', 1, 3]];
-  await Promise.all(ROWS.map(async ([sig, ...at]) => {
-    const [s] = await walk(`#k=${sig}&print=chain`, run('o.setDecompose(true)'), rest(10), at.map((n) => press('#feats .feat', n)), rest(20), SAYS);
-    assert.equal(s.sel.length, at.length, `${sig}: ${s.sel}`);
+  const chosen = await walk('#k=3333&print=weave', ROWS.map(([sig, ...at]) => [type(`k=${sig}&print=chain`), run('o.setDecompose(true)'), rest(10), at.map((n) => press('#feats .feat', n)), rest(20), SAYS]));
+  await Promise.all(ROWS.map(async ([sig, ...at], i) => {
+    const s = chosen[i];
+    assert.ok(s.bar.startsWith(`#k=${sig}&`), `${sig}: ${s.bar}`); assert.equal(s.sel.length, at.length, `${sig}: ${s.sel}`);
     assert.equal(s.bar, `#${s.address}`, sig);
     const [back] = await again(s, rest(2));
     assert.deepEqual([back.sel, back.dec, back.bar], [s.sel, true, s.bar], `${sig}: the page that ${s.bar} opens`);
@@ -54,23 +62,38 @@ test('what is chosen in the row of features is chosen after a reload, with the s
 
 test('an address that names no surface, or none that can be read, changes nothing of the page it is typed over: its own words go back into the bar, and what was typed for a surface is said to be wrong', async () => {
   // (it stayed in the bar and put the picture back to the disc, and the page that was loaded again opened ∗642 in the Jets: Fri 25 Dec 2026)
-  const HERE = '#k=3333&print=weave&chart=klein&z=1.5', as = (s) => [s.sig, s.print, s.chart, s.zoom, s.dec];
-  await Promise.all(['k=33x3y', 'k=', 'nonsense', 'z=2', 'print=chain', '', 'chart=band', 'chart=zzz', 'debug=1', 'screen=60', 'k=1*1&print=jets&chart=band'].map(async (words) => {
-    const [was, s] = await walk(HERE, SAYS, type(words), SAYS), names = new URLSearchParams(words), band = names.get('chart') === 'band';
-    assert.deepEqual(as(s), band ? ['3333', 'weave', 'band', 1.5, false] : as(was), `#${words}`);
-    assert.equal(s.bar, `#${s.address}`, `#${words}: the page's own address is in the bar`);
-    assert.match(s.bar, /^#k=3333&/);
-    if (!band && words !== 'debug=1') assert.equal(s.bar, was.bar, `#${words}`);
-    assert.deepEqual([s.field, !!s.says], names.get('k') ? [names.get('k').replace('*', '∗'), true] : [was.field, false], `#${words}: the field says ${s.says}`);
-    const [back] = await again(s);
-    assert.deepEqual(as(back), as(s), `#${words}, loaded again`);
-  }));
-  // a name by itself, without its k=, is that of a surface too: over a page, and in one of its own
-  for (const [s] of await Promise.all([walk(HERE, type('*532'), SAYS), walk('#*532', SAYS)])) assert.deepEqual([s.sig, s.field, s.says, s.bar], ['*532', '∗532', '', `#${s.address}`]);
+  const HERE = '#k=3333&print=weave&chart=klein&z=1.5', as = (s) => [s.sig, s.print, s.chart, s.zoom, s.dec], shown = (name) => name.replace(/\*/g, '∗');
+  /** What is typed, and the name in it that cannot be read: the field has that, with what is wrong with it. */
+  const WRONG = [['k=33x3y', '33x3y'], ['k='], ['nonsense'], ['z=2'], ['print=chain'], [''], ['chart=zzz'], ['screen=60'], ['k=1*1&print=jets', '1*1'], ['K=33x3y', '33x3y'],
+    // (and with no k= before it)
+    ['33x3y', '33x3y'], ['*53q2', '*53q2'], ['%2A53q2&print=jets', '*53q2'], ['(3,3,3,3)', '(3,3,3,3)'], ['11', '11'], ['o3q', 'o3q'], ['s53q2', 's53q2'],
+    // (another page's anchors, with a number or without one)
+    ['comments'], ['comment-12'], ['requests'], ['req-n-1212-164957'], ['section-2'], ['v3']];
+  const [was, ...said] = await walk(HERE, SAYS, WRONG.map(([words]) => [type(words), SAYS])), back = async (s, words) => { const [there] = await again(s); assert.deepEqual(as(there), as(s), `#${words}, loaded again`); };
+  assert.match(was.bar, /^#k=3333&/);
+  WRONG.forEach(([words, name], i) => {
+    const s = said[i];
+    assert.deepEqual(as(s), as(was), `#${words}`);
+    assert.deepEqual([s.bar, s.address], [was.bar, was.bar.slice(1)], `#${words}: the page's own address is in the bar`);
+    // (what was said of the one before stays until something is said of the next, or a surface is opened)
+    const last = WRONG.slice(0, i + 1).findLast(([, n]) => n)?.[1];
+    assert.deepEqual([s.field, !!s.says], [last ? shown(last) : was.field, !!last], `#${words}: the field says ${s.says}`);
+    if (!name && i) assert.deepEqual([s.field, s.says], [said[i - 1].field, said[i - 1].says], `#${words}: nothing is said`);
+  });
+  await back(said.at(-1), WRONG.at(-1)[0]);
+  // (a word that is one of the page's own is taken, and the rest of its address stands beside it)
+  const [band, disc, debug] = await walk(HERE, type('chart=band'), SAYS, type('k=1*1&print=jets&chart=disc'), SAYS, type('debug=1'), SAYS);
+  assert.deepEqual([as(band), band.bar], [['3333', 'weave', 'band', 1.5, false], `#${band.address}`]); assert.deepEqual([as(disc), disc.bar, disc.field, !!disc.says], [['3333', 'weave', 'disc', 1.5, false], `#${disc.address}`, '1∗1', true]);
+  assert.deepEqual([as(debug), debug.bar], [as(disc), `#${debug.address}`]); assert.match(debug.bar, /&debug=1$/);
+  await back(debug, 'chart=band and debug=1');
+  // a name with no k= before it is that of a surface too, alone or with other words behind it: over a page, and in one of its own
+  const NAMES = [['*532', '*532', 'weave'], ['532&print=chain', '532', 'chain'], ['%2A642', '*642', 'chain'], ['K=2223', '2223', 'chain']], opens = (s, [words, sig, print]) => assert.deepEqual([s.sig, s.print, s.field, s.says, s.bar], [sig, print, shown(sig), '', `#${s.address}`], `#${words}`);
+  (await walk(HERE, NAMES.map(([words]) => [type(words), SAYS]))).forEach((s, i) => opens(s, NAMES[i]));
   // a surface that can be read opens, whatever else is wrong beside it, over a page and in one of its own; and so says a page that opens at a name that cannot be read
-  const [over, own, first] = (await Promise.all([walk(HERE, type('k=2222&e=0'), SAYS), walk('#k=*642&p=zz-1-2&print=chain', SAYS), walk('#k=33x3y', SAYS, type('k=532'), SAYS)]));
-  assert.deepEqual([over[0].sig, own[0].sig, own[0].print], ['2222', '*642', 'chain']);
-  assert.deepEqual([first[0].sig, first[0].field, !!first[0].says, first[1].field, first[1].says], ['*642', '33x3y', true, '532', '']);
+  const [[own], [first, then], [bare, over]] = await Promise.all([walk('#532&print=chain', SAYS), walk('#*53q2', SAYS, type('k=532'), SAYS), walk('#k=*642&p=zz-1-2&print=chain', SAYS, type('k=2222&e=0'), SAYS)]);
+  opens(own, NAMES[1]);
+  assert.deepEqual([first.sig, first.field, !!first.says, then.field, then.says], ['*642', '∗53q2', true, '532', '']);
+  assert.deepEqual([bare.sig, bare.print, over.sig], ['*642', 'chain', '2222']);
 });
 
 test('the first key of a reload, a click outside the page and a tab that is put away have the address of what is on the screen written, whatever moves the Pattern', async () => {
@@ -81,16 +104,15 @@ test('the first key of a reload, a click outside the page and a tab that is put 
   /** What comes to the page from the browser, and in the same turn the bar and what the page says of the screen. */
   const ends = (js) => ({ act: 'run', js: `const was = location.hash; ${js}; return JSON.stringify({ was: decodeURIComponent(was), bar: decodeURIComponent(location.hash), address: '#' + String(o.state().address).replace(/^[^#]*#/, '') });` });
   const KEYS = [['Meta', "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta', metaKey: true }))"], ['a click outside', "window.dispatchEvent(new Event('blur'))"], ['put away', "document.hidden = true; document.visibilityState = 'hidden'; document.dispatchEvent(new Event('visibilitychange'))"]];
-  await Promise.all(['3333', '632', '532'].flatMap((sig) => Object.entries(MOVES).map(async ([name, moves]) => {
-    const said = await walk(`#k=${sig}&print=chain`, moves, KEYS.map(([, js]) => [ends(js), name === 'Play' ? rest(20) : rest(1)]));
-    assert.equal(said.length, KEYS.length);
-    said.forEach((s, i) => assert.equal(s.bar, s.address, `${sig}, ${name}, ${KEYS[i][0]}`));
-    assert.notEqual(said[0].bar, said[0].was, `${sig}, ${name}: it had changed, or nothing is tried here`);
+  const comesBack = run("Object.assign(document, { hidden: false, visibilityState: 'visible' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus'))"), HELD = ends("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, repeat: true }))");
+  await Promise.all(['3333', '632', '532'].map(async (sig) => {
+    const said = await walk(`#k=${sig}&print=chain`, Object.entries(MOVES).map(([name, moves]) => [moves, name === 'Play' ? HELD : [], KEYS.map(([, js]) => [ends(js), name === 'Play' ? rest(20) : rest(1)]), name === 'a drag in hand' ? { act: 'up', x: 0.56, y: 0.528, type: 'mouse' } : [], comesBack, rest(60)]));
+    assert.equal(said.length, 5 * KEYS.length + 1);
     // (a key that is held says it once: each writing is paid for by the motion)
-    if (name !== 'Play') return;
-    const [held] = await walk(`#k=${sig}&print=chain`, moves, ends("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, repeat: true }))"));
-    assert.equal(held.bar, held.was, `${sig}: a key held down`);
-  })));
+    const [held] = said.splice(4 * KEYS.length, 1); assert.equal(held.bar, held.was, `${sig}: a key held down`);
+    said.forEach((s, i) => assert.equal(s.bar, s.address, `${sig}, ${Object.keys(MOVES)[Math.floor(i / KEYS.length)]}, ${KEYS[i % KEYS.length][0]}`));
+    Object.keys(MOVES).forEach((name, i) => { const s = said[i * KEYS.length]; assert.notEqual(s.bar, s.was, `${sig}, ${name}: it had changed, or nothing is tried here`); });
+  }));
 });
 
 test('the theme that an address asks for after its # is that of the page loaded again, whatever has been chosen since; and one that is typed is taken', async () => {

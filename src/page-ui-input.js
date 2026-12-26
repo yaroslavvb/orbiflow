@@ -200,7 +200,7 @@ function addressTyped({ page, ask, parts }) {
     // (no surface that can be read: this one stays as it is, and its own address goes back into the bar. Until Fri 25 Dec 2026 what was typed stayed there, the picture went back to the disc, and the page that was loaded again opened its first surface)
     page.layout.addrLast = '';
     url.address();
-    parts.sigField.refused(h);
+    parts.sigField.refused(typed.slice(1));
   });
 }
 

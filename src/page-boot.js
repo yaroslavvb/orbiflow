@@ -11,7 +11,7 @@ import { named } from './page-address.js';
 import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
 
-export function createPageBoot({ page, parts, dom: { $, search, hash, rootEl, framed, activeAllPtrs } }) {
+export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
   const { fluid, disc, stage } = parts;
   const print = page.print;
 
@@ -26,7 +26,7 @@ export function createPageBoot({ page, parts, dom: { $, search, hash, rootEl, fr
     const homeModel = decode(HOME_HASH);
     if (homeModel) parts.url.openLook(homeModel, HOME_HASH);
     else parts.load.load(makeModel(parseSignature('*642')));
-    parts.sigField.refused(hash.replace(/^#/, ''));                              // (an address of a surface that cannot be read says so)
+    parts.sigField.refused(asked.slice(1));                                      // (an address of a surface that cannot be read says so)
   }
 
   // The comparison report embeds this same simulation and its real controls.
