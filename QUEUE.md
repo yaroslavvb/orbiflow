@@ -716,8 +716,9 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   listed by their tiles. Since Fri 25 Dec 2026 every chart has both at every zoom, from the tiler's list as from the kept stars
   (`src/page-scene-reach.js`, `pastCut`; `src/tile-walk.js`, `cuspArms`). Two things are left. In Poincaré's disc from 8 to
   16 times, where the window lies by the rim beside a cusp, up to 8 places in 96 lie on no tile: the arms are looked for 3.6
-  out, and for the rest up to seven tenths more tiles would be laid. And in a whole picture of the soft disc the outermost
-  mirrors of a cusp are missing.
+  out, and for the rest up to seven tenths more tiles would be laid. And by the rim the outermost mirrors of a cusp are missing
+  in some pictures: in the soft disc at 1 to 4 times, and in a window as wide as a large screen's in Poincaré's disc, the
+  equidistant and the equal-area view too (at 2560 by 1300 and 2.6 times `22∗∞` lacks 18 of 106 in the disc, 28 of 173 in the soft one).
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
@@ -999,8 +1000,11 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 
 ### 58. Small ones of the big release of 24 December
 
-- **The cut lines of the far copies step once as a zoom passes 1.2 times** (0.6 in Klein's chart) over a print that the folding painter draws: on o2 the light of all of them together goes up by half. In its atlas they are the thinner the farther out their copy lies, and laid over it they are as wide everywhere. The mirrors go over by and by, for that shader draws them itself (`uMirrorPen`, `src/domain-gl-shaders.js`); it could draw these too. The points nearest the rim go out in the same picture.
-- **A picture that opened nearer than that, zoomed out past it,** has one picture of 20 to 30 ms, once: the atlas with the marks in it is not made ahead, as the one without them is (`planWarm`, `src/plan-pattern.js`).
+- **A pinch right after a surface or a print is chosen, before the page has rested,** has one picture of 20 to 70 ms: a zoom goes over from the picture of the cell with the marks to the one without, and the second is made in it. Later both are there (`planWarm`, `src/plan-pattern.js`).
+- **By day the last px by the rim change in one picture where the other painter takes over**, at 1.3 times at an iPad's size: 8 % of white in a hundred cells of `∗23∞`, 6 % in fourteen of `23∞`. It is the bands that differ there, and no more the marks (39 % in 2,800 cells before Sat 26 Dec 2026). By night too the print steps there on some surfaces: 9 % in 28 cells of `23f`, where a funnel is tinted, and in 79 of `∗23∞`'s Pebbles.
+- **By the rim beside a cusp the last mirrors come in at once as the zoom passes 16** (`#k=*23i&z=15.9&pan=-14.9_1`): below it the list ends 6.6 from the disc's middle, and past it where the window does.
+- **The band and the half-plane lack a mirror that only clips the window**, on surfaces with large tiles (`∗2277`, `∗2266`, `∗3388`, `∗33∞`) at 1.5 to 3 times: 39 of 1,008 views of twelve of them, 162 before 25 December. The walk ends where the picture does (`viewRadius`, `src/chart.js`), and a tile whose middle lies past that reaches in. Going 0.8 farther leaves 8, for twice the tiles.
+- **The Commas, which old links alone open, change from the pane's teal to black at 16 times**, and have the teal again on the way out only once the deep camera is left (`src/page-pane.js`).
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
