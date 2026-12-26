@@ -444,15 +444,12 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   of `22222` at zoom 2.27, 5.7 % for 5. A copy comes in there a frame later than it might: the walk, or the check's limit.
 - Two unit tests fail by turns on a busy machine, by its clock: `test/famous-desktop-swipe.test.js`, and "how long no loop had
   waited" in `test/ahead.test.js` at a load over 130.
-- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured, not
-  mended: a one-finger drag of 5 px a frame on the Jets of `*642` at the iPad's size has no shutter at zoom 18.6 and 56.9
-  (0 of 23 frames), and the meter takes the picture's step for 3,888 and 12,314 px and counts every frame as a ghost. Two
-  stills 100 px of drag apart show the picture under the finger about 115 px on, so the hand is followed and the meter's
-  step is not the screen's (not looked into; it may be the fastest place of the whole disc, most of which is off the screen
-  at such a zoom). At zoom 532 the shutter is on with no way to go (travel 0) and 23 of 23 are counted. And the same pinch
-  to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs, two of each),
-  so a check of the picture past a zoom of 8 will not repeat as it stands.
-  Done when a drag past a zoom of 8 is exposed as one below it is, and the meter's step there is the screen's.
+- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured: the
+  same pinch to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs,
+  two of each), so a check of the picture past a zoom of 8 will not repeat as it stands. Done when four runs show one.
+  (A drag there had no shutter, and the meter took its step for thousands of px: since Fri 25 Dec 2026 both go by what is in
+  the window, `deepStepPx` in `src/hyp-deep-zoom.js`. The prints that the card draws, the Scrolls, the Clocks and Draw have
+  no shutter past a zoom of 16, for there is no way of theirs through the deep camera yet.)
 - **A slider on a hyperbolic surface** still hands the fluid its new shape once in nine or ten frames (`src/slider-pace.js`;
   his note of Fri 18 Dec 2026, 10:09, on `o`, where a flat surface's ink now follows every frame: `REQUESTS.md`, that entry).
   On `o2` and `oo` the Jets' picture changes on 4 or 5 frames of 36 of a twist. Each rebuild there samples the ink anew into

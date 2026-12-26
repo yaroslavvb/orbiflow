@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  deepStepPx,
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepMiddle,
   deepUnproject, deepProjectInto, deepDistRim, deepPixelScale,
   sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams, DEEP_H_PROJECT_GLSL,
 } from '../src/hyp-deep-zoom.js';
-import { chartGeom, unproject, projectInto, scaleAt } from '../src/chart.js';
-import { apply, inv, mul, ORIGIN } from '../src/hyp.js';
+import { chartGeom, unproject, project, projectInto, scaleAt } from '../src/chart.js';
+import { apply, fromOrigin, inv, mul, rot, tx, ORIGIN } from '../src/hyp.js';
 import { carrier } from '../src/chart-carrier.js';
 import { frameAt, outFrom } from '../src/clocks.js';
 
@@ -321,5 +322,25 @@ test('zoomed out of a deep picture that a hand has slid or an address opened, th
     projectInto(geo(out.zoom, out.viewOffX * RpxBase, out.viewOffY * RpxBase), p, s);
     assert.ok(Math.hypot(s[0] - ax, s[1] - ay) < 1e-3, `${chart} from ${from}, ${fitW} px wide: the place under the pointer went to ${s}`);
     assert.ok(Math.abs(out.zoom - z1) < 1, `${chart}: at ${out.zoom} times`);
+  }
+});
+
+// ---- What the page tells of a picture past 16 times (the pass over the page of 24 and 25 Dec 2026, Hub #570).
+/** The camera of each chart as it is at 16 times, by the rim and in the middle of the disc and of Klein's: { G: the plain chart's geometry, D: the camera's, d, T: what takes its points to the chart's }. */
+const SEAMS = [['disc', 0], ['disc', 0.5], ['disc', 'rim'], ['klein', 0], ['klein', 0.6], ['klein', 'rim'], ['uhp', 0], ['uhp', 0, 0.7], ['band', 0]].map(([chart, out, ang = 0]) => {
+  const R = (16 * 0.94 * Math.min(W, H)) / 2, off = out === 'rim' ? R - 0.2 * Math.min(W, H) : out * R, geo = (d) => chartGeom(chart, W, H, ang, 16, W, d ? 0 : -off * Math.cos(0.7), d ? 0 : off * Math.sin(0.7), d);
+  const G = geo(null), { deep: d, T_enter: T } = enterDeepFromChart(G, W, H, Math.log(16));
+  return { chart, ang, G, D: geo(d), d, T, back: inv(T), name: `${chart} ${out}${ang ? ' turned' : ''}, camera ${d.mode}` };
+});
+test('past 16 times a step of the hand is told as long as it is on the screen, at every depth', () => {
+  for (const { G, d: d0, T, back, name } of SEAMS) for (const z of [16, 30, 1000, 1e6]) {
+    let d = d0; while (Math.log(z) - d.logZ > 1e-9) d = stepDeepZoom(d, W, H, Math.min(0.5, Math.log(z) - d.logZ), W / 2 + 3, H / 2 + 2, G.RpxBase, G.SBase).deep;
+    const from = deepUnproject(d, W, H, W / 2, H / 2), to = deepUnproject(d, W, H, W / 2 + 9, H / 2 - 5); if (!from || !to) continue;
+    // (the slide along the line through the two)
+    const F = fromOrigin(from.p), v = apply(inv(F), to.p), R = rot(Math.atan2(v[1], v[0])), S = [F, R, tx(Math.asinh(Math.hypot(v[0], v[1]))), inv(R), inv(F)].reduce(mul), way = deepStepPx(d, W, H, S), at = `${name} at ${z} times (${d.mode})`;
+    assert.ok(Math.hypot(way.dx - 9, way.dy + 5) < 0.05, `${at}: a step of 9, -5 px is told as ${way.dx.toFixed(2)}, ${way.dy.toFixed(2)}`);
+    // (and the longest way of the window's places: by the plain chart's own numbers, where that can tell them)
+    let far = 0; const P = mul(T, mul(S, back)); if (z === 16) for (const x of [0, W / 2, W]) for (const y of [0, H / 2, H]) { const at = unproject(G, x, y), q = at && project(G, apply(P, at.p)); if (q) far = Math.max(far, Math.hypot(q[0] - x, q[1] - y)); }
+    assert.ok(way.far >= Math.hypot(9, 5) - 0.05 && (z === 16 ? Math.abs(way.far - far) < 0.05 : way.far < 90), `${at}: the longest way is told as ${way.far.toFixed(1)} px, and is ${far.toFixed(1)}`);
   }
 });

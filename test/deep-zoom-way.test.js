@@ -13,6 +13,10 @@ import { cornerRadius, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, inv, mcross, mdot, mul } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createPageWeave } from '../src/page-weave.js';
+import { computeCameraFidelityMotion } from '../src/fidelity-math.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { createFluidShutter } from '../src/fluid-shutter.js';
+import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { leastOn, sheetOf } from '../src/tile-sheet.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
@@ -309,4 +313,33 @@ test('the page\'s own camera tells the meter of a slide in the coordinates that 
       assert.ok(maxErrorPx < 0.05 && !told.length, `${at}: exact slides are told ${maxErrorPx} px off`);
     } finally { pic.end(); }
   }
+});
+
+// The step of a picture was told past 16 times by the camera's own middle, which lies thousands of px outside of it: a drag of 12 px was one of 4,000 to 13,000 for the meter, so that each of its pictures was counted for a
+// ghost, and a step too short to blur for the shutter of the Jets, which left the exposure out of many a picture. (The pass over the page of 24 and 25 Dec 2026, Hub #570.)
+test('past 16 times a step of the hand is as long for the meter and for the shutter as it is on the screen, in all four charts', () => {
+  const [W, H] = [1376, 894], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 }; let seen = 0;
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) {
+    const pic = picture('*642', chart, W, H), domain = buildFluidDomain(pic.m);
+    try {
+      for (const z of [12, 18.6, 57, 900]) {
+        while (pic.z() < z) pic.camera.zoomPattern(1.2, W / 2 + 40, H / 2 - 30, Math.min(Math.log(1.2), Math.log(z / pic.z()) + 1e-9));
+        const disc = { zoom: pic.disc.zoom, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep }, stands = () => ({ kind: 'H', M: picToDomMatrix(pic.m, domain).M });
+        const shutter = createFluidShutter({ deps: { getChartKind: () => chart, getUhpAngle: () => 0, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: domain }, isWaves: () => false, devLoop: { isPhone: false } });
+        shutter.expose(stands(), pace, W, H);
+        for (const [dx, dy] of [[12, 0], [0, 12], [-8, 5], [3, -4]]) {
+          const x = 0.45 * W, y = 0.48 * H, at = `${chart} at ${z} times (camera ${pic.mode()}), a step of ${dx}, ${dy} px`, long = Math.hypot(dx, dy);
+          pic.mark(); pic.camera.movePattern(pic.hand.coordAt(pic.disc.toPoint(x, y), x, y), pic.hand.coordAt(pic.disc.toPoint(x + dx, y + dy), x + dx, y + dy));
+          // (the step as a motion, by where three points went)
+          const [c, ex, ey] = [ORIGIN, [Math.sinh(1), 0, Math.cosh(1)], [0, Math.sinh(1), Math.cosh(1)]].map((p) => pic.carried(p)), a = ex.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1)), b = ey.map((v, i) => (v - Math.cosh(1) * c[i]) / Math.sinh(1));
+          const told = computeCameraFidelityMotion({ kind: 'H', chart, W, H, Rpx: pic.disc.Rpx(), fitW: W, zoom: pic.disc.zoom, prevZoom: pic.disc.zoom, deep: pic.disc.deep(), frameAccH: so21StepToPSU([a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]]) });
+          assert.ok(told.flowPx > 0.7 * long && told.flowPx < 3 * long, `${at}: the meter is told ${told.flowPx.toFixed(1)} px`);
+          if (pic.mode()) { assert.ok(Math.hypot(told.shiftUv[0] * W - dx, -told.shiftUv[1] * H - dy) < 0.35 * long, `${at}: … and ${(told.shiftUv[0] * W).toFixed(1)}, ${(-told.shiftUv[1] * H).toFixed(1)}`); seen++; }
+          const open = shutter.expose(stands(), pace, W, H);
+          assert.ok(open && shutter.framePx() > 0.7 * long && shutter.framePx() < 3 * long, `${at}: the shutter goes by ${shutter.framePx().toFixed(1)} px`);
+        }
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(seen >= 40, `${seen} steps past 16 times`);
 });

@@ -233,6 +233,21 @@ export function deepProjectInto(d, W, H, p, out) {
   return out;
 }
 
+/**
+ * What the motion S of the plane, told in this camera's frame, does to the picture: { dx, dy: how far the middle of the window goes, px, turn: by what angle the picture turns there,
+ * counter-clockwise, far: the longest way of the window's middle, its corners and the middles of its sides }. By the frame's own middle none of it can be told: that lies thousands of px
+ * outside of the picture.
+ */
+export function deepStepPx(d, W, H, S) {
+  const out = { dx: 0, dy: 0, turn: 0, far: 0 }, to = [0, 0, 0];
+  const goes = (x, y) => { const at = deepUnproject(d, W, H, x, y); if (!at) return null; deepProjectInto(d, W, H, apply(S, at.p), to); return Number.isFinite(to[0] + to[1]) ? [to[0] - x, to[1] - y] : null; };
+  for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) { const way = goes(x * W, y * H); if (way) out.far = Math.max(out.far, Math.hypot(way[0], way[1])); }
+  const mid = goes(0.5 * W, 0.5 * H), left = goes(0.5 * W - 8, 0.5 * H), right = goes(0.5 * W + 8, 0.5 * H);
+  if (mid) [out.dx, out.dy] = mid;
+  if (left && right) out.turn = Math.atan2(left[1] - right[1], 16 + right[0] - left[0]);
+  return out;
+}
+
 /** Local CSS pixels per hyperbolic unit at CSS pixel (px, py). */
 export function deepPixelScale(d, W, H, px, py) {
   if (!d) return 1;
