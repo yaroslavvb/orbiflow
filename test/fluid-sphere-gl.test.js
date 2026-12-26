@@ -340,7 +340,8 @@ test('bare sphere 1 skips fold baking and sync passes, while G > 1 bakes GPU fol
     solver.setDomain(dom, { preserve: true });
     assert.equal(stats.drawsByProgram.get('BAKE_FOLD_FS') || 0, 0);
     assert.equal(stats.drawsByProgram.get('SYNC_VEL_FS'), 6);
-    assert.equal(stats.drawsByProgram.get('SYNC_DYE_FS'), 6);
+    // (the ink by its step's program, which is there: until Fri 25 Dec 2026 by SYNC_DYE_FS, which was made in the frame that asked)
+    assert.deepEqual(['ADVECT_DYE_FS', 'SYNC_DYE_FS'].map((name) => stats.drawsByProgram.get(name) || 0), [6, 0]);
 
     // Fused step (default): SYNC_DYE and SEEP_DYE are fused into advectDye/macCormackDye while SYNC_VEL runs 1 pass!
     stats.drawsByProgram.clear();

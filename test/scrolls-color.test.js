@@ -14,7 +14,9 @@ import { createClocksView } from '../src/clocks-view.js';
 import { tcSet, tcClear, tcInfo, tcText, tcGet } from '../src/tc-store.js';
 import { tcGroup, tcGenSets, tcRows } from '../src/tc-kernel.js';
 import { offsetsWith } from '../src/tc-group.js';
-import { tcSummary } from '../src/tc-ui.js';
+import { tcSummary, inkCss as keyCss } from '../src/tc-ui.js';
+import { inkCss as drawCss } from '../src/draw-paint.js';
+import { clockInk } from '../src/ink-palette.js';
 import { takesTc } from '../src/print-kinds.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
@@ -89,6 +91,23 @@ test('the Scrolls in a colouring: every scroll where it stood, each full, in the
   }
   tcClear();
   assert.ok(colored >= 40 && timed >= 16, `${colored} colourings, ${timed} of them with a timing`);
+});
+
+// (until Fri 25 Dec 2026 Draw took the palette of eight for every count: of two colours the card's second key was orange and
+//  Draw's second ink violet)
+test('Draw lays the colours of the card\'s keys, which the Clocks and the Scrolls have too, however many there are', () => {
+  const rgb = (text) => text.match(/\d+/g).map(Number), ofClock = (n, c) => clockInk(n, c).map((x) => Math.round(255 * x));
+  for (let n = 2; n <= 8; n++) {
+    const all = Array.from({ length: n }, (_, c) => c), keys = all.map((c) => rgb(keyCss(n, c)));
+    const tc = { n, vals: [{ p: all }, { p: all.map((c) => (c + 1) % n) }] };
+    for (const c of all) {
+      const ink = rgb(drawCss('c' + c, tc, 0)), far = keys.map((key) => Math.hypot(...key.map((x, i) => x - ink[i])));
+      assert.deepEqual(ink, ofClock(n, c), `${n} colours: ink ${c + 1} is the Clocks'`);
+      assert.equal(far.indexOf(Math.min(...far)), c, `${n} colours: and of the card's keys it is number ${c}`);
+      assert.equal(drawCss('c' + c, tc, 1), drawCss('c' + ((c + 1) % n), tc, 0), `${n} colours: a copy one colour on has the next key's`);
+    }
+  }
+  for (let c = 0; c < 8; c++) assert.deepEqual(rgb(drawCss('c' + c, null, 0)), ofClock(8, c), 'with no colours on, the page\'s eight');
 });
 
 test('a timing alone leaves the Scrolls as they are, and the key says nothing of it there', (t) => {

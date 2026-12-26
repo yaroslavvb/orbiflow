@@ -127,6 +127,26 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     return changed;
   }
 
+  /**
+   * The flow carried over from the cubes `was`, whose faces have another side; its pressure begins anew. (As on the plane, fluid-gl-grids.js,
+   * setSimGrid. An assignment leaves a ball fewer symmetries that cost nothing, and 432, 222 and others a coarser flow with them. Until
+   * Fri 25 Dec 2026 all was swept off there, the ink too, and the Jets went black at a press in "Time + Color".)
+   */
+  function carryFlow(was) {
+    const { velCube, pressureCube } = ball, mrtW = formats.mrtWidth(), { advectVelP: p } = programs.sim(mrtW), { u } = p;
+    targets.clearCubes([pressureCube.read, pressureCube.write]);
+    // (its own step for no time at all)
+    gl.useProgram(p.prog);
+    gl.uniform1i(u.uVelocity, was.read.attach(0));
+    gl.uniform1i(u.uWind, 0);
+    folds.bindState(u, 1, 2, ball.simRes, false);
+    gl.uniform1i(u.uFuseFold, 0);
+    gl.uniform1f(u.uDt, 0);
+    gl.uniform1f(u.uDissip, 1);
+    targets.blitCube(velCube.write, p, mrtW);
+    velCube.swap();
+  }
+
   /** The ink given another side of a face, and carried over to it. */
   function setDyeRes(wantRes) {
     const was = ball.dyeCube;
@@ -196,8 +216,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       // so spherical turbulence fidelity matches *432 and *237 while keeping bare sphere / lowTier at base res.
       const G = Array.isArray(domain.group) ? domain.group.length : 1;
       const wantSimRes = simFaceRes(dev, { lowTier, G, BASE_SIM_RES });
-      const firstSimInit = !ball.velCube;
-      if (setSimRes(wantSimRes) && !firstSimInit) preserve = false;
+      const was = ball.velCube, otherFlow = setSimRes(wantSimRes) && !!was;
       ball.domain = domain;
       ball.wind = null;
       // (the ink's faces as the first frame will want them. Asked for there, the two tables were baked twice and the ink was carried
@@ -209,11 +228,16 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       folds.bake(domain, mrtW);
       setPassState();
       if (!preserve) clearAll();
-      else if (ball.groupSize > 1) {
+      else if (otherFlow) carryFlow(was);
+      if (preserve && ball.groupSize > 1) {
         const dyeMrtW = formats.dyeMrtWidth(mrtW), { dyeCube } = ball;
         if (dyeMrtW === 1 && mrtW > 1) folds.bake(domain, 1);
         folds.syncVel(mrtW);
-        folds.syncDye(dyeCube.read, dyeCube.write, dyeMrtW);
+        // (by the ink's own step, for no time at all. The program that does this alone is made when it is first asked for, and the first
+        //  press in "Time + Color" would stand still for it)
+        const { advectDyeP } = programs.dye(dyeMrtW);
+        stepper.bindAdvectDye(advectDyeP, dyeCube, 0, 1, 1, 0, 1, 1, 0);
+        targets.blitCube(dyeCube.write, advectDyeP, dyeMrtW, folds.dyeTable(dyeMrtW), 2);
         dyeCube.swap();
         ball.inkTurn++;
       }

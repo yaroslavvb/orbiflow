@@ -36,6 +36,8 @@ import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { tcGens, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl, watchPasses } from './_gl-mock.js';
@@ -790,6 +792,77 @@ test('handles E wallpapers, E friezes, S spherical LUTs, and H elementary/half-f
       assert.equal(okRender, true, `${sig}: render failed`);
     }
   } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+// (a flat or a hyperbolic piece has carried its ink and its flow over since 11 Dec 2026. A ball's were swept, for the piece's key has the
+//  number of the assignment in it, and where fewer symmetries cost nothing the flow may have a coarser grid, 432 and 222: the Jets went black at
+//  each press in the card and took 1 to 4 s to come back, for the loop took the ink for kept and laid none. Fri 25 Dec 2026)
+test('an assignment put on, changed or taken off sweeps no ink off a ball, and its flow goes on, on another grid too: every ball of the catalogue', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    // the cubes, each with the side of its faces; which of them are swept once something was drawn there (a pass over a whole grid empties it
+    // first: a clear that a draw follows sweeps nothing); and what each pass reads and writes
+    const { gl } = env, was = { ...gl }, bound = new Map(), cubes = new Map(), onto = new Map();
+    let unit = 0, fbo = null, begun = null, swept = [], passes = [], changes = 0, others = 0;
+    const sweep = () => { if (begun?.drawn) { swept.push(begun); begun.drawn = false; } begun = null; };
+    Object.assign(gl, {
+      activeTexture: (u) => { unit = u - gl.TEXTURE0; },
+      bindTexture: (target, tex) => { if (target === gl.TEXTURE_CUBE_MAP) bound.set(unit, tex); },
+      texImage2D: (...a) => { if (a[0] >= gl.TEXTURE_CUBE_MAP_POSITIVE_X) cubes.set(bound.get(unit), { side: a[3], colors: a[2] === gl.RGBA16F }); return was.texImage2D(...a); },
+      framebufferTexture2D: (_target, _at, _face, tex) => { onto.set(fbo, tex); },
+      bindFramebuffer: (_target, to) => { sweep(); fbo = to; },
+      clear: () => { begun = cubes.get(onto.get(fbo)) || null; },
+      drawArrays: (...a) => {
+        const into = cubes.get(onto.get(fbo));
+        begun = null;
+        if (into) { into.drawn = true; passes.push({ into, reads: [...bound.values()].map((tex) => cubes.get(tex)).filter(Boolean) }); }
+        return was.drawArrays(...a);
+      },
+    });
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    for (const sig of precoded()) {
+      const m = makeModel(parseSignature(sig));
+      if (m.kind !== 'S') continue;
+      tcClear();
+      const base = buildFluidDomain(m), rows = tcRows(base, 0), k = tcGens(base, 0).length, none = new Array(k).fill(0);
+      const offsets = [2, 3, 4, 5].flatMap((n) => none.map((_, i) => ({ n, d: offsetsWith(rows, none, n, i, 1) }))).find(({ d }) => d && d.some(Boolean));
+      f.setDomain(base, { preserve: false, burst: false });
+      f.step(1 / 60);
+      const put = (what) => {
+        if (what) tcSet({ sig: tcSigOf(m), set: 0, generic: false, perms: [], n: 1, col: none, m: 1, time: none, rev: [], ...what }); else tcClear();
+        const { sphereSimFaceRes: side, sphereDyeFaceRes: ink } = f.stats(), name = `${sig}, ${what ? JSON.stringify(what) : 'nothing on'}`;
+        const made = env.events.programsCompiled;
+        swept = []; passes = [];
+        f.setDomain(buildFluidDomain(m), { preserve: true, burst: false });
+        sweep();
+        assert.equal(env.events.programsCompiled, made, `${name}: programs made in the frame of the press`);
+        const carried = passes;
+        f.step(1 / 60);
+        const now = f.stats().sphereSimFaceRes;
+        assert.ok(ink !== side && ink !== now, `${name}: the ink's faces and the flow's are told apart by their sides`);
+        assert.deepEqual(swept.filter((c) => c.colors), [], `${name}: neither ink nor flow is swept`);
+        if (now !== side) {
+          others++;
+          assert.ok(carried.some(({ into, reads }) => into.colors && into.side === now && reads.some((c) => c.colors && c.side === side)), `${name}: the flow is carried over from faces of ${side} to those of ${now}`);
+        } else assert.deepEqual(swept, [], `${name}: nor is its pressure`);
+        changes++;
+      };
+      if (offsets) { put({ n: offsets.n, col: offsets.d }); put({ m: offsets.n, time: offsets.d }); }
+      const rev = tcTurnings(base, 0).list[1];
+      if (rev) put({ m: 2, rev });
+      put(null);
+      swept = [];
+      f.setDomain(base, { preserve: false, burst: false });
+      sweep();
+      assert.ok(swept.some((c) => c.colors && c.side === f.stats().sphereDyeFaceRes), `${sig}: where the loop has it made anew the ink is swept`);
+    }
+    assert.ok(changes >= 90 && others >= 20, `${changes} changes, ${others} of them to another grid`);
+  } finally {
+    tcClear();
     resetFlags();
     env.restore();
   }
