@@ -645,6 +645,18 @@ export function deepMiddle(d, W, H) {
 }
 
 /**
+ * The same camera for what has to tell a part of a px in single precision (the fluid's fine window): { vRef, S }, the reference height by which
+ * deepScreenToQBy stands the middle of the picture in the middle of its frame, and the way from there to the camera's own frame. That one stands
+ * on the rim, and from 16 windows away its numbers are so large that what they leave of a px is noise. (mode 2: it stands there already)
+ */
+export function deepNear(d, W, H) {
+  const at = d.mode === 2 ? null : byTheRim(d, 0, Math.max(0.1 * Math.min(W, H), d.h0Px), true);
+  if (!at) return { vRef: Math.max(1, d.vRefPx), S: I3 };
+  const v = at.p[1] + at.p[2];                                              // (how high it stands in the camera's own half-plane)
+  return { vRef: Math.max(1, d.vRefPx) * (d.mode === 3 ? v * v : v), S: ty(Math.log(v)) };
+}
+
+/**
  * Of a camera near the rim, the place eps px inside of the rim's nearest point: { T: the motion that stands it in the middle of a
  * frame that is as upright as the picture is (this camera's own stands on the rim, wherever on the screen that is), scale }.
  */
@@ -880,7 +892,8 @@ float deepPxPerUnitAt(vec2 pos, vec2 sizePx) {
   if (dm == 3) return max(0.12, kap > 1e-12 ? sqrt(2.0 * numer / kap) : numer);
   return numer;
 }
-vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
+// (by the rim the frame is a half-plane, in which the place vRef px over it stands at the height 1)
+vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
   int dm = int(uDeepAxis.z + 0.5);
   vec2 d = pos - 0.5 * sizePx;
   if (dm == 2) {
@@ -895,7 +908,6 @@ vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
   float tx = d.x * n.y - d.y * n.x;
   float eps = uDeepRim.x - (d.x * n.x + d.y * n.y);
   float kap = max(0.0, uDeepRim.y);
-  float vRef = max(1.0, uDeepRim.z);
   float u = 0.0, v = 1.0;
   if (dm == 1) {
     float halfK = 0.5 * kap;
@@ -926,6 +938,7 @@ vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) {
   float ur2 = u * u + v * v;
   return vec3(u / v, (ur2 - 1.0) / (2.0 * v), (ur2 + 1.0) / (2.0 * v));
 }
+vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) { return deepScreenToQBy(pos, sizePx, max(1.0, uDeepRim.z)); }
 `;
 
 export const DEEP_H_PROJECT_GLSL = `

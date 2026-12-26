@@ -8,6 +8,8 @@ import { packHypWallBuf } from './fluid-gl-programs.js';
 import { createSquareFbo, createNearestDataTex, setUniform1fIf, parallelCompileOf } from './fluid-zoom-runtime.js';
 import { SPLAT_BLIT_FS } from './fluid-hyp-zoom-shaders.js';
 import { findBestHypShift } from './fluid-hyp-window.js';
+import { bestFoldWall } from './fluid-domain-fold.js';
+import { mul as hypMul } from './hyp.js';
 
 const WALL_TEX_W = MAX_FLUID_WALLS;
 const WALL_TEX_H = 4;
@@ -26,6 +28,20 @@ export function createHypWalls(gl, maxFoldSteps) {
 
     /** The shift of the piece that takes one camera to another by the shortest way, over its walls where that is shorter. */
     shiftOf: (prevM, nextM) => findBestHypShift(prevM, nextM, walls, wallCount),
+
+    /**
+     * The camera M brought home to the piece by its own middle. (A picture is brought home by the middle of its chart, which may be far from the
+     * window: past 16 times by thousands of px. As that crossed a wall the camera under the window came from another copy, farther than shiftOf
+     * looks, and the window let its ink go and was filled from the piece's.)
+     */
+    homeOf(M) {
+      for (let i = 0; i < 64; i++) {
+        const wall = bestFoldWall(walls, M[2], M[5], M[8]);
+        if (!wall) break;
+        M = hypMul(wall.gInv, M);
+      }
+      return M;
+    },
 
     upload(domain) {
       walls = Array.isArray(domain.walls) ? domain.walls : [];

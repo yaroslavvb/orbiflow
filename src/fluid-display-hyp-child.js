@@ -5,7 +5,7 @@ import { unproject as unprojectHyp, projectInto } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, reachInWindow } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, reachInWindow } from './fluid-child-plan.js';
 import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
@@ -28,7 +28,7 @@ const setProbe = (i, x, y) => { uhpProbes[i][0] = x; uhpProbes[i][1] = y; };
 
 // The half-plane's window: about the upper part of the picture, and as far as the probes across it.
 function placeUhpWindow(ctx, frame) {
-  const { W, H, zoom, G } = frame;
+  const { W, H, zoom } = frame, G = halfPlaneOf(frame.G, W, H);
   const vBot = Math.max(0.04, (G.y0 - H) / Math.max(10, G.S));
   const vTop = Math.max(vBot + 0.25, (G.y0 - 4) / Math.max(10, G.S));
   const tallOrSquare = H >= 0.9 * W;

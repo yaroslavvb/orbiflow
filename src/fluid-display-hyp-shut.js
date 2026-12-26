@@ -66,7 +66,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
   gl.useProgram(dispH.prog);
   bindCommonDisplayHUniforms(ctx, frame, F, u, p.outW, p.outH, frame.shutFilter, F.showCusps, source);
   // (past 16 times the fine window is the picture, and the whole grid under it has a texel of many px: there no smear fades it out)
-  bindHypChildDisplay(ctx, u, F.hypChildOn, G.deep ? 0 : nTaps, G.deep ? 0 : p.mAlphaR, p.activePlay, source?.back ? source.E : null);
+  bindHypChildDisplay(ctx, frame, u, F.hypChildOn, G.deep ? 0 : nTaps, G.deep ? 0 : p.mAlphaR, p.activePlay, source?.back ? source.E : null);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
   frame.uhpPeriod = uhpPeriodPx(currentDomain, M, G, nTaps > 1 ? prevM : null);
   gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);

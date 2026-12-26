@@ -767,9 +767,6 @@ not reach, from its own measurements:
   and failed two checks at the scale of the whole sphere. A zoomed sphere wants a finer window first.
 - **A nozzle too fine for a ribbon keeps the soft spot** (`STREAM_INK.fine`): three samples of radius or less at the
   window's coarsest place. A view whose nozzles are that fine in the window shows its steps as it did.
-- **Past 16× in the band and near the rim there is no fine window**: the picture there is the original scale's,
-  magnified, and soft as before (the plane and the sphere stop at 8×). A window there, or a zoom that ends where the
-  window does.
 - **The meter's new kind is not known downstream.** An episode says `sampled-scene-ribs`; the collector's reader and
   labels and the daily tracker's alert table do not name it. The tracker's reader of a typed report's link knows no
   `chart=band`, `tune` or `dir` either, so his note of 19 Dec is taken with its episode and without its view. The
@@ -788,8 +785,8 @@ not reach, from its own measurements:
   (23.1 → 28.0 levels a pixel).
 
 Done when he has looked at his view on the laptop and an iPad and said the sides are right, a screen at 20 pictures
-a second or with uneven frames draws a ribbon without shards, the tracker and the collector name the new kind, and a
-zoom past the window is either given a window or ends there.
+a second or with uneven frames draws a ribbon without shards, and the tracker and the collector name the new kind.
+(Past 16× every chart has a window since Sat 26 Dec 2026, `deepWindow` in `src/fluid-child-plan.js`.)
 
 ### 37. The Jets under a time reversal: what is left
 

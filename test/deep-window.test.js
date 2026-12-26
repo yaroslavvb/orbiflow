@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 import { drawHypPicture } from '../src/fluid-display-hyp-shut.js';
 import { stepHypWindow } from '../src/fluid-gl-child-step.js';
 import { I3 } from '../src/gl-math.js';
+import { chartGeom, unproject } from '../src/chart.js';
+import { computeHypChildPlan } from '../src/fluid-child-plan.js';
+import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
+import { deepNear, deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
+import { apply, mul } from '../src/hyp.js';
+import { shader } from './_glsl-card.js';
+
+/** A matrix of nine as the card has it, by its columns. */
+const columns = (m) => [0, 1, 2].map((c) => [m[c], m[3 + c], m[6 + c]]);
 
 /** Anything the display asks of the card, and nothing done. */
 const card = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => null)) });
@@ -35,5 +44,43 @@ test('past 16 times a slide, however fast, keeps the fine window whole in the pi
   for (const [taps, mAlphaR] of [[8, 1], [7, 0.6], [6, 0.2], [4, 1]]) {
     const { shown, stood } = slide({ deep: true, taps, mAlphaR });
     assert.deepEqual([Math.min(...shown), stood], [1, 0], `${taps} moments at the pace ${mAlphaR}: ${shown.map((x) => x.toFixed(2)).join(' ')} of the window, which stood still in ${stood} frames`);
+  }
+});
+
+// The frame of the camera stands on the rim, and from 16 windows away its numbers are some 50: of what single precision keeps of them a px was the last digit, and a texel of the fine window is less than a px. So the card is told the
+// window about the middle of the picture (deepNear).
+test('past 16 times the card finds a pixel\'s place in the fine window to a tenth of its texel, by the shader\'s own words, in all four charts, far from the rim and near it', () => {
+  const sh = shader(FLUID_SHADERS.DISPLAY_H_FS), [W, H] = [1200, 800], modes = new Set(); let worst = 0;
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of chart === 'disc' || chart === 'klein' ? [0, 0.3, 0.7, 0.93] : [0]) {
+    const G = chartGeom(chart, W, H, 0, 16.5), out = away * G.Rpx, turn = 0.6;
+    if (away) { G.cx = W / 2 - out * Math.sin(turn); G.cy = H / 2 - out * Math.cos(turn); }
+    let d = enterDeepFromChart(G, W, H, Math.log(16.5)).deep;
+    for (const z of [16.5, 30, 45, 90, 700]) {
+      d = stepDeepZoom(d, W, H, Math.log(z) - d.logZ, W / 2, H / 2, G.RpxBase, G.SBase).deep; modes.add(d.mode);
+      const g = { ...G, deep: d }, plan = computeHypChildPlan(chart, { W, H, zoom: z, G: g }), half = plan.winHalf || [plan.wantHalfR, plan.wantHalfR], near = deepNear(d, W, H), at = `${chart}, ${away} of the way out, ${z} times (camera ${d.mode})`;
+      sh.set({ uDeepAxis: [d.nx, d.ny, d.mode, 0], uDeepRim: [d.h0Px, d.kap, d.vRefPx, d.mode === 2 ? d.scalePx : 0], uSize: [W, H], uHypChildNear: near.vRef, uHypChildInvC: columns(mul(plan.Cinv, near.S)) });
+      for (const [x, y] of [[600, 400], [3.5, 5.5], [1190.5, 40.5], [22.5, 780.5], [900.5, 611.5]]) {
+        const there = deepUnproject(d, W, H, x, y); if (!there) continue;
+        const on = (q) => (plan.winMode === 1 ? [q[0] / (q[2] - q[1]), 1 / (q[2] - q[1])] : [q[0] / (1 + q[2]), q[1] / (1 + q[2])]);
+        const q = sh.call('screenToWindowH', [x, y], G.chartId, [0, 1, 1, 0], [0, 0], 1), by = plan.winMode === 1 ? sh.call('hypToLocalUhpH', q) : on(q), is = on(apply(plan.Cinv, there.p));
+        const off = Math.max(Math.abs(by[0] - is[0]) / (2 * half[0] / 2560), Math.abs(by[1] - is[1]) / (2 * half[1] / 2560)); worst = Math.max(worst, off);
+        assert.ok(off < 0.1, `${at}: the pixel ${x}, ${y} is read ${off.toFixed(2)} texels aside`);
+      }
+    }
+  }
+  assert.deepEqual([...modes].sort(), [1, 2, 3, 4]);
+});
+
+// How many texels of the ink fall on a pixel says how much of its light is an average. By the rim of Klein's disc the deep camera told it by the longer of the chart's two units, and as a zoom passed 16 the light of ∗642's Jets went by 4 to 9 of 255.
+test('at 16 times a pixel is as large for the ink of the Jets in the deep camera as it was in the chart, in all four, far from the rim and near it', () => {
+  const sh = shader(FLUID_SHADERS.DISPLAY_H_FS), [W, H] = [1200, 800];
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of chart === 'disc' || chart === 'klein' ? [0, 0.6, 0.97] : [0]) {
+    const G = chartGeom(chart, W, H, 0, 16), out = away * G.Rpx; if (away) G.cy = H / 2 - out;
+    const d = enterDeepFromChart(G, W, H, Math.log(16)).deep;
+    for (const [x, y] of [[600, 400], [90, 70], [1100, 90], [700, 520]]) {
+      if (!unproject(G, x, y)) continue;
+      const at = (deep) => { sh.set({ uSize: [W, H], uDeepAxis: deep ? [d.nx, d.ny, d.mode, 0] : [0, 1, 0, 0], uDeepRim: deep ? [d.h0Px, d.kap, d.vRefPx, 0] : [0, 0, 0, 0] }); return sh.call('hypPixelLength', [x, y], G.chartId, [G.y0, G.S, G.cosA, G.sinA], [G.cx, G.cy], G.Rpx, 1); };
+      assert.ok(Math.abs(Math.log2(at(true) / at(false))) < 0.05, `${chart}, ${away} of the way out, at ${x}, ${y}: ${(1 / at(true)).toFixed(0)} px to the unit for ${(1 / at(false)).toFixed(0)}`);
+    }
   }
 });

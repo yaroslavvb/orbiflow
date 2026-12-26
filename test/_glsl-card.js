@@ -41,12 +41,12 @@ const BUILT = {
   distance: (a, b) => length(sub(a, b)), normalize: (a) => { const l = length(a); return a.map((x) => f(x / l)); },
   cross: (a, b) => [f(f(a[1] * b[2]) - f(a[2] * b[1])), f(f(a[2] * b[0]) - f(a[0] * b[2])), f(f(a[0] * b[1]) - f(a[1] * b[0]))],
   determinant: (M) => (M.length === 2 ? f(f(M[0][0] * M[1][1]) - f(M[1][0] * M[0][1])) : dot(M[0], BUILT.cross(M[1], M[2]))), transpose: (M) => M[0].map((_, r) => M.map((c) => c[r])),
-  any: (a) => a.some(Boolean), all: (a) => a.every(Boolean), not: (a) => a.map((x) => !x),
+  lessThanEqual: (a, b) => a.map((x, i) => x <= b[i]), textureSize: () => [1, 1], any: (a) => a.some(Boolean), all: (a) => a.every(Boolean), not: (a) => a.map((x) => !x),
   // (a pixel stands alone here, with none beside it to differ from)
-  dFdx: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'), dFdy: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'),
+  fwidth: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'), dFdx: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'), dFdy: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'),
   texture: (s, uv) => rounded(s(uv)), textureLod: (s, uv, lod) => rounded(s(uv, lod)), textureGrad: (s, uv, dx, dy) => rounded(s(uv, dx, dy)), texelFetch: (s, at, lod) => rounded(s(at, lod, true)),
 };
-const RETURNS = { dot: 'float', length: 'float', distance: 'float', determinant: 'float', any: 'bool', all: 'bool', texture: 'vec4', textureLod: 'vec4', textureGrad: 'vec4', texelFetch: 'vec4' };
+const RETURNS = { lessThanEqual: 'bvec3', textureSize: 'ivec2', dot: 'float', length: 'float', distance: 'float', determinant: 'float', any: 'bool', all: 'bool', texture: 'vec4', textureLod: 'vec4', textureGrad: 'vec4', texelFetch: 'vec4' };
 const OPS = { '+': each((a, b) => f(a + b)), '-': sub, '*': each((a, b) => f(a * b)), '/': each((a, b) => f(a / b)) };
 const INTS = { '+': each((a, b) => (a + b) | 0), '-': each((a, b) => (a - b) | 0), '*': each(Math.imul), '/': each((a, b) => (a / b) | 0), '%': each((a, b) => a % b), '&': each((a, b) => a & b), '|': each((a, b) => a | b), '^': each((a, b) => a ^ b), '<<': each((a, b) => a << b), '>>': each((a, b) => a >> b) };
 const same = (a, b) => (Array.isArray(a) ? a.every((x, i) => same(x, b[i])) : a === b);

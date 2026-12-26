@@ -288,7 +288,7 @@ export function createFluidHypZoomGL(
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
-    trackPausedCamera: ({ M }) => sync.trackPaused(M),
+    trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
       if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
