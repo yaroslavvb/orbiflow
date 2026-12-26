@@ -62,6 +62,9 @@ function placeAt(pic, x, y) {
   return { far, px: dist(at.p, by.p) };
 }
 
+/** A hand's zoom to z times about a place of the screen, in steps. */
+const zoomedTo = (pic, z, [x, y]) => { while (Math.abs(Math.log(z) - pic.view.patLogZoom) > 1e-9) { const by = Math.max(-0.4, Math.min(0.4, Math.log(z) - pic.view.patLogZoom)); pic.camera.zoomPattern(Math.exp(by), x, y, by); } };
+
 // (From Fri 18 to Tue 22 Dec 2026 the way out went back to views kept on the way in. Where the pointer had moved, or a hand, a turn or
 // Play had come between, the picture leapt back to one of them; and in the band, on Klein's disc and in the half-plane they were kept
 // without their chart, and the way out came into the disc's camera.)
@@ -396,6 +399,52 @@ test('an address says where a deep picture stands to less than half a px, in eve
   // (by the rim a length of the surface stays as large as it is, however far one goes in: but for the way along the rim of Klein's disc)
   for (const by of ['disc1', 'band4', 'uhp1']) assert.ok(seen.get(by) <= 7, `${[...seen]}`);
   assert.ok(seen.get('disc2') >= 12 && Math.max(...seen.values()) <= 14, `${[...seen]}`);
+});
+
+// (An address tells the zoom, the rim and the view in six or seven digits. By those the disc's middle lay a hundredth of a px beside that of the window, and the camera turned right round; and that turn is a motion of thousands, by
+// whose square what the digits leave out of the view was as large as the view itself. 3333, 2223, *642 and *237, zoomed to 40 times by the keys, loaded again and zoomed on, had nothing in their pane any more. Found Sat 26 Dec
+// 2026, Hub #570)
+test('a deep picture that is read back from its own address goes on under a hand as if it had never been put away, about the middle of the disc too', () => {
+  const [W, H] = [1000, 700], mid = [W / 2, H / 2]; let looks = 0;
+  /** A page of its own, loaded at the words that say where this one stands (page-load.js, openDeep). */
+  const loadedAt = (left, sig, chart) => {
+    const pic = picture(sig, chart, W, H), { chartId, vRefPx } = left.disc.deep(), { logZ, dr, da, ls, dm } = parseDeepUrlParams(new URLSearchParams(encodeDeepUrlParams(left.disc.deep(), left.m.st.view, null, vRefPx).join('&'))), h0Px = dr * vRefPx, logScalePx = ls !== null ? ls + Math.log(vRefPx) : Math.log(Math.max(1, h0Px));
+    Object.assign(pic.m.st, { view: dm, root: left.m.st.root }); refreshView(pic.m);
+    pic.disc.setDeep({ mode: ls !== null ? 2 : { klein: 3, band: 4 }[chart] ?? 1, chartId, nx: Math.sin(da), ny: Math.cos(da), h0Px, kap: chart === 'uhp' ? 0 : Math.exp(-logZ) / Math.max(1, chart === 'band' ? pic.disc.SBase() : vRefPx), vRefPx, logZ, logScalePx, scalePx: Math.exp(logScalePx) });
+    Object.assign(pic.view, { patLogZoom: logZ, patZoom: Math.exp(logZ) }); return pic;
+  };
+  const HANDS = { 'zoomed on by 2 %': (pic, z) => zoomedTo(pic, 1.02 * z, mid), 'zoomed on by 2 % about another place': (pic, z) => zoomedTo(pic, 1.02 * z, [620, 300]), 'zoomed on by 2 % about a third': (pic, z) => zoomedTo(pic, 1.02 * z, [560, 450]), 'zoomed out to 12': (pic) => zoomedTo(pic, 12, mid), 'slid by 90 px': (pic) => { for (let i = 0; i < 10; i++) pic.hand.slideBy(9, 0, mid[0] + 9 * i, mid[1]); } };
+  /** Where the points of the surface stand on the screen that the page lists about its window, the nearest to the middle first: [x, y, how far from there]. */
+  const pointsOf = (pic) => { const { cones, corners } = scene(pic.m, dist(pic.disc.toPoint(...mid).p, ORIGIN) + 1.6); return [...cones, ...corners].filter((c) => !c.ideal).map((c) => pic.disc.toScreen(c.p)).filter(Boolean).map(([x, y]) => [x, y, Math.hypot(x - mid[0], y - mid[1])]).sort((a, b) => a[2] - b[2]); };
+  for (const [sig, ...charts] of [['3333', 'disc', 'klein', 'uhp', 'band'], ['2223', 'disc', 'klein'], ['*642', 'disc', 'band'], ['*237', 'disc'], ['23∞', 'uhp', 'band']]) for (const chart of charts) for (const about of [mid, [503, 348]]) for (const z of [17, 40, 700]) for (const [name, hand] of Object.entries(HANDS)) {
+    if (z === 700 && name !== 'zoomed on by 2 %') continue;
+    const [was, now] = [false, true].map((loaded) => {
+      let pic = picture(sig, chart, W, H);
+      try { zoomedTo(pic, z, about); if (loaded) { const left = pic; left.end(); pic = loadedAt(left, sig, chart); } hand(pic, z); return pointsOf(pic); } finally { pic.end(); }
+    }), at = `${sig}, ${chart}, zoomed to ${z} times about ${about}, loaded again and ${name}`;
+    looks++; assert.ok(was.length > 0 && now.length > 0, `${at}: ${now.length} points in its list, for ${was.length}`);
+    // (as well as the few digits have it: a px in the window, and as much more as a place lies farther from there)
+    for (const [x, y, r] of was.slice(0, 5)) { const off = Math.min(...now.map(([u, v]) => Math.hypot(u - x, v - y))); assert.ok(off < 1 + 0.002 * r, `${at}: a point ${r.toFixed(0)} px from the middle is ${off.toFixed(1)} px off`); }
+  }
+  assert.equal(looks, 242);
+});
+
+// (From the disc's middle on the camera turns to where the rim is nearest, and that takes its frame seven units away. From there the search for the tile under the picture went through 16,000 of them and came to none where a surface has two
+// half turns side by side: 2223, 22*3 and their like, zoomed by the keys to 17 to 47 times and on by a wheel, or by a link with a zoom and no place, had nothing in the pane, and each notch took a tenth of a second to four. Found
+// Sat 26 Dec 2026, Hub #570)
+test('zoomed past 16 times about the middle of the disc and then about another place, the page stands on a tile under its picture, on a surface with two half turns side by side too', () => {
+  const [W, H] = [1000, 700]; let turned = 0, held = 0;
+  /** The tiles that the page lists, and where the points of the surface stand, the nearest to the middle first. */
+  const listed = (pic) => { const { tiles, cones, corners } = scene(pic.m, Math.min(6.6, pic.disc.radius() + 0.5)); return { tiles, at: [...cones, ...corners].filter((c) => !c.ideal).map((c) => pic.disc.toScreen(c.p)).sort((a, b) => Math.hypot(a[0] - W / 2, a[1] - H / 2) - Math.hypot(b[0] - W / 2, b[1] - H / 2)) }; };
+  for (const sig of ['2223', '22*3', '2*32', '22222', '22∞2', '222∞', '3333', '*642']) for (const z of [17, 28, 45]) for (const about of [[620, 300], [120, 90]]) {
+    const pic = picture(sig, 'disc', W, H), said = `${sig} at ${z} times, and on about ${about}`;
+    try {
+      zoomedTo(pic, z, [W / 2, H / 2]); const { nx, ny } = pic.disc.deep(), was = listed(pic).at.filter(([x, y]) => Math.hypot(x - W / 2, y - H / 2) < 2 * W).slice(0, 3); zoomedTo(pic, 1.01 * z, about); const cam = pic.disc.deep(), { tiles, at } = listed(pic), high = pic.m.st.view[8]; if (Math.hypot(cam.nx - nx, cam.ny - ny) > 1) turned++;
+      assert.ok(high < 40 && tiles.length > 50, `${said}: it stands on a tile ${Math.acosh(high).toFixed(1)} away from its picture, and lists ${tiles.length}`);
+      for (const [x, y] of was) { const u = about[0] + (x - about[0]) * 1.01, v = about[1] + (y - about[1]) * 1.01, off = Math.min(...at.map(([a, b]) => Math.hypot(a - u, b - v))); held++; assert.ok(off < 0.01, `${said}: a point of the surface is ${off.toFixed(3)} px off`); }
+    } finally { pic.end(); }
+  }
+  assert.ok(turned > 40 && held > 30, `${turned} times the camera had turned, and ${held} points were held`);
 });
 
 // (his 642 on the band, Wed 23 Dec 2026, 17:42: 50 px of drift were told of a drag that held)

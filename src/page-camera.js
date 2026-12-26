@@ -38,6 +38,21 @@ const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
 const DEEP_STEP = 1;
 
+/** The farthest that a change of the camera's frame takes the picture's middle in one go. */
+const GO_MOST = 3;
+/**
+ * A motion that takes the picture's middle far off, as the same one in several goes: a turn about the middle, and the slide part by part. From the disc's own middle the camera turns to where the rim is nearest, and that takes its frame
+ * seven units and more away. From there the tile under the picture was not found where a surface has two half turns side by side: 2223, zoomed to 28 times by the keys and on by a wheel, had an empty pane, and each notch took up to four
+ * seconds of looking. And a view that an address had told, in some seven digits, was none any more after one such motion: 3333, zoomed to 40 times, loaded again and zoomed on. Until Sat 26 Dec 2026.
+ */
+function inGoes(S) {
+  const far = Math.acosh(Math.max(1, S[8]));
+  if (!(far > 2 * GO_MOST)) return [S];
+  // (which way it goes and how it turns are told by its largest numbers alone, which have all their digits)
+  const n = Math.ceil(far / GO_MOST), way = Math.atan2(S[5], S[2]), part = mul(mul(rot(way), tx(far / n)), rot(-way));
+  return [rot(way - Math.atan2(S[7], S[6])), ...Array.from({ length: n }, () => part)];
+}
+
 /** A point of the plane in the half-plane whose point at infinity is straight up: [u, v]. */
 function halfPlaneOf(p) {
   const den = p[1] > 0 ? (1 + p[0] * p[0]) / Math.max(1e-12, p[2] + p[1]) : Math.max(1e-12, p[2] - p[1]);
@@ -478,7 +493,7 @@ export function createPageCamera({ page, ask, parts }) {
     const m = page.view.m;
     if (!m || m.kind !== 'H' || !S_picToOld || !S_picToOld.every(Number.isFinite)) return;
     const S = inv(S_picToOld);
-    shift(m, S);
+    inGoes(S).forEach((go, i) => { if (i) parts.pane.settleAll(); shift(m, go); });
     carryFrames(S);
     parts.play?.ride(S);
     carryMarks(S);
