@@ -1012,6 +1012,13 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **The Clocks and Draw that run out of sight**, behind a Surface in Plain, ask for a frame at every refresh and draw nothing in it (seen in
   Node on 25 Dec, while the same was mended for a print that is stopped: `goOn`, `src/clocks-view.js` and `src/draw-view.js`). `isShown` would
   have to end the loop there, and every way that brings the pattern back into sight take it up again: the pane's own picture does (`sync`).
+- **The Jets and the Fluid that are stopped stay as soft on the Surface as they were where a finer window of their ink stands**: at a laptop's size
+  on some twenty surfaces with a funnel, a handle or several cusps (oo and ooo among them), at an iPad's on o∞, and anywhere once the Pattern
+  was zoomed or they were stopped beside the figure. Everywhere else the figure is read off sharp pictures at rest since 25 Dec (`flowWord`,
+  `src/page-loop.js`). The window lies over one copy of the pattern, and read off other copies too the print of o∞ was torn. Tried: the
+  sharp pictures by the piece's own ink alone (`stepChildLifecycle`, `src/fluid-display-child.js`). Nothing is torn then, on 33f a stream changes
+  its shape; but under a window the ink of a small piece stays at 512 texels a side (`dyeResUnderChild`, `src/plan-fluid.js`), softer than the
+  one picture. A Fluid that has come to rest by itself has its ink's grid made larger and smaller again for those pictures (23∞ on an iPad).
 - **Tools that add pops of both rules:** `tools/perf/verify-telemetry-pops.mjs` expects the old rule, and `tools/verdicts.mjs --compare --meter pops` pools the two.
 - **The sentence "pops counted a new way since 24 December 2026"** on the daily page (`POPS_CHANGED`, `tools/jerk-daily/lib/score.mjs`) can go after two weeks, on 7 Jan 2027.
 
@@ -1080,7 +1087,8 @@ eight times is round to half a pixel; and the third is not to be seen in stills 
 - **The light steps where the governor goes a level down** (item 56, 25 Dec): the average of the ink's light is weighed by the pixels
   that the window has at level 0, at every level (`sizePicture`, `src/fluid-gl-frame.js`; `REQUESTS.md`, Thu 24 Dec 2026, 20:11). On the
   iPad's size and card the step from level 1 to 2 in the middle of a stroke is 1.0 % at the most on six views where it was 0.8 to 8.2, with
-  the print stopped and running, in both themes; at level 0 the picture is the same to the bit.
+  the print stopped and running, in both themes; at level 0 the picture is the same to the bit. A second reader found 1.7 % on 23∞ and 2.1
+  on 222f, as before, and with an Intel laptop's card 1.3 to 2.5 where it was 5.5 to 9.0.
 - **The iPad's heat mark goes out in WebKit** (beside item 42, 25 Dec): with no time of the card told its queue alone cools it, in 120
   readings (`gpuHotNext`, `src/plan-fluid.js`). To look for in the telemetry: whether an iPad that is truly late loses more pictures now that
   the solver gets its turns back a second after the last late one.

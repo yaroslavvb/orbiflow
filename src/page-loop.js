@@ -105,9 +105,11 @@ export function createPageLoop(deps) {
   // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
   // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf).
   const coat = { apart: '', px: null };
-  // What the Jets and the Fluid show, in a word: their settings, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
+  // What the Jets and the Fluid show, in a word: their settings, how often their ink was begun anew, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
+  // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
+  // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
   let ran = 0;
-  const flowWord = () => [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), ran].join('|');
+  const flowWord = () => (fluid.isWaves?.() || fluid.getFidelityMetrics?.()?.childActive ? '' : [fluid.getJetsLook?.(), jetStyleToken(fluid.getJetStyle?.()), tcUid(), fluid.gl?.getInkEpoch?.(), ran].join('|'));
   const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
   // (the generator that is lit over the pattern: the motion its shutter goes by, and whether it stands exposed in the last picture)

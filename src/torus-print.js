@@ -731,8 +731,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const { print, view: { m: model } } = page;
     if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || isAwaited() || alike(model) !== true) return null;
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
-    // (the Ripples' rings are so many px wide in every picture, whatever that shows: read from nearer by they would all be half as wide at a stroke)
-    if (isFlow(print.kind) && !engineDraws(print.kind)) return null;
+    // (nor a flow that is another picture from nearer by: page-loop.js, flowWord)
+    if (isFlow(print.kind) && !inks()) return null;
     const mesh = shape.mesh.at(1);
     return {
       model, mesh, key: mesh, side: tile.width, handed: otherInk(),

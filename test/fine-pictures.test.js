@@ -9,6 +9,7 @@ import { apply, det, inv, mul, rot, tx } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 import { finePlaces, fineParts } from '../src/fine-pictures.js';
 import { createFineCoat } from '../src/fine-coat.js';
+import { PRINTS, isFlow } from '../src/print-kinds.js';
 
 const CELL = { inverse: [1, 0, 0, 1] };
 /** A surface as it stands closed, its mesh in parts, and how many of the screen's pixels a unit of the figure has where it is 1700 px tall (his laptop). */
@@ -70,6 +71,19 @@ test('where the print has other colours in a mirror image, none of those is read
     assert.equal(over(true), 0, `${name}, slid ${way}`);
   }
   assert.ok(turned > 0, 'and they would be');
+});
+
+test('a flow that is stopped goes over to its sharp pictures by and by, for where its ink is thin they are darker: every other print has them at a stroke', async () => {
+  const s = surfaces.get('*642'), made = s.made();
+  for (const kind of PRINTS) {
+    const log = [], stage = { figurePx: () => 850, setFine() {}, keepLast: () => log.push('goes over') };
+    const coat = createFineCoat({ stage, page: { print: { kind } }, busy: () => false, tell: () => log.push('told'), paint: () => true, subject: () => ({ model: s.model, mesh: s.mesh, key: s.mesh, side: 2048, made: () => made, open: () => null }) });
+    coat.behind();
+    await until(() => coat.state().on);
+    assert.deepEqual(log, isFlow(kind) ? ['goes over', 'told'] : ['told'], kind);
+    coat.drop();
+  }
+  assert.ok(PRINTS.some(isFlow) && !PRINTS.every(isFlow));
 });
 
 test('the same pictures do for another mesh of the surface, and for the pattern as it is moved', () => {

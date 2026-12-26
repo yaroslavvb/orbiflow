@@ -33,12 +33,12 @@ const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (j
 const COAT = run('const { on, painted, pictures } = o.motion.coat(); return `${on ? "sharp" : "soft"} ${painted} of ${pictures}`');
 /** `n` frames, and what the figure is read off in each. */
 const looks = (n) => Array.from({ length: n }, () => COAT);
-const STOP = 'o.setPrintPaused(true)', GO = 'o.setPrintPaused(false)', FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)';
+const STOP = 'o.setPrintPaused(true)', GO = 'o.setPrintPaused(false)', PATTERN = 'o.setMain("pattern")', SURFACE = 'o.setMain("surface")', CANVAS = 'document.querySelector("#stage2 .fluid-gl")', FLUID = 'canvas(#stage2>2)', RIPPLES = 'canvas(#stage2>3)';
 
-/** The print stopped on the Surface, and then each part, [name, steps]: → how much was painted of the flow in it, and what the figure was read off, one entry for each stretch. */
+/** The print stopped in the Pattern, where its key is, and then worn by the Surface; and after that each part, [name, steps]: → how much was painted of the flow in it, and what the figure was read off, one entry for each stretch. */
 async function parts(address, device, list) {
-  const steps = [...rest(50), run(STOP), ...rest(110), ...list.flatMap(([name, part]) => [mark(name), ...part])];
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a flow that is stopped', device, address: `${address}&tab=surface`, theme: 'dark', steps } });
+  const steps = [...rest(50), run(STOP), ...rest(10), run(SURFACE), ...rest(110), ...list.flatMap(([name, part]) => [mark(name), ...part])];
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a flow that is stopped', device, address, theme: 'dark', steps } });
   assert.equal(fell, undefined);
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   const begins = [...list.map(([name]) => lines.indexOf(`-- ${name}`)), lines.findIndex((l) => l === '> the page is left')];
@@ -73,18 +73,36 @@ test('it stays sharp as Unfold opens it, and is painted anew when it has run or 
   const until = 60, UNFOLD = [run('o.unfold.open(0)'), ...looks(12), ...[0.1, 0.2, 0.3, 0.4].flatMap((j) => [run(`o.unfold.to(${j})`), ...looks(14)])];
   const jets = await parts('#k=3333&print=jets', 'laptop', [
     ['Unfold', UNFOLD], ['shut', [run('o.unfold.close()'), ...rest(100)]],
-    // (their style with every number of its own, which is then the same in either look)
-    ['another style', [run("o.jetStyle('kick')"), ...looks(until)]], ['another look', [run("o.setJetsLook('fill')"), ...looks(until)]],
-    ['colours', [run("o.tc('c2.1')"), ...looks(20)]], ['no colours', [run("o.tc('')"), ...looks(until)]],
-    ['it has run', [run(GO), ...looks(20), run(STOP), ...looks(until)]],
+    ['it has run', [run(PATTERN), run(GO), ...rest(20), run(STOP), run(SURFACE), ...looks(2 * until)]],
+    // (a card that lost its context gives it back with no ink in it, and the Jets are made anew)
+    ['its context was lost', [run(`${CANVAS}.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))`), ...rest(20), run(`${CANVAS}.dispatchEvent(new Event("webglcontextrestored"))`), ...looks(3 * until)]],
     // (at the end of Unfold the Pattern itself stands there, and nothing on the stage hears of what it does)
     ['the end of Unfold', [run('o.unfold.open(0)'), ...rest(20), run('o.unfold.to(1)'), ...rest(60), run(GO), ...rest(30), run(STOP), ...rest(20), run('o.unfold.to(0.3)'), ...looks(4), run('o.unfold.close()'), ...looks(130)]],
+    // (their style with every number of its own, which is then the same in either look. Last, for as they run in it 3333 has a finer window of the ink: below)
+    ['another style', [run("o.jetStyle('kick')"), ...looks(until)]], ['another look', [run("o.setJetsLook('fill')"), ...looks(until)]],
+    ['colours', [run("o.tc('c2.1')"), ...looks(20)]], ['no colours', [run("o.tc('')"), ...looks(until)]],
   ]);
   assert.deepEqual(jets.Unfold.said.map((s) => s.split(' ')[0]), ['sharp'], 'from the press of Unfold on');
-  for (const name of ['another style', 'another look', 'no colours', 'it has run', 'the end of Unfold']) {
+  for (const name of ['another style', 'another look', 'no colours', 'it has run', 'its context was lost', 'the end of Unfold']) {
     const { said } = jets[name];
     assert.match(said.at(-1), /^sharp (\d+) of \1$/, `${name}: sharp again`);
     assert.ok(said.some((s) => s.startsWith('soft 0 of ')), `${name}: painted anew (${said.join(', ')})`);
   }
   assert.match(jets.colours.said.at(-1), /^soft 0 /, 'with an assignment no two copies are alike, and the figure is read off the one picture');
+});
+
+test('and so is the Fluid whose context was lost, which nothing makes anew: the figure does not go on wearing the ink that is gone', async () => {
+  const { lost } = await parts('#k=23i&print=fluid', 'ipad-chrome', [['lost', [run(`${CANVAS}.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))`), ...rest(20), run(`${CANVAS}.dispatchEvent(new Event("webglcontextrestored"))`), ...looks(180)]]]);
+  assert.ok(lost.said.some((s) => s.startsWith('soft 0 of ')), lost.said.join(', '));
+  assert.match(lost.said.at(-1), /^sharp (\d+) of \1$/);
+});
+
+test('where a finer window lies over the ink the figure is read off the one picture: the window is over one copy of the pattern, the other copies have streams of another shape, and read off both the print was torn', async () => {
+  const zoomed = [run(PATTERN), run(GO), run('o.setZoom(3)'), ...rest(60), run(STOP), ...rest(10), run(SURFACE)];
+  for (const [address, device, how] of [['#k=oi&print=jets', 'laptop', []], ['#k=222f&print=jets', 'laptop', []], ['#k=oi&print=jets', 'ipad-chrome', []], ['#k=3333&print=fluid', 'laptop', zoomed]]) {
+    const { left } = await parts(address, device, [['before', [...how, ...rest(110)]], ['left', [run('return `sharp or soft with a window? ${o.fluid().hypZoomActive}`'), ...looks(60)]]]), words = `${address}, ${device}`;
+    assert.equal(left.said.shift(), 'sharp or soft with a window? true', words);
+    assert.match(left.said.join(), /^soft 0 of \d+$/, words);
+    assert.equal(left.drawn, 0, `${words}: and it is not painted in vain`);
+  }
 });
