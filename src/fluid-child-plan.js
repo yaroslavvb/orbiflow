@@ -5,7 +5,7 @@ import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { sphereChartGeom, sheetOf } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
-import { deepMiddle } from './hyp-deep-zoom.js';
+import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp } from './fluid-hyp-window.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -41,6 +41,11 @@ const HYP_RIM_FEATHER = 0.04;
 const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
+/**
+ * The same past 16 times for a window that is there already (`lies`: its chart, winMode), which stays as it lies a little beyond. One that turns has a grid of another shape and begins anew, and a zoom about a place near the
+ * border drew the picture's middle over it, once on the way in and once on the way out.
+ */
+const rimFrom = (lies) => (lies === 0 ? 2.4 : lies === 1 ? 1.5 : RIM_FROM);
 
 function localUhpWindow(g, crop, x, y, center) {
   const vx = x - g.cx;
@@ -189,13 +194,17 @@ export function halfPlaneOf(g, W, H) {
   return { chartId: UHP_ID, W, H, cx: W / 2, y0: up + H / 2, S: Math.max(1, mode === 2 ? scalePx : vRefPx), uhpAngle: 0, cosA: 1, sinA: 0 };
 }
 
-// Past 16 times the picture has a camera of its own (hyp-deep-zoom.js), and the window is the one that its chart had until there: about the picture's
-// middle and as wide as the picture, upright, or along the band, or by the rim's half-plane where the place in the chart has that (discWindow). So nothing
-// steps as a zoom passes 16, nor where the camera changes its way of telling. (Until Sat 26 Dec 2026 there was none before the rim was 16 windows away, at
-// some 50 times, and then one 15 times as wide as the picture: between the two the Jets were the whole grid's, soft.)
-function deepWindow(g, W, H) {
-  if (g.chartId === UHP_ID) return uhpWindow(halfPlaneOf(g, W, H), W, H);
-  const d = g.deep, { T } = deepMiddle(d, W, H), onBand = d.chartId === BAND_ID;
+// Past 16 times the picture has a camera of its own (hyp-deep-zoom.js), and the window is the one that its chart had there: about the picture's middle,
+// upright, or along the band, or by the rim's half-plane where the place in the chart has that (discWindow), and with as much of the plane in it as then
+// (deepHalves). So nothing steps as a zoom passes 16, nor where the camera changes its way of telling. (Until Sat 26 Dec 2026 there was none before the rim
+// was 16 windows away, at some 50 times, and then one 15 times as wide as the picture: between the two the Jets were the whole grid's, soft.)
+function deepWindow(g, W, H, lies) {
+  const d = g.deep;
+  if (g.chartId === UHP_ID) {
+    const win = uhpWindow(halfPlaneOf(g, W, H), W, H), r = win.wantHalfR;
+    return win.fullViewport ? { ...win, wantHalfR: deepHalves(d, [r, r], 0.5).wantHalfR } : win;
+  }
+  const { T } = deepMiddle(d, W, H), onBand = d.chartId === BAND_ID;
   const C = onBand && H > W ? hypMul(T, hypRot(Math.PI / 2)) : T, Cinv = hypInv(C);
   let x = 0, y = 0, whole = true;
   for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) {
@@ -205,13 +214,29 @@ function deepWindow(g, W, H) {
   // (how far out the picture's middle is: how high it stands on the hyperboloid over the chart's own middle, or over the band's middle line)
   const k = Math.max(0, d.kap * d.h0Px), s = onBand ? Math.sin(Math.min(k, Math.PI / 2)) : k * (2 - k);
   const out = d.chartId === KLEIN_ID ? 1 / Math.sqrt(s) : onBand ? 1 / s : (2 - s) / s;
-  if (whole && !(out > RIM_FROM)) return { C, Cinv, vCenter: 1, winMode: 0, winCenter: [0, 0], ...deepHalves([x / HYP_WIN_OPAQUE, y / HYP_WIN_OPAQUE]), feather: HYP_RIM_FEATHER };
-  const byRim = hypMul(T, hypRot(Math.atan2(d.nx, d.ny))), win = coverUhp(g, { left: 0, right: W, top: 0, bottom: H }, byRim, hypInv(byRim), 0);
-  return win ? { ...win, ...deepHalves(win.winHalf), vCenter: 1 } : noWindow(0.92);
+  if (whole && !(out > rimFrom(lies))) return { C, Cinv, vCenter: 1, winMode: 0, winCenter: [0, 0], ...deepHalves(d, [x / HYP_WIN_OPAQUE, y / HYP_WIN_OPAQUE], 0.5), feather: HYP_RIM_FEATHER };
+  const byRim = hypMul(T, hypRot(Math.atan2(d.nx, d.ny))), win = coverUhp(g, planePart(d, W, H), byRim, hypInv(byRim), 0);
+  return win ? { ...win, ...deepHalves(d, win.winHalf, 1), vCenter: 1 } : noWindow(0.92);
 }
-// (its longer side is no less than single precision allows its texels; and the two keep their ratio, for a grid of another shape begins anew)
-function deepHalves([x, y]) {
-  const longer = Math.max(x, y), k = Math.max(1, 0.015 / longer);
+// The box about the part of the picture that shows the plane, as visibleDisc gives it before 16 times: the rim stands h0Px from the middle, towards (nx, ny), and the box ends a px and a half inside of it. (The places in coverUhp
+// stand an eighth of a box apart. Over the whole picture the last of them inside may stand 150 px from the rim, and there the window ended.)
+function planePart({ nx, ny, h0Px }, W, H) {
+  const box = { left: W, right: 0, top: H, bottom: 0 }, ends = [[0, 0], [W, 0], [W, H], [0, H]], inside = ([x, y]) => h0Px - 1.5 - nx * (x - W / 2) - ny * (y - H / 2);
+  const take = (x, y) => { box.left = Math.min(box.left, x); box.right = Math.max(box.right, x); box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y); };
+  ends.forEach((a, i) => {
+    const b = ends[(i + 1) % 4], s = inside(a), t = inside(b);
+    if (s >= 0) take(...a);
+    if (s * t < 0) take(a[0] + ((b[0] - a[0]) * s) / (s - t), a[1] + ((b[1] - a[1]) * s) / (s - t));
+  });
+  return box;
+}
+/**
+ * The halves of the window's sides past 16 times: as the picture asks, and no less of the plane than at 16, as far as half a unit of it to the longer (`unit`: a unit of the plane in the window's middle, in the
+ * window's own numbers). A stream is drawn with a sharp side where its nozzle stands in the window, and what comes from beyond is the piece's ink, soft. In a window that went on shrinking with the picture the streams
+ * lost their sides as the picture stood, and more the deeper it was. (The two sides keep their ratio, for a grid of another shape begins anew.)
+ */
+function deepHalves({ logZ }, [x, y], unit) {
+  const longer = Math.max(x, y), k = Math.max(1, Math.min((0.5 * unit) / longer, Math.exp(logZ - DEEP_ENTER_LOG_Z)));
   return { winHalf: [k * x, k * y], wantHalfR: k * longer };
 }
 
@@ -312,9 +337,9 @@ function bandWindow(g, W, H) {
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
  * and Disc/Klein tightly frame the visible viewport without overshooting.
  */
-export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null } = {}) {
+export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null, lies = null } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
-  if (g.deep) return deepWindow(g, W, H);
+  if (g.deep) return deepWindow(g, W, H, lies);
   if (g.chartId === UHP_ID) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID) return bandWindow(g, W, H);
   return discWindow(g, W, H);

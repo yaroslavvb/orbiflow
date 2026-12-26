@@ -777,6 +777,28 @@ not reach, from its own measurements:
   steps was not looked at.
 - **A nozzle that stands outside the window** has its pace asked at the window's edge (the place is held to the
   window's square).
+- **Past 16×** every chart has a window since Sat 26 Dec 2026 (`deepWindow`, `src/fluid-child-plan.js`), and it keeps the
+  part of the plane that it had at 16, up to half a unit to either side. A stream whose nozzle stands farther off than that
+  is drawn from the piece's ink and is soft, as below 16. A window that reaches to the next nozzle, or a second one inside
+  the first, would have it sharp. On an iPad, whose window has 768 texels to a side, a stream beside its nozzle is up to a
+  third less steep from 100 times on than in a window that shrinks with the picture. There, and where the quality is low, what
+  flows in over the window's border is still the border's last texel (`uInkIn`, `src/fluid-hyp-zoom-gl.js`), and a sharp front
+  comes in with faint steps, as below 16: the piece's ink is brought into the window's frame at every other step, and one more
+  pass a step would mend it. What that costs an iPad is not known.
+- **The top line counts the window's texels and not the sides of the streams.** On a screen of two pixels to a px it says
+  soft from some 25 to 30 times on and blurry from some 40 to 70. The sides of the streams are steeper there than they were
+  in a window that shrank with the picture, which it called sharp at every depth. Its limits (`SHARP_MAX`, `SOFT_MAX`,
+  `src/fidelity.js`) would have to go by the ink.
+- **Past 16×, by hand.** A slide out over 0.64 of the way to the rim, or in over 0.45 (0.91 and 0.75 in Klein's disc), lets
+  the window begin anew, for its grid turns there to lie along the rim; and so does a zoom with the rim in the picture now and
+  then, as below 16, for the box about the plane gets another shape (33 times in 35,000 pictures of walks by lot). A zoom and
+  Play at once have only the zoom smeared, and two fingers that slide and pinch only the pinch. On the band and in the half-plane the one picture in which a zoom
+  comes out at 15.5 is drawn sharp. With the disc's rim in the picture the shutter's passes are told by the disc's own
+  radius, and single precision runs out: a moment of a slide of 40 px is read up to 0.4 px aside at 300 times, 4 at 1,000 and
+  60 at 3,000. Told about the picture's middle, as the window is (`deepNear`), it would be exact.
+- **Klein's disc leaps where the camera far inside takes over**, in every print: that camera draws the plane round, and
+  away from its middle Klein's picture is squeezed along the radius. In the corners of the picture it is 14 px at a fifth
+  of the way out (62 times), 90 at half of it (100 times) and 228 at 0.7 (165 times).
 - **A ragged side that is no row of spots**: a line of the picture with one train of ridges and no neighbours with
   one is not counted as ribbed. His view on the iPad's size has 8 such lines, under Play 7, the laptop 2.
 - **The light**: the picture's mean is within +7 % of the soft spots' in every view read, and a ribbon's middle is
@@ -786,7 +808,6 @@ not reach, from its own measurements:
 
 Done when he has looked at his view on the laptop and an iPad and said the sides are right, a screen at 20 pictures
 a second or with uneven frames draws a ribbon without shards, and the tracker and the collector name the new kind.
-(Past 16× every chart has a window since Sat 26 Dec 2026, `deepWindow` in `src/fluid-child-plan.js`.)
 
 ### 37. The Jets under a time reversal: what is left
 

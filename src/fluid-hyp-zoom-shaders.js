@@ -325,7 +325,7 @@ const {
   parentVelBlock: `  vec3 pDom = uMNow * fromWin(wNow, uWinMode);\n  vec3 q; mat3 Mfold; float detFold, minD;\n  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, needCascade, q, Mfold, detFold, minD);\n  vec2 zIn = toDisc(q), pUv = zToDomUv(zIn, uDomCenter, uDomHalf);\n  mat3 Mtot = Mfold * uMNow; float detTot = detFold * uMNowDet;\n  vec2 parentVel = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, textureLod(uParentVel, pUv, 0.0).xy);`,
   lazyNeighbors: true,
   cascadeBody: `      float span = max(0.02, max(uWinHalf.x, uWinHalf.y));\n      float freq = clamp(14.0 / span, 16.0, 240.0);\n      vec2 cn = hSymCurlFastW(wNow, uWinMode, Mtot, detTot, minD, freq, uTime, 0.004 * span, 0.04, uWallCount);`,
-  dyeUniforms: 'uniform float uDyeLock;\nuniform float uAnchorRate;\n',
+  dyeUniforms: 'uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uInkIn;\n',
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: '    vec4 parentCol = texture(uParentDye, uv);',
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, min(vec2(0.085), 0.0028 / max(vec2(0.02), uWinHalf)))', edgeWidth: '0.025', edgeMix: '0.25',

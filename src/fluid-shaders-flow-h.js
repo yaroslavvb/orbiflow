@@ -58,7 +58,8 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
     // (the band is the half-plane whose point at infinity is its endless end, through a logarithm: w = e^x (-sin y, cos y),
     // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
     vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
-    if (abs(z.y) >= 1.5706) {
+    // (half a px from the rim, however large the strip is, as in the discs below)
+    if (abs(z.y) >= 1.5707963 - min(0.000196, 0.5 / uUhp.y)) {
       vec4 res = encodeOut(sampleLin(uv0Src));
       o = uApplyRim > 0.5 ? res * rimCov : res;
       return;
@@ -239,9 +240,12 @@ ${FLOW_BAND_GLSL}
 ${FLOW_HALF_PLANE_GLSL}
   vec2 q = (cssPos - uRect.xy) / uRect.z;
   float r2 = dot(q, q);
-  if (r2 >= 0.9995) {
-    q *= inversesqrt(max(1e-8, r2)) * sqrt(0.9995);
-    r2 = 0.9995;
+  // (Half a px inside of the rim, however large the disc is. Past 16 times 0.9995 of its radius squared is 28 px from the rim at 300 times and 94 at
+  // 1,000, and all that lay nearer was read from that line: flat bars in each picture of a drag, where at rest the small copies stand.)
+  float held = 1.0 - min(0.0005, 1.0 / uRect.z);
+  if (r2 >= held) {
+    q *= inversesqrt(max(1e-8, r2)) * sqrt(held);
+    r2 = held;
   }
   float wSum = 0.0;
   // An uncropped disc stays inside its source rectangle under every isometry.

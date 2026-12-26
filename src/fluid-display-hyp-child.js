@@ -124,7 +124,9 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   const { currentDomain, activeMovingTouch, DYE_RES, simTime } = ctx;
 
   const activePlayOrPaintH = !!(frame.playing || frame.painting);
-  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G });
+  const existingHypZoom = ctx.hypZoomGL;
+  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
+  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G, lies: hypWasActive ? existingHypZoom.winInfo?.().mode : null });
   if (G.chartId === UHP_ID && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
   const parentGridH = computeViewportPptGrid(currentDomain, chart, {
     W,
@@ -138,8 +140,6 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
   });
   const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
-  const existingHypZoom = ctx.hypZoomGL;
-  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
   const wantHalfR = askHypWindow(ctx, frame, hypPlan.wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn);
   const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = hypChildEnterOut;
   // Zoom alone can request refinement even when the whole disc is

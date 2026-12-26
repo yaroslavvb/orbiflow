@@ -764,6 +764,14 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   `222∞` went, with a fifth of the pane, and a ring of `∞∞f` (Fri 25 Dec 2026). A sweep over eight surfaces, four charts and 1,110 looks had
   found nothing, for none of the eight stands turned in the half-plane. The ones with a cusp often do (`defaultUhpAngle`, `src/chart.js`), and
   some with a funnel: take `222∞` and `∞∞f` into every sweep of that chart.
+- **The Jets' window past 16 times cost two looks that nobody had taken** (Sat 26 Dec 2026). Just after a zoom the window has the ink that it
+  brought along, and the sides of the streams were two to five times as steep as before. After two seconds of rest it has what flowed in from
+  beyond its border, which is soft unless a nozzle stands in the window, and they were no better than with no window at all. Measure the
+  sides by how long the picture has rested, on both builds with one hand. And the way of a slide through the shutter's passes was right to
+  0.02 px by the page's own functions, while the card read a strip of 94 px along the rim from one line: ask the shader's own words
+  (`test/_glsl-card.js`), at places by the rim too. The cure of a third fault, the piece's ink where the flow comes in over the window's border, was clean on
+  the laptop's card and laid a comb of stripes at the iPad's, below 16 times too, for there that ink is brought in at every other step and
+  is a step old. Look at both kinds of card, at the same moments of the page's own clock.
 - **A walk needs a way in.** The tiles of a picture are found one from the next, from the one under its own middle, through those that the
   window lets in. Past 16 times that middle stands up to four units from the window, in the half-plane and on the band. Where it was deep in
   a cusp none of the tiles round it led on, and the pane was empty: one such view in ten, but one in a thousand of those taken by chance, so

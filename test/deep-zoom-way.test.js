@@ -489,7 +489,7 @@ function windowOver(pic, domain, chart, W, H) {
   const grid = { dyeRes: 2560, dyeW: 2560, dyeH: 2560, simW: 192, simH: 192 }, { st } = createZoomState(rt, { simRes: 192, dyeRes: 2560, minDwellS: 0.45, activeCutoff: 0.002 });
   const fill = (target, tex, w, h, isVel, res, from) => { if (!isVel) fills.push({ fresh: from.fresh, away: from.fresh ? 0 : maxWinTravel(from.shiftM, from) }); };
   const sync = createHypSync({ rt, st, dev, base, win, grid, walls: createHypWalls({}, 40), anchorS: {}, maxTexSize: 4096, fill, grain: createInkGrain() });
-  const plan = () => computeHypChildPlan(chart, { W, H, uhpAngle: pic.view.uhpAngle, zoom: pic.disc.zoom, G: pic.disc.hypGeom() }), stands = () => picToDomMatrix(pic.m, domain).M;
+  const plan = () => computeHypChildPlan(chart, { W, H, uhpAngle: pic.view.uhpAngle, zoom: pic.disc.zoom, G: pic.disc.hypGeom(), lies: st.active ? win.mode : null }), stands = () => picToDomMatrix(pic.m, domain).M;
   return {
     win, st, fills,
     frame(more = null) {
@@ -529,6 +529,26 @@ test('as a zoom goes on past 16 times, and as it comes back, the fine window of 
     } finally { pic.end(); }
   }
   assert.ok(passed >= 24, `${passed} changes of the camera`);
+});
+
+// Some way out in the disc the window turns to lie along the rim: its grid gets another shape there, and begins anew. The middle of a picture goes farther out by a little as a zoom about a place draws it there, and about any place in a narrow
+// ring (0.55 to 0.585 of the way out, 0.845 to 0.895 in Klein's) it went over that border once on the way in and once on the way out. (Found as the pass over the page was read, Sat 26 Dec 2026, Hub #570.)
+test('past 16 times a zoom about a place in the ring where the fine window turns to lie along the rim keeps the window that it has, in and out, in the disc and in Klein\'s', () => {
+  const [W, H] = [1200, 800]; let over = 0;
+  for (const [sig, chart, out] of [['3333', 'disc', 0.555], ['*642', 'disc', 0.565], ['3333', 'disc', 0.58], ['*642', 'klein', 0.855], ['3333', 'klein', 0.87], ['*642', 'klein', 0.885]]) {
+    const pic = picture(sig, chart, W, H), domain = buildFluidDomain(pic.m), told = new Set(), x = W / 2 - 0.8 * out * pic.disc.Rpx(), y = H / 2 + 0.6 * out * pic.disc.Rpx();
+    try {
+      while (pic.z() < 13) pic.camera.zoomPattern(1.1, x, y, Math.log(1.1));
+      const w = windowOver(pic, domain, chart, W, H); for (let i = 0; i < 60; i++) w.frame();
+      for (const way of [1, -1]) for (let i = 0; i < 400 && (way > 0 ? pic.z() < 200 : pic.z() > 13); i++) {
+        const n = w.fills.length; pic.camera.zoomPattern(Math.exp(0.02 * way), x, y, 0.02 * way); w.frame();
+        if (pic.mode()) told.add(computeHypChildPlan(chart, { W, H, zoom: pic.disc.zoom, G: pic.disc.hypGeom() }).winMode);
+        assert.ok(w.st.blendAlpha > 0.9 && !w.fills.slice(n).some((f) => f.fresh), `${sig}, ${chart}, about a place ${out} of the way out, ${way > 0 ? 'in' : 'out'} at ${pic.z().toFixed(1)} times: the window began anew`);
+      }
+      over += told.size - 1;
+    } finally { pic.end(); }
+  }
+  assert.equal(over, 6, 'each of them goes over the border');
 });
 
 // A print that is stopped keeps the window it had, and one that is shut fades where it lay: both go with the picture from one camera into the next.
