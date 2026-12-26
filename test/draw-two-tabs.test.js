@@ -209,6 +209,7 @@ test('by lot: two tabs that draw, move, change, erase, step back and forward, sl
 // ---- the page's own ears: the built page in Node (tools/lib/page-twin/), and what another tab would write
 let dir = '';
 function builtPage() {
+  if (dir) return path.join(dir, 'index.html');
   const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), env = { ...process.env };
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draw-two-tabs-'));
   delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
@@ -233,4 +234,16 @@ test('the page hears another tab, and asks when it is seen again; and one that o
   const theirs = [311, 322, 333, 344, 355], first = said[0][0].length;
   assert.deepEqual(said.map(([here]) => theirs.filter((l) => here.includes(l))), [[], [311], [311, 322], [311, 322, 333], [311, 322, 333, 344], theirs], 'told; seen again; as it draws itself; from another print; and from another surface');
   said.forEach(([here, there], i) => { assert.equal(here.length, first + theirs.filter((l) => here.includes(l)).length + (i > 2 ? 1 : 0), `${i}: ${here}`); assert.deepEqual(there, here, `${i}: the store has what is on the screen`); });
+});
+
+// (2222 has a plane of its own for each two points that it is told from, flat.js, and a drawing's places are in that. "Time + Color" goes by one name for them all since Sat 26 Dec 2026, and by that one alone nobody would find what was kept
+// before; and after a cut the lines would lie elsewhere in the picture)
+test('a drawing of 2222 is kept by the two points that this is told from: the one that is in the store is found, gives way to another after a cut about two others, and is there again after one about the first two', async () => {
+  const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js, n = 4) => [{ act: 'run', js: `${js}; return '';` }, ...rest(n)], cut = (a, b) => run(`if (o.model().st.vis) o.join(1); o.setDecompose(true); o.choose(null); o.choose({ f: ${a} }); o.choose({ f: ${b} }); o.cut()`, 50);
+  const text = JSON.stringify(packDrawing({ items: [{ ...makeStroke('E', [0.411, 0.1, 1, 0.6, 0.2, 1], { ink: 'c2', w: 0.03 }), id: 1 }] }, 'E'));
+  const SAYS = { act: 'run', js: "return JSON.stringify([o.model().st.pair.join(), o.drawDo('items').filter((x) => x.type === 'stroke' && Math.round(1000 * x.raw[0]) === 411).length, Object.keys(localStorage).filter((k) => k.startsWith('orbiflow.draw.1.')).length]);" };
+  const steps = [rest(30), run(`localStorage.setItem('orbiflow.draw.1.E|2222:0,1', '${text}')`), run("location.hash = '#k=2222&print=draw'", 50), SAYS, cut(0, 3), SAYS, cut(0, 1), SAYS];
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a pillow', device: 'laptop', address: '#k=442&print=draw', theme: 'dark', brief: true, steps: steps.flat(Infinity) } });
+  assert.equal(fell, undefined); assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), []);
+  assert.deepEqual(lines.filter((l) => l.startsWith('  gives "[')).map((l) => JSON.parse(JSON.parse(l.slice(8))).slice(0, 2)), [['0,1', 1], ['0,3', 0], ['0,1', 1]]);
 });

@@ -289,7 +289,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !buildFluidDomain(m))) {
       clearDeferredDomain();
       lastSeenDomainKey = nextKey;
-      if (loop.fluidDomain?.tc) tcTakeUp(loop.fluidDomain.tc);
+      // (the offsets are said for the piece that the print stands on, and the pencil's ink over the Clocks lies on another one since a Cut. Until Sat 26 Dec 2026 the two said them anew in turn, twice in every picture, and the
+      // address was never written while that ink was there)
+      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc);
       return loop.fluidDomain;
     }
 

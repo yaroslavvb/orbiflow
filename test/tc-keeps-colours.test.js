@@ -20,7 +20,7 @@ import { createBodyFigure, figureAhead } from '../src/body-figure.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
 import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
-import { tcClear, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
+import { tcClear, tcGet, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
 import { apply, mul, rot, tx } from '../src/hyp.js';
 import { resetFlags } from '../src/flags.js';
@@ -221,9 +221,14 @@ test('2222: the slides that a moving picture is wrapped by leave each scroll its
   for (const law of PILLOW_LAWS) for (const [a, b] of ENDS) {
     const it = pageOf(t, '2222', law, false, true), { m } = it;
     it.look(); it.cutRound({ f: a }, { f: b }); it.look();
-    const { tc } = it.planOn(it.piece()), at = ([x, y]) => valKey(tc.vals[tcLocate(tc, [x, y, 1]).vi]), slides = planeSublatticeVectors(m, modelOf(m.st), 'clocks');
-    for (const [dx, dy] of slides) for (const [x, y] of PLACES) assert.equal(at([x + dx, y + dy]), at([x, y]), `${law}, cut about ${a} and ${b}`);
+    const asked = () => planeSublatticeVectors(m, modelOf(m.st), 'clocks'), holds = (slides, says) => {
+      const { tc } = it.planOn(it.piece()), at = ([x, y]) => valKey(tc.vals[tcLocate(tc, [x, y, 1]).vi]);
+      for (const [dx, dy] of slides) for (const [x, y] of PLACES) assert.equal(at([x + dx, y + dy]), at([x, y]), `${law}, cut about ${a} and ${b}${says}`);
+    };
+    const slides = asked(); holds(slides, '');
     const [[x, y], [z, w]] = slides; own += Math.abs(x * w - y * z) < 4.01;
+    // (asked before anybody has a plan, as in the first picture of a link, and again by the same words once there is one)
+    tcSet({ ...tcParse(it.says()), sig: tcSigOf(m) }); asked(); it.look(); holds(asked(), ', and opened from its link');
   }
   assert.ok(own < 60, 'with most laws the pattern returns after more than one of the bare slides');
 });
@@ -382,5 +387,19 @@ test('2222: six numbers in an address that are of no pillow, or of one that is t
     const m = decode(`k=2222&e=${e}`), bare = formOf(m), read = (word) => { const n = decode(`k=2222&e=${e}`); tcStandOn(n.st, lookOf(`#k=2222&e=${e}&copy=${word}`, n, opts).copy); return n; };
     assert.notEqual(formOf(read(ok)), bare, `${e}: ${ok} is one`);
     for (const word of others) { const n = read(word); assert.equal(formOf(n), bare, `${e}: ${word}`); assert.equal(wordOf(n), '', `${e}: ${word}`); }
+  }
+});
+
+test('the pencil\'s ink over the Clocks has a piece of its own after a cut, and the offsets are said for the scrolls\' piece alone: once, and not anew in every picture', (t) => {
+  // (each time the page is told, and waits with its address until nothing has changed for a quarter of a second)
+  for (const [sig, law, a, b] of [['2222', 'c2.0.1.1', 0, 2], ['2222', 'c2.1.0.0_t2.0.0.1', 1, 2], ['3333', 'c3.1.0.0', 0, 2], ['22222', 'c2.1.1.0.0', 0, 3]]) {
+    const it = pageOf(t, sig, law, false, true), { fluid } = it, says = `${sig}, ${law}, cut about ${a} and ${b}`;
+    it.cutRound({ f: a }, { f: b }); it.look();
+    const words = it.says();
+    fluid.setMode('draw'); fluid.ensureDomain(true); it.look();
+    assert.ok(fluid.getDomain()?.tc, `${says}: the ink has its piece`);
+    const said = tcGet();
+    for (let k = 0; k < 4; k++) { fluid.ensureDomain(true); assert.equal(tcGet(), said, `${says}: after the ink`); it.look(); assert.equal(tcGet(), said, `${says}: after the scrolls`); }
+    assert.equal(it.says(), words, says);
   }
 });
