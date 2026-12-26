@@ -4,7 +4,7 @@
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { jetVelocityRes } from './jet-velocity-grid.js';
-import { unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
+import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
@@ -228,11 +228,13 @@ export function installDomain(ctx) {
     ctx.setSimWrap(gl.REPEAT, domain.frieze ? gl.CLAMP_TO_EDGE : gl.REPEAT);
     bakeFold(ctx, domain);
     // (another torus of the same surface, under "Time + Color": the fields are laid over it as they lie on the
-    // surface, not stretched to fit it)
-    const remapTc = kept ? tcLatticeRemap(oldDomain, domain) : null;
-    if (remapTc) runRemapE(ctx, remapTc);
-    else if (kept && !domain.frieze && !oldDomain.frieze) runRemapE(ctx, unimodularLatticeRemap(oldDomain, domain));
+    // surface, not stretched to fit it; and so over that of 2222 after a Cut)
+    const cut = kept ? cutRemap(oldDomain, domain) : null, remap = cut || (kept ? tcLatticeRemap(oldDomain, domain) || unimodularLatticeRemap(oldDomain, domain) : null);
+    runRemapE(ctx, remap);
     openFluid(kept, burst);
+    // (the finer window of a zoom lies in the plane of before. It knows its piece by the key, and some cuts later this is the first one's again: it was shown then as it had been left, with other colours)
+    if (cut) ctx.invalidateZooms();
+    if (remap) ctx.sparks.layAgain();
   }
 
   function openSphere(domain, { kept, burst }) {

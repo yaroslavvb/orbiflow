@@ -33,10 +33,10 @@ import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
-import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, doCut, doJoin, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { tcGens, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { tcGens, tcPillowAnew, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
@@ -1986,6 +1986,21 @@ test('2222 unimodularLatticeRemap catches every Gauss reduction snap with exact 
   // REMAP_FS supports Euclidean unimodular mode while preserving the 27-shader registry.
   assert.ok(FLUID_SHADERS.REMAP_FS.includes('uniform vec4 uEuclidU;'));
   assert.ok(FLUID_SHADERS.REMAP_FS.includes('if (uMode == 1)'));
+});
+
+// (some cuts later the piece has the key of the first one, and by that alone the window was taken for its own: on Riemann's sphere blue and orange had changed places in the middle of the stopped picture, Sat 26 Dec 2026)
+test('after a cut of 2222 the finer window of a zoom is filled anew, for it lies in the plane that was', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true }), m = makeModel(parseSignature('2222')), f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' }), view = { W: 1180, H: 740, dpr: 2, chart: 'plane', zoom: 3, scaleE: 960, picToDom: { kind: 'E', Vi: [1, 0, 0.2, 0, 1, 0.3, 0, 0, 1] }, tier: 0, gpuClass: 'tablet_high' };
+  const goesOn = (says) => { for (let i = 0; i < 30; i++) { f.render(view); f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' }); } assert.equal(f.stats().zoomActive, true, says); };
+  const cut = (a, b) => { const was = m.st; if (was.vis) doJoin(m, 1); const st = m.st; doCut(m, { f: a }, { f: b }); m.st.view = tcPillowAnew(st, m.st, null); return buildFluidDomain(m); };
+  try {
+    const first = buildFluidDomain(m);
+    f.setVisible(true); f.setDomain(first, { preserve: false, burst: false }); goesOn('the window is there');
+    // (a slider's piece leaves it: it is filled anew by the piece's key, in the next picture)
+    const slid = makeModel(parseSignature('2222')); slid.st.len = 2.02; f.setDomain(buildFluidDomain(slid), { preserve: true }); assert.equal(f.stats().zoomActive, true, 'under a slider');
+    f.setDomain(first, { preserve: true }); goesOn('and back');
+    for (const [a, b] of [[0, 3], [1, 2], [0, 1]]) { const next = cut(a, b); f.setDomain(next, { preserve: true, burst: false }); assert.equal(f.stats().zoomActive, false, `cut about ${a} and ${b}`); goesOn(`${a} and ${b}, a few pictures later`); if (b === 1) assert.equal(next.key, first.key, 'the key of the first piece again'); }
+  } finally { env.restore(); }
 });
 
 test('createFluidLoop emits brush sparkles when drawing in both Fluid and Jets modes (respecting Tier 2 and dark strokes)', async () => {

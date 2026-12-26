@@ -821,11 +821,13 @@ export const tcToldFrom = (st) => standings.get(st)?.told || { from: `${st.pair}
 const thenTold = ([a, b, c, d, x, y], [e, f, g, h, z, w]) => [a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h, a * z + b * w + x, c * z + d * w + y];
 const toldAs = ([a, b, c, d, x, y], [u, v]) => [a * u + b * v + x, c * u + d * v + y];
 const toldBack = ([a, b, c, d, x, y]) => { const k = a * d - b * c; return [d / k, -b / k, -c / k, a / k, (b * y - d * x) / k, (c * x - a * y) / k]; };
+/** And of two states of 2222, `was` and `now` (tcToldFrom): the place that is u, v in the slides of now, in those of was. */
+export const tcToldSince = (was, now) => thenTold(toldBack(was.at), now.at);
 /** Where a place counted in the slides of the piece `base` was counted in those of the last plan's: there too, but for a Cut of 2222 in between. Null where nobody knows what came between. */
 function toldSince(prev, base, link) {
   const was = prev.told, now = link?.told;
   if (!was || !now) return prev.base.gaussPair === base.gaussPair ? AS_OPENED : null;
-  return was.from === now.from ? thenTold(toldBack(was.at), now.at) : null;
+  return was.from === now.from ? tcToldSince(was, now) : null;
 }
 
 /** By which pair of pants the piece of a plan is told, and how it lies from there: its own, or since a Cut one of those that there are now (tcCutAnew). */
@@ -1245,6 +1247,8 @@ function planOf(base, sig, link, clocks) {
   }
   // (and what the jets of the copies that turn time round catch by: fluid-turn-gl.js)
   tc.turn = tcTurnOf(tc, { inv, E1, E2 });
+  // (the two keep what has flowed, and know their piece by a key. After a Cut of 2222 that lies turned against the piece, or a slide aside, and is of no use, also where all the numbers of the new one are the old one's)
+  if (tc.told) for (const kept of [tc.hold, tc.turn]) if (kept) kept.key += `|${tc.told.at}`;
   const domain = { ...base, e1: E1, e2: E2, inv, area: (base.area || Math.abs(baseDet)) * N, syms, uv0, tc, tcCells: cells };
   return { kind, index: N, tc, domain };
 }

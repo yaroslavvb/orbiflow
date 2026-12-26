@@ -10,7 +10,7 @@ import { createPageCuts } from '../src/page-cuts.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { pieceFrames } from '../src/print-canvas.js';
-import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, domainShapeKey, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { cutsOf, decode, encode, makeModel, pan, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, setTw, settle, shift, sigOf, viewToken } from '../src/model.js';
 import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
@@ -23,7 +23,9 @@ import { apply, mul, rot, tx } from '../src/hyp.js';
 import { resetFlags } from '../src/flags.js';
 import { takesTc } from '../src/print-kinds.js';
 import { I3 } from '../src/gl-math.js';
+import { REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { createProxyMockGl } from './_gl-mock.js';
+import { shader } from './_glsl-card.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { rng } from './support.js';
 
@@ -32,15 +34,17 @@ const onH = (x, y) => [x, y, Math.hypot(1, x, y)], PLACES = [[0, 0], [0.4, 0.1],
 
 /** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. (bare: opened in the Clocks, and it has none) */
 function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig), frame = null) {
-  const canvas = fakeCanvas({ gl: createProxyMockGl(), getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
-  t.after(() => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); });
+  const card = createProxyMockGl(), canvas = fakeCanvas({ gl: card, getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
+  const end = () => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); };
+  t?.after(end);
   resetFlags(); tcSetRetryMs(0); tcClear();
   const page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
+  let stopped = false;
   page.view.m = m; print.kind = 'jets'; print.scrollFrame = frame;
   // (as page.js has it: under another print the assignment waits, and nobody has a plan)
   tcSetLiveTest(() => takesTc(print.kind));
   const fluid = createFluidLoop({
-    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => print.kind, getChartKind: () => 'disc', getUhpAngle: () => 0,
+    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => print.kind, getChartKind: () => 'disc', getUhpAngle: () => 0, isPrintPaused: () => stopped,
     isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: noop, getDisc: () => quiet({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
   });
   const ask = { fluidy: () => print.kind === 'jets', viewOf, isFeat: (e) => e.f !== undefined, onBand: () => false }, parts = { fluid, stage: quiet({ eye: null }), disc: quiet(), pane: quiet(), aim: { aim: {} }, meters: { getSkipLog: () => null } };
@@ -48,10 +52,12 @@ function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig), fram
   parts.timeColor = createPageTimeColor({ page, ask, parts, dom: { $: () => null } });
   const cuts = createPageCuts({ page, ask, parts }), lot = rng(17);
   const it = {
-    m, page, fluid, lot,
+    m, page, fluid, lot, end,
     cutRound(x, y) { page.figure.L = build(viewOf()); page.choice.sel = [x, y]; cuts.cutNow(); },
     join() { for (const { id } of cutsOf(m)) { page.figure.L = build(viewOf()); cuts.joinNow(id); } },
     take(kind) { print.kind = kind; if (kind === 'jets') fluid.ensureDomain(true, null, { force: true }); },
+    /** The Jets are stopped, or run on;  card: what draws for them (a stand-in). */
+    stop(on = true) { stopped = on; }, card,
     /** The value of the copy that each of a few places of the picture lies on, for the print that is up; null where there is no plan. */
     look() {
       if (print.kind === 'jets') { const d = fluid.getDomain(), P = picToDomMatrix(m, d), T = d.tc && (P.Vi ?? mul(d.midInv || I3, P.M)); return T && valuesAt(d.tc, T); }
@@ -254,5 +260,82 @@ test('2222: after any cuts and sliders its link opens it with the colours and th
     // (page-load.js: another state, and the scrolls stand where the surface puts them)
     m.st = makeModel(sigOf(m)).st; page.print.scrollFrame = null; it.take(kind);
     assert.equal(it.look(), first, says); assert.equal(it.says(), words, says);
+  }
+});
+
+/** The passes by which the fields of one piece are laid over the next (fluid-gl-fold.js, runRemapE), as the card is told of them while `act` goes on: [{ uIsVel, uEuclidU, uEuclidT }, …]. `after`: what that program is left with;  `lit`: after so many of all passes the ink was laid with its sparks for the eye, and `over`: after so many the last field was carried over. */
+function carriedBy(card, act) {
+  const said = {}, passes = Object.assign([], { after: said, lit: -1, over: -1 });
+  let program = null, n = 0;
+  Object.assign(card, { useProgram(p) { program = p; }, drawArrays() { n++; if (program?.uniforms?.includes('uShown')) passes.lit = n; if (program?.uniforms?.includes('uEuclidU') && said.uMode === 1) { passes.over = n; passes.push(structuredClone({ ...said })); } } });
+  for (const what of ['uniform1i', 'uniform3f', 'uniform4f']) card[what] = (at, ...v) => { if (at) said[at.name] = v.length > 1 ? v : v[0]; };
+  try { act(); } finally { for (const what of ['useProgram', 'drawArrays', 'uniform1i', 'uniform3f', 'uniform4f']) delete card[what]; }
+  return passes;
+}
+const REMAP = shader(REMAP_FS), part = (v) => v - Math.floor(v), apartBy = (v, w) => Math.abs(part(v - w + 0.5) - 0.5);
+
+// (the ink was laid over by the sides of the two pieces alone, and leapt. Stopped it stayed so: blue and orange had changed places at all nine nozzles that showed any. The reader of this mend, Sat 26 Dec 2026)
+test('2222: a cut leaves the ink of the Jets where it is in the picture, and the flow its way, whether they run or are stopped, with an assignment and without', () => {
+  let made = 0, stays = 0, far = 0, turned = 0, sparks = 0;
+  for (const law of ['c2.1.0.0_t2.0.0.1', 'c2.0.1.1', 'c4.2.0.2_t4.2.2.0', '']) for (const stopped of [true, false]) for (const [a, b, ...slid] of [...ENDS, [0, 1, 2.4, 0.4], [0, 1, 1.7, -0.45], [3, 2, 0.9, 0.3], [1, 2, 3.1, -0.2]]) {
+    const it = pageOf(undefined, '2222', law || 'c2.1.0.0'), { m, fluid } = it, says = `${law || 'no assignment'}, cut about ${a} and ${b}${slid.length ? ` at ${slid}` : ''}, ${stopped ? 'stopped' : 'running'}`;
+    try {
+      if (!law) tcClear();
+      it.take('jets'); if (slid.length) { setLen(m, 1, slid[0]); setTw(m, 1, slid[1]); fluid.ensureDomain(true, null, { force: true }); }
+      fluid.gl.setSpecks({ n: 9 }); fluid.gl.step(1 / 60); it.stop(stopped); pan(m, [0, 0], [0.3, -0.2]);
+      const was = fluid.getDomain(), V = m.st.view.slice(), passes = carriedBy(it.card, () => it.cutRound({ f: a }, { f: b })), now = fluid.getDomain(), W = m.st.view, back = (M, [x, y], z = 1) => { const p = x - z * M[2], q = y - z * M[5]; return [M[0] * p + M[3] * q, M[1] * p + M[4] * q]; };
+      // (the piece is the new one at once, whichever points the cut is about: a slider's may wait a picture or two)
+      assert.equal(fluid.getDomainKey(), domainShapeKey(m), says);
+      // (a cut that is there already leaves the surface told as it was, and the piece is the same)
+      if (now === was) { stays++; assert.equal(passes.length, 0, says); assert.deepEqual([m.st.view, Math.abs(a - b)], [V, 1], `${says}: it is told as it was`); continue; }
+      const kinds = passes.map((p) => p.uIsVel); assert.deepEqual(kinds.slice(0, 3), [1, 1, 0], `${says}: the flow, its pressure and the ink`); made++;
+      // (what the eye is given is the ink with the sparks in it, which a step makes, and a stopped print has none; and a plain copy that is made later goes aside by nothing)
+      assert.ok(passes.lit > passes.over, `${says}: the ink is laid for the eye again after it has been carried over`); assert.deepEqual(passes.after.uEuclidT, [0, 0, 0], says);
+      const uvIn = (d, [x, y]) => [d.inv[0] * x + d.inv[1] * y, d.inv[2] * x + d.inv[3] * y], wind = [0.31, -0.72], blows = apply(V, [...wind, 0]);
+      passes.forEach((pass, k) => {
+        // (the layer of the sparks goes over by a picture beside it, and back from there as it is)
+        if (k === 4 && pass.uIsVel === 0) { assert.deepEqual([pass.uEuclidU, pass.uEuclidT], [[1, 0, 0, 1], [0, 0, 0]], says); return; }
+        for (const [i, j] of [[3.5, 8.5], [11.5, 1.5], [6.5, 13.5]]) {
+          // a place of the new piece, where that is in the picture, and where the old one had it
+          const uv = [i / 16, j / 16], p = apply(W, [uv[0] * now.e1[0] + uv[1] * now.e2[0], uv[0] * now.e1[1] + uv[1] * now.e2[1], 1]), had = uvIn(was, back(V, p));
+          if (pass.uIsVel === 2) {
+            // (a spark's place is kept as such: from the old one to the new)
+            const { o } = REMAP.run({ ...pass, uRes: 16, gl_FragCoord: [i, 0.5, 0, 1], uSrc: () => [part(had[0]), part(had[1]), 1, 7] });
+            assert.ok(apartBy(o[0], uv[0]) < 1e-5 && apartBy(o[1], uv[1]) < 1e-5 && o[2] === 1 && o[3] === 7, `${says}: a spark goes from ${had} to ${o}, and is at ${uv}`); sparks++; continue;
+          }
+          const { o } = REMAP.run({ ...pass, uRes: 16, gl_FragCoord: [i, j, 0, 1], uSrc: ([x, y]) => [...wind, x, y] });
+          assert.ok(apartBy(o[2], had[0]) < 1e-5 && apartBy(o[3], had[1]) < 1e-5, `${says}, pass ${k}: at ${uv} it has what was at ${o.slice(2)}, and that place was at ${had}`);
+          // (the flow blows on the same way in the picture; what has no direction stays as it is)
+          const w = k === 0 ? apply(W, [o[0], o[1], 0]) : [o[0], o[1]], right = k === 0 ? blows : wind; assert.ok(Math.hypot(w[0] - right[0], w[1] - right[1]) < 1e-5, `${says}, pass ${k}: ${w} and not ${right}`);
+          if (k === 2 && Math.hypot(apartBy(o[2], uv[0]), apartBy(o[3], uv[1])) > 0.1) far++;
+          if (k === 0 && Math.hypot(o[0] - wind[0], o[1] - wind[1]) > 0.1) turned++;
+        }
+      });
+    } finally { it.end(); }
+  }
+  assert.ok(made > 60 && stays > 0 && far > 100 && turned > 100 && sparks > 100, `${made} pieces made, ${stays} as they were; ${far} places of the ink lay elsewhere in the old one, the flow was turned at ${turned}; ${sparks} sparks`);
+});
+
+test('2222: neither the hand that holds the flow to an offset nor the film of a time reversal goes on after a cut with what it has kept of the plane of before', (t) => {
+  let cuts = 0;
+  for (const law of ['t2.1.0.0', 'c2.0.1.1', 't2.r0.1.r0', 't4.r3.r1.r2']) for (const [a, b] of ENDS) {
+    const it = pageOf(t, '2222', law), { fluid } = it, keysOf = ({ tc: { hold, turn } }) => [hold?.key, turn?.key];
+    it.take('jets'); const was = fluid.getDomain(), had = keysOf(was); assert.ok(had.some(Boolean), law);
+    it.cutRound({ f: a }, { f: b }); if (fluid.getDomain() === was) continue;
+    keysOf(fluid.getDomain()).forEach((key, i) => { if (key || had[i]) assert.notEqual(key, had[i], `${law}, cut about ${a} and ${b}`); }); cuts++;
+  }
+  assert.ok(cuts > 30, `${cuts}`);
+});
+
+// (their film is of the piece that goes: at a cut of the stopped Jets half of the picture went dark, and stayed so, on every surface that can be cut)
+test('where time turns round a cut of the stopped Jets has their picture made anew, with what the jets that run backwards have caught; while they run it is carried over', (t) => {
+  for (const [sig, law, a, b] of [['2222', 'c2.1.0.0_t2.r0.0.0', 0, 3], ['2222', 't2.r0.1.r0', 1, 2], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0', 0, 3], ['22222', 'c2.1.1.0.0', 0, 3]]) for (const stopped of [true, false]) {
+    const it = pageOf(t, sig, law), { gl } = it.fluid, had = gl.setDomain, kept = [], says = `${sig}, ${law}, ${stopped ? 'stopped' : 'running'}`;
+    gl.setDomain = (piece, how) => { kept.push(!!how.preserve); return had(piece, how); };
+    it.take('jets'); it.stop(stopped); kept.length = 0;
+    it.cutRound({ f: a }, { f: b });
+    assert.deepEqual(kept, [!(stopped && law.includes('r'))], says);
+    // (and a Join, which leaves the piece as it is, takes nothing away)
+    it.join(); it.look(); assert.ok(kept.slice(1).every(Boolean), `${says}: and joined`);
   }
 });

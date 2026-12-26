@@ -24,7 +24,7 @@ export { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 export { picToDomMatrix, picToDomBefore, picToDomBeforeExact } from './fluid-domain-frame.js';
 export { MAX_SPLAT_COPIES, nearbySplatCopiesS, tangentBasis, pushforwardVel, nearbySplatCopiesS2, nearbySplatCopies, nearbySplatCopies2 } from './fluid-domain-copies.js';
 export { brushTargetPx, FLAT_PEN, flatTileInradius, viewSplatRadius, viewScale, strokeSplats, strokeEcho, strokeEchoes, starterSplats } from './fluid-domain-splats.js';
-export { unimodularLatticeRemap, tcLatticeRemap } from './fluid-domain-remap.js';
+export { unimodularLatticeRemap, tcLatticeRemap, cutRemap } from './fluid-domain-remap.js';
 
 // (an assignment that the fluid could not take on a piece of surface: on the same surface reshaped it is tried again
 // only now and then, so that a slider does not wait for a piece that will not be made)
@@ -85,6 +85,8 @@ export function buildFluidDomain(model) {
   if (!base) return base;
   const sig = tcSigOf(model);
   base.tcSig = sig;
+  // (2222: how it is told, by which the ink is carried over a Cut, fluid-domain-remap.js)
+  if (base.gaussU) base.told = tcToldFrom(model.st);
   if (!tcApplies(sig)) return base;
   const uid = tcUid();
   const refuse = (problem) => { tcSetInfo({ sig, problem, index: 1 }); tcRefused = { sig, uid, key: base.key, at: nowMs() }; return base; };

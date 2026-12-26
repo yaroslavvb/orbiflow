@@ -4,7 +4,7 @@
 
 import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
-import { tcTakeUp } from './tc-kernel.js';
+import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
@@ -22,8 +22,9 @@ function domainTopologyKey(m, shapeKey) {
     return p3 >= 0 ? shapeKey.slice(0, p3) : shapeKey;
   }
   if (m.kind === 'E') {
-    // (a colouring or a timing is on: the fluid's torus is another one, tcKeySuffix)
-    return 'E|' + String(m.euclid && m.st ? (m.st.key || '') : (m.st && Array.isArray(m.st.pair) ? m.st.pair.join(',') : '')) + tcKeySuffix(m);
+    // (a colouring or a timing is on: the fluid's torus is another one, tcKeySuffix. And 2222 is told in other coordinates after a Cut, also after one about the two points that it is told from: with a Twist past a quarter the
+    // loop about them goes another way. That is no slider's doing, whose piece may wait)
+    return 'E|' + String(m.euclid ? m.st?.key || '' : tcToldFrom(m.st).at) + tcKeySuffix(m);
   }
   return shapeKey;
 }
@@ -260,7 +261,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       const prev = loop.fluidDomain;
       const next = buildFluidDomain(m);
       if (!next) return resetDomainEmpty(nextKey);
-      const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
+      // (and after a Cut where time turns round: what the jets that run backwards have caught is on a film of the piece that goes, and half of the picture stood dark until the print ran again. A slider's many pieces wait for that)
+      const isCut = fluidDomainTopo !== nextTopo, keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && (otherLaw(prev, next) || (isCut && next.tc?.turns)));
       // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
