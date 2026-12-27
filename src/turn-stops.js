@@ -4,10 +4,10 @@
 // points of symmetry, it should automatically snap to them"; Tue 22 Dec, 17:24, "snap to prominent points of interest." Until Sun 27 Dec the
 // stops stood at fixed angles from where the hand began, which mean nothing to the pattern.
 //
-// A pattern stands upright by what is in sight round the middle: a point of symmetry, or a cusp, straight above the middle, below it or beside it; a
-// mirror that is upright or level where it comes nearest to the middle, or another line of the group's, a glide's, a funnel's cuff; or a row, the line
-// through two neighbouring points, cusps or funnels. In the plane, where a line goes the same way everywhere and nothing shows the middle, it is the
-// lines alone.
+// A pattern stands upright by what is in sight round the middle: a mirror that is upright or level where it comes nearest to the middle; a row, the
+// line through two neighbouring points of symmetry, cusps or funnels; another line of the group's, a glide's, a funnel's cuff; or a single point or
+// cusp, straight above the middle, below it or beside it. In the plane, where a line goes the same way everywhere and nothing shows the middle, it is
+// the lines and the rows alone.
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
@@ -38,8 +38,8 @@ const SAME = 0.004, AS_LOUD = 1e-6;
 
 /**
  * The three geometries: the motion that brings the place c to the middle of the model's own frame, and what that makes of a line's unit normal; how far from there a place is, and a line; the place of a line that is nearest to c (on Riemann's sphere a line of the plane
- * is a circle, whose plane passes `n[3]` beside the ball's middle); the line through two places, by a normal, and how long that is; and how near a place is to the one half-way between two, m, their sum: the less, the nearer. (Cusps by their horocycles, and funnels by
- * their cuffs' normals, which all point the same way: the same numbers say it of them.) And the turn of the picture by `a` about c; and the place on a line that is s along it from the one nearest to c.
+ * is a circle, whose plane passes `n[3]` beside the ball's middle); the line through two places, by a normal, and how long that is; whether p lies between a and b, for it sees them more than a right angle apart: then it is less than 0; the turn
+ * of the picture by `a` about c; and the place on a line that is s along it from the one nearest to c.
  */
 const GEOMETRY = {
   H: { bring: toOrigin, line: apply, far: (q) => Math.asinh(Math.hypot(q[0], q[1])), off: (n) => Math.asinh(Math.abs(n[2])), foot: footOn, cross: mcross, long: (n) => Math.sqrt(Math.max(0, mdot(n, n))), lies: (p, a, b) => mdot(a, b) + mdot(a, p) * mdot(b, p),
