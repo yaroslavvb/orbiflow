@@ -19,7 +19,8 @@ export const LAYERS = Object.freeze({
   '.waves-gl': row('waves-gl.js', 'fluid-shutter.js'),
   '.pat-gl': row('vendor/motion/pattern-gl.js', 'vendor/motion/flow-blur.js'),
   '#p2': row('vendor/motion/pattern-ext.js', 'vendor/motion/flow-blur.js'),
-  // (these four stand at rest. In motion the pane takes what they paint into its own shutter: disc.js, underPaint and underMesh)
+  // (these four stand at rest. In motion the pane takes what they paint into its own shutter: disc.js, underPaint and underMesh. Where it has none they still ride sharp, all of the picture: a drawing on Riemann's sphere
+  // and on the projective chart, the ring of a frieze under a zoom, and the ball's own turn on its three sheets. QUEUE.md, 17)
   '#clocks': row('clocks-paint.js', 'chain-gl.js'),
   '.clocks-fold': row('clocks-fold-gl.js', 'chain-gl.js'),
   '.clocks-lines': row('clocks-fold-gl.js', 'chain-gl.js'),
@@ -31,7 +32,7 @@ export const LAYERS = Object.freeze({
   '#tc-over': row('tc-over.js', 'lit-exposure.js'),
   // the Surface, and its two guests
   '#c3': row('gl3.js', 'blur3.js'),                                          // (and at the end of Unfold the edges of the tiles, OVER)
-  '#labels3': row('gl3-names.js', 'gl3-names.js'),
+  '#labels3': open('gl3-names.js', 'Sat 26 Dec 2026, on a figure that opens (on a closed one each is drawn out along its way)'),
   '#unfc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
   '#unf-labels': row('guesthelp.js', 'vendor/zipper/render3d-shutter.js'),
   '.unf-last': stands('page-guests.js', 'the last picture of what was open, which goes as the view shuts'),
