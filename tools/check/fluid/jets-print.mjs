@@ -19,7 +19,7 @@ section('Jets print', async () => {
     const s = window.orbiflow.state(), fl = window.orbiflow.fluid(), j = window.orbiflow.jets();
     const glC = document.querySelector('.fluid-gl'), gl = glC ? glC.getContext('webgl2') : null;
     const pressed = b && b.getAttribute('aria-pressed') === 'true' ? 'draw' : 'pan';
-    return { jetsLook: s.jetsLook, glowKey: gb ? { shown: getComputedStyle(gb).display !== 'none' && !gb.hidden, pressed: gb.getAttribute('aria-pressed'), label: gb.getAttribute('aria-label') || '' } : null, print: s.print, address: s.address, fluidActive: s.fluidActive, fluidMode: s.fluidMode, pressed, barSeen: !!b && b.checkVisibility({ visibilityProperty: true }), barHidden: b ? b.hidden : true, dataPrint: (st2 && st2.dataset.print) || '', ready: fl.ready, active: fl.active, lost: fl.lost, steps: fl.stepCount, dyeRes: fl.dyeRes, frames: fl.frames, shutFrames: fl.shutFrames, shut: fl.shut, apart: window.orbiflow.fluidShutter().apart, glErr: gl ? gl.getError() : -1, jets: j };
+    return { jetsLook: s.jetsLook, glowKey: gb ? { shown: getComputedStyle(gb).display !== 'none' && !gb.hidden, pressed: gb.getAttribute('aria-pressed'), label: gb.getAttribute('aria-label') || '' } : null, print: s.print, address: s.address, fluidActive: s.fluidActive, fluidMode: s.fluidMode, pressed, barSeen: !!b && b.checkVisibility({ visibilityProperty: true }), barHidden: b ? b.hidden : true, dataPrint: (st2 && st2.dataset.print) || '', ready: fl.ready, active: fl.active, lost: fl.lost, steps: fl.stepCount, dyeRes: fl.dyeRes, gpuClass: fl.gpuClass, frames: fl.frames, shutFrames: fl.shutFrames, shut: fl.shut, apart: window.orbiflow.fluidShutter().apart, glErr: gl ? gl.getError() : -1, jets: j };
   });
   // (how much of the picture is bare ground: on white, a pixel no ink has reached. The Jets come up with no marks on
   // them, so what is counted is the fluid; a hyperbolic or a spherical picture is counted inside its round edge)
@@ -196,11 +196,12 @@ section('Jets print', async () => {
     grids += ` ${sig}:${r.dyeRes}`;
     // (a sphere's ink and Klein's 2x magnified chart have twice the grid: his notes of 2*2 and 222∞/o2 Klein blurriness.
     // And so has a piece that fills the disc, since his note of Sun 6 Dec 2026, 13:24, of oof: oo is 0.93 of the disc's
-    // radius wide and of 0.88, where 0.85 is the least for it; 333* and 22*i are smaller and keep 512)
-    const wantDye = (kind === 'S' || ch === 'klein' || wide) ? 1024 : 512;
+    // radius wide and of 0.88, where 0.85 is the least for it; 333* and 22*i are smaller and keep 512. And since Sun 27 Dec
+    // 2026 on a strong desk each that would be soft on 512: 23∞ in the half-plane, at 2.6 px to a texel)
+    const wantDye = (kind === 'S' || ch === 'klein' || wide || (ch === 'uhp' && r.gpuClass === 'desktop_high')) ? 1024 : 512;
     if (!(k === 200 && r.jets && r.jets.on && r.jets.jets.length === n && r.jets.wells.length === wells && !r.lost && r.glErr === 0 && c.col > 8 && !r.barHidden && r.pressed === 'pan' && r.dyeRes === wantDye)) bad += ` ${sig}${ch ? '/' + ch : ''}: jets ${r.jets ? r.jets.jets.length : 0} (${n} expected), wells ${r.jets && r.jets.wells ? r.jets.wells.length : 0} (${wells}), ran ${k}, lost ${r.lost}, glErr ${r.glErr}, ${c.col.toFixed(1)} % coloured, grid ${r.dyeRes}, pressed ${r.pressed}`;
   }
-  ok(!bad, 'Jets streams on the hyperbolic plane in each chart (3333 in Klein\'s, 23∞ in the half-plane), over a mirror, a corner at infinity, handles and a funnel, on the flat 2222, ∗632 and the frieze ∞∞, and on the spheres 532 and 1; every cone point and corner has its well, a cusp four; a sphere\'s and Klein\'s ink have a grid of 1024, and so has a piece that fills the disc (oo, of); the others of 512', bad || `(jets+wells:${listed}; grids:${grids})`);
+  ok(!bad, 'Jets streams on the hyperbolic plane in each chart (3333 in Klein\'s, 23∞ in the half-plane), over a mirror, a corner at infinity, handles and a funnel, on the flat 2222, ∗632 and the frieze ∞∞, and on the spheres 532 and 1; every cone point and corner has its well, a cusp four; a sphere\'s and Klein\'s ink have a grid of 1024, and so has a piece that fills the disc (oo, of) and on a strong desk 23∞ in the half-plane; the others of 512', bad || `(jets+wells:${listed}; grids:${grids})`);
   // no black space on the kinds of surface that had the most of it: a funnel, a cusp, mirrors that meet, a sphere
   let bareBad = '', bareList = '';
   for (const [sig, lim] of [['23f', 2], ['23i', 2], ['*632', 1], ['2*2', 1]]) {

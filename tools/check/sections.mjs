@@ -314,6 +314,7 @@ export const FILES = [
   'fluid/pinch-soft-end.mjs',
   'fluid/slider-follows-every-frame.mjs',
   'fluid/resting-jets-sharp-on-a-desk.mjs',
+  'fluid/the-jets-are-as-fine-in-the-log-radial-disc-and-on-the-band.mjs',
   'ui/the-views-key-held-opens-its-card.mjs',
   'ui/the-equal-area-disc-is-one-hold-away.mjs',
   'ui/the-radial-views.mjs',

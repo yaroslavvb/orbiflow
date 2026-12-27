@@ -33,9 +33,20 @@ function bloomSingleMipUpdated({ isPhone, isTouch, levels, fast, mips }) {
   return { baseLevels, singleMip, activeLevels, startIdx, endIdx };
 }
 
+// hypZoomDyeRes intentionally diverged from df5c945 on Sun 27 Dec 2026, for the ink of the log-radial disc and of the band: at a
+// low zoom on a strong desk a window has what it needs to be sharp (`wantRes`) where that is more than the 1536; and the band's own,
+// which is as coarse all over (`even`), is held to that and no more to 1280 on a piece of twelve walls or more. With neither told,
+// every cell is the old lines'.
+function hypZoomDyeResUpdated(cell) {
+  const { highWall, even, zoom, wantRes } = cell;
+  if (highWall && !even) return legacy.hypZoomDyeRes(cell);
+  const at = (z) => legacy.hypZoomDyeRes({ ...cell, highWall: false, zoom: z });
+  return highWall || zoom < 1.45 ? Math.max(at(1), Math.min(at(2), wantRes)) : at(zoom);
+}
+
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, bloomSingleMip: bloomSingleMipUpdated },
+  legacy: { ...legacy, bloomSingleMip: bloomSingleMipUpdated, hypZoomDyeRes: hypZoomDyeResUpdated },
   planFile: new URL('../src/plan-fluid-parts.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-parts.mjs', import.meta.url),
   rows: [...DEVICE_ROWS, ...DRESSED_ROWS],

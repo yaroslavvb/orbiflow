@@ -269,18 +269,20 @@ export function simRes(dev, s) {
 
 /**
  * The ink grid the engine wants for a surface in a chart at a zoom and a level: the base by surface, chart and zoom
- * (wantAdaptiveDyeRes), and finer on a desktop_high desk at the full level in a large window, on the strong classes for
- * a colour-symmetric piece and a wide wallpaper, on a tablet for a wide piece in the disc, on a phone in Klein; at
- * most 256, 384 or 512 on a PowerVR D-Series card; and at the lowest level 384 for 512 and 512 for 1024, as the ball's
- * ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read the step rate's knob and the display filter
- * (gridDisplayFilter) and hands both in s, with what the old arrow's parameters were (`zoom`, `tier`, `dyeOnlyNow`).
+ * (wantAdaptiveDyeRes), and finer on a desktop_high desk at the full level in a large window and wherever the page would
+ * call the base's ink soft, on the strong classes for a colour-symmetric piece and a wide wallpaper, on a tablet for a
+ * wide piece in the disc, on a phone in Klein; at most 256, 384 or 512 on a PowerVR D-Series card; and at the lowest
+ * level 384 for 512 and 512 for 1024, as the ball's ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read
+ * the step rate's knob and the display filter (gridDisplayFilter) and hands both in s, with what the old arrow's
+ * parameters were (`zoom`, `tier`, `dyeOnlyNow`), and how many device px a texel of the base would take in this view
+ * (`inkPitch`: inkPitchH of fluid-ppt.js, for the hyperbolic plane; 0 elsewhere).
  * The old lines called wantAdaptiveDyeResCfg (the engine's name for wantAdaptiveDyeRes), two helpers that moved too
  * (`fullGrids(tier)` is `fullGrids(dev, s)`, s.tier being that tier; `isWideEuclidPlane(domain)` is
  * `isWideEuclidPlane(dev, s)`), and `isPowerVrD()`, the GL renderer's test, whose answer is s.powerVrD.
  */
 export function dyeRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { domain, chart, zoom, tier, dyeOnlyNow, DYE_RES_FLAT, DYE_RES, domHx, domHy, displayFilter, stepRate, lastCanvasW, lastCanvasH, powerVrD } = s;
+  const { domain, chart, zoom, tier, dyeOnlyNow, DYE_RES_FLAT, DYE_RES, domHx, domHy, displayFilter, stepRate, lastCanvasW, lastCanvasH, powerVrD, inkPitch } = s;
   const wantAdaptiveDyeResCfg = wantAdaptiveDyeRes;
     const full = wantAdaptiveDyeResCfg(domain, chart, zoom, {
       dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
@@ -301,8 +303,11 @@ export function dyeRes(dev, s) {
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
       && fullGrids(dev, s)
     ) return Math.max(1024, base);
+    // (not of BASE, which named the half-plane and the disc: the log-radial disc and the band came after it and drew from 512,
+    //  at the laptop's size 1.9 and 5.2 px to a texel in the middle one of the catalogue's 88 surfaces, Sun 27 Dec 2026. By what
+    //  the view shows, soft from 1.65 px to a texel on (SHARP_MAX, fidelity.js), the next chart has it by itself)
     if (
-      ((domain.kind === 'H' && ((chart === 'uhp' && lastCanvasW >= 1200 && lastCanvasH >= 1000) || (chart === 'disc' && ((dyeOnlyNow && Math.min(lastCanvasW, lastCanvasH) >= 1000) || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))))
+      ((domain.kind === 'H' && (inkPitch > 1.65 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
         || (domain.kind === 'E' && domain.frieze && chart === 'ring' && lastCanvasW >= 1200 && lastCanvasH >= 1000))
       && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
     ) return Math.max(1024, base);
@@ -877,7 +882,7 @@ export const LEVERS = Object.freeze({
     dev: 'dev',
     when: 'view',
     reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.colorSym', 'domain.domHalf', 'domain.e1', 'domain.e2',
-      'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD'],
+      'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD', 'inkPitch'],
     // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze, a wallpaper; the charts the
     // rules name; the levels about 0 and 1; the picture's sides at and one under each number they are set against
     // (900, 950, 1000, 1200, 1800, 1900, 2500), the half-widths about 0.55 by the larger of the two)
@@ -900,6 +905,7 @@ export const LEVERS = Object.freeze({
       lastCanvasW: [899, 900, 949, 950, 999, 1000, 1199, 1200, 1799, 1800, 2499, 2500],
       lastCanvasH: [899, 900, 949, 950, 999, 1000, 1799, 1800, 1899, 1900],
       powerVrD: [false, true],
+      inkPitch: [0, 1.65, 1.66],
     },
     odd: 'its first test lets a phone and a lowered level through, where the flow grid\'s (simRes) stops both. The PowerVR D-Series ceiling is met only where no rule above has returned: a phone in Klein at a level that keeps the full grids is given 512 or more by the rule before it, over the D-Series\' 384',
   },

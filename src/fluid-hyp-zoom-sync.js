@@ -8,7 +8,7 @@ import { maxAbsDiff3 } from './gl-math.js';
 import { hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes } from './plan-fluid-parts.js';
 import { DETAIL_TAU_S, advanceEnterRamp, evaluateSyncGate } from './fluid-zoom-core.js';
 import { finishZoomReproject } from './fluid-zoom-step.js';
-import { I3, rectGridSize, snapHypSpan, snapPitch, maxWinTravel } from './fluid-hyp-window.js';
+import { I3, WIN_BAND, WIN_DISC, rectGridSize, snapHypSpan, snapPitch, maxWinTravel } from './fluid-hyp-window.js';
 import { ownInkTo } from './fluid-hyp-grain.js';
 
 export const HYP_ZOOM_TAU_S = 0.26;
@@ -19,7 +19,7 @@ const ENTER_PPT = 1.45;
 const EXIT_PPT = 1.22;
 
 /**
- * Where a window lies: its chart (`mode`: 1 the half-plane, 0 Poincaré's disc), its middle and the halves of its two sides
+ * Where a window lies: its chart (`mode`: WIN_DISC, WIN_UHP or WIN_BAND, fluid-hyp-window.js), its middle and the halves of its two sides
  * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
  * (M and its determinant's sign) with the way from the screen back into the window's picture (Cinv).
  */
@@ -36,7 +36,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
 export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
-  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null;
+  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
   const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
@@ -45,7 +45,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   const f = {
     ...base, dyeOnly: false, highWall: false, forceFadeOut: false, zoom: 1, cameraStill: false,
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
-    wantHalfR: 0.5, curHalfR: 0,
+    wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
     domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3,
     mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
@@ -119,7 +119,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     from.shiftM = f.hasPrev ? walls.shiftOf(win.M, f.M) : I3.slice();
     from.shiftDet = signOf(from.shiftM);
     f.custom = !!(winHalf && winHalf[0] > 0 && winHalf[1] > 0);
-    f.mode = winMode === 1 && f.custom ? 1 : 0;
+    f.mode = f.custom ? winMode : WIN_DISC;
+    f.even = f.mode === WIN_BAND;
     f.wantHalfX = f.custom ? winHalf[0] : f.wantHalfR;
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
@@ -152,10 +153,12 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   /** The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size. */
   function fitGrid() {
     const { custom, wantAr, highWall } = f, { SIM_RES } = base;
-    f.DYE_RES = grid.dyeRes;
+    // (the grid as it stands, in the lever's own terms: a side of the square with as many texels. By the longer side of a window that is wider than high
+    // the grid was made anew at 1.45 times and again at 1.60)
+    f.DYE_RES = stood;
     const budget = hypZoomDyeRes(dev, f);
     f.resized = false;
-    const sideCap = highWall ? Math.min(maxTexSize, budget) : maxTexSize, ar = grid.dyeW / Math.max(1, grid.dyeH);
+    const sideCap = highWall && !f.even ? Math.min(maxTexSize, budget) : maxTexSize, ar = grid.dyeW / Math.max(1, grid.dyeH);
     // (as many texels as a grid of this shape may have: a long one of twelve walls or more, whose side is capped, has fewer than the budget. Asked by
     // the budget alone it was made anew each time its shape changed by a texel block, and the window began again from the piece's ink)
     const full = Math.min(budget * budget, sideCap * sideCap * Math.min(ar, 1 / ar));
@@ -174,6 +177,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     const [nw, nh] = rt.getDyeSize();
     const [sw, sh] = rt.getSimSize();
     f.resized = nw !== grid.dyeW || nh !== grid.dyeH || sw !== grid.simW || sh !== grid.simH;
+    stood = budget;
     grid.dyeW = nw; grid.dyeH = nh; grid.dyeRes = Math.max(nw, nh);
     grid.simW = sw; grid.simH = sh;
   }
@@ -191,7 +195,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.halfX = 0.5 * pitch * grid.dyeW;
     f.halfY = 0.5 * pitch * grid.dyeH;
     // Clamp disc mode corners strictly inside the unit disc while preserving equal texel pitch.
-    if (f.mode === 0) {
+    if (f.mode === WIN_DISC) {
       const lim = 0.92;
       if (f.halfX > lim || f.halfY > lim) {
         const s = lim / Math.max(f.halfX, f.halfY);
@@ -249,19 +253,20 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   return {
     /**
      * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted, the piece's pictures, and
-     * how many CSS px the plane's unit takes in the window's middle (unitPx).
+     * how many CSS px the plane's unit takes in the window's middle (unitPx), and how many texels a side show the window sharp
+     * at a zoom of 1 (wantRes: hypZoomDyeRes).
      */
     frame(domain, opts) {
       const {
         M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
-        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0,
+        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0,
       } = opts;
       if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !rt.pollReady()) {
         st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
       }
-      f.domain = domain; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly;
+      f.domain = domain; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
       f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
       st.stateAge = Math.min(10, st.stateAge + f.dt);
