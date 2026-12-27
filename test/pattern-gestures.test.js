@@ -215,6 +215,13 @@ test('a drag with Shift or with Cmd turns the picture about its middle, slides n
     const asked = [], own = makeGestureRig({ kind: 'H', chart: 'disc', turnStops: (...at) => { asked.push(at); return [{ by: 50 * deg, of: null }]; } }); turnTo(own, -51.5);
     assert.ok(Math.abs(total(own.turns) - 50) < 1e-6, `${name}: ${total(own.turns)}`);
     assert.deepEqual(asked, [[200, 200]], `${name}: once, as the hand comes down`);
+    // (a page at rest makes no picture unless it is asked for one: lifted with something still to come, the sign's end, the hand asks. Until it did the page stood as if in motion for good)
+    const shows = makeGestureRig({ kind: 'H', chart: 'disc', turnStops: () => [{ by: 50 * deg, of: { p: [0, 0, 1] } }] }); turnTo(shows, -51.5);
+    assert.ok(shows.D.turnSign().glow === 1 && !shows.D.moving(), `${name}: it rests, and what stands upright is shown`);
+    const asks = shows.motions; shows.canvas.emit('pointerup', mouse(shows.canvas, -51.5, { type: 'pointerup' }));
+    assert.ok(shows.D.moving() && shows.motions > asks && shows.panEnds === 0, `${name}: lifted, it asks for pictures`);
+    for (let i = 61; i <= 80; i++) shows.D.step(i * 16, 16);
+    assert.ok(!shows.D.moving() && shows.D.turnSign() === null && shows.panEnds === 1, `${name}: and is over`);
     // Band and lockY friezes keep the drag from turning
     for (const opts of [{ kind: 'H', chart: 'band' }, { kind: 'E', lockY: true }, { kind: 'B', chart: 'disc' }]) {
       const rig = makeGestureRig(opts); turnTo(rig, 45);

@@ -759,7 +759,8 @@ export function attachPatternGestures(
     const pair = twinGo; twinGo = null;
     if (round.has(ev)) {
       round.lifts();
-      if (moved <= 5 && lifted) { if (!caught) tap(ev); } else if (!round.moving()) onPanEnd();
+      // (what is left of a glide, and the sign as it goes, take pictures that a page at rest does not make)
+      if (moved <= 5 && lifted) { if (!caught) tap(ev); } else if (round.moving()) onMotion(); else onPanEnd();
       return;
     }
     const softLag = softPos.active ? { x: softPos.rx + softPos.lx, y: softPos.ry + softPos.ly } : null;
