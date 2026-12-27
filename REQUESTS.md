@@ -30344,7 +30344,7 @@ The five parts, the hand that moves the whole picture, the card with both ways o
 
 **How the whole was checked.**
 
-- *Unit tests*, all 783 files on the joined tree beside clean main: 7,593 pass and 18 fail. Fourteen of these fail on clean main as well; two knew nothing of what is new and were brought up to date; and two go by the speed of a machine that was busy (one passes alone, the other fails on main too).
+- *Unit tests*, all 705 files that hold any on the joined tree beside clean main: 7,593 pass and 18 fail. Fourteen of these fail on clean main as well; two knew nothing of what is new and were brought up to date; and two go by the speed of a machine that was busy (one passes alone, the other fails on main too).
 - *The browser's checks*, all 421 sections in Chrome on the mini, 170 of them on the tree in its last form: some 5,000 checks pass. Of what fails and is not in the repository's list of known failures, 107 fail on clean main by the same words. Seventeen did not: eight asked for the page as it was, for a thing that is new (each is named in the commit that changed it), and nine passed when they were run again, seven of them after a machine under full load and two after the check itself was given the time that the page may take.
 - *Stills* of every print at the laptop's, the iPad's and the two phones' sizes and in Spacesheep's frame, in both themes, 100 of them, looked at: whole, nothing off the side, no error.
 
