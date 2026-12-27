@@ -111,14 +111,14 @@ export function chartTapPoint(ech, x, y, tau, X, omega) {
 
 /**
  * The longest way, in CSS px, that a point of the picture goes over `open` seconds of the frame's motion, among the points of the disc on the screen: its middle, a grid of 9 by 9 over the picture and 16 points near its rim, those
- * inside the disc and on the screen.
+ * inside the disc and on the screen: a four-thousandth of its radius inside, or a px, for of a disc that is zoomed into that part is wider than the picture.
  */
 export function chartTravelPx(ech, X, omega, open) {
   if (!ech || !(open > 0) || !(ech.Rpx > 0) || !chartMotionMoves(ech, X, omega)) return 0;
   const { W, H, cx, cy, Rpx } = ech;
   let far = 0;
-  const probe = (x, y) => {
-    if (!(x >= 0 && x <= W && y >= 0 && y <= H && Math.hypot(x - cx, y - cy) < 0.99975 * Rpx)) return;
+  const most = Rpx - Math.min(1, 2.5e-4 * Rpx), probe = (x, y) => {
+    if (!(x >= 0 && x <= W && y >= 0 && y <= H && Math.hypot(x - cx, y - cy) < most)) return;
     const to = chartTapPoint(ech, x, y, open, X, omega);
     if (to) far = Math.max(far, Math.hypot(to.x - x, to.y - y));
   };

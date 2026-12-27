@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { big, num, placeBig, stepsBig, spotBig, standing, angleFor } from './_ball-truth.js';
 import { euclidChartGeom, euclidScaleAt, euclidZoomEnd, euclidZoomMax, listedRound, projectEuclid, riemannConeRadius, riemannLineRadius, riemannTurnPx, spinRiemannView, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
 import { ballOf, placeAt, turnFrom } from '../src/ball-near.js';
+import { chartTravelPx, echartOf } from '../src/e-chart-motion.js';
 import { layDisc, strokeDisc } from '../src/paint-2d.js';
 import { markRefScale } from '../src/marks.js';
 import { sceneEuclid } from '../src/euclid-scene.js';
@@ -52,6 +53,25 @@ test('a hand\'s drag takes the place under it along to a hundredth of a px at an
     assert.ok(Math.hypot(stays.x - 700, stays.y - 500) < 0.01, `at ${Z}: the place between two fingers went by ${stays.x - 700}, ${stays.y - 500}`);
     const step = riemannAxisStep([0.6, 0, 0.8], 1.6 / v.Rpx), goes = turnFrom(v.riemannView, stepRiemannView(v.riemannView, step.from, step.to));
     assert.ok(Math.abs((Math.hypot(...goes) * v.Rpx) / 1.6 - 1) < 0.01, `at ${Z}: Play's step of 1.6 px at the edge is one of ${Math.hypot(...goes) * v.Rpx}`);
+  }
+});
+
+test('beside the ball\'s edge, where nearly all of a turn goes toward the eye, a shutter is told what of it lies in the picture: the atlas prints\' and all the others\'', () => {
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const Z of [1, 8, ...ZOOMS.slice(0, 4)]) for (const way of [0.3, 2.2, 4.4]) for (const room of [60, 260]) for (const by of [[9, -7], [-14, 3], [2, 1]]) {
+    // (the picture's middle is `room` px inside of the edge, and a hand takes hold of the ball there)
+    const v = standing({ W, H, Z, d: 0.4, side: 1, stereoR: S }), cx = W / 2 - Math.cos(way) * (v.Rpx - room), cy = H / 2 + Math.sin(way) * (v.Rpx - room), at = (x, y) => { const a = [(x - cx) / v.Rpx, (cy - y) / v.Rpx], up2 = 1 - a[0] ** 2 - a[1] ** 2; return up2 > 0 ? [...a, Math.sqrt(up2)] : null; };
+    const to = at(W / 2 + by[0], H / 2 + by[1]); if (!to) continue;
+    const next = stepRiemannView(v.riemannView, at(W / 2, H / 2), to), w = turnFrom(v.riemannView, next), angle = Math.hypot(...w), G = { ...euclidChartGeom('riemann', W, H, { zoom: Z, riemannView: next }), cx, cy, near: null };
+    // (the truth: of 700 pixels of the ball, how far each one's spot stood off, in the picture, before that turn, where it was to be seen)
+    let far = 0;
+    for (let i = 0; i <= 30; i++) for (let j = 0; j <= 20; j++) {
+      const p = at((i / 30) * W, (j / 20) * H); if (!p) continue;
+      const a = cross(w, p), b = cross(w, a), s = Math.sin(angle) / angle, c = (2 * Math.sin(angle / 2) ** 2) / (angle * angle), d = a.map((x, k) => -s * x + c * b[k]); if (p[2] + d[2] > 0) far = Math.max(far, Math.hypot(d[0], d[1]) * v.Rpx);
+    }
+    const told = riemannTurnPx(G, v.riemannView, W, H), atlas = chartTravelPx(echartOf(G, 1), null, { wx: w[0], wy: w[1], wz: w[2], radPerSec: angle }, 1), what = `${Z} times, ${room} px from the edge at ${way}, a drag by ${by}: the farthest goes ${far.toFixed(1)} px`;
+    assert.ok(told > 0.99 * far && told < 2.5 * far + 0.5, `${what}, and it is told as ${told.toFixed(1)}`);
+    assert.ok(atlas > 0.7 * far && atlas < 1.3 * far + 0.5, `${what}, to the atlas prints as ${atlas.toFixed(1)}`);
   }
 });
 

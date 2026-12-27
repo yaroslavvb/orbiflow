@@ -215,14 +215,15 @@ export function spinRiemannView(R, angle, at = null) {
 /**
  * How far the turn of that sphere from the view `was` to G's own takes the picture, px: no less than the place in it that goes farthest. Where
  * the ball is no larger than the picture that is its edge. Far in, two fingers' turn about a place between them takes the picture a few px, and
- * the edge, far outside it, thousands.
+ * the edge, far outside it, thousands; and beside its edge nearly all of a turn goes toward the eye or away from it, which is no way in the picture.
  */
 export function riemannTurnPx(G, was, W, H) {
   const now = G.riemannView, at = (x, y) => onBall((x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx);
   if (!now || !was) return 0;
-  const w = turnFrom(was, now), angle = Math.hypot(...w), mid = at(0.5 * W, 0.5 * H);
-  const reach = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(...at(x, y).map((v, i) => v - mid[i]))));
-  return Math.min(angle, Math.hypot(...cross3(w, mid)) + angle * reach) * G.Rpx;
+  // (the way of a place p is w × p, and of that the two parts that lie in the picture: the middle's, and no more beside it than how far the picture reaches there, across and in depth. Nearest to the eye is what is nearest to the ball's middle)
+  const w = turnFrom(was, now), mid = at(0.5 * W, 0.5 * H), near = at(Math.min(W, Math.max(0, G.cx)), Math.min(H, Math.max(0, G.cy))), ends = [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => at(x, y));
+  const across = Math.max(...ends.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1]))), deep = Math.max(...[near, ...ends].map((p) => Math.abs(p[2] - mid[2])));
+  return Math.min(Math.hypot(...w), Math.hypot(w[1] * mid[2] - w[2] * mid[1], w[2] * mid[0] - w[0] * mid[2]) + Math.hypot(w[0], w[1]) * deep + Math.abs(w[2]) * across) * G.Rpx;
 }
 
 // ---- Chart geometry & projections ----
