@@ -1113,14 +1113,16 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .unf-mark .fig-mark, .zip-mark .fig-mark { opacity: 1; stroke: var(--ground); stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
 .zip-stage { position: absolute; inset: 0; pointer-events: auto; }
 .zip-stage > canvas { touch-action: none; cursor: grab; outline-offset: -3px; }
-/* What this is called, on the picture's ground (his note of Mon 14 Dec 2026, 21:22: "on the black background, it should, it should say something. It should just give a short phrase explaining what this is. Maybe in the background
-   it'll stylishly say that it's Conway's zip proof"). Behind the patch, in the corner that its round frame leaves free; the patch goes over it, and no hand meets it. The I is a zip, shut. */
-.zip-name { position: absolute; left: 12px; top: 10px; margin: 0; color: var(--faint); font-size: clamp(21px, 5vmin, 56px); line-height: 1.02; font-weight: 680; letter-spacing: -0.02em; pointer-events: none; -webkit-user-select: none; user-select: none; }
-.zip-name > span { display: block; white-space: nowrap; }
-.zip-name svg { height: 0.71em; }
 .zip-stage > canvas:active { cursor: grabbing; }
 /* (Alt, or Option, is held: a drag takes the whole picture along in its pane, whatever else a press there would do; but not a bad surface's diagram, which no hand moves. page-ui-input.js, cursorUnderAlt) */
 :root[data-takes-whole] :is(.stage:not([data-kind="B"]), .zip-stage) > canvas { cursor: move !important; }
+/* What this is, on the picture's ground (his note of Mon 14 Dec 2026, 21:22: "on the black background, it should, it should say something. It should just give a short phrase explaining what this is. Maybe in the background it'll
+   stylishly say that it's Conway's zip proof"): two lines, and between them the zip that joins them. Behind the patch, in the corner that its round frame leaves free; the patch goes over it, and no hand meets it. */
+.zip-name { position: absolute; left: 12px; top: 6px; margin: 0; color: var(--muted); font-size: clamp(22px, 5.6vmin, 60px); line-height: 1; font-weight: 300; letter-spacing: -0.012em; white-space: nowrap; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.zip-name > * { display: block; }
+.zip-name > svg { width: 5.6em; height: 0.6em; margin: -0.04em 0 -0.26em; color: var(--accent); opacity: 0.8; }
+@supports (color: color-mix(in srgb, red 50%, blue)) { .zip-name { color: color-mix(in srgb, var(--muted) 82%, var(--ground)); } }
+html.full .zip-name { left: calc(24px + env(safe-area-inset-left, 0px)); top: calc(20px + env(safe-area-inset-top, 0px)); }
 .jbar { --thumb: 16px; position: absolute; left: 8px; right: 8px; bottom: 8px; height: 36px; display: flex; align-items: center; gap: 6px; pointer-events: auto; container: jbar / inline-size; }
 .jbar > .btn-icon, .jrail { background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .jbar > .btn-icon, .jrail { background: color-mix(in srgb, var(--ground) 84%, transparent); } }
@@ -1527,6 +1529,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys { right: var(--side-w); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys > .btn-unf { height: 48px; padding: 0 23px 0 19px; font-size: 18px; }
   html.bleed:not(.toy) .app .slot-main > .stage > .stage-tools { right: 8px; bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .zip-name { left: calc(26px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-sv { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: calc(100% - var(--side-w, 0px) - 24px); }
   /* (with Draw's bar on the picture's lower left corner, the Cut key and the line of help stand above it: --draw-lift
