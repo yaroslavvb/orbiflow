@@ -44,7 +44,12 @@ section('Jets: flashes that fade', async () => {
   await G.evaluate(() => window.orbiflow.setJetsLook('fill'));
   await G.waitForFunction(() => window.orbiflow.state().jetsLook === 'fill');
   const a1 = await state(G), k1 = await G.evaluate(() => ({ key: !!document.getElementById('glow-btn') || !!document.querySelector('.glow-toggle') }));
-  const fill = await watch(G);
+  // (measured where one meets it, on a page that opens with it. The look before it lays black ink in the dark half of each beat, and what is laid of that when the look is
+  //  changed stays for good, where two plumes meet: since Sat 26 Dec 2026 no added swirl stirs it away, and it was 1 % of the disc)
+  const { ctx: fc, page: F } = await open(night, 'k=3333&print=jets&jets=fill', true, true);
+  await upJ(F);
+  const fill = await watch(F);
+  await fc.close();
   ok(/&print=jets&jets=fill(&|$)/.test(a1.address) && !k1.key && fill.dark < 1 && fill.bright > 55 && fill.beat < 1.12 && glow.light < 0.75 * fill.light, 'no key on the picture changes the look any more; asked for as an address asks (jets=fill), the even look: the same disc has no dark ground then, most of it is bright, and it is steady', `(${says(fill)})`);
   await G.evaluate(() => window.orbiflow.setJetsLook('glow'));
   await G.waitForFunction(() => window.orbiflow.state().jetsLook === 'glow');

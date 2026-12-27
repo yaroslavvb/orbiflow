@@ -12,7 +12,7 @@ export const TC_MAX_WELLS = 48;
 /** The look, in one place. */
 export const TUNE = {
   speed: 28,      // how hard a jet pushes: its stream settles at about this many nozzle radii a second
-  apart: 6,       // how far a nozzle stands from its nearest copy, in nozzle radii
+  apart: 6,       // how far a nozzle stands from its nearest copy, in nozzle radii (round a cone point of order six and more it is farther: coneNozzle)
   thin: 0.45,     // how much narrower a nozzle may be made to fit its feature's room
   tilt: 0.9,      // how far the nozzle of a cone point of order 2 is turned from straight away from the point (radians); of order n, 4/n² of it
   ink: 1,         // the ink's thread, as a part of the nozzle's width

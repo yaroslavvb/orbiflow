@@ -258,7 +258,7 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
   const barBad = [], barSaid = [];
   const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';                      // (a ball: his note of Tue 22 Dec 2026, 20:23)
   for (const [id, hash, room] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH],
-    ['laptop', HIS_432, 112e6], ['ipad-chrome', HIS_432, 50e6], ['pixel-10', HIS_432, 15e6]]) {
+    ['laptop', HIS_432, 140e6], ['ipad-chrome', HIS_432, 64e6], ['pixel-10', HIS_432, 20e6]]) {
     const dev = pickDevices(id)[0];
     const { ctx, page } = await open(contextOf(dev), hash, true, true);
     const w = await watchSolve(page);

@@ -2,7 +2,7 @@
 
 /**
  * Determine how many simulation substeps a frame needs so narrow, high-speed
- * jets (such as order >= 7 orbifold corners/cones like `*248`, `*238`, `248`, `237`)
+ * jets (such as those of orbifold corners of order >= 7, `*248`, `*238`)
  * do not advect past their nozzle width in one velocity/pressure step and
  * oscillate into periodic ribs. Returns 1 for normal jets and strokes.
  */
@@ -18,7 +18,7 @@ export function fluidSubstepsForQueue(queue, domain, dt = 1 / 60) {
     if (!pkt || pkt.inkOnly || pkt.kind !== domain.kind) continue;
     const r = pkt.radius || defR;
     // Wide jets (e.g. 336, 23∞, 3333) and starter/stroke splats stay single-step;
-    // only narrow high-order jets (r <= 0.015: *248, *238, 248, 237) need substepping.
+    // only narrow high-order jets (r <= 0.015: *248, *238) need substepping.
     if (r > 0.015) continue;
     const dyeR = pkt.dyeRadius || r;
     let pushMag = 0;

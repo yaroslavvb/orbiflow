@@ -235,10 +235,12 @@ const LAY = {
 /**
  * A cone point wears a pinwheel: its n streams are turned from straight away from it. Their whirl grows with the square of their number, and a strong one shuts
  * itself, so that its ink goes round in a disc and no farther: with one turn for all, and thinner streams, `5•`, `442`, `532` and `732` had rings or black
- * discs there once no swirl was added to the flow (Sat 26 Dec 2026). So it is turned the less the more streams there are.
+ * discs there once no swirl was added to the flow (Sat 26 Dec 2026). So it is turned the less the more streams there are. And from six on they stand farther
+ * apart, up to 1.75 times as far: the heads of their plumes ran together, and at the brightest moment of the beat `237`, `642` and `6•` had a ring for a flower.
+ * (On a ball and in a rosette, whose middle would be bare, up to 1.25 times.)
  */
 function coneNozzle(s) {
-  const { a, D, r, push, polar } = s, n = a.order, { rj, rho } = fit(s, Math.sin(Math.PI / n), r);
+  const { K, domain, a, D, r, push, polar } = s, n = a.order, { rj, rho } = fit(s, Math.sin(Math.PI / n) / clamp((n - 1) / 4, 1, K === 'S' || domain.rosette ? 1.25 : 1.75), r);
   // Offset nozzle angle from mirror / midpoint axes by feature index to avoid false reflection symmetry.
   const phi = TUNE.spin ? (Math.PI / n) * ((a.fi % 2 ? 0.75 : 0.25) + 0.2 * (wrap01(0.37 + 0.618034 * a.fi) - 0.5)) : 0;
   push(polar(D, rho, phi, 4 * TUNE.tilt / (n * n)), { radius: rj, sway: 0.4, turn: 1, wells: wellOn(s) });

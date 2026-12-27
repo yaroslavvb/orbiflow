@@ -192,11 +192,11 @@ test('every jet is finite, stands in the fluid\'s domain, and is clear of its ow
   assert.ok(closest < 2.4, 'the corners\' jets are the close ones');
 });
 
-test('a cone point\'s jet stands TUNE.apart radii from its own next copy, where it has the room', () => {
-  for (const sig of ['3333', '2345', '237', '432', '632']) {
+test('a cone point\'s jet stands TUNE.apart radii from its own next copy, where it has the room, and farther where six streams or more stand round it', () => {
+  for (const [sig, order] of [['3333', 3], ['2345', 2], ['237', 7], ['642', 6], ['248', 8], ['432', 4], ['632', 6], ['226', 6]]) {
     const { set, d } = of(sig);
-    const j = set.jets[0];
-    assert.equal(j.kind, 'cone');
+    const j = set.jets.find((x) => x.kind === 'cone' && x.order === order);
+    assert.ok(j, sig);
     let sep = Infinity;
     if (set.kind === 'E') {
       for (const s of d.syms) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -209,7 +209,9 @@ test('a cone point\'s jet stands TUNE.apart radii from its own next copy, where 
       if (dd > 1e-7) sep = Math.min(sep, dd);
     }
     // (the chord of the ring of copies is APART radii in the geometry's own sine; the distance is a little under it)
-    assert.ok(sep > 0.9 * TUNE.apart * j.radius && sep < 1.1 * TUNE.apart * j.radius, `${sig}: ${(sep / j.radius).toFixed(2)} radii`);
+    // (the heads of the plumes of six streams and more ran together into a ring where these stood no farther apart: Sat 26 Dec 2026)
+    const wide = Math.max(1, Math.min(set.kind === 'S' ? 1.25 : 1.75, (j.order - 1) / 4)), apart = wide * TUNE.apart * j.radius;
+    assert.ok(sep > 0.9 * apart && sep < 1.1 * apart, `${sig}: ${(sep / j.radius).toFixed(2)} radii, order ${j.order}`);
   }
 });
 
@@ -515,7 +517,7 @@ test('every cone point and corner has a well on it: at the middle of the ring of
       const rho = Math.min(...gaps);
       // (the streams of a point of high order are thin and many, and stand in a ring that many radii round: on the
       // corner of order 9 of *239, 11.6 of their own radii out)
-      assert.ok(rho > 1.15 * j.radius && rho < (3 + 1.3 * j.order) * j.radius, `${where}: the point is ${(rho / j.radius).toFixed(2)} nozzle radii from its stream`);
+      assert.ok(rho > 1.15 * j.radius && rho < (3 + 1.3 * j.order) * (j.kind === 'cone' && j.order > 5 ? 1.75 : 1) * j.radius, `${where}: the point is ${(rho / j.radius).toFixed(2)} nozzle radii from its stream`);
       // (the well's own disc ends short of the nozzle's middle)
       assert.ok(w.radius < rho, `${where}: the well (${w.radius.toFixed(3)}) reaches the nozzle (${rho.toFixed(3)} off)`);
       seen++;
@@ -595,7 +597,8 @@ test('round a cone point the streams are as wide as the others, and turned the l
     const { m, d } = of(sig);
     for (const x of jetNozzles(m, d).filter((x) => x.kind === 'cone')) {
       const [w] = x.wells, away = Math.atan2(x.J[5] - w.J[5], x.J[2] - w.J[2]), turn = Math.atan2(x.J[3], x.J[0]) - away;
-      assert.equal(x.radius, x.base, `${sig}: order ${x.order}`);
+      // (a rosette of six has not the room for the distance between six, and they are a fifth slimmer)
+      if (sig === '6•') assert.ok(x.radius > 0.75 * x.base && x.radius <= x.base, sig); else assert.equal(x.radius, x.base, `${sig}: order ${x.order}`);
       assert.ok(Math.abs(turn - 2 * Math.PI * Math.round(turn / 2 / Math.PI) - 4 * TUNE.tilt / x.order ** 2) < 1e-9, `${sig}: the streams of order ${x.order} are turned by ${turn.toFixed(3)}`);
       n++;
     }
