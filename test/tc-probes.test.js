@@ -66,17 +66,23 @@ test('flat turns, slides and mirrors wrap through the solver lattice, including 
     ['o', 't2.1.0', [{ lag: 3, perm: id }]],
     ['333', 't3.1.2', [{ lag: 2, perm: id }, { lag: 4, perm: id }]],
     ['*632', 'c2.0.1.0_t2.1.0.1', [{ lag: 3, perm: same }, { lag: 0, perm: swap }, { lag: 3, perm: same }]],
+    // (strips, whose fluid is held to their law since Sun 27 Dec 2026: ∞∞ as he had it the day before, a glide, and two turns)
+    ['ii', 'c2.1_t2.1', [{ lag: 3, perm: swap }]], ['ix', 't3.1', [{ lag: 2, perm: id }]], ['22i', 'c2.1.0_t2.0.1', [{ lag: 0, perm: swap }, { lag: 3, perm: same }]],
+    // (and rosettes, by turns that are no shuffle of a grid)
+    ['4.', 't4.1', [{ lag: 1.5, perm: id }]], ['6.', 't3.1', [{ lag: 2, perm: id }]], ['*5.', 'c2.1.1_t2.1.1', [{ lag: 3, perm: swap }, { lag: 3, perm: swap }]],
   ]) {
     const d = domainFor(sig, text), probes = makeTcProbes(d);
     checkLayout(probes, slots);
     const { uv } = probes, wrap = x => x - Math.round(x);
     for (let j = 0; j < probes.count; j++) {
       for (let i = 0; i < slots.length; i++) {
-        const k = 8 * j + 2 * (i + 1), u = uv[k], v = uv[k + 1];
+        // (the middle line of a strip stands at a half of its height)
+        const mid = d.frieze ? 0.5 : 0, k = 8 * j + 2 * (i + 1), u = uv[k], v = uv[k + 1] - mid;
         const y = [u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1];
         const [x0, x1] = apply(d.tc.gens[i].M, y);
-        assert.ok(Math.abs(wrap(x0 * d.inv[0] + x1 * d.inv[1] - uv[8 * j])) < 1e-6);
-        assert.ok(Math.abs(wrap(x0 * d.inv[2] + x1 * d.inv[3] - uv[8 * j + 1])) < 1e-6);
+        const along = x0 * d.inv[0] + x1 * d.inv[1] - uv[8 * j], across = x0 * d.inv[2] + x1 * d.inv[3] + mid - uv[8 * j + 1];
+        assert.ok(Math.abs(d.rosette ? along : wrap(along)) < 1e-6, `${sig} ${text}: a rosette goes round neither way`);
+        assert.ok(Math.abs(d.frieze || d.rosette ? across : wrap(across)) < 1e-6, `${sig} ${text}: nor a strip across itself`);
       }
     }
     assert.notEqual(probes.slots[0].perm, d.tc.hold.list[0].p);

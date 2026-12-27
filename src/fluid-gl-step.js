@@ -73,8 +73,7 @@ function readMotion(ctx, stepOpts) {
   // time but changes advection and the history sampled by the solver.
   // Keep the ordinary motion quality caps, and skip only the half-rate
   // shortcut on grids that actually have a nonzero time shift.
-  const delayed = !currentDomain.frieze && !currentDomain.rosette &&
-    currentDomain.tc?.hold?.list?.some(g => g.parts > 0);
+  const delayed = currentDomain.tc?.hold?.list?.some(g => g.parts > 0);
   S.fluidSwipeSurrogate = !delayed && flag('fluid.swipeSurrogate');
   S.fastTouchDragActive = ctx.fastTouchDragActive;
   plan.motionGatesNext(S.devNow, S, S);

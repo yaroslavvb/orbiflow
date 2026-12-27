@@ -162,7 +162,7 @@ test('wantAdaptiveDyeRes matches Wave 1 dye resolution rules and zoom hysteresis
   assert.equal(wantAdaptiveDyeRes({ kind: 'E', rosette: { rim: 0.9 } }, 'plane', 1, { isPhone: false }), 1024);
   assert.equal(wantAdaptiveDyeRes({ kind: 'E', rosette: { rim: 0.9 } }, 'plane', 1, { isPhone: true }), 768);
   assert.equal(wantAdaptiveDyeRes({ kind: 'E', frieze: false }, 'plane', 1, { isPhone: true }), 384);
-  assert.equal(wantAdaptiveDyeRes({ kind: 'E', frieze: true }, 'plane', 1, { isPhone: true }), 256);
+  assert.equal(wantAdaptiveDyeRes({ kind: 'E', frieze: true }, 'plane', 1, { isPhone: true }), 384, 'a strip as a wallpaper (256 until Sun 27 Dec 2026)');
   assert.equal(wantAdaptiveDyeRes({ kind: 'H', domHalf: [0.4, 0.4] }, 'klein', 1, { isPhone: true }), 512);
   assert.equal(wantAdaptiveDyeRes({ kind: 'H', domHalf: [0.4, 0.4] }, 'disc', 1.6, { currentDyeRes: 512 }), 512);
   assert.equal(wantAdaptiveDyeRes({ kind: 'H', domHalf: [0.4, 0.4] }, 'disc', 1.6, { currentDyeRes: 1024 }), 1024);

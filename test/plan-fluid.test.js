@@ -56,6 +56,12 @@ export const CHANGES_NOTHING = {
   'movingLeastNext: <= -> < #2': 'the two differ where back is 0.02 to the last bit, and no two sizes between 0.5 and 1 are that far apart: their difference is a multiple of 2^-53, which 0.02 as a double is not',
 };
 
+// A strip in the plane has a wallpaper's flow and ink since Sun 27 Dec 2026, on every device: its cells are held to the old lines of the wallpaper
+// that has its sides. (Until then it had a flow of 160 on a desk, and 256 for 384 texels of ink on a phone.)
+const asWallpaper = (domain) => (domain?.frieze ? { ...domain, frieze: false } : domain);
+const simResUpdated = (cell) => legacy.simRes({ ...cell, domain: asWallpaper(cell.domain) });
+const dyeGridUpdated = (cell) => legacy.dyeGrid(cell.opts.isPhone ? { ...cell, domain: asWallpaper(cell.domain) } : cell);
+
 // dyeRes intentionally diverged from df5c945 for n-1216-144741: tablet_high (>= 950 px short side, tier <= 1)
 // upgrades hyperbolic charts to >= 1024 dyeRes regardless of domHalf so *2223 tc (maxH=0.44) and peers match desktop sharpness;
 // test/legacy/plan-fluid.mjs stays untouched at df5c945 while proveLevers verifies the updated rule here.
@@ -88,17 +94,16 @@ function dyeResUpdated(args) {
   ) return Math.max(1024, base);
   if (domain.kind === 'H' && chart === 'klein' && isPhone && fullGrids(tier)) return Math.max(512, base);
   if (
-    domain.kind === 'E' && !domain.frieze && !domain.rosette && chart === 'plane'
+    domain.kind === 'E' && !domain.rosette && chart === 'plane'
     && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
     && tier <= 1 && isWideEuclidPlane(domain)
-  ) return Math.max(1024, base);
-  // (Sat 19 Dec 2026: a frieze in the plane on a desk at the full level gets the wallpaper's 1024, in a picture 900 px
-  //  or more on its shorter side; every other cell as before)
-  if (
-    domain.kind === 'E' && domain.frieze && chart === 'plane'
-    && !isPhone && !isTouch && gpuClass === 'desktop_high'
-    && tier === 0 && Math.min(lastCanvasW, lastCanvasH) >= 900
-  ) return Math.max(1024, base);
+  ) {
+    // (a strip as a wallpaper: on a desk at the full level since Sat 19 Dec 2026, at the level under it and on a tablet since Sun 27
+    //  Dec. And from then on, on a strong desk at the full level, the least of three grids of which no texel is wider than 1.2 px of the
+    //  picture, before a zoom: a strip is two units long for each of the surface's own in it, and a unit .2 of the picture's shorter side)
+    const long = domain.frieze && !isTouch && gpuClass === 'desktop_high' && tier === 0 ? 2 * (domain.tcCells ?? 1) * 0.2 * Math.min(lastCanvasW, lastCanvasH) : 0;
+    return Math.max([1024, 1536].find((n) => long / n <= 1.2 + 1e-9) ?? 2048, base);
+  }
   if (isPowerVrD() && !dyeOnlyNow) {
     return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
   }
@@ -155,7 +160,7 @@ test('a card that tells no time of its own is cool again a second after its last
 
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated, gpuHotNext: gpuHotNextUpdated },
+  legacy: { ...legacy, simRes: simResUpdated, dyeGrid: dyeGridUpdated, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated, gpuHotNext: gpuHotNextUpdated },
   planFile: new URL('../src/plan-fluid.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid.mjs', import.meta.url),
   free: {
@@ -205,7 +210,7 @@ proveLevers(test, {
     }),
     dyeRes: (dev, s) => ({
       ...freeOf(dev, s),
-      wantAdaptiveDyeResCfg: (domain, chart, zoom, opts) => legacy.dyeGrid({ domain, chart, zoom, opts, WIDE_PIECE: 0.85 }),
+      wantAdaptiveDyeResCfg: (domain, chart, zoom, opts) => dyeGridUpdated({ domain, chart, zoom, opts, WIDE_PIECE: 0.85 }),
       fullGrids: (tier) => legacy.fullGrids({ gpuClass: dev.gpuClass, tier }),
       isWideEuclidPlane: (domain) => legacy.isWideEuclidPlane({ domain, lastCanvasW: s.lastCanvasW, lastCanvasH: s.lastCanvasH }),
       // (the GL renderer's test, a capability: its answer is the cell's)
@@ -249,22 +254,40 @@ test('plan-fluid.js: at the lowest level the ink is as fine as the smaller pictu
   assert.deepEqual(ink(view(true, true, 'mobile_low'), { DYE_RES_FLAT: 256, DYE_RES: 256, displayFilter: 'bilinear' }), [256, 256, 256, 256], 'a phone\'s is less already');
 });
 
-test('plan-fluid.js: a frieze in the plane gets the wallpaper\'s 1024 on a desk at the full level, and 512 elsewhere', () => {
-  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
-  const desk = view(false, false, 'desktop_high'), touchDesk = view(false, true, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
-  const args = {
-    domain: { kind: 'E', frieze: true, e1: [1, 0], e2: [0, 6] }, chart: 'plane', zoom: 1, tier: 0, dyeOnlyNow: false,
-    DYE_RES_FLAT: 512, DYE_RES: 512, domHx: 0.96, domHy: 0.96, displayFilter: 'catmull', stepRate: 1,
-    lastCanvasW: 3410, lastCanvasH: 2164, powerVrD: false,
-  };
-  assert.equal(plan.dyeRes(desk, args), 1024, 'the laptop\'s window');
-  assert.equal(plan.dyeRes(desk, { ...args, lastCanvasW: 1200, lastCanvasH: 900 }), 1024, 'a picture 900 px high');
-  assert.equal(plan.dyeRes(desk, { ...args, lastCanvasW: 1200, lastCanvasH: 899 }), 512, 'a picture under 900 px');
-  assert.equal(plan.dyeRes(desk, { ...args, tier: 1 }), 512, 'a lowered level');
-  assert.equal(plan.dyeRes(desk, { ...args, chart: 'ring', lastCanvasW: 1100 }), 512, 'the ring under its own rule\'s width');
-  assert.equal(plan.dyeRes(touchDesk, args), 512, 'a desk with a touch screen');
-  assert.equal(plan.dyeRes(tablet, args), 512, 'a tablet');
-  assert.equal(plan.dyeRes(phone, { ...args, DYE_RES_FLAT: 256, DYE_RES: 256 }), 256, 'a phone');
-  // (a wallpaper keeps its own rule)
-  assert.equal(plan.dyeRes(desk, { ...args, domain: { kind: 'E', e1: [1, 0], e2: [0, 1] } }), 1024, 'a wallpaper');
+test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpaper on every device and at every level, and on a strong desk so much ink that no texel is wider than 1.2 px, of two and of three strips in one piece too', () => {
+  const piece = (n, more) => ({ kind: 'E', e1: [2 * n, 0], e2: [0, 3], ...(n > 1 ? { tcCells: n } : null), ...more });
+  const args = (dev, more) => ({
+    chart: 'plane', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: dev.isPhone ? 256 : 512, DYE_RES: dev.isPhone ? 256 : 512, BASE_SIM_RES: dev.isPhone ? 128 : 160,
+    domHx: 0.96, domHy: 0.96, displayFilter: 'catmull', stepRate: 1, lastCanvasW: 2854, lastCanvasH: 1926, powerVrD: false, ...more,
+  });
+  // (his screens as the engine draws them there: the laptop's window, the one he had on Sat 26 Dec, the iPad, two phones, a small pane)
+  const pictures = [[3410, 2164], [2854, 1926], [2237, 1453], [862, 1684], [587, 1021], [700, 500]];
+  let finer = 0;
+  for (const { id, view: dev } of DEVICE_ROWS) for (const [lastCanvasW, lastCanvasH] of pictures) for (const tier of [0, 1, 2, 3]) for (const powerVrD of [false, true]) for (const n of [1, 2, 3, 4, 12]) {
+    const how = args(dev, { tier, lastCanvasW, lastCanvasH, powerVrD }), at = `${id}, ${lastCanvasW} by ${lastCanvasH}, level ${tier}, ${n} strips`;
+    const strip = { ...how, domain: piece(n, { frieze: true }) }, wall = { ...how, domain: piece(n) };
+    assert.equal(plan.simRes(dev, strip), plan.simRes(dev, wall), `${at}: the flow`);
+    const ink = plan.dyeRes(dev, strip), its = plan.dyeRes(dev, wall), wide = (2 * n * 0.2 * Math.min(lastCanvasW, lastCanvasH)) / ink;
+    if (tier === 0 && !dev.isPhone && !dev.isTouch && dev.gpuClass === 'desktop_high') {
+      assert.ok(ink >= its && (wide <= 1.2 + 1e-9 || ink === 2048), `${at}: ${ink} texels of ink, ${wide.toFixed(2)} px each`);
+      if (ink > its) finer++;
+    } else assert.equal(ink, its, `${at}: the ink`);
+  }
+  assert.ok(finer > 10, `${finer} finer than a wallpaper's`);
+  const row = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const grids = (dev, n, more) => { const s = { ...args(dev, more), domain: piece(n, { frieze: true }) }; return [plan.simRes(dev, s), plan.dyeRes(dev, s)]; };
+  const desk = row(false, false, 'desktop_high'), tablet = row(false, true, 'tablet_high'), phone = row(true, true, 'mobile_mid');
+  const laptop = { lastCanvasW: 3410, lastCanvasH: 2164 }, ipad = { lastCanvasW: 2237, lastCanvasH: 1453 }, pixel = { lastCanvasW: 862, lastCanvasH: 1684 };
+  // (before: 160 and 1024 for every n)
+  assert.deepEqual([1, 2, 3, 4].map((n) => grids(desk, n, laptop)), [[448, 1024], [448, 1536], [448, 2048], [448, 2048]], 'the laptop');
+  assert.deepEqual([1, 2, 3].map((n) => grids(desk, n)), [[448, 1024], [448, 1536], [448, 2048]], 'the window that ∞∞ stood in on Sat 26 Dec');
+  assert.deepEqual([1, 2, 3].map((n) => grids(desk, n, { lastCanvasW: 900, lastCanvasH: 700 })), [[448, 1024], [448, 1024], [448, 1024]], 'a small pane shows no more');
+  assert.deepEqual([1, 2].map((n) => grids(desk, n, { ...laptop, tier: 1 })), [[160, 1024], [160, 1024]], 'a lowered level');
+  // (before: 160 and 512; 128 and 256)
+  assert.deepEqual([1, 2, 3].map((n) => grids(tablet, n, ipad)), [[224, 1024], [224, 1024], [224, 1024]], 'the iPad');
+  assert.deepEqual([1, 2].map((n) => grids(phone, n, pixel)), [[128, 384], [128, 384]], 'a phone');
+  assert.deepEqual(grids(phone, 1, { ...pixel, powerVrD: true }), [128, 256], 'one with a small card');
+  // (on its ring it has what it had)
+  assert.deepEqual([1, 2].map((n) => grids(desk, n, { ...laptop, chart: 'ring' })), [[224, 1024], [224, 1024]], 'the laptop, the ring');
+  assert.deepEqual([1, 2].map((n) => grids(tablet, n, { ...ipad, chart: 'ring' })), [[224, 512], [224, 512]], 'the iPad, the ring');
 });
