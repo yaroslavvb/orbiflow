@@ -20,7 +20,8 @@ import { linesOf, cuspReach } from './weave.js';
 import { marked, isPort } from './marks.js';
 import { rosetteOfKey } from './euclid-rosette.js';
 import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
-import { playCacheKey, playViewSig } from './play-view.js';
+import { playCacheKey, playViewSig, tiltOf, turnOf } from './play-view.js';
+import { reversed } from './play-keep.js';
 import { linesAbout } from './play-weave.js';
 
 /** The way that is up on the screen, at the middle of the half-plane whose upright stands at `angle`. */
@@ -211,7 +212,7 @@ export function createOwnLine({ deps, weaves }) {
   function goLine(opts = null) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return null;
-    const chart = chartKeyFor(m), uhpAngle = deps.page.view.uhpAngle, ck = playCacheKey(m, chart, uhpAngle);
+    const chart = chartKeyFor(m), uhpAngle = tiltOf(deps), ck = playCacheKey(m, chart, uhpAngle);
     if (!(opts && opts.uncached)) {
       const hit = lookupCachedLine(m, chart, uhpAngle, playViewSig(m));
       if (hit) return hit;
@@ -220,7 +221,7 @@ export function createOwnLine({ deps, weaves }) {
     if (m.kind === 'S') return keep(lineOfMap(m, chart) || lineOfSphere(m));
     if (m.kind === 'E') return keep(lineOfPlane(m));
     // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
-    if (chart === 'band') return keep(bandPlayLine(m));
+    if (chart === 'band') { const line = bandPlayLine(m); return keep(Math.cos(turnOf(deps)) < 0 ? { ...reversed(line.F, line.Fi), len: line.len } : line); }
     const near = (isHalfPlane(chart) && lineUp(m, uhpAngle)) || lineOfMiddle(m);
     if (near) return keep(near);
     const W = weaveNow(m);
@@ -233,7 +234,7 @@ export function createOwnLine({ deps, weaves }) {
   function hasWarmLine() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return true;
-    return !!lookupCachedLine(m, chartKeyFor(m), deps.page.view.uhpAngle, playViewSig(m));
+    return !!lookupCachedLine(m, chartKeyFor(m), tiltOf(deps), playViewSig(m));
   }
 
   function prewarmPlay() {

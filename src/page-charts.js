@@ -12,7 +12,7 @@ import { request } from './loop.js';
 import { fence, forgetCam } from './model.js';
 import { takesTc } from './print-kinds.js';
 import { chartOf, chartGeom, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
-import { DEEP_ENTER_LOG_Z, deepMiddle, safeLinearZoom } from './hyp-deep-zoom.js';
+import { DEEP_ENTER_LOG_Z, deepInPane, deepMiddle, safeLinearZoom, stepDeepAside } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
 import { standOf, standSphere } from './sphere.js';
@@ -135,15 +135,19 @@ export function createPageCharts({ page, ask, parts }) {
 
   /**
    * The deep camera is of the chart it was gone into (hyp-deep-zoom.js). The next one, `chart`, opens on the place that stood
-   * in the middle of the picture, as large there as it was, or as near to that as a zoom without the deep camera comes.
+   * in the middle of the picture, as large there as it was, or as near to that as a zoom without the deep camera comes. (The middle of the part that the panel leaves free: the pane's own brought what stood there 180 px aside, until Sun 27 Dec 2026.)
    */
   function leaveDeep(chart = page.view.chartKind) {
-    const { deep } = disc.placed();
-    if (!deep) return;
-    const { width, height } = disc.rect(), { T, scale } = deepMiddle(deep, width, height);
+    const { deep: kept } = disc.placed();
+    if (!kept) return;
+    // (while the Surface is in front the disc stands on a stage of another size, and the camera is still of the pane that the Pattern was seen in: until Sun 27 Dec 2026 the next chart opened 1.4 times too near from there)
+    const { width, height } = disc.rect(), geomOf = (kind) => chartGeom(kind, width, height, 0, 1, width + 2 * disc.freeMid()), had = geomOf(page.view.chartKind);
+    const deep = deepInPane(kept, page.view.chartKind === 'band' ? had.SBase : had.RpxBase, !!had.upright);
+    // (only the disc and Klein's have a middle beside the pane's, and their radius is the unit of a zoom)
+    const unit = 1 / (deep.kap * Math.exp(deep.logZ)), at = deep.mid ? stepDeepAside(deep, width, height, -deep.mid, 0, unit, unit) : null, { T, scale } = deepMiddle(at?.deep ?? deep, width, height);
     disc.setDeep(null);
-    if (isKind('H')) { parts.camera.applyDeepShift(T); forgetCam(page.view.m); }
-    page.view.patLogZoom = Math.max(0, Math.min(DEEP_ENTER_LOG_Z, Math.log(scale / chartGeom(chart, width, height).originScale)));
+    if (isKind('H')) { parts.camera.applyDeepShift(at ? mul(at.S_picToOld, T) : T); forgetCam(page.view.m); }
+    page.view.patLogZoom = Math.max(0, Math.min(DEEP_ENTER_LOG_Z, Math.log(scale / geomOf(chart).originScale)));
     page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
     // (while Unfold is on its way the disc paints what the figure wears, as near as that wants it)
     if (print.torusMode !== 'paint') disc.setZoom(page.view.patZoom);

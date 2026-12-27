@@ -44,8 +44,9 @@ import { HOME_EYE } from './round-plate.js';
 import { createRest, keep, whole } from './in-steps.js';
 import { nowMs } from './browser.js';
 import { cloneState } from './tree.js';
+import { refreshView } from './model.js';
 import { wrapPi } from './gl-math.js';
-import { ORIGIN, rot, unitPt } from './hyp.js';
+import { ORIGIN, rot, tidyHigh, unitPt } from './hyp.js';
 import { seenFar } from './disc-pole.js';
 import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff, slidAway } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
@@ -292,6 +293,17 @@ function* makeReady(model, rule, pole) {
   }
 }
 
+/**
+ * The view as a true motion. An address past 16 times tells it in a few digits, and by one that is a hundred-thousandth off no side of the tile was found on the pattern again: of 40 such links of 3333 five opened the sheet of paper in its place, of 14
+ * of ooo ten. (Until Sun 27 Dec 2026. The page's own view stays as it was told until something moves it: so the address is told in the same words again.)
+ */
+function standTrue(model) {
+  const { st } = model, V = tidyHigh(st.view);
+  if (V.every((v, i) => Math.abs(v - st.view[i]) <= 1e-9 * Math.max(1, Math.abs(v)))) return;
+  st.view = V;
+  refreshView(model);
+}
+
 let under = null;
 /**
  * So much of a surface's opening as can be made in so many ms: is there more of it to make? It is made for the surface as it is now (a hand or Play may move the
@@ -306,6 +318,7 @@ export function makeSome(model, ms, pole = 1) {
   if (under?.form !== form || under.rule !== rule) {
     const own = { ...model, st: model.kind === 'H' ? cloneState(model.st) : { ...model.st } }, figure = figureOf(model);
     if (figure) giveFigure(own, figure);
+    if (model.kind === 'H' && !model.st.elementary) standTrue(own);
     under = { form, rule, steps: makeReady(own, rule, pole) };
   }
   try { do if (under.steps.next().done) return false; while (nowMs() < till); } catch (e) {

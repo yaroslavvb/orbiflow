@@ -159,7 +159,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   function stepTravelPx(before, now, camPx, disc) {
     const { pic, chart, zoom, W, H, radius } = now;
     const deepNow = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
-    // (past 16 times: by what is in the window. The camera's own middle, by which `travel` goes, is far outside of it, and many a step was taken for one too short to blur)
+    // (past 16 times: by what is in the window. The camera's own middle, by which `travel` goes, may lie outside of it by the rim, and many a step was taken for one too short to blur)
     if (deepNow) return deepStepPx(deepNow, W, H, mul(inv(before.M), pic.M)).far + camPx;
     // (the band's middle line is drawn as a disc's of twice its unit is)
     const chartScale = pic.kind === 'H' && (chart === 'klein' || isRadialChart(chart)) ? 2.0 : pic.kind === 'H' && chart === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radius : 1.0;

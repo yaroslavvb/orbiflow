@@ -10,6 +10,7 @@
 //      p_loc = (dx/scalePx, -dy/scalePx, sqrt(1 + r^2)); M_cam stays folded into D_0.
 //   3: Klein disc near-rim projective UHP (exact sqrt(kap) formula avoiding 1 - |k|^2 cancellation).
 //   4: Band near-rim rationalized sinh/sin local UHP (exact for kap = 1/S >= 0).
+// By the rim (1, 3, 4) the frame's own middle stands vRefPx over the rim, straight inward from its nearest point: as high as the picture's middle does, and `unitPx`, the pane's radius, at the least (standHigh).
 //
 // Every incremental zoom/pan step multiplies m.st.view only by an O(1) matrix and re-folds via settleAll(),
 // so matrices never overflow or lose digits, and Time+Color / colorSym permutations stay exact forever.
@@ -71,6 +72,34 @@ function rationalRimHeight(tx, eps, kap) {
 
 /** CSS px per unit in mode 2. */
 const interiorScale = (d) => (d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx));
+
+/** The pane's radius, px, by which this camera's lengths are told: the disc's at a zoom of 1. (One that was told without it stands as high as that itself.) */
+export const deepUnit = (d) => Math.max(1, d.unitPx > 0 ? d.unitPx : d.vRefPx);
+/** Klein's half-plane goes by the root of a height (byTheRim), the others by the height. */
+const shareOf = (d) => (d.mode === 3 ? 0.5 : 1);
+/**
+ * How high over the rim the camera's own frame stands, px of its half-plane: as high as the picture's middle does, and a pane's radius at the least, for the middle may lie on the rim, or beyond it.
+ * (Until Sun 27 Dec 2026 it was that one radius wherever the window stood. From 16 times to some 50 the rim is up to sixteen windows away from it, and the frame's middle was as much as four units below the picture. But Play takes its line by
+ * the frame's middle, and there the picture raced along at up to thirty times its pace.)
+ */
+function standHigh(d) {
+  const kap = Math.max(0, d.kap), k = kap * d.h0Px;
+  const over = !(d.h0Px > 0) ? 0 : d.mode !== 4 ? d.h0Px / (1 - 0.5 * Math.min(1, k)) : kap > 1e-12 ? (2 / kap) * Math.tan(0.5 * Math.min(3, k)) : d.h0Px;
+  return Math.max(deepUnit(d), over);
+}
+/** The camera d by the rim with its frame stood there, and the px that the plane's unit has in the frame's middle. The view is to go with it: deepRise. */
+export function deepStood(d) {
+  if (d.mode === 2) return d;
+  const at = { ...d, unitPx: deepUnit(d), vRefPx: standHigh(d) }, scalePx = Math.max(1, deepProjectInto(at, 0, 0, [0, 0, 1], [0, 0, 0])[2]);
+  return { ...at, scalePx, logScalePx: Math.log(scalePx) };
+}
+/**
+ * By how much this camera's own frame stands turned on the screen, radians, counter-clockwise: by the rim it is upright on that, far inside on the screen. (On the band a way is told along the strip, and the frame of its upper edge, or its left
+ * one, has that the other way about.) What goes `a` round on the screen goes `a` less this in the frame.
+ */
+export const deepTurn = (d) => (!d || d.mode === 2 ? 0 : d.chartId === BAND_ID ? (d.nx + d.ny > 0 ? 0 : Math.PI) : Math.atan2(d.nx, d.ny));
+/** One camera, its frame stood at two heights: the motion from the frame of `to` to that of `from`, so that `q_from = S * q_to`. less: a zoom between the two, in logarithm. */
+export const deepRise = (from, to, less = 0) => ty(shareOf(from) * (Math.log(to.vRefPx / Math.max(1, from.vRefPx)) - less));
 
 /**
  * Signed rim distance (CSS px; < 0 inside, 0 on rim, > 0 outside) at CSS pixel (px, py).
@@ -258,8 +287,8 @@ export function deepIdeal(d, W, H, X) {
 
 /**
  * What the motion S of the plane, told in this camera's frame, does to the picture: { dx, dy: how far the middle of the window goes, px, turn: by what angle the picture turns there,
- * counter-clockwise, far: the longest way of the window's middle, its corners and the middles of its sides }. By the frame's own middle none of it can be told: that lies thousands of px
- * outside of the picture.
+ * counter-clockwise, far: the longest way of the window's middle, its corners and the middles of its sides }. By the frame's own middle it cannot be told: by the rim that may
+ * lie beside the picture (standHigh).
  */
 export function deepStepPx(d, W, H, S) {
   const out = { dx: 0, dy: 0, turn: 0, far: 0 }, to = [0, 0, 0];
@@ -342,7 +371,7 @@ export function deepWindow(d, W, H) {
  */
 export function deepViewport(d, W, H) {
   const at = (x, y) => deepUnproject(d, W, H, x * W, y * H, true)?.p, side = (x, y) => Math.asinh(Math.abs(at(x, y)?.[0] ?? 999));
-  return { band: true, upright: false, W, H, cx: W / 2, cy: H / 2, S: Math.max(1, d.scalePx), cosA: 1, sinA: 0, xHalf: Math.max(side(0, 0), side(1, 0), side(0, 1), side(1, 1)), at: at(0.5, 0.5) };
+  return { band: true, upright: false, W, H, cx: W / 2, cy: H / 2, S: Math.max(1, d.mode === 2 ? d.scalePx : d.h0Px), cosA: 1, sinA: 0, xHalf: Math.max(side(0, 0), side(1, 0), side(0, 1), side(1, 1)), at: at(0.5, 0.5) };
 }
 /** Where the line with the unit normal (n0, n1, n2), or what lies within `beside` of it, is in that ball: [from, to], by the way along it from its point nearest the camera's own middle; null where it is not. */
 export function stretchIn({ c, r }, n0, n1, n2, beside = 0) {
@@ -409,13 +438,15 @@ export function layDeepSide(ctx, d, W, H) {
  * band of light: so they go out over the same px at every depth. (Klein's chart lists them 5.2 out, a px and a half from its rim.)
  */
 export const LINES_FADE = [12.05, 22.35], LINES_FADE_KLEIN = [16.7, 31.1];
+/** That height is told in the pane's radius: by so much 1 over a place's height in the camera's own frame is to be taken for it. */
+const lowBy = (d) => (d.mode === 2 ? 1 : Math.pow(deepUnit(d) / Math.max(1, d.vRefPx), shareOf(d)));
 /**
  * What the window shows of the plane, for the marks that are cut to it: a ball { c, r } about its middle, 24 px larger than it is, and, where the rim is in the window, how far to either
  * side of the camera's own half-plane it goes (`side`) and how high (`high`), a little more than it does. The ball is then about the camera's own middle and as large as the walk of the
  * tiles. Elsewhere the two are endless. (end: past which no line is drawn, LINES_FADE)
  */
 export function deepSight(d, W, H) {
-  const all = { c: [0, 0, 1], r: 6.6, side: Infinity, high: Infinity, end: (d.mode === 3 ? LINES_FADE_KLEIN : LINES_FADE)[1] };
+  const all = { c: [0, 0, 1], r: 6.6, side: Infinity, high: Infinity, end: (d.mode === 3 ? LINES_FADE_KLEIN : LINES_FADE)[1] / lowBy(d) };
   if (d.mode === 2) return { ...all, r: Math.min(6.6, (Math.hypot(0.5 * W, 0.5 * H) + 24) / interiorScale(d)) };
   const corners = [[0, 0], [W, 0], [0, H], [W, H]], mid = deepUnproject(d, W, H, 0.5 * W, 0.5 * H), at = corners.map(([x, y]) => deepUnproject(d, W, H, x, y));
   if (mid && at.every(Boolean)) {
@@ -518,6 +549,11 @@ function interiorPoint(chartId, u, v, r2) {
   return [2 * u * k, 2 * v * k, (1 + r2) * k];
 }
 
+/** The camera d as it is entered by the motion T, with its frame stood where deepStood has it. */
+function entered(d, T) {
+  const deep = deepStood({ ...d, unitPx: d.vRefPx });
+  return { deep, T_enter: d.mode === 2 ? T : mul(T, deepRise(d, deep)) };
+}
 /**
  * Compute exact deep state and picture->old-picture matrix T_enter so that:
  *   q_old = T_enter * q_loc
@@ -530,13 +566,10 @@ export function enterDeepFromChart(G, W, H, logZ) {
     const h0Px = G.y0 - 0.5 * H;
     const S = G.SBase * Math.exp(logZ);
     const interior = h0Px > DEEP_RIM_FACTOR * mw;
-    return {
-      deep: {
-        mode: interior ? 2 : 1, chartId: UHP_ID, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
-        logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
-      },
-      T_enter: mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log((interior ? h0Px : vRefBase) / S)))),
-    };
+    return entered({
+      mode: interior ? 2 : 1, chartId: UHP_ID, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
+      logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
+    }, mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log((interior ? h0Px : vRefBase) / S)))));
   }
   if (G.chartId === BAND_ID) {
     // Band: nearest of top/bottom (landscape) or left/right (portrait)
@@ -555,26 +588,15 @@ export function enterDeepFromChart(G, W, H, logZ) {
       const scalePx = S * Math.cos(by0);
       // Tangent frame aligned with band orientation:
       const bRot = G.upright ? Math.PI * 0.5 : 0;
-      const T_enter = mul(mul(fromOriginNoTurn(p0), rot(bRot)), I3);
-      return {
-        deep: {
-          mode: 2, chartId: BAND_ID, nx, ny,
-          h0Px, kap, vRefPx: vRefBase, logZ, logScalePx: Math.log(Math.max(1, scalePx)), scalePx: Math.max(1, scalePx),
-        },
-        T_enter,
-      };
+      return entered({
+        mode: 2, chartId: BAND_ID, nx, ny,
+        h0Px, kap, vRefPx: vRefBase, logZ, logScalePx: Math.log(Math.max(1, scalePx)), scalePx: Math.max(1, scalePx),
+      }, mul(fromOriginNoTurn(p0), rot(bRot)));
     }
     // Align band edge to local UHP: the band's own lower edge stands at the south pole, its upper one at the north
     const phi = nearBot ? 0 : Math.PI;
     // In band coords, p_edge(x, y) maps to UHP rotated by phi and scaled by (kap * vRefBase / 2)
-    const T_enter = mul(slideX(bx0), mul(rot(phi), ty(Math.log((kap * vRefBase) / 2))));
-    return {
-      deep: {
-        mode: 4, chartId: BAND_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
-        logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
-      },
-      T_enter,
-    };
+    return entered({ mode: 4, chartId: BAND_ID, nx, ny, h0Px, kap, vRefPx: vRefBase, logZ }, mul(slideX(bx0), mul(rot(phi), ty(Math.log((kap * vRefBase) / 2)))));
   }
   // Disc (0) or Klein (2)
   const Rpx = G.RpxBase * Math.exp(logZ);
@@ -589,36 +611,14 @@ export function enterDeepFromChart(G, W, H, logZ) {
     const u0 = dxc / Rpx, v0 = -dyc / Rpx;
     const r2 = Math.min(0.999999, u0 * u0 + v0 * v0);
     const scalePx = G.chartId === KLEIN_ID ? Rpx * (1 - r2) : 0.5 * Rpx * (1 - r2);
-    const T_enter = fromOriginNoTurn(interiorPoint(G.chartId, u0, v0, r2));
-    return {
-      deep: {
-        mode: 2, chartId: G.chartId, nx, ny, h0Px, kap, vRefPx: vRefBase,
-        logZ, logScalePx: Math.log(Math.max(1, scalePx)), scalePx: Math.max(1, scalePx),
-      },
-      T_enter,
-    };
+    return entered({
+      mode: 2, chartId: G.chartId, nx, ny, h0Px, kap, vRefPx: vRefBase,
+      logZ, logScalePx: Math.log(Math.max(1, scalePx)), scalePx: Math.max(1, scalePx),
+    }, fromOriginNoTurn(interiorPoint(G.chartId, u0, v0, r2)));
   }
   const phi = Math.atan2(nx, ny);
-  if (G.chartId === KLEIN_ID) {
-    // Klein mode 3
-    const sk = Math.sqrt(0.5 * kap * vRefBase);
-    const T_enter = mul(rot(phi), ty(Math.log(sk)));
-    return {
-      deep: {
-        mode: 3, chartId: KLEIN_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
-        logZ, logScalePx: Math.log(Math.max(1, Math.sqrt(2 * Math.max(1, h0Px) * Rpx))), scalePx: Math.max(1, h0Px),
-      },
-      T_enter,
-    };
-  }
-  const T_enter = mul(rot(phi), ty(Math.log(vRefBase / (2 * Rpx))));
-  return {
-    deep: {
-      mode: 1, chartId: DISC_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
-      logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
-    },
-    T_enter,
-  };
+  const mode = G.chartId === KLEIN_ID ? 3 : 1;
+  return entered({ mode, chartId: G.chartId === KLEIN_ID ? KLEIN_ID : DISC_ID, nx, ny, h0Px, kap, vRefPx: vRefBase, logZ }, mul(rot(phi), ty(shareOf({ mode }) * Math.log(0.5 * kap * vRefBase))));
 }
 
 function fromOriginNoTurn(p) {
@@ -646,8 +646,8 @@ export function deepMiddle(d, W, H) {
 
 /**
  * The same camera for what has to tell a part of a px in single precision (the fluid's fine window): { vRef, S }, the reference height by which
- * deepScreenToQBy stands the middle of the picture in the middle of its frame, and the way from there to the camera's own frame. That one stands
- * on the rim, and from 16 windows away its numbers are so large that what they leave of a px is noise. (mode 2: it stands there already)
+ * deepScreenToQBy stands the middle of the picture in the middle of its frame, and the way from there to the camera's own frame. The two
+ * are one but by the rim, where that frame stands a pane's radius over it and the picture's middle may be lower (standHigh). (Until Sun 27 Dec 2026 it stood so everywhere, and with the rim 16 windows away what its numbers leave of a px was noise.)
  */
 export function deepNear(d, W, H) {
   const at = d.mode === 2 ? null : byTheRim(d, 0, Math.max(0.1 * Math.min(W, H), d.h0Px), true);
@@ -698,15 +698,16 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
 /**
  * The camera for a pane in which the chart has a unit of `unit` px at a zoom of 1 (the disc's radius; the band's own), and in which a strip stands `upright`: its lengths go with the pane, about the middle of it, as the whole
  * picture's do below 16 times. The same camera where nothing has changed. (Its radius, 1 / kap, stayed that of the size before, until the next step of a zoom took the new one: there the picture leapt, by 850 px as a laptop at 22
- * times had gone to the whole screen. The half-plane has no such length.)
+ * times had gone to the whole screen. The half-plane tells its zoom by the disc's radius too, unitPx: with the one of the pane before, a link that was made after the change opened another picture, until Sun 27 Dec 2026.)
  * By its rim the camera's frame is told from the strip's edge, and the picture turns with the strip. Far inside (mode 2) it stands upright on the screen, and only the way to the edge would turn: zoomed out again the picture lay across
- * its strip, off its own line for good. There the strip is turned as the edge comes near again.
+ * its strip, off its own line for good. There the page turns the picture, and the way to the edge with it (page-camera.js, standInPane).
+ * `mid`, where the camera has one, is where the picture's own middle stood from the pane's as the camera was told, px: the page takes the picture aside by what that has changed.
  */
 export function deepInPane(d, unit, upright) {
-  const by = d.kap * unit * Math.exp(d.logZ), turned = d.chartId === BAND_ID && d.mode !== 2 && upright !== Math.abs(d.nx) > 0.5;
+  const own = deepUnit(d), by = d.chartId === UHP_ID ? unit / own : d.kap * unit * Math.exp(d.logZ), turned = d.chartId === BAND_ID && d.mode !== 2 && upright !== Math.abs(d.nx) > 0.5;
   if (!(by > 0 && by < Infinity) || (Math.abs(by - 1) < 1e-9 && !turned)) return d;
   const { logH0 } = d, log = Math.log(by);
-  return { ...d, h0Px: by * d.h0Px, kap: d.kap / by, vRefPx: by * d.vRefPx, scalePx: by * d.scalePx, logScalePx: d.logScalePx + log, ...(Number.isFinite(logH0) ? { logH0: logH0 + log } : null), ...(turned ? { nx: d.ny, ny: d.nx } : null) };
+  return { ...d, unitPx: by * own, h0Px: by * d.h0Px, kap: d.kap / by, vRefPx: by * d.vRefPx, scalePx: by * d.scalePx, logScalePx: d.logScalePx + log, ...(Number.isFinite(d.mid) ? { mid: by * d.mid } : null), ...(Number.isFinite(logH0) ? { logH0: logH0 + log } : null), ...(turned ? { nx: d.ny, ny: d.nx } : null) };
 }
 
 /** The most px that a chart's own unit has where a part of a px can still be told by it in single precision. */
@@ -763,8 +764,9 @@ function rimFarOff(d, f, dx, dy, unit) {
  * Step deep camera by incremental `dLogZ` around CSS pixel `(ax, ay)`.
  * Returns `{ deep, S_picToOld }` where `q_old = S_picToOld * q_new`
  * (caller calls `shift(m, inv(S_picToOld))` and `settleAll()`).
+ * stays: it is the same camera after it, by the rim or far inside, however far off the rim is then.
  */
-export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
+export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase, stays = false) {
   if (!d || !Number.isFinite(dLogZ) || Math.abs(dLogZ) < 1e-12) {
     return { deep: d, S_picToOld: I3.slice() };
   }
@@ -799,7 +801,7 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
     const S_picToOld = (r2S > 1e-30 && r2S < 0.999 && Number.isFinite(r2S))
       ? mul(fromOriginNoTurn([(2 * uShift) / (1 - r2S), (2 * vShift) / (1 - r2S), (1 + r2S) / (1 - r2S)]), turnAbout(deepUnproject(next, W, H, px, py).p, turn))
       : I3.slice();
-    if (dLogZ < 0 && next.h0Px <= DEEP_RIM_EXIT_FACTOR * mw) {
+    if (!stays && dLogZ < 0 && next.h0Px <= DEEP_RIM_EXIT_FACTOR * mw) {
       return heldAt(px, py, d, promoteMode2To1(next, S_picToOld), W, H);
     }
     return { deep: next, S_picToOld };
@@ -831,24 +833,24 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   if (!(sigma > 1e-12)) along = uhpTranslate(d.mode === 3 ? 0 : tShift / (f * vRef));
   else if (d.mode === 4) { const h = 0.5 * tShift * kapNew; along = sl2ToO21(Math.cosh(h), Math.sinh(h) / sigma, Math.sinh(h) * sigma, Math.cosh(h)); }
   else { const h = 0.5 * dTheta; along = sl2ToO21(Math.cos(h), Math.sin(h) / sigma, -Math.sin(h) * sigma, Math.cos(h)); }
-  const S_picToOld = tidy(mul(along, ty(-own * dLogZ)));
-
-  const next = {
-    ...d,
-    nx: way[0],
-    ny: way[1],
-    h0Px: hNew,
-    kap: kapNew,
-    logZ: nextLogZ,
-    logScalePx: Math.log(Math.max(1, hNew)),
-    scalePx: Math.max(1, hNew),
-  };
+  // (and the frame goes up with the picture's middle, as far as that goes from the rim: a zoom about it leaves the view as it is)
+  const next = deepStood({ ...d, nx: way[0], ny: way[1], h0Px: hNew, kap: kapNew, logZ: nextLogZ });
+  const S_picToOld = tidy(mul(along, deepRise(d, next, dLogZ)));
 
   // Promote smoothly to interior tangent mode if the rim has moved > 4 * max(W, H) offscreen
-  if (dLogZ > 0 && hNew > DEEP_RIM_FACTOR * mw) {
+  if (!stays && dLogZ > 0 && hNew > DEEP_RIM_FACTOR * mw) {
     return heldAt(px, py, d, promoteMode1To2(next, S_picToOld), W, H);
   }
   return { deep: next, S_picToOld };
+}
+
+/**
+ * The picture (tx, ty) px farther right and down, in the same pane and as near: { deep, S_picToOld }, as of a step of the zoom. For a zoom in about one place of the screen and out again about another is no more than that, whatever the chart
+ * and wherever its rim. (Both by the camera that it is: with the rim eight windows off the way in went over to the one far inside, which draws Klein's disc as another picture, and that stood up to 480 px beside.)
+ */
+export function stepDeepAside(d, W, H, tx, ty, RpxBase, SBase) {
+  const into = stepDeepZoom(d, W, H, Math.LN2, 0.5 * W - tx, 0.5 * H - ty, RpxBase, SBase, true), out = stepDeepZoom(into.deep, W, H, -Math.LN2, 0.5 * W + tx, 0.5 * H + ty, RpxBase, SBase, true);
+  return { deep: { ...out.deep, logZ: d.logZ }, S_picToOld: mul(into.S_picToOld, out.S_picToOld) };
 }
 
 /** A change of camera from d, with what stood at (px, py) there still: only round the middle of the picture do the two draw the plane alike. */
@@ -868,6 +870,7 @@ function promoteMode1To2(d, S_soFar) {
     deep: {
       ...d,
       mode: 2,
+      vRefPx: deepUnit(d),
       logH0: Math.log(d.h0Px),
       logScalePx: Math.log(scalePx),
       scalePx,
@@ -877,12 +880,8 @@ function promoteMode1To2(d, S_soFar) {
 }
 
 function promoteMode2To1(d, S_soFar) {
-  const targetMode = d.chartId === KLEIN_ID ? 3 : d.chartId === BAND_ID ? 4 : 1;
-  const cand = { ...d, mode: targetMode };
-  return {
-    deep: cand,
-    S_picToOld: tidy(mul(S_soFar, inv(middleFrame(cand, cand.h0Px).T))),
-  };
+  const deep = deepStood({ ...d, mode: d.chartId === KLEIN_ID ? 3 : d.chartId === BAND_ID ? 4 : 1 });
+  return { deep, S_picToOld: tidy(mul(S_soFar, inv(middleFrame(deep, deep.h0Px).T))) };
 }
 
 /**
@@ -892,7 +891,7 @@ function promoteMode2To1(d, S_soFar) {
  * When `uDeepAxis.z == 0.0`, callers fall through verbatim to their existing code path.
  */
 export const DEEP_H_UNIFORMS_GLSL = `
-uniform vec4 uDeepAxis; // (nx, ny, mode, 0): mode 0=off, 1=disc/uhp UHP, 2=tangent, 3=klein UHP, 4=band UHP
+uniform vec4 uDeepAxis; // (nx, ny, mode, low): mode 0=off, 1=disc/uhp UHP, 2=tangent, 3=klein UHP, 4=band UHP; low: what the marks' lines fade by, lowBy
 uniform vec4 uDeepRim;  // (h0Px, kap, vRefPx, scalePx)
 `;
 
@@ -1048,7 +1047,7 @@ export function bindDeepUniforms(gl, u, G) {
   if (!u || (u.uDeepAxis == null && u.uDeepRim == null)) return false;
   const d = G && G.deep ? G.deep : null;
   if (u.uDeepAxis != null) {
-    if (d) gl.uniform4f(u.uDeepAxis, d.nx, d.ny, d.mode, 0);
+    if (d) gl.uniform4f(u.uDeepAxis, d.nx, d.ny, d.mode, lowBy(d));
     else gl.uniform4f(u.uDeepAxis, 0, 1, 0, 0);
   }
   if (u.uDeepRim != null) {
@@ -1065,15 +1064,20 @@ export function bindDeepUniforms(gl, u, G) {
  */
 export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400, exact = false) {
   if (!d) return [];
+  // (by the rim an address tells the view from the pane's radius over it, wherever the frame stands: as it did when that was the frame's own height)
+  const told9 = stView?.length === 9, most = told9 ? Math.max(1, ...stView.map(Math.abs)) : 1;
+  if (told9 && d.mode !== 2 && d.vRefPx !== baseUnit) stView = mul(deepRise({ ...d, vRefPx: baseUnit }, d), stView);
   const unit = Math.max(1, baseUnit), least = exact ? 10 : 6, tell = (v, places) => String(Math.round(v * 10 ** places) / 10 ** places), told = (v) => tell(v, least);
   const parts = ['lz=' + told(d.logZ)];
   parts.push('dr=' + told(d.h0Px / unit));
   parts.push('da=' + told(Math.atan2(d.nx, d.ny)));
+  if (Number.isFinite(d.mid)) parts.push('dx=' + told(d.mid / unit));   // (where the picture's own middle stands from the pane's: in a pane of another shape it is that one which stays, standInPane)
   if (d.mode === 2) parts.push('ls=' + told(d.logScalePx - Math.log(unit)));
-  if (stView && stView.length === 9) {
-    // (by how much the picture magnifies a digit of the view: far inside as the zoom does. By the rim the view is told from a place there: by the square of how far that is away, and along the rim of Klein's disc by the root of the zoom too)
+  if (told9) {
+    // (by how much the picture magnifies a digit of the view: far inside as the zoom does. By the rim the view is told from a place there: by the square of how far that is away, and along the rim of Klein's disc by the root of the zoom too.
+    // And by the square of how far its tile is from the picture, for the page makes a true motion of what it has read, and that turns it about the tile: deep in a cusp the picture stood 3 to 12 px beside itself after a reload)
     const away = Math.log(Math.max(1, d.h0Px / unit)), size = d.mode === 2 ? d.logScalePx - Math.log(unit) : d.mode === 3 ? away + 0.5 * (Math.LN2 + d.logZ) : 2 * away;
-    const places = Math.min(15, Math.max(least, 3 + Math.ceil((size + Math.log(Math.max(1, ...stView.map(Math.abs)))) / Math.LN10)));
+    const places = Math.min(15, Math.max(least, 3 + Math.ceil((size + 2 * Math.log(most)) / Math.LN10)));
     parts.push('dm=' + stView.map((x) => tell(x, places)).join('_'));
   }
   if (colorPerm && colorPerm.length === 3 && (colorPerm[0] !== 0 || colorPerm[1] !== 1 || colorPerm[2] !== 2)) {
@@ -1082,7 +1086,25 @@ export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400,
   return parts;
 }
 
-/** Parse deep zoom URL parameters (`lz`, `dr`, `da`, `ls`, `dm`, `dp`) from URLSearchParams. */
+/** A motion of the plane, told in this camera's frame, as an address tells it: from the pane's radius over the rim, as the view is. back: and read again from there. */
+export function deepMotionTold(d, M, back = false) {
+  if (!d || d.mode === 2 || d.vRefPx === deepUnit(d)) return M;
+  const S = deepRise({ ...d, vRefPx: deepUnit(d) }, d), Si = inv(S);
+  return back ? mul(Si, mul(M, S)) : mul(S, mul(M, Si));
+}
+
+/**
+ * The camera that an address tells (`ld`: parseDeepUrlParams), on the chart `chartId`, for a pane whose disc has the radius `radius` at a zoom of 1 and its chart the unit `unit`. Its frame stands at that radius over the rim, by which the
+ * address tells the view: deepStood has it stand as high as the picture, and deepRise the view told from there.
+ */
+export function deepOfLink(ld, chartId, radius, unit) {
+  const h0Px = ld.dr * radius, inside = ld.ls !== null, logScalePx = inside ? ld.ls + Math.log(radius) : Math.log(Math.max(1, h0Px));
+  return {
+    mode: inside ? 2 : chartId === KLEIN_ID ? 3 : chartId === BAND_ID ? 4 : 1, chartId, nx: Math.sin(ld.da), ny: Math.cos(ld.da), h0Px, kap: chartId === UHP_ID ? 0 : Math.exp(-ld.logZ) / Math.max(1, unit),
+    unitPx: radius, vRefPx: radius, logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)), ...(Number.isFinite(ld.dx) ? { mid: ld.dx * radius } : null),
+  };
+}
+/** Parse deep zoom URL parameters (`lz`, `dr`, `da`, `dx`, `ls`, `dm`, `dp`) from URLSearchParams. */
 export function parseDeepUrlParams(q) {
   if (!q || !q.has('lz')) return null;
   const lz = Number(q.get('lz'));
@@ -1090,6 +1112,7 @@ export function parseDeepUrlParams(q) {
   const dr = q.has('dr') ? Number(q.get('dr')) : 0.9;
   const da = q.has('da') ? Number(q.get('da')) : 0;
   const ls = q.has('ls') ? Number(q.get('ls')) : null;
+  const dx = q.has('dx') ? Number(q.get('dx')) : NaN;
   const dmRaw = q.has('dm') ? q.get('dm').split('_').map(Number) : null;
   const dm = dmRaw && dmRaw.length === 9 && dmRaw.every(Number.isFinite) ? dmRaw : null;
   const dpStr = q.get('dp') || '';
@@ -1099,6 +1122,7 @@ export function parseDeepUrlParams(q) {
     dr: Number.isFinite(dr) ? dr : 0.9,
     da: Number.isFinite(da) ? da : 0,
     ls: ls !== null && Number.isFinite(ls) ? ls : null,
+    dx: Math.abs(dx) < 9 ? dx : null,
     dm,
     dp,
   };

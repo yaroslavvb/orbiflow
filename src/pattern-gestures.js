@@ -5,7 +5,7 @@ import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
-import { fromDisc } from './hyp.js';
+import { apply, fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
@@ -411,6 +411,13 @@ export function attachPatternGestures(
   };
   const way = createSwipeWay(getRpx), wayGoes = way.goes, wayEnds = way.ends;
   const DRAG_TAU = 22, DRAG_EPS = 1e-4;
+  /** The picture is told in another frame of its deep camera (page-camera.js, applyDeepShift): S from the old one to the new. What a mouse holds, and how far it has yet to go, is told in that one too; or let go of (null), and the mouse's next move takes hold where it is. */
+  D.reframe = (S) => {
+    if (!S) { last = pend = null; resetHardDrag(); if (run) run.behind = null; return; }
+    const told = (z) => (z ? toDisc(apply(S, fromDisc(z[0], z[1]))) : z);
+    if (last) last.z = told(last.z);
+    for (const way of [pend, run?.behind]) if (way) { way.from = told(way.from); way.to = told(way.to); }
+  };
   /** A least step in the chart's own unit, `eps`, and no more than `px` of the screen: on Riemann's sphere, a thousand times nearer, a ten-thousandth of its radius is 50. */
   const leastStep = (eps, px) => (D.kind === 'E' && D.euclidChart === 'riemann' ? Math.min(eps, px / getRpx()) : eps);
   let dragPrev = 0, dragFresh = false, dragMissed = 0;

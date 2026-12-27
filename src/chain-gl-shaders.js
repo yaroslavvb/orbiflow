@@ -464,11 +464,12 @@ ${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d - uNear, 0.0, 1.0);
   o = uInk.a > 0.0 ? uInk : vec4(foot - vAt, 0.0, 0.0);
 }`;
 
-// Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE). low: 1 over how high the place lies in the camera's half-plane
+// Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE, lowBy). low: 1 over how high the place lies in the camera's half-plane
 const DEEP_LIT_GLSL = `
 float deepLow(vec3 q) { return q.y > 0.0 ? (1.0 + q.x * q.x) / (q.z + q.y) : q.z - q.y; }
 float deepLit(float low) {
   if (abs(uDeepAxis.z - 2.0) < 0.5) return 1.0;
+  low *= uDeepAxis.w;
   return 1.0 - (abs(uDeepAxis.z - 3.0) < 0.5 ? smoothstep(${LINES_FADE_KLEIN[0].toFixed(2)}, ${LINES_FADE_KLEIN[1].toFixed(2)}, low) : smoothstep(${LINES_FADE[0].toFixed(2)}, ${LINES_FADE[1].toFixed(2)}, low));
 }`;
 

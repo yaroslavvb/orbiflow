@@ -78,3 +78,31 @@ test('a link that says a zoom past 16 times and no place opens where one with a 
     }
   }));
 });
+
+// (By the rim an address tells the view from the pane's radius over it, and until Sun 27 Dec 2026 from a tile that lies there, as much as four units below the picture. The page stands on one under the picture now, and with it goes the
+// copy that the colours and the times stand on. The two pages of each pair showed one picture when the second address was made: measured beside the page that made the first, 0.001 of 255)
+test('an address by the rim from before Sun 27 Dec 2026, told from a tile that lies far below its picture, opens on the tile under that, and on the same copy of its colours', async () => {
+  const same = { act: 'run', js: `const s = o.state(), { st, geo } = o.model(), at = geo.M[st.root], c = geo.hex[st.root].centre; return JSON.stringify({ address: String(s.address).replace(/^#/, ''), far: Math.acosh(at[6] * c[0] + at[7] * c[1] + at[8] * c[2]) });` };
+  const AT = 'k=*642&p=k0-k1-k2&c=&chart=band&print=scrolls&tc=t4.r1.0.r2&', PAIRS = [
+    ['v=0_1.0391516439_0.318409377_1.9032744051&lz=2.833213&dr=18.027698&da=0&dm=-0.98869_-0.22235_0.164159_0.18347_-1.021884_0.279121_-0.105689_-0.306083_1.051122',
+      'v=0_1.5362615134_3.2604044545_-1.1391167813&copy=0_1r&lz=2.833213&dr=18.027698&da=0&dx=0&dm=1.096237_-0.00892_0.449238_5.42517_11.859509_13.003093_5.443731_11.817277_13.049224'],
+    ['v=0_-2.7133462333_0.156607256_2.6186147772&copy=0_2r&lz=3.401197&dr=31.111183&da=0&dm=1.0052_0.100173_-0.143047_-0.090169_0.998065_-0.065301_-0.136229_-0.078539_1.012288',
+      'v=0_1.5508754132_3.8319089953_-1.1318231728&copy=0_1r&lz=3.401197&dr=31.111183&da=0&dx=0&dm=1.1004567_-0.0086608_0.4594344_9.7918615_20.9016011_23.0598673_9.8026301_20.8776675_23.0861118']];
+  const told = (address) => Object.fromEntries(new URLSearchParams(address)), close = (a, b) => a.split('_').every((v, i) => Math.abs(v - b.split('_')[i]) < 2e-4);
+  for (const pair of PAIRS) {
+    const [old, own] = (await Promise.all(pair.map((words) => walk(AT + words, same)))).map(([says]) => says), a = told(old.address), b = told(own.address);
+    assert.ok(old.far < 2.3 && own.far < 2.3, `${pair[0]}: it stands on a tile ${old.far.toFixed(1)} away from its picture`);
+    assert.equal(own.address, AT + pair[1], 'an address of now stays as it is');
+    assert.ok(close(a.dm, b.dm) && a.copy === b.copy, `${pair[0]}: ${old.address}`);
+  }
+});
+
+// (While the Surface is in front the disc stands on that stage, which is of another size, and the camera is still of the Pattern's pane: the next chart opened 1.4 times too near. Found by a reader of the links, Sun 27 Dec 2026, Hub #570)
+test('past 16 times another chart opens as near with the Surface in front as it does with the Pattern', async () => {
+  const run = (js) => ({ act: 'run', js: `${js}; return ''` });
+  await Promise.all([['disc', 'klein', 24], ['disc', 'klein', 17], ['band', 'klein', 18], ['disc', 'uhp', 18]].map(async ([from, to, z]) => {
+    const [own, other] = await Promise.all([[], [run("o.setMain('surface')"), rest(12)]].map((first) => walk(`k=3333&print=quotient&chart=${from}&z=${z}`, first, run(`o.setChart('${to}')`), rest(12), run("o.setMain('pattern')"), rest(12), says))), at = `${from}, ${z} times, then ${to}`;
+    // (the half-plane's unit is another part of a small stage than of a large one, by a twentieth)
+    assert.ok(own[0].zoom < 15.9 && Math.abs(Math.log(other[0].zoom / own[0].zoom)) < (to === 'uhp' ? 0.07 : 0.002), `${at}: ${other[0].zoom.toFixed(2)} times, and ${own[0].zoom.toFixed(2)} with the Pattern in front`);
+  }));
+});

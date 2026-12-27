@@ -3,13 +3,17 @@
 //
 //   ownStep(step)   a step of the hyperbolic plane that Play makes itself. → whether the page has let the picture move
 //   ride(S)         page-camera.js tells of every step S here, whoever made it
+//   reframe(S)      and that the picture is told in another frame from now on, which no hand and no Play has moved
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
-import { apply, unitPt, mul } from './hyp.js';
+import { rideAlong } from './play-blend.js';
+import { lapInFrame } from './play-laps.js';
+import { leadInFrame } from './play-lead.js';
+import { apply, inv, unitPt, mul } from './hyp.js';
 
 /** Is the view V another than W, the one that Play left? */
 function turned(W, V) {
@@ -78,6 +82,27 @@ export function createPlayCarry({ deps, state, view }) {
     q.rode = (q.rode || 0) + 1;
   }
 
+  /**
+   * The picture is told in another frame (page-camera.js, applyDeepShift: S from the old one to the new), as at each step of a zoom past 16 times and where its pane has changed. It is the same picture, and what Play goes along or about, and
+   * where its lap set out, are told in the new frame like it. Until Sun 27 Dec 2026 they stood in the old one: Play left its line there, and no lap closed.
+   */
+  function reframe(S) {
+    const q = state.play, m = deps.page.view.m;
+    if (!q || !S || m?.kind !== 'H') return;
+    // (what is left of the motion before, and the last step, are motions told in it)
+    const Si = inv(S), was = q.coast;
+    if (q.lastS) q.lastS = mul(S, mul(q.lastS, Si));
+    if (was) q.coast = (t) => mul(S, mul(was(t), Si));
+    if (q.lead) { leadInFrame(q, S); return; }
+    if (q.X) { const x = apply(S, q.X), r = Math.hypot(x[0], x[1]); if (r > 1e-12 && Number.isFinite(r)) q.X = [x[0], x[1], r]; }
+    if (q.p) { const p = unitPt(apply(S, q.p)); if (p.every(Number.isFinite)) q.p = p; }
+    if (q.F) { const r = refoot(mul(S, q.F)); if (r) { q.F = r.F; q.Fi = r.Fi; } }
+    if (q.blend) rideAlong(q.blend, S);
+    if (q.lap) lapInFrame(q.lap, S);
+    q.anchor = null;
+    q.plan = null;
+  }
+
   function carryPlay(q) {
     const m = deps.page.view.m;
     if (m && m.kind === 'E' && q.axis) {
@@ -116,5 +141,5 @@ export function createPlayCarry({ deps, state, view }) {
     if (q.axis || q.orbitAt || (q.t && !q.pan)) q.viewWas = m.st.view.slice();
   }
 
-  return { ownStep, ride, carryPlay, leaveView };
+  return { ownStep, ride, reframe, carryPlay, leaveView };
 }

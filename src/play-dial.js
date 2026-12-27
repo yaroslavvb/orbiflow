@@ -6,6 +6,7 @@ import { computePlayDirDeg } from './play-meters.js';
 import { angOf } from './play-path.js';
 import { goingSlide } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
+import { turnOf, turnedWay } from './play-view.js';
 
 // The angles that are always there: eight of them, and four in the half-plane.
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -47,17 +48,25 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
     }
     if (m.kind === 'H') {
       if (chartKind === 'band') return stripStops();
-      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m), CANONICAL_8);
+      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8);
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
     return deps.isFrieze(m) ? stripStops() : lineStops(pathDirs(), []);
+  }
+
+  /** An angle in the picture's frame, in degrees, as the screen has it. */
+  function onScreen(deg) {
+    const turn = deps.page.view.m?.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0;
+    if (deg === null || !turn) return deg;
+    const at = Math.round((((((deg + turn) % 360) + 540) % 360) - 180) * 10) / 10;
+    return at === -180 ? 180 : at;
   }
 
   /** The dial's stops for the picture as it stands: worked out once, until it stands otherwise. */
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const key = `${playViewKey(m)}|${playPoseSig(m)}`;
+    const key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }
@@ -67,10 +76,10 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
   const pathTicks = () => stopsNow().ticks.slice();
 
   /** Which way the page's own line goes, in degrees; and which way the slide does, or would. */
-  const ownDir = () => computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind);
+  const ownDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind));
   const activeDir = () => {
     const q = goingSlide(state);
-    return computePlayDirDeg({ kind: 'go', ...(q && !q.resync ? q : lineNow()) }, deps.page.view.m?.kind);
+    return onScreen(computePlayDirDeg({ kind: 'go', ...(q && !q.resync ? q : lineNow()) }, deps.page.view.m?.kind));
   };
 
   function pathDial() {

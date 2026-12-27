@@ -475,6 +475,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.deep = () => deepState;
   /** The deep camera goes with the pane's size (hyp-deep-zoom.js, deepInPane). */
   const fitDeep = () => { if (!deepState || !(W > 2) || !(H > 2)) return; const G = geom(); deepState = deepInPane(deepState, hypChart() === 'band' ? G.SBase : RpxBase, !!G.upright); };
+  /** How far right of the pane's middle the picture's own stands in this chart where nothing has shifted it, px: 0, or less where the panel lies over the pane and the picture is in the middle of what that leaves free (open-space.js). */
+  D.freeMid = () => { ensureSize(); return 0.5 * (fitWidth() - W); };
   D.setDeep = (d) => {
     if (aside) { aside.deep = d || null; return; }
     deepState = d || null;

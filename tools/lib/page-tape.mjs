@@ -1041,6 +1041,8 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     fluidy: () => !!cfg.fluid, strandy: () => cfg.print === 'chain', woven: () => cfg.print === 'weave' || cfg.print === 'kagome',
     figured: (k) => k === 'commas', styleOf: () => 'commas', marksOn, cutNo: () => '', carvedSide: () => [],
     hint: () => {}, movedInSight: () => false,
+    // (since 27 Dec 2026: what a pane that has changed leaves for the page to do with a picture past 16 times, src/page-camera.js. Here no picture is so near)
+    standInPane: () => {},
     flushSlide: (moving = true) => {
       if (!moving) W.slideUntil = 0;
       if (!W.pendingSlide) return null;

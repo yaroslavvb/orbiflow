@@ -24,7 +24,7 @@ import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadge
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
 /**
- * Past 16 times the camera's own middle lies far outside of the picture, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
+ * Past 16 times the camera's own middle may lie outside of the picture, by the rim, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
  * two are one. (Until Fri 25 Dec 2026 the names went by the camera's: none was left in the picture as the zoom passed 16.)
  */
 const aboutMiddle = (G, W, H) => { const from = G && G.deep ? deepMiddle(G.deep, W, H).T : null; return from && { from, to: inv(from) }; };

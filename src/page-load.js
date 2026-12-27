@@ -1,12 +1,12 @@
 // page-load.js — a surface is opened: from an address, or in the place of another. load() is the whole of it, in steps.
 
 import { request } from './loop.js';
-import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf, isCorner, sigOf, sigText } from './model.js';
+import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf, isCorner, sigOf, sigText, rootAt, ROOT_NEAR } from './model.js';
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
 import { isRadialChart } from './chart.js';
-import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
+import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart, deepMotionTold, deepOfLink, deepRise, deepStood } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
@@ -89,23 +89,31 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   }
 
+  /** (the copy that an address has the colours stand on is taken already, with the view: standOver) */
+  let copyStands = false;
   /** The zoom of an address that stands past what a chart's own numbers can hold (hyp-deep-zoom.js, parseDeepUrlParams). */
-  function openDeep(ld) {
-    const m = page.view.m, baseUnit = disc.RpxBase();
-    const chartId = page.view.chartKind === 'uhp' ? UHP_ID : page.view.chartKind === 'klein' ? KLEIN_ID : page.view.chartKind === 'band' ? BAND_ID : DISC_ID;
-    const mode = ld.ls !== null ? 2 : (chartId === KLEIN_ID ? 3 : chartId === BAND_ID ? 4 : 1);
-    const nx = Math.sin(ld.da), ny = Math.cos(ld.da);
-    const h0Px = ld.dr * baseUnit;
-    const kap = chartId === UHP_ID ? 0 : Math.exp(-ld.logZ) / Math.max(1, (chartId === BAND_ID ? disc.SBase() : baseUnit));
-    const logScalePx = ld.ls !== null ? (ld.ls + Math.log(baseUnit)) : Math.log(Math.max(1, h0Px));
-    const dOpen = {
-      mode, chartId, nx, ny, h0Px, kap, vRefPx: baseUnit,
-      logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)),
-    };
+  function openDeep(look) {
+    const ld = look.deep, m = page.view.m, chartId = { uhp: UHP_ID, klein: KLEIN_ID, band: BAND_ID }[page.view.chartKind] ?? DISC_ID;
+    const told = deepOfLink(ld, chartId, disc.RpxBase(), chartId === BAND_ID ? disc.SBase() : disc.RpxBase()), deep = deepStood(told);
     if (ld.dm && m.st) { m.st.view = ld.dm.slice(); if (ld.dp && m.st.colorSym) m.st.colorPerm = ld.dp.slice(); refreshView(m); }
-    disc.setDeep(dOpen);
+    if (deep.vRefPx !== told.vRefPx) standOver(told, deep, look);
+    disc.setDeep(deep);
     page.view.patLogZoom = ld.logZ;
     page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
+  }
+  /**
+   * An address tells the view by the rim from the pane's radius over it, and the camera's frame stands as high as the picture's middle does (hyp-deep-zoom.js, deepStood): the view is told from there. The tile that it is told from stays, where
+   * that is near; an address of before Sun 27 Dec 2026 has one by the rim, and the picture is told from another then. With it goes the copy that the colours stand on, which the address tells of its own tile.
+   */
+  function standOver(told, deep, look) {
+    const m = page.view.m, { view } = m.st;
+    m.st.view = mul(deepRise(deep, told), view);
+    refreshView(m);
+    if (m.st.elementary || rootAt(m)[2] < ROOT_NEAR) return;
+    m.st.view = view;
+    refreshView(m);
+    if (look.tc) { tcStandOn(m.st, look.copy); copyStands = true; }
+    parts.camera.applyDeepShift(deepRise(told, deep));
   }
   /** Any other zoom, within the chart's own two ends. */
   function openZoom(look) {
@@ -117,7 +125,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
       const boxE = disc.rect();
       const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);
       parts.camera.applyDeepShift(ent.T_enter);
-      disc.setDeep(ent.deep);
+      disc.setDeep({ ...ent.deep, mid: disc.freeMid() });
     }
   }
 
@@ -192,7 +200,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); tcStandOn(page.view.m.st, look.copy); } else if (tcGet().sig) tcClear(); }
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); } else if (tcGet().sig) tcClear(); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
     // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
@@ -251,9 +259,10 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the picture
     standInChart(look, surfaceWas, saved);
     parts.camera.standAnew();
+    copyStands = false;
     // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
     const tokOpen = viewToken(page.view.m);
-    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look.deep); openBand(look); } else { openBand(look); openZoom(look); }
+    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
@@ -299,7 +308,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
-    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put(look.hand); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }

@@ -215,9 +215,9 @@ function deepWindow(g, W, H, lies) {
   // (how far out the picture's middle is: how high it stands on the hyperboloid over the chart's own middle, or over the band's middle line)
   const k = Math.max(0, d.kap * d.h0Px), s = onBand ? Math.sin(Math.min(k, Math.PI / 2)) : k * (2 - k);
   const out = d.chartId === KLEIN_ID ? 1 / Math.sqrt(s) : onBand ? 1 / s : (2 - s) / s;
-  if (whole && !(out > rimFrom(lies))) return { C, Cinv, vCenter: 1, winMode: 0, winCenter: [0, 0], ...deepHalves(d, [x / HYP_WIN_OPAQUE, y / HYP_WIN_OPAQUE], 0.5), feather: HYP_RIM_FEATHER };
+  if (whole && !(out > rimFrom(lies))) return { C, Cinv, aside: d.mode !== 2, vCenter: 1, winMode: 0, winCenter: [0, 0], ...deepHalves(d, [x / HYP_WIN_OPAQUE, y / HYP_WIN_OPAQUE], 0.5), feather: HYP_RIM_FEATHER };
   const byRim = hypMul(T, hypRot(Math.atan2(d.nx, d.ny))), win = coverUhp(g, planePart(d, W, H), byRim, hypInv(byRim), 0);
-  return win ? { ...win, ...deepHalves(d, win.winHalf, 1), vCenter: 1 } : noWindow(0.92);
+  return win ? { ...win, ...deepHalves(d, win.winHalf, 1), aside: true, vCenter: 1 } : noWindow(0.92);
 }
 // The box about the part of the picture that shows the plane, as visibleDisc gives it before 16 times: the rim stands h0Px from the middle, towards (nx, ny), and the box ends a px and a half inside of it. (The places in coverUhp
 // stand an eighth of a box apart. Over the whole picture the last of them inside may stand 150 px from the rim, and there the window ended.)

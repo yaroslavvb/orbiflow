@@ -11,6 +11,7 @@ import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { newSlide, newTurn } from './play-ride.js';
+import { tiltOf } from './play-view.js';
 import { straightRim } from './chart-kinds.js';
 
 export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
@@ -31,7 +32,7 @@ export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPla
     stillPicture();
     deps.finishMoves();
     const line = lineToStart(m), customV = speed > 0 && Number.isFinite(speed);
-    const chartKind = deps.page.view.chartKind, uhpAngle = deps.page.view.uhpAngle;
+    const chartKind = deps.page.view.chartKind, uhpAngle = tiltOf(deps);
     const q = newSlide(line, m, {
       until,
       v: customV ? speed : goSpeed(line),
