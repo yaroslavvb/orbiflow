@@ -150,6 +150,21 @@ export function radialAcross(kind, a, rho) {
   if (rho < 1e-6) return radialDr(kind, a, 0);
   return radialR(kind, a, rho) / Math.sinh(rho);
 }
+/**
+ * The lesser of the two at a place, whichever way it runs: by that a thing which keeps its shape on the surface is told apart, for the
+ * view presses it to that. It falls all the way out in each of the four, over a way d to an e^d-th of itself at the most.
+ */
+export const radialLeast = (kind, a, rho) => Math.min(radialDr(kind, a, rho), radialAcross(kind, a, rho));
+/** The most of either within `by` of there. (Both fall on the way out but for one: along its radius the equal-area disc grows.) */
+export const radialMost = (kind, a, rho, by = 0) => Math.max(radialDr(kind, a, Math.max(0, rho - by)), radialDr(kind, a, rho + by), radialAcross(kind, a, Math.max(0, rho - by)));
+/** How far out radialLeast is still `least`: 0 where it is less in the middle, and Infinity where it is more at the rim of a view that ends there. */
+export function radialLeastTo(kind, a, least) {
+  let lo = 0, hi = radialEnds(kind) ? a : 40;
+  if (radialLeast(kind, a, hi) >= least) return Infinity;
+  if (radialLeast(kind, a, 0) < least) return 0;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (radialLeast(kind, a, mid) < least) hi = mid; else lo = mid; }
+  return lo;
+}
 
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
@@ -191,6 +206,28 @@ vec2 radialFromQ(vec3 q) {
   float sh = length(q.xy);
   if (sh < 1e-6) return q.xy * radialDr(0.0);
   return (q.xy / sh) * radialR(asinh(sh));
+}
+`;
+
+/**
+ * And for a painter that works out each pixel by its own point (clocks-fold-gl.js), after RADIAL_GLSL:
+ *   radialPixel(k, rpx, q, dqDx, dqDy)   that point, and how far it goes for a css px to the right and for one down, where the rim's
+ *                 radius has rpx of them. What lies past PIXEL_MOST, in the soft disc's last thousandth, is taken there: a card's numbers end soon after.
+ *   radialPlace(z)   what the view does at a place, z the cosh of its way from the middle: (a unit along the radius and one across it, in the
+ *                 rim's radii; the radius that the place is drawn at; and that way itself)
+ */
+const PIXEL_MOST = 12;
+export const RADIAL_PIXEL_GLSL = `
+void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
+  float r = length(k), rho = min(radialRho(min(r, 0.99995)), ${PIXEL_MOST.toFixed(1)}), sh = sinh(rho), ch = cosh(rho);
+  vec2 e = r > 1e-12 ? k / r : vec2(1.0, 0.0);
+  q = vec3(e * sh, ch);
+  vec3 along = vec3(e * ch, sh) / (rpx * radialDr(rho)), across = vec3(-e.y, e.x, 0.0) * ((r > 1e-5 ? sh / r : 1.0 / radialDr(0.0)) / rpx);
+  dqDx = e.x * along - e.y * across; dqDy = -e.y * along - e.x * across;
+}
+vec4 radialPlace(float z) {
+  float sh = sqrt(max(0.0, z * z - 1.0)), rho = asinh(sh), r = radialR(rho);
+  return vec4(radialDr(rho), sh > 1e-3 ? r / sh : radialDr(0.0), r, rho);
 }
 `;
 

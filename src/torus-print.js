@@ -16,7 +16,7 @@ import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { ZOOM_MAX } from './chart-common.js';
 import { radialParam } from './radial-chart.js';
-import { radialPainter, radialViewDraws } from './plan-views.js';
+import { radialPainter, radialWorn } from './plan-views.js';
 import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { afterPicture } from './loop.js';
@@ -144,7 +144,7 @@ const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
  *   ball, plane   which picture it is, where it is not Poincaré's disc;   lens  how many times nearer than at zoom 1
  */
 function ownCell(shape, printKind, { whole, cover, cellScale }) {
-  const fill = 0.96 / shape.wide, reach = shape.kappa > 0 && fill < 1.25 && radialViewDraws(printKind) ? radialParam('equi') : 0;
+  const fill = 0.96 / shape.wide, reach = shape.kappa > 0 && fill < 1.25 && radialWorn(printKind) ? radialParam('equi') : 0;
   if (reach > 0 && shape.reach < 0.96 * reach) return { disc: true, own: true, reach };
   // (how many of its units the flat plane has at zoom 1 where the discs have their radius, 0.47 of the picture: 2.35, and for a rosette what the page
   // has set. A rosette's sheet may be wider than that, and then the picture is seen from farther off)

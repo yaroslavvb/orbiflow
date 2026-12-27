@@ -668,7 +668,7 @@ export function createClockMesh() {
     for (const stage of stages) {
       const doEmpty = stage !== 'rest', doRest = stage !== 'empty';
       if (doEmpty && phase < 0 && layout.rimRing && cls.length) {
-        const rgb = clockRimColor(cls, dark, ground, layout.rimCover);
+        const rgb = clockRimColor(cls, dark, ground, layout.rimCover, layout.rimRing.least);
         if (rgb) emitRimRing(layout.rimRing, rgb, opts?.rimPad || 0);
       }
       let gIdx = 0;

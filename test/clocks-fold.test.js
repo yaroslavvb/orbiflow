@@ -13,7 +13,8 @@ import { scrollToPiece } from '../src/scroll-frame.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { kindsAt } from '../src/clocks-paint.js';
 import { carrier } from '../src/chart-carrier.js';
-import { chartGeom, project, unproject } from '../src/chart.js';
+import { CHARTS, chartGeom, project, unproject } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { canFold, canFoldPiece, drawFold, foldAt, foldLines, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
 import { packKinds } from '../src/clocks-ball-gl.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
@@ -131,20 +132,20 @@ test('a finer part of a picture that the Surface wears has each scroll as large 
   assert.ok(n > 1500 && dots > 30 && walls < 0.01 * n, `${n} places, ${dots} on dots, ${walls} not the same`);
 });
 
-test('what is folded: every surface of the hyperbolic plane in its four charts, and no deep view', () => {
+test('what is folded: every surface of the hyperbolic plane in all of its charts, and no deep view', () => {
   let n = 0, no = [];
   for (const sig of precoded()) {
     const p = parseSignature(sig);
     if (!p || !p.orders || makeModel(p).kind !== 'H') continue;
     const base = baseFluidDomain(makeModel(p));
-    if (canFoldPiece(base, chartGeom('band', 1376, 894))) n++; else no.push(sig);
+    for (const chart of [...CHARTS, ...RADIAL_CHARTS]) if (canFoldPiece(base, chartGeom(chart, 1376, 894))) n++; else no.push(`${sig} ${chart}`);
   }
-  assert.ok(n > 60);
+  assert.ok(n > 480);
   assert.deepEqual(no, [], 'left to the older painter');
   const S = clocksOf('3333');
   assert.equal(canFold(S.set, S.G), true);
   assert.equal(canFold(S.set, { ...S.G, deep: {} }), false);
-  assert.equal(canFold(S.set, { ...S.G, chartId: 5 }), false);
+  assert.equal(canFold(S.set, { ...S.G, chartId: 9 }), false, 'a chart that the shader has no word of');
 });
 
 test('as many kinds of copy as an assignment can have are folded, each with its own fill', () => {
@@ -163,6 +164,8 @@ test('as many kinds of copy as an assignment can have are folded, each with its 
 });
 
 // ---- the view (src/clocks-view.js) on a card
+/** A canvas's context that takes whatever it is asked. */
+const canvas2D = () => new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 /**
  * A card that takes whatever it is asked, and counts what it draws and is sent; and a page with a surface on it. `builds`: it can make the program;
  * `tc`: an assignment on the surface; `bare`: a piece with no group to stand a scroll by.
@@ -177,7 +180,7 @@ function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false }
     drawArrays() { calls.draws++; const kind = (/clocks-(fold|lines)/.exec(canvas.className)?.[1] || 'pane') + (this.blends ? ', over what is there' : ''); if (!calls.first.includes(kind)) calls.first.push(kind); }, drawArraysInstanced() { calls.draws++; calls.old = true; }, bufferData(_t, d) { calls.sent += d?.byteLength || 0; }, checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1,
     clientWaitSync() { return this.ALREADY_SIGNALED; },                    // (it is through at once with what it is given: first-draw.js waits for that)
   }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/.test(k) ? 7 : (o[k] = () => ({}))) });
-  const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', heard: {}, setAttribute() {}, addEventListener(type, f, o) { (this.heard[type] ||= []).push({ f, once: !!o?.once }); } }, gl = cardIn(cv), d2 = new Proxy({}, { get: () => () => {}, set: () => true }); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
+  const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', heard: {}, setAttribute() {}, addEventListener(type, f, o) { (this.heard[type] ||= []).push({ f, once: !!o?.once }); } }, gl = cardIn(cv), d2 = canvas2D(); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
   const globals = { document: { createElement: () => { const cv = canvasOf(); made.push(cv); return cv; } }, window: { devicePixelRatio: 1 }, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }), requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
   for (const [k, v] of Object.entries(globals)) { const was = globalThis[k]; globalThis[k] = v; t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; }); }
   const S = clocksOf(sig, { tc }), { m, base } = S, plan = S.set.on ? { tc: S.set.tc } : null, G = chartGeom(chart, W, H);
@@ -194,8 +197,8 @@ function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false }
 /** Until the program is there, or cannot be: it is made off the page's thread, and the scroll is baked in slices. */
 const settled = async () => { await shaderCompile.whenIdle(); for (let i = 0; i < 40; i++) await new Promise((r) => { setTimeout(r, 1); }); };
 
-test('on the page the picture is one draw of the card, at rest and into the pane\'s shutter; its mirrors go with it once both can; and nobody walks the copies but who asks', async (t) => {
-  const P = pageOf(t, '*238');
+for (const chart of ['band', 'log']) test(`on the page (${chart}) the picture is one draw of the card, at rest and into the pane's shutter; its mirrors go with it once both can; and nobody walks the copies but who asks`, async (t) => {
+  const P = pageOf(t, '*238', { chart });
   P.sync();
   assert.equal(P.view.foldsMirrors(), false, 'its program is not there yet, and the pane is to draw them');
   await settled();
@@ -290,6 +293,20 @@ for (const whose of ['its own', 'the pane\'s']) test(`a context that is lost, ${
   P.sync(); await settled();
   assert.ok(P.asked.length > was, 'and when its program is there once more');
   assert.equal(P.view.foldsMirrors(), true);
+});
+
+// (that painter's mesh has round dots, and a radial view's are long and narrow: there the canvas lays the picture for the pane's shutter)
+test('in a radial view the older painter hands the pane a canvas, and no mesh', async (t) => {
+  const P = pageOf(t, '*238', { chart: 'log' });
+  P.sync();
+  P.hand.down = true;                                    // (as while a hand is down when the program comes)
+  await settled();
+  P.calls.old = false;
+  assert.equal(P.view.paintMesh(P.pane.gl, {}, 900, 600), false);
+  assert.equal(P.view.paintInto(canvas2D()), true);
+  assert.equal(P.calls.old, false, 'nothing of the mesh is drawn');
+  const said = P.view.state();
+  assert.ok(!said.fold && said.copies > 100 && said.dots > 10, JSON.stringify([said.fold, said.copies, said.dots]));
 });
 
 test('a card that cannot make the program keeps the older painter, and the pane its mirrors', async (t) => {

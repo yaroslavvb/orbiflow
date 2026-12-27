@@ -28,7 +28,7 @@ function consider({ set, C, T, side }, list, lx, ly, best) {
     const sx = o4[0], sy = o4[1], px = set.r * o4[2];
     if (!(px >= LEAST_PX * 0.5)) continue;
     const dc = Math.hypot(lx - sx, ly - sy);
-    const bound = Math.max(2, 2.8 * px);
+    const bound = Math.max(2, C.both ? 1.4 * C.reach(T, c.p, set.r) : 2.8 * px);
     if (px <= 0.25 * side && dc - bound > best.dist) continue;
     if (px < CLOCK_DOT && st0 === 1) {
       const d = Math.max(0, dc - 0.5 * px);

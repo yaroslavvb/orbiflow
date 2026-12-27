@@ -13,13 +13,20 @@
 // What is drawn of a copy goes by its size on the screen as the other two painters have it (clocks.js: clockBody, clockEdge; the
 // dots of clocks-layout.js), taken at the scroll's own place, so that a copy is one size all over. The same painter draws the picture
 // that stands (createFoldStage, a canvas of its own) and the one that moves (drawFold, into the pane's shutter): one picture.
+//
+// A radial view (radial-chart.js) has two scales at a place, one along the radius and one across it, and a far copy is pressed in it to a
+// thin one. The size that a scroll goes by is the lesser there, for what is told apart is told apart across it: from CLOCK_WHOLE px on it
+// stands whole, pressed as the view has it, and below it goes over into a dot, pressed the same way. He put that view into the short list
+// himself (Sun 20 Dec 2026, 11:24: "I think the log radial disk should replace the client disk"), and until Sun 27 Dec the Clocks and the
+// Scrolls had none of the four: taking one of them threw him back into Poincaré's disc.
 
 import { apply3, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
 import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, CLOCK_FAINT, SCROLL, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
 import { BAKE_HALF, SCROLL_FULL_GLSL, bakeStep, edgeAt, fillScrollTextures, packKinds } from './clocks-ball-gl.js';
-import { unproject } from './chart.js';
+import { radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
+import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialAcross, radialLeast, radialMost, radialR } from './radial-chart.js';
 import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
@@ -27,7 +34,7 @@ import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { loop } from './loop.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { mdot } from './hyp.js';
 import { isGeoStale } from './tree.js';
@@ -39,8 +46,8 @@ export const FOLD_LEAST = 0.5, FOLD_DOT_FULL = 1.7;
 /** How many places the merged ring of the disc's rim is told at (clocks.js, clockRimRing). */
 const RING_STOPS = 12;
 
-const FOLD_FS = `${GLSL_HEAD}${WALL_UBO_GLSL}${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}
-uniform int uChart;              // 0: the disc, 1: the half-plane, 2: Klein's, 4: the band
+export const FOLD_FS = `${GLSL_HEAD}${WALL_UBO_GLSL}${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}
+uniform int uChart;              // 0: the disc, 1: the half-plane, 2: Klein's, 4: the band, 5: a radial view (which: uRadial)
 uniform vec4 uUhp;               // (the rim's height, the unit's px, and the half-plane's turn)
 uniform vec2 uCenter, uSize, uInvPxScale;      // css px, y down; the picture's size; css px to one of the target's
 uniform float uRpx, uDpr;
@@ -61,12 +68,13 @@ uniform vec2 uBack;              // the exposure's beginning and end, in steps b
 uniform vec4 uMirror;            // the mirrors' ink and its strength; 0 where the pane draws them, or nobody
 uniform float uMirrorHalf;       // half their width, css px
 uniform float uAllLines;         // a unit of so few px and less is all mirrors: no place of the piece is half a line's width from every one
+uniform float uLinesApart;       // a radial view: how far apart the mirrors stand where they do so the most, in the plane's unit; 0 elsewhere (linesOut)
 uniform highp sampler2D uTips;   // where a mirror runs to a cusp, two to a wall: the ideal point, and 1
 uniform vec3 uRingInk;
 uniform vec2 uRing[${RING_STOPS}];             // the merged rim: a radius and how much of it there is
 uniform int uRingN;
 out vec4 o;
-${SHUTTER_LIGHT_GLSL}${SCROLL_FULL_GLSL}${SCREEN_TO_Q_GLSL}
+${SHUTTER_LIGHT_GLSL}${SCROLL_FULL_GLSL}${SCREEN_TO_Q_GLSL}${RADIAL_GLSL}${RADIAL_PIXEL_GLSL}
 ${worstWallGLSL('worstWall', 'uWallCount')}
 float form(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 /** css px to the plane's unit where the vector of the scale (uSizeBy, folded with the pixel) has this product with the place. */
@@ -74,6 +82,7 @@ float unitBy(float s) {
   if (uChart == 4) return uUhp.y * inversesqrt(1.0 + s * s);
   if (uChart == 1) return uUhp.y / max(1e-9, -s);
   float z = max(1.0, -s);
+  if (uChart == 5) { vec2 both = radialPlace(z).xy; return uRpx * min(both.x, both.y); }
   return uChart == 2 ? uRpx / (z * sqrt(z)) : uRpx / (1.0 + z);
 }
 /** How far apart two places stand on the screen, css px: their products with that vector, and the cosine of the way between them less 1. */
@@ -81,6 +90,19 @@ float apart(float s, float t, float h) {
   if (uChart != 2) return sqrt(2.0 * h * unitBy(s) * unitBy(t));
   float a = 1.0 / max(1.0, -s), b = 1.0 / max(1.0, -t);
   return uRpx * sqrt(max(0.0, 2.0 * h * a * b - (a - b) * (a - b)));
+}
+/**
+ * How much of a pixel the dot in the scroll's place covers, where the scroll has this size: half its reach across at least, and round.
+ * In a radial view it is pressed as the scroll is: d has how far the pixel stands from the place along the radius and across it, each
+ * against half the reach as that way has it.
+ */
+float dotOn(float s, float t, float h, float size) {
+  if (uChart != 5) return clamp(0.5 + ((size > 1.2 ? 0.5 * size : 0.6) - apart(s, t, h)) * uDpr, 0.0, 1.0);
+  vec4 a = radialPlace(max(1.0, -s)), b = radialPlace(max(1.0, -t));
+  float lean = sinh(0.5 * (a.w - b.w));
+  vec2 half_ = max(vec2(0.6), 0.5 * uReach * uRpx * b.xy), d = uRpx * vec2(a.z - b.z, sqrt(max(0.0, 2.0 * a.y * b.y * (h - 2.0 * lean * lean)))) / half_;
+  float n = length(d), by = length(d / half_);
+  return clamp(0.5 + (by > 1e-6 ? (1.0 - n) * n / by : half_.y) * uDpr, 0.0, 1.0);
 }
 /** So much of an ink over what is there. (The picture is kept as a canvas is handed on: how much of the ground is covered, and its colours times that.) */
 void lay(inout vec4 c, vec3 ink, float a) { c += (vec4(ink, 1.0) - c) * a; }
@@ -93,20 +115,27 @@ void main() {
     for (int i = 0; i + 1 < uRingN; i++) if (r >= uRing[i].x) w = mix(uRing[i].y, uRing[i + 1].y, clamp((r - uRing[i].x) / max(1e-4, uRing[i + 1].x - uRing[i].x), 0.0, 1.0));
     lay(c, uRingInk, w * clamp(0.5 - (beyond - 1.0) * uDpr, 0.0, 1.0));
   }
-  if (beyond > 0.0) { o = c; return; }
+  // (a radial view ends at its rim where the plane goes on, and cuts what lies there: how much of the pixel is inside)
+  float inside = uChart == 5 ? clamp(0.5 - beyond * uDpr, 0.0, 1.0) : beyond > 0.0 ? 0.0 : 1.0;
+  vec4 outside = c;
+  if (inside <= 0.0) { o = c; return; }
   vec3 qPic, vx, vy;
-  screenToQPicWithDeriv(pos, uChart, uUhp, uCenter, uRpx, qPic, vx, vy);
+  if (uChart == 5) radialPixel(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx, uRpx, qPic, vx, vy);
+  else screenToQPicWithDeriv(pos, uChart, uUhp, uCenter, uRpx, qPic, vx, vy);
   // (a pixel by the rim, whose copy is too small to draw, is not folded: it is the ground, or nothing but mirrors)
   float mine = form(qPic, uSizeBy), unit = unitBy(mine);
-  if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines)) { lay(c, uMirror.rgb, uMirror.a); o = c; return; }
+  // (toward the rim of the disc the mirrors crowd in its last few px, and are the gray of one line there. A radial view has a tenth of its
+  // radius for that, a pale ring 40 px wide on his laptop: its mirrors go out where they stand from three px to one apart, as they do up a cusp)
+  float linesOut = uLinesApart > 0.0 ? clamp((uLinesApart * unit - 1.0) / 2.2, 0.0, 1.0) : 1.0;
+  if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines || linesOut <= 0.0)) { lay(c, uMirror.rgb, uMirror.a * linesOut); o = inside < 1.0 ? mix(outside, c, inside) : c; return; }
   ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec4 m0 = texelFetch(uSeeds, ivec2(3 * cell.x, cell.y), 0);
   mat3 M = mat3(m0.xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 1, cell.y), 0).xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 2, cell.y), 0).xyz);
   vec3 q = M * qPic, by = M * uSizeBy;
   q.z = sqrt(1.0 + dot(q.xy, q.xy));
-  // how far the place goes for one pixel of the target: as far every way in the charts that keep angles, and in Klein's disc as
-  // these two say, to the right and down
-  bool pressed = uChart == 2;
+  // how far the place goes for one pixel of the target: as far every way in the charts that keep angles, and in Klein's disc and a
+  // radial view as these two say, to the right and down
+  bool pressed = uChart == 2 || uChart == 5;
   float px = 1.0 / (unit * uDpr);
   if (pressed) { vx = (M * vx) * uInvPxScale.x; vy = (M * vy) * uInvPxScale.y; }
   int kind = int(m0.w + 0.5);
@@ -158,7 +187,7 @@ void main() {
     }
     if (body < 1.0) {
       // (a round dot in the scroll's place, half its reach across at least; what is left of it as the scroll comes)
-      float r = size > 1.2 ? 0.5 * size : 0.6, there = clamp(0.5 + (r - apart(mine, its, s2 / (1.0 + sqrt(1.0 + s2)))) * uDpr, 0.0, 1.0) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
+      float there = dotOn(mine, its, s2 / (1.0 + sqrt(1.0 + s2)), size) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
       if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * mix(uFaint, 1.0, texelFetch(uKind, ivec2(4, kind), 0).z));
     }
   }
@@ -177,19 +206,20 @@ void main() {
       float left = 1.0;
       for (int j = 0; j < 2; j++) {
         vec4 tip = texelFetch(uTips, ivec2(j, i), 0);
-        if (tip.w > 0.5) left = min(left, max(clamp((-0.5 * unit * form(q, tip.xyz) - 1.0) / 2.2, 0.0, 1.0), clamp(2.0 - 0.25 * sqrt(12.8 * (uChart == 1 || uChart == 4 ? uUhp.y : uRpx) / max(1e-9, abs(form(tip.xyz, by)))), 0.0, 1.0)));
+        // (how large the cusp's own disc is there, half of what it takes of the radius: chart.js, projectIdeal)
+        if (tip.w > 0.5) { float far = max(1e-9, abs(form(tip.xyz, by))), room = uChart == 5 ? 0.5 * uRpx * max(0.0, 1.0 - radialR(log(max(1.0, far)))) : (uChart == 1 || uChart == 4 ? uUhp.y : uRpx) / far; left = min(left, max(clamp((-0.5 * unit * form(q, tip.xyz) - 1.0) / 2.2, 0.0, 1.0), clamp(2.0 - 0.25 * sqrt(12.8 * room), 0.0, 1.0))); }
       }
       line = max(line, here * left);
     }
-    lay(c, uMirror.rgb, uMirror.a * line);
+    lay(c, uMirror.rgb, uMirror.a * linesOut * line);
   }
-  o = c;
+  o = inside < 1.0 ? mix(outside, c, inside) : c;
 }`;
 
 // ---------------------------------------------------------------------------------------------------------------
 /** Whether a piece with these walls can be folded in a picture with the chart geometry `G` (chart.js): a chart that is told below, and no deep camera, whose places a card's numbers cannot tell apart. */
 export const canFoldPiece = ({ kind, walls }, G) => !!(kind === 'H' && walls && walls.length && walls.length <= MAX_FLUID_WALLS && G && !G.deep
-  && (G.chartId === DISC_ID || G.chartId === UHP_ID || G.chartId === KLEIN_ID || G.chartId === BAND_ID));
+  && (G.chartId === DISC_ID || G.chartId === UHP_ID || G.chartId === KLEIN_ID || G.chartId === BAND_ID || G.chartId === RADIAL_ID));
 /** … and the scrolls of this set (clocks.js, buildClocks) with it; a kind of copy is a byte in the table, and the most there can be are 192 (tc-kernel.js, CLOCK_MAX_INDEX). */
 export const canFold = (set, G) => !!(set && set.r > 0 && set.N < 256 && canFoldPiece(set, G));
 
@@ -200,8 +230,11 @@ function unitBy(G, s) {
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + s * s);
   if (G.chartId === UHP_ID) return G.S / Math.max(1e-9, -s);
   const z = Math.max(1, -s);
+  if (G.chartId === RADIAL_ID) return G.Rpx * radialLeast(G.rk, G.ra, Math.acosh(z));
   return G.chartId === KLEIN_ID ? G.Rpx / z ** 1.5 : G.Rpx / (1 + z);
 }
+/** How far, px, all of the numbers of the point p come to in the picture: a card's last digit there is so much of it. */
+const reachOfNumbers = (G, p) => (G.chartId === KLEIN_ID ? G.Rpx : p[2] * (G.chartId === RADIAL_ID ? G.Rpx * radialMost(G.rk, G.ra, Math.acosh(Math.max(1, p[2]))) : unitBy(G, mdot(p, sizeVector(G)))));
 /**
  * The way home from the middle of each cell of the picture, of some SEED_PX css px a side, so that a pixel has but the last steps of its own to
  * go: { nx, ny, at: for each cell three fours, the columns of the matrix that takes the picture's points into the piece, and with the first of
@@ -210,9 +243,9 @@ function unitBy(G, s) {
  * picture large: so a cell's way is taken from as far out as costs a fiftieth of a pixel, and a pixel goes the rest by itself.
  */
 function seedsOf(set, G, T, W, H) {
-  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), by = sizeVector(G), o = [0, 0, 1];
+  const nx = Math.min(32, Math.max(3, Math.round(W / SEED_PX))), ny = Math.min(32, Math.max(3, Math.round(H / SEED_PX))), at = new Float32Array(12 * nx * ny), o = [0, 0, 1];
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 12) {
-    const p = pointToward(G, ((i + 0.5) * W) / nx, ((j + 0.5) * H) / ny), far = Math.max(1.5, 1.3e5 / (G.chartId === KLEIN_ID ? G.Rpx : unitBy(G, mdot(p, by)) * p[2]));
+    const p = pointToward(G, ((i + 0.5) * W) / nx, ((j + 0.5) * H) / ny), far = Math.max(1.5, 1.3e5 / reachOfNumbers(G, p));
     if (p[2] > far) { const s = Math.sqrt((far * far - 1) / (p[2] * p[2] - 1)); o[0] = s * p[0]; o[1] = s * p[1]; o[2] = far; } else { o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
     const loc = tcLocate(set.tc, apply3(T, o)), M = mul3(loc.f, T);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) at[k + 4 * c + r] = M[3 * r + c];
@@ -227,7 +260,8 @@ function pointToward(G, x, y) {
   if (u) return u.p;
   if (G.chartId === UHP_ID) return unproject(G, x, G.y0 - 0.02 * G.S).p;
   if (G.chartId === BAND_ID) return (G.upright ? unproject(G, G.cx + Math.sign(x - G.cx) * 1.5 * G.S, y) : unproject(G, x, G.cy + Math.sign(y - G.cy) * 1.5 * G.S)).p;
-  const s = (0.98 * G.Rpx) / Math.hypot(x - G.cx, y - G.cy);
+  // (the soft disc's hand ends long before its rim: radialSeen)
+  const s = ((G.chartId === RADIAL_ID ? radialR(G.rk, G.ra, 0.98 * radialSeen(G)) : 0.98) * G.Rpx) / Math.hypot(x - G.cx, y - G.cy);
   return unproject(G, G.cx + s * (x - G.cx), G.cy + s * (y - G.cy)).p;
 }
 
@@ -258,7 +292,17 @@ export function foldOf(set) {
   }
   // (a piece with mirrors for all its walls: half a line's width covers it where its inner circle has no more px across)
   const allLines = mirror.length && mirror.every(Boolean) ? (0.5 * mirrorPen(true)) / Math.max(1e-6, innerRadius(set, tips)) : 0;
-  return (set._fold = { buf, wallCount, inradiusCosh, times, tips, mirrors: mirror.some(Boolean), allLines });
+  return (set._fold = { buf, wallCount, inradiusCosh, times, tips, mirrors: mirror.some(Boolean), allLines, linesApart: mirror.some(Boolean) ? 2 * mirrorRoom(set, at.filter((_, i) => mirror[i])) : 0 });
+}
+/** The most room that a place of the piece about its scroll has from the nearest of these walls, its mirrors. */
+function mirrorRoom(set, mirrors) {
+  let most = 0;
+  const [a, b] = set.fr;
+  for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+    const x = outFrom('H', set.q, [a, b], (i / 6) * set.room, (j / 6) * set.room);
+    if (roomAt('H', set.p0, set.walls, x) >= 0) most = Math.max(most, roomAt('H', set.p0, mirrors, x));
+  }
+  return most;
 }
 /** The most room a place of the piece has from its nearest mirror; for ever where one runs to a cusp, whose lines go out. */
 function innerRadius(set, tips) {
@@ -290,7 +334,8 @@ export const foldPainter = painterAhead({
   rehearse: [(painter, gl) => onSmallPicture(gl, (dst) => painter.draw(dst, 2, 2, BLANK, true))],
 });
 const INK_DARK = [1, 1, 1], INK_LIGHT = [20 / 255, 30 / 255, 45 / 255];
-function createFoldPainter(gl, P) {
+/** (P: the program, as programs-ahead.js hands it on. For the tests too, which run the shader's text by what it is told here: test/_fold-card.js) */
+export function createFoldPainter(gl, P) {
   const tex = (min, mag) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); setTexParams(gl, gl.TEXTURE_2D, min, mag, gl.CLAMP_TO_EDGE); return t; };
   const vao = gl.createVertexArray(), walls = createGlBuffer(gl, gl.UNIFORM_BUFFER, 64 * MAX_FLUID_WALLS, gl.DYNAMIC_DRAW);
   const near = () => tex(gl.NEAREST, gl.NEAREST), scroll = tex(gl.LINEAR, gl.LINEAR), spine = tex(gl.LINEAR, gl.LINEAR), kinds = near(), times = near(), tips = near(), seeds = near();
@@ -332,6 +377,7 @@ function createFoldPainter(gl, P) {
     gl.uniform1i(u.uChart, G.chartId); gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA); gl.uniform2f(u.uCenter, G.cx, G.cy);
     gl.uniform2f(u.uSize, pic.W, pic.H); gl.uniform2f(u.uInvPxScale, pic.W / w, pic.H / h); gl.uniform1f(u.uRpx, G.Rpx); gl.uniform1f(u.uDpr, w / pic.W);
     if (u.uDeepAxis) gl.uniform4f(u.uDeepAxis, 0, 0, 0, 0);
+    bindRadialUniform(gl, u, G);
     gl.uniform1i(u.uSeeds, bindTex2D(gl, seeds, 5)); gl.uniform2i(u.uSeedN, nx, ny);
     gl.uniform1i(u.uWallCount, F.wallCount); gl.uniform1f(u.uInradiusCosh, F.inradiusCosh);
     gl.uniform1i(u.uN, set.N); gl.uniform3fv(u.uSizeBy, sizeVector(G));
@@ -344,8 +390,9 @@ function createFoldPainter(gl, P) {
     gl.uniform1f(u.uTotal, SCROLL.total); gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi); gl.uniform2f(u.uBack, still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft, 0);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
     gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); gl.uniform1f(u.uMirrorHalf, 0.5 * mirrorPen(true));
-    gl.uniform1f(u.uAllLines, F.allLines); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
-    const stops = pic.ring ? pic.ring.stops : null, rgb = stops && clockRimColor(cls, dark, bg, set.cover), nRing = rgb ? Math.min(RING_STOPS, stops.length) : 0;
+    const isRadial = G.chartId === RADIAL_ID;
+    gl.uniform1f(u.uAllLines, isRadial ? 0 : F.allLines); gl.uniform1f(u.uLinesApart, isRadial ? F.linesApart : 0); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
+    const stops = pic.ring ? pic.ring.stops : null, rgb = stops && clockRimColor(cls, dark, bg, set.cover, pic.ring.least), nRing = rgb ? Math.min(RING_STOPS, stops.length) : 0;
     for (let i = 0; i < nRing; i++) { ring[2 * i] = stops[i].r; ring[2 * i + 1] = stops[i].w; }
     gl.uniform1i(u.uRingN, nRing); gl.uniform2fv(u.uRing, ring);
     if (nRing) gl.uniform3f(u.uRingInk, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
@@ -368,8 +415,8 @@ function createFoldPainter(gl, P) {
 export function foldPicture({ set, G, T, W, H, dark, bg, still, cls, expo, closed, mirrors, finer = 1 }) {
   if (!canFold(set, G) || !bg) return null;
   if (finer > 1) { G = { ...G, cx: G.cx / finer, cy: G.cy / finer, Rpx: G.Rpx / finer }; W /= finer; H /= finer; }
-  const round = G.chartId === DISC_ID || G.chartId === KLEIN_ID;
-  const ring = closed && round && set.cover > 0 ? clockRimRing({ cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID }, set.r, FOLD_LEAST, FOLD_DOT_FULL, W, H) : null;
+  const view = G.chartId === RADIAL_ID ? G : null, round = !!view || G.chartId === DISC_ID || G.chartId === KLEIN_ID;
+  const ring = closed && round && set.cover > 0 ? clockRimRing({ cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID, view }, set.r, FOLD_LEAST, FOLD_DOT_FULL, W, H) : null;
   return { set, G, W, H, dark, bg, still, cls, expo, mirrors: !!mirrors, over: false, seeds: seedsOf(set, G, T, W, H), ring };
 }
 /** … and of its mirrors' lines alone, to lie over a print that draws its own copies (draw-view.js). */
@@ -387,8 +434,8 @@ const BLANK = {
 
 /**
  * What the shader finds under the place (x, y) of the picture, css px, worked out here (for the tests): { home (the folding came to its end), kind, size
- * (the reach of that copy's scroll, css px), at (the place in the scroll's own frame, its reach as 1), way (how far that scroll's place stands
- * from it, css px), inside }; null off the plane.
+ * (the reach of that copy's scroll, css px; in a radial view the way that it is the shorter), at (the place in the scroll's own frame, its reach as 1), way
+ * (how far that scroll's place stands from it, css px; `pressed`: along the radius and across it, in a radial view), inside }; null off the plane.
  */
 export function foldAt(pic, x, y) {
   const { set, G, seeds } = pic, F = foldOf(set), u = unproject(G, x, y);
@@ -406,8 +453,14 @@ export function foldAt(pic, x, y) {
   }
   const zOf = (s) => Math.max(1, -s), unit = (s) => unitBy(G, s);
   const its = mdot(set.q, by), mine = mdot(u.p, sizeVector(G)), A = mdot(q, set.fr[0]), B = mdot(q, set.fr[1]), sh = Math.hypot(A, B), f = sh > 1e-6 ? Math.asinh(sh) / sh : 1, at = [(f * A) / set.r, (-f * B) / set.r];
-  const h = (sh * sh) / (1 + Math.sqrt(1 + sh * sh)), a = 1 / zOf(mine), b = 1 / zOf(its), way = G.chartId === KLEIN_ID ? G.Rpx * Math.sqrt(Math.max(0, 2 * h * a * b - (a - b) ** 2)) : Math.sqrt(2 * h * unit(mine) * unit(its));
-  return { home, kind, size: set.r * unit(its), at, way, inside: home && Math.hypot(...at) < BAKE_HALF && edgeAt(at[0], at[1]) < 0 };
+  const h = (sh * sh) / (1 + Math.sqrt(1 + sh * sh)), a = 1 / zOf(mine), b = 1 / zOf(its), pressed = G.chartId === RADIAL_ID ? pressedWay(G, Math.acosh(zOf(mine)), Math.acosh(zOf(its)), h) : null;
+  const way = pressed ? Math.hypot(...pressed) : G.chartId === KLEIN_ID ? G.Rpx * Math.sqrt(Math.max(0, 2 * h * a * b - (a - b) ** 2)) : Math.sqrt(2 * h * unit(mine) * unit(its));
+  return { home, kind, size: set.r * unit(its), at, way, pressed, inside: home && Math.hypot(...at) < BAKE_HALF && edgeAt(at[0], at[1]) < 0 };
+}
+/** In a radial view: how far apart two places stand along the radius and across it, css px; rho and its: their ways from the middle, h: the cosh of the way between them less 1. */
+function pressedWay({ rk, ra, Rpx }, rho, its, h) {
+  const lean = 2 * Math.sinh(0.5 * (rho - its)) ** 2;
+  return [Rpx * (radialR(rk, ra, rho) - radialR(rk, ra, its)), Rpx * Math.sqrt(Math.max(0, 2 * radialAcross(rk, ra, rho) * radialAcross(rk, ra, its) * (h - lean)))];
 }
 
 /** The picture `pic` (foldPicture) into the target `dst` of the context `gl`, on its ground (`backed`), or over what is there. false: that context cannot, or cannot yet. */
