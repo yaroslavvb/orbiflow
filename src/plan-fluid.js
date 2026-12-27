@@ -271,13 +271,13 @@ export function simRes(dev, s) {
 }
 
 /**
- * The ink of a strip on a strong desk: in steps of 512, within 1024 and 2048, so many texels a side that none is wider than 1.2 px of a
+ * The ink of a strip on a strong desk: in steps of 512, within 1024 and 2560, so many texels a side that none is wider than 1.35 px of a
  * picture `px` wide on its shorter side, before a zoom. `n`: how many of the surface's own strips are in the piece, for "Time + Color"
- * makes two of them one, or three, or more, where their translation costs something. (A strip is two units long, and a unit is a fifth of that
- * side. Two had the ink of one until Sun 27 Dec 2026, 1.7 px to a texel on the laptop, and three 2.5. Of five the picture shows a part, and
- * the window of finer ink opens.)
+ * makes two of them one, or three, or more, where their translation costs something. (A strip is two units long and three high, and a unit is a
+ * fifth of that side. Two had the ink of one until Sun 27 Dec 2026, 1.7 px to a texel on the laptop, three 2.5 and four 3.4. Of five the picture
+ * shows a part, and the window of finer ink opens.)
  */
-const stripInk = (px, n = 1) => Math.max(1024, Math.min(2048, 512 * Math.ceil(n * px / 1536)));
+const stripInk = (px, n = 1) => Math.max(1024, Math.min(2560, 512 * Math.ceil(Math.max(1.5, n) * px / 1728)));
 
 /**
  * The ink grid the engine wants for a surface in a chart at a zoom and a level: the base by surface, chart and zoom
@@ -890,8 +890,8 @@ export const LEVERS = Object.freeze({
       'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD'],
     // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze by itself, two and three in one piece,
     // a wallpaper; the charts the rules name; the levels about 0 and 1; the picture's sides at and one under each number they
-    // are set against (900, 950, 1000, 1200, 1800, 1900, 2500), at and one over the one from which two strips get finer
-    // ink (1536), and past the one from which one does (3072); the half-widths about 0.55 by the larger of the two)
+    // are set against (900, 950, 1000, 1200, 1800, 1900, 2500), at and one over those from which three strips, two and one get
+    // finer ink (1152, 1728, 2304); the half-widths about 0.55 by the larger of the two)
     edges: {
       // (and a narrow piece, under 0.36: the base a phone is given in Klein is then under the 512 its rule raises it to)
       domain: [
@@ -909,8 +909,8 @@ export const LEVERS = Object.freeze({
       domHy: [0.1, 0.6],
       displayFilter: ['catmull', 'bilinear'],
       stepRate: [1, 2],
-      lastCanvasW: [899, 900, 949, 950, 999, 1000, 1199, 1200, 1536, 1537, 1799, 1800, 2499, 2500, 3100],
-      lastCanvasH: [899, 900, 949, 950, 999, 1000, 1536, 1537, 1799, 1800, 1899, 1900, 3100],
+      lastCanvasW: [899, 900, 949, 950, 999, 1000, 1152, 1153, 1199, 1200, 1728, 1729, 1799, 1800, 2304, 2305, 2499, 2500],
+      lastCanvasH: [899, 900, 949, 950, 999, 1000, 1152, 1153, 1728, 1729, 1799, 1800, 1899, 1900, 2304, 2305],
       powerVrD: [false, true],
     },
     odd: 'its first test lets a phone and a lowered level through, where the flow grid\'s (simRes) stops both. The PowerVR D-Series ceiling is met only where no rule above has returned: a phone in Klein at a level that keeps the full grids is given 512 or more by the rule before it, over the D-Series\' 384',
