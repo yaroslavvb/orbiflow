@@ -5,6 +5,7 @@
 
 import { request, later } from './loop.js';
 import { ORIGIN } from './hyp.js';
+import { deepTurn } from './hyp-deep-zoom.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
 import { createPlayController } from './play-controller.js';
 import { WEAVE } from './page-scene.js';
@@ -23,7 +24,9 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     deferPlay: (fn) => later('play.steps', fn, 0.35),
     deferStop: true,
     deferAddress: () => later('play.stop.address', () => parts.url.address()),
-    getChartKind: () => page.view.chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, getUhpAngle: () => page.view.uhpAngle,
+    getChartKind: () => page.view.chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, 
+    // (past 16 times the picture is told in a frame of its camera's own, hyp-deep-zoom.js: the half-plane stands upright in it, and it may stand turned on the screen)
+    getUhpAngle: () => (parts.disc.deep() ? 0 : page.view.uhpAngle), getFrameTurn: () => deepTurn(parts.disc.deep()),
     getWeave: () => parts.scene.wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2, isCovered: bookOver,
     isStill: () => still, getDisc: () => parts.disc,
     getPaneState: () => ({ paneOn: parts.pane.on, paneB: parts.pane.B, setPaneB: (v) => { parts.pane.B = v; } }),

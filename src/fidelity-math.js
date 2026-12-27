@@ -660,7 +660,7 @@ export function computeCameraFidelityMotion({
   const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1, safeDt = dtSec > 1e-6 ? dtSec : 1 / 60;
   const safeZoom = zoom > 0 ? zoom : 1, safePrevZoom = prevZoom > 0 ? prevZoom : safeZoom;
   const zoomRatio = safeZoom / safePrevZoom;
-  const deepScale = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : Math.max(1, deep.vRefPx)) : 0;
+  const deepScale = deep ? Math.max(1, deep.scalePx) : 0;
   const effRpx = deepScale > 0 ? deepScale : (Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom);
   // (a zoom takes what is in the window as far as the window is large, however large the disc is. Until Sat 26 Dec 2026 a pinch was told by the disc's rim: at 15 times as four times as long as it is, and at 16, where
   // the page takes the camera of the depth, as long as it is. So its pace broke off there within one picture, and a step of the light in that picture went for its blur's)

@@ -3,6 +3,7 @@
 //
 //   lapFrom(q)        a hyperbolic slide's laps are counted from here: the poses that one may end in (lapAlts)
 //   relap(q, by)      it has gone `by` further. At the end of a lap the picture is stood on one of those
+//   lapInFrame(lap, S)  the picture is told in another frame from now on (play-carry.js, reframe), and the lap goes on
 //   lapView(q, m)     a flat or a round slide's laps, counted, and its view brought near again
 
 import { lapOf } from './play.js';
@@ -10,7 +11,7 @@ import { lockModelToLine } from './play-line.js';
 import { motionOf } from './play-ride.js';
 import { flipOf, mul, inv, tidy } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
-import { pan, restand } from './model.js';
+import { pan, restand, settle, whileNamed } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { modelOf as modelOfFlat } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
@@ -33,6 +34,15 @@ export function lapAlts(model) {
     if (!prev || t.M[8] < prev.z) map.set(k, { z: t.M[8], view: t.M.slice(), root: t.y });
   }
   return [...map.values()].map(({ view, root }) => ({ view, root }));
+}
+
+/**
+ * The first of the lap's poses in the new frame, S from the old one to that: it is the picture that the lap set out from. The frame's middle may be another place by now, and the tiles that stand round it others: they are looked for as the lap
+ * ends (relap).
+ */
+export function lapInFrame(lap, S) {
+  lap.alts = [{ ...lap.alts[0], view: mul(S, lap.alts[0].view) }];
+  lap.moved = true;
 }
 
 /** Re-orthonormalize a 3×3 SO(3) view matrix so multi-hour spherical Play stays drift-free. */
@@ -80,6 +90,7 @@ export function createPlayLaps({ deps }) {
     const period = lap.len || q.len;
     const { laps, into } = lapOf(lap.at, period);
     const Sinto = motionOf(q, into);
+    if (lap.moved) { lap.alts = whileNamed(m, lap.alts[0], () => { settle(m); return lapAlts(m); }); lap.moved = false; }
     let hitAlt = null;
     const tryAlts = () => {
       const before = m.st.view;

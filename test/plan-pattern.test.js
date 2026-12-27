@@ -1459,7 +1459,7 @@ function showAgain(f, look, painter, t1) {
     canReproject,
     travelPx: () => {
       const d = typeof disc.deep === 'function' ? disc.deep() : null;
-      return psuMaxTravel(motion.X, motion.open) * (d ? (d.mode === 2 ? d.scalePx : d.vRefPx) : disc.Rpx());
+      return psuMaxTravel(motion.X, motion.open) * (d ? d.scalePx : disc.Rpx());
     },
     mobile,
   });

@@ -792,8 +792,14 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   (`test/_glsl-card.js`), at places by the rim too. The cure of a third fault, the piece's ink where the flow comes in over the window's border, was clean on
   the laptop's card and laid a comb of stripes at the iPad's, below 16 times too, for there that ink is brought in at every other step and
   is a step old. Look at both kinds of card, at the same moments of the page's own clock.
+- **When the third thing goes round the same trouble, mend the trouble.** Past 16 times the camera counted from a place by the disc's rim, up to
+  four units below the window. The names, the marks, the Jets' fine window, the shutter, the meter and the walk of the tiles each had a cure of
+  its own for that (22 to 26 December), every one of them right. Play had none, and raced at ten times its pace from 16 to 50 times: nobody had
+  looked at Play there. It came to light on Sun 27 Dec 2026, as a changed pane was to keep the picture's middle and Play lost its laps by that.
+  The camera counts from the picture's own middle now (`standHigh`, `src/hyp-deep-zoom.js`): a dozen lines, 576 pairs of stills alike, and all of
+  those cures have nothing left to do but by the rim. When you write a function that brings something back from a frame, ask who else lives there.
 - **A walk needs a way in.** The tiles of a picture are found one from the next, from the one under its own middle, through those that the
-  window lets in. Past 16 times that middle stands up to four units from the window, in the half-plane and on the band. Where it was deep in
+  window lets in. Past 16 times that middle stood up to four units from the window, in the half-plane and on the band. Where it was deep in
   a cusp none of the tiles round it led on, and the pane was empty: one such view in ten, but one in a thousand of those taken by chance, so
   that sweeps had passed it by (Fri 25 Dec 2026). The walk sets out from the window's own tile too (`startInWindow`, `src/tile-walk.js`).
   Stand the picture's middle deep in a cusp on purpose.

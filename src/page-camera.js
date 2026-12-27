@@ -17,7 +17,7 @@
 import { request } from './loop.js';
 import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
-import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
+import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepAside, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, leashed, turnAbout, rot, tx, ORIGIN } from './hyp.js';
@@ -41,8 +41,8 @@ const DEEP_STEP = 1;
 /** The farthest that a change of the camera's frame takes the picture's middle in one go. */
 const GO_MOST = 3;
 /**
- * A motion that takes the picture's middle far off, as the same one in several goes: a turn about the middle, and the slide part by part. From the disc's own middle the camera turns to where the rim is nearest, and that takes its frame
- * seven units and more away. From there the tile under the picture was not found where a surface has two half turns side by side: 2223, zoomed to 28 times by the keys and on by a wheel, had an empty pane, and each notch took up to four
+ * A motion that takes the picture's middle far off, as the same one in several goes: a turn about the middle, and the slide part by part. From the disc's own middle to a place by its rim it is
+ * seven units and more, and so far the camera's frame went at every zoom through 16 times until Sun 27 Dec 2026. From there the tile under the picture was not found where a surface has two half turns side by side: 2223, zoomed to 28 times by the keys and on by a wheel, had an empty pane, and each notch took up to four
  * seconds of looking. And a view that an address had told, in some seven digits, was none any more after one such motion: 3333, zoomed to 40 times, loaded again and zoomed on. Until Sat 26 Dec 2026.
  */
 function inGoes(S) {
@@ -488,6 +488,8 @@ export function createPageCamera({ page, ask, parts }) {
    * from the old one, and the tiles are walked on from there as after any step of a hand. (Until Thu 24 Dec 2026 every step let the
    * kept camera go, and at 32 times on ∗642 each picture of a pinch walked its thirteen thousand tiles afresh.) The way into the deep
    * camera and out of it is a leap.
+   * Whoever holds on to a place or a line of the picture is told in the new frame too: Play its line and its laps, a mouse what it holds. (Until Sun 27 Dec 2026 Play left its line with each step of a zoom past 16 times, and a wheel turned while
+   * a mouse held the picture threw it 116 px aside.)
    */
   function applyDeepShift(S_picToOld, onward = false) {
     const m = page.view.m;
@@ -495,9 +497,11 @@ export function createPageCamera({ page, ask, parts }) {
     const S = inv(S_picToOld);
     inGoes(S).forEach((go, i) => { if (i) parts.pane.settleAll(); shift(m, go); });
     carryFrames(S);
-    parts.play?.ride(S);
+    parts.play?.reframe(S);
     carryMarks(S);
     disc.carry(S);
+    // (into the camera and out of it, the hand's places on the band and in the half-plane are of another kind, hand-chart.js: it takes hold anew)
+    disc.reframe(onward || !straightRim(chartKind()) ? S : null);
     parts.pane.settleAll();
     if (!onward) forgetCam(m);
     page.view.moves++;
@@ -506,8 +510,31 @@ export function createPageCamera({ page, ask, parts }) {
   function enterDeep(W, H) {
     const { deep, T_enter } = enterDeepFromChart(disc.hypGeom(), W, H, page.view.patLogZoom);
     applyDeepShift(T_enter);
-    disc.setDeep(deep);
-    return deep;
+    disc.setDeep({ ...deep, mid: disc.freeMid() });
+    return disc.deep();
+  }
+  /**
+   * The pane has changed, and the picture is past 16 times: what the disc cannot do for its camera by itself (disc.js, fitDeep), for the picture's own frame moves with it. What stood in the middle of the part that the panel leaves free stands
+   * there again: until Sun 27 Dec 2026 it was 124 px aside as an iPad was turned round at 25 times. And the picture of a strip, far inside of it, is turned with the strip as at every other zoom: it stood as it was, and made its quarter turn
+   * in one step on the way out, where the strip's edge came near.
+   * While the Surface alone is in front, and not at the end of Unfold, the disc has another stage, of its own size, and the picture is stood as the Pattern comes. A camera that a link has told knows no middle: it is of the first pane that it is drawn in, as the link was.
+   */
+  function standInPane() {
+    if (page.view.m?.kind !== 'H' || !disc.deep() || !(parts.layout.shown2() || parts.print.lent())) return;
+    const { width: W, height: H } = disc.rect(), mid = disc.freeMid(), d = disc.deep(), aside = mid - (d.mid ?? mid);
+    if (d.mode === 2 && chartKind() === 'band' && disc.hypGeom().upright !== Math.abs(d.nx) > 0.5) {
+      applyDeepShift(rot(Math.abs(d.nx) > 0.5 ? Math.PI / 2 : -Math.PI / 2));
+      disc.setDeep({ ...d, nx: d.ny, ny: d.nx, mid });
+    } else if (Math.abs(aside) > 0.01) {
+      const { deep, S_picToOld } = stepDeepAside(d, W, H, aside, 0, disc.RpxBase(), disc.SBase());
+      applyDeepShift(S_picToOld, true);
+      disc.setDeep({ ...deep, mid });
+    } else { if (d.mid === undefined) disc.setDeep({ ...d, mid }); return; }
+    page.pane.scStale = true;
+    page.pane.dirty2 = true;
+    page.view.movedAt = performance.now();
+    fluid.markDirty();
+    parts.url.touch();                                    // (a link tells the picture from the pane's middle, and it stands elsewhere from there now)
   }
   /** Zoom the deep camera d by `by` about `at`: { ax, ay } on the screen, and the pane's sizes; the picture goes with it. → the camera after it */
   function stepDeep(d, by, at) {
@@ -531,9 +558,11 @@ export function createPageCamera({ page, ask, parts }) {
     if (Math.abs(logZ - page.view.patLogZoom) < 1e-11) return false;
     // (the band goes along its own line as far as 16 times, zoomPlain, and is a picture like the others from there on)
     if (!disc.deep() && chartKind() === 'band' && page.view.patLogZoom < DEEP_ENTER_LOG_Z) zoomPlain(Math.exp(DEEP_ENTER_LOG_Z - page.view.patLogZoom), x, y);
+    standInPane();
     holdPose();
     const { width: W, height: H } = disc.rect(), RpxBase = disc.RpxBase(), SBase = disc.SBase();
-    const ax = Number.isFinite(x) ? x : 0.5 * W, ay = Number.isFinite(y) ? y : 0.5 * H;
+    // (about the middle of the part that the panel leaves free, where there is no pointer: as in zoomPlain. Until Sun 27 Dec 2026 what stood there went 78 px aside as Play was zoomed by half)
+    const [midX, midY] = disc.middle(), ax = Number.isFinite(x) ? x : midX, ay = Number.isFinite(y) ? y : midY;
     const from = disc.deep() || enterDeep(W, H), to = Math.max(logZ, Math.min(from.logZ, DEEP_EXIT_LOG_Z)), out = to <= DEEP_EXIT_LOG_Z;
     const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
     if (out) {
@@ -695,5 +724,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, applyDeepShift, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
 }

@@ -85,7 +85,7 @@ export function pictureOn(told, kind, { size: [W, H], corner: [left, top] = [0, 
 export function inItsPane(d) {
   if (!d) return d;
   const by = d.kap * Math.exp(d.logZ), nine = (v) => Number(v.toPrecision(9));
-  return { ...d, h0Px: nine(by * d.h0Px), kap: nine(d.kap / by), vRefPx: nine(by * d.vRefPx), scalePx: nine(by * d.scalePx), logScalePx: nine(d.logScalePx + Math.log(by)) };
+  return { ...d, h0Px: nine(by * d.h0Px), kap: nine(d.kap / by), mid: nine(by * (d.mid ?? 0)), vRefPx: nine(by * d.vRefPx), unitPx: nine(by * d.unitPx), scalePx: nine(by * d.scalePx), logScalePx: nine(d.logScalePx + Math.log(by)) };
 }
 const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ rosette: 'rosetteChart', frieze: 'friezeChart' }[euclidSubtype(m)] ?? 'wallpaperChart') };
 
@@ -116,8 +116,8 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   Object.assign(parts, {
     url: quiet({ touch: () => { said.url++; } }), cuts: quiet(), words: quiet(), views: quiet(), timeColor: quiet(), pick: quiet(), printMenu: quiet(), body: quiet(), places: quiet({ wayHome: () => { said.reset++; } }), pacer: createMotionPacer({ rate: '60hz', shutter: 2 }),
     copies: quiet({ painting: () => page.print.kind === 'fluid' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m) },
-    layout: quiet({ both: no, redrawAll: () => { page.pane.dirty2 = true; } }), meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
-    play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, asked: () => null, syncGo: noop },
+    layout: quiet({ both: no, shown2: () => page.layout.mainTab === 'pattern', redrawAll: () => { page.pane.dirty2 = true; } }), meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
+    play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, reframe: noop, asked: () => null, syncGo: noop },
   });
   // ---- the two stages. (The Surface's hears every event after the hand has: it does nothing with those on what lies open, and turns the figure by the others)
   const hearing = () => { const heard = {}; return { heard, addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); } }; };

@@ -10,6 +10,7 @@ import { frameOfLine, findLocalPatternLine } from './play-line.js';
 import { pickDir } from './play-path.js';
 import { reversed, inSenseOf, lineAt, flowAt } from './play-keep.js';
 import { inv, frameAt, ORIGIN } from './hyp.js';
+import { tiltOf, turnOf } from './play-view.js';
 import { bandPlayLine } from './band-line.js';
 import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 
@@ -22,7 +23,7 @@ export const horoUp = (angle, sense = 1) => ({ horo: true, X: [Math.sin(angle), 
 
 export function createWayAngle({ deps, view, weaves, picks }) {
   function lineAtAngle(m, deg, baseLine) {
-    const rad = (deg * Math.PI) / 180, ux = Math.cos(rad), uy = Math.sin(rad);
+    const rad = (deg * Math.PI) / 180 - (m.kind === 'H' ? turnOf(deps) : 0), ux = Math.cos(rad), uy = Math.sin(rad);
     if (m.kind === 'S') return onSphere(deg, ux, uy);
     if (m.kind === 'E') return onPlane(m, deg, ux, uy, baseLine);
     if (isHalfPlane(deps.page.view.chartKind)) return onHalfPlane(m, ux, uy);
@@ -33,7 +34,7 @@ export function createWayAngle({ deps, view, weaves, picks }) {
   }
 
   function onHalfPlane(m, ux, uy) {
-    const angle = deps.page.view.uhpAngle || 0;
+    const angle = tiltOf(deps);
     if (Math.abs(uy) < 0.15) return horoUp(angle, ux >= 0 ? 1 : -1);
     const cosA = Math.cos(angle), sinA = Math.sin(angle);
     const F = frameAt(ORIGIN, [cosA * ux + sinA * uy, -sinA * ux + cosA * uy, 0]);

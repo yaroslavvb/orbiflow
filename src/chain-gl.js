@@ -1271,7 +1271,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!motion || !(motion.open > 0)) return 0;
     const { X, open } = motion, deep = kind !== 'E' && G.deep;
     const raw = kind === 'E' ? eMaxTravelPx(X, open, W, H, G.cx, G.cy, scaleE)
-      : deep ? psuMaxTravel(X, open) * Math.max(1, deep.mode === 2 ? deep.scalePx : deep.vRefPx)
+      : deep ? psuMaxTravel(X, open) * Math.max(1, deep.scalePx)
         : G.chartId === UHP_ID ? Math.max(psuMaxTravel(X, open) * G.S, uhpMaxTravelPx(G, W, H, X, open))
           : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, X, open) : discMaxTravelPx(G, W, H, X, open);
     const zT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;

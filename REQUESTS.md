@@ -29681,11 +29681,50 @@ They were joined on one tree, and five new readers went over it beside the live 
 
 **How it was checked.** A page whose pane was changed, held against one that its own link opens in a window of that size: 522 pictures of nine prints at 22 and 60 times, at rest, zoomed, dragged and out again, are 0.73 of 255 apart at the most, where the page before is 10 to 108. In the middle of a drag, a run and Play, with the Surface in front, and with no size for a moment: 76 ways more, at most 1.19. By the camera's own functions 2,376 ways from 17 to a million times: a place goes aside in 69, in 1,140 on the page before. A second reader found the band's strip left across its line, which is mended; with real fingers it is 0.0 beside the right picture now.
 
-**Left** (`QUEUE.md`, item 62). On the band the picture makes its quarter turn in one step on the way out, as before. In the half-plane a link that is made after such a change opens another picture, as before.
+**Left.** On the band the picture made its quarter turn in one step on the way out, as before, and in the half-plane a link that is made after such a change opened another picture, as before. Both are mended in the next section.
 
 **Not tried.** An iPad, a phone, Safari.
 
 **Waiting for his look** · the iPad: [`3333` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=3333&print=chain), zoomed to about 25 times, the iPad turned round, and zoomed on.
+
+### Past 16 times the picture keeps its middle, and Play its pace
+
+**Class.** All that goes by the middle of the picture past 16 times: Play's line, its pace and its laps, a pane or a panel that changes, a zoom with no pointer, a change of chart, what a mouse holds, a link; in the disc, in Klein's disc, on the band and in the half-plane.
+
+**What was wrong.** All of it was found as the section above went out, and is older than the pass.
+
+- **From 16 to some 50 times Play raced.** In the disc, in Klein's disc and on the band the middle of the window went by at 12 to 60 px a picture, where it goes at 2 below and beyond. Past 16 times the page counts from a middle of its own, and that stood by the disc's rim, up to four units below the window. There Play took its line.
+- **When the pane changed, what stood in the middle went up to 160 px aside.** The disc stands in the middle of what the panel leaves free, and the section above went by the middle of all of the pane.
+- **A zoom with no pointer** (under Play, or by the slider) took what stood there 78 px aside from 25 to 37 times.
+- **A wheel that was turned while a mouse held the picture** threw it by a hundred px and more. It crept back in the pictures after.
+- **Right and up were the rim's, not the screen's.** Up to some 48 times in the disc a swipe to the right sent Play off at 113 or at -137 degrees, and so did a path of 0 degrees in its dialog.
+- **In the half-plane** Play went off the upright as the zoom passed 16 on a surface that opens turned, by 45 to 100 degrees, and leapt to its line by up to 900 px a picture where it was begun far in.
+- **On the band** the picture made a quarter turn in one step on the way out where its pane had been turned meanwhile, and in the half-plane a link that was made after the pane had changed opened another picture (`QUEUE.md`, 62, had both).
+- **Below 16 times too** Play was paced by the disc's own middle where that lay outside of the window: what one saw went up to twice as fast as it should.
+
+**Built.**
+
+1. The page's own middle past 16 times stands where the picture has its middle, as it does below, and by the rim no lower than a pane's radius over it ([`src/hyp-deep-zoom.js`](src/hyp-deep-zoom.js), `standHigh`). So Play finds its line in the window, and all that had been cured of that middle one by one is right by itself.
+2. A changed pane keeps what stood in the middle of its free part ([`src/page-camera.js`](src/page-camera.js), `standInPane`). Play's line, its bends and its laps, and what a mouse holds are told when the page's middle moves ([`src/play-carry.js`](src/play-carry.js), `reframe`).
+3. Play knows how that middle stands turned on the screen, and takes a swipe and a path by the screen ([`src/play-view.js`](src/play-view.js), `turnOf`). Where the picture's own middle is out of the window its pace is told by what the window shows (`pxInWindow`), and it keeps its pace while it bends round a cusp.
+4. In the half-plane Play goes straight up from where it is where the nearest closed line stands more than half a window away ([`src/play-lead.js`](src/play-lead.js)).
+5. Links say what they said. One from before opens the same picture, with the same colors, and one made now opens on the page before.
+
+**How it was checked.**
+
+- *Nothing else moved.* The two pages beside each other at rest: 14 prints in the four charts, 17 to 44 times in, in the middle and at the rim, on five surfaces: of 576 pairs of stills all are alike but one of the Jets, 0.7 of 255 apart, for a fluid makes much of a rounding. In motion a reader compared 14,254 pairs at one clock through zooms, drags, swipes and flicks: 0.24 of 255 at the most.
+- *Play.* 1.67 px a picture in each chart at 12 to 90 times, where the page before has up to 60, and the same on the way in and out. In 1,008 runs of three laps a pane turned, narrowed or lost its panel, or a zoom came, in the middle of one: no lap is missed.
+- *Links.* 196 from before and from now, with Time + Color and a picture that a hand has dragged onto another copy: the same picture. On the band the page before opens some of its own in other colors; here they are as they were left.
+- *Two readers* who had built none of it, one in the code, one on pages in motion, found what is listed for the half-plane and the directions, and two faults of this change: a mouse that held the half-plane's picture through 16 times threw it, and Play that was begun far in all but stopped on the way out. All of it is mended, each with a test that fails without it. 19 lines of the change were broken one at a time, and a test notices every one but one.
+- *What it costs.* Fewer tiles are listed: 40 for 1,791 on `ooo` at 40 times, and a picture takes 1.4 ms of the script where it took 2.4.
+
+By principle: 0, the class above; 1, every chart that has such a zoom, and the prints of the list; 2, a finger, two fingers, a mouse, a trackpad's swipe, a pencil not tried; 5, links both ways; 7, a reload five times over; 8, above; 10, the meter counts these steps as before; 11, his own view of it waits below.
+
+**Left** (`QUEUE.md`, item 62). A link tells the picture from the middle of all of the pane. At a cusp's very tip the picture falls behind a finger that goes along the rim, as before.
+
+**Not tried.** An iPad, a phone, Safari, a pencil; real time.
+
+**Waiting for his look** · the laptop or the iPad: [`3333` in Voronoi with Play on](https://yaroslavvb.github.io/orbiflow/#k=3333&print=chain&play=1), zoomed in beside its middle to about 25 times, a swipe to the right, and out again.
 
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 

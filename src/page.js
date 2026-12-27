@@ -210,7 +210,7 @@ parts.places = createPagePlaces(all);
   const { pacer: motionPacer, stage, disc, fluid, pane: paneBridge, play: playCtrl, scene: sceneCtrl, meters: pageFidelity, surfaceViews } = parts;
   const { pane, paneBuild, panePush } = paneBridge;
   const { ensureGeoFresh, ensureLayoutFresh, carvedSide, hint, movedInSight, flushSlide } = parts.cuts;
-  const { ensureCommas, figureTheta } = parts.figures, { patternNeeded, shown3 } = parts.layout, { stepGlide } = parts.places, { stepPlay } = parts.play, { step: stepHand } = parts.openHand;
+  const { ensureCommas, figureTheta } = parts.figures, { patternNeeded, shown3 } = parts.layout, { stepGlide } = parts.places, { stepPlay } = parts.play, { step: stepHand } = parts.openHand, { standInPane } = parts.camera;
   const { isDark } = parts.theme, { touch } = parts.url, { schedulePlayWarm, busy } = parts.playWarm, { viewOf, cutNo, isFeat, paintingTorus } = ask;
   const RGB = COLORS.map(parseHexRgb), finishChainGl = () => finishGl(chainGlOf(disc)), renderZoom = () => (paintingTorus() ? disc.zoom : page.view.patZoom);
   parts.loop = createPageLoop({
@@ -226,7 +226,7 @@ parts.places = createPagePlaces(all);
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
-    hint, movedInSight, flushSlide, stepHand, stepGlide, stepPlay, paneBuild, panePush,
+    hint, movedInSight, flushSlide, standInPane, stepHand, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
     busy, onPaint: () => parts.guests.unfNow()?.wearAnew(), scrollReach: () => parts.copies?.clocksView.reach?.() ?? 0,
     landed: () => parts.print.syncTorus(false, false),              // (a cut's figure has come to rest: it may wear its print again)

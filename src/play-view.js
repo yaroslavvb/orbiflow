@@ -9,18 +9,26 @@
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
 //   goSpeed(line)               Play's pace along it, in units a second
+//   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
+//   turnedWay(way, by)          a way, [x, y], turned by so much: from the screen into the frame by -turnOf, and back
 
 import { isHalfPlane } from './plan-pattern.js';
 import { RING_KAPPA } from './euclid-chart.js';
 import { exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
 import { flowAt } from './play-keep.js';
-import { inv } from './hyp.js';
+import { ORIGIN, apply, inv } from './hyp.js';
+import { project, unproject } from './chart.js';
+import { motionOf } from './play-ride.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { isSheetChart } from './chart-kinds.js';
+
+export const tiltOf = (deps) => (typeof deps.getUhpAngle === 'function' ? deps.getUhpAngle() : deps.page.view.uhpAngle) || 0;
+export const turnOf = (deps) => (typeof deps.getFrameTurn === 'function' ? deps.getFrameTurn() : 0) || 0;
+export const turnedWay = ([x, y], by) => { const c = Math.cos(by), s = Math.sin(by); return [c * x - s * y, s * x + c * y]; };
 
 const round9 = (v) => {
   const r = Math.round(v * 1e9) / 1e9;
@@ -45,9 +53,30 @@ const riemannViewIn = (ge) => (ge && ge.chartId === RIEMANN_ID && Array.isArray(
 /** A number of pixels, or 0 for none. */
 const orNone = (px) => (px > 0 ? px : 0);
 
+/**
+ * A slide's pace is told by the picture's own middle. In the disc, in Klein's and in a radial view that is the chart's, and where the picture is zoomed in beside it, it lies outside of the window: there the pace is told by what is in the
+ * window (pxInWindow), and between the two, from the window's edge to half its size beyond, by as much of each. (Until Sun 27 Dec 2026 it was the chart's middle wherever the window was: what one saw went up to twice as fast as it should, and
+ * a slide that had set out past 16 times, by a line in the window, all but stood still once the zoom had come out below that. And by the rim of Klein's disc past 16 times, which has one scale along the rim and another across it, it is told so too.)
+ */
 function pxHyperbolic(pv, line) {
-  const G = pv.geom, scale = G && G.originScale > 0 ? G.originScale : pv.originScale;
-  return scale > 0 ? scale * timesMiddle(G, line) : 0;
+  const G = pv.geom, scale = G && G.originScale > 0 ? G.originScale : pv.originScale, own = scale > 0 ? scale * timesMiddle(G, line) : 0;
+  const w = pv.fitW > 0 ? pv.fitW : pv.W, h = pv.H;
+  if (!(own > 0) || !G || G.chartId === UHP_ID || !line || line.lead || !(line.F || line.X || line.p) || !(w > 0 && h > 0)) return own;
+  const [x, y] = project(G, ORIGIN), out = G.deep?.mode === 3 ? 1 : Math.min(1, (2 * Math.max(0, -x, x - w)) / w + (2 * Math.max(0, -y, y - h)) / h);
+  if (!(out > 0)) return own;
+  const seen = pxInWindow(G, line, w, h, Math.min(1e-4, 1 / own));
+  return seen > 0 ? own + (seen - own) * out : own;
+}
+/** So many px a unit of the slide takes what stands in the middle of the window; or half of what it takes the fastest place there, where that is more. by: a step to tell it by, of a px or less. */
+function pxInWindow(G, line, w, h, by) {
+  const S = motionOf({ ...line, Fi: line.Fi || (line.F && inv(line.F)) }, by), goes = (x, y) => {
+    const at = unproject(G, x, y); if (!at) return 0;
+    const a = project(G, at.p), b = project(G, apply(S, at.p)), px = Math.hypot(b[0] - a[0], b[1] - a[1]) / by;
+    return Number.isFinite(px) ? px : 0;
+  };
+  let most = 0;
+  for (const u of [0.02, 0.5, 0.98]) for (const v of [0.02, 0.5, 0.98]) most = Math.max(most, goes(u * w, v * h));
+  return Math.max(goes(0.5 * w, 0.5 * h), 0.5 * most);
 }
 
 /** How many times as fast as the line's own points the middle of the picture goes. */

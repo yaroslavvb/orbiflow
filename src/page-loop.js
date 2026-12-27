@@ -65,6 +65,7 @@ export function createPageLoop(deps) {
     marksOn,
     cutNo,
     flushSlide,
+    standInPane,
     stepHand,
     stepGlide,
     stepPlay,
@@ -257,6 +258,7 @@ export function createPageLoop(deps) {
     const slInput = pageFidelity.getSkipLog?.();
     fstate.consumedInputSeq = slInput && typeof slInput.getInputSeq === 'function' ? slInput.getInputSeq() : 0;
     fstate.hasConsumedInputSeq = true;
+    standInPane();                                      // (before anything of this picture is told by where its camera stands)
     const phases = page.figure.phases;
     fstate.hadSlide = !!page.hand.pendingSlide;
     fstate.hadPhase = phases.length > 0;

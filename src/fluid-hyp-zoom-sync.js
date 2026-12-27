@@ -79,7 +79,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
 
   /**
    * The way from the camera `to` back to the camera `from`, over the walls where that is shorter. Each is told about the picture's middle (C):
-   * past 16 times a camera stands on the rim (hyp-deep-zoom.js), and by its own middle the way in and out of there was as long as any, and the
+   * past 16 times a camera may stand by the rim (hyp-deep-zoom.js), and by its own middle the way in and out of there was as long as any, and the
    * window was carried off to another copy.
    */
   const wayBack = (from, fromC, to, toC) => hypMul(fromC, hypMul(walls.shiftOf(walls.homeOf(hypMul(from, fromC)), walls.homeOf(hypMul(to, toC))), hypInv(toC)));
@@ -99,15 +99,15 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     return gate === 'fading';
   }
 
-  /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 }) {
+  /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
     f.wasActive = f.kin && st.active;
     // The visible crop can shrink much faster than the whole disc.
     // Use the half-plane's two-step resize hysteresis for it too.
-    const shiftedDisc = !isUhp && !isBand && childC[8] > 1;
+    const shiftedDisc = !isUhp && !isBand && aside;
     f.isUhp = isUhp || shiftedDisc; f.curHalfR = win.halfR;
     f.shrink = hypWindowShrink(dev, f);
     f.isUhp = isUhp;   // (the grid's lever, in fitGrid, asks for the chart itself)

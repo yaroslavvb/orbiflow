@@ -4,13 +4,15 @@ import {
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepMiddle,
   deepUnproject, deepProjectInto, deepDistRim, deepPixelScale,
   sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams, DEEP_H_PROJECT_GLSL,
-  deepIdeal, deepLine, deepSight, deepStepPx, layDeepSide, pointAlong, runIn, stretchBetween, LINES_FADE, LINES_FADE_KLEIN,
+  bindDeepUniforms, deepMotionTold, deepOfLink, deepRise, deepStood, deepIdeal, deepLine, deepSight, deepStepPx, layDeepSide, pointAlong, runIn, stretchBetween, LINES_FADE, LINES_FADE_KLEIN,
 } from '../src/hyp-deep-zoom.js';
 import { chartGeom, unproject, project, projectIdeal, projectInto, scaleAt, markAngleChart } from '../src/chart.js';
 import { apply, fromOrigin, inv, mul, rot, tx, ORIGIN } from '../src/hyp.js';
 import { cuspInward, screenScaleAt } from '../src/marks.js';
 import { carrier } from '../src/chart-carrier.js';
 import { frameAt, outFrom } from '../src/clocks.js';
+import { CONE_FS } from '../src/chain-gl-shaders.js';
+import { glsl } from './_glsl-lines.js';
 
 const W = 1200, H = 900;
 
@@ -419,4 +421,47 @@ test('the plane\'s side of the rim, which every mark is cut to, holds the window
     const holds = (x, y) => { let odd = false; for (let i = 0, j = row.length - 1; i < row.length; j = i++) { const [xi, yi] = row[i], [xj, yj] = row[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd; } return odd; };
     for (let i = 0.5; i < 9; i++) for (let j = 0.5; j < 7; j++) { const [x, y] = [(W * i) / 9, (H * j) / 7], out = deepDistRim(one, W, H, x, y); if (Math.abs(out) > 3) assert.equal(holds(x, y), out < 0, `${name}, the rim ${h0Px | 0} px off: the place ${x | 0}, ${y | 0}, ${out.toFixed(0)} px beyond it`); }
   }
+});
+
+// (An address tells the view by the rim from the pane's radius over it. The camera's frame stood there too until Sun 27 Dec 2026, and stands as high as the picture's middle since)
+test('the camera that an address tells and the one that the page stands it as show one picture, in every chart, and the marks fade over the same px by the rim', () => {
+  const R = 0.47 * H, out = [0, 0, 0]; let moved = 0;
+  for (const [chart, unit] of [[0, R], [2, R], [4, H / Math.PI], [1, R]]) for (const z of [17, 40]) for (const dr of [-0.2, 0.3, 1.1, 2.5, 0.8 * z]) for (const da of [0, 0.9, -2.4]) {
+    const told = deepOfLink({ logZ: Math.log(z), dr, da: chart === 1 ? 0 : chart === 4 ? Math.PI * (da > 0) : da, ls: null }, chart, R, unit), deep = deepStood(told), S = deepRise(told, deep), at = `chart ${chart}, ${z} times, the rim ${dr} radii away, ${da}`;
+    if (dr > 1.05) { moved++; assert.ok(deep.vRefPx > told.vRefPx, `${at}: it stands higher`); } else if (dr < 1 / (1 + 1 / z)) assert.equal(deep.vRefPx, told.vRefPx, at);
+    for (const [x, y] of [[600, 450], [150, 120], [1100, 300], [700, 870]]) {
+      const p = deepUnproject(deep, W, H, x, y), q = deepUnproject(told, W, H, x, y); if (!p || !q) continue;
+      const was = apply(S, p.p); q.p.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-9 * q.p[2], `${at}: ${x}, ${y} is another place`));
+      deepProjectInto(deep, W, H, p.p, out); assert.ok(Math.hypot(out[0] - x, out[1] - y) < 1e-6, `${at}: ${x}, ${y} is shown at ${out}`);
+    }
+    // (where no line is drawn any more, px from the rim)
+    const ends = [told, deep].map((d) => { const { end } = deepSight(d, W, H), low = 1 / end; deepProjectInto(d, W, H, [0, (low * low - 1) / (2 * low), (low * low + 1) / (2 * low)], out); return -deepDistRim(d, W, H, out[0], out[1]); });
+    assert.ok(Math.abs(ends[1] / ends[0] - 1)  < 1e-6 && ends[0] > 0.3, `${at}: the lines end ${ends.map((v) => v.toFixed(1))} px from the rim`);
+  }
+  assert.equal(moved, 72);
+});
+
+test('the marks go out over the same px by the rim, by the shader\'s own words, however high the camera\'s frame stands', () => {
+  const R = 0.47 * H, sent = []; let out = 0;
+  for (const chart of [0, 2, 4]) for (const dr of [1.2, 2, 4]) {
+    const told = deepOfLink({ logZ: Math.log(20), dr, da: 0, ls: null }, chart, R, chart === 4 ? H / Math.PI : R), deep = deepStood(told);
+    const lit = [told, deep].map((d) => {
+      const u = {}, gl = { uniform4f: (name, ...v) => { u[name] = v; } }; bindDeepUniforms(gl, { uDeepAxis: 'uDeepAxis', uDeepRim: 'uDeepRim' }, { deep: d }); sent.push(u.uDeepAxis[3]);
+      const f = glsl(CONE_FS, { ...u, uSize: [W, H] });
+      // (at so many px from the rim, straight in from its nearest point)
+      return [12, 20, 30, 60].map((px) => f('deepLit', f('deepLow', deepUnproject(d, W, H, 0.5 * W + (d.h0Px - px) * d.nx, 0.5 * H + (d.h0Px - px) * d.ny, true).p)));
+    });
+    lit[0].forEach((v, i) => { out += v < 0.99; assert.ok(Math.abs(v - lit[1][i]) < 1e-5, `chart ${chart}, the rim ${dr} radii away: ${lit[0].map((x) => x.toFixed(2))} and ${lit[1].map((x) => x.toFixed(2))}`); });
+  }
+  assert.ok(out > 3 && new Set(sent.map((v) => v.toFixed(3))).size > 3, `${out} places where a mark goes out, told by ${sent}`);
+});
+
+test('what a hand has done with an open tile is told in an address from where the view is told, and read again from there: it takes each place of the picture where it took it', () => {
+  const R = 0.47 * H, M = mul(rot(0.7), mul(tx(1.3), rot(-0.2))); let other = 0;
+  for (const chart of [0, 2, 4, 1]) for (const dr of [0.4, 3, 12]) {
+    const told = deepOfLink({ logZ: Math.log(20), dr, da: chart === 0 || chart === 2 ? 0.8 : 0, ls: null }, chart, R, chart === 4 ? H / Math.PI : R), d = deepStood(told), S = deepRise(told, d), by = deepMotionTold(d, M), at = `chart ${chart}, the rim ${dr} radii away`;
+    for (const p of [ORIGIN, apply(tx(0.8), ORIGIN)]) { const was = apply(S, apply(M, p)), is = apply(by, apply(S, p)); is.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-9 * was[2], `${at}: another place`)); }
+    deepMotionTold(d, by, true).forEach((v, i) => assert.ok(Math.abs(v - M[i]) < 1e-9 * (1 + Math.abs(M[i])), `${at}: read again`)); other += Math.abs(by[8] - M[8]) > 1e-3;
+  }
+  assert.ok(other >= 6, `${other} told otherwise than in the camera's own frame`); assert.equal(deepMotionTold(null, M), M);
 });

@@ -361,3 +361,32 @@ test('Play goes on after a flick, whichever way it goes, on the surfaces with fu
     assert.ok(play.getPlay() && apart(P(), [600, 400]) > 10, `${sig} on ${chart}, pressed after a flick at ${Math.round(deg)} degrees: Play is ${play.getPlay() ? 'on' : 'off'}, and the picture has gone ${apart(P(), [600, 400]).toFixed(0)} px`);
   }
 });
+
+// (The camera tells the picture in another frame with every step of a zoom past 16 times, and what a mouse held was a place of the frame before: as a wheel was turned under it the picture was thrown 116 px aside at 60 times, and 144 down,
+// and crept back in the pictures after. Found by a reader of the pane's change, Sun 27 Dec 2026, Hub #570)
+test('a mouse that holds the picture past 16 times has it in hand as a wheel zooms it, too', () => {
+  for (const chart of ['disc', 'klein', 'band']) for (const z of [30, 60, 400]) {
+    const S = patternUnder('3333', { chart, size: [1180, 820] }), mouse = { pointerType: 'mouse' }; let [x, y] = [470, 330];
+    for (let i = 0; i < 90 && S.page.view.patZoom < z; i++) S.parts.camera.zoomPattern(1.1, 640, 300); S.frames(5);
+    const go = (n) => { const ways = []; for (let i = 0; i < n; i++) { const held = S.hold([x, y]), was = [x, y]; x += 5; S.say('pointermove', 1, [x, y], mouse); S.frames(); const at = held(); ways.push([at[0] - was[0], at[1] - was[1]]); } return ways; };
+    S.say('pointerdown', 1, [x, y], mouse); S.frames(); go(12);
+    S.say('wheel', 0, [x, y], { deltaX: 0, deltaY: -40, deltaMode: 0, ctrlKey: true }); S.frames(12);
+    for (const [dx, dy] of go(8)) assert.ok(dx > -1 && dx < 9 && Math.abs(dy) < 3, `${chart}, ${z} times: the picture goes ${dx.toFixed(0)}, ${dy.toFixed(0)} px in a frame in which the mouse goes 5, 0`);
+    S.say('pointerup', 1, [x, y], mouse);
+  }
+});
+
+// (The way in and out of that camera is a change of the kind of place that a hand holds on the band and in the half-plane: there a wheel turned out through 15.5 times under a mouse that held the picture threw the half-plane's 451 px aside,
+// and the band's 4,200. Found by a reader, Sun 27 Dec 2026)
+test('a mouse that holds the picture has it in hand as a wheel takes it through 16 times, in and out, in every chart', () => {
+  for (const sig of ['3333', '23∞']) for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [from, notch] of [[14.6, -40], [16.9, 40]]) {
+    const S = patternUnder(sig, { chart, size: [1180, 820] }), mouse = { pointerType: 'mouse' }; let [x, y] = [470, 330]; S.page.view.zoomAxis = null;
+    for (let i = 0; i < 200 && S.page.view.patZoom < from; i++) S.parts.camera.zoomPattern(1.03, 640, 300); S.frames(3);
+    const go = (n) => { const ways = []; for (let i = 0; i < n; i++) { const held = S.hold([x, y]), was = [x, y]; x += 5; S.say('pointermove', 1, [x, y], mouse); S.frames(); const at = held(); ways.push([at[0] - was[0], at[1] - was[1]]); } return ways; };
+    S.say('pointerdown', 1, [x, y], mouse); S.frames(); go(10); const deep = !!S.disc.deep();
+    for (let k = 0; k < 2; k++) { S.say('wheel', 0, [x, y], { deltaX: 0, deltaY: notch, deltaMode: 0, ctrlKey: true }); S.frames(2); } S.frames(12);
+    const at = `${sig}, ${chart}, from ${from} to ${S.page.view.patZoom.toFixed(1)} times`; assert.notEqual(!!S.disc.deep(), deep, `${at}: through 16`);
+    for (const [dx, dy] of go(8)) assert.ok(dx > -2 && dx < 12 && Math.abs(dy) < 4, `${at}: the picture goes ${dx.toFixed(0)}, ${dy.toFixed(0)} px in a frame in which the mouse goes 5, 0`);
+    S.say('pointerup', 1, [x, y], mouse);
+  }
+});

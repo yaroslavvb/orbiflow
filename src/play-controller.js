@@ -23,7 +23,7 @@ import { inv } from './hyp.js';
 import { cuspDepth, encode } from './model.js';
 import { createPlayState, goingSlide, slideOf } from './play-state.js';
 import { rideSummary } from './play-ride.js';
-import { createPlayView } from './play-view.js';
+import { createPlayView, tiltOf } from './play-view.js';
 import { createPlayWeave } from './play-weave.js';
 import { createPlayCusp } from './play-cusp.js';
 import { createOwnLine } from './play-own-line.js';
@@ -60,7 +60,7 @@ export function createPlayController(deps) {
   const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
-  const { ownStep, ride, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
+  const { ownStep, ride, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
@@ -130,7 +130,7 @@ export function createPlayController(deps) {
     // (a hand has slid the hyperbolic plane meanwhile, on what Unfold has laid open: the line of its way is another place of the pattern by now, and one is chosen anew, as after any hand.
     //  A flat or a round slide sees that by itself: play-carry.js, carryPlay)
     if (q.kind === 'go' && deps.page.view.m.kind === 'H' && h.gone !== deps.page.view.gone) Object.assign(q, { resync: true, why: 'hand', slipped: true });
-    watchMotion(q, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
+    watchMotion(q, 'start', isHalfPlane(deps.page.view.chartKind) ? tiltOf(deps) : 0);
     syncGo();
     deps.request();
   }
@@ -188,7 +188,7 @@ export function createPlayController(deps) {
   /** A slide's frame: what a hand has done to it, then its own step, then what the step has brought it to. */
   function stepSlide(q, dt) {
     const m = deps.page.view.m, chartKind = deps.page.view.chartKind;
-    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: deps.page.view.uhpAngle, dt };
+    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: tiltOf(deps), dt };
     takeSwipe(q, now);
     seeNumbers(q, m);
     steerLine(q, now);
@@ -300,6 +300,7 @@ export function createPlayController(deps) {
     playStep,
     handOnPlay,
     ride,
+    reframe,
     carryPlay,
     stopPlay,
     stepPlay,

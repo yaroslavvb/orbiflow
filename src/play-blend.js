@@ -21,7 +21,7 @@ export const smooth = (u) => (u >= 1 ? 1 : u * u * (3 - 2 * u));
 const footed = (line) => refoot(line.F) || { F: line.F, Fi: line.Fi || inv(line.F) };
 
 /** Both lines of a blend ride along with a step of the picture. */
-function rideAlong(B, S) {
+export function rideAlong(B, S) {
   const r0 = refoot(mul(S, B.F0)); if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
   const r1 = refoot(mul(S, B.F1)); if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
 }
@@ -74,11 +74,10 @@ function blendGenerator(B, e) {
     A = new Array(9);
     for (let i = 0; i < 9; i++) A[i] = (1 - e) * A0[i] + e * A1[i];
   }
+  // (as fast as a line through the middle, by which the pace is told while it bends. At the two lines' own speeds there, the cosh of how far off they lie, the picture leapt ahead as the bend began and back as it ended: by a cusp, past
+  // 16 times, from 1.7 to 6.6 px a frame. Until Sun 27 Dec 2026)
   const vr = Math.hypot(A[2], A[5]);
-  if (vr > 1e-9 && sTarget > 1e-9) {
-    const scale = sTarget / vr;
-    for (let i = 0; i < 9; i++) A[i] *= scale;
-  }
+  if (vr > 1e-9) for (let i = 0; i < 9; i++) A[i] /= vr;
   return A;
 }
 

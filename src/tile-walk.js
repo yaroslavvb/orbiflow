@@ -109,8 +109,8 @@ export function normalizeUhpFrustum(raw, geo) {
 export const NO_FRUSTUM = { cosA: 0, sinA: 0, xMin: -Infinity, xMax: Infinity, maxDen: Infinity, sh: 0, coreZ: 0, band: false };
 
 /**
- * Where a walk in a window sets out besides the tile `start` under the picture's own middle: the tile under the window's, uf.at. Past 16 times that stands as much as four units from there (hyp-deep-zoom.js, deepViewport), and where the
- * middle is deep in a cusp the tiles round it may all lie beside the window, so that no way led on to those in it. (Until Fri 25 Dec 2026: one such view in ten had an empty pane, on the band as in the half-plane.) null where the window
+ * Where a walk in a window sets out besides the tile `start` under the picture's own middle: the tile under the window's, uf.at. By the rim, past 16 times, the two may be places apart (hyp-deep-zoom.js, deepViewport), and where the
+ * picture's own is deep in a cusp the tiles round it may all lie beside the window, so that no way led on to those in it. (Until Fri 25 Dec 2026: one such view in ten had an empty pane, on the band as in the half-plane.) null where the window
  * says no such place, or no tile is found there: in an open funnel is none.
  */
 export const startInWindow = (geo, uf, start) => (uf && uf.at ? locate(geo, uf.at, start, 400) : null);

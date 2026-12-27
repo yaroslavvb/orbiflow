@@ -12,6 +12,7 @@ import { flowAt } from './play-keep.js';
 import { frameAt, inv, ORIGIN } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { wrapPi } from './gl-math.js';
+import { turnOf, turnedWay } from './play-view.js';
 
 const STEER_TAU = 65;
 
@@ -44,8 +45,10 @@ export function createPlaySwipe({ deps, meters }) {
   // Globe/Stereo/Projdisc/Lambert/Peirce, and Flat/Frieze charts, while preserving Mon 7 Dec keeping for zooms,
   // tiny pre-pinch slides, held positioning drags, and turns.
   function takeSwipe(q, { m, disc, chartKind, isUhp }) {
-    const sw = disc && typeof disc.swipeInfo === 'function' ? disc.swipeInfo() : null;
-    if (!sw || !sw.steering || !sw.dir) return;
+    const was = disc && typeof disc.swipeInfo === 'function' ? disc.swipeInfo() : null;
+    if (!was || !was.steering || !was.dir) return;
+    // (the hand's way over the screen, and the line's in the picture's frame)
+    const sw = m.kind === 'H' ? { ...was, dir: turnedWay(was.dir, -turnOf(deps)) } : was;
     if (sw.seq !== q.measuredSwipeSeq) q.activeSwipe = { seq: sw.seq, dir: sw.dir.slice(), kind: sw.kind };
     if (sw.seq === q.handledSwipeSeq) return;
     if (m.kind === 'H') {

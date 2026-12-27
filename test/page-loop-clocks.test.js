@@ -113,6 +113,7 @@ for (const kind of ['clocks', 'scrolls']) test(`moving ${kind} skips the second 
 });
 
 test('clamped animating frame keeps Clocks and Draw synced without drawing static Scrolls or Chain (n-1212-195919)', (t) => {
+  const order = [];
   const noop = () => {}, no = () => false, nil = () => null, zero = () => 0, empty = () => [];
   const { viewport, dpr } = pick('laptop')[0];
   globalThis.window = { devicePixelRatio: dpr };
@@ -160,18 +161,21 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     getTimes: () => ({}), setTagsSeeded: noop, getDirty2: no, setDirty2: noop, getDirty3: no, setDirty3: noop,
     getSc: () => ({ cones: [], lines: [] }), setSc: noop, setScStale: noop, getTagsSeeded: no,
     getFlagsSnap: () => ({}), getKnobsSnap: () => ({}),
-    flushSlide: nil, stepHand: no, stepGlide: no, stepPlay: no, setInTick: noop,
+    flushSlide: nil, standInPane: () => { order.push('stands'); }, stepHand: no, stepGlide: no, stepPlay: () => { order.push('plays'); return false; }, setInTick: noop,
   }));
 
   const runClampedFrame = (kind) => {
     printKind = kind;
     discDraws = 0;
+    order.length = 0;
     recordedActive = [];
     const plan = hooks.beforeFrame({ t: 1000, dtMs: 16.67, dtSec: 1 / 60 });
     assert.equal(plan.run, true);
     stages.get('input.step')({ t: 1000, dtMs: 16.67, pace: plan.pace });
     stages.get('pattern.render')({ t: 1000, dtMs: 16.67, pace: plan.pace });
     hooks.afterFrame({ t: 1000, dtMs: 16.67, dtSec: 1 / 60, pace: plan.pace });
+    // (past 16 times the picture is stood in its pane before anything goes by where its camera stands: page-camera.js, standInPane)
+    assert.deepEqual(order.slice(0, 2), ['stands', 'plays'], kind);
     return { discDraws, activeDraw: recordedActive[0], drewPattern2: page.fstate.drewPattern2 };
   };
 

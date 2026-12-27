@@ -22,7 +22,7 @@ import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
 import { takesTc } from './print-kinds.js';
 import { tcParse } from './tc-store.js';
-import { encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
+import { deepMotionTold, deepUnit, encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
 
 /**
@@ -127,7 +127,7 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. exact: beside a hand's word, for what that has done begins from there. */
 function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, copy = '' }, home, exact = false) {
   // (past 16 times the view is told by the deep camera's own words, and v= as those have it: until Fri 25 Dec 2026 it was another in its last digits at each reopening)
-  const deep = deepZoom && encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepZoom.vRefPx, exact), read = deep && parseDeepUrlParams(new URLSearchParams(deep.join('&')))?.dm;
+  const deep = deepZoom && encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepUnit(deepZoom), exact), read = deep && parseDeepUrlParams(new URLSearchParams(deep.join('&')))?.dm;
   // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
   const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
@@ -212,7 +212,8 @@ function asBefore(state) {
 
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
-  const { m, viewOf, fresh, chartKind } = state, slid = handToken(state.hand, KAPPA[m.kind]);
+  // (the hand's way is told where the view is: past 16 times from the pane's radius over the rim)
+  const { m, viewOf, fresh, chartKind, hand } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
   const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [

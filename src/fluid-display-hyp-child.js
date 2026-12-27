@@ -162,7 +162,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     // (the window as the picture asks for it, for the view it keeps and for its step alike)
     const want = {
       M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: isFade ? 1.0 : zoom,
-      enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID,
+      enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID, aside: hypPlan.aside ?? hypPlan.C[8] > 1,
       winMode: hypPlan.winMode || 0,
       winCenter: hypPlan.winCenter || null,
       winHalf: planWinHalf,
