@@ -218,6 +218,7 @@ The number is the principle that asks for it.
 | a kind of surface, or a catalogue entry | a default print and chart; a first view (4); every print listed or gray with a reason, and Cut, Unfold and Zip it up likewise (6); an unfolding that begins on its figure, the sheet over all of it and no fade of two shapes (7) |
 | a new shape of a figure (`src/figure.js`, `src/rim.js`, `src/open-end.js`) | its print and its opening: a surface that has it is among those of `test/skin-sheet.test.js`, `test/open-way.test.js` and `test/open-tiling.test.js`, for the shape on the page is what Unfold opens and the scissors cut (7); and the shape as a function that others can read (`test/unfold-starts.test.js`), for the sheet of paper that opens where the sliders are so far at their ends that a number has no digit left |
 | a pane or a sheet | the whole hand: every pointer, inertia, tap outside, pull, Escape, arrows (2); its place in the address (5) and in the telemetry (10) |
+| a layer that lies on a picture: a canvas, a sign, a name, a line over a print | its row in `src/moving-layers.js`, which says the exposure that it goes through, or why it stands still (3: `test/moving-layers.test.js`); and no place of its own in the net, `node tools/sharp-layers.mjs --view 'scroll,turn,zoom,play:<its address>'` |
 | a control | one predicate with a reason (6); an icon or a name (9); a key; a state key (5); room on his phone (9) |
 | a slider | two fingers on a trackpad over it and over the keys of its line, with no press first (2: `wheelSlide` in `src/wheel-slide.js`); where it plays a motion, every place between the steps too (7) |
 | a gesture | all panes and all pointers, in the same commit (2) |
@@ -420,13 +421,15 @@ edges (5 Dec 22:37), a fast scroll that looks jagged (6 Dec 12:00), blurring one
   with it that day and brought to the exposure's rule (the report:
   [Why 60 Hz ghosts, and what a natural blur is](docs/reports/ghosting-at-60hz/); `REQUESTS.md`, the entry of
   Fri 11 Dec 2026, 20:30). `tools/perf/ghosting-metric.mjs` is older and steps its reference at 1.39 ms, less
-  than the 3.6 ms the page's pacer takes for a burst of frames: read its numbers with that in mind. A new layer
-  is still tried by hand: drag fast at 60 Hz with the layer on, look for copies.
-- Not built: exposure as a property of the frame that a layer must declare (blurred in its shader, drawn in
-  sub-frames, or faded above a speed; the fade is my suggestion, he has asked for blur each time), with the
-  build's check failing for a layer that declares nothing; the measure run each night over every layer and
-  motion from the lists (principle 1; `QUEUE.md`, items 16 to 19, which also list what the exposure still
-  leaves out).
+  than the 3.6 ms the page's pacer takes for a burst of frames: read its numbers with that in mind.
+- Since Sat 26 Dec 2026, when he asked of this principle *"why do I keep finding new cases?"*: a layer declares its
+  exposure in `src/moving-layers.js`, and `test/moving-layers.test.js` fails for one that declares none. Whether the
+  picture keeps to it is read from the picture, by `tools/sharp-layers.mjs`: one still in the middle of a motion
+  against the mean of the sharp pictures that it went through, over every print, chart and stage of the page's lists,
+  and every canvas and label in sight, whoever draws it. A box stands where something rides sharp, with the canvas
+  that it is on. The views that mattered most are a section of the browser's checks.
+- Not built: that net and the measure of the shutters run each night (principle 1; `QUEUE.md`, items 16 to 19, which
+  also list what the exposure still leaves out).
 
 <a id="why-4"></a>
 ### Why 4. Screen units, and a canonical first view
