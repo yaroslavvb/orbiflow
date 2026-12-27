@@ -59,6 +59,13 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
   for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl' && !x.isAhead) || told.filter((x) => x.on === 'chain-gl').length > 20, `${names[i]}: the marks have their painter`);
 });
 
+// (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
+test('nor as another surface is chosen under the running Jets', async () => {
+  const ways = [['#k=*642&print=jets', '#k=23i&print=jets'], ['#k=632&print=jets', '#k=3333&print=jets']], runs = await Promise.all(ways.map(([from, to]) => opened('--seconds', '3', '--address', from, '--go', `${to}@800`)));
+  assert.deepEqual(runs.map(([visit], i) => [ways[i][1], visit.errors, asked(visit)]), ways.map(([, to]) => [to, [], []]));
+  assert.ok(runs.every(([visit], i) => decodeURI(`#${visit.address}`).startsWith(ways[i][1].split('&')[0])), `there: ${runs.map(([visit]) => visit.address)}`);
+});
+
 test('what that card has made is made ahead again on the next visit, and costs nothing; and one that links beside its line has all of it ahead on the first', async () => {
   // (on the first the Surface is pressed, and what it is drawn with is made then)
   const press = ['--press', '#tab-surface@2400'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '4', '--visits', '2', ...press), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);

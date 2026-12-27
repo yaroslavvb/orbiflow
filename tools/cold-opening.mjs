@@ -9,7 +9,7 @@
 //     --links line       the card links in its line, as a phone's does (default); beside: next to it, as a Mac's
 //     --link <ms>, --draw <ms>   what it takes for a thousand signs of a program's texts, to link and at a first draw (6 and 6)
 //     --seconds <n>      after the first picture (3)
-//     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it); each as often as wanted
+//     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it; --go '#k=…@<ms>': another address); each as often as wanted
 //     --visits 2         and once more, by the same browser on the same card
 //     --json             the whole account, for a test or another tool
 //
@@ -22,11 +22,11 @@ import { fileURLToPath } from 'node:url';
 import { lostIn, openOnCard } from './lib/page-twin/timed.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'seconds', 'visits'];
-const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over' };
+const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over', go: 'address' };
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
   if (argv[i] === '--json') given.json = true;
-  else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, after: Number(after) }); }
+  else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, hash: on, after: Number(after) }); }
   else if (argv[i].startsWith('--') && KNOWN.includes(name)) given[name] = argv[++i];
   else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS)].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
   else files.push(argv[i]);

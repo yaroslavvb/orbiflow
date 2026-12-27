@@ -119,6 +119,7 @@ export function installChildren(ctx) {
         maxFoldSteps: ctx.MAX_FOLD_STEPS,
         perf: ctx.perfHooks,
         asyncCompile: ctx.asyncCompile,
+        patient: !ctx.cuspsAwaited,
         firstDraws: ctx.asyncCompile ? ctx.cuspFirstDraws : null,
         onReady: () => {
           ctx.cuspsAwaited = false;
