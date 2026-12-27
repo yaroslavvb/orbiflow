@@ -151,6 +151,19 @@ export function radialAcross(kind, a, rho) {
   return radialR(kind, a, rho) / Math.sinh(rho);
 }
 /**
+ * Both, along the radius and across it, into `out`, at the place whose way from the middle has the sinh `sh`: what a point of the hyperboloid has for nothing, so that the painter who asks them of every
+ * place it lays does without the sinh and the cosh of a way that it would have to work out first. `n`: radialNorm of the chart and its number.
+ */
+export function radialScales(kind, n, sh, out) {
+  const c = Math.sqrt(1 + sh * sh);
+  if (kind === 2) { const half = Math.sqrt(0.5 * (c + 1)); out[0] = 0.5 * n * half; out[1] = (0.5 * n) / half; return out; }
+  if (sh < 1e-6) { out[0] = out[1] = n; return out; }
+  const rho = Math.log(sh + c);
+  if (kind === 3) { const e = Math.expm1(2 * n * rho); out[0] = (4 * n * (e + 1)) / ((e + 2) * (e + 2)); out[1] = e / ((e + 2) * sh); return out; }
+  out[0] = kind === 0 ? n : n / (1 + rho); out[1] = (n * (kind === 0 ? rho : Math.log1p(rho))) / sh;
+  return out;
+}
+/**
  * The lesser of the two at a place, whichever way it runs: by that a thing which keeps its shape on the surface is told apart, for the
  * view presses it to that. It falls all the way out in each of the four, over a way d to an e^d-th of itself at the most.
  */

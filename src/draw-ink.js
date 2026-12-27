@@ -32,9 +32,11 @@ export const DOT_LEAST_PX = 0.6;
 export function createDrawInk() {
   // ---- laying a run of points of the piece on the screen, through a copy -----------------------------------------
   // (one frame's scratch: the places of a run, how large things are there, and whether the chart shows them)
-  let X = new Float32Array(4096), Y = new Float32Array(4096), S = new Float32Array(4096), OK = new Uint8Array(4096), nRun = 0;
-  const grow = () => { const k = 2 * X.length, x = new Float32Array(k), y = new Float32Array(k), s = new Float32Array(k), o = new Uint8Array(k); x.set(X); y.set(Y); s.set(S); o.set(OK); X = x; Y = y; S = s; OK = o; };
-  const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
+  // (and in a radial view the two scales there, along the radius and across it: A, B)
+  let X = new Float32Array(4096), Y = new Float32Array(4096), S = new Float32Array(4096), A = new Float32Array(4096), B = new Float32Array(4096), OK = new Uint8Array(4096), nRun = 0;
+  const more = (was) => { const a = new was.constructor(2 * was.length); a.set(was); return a; };
+  const grow = () => { X = more(X); Y = more(Y); S = more(S); A = more(A); B = more(B); OK = more(OK); };
+  const o4 = [0, 0, 0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
   // (the frame, as begin sets it: what it is drawn from, its carrier, whether that bends a stretch, Peirce's square, how far the drawing reaches)
   let P = null, C = null, bend = true, subPx = SUB_PX, peirceG = null, sheet = null, reach = 0;
   // (the picture's width and height where a run's places are the picture's own and a stretch is an arc of half a
@@ -42,7 +44,7 @@ export function createDrawInk() {
   let offW = 0, offH = 0;
   let wideNow = 0;                         // (the widest line or ball of the frame being drawn, as a length of the surface)
   let wholeNow = false;                    // (the line in hand is whole however long it is, for the chart tears nothing. Not the dashed marks over a drawing: the way of a cannon's ball may be a million px long, and would be cut into dashes from end to end)
-  const push = (x, y, s, ok) => { if (nRun >= X.length) grow(); X[nRun] = x; Y[nRun] = y; S[nRun] = s; OK[nRun] = ok; nRun++; };
+  const push = (x, y, s, ok, a = 0, b = 0) => { if (nRun >= X.length) grow(); X[nRun] = x; Y[nRun] = y; S[nRun] = s; OK[nRun] = ok; A[nRun] = a; B[nRun] = b; nRun++; };
   /**
    * The point x of the piece as the copy PM shows it, into the run. On a sheet that covers the plane with the sphere
    * (Peirce's square, Lee's triangle, Mercator's strip): its place in the sheet's own plane, the nearest of them to the
@@ -62,7 +64,7 @@ export function createDrawInk() {
       return ok === 1;
     }
     const st = C.put(PM, x, o4);
-    push(o4[0], o4[1], o4[2], st === 1 ? 1 : 0);
+    push(o4[0], o4[1], o4[2], st === 1 ? 1 : 0, o4[4], o4[5]);
     return st === 1;
   }
   /** The stretch from the point a (already in the run, its last) to b: b, and where the chart bends the stretch, points between. */
@@ -97,7 +99,7 @@ export function createDrawInk() {
     if (depth >= (wholeNow ? 24 : 4)) return;
     const i1 = nRun - 1, i0 = i1 - 1;
     if (!OK[i0] || !OK[i1]) { if (!wholeNow && !(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
-    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1];
+    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1], bAlong = A[i1], bAcross = B[i1];
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
@@ -112,12 +114,12 @@ export function createDrawInk() {
     nRun--;
     place(PM, mid);
     if (offW > 0 && (!C.both || d < 4 * subPx) && OK[i1] === 1 && Math.abs(X[i1] - 0.5 * (ax + bx)) + Math.abs(Y[i1] - 0.5 * (ay + by)) < FLAT_PX && 0.25 * wideNow * Math.abs(S[i1] - 0.5 * (as + bs)) < FLAT_PX) {
-      X[i1] = bx; Y[i1] = by; S[i1] = bs; OK[i1] = 1;
+      X[i1] = bx; Y[i1] = by; S[i1] = bs; OK[i1] = 1; A[i1] = bAlong; B[i1] = bAcross;
       return;
     }
     refine(PM, kind, a, mid, depth + 1);
     // (on a sheet b is told anew from the point it now follows: round a knot the two halves may bring it to another place)
-    if (peirceG) place(PM, b); else push(bx, by, bs, 1);
+    if (peirceG) place(PM, b); else push(bx, by, bs, 1, bAlong, bAcross);
     refine(PM, kind, mid, b, depth + 1);
   }
   /** How far the point a of the hyperbolic plane is from b, near enough for what is short: twice the sinh of half of it, squared. */
@@ -390,22 +392,28 @@ export function createDrawInk() {
     return Math.max(1, Math.min(Math.floor(n / 3), Math.floor(2 / Math.max(per, 1e-6))));
   };
   /**
-   * In a radial view a unit has two lengths at a place, and a line is as wide there as the view has it straight across that line (chart-carrier.js). `put` tells the lesser.
+   * In a radial view a unit has two lengths at a place, along the radius and across it (A, B), and a line is as wide there as the way straight across that line has them. `put` tells the lesser.
    * (Which way it goes at a place: as the stretch before and the one after say, the shorter of them the more)
    */
   function lean() {
+    const [cx, cy] = [C.rim.cx, C.rim.cy];
     for (let i = 0; i < nRun; i++) {
       if (OK[i] !== 1) continue;
-      const a = i > 0 && OK[i - 1] === 1, b = i + 1 < nRun && OK[i + 1] === 1, ax = a ? X[i] - X[i - 1] : 0, ay = a ? Y[i] - Y[i - 1] : 0, bx = b ? X[i + 1] - X[i] : 0, by = b ? Y[i + 1] - Y[i] : 0;
-      const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), ka = la > 1e-6 ? (lb > 1e-6 ? lb / la : 1) : 0, kb = lb > 1e-6 ? (la > 1e-6 ? la / lb : 1) : 0;
-      if (ka + kb > 0) S[i] = C.across(X[i], Y[i], ka * ax + kb * bx, ka * ay + kb * by);
+      let dx = 0, dy = 0, one = 0;
+      if (i > 0 && OK[i - 1] === 1) { dx = X[i] - X[i - 1]; dy = Y[i] - Y[i - 1]; one = dx * dx + dy * dy; }
+      if (i + 1 < nRun && OK[i + 1] === 1) {
+        const bx = X[i + 1] - X[i], by = Y[i + 1] - Y[i], two = bx * bx + by * by;
+        if (!(one > 1e-12)) { dx = bx; dy = by; } else if (two > 1e-12) { const k = Math.sqrt(two / one); dx = k * dx + bx / k; dy = k * dy + by / k; }
+      }
+      const ex = X[i] - cx, ey = Y[i] - cy, turned = ex * dy - ey * dx, all = (ex * ex + ey * ey) * (dx * dx + dy * dy), u = all > 1e-18 ? (turned * turned) / all : 0;
+      if (dx !== 0 || dy !== 0) S[i] = Math.sqrt(A[i] * A[i] * u + B[i] * B[i] * (1 - u));
     }
   }
   /** A run of points of the piece through the copy PM, `px` large there, as a line `w` wide (a length of the surface; `fixedPx`: so many pixels, in every copy). */
   const line = (PM, px, pts, w, col, alpha, fade = 1, closed = false, stride = 0, fixedPx = 0) => {
     wholeNow = offW > 0 && !!C.whole && !(fixedPx > 0);
     layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
-    if (C.across) lean();
+    if (C.both) lean();
     everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
     wholeNow = false;
     prims++;

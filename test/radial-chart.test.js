@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   RADIAL_CHARTS, RADIAL_RANGE, RADIAL_STEP, RADIAL_SNAP, isRadialChart, radialIndex, radialParam, setRadialParam, resetRadialParams,
   radialStart, radialStartNow, startRadialParams,
-  radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds, radialLeast, radialMost, radialLeastTo,
+  radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds, radialLeast, radialMost, radialLeastTo, radialScales,
   RADIAL_GLSL, RADIAL_PIXEL_GLSL,
 } from '../src/radial-chart.js';
 import { shader } from './_glsl-card.js';
@@ -171,8 +171,11 @@ test('each profile: 0 at the middle, 1 at its rim, growing all the way, and its 
       const slope = (radialR(k, a, rho + 1e-5) - radialR(k, a, rho - 1e-5)) / 2e-5;
       assert.ok(near(radialDr(k, a, rho), slope, 1e-6), `${chart}: the slope at ${rho}`);
       assert.ok(near(radialAcross(k, a, rho), r / Math.sinh(rho), 1e-12));
+      const two = radialScales(k, radialNorm(k, a), Math.sinh(rho), [0, 0]);
+      assert.ok(near(two[0], radialDr(k, a, rho), 1e-12) && near(two[1], radialAcross(k, a, rho), 1e-12), `${chart} at ${rho}: told by the sinh of the way, ${two}`);
     }
     assert.ok(near(radialAcross(k, a, 0), radialDr(k, a, 0), 1e-12), chart + ': at the middle the two scales are one');
+    for (const sh of [0, 1e-9, 1e-5, 1e-3]) for (const x of radialScales(k, radialNorm(k, a), sh, [0, 0])) assert.ok(near(x, radialDr(k, a, 0), 2 * sh + 1e-9), `${chart}, ${sh} from the middle: ${x}`);
     assert.ok(near(radialR(k, a, 1), [1 / a, Math.log(2) / Math.log1p(a), Math.sinh(0.5) / Math.sinh(a / 2), Math.tanh(1 / (2 * a))][k], 1e-12), chart + ': the profile as he wrote it');
     assert.ok(radialNorm(k, a) > 0);
   });
