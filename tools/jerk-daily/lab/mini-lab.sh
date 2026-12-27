@@ -21,13 +21,15 @@
 #      the browser, and each post is counted;
 #    - tools/perf/stepped-cost.mjs on the traces, --repeats 3 --json, at --profile's size (tools/lib/devices.mjs), with
 #      the same guard;
+#    - the page's own meters over a fifth of the net's views, by the date: tools/meter-net.mjs in the clone (--meters-min, 7).
+#      Every count has to be nought where nothing is wrong, and four planted faults have to be told;
 #    - main's health: the browser checks through tools/ratchet.mjs --jobs 4, which names the failures that
 #      test/check-baseline.json does not. All of them take an hour and more, so a night takes those whose turn is the
 #      longest ago, as many as its minutes are for (--ratchet-min, 25), in batches that are judged one by one
 #      (tools/lib/night-checks.mjs in the clone; some four hundred sections are through in about three nights). What each
 #      section said at its last turn is kept in <work>/health.json. On the 13 nights from 15 to 27 Dec 2026 one run of
 #      them all was begun, stopped before its end, and nothing was judged.
-#    --steps names a subset (clocks,play4x,stepped,ratchet); --clocks-only and --play-only pass --only to the two
+#    --steps names a subset (clocks,play4x,stepped,meters,ratchet); --clocks-only and --play-only pass --only to the two
 #    browser tools (a smoke run, or a session re-running the cases it fixes).
 # 4. mini-result.mjs turns the run's files into one JSON result.
 # Temporary files, browser profiles included, go to mktemp -d /tmp/jd-lab.XXXXXX (short: Chrome's socket path must stay
@@ -40,9 +42,9 @@ trap '' HUP
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK="${HOME:?}/work/orbiflow-jerk-daily" DATE='' TRACES='' OUT='' SPEC='' REMOTE='https://github.com/yaroslavvb/orbiflow.git'
-STEPS='clocks,play4x,stepped,ratchet' PROFILE='laptop' ROTATION=1 DRY=${DRY:-} CLOCKS_ONLY='' PLAY_ONLY=''
+STEPS='clocks,play4x,stepped,meters,ratchet' PROFILE='laptop' ROTATION=1 DRY=${DRY:-} CLOCKS_ONLY='' PLAY_ONLY=''
 JOBS=4 REPEATS=3 FRAMES=150 MAX_CASES=60 DEADLINE_MIN=45 LOAD_MAX=8 LOAD_WAIT_MIN=15 MIN_FREE_MB=5120
-CLOCKS_MIN=8 PLAY_MIN=12 STEPPED_MIN=8 RATCHET_MIN=25 RATCHET_NEED_MIN=16
+CLOCKS_MIN=8 PLAY_MIN=12 STEPPED_MIN=8 METERS_MIN=7 RATCHET_MIN=25 RATCHET_NEED_MIN=16
 say_no() { printf '{"reached":false,"why":"%s"}\n' "$1"; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -70,6 +72,7 @@ while [ $# -gt 0 ]; do
     --clocks-min) CLOCKS_MIN=$2 ;;
     --play-min) PLAY_MIN=$2 ;;
     --stepped-min) STEPPED_MIN=$2 ;;
+    --meters-min) METERS_MIN=$2 ;;
     --ratchet-min) RATCHET_MIN=$2 ;;
     --ratchet-need-min) RATCHET_NEED_MIN=$2 ;;
     --clocks-only) CLOCKS_ONLY=$2 ;;
@@ -78,7 +81,7 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-for n in "$JOBS" "$REPEATS" "$FRAMES" "$MAX_CASES" "$DEADLINE_MIN" "$LOAD_WAIT_MIN" "$MIN_FREE_MB" "$CLOCKS_MIN" "$PLAY_MIN" "$STEPPED_MIN" "$RATCHET_MIN" "$RATCHET_NEED_MIN" "$ROTATION"; do
+for n in "$JOBS" "$REPEATS" "$FRAMES" "$MAX_CASES" "$DEADLINE_MIN" "$LOAD_WAIT_MIN" "$MIN_FREE_MB" "$CLOCKS_MIN" "$PLAY_MIN" "$STEPPED_MIN" "$METERS_MIN" "$RATCHET_MIN" "$RATCHET_NEED_MIN" "$ROTATION"; do
   case "$n" in ''|*[!0-9]*) say_no 'mini-lab.sh: a count or a number of minutes is not a whole number' ;; esac
 done
 case "$LOAD_MAX" in ''|*[!0-9.]*) say_no 'mini-lab.sh: --load-max is not a number' ;; esac
@@ -91,11 +94,11 @@ WORK=${WORK%/}
 # their clones)
 case "$WORK" in ''|"$HOME"|*/git|*/git/*|*..*) say_no 'mini-lab.sh: --work must be a folder of its own, not the home folder and not in a git folder (other sessions'"'"' clones)' ;; esac
 case "$WORK" in *[!A-Za-z0-9._/_-]*) say_no 'mini-lab.sh: --work must be a path of plain characters' ;; esac
-case "$STEPS" in ''|*[!a-z0-9,]*) say_no 'mini-lab.sh: --steps is a list of clocks, play4x, stepped and ratchet' ;; esac
+case "$STEPS" in ''|*[!a-z0-9,]*) say_no 'mini-lab.sh: --steps is a list of clocks, play4x, stepped, meters and ratchet' ;; esac
 OLDIFS=$IFS
 IFS=,
 for s in $STEPS; do
-  case "$s" in clocks|play4x|stepped|ratchet) ;; *) IFS=$OLDIFS; say_no 'mini-lab.sh: --steps names a step that is not clocks, play4x, stepped or ratchet' ;; esac
+  case "$s" in clocks|play4x|stepped|meters|ratchet) ;; *) IFS=$OLDIFS; say_no 'mini-lab.sh: --steps names a step that is not clocks, play4x, stepped, meters or ratchet' ;; esac
 done
 IFS=$OLDIFS
 case "$DATE" in
@@ -143,6 +146,7 @@ for f in notes.txt problems.txt head.txt cases.json load-first.txt load-waited.t
          clocks.out clocks.err clocks.code clocks.sec clocks.cap clocks-posts.txt \
          play4x.json play4x.out play4x.err play4x.code play4x.sec play4x.cap \
          traces.txt stepped.json stepped.err stepped.code stepped.sec stepped.size stepped-posts.txt \
+         meters.json meters.out meters.err meters.code meters.sec \
          ratchet.out ratchet.err ratchet.code ratchet.sec ratchet.cap ratchet.skip sections.json batches.txt result.log; do
   rm -f "${RUN:?}/$f"
 done
@@ -285,6 +289,21 @@ if want stepped; then
     case "$(cat "$RUN/stepped.code")" in 124|137) reap ;; esac
   else
     note 'no trace to time (none known, or no time left)'
+  fi
+fi
+
+# ---------------------------------------------------------------------------------------------- the page's own meters
+if want meters; then
+  T=$(cap $((METERS_MIN * 60)))
+  if [ "$T" -ge 180 ]; then
+    S0=$(date +%s)
+    # (it begins no view in its last minute, and writes its answer at its end)
+    ( cd "$CLONE" && "$TO" -k 15 "$T" node "$CLONE/tools/meter-net.mjs" --night "$DATE" --minutes $(( (T - 60) / 60 )) --out "$RUN/meters.json" ) > "$RUN/meters.out" 2> "$RUN/meters.err"
+    echo $? > "$RUN/meters.code"
+    echo $(( $(date +%s) - S0 )) > "$RUN/meters.sec"
+    case "$(cat "$RUN/meters.code")" in 124|137) reap ;; esac
+  else
+    note "no time was left for the page's own meters"
   fi
 fi
 

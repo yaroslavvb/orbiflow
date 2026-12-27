@@ -838,7 +838,10 @@ An upper-outline risk belongs to the selected visible turn on that figure.
     never go to the device (`forRunner`); the devices run no rotation cells.
 - **The mini** (`lib/lab/mini.mjs`, `lab/mini-lab.sh`, `lab/mini-result.mjs`): a clone of its own at
   `~/work/orbiflow-jerk-daily/orbiflow`, detached at `origin/main`, no build; clocks-sweep and play4x, then
-  stepped-cost, then `tools/ratchet.mjs --jobs 4` for main's health; its result is the night's `lab-mini.json`
+  stepped-cost, then `tools/meter-net.mjs` (the page's own meters), then `tools/ratchet.mjs --jobs 4` on a night's part of
+  the browser checks for main's health (`tools/lib/night-checks.mjs`: `ratchet.whole` is false, `fresh` has every new
+  failure that stands, and `checks` is main as each section last was, null until all have had a turn; kept in
+  `<work>/health.json`); its result is the night's `lab-mini.json`
   (`schema` `jerk-daily/mini-lab/v2`). `runLab` takes `{night, play}` beside v2's arguments (`lib/lab/index.mjs`
   forwards both to the mini); `knobs(config)` turns `lab.mini` into the script's flags (numbers, `loadMax`, `steps`,
   `play4x.{frames, maxCases, profile, rotation}`, and `clocksOnly` for clocks-sweep's `--only`, plain words only).

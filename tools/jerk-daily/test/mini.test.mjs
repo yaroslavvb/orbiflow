@@ -428,6 +428,18 @@ test('a trace that the ruler refused has a row with no cost, whose error says wh
   assert.equal(of([]).reached, false);
 });
 
+test('what the page\'s own meters got wrong stands in the list of what broke on main, and a view that they do not look at does not', () => {
+  const rows = [{ name: 'surface/2222/clocks', found: [{ at: 'left alone', what: '6 pops (flat)' }, { at: 'turn', what: 'center-seam', known: 'a cuff' }] }, { name: 'zip/o/jets', unseen: true, found: [] }, { name: 'pattern/22i/ring/draw', note: 'takes none of turn', stands: true, found: [] },
+    { name: 'pattern/3333/disc/jets', note: 'not through after two minutes', found: [] }];
+  const files = { ...runFiles(), 'meters.json': JSON.stringify({ schema: 'orbiflow-meter-net/v1', listed: 345, build: 'abc1234', rows }), 'meters.code': '1\n', 'meters.sec': '400\n' }, j = R.assemble(files, { date: NIGHT, lib: LIB, baseline: BASELINE });
+  assert.deepEqual([j.meters.views, j.meters.listed, j.meters.known, j.meters.unseen], [4, 345, 1, ['zip/o/jets']]);
+  assert.deepEqual(j.ratchet.fresh.slice(0, 2), [{ section: 'the page\'s meters in surface/2222/clocks', what: 'left alone: 6 pops (flat)' }, { section: 'the page\'s meters in pattern/3333/disc/jets', what: 'not through after two minutes' }]);
+  assert.equal(j.ratchet.freshCount, 3);
+  assert.match(j.problems.join(' '), /the page's own meters were wrong in 2 places of 4 views: surface\/2222\/clocks › left alone: 6 pops/);
+  assert.match(R.assemble({ ...runFiles(), 'meters.code': '124\n' }, { date: NIGHT }).problems.join(' '), /the page's own meters: the walk through the views ran past its time/);
+  assert.equal(R.assemble(runFiles(), { date: NIGHT }).meters, null);
+});
+
 test('the night\'s files become one result: reached by any step that measured, the build stamped in the page, every post counted', () => {
   const res = R.assemble(runFiles(), { date: NIGHT, startedSec: 1797063600, endedMs: 1797063600_000 + 1_500_000, loadMax: 8, steps: 'clocks,play4x,stepped,ratchet',
     stamp: R.stampOf(page('abc1234')), traces: [], lib: LIB, baseline: BASELINE, profile: 'laptop' });

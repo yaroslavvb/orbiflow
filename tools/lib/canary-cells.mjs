@@ -1,14 +1,9 @@
-// The visual meter checks use the same surface representatives and URL spelling as golden frames.
+// The six views that the visual meter checks were made on (tools/meter-canaries.mjs): his of 13 Dec 2026 and two controls. Every view of the page is
+// read by tools/meter-net.mjs, over the list of the net of sharp layers; the grid that stood here had no Surface at rest and was never run whole.
 // The caller chooses the screen and engine and starts Play after taking the initial meter readings.
-import { readFileSync } from 'node:fs';
-import { CHARTS } from '../../src/chart.js';
-import { euclidChartsFor, euclidSubtype } from '../../src/euclid-chart.js';
-import { rosetteStreams } from '../../src/euclid-rosette.js';
-import { makeModel, parseSignature } from '../../src/model.js';
-import { isMotif } from '../../src/motifs.js';
+import { parseSignature } from '../../src/model.js';
 import { sigTextOf } from '../../src/signature.js';
-import { sphereChartsFor, sphereSubtype } from '../../src/sphere-chart.js';
-import { SURFACES, cellId, hashOf } from './golden.mjs';
+import { cellId, hashOf } from './golden.mjs';
 
 // page-play.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
 const movesOnItsOwn = (p) => ['jets', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
@@ -29,7 +24,7 @@ function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
   };
 }
 
-function sample() {
+export function canaryCells() {
   return [
     // Sun 13 Dec. Keep both cameras from episodes 14115 and 14308, with Surface in front for 14308.
     cell('*2222', 'riemann', 'scrolls', 'play', 'pattern',
@@ -43,38 +38,4 @@ function sample() {
     cell('237', 'disc', 'pebbles', 'play16', 'pattern', 'marks=0'),
     cell('442', 'plane', 'chain', 'play16', 'pattern', 'marks=0'),
   ];
-}
-
-function listedPrints() {
-  const html = readFileSync(new URL('../../src/page.template.html', import.meta.url), 'utf8');
-  const prints = new Set(Array.from(html.matchAll(/\bdata-print=["']([^"']+)["']/g), (m) => m[1]));
-  if (!prints.size) throw new Error('No prints in the Orbiflow menu');
-  return prints;
-}
-
-// Mirror print-on.js's noPrintOn for the one family whose menu hides entries.
-function offered(model, print) {
-  if (!model.st.rosette || isMotif(print) || print === 'draw' || print === 'commas') return true;
-  return movesOnItsOwn(print) && rosetteStreams(model.st.rosette);
-}
-
-export function canaryCells({ full = false } = {}) {
-  const cells = sample();
-  if (!full) return cells;
-  const prints = listedPrints();
-  // 532 adds Lambert to the charts exercised on *532, whose fourth chart is the projective disc.
-  for (const { sig } of [...SURFACES, { sig: '532' }]) {
-    const model = makeModel(sig);
-    const charts = model.kind === 'E' ? euclidChartsFor(euclidSubtype(model))
-      : model.kind === 'S' ? sphereChartsFor(sphereSubtype(model)) : CHARTS;
-    for (const print of prints) {
-      if (!offered(model, print)) continue;
-      for (const chart of charts) {
-        // Play belongs to Pattern. With Surface in front the same key can leave Play waiting.
-        for (const motion of ['rest', 'drag', 'play', 'play16']) cells.push(cell(sig, chart, print, motion));
-        cells.push(cell(sig, chart, print, 'drag', 'surface'));
-      }
-    }
-  }
-  return cells;
 }

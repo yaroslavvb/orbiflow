@@ -211,6 +211,7 @@ export const FILES = [
   'ui/a-bad-orbifold-shows-nothing-under-the-field-no-paragraph.mjs',
   'meters/one-account-at-59-frames-a-second-there-is-one-skip-in-that.mjs',
   'meters/visual-meter-canaries.mjs',
+  'meters/the-meters-over-the-nets-list.mjs',
   'ui/an-old-tab-says-that-it-is-old-new-version-within-a-minute.mjs',
   'model/in-the-jets-a-surface-with-a-cusp-or-a-funnel-takes-offsets.mjs',
   'unfold/no-unfolding-begins-with-a-fade-of-two-shapes-the-sheet.mjs',

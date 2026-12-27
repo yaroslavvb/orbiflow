@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Known inputs for the visual meters (skips-ghosts-refactors, r5).
 // Run one case: node tools/meter-canaries.mjs --cell 442-plane-chain-play16
-// --list shows IDs, --full enumerates the menu, --devices all includes framed
-// sizes, --engine both adds the Mac's WebKit. One guarded local page at a time.
+// --list shows IDs, --devices all includes framed sizes, --engine both adds the
+// Mac's WebKit. One guarded local page at a time. Six views: tools/meter-net.mjs
+// reads the meters in every view of the page.
 // The clock models a 60 Hz display. This is a sensor check, never a benchmark.
 // --exposure --devices pixel-10-frame compares Play x16 to captured pixels.
 // --render-scale verifies real resolution transitions on running Jets and Fluid.
@@ -136,7 +137,7 @@ export async function checkCell(page, cell, { renderScale = false } = {}) {
 
 async function main() {
   const { values: v } = parseArgs({ options: {
-    full: { type: 'boolean' }, list: { type: 'boolean' }, cell: { type: 'string' },
+    list: { type: 'boolean' }, cell: { type: 'string' },
     exposure: { type: 'boolean' }, 'render-scale': { type: 'boolean' },
     engine: { type: 'string', default: 'chromium' }, devices: { type: 'string', default: 'pixel-10' },
   } });
@@ -144,10 +145,10 @@ async function main() {
   const renderScale = v['render-scale'];
   if (v.exposure && (renderScale || v.engine !== 'chromium')) throw new Error('Run --exposure separately in Chromium');
   // Different solver steps at 60 and 240 Hz would change the scene itself.
-  const cells = canaryCells(v).filter(c => !names || names.includes(c.id))
+  const cells = canaryCells().filter(c => !names || names.includes(c.id))
     .filter(c => !v.exposure || (c.motion === 'play16' && !['jets', 'fluid', 'draw'].includes(c.print)))
     .filter(c => !renderScale || (c.pane === 'pattern' && ['jets', 'fluid'].includes(c.print) && c.motion === 'rest'));
-  if (!cells.length || names?.some(name => !cells.some(c => c.id === name))) throw new Error('Unknown cell, see --list or --full --list');
+  if (!cells.length || names?.some(name => !cells.some(c => c.id === name))) throw new Error('Unknown cell, see --list');
   if (v.list) { for (const c of cells) console.log(c.id, c.hash); return; }
   if (!['chromium', 'webkit', 'both'].includes(v.engine)) throw new Error('Choose chromium, webkit or both');
   const engines = v.engine === 'both' ? ['chromium', 'webkit'] : [v.engine];

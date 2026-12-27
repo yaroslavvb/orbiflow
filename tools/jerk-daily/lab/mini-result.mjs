@@ -11,6 +11,7 @@
 //   clocks.out/.err/.code/.sec/.cap, clocks-posts.txt     tools/clocks-sweep.mjs, as it is
 //   play4x.json/.out/.err/.code/.sec/.cap                 lab/play4x.mjs (its JSON is rewritten after every case)
 //   stepped.json/.err/.code/.sec/.size, traces.txt, stepped-posts.txt    tools/perf/stepped-cost.mjs
+//   meters.json/.out/.err/.code/.sec                      tools/meter-net.mjs --night: the page's own meters over a fifth of the net's views
 //   ratchet.out/.err/.code/.sec/.cap, ratchet.skip        tools/ratchet.mjs --jobs 4, a batch of sections after the other, or why it did not start
 //   sections.json, batches.txt                            all the sections of the checks that night, and the batches made of them
 //   head.txt, cases.json, free-kb.txt, load-*.txt, notes.txt, problems.txt
@@ -497,6 +498,21 @@ export async function loadTraces(file) {
   return [...(m.TRACES ?? []), ...(m.TELEMETRY_TRACES ?? [])];
 }
 
+// ------------------------------------------------------------------------------------------------ the page's own meters
+/** tools/meter-net.mjs --out (schema orbiflow-meter-net/v1) -> how many views were gone through, and what the meters got wrong in them, each as a check that failed. */
+export function metersOf({ json, code = null, seconds = null, err = null } = {}) {
+  if (json == null && code == null) return null;
+  const { rows = null, listed = null, build = null } = json ?? {}, wrong = [];
+  for (const r of rows ?? []) {
+    const say = (what) => wrong.push({ section: cut(`the page's meters in ${r.name}`, 300), what: cut(what, 400) });
+    for (const f of r.found ?? []) if (!f.known) say(`${f.at}: ${f.what}`);
+    if (r.note && !r.stands) say(r.note);
+    if (r.errors?.length) say(`errors: ${r.errors.join(' | ')}`);
+  }
+  return { ran: true, code, seconds, build, listed, views: rows ? rows.length : null, unseen: (rows ?? []).filter((r) => r.unseen).map((r) => r.name), known: (rows ?? []).flatMap((r) => r.found ?? []).filter((f) => f.known).length, wrong,
+    why: rows ? null : timedOutCode(code) ? 'the walk through the views ran past its time and gave no answer' : `meter-net gave no answer (exit ${code ?? '?'})${tail(err, 1) ? `: ${tail(err, 1)}` : ''}` };
+}
+
 // ------------------------------------------------------------------------------------------------ the page's build
 // lib/live.mjs's BUILD_RE (and the time beside it): the stamp tools/build.mjs writes into docs/index.html.
 const BUILD_RE = /__(?:[A-Z0-9]+_)*BUILD__\s*=\s*"([^"]{1,64})"/;
@@ -515,6 +531,7 @@ export const FILES = ['notes.txt', 'problems.txt', 'head.txt', 'cases.json', 'fr
   'clocks.out', 'clocks.err', 'clocks.code', 'clocks.sec', 'clocks.cap', 'clocks-posts.txt',
   'play4x.json', 'play4x.err', 'play4x.code', 'play4x.sec', 'play4x.cap',
   'traces.txt', 'stepped.json', 'stepped.err', 'stepped.code', 'stepped.sec', 'stepped.size', 'stepped-posts.txt',
+  'meters.json', 'meters.err', 'meters.code', 'meters.sec',
   'ratchet.out', 'ratchet.err', 'ratchet.code', 'ratchet.sec', 'ratchet.cap', 'ratchet.skip', 'sections.json', 'batches.txt'];
 
 export function readRun(dir) {
@@ -573,6 +590,16 @@ export function assemble(files, meta = {}) {
     text: files['ratchet.out'], ...ran, skip: files['ratchet.skip'] ?? null, err: files['ratchet.err'], lib: meta.lib ?? null, baseline: meta.baseline ?? null,
   });
 
+  let meterJson = null;
+  try { meterJson = files['meters.json'] ? JSON.parse(files['meters.json']) : null; } catch { meterJson = null; }
+  const meters = metersOf({ json: meterJson, code: num(files['meters.code']), seconds: num(files['meters.sec']), err: files['meters.err'] });
+  if (meters?.why) problems.push(`the page's own meters: ${meters.why}`);
+  if (meters?.wrong.length) {
+    problems.push(`the page's own meters were wrong in ${meters.wrong.length} places of ${meters.views} views: ${meters.wrong.slice(0, 6).map((w) => `${w.section.replace("the page's meters in ", '')} › ${w.what}`).join('; ')}`);
+    // (his morning page has one list of what broke on main, and they stand in it with the new failures of the checks)
+    if (ratchet?.freshCount != null) { ratchet.fresh = [...meters.wrong, ...ratchet.fresh]; ratchet.freshCount += meters.wrong.length; }
+  }
+
   // telemetry: every post any step's browser answered (none should come: the copy is on 127.0.0.1, its endpoint '')
   const casePosts = (play4x?.cases ?? []).reduce((s, c) => s + (Number(c?.telemetry?.posts) || 0), 0);
   const telemetry = { posts: casePosts + (clocks?.posts ?? 0) + (stepped?.posts ?? 0), play4x: casePosts, clocks: clocks?.posts ?? null, stepped: stepped?.posts ?? null,
@@ -605,6 +632,7 @@ export function assemble(files, meta = {}) {
     clocks,
     play4x,
     stepped,
+    meters,
     ratchet,
     checks,
     telemetry,

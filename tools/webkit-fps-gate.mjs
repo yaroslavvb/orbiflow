@@ -553,7 +553,7 @@ export async function runWebKitFpsGate(opt = {}) {
     const baseUrl = `${srv.origin}/index.html`;
     for (const spec of cases) {
       // Fresh WebKit view per case so 3410x2164 WebGL2 contexts never pile up in one WebContent process.
-      const page = await openWebKit({ device, hosts: ['127.0.0.1'], patience: 45000 });
+      const page = await openWebKit({ device, hosts: ['127.0.0.1'], patience: 90000 });       // (half a minute of it is for its programs)
       try {
         samples.push(await runGateCase(page, baseUrl, spec, { frames: opt.frames ?? 90, warmup: opt.warmup ?? 24 }));
       } finally {
