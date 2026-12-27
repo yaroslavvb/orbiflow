@@ -1,6 +1,6 @@
 // A surface that is typed, or picked from the book, has no address yet, and the page reckons what it says of it from the place that a bare one opens in (src/page-load.js, tokOpen; page-url.js, noteFresh). A chart may stand
 // the picture its own way as it opens: the half-plane brings it to a closed line (uhp-axis.js), Lee's triangle and Mercator's strip stand the ball by its own axes. Until Sun 27 Dec 2026 the place was read after that:
-// 23∞, typed in the half-plane and then seen on the disc, had a link that said no place, and it opened a quarter of a unit away. DESIGN_PRINCIPLES.md, 5.
+// 23∞, typed in the half-plane and then seen on the disc, had a link that said no place, and it opened turned by 16 degrees. DESIGN_PRINCIPLES.md, 5.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageLoad } from '../src/page-load.js';
