@@ -339,10 +339,10 @@ function lettersOf(text, font, wide, k) {
  */
 function spread(word, x, y, dx, dy, soft) {
   const flat = Math.abs(dx) >= Math.abs(dy), go = flat ? dx : dy, m = (flat ? dy : dx) / go, far = Math.abs(go), [n, rows, on, beside] = flat ? [word.w, word.h, 1, word.w] : [word.h, word.w, word.w, 1];
-  // (`tail`: the soft end, and the width of a pixel at the least)
-  const step = far / (1 + soft), tail = Math.max(1, far - step), [ax, ay] = flat ? [x, y] : [y, x], ahead = (go < 0 ? far : 0) + (tail - far + step) / 2;
+  // (`tail`: the soft end. Both in whole pixels, one at the least: what is summed up to one pixel is asked for at three others as well)
+  const step = Math.max(1, Math.round(far / (1 + soft))), tail = Math.max(1, Math.round((far * soft) / (1 + soft))), both = step + tail, [ax, ay] = flat ? [x, y] : [y, x], ahead = (go < 0 ? far : 0) + (tail - far + step) / 2;
   const i0 = Math.floor(ax + Math.min(0, go)) - 1, ni = Math.ceil(ax + n + Math.max(0, go)) + 1 - i0, j0 = Math.floor(ay + Math.min(0, m * go)) - 1, nj = Math.ceil(ay + rows + Math.max(0, m * go)) + 1 - j0;
-  const first = -Math.max(0, m * n) - 1, lines = Math.ceil(rows + Math.abs(m) * n) + 4, along = new Float32Array(lines * ni), once = new Float32Array(n + 1), twice = new Float32Array(n + 1);
+  const first = -Math.max(0, m * n) - 1, lines = Math.ceil(rows + Math.abs(m) * n) + 4, along = new Float32Array(lines * ni), sums = new Float32Array(ni + both), once = new Float32Array(n + 1), twice = new Float32Array(n + 1);
   // (the sum of the sum up to u)
   const upTo = (u) => { if (u <= 0) return 0; if (u >= n) return twice[n] + once[n] * (u - n); const i = Math.floor(u), t = u - i; return twice[i] + t * (once[i] + 0.5 * t * (once[i + 1] - once[i])); };
   for (let k = 0; k < lines; k++) {
@@ -351,7 +351,9 @@ function spread(word, x, y, dx, dy, soft) {
       const c = (j >= 0 && j < rows ? (1 - f) * word.a[at + j * beside] : 0) + (j >= -1 && j < rows - 1 ? f * word.a[at + (j + 1) * beside] : 0);
       twice[u + 1] = twice[u] + once[u] + c / 2; once[u + 1] = once[u] + c;
     }
-    if (once[n] > 0) for (let i = 0, u = i0 + 0.5 - ax + ahead; i < ni; i++, u++) along[k * ni + i] = (upTo(u) - upTo(u - tail) - upTo(u - step) + upTo(u - step - tail)) / (step * tail);
+    if (!(once[n] > 0)) continue;
+    for (let i = 0, u = i0 + 0.5 - ax + ahead - both; i < ni + both; i++, u++) sums[i] = upTo(u);
+    for (let i = 0; i < ni; i++) along[k * ni + i] = (sums[i + both] - sums[i + step] - sums[i + tail] + sums[i]) / (step * tail);
   }
   const [w, h] = flat ? [ni, nj] : [nj, ni], a = new Float32Array(w * h);
   for (let i = 0; i < ni; i++) {
@@ -367,8 +369,8 @@ function strengthsOf(rgb, ground) {
   if (!all) { const strong = strengthOf({ rgb, ground }); if (shown.size > 100) shown.clear(); shown.set(key, (all = Float32Array.from({ length: 256 }, (_, i) => 255 * strong(i / 255)))); }
   return all;
 }
-/** So wide is the canvas that the words of a picture are laid from, pixels. It is as high as they need, and stays so: to make it anew for each word took longer than all the rest. */
-const SHEET_WIDE = 512;
+/** So wide is the canvas that the words of a picture are laid from, pixels. It is as high as they need, and stays so: to make it anew for each word took longer than all the rest. `inks`: what a pixel is that a word covered for so many 255ths of the exposure. */
+const SHEET_WIDE = 512, inks = new Uint32Array(256);
 /**
  * Words that go with the plates they stand on, [{ word: { text, x, y, wide, font }, rgb, d, alpha }…]: about the place (x, y) and `wide` px wide, in their colour, back along the ways `d`. `ground`: how light the plates are.
  * All of them are written on one small canvas at once, and laid from there.
@@ -389,8 +391,9 @@ export function laySmearedWords(ctx, list, { ground, soft, dpr }) {
   const { g, image, pixels } = sheet;
   for (const { w, h, a, rgb, alpha, at: [ax, ay] } of laid) {
     // (a pixel is its four bytes, red first: as one number the strength comes first)
-    const shows = strengthsOf(rgb, ground), [r, gr, b] = rgb.map((c) => Math.round(255 * c)), ink = (b << 16) | (gr << 8) | r;
-    for (let j = 0, i = 0; j < h; j++) for (let q = (ay + j) * SHEET_WIDE + ax, e = q + w; q < e; q++, i++) pixels[q] = a[i] > 0.002 ? (Math.round(alpha * shows[Math.min(255, Math.round(255 * a[i]))]) << 24) | ink : 0;
+    const [r, gr, b] = rgb.map((c) => Math.round(255 * c)), ink = (b << 16) | (gr << 8) | r, shows = strengthsOf(rgb, ground);
+    for (let i = 1; i < 256; i++) inks[i] = (Math.round(alpha * shows[i]) << 24) | ink;
+    for (let j = 0, i = 0; j < h; j++) for (let q = (ay + j) * SHEET_WIDE + ax, e = q + w; q < e; q++, i++) pixels[q] = inks[Math.min(255, (255 * a[i] + 0.5) | 0)];
   }
   g.putImageData(image, 0, 0, 0, 0, SHEET_WIDE, tall);
   for (const { left, top, w, h, k, at: [ax, ay] } of laid) ctx.drawImage(g.canvas, ax, ay, w, h, left / k, top / k, w / k, h / k);
