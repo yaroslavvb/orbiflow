@@ -89,8 +89,10 @@ section('sync mark', async () => {
   // the monitor's own measure of it, so 3 % of slack.)
   const slowByRule = (f) => f.ms > f.usualMs || f.ms > 0.97 * 0.45 * 1000 / s1.displayHz;
   // A busy renderer can miss its own deadline before the handover.
-  // Require the recorded work and budget to substantiate that cause.
-  const accounted = e => e.kinds.every(k => k === 'late' || (k === 'work' && e.budgetMs > 0 && e.workMs > e.budgetMs));
+  // Require the recorded work and budget to substantiate that cause. (The kind is 'clock' in place of 'work' where the frame
+  // went by in waiting and the draw itself was short: vsync.js, told, since Wed 16 Dec 2026. It comes on a busy machine alone,
+  // and this did not know it until Sun 27 Dec.)
+  const accounted = e => e.kinds.every(k => k === 'late' || ((k === 'work' || k === 'clock') && e.budgetMs > 0 && e.workMs > e.budgetMs));
   ok(s1.events.every(accounted) && s1.slowFrames.every(slowByRule) && Math.abs(s1.lateAfterMs - 0.32 * 1000 / s1.displayHz) < 1e-6, 'what it kept of skips and slow frames is well formed', `(${s1.events.length} skips kept, of kinds ${[...new Set(s1.events.flatMap((e) => e.kinds))].join('+') || 'none'}; ${s1.slowFrames.length} slow frames, ${s1.slowFrames.filter((f) => !(f.ms > f.usualMs)).length} of them not over the usual but over 45 % of a beat${s1.slowFrames.filter((f) => !slowByRule(f)).slice(0, 2).map((f) => ` [by neither rule: ${f.ms.toFixed(2)} ms against a usual ${f.usualMs.toFixed(2)}]`).join('')}; late after ${s1.lateAfterMs} ms at ${s1.displayHz} Hz)`);
   // the main thread held for 70 ms in the middle of Play: a skip, in red, and the tooltip says what kind
   const k0 = s1.skips;
