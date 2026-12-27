@@ -42,7 +42,6 @@ import { modelOf } from './flat.js';
 import { halfOf, linesWeaveEuclid, shareOf, waysAcross, weaveEuclid } from './euclid-prints.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
-import { smooth } from './gl-math.js';
 import { nowMs } from './browser.js';
 
 /** A class is shown while it is shorter than CUT times the shortest; its band is full up to FADE0 times; classes up to MARGIN more are followed. */

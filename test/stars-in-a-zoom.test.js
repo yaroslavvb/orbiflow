@@ -46,6 +46,7 @@ function inkOf(sig, chart, device = 'desktop', gpuClass = undefined, tc = '') {
 test('where a zoom, on its way in and on its way home, or another chart takes the ink to another grid, the very picture in which it does has the stars, and so has the window over it', () => {
   // (on the first class of desks 3333 in the disc and the band have the finer grid before any zoom, since Sun 27 Dec 2026: they are tried on a middling one)
   const CASES = [['3333', 'disc', 'desktop', 'desktop_mid'], ['∗237', 'disc'], ['∗237', 'klein'], ['23∞', 'disc'], ['2223', 'band', 'desktop', 'desktop_mid'], ['632', 'plane', 'desktop', 'desktop_igpu'], ['442', 'plane', 'desktop', 'desktop_igpu'], ['22∞', 'plane', 'desktop', 'desktop_igpu'], ['632', 'plane', 'phone']];
+  const opened = new Set();
   for (const [sig, chart, device, card] of CASES) {
     const J = inkOf(sig, chart, device, card);
     try {
@@ -63,9 +64,11 @@ test('where a zoom, on its way in and on its way home, or another chart takes th
         was = grid;
       }
       assert.ok(changes === 2, `${name}: the grid changed ${changes} times`);
-      assert.ok(chart !== 'disc' || windows > 30, `${name}: ${windows} pictures with the finer window`);
+      if (windows > 30) opened.add(`${sig} ${chart}`);
     } finally { J.end(); }
   }
+  // (∗237 has so small a piece that in the disc its own ink is the finer of the two: no window has been opened over it there since Sun 27 Dec 2026, plan-fluid-render.js, hypChildEnter)
+  assert.ok(['3333 disc', '23∞ disc'].every((one) => opened.has(one)) && !opened.has('∗237 disc'), `the finer window was over ${[...opened].join(', ')}`);
 });
 
 test('a print that stands still keeps its stars where a zoom takes its ink to another grid', () => {
