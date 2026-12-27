@@ -183,6 +183,38 @@ test('past 16 times a slide goes in the shutter\'s passes the way that the camer
   assert.deepEqual([...modes].sort(), [1, 2, 3, 4]); assert.ok(near >= 90, `${near} places by the rim`);
 });
 
+// The camera keeps the chart's radius of its last zoom, and on the band the way that the strip lay as it went in; the pane may be another size since: a window made low, an iPad turned round or with another app beside it, a phone turned round in the
+// whole screen. Told by the pane's own radius the picture was smeared aside of its way there, and in a pane of less than half the size, about the middle of the disc, it lay outside of the disc that was told: the
+// last pass threw all of it away, and every picture of a drag and of Play was blank. (Found as the joined tree of the pass was read, Sat 26 Dec 2026, Hub #570.)
+test('past 16 times, in a pane that has another size since the last zoom, a slide goes in the shutter\'s passes the way that the camera shows it going, and none of the picture is thrown away', () => {
+  const sh = shader(FLOW_FLUID_H_FS), here = [0, 0, 0]; let read = null, size = [1, 1], seen = 0, turned = 0;
+  sh.set({ uSrc: Object.assign((uv) => { read ??= [uv[0] * size[0], (1 - uv[1]) * size[1]]; return [0.5, 0.5, 0.5, 1]; }, { size: [1200, 800] }), uSrcScale: [1, 1], uDpr: 1, uTaps: 1, uFirstSpan: 1, uSrcLinear: 1, uDstLinear: 1, uApplyRim: 1 });
+  for (const chart of ['disc', 'klein', 'band']) for (const away of [0, 0.5, 0.93]) for (const [[W0, H0], ...sizes] of [[[1376, 894], [1376, 894], [683, 894], [438, 894], [1376, 420], [894, 1376]], [[443, 771], [443, 771], [771, 360], [330, 330]]]) {
+    const G = chartGeom(chart, W0, H0, 0, 16.5), at0 = [W0 / 2, H0 / 2];
+    if (chart !== 'band') { G.cx -= away * G.Rpx * Math.sin(0.6); G.cy -= away * G.Rpx * Math.cos(0.6); }
+    let d = enterDeepFromChart(G, W0, H0, Math.log(16.5)).deep; if (chart === 'band') d = { ...d, h0Px: (1 - away) * d.h0Px };
+    d = stepDeepZoom(d, W0, H0, Math.log(22 / 16.5), ...at0, G.RpxBase, G.SBase).deep;
+    for (const [W, H] of sizes) {
+      const told = deepAsChart({ ...chartGeom(chart, W, H, 0, 22), deep: d }, W, H), at = `${chart}, ${away} of the way out, the pane ${W0} x ${H0} and now ${W} x ${H}`; size = [W, H];
+      if (!told) { assert.ok(chart === 'band' && (H > W) !== (H0 > W0), `${at}: it has no chart`); turned++; continue; }   // (eight moments then, each folded by the camera itself)
+      const { G: g, T } = told, strip = g.chartId === 1 || g.chartId === 4, taps = new Float32Array(96);
+      sh.set({ uChart: g.chartId, uRect: [g.cx, H - g.cy, strip ? 1 : g.Rpx, 0], uUhp: [H - g.y0, g.S, g.cosA, g.sinA], uBandUp: g.upright ? 1 : 0, uCssSize: [W, H], uDstBox: [W, H, 0, 0], uDstInv: [1 / W, 1 / H] });
+      for (const way of [0.1, 1.7]) {
+        const a = deepUnproject(d, W, H, W / 2, H / 2), b = deepUnproject(d, W, H, W / 2 + 40 * Math.cos(way), H / 2 + 40 * Math.sin(way)), S = mul(fromOrigin(b.p), inv(fromOrigin(a.p)));
+        fillFlowTapMatsH(taps, genLog(so21StepToPSU(mul(inv(T), mul(S, T))), 1), 0, 2, 1, strip, g.cosA, g.sinA);   // (one moment, a whole step ago)
+        sh.set({ uTapsMat: Array.from({ length: 24 }, (_, j) => [...taps.slice(4 * j, 4 * j + 4)]) });
+        for (const [u, v] of [[0.5, 0.5], [0.1, 0.12], [0.9, 0.14], [0.14, 0.88], [0.85, 0.86]]) {
+          const x = Math.floor(u * W) + 0.5, y = Math.floor(v * H) + 0.5, p = deepUnproject(d, W, H, x, y); if (!p) continue;
+          read = null; const drawn = sh.run({ gl_FragCoord: [x, H - y, 0, 1] }); assert.ok(drawn, `${at}: nothing is drawn at ${x}, ${y}`);
+          deepProjectInto(d, W, H, apply(S, p.p), here); if (!(here[0] > 1 && here[0] < W - 1 && here[1] > 1 && here[1] < H - 1)) continue;
+          const off = Math.hypot(read[0] - here[0], read[1] - here[1]); seen++; assert.ok(off < 0.05, `${at}: what stood at ${here[0].toFixed(1)}, ${here[1].toFixed(1)} and is now at ${x}, ${y} is read ${off.toFixed(1)} px aside`);
+        }
+      }
+    }
+  }
+  assert.ok(seen > 400 && (turned === 0 || turned === 15), `${seen} places, and ${turned} panes with no chart`);
+});
+
 // A step of the flow is as long as a part of the picture a few hundred times in. What it brought from beyond the window's border was read from the border's last texel, one level band to a step, and a stream's front went through the picture
 // of 3333 at 323 times as a ladder of eight. (Found as the pass over the page was read, Sat 26 Dec 2026, Hub #570.)
 test('ink that comes into the fine window from beyond its border is the piece\'s where it comes to, where that is of this step, by the shader\'s own words', () => {

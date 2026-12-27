@@ -1121,6 +1121,11 @@ line and no edge of a stone has a spike.
 
 Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
 
+- **Past 16 times the first step of a zoom after the pane has changed its size throws the picture aside**, in every print and chart: the camera of
+  the depth keeps the chart's radius of its last zoom until that step, and takes the new one then. At 22 times about the middle it goes by
+  4,879 px where an iPad is turned round, by 673 on a laptop whose window is made 42 px lower, by 168 on a phone that goes to the whole window.
+  The cure is at the root, where the pane learns of its size: the camera's lengths go with it, as the picture's do below 16 times (`deep` in
+  `src/disc.js`; tried, and the step was 1.4 of 255 for 87). It touches every print there, so it wants the sections on the zoom again.
 - **Draw on `2222` changes its drawing at a cut.** A cut about another pair of points puts up the drawing that belongs to that pair, at first the
   page's own. The one before is not lost: a cut about P and Q brings it back. A drawing is kept by the two points that the surface is told from,
   for its places are in that plane. The scrolls and the jets have one name for all of these since this pass (`tcPillowAnew`, `src/tc-kernel.js`). A
@@ -1150,8 +1155,8 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
 - **A well of ink in a far corner of a typed surface has square bites out of it** (`#k=3*9667&print=jets&marks=0&v=3_-1.0335835808_4.6411960525_1.4021946587`).
 
 **Done when** a drawing on `2222` stands through ten cuts and a link; after a cut on ten surfaces the link, and the way to another print and
-back, have the jets of the page, and the link its closed figure; a stopped picture keeps its light under a slider where time turns round; and
-the zoom out counts none.
+back, have the jets of the page, and the link its closed figure; a stopped picture keeps its light under a slider where time turns round; the zoom out counts none;
+and a zoom at 22 times goes on from where it stood after the window has changed its size.
 
 ## Waits on his word
 
