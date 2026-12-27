@@ -3,7 +3,7 @@
 // His ask, Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with the
 // central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The view's card
 // offers four radial views (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
-// the view's own projection, and four painters do:
+// the view's own projection, and five painters do:
 //   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;
 //   'strands'   the painter of the still picture lays every vertex out through one projection (chain-gl-shaders.js,
@@ -18,11 +18,12 @@
 //   'woven'     a band of the Weave is a strip between the two curves beside its line, as the view has them, and a
 //               pixel of it knows how far its edge is (chain-gl-shaders.js, WEAVE_VS and WEAVE_FS); the cells of the
 //               Kagome are laid through chart.js (kagome-geom.js); without WebGL a band is its outline (chart.js,
-//               radialBand). Since the same day.
-// Two prints have none yet: Draw, whose strokes are laid out by the chart under the hand, and the Ripples, whose shader
-// takes a pixel to its point by the disc's own map.
-// Under them the page shows a radial view gray in the view's card, takes none from a link, and goes back to
-// Poincaré's disc when one of them is chosen (page-charts.js, page-print.js and page-load.js).
+//               radialBand). Since the same day;
+//   'waves'     the Ripples' shader takes a pixel to its point as the Jets' does (waves-gl.js), and so does its shutter.
+// One print has none yet: Draw. Its strokes would be laid through the carrier as the scrolls are, but each as wide as the
+// view has it the way across that stroke, its copies cut at the rim, and by the chip as well (draw-ink.js, draw-view.js).
+// Under it the page shows a radial view gray in the view's card, takes none from a link, and goes back to Poincaré's disc
+// when it is chosen (page-charts.js, page-print.js and page-load.js).
 //
 // Which print it is, is asked here and nowhere in the page (test/by-case.test.js): a print that gains a radial pass
 // gets its line in this table, and test/plan-views.test.js says what the line must come with.
@@ -46,6 +47,7 @@ export const RADIAL_PAINTER = Object.freeze({
   clocks: 'scrolls',
   weave: 'woven',
   kagome: 'woven',
+  waves: 'waves',
 });
 
 /** The painter that draws this print in a radial view: '' for a name the table does not hold. */
@@ -53,7 +55,8 @@ export const radialPainter = (print) => (radialViewDraws(print) ? RADIAL_PAINTER
 /** Does a radial view draw this print? (A name the table does not hold, or no name at all: no.) */
 export const radialViewDraws = (print) => typeof print === 'string' && Object.prototype.hasOwnProperty.call(RADIAL_PAINTER, print);
 /**
- * And may the Surface wear it from one, where its sheet goes far out (torus-print.js, ownCell)? Not the scrolls. Their outlines are a px wide in the picture whichever way they run, and the figure
- * draws a pressed picture out again: at the far ends of a handle they would be several times as wide one way as the other. They are worn from Poincaré's disc, as they were before they had a radial view.
+ * And may the Surface wear it from one, where its sheet goes far out (torus-print.js, ownCell)? What is as wide as the surface has it is right there: the fluid's ink and the strands. Not what is told by the px, the
+ * scrolls' outlines and the Ripples' crests: the figure draws a pressed picture out again, and at the far ends of a handle they would be several times as wide one way as the other. They are worn from Poincaré's disc, as
+ * they were before they had a radial view; and so is the Weave.
  */
-export const radialWorn = (print) => radialViewDraws(print) && RADIAL_PAINTER[print] !== 'scrolls';
+export const radialWorn = (print) => ['fluid', 'strands'].includes(radialPainter(print));
