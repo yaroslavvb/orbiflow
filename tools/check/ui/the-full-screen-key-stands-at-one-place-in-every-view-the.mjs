@@ -1,13 +1,42 @@
 import { contextOf } from '../../lib/devices.mjs';
+import { decodePng } from '../../lib/png.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
 import { standHelpers } from '../helpers/stand-helpers.mjs';
 
 section('the survey of the live page, Sat 12 Dec 2026, 3, 5, 6 and 8, on his phones: the full-screen key stands at one place in every view; the prints\' list opens under the bar, as the views\' does; a gray key\'s words lie on no key; the rest of the page stands where it stood', async () => {
   const err0 = errors.length, { phones, near, px, addLine, look, pressWith, still, PANES, THREE, guest } = standHelpers();
-  const moved = [], lists = [], as = [], said = [];
+  const moved = [], lists = [], as = [], said = [], hid = [];
   // (where the picture stood before any of this, at each of his phones: without the scissors, and with them; in the
   // frame the compact page leaves the viewer's line its 50 px)
   const STOOD = { 'pixel-10': [[11, 104, 432, 525], [11, 104, 432, 465]], 'pixel-9': [[11, 104, 437, 530], [11, 104, 437, 530]], 'pixel-10-frame': [[11, 104, 432, 525], [11, 104, 432, 365]] };
+  /** The features on the compact page are one row that slides, with the second Cut key at its end, over them (his note of Fri 18 Dec 2026, 10:11, "there should also be
+   *  a cut button in the right, a second copy"). A finger slides the row to its end: which of them never came out whole beside that key, and what of them is painted past it. */
+  const kept = async (pg) => {
+    const seen = new Set(), cdp = await pg.context().newCDPSession(pg);
+    let past = 0;
+    // (what is painted between the key and the frame of the page: the ground alone)
+    const beyond = async (g) => {
+      const { rgba } = decodePng(await pg.screenshot({ clip: g.gap, scale: 'device' }));
+      let n = 0;
+      for (let i = 0; i < rgba.length; i += 4) if (Math.abs(rgba[i] - g.ground[0]) + Math.abs(rgba[i + 1] - g.ground[1]) + Math.abs(rgba[i + 2] - g.ground[2]) > 12) n++;
+      return n;
+    };
+    const look1 = () => pg.evaluate(() => { const end = document.getElementById('cut2').getBoundingClientRect(), r = document.getElementById('feats').getBoundingClientRect(), w = document.getElementById('win').getBoundingClientRect(); return { y: (end.top + end.bottom) / 2, from: end.left - 20, to: r.left + 20, gap: { x: end.right + 1, y: end.top - 2, width: Math.floor(w.right - end.right - 3), height: end.height + 4 }, ground: getComputedStyle(document.getElementById('win')).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number), all: [...document.querySelectorAll('#feats .feat')].map((f) => { const q = f.getBoundingClientRect(); return [f.dataset.key, q.left >= r.left - 1 && q.right <= end.left + 1]; }) }; });
+    let g = await look1();
+    for (let i = 0; i < 5; i++) {
+      for (const [k, whole] of g.all) if (whole) seen.add(k);
+      past = Math.max(past, await beyond(g));
+      if (seen.size === g.all.length) break;
+      const at = (x) => [{ x: Math.round(x), y: Math.round(g.y), id: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(g.from) });
+      for (let j = 1; j <= 12; j++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(g.from + ((g.to - g.from) * j) / 12) }); await pg.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      for (let was = -1, now = 0, j = 0; j < 40 && now !== was; j++) { was = now; await pg.waitForTimeout(60); now = await pg.evaluate(() => document.getElementById('feats').scrollLeft); }
+      g = await look1();
+    }
+    await cdp.detach();
+    return { n: g.all.length, out: g.all.filter(([k]) => !seen.has(k)).map(([k]) => k), past };
+  };
   for (const device of phones()) {
     const { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
     const press = pressWith(P, true), framed = device.host === 'frame';
@@ -50,6 +79,7 @@ section('the survey of the live page, Sat 12 Dec 2026, 3, 5, 6 and 8, on his pho
     if (framed) await addLine(T);
     await T.evaluate(() => window.orbiflow.setDecompose(true)); await rest(T);
     await pane(T, 'three cuts');
+    { const r = await kept(T); if (r.n < 9 || r.out.length || r.past) hid.push(`${device.id}, ${r.n} in the row: never out ${r.out.join(', ') || 'none'}, ${r.past} px painted past the key`); }
     await list(T, 'the prints, with three cuts', '#print-pick', '#print-menu'); await list(T, 'the views, with three cuts', '#views-key', '#views-note');
     await xt.close();
   }
@@ -57,5 +87,6 @@ section('the survey of the live page, Sat 12 Dec 2026, 3, 5, 6 and 8, on his pho
   ok(moved.length === 0, 'at his three phone sizes the full-screen key stands at the right edge of its row and at one place, and the field beside it, in every view: the pattern, the Surface, Unfold, Zip it up, the scissors with none, one and three cuts', some(moved));
   ok(lists.length === 0, 'the prints\' list and the views\' list both open right under the bar, not over the picture, all of it in sight above the window\'s foot (and the viewer\'s line in the frame), with nothing on the page moved in the phones\' own windows, but up by half of its key at the most for the views\' list; and put away they leave the page as it was', lists.length ? some(lists) : `(${said.join('; ')})`);
   ok(as.length === 0, 'the picture stands where it stood, and as large, in every one of those views, and no key is under anything', some(as));
+  ok(hid.length === 0, 'with three cuts the row of features slides under a finger: each of the nine comes out whole beside the Cut key that stays at its end, and none shows past that key', some(hid));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
