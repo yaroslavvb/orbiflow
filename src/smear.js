@@ -253,18 +253,43 @@ function strengthOf({ rgb, own = 1, ground }) {
   const main = ground + own * (rgb.reduce((o, c) => (Math.abs(c - ground) > Math.abs(o - ground) ? c : o), ground) - ground), G = lightIn(ground), more = lightIn(main) - G;
   return (e) => own * clamp((lightOut(G + e * more) - ground) / (main - ground || 1), 0, 1);
 }
-/** Specks, by the hundred and side by side: of each the stroke that a dot of its size leaves, as strong all along as it is on the average. [{ x, y, r, dx, dy, alpha }…], (dx, dy) its way back, px; `more`: how much wider each is than its r tells. */
-export function laySpecks(ctx, list, more, ink) {
+/** A speck is laid as three strokes, one over another: of the places that it covered for more than these parts of the longest that it covered any. */
+const SPECK_PARTS = [1 / 6, 1 / 2, 5 / 6];
+const strokes = new Map();
+/** The strokes of a dot 2^(q/2) times as large as its way is long: [{ wide, from, shows }…], how wide each is, in parts of the dot; how far along the way it begins, in parts of that, and ends as far before its end; and for how much of the exposure it shows the dot. */
+function strokesOf(soft, q) {
+  const key = 100 * Math.round(16 * soft) + q;
+  let all = strokes.get(key);
+  if (!all) {
+    const o = 2 ** (q / 2), most = covered(soft, o), v = STEPS * Math.sqrt(o / (1 + o)), i = Math.min(STEPS - 1, Math.floor(v));
+    strokes.set(key, (all = SPECK_PARTS.map((part, k) => {
+      const { from, at } = heightAt(soft, part * most), wide = Math.sqrt(Math.max(0, 1 - ((from * from) / (1 - from * from) / o) ** 2));
+      return { wide, from: Math.min(0.49, 0.5 - lerp(at[i], at[i + 1], v - i) - ((1 - wide) * o) / 2), shows: (most * (k + 1)) / 3 };
+    })));
+  }
+  return all;
+}
+/**
+ * Specks, by the hundred and side by side: [{ x, y, r, dx, dy, alpha }…], dots of the radius r with their way back, (dx, dy), px; `more`: how much larger each is than its r tells. They are as soft at their sides and their ends as a smear is,
+ * and none takes an outline of its own. (One stroke of one strength for each, as it was on the first evening, was a pill with a hard edge.)
+ */
+export function laySpecks(ctx, list, more, soft, ink) {
   const strong = strengthOf(ink), by = new Map();
   for (const { x, y, r, dx, dy, alpha } of list) {
-    const wide = Math.max(1, Math.round(2 * (r + more))), a = Math.max(1, Math.round(20 * alpha * strong(1 / (1 + (4 * Math.hypot(dx, dy)) / (Math.PI * wide))))) / 20, key = 100 * wide + a;
-    if (!by.has(key)) by.set(key, { wide, a, path: new Path2D() });
-    const { path } = by.get(key);
-    path.moveTo(x, y); path.lineTo(x + dx, y + dy);
+    const R = Math.max(1, Math.round(2 * (r + more))) / 2, q = clamp(Math.round(2 * Math.log2((2 * R) / Math.hypot(dx, dy))), -12, 6), key = `${R}|${q}|${Math.round(10 * alpha)}`;
+    if (!by.has(key)) by.set(key, { R, alpha, all: strokesOf(soft, q).map((t) => ({ ...t, path: new Path2D() })) });
+    for (const { from: t, path } of by.get(key).all) { path.moveTo(x + t * dx, y + t * dy); path.lineTo(x + (1 - t) * dx, y + (1 - t) * dy); }
   }
   const cap = ctx.lineCap;
   ctx.lineCap = 'round'; ctx.strokeStyle = `rgb(${ink.rgb.map((c) => Math.round(255 * c))})`;
-  for (const { wide, a, path } of by.values()) { ctx.globalAlpha = a; ctx.lineWidth = wide; ctx.stroke(path); }
+  for (const { R, alpha, all } of by.values()) {
+    let over = 0;
+    for (const { wide, shows, path } of all) {
+      const a = alpha * strong(shows);
+      ctx.globalAlpha = Math.max(0, (a - over) / (1 - over || 1)); ctx.lineWidth = 2 * R * wide; ctx.stroke(path);
+      over = a;
+    }
+  }
   ctx.globalAlpha = 1; ctx.lineCap = cap;
 }
 
@@ -286,7 +311,7 @@ export function smearOfDot(x, y, r, edge, d, alpha, hole = 0) {
 /** A word that goes further than this, px, nobody reads: it is spread at one pixel to the px. */
 const WORD_FAR = 24;
 /** So much of the canvas is read for a word, up and down, px; and so many words are kept. */
-const WORD_ROOM = 22, MOST_WORDS = 300;
+const WORD_ROOM = 18, MOST_WORDS = 300;
 const words = new Map(), shown = new Map();
 let read = null, sheet = null;
 const canvasOf = (w, h) => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); g.canvas.width = w; g.canvas.height = h; return g; };

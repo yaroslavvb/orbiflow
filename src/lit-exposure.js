@@ -196,8 +196,9 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
       const [x, y] = t.v, d = oneBack(t.v) || [0, 0], dx = steps * d[0], dy = steps * d[1];
       if (Math.hypot(dx, dy) < TAP_PITCH_PX) still.push(t); else went.push({ x, y, r: t.r, dx, dy, alpha: t.alpha });
     }
-    if (went.length && edge > 0) laySpecks(ctx, went, edge / 2, { ...inkOf(halo), ground: Math.max(ground, 0.4) });
-    if (went.length) { laySpecks(ctx, went, 0, { ...inkOf(core), ground }); laid = true; }
+    if (went.length && edge > 0) laySpecks(ctx, went, edge / 2, soft, { ...inkOf(halo), ground: Math.max(ground, 0.4) });
+    if (went.length && !(edge > 0 && core === halo)) laySpecks(ctx, went, 0, soft, { ...inkOf(core), ground });
+    laid ||= went.length > 0;
     return still;
   }
 

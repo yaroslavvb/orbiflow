@@ -109,9 +109,14 @@ export function strokeWithChart(ctx, trace, width, ink) {
 
 // ---- marks
 
-/** So many marks of one look go through the shutter in their shape in a picture, and so many rings, the largest of them: towards a rim they are specks by the hundred, side by side. And a mark no larger than SPECK_PX is one in any case. */
-const MOST_MARKS = 24, MOST_RINGS = 40, SPECK_PX = 2.5;
-const largest = (list, most) => (list.length > most ? list.slice().sort((a, b) => b.r - a.r).slice(0, most) : list);
+/** So many marks or rings of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. And one that reaches no further than SPECK_PX from its
+ *  middle is a speck in any case, or, in a picture that goes less than SLOW_PX, no further than half of that. */
+const MOST_MARKS = 24, SPECK_PX = 5, SLOW_PX = 6;
+/** Those of the list that keep their shape; `more`: how much further each reaches than its r tells. */
+function inShape(list, more, { stepPx, steps }) {
+  const least = (stepPx * steps < SLOW_PX ? 0.5 : 1) * SPECK_PX - more, all = list.filter((m) => m.r > least);
+  return new Set(all.length > MOST_MARKS ? all.sort((a, b) => b.r - a.r).slice(0, MOST_MARKS) : all);
+}
 /** An ink at a part `k` of its strength. */
 export function inkAt(css, k) { const [r, g, b, a] = parseCssColor(css, [0.5, 0.5, 0.5, 1]); return `rgba(${Math.round(255 * r)},${Math.round(255 * g)},${Math.round(255 * b)},${a * k})`; }
 /** The vertex (lit-exposure.js) that a mark goes with: `v`, its own, or the copy's that it is of. */
@@ -123,7 +128,7 @@ const vertexOf = (m) => m.v || [m.x, m.y, [m.c.p[0], m.c.p[1], m.c.p[2] ?? 1]];
 export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
-  const most = new Set(largest(list.filter((m) => m.r > SPECK_PX), MOST_MARKS)), things = [...most].map((m) => {
+  const most = inShape(list, (edge + pen) / 2, shut), things = [...most].map((m) => {
     const is = shapeOf(m), { x, y } = m, r = m.r - pen / 2;
     return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
   });
@@ -135,7 +140,7 @@ export function smearRings(ctx, list, { width, core }) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   // (one that goes further than it is large covers a place beside its way for as long as there is of it there: smear.js, smearOfDot. A slower one is a line that goes round)
-  const most = new Set(largest(list, MOST_RINGS)), went = new Set(), sets = [], things = [];
+  const most = inShape(list, width / 2, shut), went = new Set(), sets = [], things = [];
   for (const m of most) {
     const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2;
     if (!back) continue;

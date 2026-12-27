@@ -10,7 +10,7 @@ import { drawNames } from '../src/copy-labels.js';
 import { strokeRim } from '../src/paint-2d.js';
 import { arrowHeadHalves, markBadge } from '../src/marks.js';
 import { exposureWeights } from '../src/exposure.js';
-import { smearOf, smearOfDot } from '../src/smear.js';
+import { smearOf, smearOfDot, laySpecks } from '../src/smear.js';
 import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { createPatternGhost } from '../src/pattern-ghost.js';
@@ -209,6 +209,25 @@ test('a dot is as large in its smear as it stands, and as a round of many corner
     assert.ok(Math.abs(area(dot.cores, 'h') / (Math.PI * r * r) - 1) < 0.08, `${r} px, gone ${far}: ${area(dot.cores, 'h').toFixed(1)}`);
     if (edge) assert.ok(Math.abs(area(dot.edges, 'H') / area(round.edges, 'H') - 1) < 0.15, `its edge, ${r} px, gone ${far}: ${area(dot.edges, 'H').toFixed(1)} and ${area(round.edges, 'H').toFixed(1)}`);
   }
+});
+
+// (until the night after they were one stroke each, of one strength: beside the copies of a chosen point towards the rim of 3333 they were pills with a hard edge)
+test('a speck, three strokes, is as soft as the average of a dot along its way, in the light it has', () => {
+  const G = [0.04, 0.04, 0.04], ink = { rgb: [1, 0.84, 0.25], own: 0.95, ground: 0.04 }, far = [], seen = [];
+  for (const R of [1.5, 3, 4.5]) for (const long of [1.5, 5, 12, 40]) for (const soft of [0, 1]) {
+    const dx = 0.8 * long, dy = 0.6 * long, N = 48, w = exposureWeights(N, soft), c = litCanvas(), one = litCanvas(), dot = (x, y) => { one.clear(); one.ctx.fillStyle = 'rgba(255,214,64,0.95)'; one.ctx.beginPath(); one.ctx.arc(x, y, R, 0, 2 * Math.PI); one.ctx.fill(); };
+    laySpecks(c.ctx, [{ x: 100, y: 100, r: R - 1, dx, dy, alpha: 1 }], 1, soft, ink);
+    let e = 0, e0 = 0, got = 0, mean = 0, n = 0; const L = (q) => lightness(q) - lightness(G), places = [];
+    for (let u = -R - 1; u <= long + R + 1; u += 0.5) for (let v = -R - 1; v <= R + 1; v += 0.5) places.push([100 + 0.8 * u - 0.6 * v, 100 + 0.6 * u + 0.8 * v]);
+    const sums = places.map(() => [0, 0, 0]), lin = (q) => q.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)), out = (q) => q.map((x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
+    for (let i = 0; i < N; i++) { dot(100 + ((i + 0.5) / N) * dx, 100 + ((i + 0.5) / N) * dy); places.forEach((p, k) => lin(one.at(p, G)).forEach((x, j) => { sums[k][j] += w[i] * x; })); }
+    dot(100, 100);
+    places.forEach((p, k) => { const a = L(out(sums[k])), b = L(c.at(p, G)), s = L(one.at(p, G)); e += (a - b) ** 2; e0 += (a - s) ** 2; got += b; mean += a; n++; });
+    const line = `${R} px, gone ${long}, soft ${soft}: ${Math.sqrt(e / n).toFixed(1)} L* off, a sharp one ${Math.sqrt(e0 / n).toFixed(1)}, light ${(got / mean).toFixed(2)}`;
+    seen.push(line);
+    if (!(Math.sqrt(e / n) < Math.max(4, 0.35 * Math.sqrt(e0 / n)) && got / mean > 0.85 && got / mean < 1.15)) far.push(line);
+  }
+  assert.deepEqual(far, [], seen.join('\n'));
 });
 
 test('the meter: what the pane laid sharp over a picture that turns out to be exposed is a ghost; what went through the shutter is none', () => {
