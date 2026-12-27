@@ -14,7 +14,8 @@ import { sceneSphere } from '../src/sphere.js';
 import { sceneFlat } from '../src/flat.js';
 import { I3, mul } from '../src/vendor/sym/geom.js';
 import { SPHERE_CHARTS, sphereChartGeom } from '../src/sphere-chart.js';
-import { EUCLID_CHARTS, euclidChartGeom } from '../src/euclid-chart.js';
+import { EUCLID_CHARTS, euclidChartGeom, listedRound, riemannConeRadius, riemannLineRadius, stepRiemannView } from '../src/euclid-chart.js';
+import { standing, angleFor } from './_ball-truth.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const { width: W, height: H } = pick('laptop')[0].viewport;
@@ -100,6 +101,23 @@ test('all projected Euclidean charts hold their copy across nearly tied switches
       before = now;
     }
   }
+});
+
+// (n-1218-100234. A name stood by the copy that is nearest to the ball's own middle, which far in is outside the pane: at its side, and from a hundred thousand times on, where all copies are as near to that as doubles say, by the leftmost)
+test('far in on Riemann\'s sphere a name stands near the middle of the picture, and under a hand it goes from copy to copy no more often than at 30 times', t => {
+  if (!globalThis.Path2D) { globalThis.Path2D = class {}; t.after(() => { delete globalThis.Path2D; }); }
+  const model = makeModel(parseSignature('2222')), names = ['A', 'B', 'C', 'D'], colors = ['#123', '#456', '#789', '#abc'], went = [];
+  for (const Z of [30, 1e4, 1e6, 1e10]) {
+    const v = standing({ W, H, Z, d: angleFor(2, 2.1, Z, 200, 0.47 * Math.min(W, H)) }), draw = createEuclidDrawer(null), { ctx, painted } = canvas(), unit = (x, y) => { const p = [(x - v.cx) / v.Rpx, (v.cy - y) / v.Rpx]; return [...p, Math.sqrt(1 - p[0] ** 2 - p[1] ** 2)]; };
+    let rv = v.riemannView, was = new Map(), gone = 0;
+    const paint = () => { const G = Object.assign(euclidChartGeom('riemann', W, H, { zoom: Z, riemannView: rv }), { cx: v.cx, cy: v.cy }), scene = sceneFlat(model.st, 8, { at: listedRound(G), coneR: riemannConeRadius(G), lineR: riemannLineRadius(G) }); painted.clear(); draw(ctx, { euclidGeom: G, view: model.st.view, marksOff: true, isFluid: true, scene, names, colors, rest: false }); };
+    paint();
+    for (const [name, [x, y]] of painted) assert.ok(Math.hypot(x - W / 2, y - H / 2) < 0.3 * Math.min(W, H), `at ${Z}: ${name} is at ${x.toFixed(0)}, ${y.toFixed(0)} of ${W} by ${H}`);
+    assert.equal(painted.size, 4);
+    for (let i = 0; i < 90; i++) { rv = stepRiemannView(rv, unit(700, 400), unit(691, 403)); paint(); for (const name of was.keys()) if (!painted.has(name)) gone++; was = new Map(painted); }
+    went.push(gone);
+  }
+  assert.ok(went.every((n) => n <= went[0] + 3), `in 90 pictures of a drag a name went out ${went.join(', ')} times`);
 });
 
 test('2222 Riemann sphere rotation keeps labels smooth with zero jumps', t => {

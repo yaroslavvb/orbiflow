@@ -354,15 +354,18 @@ let sixteenths = null;
  * How a look at a picture that stands aside takes its light (STATS_FS). In its usual place each sixteenth of the canvas counts by how far out in the disc its
  * middle lies, or all of them where the disc is so small that hardly one does (ingestSpatialStatsBytes). A picture that is taken along over those sixteenths
  * would be now lighter and now darker by them: so its own go along with it, and each texel counts as the one of them does that it is in.
- *   → { disc, grid: what the program is told, counts: what each sixteenth of the canvas counts, 0 to 1 }; disc null: the whole canvas is looked at. null: it stands in its usual place, or ends at no disc
+ *   → { disc, grid: what the program is told, counts: what each sixteenth of the canvas counts, 0 to 1, outside: what part of the picture's light its own have that are not the four in its middle }; disc null: the whole canvas is looked at. null: it stands in its usual place, or ends at no disc
  */
 export function sixteenthsOf(mask) {
   const [across, down] = asideOf(mask);
   if (!(across || down) || !discMaskOf({ discMask: mask })) return null;
   if (sixteenths?.mask.every((v, i) => v === mask[i])) return sixteenths;
   const [rx, ry, , usual] = mask, [left, top] = middleOf(mask), foot = 1 - top, grid = [64 * across, -64 * down].map((v) => v - 16 * Math.floor(v / 16));
-  let inPlace = 0;
-  for (let i = 0; i < 16; i++) inPlace += outBy(Math.hypot((((i & 3) + 0.5) / 4 - usual) / rx, (((i >> 2) + 0.5) / 4 - 0.5) / ry));
+  let inPlace = 0, outside = 0;
+  for (let i = 0; i < 16; i++) {
+    const w = outBy(Math.hypot((((i & 3) + 0.5) / 4 - usual) / rx, (((i >> 2) + 0.5) / 4 - 0.5) / ry));
+    inPlace += w; if (!([1, 2].includes(i & 3) && [1, 2].includes(i >> 2))) outside += w;
+  }
   const counts = new Float64Array(16).fill(inPlace < 0.5 ? 1 : 0);
   if (inPlace >= 0.5) {
     // (of the four that a sixteenth of the canvas has parts of: how many texels across, and up)
@@ -370,7 +373,7 @@ export function sixteenthsOf(mask) {
     const cols = [0, 1, 2, 3].map((b) => parts(b, grid[0])), rows = [0, 1, 2, 3].map((b) => parts(b, grid[1])), mid = (at, off) => ((at + 0.5) * 16 + off) / 64;
     for (let i = 0; i < 16; i++) for (const [x, wide] of cols[i & 3]) for (const [y, high] of rows[i >> 2]) counts[i] += wide * high * outBy(Math.hypot((mid(x, grid[0]) - left) / rx, (mid(y, grid[1]) - foot) / ry));
   }
-  return (sixteenths = { mask: mask.slice(), disc: inPlace < 0.5 ? null : [rx, ry, left, foot], grid, counts });
+  return (sixteenths = { mask: mask.slice(), disc: inPlace < 0.5 ? null : [rx, ry, left, foot], grid, counts, outside: outside / Math.max(inPlace, 1e-6) });
 }
 
 /** The mean of `n` things that come to `sum`, or `other` where there were none. */

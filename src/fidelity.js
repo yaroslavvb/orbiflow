@@ -1053,7 +1053,9 @@ export function createFidelityTracker({
     // (hardly a sixteenth of the canvas has the middle of one of the picture's own: no look either)
     if (own && s.sumW < 0.1) { dropLooks(); return; }
     const denom = Math.max(1e-6, s.sumW), meanL = s.sumL / denom, meanE = s.sumE / denom, meanF = s.sumF / denom;
-    const small = isAside(meta) && s.outerW < 0.1 * s.sumW, cSharp = small ? meanF : meanOr(s.innerFine, s.innerW, meanF), eSharp = small ? meanF : meanOr(s.outerFine, s.outerW, meanF);
+    // (a picture that was moved, and is hardly larger than its middle, has no outside: as in its usual place, where the four in the middle have all of it. Told by the canvas's sixteenths alone, a small one that lay across
+    // more of them had one now and then, of its rim: five turns of the Jets on Riemann's sphere at 0.6 of its size were called blurred in their middle four times in eight slow drags with Alt, Sun 27 Dec 2026)
+    const small = isAside(meta) && (s.outerW < 0.1 * s.sumW || (!!own?.disc && own.outside < 0.1)), cSharp = small ? meanF : meanOr(s.innerFine, s.innerW, meanF), eSharp = small ? meanF : meanOr(s.outerFine, s.outerW, meanF);
     let rimLumaSum = 0, rimEdgeSum = 0, rimFineSum = 0, rimCnt = 0, coreLumaSum = 0, coreCnt = 0, topFineSum = 0, topCnt = 0, botFineSum = 0, botCnt = 0;
     const blkLumas = [];
     for (let i = 0; i < 16; i++) {

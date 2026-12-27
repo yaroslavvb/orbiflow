@@ -340,6 +340,11 @@ export function createPasses(pane, { fast }) {
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
+  /**
+   * A pixel sees the sheet and its lines in turn while the shutter is open, and one way is told for all of it. Of those the line is the fine thing: by the sheet's way, as that lay at another moment, the moments of a line were smeared too short
+   * or too far, and stood side by side in stripes. So a line has the say, as if it lay nearer to the eye by so much of the frame's radius: more than a piece of the sheet comes and goes in an exposure, and less than a ball is thick.
+   */
+  const LINE_FIRST = 0.25;
   /** The ways of the sheet and of its lines, from where the camera `then` saw each point to where `now` does, times `much`, in px of the canvas (blur3.js). The sheet's normals may point either way: it is drawn with both. */
   function drawHull(now, then, much) {
     const { wayP, lineWayP, surfVao, lines } = pane.G, r = now.rot;
@@ -355,7 +360,7 @@ export function createPasses(pane, { fast }) {
       gl.uniform3f(u.uRight, r[0], r[1], r[2]); gl.uniform3f(u.uUp, r[3], r[4], r[5]);
       for (const out of [1, -1]) { gl.uniform1f(u.uOut, out); gl.drawElements(gl.TRIANGLES, 3 * surf.m, gl.UNSIGNED_INT, 0); }
     }
-    if (lineState.count) { begin(lineWayP, lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineState.count); }
+    if (lineState.count) { begin(lineWayP, lines.vao); gl.uniform1f(lineWayP.u.uDpr, pane.dpr); gl.uniform2f(lineWayP.u.uNearer, now.proj[10], LINE_FIRST * pane.cam.radius); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineState.count); }
   }
 
   /**

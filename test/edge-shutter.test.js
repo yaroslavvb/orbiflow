@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
 import { createEdgeShutter, planOf, SHUT_FRAGMENT } from '../src/edge-shutter.js';
+import { EDGE_FRAGMENT, WIDE } from '../src/open-edges.js';
 import { exposureShare, exposureSteps, softEnd } from '../src/exposure.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
 import { backTo } from '../src/printed-unfold.js';
@@ -72,7 +73,7 @@ function card() {
     },
   };
   const gl = new Proxy(own, { get(t, k) { if (k in t) return t[k]; if (!/^[A-Z0-9_]+$/.test(String(k))) return () => null; if (!names.has(k)) names.set(k, names.size + 1); return names.get(k); } });
-  return { gl, program: { p: {}, u: new Proxy({}, { get: (t, k) => String(k) }) }, lay: (read) => { target().read = read; }, out: ([x, y]) => canvas.read([(x + 1) / 2, (y + 1) / 2]), passes };
+  return { gl, program: { p: {}, u: new Proxy({}, { get: (t, k) => String(k) }) }, lay: (read) => { target().read = read; }, out: ([x, y]) => canvas.read([(x + 1) / 2, (y + 1) / 2]), passes, port: () => port };
 }
 /** The shutter's picture of a motion: at a place of the pane, what lies on the canvas. ink(q): what there is at a place of the plane */
 function exposed(lies, step, { ink = bands, dark = true, coarse = false, soft = softEnd(step, 2, step, H), open = 1 } = {}) {
@@ -80,7 +81,8 @@ function exposed(lies, step, { ink = bands, dark = true, coarse = false, soft = 
   S.size(W * PX, H * PX, PX);
   S.expose({ lies, step, plan, dark, coarse }, (f, w, h, px) => {
     // (f is for a pane that is as much larger as more is drawn round it: a place of the drawing, 0 to 1, is one of that)
-    assert.ok(Math.abs(f.x * w - lies(0).x * W) < 0.2 * W && w >= W && h >= H && px === (coarse ? 1 : PX));
+    c.told = { px, dense: c.port()[0] / w };
+    assert.ok(Math.abs(f.x * w - lies(0).x * W) < 0.2 * W && w >= W && h >= H && Math.abs(c.told.dense - (coarse ? 1 : PX)) < 0.01);
     c.lay(([u, v]) => { const q = under(f, [2 * u - 1, 2 * v - 1]); return q && !(kappa < 0 && q === null) ? ink(q) : [0, 0, 0, 0]; });
   });
   return { ...c, plan };
@@ -182,4 +184,19 @@ test('a slow slide is looked up in two passes as fine as the canvas and a swift 
     const { passes } = exposed(WAYS['a slide'](PLANE['the plane'], step), step, { coarse }), all = passes.reduce((s, v) => s + v, 0) / pane;
     assert.deepEqual([passes.length, all < most], [coarse ? 3 : 2, true], `${step} px: ${passes.map((v) => (v / pane).toFixed(2)).join(' + ')} of the canvas`);
   }
+});
+
+// (found before the release of Sun 27 Dec 2026: the screen gives a pixel that a light line half covers a fifth of its light, and in the coarse pictures more of a thin line is such pixels. On ∗642 the mirrors had 100.9 of light at 9.7 px a picture
+//  drawn fine, and 84.3 drawn coarse: all of them went paler in the one picture in which a hand came past 10 px, and brighter again below 8)
+test('an edge has as much light where it is drawn in coarse pixels as in fine ones, the thinnest too, on the dark and on white', () => {
+  const run = shader(EDGE_FRAGMENT), told = [false, true].map((coarse) => exposed(WAYS['a slide'](PLANE['the plane'], 9), 9, { coarse }).told);
+  assert.ok(told[0].dense > 1.9 && told[1].dense < 1.1);
+  // (what a line so wide has of light, or takes from white, in the pixels of a drawing: wherever its middle falls among them)
+  const lightOf = ({ px, dense }, wide, on) => {
+    let sum = 0; const shifts = 24;
+    run.set({ uPen: [0, 0, px, 1], vInk: [on ? 0 : 1, on ? 0 : 1, on ? 0 : 1, 1] });
+    for (let i = 0; i < shifts; i++) for (let k = -8 * dense; k <= 8 * dense; k++) { const o = run.run({ vLine: [10, (k + i / shifts) / dense, 20, Math.max(1, wide)] })?.o; if (o) sum += Math.abs(lightIn(o[0] + (1 - o[3]) * on) - lightIn(on)) / dense / shifts; }
+    return sum;
+  };
+  for (const wide of Object.values(WIDE)) for (const on of [0, 1]) { const [fine, coarse] = told.map((t) => lightOf(t, wide, on)); assert.ok(Math.abs(coarse / fine - 1) < 0.02, `${wide} px wide, on ${on ? 'white' : 'black'}: ${(coarse / fine).toFixed(3)} of the light of the fine one`); }
 });
