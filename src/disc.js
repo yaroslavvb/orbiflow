@@ -1223,8 +1223,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const scSMarks = sphereMarksSc(f, scS, false);
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
     // and no marks or names are visible, the rim (or empty overlay) is cached across frames. (On Lambert's disc a fluid has none.)
-    const isDiscRimChart = isSphereDiscChart(D.sphereChart);
-    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) + (o.underPaint ? '|copies' : '') : '';
+    // (over a print with a shutter of its own it is none that is kept while a hand zooms the ball or takes it along: it goes with it then, and is laid by D.strokeBallRim, once that shutter has opened. Here it would
+    // stand sharp, and as the ball grew smaller the ends of the scrolls came out over it)
+    const isDiscRimChart = isSphereDiscChart(D.sphereChart), rimGoes = !!o.underPaint && !!f.effMotion?.zoomLog;
+    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) && !rimGoes ? sphereRimKey(dark) + (o.underPaint ? '|copies' : '') : '';
     if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
     openBase();
     // (what goes through a print's own shutter is #c2, and the rim does not turn with the ball: D.strokeBallRim)

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
-import { overlayUploadBounds, createClocksShutter, COPY_LIFT_BY_NIGHT } from '../src/clocks-shutter-gl.js';
+import { overlayUploadBounds, createClocksShutter, globeExposure, COPY_LIFT_BY_NIGHT, FRAG, SHEET_FRAG } from '../src/clocks-shutter-gl.js';
+import { sheetOf, sphereChartGeom } from '../src/sphere-chart.js';
+import { shader } from './_glsl-card.js';
 import { withPage } from './support/page-of.js';
 import { made } from './support/made.js';
 import { uniformNamesOf } from './_gl-mock.js';
@@ -203,6 +205,54 @@ test('however long a zoom runs, no picture is drawn into while a sampler points 
     shutter.blur({ src: { width: 2752, height: 1788 }, W: 1376, H: 894, geom: [688, 447, 400], axis: [0, 1, 0], mode, paintMesh, ...step });
     assert.ok(card.draws.length > 1);
     for (const draw of card.draws) assert.deepEqual(draw.refusedFor, [], `chart ${mode}${paintMesh ? ', a mesh' : ''}, ${step.taps} moments, ${step.grown ? 'a zoom' : 'a turn'}: the draw ${draw.uMode}, pass ${draw.uPass}`);
+  }
+});
+
+// (found before the release of Sun 27 Dec 2026: just past the edge of a ball the sharp picture was left as it stands, and as the ball grew the soft pixels of its edge stood there bright, a dotted line round the Clocks,
+//  where the ball had not come to before. The sharp outline had lain over them)
+test('hard by the outside of a ball that grows there is a moment of its soft edge, and the ground for the rest', () => {
+  // (the program in the words that the tests' card reads)
+  const program = shader(`#version 300 es\n${FRAG.replace('varying vec2 vUv;', 'in vec2 vUv;\nout vec4 shown;').replaceAll('texture2D', 'texture').replaceAll('gl_FragColor', 'shown')}`);
+  const W = 400, H = 300, R = 100, GROUND = 0.02, middle = [200, 150], covered = (d) => Math.min(1, Math.max(0, R + 1 - d));
+  const picture = (uv) => { const c = covered(Math.hypot(uv[0] * W - middle[0], uv[1] * H - middle[1])), l = GROUND + c * (1 - GROUND); return [l, l, l, 1]; };
+  for (const uMode of [0, 3, 4]) for (const [grown, uPast] of [[0.04, 0], [0.12, 0], [0.04, 1.4]]) {
+    program.set({ uMode, uPast, uSize: [W, H], uGeom: [...middle, R], uAxis: [0, 1, 0], uAngle: 0, uSlide: [0, 0], uGrown: grown, uGrownAll: grown, uTaps: 48, uPass: 0, uPixels: [2 * W, 2 * H], uSoft: 0, uLit: 1, uTex: picture, uSharp: picture });
+    for (const d of [0.3, 0.6, 0.9, 1.6]) for (const a of [0.2, 1.9, 4]) {
+      const at = [middle[0] + (R + d) * Math.cos(a), middle[1] + (R + d) * Math.sin(a)], is = lightIn(program.run({ vUv: [at[0] / W, at[1] / H] }).shown[0]);
+      let want = 0; for (let i = 0; i < 400; i++) want += (GROUND + covered((R + d) * Math.exp((grown * (i + 0.5)) / 400)) * (1 - GROUND)) / 400;
+      assert.ok(Math.abs(is - want) < 0.03, `chart ${uMode}, ${(R * grown).toFixed(0)} px larger, ${d} px outside: ${is.toFixed(3)} of white, and the mean of its way has ${want.toFixed(3)}, where the sharp picture has ${(GROUND + covered(R + d) * (1 - GROUND)).toFixed(3)}`);
+    }
+  }
+});
+
+// (a ball turned on a flat sheet goes the faster on it the nearer to a knot, and without end. With as many moments as the way of its middle asks twice over the outline of a scroll at a knot of Lee's triangle stood there many times side by side)
+test('toward a knot of a sheet the turned ball has as many moments as its way there asks for, and elsewhere no more than it had', async (t) => {
+  const before = globalThis.document;
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const card = recordingCard();
+  globalThis.document = { createElement: () => ({ setAttribute() {}, addEventListener() {}, remove() {}, getContext: () => card.gl }) };
+  const shutter = createClocksShutter({ parentElement: { insertBefore() {} } });
+  assert.equal(await made(() => shutter.prepare(null, 'lee') && shutter.turnsOnSheet()), true);
+  const W = 900, H = 640, pan = [0.4, -0.3], G = sphereChartGeom('lee', W, H, pan, 1), S = sheetOf('lee'), k = [0, 0, 1], picksOf = (n) => Array.from({ length: n }, (_, i) => (i * 0.618034) % 1);
+  // (thin bright circles on the ball about an axis, as thin as the outline of a scroll; and the ball turned back by `a` about its own)
+  const axis = [0.302, 0.503, 0.81], lightAt = (p) => { const a = Math.acos(Math.max(-1, Math.min(1, p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]))); return Math.abs(((a / 0.09) % 1) - 0.5) * 0.09 < 0.006 ? 1 : 0.02; }, back = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+  const onBall = (x, y) => S.toBall((x - G.cx) / G.S - pan[0], (G.cy - y) / G.S - pan[1]), picture = (uv) => { const l = lightAt(onBall(uv[0] * W, uv[1] * H)); return [l, l, l, 1]; };
+  const knots = S.knots.map((q) => S.fromBall(q, [0, 0])).map(([u, v]) => [G.cx + G.S * (u + pan[0]), G.cy - G.S * (v + pan[1])]).filter(([x, y]) => x > 60 && x < W - 60 && y > 60 && y < H - 60);
+  assert.ok(knots.length > 0);
+  for (const px of [6, 14]) {
+    const angle = px / G.originScale, taps = Math.ceil((2 * px) / 0.75), { groups, inner } = globeExposure(taps);
+    card.draws.length = 0;
+    assert.equal(shutter.blur({ src: { width: 2 * W, height: 2 * H }, W, H, geom: [G.cx, G.cy, G.S], axis: k, angle, taps, mode: 2, sheet: { chart: G.chartId, pan } }), true);
+    const [brief, all] = card.draws.filter((d) => d.uMode === undefined || d.uPass !== undefined).slice(-2).map((d) => [d.uPass, d.uTaps]);
+    assert.deepEqual([brief[0], all], [1, [2, groups]], 'the short exposures, and as many of them collected as before');
+    const passes = (moments) => {
+      const program = (part, more) => { const sh = shader(SHEET_FRAG); sh.set({ uChart: G.chartId, uPan: pan, uSize: [W, H], uGeom: [G.cx, G.cy, G.S], uAxis: k, uAngle: angle * part, uGrown: 0, uSlide: [0, 0], uSharp: picture, uSoft: 0, uDstInv: [1 / W, 1 / H], ...more }); return sh; };
+      const short = program(1 / groups, { uPass: 1, uTaps: moments, uTex: picture }), whole = program(1, { uPass: 2, uTaps: groups, uTex: (uv) => short.run({ gl_FragCoord: [uv[0] * W, uv[1] * H, 0, 1] }).o });
+      return (x, y) => whole.run({ gl_FragCoord: [x, H - y, 0, 1] }).o[0];
+    };
+    const is = passes(brief[1]), few = passes(inner), off = (list) => { let a = 0, b = 0; for (const [x, y] of list) { let sum = 0; for (let i = 0; i < 400; i++) sum += lightAt(back(onBall(x, y), (angle * (i + 0.5)) / 400)) / 400; const want = lightOut(sum); a += (is(x, y) - want) ** 2; b += (few(x, y) - want) ** 2; } return [a, b].map((v) => 100 * Math.sqrt(v / list.length)); };
+    const [near, nearFew] = off(picksOf(160).map((u, i) => { const [x, y] = knots[i % knots.length], r = 3 + 37 * u, a = 2.4 * i; return [x + r * Math.cos(a), y + r * Math.sin(a)]; })), [far, farFew] = off(picksOf(120).map((u, i) => [40 + 820 * u, 40 + 560 * ((i * 0.414214) % 1)]));
+    assert.ok(near < 1 && near < 0.8 * nearFew && Math.abs(far - farFew) < 0.2, `${px} px a picture, by the knots ${near.toFixed(2)} % of white off the mean, with ${inner} moments to a short exposure ${nearFew.toFixed(2)}; elsewhere ${far.toFixed(2)} and ${farFew.toFixed(2)}`);
   }
 });
 
