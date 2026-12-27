@@ -2026,10 +2026,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
-  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js), and then one more name as a motion has it (copy-labels.js). True while there may be more. */
-  D.firstDraw = () => (!!chainGL && chainGL.firstDraw()) || nameAhead();
+  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
+  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
-  D.hasFirstDraws = () => (!!chainGL && chainGL.hasFirstDraws()) || hasNamesToCome();
+  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
+  /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */
+  D.nameAhead = nameAhead; D.hasNamesToCome = hasNamesToCome;
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

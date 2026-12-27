@@ -308,12 +308,12 @@ test('what lies over a ball goes through the shutter while a hand takes all of i
 });
 
 // (found before the release of Sun 27 Dec 2026: the first picture of the first scroll on a fresh page took 23 to 49 ms, where the page before took 4: a scroll set out with a hitch)
-test('what a motion asks for a name is there before the first motion comes: its letters at every quarter of a pixel, one name at a time while the page rests', () => {
+test('what a motion asks for a name is there before the first motion comes: its letters at every quarter of a pixel, one of them at a time', () => {
   const m = makeModel('442'), pane = chartPane(m, 'plane', { W, H }), { scaleE } = pane.euclidGeom(), S = shownBy({ m, pane, kind: 'E' }), at = (u) => [['Y7', INK], ['Z8', TEAL], ['Y7', TEAL]].map(([text, color], f) => { const x = 200 + 90 * f + u, y = 300 + u / 3; return { f, text, x, y, color, alpha: 1, v: [x, y, pane.toPoint(x, y).p] }; });
   S.ctx.font = '600 13px x'; while (nameAhead()) { /* (those of the tests before) */ }
   S.frame(null); drawNames(S.ctx, at(0), PLATE, new Map()); assert.ok(hasNamesToCome(), 'a picture at rest with names that are new');
   let steps = 0; const reads = []; while (hasNamesToCome()) { const was = asked.reads; assert.ok(nameAhead()); reads.push(asked.reads - was); steps++; }
-  assert.deepEqual([steps, reads], [3, [4, 4, 4]]);
+  assert.deepEqual([steps, reads], [12, Array(12).fill(1)]);
   const before = asked.reads; for (let i = 1; i < 9; i++) { const u = 5.13 * i; S.canvas.clear(); S.frame({ kind: 'E', X: { k: 0, br: (60 * 5.13) / scaleE, bi: (-20 * 5.13) / scaleE }, open: 2 / 60, step: 1 / 60, shutter: 2, frameT: 1 / 60 }); drawNames(S.ctx, at(u), PLATE, new Map()); }
   assert.ok(S.canvas.ops.some((o) => o.picture), 'the names go through the shutter');
   assert.equal(asked.reads - before, 0, 'and nothing is read for them then');
