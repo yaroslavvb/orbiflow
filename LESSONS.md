@@ -717,6 +717,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   (Thu 24 Dec 2026). So measure at his own screen, on what the change is not for as well, and one against the others.
 - **Ask who else uses a module before you change what it gives.** `git grep -l "mini/" -- blur-lab tools test` names them for
   Mini. The Motion Blur Lab could not have been built for an hour, and its own tests, which never saw a shader, passed.
+- **A layer that nobody has thought of is found in the picture, and in no list.** Every meter asks the painters that it knows,
+  so twenty-five of his notes each named one more layer. `tools/sharp-layers.mjs` takes one still of all that the pane shows in the
+  middle of a motion, and asks what in it is finer along the way than in the mean of the sharp pictures. In its first night (Sat 26 Dec 2026)
+  it found by itself the copies that stay sharp at the disc's side when what lies open is zoomed. What made it lie at first: read in all directions, the side of a smear is as
+  sharp as a line; one straight edge tells how far it goes across itself, and not which way, so a place is read with the places round it;
+  with the hand beside the middle of a disc, one long step and many short ones do not go the same way; ten steps of a
+  zoom are nearly four times, and the names have left the window; and a zoom that met its end does not come home, so Play gets a page of its own.
 
 ## 4. Numbers on the hyperbolic plane
 
