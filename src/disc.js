@@ -28,6 +28,8 @@ import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
+import { keptInSight } from './place-hand.js';
+import { zoomOrSlide } from './exposure.js';
 import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
@@ -74,7 +76,7 @@ const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
@@ -294,9 +296,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const drawEuclidProjected = createEuclidDrawer(labelTracker);
   let W = 2, H = 2, openW = 2, dpr = 1, cx = 1, cy = 1, RpxBase = 1, Rpx = 1;
   let viewOffX = 0, viewOffY = 0; // screen-space chart center offset in units of RpxBase for pure Euclidean zoom
+  let byHand = false;             // did a hand put the picture there (D.shiftBy)? Then no zoom draws it in again
   let rectLeft = 0, rectTop = 0, sizeDirty = true, rectDirty = true;
-  const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart))
-    || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype === 'rosette'));
+  /** Is the picture a frieze's strip? It has a place in the pane up and down alone, for across it goes on for ever. */
+  const isStrip = () => D.kind === 'E' && D.euclidChart === 'plane' && D.euclidSubtype === 'frieze';
+  // (the sheets of the ball, a flat pattern, the half-plane and the band fill the pane from rim to rim, and have no place of their own in it)
+  const hasViewOffset = () => !!aside || D.kind === 'B' || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
+    || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype !== 'wallpaper'));
   const fitWidth = () => (isOpenCenteredView({
     kind: D.kind,
     chart: D.chart,
@@ -319,13 +325,23 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const scaleEOf = (fw = fitWidth(), disc = RpxBase) => flatFit(fw, H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc }) * D.zoom;
   /** The picture's middle, where nothing has shifted it. */
   const middleAt = (fw = fitWidth()) => (elsewhere ? [elsewhere.x, elsewhere.y] : [fw / 2, H / 2]);
+  /** Where a zoom or a hand has shifted that to: some of the picture stays in sight (place-hand.js), in a window of another shape too. */
+  const shiftedTo = ([x, y], base, fw) => {
+    if (!hasViewOffset()) return [x, y];
+    const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
+    return aside || elsewhere || deepState ? at : keptInSight(at, reach(base), [fw, H]);
+  };
+  /** How far the picture reaches from its middle, px: a strip not at all, for its own line stays in the pane. (A bad surface's diagram: disc-paint-sphere.js) */
+  const reach = (base) => (isStrip() ? 0 : base * D.zoom * (D.kind === 'B' ? 0.72 : 1));
+  /** The shift is no more than what is seen of it. */
+  const standWhereSeen = () => { const [x, y] = middleAt(); viewOffX = (cx - x) / RpxBase; viewOffY = (cy - y) / RpxBase; };
+  /** How far that is, px. */
+  const shifted = () => (hasViewOffset() ? [cx - fitWidth() / 2, cy - H / 2] : MIDDLE);
   const syncCenter = () => {
     if (!(W > 2) || !(H > 2)) return;
     const fw = fitWidth();
     const nextRpxBase = elsewhere?.r || Math.max(10, (0.94 * Math.min(fw, H)) / 2);
-    const off = hasViewOffset(), [midX, midY] = middleAt(fw);
-    const nextCx = midX + (off ? viewOffX * nextRpxBase : 0);
-    const nextCy = midY + (off ? viewOffY * nextRpxBase : 0);
+    const [nextCx, nextCy] = shiftedTo(middleAt(fw), nextRpxBase, fw);
     const nextRpx = nextRpxBase * D.zoom;
     const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
@@ -379,14 +395,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const hypChart = () => (D.kind === 'H' ? D.chart : 'disc');
   const hypAngle = () => (D.kind === 'H' ? D.uhpAngle : 0);
   const geom = () => {
-    const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
-    return asElsewhere(chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null));
+    const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState ? shifted() : MIDDLE;
+    return asElsewhere(chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), ...off, D.kind === 'H' ? deepState : null));
   };
   /** A disc's own numbers, or a globe's, or those with the middle and the radius that it has on another stage. */
   const asElsewhere = (G) => { if (!elsewhere) return G; const k = Rpx / G.Rpx; return { ...G, cx, cy, Rpx, RpxBase, S: k * G.S, originScale: k * G.originScale }; };
   const isSphereChartName = (c) => flatSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
-    const G = asElsewhere(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth()));
+    const G = asElsewhere(sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth(), ...shifted()));
     if (aside) { G.cx = cx; G.cy = cy; }                  // (a part of what the figure wears: setPart)
     if (G.chartId === GLOBE_ID && flatSphereDisc(D.sphereChart)) {
       return {
@@ -417,7 +433,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.setRiemannView = (R) => { if (Array.isArray(R) && R.length === 9) D.riemannView = R.slice(); };
   D.euclidGeom = () => {
     ensureSize();
-    const off = hasViewOffset();
+    const [panX, panY] = shifted();
     return euclidChartGeom(D.euclidChart, W, H, {
       subtype: D.euclidSubtype,
       zoom: D.zoom,
@@ -426,8 +442,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       riemannView: D.riemannView,
       ringCopies: D.ringCopies,
       fitW: fitWidth(),
-      panX: off ? viewOffX * RpxBase : 0,
-      panY: off ? viewOffY * RpxBase : 0,
+      panX,
+      panY,
     });
   };
   function syncUhpViewport(G0 = null) {
@@ -480,27 +496,44 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
-      // (what stands farther aside already than it may below, as it comes out of the deep camera or from an old link, comes in as it grows smaller, and does not leap)
-      const over = Math.max(0, Math.hypot(viewOffX, viewOffY) - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
+      // (what stands farther aside already than it may below, as it comes out of the deep camera, comes in as it grows smaller, and does not leap)
+      const over = Math.max(0, Math.hypot(cx - baseCx, cy - baseCy) / RpxBase - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
       viewOffX = (nextCx - baseCx) / RpxBase;
       viewOffY = (nextCy - baseCy) / RpxBase;
       // (the pane keeps its middle on the picture, or, of one that is smaller than at zoom 1, in the disc that it was then. A zoom in about one place and out again about another, three times, had taken it out of the
-      // pane, where no hand reaches it. From zoom 1 on no place of the picture is held back by this on the way in, and on the way out only once the rim is at the pane's middle)
+      // pane, where no hand reaches it. From zoom 1 on no place of the picture is held back by this on the way in, and on the way out only once the rim is at the pane's middle.
+      // What a hand has put where it stands goes by the pointer alone, and only stays in sight)
       const far = Math.hypot(viewOffX, viewOffY), most = Math.max(1, nz) + over;
-      if (far > most) { viewOffX *= most / far; viewOffY *= most / far; }
+      if (far > most && !byHand) { viewOffX *= most / far; viewOffY *= most / far; }
     }
     D.zoom = nz;
     logZoom = Math.log(nz);
     bumpLayout();
+    if (byHand) standWhereSeen();
     zoomed = { log: zoomed.log + Math.log(nz / prevZ), x: zoomed.x + cx - prevCx, y: zoomed.y + cy - prevCy };
     syncUhpViewport();
     return D.zoom;
   };
   D.viewOffset = () => [viewOffX, viewOffY];
-  /** How the Pattern stands in its pane, also while that is put aside: { off, deep }, viewOffset's and deep's. */
-  D.placed = () => aside ?? { off: [viewOffX, viewOffY], deep: deepState };
+  /** The middle of the pane, px: where the picture's own stands that nothing has shifted. */
+  D.paneMiddle = () => { ensureSize(); return middleAt(); };
+  /** Has the whole picture a way to go in its pane, [across, up and down]? */
+  D.goesIn = () => { const goes = hasViewOffset(); return [goes && !isStrip(), goes]; };
+  /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js). → how far that went: at the edge some of it stays in sight */
+  D.shiftBy = (dx, dy) => {
+    ensureSize();
+    const was = [cx, cy], at = keptInSight([cx + dx, cy + dy], reach(RpxBase), [fitWidth(), H]);
+    viewOffX += (at[0] - cx) / RpxBase; viewOffY += (at[1] - cy) / RpxBase;
+    byHand = true;
+    bumpLayout();
+    const went = [cx - was[0], cy - was[1]];
+    zoomed = { log: zoomed.log, x: zoomed.x + went[0], y: zoomed.y + went[1] };
+    return went;
+  };
+  /** How the Pattern stands in its pane, also while that is put aside: { off, deep, byHand }, viewOffset's and deep's, and whether a hand put it there. */
+  D.placed = () => aside ?? { off: [viewOffX, viewOffY], deep: deepState, byHand };
   // (opens: the picture is of what lies open, whose tile has little of the ball. That is painted from as near as it is seen: sphere-gl.js, discSight. A closed figure's is painted as it was before)
   let opens = false;
   D.putAside = (open = false) => {
@@ -531,7 +564,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.takeBack = (zoom) => {
     const was = aside;
     aside = null;
-    if (was) { D.setViewOffset(...was.off); if (was.deep) { D.setDeep(was.deep); return; } }
+    if (was) { D.setViewOffset(...was.off); byHand = !!was.byHand; if (was.deep) { D.setDeep(was.deep); return; } }
     if (!deepState) D.setZoom(zoom);
   };
   /**
@@ -543,11 +576,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.seenAs = (seen, act) => {
     if (elsewhere) return act();
     ensureSize();
-    const was = { W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey }, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE } = D;
+    const was = { W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey }, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE } = D;
     const { left, top, width, height } = seen, at = D.placed();
     aside = deepState = null;
     [W, H, openW] = [width, height, seen.openW];
     [viewOffX, viewOffY] = at.off;
+    byHand = !!at.byHand;
     [rectLeft, rectTop] = [left, top];
     Object.assign(D, D.kind === 'H' ? { chart: seen.chart, uhpAngle: 0 } : D.kind === 'S' ? { sphereChart: 'globe' } : { euclidChart: 'plane', lockY: D.euclidSubtype === 'frieze' }, { zoom: seen.zoom });
     logZoom = Math.log(seen.zoom);
@@ -557,19 +591,21 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
     syncCenter();
     try { return act(); } finally {
-      const off = [viewOffX, viewOffY], nearer = D.zoom;
-      ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
+      const off = [viewOffX, viewOffY], nearer = D.zoom, put = byHand;
+      ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
       Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
       elsewhere = null;
       // (where the disc is laid for a picture that the figure wears, it stays so. In two colours nothing is laid, and it is the Pattern's own all the while)
-      if (aside) aside = { ...aside, off }; else if (off.some((v, i) => v !== at.off[i]) || nearer !== seen.zoom) { D.setViewOffset(...off); D.setZoom(nearer); }
+      if (aside) aside = { ...aside, off, byHand: put }; else if (off.some((v, i) => v !== at.off[i]) || nearer !== seen.zoom) { D.setViewOffset(...off); byHand = put; D.setZoom(nearer); }
     }
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
-  D.setViewOffset = (ox = 0, oy = 0) => {
-    if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); return; }
+  // (linked: an address has it so. What stands farther aside there than a zoom leaves it was put there by a hand, and no zoom draws it in)
+  D.setViewOffset = (ox = 0, oy = 0, linked = false) => {
+    if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }
     const off = hasViewOffset();
+    byHand = off && linked && Math.hypot(ox, oy) > Math.max(1, D.zoom) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
     const ny = off && Number.isFinite(oy) ? oy : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
@@ -808,12 +844,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return span ? { ...m, open: span, zoomTravelPx: (m.zoomTravelPx * span) / m.open } : m;
   };
   function zoomStep(motion, shuts, kind, chartKey, model) {
-    const was = drawn, made = zoomed, zoomLog = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
+    const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
+    // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's)
+    const zoomLog = zoomOrSlide(grew, dx, dy);
     // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.
     // And a middle that went anywhere but with that zoom belongs to a pane of another size)
-    if (!shuts || !(D.shutter > 0) || Math.abs(zoomLog) <= 1e-4 || Math.abs(zoomLog - made.log) > 1e-6 || Math.hypot(dx - made.x, dy - made.y) > 0.25
+    if (!shuts || !(D.shutter > 0) || Math.abs(zoomLog) <= 1e-4 || Math.abs(grew - made.log) > 1e-6 || Math.hypot(dx - made.x, dy - made.y) > 0.25
       || was.kind !== kind || was.chart !== chartKey || was.model !== model) return motion;
     const given = motion && motion.open > 0 ? motion : { kind, X: { k: 0, br: 0, bi: 0 }, open: D.shutter / 60, step: 1 / 60, shutter: D.shutter, frameT: 1 / 60, tent: true, passes: 2, taps: 12 };
     // (round: a chart whose middle a zoom about a point carries along, as a ball's and the flat plane's two globes)
@@ -823,7 +861,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const zoomVisR = round ? Math.min(kind !== 'S' || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
       : Math.min(plane ? Infinity : Math.hypot(0.5 * W, isHalfPlane(chartKey) ? H : 0.5 * H), 0.46 * Math.hypot(fitWidth(), H));
     const zoomTravelPx = Math.abs(grown) * zoomVisR * (given.open / (given.step > 1e-6 ? given.step : 0.5 * given.open));
-    if (zoomTravelPx < 1.5) return motion;
+    if (Math.max(zoomTravelPx, plane ? Math.hypot(dx, dy) : 0) < 1.5) return motion;
     const out = { ...given, zoomLog, zoomTravelPx, zoomAbout };
     // (a rosette in the plane is kept by its point, and a zoom about the hand carries that along, as it carries a disc's middle: to the plane's shutter it is a slide)
     if (plane && (dx || dy)) out.X = eLog(eMul(eExp(given.X, given.step), [1, 0, (Math.exp(zoomLog) * dx) / D.scaleE, (-Math.exp(zoomLog) * dy) / D.scaleE]), given.step);
@@ -885,8 +923,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** What chain-gl's shutter for a finished picture (blurCanvas2D, opens2D) is told of the frame in hand: on the plane, and in the ring. */
   const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion });
-  const ringShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
-    motion: o.motion, travelPx: ringTravelPx(o.motion.X, o.motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) });
+  const ringShutter = (o, motion = f.effMotion) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
+    motion, travelPx: ringTravelPx(motion.X, motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) + Math.hypot(motion.X.br || 0, motion.X.bi || 0) * motion.open * D.scaleE });
   /** The pane's painters, one row each (src/pane-painters.js; their rows are added at the end of createDisc). */
   const P = createPainters();
   D.painters = P;
@@ -929,7 +967,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const activeChartKey = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : chart;
     // (at every zoom: until Thu 24 Dec 2026 not up to 1.05 on the disc and on Klein's, where the last picture is shown again, moved, in
     // turn with a drawn one, and moved had the blur that the drawn one lacked)
-    const zoomShuts = !o.over && D.exposesZoom(o.kind);
+    // (and one that a hand takes along whole has a shutter in the ring too, where a zoom has none)
+    const zoomShuts = !o.over && (D.exposesZoom(o.kind) || D.zoom === drawn.zoom);
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
@@ -1238,7 +1277,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.hasAnyWeaveE = hasAnyWeaveE; f.hasAnyCollarE = hasAnyCollarE; f.euclidBaseOpts = euclidBaseOpts;
     f.Ge = Ge; f.viewE = viewE;
     view.over = over; view.hasAnyWeaveE = hasAnyWeaveE; view.hasAnyCollarE = hasAnyCollarE; view.useDomainGL = o.useDomainGL;
-    view.underPaint = !!underPaint; view.underMesh = !!o.underMesh; view.motion = o.motion; view.marksOff = marksOff;
+    view.underPaint = !!underPaint; view.underMesh = !!o.underMesh; view.motion = f.effMotion; view.marksOff = marksOff;
     view.wallpaper = D.euclidSubtype === 'wallpaper'; view.marksShown = !marksOff && !o.fluidOverlaySkip;
     view.chosen = f.chosen; view.preview = !!o.preview; view.hasNames = hasNames(o);
     const plan = ask(planFlat(view), questions);
@@ -1264,7 +1303,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     );
     const ringAnchorKey = ringAnchorable
       ? [
-          'ringA', W, H, dpr, D.zoom.toFixed(5), (D.cellScale || 1).toFixed(4),
+          'ringA', W, H, dpr, cx.toFixed(2), cy.toFixed(2), D.zoom.toFixed(5), (D.cellScale || 1).toFixed(4),
           dark ? 1 : 0, marksOff ? 1 : 0, o.print || '', o.woven ? 1 : 0,
           (o.gap || 0.5).toFixed(4), (o.levelGap || 0).toFixed(4), RIB.toFixed(4),
           o.st?.key || '',
@@ -1864,7 +1903,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scaleAt,
       isElsewhere: D.isElsewhere,
     },
-    { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
+    { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );
   D.canUseDomainGL = (opts) => {
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the

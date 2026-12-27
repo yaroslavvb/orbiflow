@@ -211,7 +211,7 @@ export function installFrame(ctx) {
     if (fluidPlan.sphereTapsOn(ctx.dev, S)) {
       S.travelPx = turnAngle(picToDom.view, before.view) * Rpx * shutOpen;
       if (before.zoomLogDelta) {
-        S.travelPx += radialTravelPx(before.zoomLogDelta, isSphereDiscChart(chart) ? Rpx : Infinity, cx, cy, W, H) * shutOpen;
+        S.travelPx += radialTravelPx(before.zoomLogDelta, isSphereDiscChart(chart) ? Rpx : Infinity, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * shutOpen;
       }
       // (the exposures the turn adds: src/plan-fluid.js, `sphereTaps`)
       S.nTaps = fluidPlan.sphereTaps(ctx.dev, S);

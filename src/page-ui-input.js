@@ -14,6 +14,7 @@ import { parseTierConfig } from './governor.js';
 import { installBarKeys } from './page-bar-keys.js';
 import { installKeyboard } from './page-keyboard.js';
 import { installPenTapNormalizer } from './page-pen.js';
+import { holdsAlt } from './place-hand.js';
 
 /** Two that hear one thing hear it in the order they stand in here. */
 export function installPageInputListeners({ page, ask, parts, dom }) {
@@ -22,6 +23,7 @@ export function installPageInputListeners({ page, ask, parts, dom }) {
   handsOnWindow(all);
   arrowsOnPane(all);
   cursorsOverPictures(all);
+  cursorUnderAlt();
   pressesThatCatchPlay(all);
   pressesOnCardTabs(all);
   const { guestPress } = installBarKeys(all);
@@ -155,6 +157,16 @@ function cursorsOverPictures({ page, parts, dom: { $, p2El } }) {
     p3Y = ev.clientY;
     if (!raf3) raf3 = requestAnimationFrame(run3);
   }, { passive: true });
+}
+
+/** While Alt is held the cursor over a picture says that a drag takes the whole of it along (place-hand.js; page.css has the cursor). */
+function cursorUnderAlt() {
+  const root = document.documentElement, say = (on) => { if (root.hasAttribute('data-takes-whole') !== on) root.toggleAttribute('data-takes-whole', on); };
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Alt') say(!ev.ctrlKey && !ev.metaKey); }, { capture: true, passive: true });
+  window.addEventListener('keyup', (ev) => { if (!ev.altKey) say(false); }, { capture: true, passive: true });
+  // (in another page's frame the key itself is not heard before the first press, and the pointer tells of it)
+  window.addEventListener('pointermove', (ev) => { if (!ev.buttons) say(holdsAlt(ev)); }, { capture: true, passive: true });
+  window.addEventListener('blur', () => say(false));
 }
 
 /** A press on the pattern that stops Play is remembered, so that its tap starts nothing. */

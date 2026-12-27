@@ -45,6 +45,8 @@ const ZOOM_WITHIN = 3e-5;
 const FAST_TURN = 0.5;
 /** The turn of a ball that only grows. */
 const STILL = { wx: 0, wy: 0, wz: 0, radPerSec: 0 };
+/** Of a zoom that goes about the picture's own middle. */
+const MIDDLE = [0, 0];
 const I3_F32 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
 // ---- Color helpers ----
@@ -389,7 +391,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  function drawChartQuad(progObj, cubeTex, lutTex, useLutFlag, chartId, vMat, centerX, centerY, scale, ox, oy, W, H, wPx, hPx, dpr, taps, omegaT, peirceDelta, turn, rimColLin = null, soft = 0, grown = 0) {
+  function drawChartQuad(progObj, cubeTex, lutTex, useLutFlag, chartId, vMat, centerX, centerY, scale, ox, oy, W, H, wPx, hPx, dpr, taps, omegaT, peirceDelta, turn, rimColLin = null, soft = 0, grown = 0, about = MIDDLE) {
     const u = progObj.u;
     gl.useProgram(progObj.prog);
     bindZoomUniforms(u);
@@ -420,6 +422,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       gl.uniform1i(u.uTaps, taps);
       if (u.uSoft !== undefined && u.uSoft !== null) gl.uniform1f(u.uSoft, soft);
       gl.uniform1f(u.uGrown, grown);
+      if (u.uAbout) gl.uniform2f(u.uAbout, about[0] / scale, about[1] / scale);
       gl.uniform1f(u.uTurn, turn);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1464,7 +1467,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (a zoom of the same step: the pane's, disc.js, withZoomStep. It goes about the chart's middle, and the turn or the slide beside it
     // brings the place under the pointer back there. Until Thu 24 Dec 2026 the turn alone was exposed, and smeared the one place that stood)
     const zoomStep = hasMotion && motion.zoomLog ? motion.zoomLog * (motion.step > 1e-6 ? Math.min(1, tentT / motion.step) : 1) : 0, turnPx = chartId === GLOBE_ID && omega ? omega.radPerSec * tentT * Rpx : 0;
-    const zoomWay = zoomStep ? radialTravelPx(zoomStep, [GLOBE_ID, PROJDISC_ID, LAMBERT_ID].includes(chartId) ? Rpx : Infinity, cx, cy, W, H) : 0;
+    // (and where a hand takes the whole ball along that is a zoom about a place far off: exposure.js, SLIDE_AS_ZOOM. px from the middle, up is up)
+    const [aboutX, aboutY] = (zoomStep && motion.zoomAbout) || MIDDLE, about = [aboutX, -aboutY];
+    const zoomWay = zoomStep ? radialTravelPx(zoomStep, [GLOBE_ID, PROJDISC_ID, LAMBERT_ID].includes(chartId) ? Rpx : Infinity, cx, cy, W, H, -aboutX, -aboutY) : 0;
     // (the globe's two passes know no zoom, and it is left out there beside a turn that goes four times as far. Two fingers that slide the ball
     // always zoom a little too, in and out by turns, and the picture went from the one shutter to the other with it)
     const zoomed = zoomWay < 0.25 * turnPx ? 0 : zoomStep, zoomPx = zoomed ? zoomWay : 0, globeTravelPx = chartId === GLOBE_ID ? turnPx + zoomPx : 0;
@@ -1648,6 +1653,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       gl.uniform1i(restP.u.uCube, 0);
       gl.uniform1i(restP.u.uTaps, taps);
       gl.uniform1f(restP.u.uGrown, grown);
+      gl.uniform2f(restP.u.uAbout, about[0], about[1]);
       gl.uniform1f(restP.u.uSoft, softZoom);
       gl.uniform1f(restP.u.uEach, 1 / shutterWeight(Math.max(1, taps), softZoom));
       if (taps) {
@@ -1706,7 +1712,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       const oz = omega ? omega.wz * effTentT : 0;
       const px = peirceVel ? peirceVel[0] * effTentT : 0;
       const py = peirceVel ? peirceVel[1] * effTentT : 0;
-      drawChartQuad(by.blur, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow, grown);
+      drawChartQuad(by.blur, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, taps, [ox, oy, oz], [px, py], blurTurn, rimColLin, softNow, grown, about);
     } else {
       drawChartQuad(by.rest, cubeTex, lut ? lut.tex : null, lut ? lut.useLut() : 0, chartId, viewTMat, cx, cyUp, G.S, G.ox, G.oy, W, H, wPx, hPx, dpr, 0, null, null, 0, rimColLin);
     }

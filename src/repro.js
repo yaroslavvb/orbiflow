@@ -23,7 +23,7 @@ const IDLE_OPS = new Set(['idle', 'rest', 'ambient', 'view', 'load']);
 // motion already seen, not a second input or a wait on the replay clock.
 const PLAY_OBSERVATIONS = new Set(['play-motion', 'play-dir-flip']);
 const SURFACE_CONTROLS = new Set(['tab', 'surface-view', 'decompose', 'zip', 'unfold']);
-const POINTER_OPS = new Set(['drag', 'paint', 'surface-drag', 'surface-turn']);
+const POINTER_OPS = new Set(['drag', 'paint', 'place', 'surface-drag', 'surface-turn']);
 const VIEW_ENTRY = new Set(['orbifold', 'print', 'chart']);
 const MENU_BUTTONS = new Map([['views-note', 'views-key'], ['print-menu', 'print-pick'], ['surface-views', 'sv-key']]);
 const ON_OFF = ['on', 'off'], OPEN_CLOSE = ['open', 'close'];
@@ -659,7 +659,7 @@ export function createReproRunner(deps = {}) {
     const ptr = (type, x, y, buttons) => {
       lastX = x; lastY = y;
       el.dispatchEvent(makeEvent('pointer', type, {
-        bubbles: true, cancelable: true, pointerId, pointerType, isPrimary: true, button: 0, buttons, clientX: x, clientY: y,
+        bubbles: true, cancelable: true, pointerId, pointerType, isPrimary: true, button: 0, buttons, clientX: x, clientY: y, altKey: step.op === 'place',
       }));
     };
     ptr('pointerdown', cx0, cy0, 1);
@@ -1194,6 +1194,9 @@ export function createReproRunner(deps = {}) {
     } else if (has('wheel') || has('zoom')) {
       op = has('zoom') ? 'zoom' : 'wheel';
       res = await replayWheel({ op, dx: 0, dy: op === 'zoom' ? -120 : 220, dt: 360 });
+    } else if (has('place')) {
+      op = 'place';
+      res = await replayPointer({ op, target: 'pattern', x0: 0.4, y0: 0.5, x1: 0.6, y1: 0.45, flick: false }, 400);
     } else if (has('surface-drag') || has('surface-turn')) {
       op = has('surface-turn') ? 'surface-turn' : 'surface-drag';
       res = await replayPointer({ target: 'surface', x0: 0.3, y0: 0.5, x1: 0.7, y1: 0.4, flick: false }, 400);

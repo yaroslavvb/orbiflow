@@ -2,9 +2,10 @@
 // what it does of itself after a hand: the spin that runs out, the zoom on its spring, the glide home, the frame that eases.
 
 import { openCanvasBounds } from '../../open-space.js';
+import { placePx, placeUnit } from '../../place-hand.js';
 import { smooth } from './geo/vec.js';
 import {
-  DEFAULT_AZ, DEFAULT_EL, ZL_MIN, ZL_MAX, SPIN_TAU, qMul, qAxisAngle, qNormalize, qSlerp, viewFromAzEl, cameraMatrices, softLimit,
+  DEFAULT_AZ, DEFAULT_EL, FIT_MARGIN, ZL_MIN, ZL_MAX, SPIN_TAU, qMul, qAxisAngle, qNormalize, qSlerp, viewFromAzEl, cameraMatrices, softLimit,
 } from './render3d-camera.js';
 
 const ZOOM_OVER = Math.log(1.05);  // how far past a zoom limit the picture can be pushed before it springs back
@@ -19,7 +20,8 @@ export const restingCamera = () => ({
   wheelAt: -1e9,                         // time of the last wheel / gesture input (the elastic limit releases after it)
   omega: [0, 0, 0], spinning: false,     // rotation momentum (rad/s, camera space)
   center: [0, 0, 0], radius: 1, tCenter: [0, 0, 0], tRadius: 1, framed: false, easing: false,
-  glide: null,                           // resetView animation {q0, q1, z0, z1, t}
+  put: [0, 0],                           // where a hand has put the picture in its pane: right and down, in place-hand.js's placeUnit
+  glide: null,                           // resetView animation {q0, q1, z0, z1, p0, t}
 });
 
 /** The camera of one pane (createRenderer's record) as it moves. */
@@ -45,7 +47,8 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   /** The matrices of the camera c (cam, or a moment between two of its views) for the canvas as it is, into out. */
   function matricesOf(c, out) {
     const aspect = pane.cssW > 0 && pane.cssH > 0 ? pane.cssW / pane.cssH : 1, openAspect = pane.cssH > 0 ? (pane.openW > 0 ? pane.openW : pane.cssW) / pane.cssH : 1;
-    cameraMatrices(c.q, Math.exp(c.zl), c.center, Math.max(c.radius, 1e-9), aspect, out, openAspect, pane.shiftX);
+    const [x, y] = c.put ? putPx(c) : [0, 0];
+    cameraMatrices(c.q, Math.exp(c.zl), c.center, Math.max(c.radius, 1e-9), aspect, out, openAspect, pane.shiftX + (2 * x) / Math.max(1, pane.cssW), (-2 * y) / Math.max(1, pane.cssH));
   }
   function updateMatrices() {
     if (matVersion === pane.camVersion) return;
@@ -95,6 +98,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     const u = smooth(g.t);
     qSlerp(g.q0, g.q1, u, cam.q);
     cam.zl = cam.zlRaw = g.z0 + (g.z1 - g.z0) * u; cam.zlVel = 0;
+    cam.put = g.p0.map((v) => v * (1 - u));
     if (g.t >= 1) cam.glide = null;
   }
   function spinOn(dt) {
@@ -165,7 +169,23 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   }
 
   function stopMotion() { cam.glide = null; cam.spinning = false; cam.omega[0] = cam.omega[1] = cam.omega[2] = 0; }
-  function getView() { return { q: cam.q.slice(), zoom: Math.exp(Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw))) }; }
+  // ---- where a hand has put the picture in its pane (place-hand.js)
+  /** What of the canvas the page leaves clear, css px. */
+  const clear = () => [pane.openW > 0 ? pane.openW : pane.cssW, pane.cssH];
+  /** The camera's place in css px: as much of it as leaves some of the sphere in sight that the picture is framed by. */
+  function putPx(c) { const ends = clear(); return placePx(c.put, 1, (Math.min(...ends) * Math.exp(c.zl)) / (2 * FIT_MARGIN), ends.map((v) => v / 2), ends); }
+  /** The picture goes (dx, dy) css px along with a hand. -> how far it went */
+  function putBy(dx, dy) {
+    const was = putPx(cam), unit = placeUnit(...clear());
+    if (!(unit > 0)) return [0, 0];
+    cam.put = [(was[0] + dx) / unit, (was[1] + dy) / unit];
+    const now = putPx(cam);
+    cam.put = now.map((v) => v / unit);
+    expo.move = true;
+    touchCamera(); invalidate();
+    return [now[0] - was[0], now[1] - was[1]];
+  }
+  function getView() { return { q: cam.q.slice(), zoom: Math.exp(Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw))), put: cam.put.slice() }; }
   function setView(v, how) {
     if (!v) return;
     if (how === 'cut') expo.cut = true; else if (how === 'move') expo.move = true;
@@ -174,19 +194,20 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     if (v.q && v.q.length === 4 && Number.isFinite(v.q[0] + v.q[1] + v.q[2] + v.q[3])) q = [+v.q[0], +v.q[1], +v.q[2], +v.q[3]];
     else if (Number.isFinite(v.az) || Number.isFinite(v.el)) q = viewFromAzEl(Number.isFinite(v.az) ? v.az : DEFAULT_AZ, Number.isFinite(v.el) ? v.el : DEFAULT_EL).q;
     if (q) cam.q = qNormalize(q);
+    if (v.put && Number.isFinite(v.put[0] + v.put[1])) cam.put = [v.put[0], v.put[1]];
     if (v.zoom > 0 && Number.isFinite(+v.zoom)) { cam.zl = cam.zlRaw = Math.min(ZL_MAX, Math.max(ZL_MIN, Math.log(+v.zoom))); cam.zlVel = 0; }
     touchCamera(); invalidate();
   }
   function resetView() {
     stopMotion();
-    if (pane.still) { cam.q = def.q.slice(); cam.zl = cam.zlRaw = 0; cam.zlVel = 0; expo.cut = true; touchCamera(); invalidate(); return; }
-    cam.glide = { q0: cam.q.slice(), q1: def.q.slice(), z0: cam.zl, z1: 0, t: 0 };
+    if (pane.still) { cam.q = def.q.slice(); cam.zl = cam.zlRaw = 0; cam.zlVel = 0; cam.put = [0, 0]; expo.cut = true; touchCamera(); invalidate(); return; }
+    cam.glide = { q0: cam.q.slice(), q1: def.q.slice(), z0: cam.zl, z1: 0, p0: cam.put.slice(), t: 0 };
     pane.lastAdvance = performance.now();
     invalidate();
   }
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, resetView,
+    setFrame, stopMotion, getView, setView, putBy, resetView,
   };
 }

@@ -9,7 +9,7 @@ import { riemannTurnPx } from './euclid-chart.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
-import { radialTravelPx } from './exposure.js';
+import { radialTravelPx, zoomOrSlide } from './exposure.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { inv, mul } from './hyp.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
@@ -91,10 +91,11 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   // A pinch or wheel can change the projected radius without a pan or turn.
   // Only expose the step the gesture actually made. A reset, a new address or a missed frame
   // can put the previous picture at a different zoom. (The Ripples lay a zoom on every chart as one of the screen: waves-gl.js, setStep.)
-  const madeByZoom = (pic, disc, dZoom, frameMotion) => dZoom !== 0
-    && (pic.kind !== 'E' || !disc?.exposesZoom || disc.exposesZoom(pic.kind))
-    && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
-    && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
+  // (grew: how much larger the picture is. dZoom: that too, or, where a hand took the whole of it along, the hair that such a slide is told by)
+  const madeByZoom = (pic, disc, grew, dZoom, frameMotion) => dZoom !== 0
+    && (pic.kind !== 'E' || !grew || !disc?.exposesZoom || disc.exposesZoom(pic.kind))
+    && Number.isFinite(frameMotion?.zoomLogDelta)
+    && Math.abs(frameMotion.zoomLogDelta - grew) < 1e-8;
   // (The frame in which a zoom comes out of the deep camera. The hand's account has only what it went after that, page-camera.js, zoomDeep; on a round chart all
   // of it is a zoom of the screen, as in the frames before and after. On the band and in the half-plane the picture is laid anew there, and that frame is drawn sharp)
   const cameOut = (now, was, dZoom, frameMotion) => !!was && !!was.camera && !now.deep && roundRim('H', now.chart) && Math.abs(dZoom) < 0.3 && dZoom * (frameMotion?.zoomLogDelta || 0) > 0;
@@ -118,8 +119,10 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
         before.zoomOffsetY = (cy - 0.5 * H + far * ny) / fraction;
         px = radialTravelPx(dZoom, radius, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
       } else if (deep) {
-        before.zoomOffsetX = now.deep ? (frameMotion.zoomDx || 0) : 0;
-        before.zoomOffsetY = now.deep ? (frameMotion.zoomDy || 0) : 0;
+        // (the hand's account has the place that a zoom of this camera went about; and of a slide the way itself)
+        const far = !now.deep ? 0 : now.zoom === was.zoom ? -1 / Math.expm1(-dZoom) : 1;
+        before.zoomOffsetX = far * (frameMotion.zoomDx || 0);
+        before.zoomOffsetY = far * (frameMotion.zoomDy || 0);
         px = radialTravelPx(dZoom, Math.hypot(W, H) * 0.5, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
       } else {
         // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
@@ -161,7 +164,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
       const rk = Ge && Ge.ringKappa > 0 ? Ge.ringKappa : (8 / Math.PI);
       const rMid = Ge && Ge.ringMid > 0 ? Ge.ringMid : (0.54 * ((disc && typeof disc.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H)));
       const r1 = rMid * Math.exp(((loop.fluidDomain && loop.fluidDomain.stripHalf) || 1.5) / rk);
-      return ((before.travel || 0) / rk) * r1;
+      return ((before.travel || 0) / rk) * r1 + camPx;
     }
     return before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : radius) + camPx;
   }
@@ -201,12 +204,12 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const exactStep = exactStepForPic(pic, frameMotion);
     if (!was && exactStep === null) return bare();
 
-    const dZoom = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0;
-    const zoomStep = madeByZoom(pic, disc, dZoom, frameMotion) || cameOut(now, was, dZoom, frameMotion);
+    const grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0, dZoom = was ? zoomOrSlide(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0) : 0;
+    const zoomStep = madeByZoom(pic, disc, grew, dZoom, frameMotion) || cameOut(now, was, dZoom, frameMotion);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
-    // Holding a stationary pinch cannot reuse that displacement.
-    const pivotZoom = zoomStep && (pic.kind === 'H' || pic.kind === 'E');
+    // Holding a stationary pinch cannot reuse that displacement. (A ball is zoomed about its own middle, which goes along with a hand alone.)
+    const pivotZoom = zoomStep;
     const deep = now.deep || !!(was && was.deep);
     if (was && !stoodAlike(was, now, zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12), pivotZoom, deep, frameMotion)) return bare();
     const gapMs = was ? (at - was.at) : 0;
@@ -225,7 +228,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     if (!before) { fluidShutLog.apart++; return bare(); }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) camPx += zoomTravelPx(before, now, was, dZoom, pivotZoom, deep, disc, frameMotion);
-    if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && !isWaves()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
+    if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && now.chart !== 'ring' && !isWaves()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
 
     const gapLimitMs = Math.max(70, 3000 * p.stepSec);
     const gapScale = (!exactMotion && gapMs > gapLimitMs) ? gapLimitMs / Math.max(1, gapMs) : 1;

@@ -2,7 +2,7 @@
 // folds every moment into the piece (fluid-display-chart-shut.js), and the four of a turning Riemann sphere's sheet
 // (fluid-riemann-sheet-gl.js).
 
-import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, RIM_AHEAD_GLSL, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
@@ -26,12 +26,16 @@ uniform float uLinearLight;
 uniform float uNoJit;
 uniform float uUseMip;
 out vec4 o;
-` + SRGB_GLSL + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + SOFT_LIGHT_GLSL + EUCLID_FOLD_SEAM_GLSL + `
+` + SRGB_GLSL + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + SOFT_LIGHT_GLSL + EUCLID_FOLD_SEAM_GLSL + RIM_AHEAD_GLSL + `
 vec4 sampleDyeBilinear(sampler2D tex, vec2 uv, float res, int frieze, float lod) {
   float eps = 0.5 / max(1.0, res);
   vec2 tc = frieze != 0 ? vec2(uv.x, clamp(uv.y, eps, 1.0 - eps)) : uv;
   return clamp(textureLod(tex, tc, lod), vec4(0.0), vec4(1.0));
 }
+// How much of a moment is on the picture whose place is p, in radii, and the next one's v further: as a place comes in over the rim behind the ball, the one that has it first is no whole one. (With whole moments alone, a line
+// along that rim had one more than the next line, and they stood there as a comb: found Sat 26 Dec 2026, with the hand that takes the whole picture along.) And of a short exposure about p, as long as both ways to the next ones.
+float rimShare(vec2 p, vec2 v) { return clamp(rimAhead(p, v), 0.0, 1.0); }
+float rimShareOfSpan(vec2 p, vec2 v) { float s = clamp(rimAhead(p, v), -1.0, 1.0); return s >= 0.0 ? 1.0 - 0.5 * (1.0 - s) * (1.0 - s) : 0.5 * (1.0 + s) * (1.0 + s); }
 vec4 childDyeAtE(vec2 cUv, float mag) {
   float eps = 0.5 / max(1.0, uChildDyeRes);
   return clamp(textureLod(uChildDye, clamp(cUv, vec2(eps), vec2(1.0 - eps)), 0.0), vec4(0.0), vec4(1.0));
@@ -80,6 +84,11 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
           ? ((sin((1.0 - tFrac) * om) * qRiem + sin(tFrac * om) * qPrev) * invS)
           : normalize(mix(qRiem, qPrev, tFrac));
       }
+      if (uZoomLogDelta != 0.0) {
+        float g = exp(uZoomLogDelta * tFrac);
+        vec2 at = pScreen.xy * g + uZoomOffset * (g - 1.0);
+        wJ *= rimShare(at, (at + uZoomOffset) * uZoomLogDelta * uOpen / float(taps));
+      }
       wSum += wJ;
       float denomJ = riemannDenom(qJ);
       vec2 wpJ = uEuclidParam.x * riemannPlane(qJ, denomJ);
@@ -109,23 +118,29 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
       }
     }
   } else {
-    // (the projective chart as it was before a zoom: another place of the plane stood at this pixel)
-    vec2 wpWas = wp;
-    if (uEuclidChart == 1 && uZoomLogDelta != 0.0) {
-      float gain = exp(uZoomLogDelta);
-      vec2 uWas = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx * gain + uZoomOffset * (gain - 1.0);
-      float r2Was = dot(uWas, uWas);
-      if (r2Was > 0.9994) uWas *= inversesqrt(r2Was) * sqrt(0.9994);
-      wpWas = uEuclidParam.x * uWas * inversesqrt(max(6e-4, 1.0 - r2Was));
-    }
-    vec2 xp = xmOf(uVi0p, uVi1p, wpWas);
+    vec2 xp = xmOf(uVi0p, uVi1p, wp), u0 = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+    // (through a zoom, or a slide of the whole disc, another place of the plane stood at this pixel at each moment of the projective chart. Between the first of them and the last there is no straight way on the plane:
+    // toward the rim it goes off to infinity)
+    bool grew = uEuclidChart == 1 && uZoomLogDelta != 0.0;
     for (int j = 0; j < 72; j++) {
       if (j >= taps) break;
-      float part = (float(j) + ph) / float(taps), wJ = softLight(part), tFrac = uOpen * part;
-      wSum += wJ;
+      float part = (float(j) + ph) / float(taps), wJ = softLight(part), tFrac = uOpen * part, far = infFade;
       vec2 xmJ = mix(xm, xp, tFrac);
+      if (grew) {
+        float g = exp(uZoomLogDelta * tFrac);
+        vec2 at = u0 * g + uZoomOffset * (g - 1.0);
+        float share = rimShare(at, (at + uZoomOffset) * uZoomLogDelta * uOpen / float(taps)), left = max(6e-4, 1.0 - dot(at, at));
+        if (share <= 0.0 && j > 0) break;
+        if (share > 0.0) {
+          vec2 wpJ = uEuclidParam.x * at * inversesqrt(left);
+          xmJ = mix(xmOf(uVi0, uVi1, wpJ), xmOf(uVi0p, uVi1p, wpJ), tFrac);
+          far = smoothstep(0.002, 0.030, left);
+          wJ *= share;
+        }
+      }
+      wSum += wJ;
       float edgeF = uFrieze != 0 ? smoothstep(pxFadeF, -0.5 * pxFadeF, abs(xmJ.y) - uStripHalf) : 1.0;
-      vec4 dJ = evalTapEShut(xmJ, uFrieze, 0.0) * (infFade * edgeF);
+      vec4 dJ = evalTapEShut(xmJ, uFrieze, 0.0) * (far * edgeF);
       dye += wJ * dJ;
       if (lit) light += wJ * srgbToLin(clamp(euclidInkBase(dJ, groundS), vec3(0.0), vec3(1.0)));
     }
@@ -280,9 +295,11 @@ export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
     if (j >= taps) break;
     if (uZoomLogDelta != 0.0 && pj.z < 0.0) break;
     float wJ = softLight((float(j) + ph) / float(taps));
+    vec3 next = advanceSheet(pj, uSheetStep);
+    if (uZoomLogDelta != 0.0) wJ *= rimShare(pj.xy, next.xy - pj.xy);
     acc += wJ * sheetAt(pj, pScreen.z);
     wSum += wJ;
-    pj = advanceSheet(pj, uSheetStep);
+    pj = next;
   }
   o = sheetFinish(wSum > 0.0 ? acc / wSum : sheetAt(pScreen, pScreen.z), globeShade, specMask, rimSoft, rimCov);
 }`;
@@ -353,9 +370,10 @@ void main() {
   float wSum = 0.0;
   for (int j = 1; j < 32; j++) {
     if (j > nodes) break;
-    if (uZoomLogDelta != 0.0 && pj.z < 0.0) break;
     float fj = float(j);
     float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);
+    vec3 next = advanceSheet(pj, uSpanStride);
+    if (uZoomLogDelta != 0.0) { wJ *= rimShareOfSpan(pj.xy, next.xy - pj.xy); if (wJ <= 0.0) { pj = next; continue; } }
     vec2 uv = uSheetMap.xy + pj.xy * uSheetMap.zw;
     vec4 d;
     if (pj.z >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {
@@ -368,7 +386,7 @@ void main() {
     }
     acc += wJ * d;
     wSum += wJ;
-    pj = advanceSheet(pj, uSpanStride);
+    pj = next;
   }
   o = sheetFinish(wSum > 0.0 ? acc / wSum : sheetAt(pScreen, pScreen.z), globeShade, specMask, rimSoft, rimCov);
 }`;

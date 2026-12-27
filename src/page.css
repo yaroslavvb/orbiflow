@@ -1116,6 +1116,8 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .zip-stage { position: absolute; inset: 0; pointer-events: auto; }
 .zip-stage > canvas { touch-action: none; cursor: grab; outline-offset: -3px; }
 .zip-stage > canvas:active { cursor: grabbing; }
+/* (Alt, or Option, is held: a drag takes the whole picture along in its pane, whatever else a press there would do. page-ui-input.js, cursorUnderAlt) */
+:root[data-takes-whole] :is(.stage, .zip-stage) > canvas { cursor: move !important; }
 .jbar { --thumb: 16px; position: absolute; left: 8px; right: 8px; bottom: 8px; height: 36px; display: flex; align-items: center; gap: 6px; pointer-events: auto; container: jbar / inline-size; }
 .jbar > .btn-icon, .jrail { background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .jbar > .btn-icon, .jrail { background: color-mix(in srgb, var(--ground) 84%, transparent); } }

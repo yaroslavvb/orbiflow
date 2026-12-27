@@ -337,8 +337,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
    * no fold is to come)
    */
   const free = () => on() && !(late && told?.t > 0);
-  const asPress = ({ pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp }) =>
-    ({ type: 'pointerdown', button: 0, target: canvas, pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp });
+  // (isTrusted: is it the browser's own? A flag of Alt that is stuck is not believed there: place-hand.js, holdsAlt)
+  const asPress = ({ pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp, isTrusted }) =>
+    ({ type: 'pointerdown', button: 0, target: canvas, pointerId, pointerType, clientX, clientY, shiftKey, ctrlKey, altKey, metaKey, timeStamp, isTrusted });
   // (what still comes of a pinch then would begin another one: it turned the picture on its way home, and the Pattern after it)
   // (what a hand had still to go is dropped first: it was told in the picture as it is seen here, and would be made in the Pattern's own pane)
   function letGo() { for (const id of mine) old.add(id); mine.clear(); pinches = false; disc.stop(); disc.letGo(); }

@@ -209,12 +209,12 @@ const chartSamplers = (n = '') => Object.entries(CHART_POINT_GLSL).map(([chart, 
  * The flat charts' moments over the exposure, each the ball read where the pixel's point has turned to by then (`n` = 4:
  * the fluid's marks). Peirce's view slides as well, so there the point itself is found at each moment (`slides`); and on the
  * others too where the picture has grown by a zoom since (uGrown): the turn or the slide goes with it then, so that the place under the
- * hand stands still at every moment (beside).
+ * hand stands still at every moment (beside). The zoom goes about the chart's middle, or, where a hand takes the whole picture along, about a place far off (uAbout, in the chart's unit).
  */
 const chartTaps = (n, indent, slides = false) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
   if (j >= uTaps) break;
   float u = (float(j) + ph) * invT, gain = uGrown != 0.0 ? exp(uGrown * u) : 1.0, beside = uGrown != 0.0 ? (gain - 1.0) / (exp(uGrown) - 1.0) : u;
-  vec3 pSc = ${slides ? 'peirceToS2Fast(baseZ * gain - (uPeircePan - uPeirceDelta * beside), uPeirceLut, uUsePeirceLut)' : 'uGrown != 0.0 ? chartPoint(baseZ * gain) : pScreen'};
+  vec3 pSc = ${slides ? 'peirceToS2Fast(baseZ * gain - (uPeircePan - uPeirceDelta * beside), uPeirceLut, uUsePeirceLut)' : 'uGrown != 0.0 ? chartPoint(mix(uAbout, baseZ, gain)) : pScreen'};
   vec3 pRot = rotVec(uOmegaT * beside, pSc);
   float w = shutW(u);
   acc${n} += w * sampleSphere${n}(uViewT * pRot);
@@ -229,7 +229,7 @@ const globeTaps = (acc, sample) => `
           for (int j = 0; j < ${DIRECT_MAX_TAPS}; j += 4) {
             if (j >= uTaps) break;
             float u = (1.0 + uSoft) * (float(j + i) + 0.5) / float(uTaps);
-            ${acc} += shutW(u) * ${sample}(can * globePoint(mix(uCenter, at, exp(uGrown * u))));
+            ${acc} += shutW(u) * ${sample}(can * globePoint(mix(uCenter + uAbout, at, exp(uGrown * u))));
             can = uStrideCan * can;
           }
           continue;
@@ -248,6 +248,7 @@ uniform mat3 uFirstCan[4];
 uniform mat3 uStrideCan;
 uniform int uTaps;
 uniform float uGrown;      // the logarithm of what a zoom made the ball larger by over the step
+uniform vec2 uAbout;       // the place that it left where it is, CSS px from the ball's middle, Y up
 uniform float uSoft;       // the soft end of a zoom's exposure, in steps (0: the even step, as a short turn has it)
 uniform float uEach;       // one over what the moments weigh together
 uniform vec2 uCenter;      // (cx, H - cy) Y-up CSS px
@@ -495,7 +496,8 @@ uniform vec2 uPeircePan;
 uniform vec2 uPeirceDelta; // peirceVel * T (the slide of the step, Z-units)
 uniform int uTaps;
 uniform float uSoft;       // the soft end of the exposure, in steps (0: the even step)
-uniform float uGrown;      // the logarithm of what a zoom made the picture larger by over the step, about the chart's middle
+uniform float uGrown;      // the logarithm of what a zoom made the picture larger by over the step
+uniform vec2 uAbout;       // the place that it left where it is, in the chart's unit from its middle
 uniform float uTurn;
 uniform vec2 uCenter;
 uniform float uSphereScale;

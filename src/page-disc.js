@@ -30,6 +30,8 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       if (!page.hand.inTick) parts.loop.beforePan();
       parts.camera.turnPattern(p, a, false, false, null, held);
     },
+    // (the whole picture goes along with the hand, and the surface lies still in it: a slide under Play, a run and Play itself go on in it)
+    onPlace: (dx, dy) => { parts.meters.getSkipLog()?.recordAction('place'); return parts.camera.movePlace(dx, dy); },
     onPanEnd: () => {
       parts.pane.settleAll();
       if (!page.hand.inTick) parts.pane.panePush(false);

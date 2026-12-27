@@ -118,10 +118,14 @@ export const deepKey = (d) => (d ? `d${d.mode}_${d.logZ.toFixed(4)}_${d.h0Px.toF
  * middle. → what that shutter is told, `travel`, how far the picture went, CSS px, and `why`, where it has none (`turns`: for the ball
  * itself turned in Peirce's square, which that shutter does not know). Until Thu 24 Dec 2026 a zoom had no exposure here, or had that of
  * the turn alone which brings the place under the pointer back there, so that the one place that stood still was smeared.
+ * A hand that takes the whole ball along (place-hand.js) is told as a zoom about a place far off (exposure.js, SLIDE_AS_ZOOM): here that is a slide
+ * like a sheet's, on every chart. Beside a turn that goes farther it is left out, for the shutter knows one of the two.
  */
 export function stepOnBall(chart, G, motion, open, W, H) {
-  const plan = planDrawSphereShutter(chart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0;
-  const grown = motion.zoomLog ? motion.zoomLog * (motion.step > 1e-6 ? Math.min(1, open / motion.step) : 1) : 0;
+  const plan = planDrawSphereShutter(chart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0, [ax, ay] = motion.zoomAbout || [0, 0], along = !!(ax || ay);
+  const step1 = motion.zoomLog ? motion.zoomLog * (motion.step > 1e-6 ? Math.min(1, open / motion.step) : 1) : 0, grown = along ? 0 : step1;
+  const whole = [ax, ay].map((v) => v * Math.expm1(-step1)), far = Math.hypot(...whole);
+  if (along && far >= w * open * G.Rpx) return { mode: 2, axis: null, angle: 0, slide: whole, grown: 0, zoomPx: 0, travel: far, why: '', turns: false };
   const zoomPx = grown ? radialTravelPx(grown, plan.span === 'S' ? Infinity : G.Rpx, G.cx, G.cy, W, H) : 0;
   const step = { mode: plan.mode, axis: null, angle: 0, slide: null, grown, zoomPx, travel: zoomPx, why: '', turns: false };
   if (plan.slides) {

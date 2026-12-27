@@ -9,6 +9,7 @@ import { afterTap, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn, fillViews, markViews, takeView, viewLineOf } from './view-list.js';
 import { createViewsStand } from './views-stand.js';
+import { PLACE_SAYS } from './place-hand.js';
 
 export { AIM, isAimedModel, aimedStep, funnelDragStep, createFunnelAim } from './funnel-aim.js';
 
@@ -35,7 +36,8 @@ export const nextSphereChart = (kind, subtype = 'noncentro') => {
   return list[(list.indexOf(cur) + 1) % list.length];
 };
 
-const PATTERN_HANDS = 'two fingers on a touch screen pinch to zoom and turn it; a mouse wheel zooms it too, and so do Alt, Ctrl, or Z with two fingers sliding on a trackpad, and + and \u2212; Shift with two fingers sliding, or with a mouse wheel, turns it. Tap a mark to play its turn; G shows and hides the marks. With the scissors on, tap a collar or a belt to choose that feature.';
+const PATTERN_HANDS = 'two fingers on a touch screen pinch to zoom and turn it; a mouse wheel zooms it too, and so do Alt, Ctrl, or Z with two fingers sliding on a trackpad, and + and \u2212; Shift with two fingers sliding, or with a mouse wheel, turns it. '
+  + PLACE_SAYS + ' Tap a mark to play its turn; G shows and hides the marks. With the scissors on, tap a collar or a belt to choose that feature.';
 /** What a reader of the screen hears of the picture. now: the view in front; flat: the flat surface's subtype, '' for any other. */
 const patternLabel = (now, flat) => (flat
   ? `The pattern, in the ${euclidChartNext(now, flat)}. ${now === 'riemann' ? 'Drag to turn the sphere; ' : 'Drag to slide it; '}${PATTERN_HANDS}`

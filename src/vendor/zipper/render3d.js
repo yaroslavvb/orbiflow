@@ -230,8 +230,8 @@ function stubRenderer(labelLayer) {
   return {
     ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
-    onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom }),
-    setView: nop, resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, projectStart: () => null,
+    onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
+    setView: nop, putBy: () => [0, 0], resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, projectStart: () => null,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
 }
@@ -297,7 +297,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, resetView,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, opaqueSheet, drawScene } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, opaqueSheet, drawScene, schedule, drawNow });
@@ -456,7 +456,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       if (isAnimating()) schedule();
     },
     onDraw(cb) { drawn.add(cb); },
-    project, hidden, getView, setView, resize,
+    project, hidden, getView, setView, putBy, resize,
     // ---- the shutter (see the top of the file) ----
     // Never infer the last submission from blurInfo(), which can describe a pending view.
     getGpuMetrics() {

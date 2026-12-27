@@ -129,11 +129,17 @@ const MOMENTS_BY_TURN_GLSL = `      vec3 q = uStartRot * pScreen;
 // … through a zoom, each at its own size of the ball …
 const MOMENTS_BY_ZOOM_GLSL = `      vec2 uvBase = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
       float fSpan = tentT;
-      if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
+      if (uSphereChart != 1 && uZoomAbout != vec2(0.0)) {
+        // (a hand takes the whole ball along: what comes in over the rim behind was not on it at the earlier moments)
+        vec2 v = (exp(uZoomLogDelta) - 1.0) * (uvBase - uZoomAbout);
+        float a = dot(v, v), b = dot(uvBase, v);
+        fSpan = min(tentT, (sqrt(max(0.0, b * b + a * (1.0 - dot(uvBase, uvBase)))) - b) / max(1e-12, a));
+      } else if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
         float r0 = length(uvBase);
         fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
       }
-      int zoomTaps = fSpan < tentT ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
+      // (as many of them for all of a slide: with fewer where less of it is, the numbers of moments stood along the rim ahead as fine lines)
+      int zoomTaps = fSpan < tentT && uZoomAbout == vec2(0.0) ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
       float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
       vec3 groundS = ground * globeShade;
       if (fSpan > 1e-6) {
@@ -141,7 +147,7 @@ const MOMENTS_BY_ZOOM_GLSL = `      vec2 uvBase = vec2((pos.x - uCenter.x) / uSp
           if (j >= zoomTaps) break;
           float u = (float(j) + ph) * invT, f = u * fSpan, wJ = softLight(f / tentT);
           float gain = exp(uZoomLogDelta * f);
-          vec2 uvT = uvBase * gain;
+          vec2 uvT = mix(uZoomAbout, uvBase, gain);
           float r2T = dot(uvT, uvT);
           vec3 pT;
           float fT = f;
@@ -229,6 +235,7 @@ uniform mat3 uStartRot;
 uniform mat3 uStepRot;
 uniform float uOpen;
 uniform float uZoomLogDelta;
+uniform vec2 uZoomAbout;      // the place that the zoom left where it was, in the ball's unit from its middle, up is up
 uniform float uTurn;
 uniform float uDyeFaceRes;
 uniform int uFilter;

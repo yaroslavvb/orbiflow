@@ -523,7 +523,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
   const Rbuf = new Float32Array(27), VsBuf = new Float32Array(12), TsBuf = new Float32Array(6), MsBuf = new Float32Array(6), pRawBuf = new Float64Array(6);
   const lightBuf = new Float32Array(TAPS), atBuf = new Float32Array(TAPS + 1), backBuf = new Float32Array(TAPS + 1), rimBuf = new Float32Array(TAPS + 1);
   const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3);
-  const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, mx: 0, my: 0, far: 0 };
+  const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, mx: 0, my: 0, px: 0, py: 0, far: 0 };
   const stats = { frames: 0, cells: 0, cellDraws: 0, programs: 0, moments: 0, scale: 1 };
   // What the ball needs is never made in a picture of it: the context, the two programs, the scroll's bake and the first draw of
   // both, each in a turn of its own (programs-ahead.js). In the first such picture, all at once, they held it 126 to 224 ms.
@@ -618,18 +618,19 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
   }
   /** The way from the picture before to `now`: the ball's turn (null: no ball, or nothing before it), the disc's spin and slide, from its middle
    *  to the place that a zoom was made about (mx, my: a thousand times in the middle is half a million px outside the picture, and goes by
-   *  thousands of px in a frame while that place stands), and how far a place of the picture goes in it, css px. The blur comes on by
+   *  thousands of px in a frame while that place stands) or, of a picture that a hand takes along whole (place-hand.js), that way itself
+   *  (px, py), and how far a place of the picture goes in it, css px. The blur comes on by
    *  degrees, as the sphere's does: none at a pixel and a half of it, all of it from three on. */
   function wayTo(now, o) {
-    way.turn = null; way.spin = way.dx = way.dy = way.mx = way.my = way.far = 0;
+    way.turn = null; way.spin = way.dx = way.dy = way.mx = way.my = way.px = way.py = way.far = 0;
     if (!(o.shutter > 0 && was && was.chart === now.chart && was.flip === now.flip && was.sr === now.sr && was.w === now.w && was.h === now.h)) return way;
     const { W, H } = o, spin = way.spin = Math.atan2(now.s * was.c - now.c * was.s, now.c * was.c + now.s * was.s);
     const cs = Math.cos(spin), sn = Math.sin(spin);
     const dx = way.dx = now.x - (cs * was.x - sn * was.y);
     const dy = way.dy = now.y - (sn * was.x + cs * was.y);
     const grown = now.Rpx / was.Rpx, by = 1 - 1 / grown;
-    if (Math.abs(by) > 1e-9) { way.mx = (was.mx - now.mx) / by; way.my = (was.my - now.my) / by; }
-    const zoomed = radialTravelPx(Math.log(grown), now.Rpx, now.mx, now.my, W, H, -way.mx, -way.my);
+    if (Math.abs(by) > 1e-9) { way.mx = (was.mx - now.mx) / by; way.my = (was.my - now.my) / by; } else { way.px = now.mx - was.mx; way.py = now.my - was.my; }
+    const zoomed = radialTravelPx(Math.log(grown), now.Rpx, now.mx, now.my, W, H, -way.mx, -way.my) + Math.hypot(way.px, way.py);
     let far;
     if (now.chart === PROJ_ID) {
       const seen = Math.min(1, (0.5 * Math.hypot(W, H)) / now.Rpx);       // (how much of the disc's radius the picture holds)
@@ -698,7 +699,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
       }
       const Rpx = radiusAt(now, back), less = 1 - Rpx / now.Rpx;
       Vs[4 * j] = cb; Vs[4 * j + 1] = sb; Vs[4 * j + 2] = now.flip; Vs[4 * j + 3] = Rpx;
-      MsBuf[2 * j] = now.mx + less * way.mx; MsBuf[2 * j + 1] = now.my + less * way.my;
+      MsBuf[2 * j] = now.mx + less * way.mx - back * way.px; MsBuf[2 * j + 1] = now.my + less * way.my - back * way.py;
       let tx = now.x, ty = now.y;
       if (back) {
         const csb = Math.cos(back * spin), snb = Math.sin(back * spin);

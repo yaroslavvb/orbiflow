@@ -184,7 +184,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     way.x = Rrel[7] - Rrel[5]; way.y = Rrel[2] - Rrel[6]; way.z = Rrel[3] - Rrel[1];
     way.sLen = Math.hypot(way.x, way.y, way.z);
     const th = way.th = Math.atan2(0.5 * way.sLen, cosTh);
-    const radialPx = way.radial ? radialTravelPx(way.radial, isDisc(Gs.chartId) ? Rpx : Infinity, f.cx, f.cy, W, H) * tentT : 0;
+    const radialPx = way.radial ? radialTravelPx(way.radial, isDisc(Gs.chartId) ? Rpx : Infinity, f.cx, f.cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * tentT : 0;
     const spScale = Gs.chartId === GLOBE_ID ? Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
     way.travelPx = th * spScale * tentT + radialPx;
     way.panPx = 0;
@@ -319,6 +319,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     // (the one pass reads its exposure from uOpen by the rule above: handed the part itself, it keeps it)
     gl.uniform1f(u.uOpen, f.open > 0 ? f.tentT : 0);
     if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, way.radial);
+    if (u.uZoomAbout != null) gl.uniform2f(u.uZoomAbout, way.radial ? -(f.before.zoomOffsetX || 0) / f.Gs.S : 0, way.radial ? (f.before.zoomOffsetY || 0) / f.Gs.S : 0);
     if (u.uSoft != null) gl.uniform1f(u.uSoft, one.soft);
     gl.uniform1f(u.uTurn, f.turn);
     if (u.uNoJit != null) gl.uniform1f(u.uNoJit, one.noJit ? 1.0 : 0.0);

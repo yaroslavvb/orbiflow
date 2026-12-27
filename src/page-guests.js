@@ -68,13 +68,23 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     record: (op, detail) => { parts.meters.getSkipLog()?.recordEvent(op, detail); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
   });
+  /** Where the figure stands in its pane, that a hand has put it: the patch of Zip it up stands there too, and what a hand does with that is the figure's (place-hand.js). */
+  const figurePlace = {
+    now: () => [stage.view.x, stage.view.y],
+    put([x, y]) {
+      if (x === stage.view.x && y === stage.view.y) return;
+      stage.putAt(x, y);
+      parts.url.touch();
+      parts.meters.getSkipLog()?.recordAction('place');
+    },
+  };
   function zipUp(at = null, quiet = false) {
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
     parts.popups.closePopups();
     if (unfNow()) hushed(() => unfView.close({ focus: false, now: true }));
     guestStage(quiet);
-    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
+    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, figurePlace, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
     const patch = patchOf(page.view.feats);
     zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn });
     parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });

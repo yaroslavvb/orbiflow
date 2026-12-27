@@ -89,7 +89,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setChart(activeChart(), page.view.uhpAngle);
     disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
-    disc.setViewOffset(...(look?.viewOffset ?? []));
+    disc.setViewOffset(...(look?.viewOffset ?? [0, 0]), true);
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   }
 

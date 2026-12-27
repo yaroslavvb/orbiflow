@@ -14,7 +14,7 @@ import { warnOnce } from './render3d-messages.js';
  * changed; was it a step of the camera (moved), how long after the step before it (gapMs), was it exposed; its
  * proj * view (pv). None yet.
  */
-export const noShot = () => ({ valid: false, q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, w: 0, h: 0, cw: 0, ch: 0, content: -1, swaps: -1, version: -1,
+export const noShot = () => ({ valid: false, q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0, 0], w: 0, h: 0, cw: 0, ch: 0, content: -1, swaps: -1, version: -1,
   at: -1e9, since: -1e9, moved: false, gapMs: 0, exposed: false, pv: new Float32Array(16) });
 /** The shutter's state. */
 export const newExposure = (shutter) => ({
@@ -26,7 +26,7 @@ export const newExposure = (shutter) => ({
   moveAt: -1e9, wheelAt: -1e9,           // when a step of the camera was last drawn; when a wheel last turned over the canvas
   plan: { n: 0, travel: 0, gap: 0, capped: false, moved: false, why: 'first' }, peek: { n: 0, travel: 0, gap: 0, capped: false, moved: false, why: 'first' },
   info: { blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, why: 'first' },
-  at: { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1 }, M: makeCamera(),
+  at: { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0, 0] }, M: makeCamera(),
   pv0: new Float32Array(16),             // the view the exposure of the frame on the canvas began at
   frame: new Float32Array(18),           // six points of the frame's sphere, for a scene with no surface
   jitter: new Float32Array(2 * EXPOSE_MOST),
@@ -107,7 +107,7 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     shot.valid = true;
     shot.q[0] = cam.q[0]; shot.q[1] = cam.q[1]; shot.q[2] = cam.q[2]; shot.q[3] = cam.q[3];
     shot.zl = cam.zl; shot.radius = cam.radius;
-    shot.center[0] = cam.center[0]; shot.center[1] = cam.center[1]; shot.center[2] = cam.center[2];
+    shot.center[0] = cam.center[0]; shot.center[1] = cam.center[1]; shot.center[2] = cam.center[2]; shot.put[0] = cam.put[0]; shot.put[1] = cam.put[1];
     shot.w = W; shot.h = H; shot.cw = pane.cssW; shot.ch = pane.cssH; shot.content = pane.content; shot.swaps = pane.swaps; shot.version = pane.camVersion;
     shot.at = now; shot.moved = moved; shot.exposed = exposed; shot.pv.set(M.pv);
     const I = expo.info;
