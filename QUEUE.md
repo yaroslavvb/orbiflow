@@ -1116,6 +1116,10 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
   times: the address tells the rim by `vRefPx`, which keeps the radius of the pane before. Tried: it goes with the pane too, and the two are alike.
 - **At the end of a zoom home the Jets are 9 to 12 % darker in one picture**, as the finer window is put away; and `22222` at 121 times falls to half its
   light for one as its ink goes from 512 texels to 1,024. The page's meter told them on 26 December, before the plain Jets.
+- **Two narrow places of the meter of pops.** On the Klein disc and on the band a finger that creeps by some half a px a picture after a quick step is
+  taken for one that stands and holds, and its pictures are held against each other in the wrong place: 28 of 64 made-up stops had a pop (40 on the page
+  before). The shutter knows that it holds (`heldExposure`, `src/fluid-shutter.js`) and tells nobody. And under a quick finger a phone's fluid steps in
+  every second picture for the time of both; no real ink was found for which that is a pop, up to 0.76 of the limit.
 - **Draw on `2222` changes its drawing at a cut.** A cut about another pair of points puts up the drawing that belongs to that pair, at first the
   page's own. The one before is not lost: a cut about P and Q brings it back. A drawing is kept by the two points that the surface is told from,
   for its places are in that plane. The scrolls and the jets have one name for all of these since this pass (`tcPillowAnew`, `src/tc-kernel.js`). A
