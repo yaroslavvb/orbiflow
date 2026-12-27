@@ -21,6 +21,8 @@ export const DOT_LEAST_PX = 0.6;
  *                    how far the drawing reaches from a copy's place (lengths of the surface), and the chip's frame it goes
  *                    into (draw-prims-gl.js), or null: a canvas's
  *   line, dot, spot, wedge   the things a frame is made of, each through a copy's matrix
+ *   dots(copies, x, xPrev, r, col, alpha, weights)   the point x as a dot through each of these copies, alpha times its weight strong there
+ *   again(it, key, lay)   what lay() draws of the thing `it` is the same for as long as the key is: for the chip it is laid once
  *   flush(g)         what was laid, onto the canvas g (or, for the chip, closed as a group of its own)
  *   dashes(on, off)  for the chip, which has no dashes of its own: the lines from here on are cut into dashes, px (0, 0: whole)
  *   sizeAt(PM, x)    how many pixels a length of the surface is at a point; 0 where the chart does not show it
@@ -315,6 +317,8 @@ export function createDrawInk() {
     // (no closePath: a fill closes each figure by itself, and in Chrome closePath on a path that already holds
     // thousands of figures costs by the whole path's length: LESSONS.md, section 5)
   }
+  /** In sixteenths, how strong a ball is that is `rp` px in radius and flew `d` px in the frame. */
+  const smearStep = (alpha, rp, d) => Math.max(1, Math.round(16 * Math.max(alpha * ((Math.PI * rp) / (Math.PI * rp + 2 * d)), 0.08)));
   /** How large, px in radius, a ball is drawn that is `rp` at the place `put` told last: no larger than it stands in front of a globe's edge, so that it gets small as it goes over it and does not go out in one frame. */
   const beforeEdge = (rp) => (C.limb ? Math.min(rp, C.limb.R * Math.max(0, o4[3])) : rp);
   /** A round dot at the run's first place, `rp` px in radius; with a second place in the run, the stretch between as the frame saw it. */
@@ -330,7 +334,7 @@ export function createDrawInk() {
         // a path of its own: where the bobs of two large copies lay over each other the ink was stronger while the
         // picture moved than when it stood, and the chip, which gathers an ink's strength in one list, showed it
         // once. Seen Sun 13 Dec 2026 on ∗237 at the edge of the half-plane, the two pictures side by side.)
-        const a = alpha * ((Math.PI * rp) / (Math.PI * rp + 2 * d)), aStep = Math.max(1, Math.round(16 * Math.max(a, 0.08)));
+        const aStep = smearStep(alpha, rp, d);
         if (sink) { sink.group(col, aStep, true).cap(px, py, x, y, rp, aStep / 16); return 1; }
         outline.begin(bucket(col, -999, aStep, true).path);
         outline.to(px, py, 2 * rp); outline.to(x, y, 2 * rp); outline.end();
@@ -368,9 +372,10 @@ export function createDrawInk() {
       }
       return;
     }
-    const far = pr.C.rigid || wholeNow ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60;
-    f(1, 0, 1, 0, far);
+    f(1, 0, 1, 0, tornAt(pr));
   }
+  /** From how long on, px, a stretch is one that the chart has torn. */
+  const tornAt = (pr) => (pr.C.rigid || wholeNow ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60);
 
   function begin(pr, wide, far, into) {
     P = pr; C = pr.C; bend = !C.rigid; subPx = C.both ? SUB_RADIAL_PX : SUB_PX; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
@@ -413,6 +418,36 @@ export function createDrawInk() {
     if (xPrev) place(PM, xPrev);
     everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, rp, alpha, ax, bx, ay, by, far); });
   };
+  /** … as `dot` lays it in each of them. For the chip in one go, with nothing kept on the way: half of what a drawing of many cannons lays is balls. */
+  function dots(copies, x, xPrev, r, col, alpha, weights) {
+    if (!sink || peirceG) { for (let i = 0; i < copies.length; i++) if (weights[i] > 0) dot(copies[i].PM, x, xPrev, r, col, alpha * weights[i]); return; }
+    const far = tornAt(P);
+    let G = null, step = 0;
+    for (let i = 0; i < copies.length; i++) {
+      if (!(weights[i] > 0)) continue;
+      const { PM } = copies[i], a = alpha * weights[i];
+      balls++;
+      if (C.put(PM, x, o4) !== 1) continue;
+      const x1 = o4[0], y1 = o4[1], rp = beforeEdge(Math.max(DOT_LEAST_PX, r * o4[2]));
+      let x0 = x1, y0 = y1, aStep = 0;
+      if (xPrev && C.put(PM, xPrev, o4) === 1) {
+        const d = Math.hypot(x1 - o4[0], y1 - o4[1]);
+        if (d > 0.75 && d < far) { x0 = o4[0]; y0 = o4[1]; aStep = smearStep(a, rp, d); }
+      }
+      aStep ||= Math.max(1, Math.round(16 * a));
+      if (aStep !== step) { step = aStep; G = sink.group(col, aStep, true); }
+      G.cap(x0, y0, x1, y1, rp, aStep / 16);
+    }
+  }
+  const laid = new WeakMap();
+  function again(it, key, lay) {
+    if (!sink || !key) { lay(); return; }
+    let was = laid.get(it);
+    if (was?.key === key) { sink.put(was.lists); prims += was.prims; balls += was.balls; return; }
+    was = { key, lists: null, prims: -prims, balls: -balls };
+    was.lists = sink.since(lay); was.prims += prims; was.balls += balls;
+    laid.set(it, was);
+  }
   /** The shape between four points of the piece through the copy PM: what a spoke swept. */
   const wedge = (PM, a, b, c, d, col, alpha) => {
     nRun = 0; place(PM, a); place(PM, b); place(PM, c); place(PM, d);
@@ -421,5 +456,5 @@ export function createDrawInk() {
   const sizeAt = (PM, x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
   // (a chart that has no place for a point writes none: o4 then holds what `place` was told last)
   const scaleAt = (PM, x) => { C.put(PM, x, o4); return o4[2]; };
-  return { begin, flush, line, dot, spot, wedge, sizeAt, scaleAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
+  return { begin, flush, line, dot, dots, again, spot, wedge, sizeAt, scaleAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
 }

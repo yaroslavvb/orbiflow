@@ -13,11 +13,11 @@ import { lay } from './_draw-helpers.js';
 /** A page in which 2222 stands in Draw, with these things. `beat()` is a frame of the browser's; `ink`: what was painted on the print's own canvas since it was last asked, and `told`, what the cards were told. */
 function page(t, items) {
   const cards = [], calls = [], timeline = { currentTime: 1000 };
-  let asked = [], painted = 0, rev = 1, drawn = items;
+  let asked = [], painted = 0, rev = 1, drawn = items, tc = null;
   const silent = (count) => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'fill' || k === 'stroke' ? () => { painted += count; } : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
   const canvasOf = (own = 0) => {
     const mock = createProxyMockGl(), d2 = silent(own), cv = { width: 0, height: 0, hidden: false, style: {}, setAttribute() {}, addEventListener() {}, remove() {}, getContext: (kind) => (kind === '2d' ? d2 : (cards.includes(cv) || cards.push(cv), cv.gl)) };
-    cv.gl = new Proxy(mock, { get: (o, k) => (k === 'canvas' ? cv : typeof o[k] === 'function' && k !== 'isContextLost' ? (...a) => { calls.push([k, ...a]); return o[k](...a); } : o[k]) });
+    cv.gl = new Proxy(mock, { get: (o, k) => (k === 'canvas' ? cv : typeof o[k] === 'function' && k !== 'isContextLost' ? (...a) => { calls.push([k, ...a.map((v) => (ArrayBuffer.isView(v) ? v.slice() : v))]); return o[k](...a); } : o[k]) });
     return cv;
   };
   const given = { document: { timeline, createElement: () => canvasOf() }, requestAnimationFrame: (fn) => asked.push(fn), cancelAnimationFrame() {}, Path2D: function () { return silent(0); }, getComputedStyle: () => ({ backgroundColor: 'rgb(0, 0, 0)' }) };
@@ -27,13 +27,13 @@ function page(t, items) {
   const disc = { kind: 'E', euclidChart: 'plane', rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), unitAt: () => 0.01, toScreen: (p) => [400 + 100 * p[0], 300 - 100 * p[1]], toPoint: (x, y) => [(x - 400) / 100, (300 - y) / 100, 1] };
   const view = createDrawView({
     canvas, isShown: () => true, pictureDue: () => true, paneAnimating: () => false, requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame() {}, redraw() {}, dark: () => true,
-    getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, getItems: (fr) => ({ items: foldedItems({ items: drawn }, fr.set, fr.locate), rev }), getPicked: () => null, onSet() {},
+    getModel: () => m, getBase: () => base, getPlan: () => ({ tc }), getDisc: () => disc, getItems: (fr) => ({ items: foldedItems({ items: drawn }, fr.set, fr.locate), rev }), getPicked: () => null, onSet() {},
   });
   view.setOn(true); view.sync({ kind: 'E', rest: true });
   t.after(() => view.setOn(false));
   return {
     view, ink: () => { const n = painted; painted = 0; return n; }, told: () => calls.splice(0), beat() { timeline.currentTime += 1000 / 60; for (const fn of asked.splice(0)) fn(timeline.currentTime); },
-    now: (its) => { drawn = its; rev++; view.touch(); }, rests: () => view.sync({ kind: 'E', rest: true }), moves: () => { const gl = canvasOf().gl; return () => view.paintMesh(gl, 'pane', 1600, 1200); },
+    now: (its) => { drawn = its; rev++; view.touch(); }, inColour: (text) => { ({ tc } = lay('2222', text)); }, rests: () => view.sync({ kind: 'E', rest: true }), moves: () => { const gl = canvasOf().gl; return () => { const done = view.paintMesh(gl, 'pane', 1600, 1200); view.sync({ kind: 'E', motion: { open: 1 / 60 } }); return done; }; },
   };
 }
 const line = (x) => makeStroke('E', [x, 0.1, 1, x + 0.3, 0.3, 1], { ink: 'c1', w: 0.03 }), cannon = (x, n = 12) => makeElement('E', 'cannon', [x, 0.2, 1], [1, 0.3, 0], { r: 0.03, n, speed: 0.6, life: 3 });
@@ -55,8 +55,26 @@ test('many things that move are laid by the card while the pattern stands: the l
   assert.equal(under(), usual);
   // (another line, by the hand: the lines are laid anew in that picture, and once)
   P.now([...many, line(0.4)]); P.beat(); assert.ok(count(P.told(), 'clear') > usual); assert.equal(under(), usual); assert.equal(P.ink(), 0);
+  // (and in the picture that shows other colours over the same view)
+  P.inColour('c2.1.0.0'); P.beat(); assert.ok(count(P.told(), 'clear') > usual); assert.equal(P.view.state().N, 2); P.inColour(''); P.beat(); P.told(); assert.equal(under(), usual); P.ink();
   // (stopped, it stands as it is, by the same painter)
   P.view.pause(true); P.view.seek(P.view.time()); assert.deepEqual([P.ink(), P.view.state().mesh.atRest], [0, true]); P.view.pause(false);
+});
+
+test('what is kept from one picture to the next is what a picture that is laid anew has: a wheel, a cannon, a pulse and a line with beads', async (t) => {
+  const E = (type, x, o) => makeElement('E', type, [x, 0.25, 1], [1, 0.2, 0], { ink: 'c2', w: 0.02, a: 0.7, ...o }), things = [line(0.1), makeStroke('E', [0.1, 0.4, 1, 0.5, 0.5, 1], { ink: 'c3', w: 0.02, beads: 5, speed: 1 }), ...Array.from({ length: 12 }, (_, i) => cannon(0.05 * i))];
+  for (const x of [0.15, 0.3]) things.push(E('wheel', x, { r: 0.12, n: 5, speed: 2 }), E('pulse', x + 0.05, { n: 3, speed: 0.4, life: 1 }));
+  const P = page(t, things), moving = P.moves();
+  for (let i = 0; i < 3; i++) { P.beat(); await shaderCompile.whenIdle(); }
+  moving(); await shaderCompile.whenIdle(); P.rests();
+  for (const at of [0.4, 2.9]) {
+    // (the stretches that went to the card last, of the picture that stands and of the pane's)
+    const last = (paint) => { P.told(); paint(); return P.told().filter(([k, , data]) => k === 'bufferData' && data instanceof Float32Array).at(-1)[2]; };
+    P.view.pause(true, at + 0.1); P.view.seek(at + 0.05);
+    const stands = last(() => P.view.seek(at));
+    assert.equal(P.view.state().mesh.atRest, true); assert.ok(stands.length > 1e4);
+    assert.deepEqual(stands, last(() => assert.equal(moving(), true))); P.rests();
+  }
 });
 
 test('a hand that moves the pattern takes the picture over from the card at rest, and gives it back, with none in between on the canvas; and never two of them', async (t) => {
@@ -65,7 +83,7 @@ test('a hand that moves the pattern takes the picture over from the card at rest
   moving(); await shaderCompile.whenIdle(); P.rests(); P.ink();
   for (let i = 0; i < 3; i++) {
     assert.equal(P.view.state().mesh.atRest, true);
-    assert.equal(moving(), true); P.view.sync({ kind: 'E', motion: { open: 1 / 60 } });
+    assert.equal(moving(), true);
     assert.deepEqual([P.view.state().mesh.atRest, P.view.state().baked, P.ink()], [false, true, 0], 'the pane has it');
     P.rests(); assert.deepEqual([P.view.state().mesh.atRest, P.view.state().baked, P.ink()], [true, false, 0], 'and at rest the card again');
   }

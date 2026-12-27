@@ -124,7 +124,7 @@ export function createDrawView(deps) {
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!state.set || setFor !== base || setTc !== tc) {
       state.set = clocksOn(base, grp, tc); setFor = base; setTc = tc; copiesKey = '';
-      stillKey = ''; shownKey = ''; tiles.newPiece(); pole.forget();
+      stillKey = ''; shownKey = ''; touches++; tiles.newPiece(); pole.forget();
       if (state.set && deps.onSet) deps.onSet();
     }
     if (!state.set) return null;

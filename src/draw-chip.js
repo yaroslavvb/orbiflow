@@ -143,7 +143,7 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb, ready) {
     prim.box(pr.W, pr.H);
     state.sink = prim;
     try {
-      paint(null, pr, t, dt, 'moving');
+      paint(null, kept ? { ...pr, stands } : pr, t, dt, 'moving');
       if (pr.C.both) pastRim(prim, pr.C.rim, pr.W, pr.H, `rgb(${bg.map(Math.round).join(',')})`);
     } finally { state.sink = null; }
     if (!(R.lay(prim, dst, w, h, pr.W, pr.H, flip) && R.end())) return no('the chip would not draw');
