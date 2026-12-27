@@ -475,6 +475,13 @@ export function createSparkSystem(deps) {
     // transient layer and governor fade as the already-lit parent.
     get ink() { return showsLit() ? inkFbo : null; },
     get inkGain() { return shown; },
+    /** The same for a program that lays the layer over the ink of a flat surface's window (fluid-shaders-display-e.js, withStarsE). `on`: the window is shown. (Units 0 to 4 are the ink, the window's, a sheet's two and the light's average) */
+    bindOver(u, on) {
+      if (u.uChildStars == null) return;
+      const gl = deps.getGl(), has = on && showsLit();
+      gl.uniform1i(u.uChildStars, has ? inkFbo.attach(5) : 0);
+      gl.uniform1f(u.uChildStarGain, has ? shown : 0);
+    },
     shownDye: (dyeRead) => (showsLit() ? litFbo : dyeRead),
     isOk: () => ok,
     getStats: (currentDomain) => ({

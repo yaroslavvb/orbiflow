@@ -3,7 +3,9 @@
 // (fluid-riemann-sheet-gl.js).
 
 import { GLSL_HDR, RIM_AHEAD_GLSL, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
-import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
+import {
+  DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_UNIFORMS_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL,
+} from './fluid-shaders-display.js';
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 import { BALL_AHEAD_GLSL } from './ball-near.js';
 
@@ -14,10 +16,7 @@ uniform float uOpen;
 uniform int uTaps;
 uniform float uTurn;
 uniform vec3 uRosette;
-uniform sampler2D uChildDye;
-uniform vec4 uChildRect;
-uniform float uChildDyeRes;
-uniform float uRpx;
+` + E_CHILD_UNIFORMS_GLSL + `uniform float uRpx;
 uniform float uDpr;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
@@ -39,6 +38,7 @@ vec4 childDyeAtE(vec2 cUv, float mag) {
   float eps = 0.5 / max(1.0, uChildDyeRes);
   return clamp(textureLod(uChildDye, clamp(cUv, vec2(eps), vec2(1.0 - eps)), 0.0), vec4(0.0), vec4(1.0));
 }
+vec4 starsAtE(vec2 uv) { return clamp(textureLod(uChildStars, uv, 0.0), vec4(0.0), vec4(1.0)) * uChildStarGain; }
 ` + E_CHILD_DYE_GLSL + `
 vec4 evalTapEShut(vec2 xmPos, int frieze, float lod) {
   vec2 uvRaw = vec2(uInv.x * xmPos.x + uInv.y * xmPos.y, uInv.z * xmPos.x + uInv.w * xmPos.y + (frieze != 0 ? 0.5 : 0.0));

@@ -7,6 +7,7 @@ import {
   EUCLID_FOLD_SEAM_GLSL,
 } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
+import { starsAtGLSL } from './fluid-shaders-sparks.js';
 import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL } from './ball-near.js';
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
@@ -110,11 +111,30 @@ ${DISC_RIM_ENDS_GLSL.slice(1)}
   vec2 xm = xmOf(uVi0, uVi1, wp);
   if (uFrieze != 0 && !applyFriezeRimE(abs(xm.y), localScale, uEuclidChart != 2, uEuclidChart == 2, rimCov, rimSoft)) discard;`;
 
+// The zoom window of a flat surface (fluid-zoom-gl.js), as both shaders are told it: its ink, and where it lies on the plane; and the piece's own layer of the
+// sparks and the specks (fluid-sparks-gl.js, bindOver), of which the window's ink has none.
+export const E_CHILD_UNIFORMS_GLSL = `uniform sampler2D uChildDye;
+uniform vec4 uChildRect; // (originX, originY, invSpan, blendWeight)
+uniform float uChildDyeRes;
+uniform sampler2D uChildStars;
+uniform float uChildStarGain;
+`;
+
 // The normal display and its shutter must look up the same fine dye. A ring
 // uses the true translation of the ink (including Time + Color). The child
 // evolves locally, so the two copies can differ slightly. Crossfade across
 // their overlap, entirely inside the child’s full-weight interior.
+//
+// The window steps ink alone. The stars are the piece's: they are laid over the window's ink here, read at the pixel's place on the piece, as on the hyperbolic
+// plane since Tue 15 Dec 2026 (fluid-shaders-parts-h.js, applyHypChild). Until Sun 27 Dec 2026 those of a flat surface went out as the window came in, from 1.25
+// times on, and were gone for as long as it stood. (childDyeAtE and starsAtE, the two readings, are each shader's own: sharp or soft at rest, and plain for a moment of an exposure.)
 export const E_CHILD_DYE_GLSL = `
+vec4 withStarsE(vec4 ink, vec2 xm) {
+  vec2 uv = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y + (uFrieze != 0 ? 0.5 : 0.0));
+  if (uChildStarGain <= 0.0 || (uRosette.x > 0.0 && length(uv - 0.5) >= uRosette.x)) return ink;
+  vec4 s = starsAtE(vec2(fract(uv.x), uFrieze != 0 ? uv.y : fract(uv.y)));
+  return ink * (1.0 - s.a) + s;
+}
 vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
   if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
     vec2 cUv = (xmW - uChildRect.xy) * uChildRect.z;
@@ -134,7 +154,7 @@ vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
       float edge = smoothstep(0.004, 0.075, min(min(cUv.x, 1.0 - cUv.x), min(cUv.y, 1.0 - cUv.y)));
       vec4 childCol = childDyeAtE(cUv, mag);
       if (weight > 0.0) childCol = mix(childCol, childDyeAtE(cUv - vec2(shift, 0.0), mag), weight);
-      return mix(baseDye, childCol, edge * uChildRect.w);
+      return mix(baseDye, withStarsE(childCol, xmW), edge * uChildRect.w);
     }
   }
   return baseDye;
@@ -287,10 +307,7 @@ uniform int uTaps;
 uniform float uTurn;
 uniform vec3 uRosette;
 uniform float uSimTime;
-uniform sampler2D uChildDye;
-uniform vec4 uChildRect; // (originX, originY, invSpan, blendWeight)
-uniform float uChildDyeRes;
-uniform float uRpx;
+` + E_CHILD_UNIFORMS_GLSL + `uniform float uRpx;
 uniform float uDpr;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
@@ -322,7 +339,7 @@ vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float m
 vec4 childDyeAtE(vec2 cUv, float mag) {
   return sampleDyeChild(uChildDye, cUv, uChildDyeRes, uFilter, mag);
 }
-` + E_CHILD_DYE_GLSL + `
+` + starsAtGLSL('starsAtE', 'uChildStars', 'uChildStarGain') + E_CHILD_DYE_GLSL + `
 vec4 sampleUvAndChildE(vec2 uvRaw, vec2 xmPos, int frieze, int filt, float mag, float ppt, float simTime, bool applyChild) {
   if (frieze == 0 && beyondRosette(uvRaw)) return vec4(0.0);
   vec2 uvl = frieze == 0 ? fract(uvRaw) : vec2(fract(uvRaw.x), clamp(uvRaw.y, 0.001, 0.999));

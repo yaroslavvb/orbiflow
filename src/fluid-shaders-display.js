@@ -25,7 +25,7 @@ export { CUSP_DISPLAY_GLSL, SCREEN_TO_QPIC_GLSL, HYP_CHILD_SAMPLE_GLSL } from '.
 export { DISPLAY_H_FS, DISPLAY_H_FAST_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS } from './fluid-shaders-display-h.js';
 export { FLOW_FLUID_H_FS } from './fluid-shaders-flow-h.js';
 export {
-  E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, DISPLAY_E_FS,
+  E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_UNIFORMS_GLSL, E_CHILD_DYE_GLSL, DISPLAY_E_FS,
 } from './fluid-shaders-display-e.js';
 
 export const DISPLAY_VS = GLSL_HDR + `uniform int uMeshMode;

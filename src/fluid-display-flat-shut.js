@@ -191,6 +191,7 @@ export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin
   }
   if (u.uSkipSymFold != null) gl.uniform1i(u.uSkipSymFold, skipSymFold ? 1 : 0);
   bindFlatChild(ctx, u, zoomChildOn, pose);
+  ctx.sparks.bindOver(u, zoomChildOn);
   gl.bindVertexArray(ctx.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
