@@ -24,12 +24,15 @@ test('the middle of a picture is held against the sides of the pane that its cha
   assert.deepEqual(said(evenSides(chartGeom('band', 1080, 1876), 1080, 1876)), [1, 2, 13, 14], 'on a high pane the strip stands upright, and they are the ones over and under the middle');
   for (const chart of ['log', 'disc', 'klein']) assert.equal(evenSides(chartGeom(chart, W, H), W, H), null, `${chart}: none, so all of them`);
   assert.equal(evenSides(chartGeom('band', W, H, 0, 8), W, H), null, 'zoomed in on the strip is as large all over');
-  // (four by four: the middle .02, its level sides .02, the head and the foot .06; and a frieze, with nothing over it and under it)
-  const w = new Array(16).fill(1), strip = Array.from({ length: 16 }, (_, i) => (i > 3 && i < 12 ? 0.02 : 0.06)), even = evenSides(chartGeom('band', W, H), W, H);
-  assert.ok(Math.abs(besideMiddle(strip, w, w, even).ratio - 1) < 1e-9 && besideMiddle(strip, w, w).ratio < 0.45);
-  const frieze = strip.map((_, i) => (i > 3 && i < 12 ? 0.03 : 0.001)), ink = frieze.map((f) => 8 * f);
-  assert.ok(Math.abs(besideMiddle(frieze, ink, w).ratio - 1) < 1e-9);
-  assert.ok(Math.abs(besideMiddle(frieze.map((f, i) => ([5, 6, 9, 10].includes(i) ? f / 4 : f)), ink, w).ratio - 0.25) < 1e-9, 'a middle a quarter as fine is told on a frieze too');
+  // (four by four, by how large the steps are and what share of the places has none: the middle and its level sides alike, the head and the foot three times as steep; and a frieze, with nothing over it and under it)
+  const w = new Array(16).fill(1), some = new Array(16).fill(0.8), strip = Array.from({ length: 16 }, (_, i) => (i > 3 && i < 12 ? 0.02 : 0.06)), even = evenSides(chartGeom('band', W, H), W, H);
+  assert.ok(Math.abs(besideMiddle(strip, w, some, w, even).ratio - 1) < 1e-9 && besideMiddle(strip, w, some, w).ratio < 0.45);
+  const frieze = strip.map((_, i) => (i > 3 && i < 12 ? 0.03 : 0.001)), ink = frieze.map((f) => 8 * f), bare = frieze.map((f) => (f > 0.01 ? 0.8 : 1));
+  assert.ok(Math.abs(besideMiddle(frieze, ink, bare, w).ratio - 1) < 1e-9);
+  // (a side that is drawn four times as wide has steps a fourth as large, at four times as many places: in the mean over all of them it is as before)
+  const soft = bare.map((x, i) => ([5, 6, 9, 10].includes(i) ? 0.2 : x)), told = besideMiddle(frieze, ink, soft, w);
+  assert.ok(Math.abs(told.ratio - 0.25) < 1e-9 && Math.abs(told.sides - 0.15) < 1e-9, 'a middle a quarter as steep is told, on a frieze too');
+  assert.equal(besideMiddle(frieze, ink, bare.map(() => 1), w).ratio, 1, 'and nothing where there is nothing');
 });
 
 test('a frame says those sides of the band and of the half-plane, and of no other view', () => {
@@ -40,18 +43,21 @@ test('a frame says those sides of the band and of the half-plane, and of no othe
   }
 });
 
-/** What the meter's first program makes of a picture of the plane that the chart draws: streams of a like width all over the surface of ∗642 (or the flat plane, or a strip of it), and their sides, 2 to 20 px wide, some 40 to 100 px in the middle of the pane where that is to be soft. */
+/**
+ * What the meter's first program makes of a picture of the plane that the chart draws: streams of a like width all over the surface of ∗642 (or the flat plane, or a strip of it). Their sides are 4 px wide and more where the
+ * chart shows the plane large, as the page's are, whose ink runs a little before it is drawn; and some 40 px more in the middle of the pane, where the picture is made soft on purpose.
+ */
 function pictureOf(chart, soft = false) {
   const m = makeModel(parseSignature('*642')), d = buildFluidDomain(m), flat = chart === 'plane' || chart === 'frieze'; startRadialParams(areaOfState(m.st), true);
-  const G = flat ? null : chartGeom(chart, W, H), sh = shader(DOWNSAMPLE_FS), both = [0, 0], K = 40, SIDE = flat ? 0.007 : 0.035, SOFT = flat ? 0.16 : 0.21;
+  const G = flat ? null : chartGeom(chart, W, H), sh = shader(DOWNSAMPLE_FS), both = [0, 0], K = 40;
   const light = ([u, v]) => {
     let way, px;                                                            // (how far the place is from a stream's side, in the plane's units; and how many px that unit takes)
-    if (flat) { if (chart === 'frieze' && Math.abs(v - 0.5) > 0.3) return [0, 0, 0, 1]; const a = (u * W) / 250, b = (v * H) / 250; way = (Math.sin(0.5 * K * a + Math.sin(0.3 * K * b)) * Math.sin(0.5 * K * b)) / (0.5 * K); px = 250; }
+    if (flat) { if (chart === 'frieze' && Math.abs(v - 0.5) > 0.3) return [0, 0, 0, 1]; const a = (u * W) / 500, b = (v * H) / 500; way = (Math.sin(0.5 * K * a + Math.sin(0.3 * K * b)) * Math.sin(0.5 * K * b)) / (0.5 * K); px = 500; }
     else {
       const p = unproject(G, u * W, (1 - v) * H)?.p; if (!p) return [0, 0, 0, 1];
       const { q } = foldPoint(d, p); way = Math.sin(K * Math.asinh(Math.hypot(q[0], q[1])) + 2 * Math.sin(3 * Math.atan2(q[1], q[0]))) / K; scalesAt(G, p, both); px = 0.5 * (both[0] + both[1]);
     }
-    const side = soft && Math.abs(u - 0.5) < 0.25 && Math.abs(v - 0.5) < 0.25 ? SOFT : SIDE, l = 0.35 + 0.35 * Math.min(1, (px * Math.PI) / K / 6) * Math.tanh(way / side);   // (streams of less than 6 px run together)
+    const middle = soft && Math.abs(u - 0.5) < 0.25 && Math.abs(v - 0.5) < 0.25, side = Math.hypot(4, 0.004 * px, middle ? 40 : 0), l = 0.35 + 0.35 * Math.min(1, (px * Math.PI) / K / 6) * Math.tanh((way * px) / (0.5 * side));   // (streams of less than 6 px run together)
     return [l, l, l, 1];
   };
   sh.set({ uSrc: Object.assign(light, { size: [W, H] }), uTexel: [1 / W, 1 / H] });
@@ -107,4 +113,13 @@ test('the views of his week that were called blurry at 1.0 to 1.7 px to a texel 
     const word = wordFor(lookOf(...look), { source: /∗238|2∗32|log|2∗23/.test(what) ? 'fluid-h' : 'fluid-e', worstPpt, simPpt, childActive }, { magnified, ...view }, size);
     assert.ok(word === 'sharp' || word === best, `${what}: ${word}`);
   }
+});
+
+test('a word is kept a little beyond its limit while the picture changes, and not for good once it rests within the better one\'s', () => {
+  const m = createFidelityTracker(), say = (ppt, n = 1) => { for (let i = 0; i < n; i++) m.sampleMetrics({ ppt, source: 'fluid-h' }); return m.grade(); };
+  // (the window comes in over the piece's own ink, and the picture stands: 3333 on the band at the laptop's size)
+  assert.equal(say(2.21, 20), 'soft'); assert.equal(say(1.51, 10), 'soft'); assert.equal(say(1.51, 50), 'sharp');
+  assert.equal(say(2.9), 'blurry'); assert.equal(say(2.55, 10), 'blurry'); assert.equal(say(2.55, 50), 'soft');
+  // (and a zoom that stands about the limit)
+  for (let i = 0; i < 200; i++) assert.equal(say(i % 20 ? 1.6 : 1.7), 'soft');
 });

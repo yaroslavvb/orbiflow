@@ -27,7 +27,7 @@ const rest = async (sig, charts) => {
         await S.frames(170); await S.breathe(6); await S.frames(30);
         f.fidelity.reset(); await S.frames(30);
         const fd = f.fidelity.get() || {}, st = f.state();
-        out.push({ sig, chart: st.chart, grade: fd.grade, worst: Number.isFinite(fd.worstPpt) ? +fd.worstPpt.toFixed(2) : null, window: !!fd.childActive, ink: fd.dyeRes });
+        out.push({ sig, chart: st.chart, grade: fd.grade, px: +Math.max(fd.ppt || 0, ...Object.values(fd.regionPpt || {})).toFixed(2), window: !!fd.childActive, ink: fd.dyeRes });
       }
       return out;
     }, { sig, charts });
@@ -58,12 +58,12 @@ section('his notes of 17 and 20 Dec 2026 (the band is "nicer", and the log-radia
   const err0 = errors.length, small = [], large = [];
   for (const sig of SMALL) small.push(...await rest(sig, ['log', 'band']));
   for (const sig of LARGE) large.push(...await rest(sig, sig === 'ooo' ? ['band'] : ['log', 'band']));
-  const say = (r) => `${r.sig} ${r.chart}: ${r.grade} at ${r.worst}${r.window ? ', window open' : ''}, ink ${r.ink}`;
-  // (before: 512 texels, and seven of the eight soft, 1.8 to 2.1 px to a texel)
-  ok(small.length === 2 * SMALL.length && small.every((r) => r.grade === 'sharp' && r.ink === 1024 && !r.window),
+  const say = (r) => `${r.sig} ${r.chart}: ${r.grade} at ${r.px} px${r.window ? ', window open' : ''}, ink ${r.ink}`;
+  // (before: 512 texels, and each of the eight blurry, at 1.4 to 3.7 px to a texel)
+  ok(small.length === 2 * SMALL.length && small.every((r) => r.grade === 'sharp' && r.px <= 1.65 && r.ink === 1024 && !r.window),
     'surfaces of small tiles are sharp in both views by the piece\'s own ink, 1,024 texels a side', small.map(say).join(' | '));
-  // (before: blurry on the band with its window open, 5.2 to 8.1 px to a texel, and soft in the log-radial disc, 1.8 to 2.0)
-  ok(large.length === 2 * LARGE.length - 1 && large.every((r) => r.grade === 'sharp' && r.window),
+  // (before: blurry with their windows open, at 5.7 to 6.8 px to a texel on the band and 1.7 to 2.1 in the log-radial disc)
+  ok(large.length === 2 * LARGE.length - 1 && large.every((r) => r.grade === 'sharp' && r.px <= 1.65 && r.window),
     'and those of large tiles with the window of finer ink over it', large.map(say).join(' | '));
   const seen = [];
   for (const device of ['laptop', 'pixel-10']) {

@@ -479,19 +479,23 @@ export function evenSides(G, W, H) {
 }
 
 /**
- * The middle of a look beside its sides, told of its sixteenths (from the top left, or from the foot like `even`): how large the steps are there a pixel apart (`fine`) and far apart (`coarse`), and how much each counts (`w`). `even`: the
- * sides that it may be held against (evenSides; null: all). One with hardly anything on it, as the ground over a frieze, says nothing. Gives how large the fine steps of those sides are, and the middle's beside them; 1 where it has no
- * side to be held against.
+ * How steep the sides of the ink are in the middle of a look beside those in the rest of it, told of its sixteenths (from the top left, or from the foot like `even`): how large the steps are there a pixel apart (`fine`) and far apart
+ * (`coarse`), what share of the places has none (`flat`), and how much each counts (`w`). `even`: the sixteenths that the middle may be held against (evenSides; null: all). One with hardly anything on it, as the ground over a
+ * frieze, says nothing. Gives how steep those are, and the middle's steepness over theirs: 1 where there is too little to tell.
+ *
+ * By the mean of the steps over the places that have one. Until Sun 27 Dec 2026 it was the mean over all places, by which a side drawn soft counts as a sharp one does, for its steps are as much smaller as it is wider: at the laptop's
+ * size the middle of 3333 on the band stood at 0.62 of the rest with its ink spread over 60 px, and a sharp picture of oo at 0.46. By this, over some looks, forty sharp views have 0.57 to 1.3, most of them 0.75 and more, and
+ * eighteen with their middle drawn soft 0.26 to 0.59.
  */
-export function besideMiddle(fine, coarse, w, even = null) {
+export function besideMiddle(fine, coarse, flat, w, even = null) {
   const isSide = (i) => w[i] > 0 && !inMiddle(i) && (!even || even[i]), fullest = fine.reduce((most, _, i) => (isSide(i) ? Math.max(most, coarse[i]) : most), 0);
-  const mean = (counts) => {
-    let f = 0, n = 0;
-    for (let i = 0; i < 16; i++) if (counts(i)) { f += w[i] * fine[i]; n += w[i]; }
-    return n > 0 ? f / n : null;
+  const steep = (counts) => {
+    let f = 0, some = 0, n = 0;
+    for (let i = 0; i < 16; i++) if (w[i] > 0 && counts(i)) { f += w[i] * fine[i]; some += w[i] * (1 - flat[i]); n += w[i]; }
+    return some > n / 16 ? f / some : 0;
   };
-  const middle = mean((i) => w[i] > 0 && inMiddle(i)), sides = mean((i) => isSide(i) && coarse[i] >= 0.35 * fullest);
-  return middle === null || sides === null ? { sides: middle ?? 0, ratio: 1 } : { sides, ratio: middle / Math.max(0.015, sides) };
+  const middle = steep(inMiddle), sides = steep((i) => isSide(i) && coarse[i] >= 0.35 * fullest);
+  return { sides, ratio: middle && sides ? middle / sides : 1 };
 }
 
 // Where a pixel of a look lies.
@@ -650,7 +654,6 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     let fineSum = 0, edgeSum = 0, lapSum = 0, flatCnt = 0, innerN = 0;
     let centerFineSum = 0, centerCnt = 0, edgeFineSum = 0, edgeCnt = 0;
     let sumAbsGx = 0, sumAbsGy = 0, sumAbsGd1 = 0, sumAbsGd2 = 0, topFineSum = 0, topFineCnt = 0, botFineSum = 0, botFineCnt = 0;
-    const blkFine = new Float32Array(16), blkEdge = new Float32Array(16), blkSeen = new Float32Array(16);
     for (let y = s; y < height - s; y++) {
       const rowOff = y * width;
       for (let x = s; x < width - s; x++) {
@@ -660,8 +663,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
         const gx1 = right - left, gy1 = down - up;
         const g1 = Math.min(1, far(gx1, gy1) * 0.8);
         fineSum += g1; innerN += 1;
-        const e1 = Math.min(1, far(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65), bi = block[idx];
-        edgeSum += e1; blkFine[bi] += g1; blkEdge[bi] += e1; blkSeen[bi] += 1;
+        edgeSum += Math.min(1, far(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65);
         lapSum += Math.min(1, far(right - 2 * l + left, down - 2 * l + up));
         sumAbsGx += Math.abs(gx1); sumAbsGy += Math.abs(gy1);
         sumAbsGd1 += Math.abs(lumas[idx + width + 1] - lumas[idx - width - 1]); sumAbsGd2 += Math.abs(lumas[idx + width - 1] - lumas[idx - width + 1]);
@@ -672,8 +674,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
         if (k & FOOT) { botFineSum += g1; botFineCnt += 1; }
       }
     }
-    for (let i = 0; i < 16; i++) { blkFine[i] /= Math.max(1, blkSeen[i]); blkEdge[i] /= Math.max(1, blkSeen[i]); }
-    return { fineSum, edgeSum, lapSum, flatCnt, innerN, centerFineSum, centerCnt, edgeFineSum, edgeCnt, sumAbsGx, sumAbsGy, sumAbsGd1, sumAbsGd2, topFineSum, topFineCnt, botFineSum, botFineCnt, blkFine, blkEdge, blkSeen };
+    return { fineSum, edgeSum, lapSum, flatCnt, innerN, centerFineSum, centerCnt, edgeFineSum, edgeCnt, sumAbsGx, sumAbsGy, sumAbsGd1, sumAbsGd2, topFineSum, topFineCnt, botFineSum, botFineCnt };
   };
 
   let inner = runInnerLoop(false);
@@ -728,8 +729,6 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     lapSharpness: meanLap / Math.max(0.015, meanEdge),
     centerSharpness, edgeSharpness,
     centerBlurRatio: centerSharpness / Math.max(0.015, edgeSharpness),
-    // (one that ends at a disc has most of its sides outside of that, and one that was moved in its pane its middle elsewhere: they are told by all that there is)
-    beside: dm || aside.some(Boolean) ? null : besideMiddle(inner.blkFine, inner.blkEdge, inner.blkSeen, opts?.evenSides),
     seamScore: Math.max(centerSeam(true), centerSeam(false)),
     bgLuma: bgL, bgSure, satMean, rgMean, ybMean, blockRgb, blockChroma,
     fgCov, inkMass, lumaContrast,
