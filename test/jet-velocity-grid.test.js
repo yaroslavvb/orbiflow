@@ -5,7 +5,7 @@ import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.j
 import { createFluidGL } from '../src/fluid-gl.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { buildJets, JET_LOOKS } from '../src/jets.js';
-import { jetVelocityGrid, jetVelocityRes, needsFineProjection } from '../src/jet-velocity-grid.js';
+import { jetVelocityGrid, jetVelocityRes, needsFineProjection, nozzlesFit } from '../src/jet-velocity-grid.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
 import { swapGlobals } from './_dom.js';
@@ -37,8 +37,9 @@ test('a compact time-offset disc keeps its velocity budget on fast pans', () => 
   const model = decode('k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1');
   tcSet({ ...tcParse('c2.0.0.1_t2.0.0.1'), sig: tcSigOf(model) });
   try {
-    const d = buildFluidDomain(model);
-    assert.equal(jetVelocityGrid(d, buildJets(model, d)), null);
+    const d = buildFluidDomain(model), grid = jetVelocityGrid(d, buildJets(model, d));
+    assert.equal(grid.res, 0);
+    assert.equal(jetVelocityRes(desktop, full, grid, 160), 160);
   } finally { tcClear(); }
 });
 
@@ -52,9 +53,21 @@ test('resolution follows local sampling demand, preserving ordinary grids, caps 
     assert.equal(jetVelocityGrid(domain, { jets: [{ ...jet, q: [0, 0, 2] }] }).res, 256);
     assert.equal(jetVelocityGrid(domain, { jets: [{ ...jet, radius: 0.05 }] }), null);
     assert.equal(jetVelocityGrid({ ...domain, domHalf: [0.15, 0.2] }, set), null);
-    for (const change of [{ kind: 'E' }, { kind: 'S' }, { walls: Array(12) }, { cusps: [{}] }, { hasFunnel: true }]) {
-      assert.equal(jetVelocityGrid({ ...domain, ...change }, set), null);
+    assert.equal(jetVelocityGrid({ ...domain, kind: 'E' }, set), null);
+    // (these keep their own grid, whatever their nozzle: it is told how many cells that takes, and none is given)
+    for (const [change, r] of [[{ walls: Array(12) }, 0.02], [{ cusps: [{}] }, 0.02], [{ hasFunnel: true }, 0.02], [{ domHalf: [0.3, 0.4] }, 0.015]]) {
+      const kept = jetVelocityGrid({ ...domain, ...change }, { jets: [{ ...jet, radius: r }] });
+      assert.deepEqual([kept.res, kept.radius], [0, r]);
+      assert.equal(jetVelocityRes(desktop, full, kept, 160), 160);
+      assert.ok(!nozzlesFit(kept, 192) && nozzlesFit(kept, 256));
+      assert.equal(jetVelocityGrid({ ...domain, ...change }, { jets: [{ ...jet, radius: 0.05 }] }), null);
     }
+    // (a ball: 96 cells to a face, told as 192, have four across a nozzle of .04 and not of .02)
+    const ball = (radius) => jetVelocityGrid({ kind: 'S' }, { jets: [{ kind, base: radius, radius }, { kind, base: 0.1, radius: 0.1 }] });
+    assert.ok(nozzlesFit(ball(0.04), 192) && !nozzlesFit(ball(0.02), 192));
+    assert.equal(jetVelocityRes(desktop, full, ball(0.02), 160), 160);
+    // (and with no narrow nozzle the ordinary grid does, a phone's coarser one does not)
+    assert.ok(nozzlesFit(null, 160) && !nozzlesFit(null, 128));
     assert.equal(jetVelocityGrid(domain, null), null);
     for (const change of [{ isPhone: true }, { isTouch: true }, { gpuClass: 'desktop_mid' }, { gpuClass: 'tablet_high' }]) {
       assert.equal(jetVelocityRes({ ...desktop, ...change }, full, grid, 160), 160);
@@ -126,11 +139,14 @@ test('a drawn frame tells the meter whether the flow fits its cells, and how fin
   try {
     const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' });
     f.setVisible(true);
-    const draw = (picToDom, zoom, n) => { for (let i = 0; i < n; i++) { f.step(1 / 60, { tier: 0 }); f.render({ W: 1705, H: 1082, dpr: 2, chart: 'disc', zoom, picToDom, before: null, open: 0, taps: 0, tier: 0 }); } };
-    for (const [link, fits] of [['k=*773&c=&print=jets', false], ['k=733&print=jets', true], ['k=333*&print=jets', true], ['k=iii&print=jets', true]]) {
+    let chart = 'disc';
+    const draw = (picToDom, zoom, n) => { for (let i = 0; i < n; i++) { f.step(1 / 60, { tier: 0 }); f.render({ W: 1705, H: 1082, dpr: 2, chart, zoom, picToDom, before: null, open: 0, taps: 0, tier: 0 }); } };
+    // (∗642 and ∗532 have narrow nozzles in their corners as well, and keep the ordinary grid for the cost)
+    for (const [link, fits] of [['k=1&print=jets', true], ['k=22&print=jets', true], ['k=*532&print=jets', false], ['k=*642&print=jets', false], ['k=*773&c=&print=jets', false], ['k=733&print=jets', true], ['k=333*&print=jets', true], ['k=iii&print=jets', true]]) {
       const m = decode(link), d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d), jetGrid = jetVelocityGrid(d, buildJets(m, d));
+      chart = d.kind === 'S' ? 'globe' : 'disc';
       f.setTuning({ ...JET_LOOKS.glow, multiscale: false });
-      f.setDomain(d, { preserve: false, burst: false, chart: 'disc', jetGrid });
+      f.setDomain(d, { preserve: false, burst: false, chart, jetGrid });
       draw(picToDom, 1, 2);
       assert.equal(f.getFidelityMetrics().flowFits, fits, link);
       f.setTuning({ ...JET_LOOKS.glow, curl: 12, multiscale: false });

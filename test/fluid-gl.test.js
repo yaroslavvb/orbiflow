@@ -6364,8 +6364,8 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
 });
 
 test('the scene that is kept is that of the frame drawn last: a picture drawn without its glow keeps none, on the plane, the hyperbolic plane and a ball', () => {
-  // (the pencil of the Jets takes its colour from it, fluid-paint.js. Until Sun 27 Dec 2026 a flat and a hyperbolic picture that had lost its glow, as a small card's does at its
-  //  third level, or a window that is drawn larger than six million pixels, handed it the last one that had one)
+  // (the pencil of the Jets takes its colour from it, fluid-paint.js. Until Sun 27 Dec 2026 a flat and a hyperbolic picture that had lost its glow, as a weak phone's does at its
+  //  third level, or one of more than twelve million pixels, six on any but a strong desk, handed it the last one that had one)
   const prevWin = globalThis.window, prevScreen = globalThis.screen;
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {

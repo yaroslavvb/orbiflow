@@ -620,8 +620,8 @@ export function createFidelityTracker({
       && !coarseFlow
       && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * closer < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
-    // (a ball of broad plumes on black ground has few steps of any size, and by that and by the cells of its flow 1 and 22 were blurry at every look, at 1.3 px to a texel of ink. Where the
-    //  flow fits its cells, the ink's own fineness is what there is to go by)
+    // (a ball of broad plumes on black ground has few steps of any size, and by that and by the cells of its flow 1 and 22 were blurry at 29 and at 30 of 30 looks, at 1.3 px to a texel of ink.
+    //  Where the flow fits its cells, the ink's own fineness is what there is to go by)
     const ballFits = isSphereSrcNow && flowFits && physPpt !== null && physPpt <= SHARP_MAX;
     const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && !ballFits && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';
