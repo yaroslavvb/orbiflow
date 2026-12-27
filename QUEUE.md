@@ -209,7 +209,13 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   little by the measure (the Clocks at ×4 1.52 beside a camera's 1.51; on the plane at ×16 1.80 beside 1.70);
   a fast animation of a print at rest has not been measured, and that is where it would show.
 - **Layers that ride sharp over a blurred print** (principle 3): in the pane the rim, the names, the cut's
-  preview, the rungs and the selection; Zip's labels; the Unfold's marks are stretched, on stored values.
+  preview, the rungs and the selection; Zip's labels; the Unfold's marks are stretched, on stored values. *Resolved
+  Sun 27 Dec 2026* (`REQUESTS.md`, n-1226-134158): what the pane lays over a print has one shutter (`src/pane-shutter.js`),
+  signs and names in space are drawn into the picture while it moves (`src/signs-gl.js`), and the tiles' edges at the
+  end of Unfold have theirs (`src/edge-shutter.js`). `src/moving-layers.js` names every layer with its exposure, and
+  `test/moving-layers.test.js` fails for one that has no row; `node tools/sharp-layers.mjs` reads the pictures
+  themselves for what rides sharp. **Two rows are open there:** over the Commas' own pane on Poincaré's disc, which opens by its
+  address alone, the lines of the cells, of a chosen cell and of chosen commas.
 - **The frame a lifted finger leaves is drawn sharp.** A lift two frames after a drag of 100 px a frame had
   stopped set the picture down 20 px on, with no shutter (the pane's pointer-up flush).
 - **The soft end takes the pane's fastest way for the whole picture.** In the half-plane and on the ring the
@@ -217,7 +223,8 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   14), so slow parts are exposed longer than their own speed asks. By the measure that was level or better
   (the ring's Voronoi 1.24 with the box, 0.94 with the soft end); a soft end by the pixel's own way would be a
   second pass whose length varies over the picture.
-- **Unfold and Zip on a full pane get 16 moments,** 2.8 px apart at 45 px a frame (0.36 against 0.21 for a
+- *Resolved Sun 27 Dec 2026* (`REQUESTS.md`, n-1226-134158: eight moments, each smeared along its way into the next, and
+  the first picture of such a spin is exposed): **Unfold and Zip on a full pane got 16 moments,** 2.8 px apart at 45 px a frame (0.36 against 0.21 for a
   one-frame camera; 46 moments cost 26.7 ms a frame on the mini). Moments drawn at half the size, interleaved,
   would fit about 48 in the same time. The first frame of a spin that runs on from a hand that had stood
   still is drawn sharp (`src/gl3.js` does not tell the renderer that it is a motion).
@@ -232,8 +239,8 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   Jets of `∗632` and `∗642` under a blur of any length, on a slide, on a wheel and under the hand. By its model,
   which was held against pictures that it drew, a slide of `∗632` at 60 frames a second on a laptop needs one step up
   to 18 px a frame, 1.3 steps at 24, 1.5 at 48 and never more than 1.6. The soft end gives it 2 from 24 on.
-- **Three shutters still expose an even step:** the Ripples' (`waves-gl.js`), Unfold's and Zip's, and the
-  Surface's. The soft end is in the pane, on the globe, in the sphere's flat views, in the Clocks' own shutter on
+- **One shutter still exposes an even step:** the Ripples' (`waves-gl.js`). (Until Sun 27 Dec 2026 Unfold's and Zip's and the
+  Surface's did too, and what follows of them is of before.) The soft end is in the pane, on the globe, in the sphere's flat views, in the Clocks' own shutter on
   the sphere and, since Sun 13 Dec 2026, in the fluid's (`REQUESTS.md`, his note of 08:16 that day). By the frames,
   Play at ×16 on the globe of `532` at the iPad's size (an even step and a tent made of the tool's sharp pictures):
   the Ripples 2.8 jnd with an even step and 0.4 with a tent, under the 8 where the top line counts. Unfold's has
@@ -280,8 +287,8 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
 
 - **A pinch.** *Resolved Thu 24 Dec 2026* for every print on every chart that has a shutter (`REQUESTS.md`, the entry of Wed 23 Dec 2026, 12:40, part 20):
   a zoom and the slide or the turn beside it are exposed as one motion about the place under the hand. **Still without a zoom's exposure:**
-  - **Draw on Riemann's sphere and on the projective chart** has no shutter for any motion. Nobody has used it there so far. What it paints could go through the pane's own shutter for a finished picture (`FLOW_ECHART_FS`), as the strands do.
-  - **The ring** of a frieze. A zoom makes its hole and its rim grow, and the exposure knows only its turn.
+  - *Resolved Sun 27 Dec 2026* (`REQUESTS.md`, n-1226-134158, "The prints with a canvas of their own"): Draw and the Kagome on Riemann's sphere and on the projective chart, by any motion;
+    the ring of a frieze under a zoom; and the ball's own turn on its three sheets in the Clocks, the Scrolls and Draw.
   - **Past 16 times on a hyperbolic surface**, in the painted prints on every chart and in the Jets on the disc, on Klein's chart and in the half-plane. The camera there
     goes by a frame of its own. A drag has an exposure there and a zoom has none. Nobody's episode since 19 Dec was there.
   - **The marks of a ball under a zoom.** They lie in the ball's faces and grow with it, and at rest they are small again: at 1.8 times twice as thick in the last moving
@@ -289,14 +296,12 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   - **A pinch that also slides, on Riemann's sphere, the projective chart and the band**: the far end of the exposure is off by the growth times the slide, 4 px of 37 at 4 % and
     12 px of slide. A hand zooms first and slides then, and these three lay it the other way round (`wayTo`, `src/chain-gl-shaders.js`; the disc, Klein's and the plane are exact).
   - **At the window's edge** a picture has nothing of what a zoom out of it brings in, and a strip as wide as the step is the edge's own pixels drawn out. A drag has it too.
-  - **The outline of a round chart.** The pattern inside is exposed, and the edge of the disc or the ball stands sharp at its new place, 10 to 16 px from the last one at 2.5 % a
+  - **The outline of a round chart.** (Since Sun 27 Dec 2026 the thin line round it is exposed, `src/pane-shutter.js`, and so is the edge of a print that goes through the shutter for a finished picture. What follows
+    is still so of the painters that cut the print at the edge themselves, under a zoom and as Alt and a drag take the picture along.) The pattern inside is exposed, and the edge of the disc or the ball stands sharp at its new place, 10 to 16 px from the last one at 2.5 % a
     picture: in the strip that it crossed 6 to 8 % of white off the truth, on the disc, the globe and Riemann's sphere (19, 17 and 8 of the just noticeable steps of which the page
     counts 8). The cover there should be the share of the moments that lie inside, which the loops of `src/chain-gl-shaders.js` count already (`wSumZ`), and a picture that shrinks has
     to be drawn as far as its larger outline. Tried on the globe alone: 5.9 % became 1.5 as the picture grows, and 5.8 became 2.1 as it shrinks. Seven shaders have the edge as it is
-    now (`rimCov`), and the thin line round it is drawn on `#c2` (`strokeRim`). The Commas' pane has it right (`src/vendor/motion/flow-blur.js`).
-  - **The Kagome on Riemann's sphere and on the projective chart** has no shutter for any motion. It is opened there by an address only.
-  - **The ball's own turn on its three sheets**, where it is over a quarter of the way beside it: Peirce's square, Lee's triangle and Mercator's strip have no shutter for it in the
-    Clocks, the Scrolls and Draw. The Quotient and the Chain have one there (`rotVec` beside `uPeirceDelta`, `src/sphere-gl-shaders.js`).
+    now (`rimCov`). The Commas' pane has it right (`src/vendor/motion/flow-blur.js`).
 
 **Done when** each of these stands at its yardstick in the night's table (item 16), or has a line here that
 says why it cannot.
@@ -869,13 +874,16 @@ forwards or he has said they need not be.
 
 His notes of Fri 18 Dec 2026, 10:02 (*"nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere"*) and Mon 21 Dec, 12:50 (`n-1218-100234`): *"The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."* Since Tue 22 Dec every print goes on to infinity there (`flat-law.js`), so the way is open.
 
-What he sees since Thu 24 Dec 2026: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is, and no less than 8 times. At the size of the laptop that is 53 times at 174 px from infinity and 1,000 at 40 px, and at infinity itself, where a piece never fills anything, 1,000 again: there a shader's numbers end. In the plane every place is alike, 8. In order:
+What he sees since Sun 27 Dec 2026: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is, and no less than 8 times. At the size of the laptop that is 53 times at 174 px from infinity, 1,000 at 40 px and a million at 1 px; at infinity itself, where a piece never fills anything, it ends at ten thousand million times. In the plane every place is alike, 8. (From Thu 24 Dec until then it ended at 1,000.) In order:
 
-1. **The end by the place** is built (`euclidZoomEnd` in `src/euclid-chart.js`, asked by `zoomEnd` in `src/page-camera.js`; `test/zoom-end.test.js`). Past 1,000 a shader's 24 bits put a point of the picture more than a seventh of a device px off, and a third at 2,000: that is what part 2 is for.
-2. **Numbers without an end.** Near infinity the painters are told the place under the picture's middle by its inverse, the pattern's phase there worked out in doubles on the CPU, and a pixel's offset alone (the trick of `hyp-deep-zoom.js`, for the flat plane).
-3. **The seven shaders that draw there** take it: the folding painter, the fluid's display and its shutter, the Ripples, the Clocks' ball, Draw's two, the flat shutter.
-4. **The hand and the clock**: the zoom kept as its logarithm, a drag that turns the ball by px over the radius, and Play's pace in px of the screen where a generator is chosen (95 px a second at 1 and 936 at 10 times; by its own way it keeps 92 to 100 up to 500 times). This has to follow 2 and 3 at once.
-5. **The meters** and a sweep at zooms of 1, 8, 100, 10⁴ and 10⁸.
+1. **The end by the place** is built (`euclidZoomEnd` in `src/euclid-chart.js`, asked by `zoomEnd` in `src/page-camera.js`; `test/zoom-end.test.js`).
+2. **Numbers without an end, the painters, the hand and Play's pace** are built (`src/ball-near.js`: all is told from one pixel of the picture; `REQUESTS.md`, n-1218-100234, Hub #581).
+3. **A camera without an end.** Past 10¹⁰ the page's own sixteen digits end, and not the painters'. The [design](docs/reports/endless-zoom/design.md), step 5, has a camera that goes by the record itself, tried in plain Node to 10²⁸⁰. No hand gets there: 10¹⁰ is a hundredth of a pixel beside infinity, as the ball stands at first. So it is worth its 330 lines only on his word.
+4. **The meters' own sweep** at zooms of 1, 8, 100, 10⁴ and 10⁸ (step 6 there), and the zoom's logarithm in the telemetry's row.
+5. **The daily tracker does not know the five words of such an address** (`bz`, `bf`, `bt`, `bm`, `bp`): `tools/jerk-daily/lib/typed-reports.mjs` does not read a link of that kind in a typed note as a view, `lib/return-reading.mjs` asks for `ball=`, which a picture past 8 times no longer has, and `lib/page.mjs` says no size beside such a link. It is device code, so a change of it stops the night's runs until he approves it again.
+6. **The collector keeps no zoom over 10,000** for an episode, and drops the two zooms of a pinch past 100,000 (`collector/src/stats-ingest.js`). The view itself is kept whole, in the address. The cure is a limit of 10¹¹ in both places.
+7. **Under a zoom in, lines bend in the last 50 px of the pane** there: a moment from outside is taken at its edge where no copy is in the picture. It was so before, near by too.
+8. **Older faults that showed on the way:** the Jets' light on `2222` goes from 108 to 82 of 255 between 100 and 180 times, where the size of a cell changes; a cone's turn that is chosen for Play goes about the copy nearest the plane's origin and not the one in the picture, so far in it is a slide (`pickOrbitTarget`, `src/play-way-near.js`); and between 3 and 8 times, with infinity in front, the names of the scissors' features stand up to 667 px from the middle and go out one after another under a drag.
 
 What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide"): from about 100 times on, with infinity in the middle, the whole picture is one even tone.
 
@@ -1145,6 +1153,25 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
 
 **Done when** a drawing on `2222` stands through ten cuts and a link; after a cut on ten surfaces the link, and the way to another print and
 back, have the jets of the page, and the link its closed figure; and a stopped picture keeps its light under a slider where time turns round.
+
+### 63. Small ones of the one shutter and of the hand that moves the whole picture (27 December)
+
+Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1226-134158) and Alt and a drag were built (n-1226-213455).
+
+- **A half-open figure leaps past half a turn.** It comes to face the eye by the shorter way round, so a hand that turns it on past half a turn from where it stood sees it leap: one step of 0.02 rad changes
+  the picture fifteen to twenty-five times as much as the one before (`3333`, `532`, `o3×`, `o2` about a quarter of the way open). It was so before. Wanted: the figure follows the hand all the way round and
+  turns home as Unfold goes on (`src/gl3.js`, `src/turn.js`). Whether it may is his: in `DESIGN_PRINCIPLES.md`, "His to decide".
+- **At a pinch or a wheel past 16 times over bare ground the round picture goes out of the pane**, and + does the same, for both go about a place where nothing is. − brings it back.
+- **A drag near the edge of the projective disc does not hold its place**: on `442` at 3.4 times 26 px of the hand's 32.
+- **A nozzle that stands just outside the window at a deep zoom has too wide a cap** (`zStreamInk`, `src/stream-ink.js`).
+- **On a flat surface the stars of the Jets go out as the zoom's window opens**, from about 1.5 times on (`632`, `442`, `2222`): mended on 15 Dec for the hyperbolic plane alone.
+- **The ring of a frieze in the Jets at half its size is so faint that the page's meter calls it blank**, in its usual place as well.
+- **A mark that has just come over the edge of Riemann's sphere** stands sharp for one picture, and the Clocks' own painter there has short arcs near its edge under a very fast zoom.
+- **Among the copies of Unfold, under a zoom, the outer ends of the copies are not smeared** (`23i` in the Jets), and the light of the Pattern does not go out by and by at its rim, as that of its edges does.
+- **With the period in four or finer** a press in Time + Color that takes the rows above it along still moves the pressed row down; on a phone, where the card stands on the screen's foot, it goes up.
+- **The net does not see all** (`node tools/sharp-layers.mjs`): a motion's first and last pictures, a surface that has been cut, a zoom past 16 times, a pencil, and a layer fainter than some eight steps of lightness.
+
+**Done when** each is mended or has a line here that says why not, and the net runs each night with item 16.
 
 ## Waits on his word
 

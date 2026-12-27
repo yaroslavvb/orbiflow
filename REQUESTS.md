@@ -29868,3 +29868,601 @@ By principle: 0, the class above, with the sliders' ends and the finest offsets,
 **Not tried.** The laptop's own card, which was in use all evening; his iPads and his phones, Safari itself, a finger, a pencil.
 
 **Waiting for his look** · on the laptop: [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets), [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets), [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets) and [`732`](https://yaroslavvb.github.io/orbiflow/#k=732&print=jets), plain; [`442` with a reversal, zoomed](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478); and [his `∗632` of 20 December](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8).
+
+## Fri 18 Dec 2026, 10:02, and Mon 21 Dec, 12:50, spoken · n-1218-100234 · On Riemann's sphere one zooms on past a thousand, to ten thousand million times · Hub #564 and #581
+
+> It would be nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere.
+
+> The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point, so establish reasonable limits.
+
+The first half was built on Thu 24 Dec (the entry of the same two notes): the end goes by the place under the hand, and the chart ended at 1,000. This is the second half.
+
+**Class.** Every print, every shutter, every mark and every question that the page asks of Riemann's sphere over a wallpaper group and over 2222, at every zoom, with every hand and with Play. What stays: the plane and the projective disc at 8, a rosette and a frieze on the ball at 8, the ring at 3.2, the round surfaces at 8, the hyperbolic zoom.
+
+**What was wrong.** A painter made a point of the unit ball of each pixel, turned it by the ball's matrix, and divided two numbers that are both almost nothing by infinity. With the digits of a graphics card a place was half a pixel off at 10,000 times and fifty at a million, and from ten million on there was no picture. The page's own numbers and an address ran out later, but they ran out.
+
+**Built.**
+
+- *One text for the ball* (`src/ball-near.js`). All is told from one pixel of the picture, its middle as a rule, in pixels: how the plane goes there, where infinity stands, how far the ball's edge is. From these three a place of the plane is exact, at any zoom, and none of them is the difference of two large numbers. The folding painter with the marks, the shutter of the atlas prints, the Ripples and theirs, the Clocks' ball, Draw's cell, the fluid at rest, in motion, its sheet and its flow all take it; no shader works the ball out for itself any more. At 8 times and less it is the picture that it was.
+- *The page asks the same record*: what is under a pointer, a drag, two fingers, the edge on a canvas, how large a mark is, and what is listed. Lists of points, cuts and names go out from the picture's own place far in, where they had gone out from the plane's middle, a million cells away.
+- *The end* is 10¹⁰ now. That is a place a hundredth of a pixel beside infinity, as the ball stands at first. So a hand comes to an end by the place, where one piece is as high as the picture, or at infinity itself, where there is nothing to see.
+- *The view's card* keeps its slider to 1,000 and stands at its end beyond. The number goes on: 3·10⁷.
+- *Play* with a generator chosen goes as many pixels a second as at 8 times: 2,358 at a million times, on 442, along a translation. At 300 times it had gone 84,388. A turn about infinity goes as fast as ever while infinity is near the picture. Its own way keeps its 100.
+- *An address* tells a picture past 8 times by five short words (`bz`, `bf`, `bt`, `bm`, `bp`; `src/ball-words.js`) in place of `ball`, `z` and `pan`. Old links open as they did.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| How far a pixel's place is off, in pixels of the screen, at 10⁴ times | 0.5 | 0.0007 |
+| at 10⁶ | 50 | 0.0007 |
+| at 10⁸ | no picture | 0.002 |
+| at 10¹⁰ | no picture | 0.007 |
+| How far an address is off, CSS px, at 10⁴ times | 0.57 | 0.0035 |
+| at 10¹⁰ | no picture | 0.0054 |
+| A slide by Alt of 26 px is blurred, at 100 times, as one of | 39 px | 26 px |
+| at 1,000 times | 163 px | 26 px |
+
+**Found on the way, and mended.** The first three were there within the old end already.
+
+- A hand that takes the whole ball along, and the last pictures of any zoom, were told to the shutters by the ball's own middle, which far in is outside the pane.
+- Beside the ball's edge nearly all of a turn goes toward the eye. That was counted as pixels of the picture: at 100 times a drag of 30 px was told to the Clocks, the Ripples and the fluid as one of 139.
+- With infinity in the middle the Ripples had faint stripes over the whole picture. They are one even tone. (This changes the small disc round infinity at 8 times and less too: another grain, in 0.05 to 0.3 % of the picture.)
+- A moment of a drag that lies outside the pane is taken from another copy of the pattern. From a million times on all of them came from one spot, and a strip along the pane's side was of one color.
+- With the ball's edge across the picture, from a hundred thousand times on, every print stood there as a moire of dots: a pixel by the edge was told a third of what it takes in at 10⁵, a hundred and seventieth at 10⁸, and the Jets and the Ripples, which have one length for a pixel, took it by its area. Now a pixel there has the mean of what lies in it. (Found by a reader of the numbers. Up to 60 times nothing is another.)
+- The page's meter laid two pictures of a flow on one another by the ball's middle. From a million times on a smooth zoom was a pop, and from a hundred million on nothing was one, a leap neither. Far in it goes by the window's middle now.
+- Words of an address that are no picture's (a zoom of a thousand digits) gave the page a turn that is no number. They are none now.
+- With the scissors on the names stood at the pane's left edge far in, and went out one after another under a drag, for the nearest copies were looked for round the ball's own middle. Past 8 times they are looked for round the picture's.
+- From some hundred thousand times on a slide of two fingers on the trackpad jerked where its events come late. The least step that counts was told in the pattern's units, and is told in pixels of the screen now. (These two were found by a reader who used the page.)
+
+**How it was checked.**
+
+- *Unit tests* against whole numbers with 190 places, each painter by its own words with a card's 24 bits: at rest, in a turn, a zoom and Play's turn, from 1 to 10¹⁰ times (`test/ball-near.test.js`, `ball-painters`, `ball-fluid`, `ball-page`). The page's own hand to 10¹⁰: the place under a wheel, a drag and two fingers stays to 0.02 px (`test/zoom-end.test.js`). The new checks that can be asked of the page before fail there; what its painters did far in is from the measurements of the plan. 566 tests in 45 files pass.
+- *Browser sections.* A new one, eight prints on 442, ∗632, o and 2222 at 30,000 to three thousand million times: after a drag, a slide by Alt and a pinch the picture is the one before, so far beside, to 0.13 of 255; its address opens it as it was; a frame in motion is the mean of the sharp ones, at the pane's sides too: 7 of 7. The section of the zoom's end: 18 of 18.
+- *Pictures looked at*, more than two hundred: every print at 10⁴ to 10¹⁰, at rest, under a drag, a pinch, Alt, a trackpad and Play; infinity in the middle; the ball's edge across the picture; the scissors with their names and cuts; Time + Color; the light theme; the phone's window.
+- *Beside the page before* at 1, 3 and 8 times, at rest and in four motions, every print: 1 to 8 levels of 255, single dots more. Two are farther from it: the Clocks at 1 under a pinch, by more than 2 levels in 0.8 % of the picture, along their edges; and the Ripples round infinity, as said above.
+
+By principle: 0, the class above; 1, every print, on 2222, 442, ∗632, o, 4∗2, 22∗ and 22×; 2, the wheel, a pinch, two fingers, a drag, Alt, the keys, the slider and Play; 3, every shutter by the one text; 4, the laptop's and the phone's window; 5, an address at every depth, with every copy in its own color; 7, one way at every zoom, and no place where one goes over into another; 8, a picture of a drag takes the page and the card 1 to 7 ms far in as near by, in the noise of a busy machine; 9, no word on the page; 10, the meter tells a turn, a slide and a zoom as long as they are at 10¹⁰, counts no pop in a smooth one and one where the flow leaps.
+
+**Known, and left.**
+
+- With infinity in the middle there is one even tone, on the laptop's whole picture from some 480 times on. Somebody who points at it exactly may think that the page has stopped. Whether the pattern should begin again there, coarser, is his to say (`DESIGN_PRINCIPLES.md`, "His to decide").
+- Past 10¹⁰ the page's own sixteen digits end, not the painters'. A camera that goes on without them is designed and tried in plain Node to 10²⁸⁰ (`QUEUE.md`, item 39).
+- Under a zoom in, the lines of the Quotient, the Weave and their kin bend in the last 50 px of the pane: a moment from outside is taken at its edge where no copy is in the picture. It is so near by too, and was before.
+- The Kagome, which only an address opens there, is listed far in for the picture's own surroundings alone.
+- On a hyperbolic disc at 16 times a slide by Alt is still told from the disc's own middle: by reckoning, up to 4 px beside its true way.
+
+**Not tried.** An iPad, a phone, Safari and any other card than the mini's.
+
+**Waiting for his look** · on the laptop: [the Jets of 2222 beside infinity](https://yaroslavvb.github.io/orbiflow/#k=2222&chart=riemann&print=jets&ball=0.9975641_0_0_0.0697565), to go in by the wheel a little beside the point where all runs together; [442 a million times in](https://yaroslavvb.github.io/orbiflow/#k=442&chart=riemann&print=quotient&bz=13.8155106&bf=7.5520687_-2.5415474&bt=-0.4000905&bm=687242.63_-2.5415927&bp=719639.66956962_720501.25643129); and [the Scrolls in two colors at three hundred million](https://yaroslavvb.github.io/orbiflow/#k=442&chart=riemann&print=scrolls&tc=c2.1.0&bz=19.519293&bf=10.4042867_-2.54159&bt=-0.4000052&bm=205661360_-2.5415927&bp=702010.32528937_716927.61139294). The same with two fingers on the iPad.
+
+## Sun 20 Dec 2026, 12:03, spoken · n-1220-120355 · The Jets under a zoom: some things look pixelated
+
+*"while zoomed in, and there's still... some things look pixelated"*
+
+From the laptop, in Chrome, on [`3333` in the Jets at 2.2 times](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-1.0450454249_0.4451259573_-1.1456373479&z=2.238&pan=0.366425_0.3338614), at build 81296b3. The page had said "sharp". `d4a284e1` of that day had taken it up in part: it drew slower jets with a side, saw the nozzles of `732` tear, and took that back.
+
+**Class.** What has the stairs of the pixels for a side under a zoom of the Jets, though the ink itself is a pixel fine: on every surface and chart that has a zoom's window, at every size of screen. The stars at any zoom too, for they are drawn on the piece and not in the window.
+
+**It was still there**, on the live page of 26 December as on his build. The ink was not it: a cell of it is 1.09 pixels of the laptop's screen there, 0.88 at the top of the picture and 1.11 at its foot, and the page is right to call that sharp. Two things had stairs that no number of the page goes by:
+
+- *Stars cut in half.* The light of the sparks and the specks is drawn on the fluid's own piece of the surface, and every copy on the screen reads that. A star that came by a wall of the piece was drawn on its own side alone, so it was cut along the wall in each copy.
+- *Torn nozzles.* In the window the ink of a jet is painted whole inside a line round its nozzle, and the line goes by how fast the fluid passes. Each texel asked for that by itself. Beside a nozzle the fluid turns round, and there one texel asked in the jet and the next in the dead water beside it: a ragged star in the nozzle's side, some 30 pixels wide, or a nick with teeth.
+
+The plain fluid of 26 December had cured one more, the wavy edges of the plumes. It had also brought back teeth along the streams of `∗238` at 9.2 times, his complaint of 19 December.
+
+**Built.**
+
+- *A star is drawn once more where its image over the wall stands* (`SPARK_DRAW_VS`, `src/fluid-shaders-sparks.js`), over the sides of a flat cell and under its symmetries as well, and in the inks that hold there. Of the row that the sparks are kept in only those are drawn that may be alive.
+- *A nozzle has one line*, by a part of the pace at its own middle, for all of its fluid and in every copy ("One line" at `STREAM_INK`, `src/stream-ink.js`). Its side is one even line round it, however the fluid beside it turns.
+
+| | The live page | Now |
+| --- | ---: | ---: |
+| His view on the laptop: places where a wall runs through the light of a star, and the light ends there from one pixel to the next | 120 of 188 | 0 of 188 |
+| The same in ten views, at the laptop's, the iPad's and the phone's sizes | 417 of 742 | 2 of 794 |
+| His view on the laptop: nozzles with a tear or a nick of a tenth of their radius and more | 6 of 21 | 0 of 21 |
+| The same in the ten views | 49 of 438 | 3 of 438 |
+| `∗238` at 9.2 times with the page's own Jets, seven seconds in: lines of the picture with a row of teeth | 35 | 0 |
+| The picture's light in the first seven seconds, on `3333`, `2223`, `23∞` | 100 | 101, 100, 100 |
+| The same on `∗238` at 9.2 times | 100 | 115 |
+| A frame at his view on the mini's card, by turns (the middle one) | 13.8 ms | 13.4 ms |
+
+**What one sees.** Whole round stars, and round nozzles with a clean side. The streams are as sharp as they were. On `∗238` at 9.2 times the black slit with teeth along the middle of a stream is gone, and the fast streams, which the plain fluid had thinned, are a little wider again.
+
+**Softer than the rest, and left.** The heads of the streams, which are laid while the fluid at the nozzle still rests, and the plumes further out: their sides are 15 to 17 pixels wide at 2.2 times, about 30 at three times and 35 to 60 from five on, for the fluid's own cells grow with the zoom. That is blur and no stairs.
+
+**How it was checked.** On the mini, by the page's own clock.
+
+- *A browser section for this note*, in ten views: his on three of his screens, a cusp, mirrors, the half-plane, the band and the flat window. It fails on the live build and passes here, with the numbers of the table.
+- *Unit tests.* 360 stars by the walls of 30 pieces, with the shader's own words, held to the light of the whole pattern at 2,894 places. The side of a nozzle in 24 flows that turn beside it: it moves by 0.07 of the radius at the most between two directions, and by up to 0.77 as it was asked before. 402 of 405 in the 32 files that load what changed, one skipped; the two that fail in `one-scale` fail on the live source in the same words.
+- *Beside the live page at some twenty views*, `632`, `442`, `∗642`, `∗732`, `532`, `732` at 7 and 12 times and two reversals among them: the sides as steep (on `∗238` with the page's own Jets 47 levels a pixel at the steepest before and 31 now, for there it was the slit), the light 97 to 104 in a hundred but for `∗238`, and nothing torn on `732`, where the slower pace had torn it on 20 December. His view was followed for fifteen seconds, and looked at by day and opened stopped as well.
+- *In motion*, a drag that is held at his view and on `732` at 4 times: four pictures of each beside the live page, no row of teeth, and the sides as steep.
+- *The neighbours' browser sections*, 77 checks: the ribbon of 19 December, the specks, the sparks in a flash, the zoom of the disc, the fringes, the shock filter, the ink by tiles, the wide window, the programs made ahead. 73 pass. The four that fail fail on main too: the ribbon at 30 pictures a second, two of the shock filter's and one of the specks'.
+
+By principle: 0, the walls of every kind of piece and the nozzles of every window, and not his view alone; 1, thirty kinds of piece, plain and with offsets, and ten views at three sizes; 7, the picture's light is what it was but on `∗238`, whose fast streams are a little wider; 8, the cost above, and within 0.3 ms at three more views; 10, no number of the page saw either fault: a check does now, and the page itself still counts neither; 11, the views below wait for his look.
+
+**Not tried.** His laptop's own card, his iPads and his phones, Safari, and a picture stopped by hand.
+
+**Known, and not of this.** On a flat surface the stars go out as the zoom's window opens, from about 1.5 times on (`632`, `442`, `2222`): what was mended on 15 December for the hyperbolic plane was not mended there. Where a screen draws 30 pictures a second `∗238` at 9.2 times has rows of teeth, on the live page as here. And his `∞∞` with colours and an offset, which the page called "center-pixelated" 192 times, is softer than plain `∞∞`: its piece is twice as long on the same grids, 1.5 pixels to a cell of ink for 1.1, and 2.2 cells of the flow to a nozzle's radius for 3.0. The page's alert goes by the cells of the flow there, and its word is the wrong one.
+
+**Waiting for his look** · on the laptop, in Chrome: [his `3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-1.0450454249_0.4451259573_-1.1456373479&z=2.238&pan=0.366425_0.3338614), and [`∗238` as he had it on 19 December](https://yaroslavvb.github.io/orbiflow/#k=*238&p=k0-k1-k2&c=&chart=band&print=jets&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676), whose streams had their teeth back.
+
+## Sat 26 Dec 2026, 11:08, spoken · n-1226-110858 · Both ways that time can run stand in the card, ▶ and ◀, on every surface · Hub #578
+
+> The "infinity infinity" is not allowing me the time backward flow. That should be fixed.
+
+**Telemetry.** Chrome on the laptop, build `0833615`, on GitHub Pages: `∞∞` in the Jets, with two colors and half a period on its one generator. He went from Color to Time, looked for four seconds, and pressed ½. Nearest episode 42730. [His view](https://yaroslavvb.github.io/orbiflow/#k=ii&print=jets&tc=c2.1_t2.1&v=-2.9127726_0_0).
+
+**What was wrong.** The page did allow it, on that build too. The row of the translation had one key for it, a switch that drew the way that was on. A lone ▶ between "translation" and "0 ½" reads as "play", and ◀ came into sight only after a press on it. Nothing on the card said that time can run back.
+
+**Class.** The Time tab of the card on every surface that has one, in each set of its generators and at each period: two, three, four and up to twelve offsets in a row, the longest names, his nine screens, under a mouse, a finger and the keys. And the fluid running backwards on every strip.
+
+**Built** ([`tc-panel.js`](src/tc-panel.js), [`tc-edit.js`](src/tc-edit.js), [`tc-ui.js`](src/tc-ui.js), [`tc-stand.js`](src/tc-stand.js), [`page.css`](src/page.css)).
+
+- **▶ and ◀ stand beside each other in each generator's row**, one choice of two as the offsets are, and the one that is on is lit. ◀ turns that generator's time round, with those that the group ties to it, and ▶ turns it back. Where nothing turns it, ◀ is gray and a press says why, as before.
+- **A press on what is lit changes nothing.** It did not hold for the offsets either: under a time reversal a press on the lit ½ had the Jets solved again, 4 to 6 seconds behind their bar, and with "Any permutation" on, a press on the lit count of colors took the permutations off.
+- **The two keys stay where the hand is.** A way that is pressed often brings its row more offsets, and with the period in four or finer the whole column of keys went aside for them. A second press at the same place missed the key in 491 of 1,562 presses at the laptop's size; it is 146 now, most of them where a row above grows. For that, four offsets stand under their row on the laptop too, as they did on the iPad.
+- **The arrow keys choose between the two.** On the switch an arrow went to the next surface of the catalogue.
+- **The page's record has a press on a lit key** (`node tools/dead-presses.mjs` lists them), so that the telemetry can say whether ▶ is still taken for Play.
+
+| 148 surfaces, 3,094 states of the card, 8,682 rows, at each of the nine screens | the page before | now |
+| --- | ---: | ---: |
+| rows with both ways in sight before a press | 0 | 8,682 |
+| rows with a word cut, or one thing over another | 0 | 0 |
+| the smallest key of the row, under a mouse and under a finger | 30 × 30, 34 × 40 | the same |
+
+(The page before was read whole at the laptop's, the iPad's and the Pixel 10's size.)
+
+**The strips, backwards.** How far a copy that runs backwards is from what its partner showed at the mirrored moment, of 255, and after it how far by the other way of time (`tools/jets-turn.mjs`, which has all seven strips now):
+
+| `∞∞` | `∞∞`, two colors | `∞∞`, half a period | `∞×` | `22∞` | `∗∞∞` | `∞∗` | `2∗∞` | `∗22∞` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.8, 8.3 | 1.1, 8.2 | 0.8, 7.9 | 1.0, 11.8 | 1.3, 17.0 | 1.3, 15.3 | 1.1, 14.6 | 2.2, 18.5 | 1.5, 22.4 |
+
+**How it was checked**, by principle.
+
+- 0 and 1. A script stood the card in every state of the class in the built page, at each of the nine screens, and read the boxes of all that is in it. Two sections of the browser checks keep it (`tools/check/ui/both-ways-of-time-stand-in-every-row.mjs`); 11 of their 15 checks fail on the page before, and each of five faults put into the page on purpose is seen. A unit test asks each surface's group which generators it turns, and holds the gray keys to that (`test/tc-ways.test.js`).
+- 2. A mouse, a finger at four touch sizes, and the keys: one stop of the Tab key between the period and the offsets.
+- 5 and 7. What else is on stays: his two colors and his half are there after ◀ and after ▶.
+- 6. A gray ◀ says why on the card's line, and the page's record has the press.
+- 9. No word more on the card.
+- 10. The record of a press on a lit key, above. Nothing on the page could have counted his four seconds.
+- 11. Stills of `∞∞`, `22∞`, `3∗4`, `∗642` and `∗23∞`, which has the longest row, at the laptop, the iPad and the Pixel 10, each also in Spacesheep's frame, and two of them by day, looked at. One found what the boxes had not: at the iPad's size "mirror" lacked 0.4 px beside the names of `∗∞∞∞`, and Chrome wrote "mirr…". In this Mac's own WebKit at the iPad's size, with the rules for a finger on: nothing cut.
+
+**The price.** At the iPad's size, with the period in three, "3-fold rotation" stands on two lines beside its keys. On the laptop a row of four offsets is a line taller.
+
+**Left.** With the period in four or finer, a press that takes rows above it along still moves the pressed row down; and on a phone, where the card stands on the screen's foot, it goes up as a row gets a second line.
+
+**Not tried.** His laptop, his iPad and his phones, Safari, a pencil, a reader of the screen.
+
+**Waiting for his look** · the laptop in Chrome: [his `∞∞`](https://yaroslavvb.github.io/orbiflow/#k=ii&print=jets&tc=c2.1_t2.1&v=-2.9127726_0_0). Open Time + Color, then Time, and press ◀.
+
+## Sat 26 Dec 2026, 13:41, spoken · n-1226-134158 · Whatever lies on a moving picture goes through the one shutter, and a net finds the next layer that does not · Hub #576
+
+> The shape. If I'm in the shape view and I scroll, I don't get motion blur. So it's only in the shape view. After unfolding, if I slide, the motion blur is not applied, so that needs to be fixed also. I thought there was a shared way of doing motion blur, or why do I keep finding new cases?
+
+**Telemetry.** Chrome on the laptop (M5), build `4d5afc5`, on GitHub Pages, episodes 42817 to 42833: `o3×` in the Pebbles, cut his own way and wholly unfolded. For over a minute he slid it with two fingers, by 130 to 800 px a picture, and the page told no ghost in any picture. [His view](https://yaroslavvb.github.io/orbiflow/#k=o3x&p=aAc.c0b&c=2_0_1_o0/2.4_0_2_x0/3.6_0_0&print=pebbles&v=0_-0.6934452593_1.4125851653_-1.3645567411&eye=0.173_-0.464_1_0.064&tab=surface&dec=0&unf=1). Replay: `node tools/repro-episode.mjs 42818`.
+
+**Why he kept finding new cases.** There is one rule for how long a moving picture is exposed (`src/exposure.js`), and the prints go by it. But what one sees is laid by twenty-two canvases and layers of labels, and each had to be joined to the rule by hand. Nothing asked a new one whether it was. Twenty-five of his notes since 3 December each named one more, and each was mended by itself. The same question is r6 of the board, of Sun 13 Dec.
+
+**What was done.** Every layer that rode sharp was looked for and joined to the rule, in four parts by where it lies: what is shown in space, the tiles' edges at the end of Unfold, what the pane lays over the picture, and the prints with a canvas of their own. The fifth part is the net: a tool that reads the picture itself for whatever rides sharp, and a table in which each layer says its exposure, with a test that fails for one that does not. Something rode sharp in 134 of the net's 572 views of the page before. What is known to be left stands in `QUEUE.md`, item 17.
+
+### What is shown in space goes by the one rule
+
+**Why there were new cases.** There is one rule for how long a moving picture is exposed (`src/exposure.js`), and what is shown in space did not go by it. The Surface had a length of its own, Zip it up and Unfold's sheet of paper another. The signs on a figure had no exposure at all: they are elements of the page over the canvas, and no shutter takes an element.
+
+**Class.** Every layer of what is shown in space (the closed figure, the same with the scissors out, a figure on the way of Unfold, the open tile, the sheet of paper, a patch in Zip it up), under every motion: a hand, two fingers, a run after a flick, a zoom, and each of them while the way of Unfold or a step of the zip plays.
+
+| Layer | Until now | Now |
+| --- | --- | --- |
+| The skin and its print, balls, handles, ends, beads, rims, rails, the red line, the edges of an opening tile and its copies, the dashed loop, the lines of a Twist, what is lit | two even steps at any speed; the first picture of a motion reached a step behind the place where the figure had stood | the page's rule: one step, with its soft end where the picture goes fast, and no further back than it came |
+| The outline of a closed figure that wears a print | sharp in every turn: its normals point into it, and the way of its edge was not drawn | smeared with the rest |
+| A slow turn | drawn a pixel to a CSS pixel, 800 wide on an iPad | as fine as the canvas, to some 23 px a picture on the laptop and 14 on a phone |
+| A figure part of the way open | exposed as if it stood shut: one that went 3 px was drawn as one that goes 260, small, and the softer the slower it was | by the way that it goes, out to the tips of its sheet |
+| The signs at cone points and corners, names, the plates of the cuts | elements stretched along their way, with hard ends and a third as strong as they ought to be; on a figure that stands half open, sharp | drawn by the stage into the picture itself |
+| The open tile under a hand that slides it | the right length, evenly | the page's rule |
+| Zip it up: the patch, its lines and spikes; Unfold's sheet of paper | one even step, in 16 copies at most, 2 to 7 px apart | the page's rule, each moment smeared into the next |
+| Their signs and letters | stretched, and the letters sharp | in the picture itself |
+| The picture at the lift of a flick in Zip it up | it stood for a frame, and was sharp | it goes on, and is exposed |
+| A hand that had stood still, and turns and lets go between two pictures, in both | sharp | exposed |
+| A turn of the patch while a step of the zip plays | sharp under the hand; in the run after it drawn twice for each picture | exposed, and drawn once |
+
+**Still sharp:** what a figure does by itself, which is the way of Unfold as it plays, a zip as it plays and a Length under its slider. A shutter here takes the eye's motion, and those are the shape's own (`QUEUE.md`, item 17, "A print's own change is not exposed"). By the marks on the sheet the way of Unfold goes 0.3 to 3.6 px a picture until it lies flat, and up to 13 px at the pane's edge while its copies come.
+
+**Built.**
+
+- *The Surface* (`src/gl3.js`, `src/blur3.js`). It is open for as long as the rule says of the step and of the one before it, along the way that the eye really came. Each read along that way has its share of the light. A turn is one picture as fine as the canvas while the way of each point is nearly straight, and several small ones beyond. A closed figure's normals say where its smear ends; a sheet that opens has an edge as well, and its border says itself what it sweeps (`src/gl3-printed.js`, `sweep`).
+- *Zip it up and the sheet of paper* (`src/vendor/zipper/render3d-exposure.js`). The same rule. The ways that the sheet goes are drawn once more, half as large, and the sum of the moments is read along them, so eight moments make a smear where sixteen made copies. The measure that bought more moments from a quick card is taken out: nothing needs them.
+- *The signs* (`src/signs-gl.js`). At rest they are elements, as before. In a picture that is exposed the elements are put away, and the stage draws what they show into every moment, and their ways among the figure's. The browser is asked where it sets the foot of its letters, so none steps as a turn begins. Their pictures are as fine as the screen, two to three pixels to a CSS pixel.
+- *The hand in Zip it up* (`src/zipview-hand.js`). Its pictures are drawn inside the browser's frame and the run's after it. At the lift the run now begins in the hand's own last picture, and the hand says of each turn that it is a motion.
+
+**How far a picture is from the truth**, which is the light of 48 sharp pictures along the same way (24 in Zip it up): the mean over what moves, in levels of 255, before and now. The speed is that of the figure's front.
+
+| | 6 px a picture | 30 px | 100 px |
+| --- | ---: | ---: | ---: |
+| `3333`, Pebbles, dark | 10.9 → 1.6 | 5.5 → 1.1 | 4.9 → 0.7 |
+| `o2`, Quotient, dark | 12.8 → 2.0 | 4.7 → 1.3 | 4.8 → 0.9 |
+| `ooo`, Quotient, light | 17.4 → 3.1 | 7.1 → 2.4 | 7.4 → 2.0 |
+| `∗642`, Pebbles, dark | 13.3 → 2.9 | 5.3 → 2.0 | 6.9 → 1.9 |
+| `532`, Plain, light | 26.2 → 5.5 | 6.6 → 2.4 | 7.2 → 1.4 |
+| `∗×`, Pebbles, light | 29.2 → 4.2 | 12.5 → 2.7 | 15.2 → 2.3 |
+| `o3×`, Quotient, dark | 13.1 → 2.4 | 5.5 → 1.5 | 6.4 → 0.8 |
+| `o3×` half open | 13.5 → 2.6 | 8.5 → 1.7 | 6.4 → 2.5 |
+| `3333` half open, Quotient, light | 14.7 → 3.2 | 7.6 → 3.8 | 6.3 → 1.9 |
+| `∗642` half open, Quotient, light | 27.0 → 9.0 | 12.1 → 5.7 | 10.0 → 2.4 |
+| `532` half open, Pebbles, dark | 13.5 → 2.0 | 7.1 → 2.0 | 7.6 → 2.1 |
+| `ooo` half open, Pebbles, dark | 16.4 → 3.1 | 8.6 → 2.2 | 7.5 → 2.5 |
+| `o2` half open, Plain, light | 21.6 → 4.6 | 6.0 → 2.5 | 4.3 → 1.2 |
+| `∗×` half open, Plain, dark | 15.3 → 4.2 | 7.4 → 2.6 | 8.7 → 2.4 |
+| `532` in Zip it up | 3.1 → 3.0 | 15.6 → 1.0 | 20.8 → 1.6 |
+| The pieces of `oo` there | 1.7 → 1.8 | 25.3 → 2.4 | |
+
+The sheet of paper of `oo`: 20.0 and 2.0 at 14 px a picture, 35.9 and 3.1 at 40. (`∗642` half open hardly moves at 6 px. Its 9.0 is along its edges, a pixel wide.) Where the signs went: `3333` 22.9 and 1.8 at 10 px, 13.8 and 2.4 at 30, half open 43.0 and 1.9; the names with the scissors out 18.2 and 7.8 at 3 px, 28.4 and 5.1 at 10; the signs of `532` in Zip it up 18.5 and 2.0 at 30 px, the letters of `oo`'s pieces 26.8 and 3.4.
+
+**What a picture takes**, script and card, on the mini's M4, the least of sixty tries by turns with the live build, ms:
+
+| | 6 px | 14 px | 24 px | 40 px | 100 px |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Laptop's size, `3333` | 9.1 → 8.1 | 13.8 → 9.9 | 12.8 → 13.5 | 13.2 → 12.7 | 7.8 → 8.4 |
+| Laptop's size, `ooo` | 11.6 → 8.5 | 15.4 → 9.3 | 15.4 → 15.2 | 15.8 → 15.7 | 9.6 → 9.9 |
+| Laptop's size, `o3×` half open | 8.6 → 6.7 | 12.1 → 7.0 | 12.2 → 7.5 | 13.0 → 8.9 | 8.2 → 8.7 |
+| iPad's size, `3333` | 6.5 → 8.5 | 6.9 → 8.3 | 6.9 → 7.7 | 6.9 → 7.4 | 7.1 → 8.1 |
+| iPad's size, `ooo` | 8.2 → 8.7 | 10.9 → 9.7 | 10.8 → 11.0 | 10.8 → 11.7 | 11.9 → 11.9 |
+| iPad's size, `o3×` half open | 6.9 → 8.1 | 7.5 → 7.5 | 7.8 → 7.8 | 7.6 → 8.6 | 7.9 → 9.2 |
+
+A slow turn at the iPad's size takes up to 2 ms more, for it is drawn 2752 wide where it was 800. A card that is late with that has the small picture back, by the guard's rules as they were. `532` in Zip it up at the laptop's size: 9.6 and 10.7 at 6 px a picture, 16.8 and 11.1 at 30, 18.0 and 13.2 at 100 (the middle of many).
+
+**How it was checked.**
+
+- *At rest* a picture is what it was, to the last number: seven views on the live build and on this one (closed, with the scissors out, half open, zipped, in pieces; dark and light), as they open and after a turn.
+- *A new section* holds the page as it is seen, signs and all, to the light of sixteen sharp pages: closed, half open and in Zip it up, under a hand, by two fingers, in a run and under a zoom, slow and fast, and reads a flick picture by picture. On the live page none of its seven checks passed; it has an eighth since, on the tips of a half-open figure. The section on the marks is made anew in the same way, and none of its ten passed there; it has two more since, on names that are chosen.
+- *Unit files* of the shutters, the signs, the stage, the hands, Unfold and Zip: all pass but one test that fails on main's own tree too (`unfold-ball`, `xxx`). The new tests of the hand were seen to fail without their change.
+- *Some forty browser sections* on the Surface, its prints, the scissors, Unfold, Zip it up, skips and addresses: all pass. "The marks" stops at its first line when it is run alone, and does so on the live page.
+- *Pictures*: cases of the table looked at beside their truth, and seven turns in this Mac's own WebKit at the iPad's size: smeared, with their signs in place, and no error.
+
+By principle: 0, the class above, by layer and by motion, and not the scroll he named; 1, the surfaces, prints and themes of the table; 2, a flick goes on in Zip it up as it does on the Surface; 3, this is it: one rule, behind the picture, along its real path, averaged as light; 7, a picture at rest is as it was; 8, the cost above, and the guards on late frames keep their rules; 10, Zip it up and the sheet of paper tell the meter how long they were exposed, which they did not, and a figure that stands part of the way open tells it how far its picture went.
+
+**Found by the readers, and mended before the release.**
+
+- *Tips.* Under a twist of two fingers and under Alt a half-open figure had small sharp shards at its tips, with black beside them, on nearly every surface. At 40 px a picture some 300 to 900 px of `fff`, `3333` and `o3×` were more than 60 levels of 255 off the light of the sharp pictures. Now none are with Alt, and 1 to 120 are under a twist.
+- *The page's own count* took the eye's turn for a figure's that hardly moved: of `∗642` two fifths open 280 of 431 pictures were told as ghosts, in red, and now none is. And it knew nothing of Alt: it counts that motion now, on the closed figure, the half-open one and in Zip it up.
+- *A chosen name* leapt by 6 px to the right and 3 down as a turn began, and back as it ended. It stays.
+- *In Zip it up* the signs and letters trailed their points by a picture's motion, up to 2.9 px, while a step played under a hand. Half a pixel is left.
+- *In Zip it up, too,* the outer half of an arrow on the patch's edge was not smeared where it reaches out over the bare ground: bright dots stood along its tip's way. A line's way is told as wide as the line now. And in a fast turn the patch's own edge stood in eight stripes, for a pixel went by the way of the sheet at another moment: a line has the say there now (both found with the net of the sharp layers, and mended by the last reader).
+- *On a phone* the names sank by up to 0.7 px as a turn began and went soft: up to 0.2 px now, and a third to a half nearer to what they are at rest. By night each had a shade round it, up to four levels darker than the ground. It is gone.
+
+**Not mended.** A figure that stands part of the way open comes to face the eye by the shorter way round. Turned past half a turn from where it stood it leaps: on the live page one step of 0.02 rad then changes the picture some fifteen to twenty-five times as much as the one before (`3333`, `532`, `o3×` and `o2` about a quarter of the way open). The live page smeared that one picture right across the leap. Now it is smeared as the ones about it are, on the side that it has come to, and no longer sharp among them. But the leap is one hard step, and the page's own count tells it as a pop (3, 1 and 2 of them on `ooo`, `532` and `3333` in sixteen strokes, for 0, 0 and 1 on the live page).
+
+**Not tried.** His laptop, iPads and phones; Safari itself; a finger, a pencil; a screen of 120 Hz; a graphics card as weak as a phone's under the finer picture.
+
+### At the end of Unfold the edges of the tiles go through the Pattern's shutter
+
+**What it was.** At the end of Unfold two canvases lie on each other. The Pattern itself is slid on the one, by its own painter and through its own shutter. The Surface's stage lies clear over it with the edges of the tile and of its copies, and drew them sharp in every picture; the code said so itself. They came to the stage on Thu 24 Dec, when the surfaces began to open in their print. So the coloured edges stood razor sharp over a smeared Pattern. The page did not count it: the ghosts of that place were asked of the Pattern alone, which said "shutter open, no ghost".
+
+Why he keeps finding new cases: the page has one rule for how long a picture is exposed (`src/exposure.js`), but each canvas that moves has to be joined to it by hand. Whatever is laid over a moving picture on a canvas of its own is a new case until it is joined, and here the page's own count did not know that it was there.
+
+**Class.** Whatever the stage lays over the Pattern at the end of Unfold: the tile's own coloured edges, those of its copies, the mirrors' red ones. On every kind of surface that opens there: the disc and Klein's, wallpapers, strips, rosettes, the globe, the donut and `∗∗`. In every print. Under two fingers on a trackpad and the run after them, a mouse or a finger that slides, holds still or lets go, a turn, a pinch and a wheel that zooms. Two motions cannot be made there: Play waits while Unfold lies open, and the sliders of a cut are put away. In the disc's other charts, the half-plane and its kin, the stage has no edges to show: its last picture stands over the Pattern and has faded in half a second.
+
+**Built.**
+
+- *The page counts it* (`src/pattern-ghost.js`; `edges` in `src/gl3.js`). A picture whose edges are sharp over a Pattern that moves is a ghost, told as the edges' own.
+- *The edges go through a shutter of the same length*, with the same soft end, along the way that the Pattern went under them, and are averaged as light (`src/edge-shutter.js`). They are drawn once, as they lay in the middle of the exposure, and looked up in that along the way, in two passes as the Pattern's own painter has it. (There were four until a reader timed `442`: 5.6 to 8.6 ms a picture on that M4, and 78 of 830 pictures came late on a busy machine where the live page had 15 of 668. The two give the same picture. On the real clock, by turns: none of 644 late on the live page, 6 of 638 before and 1 of 618 now)
+- *They are drawn as fine as the screen up to 10 px a picture* on the laptop's card and up to 8 on others, and in CSS pixels beyond. A card that comes late with the fine ones gets the coarse ones at any pace, and the fine ones again after five calm seconds, as the Surface's own shutter has it. They have the same light: a line in a coarse picture is as hard at its sides as on the canvas. (Found by the last reader: as soft as a coarse pixel is wide, the mirrors of `∗642` were a sixth darker from 10 px a picture on, all at once, and brighter again under 8. On black it is 1 to 5 of a hundred now, by day on white under 1)
+- *They are sharp again in the same picture as the Pattern*. A hand that holds still for a moment keeps the last exposed picture of both.
+- *They go with any hand that gives the picture a place*, and not with a zoom alone. So where Alt and a drag take the whole picture along (his note of 21:34 the same day, built beside this), the edges are exposed with it: tried on the two joined.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| His view, how far the edges are from the light of 24 and more sharp pictures along the same way, levels of 255 in the mean: 4 px a picture | 41 | 8.9 |
+| 12 px a picture | 38 | 10.3 |
+| 40 px | 19.5 | 6.4 |
+| 150 px | 6.8 | 3.1 |
+| Other surfaces at 40 px a picture: `3333` in both discs, `ooo`, `237`, `23f`, `23∞` | 12 to 26 | 5 to 7 |
+| `442`, `2222`, `22×` | 15 to 17 | 5 to 6 |
+| `o`, `∗∗`, `∞∞`, `∗∞∞` | 25 to 42 | 8 |
+| `532`, `∗532`, `222` | 14 to 59 | 5 to 10 |
+| `∗642`, `∗732` in both discs, `∗442`, where red mirrors cross everywhere | 38 to 44 | 12 to 14 |
+| The stage's own share of the card on an M4, at the laptop's size: his view at 4, 12 and 40 px a picture | 1.5 to 1.6 ms | 3.0, 2.4 and 2.5 ms |
+| `442`, whose edges fill the pane, at 2, 9, 14 and 40 px a picture | 1.2 to 1.3 ms | 3.0, 3.4, 2.4 and 3.0 ms |
+| Memory at the laptop's size, from the end of Unfold until it is left | none | 75 MB |
+
+**How it was checked.**
+
+- *His view, as the page counts it*: a swipe of 79 px a picture, played over the whole page in Node. The live page counted 0 of 24 pictures. Once it asked the stage it counted all 24. With the edges exposed it counts none again.
+- *By the picture*, the table above: beside sharp pictures of the page itself, his view at 0.3 to 150 px a picture and 18 more surfaces at 12 and 40, with turns and zooms, by night and by day; and looked at. The rosettes `5•` and `∗5•` open in the Jets, which run on between two pictures: there it is judged by eye alone.
+- *Frame by frame*, the edges' length beside the Pattern's: ten views under a swipe and its run, a mouse that holds still and one that lets go, a turn, a zoom and a finger. They agree to a quarter of a step in each picture and are sharp in the same one. All 17 prints were slid on `3333` and on `442`.
+- *By a tool that reads the picture for whatever rides sharp* (`tools/sharp-layers.mjs`, built the same night by another hand), over eleven surfaces and prints at the end of Unfold, under a scroll, a turn and a zoom, 31 views that move: on the live page something sharp lay on the edges' canvas in 30 of them, and now in none.
+- *In this Mac's own WebKit*, at the iPad's size: four views, 4 to 15 levels off the light of the sharp pictures, and no error.
+- *New checks*, each seen to fail on the live page: a browser section (`tools/check/unfold/the-edges-over-the-pattern-go-through-its-shutter.mjs`), a unit test that runs the shader's own text (`test/edge-shutter.test.js`), and two of the page's count. Eight browser sections beside them, 66 checks, pass, and so do some 1,500 unit tests of what this touches, but for two that need the repository's history and ran where there is none.
+
+By principle: 0, the class above, and not his view alone; 1, every kind of surface and every print, from the code's own lists; 3, the one rule with its soft end, along the way that the picture took, as light; 7, a picture at rest is what it was, and both are sharp again at once; 8, the cost above, and the edges are drawn less finely in a swipe, and on a card that is late with them; 10, the count sees it, with his view as its test; 11, his view waits for his look below.
+
+**Known.** The edges lie on a canvas that knows nothing of the Pattern under it, and the browser mixes the two in the screen's numbers and not as light. So a band of a bright edge is right over a dark ground and over a light one, and a few levels too bright between the two; that is most of what is left in the table's last row of surfaces. A mark that lies on a crossing shines through the edges as they go by, where a picture of both would have it hidden. Two prints that only old links open are exposed by another rule than the edges: the Ripples keep the plain box (`QUEUE.md`, item 17), and the Commas on the hyperbolic disc have no exposure at all, in the Pattern as well, which the page does count. In a zoom the Pattern itself stands at full strength up to its rim, where its light would go out by and by; its edges do that now, and the Pattern does not.
+
+**Not tried.** The laptop itself, his iPads, his phones, Safari, and a finger on real glass. What the edges cost was read on the mini's card alone.
+
+### What the pane lays over the picture goes through its shutter: names, chosen things, the cut to come, rungs, numbers, cusps, the rim
+
+**Class.** Everything that the Pattern's pane lays on a canvas of its own over a print, in every chart, under a drag, a turn, a zoom and Play. The print goes through the shutter of the painter that has it. The pane's 2D canvas lies over that and was painted as it stands, by painters that no shutter knew of: so each layer on it was a case by itself, and each new one would have been the next.
+
+**What was wrong.** All of it, but for the marks and lines that the card draws with the print, and the generator that is lit from Play's list (since Wed 23 Dec). A name went 10 px a picture as sharp as at rest over a pattern smeared by as much. And the page's meter of ghosts never asked for any of it.
+
+**Built.**
+
+- *One shutter for that canvas* (`src/pane-shutter.js`), and it is no new one: it opens the one of what is lit over the pattern (`src/lit-exposure.js`), which takes its length from the one rule (`src/exposure.js`), knows how a point went on every chart, and paints a thing as its smear (`src/smear.js`). A painter asks for it by the canvas that it paints, for whatever it lays. Where the picture under it stands sharp there is none, and it paints as at rest.
+- *What the shared part lacked is there now, once for all*: a word on its plate, whose letters are spread along their way; small marks by the hundred, three soft strokes each; dashes, each a bar that goes along its line as well as across it, counted from where the line begins; and a thing that goes with the chart and with no point of the pattern, as the rim and a cusp's dot do.
+- *What went less than a hair (1.35 px) is drawn as at rest.* Above that a smear comes on by degrees and is whole from 7 px a picture on, so a name can be read to about 4. What has gone through the shutter once stays with it for as long as the motion lasts: a slow hand sees one drawing of a name, and not two by turns. A picture at rest is what it was, to the pixel.
+- *The meter* counts it as a ghost when the pane lays something as it stands over a picture that was exposed (`src/pattern-ghost.js`), so the next such case is counted before he sees it.
+
+| Layer | Who draws it | Where | Does it move with the picture | Until now, under a drag, a turn and a zoom | Now |
+| --- | --- | --- | --- | --- | --- |
+| Name plates | `disc-paint-2d.js`, `euclid-draw.js`, `sphere-draw.js`, by `copy-labels.js` | every chart and print, with the scissors on | yes; a cusp's and a funnel's by its own place | sharp | plate and letters exposed |
+| The arc between two chosen points, and the line of the cut to come | the two flat painters | hyperbolic and flat charts, two things chosen | yes, its dashes too | sharp | exposed, dash by dash |
+| The glow and mark of chosen points and corners; the rings of a chosen cusp or handle end | the same | with something chosen | yes | sharp | exposed; the small ones as strokes |
+| Chosen mirrors, glides, slides; chosen cuffs of a funnel | the same | the folding painter, and the Jets with the marks off | yes | sharp | exposed |
+| Large marks of the side that a cut carves off; rings with a number (orders from ten) | the same | hyperbolic and flat charts | yes | sharp | exposed, number and all |
+| Rungs across a waist | `disc-paint-2d.js` | Voronoi on `ff`, `f∗`, `f×` | yes | sharp | exposed |
+| Cusps' dots and their arrows | `disc-paint-2d.js` | over the Jets, the Scrolls, the Clocks and Draw, and a chosen cusp | along the rim | cut in half at the rim, or gone | whole, and exposed along the rim |
+| The rim of a round chart, and the two arrows on the projective disc's | `paint-2d.js`, `disc.js`, `sphere-draw.js` | the round charts and the band | under a zoom, and when a hand takes all of the picture along | sharp | exposed under both, else as it was |
+| Marks, mirrors, axes, arrows, the tint beyond a strip | the card (`chain-gl`, `domain-gl`, `sphere-gl`) | every print | yes | exposed since 11 to 24 Dec | as it was |
+| The lit generator (`tc-over`) | `tc-over.js` | Play's list, "Time + Color" | yes | exposed since Wed 23 Dec | as it was; a glide's dashes go along their line too |
+| The Clocks, the Scrolls, Draw, and on a ball the marks and names over them | their own canvases | those prints | yes | exposed; Draw not on Riemann's sphere and the projective disc, the Clocks and the Scrolls not for a ball's turn on its sheets | as it was |
+| Over the Commas' own pane, on the hyperbolic disc: the cells' lines, a chosen cell's outline, the outlines of chosen commas | `disc-paint-2d.js` | the Commas, which open by their address alone | yes | sharp | **still sharp**; names, marks and the cut there are exposed |
+
+Under Play there is less of it: the scissors are away then, and what is left are the cusps' dots, the numbers and the rungs. They are exposed.
+
+| How far a picture in motion is from the average, as light, of 24 sharp ones along its way, where anything lies on that canvas, % of white | The page before | Now |
+| --- | ---: | ---: |
+| `3333`, two chosen and the cut to come, in WebKit | 15.6 | 2.6 |
+| `2222` on the plane, two chosen, in WebKit | 15.5 | 2.6 |
+| The names on `532`, in WebKit | 9.5 | 1.5 |
+| The cusps' dots of `23∞` over the Scrolls, in WebKit | 10.3 | 4.9 |
+| Cells of the net (`tools/sharp-layers.mjs`) with the scissors on in which something rides sharp, of 66 | 50 | 5 |
+
+(The figures in WebKit are of the build before the last change; in Chrome `3333` with two chosen is 2.8 % off on the last one.)
+
+**Found on the way.** The net of the lane beside this one found what my own checks had not asked for: a dashed line that goes along itself, as the cut through the middle does under a zoom, was taken for one that stands. A small thing with no edge had a needle to the canvas's corner. A cusp's dot over the Scrolls was half gone in motion on the live page.
+
+**Found by readers of the joined page, the same night, before it was live, and mended.**
+
+- By night the outline of a round chart went out for the whole of a zoom over the Quotient and the Pants. A smear is laid so that it is right over one ground, which the print tells, and theirs is as light as the grey of the outline. It lies on the page's own ground, and is told that now. The ink of it in eight pictures of a zoom, 1 as at rest: 0 before, 0.99 to 1.28 now, on the live page 0.98 to 1.02. By day the white under the line of the cut to come went out the same way: 0 to 0.10 of its light, now 0.91 to 1.09.
+- In a slow drag a name was sharp in the one picture and smeared in the next, 15 to 34 times in two seconds, for a mouse at 60 to 90 px a second goes 1, 1.4 or 2 px a picture. Now it changes its drawing 0 to 4 times, and up to 9 where the machine stood still and the page drew a picture at rest between. The smeared one was the bolder, by the light of the soft pixels at the edges of the letters and not by the plate; it is the pen's own now where a name has gone no way. The contrast of the letters is 170 at rest, 168 at 1.4 px a picture (138 before) and 156 at 2 px (130 before). What is chosen, the cut to come and the lit generator go by the same rule. In WebKit, the engine of his iPad, a letter stands on the row of pixels below, where Chrome takes the nearer, and there a name leapt by a pixel as it went from the one drawing to the other: the two were 10.6 steps of lightness apart, and are 0.9 now.
+- What is paler than the rest was laid as strong as the strongest, or half as strong as itself, where it goes slowly: a name that a slow drag takes to the rim of `3333` grew pale by its letters, and its plate stood whole for four pictures and went in three steps. Each strength is laid as it is told now, at any pace.
+- When Alt and a drag, or three fingers, took a ball along, all that lay over it rode sharp, on every chart: the way of a ball was told by its turn, the slide of a sheet and a zoom.
+- With the marks off the outline of a ball over the Clocks, the Scrolls and Draw stood sharp in a zoom, and their ends came out over it as the ball grew smaller. In a zoom in over the Clocks a dotted white line stood along the edge.
+
+**How it was checked.**
+
+- *At rest*: 135 pictures of 45 views, as they stand, after a drag and after a zoom, beside the live build: no pixel of that canvas differs.
+- *The sweep*: one surface of each kind (`3333`, `∗642`, `23∞`, `o2`, `442`, `∗632`, `22∗`, `∗∞∞`, `532`, `2×`) over every chart it lists, five prints, a drag, a turn and a zoom: 285 views, 855 motions. Half of the drags and turns are under 2 to 4 % off, where a sharp layer is 14 to 25; the zooms under 3 to 6. Over the Jets it is 8 to 9, and there the Jets' own exposure is as far off under the names as the names are. It ran whole before the last five changes, and a third of it again before the last one, which only lays many marks and dashes less finely: in that third nothing was further off than the print under it.
+- *Every print the page offers*, in every chart of the ten, with the marks and without: 960 views under a drag, the second half of them on the later build, and wherever the print was exposed so was what lay over it.
+- *Unit tests*: `test/pane-shutter.test.js`, 13 of 13, and 21 of 21 with the readers' findings, of which each new one fails without its mend. *Browser*: the new section, 14 views, 4 of 4 checks here; on the source of the live build its first check fails in 13 of the 14. The sections about the scissors, the names, the marks, the lit generator, the ghost meter and the Jets' zooms: what fails there (3 checks of the marks' switch, 3 of "the marks") fails on the live source too.
+- *Time*, on the lab machine: a picture with four names takes 0.2 ms more than before, with two things chosen and the cut to come 0.7, with a cusp chosen 2.2; in WebKit 0.3 and 0.8 for the first two. With nothing laid over, the same. The first picture of the first scroll with names on a fresh page took 23 to 49 ms, by the letters that were read in it, where the page before takes 4; they are read while the page rests now, a second after its last picture, and it takes 7 to 11 (a scroll that comes sooner than that still has it).
+
+By principle: 0, the table above, and not the one case he named; 3, a layer has no shutter of its own; 7, nothing changes as the hand comes to rest, and what sets out slowly keeps its shape; 8, the time above: more than a few tenths where two things are chosen; 10, the meter counts what is laid sharp; 11, his views wait for his look.
+
+**Known and left.** Over the Commas' own pane the lines of the cells and the outlines of what is chosen. A mark that has just come over the edge of Riemann's sphere stands sharp for a picture. How light it is under what is laid is told once for a print: over a coloured pebble, where that is not so, a dash in motion has 10 to 17 % too much light. Between 1.35 and 7 px a picture a smear is a little shorter than the way that the print under it is smeared over.
+
+**Not tried.** His iPad, his phones and his laptop's own card; a finger, a pencil.
+
+### The prints with a canvas of their own, where no shutter had reached them
+
+**The answer, for these.** There is one rule for how long a picture is exposed, and since 23 Dec every print goes by it. What was not one is who lays the exposure. The Clocks, the Scrolls, what he draws and the Kagome paint on a canvas of their own, and in motion somebody else has to take that canvas through a shutter. On some charts nobody did: the canvas was shown as it is, and only item 17 of `QUEUE.md` said so. The net counted nine such views on the live page, some of them as sharp in motion as at rest over the whole pane. The page's own meter had counted every picture of them as a severe ghost.
+
+**Class.** Every print with a canvas of its own, on every chart that has it, under a drag, a turn of two fingers, a zoom, Play, and the new Alt and a drag:
+
+- a ball turned on its flat sheets, Peirce's square, Lee's triangle and Mercator's strip: the Clocks, the Scrolls, a drawing;
+- Riemann's sphere and the projective chart of a flat pattern: a drawing and the Kagome, by any motion;
+- a rosette on Riemann's sphere: a drawing, what is painted, and the marks over the Clocks and the Scrolls;
+- a frieze's ring under a zoom: every print, the Jets and the Quotient too;
+- the ink of a drawing that stands over the edge of a ball.
+
+**Built**, with the shutters that were there.
+
+- *The ball on a sheet.* The prints' shutter ([`clocks-shutter-gl.js`](src/clocks-shutter-gl.js)) knew the slide of a sheet and not the turn, because where a point of the ball goes on a sheet is an elliptic integral. That way is written down now, as a root times a few terms ([`sphere-sheet.js`](src/sphere-sheet.js), [`sphere-chart.js`](src/sphere-chart.js)), and each moment is read where its spot of the ball stood.
+- *The ring.* Its turn, the way of its middle and a zoom are one motion of the plane that it lies in, and the shutter's matrices have all three. The pane only had to say the zoom there too. The ground's tint beyond an open strip goes with it.
+- *Riemann's sphere and the projective chart.* The pane's shutter for a finished picture there, which the Pebbles go through, takes any picture now: what he drew, by its own mesh, or what is painted. The ball's light, its outline and the names stand on what comes out.
+- *The edge of a round picture.* Under a zoom that shutter left out the moments in which the ball had not come as far yet, so the picture was too bright toward the edge, the more the faster. They are of the ground now, and the edge is as soft as the rest. A line that ends at the edge has a round end over it, and those ends stood as sharp beads round a ball that turned: they go with it.
+
+| Off the mean of the sharp pictures of one step, % of white | A sharp picture | The live page | Now |
+| --- | ---: | ---: | ---: |
+| `∗532` turned on Peirce's square, the Clocks | 16.8 | 16.8 | 0.7 |
+| `∗532` turned on Lee's triangle, the Scrolls | 18.1 | 18.1 | 0.6 |
+| `∗532` turned on Mercator's strip, a drawing | 11.2 | 11.2 | 0.7 |
+| `22∞` in its ring, zoomed, the Clocks | 5.9 | 5.9 | 0.2 |
+| `632` on Riemann's sphere, a drawing, dragged | 12.5 | 12.5 | 0.4 |
+| `632` on the projective chart, a drawing with the marks, dragged | 12 | 11.7 | 1.2 |
+| `632` on Riemann's sphere, the Kagome, turned | 9.6 | 9.6 | 0.4 |
+| `5•` on Riemann's sphere, a drawing with the marks, dragged | 7.1 | 7.1 | 0.5 |
+
+| The net over the whole class, 400 views | The live page | Now |
+| --- | ---: | ---: |
+| views in which something rides sharp | 140 | 42 |
+| a whole print, or a rosette's marks | 108, up to 15139 | 0 |
+| a drawing's ink over the edge of a ball | 17, up to 1420 | 10, up to 256 |
+| other bits of a few pixels | 2, up to 26 | 9, up to 183 |
+| the thin outline of a round chart, under a zoom | 13, up to 831 | 23, up to 831 |
+
+(The net's own measure of how much rides sharp stands beside the count. Where all of a print was sharp it says nothing of the outline over it, so that more of those are seen now. 56 of the views could not be read on the live page, all of them Play, for the net's way of reading it was mended that night.)
+
+**Found by readers of the joined page, the same night, before it was live, and mended.** By a knot of Lee's triangle the outline of a scroll stood many times side by side as the ball turned: a place there goes several times as far as the middle of the sheet, for which the moments were counted. Each place takes as many as its own way asks for now, up to the 96 that the program has. Off the mean of the sharp pictures, % of white, by the knots: 1.8 before and 0.7 now at 6 px a picture, 1.1 and 0.7 at 14, on Peirce's square 1.5 and 0.5; elsewhere the same. In a zoom in over the Clocks a dotted white line stood hard by the outside of a ball: those places have a moment of its soft edge now, and the ground for the rest.
+
+**How it was checked**, by principle.
+
+- 0 and 1. The net over six balls, five wallpapers, two rosettes and three strips, each print by the charts, by every motion; the light theme, a phone's size, and three and four times zoomed, against the mean of the sharp pictures: 0.1 to 4.4 % of white off it, where a sharp picture is 4 to 30 % off. The new hand, twelve views: 0.06 to 0.4 % off.
+- 3. No shutter of its own for a print: one more program in the prints' shutter, one more way into the pane's.
+- 7. At rest nothing changed: 49 pictures are the live page's to the pixel, as their address opens them and after a hand has moved them and let go.
+- 8. On the mini's card, at his laptop's size, by turns with the live page: a turn of a sheet 12 to 14 ms, where the slide of the same view takes 11 to 12; a zoom of the ring 8 to 11, where its own turn takes 8 to 14; a drawing on Riemann's sphere 7 to 8 at a quiet pace, as the Quotient there. A drag of the Quotient costs what it did, and a zoom of it on these two charts 5 to 15 % more, for the edge.
+- 10. The page's own meter over the same motions: 38 to 40 ghosts in 40 pictures before, none now, and no pop.
+- 11. A new section of the browser's checks has twelve of these views, one step from rest, and ten of them fail on the live page; the section of a zoom has seven more, which all fail there. The shaders' own text is run in the unit tests, against the page's maps and against the exact mean. Eight of the motions were tried in this Mac's own WebKit at the iPad's size: every picture through the shutter, and nothing logged.
+
+**Left.** The thin outline of a round chart is another canvas's, and goes through the shutter of the pane's own overlay under a zoom (the part of this entry about what lies on the picture). The Clocks' own painter on Riemann's sphere has short arcs near its edge under a very fast zoom. On the equal-area disc the ink over the edge is sharp in a turn, as before, and on the projective disc a few faint bits stay over the edge under Play. What is painted, the Kagome and a rosette's figures, is made at a little over one pixel to a CSS pixel in motion, as it is on the plane: on the projective chart the Kagome has 5 % less light while it moves.
+
+**Not tried.** His laptop's own card, his iPads and his phones, Safari itself, a finger, a pencil. What a drawing on Riemann's sphere costs an iPad: it stood sharp there and cost next to nothing.
+
+### The net: what finds the next case before he does
+
+**The answer.** There is one rule for how a picture is exposed (`src/exposure.js`), and the prints go by it. But what one sees is laid by twenty-two canvases and layers of labels, some of them by a dozen painters, each with a shutter of its own or none, and nothing asked a new one which it has. The page's own meter cannot see one that was forgotten: it reads no pixel, and takes each shutter's word. So the only thing that looked at the whole picture in motion was his eye. Twenty-five of his notes since 3 Dec each named one more layer, and each was mended by itself.
+
+**Class.** Every layer that lies on a picture that moves: the canvases of both panes, the names and signs that are elements of the page, and what a painter lays over a print; on every print of the list, every chart, every stage of the Surface, by every motion. This part changes no shutter. It finds what has none.
+
+**Built.**
+
+- *A net that reads the picture* ([`tools/sharp-layers.mjs`](tools/sharp-layers.mjs)). A hand moves a view evenly on a clock of the tool's own. One still of the whole pane in the middle of that, whoever drew it, is held against the mean, as light, of the forty sharp pictures of the way that it came. What is exposed is as soft in the one as in the other. What rides sharp keeps fine structure along the way that the mean has not, and there the tool draws a box and says how much of it there is and which canvas it is on. What stands on the screen, and an edge along the way, is no fault and stays quiet. A cell takes some two seconds. The motions are a slide, a turn, a zoom, Play at x16 and, since the hand that takes the whole picture along, that one too (`place`, Alt and a drag): what rode sharp under it alone, the names on a ball among it, had been found by readers, for the net had no such motion.
+- *One table of the layers* ([`src/moving-layers.js`](src/moving-layers.js)): for each the exposure that it goes through, or why it stands still, or since when it is known to ride sharp. [`test/moving-layers.test.js`](test/moving-layers.test.js) reads the names out of the source and fails for a canvas, a layer of labels, an element that a script moves, a painter or one more thing over a print that has no row. The rows that ride sharp may only get fewer.
+- *The views that matter most* are a section of the browser's checks, his own first.
+
+**What it found on the live build** (572 cells, some twenty minutes): something rides sharp in 134 of them, 74 views.
+
+| | Views | Worst |
+| --- | ---: | --- |
+| The end of Unfold, the edges of the tile and its copies: his note | 11, every surface tried | `∗642` and `∗532`, the line of every mirror |
+| Names, what is chosen, the cut to come, a mark over a print | 18, on 17 of the 22 charts | the band, the logarithmic view and the half-plane |
+| A whole print that has no shutter there (`QUEUE.md`, 17) | 9 | Draw on Riemann's sphere and on the projective chart; the Clocks and Draw on Peirce's square and on Mercator's strip as the ball turns; the ring of a frieze under a zoom |
+| Signs on a figure that opens, and Zip's names | 10 | `22i` and `3333` |
+| Names on the closed figure, by half: drawn out along their way and not smeared | 8 | `oo` |
+| **New:** among the copies of Unfold, under a zoom, the outer ends of the copies are not smeared at all | 3 | `23i` in the Jets |
+| **New:** the edges of a figure with funnels are laid six times under a zoom, a comb | 2 | `fff` |
+| The outline of a round chart, and bits at a limb or at the window's edge (`QUEUE.md`, 17) | 13 | |
+
+Read again on a join with the parts that mend the names and the Surface: of 265 cells 87 had something on the live build and 29 have it now. Quiet are the names, what is chosen and the marks on every chart, the signs on a figure that opens, and the comb of six edges.
+
+**How it was checked.**
+
+- *It finds what it has to.* On the live build his own surface at the end of Unfold has 1892 under a slide, 1445 under a turn and 1769 under a zoom, on the stage's canvas. The name plates of `442` have 664, 599 and 595. A ring that the tool plants has 1290, and 410 at three tenths of its strength.
+- *And leaves the rest alone.* The Pebbles of `442` with the marks and the names off have 0 in a slide, a turn, a zoom and Play, and 0 at 6, 14 and 80 px a picture.
+- *Thirteen unit tests* of the reading, on made pictures: an exposed layer by any of the page's exposures, a sharp one, a faint one, one that lags a picture behind, one in four copies, one fixed on the screen.
+- *The table*: fifteen things planted without a row, one at a time, and it fails for each.
+- *The section*: 5 of its 14 checks pass on the live build and nine fail, each by the canvas that is to blame. On that join 10 pass; the edges at the end of Unfold and Zip's names were not in it yet. Once in six runs on the live build the opening figure had a faint place more, on the stage's canvas, and thirty tries of that view alone never had it.
+- *Units*: the 88 files that the change reaches, 1,291 tests. Seven fail, and the same seven on main as it was cut.
+
+By principle: 0, the lists come from the page's own sources, so a print or a chart that comes to them is a cell the same day; 1, every print on every chart that it is listed for, each in one motion in its turn, and the Pebbles in all five; 3, this is what holds it; 10, a fault that he saw and the page did not count is counted by the net now, and not yet by the page on his devices.
+
+**Not tried.** The grid on his screens: two views were read at the phone's and at the laptop's, and found what they should. The iPad's and Safari's engine, the light theme; zooms past 16 times; a print that moves by itself; prints that open by an address alone; a surface that has been cut; a hand's first and last pictures; a pencil. A layer fainter than some eight steps of lightness is not seen.
+
+### The five parts together
+
+The five parts, the hand that moves the whole picture, the card with both ways of time, the Jets' stars and nozzles and the zoom without an end on Riemann's sphere were built side by side in the night of 26 to 27 December and joined in the morning. The joined page was then read before it was live, by eleven readers who had not built it and held it beside the page before. They told of 44 faults, 22 of them worse than on that page. What they found is mended, each with a test, but for a few small ones that stand in `QUEUE.md`, item 63.
+
+**How the whole was checked.**
+
+- *Unit tests*, all 783 files on the joined tree beside clean main: 7,593 pass and 18 fail. Fourteen of these fail on clean main as well; two knew nothing of what is new and were brought up to date; and two go by the speed of a machine that was busy (one passes alone, the other fails on main too).
+- *The browser's checks*, all 421 sections in Chrome on the mini, 170 of them on the tree in its last form: some 5,000 checks pass. Of what fails and is not in the repository's list of known failures, 107 fail on clean main by the same words. Seventeen did not: eight asked for the page as it was, for a thing that is new (each is named in the commit that changed it), and nine passed when they were run again, seven of them after a machine under full load and two after the check itself was given the time that the page may take.
+- *Stills* of every print at the laptop's, the iPad's and the two phones' sizes and in Spacesheep's frame, in both themes, 100 of them, looked at: whole, nothing off the side, no error.
+
+**Not tried**, for all of it: his laptop's own card, his iPads and his phones, Safari itself, a pencil, three real fingers.
+
+**Waiting for his look**
+
+- *What is shown in space*, on the laptop, with two fingers: [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&tab=surface&print=pebbles), [`o3×` half open](https://yaroslavvb.github.io/orbiflow/#k=o3x&tab=surface&print=quotient&unf=0.25), and a flick of [`532` in Zip it up](https://yaroslavvb.github.io/orbiflow/#k=532&tab=surface&print=pebbles&zip=99).
+- *The end of Unfold*, on the laptop, in Chrome, two fingers on the picture: [his view](https://yaroslavvb.github.io/orbiflow/#k=o3x&p=aAc.c0b&c=2_0_1_o0/2.4_0_2_x0/3.6_0_0&print=pebbles&v=0_-0.6934452593_1.4125851653_-1.3645567411&eye=0.173_-0.464_1_0.064&tab=surface&dec=0&unf=1), [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=weave&tab=surface&unf=1), [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&tab=surface&unf=1) and [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=pebbles&tab=surface&unf=1), each wholly unfolded.
+- *What lies over the Pattern*, on the laptop or the iPad, dragged and zoomed: [`3333` with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&dec=1&marks=1), then with two of its points pressed for the cut to come; [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=pebbles&dec=1&marks=1) the same way; and [`23∞` in the Scrolls](https://yaroslavvb.github.io/orbiflow/#k=23i&print=scrolls&marks=1), for the dots on the rim.
+- *Prints with a canvas of their own*, on the laptop: [`∗532` on Peirce's square, the Clocks](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=peirce&print=clocks), turned with two fingers; [the Scrolls on Mercator's strip](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=mercator&print=scrolls), the same; [`22∞` in its ring](https://yaroslavvb.github.io/orbiflow/#k=22i&chart=ring&print=clocks), zoomed; [`632` on Riemann's sphere, for a drawing](https://yaroslavvb.github.io/orbiflow/#k=632&chart=riemann&print=draw), dragged and zoomed; [`∗4•` there with its marks](https://yaroslavvb.github.io/orbiflow/#k=*4.&chart=riemann&print=scrolls&marks=1), turned.
+
+## Sat 26 Dec 2026, 21:34, spoken · n-1226-213455 · Alt and a drag, or three fingers, take the whole picture along in its pane · Hub #577
+
+> I should have an option, maybe like holding Alt, where I can pan the whole picture. So in Riemann's sphere, it's set in the wrong location, so I want to be able to Alt, Drag, to move it to a better place.
+
+**Telemetry**, 21:30 to 21:39. Chrome on the laptop (M5), build `493290e`, on GitHub Pages: `2222` in the Jets, on the plane and then on Riemann's sphere, zoomed from 8 times down with the wheel. Nearest episode 43101. [His sphere as he left it](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&print=jets&chart=riemann&z=0.403&pan=0.998788_-0.0492192), at 0.4 of its size and nearly a whole radius beside the middle.
+
+**What was wrong.** A zoom goes about the place under the pointer, so a picture that is zoomed out stands wherever that leaves it. The page has kept that place, and has it in the link, since the zooms of the discs. No hand could change it but another zoom: an ordinary drag turns the surface under the pointer and leaves the outline where it is.
+
+**Class.** The whole picture in its pane, on every chart, in the four panes that show a figure (the Pattern, the Surface with and without the scissors, Unfold at every place of its way, Zip it up), by a mouse and a pencil with Alt and by three fingers, on every print, at every zoom.
+
+**Built** ([`src/place-hand.js`](src/place-hand.js), one hand for all the panes).
+
+- **Alt (Option) and a drag moves the picture, outline and all, px for px. The surface lies still in it.** It has no run: what is put down stays there. Three fingers do the same, for an iPad has no Alt. One finger and two do what they did, and so does Alt with a wheel or with two fingers on a trackpad, which zooms.
+- **Where a picture has a place of its own**: Poincaré's and Klein's discs, the radial views, Riemann's sphere, a flat surface's disc and ring, a rosette, the globe and the ball's round sheets. The balls had none until now. A frieze's strip goes up and down so, and across it slides, for there it has no end. (The diagram of a bad surface is none of it: no hand moves that, and Alt and a drag do there what a drag does.)
+- **Where the picture fills the pane** (the plane, the half-plane, the band, Peirce's, Lee's and Mercator's sheets) it is the slide of one finger, so that no hand is dead. Past 16 times the discs go along with their rim, by the camera that they have there.
+- **The Surface, Unfold's sheet and the patch of Zip have one place**, which the address tells as a new word, `put=x_y`, in the measure of `pan=`. A figure that opens goes from there to the middle, because what lies open is the Pattern, and that has its own.
+- **It stays where it is put.** No print, no theme and no Play moves it, a link opens it there, and from the keys + and − it grows where it stands, about its own middle, as long as that is in the pane. One that stands half out of the pane comes in under −. Home, 0, the target and a double click bring the Pattern back, at once, as they do the rest of its view; another chart does too, as before. The figure comes back by 0, Home and the target, and Zip's patch by a double tap as well, which glides. (The Surface has no double click.)
+- **It cannot be lost**, however far the hand goes, and in a window of another shape too. Of a disc or a ball 48 px stay in the pane. A figure in space, Zip's patch, a frieze's strip and ring and a rosette keep their own middle in it, so no more than half of such a one goes out on a side; and so does the disc or the globe that Unfold lays the tile open in, until all of its copies are there. (A ring that is zoomed in, or an open tile, goes out by as much as it has grown, as a wheel takes it.) The hand goes on to the end of the window, beneath the panel too.
+- **It paints and chooses nothing**: not with the Draw print, nor the pencil of the Fluid, nor the scissors.
+- **The cursor says it** while Alt is held over a picture, and the labels that a screen reader hears say it. There is no word on the page.
+- **An Alt that is stuck does nothing.** After a shortcut of the system a browser can go on saying that Alt is held. A press counts when the page has seen the key go down, or had no keyboard until that press.
+
+**One shutter.** A slide of the whole picture is told to every shutter as a zoom by a hair about a place far off ([`src/exposure.js`](src/exposure.js), `SLIDE_AS_ZOOM`), for each of them knew a zoom about a point already. So a frame of it is the mean, as light, of its way since the frame before, on every chart. In a fast slide the fluids came in over the rim behind the picture as a comb of lines, one whole moment more on one line than on the next. A moment counts there now by how much of it is inside (`rimAhead`, [`src/fluid-shaders-common.js`](src/fluid-shaders-common.js)); a zoom's rim gains by it too.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| 143 views at rest (every chart, up to nine prints on each), taken along by 120, −60 px: how far the picture is from itself so far beside, of 255 | it stood, or turned: 1 to 69 | 0 to 0.05 |
+| The same views opened again from their own address (not the Jets, which begin anew) | – | 0 to 0.02 |
+| The Surface, Unfold and Zip, taken along by as much | 10 to 18 | 0 to 0.03 |
+| 81 views in motion, 9 px a frame: how far a frame is from the mean of its way, % of white | no such motion | 0 to 1.1, where a sharp one is 0.2 to 11 off |
+
+**Found by a second reading, before it was live.** On an iPad WebKit tells of fingers on the glass a second time, in gesture events of its own. While three fingers held the picture those would have pinched and turned it too: `∗642` came to 2.3 times. No browser here sends them by itself, so a test does. A figure that opened under the held hand went on having its place moved, unseen, once it lay flat. And a picture that had been put more than a radius aside was drawn in again by the first zoom in the page of its own link.
+
+**Found by readers of the joined page, the same night, before it was live.**
+
+- Where the pane's middle was bare the key − went about the chart's own middle, and past 16 times that is far outside: one press left the pane empty, after a wheel alone too. It goes about the pane's middle there, as on the live page.
+- A link or a reload that was zoomed in was taken for a picture that a hand had put aside, and an ordinary wheel out then left it half out of the pane.
+- The last pictures of every zoom far in on a disc went soft again for a quarter of a second: the middle goes along with a zoom, and that was taken for a slide of the whole picture. It is one only where the middle goes farther than the zoom takes it.
+- With 48 px of the round frame in the pane that they are fitted into, a figure in space, Zip's patch, a ring and a rosette could be wholly out of it.
+- A small picture stopped short of the window's edge beneath the panel. In a pane that had become narrower the hand did nothing at first, and then the picture leapt. Two taps on Zip's patch brought it home without the figure under it and without the address. And the diagram of a bad surface went along sharp.
+- Half way through Unfold there is only the tile in its disc, and nothing by the rim: of `3333` and `oo` the 48 px in the pane were bare. (Found by the last reader, Sun 27 Dec)
+- While a step of the zip played, the hand and the step each drew a picture in every frame. Where the step's came second, it was a sharp one: 73 of 90 pictures of a stroke. (The same reader)
+
+**How it was checked.**
+
+- *The pixels*, in Chrome on the mini, by a clock turned by hand: the table above; Play that goes on under the hand in seven charts; what brings each picture home.
+- *The browser's own events in real time*, on his sphere: Option and the mouse by −300, 60 take it exactly so far, the ball is not turned, and the cursor says it. The next ordinary drag turns the ball and moves nothing. With the flag of Alt stuck a drag turns it too. Three fingers by 100, −80 take it so far; two and one leave its middle where it is. Alt with a slide on a trackpad zooms as before.
+- *This Mac's WebKit at the iPad's size*: eight views in motion 0.04 to 1.03 % of white off the mean of their way, where a sharp frame is 1 to 7 off; the Surface, Unfold and Zip taken along; three fingers with those gesture events beside them on six panes. No error.
+- *Tests.* `test/place-hand.test.js`, 18, of which six fail on the code before the second reading. The browser section "Alt and a drag, or three fingers …" 6 of 6, and 3 of 6 on the page before. After the readers' findings the file has 24, of which each new one fails without its mend, and the section 8 of 8, and 6 of 8 on the page as it was joined. The unit files that reach the change: what fails there fails on the page before as well, and one, the film of a time reversal that the card has no room for, fails on both where the machine is slow. Eleven browser sections beside it (the wheel and two fingers, how a zoom is exposed, a rosette, zooms on Riemann's sphere, the pen, a drag on the laptop, the open tile and its meters, Zip, the fluid under a zoom): three checks fail, in the same digits on the page before.
+
+By principle:
+
+- 0 and 1. The lists above, from the code: every chart with a surface of its kind.
+- 2. One hand and one file for the four panes, a mouse, a pencil and three fingers.
+- 3. The pixels of a moving frame, held against the mean of the sharp ones.
+- 5. The link, a reload, other prints, the theme and Play, each tried. Nothing in the code by which the quality changes touches the picture's place.
+- 6. No chart where the hand does nothing.
+- 8. Several moves in one frame are one step, and that goes the way of a zoom's. In real time on the mini, on his sphere, the frames that were looked at came 16.5 to 16.8 ms apart, each drawn. What a step costs was not timed by itself.
+- 9. No sentence on the page.
+- 10. The telemetry has an action of its own for it, `place`, and its replay does it again. No pop, no ghost and no drift was told in it.
+
+**Known and left.**
+
+- The outline of a disc or a ball, and all else that lies over the picture on the pane's own canvas, has its shutter from another part of the same day's work. (Over a ball it stood sharp under this hand, until readers of the joined page saw it: that shutter did not know that a ball's middle can go.)
+- Not in the table's last line: the Kagome and Draw on Riemann's sphere and on a flat surface's disc have no exposure in any motion, a drag and a zoom included, and neither have the lines over the Commas on the disc (`QUEUE.md`, item 17).
+- Past 16 times the keys go about the middle of the pane, wherever the picture is. Where that is bare + takes the rim farther from it, and in the end out of the pane, and − brings it back. The live page does the same.
+- A small picture that is taken into the upper right corner lies behind the panel. The hand takes hold of it from anywhere in the pane, and 0, Home and the target bring it home.
+- On Linux some window managers take Alt and a drag for the window itself. iPadOS has gestures of three fingers of its own, in text.
+
+**Not tried.** His devices: Option and a drag on the laptop itself, three real fingers on the iPads and the phones, Safari itself, a pencil, a screen at 120 Hz.
+
+### The page's own meter looks where the picture stands
+
+In the minute of this note the page's own meter told three times that the picture had vanished, severity high, while his sphere stood in full sight nearly a radius beside the middle. It looks at a round picture through a mask, the disc that the picture ends at, and the mask knew its size and not its place. It looked at the empty ground in the middle of the pane. A zoom about a pointer has moved round pictures aside for weeks, so this is older than the hand of this entry, which only makes it common. "When the meter counts what he does not see, that is a bug of the same rank" (principle 10).
+
+**Class.** Every round chart (the discs, the radial views, the globe, the ball's flat discs, Riemann's sphere, the plane's disc), a rosette and a frieze's ring, a flow and a painted print, at the laptop's, the iPad's and the phone's size, from 0.35 to 3 times its size and at a disc's rim at 12, in the middle, aside and half out of the pane. And the Surface, whose figure the same hand can take to the edge: a torus put to the foot of its pane was told as vanished, too.
+
+**Built** ([`src/fidelity-math.js`](src/fidelity-math.js), `asideOf` and what stands after it).
+
+- **The mask says how far aside the picture stands, and all that reads it goes by that**: the two programs that hold a picture against the one before, the look at a painted print, a paused flow's stars, the gap at a disc's rim, the Jets' own patches of the scene.
+- **The light of a flow is read by sixteenths, and these go along with the picture.** With the mask alone moved, a small sphere that was taken over the fixed sixteenths of the pane read now lighter and now darker: 20 false pops in 28 drags of the simulation, where the page before had none.
+- **The way of the whole picture is a way, and no pop.** A leap in the middle of it is one, told once, of the picture that leapt.
+- **Of a picture that hangs out of its pane** less than a sixteenth of the window is no look at it. What came in over the edge between two looks is no step. A scrap with nothing in it is blank only where the picture was seen since it stands so.
+- **In its usual place a picture measures what it did, to the last digit** (a test holds it).
+- **A small flow that stands aside has no more of an outside than in its usual place.** The last reader found that five turns of the Jets on Riemann's sphere at 0.6 of its size were called blurred in their middle there: 4 times in eight slow drags, where the live page tells none. None now.
+- **The light that a slow hand's blur brings is no pop** (an old fault, `test/flow-pops.test.js`). A flow is told a pace of 4 px at least, and by that a sharp picture was as smeared to the meter as the first one of a hand that goes 2.6 px: 3 pops in six slow drags of his sphere, by the record, and none now. A step of the light by a sixth in the middle of such a drag is told as before. In the very picture in which a hand sets out up to a fifth of the light is taken for its blur's, and up to a half under a quick one, as in every painted print.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| His view, 6 s at rest in Chrome: looks that found it blank | 80 of 80 | 0 of 81 |
+| The same on a light page, and at the iPad's size | 80 of 80 each | 0 of 83, 0 of 80 |
+| The same in this Mac's WebKit | 4 of 4 | 0 of 3 |
+| False alarms ("blank-screen", "border-stray-ink", "center-pixelated", "center-seam") on 13 other views aside, at rest, under a zoom out and in and under Alt and a drag | 32 | 3, all the ring's |
+| A picture hidden for half a second where it stands, in those 15 views: told | 15 | 15 |
+| A flow in Node, 616 cases of rest, drags, zooms, leaps and hidden pictures: cases told wrong | 46 | 0 |
+| The same in a phone's rhythm, 196 cases | 18 | 0 |
+
+**How it was checked.** `test/meter-aside.test.js`: the mask against the disc that each chart draws, the text of the programs run in Node, his view, drags, zooms, leaps, slivers. Each of 24 parts of the change, taken out by itself, is missed by a test there, and one, the Surface's, by `test/meter-looks.test.js`.
+
+**Known and left.**
+
+- The ring of a frieze in the Jets at half its size is so faint that the meter calls it blank, in its usual place as well, before and now.
+- The Jets' rosette `5•` has two or three steps of light in half a minute at rest, before and now.
+
+**Not tried.** His devices, a real hand, Safari itself; in WebKit only pictures at rest.
+
+**Another false word of the meter, from the record of the same evening.** 39 of the 53 pops that his laptop told between 20:36 and 22:07 were of `2222` in the Clocks, closed and untouched. At rest the meter looks at the Surface every 450 ms and holds the two looks against each other. On the Pattern it knows by the print's name that the Clocks and a drawing go on by themselves. Of a figure that wears them nobody had told it ([`src/surface-quality.js`](src/surface-quality.js), `goesOn`). His view, left alone in Chrome: 11 pops in 12 s on the page before, and none in 14 s now. From one picture to the next it changes by 0.12 of a level of 255 at the most.
+
+**Waiting for his look** · the laptop in Chrome: [Riemann's sphere where he had left it](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&print=jets&chart=riemann&z=0.403&pan=0.998788_-0.0492192). Hold Option and drag it to a better place. Then the iPad, with three fingers: [`∗532` on the globe](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=globe&print=quotient) and [`3333` in space](https://yaroslavvb.github.io/orbiflow/#k=3333&tab=surface). Of the meter there is nothing to see on the page: the record of his next visit says it.
