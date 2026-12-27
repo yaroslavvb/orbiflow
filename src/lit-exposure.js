@@ -176,9 +176,10 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   function shapes(ctx, list, { edge, ...look }) {
     const still = [], edges = [], cores = [], words = [], end = 2 * MARK_PLACES - 2;
     for (const t of list) {
-      const d = new Float64Array(2 * MARK_PLACES);
-      if (!wayBack(t.v, ofMarks, d) || Math.hypot(d[end], d[end + 1]) < TAP_PITCH_PX) { still.push(t); continue; }
-      const one = t.dot ? smearOfDot(t.dot.x, t.dot.y, t.dot.r, edge, d, t.alpha, t.dot.hole) : smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11, 8);
+      const d = new Float64Array(2 * MARK_PLACES), far = wayBack(t.v, ofMarks, d) ? Math.hypot(d[end], d[end + 1]) : 0;
+      if (far < TAP_PITCH_PX) { still.push(t); continue; }
+      // (one that goes slowly still has its shape: it is looked at in twice as many rows)
+      const one = t.dot ? smearOfDot(t.dot.x, t.dot.y, t.dot.r, edge, d, t.alpha, t.dot.hole) : smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11, far < SLOW_PX ? 16 : 8);
       if (edge > 0) edges.push(...one.edges);
       cores.push(...one.cores);
       if (t.word) words.push({ word: t.word, rgb: inkOf(t.word.color).rgb, d, alpha: t.alpha });

@@ -98,6 +98,18 @@ function outline(ctx, { places, cap }, dark, { from, at }, dpr) {
   return any;
 }
 
+/**
+ * What is laid for a colour that was there for a share of the exposure, over a ground so light: red, green, blue and how strong it is, the first three times the last. It is what the average of light shows, each channel for itself, and as
+ * strong as the one that shows the most of it.
+ */
+function laidFor(rgb, own, ground, share) {
+  const G = lightIn(ground), out = rgb.map((c) => lightOut(G + share * (lightIn(ground + own * (c - ground)) - G)));
+  const a = own * Math.max(...out.map((x, j) => (Math.abs(rgb[j] - ground) > 0.05 ? (x - ground) / (own * (rgb[j] - ground)) : 0)));
+  return [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a];
+}
+/** An ink as a style: that of `is` (laidFor) where `over` is laid already, once a part `f` of it is laid over that. */
+const styleOver = (is, over, f) => `rgb(${[0, 1, 2].map((j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})`;
+
 const looks = new Map();
 /**
  * The heights of a colour, `n` of them up to `top`, the longest that any place is covered: [{ e, f, style }…], each a share of the exposure and how that is filled over the ones below it. They stand so that each shows about as much more
@@ -107,15 +119,13 @@ function heightsOf(rgb, own, ground, n, top) {
   const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}`;
   let all = looks.get(key);
   if (all) return all;
-  const most = Math.exp(near / 60), G = lightIn(ground), light = (c) => lightIn(ground + own * (c - ground)) - G;
-  let over = [0, 0, 0, 0];                                         // (what is laid already: its colour times its strength, and that)
+  const most = Math.exp(near / 60);
+  let over = [0, 0, 0, 0];                                         // (what is laid already)
   all = [];
   for (let m = 0; m < n; m++) {
     const share = most * (m + 1 < n || most < 0.99 ? ((m + 0.85) / n) ** 1.6 : 1);
-    // (each channel for itself; as strong as the one that shows the most of it)
-    const out = rgb.map((c) => lightOut(G + share * light(c))), a = own * Math.max(...out.map((x, j) => (Math.abs(rgb[j] - ground) > 0.05 ? (x - ground) / (own * (rgb[j] - ground)) : 0)));
-    const is = [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a], f = Math.min(1, (a - over[3]) / (1 - over[3]));
-    all.push({ e: most * ((m + 0.35) / n) ** 1.6, f, style: f > 0 ? `rgb(${rgb.map((_, j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})` : '' });
+    const is = laidFor(rgb, own, ground, share), f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
+    all.push({ e: most * ((m + 0.35) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
     over = is;
   }
   if (looks.size > 600) looks.clear();
@@ -248,11 +258,19 @@ export function smearOf(polys, edge, d, alpha, most = 11, each = 8) {
   return { cores: pieces(own), edges: pieces(round) };
 }
 
-/** How strong an ink is laid where it was for a share `e` of the exposure: as strong as the average of light over the ground shows it, by the channel that shows the most of it. */
-function strengthOf({ rgb, own = 1, ground }) {
-  const main = ground + own * (rgb.reduce((o, c) => (Math.abs(c - ground) > Math.abs(o - ground) ? c : o), ground) - ground), G = lightIn(ground), more = lightIn(main) - G;
-  return (e) => own * clamp((lightOut(G + e * more) - ground) / (main - ground || 1), 0, 1);
+const inks = new Map();
+/** laidFor at every 255th of the exposure, four numbers each. (A picture has the same few inks as the one before: they are kept.) */
+function inkOver({ rgb, own = 1, ground }) {
+  const key = `${rgb}|${own}|${ground}`;
+  let all = inks.get(key);
+  if (!all) {
+    if (inks.size > 100) inks.clear();
+    inks.set(key, (all = new Float32Array(1024)));
+    for (let i = 0; i < 256; i++) all.set(laidFor(rgb, own, ground, i / 255), 4 * i);
+  }
+  return all;
 }
+
 /** A speck is laid as three strokes, one over another: of the places that it covered for more than these parts of the longest that it covered any. */
 const SPECK_PARTS = [1 / 6, 1 / 2, 5 / 6];
 const strokes = new Map();
@@ -274,20 +292,21 @@ function strokesOf(soft, q) {
  * and none takes an outline of its own. (One stroke of one strength for each, as it was on the first evening, was a pill with a hard edge.)
  */
 export function laySpecks(ctx, list, more, soft, ink) {
-  const strong = strengthOf(ink), by = new Map();
+  const table = inkOver(ink), by = new Map();
   for (const { x, y, r, dx, dy, alpha } of list) {
     const R = Math.max(1, Math.round(2 * (r + more))) / 2, q = clamp(Math.round(2 * Math.log2((2 * R) / Math.hypot(dx, dy))), -12, 6), key = `${R}|${q}|${Math.round(10 * alpha)}`;
     if (!by.has(key)) by.set(key, { R, alpha, all: strokesOf(soft, q).map((t) => ({ ...t, path: new Path2D() })) });
     for (const { from: t, path } of by.get(key).all) { path.moveTo(x + t * dx, y + t * dy); path.lineTo(x + (1 - t) * dx, y + (1 - t) * dy); }
   }
   const cap = ctx.lineCap;
-  ctx.lineCap = 'round'; ctx.strokeStyle = `rgb(${ink.rgb.map((c) => Math.round(255 * c))})`;
+  ctx.lineCap = 'round';
   for (const { R, alpha, all } of by.values()) {
-    let over = 0;
+    let over = [0, 0, 0, 0];
     for (const { wide, shows, path } of all) {
-      const a = alpha * strong(shows);
-      ctx.globalAlpha = Math.max(0, (a - over) / (1 - over || 1)); ctx.lineWidth = 2 * R * wide; ctx.stroke(path);
-      over = a;
+      const i = 4 * Math.max(1, Math.round(255 * shows)), is = [0, 1, 2, 3].map((j) => alpha * table[i + j]), f = (is[3] - over[3]) / (1 - over[3]);
+      if (!(f > 0)) continue;
+      ctx.strokeStyle = styleOver(is, over, f); ctx.globalAlpha = Math.min(1, f); ctx.lineWidth = 2 * R * wide; ctx.stroke(path);
+      over = is;
     }
   }
   ctx.globalAlpha = 1; ctx.lineCap = cap;
@@ -312,7 +331,7 @@ export function smearOfDot(x, y, r, edge, d, alpha, hole = 0) {
 const WORD_FAR = 24;
 /** So much of the canvas is read for a word, up and down, px; and so many words are kept. */
 const WORD_ROOM = 18, MOST_WORDS = 300;
-const words = new Map(), shown = new Map();
+const words = new Map();
 let read = null, sheet = null;
 const canvasOf = (w, h) => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); g.canvas.width = w; g.canvas.height = h; return g; };
 /** The word as a canvas of `k` pixels to the px draws it: { w, h, a (how much of each pixel is covered), x, y (where the middle of it is) }. */
@@ -362,15 +381,8 @@ function spread(word, x, y, dx, dy, soft) {
   }
   return { left: flat ? i0 : j0, top: flat ? j0 : i0, w, h, a };
 }
-/** strengthOf at 256 shares, kept: of a colour on a plate. */
-function strengthsOf(rgb, ground) {
-  const key = `${rgb}|${ground}`;
-  let all = shown.get(key);
-  if (!all) { const strong = strengthOf({ rgb, ground }); if (shown.size > 100) shown.clear(); shown.set(key, (all = Float32Array.from({ length: 256 }, (_, i) => 255 * strong(i / 255)))); }
-  return all;
-}
-/** So wide is the canvas that the words of a picture are laid from, pixels. It is as high as they need, and stays so: to make it anew for each word took longer than all the rest. `inks`: what a pixel is that a word covered for so many 255ths of the exposure. */
-const SHEET_WIDE = 512, inks = new Uint32Array(256);
+/** So wide is the canvas that the words of a picture are laid from, pixels. It is as high as they need, and stays so: to make it anew for each word took longer than all the rest. `shades`: what a pixel is that a word covered for so many 255ths of the exposure. */
+const SHEET_WIDE = 512, shades = new Uint32Array(256);
 /**
  * Words that go with the plates they stand on, [{ word: { text, x, y, wide, font }, rgb, d, alpha }…]: about the place (x, y) and `wide` px wide, in their colour, back along the ways `d`. `ground`: how light the plates are.
  * All of them are written on one small canvas at once, and laid from there.
@@ -391,9 +403,9 @@ export function laySmearedWords(ctx, list, { ground, soft, dpr }) {
   const { g, image, pixels } = sheet;
   for (const { w, h, a, rgb, alpha, at: [ax, ay] } of laid) {
     // (a pixel is its four bytes, red first: as one number the strength comes first)
-    const [r, gr, b] = rgb.map((c) => Math.round(255 * c)), ink = (b << 16) | (gr << 8) | r, shows = strengthsOf(rgb, ground);
-    for (let i = 1; i < 256; i++) inks[i] = (Math.round(alpha * shows[i]) << 24) | ink;
-    for (let j = 0, i = 0; j < h; j++) for (let q = (ay + j) * SHEET_WIDE + ax, e = q + w; q < e; q++, i++) pixels[q] = inks[Math.min(255, (255 * a[i] + 0.5) | 0)];
+    const table = inkOver({ rgb, ground }), byte = (x) => Math.min(255, (255 * x + 0.5) | 0);
+    for (let i = 1; i < 256; i++) { const own = table[4 * i + 3] || 1; shades[i] = (byte(alpha * own) << 24) | (byte(table[4 * i + 2] / own) << 16) | (byte(table[4 * i + 1] / own) << 8) | byte(table[4 * i] / own); }
+    for (let j = 0, i = 0; j < h; j++) for (let q = (ay + j) * SHEET_WIDE + ax, e = q + w; q < e; q++, i++) pixels[q] = shades[byte(a[i])];
   }
   g.putImageData(image, 0, 0, 0, 0, SHEET_WIDE, tall);
   for (const { left, top, w, h, k, at: [ax, ay] } of laid) ctx.drawImage(g.canvas, ax, ay, w, h, left / k, top / k, w / k, h / k);
