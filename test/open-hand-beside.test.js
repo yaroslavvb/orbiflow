@@ -108,19 +108,19 @@ test('past 16 times the Pattern keeps its deep camera while the tile only lies o
     const S = openSheet('3333', { tile: 0.95, chart, mode });
     // (Plain has no Pattern at the end: it is taken so near under its own tab)
     if (mode === 'paint') { S.toEnd(); S.frames(3); notches(S, 24, at(60, 40)); S.frames(20); } else S.parts.camera.setZoom(29);
-    const { deep } = S.disc.placed(), { patZoom } = S.page.view;
+    const { deep } = S.stands(), { patZoom } = S.page.view;
     assert.ok(deep && patZoom > 25, `${patZoom}`);
     if (mode === 'paint') S.fromEnd(0.95);
     S.way(0, tile); S.frames(30);
-    assert.deepEqual([S.disc.placed().deep, S.page.view.patZoom], [deep, patZoom], `at ${tile}, with no hand`);
+    assert.deepEqual([S.stands().deep, S.page.view.patZoom], [deep, patZoom], `at ${tile}, with no hand`);
     if (touched) {
-      const was = S.stands(), { patLogZoom } = S.page.view, large = S.picture().r, asLeft = (says) => assert.deepEqual([S.disc.placed().deep, S.page.view.patZoom, S.page.view.patLogZoom, S.stands()], [deep, patZoom, patLogZoom, was], says);
-      S.say('pointerdown', 1, A); S.frames(4); assert.deepEqual([S.picture().r, S.disc.placed().deep], [large, deep], `at ${tile}: a finger is down, and has not moved`); S.say('pointerup', 1, A); S.frames(4); asLeft('a press');
+      const was = S.stands(), { patLogZoom } = S.page.view, large = S.picture().r, asLeft = (says) => assert.deepEqual([S.stands().deep, S.page.view.patZoom, S.page.view.patLogZoom, S.stands()], [deep, patZoom, patLogZoom, was], says);
+      S.say('pointerdown', 1, A); S.frames(4); assert.deepEqual([S.picture().r, S.stands().deep], [large, deep], `at ${tile}: a finger is down, and has not moved`); S.say('pointerup', 1, A); S.frames(4); asLeft('a press');
       S.say('pointerdown', 1, A); S.frames();
       const held = S.under(A); drag(S, A, B); const [x, y] = S.at(held);
       assert.ok(Math.hypot(x - B[0], y - B[1]) < 0.01 && !S.disc.placed().deep && Math.abs(S.picture().r - large) < 1e-6 * large, `at ${tile}: ${S.picture().r} of ${large}, ${x - B[0]}, ${y - B[1]}`);
       S.say('pointerup', 1, B); S.frames(90); S.parts.openHand.comeBack(); S.frames(60); asLeft('and home again');
-    } else if (mode === 'paint') { S.way(0, 0.95); S.toEnd(); S.frames(3); assert.deepEqual([S.disc.deep(), S.page.view.patZoom], [deep, patZoom], 'and at the end he has it as he left it'); }
+    } else if (mode === 'paint') { S.way(0, 0.95); S.toEnd(); S.frames(3); assert.deepEqual([S.stands().deep, S.page.view.patZoom], [deep, patZoom], 'and at the end he has it as he left it'); assert.ok(S.disc.deep()); }
   }
 });
 

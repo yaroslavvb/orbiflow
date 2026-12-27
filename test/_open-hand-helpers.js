@@ -81,6 +81,12 @@ export function pictureOn(told, kind, { size: [W, H], corner: [left, top] = [0, 
     },
   };
 }
+/** A deep camera with its lengths in parts of the radius that it has at a zoom of 1, to nine digits: the same in a pane of any size (hyp-deep-zoom.js, deepInPane). */
+export function inItsPane(d) {
+  if (!d) return d;
+  const by = d.kap * Math.exp(d.logZ), nine = (v) => Number(v.toPrecision(9));
+  return { ...d, h0Px: nine(by * d.h0Px), kap: nine(d.kap / by), vRefPx: nine(by * d.vRefPx), scalePx: nine(by * d.scalePx), logScalePx: nine(d.logScalePx + Math.log(by)) };
+}
 const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ rosette: 'rosetteChart', frieze: 'friezeChart' }[euclidSubtype(m)] ?? 'wallpaperChart') };
 
 /**
@@ -186,8 +192,8 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     picture: () => pictureOn(told, m.kind, pane),
     /** The place of the tile's plane that is at a place of the window, and where a place of it stands. */
     under: (xy) => S.picture().under(xy), at: (p) => S.picture().at(p),
-    /** How the Pattern stands. */
-    stands: () => ({ view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, ...disc.placed() }),
+    /** How the Pattern stands. (Its deep camera by its own radius: that goes with the pane, and the Pattern's stage is SMALL while it is off the screen.) */
+    stands: () => { const { off, deep } = disc.placed(); return { view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, off, deep: inItsPane(deep) }; },
     toEnd: () => S.way(0, 1), fromEnd: (tileNow, tNow = 0) => S.way(tNow, tileNow),
   };
   // (the stage measures its pane as it is first told of a figure, and once: until Fri 25 Dec 2026 the panel stood nowhere then, and the stage had all of the pane where the test had the picture beside the panel)
