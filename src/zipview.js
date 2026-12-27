@@ -874,7 +874,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       get cross() { return crossShown(stage && stage.scene ? stage.scene.lines() : []); }, counts: all ? all.counts : [], looks: all && pos >= T ? all.hist[pos - T].looks.map((l) => l.kind) : [], picks: picks.length, drawn: !!(stage && stage.R.ok), zoom: stage ? stage.R.getView().zoom : 1, cap: els.cap.textContent,
       count: els.count ? els.count.textContent : '', rail: els.range ? { max: Number(els.range.max), value: Number(els.range.value), text: els.range.getAttribute('aria-valuetext') || '' } : null,
       ticks: els.ticks ? [...els.ticks.children].map((i) => i.style.background) : [], nextDot: els.nextDot && !els.nextDot.hidden ? els.nextDot.style.background : '',
-      closing: els.root.dataset.closing === '1', spinning: hand.spinning(), q: stage ? stage.R.getView().q : null,
+      closing: els.root.dataset.closing === '1', spinning: hand.spinning(), q: stage ? stage.R.getView().q : null, put: stage ? stage.R.getView().put : null,
       // (blur: the shutter's word on the frame shown; frames, moments: the renderer's count of frames and the last one's moments)
       blur: api.blurInfo(), frames: stage ? stage.R.stats.frames : 0, moments: stage ? stage.R.stats.moments : 0,
       // (ball: the first ball of the picture, where its middle stands in the canvas and how wide its round is there, css px;

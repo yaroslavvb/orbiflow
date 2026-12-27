@@ -21,6 +21,7 @@ import { computePerceptualGhosting } from '../src/fidelity-math.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
 import { compute3dGhostStep, guestExposure, ghostExposureFields } from '../src/surface-ghost.js';
 import { GHOST_COUNT_JND } from '../src/ghost-model.js';
+import { placeUnit } from '../src/place-hand.js';
 import { withPage } from './support/page-of.js';
 
 // his pane on the iPad-sized page: 921 x 876 css px, a drawing buffer capped at 1588 x 1511
@@ -34,8 +35,8 @@ const SHARP = { ok: true, on: true, blurActive: false, moments: 0, gap: 0, trave
 const OFF = { ok: true, on: false, blurActive: false, moments: 0, gap: 0, travel: 45.5, capped: false, why: 'off' };
 
 /** A page with one pane open, whose view turns by `stepPx` css px a frame and says `info` of each frame. */
-function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = false, gpu = null, clear = false, figure = { blurActive: false, taps: 0 } } = {}) {
-  let q = [0, 0, 0, 1];
+function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = false, gpu = null, clear = false, figure = { blurActive: false, taps: 0 }, along = false } = {}) {
+  let q = [0, 0, 0, 1], place = [0, 0];                   // (along: the picture is taken along in its pane by as much, and does not turn)
   const unfOpen = pane === 'unf', zipOpen = pane === 'zip';
   const canvas = { width: PANE.bw, height: PANE.bh, clientWidth: PANE.cw, clientHeight: PANE.ch };
   const viewOf = (open, state) => ({
@@ -78,7 +79,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
       getGpuMetrics: () => ({ source: 'gl3', fboPasses: 3 }),
       loopState: () => ({ animating: true }),
       veiled: () => ({ on: false, frames: 0 }),
-      camera: () => ({ q, zoom: 1, margin: 1.02 }),          // (the eye that leads the Unfold view when it is led)
+      camera: () => ({ q, zoom: 1, margin: 1.02, place }),   // (the eye that leads the Unfold view when it is led)
       rect: () => ({ width: PANE.cw, height: PANE.ch }),
       blurInfo: () => pane === 'gl3' ? info : figure,
     }),
@@ -92,8 +93,8 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
     getSlideSettleFrames: () => 0, decSlideSettleFrames: () => {},
     getFrameDrawCount: () => 20, getLastFrameBlurred: () => false, getLastWheelAt: () => -1e9,
     isInTick: () => false, isShown2: () => !!gpu?.split, isShown3: () => true, isGuestOpaque3: () => false,
-    getUnfView: () => viewOf(unfOpen, () => ({ open: unfOpen, view: { q: led ? [0, 0, 0, 1] : q, zoom: 1 } })),
-    getZipView: () => viewOf(zipOpen, () => ({ open: zipOpen, q, zoom: 1 })),
+    getUnfView: () => viewOf(unfOpen, () => ({ open: unfOpen, view: { q: led ? [0, 0, 0, 1] : q, zoom: 1, put: place } })),
+    getZipView: () => viewOf(zipOpen, () => ({ open: zipOpen, q, zoom: 1, put: place })),
     fluidy: () => !!gpu, activeChart: () => 'peirce', isRosette: () => false,
     getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
@@ -104,7 +105,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
   const half = 0.5 * stepPx / RADIUS;       // half the turn of one frame, rad
   for (let i = 0; i <= frames; i++) {
     t += 1000 / 60;
-    q = [0, Math.sin(half * i), 0, Math.cos(half * i)];
+    if (along) place = [(0.8 * stepPx * i) / placeUnit(PANE.cw, PANE.ch), (0.6 * stepPx * i) / placeUnit(PANE.cw, PANE.ch)]; else q = [0, Math.sin(half * i), 0, Math.cos(half * i)];
     pf.recordFrame('surface', t, { hz: 60, div: 1 });
   }
   return pf.fidelity.get().ghost;
@@ -311,5 +312,14 @@ test('a live but hidden Jets simulation cannot supply the GPU counters for a sur
   }
   for (const pane of ['unf', 'gl3']) {
     assert.equal(spin({ pane, gpu: { guest, printed: true } }).source, 'gl3');
+  }
+});
+
+// (Alt and a drag, or three fingers, take a figure along in its pane since the night of Sat 26 Dec 2026, and the meters knew of no such motion: of twelve drags of 260 px they had not one picture)
+test('a figure that a hand takes along in its pane has moved: every sharp picture of it is a ghost, and none that was exposed, in each pane', () => {
+  for (const pane of ['gl3', 'zip', 'unf']) {
+    const sharp = spin({ pane, along: true, stepPx: 30, info: pane === 'gl3' ? { blurActive: false, taps: 0 } : SHARP }), exposed = spin({ pane, along: true, stepPx: 30, info: pane === 'gl3' ? { blurActive: true, moments: 1, taps: 64, samples: 64, steps: 2 } : softOf(30, 1) });
+    assert.ok(Math.abs(sharp.stepPx - 30) < 0.01 && sharp.samples >= 11 && sharp.ghostFrames >= 11, `${pane}: ${sharp.ghostFrames} of ${sharp.samples}, ${sharp.stepPx} px`);
+    assert.deepEqual([exposed.samples, exposed.ghostFrames, exposed.shutterCoveredPct], [sharp.samples, 0, 100], pane);
   }
 });

@@ -1254,10 +1254,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * What the shutter did at the latest frame: was it smeared (blurActive), how far anything went (travel, canvas px),
    * in how many moments and taps, and were the moments drawn small (small; size: how small). most, fine: what the
    * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas; large: are the moments
-   * drawn as large as the card is given).
+   * drawn as large as the card is given). went: of a figure that stands part of the way open, which faces the eye as it opens, how far its picture went
+   * from the one before it, CSS px, whether a shutter took it or not; null: it stands shut, or lies flat (S.slid).
    */
   S.blurInfo = () => ({ ok: blur ? blur.ok : S.ok, many: blur ? blur.many : false, blurActive: smeared, screenFixed: screenFixed(), travel: lastFar, moments: lastK, taps: lastTaps,
-    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, large: guard.large, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
+    steps: lastSteps, samples: lastSamples, went: last && !last.lay && printed() && torusUnfold.t < 1 ? last.step : null, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, large: guard.large, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
   // Call just after drawing. Only a camera turn with four or more
   // moments can leave the repeated outline this probe can identify.
   S.probeAlias = (t, done, dark = false) => {
@@ -1396,7 +1397,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const isThumb = span < 350;
     const camMoved = !!(ref && (ref.q !== cam.q || ref.dist !== cam.dist || ref.tg[0] !== cam.tg[0] || ref.tg[1] !== cam.tg[1] || ref.tg[2] !== cam.tg[2] || ref.at[0] !== cam.at[0] || ref.at[1] !== cam.at[1]));
     const poseChangedBlur = !!(hadMesh && ref && topoMatches && ref.shape !== shape);
-    const canStartBlur = !!(probe || (cfg.shutter > 0 && ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)));
+    const went = !!(ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)), canStartBlur = !!(probe || (cfg.shutter > 0 && went));
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
       blur.size(w, h, rectW, rectH);
     }
@@ -1405,24 +1406,27 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (warm && hadMesh && !isThumb && !moving && !isAnim()) {
       setTimeout(() => { if (warm && !dirty && !moving && !isAnim() && S.pose && Math.min(rectW, rectH) >= 350) request(); }, 180);
     }
-    if (!shut.warming && !screenFixed() && blur.ok) {
+    // (how far it went is told of a picture that no shutter took as well: that is what the page's meters count, S.blurInfo, went)
+    if (went && !probe && !shut.warming && !screenFixed()) {
+      shut.posed = poseChangedBlur;
+      shut.step = Math.max(camMoved ? travel(cam, eyeBetween(cam, ref, 1, cam.P, _camOne)) : 0, poseChangedBlur ? poseTravel(cam) : 0) / dense;
+    }
+    if (canStartBlur && !shut.warming && !screenFixed() && blur.ok) {
       if (probe) {
         const one = eyeOf(probe.from, _camOne), two = probe.before && eyeOf(probe.before, _camTwo), before = two ? travel(one, two) / dense : 0;
         coarse = false;
         shut.step = travel(cam, one) / dense;
         seenFrom(one, two, before, shut.step);
         longOpen(1, before, cfg.shutter, span);
-      } else if (canStartBlur) {
+      } else {
         // (a shutter that is set to less than a frame is open for so much of the step)
         const { stepSec, openSec } = pace ?? { stepSec: 1, openSec: 1 };
         if (pace) shut.taps = pace.taps;
-        shut.posed = poseChangedBlur;
-        shut.step = Math.max(camMoved ? travel(cam, eyeBetween(cam, ref, 1, cam.P, _camOne)) : 0, poseChangedBlur ? poseTravel(cam) : 0) / dense;
         seenFrom(ref, ref.was, ref.step, shut.step);
         if (stepSec > 1e-6 && openSec > 0) longOpen(Math.min(1, openSec / stepSec), ref.step, cfg.shutter, span);
       }
       shut.far = shut.step * shut.steps * dense;
-      shut.open = shut.far >= SMEAR_MIN && (!!probe || canStartBlur);
+      shut.open = shut.far >= SMEAR_MIN;
     }
     if (shut.open) {
       const { far, posed } = shut, k = coarse ? 1 / 0.6 : 1, r = S.figurePx();
