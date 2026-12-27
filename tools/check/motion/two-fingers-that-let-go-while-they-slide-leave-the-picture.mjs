@@ -24,6 +24,9 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
    * after it), early (how fast over the first tenth of a second after the lift, lengths a ms), ms, zoom, y; and zoomUp,
    * the zoom as the fingers left it (their last move may not be in it yet: a frame's worth short). way: how far apart the
    * places are that the hand came from and went to, in the picture's lengths; scaleUp: px to one length where it let go.
+   * mid: how far the picture's own middle went in its pane after the hand, px (a zoom about a place of a disc takes it along
+   * there, and the surface lies still in the picture: since Wed 16 Dec 2026, 9eb78a0d; until then the surface was slid);
+   * stood: how far from where it was the first finger's place of the surface is then, px.
    */
   const hand = (pg, fingers, o = {}) => pg.evaluate(async ([fingers, o]) => {
     // The scale and the stationary pinch anchor below are the picture's
@@ -37,7 +40,10 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     const scaleNow = () => { const pv = window.orbiflow.paintView(); return window.orbiflow.state().kind === 'E' ? pv.scaleE : pv.originScale; };
     // (how far a place of the pane is from another in the hyperbolic plane; q: px from the picture's middle)
     const place = (q) => window.orbiflow.disc.toPoint(pv.cx + q[0], pv.cy + q[1]).p, state = window.orbiflow.state();
-    const apart = (a, b) => { const p = place(a), q = place(b), [x, y, z] = p.map((v, i) => v - q[i]); return 2 * Math.asinh(Math.sqrt(Math.max(0, x * x + y * y - z * z)) / 2); };
+    const far = (p, q) => { const [x, y, z] = p.map((v, i) => v - q[i]); return 2 * Math.asinh(Math.sqrt(Math.max(0, x * x + y * y - z * z)) / 2); }, apart = (a, b) => far(place(a), place(b));
+    // (the place of the surface that is under a px of the pane, told where the picture stood as the page opened, and where the picture's own middle is)
+    const spot = (q) => { const M = window.orbiflow.gone(), p = place(q); return [0, 1, 2].map((i) => (i < 2 ? 1 : -1) * (M[i] * p[0] + M[3 + i] * p[1] - M[6 + i] * p[2])); };
+    const middle = () => { const v = window.orbiflow.paintView(); return [v.cx, v.cy]; };
     const scale = scaleNow(), ink0 = window.orbiflow.disc.painted(), trip0 = window.orbiflow.trip(), y0 = window.orbiflow.model().st.view[5];
     fingers.forEach((f) => ev('pointerdown', f, at(f, 0)));
     const t0 = performance.now();
@@ -54,6 +60,7 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
       if (k > 0 && o.gap && o.on) { for (;;) { await fr(); tLast = performance.now() - t0; ev('pointermove', fingers[0], at(fingers[0], tLast)); if (tLast - t >= o.gap) break; } }
     }
     const under = window.orbiflow.trip() - trip0, tUp = performance.now(), zoomUp = window.orbiflow.state().zoom;
+    const first = at(fingers[0], tLast), stoodAt = state.kind === 'H' ? spot(first) : null, midUp = middle();
     const a = o.on ? at(fingers[0], 0) : mid(0), b = o.on ? at(fingers[0], tLast) : mid(t), px = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // (where the run sets out: between the two as the first of them left, or at the finger that had taken the picture over; and the way there, the two's and then that finger's. The page counts what the middle goes: in the
     // half-plane that is as much for a px along the rim at every height, and on a ball it is told in px of the middle)
@@ -72,8 +79,8 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
         more.forEach((f) => ev('pointerup', f, [f.x, f.y]));
       }
     }
-    const ink1 = window.orbiflow.disc.painted();
-    return { px, scale, scaleUp, way, under, after: window.orbiflow.trip() - trip0 - under, early: early || 0, ms: Math.round(performance.now() - tUp), caught, zoom: window.orbiflow.state().zoom, zoomUp, y: window.orbiflow.model().st.view[5] - y0, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps };
+    const ink1 = window.orbiflow.disc.painted(), aside = middle().map((v, i) => v - midUp[i]);
+    return { mid: Math.hypot(...aside), stood: stoodAt && far(stoodAt, spot(first)) * scaleNow(), px, scale, scaleUp, way, under, after: window.orbiflow.trip() - trip0 - under, early: early || 0, ms: Math.round(performance.now() - tUp), caught, zoom: window.orbiflow.state().zoom, zoomUp, y: window.orbiflow.model().st.view[5] - y0, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps };
   }, [fingers, o]);
   const two = (vx = V, vy = 0) => [{ id: 41, x: -60, y: 10, vx, vy }, { id: 42, x: 60, y: -10, vx, vy }], one = (vx = V, vy = 0) => [{ id: 43, x: 0, y: 0, vx, vy }];
   const wanted = (r, v = V) => (TAU * (v - END)) / r.scaleUp;              // (how far a run that begins at v goes, in the picture's lengths, where the hand let go)
@@ -119,12 +126,13 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     ok(Math.abs(beyond(g1) / wanted(g1) - 1) < 0.06 && Math.abs(beyond(g2) / wanted(g2) - 1) < 0.06, 'one finger lifts and the other goes on sliding, 30 ms or 150 ms more, and lifts too: the picture runs on as far',
       `(${beyond(g1).toFixed(3)} and ${beyond(g2).toFixed(3)} beyond the hand, where ${wanted(g1).toFixed(3)} and ${wanted(g2).toFixed(3)} are due)`);
     const p1 = await hand(J, [{ id: 41, x: -60, y: 10, vx: -0.3, vy: 0 }, { id: 42, x: 60, y: -10, vx: 0.3, vy: 0 }]); await again(J);
-    const p2 = await hand(J, [{ id: 41, x: -60, y: 10, vx: 0, vy: 0 }, { id: 42, x: 60, y: -10, vx: V, vy: 0 }]); await again(J);
+    // (straight away from the one that is still: a little turn between them is a hand's unsteadiness, and is not gone on with)
+    const p2 = await hand(J, [{ id: 41, x: 20, y: 0, vx: 0, vy: 0 }, { id: 42, x: 140, y: 0, vx: V, vy: 0 }]); await again(J);
     // (until his note of Sun 6 Dec 2026, 16:09 this said that a zoom that is let go stays. It runs on now: the section of
     // that note has how far and about which place; here, that it does, and what becomes of the middle of the picture)
-    ok(p1.zoomUp > 1.3 && p1.zoom > 1.25 * p1.zoomUp && p1.after < 1e-9 && p2.zoomUp > 1.3 && p2.zoom > 1.25 * p2.zoomUp && p2.after > 0.02 && p2.after < 0.3,
+    ok(p1.zoomUp > 1.3 && p1.zoom > 1.25 * p1.zoomUp && p1.after < 1e-9 && p1.mid < 0.5 && p2.zoomUp > 1.3 && p2.zoom > 1.25 * p2.zoomUp && p2.stood < 1.5 && p2.mid > 20,
       'a zoom that is let go runs on, since his note of Sun 6 Dec 2026, 16:09 (it stayed until then): two fingers that part leave the picture growing about the point between them, the middle of the picture here, which does not move; where one finger leaves the other, which is still, the picture grows on about the still one, and its middle goes with it',
-      `(zoom ${p1.zoomUp.toFixed(2)} under the fingers and ${p1.zoom.toFixed(2)} after, the middle ${p1.after.toExponential(1)} after the hand; ${p2.zoomUp.toFixed(2)} and ${p2.zoom.toFixed(2)}, the middle ${p2.after.toFixed(3)}; the second slid the picture ${p2.under.toFixed(3)} under the hand)`);
+      `(zoom ${p1.zoomUp.toFixed(2)} under the fingers and ${p1.zoom.toFixed(2)} after, the middle went ${p1.mid.toFixed(2)} px after the hand; ${p2.zoomUp.toFixed(2)} and ${p2.zoom.toFixed(2)}, the middle ${p2.mid.toFixed(1)} px and the place under the still finger ${p2.stood.toFixed(2)}; the second slid the picture ${p2.under.toFixed(3)} under the hand)`);
     const t1 = await hand(J, [{ id: 41, x: -60, y: 10, vx: 0, vy: 0.36 }, { id: 42, x: 60, y: -10, vx: 0, vy: -0.36 }]); await again(J);
     const t2 = await hand(J, [{ id: 41, x: -60, y: 10, vx: 0, vy: 0 }, { id: 42, x: 60, y: -10, vx: 0, vy: -V }]); await again(J);
     ok(t1.zoom > 1.15 * t1.zoomUp && t1.after < 1e-9 && t2.zoom > 1.15 * t2.zoomUp && t2.after > 0.02,
