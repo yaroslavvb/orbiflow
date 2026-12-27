@@ -167,6 +167,19 @@ test('a picture that a hand takes along whole, or that is zoomed about a pointer
   }
 });
 
+test('a small picture of a flow is no blurred middle beside its rim wherever it stands, as it is none in its usual place; and of a large one that is told aside too', () => {
+  // (the Jets of 5• on Riemann's sphere: a smooth middle, and fine lines out to the rim)
+  const beside = (z, x, y) => {
+    let now = 1000; const [W, H] = SIZES.laptop, m = createFidelityTracker({ nowFn: () => now, spatialStats: true }), r = 0.47 * H * z, card = meterCard(); assert.ok(m.attachGL(card, {}));
+    const picture = smallPicture((u, v) => { const a = (u - 0.5 - x) * W / r, b = (0.5 - v - y) * H / r, q = Math.hypot(a, b); return q >= 1 ? 0.02 : q < 0.6 ? 0.3 + 0.03 * a : 0.35 + 0.25 * Math.sin(40 * a) * Math.sin(40 * b); });
+    for (let i = 0; i < 3; i++, now += MS) { m.sampleMetrics({ ppt: 1, simPpt: 1, source: 'fluid-e' }); m.sampleFrame({ picture }, 2 * W, 2 * H, { t: now, dtMs: MS, discMask: [r / W, r / H, 0.5, 0.5, ...(x || y ? [x, y] : [])], aspect: W / H, deferReadback: true, maxBatchFrames: 1, lookEach: true, moving: true, speedPx: 4, wayPx: 0 }); m.pollReadback(now, { flush: true }); }
+    now += 100; m.pollReadback(now, { flush: true }); m.pollReadback(now); return m.get().spatial.centerBlurRatio;
+  };
+  const places = [[0.05, 0.05], [-0.09, 0.04], [0.12, -0.1], [0.2, 0.11]];
+  assert.deepEqual([[0, 0], ...places].map((at) => beside(0.6, ...at)), [1, 1, 1, 1, 1], 'at 0.6 of its size');
+  for (const at of [[0, 0], ...places]) assert.ok(beside(1, ...at) < 0.45, `as large as the pane, at ${at}: ${beside(1, ...at)}`);
+});
+
 /** The same of a painted print, whose canvas is looked at on 32 by 32 pixels: its stones on black, `dim` times as bright from picture `from` on, exposed as the page does it (exposure.js). */
 const COLOURS = [[0.75, 0.45, 0.2], [0.25, 0.5, 0.75], [0.07, 0.09, 0.1]], stone = (x, y) => { const k = 6 + 6 * (x * x + y * y), a = Math.sin(k * x + 1) * Math.sin(k * y - 2 * x); return COLOURS[a > 0.12 ? 0 : a < -0.2 ? 1 : 2]; };
 const comma = (x, y) => (Math.hypot(((x * 3.1 + 9) % 1) - 0.5, ((y * 3.1 + 9) % 1) - 0.5) < 0.2 ? [0.9, 0.6, 0.25] : [0.04, 0.05, 0.05]);

@@ -43,6 +43,7 @@ import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
+import { nameAhead, hasNamesToCome } from './copy-labels.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
@@ -336,11 +337,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /**
    * How far beside the pane its middle may stand, px. A disc's or a ball's goes out as far as leaves IN_SIGHT px of it in sight. What is printed on a rosette's plane and in a frieze's ring does not reach that disc's rim,
-   * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.)
+   * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.
+   * So does that of a disc or a ball on another stage, where Unfold lays it open: there is the tile, and as many of its copies as have come, and nothing as yet by the rim)
    */
-  const mostOut = (base) => (D.kind !== 'E' || roundRim(D.kind, D.euclidChart) ? base * D.zoom - IN_SIGHT : D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0);
-  /** The shift is no more than what is seen of it. */
-  const standWhereSeen = () => { const [x, y] = middleAt(); viewOffX = (cx - x) / RpxBase; viewOffY = (cy - y) / RpxBase; };
+  const mostOut = (base) => {
+    const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
+    return round && !elsewhere ? base * D.zoom - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
+  };
+  /** A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. */
+  const standAt = (c) => { const [x, y] = middleAt(), at = keptInSight(c, mostOut(RpxBase), [W, H]); viewOffX = (at[0] - x) / RpxBase; viewOffY = (at[1] - y) / RpxBase; bumpLayout(); };
   /** How far that is, px. */
   const shifted = () => (hasViewOffset() ? [cx - fitWidth() / 2, cy - H / 2] : MIDDLE);
   const syncCenter = () => {
@@ -519,7 +524,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     D.zoom = nz;
     logZoom = Math.log(nz);
     bumpLayout();
-    if (byHand) standWhereSeen();
+    if (byHand) standAt([cx, cy]);
     zoomed = { log: zoomed.log + Math.log(nz / prevZ), x: zoomed.x + cx - prevCx, y: zoomed.y + cy - prevCy };
     syncUhpViewport();
     return D.zoom;
@@ -533,10 +538,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.shiftBy = (dx, dy) => {
     ensureSize();
     // (it goes on from where it is seen. In a pane that has become narrower that is nearer than the place that is kept, and the hand had that way to make up first: nothing moved, and then the picture leapt)
-    const was = [cx, cy], [x, y] = middleAt(), at = keptInSight([cx + dx, cy + dy], mostOut(RpxBase), [W, H]);
-    viewOffX = (at[0] - x) / RpxBase; viewOffY = (at[1] - y) / RpxBase;
+    const was = [cx, cy];
     byHand = true;
-    bumpLayout();
+    standAt([cx + dx, cy + dy]);
     const went = [cx - was[0], cy - was[1]];
     zoomed = { log: zoomed.log, x: zoomed.x + went[0], y: zoomed.y + went[1] };
     return went;
@@ -2022,10 +2026,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
-  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
-  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js), and then one more name as a motion has it (copy-labels.js). True while there may be more. */
+  D.firstDraw = () => (!!chainGL && chainGL.firstDraw()) || nameAhead();
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
-  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
+  D.hasFirstDraws = () => (!!chainGL && chainGL.hasFirstDraws()) || hasNamesToCome();
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

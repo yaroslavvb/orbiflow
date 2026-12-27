@@ -105,21 +105,31 @@ void main() {
 }`;
 
 // How far the lines go, for the sum that is read along such ways (render3d-exposure.js, drawWays): each piece of a line from where the
-// camera uVPs saw it to where uVP does, all that it passes over between the two. What lies on the sheet goes as that does; an arrow
-// on an edge reaches out of it.
+// camera uVPs saw it to where uVP does, all that it passes over between the two, as wide as it is drawn (LINE_VS). What lies on the sheet
+// goes as that does; an arrow on an edge reaches out of it, and there is no other way there. (By its middle alone the outer half of the
+// arrow had none: beside the smear of its tip the moments stood one by one, a row of bright dots. Until Sun 27 Dec 2026)
 export const LINE_WAY_VS = `#version 300 es
 precision highp float;
-layout(location=0) in vec2 aCorner;   // x: 0 = end A, 1 = end B; y: -1 where it was, 1 where it is
+layout(location=0) in vec2 aCorner;   // x: 0 = end A, 1 = end B; y: -1 | +1 side
 layout(location=2) in vec3 aA;
 layout(location=3) in vec3 aB;
+layout(location=6) in vec4 aParam;    // width (css px), …
 uniform mat4 uVP, uVPs;
-uniform vec2 uHalf;
-uniform float uStepScale;
+uniform vec2 uHalf, uNearer;          // uNearer: proj[2][2], and so far nearer to the eye than it is (view-space units)
+uniform float uStepScale, uDpr;
 out vec2 vD;
+float depth(vec4 p) { float by = min(uNearer.y, 0.5 * p.w); return (p.z + uNearer.x * by) / (p.w - by); }
 void main() {
-  vec4 end = vec4(mix(aA, aB, aCorner.x), 1.0), a = uVP * end, b = uVPs * end;
-  vD = (a.xy / a.w - b.xy / b.w) * uHalf * uStepScale;
-  gl_Position = aCorner.y > 0.0 ? a : b;
+  vec4 a = uVP * vec4(aA, 1.0), b = uVP * vec4(aB, 1.0), c = uVPs * vec4(aA, 1.0), d = uVPs * vec4(aB, 1.0);
+  if (min(min(a.w, b.w), min(c.w, d.w)) <= 0.0) { vD = vec2(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (none for one that reaches behind the eye)
+  vec2 A = a.xy / a.w * uHalf, B = b.xy / b.w * uHalf, C = c.xy / c.w * uHalf, D = d.xy / d.w * uHalf;
+  vD = mix(A - C, B - D, aCorner.x) * uStepScale;
+  // (the box about the four places of its ends, along the line and across it. The small drawing of the ways has a point to two pixels, and an edge is soft: so much more to each side)
+  vec2 along = dot(B - A, B - A) > 1e-6 ? normalize(B - A) : vec2(1.0, 0.0);
+  mat2 lies = mat2(along, vec2(-along.y, along.x));
+  vec2 p = A * lies, q = B * lies, r = C * lies, s = D * lies, more = vec2(0.5 * aParam.x * uDpr + 2.0);
+  vec2 at = mix(min(min(p, q), min(r, s)) - more, max(max(p, q), max(r, s)) + more, vec2(aCorner.x, 0.5 + 0.5 * aCorner.y));
+  gl_Position = vec4(lies * at / uHalf, mix(min(depth(a), depth(c)), min(depth(b), depth(d)), aCorner.x), 1.0);
 }`;
 
 // Thin plastic: two-sided, soft light fixed to the camera, a small highlight, and an opacity that rises toward

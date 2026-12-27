@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import * as camera from '../src/vendor/zipper/render3d-camera.js';
 import * as shutter from '../src/vendor/zipper/render3d-shutter.js';
 import { packLines } from '../src/vendor/zipper/render3d-lines.js';
+import { LINE_WAY_VS } from '../src/vendor/zipper/render3d-shaders.js';
+import { shader } from './_glsl-card.js';
 
 const R3 = { ...camera, ...shutter, packLines };
 const {
@@ -156,5 +158,40 @@ test('the hidden line pass follows the current drawable lines, including default
   ]) {
     R3.packLines(lines, 1, 1, state);
     assert.equal(state.xray, xray);
+  }
+});
+
+// (The two short strokes of an arrow on the patch's edge reach out over the bare ground. The ways were drawn by a line's middle alone, so the outer half of its smear had none, and the moments stood there one by one: a row of bright dots
+// beside the tip's way, found Sun 27 Dec 2026 by tools/sharp-layers.mjs in the Zip of 22∞)
+test('a line is smeared as wide as it is drawn: wherever a short one has been between two moments, its round ends and soft edge too, there is its way', () => {
+  const W = 300, H = 240, half = [W / 2, H / 2], sh = shader(LINE_WAY_VS), slid = ([x, y]) => [[2 / W, 0, 0, 0], [0, 2 / H, 0, 0], [0, 0, 1, 0], [(2 * x) / W - 1, (2 * y) / H - 1, 0, 1]];
+  for (const dpr of [1, 2, 3]) for (const [dx, dy] of [[70, 0], [30, 24], [0, -60], [-4, 5], [46, 30]]) {
+    const A = [0, 0], B = [14 * dpr, 7 * dpr], from = [110.3, 100.7], to = [from[0] + dx, from[1] + dy], width = 2.6;
+    sh.set({ uVP: slid(to), uVPs: slid(from), uHalf: half, uStepScale: 0.5, uDpr: dpr });
+    const put = [[0, -1], [1, -1], [0, 1], [1, 1]].map((aCorner) => { const { gl_Position: g, vD } = sh.run({ aCorner, aA: [...A, 0], aB: [...B, 0], aParam: [width, 0, 0, 0] }); assert.ok(Math.abs(vD[0] - dx / 2) < 1e-3 && Math.abs(vD[1] - dy / 2) < 1e-3, `the way: ${vD}`); return [(g[0] / g[3] + 1) * half[0], (g[1] / g[3] + 1) * half[1]]; });
+    const side = (a, b, x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]), inOne = ([a, b, c], x, y) => { const s = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)]; return s.every((v) => v >= 0) || s.every((v) => v <= 0); };
+    // (the small drawing has a point to two pixels, and the gather asks the four of them about a pixel: blur3.js, wayRound)
+    const told = (i, j) => inOne([put[0], put[1], put[2]], 2 * i + 1, 2 * j + 1) || inOne([put[1], put[2], put[3]], 2 * i + 1, 2 * j + 1), known = new Map(), at = (i, j) => { const k = 1000 * j + i; if (!known.has(k)) known.set(k, told(i, j)); return known.get(k); };
+    const bare = new Set(); let drawn = 0;
+    for (let m = 0; m <= 8; m++) {
+      const s = [from[0] + (dx * m) / 8, from[1] + (dy * m) / 8], l2 = B[0] ** 2 + B[1] ** 2;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const u = x + 0.5 - s[0], v = y + 0.5 - s[1], t = Math.min(1, Math.max(0, (u * B[0] + v * B[1]) / l2));
+        if (Math.hypot(u - t * B[0], v - t * B[1]) > (width * dpr) / 2 + 0.5) continue;
+        drawn++; const i = Math.floor((x + 0.5) / 2 - 0.5), j = Math.floor((y + 0.5) / 2 - 0.5);
+        if (![0, 1, 2, 3].some((k) => at(i + (k & 1), j + (k >> 1)))) bare.add(1000 * y + x);
+      }
+    }
+    assert.ok(drawn > 300 && bare.size === 0, `${dx}, ${dy} at ${dpr} pixels to a css px: ${bare.size} places of the line have no way`);
+  }
+});
+
+// (Beside the smear of the patch's own edge there were stripes, one for each moment, in a fast turn: a pixel sees the edge at one moment and the sheet at the others, and the sheet's way at those was longer or shorter by a tenth and more. Sun 27 Dec 2026)
+test('of the sheet and a line that a pixel sees in turn the line has the say how far it is smeared: its way is told as of a place so much nearer to the eye', () => {
+  const near = 0.2, far = 8.2, up = (far + near) / (near - far), by = (2 * far * near) / (near - far), eye = [[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, up, -1], [0, 0, by, 0]], depthAt = (z) => (up * z + by) / -z, sh = shader(LINE_WAY_VS);
+  sh.set({ uVP: eye, uVPs: eye, uHalf: [300, 200], uStepScale: 1, uDpr: 2 });
+  for (const nearer of [0, 0.25]) for (const [x, z] of [[0, -4], [1, -3.6]]) {
+    sh.set({ uNearer: [up, nearer] }); const { gl_Position: g } = sh.run({ aCorner: [x, 1], aA: [0, 0, -4], aB: [0.5, 0.2, -3.6], aParam: [2.6, 0, 0, 0] });
+    assert.ok(Math.abs(g[2] / g[3] - depthAt(z + nearer)) < 1e-5, `${nearer} nearer, end ${x}: ${g[2] / g[3]}, and a place there has ${depthAt(z + nearer)}`);
   }
 });
