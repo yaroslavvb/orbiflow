@@ -328,11 +328,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** Where a zoom or a hand has shifted that to: some of the picture stays in sight (place-hand.js), in a window of another shape too. */
   const shiftedTo = ([x, y], base, fw) => {
     if (!hasViewOffset()) return [x, y];
-    const strip = isStrip(), at = [x + (strip ? 0 : viewOffX * base), y + viewOffY * base];
-    // (how far the picture reaches from its middle: a strip not at all, for its own line stays in the pane)
-    const r = strip ? 0 : base * D.zoom * (D.kind === 'B' ? 0.72 : 1);
-    return aside || elsewhere || deepState ? at : keptInSight(at, r, [fw, H]);
+    const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
+    return aside || elsewhere || deepState ? at : keptInSight(at, reach(base), [fw, H]);
   };
+  /** How far the picture reaches from its middle, px: a strip not at all, for its own line stays in the pane. (A bad surface's diagram: disc-paint-sphere.js) */
+  const reach = (base) => (isStrip() ? 0 : base * D.zoom * (D.kind === 'B' ? 0.72 : 1));
   /** The shift is no more than what is seen of it. */
   const standWhereSeen = () => { const [x, y] = middleAt(); viewOffX = (cx - x) / RpxBase; viewOffY = (cy - y) / RpxBase; };
   /** How far that is, px. */
@@ -521,11 +521,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js). → how far that went: at the edge some of it stays in sight */
   D.shiftBy = (dx, dy) => {
     ensureSize();
-    const was = [cx, cy];
-    viewOffX += dx / RpxBase; viewOffY += dy / RpxBase;
+    const was = [cx, cy], at = keptInSight([cx + dx, cy + dy], reach(RpxBase), [fitWidth(), H]);
+    viewOffX += (at[0] - cx) / RpxBase; viewOffY += (at[1] - cy) / RpxBase;
     byHand = true;
     bumpLayout();
-    standWhereSeen();
     const went = [cx - was[0], cy - was[1]];
     zoomed = { log: zoomed.log, x: zoomed.x + went[0], y: zoomed.y + went[1] };
     return went;
