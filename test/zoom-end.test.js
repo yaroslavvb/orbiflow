@@ -19,6 +19,7 @@ import { fullAddress, lookOf } from '../src/page-address.js';
 import { createFrameTravel } from '../src/frame-travel.js';
 import { createDrawView } from '../src/draw-view.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
+import { createFluidShutter } from '../src/fluid-shutter.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
@@ -138,13 +139,14 @@ test('a wheel on Riemann\'s sphere: at an even pace to the end of the place, wha
     const pic = picture(sig, { size });
     try {
       const { W, H, disc } = pic, far = projectFar(pic);
-      for (const [dx, dy] of [[0, 0], [0.3, 0.1], [-0.12, 0.2], [0.02, 0]]) {
+      for (const [dx, dy] of [[0, 0], [0.3, 0.1], [-0.12, 0.2], [0.02, 0], [-2e-4, 1e-4]]) {
         const x = far[0] + dx * disc.RpxBase(), y = far[1] + dy * disc.RpxBase(), was = pic.at(x, y), end = pic.camera.zoomEnd(x, y), what = `${sig}, ${name}, ${dx},${dy}: to ${end.toFixed(0)}`;
         const steps = [];
-        for (let i = 0; i < 80 && !near(pic.z(), end); i++) { const z = pic.z(); pic.wheel(1, x, y); if (pic.z() < end / 1.5) steps.push(Math.log(pic.z() / z)); }
+        for (let i = 0; i < 180 && !near(pic.z(), end); i++) { const z = pic.z(); pic.wheel(1, x, y); if (pic.z() < end / 1.5) steps.push(Math.log(pic.z() / z)); }
         assert.ok(near(pic.z(), end), `${what}, ${pic.z()}`);
         assert.ok(steps.every((s) => Math.abs(s - 0.14) < 1e-6), `${what}: a notch is a notch, ${steps.map((s) => s.toFixed(3))}`);
-        assert.ok(pic.apart(pic.at(x, y), was) < 0.01, `${what}: the place went ${pic.apart(pic.at(x, y), was)} px`);
+        // (ten thousand million times in a double says where the ball's middle is to a thousandth of a px, and 700 pictures of a zoom add up some of those)
+        const least = Math.max(0.01, 1e-11 * end); assert.ok(pic.apart(pic.at(x, y), was) < least, `${what}: the place went ${pic.apart(pic.at(x, y), was)} px`);
         pic.wheel(3, x, y);
         assert.ok(near(pic.z(), end), `${what}: no further, ${pic.z()}`);
         // back out, about the same place, to where it began
@@ -164,7 +166,7 @@ test('a place that lets one go less far: the pointer or the picture goes there a
   const pic = picture('442');
   try {
     const { disc, camera } = pic, [fx, fy] = projectFar(pic);
-    pic.wheel(60, fx, fy);
+    pic.wheel(180, fx, fy);
     assert.equal(pic.z(), euclidZoomMax('riemann'));
     // a slide of the picture, by a trackpad, a finger's way and two fingers: until infinity is far off
     const at = pic.at(700, 500);
@@ -279,6 +281,58 @@ test('a thousand times in, a slide of two fingers on a trackpad comes to rest as
   }
 });
 
+test('at any depth a hand holds what it has: ten thousand times in as ten thousand million, a drag, a trackpad\'s slide and two fingers take the place under them along, and the wheel brings it back out', () => {
+  for (const [notches, dx] of [[66, 3], [115, 0.1], [180, 0]]) {
+    const pic = picture('442');
+    try {
+      const { disc } = pic, [fx, fy] = projectFar(pic), x = fx + dx, y = fy, first = pic.at(x, y);
+      pic.wheel(notches, x, y); const z = pic.z(), what = `at ${z.toExponential(1)}`;
+      assert.ok(z > (notches > 100 ? 9e6 : 9e3) && pic.apart(pic.at(x, y), first) < 0.05, `${what}: in the way there the place under the pointer went ${pic.apart(pic.at(x, y), first)} px`);
+      const held = pic.at(700, 500); pic.rest();
+      pic.say('pointerdown', 700, 500);
+      for (let i = 1; i <= 20; i++) { pic.say('pointermove', 700 + 14 * i, 500 - 7 * i); pic.now += 1000 / 60; disc.step(pic.now, 1000 / 60); }
+      for (let i = 0; i < 40; i++) { pic.now += 1000 / 60; disc.step(pic.now, 1000 / 60); }
+      assert.ok(pic.apart(pic.at(980, 360), held) < 0.05, `${what}: a drag of 313 px left the place it took hold of ${pic.apart(pic.at(980, 360), held)} px from the pointer`);
+      pic.say('pointerup', 980, 360); pic.run(); pic.rest();
+      const two = pic.at(900, 600), ends = (r, a) => [[900 - r * Math.cos(a), 600 - r * Math.sin(a)], [900 + r * Math.cos(a), 600 + r * Math.sin(a)]], tell = (type, r, a) => ends(r, a).forEach(([cx, cy], i) => pic.say(type, cx, cy, { pointerId: i + 1, pointerType: 'touch' }));
+      tell('pointerdown', 150, 0.2); for (let i = 1; i <= 30; i++) { tell('pointermove', 150 - 2 * i, 0.2 + 0.03 * i); pic.now += 1000 / 60; disc.step(pic.now, 1000 / 60); }
+      pic.run(); tell('pointerup', 90, 1.1); pic.run();
+      assert.ok(Math.abs(pic.z() / z - 0.6) < 0.01 && pic.apart(pic.at(900, 600), two) < 1, `${what}: two fingers that close and turn have it at ${pic.z() / z} of that, the place between them ${pic.apart(pic.at(900, 600), two)} px off`);
+      pic.rest(); const out = pic.at(500, 700), from = pic.z(); pic.wheel(-30, 500, 700);
+      assert.ok(Math.abs(Math.log(from / pic.z()) - 30 * 0.14) < 1e-6 && pic.apart(pic.at(500, 700), out) < 0.05, `${what}: and out again, from ${from} to ${pic.z()}, the place ${pic.apart(pic.at(500, 700), out)} px off`);
+    } finally { pic.end(); }
+  }
+});
+
+test('what a shutter is told of a hand that takes the whole ball along, and of the last pictures of a zoom, is what the picture goes, at any depth: the ball\'s own middle goes thousands of px in those', () => {
+  for (const zoom of [1, 8, 100, 1000, 1e6, 1e10]) {
+    const pic = picture('442');
+    try {
+      const { disc, camera, page, m, W, H } = pic, [fx, fy] = projectFar(pic), V = [1, 0, 0, 0, 1, 0, 0, 0, 1], corners = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]];
+      if (zoom > 1) camera.zoomPattern(zoom, fx, fy, NaN, true);
+      const shutter = createFluidShutter({
+        deps: { getChartKind: () => 'riemann', getUhpAngle: () => 0, getRiemannView: () => page.view.riemannView, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'E' } }, isWaves: () => false, devLoop: { isPhone: false },
+      });
+      // (a picture drawn: what the pane's own painters are told of the step to it, and what the fluid is; each as a zoom by so much about a place of the screen)
+      let was = null;
+      const told = () => {
+        const o = { kind: 'E', chart: 'riemann', model: m, fluid: true, marks: false, fluidOverlaySkip: true, underPaint: noop, colors: [], names: [], motion: null }, now = [disc.cx(), disc.cy(), disc.zoom]; disc.draw(o); pic.now += 1000 / 60;
+        const ink = shutter.expose({ kind: 'E', Vi: V, M: V }, { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 }, W, H, was && { zoomLogDelta: Math.log(now[2] / was[2]), zoomDx: now[0] - was[0], zoomDy: now[1] - was[1] })?.before; was = now;
+        const goes = (log, x, y) => corners.map((c) => [x, y].map((v, i) => -Math.expm1(-log) * (c[i] - v))), s = o.shown;
+        return [s?.zoomLog ? goes(s.zoomLog, disc.cx() + s.zoomAbout[0], disc.cy() + s.zoomAbout[1]) : null, ink?.zoomLogDelta ? goes(ink.zoomLogDelta, disc.cx() - ink.zoomOffsetX, disc.cy() - ink.zoomOffsetY) : null];
+      };
+      assert.deepEqual(told(), [null, null]);
+      camera.movePlace(24, -10);
+      told().forEach((ways, i) => assert.ok(ways && ways.every(([x, y]) => Math.hypot(x - 24, y + 10) < 1.1), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: a slide by 24, -10 px is told as ${ways?.map((w) => w.map((v) => v.toFixed(1)))}`));
+      // (a zoom runs out: by a three thousandth, about a place of the picture, whose corners it takes a third of a px along)
+      camera.zoomPattern(Math.exp(3e-4), 0.3 * W, 0.4 * H, NaN, true);
+      told().forEach((ways, i) => assert.ok(!ways || ways.every((w) => Math.hypot(...w) < 1), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: the last hair of a zoom is told as ${ways?.map((w) => w.map((v) => v.toFixed(1)))}`));
+      // and a zoom that is one, about the place that it is made about
+      if (zoom < 1e10) { camera.zoomPattern(1.05, 0.3 * W, 0.4 * H, NaN, true); told().forEach((ways, i) => assert.ok(ways && ways.every((w, k) => Math.hypot(w[0] - (corners[k][0] - 0.3 * W) * (1 - 1 / 1.05), w[1] - (corners[k][1] - 0.4 * H) * (1 - 1 / 1.05)) < 0.01), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: a zoom by a twentieth, ${ways}`)); }
+    } finally { pic.end(); }
+  }
+});
+
 test('the slider and the keys go in about the middle of the picture, and so does a wheel under Play', () => {
   for (const how of ['zoomBy', 'play']) {
     const pic = picture('442');
@@ -350,10 +404,10 @@ test('far in, the page\'s own meter and a first drawing go by the middle of the 
 });
 
 test('an address opens no nearer than its chart goes', () => {
-  for (const [sig, chart, most] of [['442', 'plane', 8], ['442', 'proj', 8], ['442', 'riemann', 1000], ['5.', 'riemann', 8], ['5.', 'plane', 8], ['*ii', 'ring', 3.2]]) {
+  for (const [sig, chart, most] of [['442', 'plane', 8], ['442', 'proj', 8], ['442', 'riemann', 1e10], ['5.', 'riemann', 8], ['5.', 'plane', 8], ['*ii', 'ring', 3.2]]) {
     const pic = picture(sig, { chart });
     try {
-      const look = lookOf(`#k=${sig}&chart=${chart}&z=5000`, pic.m, { prints: ['jets'], eye0: ADDRESS.eye0, flatChartOf: () => chart, defaultTabOf: () => 'pattern' });
+      const look = lookOf(`#k=${sig}&chart=${chart}&z=5e12`, pic.m, { prints: ['jets'], eye0: ADDRESS.eye0, flatChartOf: () => chart, defaultTabOf: () => 'pattern' });
       assert.equal(pic.ask.clampPatZoom(look.zoom), most, `${sig} in ${chart}`);
       assert.ok(pic.camera.zoomEnd(700, 500) <= most, 'and a hand goes no further');
     } finally { pic.end(); }
@@ -361,19 +415,19 @@ test('an address opens no nearer than its chart goes', () => {
 });
 
 test('an address opens a picture that is far in as it was, on the screen it was made on', () => {
-  for (const [sig, notches, dx] of [['2222', 60, 0], ['442', 40, 25], ['*632', 24, -80]]) {
+  for (const [sig, notches, dx, dy] of [['2222', 60, 0, 9], ['442', 40, 25, 9], ['*632', 24, -80, 9], ['442', 100, 0.2, 0.1], ['o', 170, 0, -0.01]]) {
     const pic = picture(sig);
     try {
       const { disc, page, m } = pic, [fx, fy] = projectFar(pic), places = [[200, 300], [900, 540], [1500, 900]];
-      pic.wheel(notches, fx + dx, fy + 9);
+      pic.wheel(notches, fx + dx, fy + dy);
       const was = places.map((p) => pic.at(...p)), z = pic.z();
       const words = fullAddress({ ...ADDRESS, m, print: { ...page.print, kind: 'jets' }, riemannView: page.view.riemannView, patZoom: z, viewOffset: disc.viewOffset() });
       const look = lookOf('#' + words, m, { prints: ['jets'], eye0: ADDRESS.eye0, flatChartOf: () => 'riemann', defaultTabOf: () => 'pattern' });
-      assert.ok(z > 25 && Math.abs(look.zoom - z) < 1e-3, `${sig}: ${words}`);
+      assert.ok(z > (notches > 99 ? 1e6 : 25) && Math.abs(look.zoom / z - 1) < 1e-7, `${sig}: at ${z}, ${words}`);
       page.view.patZoom = pic.ask.clampPatZoom(look.zoom); page.view.riemannView = look.ball; disc.setRiemannView(look.ball);
       disc.setViewOffset(...look.viewOffset); disc.setZoom(page.view.patZoom);
       assert.equal(pic.z(), look.zoom);
-      places.forEach((p, i) => { const now = pic.at(...p); assert.ok(!was[i] === !now && (!now || pic.apart(now, was[i]) < 0.7), `${sig} at ${z.toFixed(0)}: the place at ${p} is ${now && pic.apart(now, was[i]).toFixed(2)} px off`); });
+      places.forEach((p, i) => { const now = pic.at(...p); assert.ok(!was[i] === !now && (!now || pic.apart(now, was[i]) < 0.02), `${sig} at ${z.toFixed(0)}: the place at ${p} is ${now && pic.apart(now, was[i]).toFixed(2)} px off`); });
     } finally { pic.end(); }
   }
 });

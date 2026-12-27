@@ -45,6 +45,12 @@ export function metaOf(key) {
   } : undefined;
 }
 
+/** How much smaller than 2222's a wallpaper's plane is drawn (disc.js, D.setCellScale): where its cell is wider than the 4 units of area that 2222's has, so that each has a cell as large on the screen. */
+export function cellScaleOf(m) {
+  const det = m.kind === 'E' && m.euclid ? modelOfEuclid(m.st).det : 0;
+  return det > 4.01 ? 2 / Math.sqrt(det) : 1;
+}
+
 export function frameE(x, y, ang = 0, flip = false) {
   const c = Math.cos(ang), s = Math.sin(ang);
   return flip ? [c, s, x, s, -c, y, 0, 0, 1] : [c, -s, x, s, c, y, 0, 0, 1];

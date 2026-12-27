@@ -13,7 +13,7 @@ import { JETS_VISCOSITY } from './viscosity.js';
 import { mul, inv, tidy } from './hyp.js';
 import { standSphere } from './sphere.js';
 import { areaOfState } from './tree.js';
-import { modelOfEuclid } from './euclid-model.js';
+import { cellScaleOf } from './euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclid-rosette.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
@@ -79,12 +79,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const opensWhole = isRosette(m) && rosetteWhole(m.st.rosette);
     disc.setWhole(opensWhole ? ROSETTE_WHOLE : 0);
     disc.setCover(isRosette(m) && !opensWhole ? ROSETTE_VIEW : 0);
-    let cellScale = 1;
-    if (m.kind === 'E' && m.euclid && !isRosette(m) && !isFrieze(m)) {
-      const em = modelOfEuclid(m.st);
-      if (em && em.det > 4.01) cellScale = 2 / Math.sqrt(em.det);
-    }
-    disc.setCellScale(cellScale);
+    disc.setCellScale(cellScaleOf(m));
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
     disc.takeBack(page.view.patZoom);
@@ -117,6 +112,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     page.view.patZoom = clampPatZoom(look ? look.zoom : 1);
     page.view.patLogZoom = Math.log(page.view.patZoom);
     disc.setZoom(page.view.patZoom);
+    // (and its shift again: whether a hand put the picture so far aside goes by the zoom that it stands at, disc.js, setViewOffset. It went by the one of the picture before, and out of a link that was far in the ball was taken for one that a hand had
+    // put there: a wheel at the pane's side left it 1.36 of its radii beside the middle, where any other zoom out has it at 1)
+    if (look) disc.setViewOffset(...look.viewOffset, true);
     if (m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
       const boxE = disc.rect();
       const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);

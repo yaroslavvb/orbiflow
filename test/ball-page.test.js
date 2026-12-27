@@ -111,7 +111,7 @@ test('the edge of a ball too large for a canvas\'s circle: a line of points on i
  * hundredth of a px at ten thousand million times, and in the 24 bits of a card or of a canvas's path to half a px at ten thousand. A reader that nobody thought of is what goes wrong first, one print or one mark in the wrong place.
  */
 const READERS = {
-  'ball-near.js': 'it makes the record of them', 'euclid-chart.js': 'the chart: its geometry, and a turn of the ball',
+  'ball-near.js': 'it makes the record of them', 'ball-words.js': 'in doubles: a scale, by the chart\'s own geometry', 'euclid-chart.js': 'the chart: its geometry, and a turn of the ball',
   'chart-carrier.js': 'in doubles: the places of copies, handed on in px', 'euclid-draw.js': 'in doubles: outlines on a canvas, each cut to the picture before it is laid (inSight); its edge by paint-2d.js', 'tc-over.js': 'in doubles: how near the next copy of a line is; its edge by paint-2d.js',
   'marks.js': 'a scale, in doubles', 'draw-view.js': 'a scale, in doubles', 'draw-pole.js': 'where infinity is, for what stands in for the card\'s own picture', 'riemann-pole-meter.js': 'where infinity is, for the meter', 'play-way-line.js': 'an axis of Play',
   'clocks-ball-gl.js': 'a scale, and how the ball stood in the picture before', 'waves-gl.js': 'a scale', 'fluid-display-flat.js': 'whether infinity is towards the eye', 'fluid-display-flat-child.js': 'a scale', 'fidelity-math.js': 'a turn, for the meter',

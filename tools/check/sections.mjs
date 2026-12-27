@@ -336,6 +336,7 @@ export const FILES = [
   'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
   'ui/a-deep-zoom-keeps-what-is-under-the-pointer.mjs',
   'ui/a-zoom-on-riemanns-sphere-ends-by-the-place.mjs',
+  'pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs',
   'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
   'ui/three-yeses-the-front-the-scissors-and-plain.mjs',
   'ui/no-address-is-written-while-a-picture-moves.mjs',

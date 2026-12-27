@@ -11,7 +11,10 @@
 //   goSpeed(line)               Play's pace along it, in units a second
 
 import { isHalfPlane } from './plan-pattern.js';
-import { RING_KAPPA } from './euclid-chart.js';
+import { RING_KAPPA, euclidScaleAt, unprojectEuclid } from './euclid-chart.js';
+import { ballOf, onTheBall } from './ball-near.js';
+import { cross3 } from './gl-math.js';
+import { ZOOM_MAX } from './chart-common.js';
 import { exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
 import { flowAt } from './play-keep.js';
@@ -126,16 +129,28 @@ export function createPlayView({ deps, state }) {
     return onChart ? orNone(0.55 * Ge.Rpx) : orNone(0.5 * pv.Rpx);
   }
 
+  /**
+   * What a named generator's pace is multiplied by far in on Riemann's sphere. Its period goes by in Play's own time at any zoom (goSpeed), and that was said of pictures that ended at 8 times: the middle of one a thousand times in went by at some
+   * 100,000 px a second. So from 8 on it goes as many px a second as it goes there; and a turn about a place that is in the picture or near it, infinity too, as fast as ever, for no corner of the picture goes farther then than half of its diagonal.
+   */
+  function shareDeep(line) {
+    const disc = deps.getDisc(), G = typeof disc?.paintView === 'function' ? disc.paintView()?.euclidGeom : null;
+    if (!riemannViewIn(G) || !(G.zoom > ZOOM_MAX)) return 1;
+    const { p, s2 } = unprojectEuclid(G, ...onTheBall(ballOf(G), 0.5 * G.W, 0.5 * G.H)), at = line.orbit && line.orbitAt;
+    const way = line.axis ? Math.hypot(...cross3(line.axis, s2)) * G.Rpx : at ? Math.hypot(p[0] - at[0], p[1] - at[1]) * euclidScaleAt(G, p) : G.Rpx;   // (how far the middle goes in a turn of 1, px)
+    return Math.min(1, Math.max(ZOOM_MAX / G.zoom, (0.5 * Math.hypot(G.W, G.H)) / way));
+  }
+
   const goSpeed = (line = null) => {
     const m = deps.page.view.m;
     const ref = line || goingSlide(state);
     const rate = Math.abs(exactRate(state.path.rate));
     // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
-    // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109).
+    // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109), but far in on Riemann's sphere.
     if (typeof state.path.dir === 'string' && ref) {
       const genLen = ref.genLen > 0 ? ref.genLen : ref.len;
       if (genLen > 0 && Number.isFinite(genLen)) {
-        return (rate * genLen) / TC_PERIOD;
+        return ((rate * genLen) / TC_PERIOD) * shareDeep(ref);
       }
     }
     const pxPer = playPxPerUnit(m, ref);

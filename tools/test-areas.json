@@ -40,6 +40,7 @@
     "src/bad-diagram.js": "meters",
     "src/bad.js": "meters",
     "src/ball-near.js": "model",
+    "src/ball-words.js": "ui",
     "src/band-line.js": "pane",
     "src/blur3.js": "sphere3d",
     "src/body-chain.js": "sphere3d",

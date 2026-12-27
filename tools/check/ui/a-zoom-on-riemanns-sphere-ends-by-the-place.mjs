@@ -8,7 +8,8 @@ import { stepped } from '../helpers/stepped.mjs';
 // 21 Dec, 12:50 (n-1218-100234, Hub #564): "The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep
 // zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point". Until then every flat and
 // round picture ended at 8. Every hand goes in here on Riemann's sphere and comes out again: a mouse's wheel, a trackpad's pinch, two
-// fingers, the slider of the view's card and the keys. test/zoom-end.test.js has the ends by themselves, and the camera without a browser.
+// fingers, the slider of the view's card and the keys. test/zoom-end.test.js has the ends by themselves, and the camera without a browser;
+// what is seen so far in, ../pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs.
 
 /** What the page's own functions say while a hand is at work: `own(x, y)`, the place of the ball at a point of the window, which no turn of the view changes; `log`, each frame's zoom and how far that place has gone from the point it was held at, px. */
 const watch = (P) => P.evaluate(() => {
@@ -38,7 +39,7 @@ const near = (a, b, by = 1e-3) => Math.abs(a / b - 1) < by;
 /** ∗632 with a sixfold point in the picture, the zoom's end there 600. */
 const FAR_IN = { ball: '0.9830407_0_-0.1525878_0.1017252', pan: '-245.3116848_177.3612557' };
 
-section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every hand goes in as far as the place under it lets one, to a thousand times at infinity, and the place stays under it, in, at the end and out again; a place that allows less never throws the picture about; an address opens it as it was; and the plane ends at 8', async () => {
+section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every hand goes in as far as the place under it lets one, to ten thousand million times at infinity, and the place stays under it, in, at the end and out again; a place that allows less never throws the picture about; an address opens it as it was; and the plane ends at 8', async () => {
   const err0 = errors.length;
 
   // -- a mouse's wheel and a trackpad's pinch, at infinity and beside it, on the laptop
@@ -60,7 +61,7 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
         }
       }, [x, y, n, up, step]);
       const was = await P.evaluate(([x, y]) => { window.__ball.hold(x, y); return window.__ball.held.was; }, [x, y]);
-      await go(step === 'notch' ? 62 : 250, true); await rest(P);
+      await go(!dx ? 172 : step === 'notch' ? 62 : 250, true); await rest(P);
       const inn = await way(P);
       await P.evaluate(([x, y, was]) => window.__ball.hold(x, y, was), [x, y, was]);
       await go(step === 'notch' ? 50 : 175, false); await rest(P);
@@ -141,10 +142,11 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
     await P.click('#view-zoom-ticks .path-detent[data-zoom="100"]'); await rest(P); const at100 = await zoomOf(P);
     await P.keyboard.press('Escape');
     for (let i = 0; i < 16; i++) { await P.keyboard.press('+'); await waitFrames(P, 3); } await rest(P); const keys = await zoomOf(P);
-    for (let i = 0; i < 40; i++) { await P.keyboard.press('-'); await waitFrames(P, 3); } await rest(P); const low = await zoomOf(P);
+    await P.click('#views-key', { button: 'right' }); await waitFrames(P, 4); const past = await card(); await P.keyboard.press('Escape');
+    for (let i = 0; i < 44; i++) { await P.keyboard.press('-'); await waitFrames(P, 3); } await rest(P); const low = await zoomOf(P);
     const all = await way(P);
-    ok(JSON.stringify(at1.detents) === '[1,8,100,1000]' && near(full.zoom, 1000) && full.zoomText === '1000' && near(at8, 8) && near(at100, 100) && near(keys, 1000) && low < 1.2 && all.off < 0.3 && up.off < 0.3,
-      'with infinity in the middle the slider of the view\'s card goes on to a thousand, its marks and the keys too, and the middle of the picture stays where it is', `(marks ${JSON.stringify(at1.detents)}; the slider's end ${full.zoom.toFixed(1)}, "${full.zoomText}"; 8: ${at8.toFixed(3)}, 100: ${at100.toFixed(2)}; keys to ${keys.toFixed(1)} and back to ${low.toFixed(2)}; the middle at most ${Math.max(all.off, up.off).toFixed(3)} px off)`);
+    ok(JSON.stringify(at1.detents) === '[1,8,100,1000]' && near(full.zoom, 1000) && full.zoomText === '1000' && near(at8, 8) && near(at100, 100) && near(keys, 100 * 1.2 ** 16) && near(2 ** past.slider, 1000, 0.01) && past.zoomText === '1849' && low < 1.2 && all.off < 0.3 && up.off < 0.3,
+      'with infinity in the middle the slider of the view\'s card goes on to a thousand, its marks too, and the keys past it, where the slider stands at its end; and the middle of the picture stays where it is', `(marks ${JSON.stringify(at1.detents)}; the slider's end ${full.zoom.toFixed(1)}, "${full.zoomText}"; 8: ${at8.toFixed(3)}, 100: ${at100.toFixed(2)}; keys to ${keys.toFixed(1)}, the slider at ${(2 ** past.slider).toFixed(0)}, and back to ${low.toFixed(2)}; the middle at most ${Math.max(all.off, up.off).toFixed(3)} px off)`);
     // (with infinity behind the ball it has the same scale, and the picture and the slider end at 8 together; under Play the place in the middle is another at every step, and nothing of the slider moves)
     await P.evaluate(() => { location.hash = 'k=442&chart=riemann&print=pebbles'; }); await rest(P);
     await P.click('#views-key', { button: 'right' }); await waitFrames(P, 4); const front = await card();

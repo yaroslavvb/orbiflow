@@ -9,7 +9,7 @@ import { riemannTurnPx } from './euclid-chart.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
-import { radialTravelPx, zoomOrSlide } from './exposure.js';
+import { intoPane, radialTravelPx, wentAt, zoomOrSlide } from './exposure.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { inv, mul } from './hyp.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
@@ -86,7 +86,9 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const rvCopy = Array.isArray(riemannView) && riemannView.length === 9 ? riemannView.slice() : null;
     const camera = (pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null) || null, deep = !!camera;
     const radius = (typeof disc?.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H) * zoom;
-    return { pic, key: loop.fluidDomainKey, chart, uhp, zoom, deep, camera, cx, cy, radius, baseRadius: radius / zoom, W, H, at, shut: false, riemannView: rvCopy };
+    // (from: the place that a step of the whole picture is told from, from the chart's middle. For a flat surface's two globes that is a place of the pane: exposure.js, wentAt)
+    const from = pic.kind === 'E' && roundRim(pic.kind, chart) ? intoPane(cx, cy, W, H) : [0, 0];
+    return { pic, key: loop.fluidDomainKey, chart, uhp, zoom, deep, camera, cx, cy, from, radius, baseRadius: radius / zoom, W, H, at, shut: false, riemannView: rvCopy };
   }
 
   // A pinch or wheel can change the projected radius without a pan or turn.
@@ -109,7 +111,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   }
 
   // This frame's zoom, put into `before` for what draws the frame. Gives how far it carried the picture, CSS px.
-  function zoomTravelPx(before, now, was, dZoom, pivotZoom, deep, disc, frameMotion) {
+  function zoomTravelPx(before, now, was, grew, dZoom, pivotZoom, deep, disc, frameMotion) {
     const { pic, chart, cx, cy, W, H, radius } = now;
     let px;
     if (pivotZoom) {
@@ -128,9 +130,9 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
       } else {
         // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
         // the previous draw. Keep this in CSS pixels until sampling.
-        const fraction = -Math.expm1(-dZoom);
-        before.zoomOffsetX = (cx - was.cx) / fraction;
-        before.zoomOffsetY = (cy - was.cy) / fraction;
+        const fraction = -Math.expm1(-dZoom), went = wentAt(grew, cx - was.cx, cy - was.cy, ...now.from);
+        before.zoomOffsetX = went[0] / fraction - now.from[0];
+        before.zoomOffsetY = went[1] / fraction - now.from[1];
         const r = !roundRim(pic.kind, chart) ? Infinity : (pic.kind === 'E' && disc.euclidGeom?.()?.Rpx) || radius;
         px = radialTravelPx(dZoom, r, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
       }
@@ -205,7 +207,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const exactStep = exactStepForPic(pic, frameMotion);
     if (!was && exactStep === null) return bare();
 
-    const grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0, dZoom = was ? zoomOrSlide(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0) : 0;
+    const grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0, dZoom = was ? zoomOrSlide(grew, ...wentAt(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0, ...now.from)) : 0;
     const zoomStep = madeByZoom(pic, disc, grew, dZoom, frameMotion) || cameOut(now, was, dZoom, frameMotion);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
@@ -228,7 +230,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     }
     if (!before) { fluidShutLog.apart++; return bare(); }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
-    if (zoomStep) camPx += zoomTravelPx(before, now, was, dZoom, pivotZoom, deep, disc, frameMotion);
+    if (zoomStep) camPx += zoomTravelPx(before, now, was, grew, dZoom, pivotZoom, deep, disc, frameMotion);
     if (zoomStep && pic.kind === 'E' && !roundRim(pic.kind, now.chart) && now.chart !== 'ring' && !isWaves()) before.Vi = asItGrew(before.Vi, dZoom, now, was, disc);
 
     const gapLimitMs = Math.max(70, 3000 * p.stepSec);

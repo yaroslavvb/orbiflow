@@ -30,7 +30,7 @@ import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
 import { keptInSight } from './place-hand.js';
-import { zoomOrSlide } from './exposure.js';
+import { intoPane, wentAt, zoomOrSlide } from './exposure.js';
 import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
@@ -846,8 +846,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   function zoomStep(motion, shuts, kind, chartKey, model) {
     const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
-    // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's)
-    const zoomLog = zoomOrSlide(grew, dx, dy);
+    // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's. A flat surface's globes, which may have their middle far outside, are told from a place of the pane, wentAt)
+    const from = kind === 'E' && roundRim(kind, chartKey) ? intoPane(cx, cy, W, H) : MIDDLE, went = wentAt(grew, dx, dy, ...from), zoomLog = zoomOrSlide(grew, ...went);
     // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.
@@ -857,7 +857,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const given = motion && motion.open > 0 ? motion : { kind, X: { k: 0, br: 0, bi: 0 }, open: D.shutter / 60, step: 1 / 60, shutter: D.shutter, frameT: 1 / 60, tent: true, passes: 2, taps: 12 };
     // (round: a chart whose middle a zoom about a point carries along, as a ball's and the flat plane's two globes)
     const grown = 1 - Math.exp(-zoomLog), round = kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey), plane = kind === 'E' && !round;
-    const zoomAbout = round ? [-dx / grown, -dy / grown] : null, px = round ? cx + zoomAbout[0] : 0, py = round ? cy + zoomAbout[1] : 0;
+    const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? cx + zoomAbout[0] : 0, py = round ? cy + zoomAbout[1] : 0;
     // (how far the farthest thing in sight goes: the far side of the disc, or of the window; over the whole time that the shutter is open, as the way of a slide is given)
     const zoomVisR = round ? Math.min(kind !== 'S' || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
       : Math.min(plane ? Infinity : Math.hypot(0.5 * W, isHalfPlane(chartKey) ? H : 0.5 * H), 0.46 * Math.hypot(fitWidth(), H));

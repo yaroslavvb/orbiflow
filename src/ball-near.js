@@ -17,10 +17,13 @@
 // and less it is the picture that it was, to a thousandth of a pixel, and so there is one way at every zoom, and no place where one goes over into another.
 //
 //   ballOf(G)            the record of the chart's geometry G (euclid-chart.js), { at, p, c, k, room, a, b, w0 }: made when it is first asked for
+//   viewFrom(…)          the ball's turn that such a record is of
 //   placeAt, screenAt    from a pixel to the plane, told from the anchor's place, and back;  angleAt, onTheBall, edgeAt: what else the page asks of the chart
 //   poseAt, setBall      what a painter is told: the piece's frame at the anchor, and the record
 //   BALL_GLSL and the rest   the one text by which a shader knows of the ball. None may work it out for itself (test/ball-near.test.js)
 //   turnFrom, turnPx, turnWay   the ball's turn in a step, which is told in px as well: beside a ball of a million million px an angle has no digits left
+
+import { cross3 } from './gl-math.js';
 
 /** Two numbers of two parts: their product, and one over the other. */
 export const cmul = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
@@ -71,6 +74,17 @@ export function nearOf(G, at = anchorOf(G, G.riemannView[8] < 0 ? [G.cx - G.Rpx 
   }
   const z = [q[0] / (1 + q[2]), q[1] / (1 + q[2])], l2 = z[0] ** 2 + z[1] ** 2, e = scaled(unit2([f[0] - z[0] * f[2], f[1] - z[1] * f[2]]), 0.5 * k);
   return { at, p, c, k, room, a: scaled(e, S * (1 + l2)), b: cmul([z[0], -z[1]], e), w0: scaled(z, S) };
+}
+
+/**
+ * The ball's turn, by rows, that such a record is of: the one in which the plane's place w0 is at the anchor { p, c }, and lies there as `way` says (a's own direction). An address tells a picture by those three (ball-words.js).
+ */
+export function viewFrom({ p, c }, w0, way, S) {
+  // (by the nearer of the plane's origin and its infinity, as above)
+  const far = Math.hypot(...w0) > S, u = far ? unit2(w0) : [1, 0], t = far ? cdiv([S, 0], w0) : scaled(w0, 1 / S), e = far ? scaled(cdiv(way, cmul(u, u)), -1) : way, s = far ? -1 : 1;
+  const l = 1 + t[0] * t[0] + t[1] * t[1], g = (2 * (t[0] * e[0] + t[1] * e[1])) / l, q = [(2 * t[0]) / l, (2 * s * t[1]) / l, (s * (2 - l)) / l], f = [e[0] - g * t[0], s * (e[1] - g * t[1]), -s * g];
+  const r = cross3(q, f), [X, Y] = tangentAt(p, c), P = [...p, c];
+  return [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => X[i] * f[j] + Y[i] * r[j] + P[i] * q[j]));
 }
 
 /** The record of the chart's geometry G (euclid-chart.js): made when it is first asked for, and anew where somebody has put the picture elsewhere since. */

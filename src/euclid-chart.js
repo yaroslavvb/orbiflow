@@ -401,17 +401,19 @@ export function euclidScaleAt(G, p) {
 
 /**
  * The most that any place of a flat surface's chart is magnified, as an address may open it, where that is not 8: on the
- * ring the strip closes on itself, and past a thousand times a shader's own numbers are too coarse for the ball. More than 8
+ * ring the strip closes on itself, and past ten thousand million times the page's own numbers, sixteen digits of the ball's turn, do not say to a hundredth
+ * of a px any more where on the ball the picture is (the painters' do, at any zoom: ball-near.js). So near is a place a hundredth of a px beside infinity, as
+ * the ball stands at first: a hand meets that end at infinity itself alone, where there is nothing to be seen. More than 8
  * is a wallpaper's alone, whose pieces grow small without end: a rosette's one goes from the middle to infinity.
  */
-const ZOOM_ENDS = { ring: 3.2, riemann: 1000 };
+const ZOOM_ENDS = { ring: 3.2, riemann: 1e10 };
 export const euclidZoomMax = (chart, subtype = 'wallpaper') => Math.min(ZOOM_ENDS[chart] ?? ZOOM_MAX, subtype === 'wallpaper' ? Infinity : ZOOM_MAX);
 
 /**
  * How far the picture is magnified at most about its place (x, y): until one piece of the surface there is as high as the
  * picture, and no less than 8 times. In the plane every place is alike. On Riemann's sphere the pieces are smaller the nearer
- * they lie to the plane's infinity: 174 px from it at the laptop's size the end is 53, 40 px from it 1,000, and at the point
- * itself there is none but the chart's own. His word of Mon 21 Dec 2026, 12:50 (n-1218-100234): "The infinite zoom should be
+ * they lie to the plane's infinity: 174 px from it at the laptop's size the end is 53, 40 px from it 1,000, a tenth of a px from it 160 million, and at the
+ * point itself there is none but the chart's own. His word of Mon 21 Dec 2026, 12:50 (n-1218-100234): "The infinite zoom should be
  * point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group,
  * it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."
  */

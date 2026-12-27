@@ -167,8 +167,16 @@ export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY
  * stands 400 px from the middle goes a fifth of a pixel beside that way.
  */
 export const SLIDE_AS_ZOOM = 5e-4;
-/** What a step of the camera is to a shutter that knows a zoom: its own zoom, in logarithm, or that hair, where the chart's middle went (dx, dy) px and it zoomed by less. */
+/** What a step of the camera is to a shutter that knows a zoom: its own zoom, in logarithm, or that hair, where the picture went (dx, dy) px and it zoomed by less. */
 export const zoomOrSlide = (zoomLog, dx, dy) => (Math.abs(zoomLog) < SLIDE_AS_ZOOM && Math.hypot(dx, dy) > 1e-6 ? SLIDE_AS_ZOOM : zoomLog);
+
+/** How far the picture went, px, in the place that stands (mx, my) px from the chart's middle, where the chart grew by `grew`, in logarithm, and that middle went (dx, dy). */
+export const wentAt = (grew, dx, dy, mx, my) => { const by = -Math.expm1(-grew); return [dx + mx * by, dy + my * by]; };
+/**
+ * And a place for that: from the chart's middle (cx, cy) to where the pane is nearest to it, px, which is no way at all while it is in the pane. A chart that is zoomed into has its middle far outside: on Riemann's sphere a million times in it is
+ * 500 million px away, where the last hairs of any zoom are thousands of px and that of a hand's slide is 250,000, and the pictures of both were blurred so.
+ */
+export const intoPane = (cx, cy, W, H) => [Math.min(W, Math.max(0, cx)) - cx, Math.min(H, Math.max(0, cy)) - cy];
 
 // A zoom is made about a point, and the soft end follows this step's zoom on behind the step, about this step's
 // point. The picture came about the point of the step before. Where the two points stand (dx, dy) CSS px apart, the two
