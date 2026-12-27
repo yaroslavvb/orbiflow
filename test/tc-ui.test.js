@@ -396,7 +396,7 @@ test('a press on a chip writes the card once, whatever it changes, and what the 
       ['a colour of one generator', { act: 'col', gen: '0', val: '2' }, (s) => s.gens[0].col === 2],
       ['a count of delays', { act: 'm', val: '4' }, (s) => s.m === 4],
       ['a delay of one generator', { act: 'time', gen: '1', val: '2' }, (s) => s.gens[1].time === 2],
-      ['time turned round in one generator', { act: 'dir', gen: '0' }, (s) => s.gens[0].back],
+      ['time turned round in one generator', { act: 'dir', gen: '0', val: '1' }, (s) => s.gens[0].back],
       ['the colours cleared', { act: 'none' }, (s) => s.gens.every((g) => !g.col)],
       ['the other set of generators', { act: 'set', val: '1' }, (s) => s.set === 1 && s.gens.length !== n],
     ]) {

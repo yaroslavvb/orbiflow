@@ -29,19 +29,21 @@ const rowHtml = (id, label, chips, more = '') => `<div class="tc-row${more}"><sp
  * `none(v)`: the value has nothing to set on this surface, and why, in a few words. Its chip is gray and chooses
  * nothing, and a press on it is told why (so it is `aria-disabled`, which still hears a press, and not `disabled`,
  * which a finger cannot reach). The one that is on stays a key.
+ * `mark(v)`: a drawing in place of the text, and a reader of the screen is told the title for it. `cls`: the class that
+ * they have their look by.
  */
-function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, swatch = null, none = null }) {
+function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, swatch = null, none = null, mark = null, cls = 'tc-chip' }) {
   const has = values.includes(cur);   // (the Tab key stops at the chip that is on; where none is, at the first)
   return values.map((v, vi) => {
     const why = none && !disabled && v !== cur ? none(v) : '';
-    return `<button type="button" class="tc-chip" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}">${swatch ? `<i class="tc-sw" style="background:${swatch(v)}"></i>` : ''}${esc(text(v))}</button>`;
+    return `<button type="button" class="${cls}" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}"${mark ? ` aria-label="${esc(title(v))}"` : ''}>${swatch ? `<i class="tc-sw" style="background:${swatch(v)}"></i>` : ''}${mark ? mark(v) : esc(text(v))}</button>`;
   }).join('');
 }
 
 /** Into how many parts the period is cut. */
 function partsRow(v, { dis, hasTime }) {
   const m = v.m, list = dis || !v.parts.length ? TIME_PARTS : v.parts, turned = v.rev.some(Boolean);
-  // (his notes of Sun 20 Dec 2026, 09:00 and 11:52: the known-reversals row is gone; reversals are toggled on each generator's own switch below)
+  // (his notes of Sun 20 Dec 2026, 09:00 and 11:52: the known-reversals row is gone; the way time runs is chosen in each generator's own row below)
   return rowHtml('tc-m-lab', 'Period ÷', chipsHtml({
     act: 'm', values: list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y), cur: m, text: String, title: (x) => `Offsets in ${partWord(x)} of the period`, disabled: dis,
     none: (x) => (hasTime(x) ? '' : turned ? `No offsets in ${partWord(x)} of the period under this reversal` : `No offsets in ${partWord(x)} of the period on this surface`),
@@ -71,20 +73,33 @@ function setsRow(v, dis) {
 
 // ---- a generator's row: what it adds to the row's class, and what follows the generator's name in it
 
+/**
+ * Which way the generator's time runs, on or back: one choice of two, and both are in sight. Back is gray, and says why,
+ * where no map of the group turns the generator's time round.
+ * (Until his note of Sat 26 Dec 2026, 11:08, "The 'infinity infinity' is not allowing me the time backward flow", one key
+ *  stood here, a switch that drew the way that was on. A lone ▶ beside the offsets reads as "play", and ◀ came into sight
+ *  only after a press.
+ *  The two look as chips look and are none, `tc-dir` alone: a chip of a generator's row is an offset on offer, and the
+ *  checks and the tools that count a row's chips go by that.)
+ */
+function waysHtml(v, i, name, dis) {
+  const ways = chipsHtml({
+    act: 'dir', gen: i, cls: 'tc-dir', values: [0, 1], cur: v.rev[i], mark: timeDirSvg, disabled: dis,
+    title: (back) => `${name}: time runs ${back ? 'backwards' : 'forwards'}`,
+    none: (back) => (back && !v.canTurn[i] ? `No time reversal for ${name} on this surface` : ''),
+  });
+  return `<span class="tc-ways" role="radiogroup" aria-label="The way time runs for ${esc(name)}">${ways}</span>`;
+}
+
 /** Under Time: the way the generator's time runs, and its offset. */
 function timeRow(v, i, name, { dis }) {
   const m = v.m, openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0];
-  // (the way this generator's time runs: a switch. Gray, and it says why, where no map of the group turns it.
-  //  It looks as a chip looks and is none, `tc-dir` alone: a chip of a generator's row is a value on offer,
-  //  and the keys, the checks and the tools that count a row's chips go by that.)
-  const back = !!v.rev[i], why = !dis && !back && !v.canTurn[i] ? `No time reversal for ${name} on this surface` : '';
-  const dir = `<button type="button" class="tc-dir" role="switch" aria-checked="${back}" data-act="dir" data-gen="${i}"${dis ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || `${name}: time runs ${back ? 'backwards' : 'forwards'}`)}" aria-label="${esc(`Time reversal of ${name}`)}">${timeDirSvg(back)}</button>`;
-  const say = (x) => (back ? (x ? `${name}: backwards, ${fracText(x, m)} of a period later` : `${name}: backwards`) : (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`));
+  const say = (x) => (v.rev[i] ? (x ? `${name}: backwards, ${fracText(x, m)} of a period later` : `${name}: backwards`) : (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`));
   const chips = chipsHtml({ act: 'time', gen: i, values: openVals, cur: v.a.m === m ? (v.a.time[i] || 0) % m : 0, text: (x) => fracText(x, m), title: say, disabled: dis || openVals.length < 2 });
-  // (more than four offsets on offer stand on a line of their own, under the name and the switch: beside
-  //  them they left what the generator is no room, and the word ran under the switch. Four do so where the
-  //  card is narrow and its keys are a finger's, which is his iPad: page.css)
-  return [` tc-gen-time${openVals.length > 4 ? ' tc-gen-many' : openVals.length === 4 ? ' tc-gen-four' : ''}`, `${dir}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chips}</span>`];
+  // (more than four offsets on offer stand on a line of their own, under the name and the two ways: beside
+  //  them they left what the generator is no room, and the word ran under the keys. Four do so where the
+  //  card is at its narrow width, which is everywhere but on a phone: page.css)
+  return [` tc-gen-time${openVals.length > 4 ? ' tc-gen-many' : openVals.length === 4 ? ' tc-gen-four' : ''}`, `${waysHtml(v, i, name, dis)}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chips}</span>`];
 }
 
 /** Under Color: by how many colours the generator moves each on. */
@@ -124,8 +139,8 @@ function permStripHtml(gen, curP, valid, n, name, dis) {
 
 /** The generators, a row to each. */
 function gensHtml(v, which, ctx) {
-  const row = which === 'time' ? timeRow : v.a.generic ? permRow : colorRow;
-  return `<div class="tc-gens${which === 'time' ? ' tc-gens-time' : ''}" role="group" aria-label="The generators">` + v.gens.map((g, i) => {
+  const time = which === 'time', row = time ? timeRow : v.a.generic ? permRow : colorRow;
+  return `<div class="tc-gens${time ? ' tc-gens-time' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {
     // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
     //  it is in a word or three, on every row, as before: a hand and the checks find a row by it. One that belongs to no
     //  feature is called by that word itself: it has its mark alone, and its number after the word)

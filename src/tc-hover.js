@@ -6,7 +6,7 @@ const LINE_MS = 2600;  // (how long a finger or Pencil tap shows a generator)
 /** The generator whose row holds `el`, as its number, or -1. */
 export const rowOf = (el) => { const r = el instanceof Element ? el.closest('.tc-gen') : null; return r ? Number(r.dataset.gen) : -1; };
 /** `el` is in what a row sets, and not on the generator's name. */
-const onValue = (el) => !!el.closest('.tc-chips, .tc-perm-strip, .tc-dir, input');
+const onValue = (el) => !!el.closest('.tc-chips, .tc-perm-strip, .tc-ways, input');
 const finger = (t) => t === 'touch' || t === 'pen';
 
 /**

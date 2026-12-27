@@ -325,6 +325,7 @@ export const FILES = [
   'pane/every-print-goes-on-to-infinity-on-riemanns-sphere.mjs',
   'pane/the-quotient-real-copies-of-a-bigger-group-the-fan-elsewhere.mjs',
   'ui/time-reversal-in-time-color.mjs',
+  'ui/both-ways-of-time-stand-in-every-row.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
   'fluid/the-jets-fluid-and-its-film-meet-with-no-cut.mjs',

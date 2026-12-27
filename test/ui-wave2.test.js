@@ -26,12 +26,12 @@ test('n-1220-120607: meter bar, tooltip, and template say ghosts instead of ghos
   assert.equal(evenCount('2 ghosts'), '2 ghosts');
 });
 
-test('n-1220-090028 / n-1220-115225: Time + Color drops known-reversals row and drag handle while keeping per-generator switches', () => {
+test('n-1220-090028 / n-1220-115225: Time + Color drops known-reversals row and drag handle while each generator keeps its own choice of the way time runs', () => {
   const ui = tcSrc(), css = read('page.css');
   assert.doesNotMatch(ui, /tc-turn-strip|tc-turnchip|tc-turns|tc-grip|Drag to move/);
   assert.doesNotMatch(css, /\.tc-grip\s*\{|\.tc-turn-strip\s*\{|\.tc-turnchip\s*\{/);
-  assert.match(ui, /class="tc-dir" role="switch"/, 'per-generator time reversal switch remains');
-  assert.match(ui, /data-act="dir"/);
+  // (both ways side by side since Sat 26 Dec 2026, a switch until then: test/tc-ways.test.js)
+  assert.match(ui, /act: 'dir', gen: i, cls: 'tc-dir', values: \[0, 1\]/, 'per-generator time reversal remains');
 });
 
 test('n-1220-112435: log radial disc replaces Klein disc in offered charts and Klein moves under long press', () => {

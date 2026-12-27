@@ -16,10 +16,10 @@
 //
 // A generator may also turn time round (his words, Sat 19 Dec 2026: "also support generic space-time crystal. It's
 // not only that I have offsets, but I also can do negation of time ... design a proper UI that lets me all explore
-// time reversal symmetries"; Xu and Wu, arXiv:1703.03388). Under Time each generator has a switch for the way its
-// time runs, and a row, Reversal, lists every way the generators can be turned at once: they are the maps of the
-// group into a group of two, so a switch that the relations tie to others takes those with it. The offsets on offer
-// are then the ones that fit the relations as the turned generators change them (tcRows with the turnings).
+// time reversal symmetries"; Xu and Wu, arXiv:1703.03388). Under Time each generator has both ways that its time can
+// run, on and back, and one of them is on. The ways the generators can be turned at once are the maps of the group into
+// a group of two, so a generator that the relations tie to others takes those with it. The offsets on offer are then
+// the ones that fit the relations as the turned generators change them (tcRows with the turnings).
 
 import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
@@ -245,7 +245,7 @@ export function createTcDialog(deps) {
       return;
     }
     if (actName === 'set') press(() => edit.setSet(val));
-    else if (actName === 'dir') press(() => edit.setTurn(gen));
+    else if (actName === 'dir') press(() => edit.setTurn(gen, val));
     else if (actName === 'n') press(() => edit.setColors(val));
     else if (actName === 'm') press(() => edit.setParts(val));
     else if (actName === 'col') press(() => edit.setColor(gen, val));
@@ -262,10 +262,10 @@ export function createTcDialog(deps) {
     const t = ev.target;
     if (!(t instanceof Element)) return;
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
-    // (a row of chips is one stop of the Tab key: the arrows go along it and choose. Not a generator's switch for
-    //  time's way, which stands alone in its row and is pressed.)
+    // (a row of chips is one stop of the Tab key: the arrows go along it and choose. So are the two ways that a
+    //  generator's time can run)
     const isTab = t.classList.contains('tc-tab');
-    if (!isTab && !t.classList.contains('tc-chip')) return;
+    if (!isTab && !t.matches('.tc-chip, .tc-dir')) return;
     const d = arrowStep(ev);
     if (!d) return;
     const items = [...t.parentElement.children].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true'), i = items.indexOf(t);

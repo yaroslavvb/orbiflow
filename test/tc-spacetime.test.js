@@ -1057,21 +1057,18 @@ test('a way is said by the generators\' places, and the places are the piece\'s:
   tcClear();
 });
 
-test('the card is wired for it: a switch on every generator, the row of every reversal, and what a press does', () => {
+test('the card is wired for it: both ways of time on every generator, and what a press does', () => {
   const ui = tcSrc(), css = read('src/page.css');
-  // the switch: one predicate with its reason (principle 6), a name for a reader of the screen
-  assert.match(ui, /role="switch"/);
-  // (and it is no chip: a chip of a generator's row is a value on offer, which the arrow keys, the older checks and the
-  //  tools that count a row's chips go by; nor is a way of the Reversal row a chip of a permutation)
-  assert.match(ui, /class="tc-dir" role="switch"/);
+  // (what stands in a row, and what a press on it puts on: test/tc-ways.test.js)
+  // (a way is no chip: a chip of a generator's row is an offset on offer, which the older checks and the tools that count a
+  //  row's chips go by; nor is a way of the Reversal row a chip of a permutation)
   assert.doesNotMatch(ui, /tc-chip tc-dir|tc-turn-strip|tc-turnchip|tc-grip/);
-  assert.match(css, /\.tc-dir \{[^}]*min-height: 30px/, 'the switch has a chip\'s look by rules of its own');
-  assert.match(css, /@media \(pointer: coarse\) \{ \.tc-dir \{ min-width: 34px; min-height: 40px; \} \}/, 'and a finger\'s size where a finger presses it');
-  assert.match(ui, /data-act="dir"/);
-  assert.match(ui, /No time reversal for \$\{[^}]+\} on this surface/, 'a gray switch says why');
+  assert.match(css, /\.tc-dir \{[^}]*min-width: 30px; min-height: 30px/, 'a way has a chip\'s look by rules of its own');
+  assert.match(css, /@media \(pointer: coarse\) \{ \.tc-dir \{ min-width: 34px; min-height: 40px; \}/, 'and a finger\'s size where a finger presses it');
+  assert.match(ui, /No time reversal for \$\{[^}]+\} on this surface/, 'a gray way says why');
   assert.doesNotMatch(ui, /data-act="turn" data-val="/, 'the Reversal row was removed (n-1220-090028 / n-1220-115225)');
   assert.match(ui, /tcTurnings\(/);
-  assert.match(ui, /offsetsWith\(v\.rows, v\.rev, 2, gen, v\.rev\[gen\] \? 0 : 1\)/, 'a press takes with it the fewest generators that must follow');
+  assert.match(ui, /offsetsWith\(v\.rows, v\.rev, 2, gen, back\)/, 'a press takes with it the fewest generators that must follow');
   assert.match(ui, /follows?', to fit the group|'follow' : 'follows'\}, to fit the group/, 'and the card says who followed');
   assert.match(ui, /offsetsNear\(rows, cur, m\)/, 'the offsets after a change of the turnings: the nearest that fit');
   assert.match(ui, /delays? changed to fit the symmetry/);

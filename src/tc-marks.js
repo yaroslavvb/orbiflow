@@ -21,7 +21,7 @@ export function fracText(v, m) {
 
 /** The way time runs, as a mark: a filled triangle, to the right where it runs on and to the left where it runs back. */
 export function timeDirSvg(back) {
-  return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;
+  return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;
 }
 
 /** What a generator is, in a word or three: the word for its kind, with the order of a turn. */

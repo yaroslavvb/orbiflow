@@ -130,7 +130,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   /**
    * The turnings `rev` are put on (one 0 or 1 for each generator; a map of the group into a group of two). The
    * offsets in time stay where they still fit the relations as the new turnings make them; where they do not, as
-   * few of them move as can be, and the card's line says how many. `by`: the generator whose switch was pressed;
+   * few of them move as can be, and the card's line says how many. `by`: the generator whose key was pressed;
    * another generator that had to turn with it is named.
    */
   function putTurns(rev, by) {
@@ -144,9 +144,9 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     if (said.length) say(said.join('. '));
     put({ m, time, rev: any ? rev.slice() : [] });
   }
-  /** A generator's switch: its time runs the other way. Those the relations tie to it follow, as few as can be. */
-  function setTurn(gen) {
-    const v = view(), next = offsetsWith(v.rows, v.rev, 2, gen, v.rev[gen] ? 0 : 1);
+  /** A generator's time runs on (`back` 0) or back (1). Those the relations tie to it follow, as few as can be. */
+  function setTurn(gen, back) {
+    const v = view(), next = offsetsWith(v.rows, v.rev, 2, gen, back);
     if (!next) { say(`No time reversal for ${shown(v, gen).label} on this surface`); return; }
     putTurns(next, gen);
   }
