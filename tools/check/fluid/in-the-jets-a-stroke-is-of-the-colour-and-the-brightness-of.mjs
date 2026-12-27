@@ -1,9 +1,13 @@
 import path from 'node:path';
-import { here, section, ok, waitFrames, openBare, state } from '../harness.mjs';
+import { here, section, ok, state } from '../harness.mjs';
+import { stepped } from '../helpers/stepped.mjs';
 
 // ---- in the Jets a stroke takes its colour from the picture (his note of Mon 7 Dec 2026, 22:11)
 // Until then a stroke's colour came off a wheel of hues, a fifth of a turn on at each stroke, whatever the pencil came
 // down on; every fifth stroke was dark; the hue crept on along the stroke; and its sparks were near white.
+// (Since Sun 27 Dec 2026 the page is on a clock of the check's own, a sixtieth of a second a frame, and the colour taken is held against
+// the very picture that the page took it from. Until then a frame or two lay between the two, so a place was looked for that stands still for
+// as long: in the plain fluid of Sat 26 Dec there is none on ∗5•, and what was judged went by luck.)
 const PICK_M = await import(path.join(here, '..', 'src', 'paint-pick.js'));
 section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colour, and the brightness, of what the pencil came down on, and keeps it to its end ("if I hit black, it should keep painting black, and if I hit ... bright ... blue, it should keep painting bright blue")', async () => {
   const { PICK } = PICK_M;
@@ -11,14 +15,13 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
   const nn = (f, none = null) => (c, ...r) => (c ? f(c, ...r) : none);
   const inkFor = nn(PICK_M.inkFor), shownAs = nn(PICK_M.shownAs), sparkTint = nn(PICK_M.sparkTint);
   const luma = nn(PICK_M.luma, NaN), sparkShare = nn(PICK_M.sparkShare, NaN), isDim = (c) => !!c && PICK_M.isDim(c);
-  const desk = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: 'dark' };
   const f3 = (c) => (c ? '[' + Array.from(c).map((v) => v.toFixed(2)).join(', ') + ']' : 'none');
   const off = (a, b) => (a && b ? Math.max(...Array.from(a).map((v, i) => Math.abs(v - b[i]))) : NaN);
   const px = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '?');
   const sat = nn((c) => Math.max(...c) - Math.min(...c), NaN), top = nn((c) => Math.max(...c), NaN);
   const under = (a, b, eps = 0.03) => !!a && !!b && a.every((v, i) => v <= b[i] + eps);      // (no part of a above b's)
   const mid3 = (rows) => [0, 1, 2].map((k) => { const v = rows.map((r) => r[k]).sort((p, q) => p - q); return v[v.length >> 1]; });
-  const GROUND = [0.035, 0.055, 0.062];               // (the picture's bare ground on a dark page: fluid-shaders-display.js)
+  const GROUND = [0, 0, 0];                           // (the Jets' bare ground on a dark page: "Make sure the background is black, completely black", Wed 16 Dec 2026. It was tinted until then)
   const wheelSpark = nn((c) => c.map((v) => v + (1 - v) * 0.72));                            // (a wheel stroke's sparks: fluid-paint-light.js, createBrushSparks)
   /** The wheel's ink (hsv, 0.88 full and 0.95 bright), or the dark ink every fifth stroke had. */
   const ofWheel = (c) => !!c && ((Math.abs(Math.max(...c) - 0.95) < 0.01 && Math.abs(Math.min(...c) - 0.114) < 0.01) || off(c, [0.04, 0.05, 0.09]) < 1e-6);
@@ -51,15 +54,22 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
       gl: () => document.querySelector('#stage2 canvas.fluid-gl').getContext('webgl2'),
     };
   });
+  const frames = (pg, n) => pg.evaluate((n) => window.__step.frames(n), n);
+  /** The print has its picture, the pencil is on, and the jets have run for three and a half seconds. */
   const ready = async (pg, print = 'jets') => {
-    await pg.waitForFunction((p) => window.orbiflow.state().print === p && window.orbiflow.fluid().ready && window.orbiflow.fluid().active, print, { timeout: 30000 });
-    await pg.evaluate(() => window.orbiflow.setFluidMode('draw'));
-    await pg.waitForTimeout(3500);
+    await pg.evaluate(async (print) => {
+      const S = window.__step, o = window.orbiflow;
+      for (let i = 0; i < 600 && !(o.state().print === print && o.fluid().ready && o.fluid().active); i++) await S.frame();
+      await S.pictured(); await S.made();
+      o.setFluidMode('draw');
+      o.jetsStep(210);
+      await S.frames(6);
+    }, print);
     await seer(pg);
   };
-  const to = async (pg, hash, print = 'jets') => { await pg.evaluate((h) => { location.hash = h; }, hash); await waitFrames(pg, 3); await ready(pg, print); };
+  const to = async (pg, hash, print = 'jets') => { await pg.evaluate(async (h) => { location.hash = h; await window.__step.breathe(); await window.__step.frames(3); }, hash); await ready(pg, print); };
   /** The picture's glow (the engine's flag for it), on or off. */
-  const glow = async (pg, on) => { await pg.evaluate((v) => window.orbiflow.flags.set({ 'fluid.bloom': v }), on); await waitFrames(pg, 2); };
+  const glow = async (pg, on) => { await pg.evaluate((v) => window.orbiflow.flags.set({ 'fluid.bloom': v }), on); await frames(pg, 2); };
   /**
    * Two looks at the picture six frames apart. Of its places that are even and stay as they are, the best first:
    * `brights`, the most coloured of the bright ones; `dims`, the most even of the dim ones that begin a run of dim
@@ -67,7 +77,7 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
    * an even one the least uneven. `darks`: the darkest places that stay as they are.
    */
   const places = async (pg) => {
-    const a = await pg.evaluate(() => window.__pk.scan()); await waitFrames(pg, 6); const b = await pg.evaluate(() => window.__pk.scan());
+    const a = await pg.evaluate(() => window.__pk.scan()); await frames(pg, 6); const b = await pg.evaluate(() => window.__pk.scan());
     const all = a.map((g, i) => ({ ...g, drift: off(g.c, b[i].c), range2: b[i].range }));
     const even = all.filter((g) => g.range < 0.15 && g.range2 < 0.15 && g.drift < 0.05);
     const page0 = (g) => luma(g.c) > 0.97 && sat(g.c) < 0.03;
@@ -84,100 +94,65 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
       somes: somes.length ? somes : all.filter((g) => !page0(g) && g.drift < 0.1).sort((p, q) => (p.range + p.range2 + p.drift) - (q.range + q.range2 + q.drift)),
     };
   };
-  /** The t-th best of a list of places, going round where the list is shorter. */
-  const nth = (list, t = 0) => (list.length ? list[t % Math.min(list.length, 6)] : null);
-  const bright = (q, t = 0) => nth(q.brights, t), dim = (q, t = 0) => nth(q.dims, t), some = (q, t = 0) => nth(q.somes, t);
+  const bright = (q) => q.brights[0], dim = (q) => q.dims[0], some = (q) => q.somes[0];
   // (a place with colour to it: a bright one, or failing that one that is not dark)
-  const vivid = (q, t = 0) => nth(q.brights.length ? q.brights : q.somes.filter((g) => luma(g.c) > 0.16 && top(g.c) > 0.25), t);
+  const vivid = (q) => q.brights[0] || q.somes.find((g) => luma(g.c) > 0.16 && top(g.c) > 0.25);
   /** The picture's places, looked for until there is one of the kind wanted (a picture that has just begun has few kinds). */
-  const want = async (pg, has, tries = 8) => { let q = null; for (let i = 0; i < tries; i++) { q = await places(pg); if (has(q)) break; await waitFrames(pg, 40); } return q; };
-  /**
-   * A stroke begun at a place of the kind wanted where the picture stands still enough to compare colours at (two
-   * looks two frames apart differ by no more than 0.03 there): such a place is looked for up to `tries` times, the
-   * next best of the kind each time. o: the stroke, or what makes it of the place and the picture's places.
-   */
-  const strokeAt = async (pg, has, o, tries = 6) => {
-    let q = null, moved = [];
-    for (let i = 0; i < tries; i++) {
-      q = await want(pg, (p) => !!has(p, 0));
-      const a = has(q, i);
-      if (a) { const r = await stroke(pg, { x: a.x, y: a.y, steady: 0.03, ...(typeof o === 'function' ? o(a, q) : o) }); if (!r.moving) return { s: r, pl: q, a, moved }; moved.push(r.moving); }
-      await waitFrames(pg, 30);
-    }
-    return { s: null, pl: q, a: null, moved };
+  const want = async (pg, has, tries = 8) => { let q = null; for (let i = 0; i < tries; i++) { q = await places(pg); if (has(q)) break; await frames(pg, 40); } return q; };
+  /** A stroke begun at the best place of the kind wanted. o: the stroke, or what makes it of the place and the picture's places. */
+  const strokeAt = async (pg, has, o) => {
+    const pl = await want(pg, (q) => !!has(q)), a = has(pl);
+    return { pl, a, s: a ? await stroke(pg, { x: a.x, y: a.y, ...(typeof o === 'function' ? o(a, pl) : o) }) : null };
   };
   /** Why no stroke was made: for a check's words. */
-  const noPlace = (r, what = 'place') => `(no ${what} that stands still found among ${r.pl ? r.pl.n : '?'}${r.moved && r.moved.length ? `; ${r.moved.length} were changing, by ${r.moved.map((d) => px(d)).join(', ')} in two frames` : ''})`;
+  const noPlace = (r, what = 'place') => `(no ${what} found among ${r.pl ? r.pl.n : '?'})`;
   /**
-   * A stroke by a mouse made in the page (so that a press and what follows it are one moment): down at (x, y), `first`
-   * moves in that same moment, then a move a frame once the stroke's colour has come, `n` moves in all, each (dx, dy)
-   * on; or a tap. What the pencil reports at the press, frame by frame, and at the end; `shown`: the screen at the
-   * press, and `scene`: the picture there before its glow, both read in the press's own moment (plain: the glow is
-   * left as it is, and the two are one look). watch: the picture a move behind the pencil, read as it goes (and
-   * before). mute: the drawing never says its answer is there. reads: what was read out of the drawing meanwhile,
-   * each [wide, high, into what, was a frame buffer bound to read from]. steady: two looks at the place first, two
-   * frames apart; where they differ by more than this the place is changing too fast to compare colours at: nothing
-   * is pressed, and { moving } says by how much. Otherwise the press is in the second look's own moment.
-   * watch: `before` is the path at the press; `behind[j]` is the picture where the piece from j to j + 1 began, read
-   * with that piece laid and the fluid taken one step of a sixtieth of a second on (the page's own step is as long
-   * as the machine's frame was: on a busy machine the jets fill a crossed place again within one).
+   * A stroke made in the page: down at (x, y), `first` moves in that same moment, then a move a frame once the stroke's
+   * colour has come, `n` moves in all, each (dx, dy) on; or a tap. `pointer`: a mouse, or a finger.
+   * What the pencil reports at the press, frame by frame (the first of them is the frame out of which the page asks for its
+   * square), and at the end; `shown`: the screen as that first frame has it, and `scene`: the picture there before its glow
+   * (plain: the glow is left as it is, and the two are one look). mute: the drawing never says its answer is there.
+   * reads: what was read out of the drawing meanwhile, each [wide, high, into what, was a frame buffer bound to read from].
+   * watch: the path in that first frame, `before`, and in `behind[j]` the picture where the piece from j to j + 1 began, once
+   * that piece is laid and the fluid a frame on.
    */
-  const stroke = (pg, o) => pg.evaluate((o) => new Promise((done) => {
-    const c2 = document.getElementById('c2'), gl = window.__pk.gl(), reads = [];
-    let t0 = 0;
-    const ev = (type, x, y, buttons) => c2.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y, bubbles: true, cancelable: true }));
-    const P = () => window.orbiflow.painted();
-    const at = (i) => [o.x + i * (o.dx || 0), o.y + i * (o.dy || 0)];
-    const n = o.n || 0, first = o.first || 0;
-    const out = { frames: [], steps: [], before: [], behind: [] };
-    const begin = () => {
-      let sh;
-      if (o.plain) { sh = window.orbiflow.shot(); out.shown = window.__pk.at(sh, o.x, o.y, 4); out.scene = out.shown; }
-      else { const b = window.__pk.both(o.x, o.y, 4); sh = b.sh; out.shown = b.shown; out.scene = b.scene; }
-      if (o.watch) for (let i = 0; i <= n; i++) out.before.push(window.__pk.at(sh, ...at(i), 3));
-      const rp = gl.readPixels;
-      gl.readPixels = function (x, y, w, h, f, t, dst) { reads.push([w, h, typeof dst, gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null]); return rp.apply(this, arguments); };
-      if (o.mute) gl.clientWaitSync = () => gl.TIMEOUT_EXPIRED;
-      const end = () => { delete gl.readPixels; delete gl.clientWaitSync; out.end = P(); out.reads = reads; done(out); };
-      out.was = P();
-      t0 = performance.now();
-      ev('pointerdown', o.x, o.y, 1);
-      for (let i = 1; i <= first; i++) ev('pointermove', ...at(i), 1);
-      if (o.tap) ev('pointerup', o.x, o.y, 0);
-      out.press = P();
-      let k = 0, i = first;
-      const tick = () => {
-        const p = P();
-        out.frames.push({ waiting: p.waiting, took: p.took, late: p.late, splats: p.splats, last: p.last, t: performance.now() - t0 });
-        if (++k > 300) { end(); return; }
-        if (p.waiting === 0 && !o.tap && i < n) {
-          out.steps.push({ i, last: p.last, spark: p.spark });
-          i++; ev('pointermove', ...at(i), 1);
-          // (the piece just drawn is laid here and now, and the fluid taken one step of a sixtieth of a second on)
-          if (o.watch) { window.orbiflow.jetsStep(0); out.behind[i - 1] = window.__pk.here(...at(i - 1), 3); }
-        } else if (p.waiting === 0 && (o.tap || i >= n)) {
-          if (!o.tap) ev('pointerup', ...at(i), 0);
-          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(end)));
-          return;
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+  const stroke = (pg, o) => pg.evaluate(async (o) => {
+    const S = window.__step, c2 = document.getElementById('c2'), gl = window.__pk.gl(), reads = [];
+    const ev = (type, [x, y], buttons) => {
+      const e = new PointerEvent(type, { pointerId: 1, pointerType: o.pointer || 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y, bubbles: true, cancelable: true });
+      c2.dispatchEvent(Object.defineProperty(e, 'timeStamp', { value: S.now() }));      // (the hand's pace is by the same clock)
     };
-    if (!o.steady) { begin(); return; }
-    const look = () => window.__pk.here(o.x, o.y, 4);
-    requestAnimationFrame(() => {
-      const a = look();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const b = look(), d = a && b ? Math.max(...a.c.map((v, i) => Math.abs(v - b.c[i]))) : 1;
-        if (d > o.steady) { done({ moving: d }); return; }
-        begin();
-      }));
+    const P = () => window.orbiflow.painted(), at = (i) => [o.x + i * (o.dx || 0), o.y + i * (o.dy || 0)];
+    const n = o.n || 0, first = o.first || 0, t0 = S.now(), out = { was: P(), frames: [], steps: [], before: [], behind: [] }, rp = gl.readPixels;
+    gl.readPixels = function (x, y, w, h, f, t, dst) { reads.push([w, h, typeof dst, gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null]); return rp.apply(this, arguments); };
+    if (o.mute) gl.clientWaitSync = () => gl.TIMEOUT_EXPIRED;
+    const frame = async (act) => { await S.frame(act); const p = P(); out.frames.push({ waiting: p.waiting, took: p.took, late: p.late, splats: p.splats, last: p.last, t: S.now() - t0 }); return p; };
+    let p = await frame(() => {
+      ev('pointerdown', at(0), 1);
+      for (let i = 1; i <= first; i++) ev('pointermove', at(i), 1);
+      if (o.tap) ev('pointerup', at(0), 0);
+      out.press = P();
     });
-  }), o);
+    let sh;
+    if (o.plain) { sh = window.orbiflow.shot(); out.shown = out.scene = window.__pk.at(sh, o.x, o.y, 4); }
+    else { const b = window.__pk.both(o.x, o.y, 4); sh = b.sh; out.shown = b.shown; out.scene = b.scene; }
+    if (o.watch) for (let i = 0; i <= n; i++) out.before.push(window.__pk.at(sh, ...at(i), 3));
+    for (let k = 0; k < 300 && p.waiting > 0; k++) p = await frame();
+    if (!o.tap) {
+      for (let i = first + 1; i <= n; i++) {
+        p = await frame(() => ev('pointermove', at(i), 1));
+        out.steps.push({ i, last: p.last, spark: p.spark });
+        if (o.watch) out.behind[i - 1] = window.__pk.here(...at(i - 1), 3);
+      }
+      ev('pointerup', at(n), 0);
+    }
+    await S.frames(3);
+    delete gl.readPixels; delete gl.clientWaitSync;
+    return { ...out, end: P(), reads };
+  }, o);
 
   // ---- on a desk, a dark page, the rosette ∗5•: a flower of jets on bare ground
-  const { ctx, page } = await openBare(desk, 'k=*5.&print=jets');
+  const { ctx, page } = await stepped('k=*5.&print=jets', 'laptop');
   await ready(page);
   let st = await state(page);
   let got = await strokeAt(page, bright, { dx: 10, dy: 0, first: 3, n: 11 }), s = got.s, pl = got.pl;
@@ -202,10 +177,10 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
     'a bright ink throws the sparks a stroke threw: near white',
     s ? `(sparks ${f3(s.end.spark)}; the ink's brightest part ${px(top(s.end.ink))}: ${px(100 * sparkShare(s.end.ink), 0)} % of a wheel stroke's whitening)` : '');
   // ---- black: from the bare ground into the flower
-  await waitFrames(page, 30);
+  await frames(page, 30);
   // (from the darkest place straight through a bright one, and on as far again and more: the fifteenth move stands on the bright place)
   const N = 24;
-  got = await strokeAt(page, (q, t = 0) => (q.darks.length && q.brights.length ? nth(q.darks, t) : null), (a, q) => ({ dx: (1.6 * (q.brights[0].x - a.x)) / N, dy: (1.6 * (q.brights[0].y - a.y)) / N, first: 2, n: N, watch: true }));
+  got = await strokeAt(page, (q) => (q.brights.length ? q.darks[0] : null), (a, q) => ({ dx: (1.6 * (q.brights[0].x - a.x)) / N, dy: (1.6 * (q.brights[0].y - a.y)) / N, first: 2, n: N, watch: true }));
   ({ s, pl } = got);
   ok(!!s && s.end.took === s.was.took + 1 && off(s.end.seen, GROUND) < 0.04 && off(s.end.seen, s.shown.c) < 0.04 && isDim(s.end.ink) && off(s.end.ink, s.end.seen) < 1e-9,
     'a stroke begun on black has black for its ink: the bare ground\'s own colour ("if I hit black, it should keep painting black")',
@@ -217,16 +192,14 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
     'and it keeps painting black: drawn on through the flower of jets, every piece is of that ink, the picture is dark where a piece of the stroke began and the flower was bright (at most such places, looked at with the piece laid and the fluid a sixtieth of a second on), and the stroke throws no sparks',
     s ? `(${lit.length} places of the path were bright, ${px(Math.min(...lit.map((q) => q.was)))} to ${px(Math.max(...lit.map((q) => q.was)))}; under the stroke ${litDark.length} of them are dark: ${lit.map((q) => px(q.now)).join(', ')}; sparks: ${s.end.spark ? f3(s.end.spark) : 'none'})` : '');
   // ---- a tap
-  await waitFrames(page, 40);
+  await frames(page, 40);
   got = await strokeAt(page, vivid, { tap: true }); ({ s, pl } = got);
   ok(!!s && s.press.waiting === 1 && s.press.splats === s.was.splats && s.end.waiting === 0 && s.end.took === s.was.took + 1 && s.end.splats > s.was.splats && off(s.end.seen, s.scene.c) < 0.12 && under(s.end.seen, s.shown.c, 0.08) && off(s.end.last, inkFor(s.end.seen, true)) < 1e-9 && !isDim(s.end.last),
     'a tap splashes in the colour it came down on: the splash waits for the colour too',
     s ? `(the picture there before its glow ${f3(s.scene.c)}; splashed with ${f3(s.end.last)}, ${s.end.splats - s.was.splats} splats, ${s.frames.findIndex((f) => f.waiting === 0)} frames on)` : noPlace(got));
   // ---- a drawing that does not answer
-  await waitFrames(page, 20);
-  pl = await want(page, (q) => !!vivid(q));
-  let a = vivid(pl);
-  s = a ? await stroke(page, { x: a.x, y: a.y, dx: 10, dy: 0, first: 3, n: 6, mute: true }) : null;
+  await frames(page, 20);
+  ({ s } = await strokeAt(page, vivid, { dx: 10, dy: 0, first: 3, n: 6, mute: true }));
   came = s ? s.frames.findIndex((f) => f.waiting === 0) : -1; held = s ? s.frames.filter((f) => f.waiting === 1) : [];
   ok(!!s && came >= 1 && s.frames[came].t >= PICK.wait - 20 && s.frames[came].t < PICK.wait + 250 && held.every((f) => f.splats === s.was.splats) && s.end.late === s.was.late + 1 && s.end.took === s.was.took && s.end.splats > s.was.splats && ofWheel(s.end.last) && s.end.waiting === 0
     && (isDim(s.end.last) ? s.end.spark === null : off(s.end.spark, wheelSpark(s.end.last)) < 1e-9),
@@ -234,7 +207,7 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
     s ? `(let go after ${px(came >= 0 ? s.frames[came].t : NaN, 0)} ms; ink ${f3(s.end.last)}; sparks ${f3(s.end.spark)}; ${s.end.splats - s.was.splats} splats)` : '');
   // ---- a picture drawn without its glow (the engine's flag; a phone that is hard at work has none): the drawing itself is read
   await glow(page, false);
-  await waitFrames(page, 20);
+  await frames(page, 20);
   got = await strokeAt(page, vivid, { dx: 10, dy: 0, first: 2, n: 5, plain: true }); ({ s, pl } = got);
   mine = s ? s.reads.filter((r) => r[0] === PICK.box && r[1] === PICK.box) : [];
   ok(!!s && s.end.took === s.was.took + 1 && mine.length === 1 && mine[0][2] === 'number' && mine[0][3] === false && off(s.end.seen, s.shown.c) < 0.12,
@@ -262,10 +235,11 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
     s ? `(the picture there before its glow ${f3(s.scene.c)}, taken ${f3(s.end.seen)}; the screen ${f3(s.shown.c)})` : noPlace(got));
   // ---- a dim place of ∗×: the stroke is dim along its length
   await to(page, 'k=*x&print=jets');
-  got = await strokeAt(page, dim, { dx: 10, dy: 0, first: 2, n: 8, watch: true }, 12); ({ s, pl } = got);
+  got = await strokeAt(page, dim, { dx: 10, dy: 0, first: 2, n: 8, watch: true }); ({ s, pl } = got);
   const trail = s ? s.behind.filter(Boolean).map((b) => b.c) : [], seenTrail = trail.length ? mid3(trail) : null;
   ok(!!s && s.end.took === s.was.took + 1 && !isDim(s.end.ink) && top(s.end.ink) < 0.5 && !!s.end.spark && off(s.end.spark, sparkTint(s.end.ink, true)) < 1e-9 && off(s.end.spark, s.end.ink) < 0.2 && luma(s.end.spark) < 0.7 * luma(wheelSpark(s.end.ink))
-    && trail.length >= 5 && off(seenTrail, s.shown.c) < 0.25,
+    // (and no brighter: until Sun 27 Dec 2026 the light under the pencil was as strong and as white on a dim ink as on a bright one, and lay .26 over it)
+    && trail.length >= 5 && off(seenTrail, s.shown.c) < 0.25 && under(seenTrail, s.shown.c, 0.1),
     'a stroke begun on a dim place is dim along its length: its sparks are flecks of its own ink, not the string of white lights a stroke threw, and the picture under the stroke is of the colour that was hit',
     s ? `(hit ${f3(s.shown.c)}; ink ${f3(s.end.ink)}; sparks ${f3(s.end.spark)}, where a wheel stroke's would be ${f3(wheelSpark(s.end.ink))}; under the stroke, the middle of ${trail.length} places: ${f3(seenTrail)}, ${px(off(seenTrail, s.shown.c))} from the colour hit)` : noPlace(got, 'run of dim places'));
   // ---- the Fluid print keeps its wheel: there the pencil is the only source of colour
@@ -281,42 +255,17 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
 
   // ---- a finger, on a phone
   {
-    const phone = { viewport: { width: 448, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
-    const { ctx: pc, page: F } = await openBare(phone, 'k=*x&print=jets');
+    const { ctx: pc, page: F } = await stepped('k=*x&print=jets', 'pixel-10');
     await ready(F);
-    const cdp = await pc.newCDPSession(F);
-    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
-    let r = null, fp = null;
-    const fmoved = [];
-    for (let i = 0; i < 6 && !r; i++) {
-      fp = await want(F, (q) => !!vivid(q));
-      const fa = vivid(fp, i);
-      if (fa) {
-        const was0 = await F.evaluate(() => window.orbiflow.painted());
-        // (two looks at the screen, two frames apart, the second with a look before the glow: a place that changes between them is left)
-        const look = await F.evaluate(([x, y]) => new Promise((res) => {
-          const a0 = window.__pk.here(x, y, 4);
-          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { const b = window.__pk.both(x, y, 4); res({ first: a0 && a0.c, scene: b.scene && b.scene.c, shown: b.shown }); })));
-        }), [fa.x, fa.y]);
-        const d = off(look.first, look.shown && look.shown.c);
-        if (!(d <= 0.03)) fmoved.push(d);
-        else {
-          await touch('touchStart', [{ x: fa.x, y: fa.y, id: 1 }]); await waitFrames(F, 3);
-          for (let k = 1; k <= 8; k++) { await touch('touchMove', [{ x: fa.x + 8 * k, y: fa.y + 3 * k, id: 1 }]); await waitFrames(F, 1); }
-          await touch('touchEnd', []); await waitFrames(F, 4);
-          r = { was: was0, scene: look.scene, shown: look.shown, end: await F.evaluate(() => window.orbiflow.painted()) };
-        }
-      }
-      if (!r) await waitFrames(F, 30);
-    }
-    ok(!!r && r.end.took === r.was.took + 1 && off(r.end.seen, r.scene) < 0.12 && r.end.splats - r.was.splats > 4 && off(r.end.last, r.end.ink) === 0 && r.end.waiting === 0,
+    const fgot = await strokeAt(F, vivid, { dx: 8, dy: 3, n: 8, pointer: 'touch' }), r = fgot.s;
+    ok(!!r && r.end.took === r.was.took + 1 && off(r.end.seen, r.scene.c) < 0.12 && r.end.splats - r.was.splats > 4 && off(r.end.last, r.end.ink) === 0 && r.end.waiting === 0,
       'under a finger on a phone, on ∗×, the same: the stroke is of the colour the finger came down on',
-      r ? `(the picture there before its glow ${f3(r.scene)}, taken ${f3(r.end.seen)}; the screen ${f3(r.shown && r.shown.c)}; ${r.end.splats - r.was.splats} splats, the last of ink ${f3(r.end.last)})` : noPlace({ pl: fp, moved: fmoved }));
+      r ? `(the picture there before its glow ${f3(r.scene.c)}, taken ${f3(r.end.seen)}; the screen ${f3(r.shown.c)}; ${r.end.splats - r.was.splats} splats, the last of ink ${f3(r.end.last)})` : noPlace(fgot));
     await pc.close();
   }
   // ---- by day
   {
-    const { ctx: lc, page: L } = await openBare({ ...desk, colorScheme: 'light' }, 'k=*x&print=jets&theme=light');
+    const { ctx: lc, page: L } = await stepped('k=*x&print=jets&theme=light', 'laptop');
     await ready(L);
     const lgot = await strokeAt(L, vivid, { dx: 8, dy: 0, first: 2, n: 5 }), q = lgot.s;
     const scene = q ? q.scene.c : null;

@@ -6350,6 +6350,37 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
   }
 });
 
+test('the scene that is kept is that of the frame drawn last: a picture drawn without its glow keeps none, on the plane, the hyperbolic plane and a ball', () => {
+  // (the pencil of the Jets takes its colour from it, fluid-paint.js. Until Sun 27 Dec 2026 a flat and a hyperbolic picture that had lost its glow, as a weak phone's does at its
+  //  third level, or one of more than twelve million pixels, six on any but a strong desk, handed it the last one that had one)
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags(); clearForcedKnobs();
+    globalThis.screen = { width: 1705, height: 1082 };
+    globalThis.window = { innerWidth: 1705, innerHeight: 1082, matchMedia: () => ({ matches: false }) };
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_mid' });
+    f.setVisible(true);
+    for (const [sig, chart] of [['2222', 'plane'], ['*642', 'disc'], ['*532', 'globe']]) {
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), picToDom = picToDomMatrix(m, dom);
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      const draw = (W, H) => { f.step(1 / 60, { tier: 0 }); assert.equal(f.render({ W, H, dpr: 2, chart, zoom: 1, picToDom, dark: true, before: null, open: 0, taps: 0, tier: 0 }), true, `${sig}: drawn`); return f.getSceneTex(); };
+      for (let i = 0; i < 3; i++) draw(900, 700);
+      assert.ok(draw(900, 700), `${sig}: a picture with its glow keeps the one before it`);
+      setFlags({ 'fluid.bloom': false });
+      assert.equal(draw(900, 700), null, `${sig}: one without keeps none`);
+      setFlags({ 'fluid.bloom': true });
+      assert.ok(draw(900, 700), `${sig}: and with the glow back it is there again`);
+      assert.equal(f.getFidelityMetrics().bloomLevels > 0, true);
+    }
+  } finally {
+    resetFlags(); clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
 // The average of the ink's light is brighter than the ink where that is thin, and which of the two a pixel shows goes by how many cells of ink fall on it. Until Fri 25 Dec 2026 a level down, which makes the canvas
 // smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56).
 test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, in a picture that rests and in one that moves', () => {
