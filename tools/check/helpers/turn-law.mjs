@@ -22,14 +22,14 @@ export function turnsOf(text, gen, k) {
 const stageOf = (page) => page.evaluate(() => { const { width, height } = document.getElementById('stage2').getBoundingClientRect(); return { width, height }; });
 
 /**
- * With the card open and the pointer on the row of its first generator that turns time round, what `ask(card, its number)` gives; null where
+ * With the card open and the pointer on the row of its first generator that turns time round (or that `which` names), what `ask(card, its number)` gives; null where
  * no generator does. While it stands there the page says where that generator carries places of the picture (carriedTo).
  */
-export async function onTurnsRow(page, ask) {
+export async function onTurnsRow(page, ask, which = (g) => g.back) {
   await page.evaluate(() => window.orbiflow.tcCard('time'));
   await page.waitForSelector('#tc-pop .tc-gen');
   const card = await page.evaluate(() => { const t = window.orbiflow.tc(); return { gens: t.card.gens, m: t.card.m, text: t.text, period: t.period }; });
-  const gi = card.gens.findIndex((g) => g.back);
+  const gi = card.gens.findIndex(which);
   if (gi >= 0) await page.hover(`.tc-gen[data-gen="${gi}"] .tc-name`);
   const answer = gi >= 0 ? await ask(card, gi) : null;
   await page.evaluate(() => window.orbiflow.tcCard(false));
@@ -65,14 +65,17 @@ export async function carriedTo(page, pts, reach) {
  * each other: toward a globe's limb it does not (`reach`), and on the ring of 22∞, whose half turns change the outer rim for the inner one, it
  * does nowhere: there this gave 17.7 against 23.1, and a reading by equal patches of the surface 3.0 against 10.5 (Thu 24 Dec 2026).
  *
+ * `which`: another generator than the first that turns time round. For one that keeps time's way and costs a part of the period the law is `onward`, and the
+ * other two say nothing.
+ *
  * Gives { gen, name, tau, turned, film, plain, onward, still, half, round, lit, places, readings } or { why }.
  */
-export async function turnLaw(page, { reach = 1.6, PER = 24, wide = 160 } = {}) {
+export async function turnLaw(page, { reach = 1.6, PER = 24, wide = 160, which } = {}) {
   // (the places of the picture, so many px across, that the page is asked for)
   const box = await stageOf(page), W = wide, H = Math.round(W * box.height / box.width), sx = W / box.width, sy = H / box.height, pts = [];
   for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2) pts.push([(x + 0.5) / sx, (y + 0.5) / sy]);
-  const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, reach) }));
-  if (!asked) return { why: 'no generator of the card turns time round' };
+  const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, reach) }), which);
+  if (!asked) return { why: which ? 'no such generator' : 'no generator of the card turns time round' };
   const { card, gi, to } = asked;
   if (!to) return { why: 'the page gave no map of the generator' };
   // (sparks and specks go where chance sends them, so they keep no law and never come round: the reading is of the ink)
