@@ -15,6 +15,7 @@ import { DOMAIN_E_FS } from '../src/domain-gl-shaders.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
 import { FS_E, BLUR_E } from '../src/waves-gl.js';
 import { BALL_FS } from '../src/clocks-ball-gl.js';
+import { POLE_FRAG } from '../src/draw-tile-gl.js';
 
 const DPR = 2, ZOOMS = [1, 8, 100, 1e4, 1e6, 1e8, 1e10], none = () => [0, 0, 0, 0];
 /** A flat surface as the painters have it: its piece, the picture's plane to the piece's, and how large its cells are drawn. */
@@ -50,6 +51,7 @@ const PAINTERS = {
   'the folding painter': (() => { const p = tapped(DOMAIN_E_FS, 'vec2 latFolded = lat - floor(lat + 0.5);', 'vec4(latFolded, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uBakeTex: none, uFarTex: none, uBakeScaleRatio: 0.3, uBakeSize: 2048 }); return (px) => p.run(px.at)?.dbg; }; })(),
   'the Ripples': (() => { const p = tapped(FS_E, 'vec3 x = vec3(uv.x * uE1 + uv.y * uE2, 1.0);', 'vec4(uv, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uCount: 0, uRing: [1, 0.1, 3, 0.5], uLook: [3, 0, 1, 0] }); return (px) => p.run(px.at)?.dbg; }; })(),
   'the Clocks\' ball': (() => { const p = tapped(plainInts(BALL_FS), 'uv = vec2(dot(uLi.xy, mid - uO), dot(uLi.zw, mid - uO));', 'vec4(uv, 0.0, 0.0)'); return (v) => { p.set(clocksTold(v)); return (px) => p.run(px.at)?.dbg; }; })(),
+  'Draw\'s cell round infinity': (() => { const p = tapped(POLE_FRAG, 'vec2 uv = picToUv(at), pDx, pDy;', 'vec4(uv, 0.0, 0.0)'); return (v) => { const { V, u } = told(v); p.set({ ...u, uTex: none, uPx: [DPR, 0.3, 1e6, 2e6], uPieceA: [V[0], V[1], V[2], 0], uPieceB: [V[3], V[4], V[5], 0], uCellLi: S.dom.inv, uMaxLod: 9 }); return ({ x, y }) => p.run({ vPos: [x, y] })?.dbg; }; })(),
 };
 for (const [name, of] of Object.entries(PAINTERS)) test(`${name}: every pixel shows the place that is there, from 1 to ten thousand million times`, () => {
   for (const Z of ZOOMS) {
@@ -156,7 +158,7 @@ test('the Clocks\' ball stands where it stood as the exposure began and in its m
 });
 
 test('no shader works the ball out for itself any more', () => {
-  const src = new URL('../src/', import.meta.url), WAIT = ['draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
+  const src = new URL('../src/', import.meta.url), WAIT = ['fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
   const has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT;|riemannDenom\(/.test(fs.readFileSync(new URL(f, src), 'utf8')));
   assert.deepEqual(has.sort(), WAIT.sort(), 'those that are still to go over');
 });

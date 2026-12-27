@@ -5,6 +5,7 @@
 import { sized } from './print-canvas.js';
 import { poleCopies } from './draw-tile.js';
 import { pixelsOf, blank } from './draw-tiles.js';
+import { ballOf, poseAt } from './ball-near.js';
 
 const TAU = 2 * Math.PI;
 
@@ -87,15 +88,12 @@ export function createDrawPole(state, painter, tiles, canvas) {
       src = dynCv; mean = dynMean; texKey = dynK;
     }
     if (!(mean[3] > 1e-6)) return null;
-    const M = pr.toPieceM, u2 = cell.Li[0] * (M[2] - cell.o[0]) + cell.Li[1] * (M[5] - cell.o[1]), v2 = cell.Li[2] * (M[2] - cell.o[0]) + cell.Li[3] * (M[5] - cell.o[1]);
-    const mi = Math.floor(u2), mj = Math.floor(v2), fx = mi * cell.a[0] + mj * cell.b[0], fy = mi * cell.a[1] + mj * cell.b[1];
-    const eg = pole.eg, R = eg.riemannView;
+    const eg = pole.eg, near = ballOf(eg), V = poseAt(pr.toPieceM, near.w0, { e1: cell.a, e2: cell.b, inv: cell.Li });
     return {
       src, texKey,
       opts: {
         W: pr.W, H: pr.H, geom: [eg.cx, eg.cy, eg.Rpx, eg.stereoR], span: pole.span, pxLo: pole.pxLo, pxHi: pole.pxHi,
-        R,
-        pieceA: [M[0], M[1], M[2] - fx], pieceB: [M[3], M[4], M[5] - fy],
+        near, pieceA: V.slice(0, 3), pieceB: V.slice(3, 6),
         cellO: cell.o, cellLi: cell.Li, mean, maxLod: Math.log2(side),
       },
     };

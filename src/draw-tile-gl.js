@@ -23,7 +23,7 @@ import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
 import { setTexParams, setAnisotropy, fitTarget, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
-import { RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { nearOf, setBall, BALL_GLSL, BALL_STEPS_GLSL } from './ball-near.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -99,12 +99,10 @@ void main() {
   gl_Position = vec4(aPos.x * uScale.x - 1.0, uUp * (1.0 - aPos.y * uScale.y), 0.0, 1.0);
 }`;
 
-const POLE_FRAG = `#version 300 es
+export const POLE_FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D uTex;
-uniform vec4 uGeom;
 uniform vec4 uPx;
-uniform mat3 uR;
 uniform vec4 uPieceA;
 uniform vec4 uPieceB;
 uniform vec2 uCellO;
@@ -113,28 +111,23 @@ uniform vec4 uMean;
 uniform float uMaxLod;
 in vec2 vPos;
 out vec4 o;
-${RIEMANN_GLSL}
+${BALL_GLSL}${BALL_STEPS_GLSL}
 vec2 picToUv(vec2 pic) {
   vec2 w = vec2(uPieceA.x * pic.x + uPieceA.y * pic.y + uPieceA.z, uPieceB.x * pic.x + uPieceB.y * pic.y + uPieceB.z) - uCellO;
   return vec2(dot(uCellLi.xy, w), dot(uCellLi.zw, w));
 }
 void main() {
-  vec2 d = vPos - uGeom.xy;
-  float r = length(d), Rpx = uGeom.z;
-  float rim = clamp((Rpx - r) * uPx.x + 0.5, 0.0, 1.0);
+  float room, pz, near;
+  vec3 e = ballAt(ballD(vPos), room, pz);
+  float rim = clamp(0.5 - ballRim(room) * uPx.x, 0.0, 1.0);
   if (rim <= 0.0) discard;
-  vec2 u = vec2(d.x, -d.y) / Rpx;
-  float pz = sqrt(max(0.0, 1.0 - dot(u, u)));
-  vec3 q = uR * vec3(u, pz);
-  float denom = riemannDenom(q);
-  float px = uPx.y * (Rpx / uGeom.w) * denom * (0.82 + 0.18 * pz);
+  vec2 at = ballPlane(e, near);
+  float px = uPx.y * near * (0.82 + 0.18 * pz);
   if (px >= uPx.w) discard;
   float w = 1.0 - smoothstep(uPx.z, uPx.w, px);
-  vec2 uv = picToUv(uGeom.w * q.xy / denom);
-  float pzSafe = max(1.0e-3, pz);
-  vec3 d0 = uR * vec3(1.0, 0.0, -u.x / pzSafe), d1 = uR * vec3(0.0, -1.0, u.y / pzSafe);
-  float inv = 1.0 / denom, k = uGeom.w * inv / (Rpx * uPx.x);
-  vec2 pDx = k * (d0.xy - q.xy * inv * d0.z), pDy = k * (d1.xy - q.xy * inv * d1.z);
+  vec2 uv = picToUv(at), pDx, pDy;
+  ballSteps(e, pz, pDx, pDy);
+  pDx /= uPx.x; pDy /= -uPx.x;
   vec2 mDx = vec2(uPieceA.x * pDx.x + uPieceA.y * pDx.y, uPieceB.x * pDx.x + uPieceB.y * pDx.y);
   vec2 mDy = vec2(uPieceA.x * pDy.x + uPieceA.y * pDy.y, uPieceB.x * pDy.x + uPieceB.y * pDy.y);
   vec2 uvDx = vec2(dot(uCellLi.xy, mDx), dot(uCellLi.zw, mDx));
@@ -168,7 +161,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleSide = 0;
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
   const layer = { tex: null, fbo: null, w: 0, h: 0 };
-  const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8), poleR = new Float32Array(9);
+  const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8);
 
   const tilesMade = programsAhead({
     context: open, specs: [[VERT, FRAG], ...(ext ? [[OVER_VERT, OVER_FRAG]] : [])].map(named), furnish: ([tile, over]) => [() => furnish(tile, over), firstTile],
@@ -224,7 +217,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   function firstPole() {
     poleTex = newPoleTex();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    const o = { W: 2, H: 2, pxW: 2, pxH: 2, geom: [1, 1, 1, 1], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], span: 1, pxLo: 1, pxHi: 2, pieceA: [1, 0, 0], pieceB: [0, 1, 0], cellO: [0, 0], cellLi: [1, 0, 0, 1], mean: [0, 0, 0, 0], maxLod: 0 };
+    const o = { W: 2, H: 2, pxW: 2, pxH: 2, geom: [1, 1, 1, 1], near: nearOf({ cx: 1, cy: 1, Rpx: 1, W: 2, H: 2, riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1], stereoR: 1 }), span: 1, pxLo: 1, pxHi: 2, pieceA: [1, 0, 0], pieceB: [0, 1, 0], cellO: [0, 0], cellLi: [1, 0, 0, 1], mean: [0, 0, 0, 0], maxLod: 0 };
     hidden((dst) => { if (ext) poleOver(o, dst); else layPole(o); });
   }
   /** The context is lost, and what was made in it. */
@@ -379,7 +372,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   function furnishPole({ prog: p, u }) {
     poleP = p;
     poleU = {
-      scale: u.uScale, up: u.uUp, tex: u.uTex, geom: u.uGeom, px: u.uPx, R: u.uR, pieceA: u.uPieceA, pieceB: u.uPieceB,
+      scale: u.uScale, up: u.uUp, tex: u.uTex, ball: u, px: u.uPx, pieceA: u.uPieceA, pieceB: u.uPieceB,
       cellO: u.uCellO, cellLi: u.uCellLi, mean: u.uMean, maxLod: u.uMaxLod,
     };
     poleVao = gl.createVertexArray(); poleVbo = gl.createBuffer();
@@ -418,22 +411,17 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   }
 
   function layPole(o, up = 1) {
-    const [cx, cy, Rpx, stereoR] = o.geom;
+    const [cx, cy, Rpx] = o.geom;
     const x0 = Math.max(0, cx - Rpx - 2), y0 = Math.max(0, cy - Rpx - 2);
     const x1 = Math.min(o.W, cx + Rpx + 2), y1 = Math.min(o.H, cy + Rpx + 2);
     if (!(x1 > x0 && y1 > y0)) return;
     poleVerts[0] = x0; poleVerts[1] = y0; poleVerts[2] = x1; poleVerts[3] = y0;
     poleVerts[4] = x0; poleVerts[5] = y1; poleVerts[6] = x1; poleVerts[7] = y1;
-    const R = o.R;
-    poleR[0] = R[0]; poleR[1] = R[1]; poleR[2] = R[2];
-    poleR[3] = R[3]; poleR[4] = R[4]; poleR[5] = R[5];
-    poleR[6] = R[6]; poleR[7] = R[7]; poleR[8] = R[8];
     gl.useProgram(poleP);
     gl.uniform2f(poleU.scale, 2 / o.W, 2 / o.H);
     gl.uniform1f(poleU.up, up);
-    gl.uniform4f(poleU.geom, cx, cy, Rpx, stereoR);
+    setBall(gl, poleU.ball, o.near);
     gl.uniform4f(poleU.px, o.pxW / o.W, o.span, o.pxLo, o.pxHi);
-    gl.uniformMatrix3fv(poleU.R, false, poleR);
     gl.uniform4f(poleU.pieceA, o.pieceA[0], o.pieceA[1], o.pieceA[2], 0);
     gl.uniform4f(poleU.pieceB, o.pieceB[0], o.pieceB[1], o.pieceB[2], 0);
     gl.uniform2f(poleU.cellO, o.cellO[0], o.cellO[1]);
