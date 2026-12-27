@@ -30,6 +30,23 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
       const [x, y] = at(0.45, 0.55), on = document.elementFromPoint(x, y), say = (type, i) => S.frame(() => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x + dx * i, clientY: y + dy * i, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1 })));
       await say('pointerdown', 0); for (let i = 1; i <= 12; i++) await say('pointermove', i / 12); await S.frames(40); W.grab('b'); await say('pointerup', 1); await S.frames(30);
     };
+    /**
+     * A frame in the middle of a mouse's drag by (vx, vy) px a frame, in the 14 px of the two sides toward which the picture goes: half of what shows there in its exposure is outside of the pane by now, and all of it was inside before the drag. So: how far that
+     * frame is from the mean of the picture before along its way, and how far one of its moments is, % of white.
+     */
+    W.side = async (vx, vy) => {
+      const D = O.disc, b = canvas().getBoundingClientRect(), [x0, y0] = at(0.5, 0.5), s = D.toPoint(x0 - b.left, y0 - b.top).s2, r0 = D.euclidGeom().riemannView, q = [0, 1, 2].map((i) => r0[i] * s[0] + r0[3 + i] * s[1] + r0[6 + i] * s[2]);
+      const stands = () => { const r = D.euclidGeom().riemannView, on = [0, 1].map((i) => r[3 * i] * q[0] + r[3 * i + 1] * q[1] + r[3 * i + 2] * q[2]); return [D.cx() + D.Rpx() * on[0], D.cy() - D.Rpx() * on[1]]; };
+      const { w, h, k, d } = W.grab('a'), from = stands(), ways = [], on = document.elementFromPoint(x0, y0), say = (type, i) => S.frame(() => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x0 + vx * i, clientY: y0 + vy * i, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1 })));
+      await say('pointerdown', 0); for (let i = 1; i <= 9; i++) { await say('pointermove', i); ways.push(stands()); } const moving = W.grab('moving').d; await say('pointerup', 9); await S.frames(60);
+      const [was, now] = ways.slice(-2), lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      const read = (X, Y, c) => { const x = Math.floor(X), y = Math.floor(Y), fx = X - x, fy = Y - y; if (x < 0 || y < 0 || x + 1 >= w || y + 1 >= h) return NaN; const i = 4 * (y * w + x) + c; return (1 - fy) * ((1 - fx) * lin(d[i]) + fx * lin(d[i + 4])) + fy * ((1 - fx) * lin(d[i + 4 * w]) + fx * lin(d[i + 4 * w + 4])); };
+      const back = (X, Y, u, c) => read(X - (now[0] - from[0] - u * (now[0] - was[0])) * k, Y - (now[1] - from[1] - u * (now[1] - was[1])) * k, c);
+      let off = 0, own = 0, n = 0;
+      const ask = (X, Y) => { for (let c = 0; c < 3; c++) { let m = 0; for (let j = 0; j < 16; j++) m += back(X, Y, (j + 0.5) / 16, c) / 16; const one = back(X, Y, 0, c); if (!(m >= 0 && one >= 0)) continue; off += Math.abs(lin(moving[4 * (Y * w + X) + c]) - m); own += Math.abs(one - m); n++; } };
+      for (let i = 2; i < 14 * k; i += 3) { for (let Y = Math.round(0.1 * h); Y < 0.7 * h; Y += 5) ask(w - 1 - i, Y); for (let X = Math.round(0.4 * w); X < 0.9 * w; X += 5) ask(X, i); }
+      return { off: (100 * off) / n, own: (100 * own) / n, gone: [now[0] - was[0], now[1] - was[1]] };
+    };
     W.pinch = async (n, by) => { const [x, y] = at(0.6, 0.4), on = document.elementFromPoint(x, y); for (let i = 0; i < n; i++) await S.frame(() => on.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: by, deltaMode: 0, ctrlKey: true }))); await S.frames(60); await S.breathe(); };
   });
   for (const [sig, print, Z, side] of [['442', 'quotient', 3e4, 1], ['o', 'weave', 2e8, -1], ['*632', 'pebbles', 3e9, 1], ['442', 'commas', 1e6, -1], ['2222', 'clocks', 2e8, 1], ['442', 'draw', 3e4, -1], ['442', 'waves', 2e8, 1], ['442', 'jets', 1e6, 1]]) {
@@ -54,6 +71,12 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
     if (!(r.off < 0.25 * r.own)) smeared.push(line); said.push(line);
   }
   ok(!smeared.length, 'a frame of a slide by Alt, at 9 px a frame, is the mean of the sharp ones that it went through (% of white)', `(${(smeared.length ? smeared : said.slice(-3)).join('; ')})`);
+  const sides = [], torn = [];
+  for (const [sig, print, Z, side] of [['442', 'quotient', 2e8, 1], ['2222', 'weave', 2e8, -1], ['*632', 'pebbles', 3e9, 1], ['2222', 'quotient', 1e6, 1]]) {
+    const r = await page.evaluate(async (hash) => { await window.__whole.stand(hash); return window.__whole.side(12, -7); }, farIn(sig, print, Z, 200, side)), line = `${sig}, ${print}, ${Z.toExponential(0)}: ${r.off.toFixed(2)} off the mean, one moment ${r.own.toFixed(2)}`;
+    sides.push(line); if (!(r.own > 0.5 && r.off < 0.3 * r.own)) torn.push(line);
+  }
+  ok(!torn.length, 'and so is a frame of a drag in the last 14 px of the pane, where half of what it is exposed to lies outside', `(${(torn.length ? torn : sides).join('; ')})`);
   await ctx.close();
   ok(errors.length === err0, 'nothing in the console', errors.slice(err0, err0 + 2).join(' | '));
 }, 75);
