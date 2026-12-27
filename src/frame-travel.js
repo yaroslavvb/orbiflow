@@ -9,7 +9,12 @@ import { roundRim } from './chart-kinds.js';
 export function createFrameTravel({ page, meter, tell, activeChart, isRosette, getSkipLog }) {
   const { fidelity, noteDragCadenceFrame } = meter;
 
-  let lastZoom = 1;
+  let lastZoom = 1, lastMiddle = null;
+  /** How far a hand took the whole picture along in its pane since then (place-hand.js), px: it is as large as it was, and its middle is elsewhere. */
+  function placePx(f, step) {
+    const was = lastMiddle, at = lastMiddle = step.ballAt;
+    return was && at && f.fstate?.zoomChanged && step.zoom === step.prevZoom ? Math.hypot(at[0] - was[0], at[1] - was[1]) : 0;
+  }
   /** How far the picture went since the last frame that was measured. A jump of the labels on the way is the page's fault, and told. */
   function measureCamera(f) {
     const { t, m, disc, box, fidSnap, patZoom, activeDraw, isFluidNow, shown2Now, slidingNow } = f;
@@ -30,7 +35,7 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const camMotion = computeCameraFidelityMotion(cameraStep);
     const jump = disc.takeLabelJump?.(camMotion.speedPx);
     if (jump && shown2Now && activeDraw && !slidingNow) fidelity.noteLabelJump({ ...jump, t });
-    f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
+    f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx, placePx(f, cameraStep));
   }
 
   /** The chart the picture is in, and the disc it ends at: the camera's own, or a resting picture's worked out here. */

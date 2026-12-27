@@ -36,8 +36,9 @@ export const OWNER_DEVICE_IDS = Object.freeze([
 ]);
 
 export const METRIC_VERSION = 2;
+// ('place': the whole picture is taken along in its pane, with Alt or with three fingers: place-hand.js)
 export const INTERACTION_ACTIONS = Object.freeze(new Set([
-  'drag', 'pan', 'surface-drag', 'surface-turn', 'paint', 'wheel', 'zoom', 'pinch', 'zoom-pinch', 'play',
+  'drag', 'pan', 'place', 'surface-drag', 'surface-turn', 'paint', 'wheel', 'zoom', 'pinch', 'zoom-pinch', 'play',
 ]));
 export function paneForAction(op = '', target = '') {
   if (target && typeof target === 'string') return target;

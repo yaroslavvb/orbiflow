@@ -517,6 +517,7 @@
     "src/paused-stars.js": "meters",
     "src/pebbles.js": "ripples",
     "src/peirce-table.js": "scrolls",
+    "src/place-hand.js": "motion",
     "src/perf.js": "meters",
     "src/picture-place.js": "unfold",
     "src/place-target.js": "ui",

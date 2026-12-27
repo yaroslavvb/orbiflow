@@ -161,6 +161,15 @@ export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY
   return Math.abs(delta) * Math.min(radius + Math.hypot(offsetX, offsetY), corner);
 }
 
+/**
+ * The whole picture goes along with a hand (place-hand.js), and its surface lies still in it. Every shutter has a zoom about a point already,
+ * and to a shutter this is one: by a hair, about a place so far off that all of the picture goes the same way. By this hair, in logarithm, what
+ * stands 400 px from the middle goes a fifth of a pixel beside that way.
+ */
+export const SLIDE_AS_ZOOM = 5e-4;
+/** What a step of the camera is to a shutter that knows a zoom: its own zoom, in logarithm, or that hair, where the chart's middle went (dx, dy) px and it zoomed by less. */
+export const zoomOrSlide = (zoomLog, dx, dy) => (Math.abs(zoomLog) < SLIDE_AS_ZOOM && Math.hypot(dx, dy) > 1e-6 ? SLIDE_AS_ZOOM : zoomLog);
+
 // A zoom is made about a point, and the soft end follows this step's zoom on behind the step, about this step's
 // point. The picture came about the point of the step before. Where the two points stand (dx, dy) CSS px apart, the two
 // ways part, at the far end of a whole soft end, by that distance times the part of itself a ray grew or shrank over

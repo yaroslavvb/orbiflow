@@ -78,17 +78,19 @@ function measurePlaneFlow(ctx, frame, Vi, f) {
 
 // The ring, whose strip slides as its picture turns.
 function measureRingFlow(ctx, frame, Vi, f) {
-  const { wPx, hPx, Ge } = frame;
-  const Vp = frame.before.Vi;
+  const { wPx, hPx, Ge, before } = frame;
+  const Vp = before.Vi;
   if (!(Math.abs(Vi[0] - Vp[0]) < 1e-6 && Ge.ringKappa > 0)) return;
   const dTh = (Vp[2] - Vi[2]) / ((Vi[0] || 1) * Ge.ringKappa);
   if (!Number.isFinite(dTh)) return;
   const ringR1 = Ge.ringMid * Math.exp((ctx.currentDomain.stripHalf || 1.5) / Ge.ringKappa);
-  f.flowXE = { k: -0.5 * dTh, br: 0, bi: 0 };
+  // (and a hand may take the whole ring along: exposure.js, SLIDE_AS_ZOOM, tells that as a zoom's)
+  const far = before.zoomLogDelta ? -Math.expm1(-before.zoomLogDelta) : 0, slideX = far * (before.zoomOffsetX || 0), slideY = far * (before.zoomOffsetY || 0);
+  f.flowXE = { k: -0.5 * dTh, br: slideX / frame.scaleE, bi: -slideY / frame.scaleE };
   const rotSweep = Math.abs(dTh * f.shutOpenE);
   if (rotSweep > 1.85) f.shutOpenE *= 1.85 / rotSweep;
   f.sweepStepsE = 1.85 / Math.max(1e-6, Math.abs(dTh));
-  f.flowTravelE = Math.abs(dTh) * ringR1 * f.shutOpenE;
+  f.flowTravelE = (Math.abs(dTh) * ringR1 + Math.hypot(slideX, slideY)) * f.shutOpenE;
   if (f.flowTravelE >= 0.75 && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
     f.canFlowBlurE = true;
   }

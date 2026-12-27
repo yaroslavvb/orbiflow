@@ -456,14 +456,14 @@ export function sheetLift(chart, pts, closed = true, wantFill = false) {
 const openSheet = (chartId, W, H) => (chartId === LEE_ID ? (0.952 * Math.min(W, H)) / LEE.at(0, 1)[1] : Math.min((0.94 * W) / MERCATOR.play, H / 5));
 
 /**
- * Screen geometry and projection parameters for a spherical chart on a W x H CSS-pixel canvas.
+ * Screen geometry and projection parameters for a spherical chart on a W x H CSS-pixel canvas. (panX, panY: how far its middle has been shifted, px)
  */
-export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = W) {
+export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = W, panX = 0, panY = 0) {
   const c = normSphereChart(chart);
   const chartId = SPHERE_CHART_IDS[c];
   const fw = chartId !== STEREO_ID && chartId !== PEIRCE_ID && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
-  const cx = fw / 2;
-  const cy = H / 2;
+  const cx = fw / 2 + panX;
+  const cy = H / 2 + panY;
   const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   const RpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
   const Rpx = RpxBase * z;
@@ -472,7 +472,7 @@ export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = 
     S = Math.max(10, 0.65 * Rpx);
     originScale = S / 2;
     const pad = 48;
-    rVis = Math.hypot(cx + pad, cy + pad) / S;
+    rVis = Math.hypot(Math.max(cx, W - cx) + pad, Math.max(cy, H - cy) + pad) / S;
     const r2 = rVis * rVis;
     zCut = (1 - r2) / (1 + r2);
   } else if (chartId === PEIRCE_ID) {

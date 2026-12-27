@@ -1,6 +1,7 @@
 // Gesture capture and full-viewer telemetry details for skip-log.js.
 
 import { wheelIsPinch, wheelModHeld } from './wheel-route.js';
+import { asksForPlace } from './place-hand.js';
 import { createTelemetryTransport as createTransport } from './telemetry-transport.js';
 import { regionReadings } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
@@ -407,7 +408,10 @@ export function createGestureCaptureController({
         if (activePointers.size === 0) finalizeOpenSwipe(now());
         const rect = getRect(), w = Math.max(1, rect.width || el.clientWidth || 1), h = Math.max(1, rect.height || el.clientHeight || 1);
         const x0 = clamp01((ev.clientX - rect.left) / w), y0 = clamp01((ev.clientY - rect.top) / h);
-        const op = targetKind === 'surface' ? 'surface-drag' : (isPainting?.() ? 'paint' : 'drag');
+        // (three fingers take the whole picture along, as Alt does: the third one's stroke tells of it, and the two before it, whose own has ended, tell no more)
+        const third = ev.pointerType === 'touch' && activePointers.size === 2 && [...activePointers.values()].every((p) => p.ptr === 'touch' && p.ownerEl === el);
+        const op = third || asksForPlace(ev) ? 'place' : targetKind === 'surface' ? 'surface-drag' : (isPainting?.() ? 'paint' : 'drag');
+        if (third) for (const p of activePointers.values()) p.gaveOver = true;
         const t0 = now(), pt = perfNow(), st0 = getSyncCursor() || getSync(), fid0 = snapshotFidelity(), fl0 = readFluidMotion();
         const inputSeq = nextInputSeq();
         noteActivity(t0);
@@ -510,9 +514,11 @@ export function createGestureCaptureController({
         const tailDist = Math.hypot(p.x1 - p.tailX, p.y1 - p.tailY);
         const flick = !cancelled && tailDist > 0.025 && (tailDist / (tailDt / 1000)) > 0.35;
         const dx = p.x1 - p.x0, dy = p.y1 - p.y0, dist = Math.hypot(dx, dy), pathLen = Math.max(dist, p.pathLen);
-        const swiped = flick || dist >= 0.012 || pathLen >= 0.015;
+        // (what a hand puts down stays: no flick, and no swipe among the strokes that move a surface)
+        const swiped = p.op !== 'place' && (flick || dist >= 0.012 || pathLen >= 0.015);
         if (swiped) lastDragEndAt = tNow;
         if (cancelled && pendingCamera?.trace === p.camera) pendingCamera = null;
+        if (p.gaveOver) { onMotionEnd(); return; }
         if (p.split) {
           const step = pointerMotion(p);
           if (step) pushTrace(step);
@@ -526,8 +532,8 @@ export function createGestureCaptureController({
           return;
         }
         const traceStep = {
-          op: p.op, t, dt,
-          x0: round3(p.x0), y0: round3(p.y0), x1: round3(p.x1), y1: round3(p.y1), flick,
+          op: p.op, ...(p.op === 'place' ? { target: p.target } : {}), t, dt,
+          x0: round3(p.x0), y0: round3(p.y0), x1: round3(p.x1), y1: round3(p.y1), flick: flick && p.op !== 'place',
           ...(p.inputKind ? { ptr: p.inputKind } : {}),
           ...(cancelled ? { cancelled: true } : {}),
         };

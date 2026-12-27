@@ -274,7 +274,8 @@ export function createPageLoop(deps) {
     const m = page.view.m;
     const fr = camAcc.frame;
     fstate.zoomLogDelta = fr.zoomLogDelta;
-    fstate.zoomChanged = fr.zoomLogDelta !== 0;
+    // (or a hand took the whole picture along, place-hand.js: a zoom that made nothing larger, and moved the chart's middle)
+    fstate.zoomChanged = fr.zoomLogDelta !== 0 || fr.zoomDx !== 0 || fr.zoomDy !== 0;
     if (fstate.zoomChanged) disc.shutter = motionPacer.getConfig().shutter;
     const didMove = hadPan || page.view.moves !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved(m);
     // (beside a zoom that has no exposure a slide has one only while the zoom is slow: the two are one motion, and half of it is a smear in

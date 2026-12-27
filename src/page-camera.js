@@ -9,6 +9,7 @@
 //   carryBy(M)                   the whole picture goes by the motion M;  placeAt(zoom, off)  it stands so near, its middle there
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
 //                                too deep into a cusp or a funnel is taken back, and halved up to three times
+//   movePlace(dx, dy)            the whole picture goes along in its pane, and the surface lies still in it
 //   zoomPattern(factor, x, y)    about a point of the screen, or about the middle
 //   zoomEnd(x, y)                how far in one may go there
 //   setZoom(z)                   to a number, about the middle
@@ -31,6 +32,7 @@ import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { straightRim, isSheetChart } from './chart-kinds.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
+import { IN_SIGHT } from './place-hand.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { PLANES, partWay } from './three-planes.js';
 
@@ -554,7 +556,7 @@ export function createPageCamera({ page, ask, parts }) {
     disc.invalidateSharpAnchor();
     pane.setZoom(page.view.patZoom, { sync: false });
     // (the frame that comes out of it is drawn sharp: it stood in the camera's frame before, and the shutter would take the way between the two for the picture's)
-    noteZoom(out ? 0 : to - from.logZ, 0.5 * W - ax, 0.5 * H - ay);
+    if (out) noteZoom(0, 0, 0); else noteZoom(to - from.logZ, 0.5 * W - ax, 0.5 * H - ay);
     page.pane.scStale = true;
     page.pane.dirty2 = true;
     fluid.markDirty();
@@ -616,7 +618,7 @@ export function createPageCamera({ page, ask, parts }) {
     const held = pointed && !onScreen, G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);
-    else if (held && isFrieze(m)) { const { height } = disc.rect(); if (height > 0) y = height * 0.5; }
+    else if (held && isFrieze(m)) y = disc.cy();
     const before = held ? pointUnder(x, y, G) : null;
     const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y, asked) : was * factor);
     if (Math.abs(next - was) < 1e-9) return false;
@@ -645,6 +647,33 @@ export function createPageCamera({ page, ask, parts }) {
     noteZoom(Math.log(next / Math.max(1e-6, was)), dx, dy);
     markZoomDirty();
     return true;
+  }
+  /**
+   * Past 16 times the camera knows zooms alone. A slide of the screen by d is one: in, about the place d short of the pane's middle, to twice the size, and out
+   * again about the place d beyond it. (Where the rim would leave the pane it goes as far as leaves some of the picture there.)
+   */
+  function slideDeepScreen(dx, dy) {
+    const deep = disc.deep(), { width: W, height: H } = disc.rect(), at = { W, H, RpxBase: disc.RpxBase(), SBase: disc.SBase() };
+    const { nx, ny, h0Px } = deep, least = IN_SIGHT - (Math.abs(nx) * W + Math.abs(ny) * H) / 2, short = Math.max(0, least - (h0Px + dx * nx + dy * ny));
+    dx += short * nx; dy += short * ny;
+    const nearer = stepDeep(deep, Math.LN2, { ...at, ax: 0.5 * W - dx, ay: 0.5 * H - dy });
+    disc.setDeep({ ...stepDeep(nearer, -Math.LN2, { ...at, ax: 0.5 * W + dx, ay: 0.5 * H + dy }), logZ: deep.logZ });
+    page.pane.scStale = true;
+    return [dx, dy];
+  }
+  /**
+   * A hand takes the whole picture along in its pane, (dx, dy) px, and the surface lies still in it (place-hand.js). To the exposure that is a zoom that
+   * made nothing larger and took the chart's middle along (exposure.js, SLIDE_AS_ZOOM). → how far it went
+   */
+  function movePlace(dx, dy) {
+    holdPose();
+    const went = disc.deep() ? slideDeepScreen(dx, dy) : disc.shiftBy(dx, dy);
+    if (!went[0] && !went[1]) return went;
+    page.pane.sharpAnchor = null;
+    disc.invalidateSharpAnchor();
+    noteZoom(0, ...went);
+    markZoomDirty();
+    return went;
   }
   /**
    * The catalog's closed UHP line can travel indefinitely in either direction with the rim at the foot: a zoom goes along
@@ -695,5 +724,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, applyDeepShift, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, zoomPattern, zoomEnd, setZoom };
 }
