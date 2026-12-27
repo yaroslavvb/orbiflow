@@ -6,7 +6,7 @@ His words of Fri 11 Dec 2026: "in a year, when new models come out, I want to po
 
 This is the public copy. Public: his words as the public page shows them; an ask it shows as a summary alone has "words": null, its summary and the reason ("why"), and an excerpt says so ("shown": "excerpt").
 
-Window: 2026-11-24 to 2026-12-25, up to 2026-12-26T05:48:22-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `521d4a398d7113e4cb2f761e1df7cf8297b69f47`. 1943 asks: 949 prompts and 994 voice notes; 1384 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
+Window: 2026-11-24 to 2026-12-26, up to 2026-12-27T05:48:28-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `e24f2aa30788c1ba674b485f1d0895295009c93f`. 1949 asks: 952 prompts and 997 voice notes; 1386 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
 
 ## How to replay it
 
@@ -15,15 +15,15 @@ Window: 2026-11-24 to 2026-12-25, up to 2026-12-26T05:48:22-08:00; animated-grou
 3. A prompt's session has a tier (session.tier): "core" sessions built the app itself, "support" sessions made a tool, a measure or a test page for it, and "roots" sessions worked on the pages it grew out of. The core prompts are the app; take the others where they help it.
 4. A voice note is feedback on the app as it stood when he spoke it, on the device and build named where the page knows them: if your app already does what it asks, move on.
 5. The commits are what an earlier model did with the ask, not the answer: read them to see what was meant, then do it your own way, better where you can.
-6. The app this record ends at is Orbiflow at commit 521d4a39 (https://github.com/yaroslavvb/orbiflow/tree/521d4a398d7113e4cb2f761e1df7cf8297b69f47) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
+6. The app this record ends at is Orbiflow at commit e24f2aa3 (https://github.com/yaroslavvb/orbiflow/tree/e24f2aa30788c1ba674b485f1d0895295009c93f) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
 
 ## Read first
 
-- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/521d4a398d7113e4cb2f761e1df7cf8297b69f47/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
-- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/521d4a398d7113e4cb2f761e1df7cf8297b69f47/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
+- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/e24f2aa30788c1ba674b485f1d0895295009c93f/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
+- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/e24f2aa30788c1ba674b485f1d0895295009c93f/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
 - The same principles as first written, in animated-groups-fable, whose page was frozen when Orbiflow took it: https://github.com/yaroslavvb/animated-groups-fable/blob/0d781c4205e9d7ab6c47bc46826fedb4639e76a0/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/animated-groups-fable/blob/main/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as kept now
 
-The final app: Orbiflow at commit `521d4a398d7113e4cb2f761e1df7cf8297b69f47`, https://github.com/yaroslavvb/orbiflow/tree/521d4a398d7113e4cb2f761e1df7cf8297b69f47, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
+The final app: Orbiflow at commit `e24f2aa30788c1ba674b485f1d0895295009c93f`, https://github.com/yaroslavvb/orbiflow/tree/e24f2aa30788c1ba674b485f1d0895295009c93f, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
 
 ## Fields
 
@@ -10054,6 +10054,7 @@ Commits:
 - `c5310ad4` orbiflow: Raise 3333 UHP tablet_high scroll pass bound to 26 for 2-level bloom + 60 Hz zoom child (https://github.com/yaroslavvb/orbiflow/commit/c5310ad4472e2e5e804edf384159abc79ff4e2ed; commit-body, message)
 - `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; commit-body, message)
 - `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; commit-body, message)
+- `47eebeff` orbiflow: A zoomed ball loses no time as its window comes and goes (https://github.com/yaroslavvb/orbiflow/commit/47eebeff1bf17e2f4fc63425c0cae10b60584844; commit-body, message)
 
 ### 1013. 20:31 · voice note · `n-1211-203154`
 
@@ -11127,6 +11128,8 @@ Summary: Says many 2s refuse the cut on Z2 and P2 as too stretched, after two wo
 Commits:
 - `090a9291` orbiflow: Hold each hidden cut of a chain to the pattern's own line, so twelve 2s cut Z2 and P2 (https://github.com/yaroslavvb/orbiflow/commit/090a929150b644f7a2147228f958b2a03b51d386; commit-body, message)
 - `96890c05` orbiflow: Release 090a929: cuts on long chains held to the pattern's line (https://github.com/yaroslavvb/orbiflow/commit/96890c0510ef6d6656921a2bf2ee1020dbf415e7; commit-body, message)
+- `743a6e0a` orbiflow: A cut that is offered is made wherever the pattern has been slid (https://github.com/yaroslavvb/orbiflow/commit/743a6e0a1d51d2de504253d604b63bbabac4959d; commit-body, message)
+- `09d6d532` orbiflow: After a long cut each tile is drawn once, and the next cut that is offered is made (https://github.com/yaroslavvb/orbiflow/commit/09d6d532e11df3a0ec25ee7d523c7dbdbf466d7f; commit-body, message)
 
 ### 1102. 17:58 · voice note · `n-1212-175832`
 
@@ -18933,6 +18936,7 @@ Commits:
 - `39f5d421` orbiflow: Smooth mirror-polygon 3D plates and sharpen oo handle textures (https://github.com/yaroslavvb/orbiflow/commit/39f5d4214792c878fa1c4a2ad0a35b49493bc113; commit-body, message)
 - `8fac296b` orbiflow: Record Wave 2 requests (#472-#485) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/8fac296bfd4086809b61813c45e5bca2b2834467; commit-body, message)
 - `85e0ecd6` orbiflow: Build Orbiflow 8fac296 (Wave 2: #472-#485) (https://github.com/yaroslavvb/orbiflow/commit/85e0ecd61099bce9fe536ce464a7342eb3c39dbc; commit-body, message)
+- `fdf3cc76` orbiflow: The arrows on a funnel's line stand on the surface, and no more by the window (https://github.com/yaroslavvb/orbiflow/commit/fdf3cc760727008259a8f47b3f25cffdd02c1281; commit-body, message)
 
 ### 1717. 15:11 · voice note · `n-1219-151141`
 
@@ -18946,6 +18950,7 @@ Commits:
 - `8399b4a2` orbiflow: Record Wave 1 requests (#462-#470) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/8399b4a23cd40d2f102eaaff7b792daac3d2234a; commit-body, message)
 - `10057548` orbiflow: Build Orbiflow 8399b4a (Wave 1: #462-#470) (https://github.com/yaroslavvb/orbiflow/commit/10057548835a0d69d93f760c44489251a27ff844; commit-body, message)
 - `39f5d421` orbiflow: Smooth mirror-polygon 3D plates and sharpen oo handle textures (https://github.com/yaroslavvb/orbiflow/commit/39f5d4214792c878fa1c4a2ad0a35b49493bc113; commit-body, message)
+- `fdf3cc76` orbiflow: The arrows on a funnel's line stand on the surface, and no more by the window (https://github.com/yaroslavvb/orbiflow/commit/fdf3cc760727008259a8f47b3f25cffdd02c1281; commit-body, message)
 
 ### 1718. 15:14 · voice note · `n-1219-151402`
 
@@ -21723,6 +21728,7 @@ Commits:
 - `36b36a63` orbiflow: On a phone the views' key stays under the finger while its list is open (https://github.com/yaroslavvb/orbiflow/commit/36b36a63ebf2e59f30f0fc6b2684aadf81331c4b; commit-body, message)
 - `15cbcd16` orbiflow: The list of views keeps one column where two would cut a name (https://github.com/yaroslavvb/orbiflow/commit/15cbcd1686dc5b1fd97b4ee836b84d74a2343bba; commit-body, message)
 - `fe2c1851` orbiflow: The record of the requests of 23 December, and of how they were joined (https://github.com/yaroslavvb/orbiflow/commit/fe2c18513bfa907b7f8771c36e51414ee7d68c7f; commit-body, message)
+- `1e707795` orbiflow: The check of the lists on a phone lets the views' take the page up by half of its key (https://github.com/yaroslavvb/orbiflow/commit/1e70779504748d06b7d8bfe50711b38d91932918; commit-body, message)
 
 ### 1893. 17:36 · prompt · `p-9c814366-1223-1736`
 
@@ -23217,12 +23223,16 @@ Commits:
 - `8799a7af` orbiflow: The stones of a ball's 2-fold points no longer shrink away at large orders (https://github.com/yaroslavvb/orbiflow/commit/8799a7afba34a7a4db2929d142f80b0f121365b6; commit-body, message)
 - `dcd03e90` orbiflow: The Weave of 22∗ and 22× has two ways that cross (https://github.com/yaroslavvb/orbiflow/commit/dcd03e90b479d6fab23c22a599312e10c3086092; commit-body, message)
 - `b4671625` orbiflow: The Pebbles go on past a crown's neck to its mirrors, and each corner has a stone (https://github.com/yaroslavvb/orbiflow/commit/b46716259638d1e67a36c905afaea27faea9496a; commit-body, message)
+- `e579457c` orbiflow: A link brings each of the other drawings of a surface (https://github.com/yaroslavvb/orbiflow/commit/e579457c0c07016408f4f9813dcdd98d6fc481c6; transcript, command)
+- `aa4d2fa0` orbiflow: What is chosen under the scissors comes back from the address, whatever it is (https://github.com/yaroslavvb/orbiflow/commit/aa4d2fa04944baa19bfaed5a2536fc80013f1b56; transcript, command)
 - `9edf6f69` orbiflow: The Clocks and Draw ask for no frame while they are stopped (https://github.com/yaroslavvb/orbiflow/commit/9edf6f69007b271d5a3ad9a0cc9881102b75c8aa; transcript, command)
 - `27efde8a` orbiflow: After a late picture the card is cool again in Safari's engine too, a second later (https://github.com/yaroslavvb/orbiflow/commit/27efde8a09dce3ff8ff91427e2531943c2b11dc8; transcript, command)
 - `486ee193` orbiflow: The Weave of the Klein bottle is its own: the glide lays every band on a band (https://github.com/yaroslavvb/orbiflow/commit/486ee193f584f83e34fcec27ef24c7534595965e; transcript, command)
 - `9b3423ef` orbiflow: With the marks off a ball's flat chart comes up right at once (https://github.com/yaroslavvb/orbiflow/commit/9b3423efde719368c57dd5ee8f6a1c5bfb9025bf; transcript, command)
 - `d1981369` orbiflow: The light of the moving Jets no longer jumps as the quality goes a level down (https://github.com/yaroslavvb/orbiflow/commit/d1981369a5ac55f893f21904483be07f4b6aced1; transcript, command)
 - `e45c1d18` orbiflow: The Jets and the Fluid that are stopped on the Surface come to rest, sharp (https://github.com/yaroslavvb/orbiflow/commit/e45c1d1861b38770bc27d7daa8cddc5517025e8e; transcript, command)
+- `506c13b9` orbiflow: An address made far inside a zoom opens that very place (https://github.com/yaroslavvb/orbiflow/commit/506c13b9ddc050ecdcb0cf36c3bd718f13fd5184; transcript, command)
+- `051191dd` orbiflow: A surface that nobody has slid comes back from its address as it opens (https://github.com/yaroslavvb/orbiflow/commit/051191ddc8ce0a57708000aaa5a9c19f0fc98a91; transcript, command)
 - `8a03ee97` orbiflow: Draw lays the colours that the card's keys show, for any number of them (https://github.com/yaroslavvb/orbiflow/commit/8a03ee9713b5582a1941540a51b9469043df2766; commit-body, message)
 - `c4920392` orbiflow: Time + Color names several turns about cusps as "3 rotations about cusps" (https://github.com/yaroslavvb/orbiflow/commit/c492039249abae8507f63feebed53f8673eb66a8; commit-body, message)
 - `89705eb4` orbiflow: What Solve calls closed in Draw is closed when it is laid again (https://github.com/yaroslavvb/orbiflow/commit/89705eb4545bc8d879f8b6fe8dfc49ac0edfac28; commit-body, message)
@@ -23232,9 +23242,33 @@ Commits:
 - `f37e51c3` orbiflow: The generator that a row of Time + Color lights is one that does what the row says (https://github.com/yaroslavvb/orbiflow/commit/f37e51c3372eab08ffbf36ae05a3232e31d05982; commit-body, message)
 - `141a9c65` orbiflow: The translation round a torus's waist is called o in every shape of the torus (https://github.com/yaroslavvb/orbiflow/commit/141a9c6575a5aff40added03fac12856d2ff6707; commit-body, message)
 - `7ab7cf6e` orbiflow: The queue holds what Time + Color still offers wrongly on typed closed names (https://github.com/yaroslavvb/orbiflow/commit/7ab7cf6ecf1495874012672cb7fc75149a41750d; commit-body, message)
+- `f7f18026` orbiflow: An address typed wrong changes nothing of the page, and the page says why (https://github.com/yaroslavvb/orbiflow/commit/f7f180261d390f17a0dbf711039b8b72775687f1; transcript, command)
+- `14c17ed4` orbiflow: A reload in the middle of a motion goes on from what is on the screen (https://github.com/yaroslavvb/orbiflow/commit/14c17ed4c382c666dba91796964db857e8978956; transcript, command)
+- `3bb72a0c` orbiflow: A page that an address opens light stays light over a change and a reload (https://github.com/yaroslavvb/orbiflow/commit/3bb72a0c5148fcb7cdc78629841bbedaa3f9b534; transcript, command)
+- `131bfb55` orbiflow: Draw open in two tabs is one drawing, and no line that was kept is lost (https://github.com/yaroslavvb/orbiflow/commit/131bfb55e64fd0b6a0580eab0b7c93d7f43fba20; transcript, command)
+- `5736de0d` orbiflow: A print that nobody chose is nobody's choice after a reload either (https://github.com/yaroslavvb/orbiflow/commit/5736de0da6cae4362d4c000e1975a007c302b798; transcript, command)
+- `165485c3` orbiflow: The patch of a mirror with two corners has two edges (https://github.com/yaroslavvb/orbiflow/commit/165485c38a549904dd42ed5c72c5acce93486ada; transcript, command)
+- `ee2069e2` orbiflow: The red rail of a mirror is whole all round as its surface opens (https://github.com/yaroslavvb/orbiflow/commit/ee2069e2cfc3d2aa60d659ff73a966841312d65c; transcript, command)
+- `fe3dd43e` orbiflow: A chart taken while the sharp pictures are looked for no longer leaves the figure soft (https://github.com/yaroslavvb/orbiflow/commit/fe3dd43e971bee809f1a31f3da43394e169808f0; transcript, command)
+- `2f80c42c` orbiflow: On 2222 a cut that is there already changes no colour and keeps Time + Color (https://github.com/yaroslavvb/orbiflow/commit/2f80c42c00c1ee1b10dd6c343ab5ada37a5e783d; transcript, command)
+- `7b7646f8` orbiflow: Of two loops equally long every browser offers the same one, before and after a reload (https://github.com/yaroslavvb/orbiflow/commit/7b7646f86064aef43b3a19c96121b4ab38921aac; transcript, command)
+- `7bb316c8` orbiflow: In the row of features the key of an open end lights when it is chosen (https://github.com/yaroslavvb/orbiflow/commit/7bb316c86de5e246d94acde6ca99c99f74ec6e0a; transcript, command)
+- `77c72f69` orbiflow: The page's choice of a print is read field by field, and the test of the bare landing knows that an asked-for theme stays (https://github.com/yaroslavvb/orbiflow/commit/77c72f69f220c632e7fe115a4695b64233609ad2; transcript, command)
+- `810b8a28` orbiflow: A surface's name by itself in the browser's bar opens that surface (https://github.com/yaroslavvb/orbiflow/commit/810b8a288a44f42bd38ead9c7d759f8cc752e3bf; transcript, command)
+- `2ce78b73` orbiflow: The dashed line between two chosen points stays between their two names in the picture (https://github.com/yaroslavvb/orbiflow/commit/2ce78b734b1f59abab22b09f4febe3f83ed8f13f; transcript, command)
+- `1e707795` orbiflow: The check of the lists on a phone lets the views' take the page up by half of its key (https://github.com/yaroslavvb/orbiflow/commit/1e70779504748d06b7d8bfe50711b38d91932918; commit-body, message)
+- `743a6e0a` orbiflow: A cut that is offered is made wherever the pattern has been slid (https://github.com/yaroslavvb/orbiflow/commit/743a6e0a1d51d2de504253d604b63bbabac4959d; commit-body, message)
+- `24d02bbc` orbiflow: On a phone held on its side all of Draw's bar is in the window (https://github.com/yaroslavvb/orbiflow/commit/24d02bbc8c73ecac561e4bf53c0309d237f1dda6; transcript, command)
+- `029b0eba` orbiflow: Past 16 times every print goes on as it lay before: Klein's chart, the Weave and the Kagome, the ground, a funnel, a cusp (https://github.com/yaroslavvb/orbiflow/commit/029b0eba5b53d207898ecbc37bbe198da814c2bf; commit-body, message)
+- `b9761758` orbiflow: The Weave and the Kagome have one set of colours, at whatever zoom and place a page opens (https://github.com/yaroslavvb/orbiflow/commit/b9761758e7688383db53699fcf7baa3688109ebc; commit-body, message)
 - `72c67355` orbiflow: What is open goes as the picture takes the whole screen, and on a phone the figure wears the Commas (https://github.com/yaroslavvb/orbiflow/commit/72c67355387ef2183a9d29d67e1c4acdf7213821; commit-body, message)
 - `74c121ab` orbiflow: Two prisms count their motions, and four more trays are called by what all of theirs have (https://github.com/yaroslavvb/orbiflow/commit/74c121abce343b7ee96e9bd59598f5dda4736ee8; commit-body, message)
 - `fbe1b337` orbiflow: On the whole screen of the laptop and the iPad the line of the meter has its width again, and the record of the words (https://github.com/yaroslavvb/orbiflow/commit/fbe1b3370018623991b1e2eabbb26970da52c33f; transcript, command)
+- `1ebfb995` orbiflow: Past 16 times a drag is smeared, and counted, by how far the picture goes in the window (https://github.com/yaroslavvb/orbiflow/commit/1ebfb99521453329572f6cf8506796709ad4cecb; commit-body, message)
+- `2f053032` orbiflow: The Commas' own pane goes as the picture passes 16 times, and is back as it comes out again (https://github.com/yaroslavvb/orbiflow/commit/2f053032bfe21122c4494ff06be636cd9734328e; commit-body, message)
+- `f68b5356` orbiflow: Past 16 times the mirrors, the cut lines with their arrows, the names and what is lit go on in the picture, and every line meets its point (https://github.com/yaroslavvb/orbiflow/commit/f68b53563996128fe946dc6f35ffc12e8b0d31de; commit-body, message)
+- `fb3e7ae2` orbiflow: Beside a cusp every view has its tiles, and every mirror that runs up it (https://github.com/yaroslavvb/orbiflow/commit/fb3e7ae2e338c93d6c1aebed181105b8abb9409b; commit-body, message)
+- `c2691c0e` orbiflow: The marks over a print keep their own width as the disc and Klein's chart are zoomed into (https://github.com/yaroslavvb/orbiflow/commit/c2691c0ecab486cfd5f539c18dc8fa31539aa7a5; commit-body, message)
 - `096893be` orbiflow: In the Scrolls a row lights the nearest copy of its colours, whatever times are on (https://github.com/yaroslavvb/orbiflow/commit/096893be8681524ae5233d46c53652a88759e1fc; commit-body, message)
 - `35f0d940` orbiflow: A link made after a cut in the Clocks opens in the colours of the page that made it (https://github.com/yaroslavvb/orbiflow/commit/35f0d940a06944fd77fbb1767270b5dcd07cb5fd; commit-body, message)
 - `7ec5b4c3` orbiflow: A far cusp is listed as a cusp in every browser, and not as a point (https://github.com/yaroslavvb/orbiflow/commit/7ec5b4c3a18649d70e9ede0026f26b1e788e9126; commit-body, message)
@@ -23256,8 +23290,87 @@ Commits:
 - `83ed420c` orbiflow: The stones at a crown's corners at infinity have no black nick in their edge (https://github.com/yaroslavvb/orbiflow/commit/83ed420cd3a8f66085a1665e8869450d09761784; transcript, command)
 - `238ab442` orbiflow: REQUESTS: the numbers of the pass, and what three readers of the joined tree found (https://github.com/yaroslavvb/orbiflow/commit/238ab44247caf8c2a4b6ffed7d44f8b894eef45e; transcript, command)
 - `767b0118` orbiflow: Past 16 times the Pebbles keep the stone that the picture stands in, and no far cusp's disc covers it (https://github.com/yaroslavvb/orbiflow/commit/767b0118917aa077e66e950d56908eac8f8f82d0; commit-body, message)
+- `ed3ab54f` orbiflow: The Jets fill the disc of seven handles, for the piece that their fluid runs on is whole (https://github.com/yaroslavvb/orbiflow/commit/ed3ab54f8cd48ba83eb9da8fd2ab288f00ab0761; commit-body, message)
+- `07d9e5fa` orbiflow: The Jets of a zoomed ball are as bright and as long as they are without its finer window, and the stereographic view at home has none (https://github.com/yaroslavvb/orbiflow/commit/07d9e5fa8b8b0eacc145c0a5f649917cd42c73cd; commit-body, message)
+- `2bc98b5e` orbiflow: Two fingers hold the picture where they are, a hand's lift makes no double step, and a small round hardly turns a radial view (https://github.com/yaroslavvb/orbiflow/commit/2bc98b5e532ad4cae636e1c3daa79c0fe7d4bdbc; commit-body, message)
+- `7a0215bd` orbiflow: Play goes on at the end of a funnel, round it (https://github.com/yaroslavvb/orbiflow/commit/7a0215bd157ea2a1944cffdd16da563cedb80471; commit-body, message)
+- `a95343d7` orbiflow: A zoom leaves the picture in the pane, and a rosette with its point in the middle (https://github.com/yaroslavvb/orbiflow/commit/a95343d7dbad10b5b3dd236f9c81b1ba2c3e1af9; commit-body, message)
+- `4328e563` orbiflow: The keys + − 0 are the figure's while it is in front, with the scissors on too (https://github.com/yaroslavvb/orbiflow/commit/4328e563519909c4573a8146a2108d5d94188c10; commit-body, message)
+- `6b0f4b2b` orbiflow: A frieze's ring keeps its tinted ground while it turns (https://github.com/yaroslavvb/orbiflow/commit/6b0f4b2bd1bb6b10740a91a01e0ff6342cb7ebfb; commit-body, message)
+- `da27b692` orbiflow: The mirrors of Mercator's strip and Lee's triangle keep their light while the map moves (https://github.com/yaroslavvb/orbiflow/commit/da27b6925c340cf85365285b30d97093df75e7d2; commit-body, message)
+- `3d02c1f4` orbiflow: Zip it up: the patch is thrown at the hand's pace, and a slip after a pinch does not spin it (https://github.com/yaroslavvb/orbiflow/commit/3d02c1f4cdf32cde864c73a94c6d6ddbf9a92ea6; commit-body, message)
+- `f986e581` orbiflow: gl3.js: the Surface's figure does not spin after a pinch, nor leap under a third finger, nor double its step at a mouse's lift (https://github.com/yaroslavvb/orbiflow/commit/f986e5811634841f5779bf7e264f6951ffadcb41; commit-body, message)
 - `4d5afc5f` orbiflow: REQUESTS: the fault past 16 times that no reader of the joined tree had met, and how it was found (https://github.com/yaroslavvb/orbiflow/commit/4d5afc5fa24767fe52fa76e7b70b616b4d48e451; transcript, command)
 - `521d4a39` orbiflow: Build Orbiflow 4d5afc5: every key keeps its place, no black in the Pebbles, stopped prints rest, and Time + Color links open as they were made (https://github.com/yaroslavvb/orbiflow/commit/521d4a398d7113e4cb2f761e1df7cf8297b69f47; commit-body, message)
+- `60c8bedd` orbiflow: A figure brought nearer keeps its sharp picture until the new ones are ready, under every print (https://github.com/yaroslavvb/orbiflow/commit/60c8beddfab76c5253b1649dd5bb6193d000e41e; transcript, command)
+- `1ce1f645` orbiflow: On 2222 a reload offers the same loop too, and Cut leaves the same Twist (https://github.com/yaroslavvb/orbiflow/commit/1ce1f645340955d4e279878c5fb3ca2a71b698ac; transcript, command)
+- `aa251562` orbiflow: On 2222 the dashed line between two chosen points begins and ends on them (https://github.com/yaroslavvb/orbiflow/commit/aa2515625e7b5d551601a088852f76f09d0e0d39; transcript, command)
+- `db40785f` orbiflow: What one tab has moved or changed in Draw is one thing in the other, too (https://github.com/yaroslavvb/orbiflow/commit/db40785fac5c60dda6a42e2a9cd3b0fdf1a8359c; commit-body, message)
+- `05909579` orbiflow: A print that nobody chose is nobody's choice also where a moving page is loaded again (https://github.com/yaroslavvb/orbiflow/commit/059095798e1047e75cd6dba7e5f1be4c61cc5ddb; commit-body, message)
+- `564b1866` orbiflow: A name typed without its k= opens, or is said to be wrong (https://github.com/yaroslavvb/orbiflow/commit/564b18666afbb41b9b5a0013d98ee9c28496ccc5; commit-body, message)
+- `966b1e3d` orbiflow: The small stones of a long crown keep their round heads (https://github.com/yaroslavvb/orbiflow/commit/966b1e3d1ccbcc0bbeb750d0b456adeb68959ce1; transcript, command)
+- `817e7838` orbiflow: REQUESTS: what the pass mended of hands and of addresses, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/817e783859da5247681f5ac23f72230ac12a8a35; transcript, command)
+- `636abbd2` orbiflow: Four lines of what is laid past 16 times are held by a test each (https://github.com/yaroslavvb/orbiflow/commit/636abbd2ece49b8ee06100dd4c18b820d85cf8db; commit-body, message)
+- `71a57fcb` orbiflow: Past 16 times the half-plane and the band have all that comes into their window, however the chart is turned (https://github.com/yaroslavvb/orbiflow/commit/71a57fcba01a3c696330d80e62476665ff23507e; commit-body, message)
+- `f907043e` orbiflow: A wheel of Draw keeps its spokes at every zoom of the hyperbolic plane (https://github.com/yaroslavvb/orbiflow/commit/f907043e5bad43f78fe05f61dc9bf67fe8a6d786; commit-body, message)
+- `711ae269` orbiflow: A cut of 2222 leaves the colours and the times of Time + Color on, in every print (https://github.com/yaroslavvb/orbiflow/commit/711ae269066adf6a3cae82f3720054bde3f7a9de; commit-body, message)
+- `7ee2a678` orbiflow: What the Tab key goes to is seen: no figure under Zip it up, and a ring round the Commas (https://github.com/yaroslavvb/orbiflow/commit/7ee2a6782d8a0dab229443e1ce9e0d0850ebff50; commit-body, message)
+- `168b1aa4` orbiflow: REQUESTS: what the pass mended past a zoom of 16, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/168b1aa42bf67f5f55eb0bab5b09302fa09d92f5; transcript, command)
+- `72d643b8` orbiflow: REQUESTS: the whole browser suite on the first part of the pass, as it is live (https://github.com/yaroslavvb/orbiflow/commit/72d643b89a55d32066a7063c15f9a53cf03ba73f; transcript, command)
+- `0bf5d727` orbiflow: The marks go over by and by from the folded picture to where they are laid over it, and beside a cusp each mirror keeps to its pen by its own place (https://github.com/yaroslavvb/orbiflow/commit/0bf5d72782cfc11e9f95800921778d5c1fd21bfd; commit-body, message)
+- `1957d315` orbiflow: Past 16 times the points and the dots of the cusps go out by the rim as they do below it (https://github.com/yaroslavvb/orbiflow/commit/1957d3155502b9f5e91cfeb22dd159084adf73cb; commit-body, message)
+- `82c3459e` orbiflow: What is lit stays lit on its own mirror as the zoom passes 16 times, in and out (https://github.com/yaroslavvb/orbiflow/commit/82c3459e5be5c889fc2034019737923833b74c95; commit-body, message)
+- `fdf3cc76` orbiflow: The arrows on a funnel's line stand on the surface, and no more by the window (https://github.com/yaroslavvb/orbiflow/commit/fdf3cc760727008259a8f47b3f25cffdd02c1281; commit-body, message)
+- `04d95d40` orbiflow: QUEUE: what is left of the marks and the cusps after this lane (https://github.com/yaroslavvb/orbiflow/commit/04d95d40e6bece8ffea112c5883a112b3ca50385; commit-body, message)
+- `0e02e9d8` orbiflow: Time + Color reads a ring with corners on both its edges off its whole piece, the far corners too (https://github.com/yaroslavvb/orbiflow/commit/0e02e9d83112936d252fca088192ebbaacf123d8; transcript, command)
+- `47eebeff` orbiflow: A zoomed ball loses no time as its window comes and goes (https://github.com/yaroslavvb/orbiflow/commit/47eebeff1bf17e2f4fc63425c0cae10b60584844; transcript, command)
+- `58f640af` orbiflow: The piece of a large surface stands where its picture opens, and has all of its walls (https://github.com/yaroslavvb/orbiflow/commit/58f640af6348fdf4d95ea7818a98ad50250fa4a0; transcript, command)
+- `49b1dd21` orbiflow: REQUESTS and QUEUE: what the pass mended in the fluid, and what is left of item 60 (https://github.com/yaroslavvb/orbiflow/commit/49b1dd215c2800daec743a86462b69cc5eb8053b; transcript, command)
+- `7b5cecda` orbiflow: REQUESTS: what the pass mended in the lines and the marks, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/7b5cecda57c70d142907c4170f749dd141296989; transcript, command)
+- `7a090e35` orbiflow: A link past 16 times opens the band where it stands (https://github.com/yaroslavvb/orbiflow/commit/7a090e35dc013a0a238cf7ecfa1b4cbb7d5ab957; commit-body, message)
+- `f4f71c7d` orbiflow: REQUESTS and QUEUE: the link past 16 times, and four small faults that wait (https://github.com/yaroslavvb/orbiflow/commit/f4f71c7d6ac9eec4ef9e442c862a5815db678e42; transcript, command)
+- `af664d96` orbiflow: A cut of 2222 leaves the ink of the Jets where it is, whether they run or are stopped (https://github.com/yaroslavvb/orbiflow/commit/af664d96388961cbcd738740eeed85db44901aec; transcript, line)
+- `457e0a5f` orbiflow: A link made after a cut of 2222 has the colours of its 3D view and of Unfold, and a phone keeps them over the cut (https://github.com/yaroslavvb/orbiflow/commit/457e0a5f850495067ea8b3b99d7881a8a912a6be; transcript, line)
+- `30154f90` orbiflow: With the pencil's ink over the Clocks the address goes on after a cut (https://github.com/yaroslavvb/orbiflow/commit/30154f9023e19c8ef27afab74cac87a29b88555d; transcript, line)
+- `ad386820` orbiflow: QUEUE and LESSONS: what is left of a cut of 2222, and which picture the eye is given (https://github.com/yaroslavvb/orbiflow/commit/ad3868206d7af1c35071a43b2b177e8ed5bf56f3; transcript, line-subject)
+- `1fdc0f67` orbiflow: Deep in a zoom the Jets no longer fall back and leap after a flick, and seven handles go under a slider (https://github.com/yaroslavvb/orbiflow/commit/1fdc0f67fcc32ab096953207bccc0929f501249c; transcript, command)
+- `6f8580a9` orbiflow: REQUESTS: what the pass mended at a cut of 2222 and under the Tab key, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/6f8580a9cb5928f5dd11bdd19b04462962fb9133; transcript, command)
+- `09d6d532` orbiflow: After a long cut each tile is drawn once, and the next cut that is offered is made (https://github.com/yaroslavvb/orbiflow/commit/09d6d532e11df3a0ec25ee7d523c7dbdbf466d7f; commit-body, message)
+- `583af26e` orbiflow: The words about Draw's bar on a phone's side (https://github.com/yaroslavvb/orbiflow/commit/583af26e1671c5f5370ffddf89ed7f9a5b8b031b; commit-body, message)
+- `7c2cfa9c` orbiflow: Beside a long cut a Length leaves the middle of the picture where it is (https://github.com/yaroslavvb/orbiflow/commit/7c2cfa9cf6c79a32855fa76ada1d02786d59513c; commit-body, message)
+- `85d26bc3` orbiflow: The Jets stay sharp as a zoom passes 16 times: their fine window goes on, in and out, in every chart (https://github.com/yaroslavvb/orbiflow/commit/85d26bc350d09c27dd8b0dfff10018006ff58040; transcript, command)
+- `4aadedf6` orbiflow: Past 16 times a drag of the Jets is smeared as one before it, and a zoom comes out with no sharp picture between (https://github.com/yaroslavvb/orbiflow/commit/4aadedf68e20189c62cc5606bd150908c0779379; transcript, command)
+- `e4d95436` orbiflow: An address with every cut about 12 long no longer keeps the page at work for minutes; REQUESTS and QUEUE for the figure (https://github.com/yaroslavvb/orbiflow/commit/e4d95436b704b412cb9abdde6aade3b7e7bd12b5; transcript, command)
+- `3e95d8a9` orbiflow: The meter compares each picture of a flow by itself, and far in a zoom over the whole window (https://github.com/yaroslavvb/orbiflow/commit/3e95d8a9de81af7332f4e19cf6f5022e607ed551; commit-body, message)
+- `e2bfe957` orbiflow: A quick zoom out counts no figure that stands where it was (https://github.com/yaroslavvb/orbiflow/commit/e2bfe957070803c4cb6bb1fb9bb5828764e908ee; commit-body, message)
+- `7527a976` orbiflow: A tab that still has the page of before takes nothing from Draw in the new one, and a link says how a cut 2222 lies (https://github.com/yaroslavvb/orbiflow/commit/7527a97650b454fe9c10814c2b5d67da54c50141; commit-body, message)
+- `c7921ba4` orbiflow: A half-plane that stands turned comes out of 16 times as it went in (https://github.com/yaroslavvb/orbiflow/commit/c7921ba443f7e5e85280ce66215f535c4cb02451; commit-body, message)
+- `c469e962` orbiflow: The check of a mouse that lets go compares the whole way, as it does for a finger; REQUESTS: Draw in two windows (https://github.com/yaroslavvb/orbiflow/commit/c469e9622509c2645ceecdd06ff601a19fcb29d2; commit-body, message)
+- `0583791f` orbiflow: Without WebGL a print goes on past 16 times, and the Quotient's lines are whole (https://github.com/yaroslavvb/orbiflow/commit/0583791fd76dbedbd155d77e2c9ef65767703380; commit-body, message)
+- `49eb4e79` orbiflow: The thin line at a funnel's waist stays over Voronoi's bands through a whole zoom (https://github.com/yaroslavvb/orbiflow/commit/49eb4e793b817002138e5125d592a62780ddb7cb; commit-body, message)
+- `d78dd7ae` orbiflow: Zoomed on from the middle of the disc past 16 times, or loaded again there, the picture stays (https://github.com/yaroslavvb/orbiflow/commit/d78dd7ae05e60d09cba104d07f900897e9434c5c; commit-body, message)
+- `f7cc80e6` orbiflow: Past 16 times the Commas keep their two teals, loaded again and on the figure too (https://github.com/yaroslavvb/orbiflow/commit/f7cc80e6acdaf8f52b4606f84c3a6f7284c8dde3; commit-body, message)
+- `e811f2ef` orbiflow: Past 16 times the Jets keep their sides as the picture stands, and by the rim a drag keeps the pattern (https://github.com/yaroslavvb/orbiflow/commit/e811f2efe7f91b205ba609d069d74a0ef07201cb; commit-body, message)
+- `34f43df4` orbiflow: The keys + and − zoom about the middle of the pane, wherever a wheel or two fingers have been before them (https://github.com/yaroslavvb/orbiflow/commit/34f43df4d8a36833b9c40f44bfc253433d5b78c6; transcript, command)
+- `5d30875d` orbiflow: REQUESTS: the Jets past 16 times, three small ones and an empty pane there, and how they were checked (https://github.com/yaroslavvb/orbiflow/commit/5d30875dd50a84eb521e39612320e7e3c2ae1fea; transcript, command)
+- `9dcd494f` orbiflow: The meter holds two exposed pictures against each other where they stand, and no ink of the pencil's is a pop (https://github.com/yaroslavvb/orbiflow/commit/9dcd494fa35e53093efbe4142439a20578f6194f; commit-body, message)
+- `6082c6d6` orbiflow: While Play goes a hyperbolic disc is zoomed about the middle of the pane too (https://github.com/yaroslavvb/orbiflow/commit/6082c6d68f8911cf5155886b48b35982288ae49a; transcript, command)
+- `f3484257` orbiflow: Past 16 times a drag of the Jets goes the right way after the pane has changed its size, and leaves nothing blank (https://github.com/yaroslavvb/orbiflow/commit/f34842572633be71e4817805f50a51b64b6fe8df; transcript, command)
+- `3f4c50a5` orbiflow: REQUESTS: the lanes of the second half together, and how they were checked (https://github.com/yaroslavvb/orbiflow/commit/3f4c50a588822dcbcca2345f02804dc2ebd9b636; transcript, command)
+- `ad2dd9a9` orbiflow: Build Orbiflow 3f4c50a: zooms past 16 times and the Jets there, lines beside a cusp, hands, cuts, links, and the Jets on large surfaces and zoomed balls (https://github.com/yaroslavvb/orbiflow/commit/ad2dd9a914b7779a547c526099454b647c7e83c4; commit-body, message)
+- `601682d0` orbiflow: Past 16 times the camera goes with the pane: a zoom goes on from where it stood after the window has changed its size (https://github.com/yaroslavvb/orbiflow/commit/601682d0614f9021276d4e91222498ba1c1bfc2a; transcript, command)
+- `9948dfe3` orbiflow: On the band a pane that turns while the picture is far in no longer leaves the pattern across its strip (https://github.com/yaroslavvb/orbiflow/commit/9948dfe3229eb345000efad8f84107f8deefb1e2; transcript, command)
+- `e08ef66c` orbiflow: In the quickest Play far in a zoom few passing figures are told as pops, and the dashboard names each count by its rule (https://github.com/yaroslavvb/orbiflow/commit/e08ef66ce0da85051dede1143a2836ed1c185c70; transcript, command)
+- `698b32e2` orbiflow: REQUESTS and QUEUE: the third part of the pass, the count of pops and a window that changes its size, and what waits (https://github.com/yaroslavvb/orbiflow/commit/698b32e203ec1c5f2359e0bb9c45bf8a4f6cbbd4; transcript, command)
+- `a077dc90` orbiflow: The tests of the open tile look at the deep camera in its own pane (https://github.com/yaroslavvb/orbiflow/commit/a077dc902efbb0df9e242422102d96ce57b427c1; transcript, command)
+- `0f1aff72` orbiflow: The shutter's test takes the deep camera that its pane has (https://github.com/yaroslavvb/orbiflow/commit/0f1aff725e2efd2746bb849b1638035c5e7388ee; transcript, command)
+- `7180df24` orbiflow: The meter tells the last picture that a stopped hand holds by the step it is smeared over (https://github.com/yaroslavvb/orbiflow/commit/7180df243cbd6a89669c8a251d0a0142068029d3; transcript, command)
+- `24c156db` orbiflow: The meter goes by the time that a picture shows, not by when it was told (https://github.com/yaroslavvb/orbiflow/commit/24c156db1bd4507d9aed719be5cc87f820944204; transcript, command)
+- `3f91e8d7` orbiflow: REQUESTS and LESSONS: the two faults of the meter that its own sections found, and the plain Jets recorded anew (https://github.com/yaroslavvb/orbiflow/commit/3f91e8d7262050f264123713d6ccf126a0d06d28; transcript, command)
+- `d5a0d162` orbiflow: What two readers of the meter's last mends found: a phone at rest, a stop at the rim, the light after a hold-up (https://github.com/yaroslavvb/orbiflow/commit/d5a0d162ea224d870ca2a5dcfbd8c911b7ddfc00; transcript, command)
+- `ce605826` orbiflow: REQUESTS and QUEUE: what the two readers of the meter found, and what stays open (https://github.com/yaroslavvb/orbiflow/commit/ce605826c55c891bd7fcc95a8a7f9d6dc788cf80; transcript, command)
+- `daf09e79` orbiflow: REQUESTS: the page's own count over 104 views, in real time (https://github.com/yaroslavvb/orbiflow/commit/daf09e79ad8c3819a704099775970a04dc87455b; transcript, command)
+- `e24f2aa3` orbiflow: Build Orbiflow daf09e7: the count of pops tells a leap from a quick move, and past a zoom of 16 the picture goes with its window (https://github.com/yaroslavvb/orbiflow/commit/e24f2aa30788c1ba674b485f1d0895295009c93f; commit-body, message)
 
 ### 1935. 20:11 · prompt · `p-6cbf38dd-1224-2011a`
 
@@ -23286,12 +23399,16 @@ Commits:
 - `8799a7af` orbiflow: The stones of a ball's 2-fold points no longer shrink away at large orders (https://github.com/yaroslavvb/orbiflow/commit/8799a7afba34a7a4db2929d142f80b0f121365b6; commit-body, message)
 - `dcd03e90` orbiflow: The Weave of 22∗ and 22× has two ways that cross (https://github.com/yaroslavvb/orbiflow/commit/dcd03e90b479d6fab23c22a599312e10c3086092; commit-body, message)
 - `b4671625` orbiflow: The Pebbles go on past a crown's neck to its mirrors, and each corner has a stone (https://github.com/yaroslavvb/orbiflow/commit/b46716259638d1e67a36c905afaea27faea9496a; commit-body, message)
+- `e579457c` orbiflow: A link brings each of the other drawings of a surface (https://github.com/yaroslavvb/orbiflow/commit/e579457c0c07016408f4f9813dcdd98d6fc481c6; transcript, command)
+- `aa4d2fa0` orbiflow: What is chosen under the scissors comes back from the address, whatever it is (https://github.com/yaroslavvb/orbiflow/commit/aa4d2fa04944baa19bfaed5a2536fc80013f1b56; transcript, command)
 - `9edf6f69` orbiflow: The Clocks and Draw ask for no frame while they are stopped (https://github.com/yaroslavvb/orbiflow/commit/9edf6f69007b271d5a3ad9a0cc9881102b75c8aa; transcript, command)
 - `27efde8a` orbiflow: After a late picture the card is cool again in Safari's engine too, a second later (https://github.com/yaroslavvb/orbiflow/commit/27efde8a09dce3ff8ff91427e2531943c2b11dc8; transcript, command)
 - `486ee193` orbiflow: The Weave of the Klein bottle is its own: the glide lays every band on a band (https://github.com/yaroslavvb/orbiflow/commit/486ee193f584f83e34fcec27ef24c7534595965e; transcript, command)
 - `9b3423ef` orbiflow: With the marks off a ball's flat chart comes up right at once (https://github.com/yaroslavvb/orbiflow/commit/9b3423efde719368c57dd5ee8f6a1c5bfb9025bf; transcript, command)
 - `d1981369` orbiflow: The light of the moving Jets no longer jumps as the quality goes a level down (https://github.com/yaroslavvb/orbiflow/commit/d1981369a5ac55f893f21904483be07f4b6aced1; transcript, command)
 - `e45c1d18` orbiflow: The Jets and the Fluid that are stopped on the Surface come to rest, sharp (https://github.com/yaroslavvb/orbiflow/commit/e45c1d1861b38770bc27d7daa8cddc5517025e8e; transcript, command)
+- `506c13b9` orbiflow: An address made far inside a zoom opens that very place (https://github.com/yaroslavvb/orbiflow/commit/506c13b9ddc050ecdcb0cf36c3bd718f13fd5184; transcript, command)
+- `051191dd` orbiflow: A surface that nobody has slid comes back from its address as it opens (https://github.com/yaroslavvb/orbiflow/commit/051191ddc8ce0a57708000aaa5a9c19f0fc98a91; transcript, command)
 - `8a03ee97` orbiflow: Draw lays the colours that the card's keys show, for any number of them (https://github.com/yaroslavvb/orbiflow/commit/8a03ee9713b5582a1941540a51b9469043df2766; commit-body, message)
 - `c4920392` orbiflow: Time + Color names several turns about cusps as "3 rotations about cusps" (https://github.com/yaroslavvb/orbiflow/commit/c492039249abae8507f63feebed53f8673eb66a8; commit-body, message)
 - `89705eb4` orbiflow: What Solve calls closed in Draw is closed when it is laid again (https://github.com/yaroslavvb/orbiflow/commit/89705eb4545bc8d879f8b6fe8dfc49ac0edfac28; commit-body, message)
@@ -23301,9 +23418,33 @@ Commits:
 - `f37e51c3` orbiflow: The generator that a row of Time + Color lights is one that does what the row says (https://github.com/yaroslavvb/orbiflow/commit/f37e51c3372eab08ffbf36ae05a3232e31d05982; commit-body, message)
 - `141a9c65` orbiflow: The translation round a torus's waist is called o in every shape of the torus (https://github.com/yaroslavvb/orbiflow/commit/141a9c6575a5aff40added03fac12856d2ff6707; commit-body, message)
 - `7ab7cf6e` orbiflow: The queue holds what Time + Color still offers wrongly on typed closed names (https://github.com/yaroslavvb/orbiflow/commit/7ab7cf6ecf1495874012672cb7fc75149a41750d; commit-body, message)
+- `f7f18026` orbiflow: An address typed wrong changes nothing of the page, and the page says why (https://github.com/yaroslavvb/orbiflow/commit/f7f180261d390f17a0dbf711039b8b72775687f1; transcript, command)
+- `14c17ed4` orbiflow: A reload in the middle of a motion goes on from what is on the screen (https://github.com/yaroslavvb/orbiflow/commit/14c17ed4c382c666dba91796964db857e8978956; transcript, command)
+- `3bb72a0c` orbiflow: A page that an address opens light stays light over a change and a reload (https://github.com/yaroslavvb/orbiflow/commit/3bb72a0c5148fcb7cdc78629841bbedaa3f9b534; transcript, command)
+- `131bfb55` orbiflow: Draw open in two tabs is one drawing, and no line that was kept is lost (https://github.com/yaroslavvb/orbiflow/commit/131bfb55e64fd0b6a0580eab0b7c93d7f43fba20; transcript, command)
+- `5736de0d` orbiflow: A print that nobody chose is nobody's choice after a reload either (https://github.com/yaroslavvb/orbiflow/commit/5736de0da6cae4362d4c000e1975a007c302b798; transcript, command)
+- `165485c3` orbiflow: The patch of a mirror with two corners has two edges (https://github.com/yaroslavvb/orbiflow/commit/165485c38a549904dd42ed5c72c5acce93486ada; transcript, command)
+- `ee2069e2` orbiflow: The red rail of a mirror is whole all round as its surface opens (https://github.com/yaroslavvb/orbiflow/commit/ee2069e2cfc3d2aa60d659ff73a966841312d65c; transcript, command)
+- `fe3dd43e` orbiflow: A chart taken while the sharp pictures are looked for no longer leaves the figure soft (https://github.com/yaroslavvb/orbiflow/commit/fe3dd43e971bee809f1a31f3da43394e169808f0; transcript, command)
+- `2f80c42c` orbiflow: On 2222 a cut that is there already changes no colour and keeps Time + Color (https://github.com/yaroslavvb/orbiflow/commit/2f80c42c00c1ee1b10dd6c343ab5ada37a5e783d; transcript, command)
+- `7b7646f8` orbiflow: Of two loops equally long every browser offers the same one, before and after a reload (https://github.com/yaroslavvb/orbiflow/commit/7b7646f86064aef43b3a19c96121b4ab38921aac; transcript, command)
+- `7bb316c8` orbiflow: In the row of features the key of an open end lights when it is chosen (https://github.com/yaroslavvb/orbiflow/commit/7bb316c86de5e246d94acde6ca99c99f74ec6e0a; transcript, command)
+- `77c72f69` orbiflow: The page's choice of a print is read field by field, and the test of the bare landing knows that an asked-for theme stays (https://github.com/yaroslavvb/orbiflow/commit/77c72f69f220c632e7fe115a4695b64233609ad2; transcript, command)
+- `810b8a28` orbiflow: A surface's name by itself in the browser's bar opens that surface (https://github.com/yaroslavvb/orbiflow/commit/810b8a288a44f42bd38ead9c7d759f8cc752e3bf; transcript, command)
+- `2ce78b73` orbiflow: The dashed line between two chosen points stays between their two names in the picture (https://github.com/yaroslavvb/orbiflow/commit/2ce78b734b1f59abab22b09f4febe3f83ed8f13f; transcript, command)
+- `1e707795` orbiflow: The check of the lists on a phone lets the views' take the page up by half of its key (https://github.com/yaroslavvb/orbiflow/commit/1e70779504748d06b7d8bfe50711b38d91932918; commit-body, message)
+- `743a6e0a` orbiflow: A cut that is offered is made wherever the pattern has been slid (https://github.com/yaroslavvb/orbiflow/commit/743a6e0a1d51d2de504253d604b63bbabac4959d; commit-body, message)
+- `24d02bbc` orbiflow: On a phone held on its side all of Draw's bar is in the window (https://github.com/yaroslavvb/orbiflow/commit/24d02bbc8c73ecac561e4bf53c0309d237f1dda6; transcript, command)
+- `029b0eba` orbiflow: Past 16 times every print goes on as it lay before: Klein's chart, the Weave and the Kagome, the ground, a funnel, a cusp (https://github.com/yaroslavvb/orbiflow/commit/029b0eba5b53d207898ecbc37bbe198da814c2bf; commit-body, message)
+- `b9761758` orbiflow: The Weave and the Kagome have one set of colours, at whatever zoom and place a page opens (https://github.com/yaroslavvb/orbiflow/commit/b9761758e7688383db53699fcf7baa3688109ebc; commit-body, message)
 - `72c67355` orbiflow: What is open goes as the picture takes the whole screen, and on a phone the figure wears the Commas (https://github.com/yaroslavvb/orbiflow/commit/72c67355387ef2183a9d29d67e1c4acdf7213821; commit-body, message)
 - `74c121ab` orbiflow: Two prisms count their motions, and four more trays are called by what all of theirs have (https://github.com/yaroslavvb/orbiflow/commit/74c121abce343b7ee96e9bd59598f5dda4736ee8; commit-body, message)
 - `fbe1b337` orbiflow: On the whole screen of the laptop and the iPad the line of the meter has its width again, and the record of the words (https://github.com/yaroslavvb/orbiflow/commit/fbe1b3370018623991b1e2eabbb26970da52c33f; transcript, command)
+- `1ebfb995` orbiflow: Past 16 times a drag is smeared, and counted, by how far the picture goes in the window (https://github.com/yaroslavvb/orbiflow/commit/1ebfb99521453329572f6cf8506796709ad4cecb; commit-body, message)
+- `2f053032` orbiflow: The Commas' own pane goes as the picture passes 16 times, and is back as it comes out again (https://github.com/yaroslavvb/orbiflow/commit/2f053032bfe21122c4494ff06be636cd9734328e; commit-body, message)
+- `f68b5356` orbiflow: Past 16 times the mirrors, the cut lines with their arrows, the names and what is lit go on in the picture, and every line meets its point (https://github.com/yaroslavvb/orbiflow/commit/f68b53563996128fe946dc6f35ffc12e8b0d31de; commit-body, message)
+- `fb3e7ae2` orbiflow: Beside a cusp every view has its tiles, and every mirror that runs up it (https://github.com/yaroslavvb/orbiflow/commit/fb3e7ae2e338c93d6c1aebed181105b8abb9409b; commit-body, message)
+- `c2691c0e` orbiflow: The marks over a print keep their own width as the disc and Klein's chart are zoomed into (https://github.com/yaroslavvb/orbiflow/commit/c2691c0ecab486cfd5f539c18dc8fa31539aa7a5; commit-body, message)
 - `096893be` orbiflow: In the Scrolls a row lights the nearest copy of its colours, whatever times are on (https://github.com/yaroslavvb/orbiflow/commit/096893be8681524ae5233d46c53652a88759e1fc; commit-body, message)
 - `35f0d940` orbiflow: A link made after a cut in the Clocks opens in the colours of the page that made it (https://github.com/yaroslavvb/orbiflow/commit/35f0d940a06944fd77fbb1767270b5dcd07cb5fd; commit-body, message)
 - `7ec5b4c3` orbiflow: A far cusp is listed as a cusp in every browser, and not as a point (https://github.com/yaroslavvb/orbiflow/commit/7ec5b4c3a18649d70e9ede0026f26b1e788e9126; commit-body, message)
@@ -23325,8 +23466,87 @@ Commits:
 - `83ed420c` orbiflow: The stones at a crown's corners at infinity have no black nick in their edge (https://github.com/yaroslavvb/orbiflow/commit/83ed420cd3a8f66085a1665e8869450d09761784; transcript, command)
 - `238ab442` orbiflow: REQUESTS: the numbers of the pass, and what three readers of the joined tree found (https://github.com/yaroslavvb/orbiflow/commit/238ab44247caf8c2a4b6ffed7d44f8b894eef45e; transcript, command)
 - `767b0118` orbiflow: Past 16 times the Pebbles keep the stone that the picture stands in, and no far cusp's disc covers it (https://github.com/yaroslavvb/orbiflow/commit/767b0118917aa077e66e950d56908eac8f8f82d0; commit-body, message)
+- `ed3ab54f` orbiflow: The Jets fill the disc of seven handles, for the piece that their fluid runs on is whole (https://github.com/yaroslavvb/orbiflow/commit/ed3ab54f8cd48ba83eb9da8fd2ab288f00ab0761; commit-body, message)
+- `07d9e5fa` orbiflow: The Jets of a zoomed ball are as bright and as long as they are without its finer window, and the stereographic view at home has none (https://github.com/yaroslavvb/orbiflow/commit/07d9e5fa8b8b0eacc145c0a5f649917cd42c73cd; commit-body, message)
+- `2bc98b5e` orbiflow: Two fingers hold the picture where they are, a hand's lift makes no double step, and a small round hardly turns a radial view (https://github.com/yaroslavvb/orbiflow/commit/2bc98b5e532ad4cae636e1c3daa79c0fe7d4bdbc; commit-body, message)
+- `7a0215bd` orbiflow: Play goes on at the end of a funnel, round it (https://github.com/yaroslavvb/orbiflow/commit/7a0215bd157ea2a1944cffdd16da563cedb80471; commit-body, message)
+- `a95343d7` orbiflow: A zoom leaves the picture in the pane, and a rosette with its point in the middle (https://github.com/yaroslavvb/orbiflow/commit/a95343d7dbad10b5b3dd236f9c81b1ba2c3e1af9; commit-body, message)
+- `4328e563` orbiflow: The keys + − 0 are the figure's while it is in front, with the scissors on too (https://github.com/yaroslavvb/orbiflow/commit/4328e563519909c4573a8146a2108d5d94188c10; commit-body, message)
+- `6b0f4b2b` orbiflow: A frieze's ring keeps its tinted ground while it turns (https://github.com/yaroslavvb/orbiflow/commit/6b0f4b2bd1bb6b10740a91a01e0ff6342cb7ebfb; commit-body, message)
+- `da27b692` orbiflow: The mirrors of Mercator's strip and Lee's triangle keep their light while the map moves (https://github.com/yaroslavvb/orbiflow/commit/da27b6925c340cf85365285b30d97093df75e7d2; commit-body, message)
+- `3d02c1f4` orbiflow: Zip it up: the patch is thrown at the hand's pace, and a slip after a pinch does not spin it (https://github.com/yaroslavvb/orbiflow/commit/3d02c1f4cdf32cde864c73a94c6d6ddbf9a92ea6; commit-body, message)
+- `f986e581` orbiflow: gl3.js: the Surface's figure does not spin after a pinch, nor leap under a third finger, nor double its step at a mouse's lift (https://github.com/yaroslavvb/orbiflow/commit/f986e5811634841f5779bf7e264f6951ffadcb41; commit-body, message)
 - `4d5afc5f` orbiflow: REQUESTS: the fault past 16 times that no reader of the joined tree had met, and how it was found (https://github.com/yaroslavvb/orbiflow/commit/4d5afc5fa24767fe52fa76e7b70b616b4d48e451; transcript, command)
 - `521d4a39` orbiflow: Build Orbiflow 4d5afc5: every key keeps its place, no black in the Pebbles, stopped prints rest, and Time + Color links open as they were made (https://github.com/yaroslavvb/orbiflow/commit/521d4a398d7113e4cb2f761e1df7cf8297b69f47; commit-body, message)
+- `60c8bedd` orbiflow: A figure brought nearer keeps its sharp picture until the new ones are ready, under every print (https://github.com/yaroslavvb/orbiflow/commit/60c8beddfab76c5253b1649dd5bb6193d000e41e; transcript, command)
+- `1ce1f645` orbiflow: On 2222 a reload offers the same loop too, and Cut leaves the same Twist (https://github.com/yaroslavvb/orbiflow/commit/1ce1f645340955d4e279878c5fb3ca2a71b698ac; transcript, command)
+- `aa251562` orbiflow: On 2222 the dashed line between two chosen points begins and ends on them (https://github.com/yaroslavvb/orbiflow/commit/aa2515625e7b5d551601a088852f76f09d0e0d39; transcript, command)
+- `db40785f` orbiflow: What one tab has moved or changed in Draw is one thing in the other, too (https://github.com/yaroslavvb/orbiflow/commit/db40785fac5c60dda6a42e2a9cd3b0fdf1a8359c; commit-body, message)
+- `05909579` orbiflow: A print that nobody chose is nobody's choice also where a moving page is loaded again (https://github.com/yaroslavvb/orbiflow/commit/059095798e1047e75cd6dba7e5f1be4c61cc5ddb; commit-body, message)
+- `564b1866` orbiflow: A name typed without its k= opens, or is said to be wrong (https://github.com/yaroslavvb/orbiflow/commit/564b18666afbb41b9b5a0013d98ee9c28496ccc5; commit-body, message)
+- `966b1e3d` orbiflow: The small stones of a long crown keep their round heads (https://github.com/yaroslavvb/orbiflow/commit/966b1e3d1ccbcc0bbeb750d0b456adeb68959ce1; transcript, command)
+- `817e7838` orbiflow: REQUESTS: what the pass mended of hands and of addresses, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/817e783859da5247681f5ac23f72230ac12a8a35; transcript, command)
+- `636abbd2` orbiflow: Four lines of what is laid past 16 times are held by a test each (https://github.com/yaroslavvb/orbiflow/commit/636abbd2ece49b8ee06100dd4c18b820d85cf8db; commit-body, message)
+- `71a57fcb` orbiflow: Past 16 times the half-plane and the band have all that comes into their window, however the chart is turned (https://github.com/yaroslavvb/orbiflow/commit/71a57fcba01a3c696330d80e62476665ff23507e; commit-body, message)
+- `f907043e` orbiflow: A wheel of Draw keeps its spokes at every zoom of the hyperbolic plane (https://github.com/yaroslavvb/orbiflow/commit/f907043e5bad43f78fe05f61dc9bf67fe8a6d786; commit-body, message)
+- `711ae269` orbiflow: A cut of 2222 leaves the colours and the times of Time + Color on, in every print (https://github.com/yaroslavvb/orbiflow/commit/711ae269066adf6a3cae82f3720054bde3f7a9de; commit-body, message)
+- `7ee2a678` orbiflow: What the Tab key goes to is seen: no figure under Zip it up, and a ring round the Commas (https://github.com/yaroslavvb/orbiflow/commit/7ee2a6782d8a0dab229443e1ce9e0d0850ebff50; commit-body, message)
+- `168b1aa4` orbiflow: REQUESTS: what the pass mended past a zoom of 16, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/168b1aa42bf67f5f55eb0bab5b09302fa09d92f5; transcript, command)
+- `72d643b8` orbiflow: REQUESTS: the whole browser suite on the first part of the pass, as it is live (https://github.com/yaroslavvb/orbiflow/commit/72d643b89a55d32066a7063c15f9a53cf03ba73f; transcript, command)
+- `0bf5d727` orbiflow: The marks go over by and by from the folded picture to where they are laid over it, and beside a cusp each mirror keeps to its pen by its own place (https://github.com/yaroslavvb/orbiflow/commit/0bf5d72782cfc11e9f95800921778d5c1fd21bfd; commit-body, message)
+- `1957d315` orbiflow: Past 16 times the points and the dots of the cusps go out by the rim as they do below it (https://github.com/yaroslavvb/orbiflow/commit/1957d3155502b9f5e91cfeb22dd159084adf73cb; commit-body, message)
+- `82c3459e` orbiflow: What is lit stays lit on its own mirror as the zoom passes 16 times, in and out (https://github.com/yaroslavvb/orbiflow/commit/82c3459e5be5c889fc2034019737923833b74c95; commit-body, message)
+- `fdf3cc76` orbiflow: The arrows on a funnel's line stand on the surface, and no more by the window (https://github.com/yaroslavvb/orbiflow/commit/fdf3cc760727008259a8f47b3f25cffdd02c1281; commit-body, message)
+- `04d95d40` orbiflow: QUEUE: what is left of the marks and the cusps after this lane (https://github.com/yaroslavvb/orbiflow/commit/04d95d40e6bece8ffea112c5883a112b3ca50385; commit-body, message)
+- `0e02e9d8` orbiflow: Time + Color reads a ring with corners on both its edges off its whole piece, the far corners too (https://github.com/yaroslavvb/orbiflow/commit/0e02e9d83112936d252fca088192ebbaacf123d8; transcript, command)
+- `47eebeff` orbiflow: A zoomed ball loses no time as its window comes and goes (https://github.com/yaroslavvb/orbiflow/commit/47eebeff1bf17e2f4fc63425c0cae10b60584844; transcript, command)
+- `58f640af` orbiflow: The piece of a large surface stands where its picture opens, and has all of its walls (https://github.com/yaroslavvb/orbiflow/commit/58f640af6348fdf4d95ea7818a98ad50250fa4a0; transcript, command)
+- `49b1dd21` orbiflow: REQUESTS and QUEUE: what the pass mended in the fluid, and what is left of item 60 (https://github.com/yaroslavvb/orbiflow/commit/49b1dd215c2800daec743a86462b69cc5eb8053b; transcript, command)
+- `7b5cecda` orbiflow: REQUESTS: what the pass mended in the lines and the marks, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/7b5cecda57c70d142907c4170f749dd141296989; transcript, command)
+- `7a090e35` orbiflow: A link past 16 times opens the band where it stands (https://github.com/yaroslavvb/orbiflow/commit/7a090e35dc013a0a238cf7ecfa1b4cbb7d5ab957; commit-body, message)
+- `f4f71c7d` orbiflow: REQUESTS and QUEUE: the link past 16 times, and four small faults that wait (https://github.com/yaroslavvb/orbiflow/commit/f4f71c7d6ac9eec4ef9e442c862a5815db678e42; transcript, command)
+- `af664d96` orbiflow: A cut of 2222 leaves the ink of the Jets where it is, whether they run or are stopped (https://github.com/yaroslavvb/orbiflow/commit/af664d96388961cbcd738740eeed85db44901aec; transcript, line)
+- `457e0a5f` orbiflow: A link made after a cut of 2222 has the colours of its 3D view and of Unfold, and a phone keeps them over the cut (https://github.com/yaroslavvb/orbiflow/commit/457e0a5f850495067ea8b3b99d7881a8a912a6be; transcript, line)
+- `30154f90` orbiflow: With the pencil's ink over the Clocks the address goes on after a cut (https://github.com/yaroslavvb/orbiflow/commit/30154f9023e19c8ef27afab74cac87a29b88555d; transcript, line)
+- `ad386820` orbiflow: QUEUE and LESSONS: what is left of a cut of 2222, and which picture the eye is given (https://github.com/yaroslavvb/orbiflow/commit/ad3868206d7af1c35071a43b2b177e8ed5bf56f3; transcript, line-subject)
+- `1fdc0f67` orbiflow: Deep in a zoom the Jets no longer fall back and leap after a flick, and seven handles go under a slider (https://github.com/yaroslavvb/orbiflow/commit/1fdc0f67fcc32ab096953207bccc0929f501249c; transcript, command)
+- `6f8580a9` orbiflow: REQUESTS: what the pass mended at a cut of 2222 and under the Tab key, and how it was checked (https://github.com/yaroslavvb/orbiflow/commit/6f8580a9cb5928f5dd11bdd19b04462962fb9133; transcript, command)
+- `09d6d532` orbiflow: After a long cut each tile is drawn once, and the next cut that is offered is made (https://github.com/yaroslavvb/orbiflow/commit/09d6d532e11df3a0ec25ee7d523c7dbdbf466d7f; commit-body, message)
+- `583af26e` orbiflow: The words about Draw's bar on a phone's side (https://github.com/yaroslavvb/orbiflow/commit/583af26e1671c5f5370ffddf89ed7f9a5b8b031b; commit-body, message)
+- `7c2cfa9c` orbiflow: Beside a long cut a Length leaves the middle of the picture where it is (https://github.com/yaroslavvb/orbiflow/commit/7c2cfa9cf6c79a32855fa76ada1d02786d59513c; commit-body, message)
+- `85d26bc3` orbiflow: The Jets stay sharp as a zoom passes 16 times: their fine window goes on, in and out, in every chart (https://github.com/yaroslavvb/orbiflow/commit/85d26bc350d09c27dd8b0dfff10018006ff58040; transcript, command)
+- `4aadedf6` orbiflow: Past 16 times a drag of the Jets is smeared as one before it, and a zoom comes out with no sharp picture between (https://github.com/yaroslavvb/orbiflow/commit/4aadedf68e20189c62cc5606bd150908c0779379; transcript, command)
+- `e4d95436` orbiflow: An address with every cut about 12 long no longer keeps the page at work for minutes; REQUESTS and QUEUE for the figure (https://github.com/yaroslavvb/orbiflow/commit/e4d95436b704b412cb9abdde6aade3b7e7bd12b5; transcript, command)
+- `3e95d8a9` orbiflow: The meter compares each picture of a flow by itself, and far in a zoom over the whole window (https://github.com/yaroslavvb/orbiflow/commit/3e95d8a9de81af7332f4e19cf6f5022e607ed551; commit-body, message)
+- `e2bfe957` orbiflow: A quick zoom out counts no figure that stands where it was (https://github.com/yaroslavvb/orbiflow/commit/e2bfe957070803c4cb6bb1fb9bb5828764e908ee; commit-body, message)
+- `7527a976` orbiflow: A tab that still has the page of before takes nothing from Draw in the new one, and a link says how a cut 2222 lies (https://github.com/yaroslavvb/orbiflow/commit/7527a97650b454fe9c10814c2b5d67da54c50141; commit-body, message)
+- `c7921ba4` orbiflow: A half-plane that stands turned comes out of 16 times as it went in (https://github.com/yaroslavvb/orbiflow/commit/c7921ba443f7e5e85280ce66215f535c4cb02451; commit-body, message)
+- `c469e962` orbiflow: The check of a mouse that lets go compares the whole way, as it does for a finger; REQUESTS: Draw in two windows (https://github.com/yaroslavvb/orbiflow/commit/c469e9622509c2645ceecdd06ff601a19fcb29d2; commit-body, message)
+- `0583791f` orbiflow: Without WebGL a print goes on past 16 times, and the Quotient's lines are whole (https://github.com/yaroslavvb/orbiflow/commit/0583791fd76dbedbd155d77e2c9ef65767703380; commit-body, message)
+- `49eb4e79` orbiflow: The thin line at a funnel's waist stays over Voronoi's bands through a whole zoom (https://github.com/yaroslavvb/orbiflow/commit/49eb4e793b817002138e5125d592a62780ddb7cb; commit-body, message)
+- `d78dd7ae` orbiflow: Zoomed on from the middle of the disc past 16 times, or loaded again there, the picture stays (https://github.com/yaroslavvb/orbiflow/commit/d78dd7ae05e60d09cba104d07f900897e9434c5c; commit-body, message)
+- `f7cc80e6` orbiflow: Past 16 times the Commas keep their two teals, loaded again and on the figure too (https://github.com/yaroslavvb/orbiflow/commit/f7cc80e6acdaf8f52b4606f84c3a6f7284c8dde3; commit-body, message)
+- `e811f2ef` orbiflow: Past 16 times the Jets keep their sides as the picture stands, and by the rim a drag keeps the pattern (https://github.com/yaroslavvb/orbiflow/commit/e811f2efe7f91b205ba609d069d74a0ef07201cb; commit-body, message)
+- `34f43df4` orbiflow: The keys + and − zoom about the middle of the pane, wherever a wheel or two fingers have been before them (https://github.com/yaroslavvb/orbiflow/commit/34f43df4d8a36833b9c40f44bfc253433d5b78c6; transcript, command)
+- `5d30875d` orbiflow: REQUESTS: the Jets past 16 times, three small ones and an empty pane there, and how they were checked (https://github.com/yaroslavvb/orbiflow/commit/5d30875dd50a84eb521e39612320e7e3c2ae1fea; transcript, command)
+- `9dcd494f` orbiflow: The meter holds two exposed pictures against each other where they stand, and no ink of the pencil's is a pop (https://github.com/yaroslavvb/orbiflow/commit/9dcd494fa35e53093efbe4142439a20578f6194f; commit-body, message)
+- `6082c6d6` orbiflow: While Play goes a hyperbolic disc is zoomed about the middle of the pane too (https://github.com/yaroslavvb/orbiflow/commit/6082c6d68f8911cf5155886b48b35982288ae49a; transcript, command)
+- `f3484257` orbiflow: Past 16 times a drag of the Jets goes the right way after the pane has changed its size, and leaves nothing blank (https://github.com/yaroslavvb/orbiflow/commit/f34842572633be71e4817805f50a51b64b6fe8df; transcript, command)
+- `3f4c50a5` orbiflow: REQUESTS: the lanes of the second half together, and how they were checked (https://github.com/yaroslavvb/orbiflow/commit/3f4c50a588822dcbcca2345f02804dc2ebd9b636; transcript, command)
+- `ad2dd9a9` orbiflow: Build Orbiflow 3f4c50a: zooms past 16 times and the Jets there, lines beside a cusp, hands, cuts, links, and the Jets on large surfaces and zoomed balls (https://github.com/yaroslavvb/orbiflow/commit/ad2dd9a914b7779a547c526099454b647c7e83c4; commit-body, message)
+- `601682d0` orbiflow: Past 16 times the camera goes with the pane: a zoom goes on from where it stood after the window has changed its size (https://github.com/yaroslavvb/orbiflow/commit/601682d0614f9021276d4e91222498ba1c1bfc2a; transcript, command)
+- `9948dfe3` orbiflow: On the band a pane that turns while the picture is far in no longer leaves the pattern across its strip (https://github.com/yaroslavvb/orbiflow/commit/9948dfe3229eb345000efad8f84107f8deefb1e2; transcript, command)
+- `e08ef66c` orbiflow: In the quickest Play far in a zoom few passing figures are told as pops, and the dashboard names each count by its rule (https://github.com/yaroslavvb/orbiflow/commit/e08ef66ce0da85051dede1143a2836ed1c185c70; transcript, command)
+- `698b32e2` orbiflow: REQUESTS and QUEUE: the third part of the pass, the count of pops and a window that changes its size, and what waits (https://github.com/yaroslavvb/orbiflow/commit/698b32e203ec1c5f2359e0bb9c45bf8a4f6cbbd4; transcript, command)
+- `a077dc90` orbiflow: The tests of the open tile look at the deep camera in its own pane (https://github.com/yaroslavvb/orbiflow/commit/a077dc902efbb0df9e242422102d96ce57b427c1; transcript, command)
+- `0f1aff72` orbiflow: The shutter's test takes the deep camera that its pane has (https://github.com/yaroslavvb/orbiflow/commit/0f1aff725e2efd2746bb849b1638035c5e7388ee; transcript, command)
+- `7180df24` orbiflow: The meter tells the last picture that a stopped hand holds by the step it is smeared over (https://github.com/yaroslavvb/orbiflow/commit/7180df243cbd6a89669c8a251d0a0142068029d3; transcript, command)
+- `24c156db` orbiflow: The meter goes by the time that a picture shows, not by when it was told (https://github.com/yaroslavvb/orbiflow/commit/24c156db1bd4507d9aed719be5cc87f820944204; transcript, command)
+- `3f91e8d7` orbiflow: REQUESTS and LESSONS: the two faults of the meter that its own sections found, and the plain Jets recorded anew (https://github.com/yaroslavvb/orbiflow/commit/3f91e8d7262050f264123713d6ccf126a0d06d28; transcript, command)
+- `d5a0d162` orbiflow: What two readers of the meter's last mends found: a phone at rest, a stop at the rim, the light after a hold-up (https://github.com/yaroslavvb/orbiflow/commit/d5a0d162ea224d870ca2a5dcfbd8c911b7ddfc00; transcript, command)
+- `ce605826` orbiflow: REQUESTS and QUEUE: what the two readers of the meter found, and what stays open (https://github.com/yaroslavvb/orbiflow/commit/ce605826c55c891bd7fcc95a8a7f9d6dc788cf80; transcript, command)
+- `daf09e79` orbiflow: REQUESTS: the page's own count over 104 views, in real time (https://github.com/yaroslavvb/orbiflow/commit/daf09e79ad8c3819a704099775970a04dc87455b; transcript, command)
+- `e24f2aa3` orbiflow: Build Orbiflow daf09e7: the count of pops tells a leap from a quick move, and past a zoom of 16 the picture goes with its window (https://github.com/yaroslavvb/orbiflow/commit/e24f2aa30788c1ba674b485f1d0895295009c93f; commit-body, message)
 
 ### 1936. 22:32 · prompt · `p-e14d84ec-1224-2232`
 
@@ -23441,91 +23661,90 @@ Commits:
 - `bc1c4759` orbiflow: A stroke that holds what lies open is no drift to the meter, nor is one that ends at the wall (https://github.com/yaroslavvb/orbiflow/commit/bc1c4759ee42edccf0dd77c2d36a367954c4e8aa; transcript, command)
 - `ae7478ab` orbiflow: The wall of what lies open asks that some of it be near the middle of the pane, and not that the middle lie on it (https://github.com/yaroslavvb/orbiflow/commit/ae7478abf768a7f18180048c286133c64c1da71c; transcript, command)
 - `a8b73252` orbiflow: The wall gives less room in the disc, where a tile dwindles as it nears the rim (https://github.com/yaroslavvb/orbiflow/commit/a8b73252445fb5c52ea4a13a9bba84b6f3083712; transcript, command)
-- `445a8c3f` orbiflow: The record of what the last readers found in the live hand on the open tile, and the check of the wall by its new law (https://github.com/yaroslavvb/orbiflow/commit/445a8c3f90bfa52c9c9e6419bc0c1cc4cdf4ddda; commit-body, message)
-- `5c8eea1a` orbiflow: Build Orbiflow 445a8c3: the picture that lies open stays under the hand that draws it back (https://github.com/yaroslavvb/orbiflow/commit/5c8eea1ac27cd993a311a53b844ae9785f6683fb; commit-body, message)
-- `67d6cf84` orbiflow: The meters of the open tile after a second reader: a blank stage is told again, a phone's slides and a way home at a stroke are no pops, and a hand that holds what it held is no drift (work in progress) (https://github.com/yaroslavvb/orbiflow/commit/67d6cf844f46e6fcdaf0f56874fb9829c856a2bb; commit-body, message)
-- `f5b87488` orbiflow: The browser check of the meters of the open tile is run on a phone too, with little motion asked for and with a stage that draws nothing; and a way home at a stroke says itself that another picture comes (https://github.com/yaroslavvb/orbiflow/commit/f5b87488b81d3d82ecd6ea7fe695338a70ce2a5e; commit-body, message)
-- `2d2aa761` orbiflow: What a hand holds on the open tile is never held back: what is thrown stays in sight, and what is let go of out of sight comes in (https://github.com/yaroslavvb/orbiflow/commit/2d2aa761f027c3f1ca77a9c0aa917ca6aa35b483; commit-body, message)
-- `76c1114f` orbiflow: Time + Color put on under a slid open tile, or taken off, tells the hand's part at once, and three guards on the pointers have a test each (https://github.com/yaroslavvb/orbiflow/commit/76c1114f5a3ae85a0c8b09c9678586a18d8078ec; commit-body, message)
-- `99b0ab92` orbiflow: Four of the twin's walks over an open tile come with a hand's part in their address, and the hand's sections run for all the files that its code is in (https://github.com/yaroslavvb/orbiflow/commit/99b0ab9260f1ca36ba786ce5f1a5c036759b6eaa; commit-body, message)
-- `eaeba7d3` orbiflow: A picture of the disc or the globe has as many texels as its side, and only one of the plane as many as a repeat of it: a football under the Jets was told 58 px to a texel, and not 9 (https://github.com/yaroslavvb/orbiflow/commit/eaeba7d3904ce16a1b8994bf55dc7d257b73e206; commit-body, message)
-- `29c5dfd6` orbiflow: With Time + Color a view is counted by its assignment, whichever plan looks, and a cut or a press leaves the colours where they were (https://github.com/yaroslavvb/orbiflow/commit/29c5dfd621ffe874496e839e936cd5bfd1998b22; commit-body, message)
-- `5c63dbb6` orbiflow: A long Play along a closed line keeps its colours where these come back only after more than forty laps (https://github.com/yaroslavvb/orbiflow/commit/5c63dbb6363eedfb2aea82b2b9518b6bcd4177b7; commit-body, message)
-- `16e91539` orbiflow: With Time + Color another print or another chart taken beside a slid tile leaves the colours as they are (https://github.com/yaroslavvb/orbiflow/commit/16e91539eeea1fb40eff63ab5dca306f1f55d7c1; commit-body, message)
-- `d9693bfb` orbiflow: Where the disc stands half out of its pane, what is thrown comes to rest a finger's breadth and more inside (https://github.com/yaroslavvb/orbiflow/commit/d9693bfbb6e9877e46f390432fdf39eb37bcc0b1; commit-body, message)
-- `4e32b17d` orbiflow: A link names the right copy of the pattern where Time + Color came on beside a slid tile, and where Play goes on before anybody has looked (https://github.com/yaroslavvb/orbiflow/commit/4e32b17d6094eabfc5815adcf9a4e4f9e5af009a; commit-body, message)
-- `b5119532` orbiflow: Home again from two fingers' turn the tile of o stands as it stood, in the Quotient too, and another print lies on a slid strip (https://github.com/yaroslavvb/orbiflow/commit/b5119532a136d013a093c81ba34d06d01a802f1e; commit-body, message)
-- `cd41c63a` orbiflow: Time + Color put on or taken off under a hand has its own copy of the tile lie open at once, as another print has (https://github.com/yaroslavvb/orbiflow/commit/cd41c63a434ad90c1382cc439a65e55cd915990e; commit-body, message)
-- `a3b2e067` orbiflow: With Time + Color another print or chart under a hand leaves each place in its colours, and a link says the copy that the page has by now (https://github.com/yaroslavvb/orbiflow/commit/a3b2e06730c834ccc4cea09dec3f8120109d505e; commit-body, message)
-- `22dfd6d6` orbiflow: The copies of an open tile come in one order and one way round, wherever the Pattern stood as Unfold was opened (https://github.com/yaroslavvb/orbiflow/commit/22dfd6d624ede908f6ab47608acedf04dbe630be; commit-body, message)
-- `c1547fe2` orbiflow: A motion that leads far is named by its hand and its own numbers, and not by the spot that it lays a tile on (https://github.com/yaroslavvb/orbiflow/commit/c1547fe278124ada00d2636224541a9cde90ddf6; commit-body, message)
-- `406ecfaa` orbiflow: Beside a hand's word an address has the place on the way, the zoom and the deep camera to their last digits, and the way as a link has it (https://github.com/yaroslavvb/orbiflow/commit/406ecfaa7ce6aa720afba01c2169b0e69da3cd0f; commit-body, message)
-- `258ec722` orbiflow: A link made where Unfold has laid open the shape that the scissors cut opens that shape (https://github.com/yaroslavvb/orbiflow/commit/258ec7223d1d6f1867c81516d228f0a32cd2761b; commit-body, message)
-- `d5735e20` orbiflow: Links are tried on the whole built page, and the pieces of a hand's word that no test held are held (https://github.com/yaroslavvb/orbiflow/commit/d5735e2042be099af5f50339b364ceddda8c14d4; commit-body, message)
-- `2fe1f7df` orbiflow: What is let go of far out sets off softly, and comes in no faster than a strong flick goes (https://github.com/yaroslavvb/orbiflow/commit/2fe1f7df180148ec7c289cb36f4c4d17d56dce13; commit-body, message)
-- `9b1e2234` orbiflow: As long as the Jets' piece is still to be made an address says the copy by the plan of the print before (https://github.com/yaroslavvb/orbiflow/commit/9b1e2234725f63aea98492eb94b4c39a81440766; commit-body, message)
-- `026ae655` orbiflow: LESSONS: equal things need an order that is not their last digit, and two more that the links of a slid tile taught (https://github.com/yaroslavvb/orbiflow/commit/026ae655604c626a1a0eb7adb5c3fef1a2479138; commit-body, message)
-- `aa865c18` orbiflow: An assignment that the page keeps for another print no longer says on which copy the strip of ∗∗ opens (https://github.com/yaroslavvb/orbiflow/commit/aa865c18c6ba0d2450f5653c6b47d041052178d4; commit-body, message)
-- `625ed627` orbiflow: An address that is asked for beside a slid tile leaves the picture alone, and a link that nobody looks at stops counting (https://github.com/yaroslavvb/orbiflow/commit/625ed627387dd343d6e9582b8a22896478ecea41; commit-body, message)
-- `1293e31a` orbiflow: Under Plain too the tile of o stands as it stood when two fingers' turn has gone home (https://github.com/yaroslavvb/orbiflow/commit/1293e31ada097919fe12b459c60a553b13d875e0; commit-body, message)
-- `333cd0ff` orbiflow: What a finger has taken out of the pane, held there and let go of comes in, under a print that is a rule too (https://github.com/yaroslavvb/orbiflow/commit/333cd0ff0fcd17a3f5211176352e19e54caba9b2; commit-body, message)
-- `344abb3d` orbiflow: Cuts and sliders under a print without colours leave the next print that has some with the colours it would have had (https://github.com/yaroslavvb/orbiflow/commit/344abb3dd09363cb30daafe64cf6776fc7a09789; commit-body, message)
-- `391cd41d` orbiflow: Start over gives the surface the colours, the times and the offsets of its beginning again (https://github.com/yaroslavvb/orbiflow/commit/391cd41d0d7c5cea44a74ad3fa2a15a90c967a9c; commit-body, message)
-- `f97663dd` orbiflow: The finer parts of what lies open are read by one rule by the card and the page, stay through a picture that is painted anew, and are there with no hand on it as well (https://github.com/yaroslavvb/orbiflow/commit/f97663ddc3c9395eafeae5f78b7e312750ebbf1f; commit-body, message)
-- `b3641de5` orbiflow: The tests of the open tile's meters say where the rest of them is (https://github.com/yaroslavvb/orbiflow/commit/b3641de5af5f9a1ec45c82af3e4b7bbf0e7f5f7c; commit-body, message)
-- `989283d0` orbiflow: What a hand holds may be out of sight, and then a pane with nothing on it is no fault (https://github.com/yaroslavvb/orbiflow/commit/989283d078a45ce79448ce3088792bad6af2956a; commit-body, message)
-- `567627e6` orbiflow: The browser check of the open tile's meters holds the tile out of sight, too, and fetches it back (https://github.com/yaroslavvb/orbiflow/commit/567627e6c808cf730b55509eb901c4a8a31c9f1c; commit-body, message)
-- `9faf8773` orbiflow: The Clocks' plan is made with the word that says whether it waits, and the test that pins the line says so (https://github.com/yaroslavvb/orbiflow/commit/9faf8773406f38060257c243e61e28eea6022055; commit-body, message)
-- `b14b96da` orbiflow: Two lessons of the hand on the open tile: a test sheet that never sleeps, and a place read back that seems to creep (https://github.com/yaroslavvb/orbiflow/commit/b14b96dad89af00084fd3218ad94ab04d762b598; commit-body, message)
-- `78aba70d` orbiflow: The map of the hand's sections and the twin's walks over an open tile have a test each (https://github.com/yaroslavvb/orbiflow/commit/78aba70dc4e5f8ec636bb41f273c9c890a910d93; commit-body, message)
-- `40eb336d` orbiflow: The finer parts are the pane's own pieces side by side, so that his iPad has all of what lies open as fine as the screen; and a browser check asks for them by the pixels (https://github.com/yaroslavvb/orbiflow/commit/40eb336d75c39f78defe34bd85d7c6957da25291; commit-body, message)
-- `b316bbed` orbiflow: A line in a finer part is as wide as in the picture it is a part of: a funnel's waist, the outlines under the Commas, the rings of the Ripples; and that waist lies over the bands there too (https://github.com/yaroslavvb/orbiflow/commit/b316bbed5f0bf8c8eac22ba711b629785632b317; commit-body, message)
-- `a011a87c` orbiflow: In sight is a twentieth of the pane, for of less a look at 32 px may see nothing (https://github.com/yaroslavvb/orbiflow/commit/a011a87c0ca8aa64848fd9f3aa95fb27bf9e33e5; commit-body, message)
-- `fc58a99e` orbiflow: REQUESTS: what the last readers of "Slide it" found, and in which build it is mended; and three older faults in the queue (https://github.com/yaroslavvb/orbiflow/commit/fc58a99ee90554b0b4964908d11ab7dbd739c1d8; commit-body, message)
-- `d886bd8a` orbiflow: What is let go of very far out of sight comes in as soon as what is let go of near by (https://github.com/yaroslavvb/orbiflow/commit/d886bd8a0a584d5f13d0c007f9c619c0e65afabd; commit-body, message)
-- `9dd134c3` orbiflow: The third build of "Slide it" is ready: what ran on the joined tree (https://github.com/yaroslavvb/orbiflow/commit/9dd134c3c96dd1b5fa1782a36500425e56f1dbd4; commit-body, message)
-- `510500e7` orbiflow: Build Orbiflow 9dd134c: what a hand holds on the open tile is never held back (https://github.com/yaroslavvb/orbiflow/commit/510500e7e21683fa42443fa30cff3a894bbd1b7b; commit-body, message)
-- `8c635575` orbiflow: The number of places that are in sight, the end that the plane has not, and what the stage was told since have a test each (https://github.com/yaroslavvb/orbiflow/commit/8c635575f020bd7a4641101d097cad7e0ba2acf9; commit-body, message)
-- `794ed507` orbiflow: What is in sight is asked with the picture aside of the pane's middle, too, and a rule that has texels fails by its own name (https://github.com/yaroslavvb/orbiflow/commit/794ed507e65c09b5625d4aa0ef5039b10423497a; commit-body, message)
+- `445a8c3f` orbiflow: The record of what the last readers found in the live hand on the open tile, and the check of the wall by its new law (https://github.com/yaroslavvb/orbiflow/commit/445a8c3f90bfa52c9c9e6419bc0c1cc4cdf4ddda; transcript, command)
+- `5c8eea1a` orbiflow: Build Orbiflow 445a8c3: the picture that lies open stays under the hand that draws it back (https://github.com/yaroslavvb/orbiflow/commit/5c8eea1ac27cd993a311a53b844ae9785f6683fb; transcript, command)
+- `67d6cf84` orbiflow: The meters of the open tile after a second reader: a blank stage is told again, a phone's slides and a way home at a stroke are no pops, and a hand that holds what it held is no drift (work in progress) (https://github.com/yaroslavvb/orbiflow/commit/67d6cf844f46e6fcdaf0f56874fb9829c856a2bb; transcript, command)
+- `f5b87488` orbiflow: The browser check of the meters of the open tile is run on a phone too, with little motion asked for and with a stage that draws nothing; and a way home at a stroke says itself that another picture comes (https://github.com/yaroslavvb/orbiflow/commit/f5b87488b81d3d82ecd6ea7fe695338a70ce2a5e; transcript, command)
+- `2d2aa761` orbiflow: What a hand holds on the open tile is never held back: what is thrown stays in sight, and what is let go of out of sight comes in (https://github.com/yaroslavvb/orbiflow/commit/2d2aa761f027c3f1ca77a9c0aa917ca6aa35b483; transcript, command)
+- `76c1114f` orbiflow: Time + Color put on under a slid open tile, or taken off, tells the hand's part at once, and three guards on the pointers have a test each (https://github.com/yaroslavvb/orbiflow/commit/76c1114f5a3ae85a0c8b09c9678586a18d8078ec; transcript, command)
+- `99b0ab92` orbiflow: Four of the twin's walks over an open tile come with a hand's part in their address, and the hand's sections run for all the files that its code is in (https://github.com/yaroslavvb/orbiflow/commit/99b0ab9260f1ca36ba786ce5f1a5c036759b6eaa; transcript, command)
+- `eaeba7d3` orbiflow: A picture of the disc or the globe has as many texels as its side, and only one of the plane as many as a repeat of it: a football under the Jets was told 58 px to a texel, and not 9 (https://github.com/yaroslavvb/orbiflow/commit/eaeba7d3904ce16a1b8994bf55dc7d257b73e206; transcript, command)
+- `29c5dfd6` orbiflow: With Time + Color a view is counted by its assignment, whichever plan looks, and a cut or a press leaves the colours where they were (https://github.com/yaroslavvb/orbiflow/commit/29c5dfd621ffe874496e839e936cd5bfd1998b22; transcript, command)
+- `5c63dbb6` orbiflow: A long Play along a closed line keeps its colours where these come back only after more than forty laps (https://github.com/yaroslavvb/orbiflow/commit/5c63dbb6363eedfb2aea82b2b9518b6bcd4177b7; transcript, command)
+- `16e91539` orbiflow: With Time + Color another print or another chart taken beside a slid tile leaves the colours as they are (https://github.com/yaroslavvb/orbiflow/commit/16e91539eeea1fb40eff63ab5dca306f1f55d7c1; transcript, command)
+- `d9693bfb` orbiflow: Where the disc stands half out of its pane, what is thrown comes to rest a finger's breadth and more inside (https://github.com/yaroslavvb/orbiflow/commit/d9693bfbb6e9877e46f390432fdf39eb37bcc0b1; transcript, command)
+- `4e32b17d` orbiflow: A link names the right copy of the pattern where Time + Color came on beside a slid tile, and where Play goes on before anybody has looked (https://github.com/yaroslavvb/orbiflow/commit/4e32b17d6094eabfc5815adcf9a4e4f9e5af009a; transcript, command)
+- `b5119532` orbiflow: Home again from two fingers' turn the tile of o stands as it stood, in the Quotient too, and another print lies on a slid strip (https://github.com/yaroslavvb/orbiflow/commit/b5119532a136d013a093c81ba34d06d01a802f1e; transcript, command)
+- `cd41c63a` orbiflow: Time + Color put on or taken off under a hand has its own copy of the tile lie open at once, as another print has (https://github.com/yaroslavvb/orbiflow/commit/cd41c63a434ad90c1382cc439a65e55cd915990e; transcript, command)
+- `a3b2e067` orbiflow: With Time + Color another print or chart under a hand leaves each place in its colours, and a link says the copy that the page has by now (https://github.com/yaroslavvb/orbiflow/commit/a3b2e06730c834ccc4cea09dec3f8120109d505e; transcript, command)
+- `22dfd6d6` orbiflow: The copies of an open tile come in one order and one way round, wherever the Pattern stood as Unfold was opened (https://github.com/yaroslavvb/orbiflow/commit/22dfd6d624ede908f6ab47608acedf04dbe630be; transcript, command)
+- `c1547fe2` orbiflow: A motion that leads far is named by its hand and its own numbers, and not by the spot that it lays a tile on (https://github.com/yaroslavvb/orbiflow/commit/c1547fe278124ada00d2636224541a9cde90ddf6; transcript, command)
+- `406ecfaa` orbiflow: Beside a hand's word an address has the place on the way, the zoom and the deep camera to their last digits, and the way as a link has it (https://github.com/yaroslavvb/orbiflow/commit/406ecfaa7ce6aa720afba01c2169b0e69da3cd0f; transcript, command)
+- `258ec722` orbiflow: A link made where Unfold has laid open the shape that the scissors cut opens that shape (https://github.com/yaroslavvb/orbiflow/commit/258ec7223d1d6f1867c81516d228f0a32cd2761b; transcript, command)
+- `d5735e20` orbiflow: Links are tried on the whole built page, and the pieces of a hand's word that no test held are held (https://github.com/yaroslavvb/orbiflow/commit/d5735e2042be099af5f50339b364ceddda8c14d4; transcript, command)
+- `2fe1f7df` orbiflow: What is let go of far out sets off softly, and comes in no faster than a strong flick goes (https://github.com/yaroslavvb/orbiflow/commit/2fe1f7df180148ec7c289cb36f4c4d17d56dce13; transcript, command)
+- `9b1e2234` orbiflow: As long as the Jets' piece is still to be made an address says the copy by the plan of the print before (https://github.com/yaroslavvb/orbiflow/commit/9b1e2234725f63aea98492eb94b4c39a81440766; transcript, command)
+- `026ae655` orbiflow: LESSONS: equal things need an order that is not their last digit, and two more that the links of a slid tile taught (https://github.com/yaroslavvb/orbiflow/commit/026ae655604c626a1a0eb7adb5c3fef1a2479138; transcript, command)
+- `aa865c18` orbiflow: An assignment that the page keeps for another print no longer says on which copy the strip of ∗∗ opens (https://github.com/yaroslavvb/orbiflow/commit/aa865c18c6ba0d2450f5653c6b47d041052178d4; transcript, command)
+- `625ed627` orbiflow: An address that is asked for beside a slid tile leaves the picture alone, and a link that nobody looks at stops counting (https://github.com/yaroslavvb/orbiflow/commit/625ed627387dd343d6e9582b8a22896478ecea41; transcript, command)
+- `1293e31a` orbiflow: Under Plain too the tile of o stands as it stood when two fingers' turn has gone home (https://github.com/yaroslavvb/orbiflow/commit/1293e31ada097919fe12b459c60a553b13d875e0; transcript, command)
+- `333cd0ff` orbiflow: What a finger has taken out of the pane, held there and let go of comes in, under a print that is a rule too (https://github.com/yaroslavvb/orbiflow/commit/333cd0ff0fcd17a3f5211176352e19e54caba9b2; transcript, command)
+- `344abb3d` orbiflow: Cuts and sliders under a print without colours leave the next print that has some with the colours it would have had (https://github.com/yaroslavvb/orbiflow/commit/344abb3dd09363cb30daafe64cf6776fc7a09789; transcript, command)
+- `391cd41d` orbiflow: Start over gives the surface the colours, the times and the offsets of its beginning again (https://github.com/yaroslavvb/orbiflow/commit/391cd41d0d7c5cea44a74ad3fa2a15a90c967a9c; transcript, command)
+- `f97663dd` orbiflow: The finer parts of what lies open are read by one rule by the card and the page, stay through a picture that is painted anew, and are there with no hand on it as well (https://github.com/yaroslavvb/orbiflow/commit/f97663ddc3c9395eafeae5f78b7e312750ebbf1f; transcript, command)
+- `b3641de5` orbiflow: The tests of the open tile's meters say where the rest of them is (https://github.com/yaroslavvb/orbiflow/commit/b3641de5af5f9a1ec45c82af3e4b7bbf0e7f5f7c; transcript, command)
+- `989283d0` orbiflow: What a hand holds may be out of sight, and then a pane with nothing on it is no fault (https://github.com/yaroslavvb/orbiflow/commit/989283d078a45ce79448ce3088792bad6af2956a; transcript, command)
+- `567627e6` orbiflow: The browser check of the open tile's meters holds the tile out of sight, too, and fetches it back (https://github.com/yaroslavvb/orbiflow/commit/567627e6c808cf730b55509eb901c4a8a31c9f1c; transcript, command)
+- `9faf8773` orbiflow: The Clocks' plan is made with the word that says whether it waits, and the test that pins the line says so (https://github.com/yaroslavvb/orbiflow/commit/9faf8773406f38060257c243e61e28eea6022055; transcript, command)
+- `b14b96da` orbiflow: Two lessons of the hand on the open tile: a test sheet that never sleeps, and a place read back that seems to creep (https://github.com/yaroslavvb/orbiflow/commit/b14b96dad89af00084fd3218ad94ab04d762b598; transcript, command)
+- `78aba70d` orbiflow: The map of the hand's sections and the twin's walks over an open tile have a test each (https://github.com/yaroslavvb/orbiflow/commit/78aba70dc4e5f8ec636bb41f273c9c890a910d93; transcript, command)
+- `40eb336d` orbiflow: The finer parts are the pane's own pieces side by side, so that his iPad has all of what lies open as fine as the screen; and a browser check asks for them by the pixels (https://github.com/yaroslavvb/orbiflow/commit/40eb336d75c39f78defe34bd85d7c6957da25291; transcript, command)
+- `b316bbed` orbiflow: A line in a finer part is as wide as in the picture it is a part of: a funnel's waist, the outlines under the Commas, the rings of the Ripples; and that waist lies over the bands there too (https://github.com/yaroslavvb/orbiflow/commit/b316bbed5f0bf8c8eac22ba711b629785632b317; transcript, command)
+- `a011a87c` orbiflow: In sight is a twentieth of the pane, for of less a look at 32 px may see nothing (https://github.com/yaroslavvb/orbiflow/commit/a011a87c0ca8aa64848fd9f3aa95fb27bf9e33e5; transcript, command)
+- `fc58a99e` orbiflow: REQUESTS: what the last readers of "Slide it" found, and in which build it is mended; and three older faults in the queue (https://github.com/yaroslavvb/orbiflow/commit/fc58a99ee90554b0b4964908d11ab7dbd739c1d8; transcript, command)
+- `d886bd8a` orbiflow: What is let go of very far out of sight comes in as soon as what is let go of near by (https://github.com/yaroslavvb/orbiflow/commit/d886bd8a0a584d5f13d0c007f9c619c0e65afabd; transcript, command)
+- `9dd134c3` orbiflow: The third build of "Slide it" is ready: what ran on the joined tree (https://github.com/yaroslavvb/orbiflow/commit/9dd134c3c96dd1b5fa1782a36500425e56f1dbd4; transcript, command)
+- `510500e7` orbiflow: Build Orbiflow 9dd134c: what a hand holds on the open tile is never held back (https://github.com/yaroslavvb/orbiflow/commit/510500e7e21683fa42443fa30cff3a894bbd1b7b; transcript, command)
+- `8c635575` orbiflow: The number of places that are in sight, the end that the plane has not, and what the stage was told since have a test each (https://github.com/yaroslavvb/orbiflow/commit/8c635575f020bd7a4641101d097cad7e0ba2acf9; transcript, command)
+- `794ed507` orbiflow: What is in sight is asked with the picture aside of the pane's middle, too, and a rule that has texels fails by its own name (https://github.com/yaroslavvb/orbiflow/commit/794ed507e65c09b5625d4aa0ef5039b10423497a; transcript, command)
 - `fb4c7c1b` orbiflow: REQUESTS: his verdict on "Slide it", and what the first drag on his iPad cost (https://github.com/yaroslavvb/orbiflow/commit/fb4c7c1bda6ce7cad2df702d3754464ef33b4b44; commit-body, message)
-- `ef7a6b06` orbiflow: No strip of what lies open stays soft between two finer parts after a slide, and a page with no stage has a print module still (https://github.com/yaroslavvb/orbiflow/commit/ef7a6b06b4f9f64d44befce87aafdfea434d1d70; commit-body, message)
+- `ef7a6b06` orbiflow: No strip of what lies open stays soft between two finer parts after a slide, and a page with no stage has a print module still (https://github.com/yaroslavvb/orbiflow/commit/ef7a6b06b4f9f64d44befce87aafdfea434d1d70; transcript, command)
 - `84c43bca` orbiflow: REQUESTS: the 0.6 s on his iPad were the page's first drawing, and not his first drag (https://github.com/yaroslavvb/orbiflow/commit/84c43bca3182e6b38957ebff7520c0352f6b4306; commit-body, message)
-- `e47ad702` orbiflow: What the card shows is set beside the page on a surface with funnels as well (https://github.com/yaroslavvb/orbiflow/commit/e47ad702875bae2d2fda398d28c4321a6b0d96eb; commit-body, message)
-- `fa8e3b2d` orbiflow: A swipe that comes to the wall of what lies open is no broken rhythm (https://github.com/yaroslavvb/orbiflow/commit/fa8e3b2da90713c1ddc5dda1fcd903f12325695d; commit-body, message)
-- `091a9da8` orbiflow: A test of the open tile's finer parts allows page and card a tenth of a px of the picture (https://github.com/yaroslavvb/orbiflow/commit/091a9da8d1ae8db92da97b3b1581fae71e36cd39; commit-body, message)
-- `d04b2a6c` orbiflow: QUEUE: two small ones that the meters' reader met at the end of Unfold and on its way back (https://github.com/yaroslavvb/orbiflow/commit/d04b2a6c741abc6cefb5234c4fba5d310e99bb71; commit-body, message)
-- `01182cd5` orbiflow: The words on the finer parts say when the iPad has the smaller picture (https://github.com/yaroslavvb/orbiflow/commit/01182cd525f2fc4f1dc611f58b26367f0b2f6c4c; commit-body, message)
-- `1909cfb9` orbiflow: A curve that a zoom has brought near is drawn as round as the screen can show, in the Pattern and in the parts of an open tile (https://github.com/yaroslavvb/orbiflow/commit/1909cfb99e9cffa96a83fbfb3a0f6dc7b9266a99; commit-body, message)
-- `da6af443` orbiflow: The Scrolls, the Commas and the half-plane are as round near as the Pebbles are (https://github.com/yaroslavvb/orbiflow/commit/da6af443530e6265717ca7eb86687779f810dab3; commit-body, message)
-- `451ce9ef` orbiflow: The checks of the finer curves: what a strand keeps, the Scroll's bake, and a ball's curve that is told by enough points (https://github.com/yaroslavvb/orbiflow/commit/451ce9ef857e4813a4353e44740bfdf3654d7da6; commit-body, message)
-- `46feaa3e` orbiflow: Deep in the plane only the copies that reach into the window have the finer strip (https://github.com/yaroslavvb/orbiflow/commit/46feaa3e9b240b25d2612330e206bcc694c98d07; commit-body, message)
-- `1ca9ee32` orbiflow: The Commas' pane asks its card for the float targets again once a lost one is back (https://github.com/yaroslavvb/orbiflow/commit/1ca9ee3264e738a1088702d456742d714df43f1e; commit-body, message)
-- `fb26d704` orbiflow: The finer parts of an open tile: slantwise reading, the far corner, a funnel's lines, the Scrolls' dots, and what they left behind (https://github.com/yaroslavvb/orbiflow/commit/fb26d704f80355442a407e4367bd97fa7334022e; commit-body, message)
-- `132bee4b` orbiflow: As a hand comes to rest what was sharp stays so until the finer picture and its parts are there, in one frame (https://github.com/yaroslavvb/orbiflow/commit/132bee4b715f03d21638551cd511eeaffdac6490; commit-body, message)
-- `25688afd` orbiflow: Whether the finer parts still do is asked closely only where a strip can lie between them (https://github.com/yaroslavvb/orbiflow/commit/25688afd1da4edf75b150abce9a32d6218dded2a; commit-body, message)
-- `d4aada94` orbiflow: A stone is filled out to its line at the top of the half-plane, and the finer strips of a zoom come a few to a picture (https://github.com/yaroslavvb/orbiflow/commit/d4aada94c2b97488341b5e33aadaccf0fcf0aa81; commit-body, message)
-- `7379103d` orbiflow: Only the outlines in sight are asked how round they are, and the deep camera's window is measured from its own middle (https://github.com/yaroslavvb/orbiflow/commit/7379103d95efdd42dea8c4f4110d535ebf462785; commit-body, message)
-- `ce5afdc5` orbiflow: The canvas's painter, too, leaves the outlines as they are while a slider makes other ones at every step (https://github.com/yaroslavvb/orbiflow/commit/ce5afdc5694d7614c46bfd3e1dc9adfe34312622; commit-body, message)
-- `50c0ee98` orbiflow: The lines of the Quotient, of the Pants and of whatever a sheet lays are in Klein's disc past 16 times too (https://github.com/yaroslavvb/orbiflow/commit/50c0ee98af726a6a1648f6edf90d606011cf41c8; commit-body, message)
-- `5316f7f9` orbiflow: The browser check of the finer parts has the waist line of a Kagome on a funnel (https://github.com/yaroslavvb/orbiflow/commit/5316f7f9e90cd2bfee0cad03c6c271be2b599528; time, busy)
-- `c7b6c2ad` orbiflow: Deep in a zoom a band whose edge alone is in the window has the finer strip too (https://github.com/yaroslavvb/orbiflow/commit/c7b6c2adf41bc13089926ab7550dfa39d74ccf92; commit-body, message)
-- `98642878` orbiflow: Under a hand that goes far each place of the open tile is read off the finer of its two pictures, and old finer parts go by and by (https://github.com/yaroslavvb/orbiflow/commit/986428784a0e765e7b3550e08817f5d421c8b163; commit-body, message)
-- `6f63cbbd` orbiflow: Which finer parts an open tile is to have is thought out in turns of four milliseconds (https://github.com/yaroslavvb/orbiflow/commit/6f63cbbdcf43f41787914e7bdec6567919fa0a6f; commit-body, message)
-- `271d6f0d` orbiflow: The finer parts of an open tile hold a quarter less on the card (https://github.com/yaroslavvb/orbiflow/commit/271d6f0daa46922d0a68268d10ff5ce35498c3f7; commit-body, message)
-- `5ffbbae8` orbiflow: Each finer part of an open tile is as large as what is asked of it, and no larger (https://github.com/yaroslavvb/orbiflow/commit/5ffbbae8f8e8ade001d67a8228b4f7a7078d1ade; commit-body, message)
-- `e784b52e` orbiflow: No place of the open tile is left to a finer part that would give way there (https://github.com/yaroslavvb/orbiflow/commit/e784b52e2b19f7cc3e9343c8694c5f5b46391be7; commit-body, message)
-- `9fc4b46c` orbiflow: The list of a small flat picture has every copy whose figure comes into it (https://github.com/yaroslavvb/orbiflow/commit/9fc4b46cb9b19b76f3591a8e927295ea58d8604c; commit-body, message)
-- `53477571` orbiflow: One finer part serves places of the open tile that are a little less even, so that fewer are made (https://github.com/yaroslavvb/orbiflow/commit/5347757139bc6f32a031bfc34755bce7ebfc2b88; commit-body, message)
-- `0656a1a3` orbiflow: The Still ripples have no finer parts where the folding painter drew them (https://github.com/yaroslavvb/orbiflow/commit/0656a1a3345fe5536546a44818aa1548c8ba7922; commit-body, message)
-- `2212c0a6` orbiflow: No ground shows between two triangles of a stone on a ball (https://github.com/yaroslavvb/orbiflow/commit/2212c0a67336cdcc9d76e63b8aabf338cf852de5; commit-body, message)
-- `bd0a82d9` orbiflow: Deep in a zoom the strands' painter draws what comes into the window, and asks what that is like once for a picture (https://github.com/yaroslavvb/orbiflow/commit/bd0a82d98183de647d65cf1183ce292b7d3c3b01; commit-body, message)
-- `d9f70f69` orbiflow: Deep in a zoom a stone that runs into a cusp or a funnel is filled there too (https://github.com/yaroslavvb/orbiflow/commit/d9f70f694df68b4259c4ccc65d0fd374a47678a4; commit-body, message)
-- `81b367df` orbiflow: The geometry worker has the lists of flat copies that the page has (https://github.com/yaroslavvb/orbiflow/commit/81b367df7788dda5064352419a91f328be979ad1; commit-body, message)
-- `aeca7feb` orbiflow: Finer parts that go take a step in every frame, and the light round a chosen band stays as long as it is in the window (https://github.com/yaroslavvb/orbiflow/commit/aeca7feb7b119964c325f88245a61f0600ff73b8; commit-body, message)
-- `491b58c1` orbiflow: REQUESTS and QUEUE: the finer picture of the open tile, the round curves, and what they leave (https://github.com/yaroslavvb/orbiflow/commit/491b58c1b18df157634add5367dd788026a9eedc; commit-body, message)
-- `9970646e` orbiflow: The Scrolls are no larger under a hand than they were, and no finer part is painted while the 2D canvas stands in for a painter (https://github.com/yaroslavvb/orbiflow/commit/9970646ee9cac6209749bf3b56e50466edea4e64; commit-body, message)
-- `08336153` orbiflow: REQUESTS and QUEUE: what the sharper open tile and the round curves were checked by, and the one moment that is left (https://github.com/yaroslavvb/orbiflow/commit/08336153d5e5d0e2151b2fb181e4b4a8d6ac7916; commit-body, message)
-- `c7ab21d9` orbiflow: Build Orbiflow 0833615: what a hand brings nearer on the open tile is as sharp as the screen, and curves are round (https://github.com/yaroslavvb/orbiflow/commit/c7ab21d98b75f995052258eeb7b5ab5304af9de6; commit-body, message)
+- `e47ad702` orbiflow: What the card shows is set beside the page on a surface with funnels as well (https://github.com/yaroslavvb/orbiflow/commit/e47ad702875bae2d2fda398d28c4321a6b0d96eb; transcript, command)
+- `fa8e3b2d` orbiflow: A swipe that comes to the wall of what lies open is no broken rhythm (https://github.com/yaroslavvb/orbiflow/commit/fa8e3b2da90713c1ddc5dda1fcd903f12325695d; transcript, command)
+- `091a9da8` orbiflow: A test of the open tile's finer parts allows page and card a tenth of a px of the picture (https://github.com/yaroslavvb/orbiflow/commit/091a9da8d1ae8db92da97b3b1581fae71e36cd39; transcript, command)
+- `d04b2a6c` orbiflow: QUEUE: two small ones that the meters' reader met at the end of Unfold and on its way back (https://github.com/yaroslavvb/orbiflow/commit/d04b2a6c741abc6cefb5234c4fba5d310e99bb71; transcript, command)
+- `01182cd5` orbiflow: The words on the finer parts say when the iPad has the smaller picture (https://github.com/yaroslavvb/orbiflow/commit/01182cd525f2fc4f1dc611f58b26367f0b2f6c4c; transcript, command)
+- `1909cfb9` orbiflow: A curve that a zoom has brought near is drawn as round as the screen can show, in the Pattern and in the parts of an open tile (https://github.com/yaroslavvb/orbiflow/commit/1909cfb99e9cffa96a83fbfb3a0f6dc7b9266a99; transcript, command)
+- `da6af443` orbiflow: The Scrolls, the Commas and the half-plane are as round near as the Pebbles are (https://github.com/yaroslavvb/orbiflow/commit/da6af443530e6265717ca7eb86687779f810dab3; transcript, command)
+- `451ce9ef` orbiflow: The checks of the finer curves: what a strand keeps, the Scroll's bake, and a ball's curve that is told by enough points (https://github.com/yaroslavvb/orbiflow/commit/451ce9ef857e4813a4353e44740bfdf3654d7da6; transcript, command)
+- `46feaa3e` orbiflow: Deep in the plane only the copies that reach into the window have the finer strip (https://github.com/yaroslavvb/orbiflow/commit/46feaa3e9b240b25d2612330e206bcc694c98d07; transcript, command)
+- `1ca9ee32` orbiflow: The Commas' pane asks its card for the float targets again once a lost one is back (https://github.com/yaroslavvb/orbiflow/commit/1ca9ee3264e738a1088702d456742d714df43f1e; transcript, command)
+- `fb26d704` orbiflow: The finer parts of an open tile: slantwise reading, the far corner, a funnel's lines, the Scrolls' dots, and what they left behind (https://github.com/yaroslavvb/orbiflow/commit/fb26d704f80355442a407e4367bd97fa7334022e; transcript, command)
+- `132bee4b` orbiflow: As a hand comes to rest what was sharp stays so until the finer picture and its parts are there, in one frame (https://github.com/yaroslavvb/orbiflow/commit/132bee4b715f03d21638551cd511eeaffdac6490; transcript, command)
+- `25688afd` orbiflow: Whether the finer parts still do is asked closely only where a strip can lie between them (https://github.com/yaroslavvb/orbiflow/commit/25688afd1da4edf75b150abce9a32d6218dded2a; transcript, command)
+- `d4aada94` orbiflow: A stone is filled out to its line at the top of the half-plane, and the finer strips of a zoom come a few to a picture (https://github.com/yaroslavvb/orbiflow/commit/d4aada94c2b97488341b5e33aadaccf0fcf0aa81; transcript, command)
+- `7379103d` orbiflow: Only the outlines in sight are asked how round they are, and the deep camera's window is measured from its own middle (https://github.com/yaroslavvb/orbiflow/commit/7379103d95efdd42dea8c4f4110d535ebf462785; transcript, command)
+- `ce5afdc5` orbiflow: The canvas's painter, too, leaves the outlines as they are while a slider makes other ones at every step (https://github.com/yaroslavvb/orbiflow/commit/ce5afdc5694d7614c46bfd3e1dc9adfe34312622; transcript, command)
+- `50c0ee98` orbiflow: The lines of the Quotient, of the Pants and of whatever a sheet lays are in Klein's disc past 16 times too (https://github.com/yaroslavvb/orbiflow/commit/50c0ee98af726a6a1648f6edf90d606011cf41c8; transcript, command)
+- `c7b6c2ad` orbiflow: Deep in a zoom a band whose edge alone is in the window has the finer strip too (https://github.com/yaroslavvb/orbiflow/commit/c7b6c2adf41bc13089926ab7550dfa39d74ccf92; transcript, command)
+- `98642878` orbiflow: Under a hand that goes far each place of the open tile is read off the finer of its two pictures, and old finer parts go by and by (https://github.com/yaroslavvb/orbiflow/commit/986428784a0e765e7b3550e08817f5d421c8b163; transcript, command)
+- `6f63cbbd` orbiflow: Which finer parts an open tile is to have is thought out in turns of four milliseconds (https://github.com/yaroslavvb/orbiflow/commit/6f63cbbdcf43f41787914e7bdec6567919fa0a6f; transcript, command)
+- `271d6f0d` orbiflow: The finer parts of an open tile hold a quarter less on the card (https://github.com/yaroslavvb/orbiflow/commit/271d6f0daa46922d0a68268d10ff5ce35498c3f7; transcript, command)
+- `5ffbbae8` orbiflow: Each finer part of an open tile is as large as what is asked of it, and no larger (https://github.com/yaroslavvb/orbiflow/commit/5ffbbae8f8e8ade001d67a8228b4f7a7078d1ade; transcript, command)
+- `e784b52e` orbiflow: No place of the open tile is left to a finer part that would give way there (https://github.com/yaroslavvb/orbiflow/commit/e784b52e2b19f7cc3e9343c8694c5f5b46391be7; transcript, command)
+- `9fc4b46c` orbiflow: The list of a small flat picture has every copy whose figure comes into it (https://github.com/yaroslavvb/orbiflow/commit/9fc4b46cb9b19b76f3591a8e927295ea58d8604c; transcript, command)
+- `53477571` orbiflow: One finer part serves places of the open tile that are a little less even, so that fewer are made (https://github.com/yaroslavvb/orbiflow/commit/5347757139bc6f32a031bfc34755bce7ebfc2b88; transcript, command)
+- `0656a1a3` orbiflow: The Still ripples have no finer parts where the folding painter drew them (https://github.com/yaroslavvb/orbiflow/commit/0656a1a3345fe5536546a44818aa1548c8ba7922; transcript, command)
+- `2212c0a6` orbiflow: No ground shows between two triangles of a stone on a ball (https://github.com/yaroslavvb/orbiflow/commit/2212c0a67336cdcc9d76e63b8aabf338cf852de5; transcript, command)
+- `bd0a82d9` orbiflow: Deep in a zoom the strands' painter draws what comes into the window, and asks what that is like once for a picture (https://github.com/yaroslavvb/orbiflow/commit/bd0a82d98183de647d65cf1183ce292b7d3c3b01; transcript, command)
+- `d9f70f69` orbiflow: Deep in a zoom a stone that runs into a cusp or a funnel is filled there too (https://github.com/yaroslavvb/orbiflow/commit/d9f70f694df68b4259c4ccc65d0fd374a47678a4; transcript, command)
+- `81b367df` orbiflow: The geometry worker has the lists of flat copies that the page has (https://github.com/yaroslavvb/orbiflow/commit/81b367df7788dda5064352419a91f328be979ad1; transcript, command)
+- `aeca7feb` orbiflow: Finer parts that go take a step in every frame, and the light round a chosen band stays as long as it is in the window (https://github.com/yaroslavvb/orbiflow/commit/aeca7feb7b119964c325f88245a61f0600ff73b8; transcript, command)
+- `491b58c1` orbiflow: REQUESTS and QUEUE: the finer picture of the open tile, the round curves, and what they leave (https://github.com/yaroslavvb/orbiflow/commit/491b58c1b18df157634add5367dd788026a9eedc; transcript, command)
+- `9970646e` orbiflow: The Scrolls are no larger under a hand than they were, and no finer part is painted while the 2D canvas stands in for a painter (https://github.com/yaroslavvb/orbiflow/commit/9970646ee9cac6209749bf3b56e50466edea4e64; transcript, command)
+- `08336153` orbiflow: REQUESTS and QUEUE: what the sharper open tile and the round curves were checked by, and the one moment that is left (https://github.com/yaroslavvb/orbiflow/commit/08336153d5e5d0e2151b2fb181e4b4a8d6ac7916; transcript, command)
+- `c7ab21d9` orbiflow: Build Orbiflow 0833615: what a hand brings nearer on the open tile is as sharp as the screen, and curves are round (https://github.com/yaroslavvb/orbiflow/commit/c7ab21d98b75f995052258eeb7b5ab5304af9de6; transcript, command)
 
 ## Fri 25 Dec 2026
 
@@ -23555,6 +23774,7 @@ Commits:
 - `c28aa5c9` orbiflow: The caught ink is carried by the flow of the jets that blow again (https://github.com/yaroslavvb/orbiflow/commit/c28aa5c973ec013616b961e63ad822559e1bdaf7; transcript, command)
 - `9dd0b7b1` orbiflow: REQUESTS: one fluid for both directions of time in the full app's Jets (https://github.com/yaroslavvb/orbiflow/commit/9dd0b7b1fb60e44610f15364b4fb37ea1098572e; commit-body, message)
 - `0f546ccf` orbiflow: Build Orbiflow 9dd0b7b: one fluid for both directions of time in the Jets, as in Orbiflow Mini (https://github.com/yaroslavvb/orbiflow/commit/0f546ccfa26b1e4273323965bdffcf94925ad7c4; commit-body, message)
+- `4ea253fb` orbiflow: The Jets are plain Navier and Stokes in every view, and the ink that runs backwards is as fine as the other (https://github.com/yaroslavvb/orbiflow/commit/4ea253fbc0cf297ad1ea353b71f9b53eba18f69e; commit-body, message)
 
 ### 1939. 08:31 · prompt · `p-9c814366-1225-0831a`
 
@@ -23562,6 +23782,9 @@ Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reade
 Summary: Corrects the last message: Orbiflow Mini is meant, not Gemini (features, steer)
 
 > mini not gemini
+
+Commits:
+- `4ea253fb` orbiflow: The Jets are plain Navier and Stokes in every view, and the ink that runs backwards is as fine as the other (https://github.com/yaroslavvb/orbiflow/commit/4ea253fbc0cf297ad1ea353b71f9b53eba18f69e; commit-body, message)
 
 ### 1940. 10:14 · prompt · `p-6cbf38dd-1225-1014`
 
@@ -23581,8 +23804,9 @@ Summary: Judges the slide of the open tile, tried on iPad and laptop: it feels r
 > Feels right
 
 Commits:
-- `fb4c7c1b` orbiflow: REQUESTS: his verdict on "Slide it", and what the first drag on his iPad cost (https://github.com/yaroslavvb/orbiflow/commit/fb4c7c1bda6ce7cad2df702d3754464ef33b4b44; commit-body, message)
-- `84c43bca` orbiflow: REQUESTS: the 0.6 s on his iPad were the page's first drawing, and not his first drag (https://github.com/yaroslavvb/orbiflow/commit/84c43bca3182e6b38957ebff7520c0352f6b4306; commit-body, message)
+- `fb4c7c1b` orbiflow: REQUESTS: his verdict on "Slide it", and what the first drag on his iPad cost (https://github.com/yaroslavvb/orbiflow/commit/fb4c7c1bda6ce7cad2df702d3754464ef33b4b44; transcript, command)
+- `84c43bca` orbiflow: REQUESTS: the 0.6 s on his iPad were the page's first drawing, and not his first drag (https://github.com/yaroslavvb/orbiflow/commit/84c43bca3182e6b38957ebff7520c0352f6b4306; transcript, command)
+- `5316f7f9` orbiflow: The browser check of the finer parts has the waist line of a Kagome on a funnel (https://github.com/yaroslavvb/orbiflow/commit/5316f7f9e90cd2bfee0cad03c6c271be2b599528; transcript, command)
 
 ### 1942. 14:20 · prompt · `p-a6cafad3-1225-1420`
 
@@ -23603,5 +23827,53 @@ Summary: Judges the open tile, brought nearer on the laptop: it looks sharp (loo
 > Looks sharp
 
 Commits:
-- `7788f3a6` orbiflow: REQUESTS: his verdict on the sharper open tile, and which views it was given on (https://github.com/yaroslavvb/orbiflow/commit/7788f3a6eac018ecd3d8d14fe8e6e1a4a12fecec; commit-body, message)
+- `7788f3a6` orbiflow: REQUESTS: his verdict on the sharper open tile, and which views it was given on (https://github.com/yaroslavvb/orbiflow/commit/7788f3a6eac018ecd3d8d14fe8e6e1a4a12fecec; transcript, command)
+
+## Sat 26 Dec 2026
+
+### 1944. 10:49 · prompt · `p-9d972146-1226-1049`
+
+Session: Claude Code, “A question: what was done on Orbiflow in the last days, and what waits for him” (`9d972146`, support): https://spacesheep.dev/sessions/claude-code/9d972146-ad55-587c-980c-7f4abb632db5
+Summary: Asks for a summary of the last couple of days' work on Orbiflow (eng, question)
+
+> Summarize the work that's been done on orbilow in the last couple of days.
+
+### 1945. 11:08 · voice note · `n-1226-110858`
+
+Summary: ∞∞ gives no backward flow of time, and should (features, fix)
+
+> The "infinity infinity" is not, doing allowing me the time backward flow. That should be fixed
+
+### 1946. 13:06 · prompt · `p-9c814366-1226-1306`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped, then its one fluid brought to the full app” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Says yes: plain Navier–Stokes in every view of the Jets, and sharper backward ones (features, steer)
+
+> yes, use plain navier stokes everywhere, and also see if you can make the backwards jets also sharper
+
+Commits:
+- `4ea253fb` orbiflow: The Jets are plain Navier and Stokes in every view, and the ink that runs backwards is as fine as the other (https://github.com/yaroslavvb/orbiflow/commit/4ea253fbc0cf297ad1ea353b71f9b53eba18f69e; transcript, command)
+- `fcf0fc3e` orbiflow: The far pressure's sheet has near-square texels on any flat cell, and what two readers of the code found (https://github.com/yaroslavvb/orbiflow/commit/fcf0fc3e9f34599cd9eacdbf8da2fbb3dba58c9e; transcript, command)
+- `b1162894` orbiflow: From six streams on a pinwheel's stand farther apart, and four checks go by the plain fluid (https://github.com/yaroslavvb/orbiflow/commit/b116289482aba35931d17eec9462939b2f5f3f45; transcript, command)
+- `493290ed` orbiflow: REQUESTS: the plain Jets and the sharper backward ink, and how they were checked (https://github.com/yaroslavvb/orbiflow/commit/493290eddf1c24378ee8ec83b68a84091c7cc897; transcript, command)
+- `f5e2ded5` orbiflow: Build Orbiflow 493290e: plain Navier and Stokes in every view of the Jets, open pinwheels, and backward ink that stays sharp under a zoom (https://github.com/yaroslavvb/orbiflow/commit/f5e2ded59b108486a3a378eb31b63d136eddb786; commit-body, message)
+
+### 1947. 13:41 · voice note · `n-1226-134158`
+
+Summary: Unfolded, the shape view slides with no motion blur: why do new cases keep appearing? (speed, fix)
+
+> Feedback to OrbiFlow. Feedback to OrbiFlow. the shape. If I'm in the shape view and I scroll, I don't get, motion blur. So it's only in the shape view. After unfolding, if I slide, the motion blur is not applied, so that needs to be fixed also. I thought there was a shared way of doing motion blur, or why do I keep finding new cases?
+
+### 1948. 21:34 · voice note · `n-1226-213455`
+
+Summary: Alt-drag to pan the whole picture, as Riemann's sphere sits in the wrong place (look, new)
+
+> I should have an option maybe like holding Alt where I can pan the whole picture. So in RemonSphere, it's set in the wrong location, so I want to be able to Alt drag to move it to a better place
+
+### 1949. 21:36 · prompt · `p-6d07219c-1226-2136`
+
+Session: Claude Code, “Claude on the Intel: his requests taken from the board in eight lanes, a detector for what stays sharp over a moving picture among them” (`6d07219c`, core): https://spacesheep.dev/sessions/claude-code/6d07219c-632c-5029-b662-e6bcbac4ee10
+Summary: Go through the requests and keep improving the main Orbiflow app (eng, steer)
+
+> go through requests and keep improving the main orbiflow app
 
