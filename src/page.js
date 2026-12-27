@@ -59,6 +59,7 @@ import { createPageBody } from './page-body.js';
 import { createPageCuts } from './page-cuts.js';
 import { createPagePlaces } from './page-places.js';
 import { createPageTimeColor } from './page-time-color.js';
+import { createTurnSign } from './turn-sign.js';
 import { createPageCopies } from './page-copies.js';
 import { createPageFigures } from './page-figures.js';
 import { createPagePrint } from './page-print.js';
@@ -222,7 +223,7 @@ parts.places = createPagePlaces(all);
     getActiveTouchPtrs: () => activeTouchPtrs,
     // (and at the end of Unfold the mirrors are drawn over the Pattern: torus-print.js, omits)
     getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null,
-    drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp),
+    drawLit: (t, motion, sharp) => parts.timeColor.tcOverlay.frame(t, motion, sharp) || !!parts.turnSign?.frame(t, motion),
     ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
     activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
@@ -255,6 +256,7 @@ page.layout.urlDebug = parseToplineParam('', location.hash);
 }
 installPrintKey(all);
 parts.timeColor = createPageTimeColor(all);
+parts.turnSign = createTurnSign(all);
 parts.copies = createPageCopies(all);
 parts.load = createPageLoad(all);
 parts.chrome = createPageChrome(all);

@@ -371,5 +371,6 @@ export const FILES = [
   'meters/a-hand-that-slides-what-lies-open-is-measured-by-the-picture-in-sight.mjs',
   'motion/no-layer-rides-sharp-over-a-moving-picture.mjs',
   'sphere3d/what-turns-in-space-is-exposed-by-the-pages-one-rule.mjs',
+  'motion/a-turn-with-shift-or-cmd-comes-to-rest-where-the-pattern-stands-upright.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
