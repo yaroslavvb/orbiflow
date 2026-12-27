@@ -251,6 +251,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     watchModifiers();
     els.root.addEventListener('wheel', turnWheel, { capture: true, passive: false });
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) els.root.addEventListener(type, placeHears, { capture: true });
+    // (an iPad tells of its fingers in gesture events as well. The renderer's own hand takes those for a pinch as soon as one of the two that it knows of is up)
+    els.root.addEventListener('gesturechange', (ev) => { if (placeHand.on()) { ev.preventDefault(); ev.stopPropagation(); } }, { capture: true, passive: false });
   }
 
   return { listen, stopSpin, spinning: () => spin.active(), firstView, zoomPatch, tip, drop, letZ() { zHeld = false; }, watchView, unwatch };

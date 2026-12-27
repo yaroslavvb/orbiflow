@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { along, apart, line, patternUnder } from './_pattern-hand.js';
-import { notches, openSheet } from './_open-hand-helpers.js';
+import { clock, notches, openSheet } from './_open-hand-helpers.js';
 import { swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { FRAME, turned } from './_figure-hand.js';
@@ -40,6 +40,13 @@ function takes(S, how, from, to, { n = 12, stay = 60, frame = () => S.frames() }
   return () => all('pointerup', to);
 }
 const still = (M) => Math.hypot(...M.map((v, i) => v - (i % 4 ? 0 : 1)));
+/** Three fingers on an iPad, which spread and turn as they go by (-60, 40): WebKit tells of them in gesture events of its own as well, from the second finger on. `frame` draws one. */
+function onAnIpad(S, from, frame) {
+  const touch = { pointerType: 'touch' }, tells = (type, k) => S.say(type, 0, from, { scale: 1 + 0.05 * k, rotation: 4 * k }), at = (i, k) => FINGERS[i].map((v, j) => from[j] + v * (1 + 0.05 * k) + [-6, 4][j] * k);
+  for (const i of [0, 1, 2]) { S.say('pointerdown', i + 1, at(i, 0), touch); if (i === 1) tells('gesturestart', 0); frame(); }
+  for (let k = 1; k <= 10; k++) { for (const i of [0, 1, 2]) S.say('pointermove', i + 1, at(i, k), touch); tells('gesturechange', k); frame(); }
+  for (const i of [0, 1, 2]) { S.say('pointerup', i + 1, at(i, 10), touch); tells(i ? 'gestureend' : 'gesturechange', 11 + i); frame(); }
+}
 
 test('on every chart whose picture stands in the pane it goes with the hand, px for px, and the surface lies still in it', () => {
   for (const [sig, chart] of ROUND) for (const how of HANDS) {
@@ -100,10 +107,14 @@ test('it cannot be lost: some of it stays in the pane, however far the hand goes
 
 test('what a hand has put somewhere stays there: a zoom goes by the pointer alone, and from the keys it grows where it stands', () => {
   for (const [sig, chart] of [['*642', 'disc'], ['2222', 'riemann'], ['442', 'proj'], ['3333', 'soft']]) {
-    const S = patternUnder(sig, { chart }), { disc } = S; notches(S, -9, [600, 400]); const z = S.page.view.patZoom; assert.ok(z < 0.5);
-    takes(S, 'a mouse', [600, 400], [1130, 160])(); S.frames(30); const far = apart([disc.cx(), disc.cy()], [600, 400]) / disc.RpxBase(); assert.ok(far > 1.4, `${sig} on ${chart}: ${far} radii aside`);
-    const at = [1130 + 0.4 * disc.Rpx(), 160 - 0.3 * disc.Rpx()], place = S.hold(at);
-    for (const n of [2, -2, 3]) { notches(S, n, at); S.frames(60); assert.ok(apart(place(), at) < 0.01, `${sig} on ${chart}, ${n} notches: the place under the pointer is ${apart(place(), at).toFixed(2)} px from it`); }
+    // (linked: in the page that its link opens. That tells by how far aside the picture stands that a hand has put it there)
+    for (const linked of [false, true]) for (const side of [1, -1]) {
+      let S = patternUnder(sig, { chart }); notches(S, -9, [600, 400]); const z = S.page.view.patZoom; assert.ok(z < 0.5);
+      takes(S, 'a mouse', [600, 400], [1130, 160])(); S.frames(30); const far = apart([S.disc.cx(), S.disc.cy()], [600, 400]) / S.disc.RpxBase(); assert.ok(far > 1.4, `${sig} on ${chart}: ${far} radii aside`);
+      if (linked) { const off = S.disc.viewOffset(); S = patternUnder(sig, { chart }); Object.assign(S.page.view, { patZoom: z, patLogZoom: Math.log(z) }); S.disc.setZoom(z); S.disc.setViewOffset(...off, true); }
+      const at = [1130 + side * 0.4 * S.disc.Rpx(), 160 - side * 0.3 * S.disc.Rpx()], place = S.hold(at);
+      for (const n of [2, -2, 3]) { notches(S, n, at); S.frames(60); assert.ok(apart(place(), at) < 0.01, `${sig} on ${chart}${linked ? ', from its link' : ''}, ${n} notches: the place under the pointer is ${apart(place(), at).toFixed(2)} px from it`); }
+    }
     const T = patternUnder(sig, { chart }); notches(T, -9, [600, 400]); takes(T, 'a mouse', [600, 400], [1130, 160])(); T.frames(30);
     for (const by of [1.2, 1 / 1.2]) { T.disc.zoomBy(Math.log(by)); T.frames(90); assert.ok(apart([T.disc.cx(), T.disc.cy()], [1130, 160]) < 0.01, `${sig} on ${chart}, by the keys: its middle is ${[T.disc.cx(), T.disc.cy()]}`); }
   }
@@ -128,6 +139,14 @@ test('two fingers slide and pinch as before; the third one takes the whole of it
   S.say('pointerup', 2, [744, 430], touch); S.frames(5); S.say('pointermove', 1, [474, 430], touch); S.frames(40);
   assert.ok(apart([disc.cx(), disc.cy()], [585, 430]) < 1e-6 && Math.abs(own() - slid) < 1e-12, `two that stay go on holding it: ${[disc.cx(), disc.cy()]}`);
   S.say('pointerup', 1, [474, 430], touch); S.say('pointerup', 3, [600, 360], touch); S.frames(90); assert.ok(apart([disc.cx(), disc.cy()], [585, 430]) < 1e-6 && !disc.moving() && !disc.hasHand(), 'and it lies where they left it');
+});
+
+test('nor do the gesture events in which an iPad tells of the same fingers once more', () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['2222', 'riemann'], ['*532', 'globe'], ['442', 'plane']]) {
+    const S = patternUnder(sig, { chart }), { disc } = S, was = [disc.cx(), disc.cy()], hold = chart === 'plane' ? S.hold([600, 400]) : null;
+    onAnIpad(S, [600, 400], () => S.frames()); S.frames(90); const went = hold ? hold() : [disc.cx() - was[0] + 600, disc.cy() - was[1] + 400];
+    assert.ok(S.page.view.patZoom === 1 && (hold || still(S.gone()) < 1e-12) && apart(went, [540, 440]) < 0.01 && !disc.moving(), `${sig} on ${chart}: zoom ${S.page.view.patZoom}, turned by ${still(S.gone())}, at ${went}`);
+  }
 });
 
 test('while a drag would paint, or the scissors choose, that hand does neither: the picture alone goes', () => {
@@ -195,8 +214,22 @@ test('the Surface has the same hand: the figure goes along in its pane, the eye 
       takes(F, how, [400, 300], [9400, 300], { frame })(); F.frames(60); assert.ok(S.view.x * R > 300 && S.view.x * R < 400 + (S.figurePx() - IN_SIGHT) + 1, `${how}: some of it stays in sight, ${S.view.x * R}`);
       takes(F, 'a mouse', [400, 300], [400, 300], { frame })(); F.say('pointerdown', 1, [400, 300], { pointerType: 'mouse' }); for (let i = 1; i < 9; i++) { F.say('pointermove', 1, [400 + 9 * i, 300], { pointerType: 'mouse' }); F.frames(); } const kept = S.view.x;
       assert.ok(turned(q, S.camera().q) > 20 && S.view.x === kept, `${how}: an ordinary drag turns it where it stands`); S.resetView(); assert.deepEqual([S.view.x, S.view.y, S.view.zoom], [0, 0, 1]);
+      const eye = S.camera().q.slice(); onAnIpad(F, [400, 300], frame); F.frames(60);
+      assert.ok(S.view.zoom === 1 && turned(eye, S.camera().q) === 0 && Math.abs(S.view.x * R + 60) < 0.01 && Math.abs(S.view.y * R - 40) < 0.01, `on an iPad: zoom ${S.view.zoom}, at ${S.view.x * R}, ${S.view.y * R}`);
       S.view = { az: 0.2, el: 0.1, zoom: 1.2, x: 0.3, y: -0.2 }; assert.deepEqual([S.view.x, S.view.y], [0.3, -0.2]); S.view = { az: 0.2, el: 0.1, zoom: 1.2 }; assert.deepEqual([S.view.x, S.view.y], [0, 0], 'a view is set whole');
     } finally { F.end(); }
+  }
+});
+
+test('a figure that opens under that hand goes along by what is seen of its place: closed again it stands no farther out than four times the way, and once it lies flat the hand is the Pattern\'s', () => {
+  const unit = 0.47 * 800, more = { pointerType: 'mouse', altKey: true };
+  for (const [t, far] of [[1, 1], [0.7, 1 / 0.784], [0.35, 1 / 0.28175], [0.1, 4], [0.02, 4]]) {
+    const S = openSheet('3333', { t }), { stage } = S.parts, all = () => { S.wake(); S.frames(); stage.render(clock.now, { draw: true, stepSec: 1 / 60 }); }; stage.veil(true);
+    S.say('pointerdown', 1, [600, 420], more); all(); for (let i = 1; i <= 12; i++) { S.say('pointermove', 1, [600 + 5 * i, 420 - 3 * i], more); all(); } for (let i = 0; i < 40; i++) all();
+    const { x, y } = stage.view; assert.ok(Math.abs(x * unit - 60 * far) < 0.5 && Math.abs(y * unit + 36 * far) < 0.5, `${t} open: ${x * unit}, ${y * unit}, and not ${60 * far}, ${-36 * far}`);
+    // (it opens flat, and the copies come, while the hand still holds)
+    S.way(0, 0); S.frames(3); S.way(0, 0.8); S.frames(3); const { mid } = S.picture(); for (let i = 1; i <= 12; i++) { S.say('pointermove', 1, [660 + 5 * i, 384 - 3 * i], more); all(); } for (let i = 0; i < 40; i++) all();
+    assert.deepEqual([stage.view.x, stage.view.y], [x, y], `${t} open: and the figure stands where it stood`); assert.ok(apart(S.picture().mid, [mid[0] + 55, mid[1] - 33]) < 0.5, `${t} open: ${S.picture().mid} from ${mid}`); S.say('pointerup', 1, [720, 348], more);
   }
 });
 
@@ -215,6 +248,8 @@ test('and so has the patch of Zip it up, whose place is the figure\'s; its frame
       assert.ok(Math.abs(put[0] * unit - 60) < 1e-6 && Math.abs(put[1] * unit + 30) < 1e-6 && turned(q, R.getView().q) < 1e-6, `${how}: ${put.map((v) => v * unit)}, turned by ${turned(q, R.getView().q)}`);
       R.updateMatrices(); assert.ok(Math.abs(pane.M.proj[8] + 60 / 400) < 1e-6 && Math.abs(pane.M.proj[9] - -30 / 300) < 1e-6, `${how}: the picture itself stands there: ${pane.M.proj[8]}, ${pane.M.proj[9]}`);
     }
+    let heardOfIt = 0; canvas.addEventListener('gesturechange', () => { heardOfIt++; }); hand.firstView(true); onAnIpad(Z, [400, 300], frame);
+    assert.equal(heardOfIt, 0, 'and on an iPad the renderer\'s own hand hears of no pinch while the patch is held so');
     const half = cameraBetween({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.2, 0] }, { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.4, 0.1] }, 0.5, { q: [0, 0, 0, 1], center: [0, 0, 0] }); assert.ok(apart(half.put, [0.3, 0.05]) < 1e-12);
   } finally { performance.now = own; setFramesAhead(true); was.restore(); }
 });
@@ -224,6 +259,17 @@ test('it has the same hand on what Unfold has laid open, and there too the surfa
     const S = openSheet(sig, { tile: 0.8, chart }), { mid } = S.picture(), view = S.m.st.view.slice();
     takes(S, how, [mid[0] + 20, mid[1] - 10], [mid[0] + 90, mid[1] - 60])(); S.frames(60); const now = S.picture().mid;
     assert.ok(apart(now, [mid[0] + 70, mid[1] - 50]) < 0.5 && S.m.st.view.every((v, i) => Math.abs(v - view[i]) < 1e-9), `${sig}, ${how}: its middle went ${[now[0] - mid[0], now[1] - mid[1]]}`);
+  }
+});
+
+test('nor does a flag of Alt that is stuck take what lies open along, where the press was there before it lay flat', () => {
+  for (const isTrusted of [true, false]) {
+    const S = openSheet('*642', { t: 0.4 }), more = { pointerType: 'mouse', altKey: true, isTrusted }; S.say('pointerdown', 1, [600, 420], more); S.way(0, 0); S.frames(3); S.way(0, 0.8); S.frames(3);
+    const { mid } = S.picture(), view = S.m.st.view.slice(); S.say('pointermove', 1, [600, 420], more); S.frames();
+    for (let i = 1; i <= 10; i++) { S.say('pointermove', 1, [600 + 6 * i, 420 - 3 * i], more); S.frames(); } S.frames(60);
+    const went = apart(S.picture().mid, mid), turned = Math.max(...S.m.st.view.map((v, i) => Math.abs(v - view[i])));
+    assert.ok(isTrusted ? went < 0.5 && turned > 0.01 : went > 60 && turned < 1e-9, `${isTrusted ? 'the browser\'s own' : 'one that a program made'}: its middle went ${went.toFixed(2)} px, and the surface by ${turned}`);
+    S.say('pointerup', 1, [660, 390], more);
   }
 });
 

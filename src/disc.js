@@ -493,7 +493,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
-      // (what stands farther aside already than it may below, as it comes out of the deep camera or from an old link, comes in as it grows smaller, and does not leap)
+      // (what stands farther aside already than it may below, as it comes out of the deep camera, comes in as it grows smaller, and does not leap)
       const over = Math.max(0, Math.hypot(cx - baseCx, cy - baseCy) / RpxBase - Math.max(1, prevZ)) * Math.min(1, f) ** 2;
       const nextCx = x + f * (cx - x);
       const nextCy = y + f * (cy - y);
@@ -598,10 +598,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
-  D.setViewOffset = (ox = 0, oy = 0) => {
+  // (linked: an address has it so. What stands farther aside there than a zoom leaves it was put there by a hand, and no zoom draws it in)
+  D.setViewOffset = (ox = 0, oy = 0, linked = false) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }
     const off = hasViewOffset();
-    byHand = false;
+    byHand = off && linked && Math.hypot(ox, oy) > Math.max(1, D.zoom) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
     const ny = off && Number.isFinite(oy) ? oy : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;

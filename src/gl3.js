@@ -1739,16 +1739,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /** One frame of its way: as far as leaves some of it in sight. */
   function stepPlace(now, dtOverrideMs = NaN) {
+    if (screenFixed()) placeHand.drop();                                       // (what lies flat is the Pattern, which has a hand of its own: page-open-hand.js)
     if (!placeHand.moving()) { placePrev = 0; return false; }
     const at = Number.isFinite(now) ? now : performance.now(), dt = clock.step(at, placePrev, dtOverrideMs);
     placePrev = at;
-    return placeHand.play(dt, (dx, dy) => {
-      // (of a printed figure that is half open only a part of its place is seen, and it goes with the hand by no more than that)
-      const was = placedBy(), share = placeShare(), unit = placeUnit(...paneEnds()) * Math.max(0.25, share);
-      S.putAt(place[0] + dx / unit, place[1] + dy / unit);
+    return placeHand.play(dt, (...by) => {
+      // (a printed figure that opens shows only a part of its place. With less than a quarter of it to be seen it stays behind the hand: closed again it would stand far out)
+      const was = placedBy(), share = placeShare(), unit = placeUnit(...paneEnds()) * share, goes = by.map((v) => v * Math.min(1, 4 * share));
+      S.putAt(...was.map((v, i) => (v + goes[i]) / unit));
       const now = placedBy();
-      if (share === 1) S.putAt(now[0] / unit, now[1] / unit);
-      return [now[0] - was[0], now[1] - was[1]];
+      S.putAt(...now.map((v) => v / unit));
+      return by.map((v, i) => v + now[i] - was[i] - goes[i]);
     });
   }
   canvas.addEventListener('pointerdown', (ev) => {
@@ -1963,7 +1964,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }, { passive: false });
   canvas.addEventListener('gesturechange', (ev) => {
     ev.preventDefault();
-    if (pts.size >= 2) return;
+    if (pts.size >= 2 || placeHand.on()) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
     if ((!dZm && !dRo) || screenFixed()) return;

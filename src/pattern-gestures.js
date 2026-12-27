@@ -1396,7 +1396,7 @@ export function attachPatternGestures(
     const inRect = has && ev.clientX >= r.left && ev.clientX <= r.left + r.width && ev.clientY >= r.top && ev.clientY <= r.top + r.height;
     if (ev.type === 'gestureend' && gest.tracker.runs > 0) {
       ev.preventDefault();
-      if (pts.size) return true;
+      if (pts.size || place.on()) return true;
       gest.tracker.end();
       if (gest.tracker.runs > 0) return true;
       drainTwist();
@@ -1430,7 +1430,7 @@ export function attachPatternGestures(
     const x = has ? ev.clientX - r.left : getCx(), y = has ? ev.clientY - r.top : getCy();
     if (x < 0 || x > r.width || y < 0 || y > r.height) return false;
     ev.preventDefault();
-    if (pts.size) return true;                                             // (fingers on the glass: the twin's)
+    if (pts.size || place.on()) return true;                               // (fingers on the glass: the twin's, or takesPlace's)
     if (ev.type === 'gesturestart') {
       if (gest.tracker.runs <= 0) {
         if (run) { run = null; if (!wheeling) onPanEnd(); }
