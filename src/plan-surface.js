@@ -9,6 +9,9 @@
 //                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
 //                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
 //   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
+//   edgesSwift(gpuClass, step, was)      do the edges of the tiles go so fast at the end of Unfold, CSS px a picture, that they are
+//                                        drawn a pixel to a CSS pixel for their shutter, and not as fine as the canvas? was: they
+//                                        were in the picture before (edge-shutter.js)
 //
 // His note of Tue 22 Dec 2026, 12:04, at the laptop: "I'm looking at OOO, and when I'm rotating, the surface gets pixelated
 // a little bit, and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could
@@ -41,6 +44,16 @@ const MOMENT = Object.freeze({
  */
 const COAT = Object.freeze({ desktop_high: 2048 });
 export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
+
+/**
+ * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs half as much, and beside the light of 64 and more sharp ones, on his view of Sat 26 Dec 2026, both were 8.1 of 255 off at
+ * 40 px a picture. What it takes is the sharpness of an edge that goes along itself, which an eye sees as long as it can follow it. A card that is not of the first class is spared the finer one sooner.
+ */
+const SWIFT = Object.freeze({
+  desktop_high: Object.freeze([40, 32]),
+  any: Object.freeze([8, 6]),
+});
+export const edgesSwift = (gpuClass, step, was = false) => step >= (SWIFT[gpuClass] || SWIFT.any)[was ? 1 : 0];
 
 /** The Jets' dark ground is black (page.css, .stage-disc), and their first pictures are nothing else: a figure in it shows no step as they come. */
 export const coatGround = (print, dark) => (!dark ? '#ffffff' : print === 'jets' ? '#000000' : '#141418');

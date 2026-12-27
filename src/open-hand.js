@@ -69,6 +69,15 @@ export function between(was, now, kappa) {
   return (x) => ({ hand: { zoom, off, goes, by: mul(back(x), hand.by) }, ...placed(x) });
 }
 
+/**
+ * The same where no hand has slid what lies open, but the Pattern itself went under it, as at the end of Unfold (torus-print.js): x → how the frame `now` was to be told x steps ago. by: the motion that the Pattern made in the step;
+ * zoom, off: how it stood before that. null: it went nowhere
+ */
+export function wentUnder(now, { by, zoom, off }, kappa) {
+  const hand = now.hand ?? { by: I3, zoom: now.zoom, off: now.off, goes: now.shape.goes };
+  return between({ hand: { by: mul(PLANES[kappa].inv(by), hand.by) }, zoom, off }, { ...now, hand }, kappa);
+}
+
 // ---- in an address
 /** So many places of a number; and of an angle, which stays within half a turn either way: rounded to beyond that it came back as the one on the other side, and was written so the next time. */
 const FAR = 1e10, FLAT = 1e7;

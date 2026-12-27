@@ -23,6 +23,7 @@
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
+//   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
 //   S.parting()               the pieces of a shape that is cut go apart, or together, in the picture that is shown
@@ -53,11 +54,14 @@ import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
-import { between } from './open-hand.js';
+import { between, wentUnder } from './open-hand.js';
 import { isInSight, wallOf } from './open-wall.js';
-import { exposureSteps } from './exposure.js';
+import { exposureSteps, softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
+import { createEdgeShutter, planOf, SHUT_FRAGMENT, SHUT_VERTEX } from './edge-shutter.js';
+import { edgesSwift } from './plan-surface.js';
+import { blurOnsetRamp } from './chain-gl-geom.js';
 import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
@@ -245,7 +249,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, lastPicture = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, lastPicture = null, edgeShutter = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -307,7 +311,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3));
       });
-      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT]], ([made, edge, plain, over]) => { lastPicture = over && createLastPicture(gl, over); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
+      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT]], ([made, edge, plain, over, shut]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
     () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
@@ -352,6 +356,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(() => firstWith(bead, beadMesh.vao)),
     first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
     first(() => lastPicture?.draw(-1, -1, 1, 1, 0)),
+    ...[1, 2].map((n) => first(() => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(() => edgeShutter?.first(n))),
     first(() => firstWith(patch, pvao)),
     first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
@@ -424,6 +429,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (what a hand does with what lies open is none of it: S.slid)
     if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
     const flat = screenFixed();
+    if (torusUnfold?.lines && !journey?.lines) edgeShutter?.drop();
     torusUnfold = journey;
     // (what still ran on of a hand's turn was the figure's, and there is none to be turned)
     if (!flat && screenFixed()) { run = null; wStop(); }
@@ -827,6 +833,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
   let lastSteps = 0, lastSamples = 0;
   let slid = null;              // how a hand has taken what lies open since the frame before (slidSince)
+  let edged = null;             // and how the edges of the tiles went through a shutter of their own, at the end of Unfold (openOnEdges)
   let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
   /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
@@ -1411,6 +1418,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
   };
   /**
+   * And of the edges of the tiles, where the stage has these alone, over the Pattern itself (torus-print.js, edgesOver): did they go through a shutter in the picture that is there, and for how many steps (exposed, steps), and how far went the picture in one (step, CSS px).
+   * null: it has none there. (For the Pattern's own ghosts, pattern-ghost.js, and for the page to know that a sharp picture is still to come, page-loop.js)
+   */
+  S.edges = () => (torusUnfold?.lines ? { exposed: !!edged && !!torusUnfold.went, step: edged?.step ?? 0, steps: edged?.plan.steps ?? 0 } : null);
+  /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js). What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
    * → { lying: how it lay x steps ago, steps, step: how far any of it went in one, CSS px, far: and in all of them, canvas px, K, taps, small }; null: it is drawn sharp
@@ -1446,6 +1458,30 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     blur.flat((x, y) => lastPicture.ways(way, 2 * x, 2 * y));
     blur.gather(taps, K, small, K);
   }
+  /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */
+  const RECENT_MS = 108;
+  /**
+   * The shutter of the edges of the tiles at the end of Unfold: the Pattern itself went so under them (torusUnfold.went: the motion of its plane, and how near and where it stood before), and they go the same way, for as long
+   * as its own painter has it, by the one rule of the page (exposure.js, edge-shutter.js). They are drawn so for as long as that is what the stage is told: the Pattern keeps its last exposed picture under a hand that holds still, and
+   * the sharp one of both comes together (page-loop.js).
+   * → { lies: how the picture lay x steps ago, step: how far any of it went in one, CSS px, plan, dark, swift, at }; null: they are sharp
+   */
+  function openOnEdges(at) {
+    const now = torusUnfold, { shutter } = pacer.getConfig();
+    if (!now?.lines) return null;
+    edgeShutter?.size(canvas.width, canvas.height, canvas.width / Math.max(1, rectW));
+    if (!now.went || !(shutter > 0) || !edgeShutter) return null;
+    const moves = wentUnder(now, now.went, now.shape.kappa ?? 0);
+    if (!moves) return null;
+    const lies = (x) => printFrame(x ? { ...now, ...moves(x) } : now, rectW, rectH, openW), step = (farthest(backTo(lies(1), lies(0))) * rectW) / 2;
+    // (a hand that sets out opens it by and by, as it does the Pattern's: chain-gl.js. What goes less than that in a picture is sharp in both)
+    const open = Math.min(1, shutter) * blurOnsetRamp(step * shutter);
+    if (!(open > 0)) return null;
+    const soft = softEnd(step * open, shutter, edged && at - edged.at <= RECENT_MS ? edged.step : 0, Math.min(rectW, rectH));
+    return { lies, step, plan: planOf(step, open, soft), dark: S.theme.ink[0] > 0.5, swift: edgesSwift(stage3GpuClass, step, !!edged?.swift), at };
+  }
+  /** (Nothing is laid on the canvas before the last of its passes: one that is left for another picture and come back to is fetched again by the card, with every sample of every pixel) */
+  const exposeEdges = () => printPass(torusUnfold, cam, rectW, rectH, () => {}, openW, { ...wearing(false), through: (draw) => edgeShutter.expose(edged, draw) });
   /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
   function keepFrame(at, { far, K, taps, small, steps, w, h, step = 0, lying = null }) {
     probe = null; viewSet = false;
@@ -1526,6 +1562,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
     slid = ref && ref.w === canvas.width && ref.h === canvas.height ? slidSince(ref.lay) : null;
     const slides = start || warming ? null : openOnSlide();
+    edged = warming ? null : openOnEdges(at);
     gpuFence.poll();
     if (warming) {
       // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
@@ -1534,7 +1571,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       warm = false;
     } else if (start) {
       expose(start, K, taps, small, posed);
-    } else if (slides) exposeSlide(slides); else paintSharp();
+    } else if (slides) exposeSlide(slides); else if (edged) exposeEdges(); else paintSharp();
     if (kept) layLast();
     gpuFence.push();
     gpuFrameSeq += 1;
@@ -2030,7 +2067,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
-    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = kept = moves = null;
+    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = edged = kept = moves = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;

@@ -162,7 +162,7 @@ export function createPageFidelity(deps) {
   });
   const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice, fluidMotion });
   const patternGhost = createPatternGhost({
-    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
+    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit, getStage,
   });
 
   /**
