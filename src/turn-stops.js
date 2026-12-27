@@ -11,7 +11,7 @@
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
-//   onTheBall(sc, S, R)                      the scene of a flat surface as Riemann's sphere has it, for the first of these
+//   onTheBall(sc, c, S, R)                   the scene of a flat surface as Riemann's sphere has it, for the first of these
 //   signOf(pic, of, a)                       where what stands upright is in the picture, to be shown (turn-sign.js)
 
 import { apply, footOn, mcross, mdot, toOrigin, turnAbout } from './hyp.js';
@@ -118,7 +118,9 @@ function thingsAbout(kind, sc, { T }) {
   // (a point at infinity is as far as its horocycle, and a funnel as its cuff)
   const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = apply(T, X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort(nearer);
   const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort(nearer);
-  const lines = [...linesOf(kind, sc), ...[points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)))].map(([m, w, d, ends]) => {
+  // (Riemann's sphere brings the plane's rows, which are none of the ball's own: onTheBall)
+  const rows = sc.lined?.map(([n, two]) => [n, ROW, Math.max(...two.map(({ p }) => far(apply(T, p)))), two]) ?? [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)));
+  const lines = [...linesOf(kind, sc), ...rows].map(([m, w, d, ends]) => {
     const size = long(m), n = m.map((v) => v / size), q = line(T, n);
     // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two for the most part, and a third of it as its place that is nearest to the middle)
     return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, of: ends ? { ends } : { n } };
@@ -158,13 +160,15 @@ export function ringTurns(sc, kappa) {
   return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, false, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, false, screen, { p }))]);
 }
 
-/** The scene of a flat surface as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines as circles, and for its pole the plane's infinity, where all of them meet. */
-export function onTheBall(sc, S, R) {
+/** The scene of a flat surface about the place c of the plane as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines and its rows (`lined`) as circles, and for its
+ *  pole the plane's infinity, where all of them meet. */
+export function onTheBall(sc, c, S, R) {
   const ball = ([x, y]) => { const l = x * x + y * y + S * S; return apply(R, [(2 * S * x) / l, (2 * S * y) / l, (2 * S * S - l) / l]); };
   // (the line n·x = h is the circle that the plane (n, -h / S)·X = h / S cuts out of the ball)
   const circle = ([n]) => { const l = Math.hypot(n[0], n[1]), h = -n[2] / l / S, k = Math.hypot(1, h); return [...apply(R, [n[0] / l / k, n[1] / l / k, -h / k]), h / k]; };
-  const lines = linesOf('E', sc).filter(([n]) => Math.hypot(n[0], n[1]) > 1e-9), of = (w) => lines.filter((l) => l[1] === w).map((l) => ({ n: circle(l) }));
-  return { key: 'ball', cones: pointsOf('E', sc).map((p) => ({ p: ball(p), order: 2 })), mirrors: of(MIRROR), glides: of(LINE), pole: apply(R, [0, 0, -1]) };
+  const lines = linesOf('E', sc).filter(([n]) => Math.hypot(n[0], n[1]) > 1e-9), of = (w) => lines.filter((l) => l[1] === w).map((l) => ({ n: circle(l) })), points = pointsOf('E', sc);
+  const near = points.map((p) => ({ d: Math.hypot(p[0] - c[0], p[1] - c[1]), of: { p } })).sort((a, b) => a.d - b.d).slice(0, ROWS_OF), lined = rowsOf('E', near).map(([n, , , two]) => [circle([n]), two.map(({ p }) => ({ p: ball(p) }))]);
+  return { key: 'ball', lined, cones: points.map((p) => ({ p: ball(p), order: 2 })), mirrors: of(MIRROR), glides: of(LINE), pole: apply(R, [0, 0, -1]) };
 }
 
 /** A line is laid out by steps of so many px at the middle of the picture, and so many of them each way at the most; and it ends where it goes on by less than so much, px, at the rim of a disc. */

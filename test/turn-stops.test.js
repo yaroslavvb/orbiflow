@@ -125,7 +125,8 @@ test('Riemann\'s sphere stands upright with the plane\'s infinity straight above
       if (infinity) up++;
       for (const [x, y] of infinity ? [] : rings) assert.ok(points.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.01), `${says}: no point of the pattern is at ${x.toFixed(1)}, ${y.toFixed(1)}`);
       for (const [x, y] of rows.flat()) { const q = disc.toPoint(x, y).p, off = Math.min(...lines.map(([p, t]) => Math.abs((q[0] - p[0]) * t[1] - (q[1] - p[1]) * t[0]) / Math.hypot(...t))); assert.ok(off * (1 / disc.unitAt(q)) < 0.05, `${says}: ${x.toFixed(1)}, ${y.toFixed(1)} is ${off} beside its line`); }
-      const c = disc.toPoint(...mid).s2, own = TOWARD.S(c, tells('S', of, c), 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
+      // (a row is one of the plane's: on the ball a circle through infinity)
+      const c = disc.toPoint(...mid).s2, less = (p, q) => p.map((v, i) => v - q[i]), row = of.ends?.map((one) => one.p), named = row ? { n: unit3(cross3(less(row[1], row[0]), less(axis(), row[0]))) } : of, own = TOWARD.S(c, tells('S', named, c), 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
       turn(S, by, mid); const now = disc.toScreen(place); assert.ok(askew(now, mid) < bent, `${says}: ${Object.keys(of)} is ${askew(now, mid).toFixed(4)} degrees askew at ${(by / DEG).toFixed(1)}`); turn(S, -by, mid);
     }
     // (where a mirror stands upright as infinity stands above, as those of a rosette do, that is what is named)
