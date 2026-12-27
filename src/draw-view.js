@@ -542,7 +542,7 @@ export function createDrawView(deps) {
     },
     /** Whether a moving frame is laid by the chip where it can be: 'auto', or 'off' for a check. */
     setMesh: (want) => { state.meshWant = want !== 'off'; return state.meshWant ? 'auto' : 'off'; },
-    beside: (o = {}) => (on && typeof document !== 'undefined' ? drawBeside(state, { prepare, time, canvas, groundBehind, pole, tiles, meshFrame }, o) : { ok: false, why: 'not on' }),
+    beside: (o = {}) => (on && typeof document !== 'undefined' ? drawBeside(state, { prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame }, o) : { ok: false, why: 'not on' }),
     pause: (paused, at) => { if (at === undefined && on) at = Number.isFinite(state.last.t) ? state.last.t : time(); holdAt(paused ? at ?? 0 : null); },
     pausedAt: () => held,
     seek: (t) => { holdAt(t); shownKey = ''; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
