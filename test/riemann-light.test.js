@@ -3,6 +3,7 @@
 // Where many texels of the ink fall on a pixel, its light is worked out from the average of the ink's own (uLinMip), more and more of it from one texel and a half to three. That average is much
 // the brighter of the two where the ink is thin, and its share went by the pixels of the picture. A ball that is flung is painted at a half or a third of its size (fluid-display-flat.js, fastRiem),
 // and a lower level of the quality paints a smaller picture as well: so a ring round infinity was up to two fifths brighter there, and dark again as the hand stopped (until Sun 27 Dec 2026).
+// And it went by the texels of the grid that the ink was on, which the lowest level makes smaller.
 //
 // The engine runs on a card that draws nothing (_fluid-card.js), and the texts of its programs with the values that they were told (_glsl-card.js), on an ink that is as thin everywhere. What differs
 // from one size of the picture to another is then the share alone.
@@ -54,10 +55,10 @@ test('at every level of the quality, and in every program of a ball that is flun
       for (const [name, how] of [['the level 1', { tier: 1 }], ['the level 2', { tier: 2 }], ['the lowest', { tier: 3, drsScale: 0.62 }], ['at 24 px', flung(24)], ['at 130 px', flung(130)], ['at 240 px', flung(240)], ['at 130 px and zoomed', mixed]]) {
         for (const d of draw(how)) {
           const what = nameOf(d), where = `${sig}, ${device}, ${name}, ${what || 'a reader of the sheet'}`, u = d.u;
-          assert.ok(u.uFinePx > 0 && Math.abs((u.uInvPxScale[0] * u.uFinePx) / full.uInvPxScale[0] - 1) < 3e-3, `${where}: a pixel of ${u.uInvPxScale[0]} px, told ${u.uFinePx} beside the window's own of ${full.uInvPxScale[0]}`);
+          assert.ok(u.uFinePx > 0 && Math.abs((u.uInvPxScale[0] * u.uDyeRes * u.uFinePx) / (full.uInvPxScale[0] * full.uDyeRes) - 1) < 3e-3, `${where}: a pixel of ${u.uInvPxScale[0]} px and an ink of ${u.uDyeRes}, told ${u.uFinePx} beside the window's own of ${full.uInvPxScale[0]} and ${full.uDyeRes}`);
           if (!what) continue;
           assert.ok(u.uHasLinMip > 0.5, `${where}: with the average of the light`); seen.add(what);
-          const got = lightOf(d, H, places), want = lightOf(d, H, places, { uInvPxScale: full.uInvPxScale, uFinePx: 1, uDpr: full.uDpr }), blind = lightOf(d, H, places, { uFinePx: 1 });
+          const got = lightOf(d, H, places), want = lightOf(d, H, places, { uInvPxScale: full.uInvPxScale, uDyeRes: full.uDyeRes, uFinePx: 1, uDpr: full.uDpr }), blind = lightOf(d, H, places, { uFinePx: 1 });
           places.forEach(([x, y], i) => {
             if (got[i] === null || want[i] === null) return;
             asked++; if (Math.abs(blind[i] / want[i] - 1) > 0.1) worth++;
@@ -83,4 +84,18 @@ test('at the full size of the picture its light is worked out as it was, to the 
     const f = Math.fround, step = (x) => { const t = Math.min(1, Math.max(0, f(f(x - f(0.4)) / f(f(1.4) - f(0.4))))); return f(f(t * t) * f(3 - f(2 * t))); };
     for (let tpp = 0.5; tpp < 9; tpp += 0.0625) assert.ok(Math.abs(sh.call('riemannLight', tpp) - step(sh.call('riemannLod', tpp))) < 1e-6, `${tpp} texels to a pixel`);
   } finally { e.restore(); }
+});
+
+test('on a phone, whose ink has one grid in a chart at every zoom, the light of the hyperbolic plane is weighed as it was; and on a desk by the finest one, in a small window too', () => {
+  for (const [device, charts, finest] of [['phone', ['disc', 'klein', 'uhp', 'band'], null], ['desktop', ['disc', 'klein', 'uhp'], 1024], ['tablet', ['disc'], 1024]]) for (const chart of charts) {
+    const e = flatEngine(device), model = makeModel(parseSignature('3333')), piece = buildFluidDomain(model), [W, H] = e.size;
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
+      for (const zoom of [1, 2.4, 1]) {
+        for (let i = 0; i < 130; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(model, piece), dark: true, jets: true }); }
+        const d = e.draws.filter((x) => x.u.uCoarser !== undefined).at(-1), grid = e.f.stats().dyeRes;
+        assert.equal(d.u.uCoarser, Math.log2(grid / (finest || grid)), `${device}, ${chart} at ${zoom}: an ink of ${grid}`);
+      }
+    } finally { e.restore(); }
+  }
 });

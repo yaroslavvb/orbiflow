@@ -6351,29 +6351,31 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
 });
 
 // The average of the ink's light is brighter than the ink where that is thin, and which of the two a pixel shows goes by how many cells of ink fall on it. Until Fri 25 Dec 2026 a level down, which makes the canvas
-// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56).
-test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, in a picture that rests and in one that moves', () => {
+// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56). And until Sun 27 Dec an ink on fewer cells had less of it: as a
+// zoom ended and the ink went back from 1,024 cells a side to 512, the Jets of 3333, ∗237 and ∗642 were 6 to 13 % darker from one picture to the next (item 62).
+test('the average of the ink\'s light is weighed by the window\'s pixels at level 0 and by the finest grid of the ink, at every level of every class, zoomed or not, in a picture that rests and in one that moves', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let dprNow = 0, told = null;                               // (the pixels to a CSS pixel that the program was told just before, and it)
   env.gl.uniform1f = (loc, v) => { if (loc?.name === 'uDpr') dprNow = v; else if (loc?.name === 'uCoarser') told = [dprNow, v]; };
   try {
     resetFlags(); clearForcedKnobs();
-    for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2]]) {
+    for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2], ['desktop_high', 1200, 900, 2]]) {
       const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature('3333')), d = buildFluidDomain(m), p = picToDomMatrix(m, d);
       f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
-      const sizes = new Set();
-      let full = 0;
-      for (const [tier, drsScale] of [[0, 1], [1, 1], [2, 1], [3, 0.62]]) for (const moves of [null, { before: { ...p, M: mul(tx(0.02), p.M) }, open: 1, taps: 6, movingTouch: true, motionAlpha: 0.8 }]) {
+      const sizes = new Set(), grids = new Set();
+      let by = 0;
+      for (const [tier, drsScale, zoom] of [[0, 1, 1], [0, 1, 2.4], [0, 1, 1], [1, 1, 1], [2, 1, 1], [2, 1, 2.4], [3, 0.62, 1]]) for (const moves of [null, { before: { ...p, M: mul(tx(0.02), p.M) }, open: 1, taps: 6, movingTouch: true, motionAlpha: 0.8 }]) {
         told = null;
-        f.render({ W, H, dpr, chart: 'disc', picToDom: p, dark: true, tier, drsScale, gpuClass, ...moves });
-        const where = `${gpuClass}, level ${tier}, ${moves ? 'moving' : 'at rest'}`;
+        f.render({ W, H, dpr, chart: 'disc', picToDom: p, dark: true, tier, drsScale, zoom, gpuClass, ...moves });
+        const where = `${gpuClass}, ${W} wide, level ${tier}, ${zoom} times, ${moves ? 'moving' : 'at rest'}`, grid = f.stats().dyeRes;
         assert.ok(told, `${where}: the picture is told it`);
-        const [has, coarser] = told;
-        if (!tier && !moves) { full = has; assert.equal(coarser, 0, `${where}: to the last bit`); }
-        sizes.add(f.getFidelityMetrics().wPx);
-        assert.ok(Math.abs(Math.log2(has) + coarser - Math.log2(full)) < 2e-3, `${where}: by ${(has * 2 ** coarser).toFixed(3)} pixels to a CSS pixel, and at level 0 by ${full.toFixed(3)}`);
+        const [has, coarser] = told, cells = (grid / has) * 2 ** -coarser;
+        // (none of these is a phone, whose ink is on one grid at every zoom: test/riemann-light.test.js)
+        if (!by) { by = 1024 / has; assert.equal(coarser, Math.log2(grid / 1024), `${where}: to the last bit`); }
+        sizes.add(f.getFidelityMetrics().wPx); grids.add(grid);
+        assert.ok(Math.abs(Math.log2(cells / by)) < 2e-3, `${where}: ${cells.toFixed(1)} cells of ink to a pixel, by which it is weighed, and ${by.toFixed(1)} at level 0 on the finest grid`);
       }
-      assert.ok(sizes.size > 1, `${gpuClass}: a level makes the canvas smaller, or nothing is tried here`);
+      assert.ok(sizes.size > 1 && grids.size > 1, `${gpuClass}: a level makes the canvas smaller, and the ink's grid, or nothing is tried here (${[...grids]})`);
       f.dispose?.();
     }
   } finally {

@@ -389,7 +389,7 @@ export function createSparkSystem(deps) {
   /**
    * The picture of both made again, once the ink under it has been carried over. (A step does it anyway. While the print is stopped there is none, and until Sat 26 Dec 2026 the picture of the last step was shown on the
    * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides. And where the ink goes to another grid, as a zoom begins or ends, the picture comes before the next step:
-   * until Sun 27 Dec 2026 that one had no star in it, and the Jets were a tenth darker for as long)
+   * until Sun 27 Dec 2026 that one had no star in it)
    */
   const layAgain = () => { if (lit && litFbo) layOverDye(); };
 

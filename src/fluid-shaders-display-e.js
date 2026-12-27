@@ -64,8 +64,8 @@ float riemannLod(float tpp) {
 }
 // How much of a pixel's light is the average of the ink's own (uLinMip), where tpp of its texels fall on it. The average is much the brighter of the two where the ink is
 // thin: it lays the ink over the ground as light, and the ink itself is laid as colour. So its share goes by the pixels that the window has at level 0, and not by
-// the picture's, which a fast move and a lower level paint larger (uFinePx: how wide one of the window's is beside one of the picture's), as on the hyperbolic plane
-// since Thu 24 Dec 2026 (uCoarser, fluid-shaders-parts-h.js). Until Sun 27 Dec 2026 a ring round infinity grew brighter as the ball was flung, and dark again as it stopped.
+// the picture's, which a fast move and a lower level paint larger; and by the texels of the finest grid that the ink has here (uFinePx: how many of those fall on a pixel
+// of the window for one of this grid's on one of the picture's), as on the hyperbolic plane (uCoarser, fluid-shaders-parts-h.js). Until Sun 27 Dec 2026 a ring round infinity grew brighter as the ball was flung, and dark again as it stopped.
 uniform float uFinePx;
 float riemannLight(float tpp) { return smoothstep(0.4, 1.4, riemannLod(tpp * uFinePx)); }
 vec2 screenPosE() { return vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y); }
