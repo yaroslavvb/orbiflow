@@ -1,7 +1,7 @@
 // frame-travel.js — How far the picture went since the last frame that was measured: the camera's step and what it came to on the screen, the disc
 // that the picture ends at, the zoom and the turn in it, and the rhythm of a drag.
 
-import { computeCameraFidelityMotion, chartDiscMask, asideIn, seenBehind } from './fidelity.js';
+import { computeCameraFidelityMotion, chartDiscMask, isVastBall, asideIn, seenBehind } from './fidelity.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { roundRim } from './chart-kinds.js';
 
@@ -44,7 +44,7 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
     const isRound = roundRim(m?.kind, chartNow);
     // (such a view ends at no circle; nor does Riemann's sphere, far in)
-    const isDeep = Boolean(m?.kind === 'H' ? disc.deep?.() : camMotion && chartNow === 'riemann' && !camMotion.discMask[0]);
+    const step = f.cameraStep, isDeep = Boolean(m?.kind === 'H' ? disc.deep?.() : camMotion && isVastBall(step.kind, step.chart, step.Rpx, step.W, step.H));
     let discMask = camMotion ? camMotion.discMask : null;
     if (f.exposedSteps && camMotion) discMask = seenBehind(discMask, camMotion.wentUv.map((v) => 0.5 * f.exposedSteps * v));
     if (!discMask && shown2Now) {
