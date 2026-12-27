@@ -11,6 +11,7 @@ let lastT = -1;
 let clock = null, clockT = -1;    // (told of every frame in which the browser called a loop of the page, drawn in or not: its time, once)
 let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a frame, and how long that had lasted when one asked again)
 let inputRescueBound = false;
+let press = null;                 // (told of every press and lift, before the page's own listeners are)
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
 function noteRest() { if (clock && !waiting.size && !looking.size) restFrom = performance.now(); }
 function endRest() { if (restFrom > 0) { restedMs += performance.now() - restFrom; restFrom = 0; } }
@@ -33,7 +34,9 @@ function canDefer() {
 // The same inputs rescue the end-of-frame clock (vsync.js, createFrameEndClock), from this one list.
 export const RESCUE_INPUT_TYPES = Object.freeze(['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel', 'keydown', 'keyup']);
 function rescueOnInput(ev) {
-  if (ev && ev.isTrusted && posted && queue.length) flush();
+  if (!ev || !ev.isTrusted) return;
+  if (posted && queue.length) flush();
+  if (press && /^(?:pointer|mouse)/.test(ev.type)) press(ev);
 }
 function bindInputRescue() {
   if (inputRescueBound || typeof window !== 'object' || !window || typeof window.addEventListener !== 'function') return;
@@ -165,6 +168,10 @@ export function cancelFrame(id) {
   waiting.delete(e.id);
   noteRest();
 }
+/** fn(ev) is told of every press and lift of a finger or a button as the browser tells the page of it, before any listener of the page's own (loop.js). */
+export function onPress(fn) { press = typeof fn === 'function' ? fn : null; }
+/** The browser is asked once more for the frame that a loop waits for: Chrome on Android gives one at the next refresh if it is asked while it tells the page of a finger. */
+export function askAtOnce() { if (waiting.size || looking.size) requestAnimationFrame(() => {}); }
 /** Frames drawn ahead (true, the default) or inside the browser's call (false). Takes hold with the next frame asked for. */
 export function setFramesAhead(v) { on = !!v; }
 export function framesAhead() { return on && canDefer(); }

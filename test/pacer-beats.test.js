@@ -8,20 +8,21 @@
 // The class: every pacing of frames by their times. Swept here over the screens (48 to 240 Hz), the engines (Chrome's times,
 // WebKit's, a clock in steps of 1 and of 4 ms), Android's bursts from 60 to 120 Hz under a finger, with and without work in
 // the frame, with drawings longer than a refresh, in motions with rests between them, at sixty a second and in the native rate. What must stand: sixty pictures a second and never 120 unless the
-// rate is native, on the first beat too; no swinging between one refresh a picture and two; 48, 50, 72, 75, 90, 100, 144, 165
+// rate is native, on the first beat too, but for the one beat that a finger brings on Android (test/finger-clock.test.js); no
+// swinging between one refresh a picture and two; 48, 50, 72, 75, 90, 100, 144, 165
 // and 240 Hz as they were; and the page's count of skips says what was lost. tools/pacer-beats.mjs prints the table.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CLOCKS, capOf, dice, drive, knowing, losing, oneIn, pictureTime, some, steady, upTo } from '../tools/lib/beats.mjs';
+import { CLOCKS, capOf, dice, drive, knowing, losing, oneIn, pictureTime, refreshes, some, steady, upTo } from '../tools/lib/beats.mjs';
 import { createMotionPacer, pictureEvery } from '../src/vendor/motion/motion-60hz.js';
 import { attachFastStepUpPacer } from '../src/loop.js';
 import { createSyncMonitor } from '../src/vsync.js';
 import { begunLate, createRhythm } from '../src/rhythm.js';
 
 const T = 1000 / 60, H = 1000 / 120;
-const pacerFor = (o = {}) => attachFastStepUpPacer(createMotionPacer({ rate: o.native ? 'native' : '60hz', late: !!o.webkit }), { maxClockHz: capOf(o) });
+const pacerFor = (o = {}) => attachFastStepUpPacer(createMotionPacer({ rate: o.native ? 'native' : '60hz', late: !!o.webkit, byFinger: !!o.android }), { maxClockHz: capOf(o) });
 const meterFor = (o = {}) => createSyncMonitor({ targetHz: o.native ? 0 : 60, maxClockHz: o.webkit ? 120 : 240, late: !!o.webkit });
 const run = (o) => { const mon = meterFor(o), r = drive(pacerFor(o), { ...o, mon }); return { ...r, says: mon.stats() }; };
 const best = (o) => drive(knowing(), { ...o, told: true });
@@ -30,7 +31,7 @@ const STANDS = { 48: 1, 50: 1, 59.94: 1, 60: 1, 72: 1, 75: 1, 90: 2, 100: 2, 120
 
 test('on every clock of the table the pacer loses no picture that one that knows the refreshes would keep, and the page says what was lost', () => {
   for (const [engine, name, o] of CLOCKS) {
-    const r = run(o), k = best(o), title = `${engine}, ${name}`, burst = engine === 'Android', to90 = /90 Hz under/.test(name);
+    const r = run(o), k = best(o), title = `${engine}, ${name}`, burst = engine === 'Android' && !/pressed/.test(name), to90 = /90 Hz under/.test(name);
     assert.ok(r.lost <= k.lost + 0.6, `${title}: ${r.lost.toFixed(1)} pictures lost, ${k.lost.toFixed(1)} by one that knows (stood ${r.by})`);
     assert.ok(r.fps >= k.fps - 1, `${title}: ${r.fps.toFixed(1)} a second, ${k.fps.toFixed(1)} by one that knows`);
     assert.equal(r.swings, burst && !to90 ? 23 : 0, `${title}: it swung between one refresh a picture and two`);      // (up and down again, once for each of 12 bursts)
@@ -41,8 +42,11 @@ test('on every clock of the table the pacer loses no picture that one that knows
     // (of beats that come a little late every time the account forgives a hundredth of the rate, RATE_SLACK in src/skip-account.js:
     // 12 pictures in these 20 s)
     if (!to90) assert.ok(Math.abs(r.says.lostPictures - r.lost) <= (burst ? 4.5 : o.loose ? 12 : 1.1), `${title}: ${r.lost.toFixed(1)} lost, the page says ${r.says.lostPictures.toFixed(1)}`);
-    // and no two pictures at 120: in Chrome, whose times are the refreshes', never nearer than 13 ms by the clock itself
-    if (!o.webkit) assert.ok(r.nearest >= 13, `${title}: two pictures ${r.nearest.toFixed(1)} ms apart`);
+    // and no two pictures at 120: in Chrome, whose times are the refreshes', never nearer than 13 ms by the clock itself. (But for
+    // one beat after each word of a finger, where that turns the clock: with it no picture is lost as the clock changes)
+    const words = refreshes(o.clock).filter((b) => b.finger).length;
+    if (!o.webkit && !words) assert.ok(r.nearest >= 13, `${title}: two pictures ${r.nearest.toFixed(1)} ms apart`);
+    if (words) assert.ok(r.soon <= words && r.lost <= (/3 ms later/.test(title) ? 0.5 * k.lost : 0), `${title}: ${r.soon} pictures too soon, ${words} words of a finger; ${r.lost.toFixed(1)} lost`);
   }
 });
 
@@ -118,7 +122,7 @@ test('a screen is known for what it is whatever its first beats looked like: fro
 });
 
 test('a finger on an Android phone: 60 to 120 Hz and back, never two pictures at 120, whatever the change does to the rhythm', () => {
-  let bursts = 0;
+  let bursts = 0, lost = 0, told = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const rnd = dice(seed * 7919), clock = [];
     for (let b = 0; b < 10; b++) {
@@ -131,9 +135,14 @@ test('a finger on an Android phone: 60 to 120 Hz and back, never two pictures at
       assert.ok(r.nearest >= 13 - round, `seed ${seed}: two pictures ${r.nearest.toFixed(2)} ms apart`);
       // (a change that comes 3 ms sooner or later, or with a beat or two missing, may cost what a pacer of the times alone cannot know)
       assert.ok(r.lost <= k.lost + 10, `seed ${seed}: ${r.lost.toFixed(1)} lost, ${k.lost.toFixed(1)} by one that knows`);
+      // where the page hears of the finger, one beat after it comes and one as it goes may be sooner (motion-60hz.js, A FINGER'S BEAT)
+      const heard = run({ android: true, clock: clock.map(([hz, n, o]) => [hz, n, { ...o, finger: hz === 120 }]), round });
+      assert.ok(heard.soon <= 20 && heard.lost <= r.lost + 0.6, `seed ${seed}: ${heard.soon} pictures too soon after 20 words of a finger, ${heard.lost.toFixed(1)} lost where ${r.lost.toFixed(1)} were`);
+      lost += r.lost; told += heard.lost;
     }
   }
   assert.equal(bursts, 600);
+  assert.ok(told < 0.45 * lost, `${told.toFixed(0)} pictures lost in all with the word of the finger, ${lost.toFixed(0)} without`);
 });
 
 test('a WebKit clock that goes from 60 to 120 Hz and back in mid motion: nearly nothing lost beyond what one that knows loses, and no run of pictures at 120', () => {

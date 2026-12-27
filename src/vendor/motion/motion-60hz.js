@@ -7,7 +7,7 @@
 //      Hand-driven motion (drag, wheel) catches up and stretches the shutter across any gap > 2 frames.
 
 import { so21ToPSU } from '../psu.js';
-import { createRhythm } from '../../rhythm.js';
+import { createRhythm, turnsWithFinger } from '../../rhythm.js';
 
 export const STANDARD_HZ = [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
 export const PACER_LOCK_HZ = [60, 120, 144, 240];
@@ -267,6 +267,13 @@ function snapHighHz(estHz, capHz = Infinity) {
  * The distance holds through a rest too: the first picture of a motion waits for the last one of the motion before. (A
  * repaint at rest used to be drawn in whatever beat it was asked for in, step()'s `force`: at 120 Hz that was 120 a
  * second under a hand that moves over the page. It waits its turn now, which after any rest is at once.)
+ *
+ * A FINGER'S BEAT is the one exception. On a screen of 120 Hz Chrome on Android gives a page a frame no sooner than 15 ms after
+ * its last one, and at the very next refresh only where a finger comes down, moves or lifts. So the last of a finger's frames is
+ * the last for two refreshes. Where it came one refresh after a picture it was let go as too soon, and the old picture stood for
+ * three or four: from 14 to 26 Dec 2026 his Pixel 10 lost a picture at 943 of 2,031 lifts. Now the first beat after the page has
+ * heard of a finger (fingerTurned) is a picture's, however soon it comes: one beat for one word, and only where a finger turns
+ * the clock.
  */
 export function createMotionPacer(initialCfg = {}) {
   let rate = initialCfg.rate === 'native' ? 'native' : (initialCfg.rate === 'auto120' ? 'auto120' : '60hz');
@@ -289,6 +296,8 @@ export function createMotionPacer(initialCfg = {}) {
   const placeOf = createRhythm(typeof initialCfg.late === 'boolean' ? { late: initialCfg.late } : undefined);   // (`late`: the kind of browser, rhythm.js; a test says which)
   let drawnAt = 0, drawnGone = 0;          // the last picture: the time of its frame, and how far the rhythm had gone on by then
   let asked = null;                        // the beat last asked about, and what it was told
+  const byFinger = initialCfg.byFinger ?? turnsWithFinger();      // (a test says which)
+  let turned = false;                      // the page has heard of a finger since the last beat
   // the quicker witness (stepUp): off until the page's loop puts it on (loop.js, attachFastStepUpPacer)
   let heeded = null, capHz = Infinity;     // once on: whether it is heeded now (the flag 'pacer.fastStepUp'), and the clock's highest rate
   let prev = 0;                            // the place of the beat before
@@ -390,7 +399,9 @@ export function createMotionPacer(initialCfg = {}) {
     if (valid) placeOf(ts, P);
     const gone = placeOf.gone, since = gone - drawnGone, least = (subFrameBurst ? SOONEST_IN_A_RUN : SOONEST) * Math.min(div * P, SIXTIETH);
     const first = !valid || !(drawnAt > 0) || ts < drawnAt;
-    const due = first || (native() && !subFrameBurst && since > 0) || since >= least;
+    const soon = turned && !subFrameBurst && since > 0 && since < least;      // (a finger's beat)
+    const due = first || (native() && !subFrameBurst && since > 0) || since >= least || soon;
+    turned = false;
     let gap = 0, fresh = false;
     if (due) {
       // (less than one, while the rate is still being learnt: a beat that comes much sooner than a refresh as the pacer has it,
@@ -401,7 +412,7 @@ export function createMotionPacer(initialCfg = {}) {
       started = true;
       if (valid) { drawnAt = ts; drawnGone = gone; }
     }
-    return { ts, due, gap, fresh, ticks, hz: beatHz, div, P };
+    return { ts, due, gap, fresh, ticks, hz: beatHz, div, P, went: soon ? since : gap * P };
   }
 
   const isNativeRate = () => rate === 'native';
@@ -473,7 +484,7 @@ export function createMotionPacer(initialCfg = {}) {
       toldNow = told();
     }
     if (!asked || !(ts === asked.ts)) asked = judge(ts, toldNow > 0 ? toldNow : hz);
-    const { due, gap, fresh, ticks, hz: beatHz, div, P } = asked, frameT = ((due && gap < 1 ? gap : div) * P) / 1000;
+    const { due, gap, fresh, ticks, hz: beatHz, div, P, went } = asked, frameT = ((due && gap < 1 ? gap : div) * P) / 1000;
     if (heeded) lastStepRejected = !due;
     let stepSec = 0, openSec = 0;
     if (due) {
@@ -483,7 +494,7 @@ export function createMotionPacer(initialCfg = {}) {
         openSec = shutterFrames > 0 ? shutterFrames * frameT : 0;
       } else {
         // Hand-driven motion (Rule 3 + Rule 5): catch up to where the hand is, blur >= 2 frames & cover any skip.
-        stepSec = fresh ? frameT : (gap * P) / 1000;
+        stepSec = fresh ? frameT : went / 1000;
         openSec = shutterFrames <= 0 ? 0 : fresh ? shutterFrames * frameT : Math.max(shutterFrames * frameT, stepSec);
       }
     }
@@ -510,6 +521,9 @@ export function createMotionPacer(initialCfg = {}) {
     asked = null;
     resetCadence();
   }
+
+  /** The page hears of a finger that comes down or lifts: the next beat is a picture's. False where no finger turns the clock. */
+  function fingerTurned() { return (turned = byFinger); }
 
   /** The clock turns out to run at another rate than the ring has: it is learnt anew from these beats, and the cadence goes on. */
   function relearn(beats) {
@@ -563,6 +577,7 @@ export function createMotionPacer(initialCfg = {}) {
   return {
     step,
     stepUp,
+    fingerTurned,
     observeTs,
     placeOf,
     relearn,
