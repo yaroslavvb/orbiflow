@@ -26,6 +26,8 @@ const point = async (P, cdp, hand, sel) => {
   if (hand === 'pen') await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', pointerType: 'pen', x, y, buttons: 0 });
   else await P.mouse.move(x, y);
   await waitFrames(P, 2);
+  // (a row's generator is made and drawn in the first beat that has time for it, and in the seventh picture at the latest: src/tc-over.js, frame. A card that is busy, with the Jets running, may take all of these)
+  for (let i = 0; i < 8; i++) { const now = await lit(P); if (!now.on || now.type) return now; await waitFrames(P, 1); }
   return lit(P);
 };
 const turnOf = (r, order) => r.on && r.ink && r.type === 'turn' && r.order === order;

@@ -191,7 +191,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await waitFrames(P, 3);
     const o3Box = await P.locator('#path-ways button[data-way="orbit.3"]').boundingBox();
     await P.mouse.move(o3Box.x + o3Box.width / 2, o3Box.y + o3Box.height / 2);
-    await waitFrames(P, 3);
+    await waitFrames(P, 9);                                  // (it is drawn in the seventh picture at the latest: src/tc-over.js, frame)
     const stOrbit3 = await P.evaluate(() => window.orbiflow.tc().over);
 
     const mirBox = await P.locator('#path-ways button[data-way="mirror"]').boundingBox();
