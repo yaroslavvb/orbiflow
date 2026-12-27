@@ -241,7 +241,8 @@ void main() {
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
   // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out)
-  bool isDiscRim = uChart == 0 || uChart == 2, isRound = isDiscRim || uChart == 5;
+  bool isDiscRim = uChart == 0 || uChart == 2;
+  bool isRound = isDiscRim || uChart == 5;
   float soft = isRound ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
   // (the plane's measure of one pixel here: each chart's own)
   float upp;

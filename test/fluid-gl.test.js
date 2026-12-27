@@ -6006,7 +6006,7 @@ test('n-1217-095522: hyperbolic disc & Klein rim use live optical infinity color
 
   const fs = await import('node:fs');
   const wavesSrc = fs.readFileSync(new URL('../src/waves-gl.js', import.meta.url), 'utf8');
-  assert.ok(wavesSrc.includes('bool isDiscRim = uChart == 0 || uChart == 2;'), 'waves-gl FS_H gates rim infinity blend to disc & Klein');
+  assert.ok(wavesSrc.includes('bool isDiscRim = uChart == 0 || uChart == 2;') && wavesSrc.includes('if (isDiscRim && hasInf > 0.0 && distRim > -3.0) {'), 'waves-gl FS_H gates rim infinity blend to disc & Klein');
   assert.ok(wavesSrc.includes('srgbToLin(') && wavesSrc.includes('linToSrgb('), 'waves-gl FS_H integrates infinity color in linear light');
 
   const env = createMockWebGL2Env({ fboFloatComplete: true });
