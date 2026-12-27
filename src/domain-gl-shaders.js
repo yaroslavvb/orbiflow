@@ -631,10 +631,11 @@ vec2 exposedWay(vec2 pos, vec2 wp) {
   vec2 was;
   if (uEuclidChart == 2) {
     vec2 d = ballD(pos);
+    d += uGrown * (d - uPivot);
     float room, up, px;
-    vec3 e = ballAt(d + uGrown * (d - uPivot), room, up);
-    // (a place that the zoom had not yet brought onto the ball: as it is now)
-    if (room < 0.0) e = ballAt(d, room, up);
+    vec3 e = ballAt(d, room, up);
+    // (one that the zoom had not yet brought onto the ball comes from its edge)
+    if (room < 0.0) e = ballAt(d - ballRim(room) * ballOut(d), room, up);
     was = ballPlane(ballMoved(e, ballUnit(e, up), 1.0), px);
   } else {
     vec2 u = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / max(1e-4, uRpx);

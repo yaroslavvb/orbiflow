@@ -1836,7 +1836,7 @@ void wayOf(vec3 p, vec3 at, out vec3 a[${WAY_PARTS}]) {
 // Past the edge there is what the picture has there, nothing or the ground. By the edge a line that he drew goes over it, by its round end (uPast, px): that ink goes with the edge, and is told
 // from the edge's own place. And where a zoom has drawn the edge in, the ball had the place before.
 vec4 pastEdge(vec2 u, vec2 uv0, float ph) {
-  // (out1: the way out from the middle, through the place; bend: 1 over the radius, in the places' unit)
+  // (out1: the place from the middle, in radii; bend: 1 over the radius, in the places' unit)
   float bend = onBall() ? uBall1.x : 1.0, inside, tall;
   vec2 went = (u - uZoomPivot) * uGrownAll, out1 = onBall() ? uBall0.zw + uBall1.x * u : u;
   if (outside(u + clamp(-dot(out1, went) / max(1e-30, bend * dot(went, went)), 0.0, 1.0) * went) * uRect.z > uPast) return sampleLin(uv0);

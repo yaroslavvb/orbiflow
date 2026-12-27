@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { shader } from './_glsl-card.js';
 import { big, num, placeBig, stepsBig, spotBig, offBy, standing, angleFor } from './_ball-truth.js';
-import { ballOf, packNear, poseAt, placeAt, screenAt, turnPx, fromAnchor } from '../src/ball-near.js';
+import { ballOf, packNear, poseAt, placeAt, screenAt, onTheBall, turnPx, fromAnchor } from '../src/ball-near.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
 import { planeWay, echartOf, chartWay, chartSlides, zoomGrowth, WAY_PARTS } from '../src/e-chart-motion.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
@@ -14,6 +14,7 @@ import { modelOfEuclid } from '../src/euclid-model.js';
 import { DOMAIN_E_FS } from '../src/domain-gl-shaders.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
 import { FS_E, BLUR_E } from '../src/waves-gl.js';
+import { BALL_FS } from '../src/clocks-ball-gl.js';
 
 const DPR = 2, ZOOMS = [1, 8, 100, 1e4, 1e6, 1e8, 1e10], none = () => [0, 0, 0, 0];
 /** A flat surface as the painters have it: its piece, the picture's plane to the piece's, and how large its cells are drawn. */
@@ -35,10 +36,20 @@ function told(v, { dom, Vi } = S) {
 /** Pictures whose cells are 60 px wide, and as wide as the picture is high: infinity in sight and hidden behind the ball. */
 const views = (Z) => [[60, 1], [60, -1], [1082, 1], [400, -1]].map(([px, side]) => [px, side, angleFor(S.area, S.stereoR, Z, px)]).filter((x) => x[2] !== null).map(([, side, d]) => standing({ Z, d, side, stereoR: S.stereoR }));
 
+/** (the helper knows no unsigned numbers. Here they are plain ones, and nothing that is measured goes by them) */
+const plainInts = (t) => t.replace(/uvec4/g, 'ivec4').replace(/usampler2D/g, 'sampler2D').replace(/\buint\b/g, 'int').replace(/\b(\d+)u\b/g, '$1').replace('= texelFetch(uGrid, ivec2(min(f * uN, vec2(uN - 1.0))), 0)', '= ivec4(texelFetch(uGrid, ivec2(min(f * uN, vec2(uN - 1.0))), 0))');
+/** The Clocks' ball told of a picture: how it stood where the exposure began, in its middle and where it ended (turn: the ball's from the end to the beginning; grown: a zoom's logarithm the same way, about the place `about`). */
+function clocksTold(v, { turn = null, grown = 0, about = [0, 0] } = {}) {
+  const { N, V, u } = told(v), a = fromAnchor(N, ...about), at = [1, 0.5, 0];
+  return { ...u, uFoot: v.H, uStereo: v.stereoR, uReach: 0.3, uPeriodic: 1, uSrgb: 1, uChart: 2, uTaps: turn || grown ? 1 : 0, uAt: turn || grown ? [-1, 1, ...new Array(6).fill(0)] : new Array(8).fill(0), uBack: new Array(8).fill(0), uLight: [1, 0, 0, 0, 0, 0, 0],
+    uTurns: at.map((t) => (turn ? turnPx(turn, t, v.Rpx) : [0, 0, 0])), uGrow: at.map((t) => { const g = Math.expm1(grown * t); return [g, -g * a[0], -g * a[1]]; }), uV: at.map((t) => [1, 0, 1, v.Rpx * Math.exp(-grown * t)]), uT: at.map(() => [V[2], V[5]]),
+    uLi: S.dom.inv, uO: [0, 0], uA: S.dom.e1, uB: S.dom.e2, uN: 16, uCell: () => [0.5, 0.5, 0.5, 1], uGrid: () => [0, 0, 0, 0], uGround: [0, 0, 0], uGroundL: [0, 0, 0] };
+}
 /** Each: (view) => (pixel) => the place of the cell that it shows, or null. */
 const PAINTERS = {
   'the folding painter': (() => { const p = tapped(DOMAIN_E_FS, 'vec2 latFolded = lat - floor(lat + 0.5);', 'vec4(latFolded, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uBakeTex: none, uFarTex: none, uBakeScaleRatio: 0.3, uBakeSize: 2048 }); return (px) => p.run(px.at)?.dbg; }; })(),
   'the Ripples': (() => { const p = tapped(FS_E, 'vec3 x = vec3(uv.x * uE1 + uv.y * uE2, 1.0);', 'vec4(uv, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uCount: 0, uRing: [1, 0.1, 3, 0.5], uLook: [3, 0, 1, 0] }); return (px) => p.run(px.at)?.dbg; }; })(),
+  'the Clocks\' ball': (() => { const p = tapped(plainInts(BALL_FS), 'uv = vec2(dot(uLi.xy, mid - uO), dot(uLi.zw, mid - uO));', 'vec4(uv, 0.0, 0.0)'); return (v) => { p.set(clocksTold(v)); return (px) => p.run(px.at)?.dbg; }; })(),
 };
 for (const [name, of] of Object.entries(PAINTERS)) test(`${name}: every pixel shows the place that is there, from 1 to ten thousand million times`, () => {
   for (const Z of ZOOMS) {
@@ -48,6 +59,8 @@ for (const [name, of] of Object.entries(PAINTERS)) test(`${name}: every pixel sh
   }
 });
 
+/** What the marks alone are told, laid over another canvas: one point of the cell, and the shutter open. */
+const MARKS = { uBakeTex: none, uFarTex: none, uMarkP: 1, uMarkPt: Array.from({ length: 16 }, () => [0, 0, 2, 0.1]), uMarkTo: Array.from({ length: 16 }, () => [1, 0]), uMarkInk: Array.from({ length: 5 }, () => [1, 1, 1, 1]), uMarkPen: [0.02, 1.5, 0.1, 0.5], uOpen: 1, uBallTurn: [0, 0, 0], uSlid: [0, 0, 0, 0], uGrown: 0, uPivot: [0, 0] };
 const turnOf = (v, px) => [0.55 * px, 0.8 * px, 0.2 * px].map((c) => c / v.Rpx);
 test('the marks over another canvas are exposed in their own pass, over the way that a place really came: by a turn of the ball, a zoom and the plane\'s own turn', () => {
   const p = tapped(DOMAIN_E_FS, 'way = vec2(dot(uVi0.xy, gone), dot(uVi1.xy, gone));', 'vec4(gone, 0.0, 0.0)');
@@ -58,12 +71,24 @@ test('the marks over another canvas are exposed in their own pass, over the way 
       ['a zoom', { uGrown: 0.12, uPivot: fromAnchor(N, ...at0) }, (x, y) => placeBig(v, x + 0.12 * (x - at0[0]), y + 0.12 * (y - at0[1]))?.w],
       ['the plane\'s turn', { uSlid: slid }, (x, y) => { const w = placeBig(v, x, y).w, d = [num(w[0] - big(P[0])), num(w[1] - big(P[1]))]; return [w[0] + big(rot[0] * d[0] - rot[1] * d[1]), w[1] + big(rot[1] * d[0] + rot[0] * d[1])]; }],
     ]) {
-      p.set({ ...u, uBakeTex: none, uFarTex: none, uMarkP: 1, uMarkPt: Array.from({ length: 16 }, () => [0, 0, 2, 0.1]), uMarkTo: Array.from({ length: 16 }, () => [1, 0]), uMarkInk: Array.from({ length: 5 }, () => [1, 1, 1, 1]), uMarkPen: [0.02, 1.5, 0.1, 0.5], uOpen: 1, uBallTurn: [0, 0, 0], uSlid: [0, 0, 0, 0], uGrown: 0, uPivot: [0, 0], ...set });
+      p.set({ ...u, ...MARKS, ...set });
       let most = 0, n = 0;
       for (const { x, y, at } of pixels(v)) { const here = placeBig(v, x, y), then = here && was(x, y), J = then && stepsBig(v, x, y), got = J && p.run(at)?.dbg; if (!got) continue; most = Math.max(most, (DPR * Math.hypot(got[0] - num(then[0] - here.w[0]), got[1] - num(then[1] - here.w[1]))) / Math.sqrt(Math.abs(J[0] * J[3] - J[1] * J[2]))); n++; }
       assert.ok(n > 4 && most < (Z > 1e8 ? 0.02 : 0.004), `${what} at ${Z}: ${most} device px off over ${n} pixels`);
     }
   }
+});
+
+// (by the edge that a picture goes toward they stood sharp over the blurred Clocks as a hand took the whole of it along: a place that was not on the ball yet has a way too, from its edge)
+test('a mark at a place that the ball had not yet come to goes with the picture as well', () => {
+  const p = tapped(DOMAIN_E_FS, 'way = vec2(dot(uVi0.xy, gone), dot(uVi1.xy, gone));', 'vec4(gone, 0.0, 0.0)'), v = standing({ Z: 1, d: 1.2, tilt: 0.7, stereoR: S.stereoR }); v.cx = 700; v.cy = 520;
+  const { N, u } = told(v), slide = [22, -10], g = 5e-4;                                       // (a slide of the whole picture: a zoom by a hair about a place far off, src/exposure.js)
+  p.set({ ...u, ...MARKS, uGrown: g, uPivot: fromAnchor(N, v.cx - slide[0] / g, v.cy - slide[1] / g) }); let n = 0;
+  for (let a = -1.2; a < 1.3; a += 0.05) for (const inside of [2, 6, 11]) {
+    const i = Math.round((v.cx + (v.Rpx - inside) * Math.cos(a)) * DPR), j = Math.round((v.cy - (v.Rpx - inside) * Math.sin(a)) * DPR), px = pixelAt(v, i, j), then = [px.x + slide[0], px.y + slide[1]], here = placeAt(N, px.x, px.y); if (placeAt(N, ...then) || !here) continue;
+    const got = p.run(px.at).dbg, from = placeAt(N, ...onTheBall(N, ...then)), want = Math.hypot(from.w[0] - here.w[0], from.w[1] - here.w[1]); assert.ok(Math.hypot(got[0], got[1]) > 0.6 * want && Math.hypot(got[0], got[1]) < 1.7 * want, `${inside} px inside at ${a.toFixed(2)}: a way of ${Math.hypot(got[0], got[1])}, and ${want} from the edge`); n++;
+  }
+  assert.ok(n > 40, `${n} places`);
 });
 
 // ---- the shutters: where on the picture, as it is now, each moment of an exposure is read
@@ -113,8 +138,25 @@ test('Play that turns the plane about a place of the picture, in the shutters th
   }
 });
 
+test('the Clocks\' ball stands where it stood as the exposure began and in its middle, and its edge with it', () => {
+  const ways = tapped(plainInts(BALL_FS), 'float goes = 0.5 * (inB - inA), curl = 0.5 * (inA + inB) - in1, in0 = in1 + uAt[0] * (goes + uAt[0] * curl);', 'vec4(xa, x)'), rims = tapped(plainInts(BALL_FS), 'float edge = clamp((size - 5.0) / 3.5, 0.0, 1.0), wide = (0.75 + 0.25 * edge) * uDpr;', 'vec4(inA, in1, inB, 0.0)'), iv = S.dom.inv;
+  for (const Z of ZOOMS) for (const v of views(Z).slice(2)) for (const [what, o] of [['a turn', { turn: turnOf(v, 40) }], ['a zoom', { grown: 0.11, about: [980.5, 300.25] }]]) {
+    ways.set(clocksTold(v, o)); let most = 0, n = 0;
+    const stood = ({ x, y }, t) => (o.turn ? spotBig(v, x, y, o.turn, t) : { x: o.about[0] + (x - o.about[0]) * Math.exp(o.grown * t), y: o.about[1] + (y - o.about[1]) * Math.exp(o.grown * t) });
+    for (const p of pixels(v)) { const got = ways.run(p.at)?.dbg; if (!got || !placeBig(v, p.x, p.y)) continue; [[1, 0], [0.5, 2]].forEach(([t, k]) => { const at = stood(p, t), uv = [iv[0] * got[k] + iv[1] * got[k + 1], iv[2] * got[k] + iv[3] * got[k + 1]], off = offBy(v, S.Vi, S.dom, at.x, at.y, uv); if (off && off.cell > 6) { most = Math.max(most, off.px * DPR); n++; } }); }
+    assert.ok(n > 10 && most < (Z > 1e8 ? 0.02 : 0.004), `${what} at ${Z}: ${most} device px off over ${n}`);
+  }
+  // (a ball whose edge runs through the picture, as a zoom about a place brings it out)
+  for (const Z of ZOOMS.slice(0, 5)) {
+    const v = standing({ Z, d: 1.2, tilt: 0.3, stereoR: S.stereoR }), grown = 0.11, about = [600.5, 500.25]; v.cx = v.W / 2 - 0.6 * v.Rpx + 100; v.cy = v.H / 2 + 0.8 * v.Rpx;
+    rims.set(clocksTold(v, { grown, about })); let most = 0, n = 0;
+    for (const { x, y, at } of pixels(v, 9, 7)) { const got = rims.run(at)?.dbg, want = [1, 0.5, 0].map((t) => { const g = Math.exp(-grown * t), cx = about[0] + (v.cx - about[0]) * g, cy = about[1] + (v.cy - about[1]) * g; return v.Rpx * g - Math.hypot(x - cx, y - cy); }); if (!got || Math.max(want[0], want[2]) < -0.9) continue; want.forEach((w, k) => { most = Math.max(most, Math.abs(got[k] - w)); n++; }); }
+    assert.ok(n > 10 && most < 0.004, `the edge at ${Z}: ${most} px off over ${n}`);
+  }
+});
+
 test('no shader works the ball out for itself any more', () => {
-  const src = new URL('../src/', import.meta.url), WAIT = ['clocks-ball-gl.js', 'draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
+  const src = new URL('../src/', import.meta.url), WAIT = ['draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
   const has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT;|riemannDenom\(/.test(fs.readFileSync(new URL(f, src), 'utf8')));
   assert.deepEqual(has.sort(), WAIT.sort(), 'those that are still to go over');
 });

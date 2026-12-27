@@ -194,6 +194,7 @@ vec3 ballAt(vec2 d, out float room, out float up) {
 vec3 ballUnit(vec3 e, float up) { return vec3(uBall0.zw + uBall1.x * e.xy, up); }
 float ballUp(vec3 e) { return uBall1.z + uBall1.x * e.z; }
 float ballRim(float room) { return -room / (1.0 + sqrt(max(0.0, 1.0 - uBall1.x * room))); }
+vec2 ballOut(vec2 d) { return normalize(uBall0.zw + uBall1.x * d); }   // (and the way out to it from there)
 // That place of the ball on its tangent at the anchor, px, by the angles that things have there; m: how much smaller things are on the ball than there.
 vec2 ballFlat(vec3 e, out float m) { m = 1.0 - 0.25 * uBall1.x * uBall1.x * dot(e, e); return (e.xy - uBall0.zw * (uBall1.y * dot(e.xy, uBall0.zw) + e.z)) / m; }
 // And on the plane, told from the anchor's place. px: how many px of the ball the plane's unit has there.
@@ -205,15 +206,18 @@ vec2 ballPlane(vec3 e, out float px) {
   return ballMul(uBall2.xy, vec2(dot(s, den), s.y * den.x - s.x * den.y) / l);
 }
 `;
-/** How a pixel's place on the plane goes on by one CSS px to the right and one up (e, up: the place's, of ballAt). */
+/** How the plane goes on from a place of the ball by a small way on that, de, px (ballStep); and from a pixel's by one CSS px to the right and one up (up: the place's, of ballAt). */
 export const BALL_STEPS_GLSL = `
-void ballSteps(vec3 e, float up, out vec2 dx, out vec2 dy) {
+vec2 ballStep(vec3 e, vec3 de) {
   float m;
-  vec2 p = uBall0.zw, s = ballFlat(e, m), u = (p + uBall1.x * e.xy) / max(3e-3, up), lean = uBall1.y * p - u, bend = 0.5 * uBall1.x * (p - uBall1.z * u), den = vec2(1.0, 0.0) - ballMul(uBall2.zw, s);
+  vec2 p = uBall0.zw, s = ballFlat(e, m), den = vec2(1.0, 0.0) - ballMul(uBall2.zw, s);
   float l = max(1e-12, dot(den, den));
   vec2 g = ballMul(uBall2.xy, vec2(den.x * den.x - den.y * den.y, -2.0 * den.x * den.y)) / (l * max(l, 1e-9 / uBallPx) * m);
-  dx = ballMul(g, vec2(1.0, 0.0) - lean.x * p - bend.x * s); dy = ballMul(g, vec2(0.0, 1.0) - lean.y * p - bend.y * s);
+  return ballMul(g, de.xy - p * (uBall1.y * dot(de.xy, p) + de.z) + (0.5 * uBall1.x * uBall1.x * dot(e, de)) * s);
 }
+vec3 ballRight(vec3 p) { return vec3(1.0, 0.0, -p.x / max(3e-3, p.z)); }   // (that small way, for a px to the right and for one up; p: the place on the unit ball)
+vec3 ballUpward(vec3 p) { return vec3(0.0, 1.0, -p.y / max(3e-3, p.z)); }
+void ballSteps(vec3 e, float up, out vec2 dx, out vec2 dy) { vec3 p = ballUnit(e, up); dx = ballStep(e, ballRight(p)); dy = ballStep(e, ballUpward(p)); }
 `;
 /** For a painter that averages over a pixel of its own: how long that is on the plane, as wide as the area it takes in, and by the depth it spans at the ball's edge. (px: ballPlane's; a px of the canvas: uInvPxScale) */
 export const BALL_PIXEL_GLSL = `
