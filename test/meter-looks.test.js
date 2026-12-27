@@ -143,10 +143,10 @@ test('both ways of looking at the Clocks see them on the stage\'s own ground, an
 
 test('the Surface\'s look is told how far its camera went, whether a slider moves it, and that Unfold opens it', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
-  const told = []; let at = null, animating = false;
+  const told = [], print = { kind: 'pebbles', torusMode: 'paint' }; let at = null, animating = false;
   const unf = { onTorus: () => at !== null, pos: () => at }, stage = { loopState: () => ({ animating }), handleStats: () => null };
   const quality = createSurfaceQuality({
-    page: { view: { m: 1 } }, c3El: { width: 900, height: 900 }, getStage: () => stage, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false,
+    page: { view: { m: 1 }, print }, c3El: { width: 900, height: 900 }, getStage: () => stage, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false,
     guests: { active: () => false, view: (k) => (k === 'unf' ? unf : null) },
     meter: { fidelity: { observeSurfaceAlias() {} }, clearSurfaceProbe() {}, maybeScheduleSurfaceProbe: (c) => told.push(c) },
   });
@@ -156,6 +156,11 @@ test('the Surface\'s look is told how far its camera went, whether a slider move
   at = null; look(); assert.equal(look().moving, false);
   animating = true; const turned = look({}, { stepPx: 31, zoomPx: 0 }); assert.deepEqual([turned.moving, turned.stepPx, turned.zooming, turned.sliding, turned.alive], [true, 31, false, false, false]);
   const zoomed = look({ slidingNow: true, fstate: { fluidRunning: true } }, { stepPx: 9, zoomPx: 9 }); assert.deepEqual([zoomed.zooming, zoomed.sliding, zoomed.alive], [true, true, true]);
+  // (a print that goes on by itself is told as such while the figure stands: the Clocks and a drawing, which a look half a second later finds elsewhere. 39 of the 53 pops of his laptop on the evening of Sat 26 Dec 2026 were of 2222 in the
+  // Clocks, closed and at rest. The Scrolls stand, a flow is as the loop says, and Plain wears no print)
+  animating = false; const atRest = (kind, torusMode = 'paint') => { Object.assign(print, { kind, torusMode }); return look().alive; };
+  assert.deepEqual(['clocks', 'draw', 'scrolls', 'pebbles', 'quotient', 'jets', 'weave'].map((k) => atRest(k)), [true, true, false, false, false, false, false]);
+  assert.equal(atRest('clocks', 'plain'), false); Object.assign(print, { kind: 'pebbles', torusMode: 'paint' });
   // (and where a hand has put the figure in its pane, in parts of that)
   assert.equal(zoomed.discMask, null); stage.aside = () => ({ at: [200, -100], middle: [400, 300], r: 160, size: [1000, 600] });
   assert.deepEqual(look().discMask, [0, 0, 0, 0.4, 0.2, -100 / 600, 0.16, 160 / 600]);

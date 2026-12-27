@@ -3,7 +3,7 @@
 
 import { createTorusMeter } from './fidelity-torus.js';
 import { createPrintMeter } from './fidelity-printed.js';
-import { engineDraws } from './print-kinds.js';
+import { engineDraws, runsOn } from './print-kinds.js';
 import { figureMask } from './fidelity.js';
 
 export function createSurfaceQuality({
@@ -83,6 +83,13 @@ export function createSurfaceQuality({
     return px;
   }
 
+  /**
+   * Does the figure wear a print that goes on by itself while nothing moves the figure: the Clocks, whose scrolls fill and empty, or what he drew? (Of a flow the loop says whether it runs.) At rest the meter looks every 450 ms, and what
+   * such a print does in that time is no pop. Until Sun 27 Dec 2026 nobody said it here, though on the Pattern the meter knows it by the print's name: 39 of the 53 pops that his laptop told on the evening before were of 2222 in the Clocks,
+   * a closed figure that stood still. (`worn` as in sample: Plain wears none)
+   */
+  const goesOn = (print) => print?.torusMode === 'paint' && runsOn(print.kind) && !engineDraws(print.kind);
+
   let journey = null;
   /** Has the printed donut opened or closed since this was last asked? Unfold leads it there, and the Surface draws it (surface-guest.js). */
   function isUnfolding() {
@@ -114,7 +121,7 @@ export function createSurfaceQuality({
       // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went. Nor does anybody where Unfold goes on under a hand that slides it)
       const { stepPx, zoomPx } = slid ? { stepPx: way, zoomPx: slid.zoomPx } : step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
       maybeScheduleSurfaceProbe({
-        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, discMask: figureMask(stage?.aside?.() ?? null), alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: slid && { gonePx: gone, openPx: slid.openPx, onePiece: slid.onePiece, inSight: slid.inSight },
+        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, discMask: figureMask(stage?.aside?.() ?? null), alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf || goesOn(page.print)), flat: slid && { gonePx: gone, openPx: slid.openPx, onePiece: slid.onePiece, inSight: slid.inSight },
       });
     }
   }
