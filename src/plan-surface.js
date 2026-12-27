@@ -46,11 +46,12 @@ const COAT = Object.freeze({ desktop_high: 2048 });
 export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
 
 /**
- * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs half as much, and beside the light of 64 and more sharp ones, on his view of Sat 26 Dec 2026, both were 8.1 of 255 off at
- * 40 px a picture. What it takes is the sharpness of an edge that goes along itself, which an eye sees as long as it can follow it. A card that is not of the first class is spared the finer one sooner.
+ * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs less: on an M4, at the laptop's size, 1.1 to 1.8 ms over the sharp edges, where the finer one is 1.8 to 2.2 (442, Sun 27 Dec 2026). Beside
+ * the light of 24 and more sharp pictures it is 0.2 to 1.3 of 255 farther off at 12 to 22 px a picture, of some ten, and no farther at 40. What it takes is the sharpness of an edge that goes along itself, which an eye sees as long as it
+ * can follow it. A card that is not of the first class is spared the finer one sooner. (Until that day one of the first class drew them fine up to 40 px, in twice as many passes, for 4 to 7 ms, and frames came late)
  */
 const SWIFT = Object.freeze({
-  desktop_high: Object.freeze([40, 32]),
+  desktop_high: Object.freeze([10, 8]),
   any: Object.freeze([8, 6]),
 });
 export const edgesSwift = (gpuClass, step, was = false) => step >= (SWIFT[gpuClass] || SWIFT.any)[was ? 1 : 0];

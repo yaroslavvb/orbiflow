@@ -843,7 +843,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // Frames first: when the frames that follow smeared ones come late too often (five of sixty), less is drawn from
   // then on, and more is tried again a step at a time after a calm while (the guard, blur3.js). All of it comes back
   // at once when the canvas changes its size or the page sets the shutter anew.
-  const guard = createGuard();
+  const guard = createGuard(), edgeGuard = createGuard();          // (and one for the shutter of the edges at the end of Unfold, whose drawings cost otherwise: openOnEdges)
   const SMEAR_MIN = 0.35;       // (canvas px) the least way that is smeared
   const SLOW = 4, SLOW_READS = 12;    // (css px) the way up to which one small picture will do, and its reads (readsOfOne)
   // (css px) one picture is smeared along the chord of each point's way, for as long as the arc is no farther from that: on a closed figure, whose edge stands while its skin goes
@@ -1270,7 +1270,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       && !meshDirty && w === canvas.width && h === canvas.height, done);
   };
   /** The pace and the shutter, as the page sets them for the pattern: { rate: '60hz' | 'native', shutter: 0 to 2 (frames) }; and `moments`, the most drawn for one exposure (1 to MOST). Whatever the guard on late frames had taken away is given back. */
-  S.setMotion = (cfg) => { pacer.setConfig(cfg); guard.reset(cfg && Number.isFinite(cfg.moments) ? cfg.moments : undefined); request(); return pacer.snapshot(); };
+  S.setMotion = (cfg) => { pacer.setConfig(cfg); guard.reset(cfg && Number.isFinite(cfg.moments) ? cfg.moments : undefined); edgeGuard.reset(); request(); return pacer.snapshot(); };
   // For the checks. S.expose(to) draws the view `to` sharp, now; S.expose(to, from) draws it as the shutter shows
   // it when the eye was at `from` as it opened, evenly; S.expose(to, from, before) as the page's rule has it, where those are
   // the views of two pictures one after another. S.viewBetween(a, b, s): the view a part s of the way from a to b.
@@ -1335,7 +1335,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     // (did this frame come on time after a smeared one?)
     // (and how many frames of the grid after it: the guard tells a slow card from frames late whatever is drawn)
-    if (before && !p.fresh) guard.heed(before, p.gap > p.div, p.gap / p.div);
+    if (before && !p.fresh) (before.edges ? edgeGuard : guard).heed(before, p.gap > p.div, p.gap / p.div);
     return true;
   }
   /** The frame a step nearer to where it is to stand. True while it is on its way. */
@@ -1489,10 +1489,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
   };
   /**
-   * And of the edges of the tiles, where the stage has these alone, over the Pattern itself (torus-print.js, edgesOver): did they go through a shutter in the picture that is there, and for how many steps (exposed, steps), and how far went the picture in one (step, CSS px).
+   * And of the edges of the tiles, where the stage has these alone, over the Pattern itself (torus-print.js, edgesOver): did they go through a shutter in the picture that is there, and for how many steps (exposed, steps), how far went the picture in one (step, CSS px), and were they drawn as fine as the canvas (fine).
    * null: it has none there. (For the Pattern's own ghosts, pattern-ghost.js, and for the page to know that a sharp picture is still to come, page-loop.js)
    */
-  S.edges = () => (torusUnfold?.lines ? { exposed: !!edged && !!torusUnfold.went, step: edged?.step ?? 0, steps: edged?.plan.steps ?? 0 } : null);
+  S.edges = () => (torusUnfold?.lines ? { exposed: !!edged && !!torusUnfold.went, step: edged?.step ?? 0, steps: edged?.plan.steps ?? 0, fine: !!edged && !edged.coarse } : null);
   /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js). What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
@@ -1537,12 +1537,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * The shutter of the edges of the tiles at the end of Unfold: the Pattern itself went so under them (torusUnfold.went: the motion of its plane, and how near and where it stood before), and they go the same way, for as long
    * as its own painter has it, by the one rule of the page (exposure.js, edge-shutter.js). They are drawn so for as long as that is what the stage is told: the Pattern keeps its last exposed picture under a hand that holds still, and
    * the sharp one of both comes together (page-loop.js).
-   * → { lies: how the picture lay x steps ago, step: how far any of it went in one, CSS px, plan, dark, swift, at }; null: they are sharp
+   * → { lies: how the picture lay x steps ago, step: how far any of it went in one, CSS px, plan, dark, swift, coarse, at }; null: they are sharp
    */
   function openOnEdges(at) {
     const now = torusUnfold, { shutter } = pacer.getConfig();
     if (!now?.lines) return null;
-    edgeShutter?.size(canvas.width, canvas.height, canvas.width / Math.max(1, rectW));
+    if (edgeShutter?.size(canvas.width, canvas.height, canvas.width / Math.max(1, rectW))) edgeGuard.reset();
     if (!now.went || !(shutter > 0) || !edgeShutter) return null;
     const moves = wentUnder(now, now.went, now.shape.kappa ?? 0);
     if (!moves) return null;
@@ -1551,7 +1551,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const open = Math.min(1, shutter) * blurOnsetRamp(step * shutter);
     if (!(open > 0)) return null;
     const soft = softEnd(step * open, shutter, edged && at - edged.at <= RECENT_MS ? edged.step : 0, Math.min(rectW, rectH));
-    return { lies, step, plan: planOf(step, open, soft), dark: S.theme.ink[0] > 0.5, swift: edgesSwift(stage3GpuClass, step, !!edged?.swift), at };
+    // (coarse: a card that comes late with fine ones is given those of a swift slide for a while, whatever the pace)
+    const swift = edgesSwift(stage3GpuClass, step, !!edged?.swift), coarse = swift || !edgeGuard.fine;
+    return { lies, step, plan: planOf(step, open, soft), dark: S.theme.ink[0] > 0.5, swift, coarse, at };
   }
   /** (Nothing is laid on the canvas before the last of its passes: one that is left for another picture and come back to is fetched again by the card, with every sample of every pixel) */
   const exposeEdges = () => printPass(torusUnfold, cam, rectW, rectH, () => {}, openW, { ...wearing(false), through: (draw) => edgeShutter.expose(edged, draw) });
@@ -1587,13 +1589,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     standAt(at);
     const moving = easeFrame() || stillWheeling || stillPlacing || !!run || !!kept || moves?.since >= 0;
     cam = matrices();
+    if (torusUnfold) torusUnfold.eye = cam.q;                              // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
     if (veiled) {
       // (the sheet over the figure is seen through this camera: unfoldview.js, aimEye. It is told where the eye
       // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
       // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
       // where the eye was.)
       veiledFrames++;
-    if (torusUnfold) torusUnfold.eye = cam.q;                              // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
       noFigure(); viewSet = true;
       onChange();
       if (pace && (wasMoving || moving) && onFrame) onFrame(at, pace);
@@ -1659,6 +1661,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (larger && S.figurePx() > larger.px) { const { fn } = larger; larger = null; fn(); }
     const seen = slides ? { ...shut, ...slides } : shut;
     if (smeared && pace) before = { K: seen.K, small: seen.small, large: seen.small && blur.large };
+    else if (edged && pace) before = { K: 1, small: edged.coarse, large: false, edges: true };
     keepFrame(at, seen);
     const tLabel0 = performance.now();
     S.times.drawMs = tLabel0 - tDraw0;

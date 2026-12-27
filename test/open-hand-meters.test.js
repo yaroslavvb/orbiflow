@@ -539,3 +539,18 @@ test('that time goes into the next report where the picture comes after this one
   event('pointerdown', 3000); event('pointermove', 3016, 306, 2); camera(6); event('pointerup', 3040, 306);
   const small = log.flush('periodic'); assert.ok(small, 'the report is kept'); assert.ok(small.trace.find((s) => s.op === 'surface-drag').actualMs > 0);
 });
+
+// (The edges at the end of Unfold go through a shutter of their own, and the pictures of a slide with them never came to the guard on late frames: on a card for which they were too much every slide came late, and nothing was given up. Sun 27 Dec 2026)
+test('a card that comes late with the edges of a slow slide is given coarser ones, whatever the pace, and the fine ones again after a calm while; and what a swift slide has is no matter of the card\'s', (t) => {
+  const S = openStage(t, '442'), step = slide(0, 0.01), swift = slide(0, 0.2), fine = [];
+  /** So many pictures of a slide, each `of` of them a refresh late: were the edges of each as fine as the canvas? */
+  const slides = (n, M, of = 0) => { fine.length = 0; S.turns(n, (i) => { if (of && i % of === of - 1) S.wait(FRAME); S.show(null, { tile: 1, lines: true, went: { by: M, zoom: 1, off: [0, 0] } }); if (i) fine.push(S.stage.edges().fine); }); assert.ok(S.stage.edges().exposed); return fine.slice(); };
+  const px = () => S.stage.edges().step;
+  assert.ok(slides(80, step, 20).every(Boolean) && px() > 1 && px() < 8, `one picture in twenty late, at ${px()} px: nothing is given up`);
+  const late = slides(60, step, 6);
+  assert.ok(late[0] && !late.at(-1), 'one in six late: they are drawn coarser');
+  assert.ok(slides(200, step).every((v) => !v), 'and stay so for a while');
+  assert.ok(slides(150, step).at(-1), 'and as nothing is late they are fine again');
+  assert.ok(slides(6, swift).slice(2).every((v) => !v) && slides(6, step).at(-1), `a swift one has coarse ones, at ${px()} px, and the next slow one fine`);
+  slides(60, step, 6); S.stage.setMotion({}); assert.ok(slides(4, step).at(-1), 'what the page sets anew gives all of it back');
+});
