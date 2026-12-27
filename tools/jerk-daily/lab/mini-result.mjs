@@ -641,6 +641,12 @@ export function assemble(files, meta = {}) {
   };
 }
 
+/** Main's health where the night's batches could not be put together: nothing is judged, and why. */
+function unput(e) {
+  const why = `main's health could not be put together: ${cut(e?.message ?? e, 160)}`;
+  return { ratchet: { ran: true, complete: false, valid: false, invalidReasons: [why], whole: null, freshCount: null, fresh: [], mended: [], gone: [], flakyOnce: [], notes: [], why }, checks: { complete: false, failing: null, total: null, passed: null, failingNames: null, why } };
+}
+
 // ------------------------------------------------------------------------------------------------ CLI
 async function main(argv) {
   const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
@@ -675,9 +681,12 @@ async function main(argv) {
     baseline = readJson(path.join(repo, 'test', 'check-baseline.json'));
     const sections = readJson(path.join(run, 'sections.json')), log = read(path.join(run, 'ratchet.out'));
     if (sections && log !== null && lib && baseline) {
-      const N = await nights();
-      health = N.healthOf({ batches: N.batchesOf(log), sections, was: readJson(kept), lib, baseline, night: arg('--date'), sha: read(path.join(run, 'head.txt'))?.slice(0, 40) ?? null });
-      if (kept) { fs.writeFileSync(`${kept}.tmp`, `${JSON.stringify(health.kept)}\n`); fs.renameSync(`${kept}.tmp`, kept); }
+      // (this file is copied from the Intel's clone and that one is main's: where the two do not go together the night has its other numbers all the same)
+      try {
+        const N = await nights();
+        health = N.healthOf({ batches: N.batchesOf(log), sections, was: readJson(kept), lib, baseline, night: arg('--date'), sha: read(path.join(run, 'head.txt'))?.slice(0, 40) ?? null });
+        if (kept) { fs.writeFileSync(`${kept}.tmp`, `${JSON.stringify(health.kept)}\n`); fs.renameSync(`${kept}.tmp`, kept); }
+      } catch (e) { health = unput(e); }
     }
   }
   const result = assemble(readRun(run), {

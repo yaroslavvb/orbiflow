@@ -56,8 +56,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  */
 export function healthOf({ batches, sections, was = null, lib, baseline, night, sha = null }) {
   const listed = new Map(sections.map((s) => [s.id, s.name])), kept = {}, named = lib.baselineKeys(baseline), astray = [], reasons = [], sum = { total: 0, failed: 0, known: 0, quiet: 0 }, mended = [], gone = [], flaky = [];
-  // (a section that has left the checks goes with its failures, and what the list has taken up since is new no more)
-  for (const [id, s] of Object.entries(was?.sections ?? {})) if (listed.has(id)) kept[id] = { ...s, fresh: s.fresh.filter((f) => !named.has(f.key)) };
+  // (a section that has left the checks goes with its failures, and what the list has taken up since is new no more. A record of another form than these is none: that section has its turn again)
+  for (const [id, s] of Object.entries(was?.sections ?? {})) if (listed.has(id) && Array.isArray(s?.fresh) && Array.isArray(s.failing)) kept[id] = { ...s, fresh: s.fresh.filter((f) => !named.has(f.key)) };
   let ran = 0, build = null;
   for (const b of batches) {
     const v = lib.evaluateRatchetTranscript(b.text, baseline, { whole: false, exitCode: b.code }), run = v.parsedPass1;

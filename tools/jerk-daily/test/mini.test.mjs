@@ -288,6 +288,16 @@ test('end to end on a fake orbiflow: its own clone at origin/main, each step in 
   assert.equal(j3.ratchet.complete, false);
   assert.match(j3.ratchet.why, /a batch of 2 sections ran past its time/);
   assert.deepEqual([kept()[FAKE_SECTIONS[1].id].night, kept()[FAKE_SECTIONS[1].id].lost], [NIGHT, 1]);
+
+  // what was kept is of another form, and then main's own part of the reading fails: the other steps' numbers are there on both nights
+  const later = (date) => lastLine(bash(['--work', work, '--remote', `file://${remote}`, '--date', date, '--steps', 'clocks,ratchet', ...LIGHT, '--ratchet-min', '6'], { HOME: join(dir, 'home') }).stdout);
+  writeFileSync(join(work, 'health.json'), JSON.stringify({ sections: Object.fromEntries(FAKE_SECTIONS.map((s) => [s.id, { night: NIGHT }])) }));
+  const j4 = later('2026-12-15');
+  assert.deepEqual([j4.reached, !!j4.clocks?.line, j4.ratchet.complete, j4.checks.failing], [true, true, true, 1]);
+  writeFileSync(join(remote, 'tools', 'lib', 'night-checks.mjs'), "export const planChecks = ({ sections }) => [{ limit: 300, ids: sections.map((s) => s.id) }], batchesOf = () => [];\nexport function healthOf() { throw new Error('another form'); }\n");
+  git(remote, 'commit', '-q', '-am', 'another reading');
+  const j5 = later('2026-12-16');
+  assert.deepEqual([j5.reached, !!j5.clocks?.line, j5.ratchet.complete, j5.ratchet.why], [true, true, false, "main's health could not be put together: another form"]);
 });
 
 test('the gates and the clone\'s guards: too little disk, a folder that is not a clone, a clone of another address, a held lock', (t) => {
