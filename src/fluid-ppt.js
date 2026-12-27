@@ -491,6 +491,19 @@ export function inkPitchH(chart, W, H, zoom, half, res) {
 }
 
 /**
+ * How many times as fine the ink of the hyperbolic plane's window would stand on the screen as the piece's own under it: each at its worst (the 95th of a hundred places, as the picture's), or, where the window is no coarser there, in the
+ * mean if that is more. `win`: where the window would lie (its chart `mode`, `invC`, `center`, `half`, `feather`) and its texels (dyeW, dyeH). Under 1 the window is the coarser of the two.
+ */
+export function windowGain(domain, chart, opts, win) {
+  const of = (hypChild) => { const { centerPpt, samples } = computeViewportPptGrid(domain, chart, { ...opts, hypChild }); return [centerPpt, ...samples.map((s) => s.ppt)]; };
+  const own = of(null), with_ = of({ active: true, blendWeight: 1, halfR: Math.max(...win.half), dyeRes: Math.max(win.dyeW, win.dyeH), ...win });
+  const under = own.flatMap((x, i) => (x !== with_[i] && x > 0 && with_[i] > 0 ? [i] : [])), worst = (list) => computePercentile95(under.map((i) => list[i]));
+  if (!under.length) return 1;
+  const atWorst = worst(own) / worst(with_), inMean = Math.exp(under.reduce((s, i) => s + Math.log(own[i] / with_[i]), 0) / under.length);
+  return atWorst < 1 ? atWorst : Math.max(atWorst, inMean);
+}
+
+/**
  * Sample pixels-per-texel (PPT, in CSS px per fluid texel, or physical px if `opts.dpr` is provided)
  * across the visible viewport for any H (`disc`, `uhp`, `klein`), S (`globe`, `stereo`, `peirce`),
  * or E (`plane`, `frieze`, `proj`, `ring`, `riemann`) chart.

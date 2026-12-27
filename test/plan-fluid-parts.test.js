@@ -36,9 +36,11 @@ function bloomSingleMipUpdated({ isPhone, isTouch, levels, fast, mips }) {
 // hypZoomDyeRes intentionally diverged from df5c945 on Sun 27 Dec 2026, for the ink of the log-radial disc and of the band: at a
 // low zoom on a strong desk a window has what it needs to be sharp (`wantRes`) where that is more than the 1536; and the band's own,
 // which is as coarse all over (`even`), is held to that and no more to 1280 on a piece of twelve walls or more. With neither told,
-// every cell is the old lines'.
-function hypZoomDyeResUpdated(cell) {
-  const { highWall, even, zoom, wantRes } = cell;
+// every cell is the old lines'. `atRest` asks the same of a window that is not there yet: a tablet's in its deep rest from a zoom
+// of 2 on, and between 1.45 and 1.60 the 1536, or what it needs.
+function hypZoomDyeResUpdated(asked) {
+  const { highWall, even, zoom, wantRes, atRest, dyeOnly, BASE_DYE_RES } = asked;
+  const cell = atRest ? { ...asked, deepRest1024: zoom >= 2 && !highWall && !dyeOnly, DYE_RES: Math.min(BASE_DYE_RES, Math.max(1536, wantRes)) } : asked;
   if (highWall && !even) return legacy.hypZoomDyeRes(cell);
   const at = (z) => legacy.hypZoomDyeRes({ ...cell, highWall: false, zoom: z });
   return highWall || zoom < 1.45 ? Math.max(at(1), Math.min(at(2), wantRes)) : at(zoom);

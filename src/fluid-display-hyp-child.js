@@ -6,9 +6,10 @@ import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import { computeHypChildPlan, discDetailRadius, halfPlaneOf, reachInWindow, winResAtOne, WIN_PX } from './fluid-child-plan.js';
-import { WIN_DISC } from './fluid-hyp-window.js';
-import { computeViewportPptGrid } from './fluid-ppt.js';
+import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
+import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
+import { hypZoomDyeRes } from './plan-fluid-parts.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 
@@ -19,7 +20,7 @@ const hypChildEnterPptS = { chart: 'disc', args: null, cuspCount: 0, zoom: 1, wa
 const hypChildEnterPptOut = { fineDesk: false, centerDetail: false, isUhpH: false, highCuspTabletUhp: false, enterPptH: 0, stayPptH: 0 };
 const hypChildEnterS = {
   hypWasActive: false, shut: false, activePlayOrPaintH: false, zoom: 1, highCuspTabletUhp: false, CHILD_PPT_THRESHOLD,
-  isUhpH: false, enterPptH: 0, stayPptH: 0, lowTierH: false, hypFlagOn: false, parentGridH: null,
+  isUhpH: false, enterPptH: 0, stayPptH: 0, lowTierH: false, hypFlagOn: false, parentGridH: null, winGain: 1,
 };
 const hypChildEnterOut = { syncEnterPptH: 0, syncExitPptH: 0, wantHypEnter: false, wantHypStay: false };
 
@@ -84,10 +85,33 @@ function placeUhpWindow(ctx, frame) {
   return { C, Cinv, wantHalfR, vCenter };
 }
 
+/** The two halves of the window's sides, where it has two (null: a square of the disc), no longer in the disc than the reach that it is given. */
+const halvesOf = ({ winMode, winHalf, wantHalfR }, reach) => ((winMode || WIN_DISC) === WIN_DISC && winHalf && reach < wantHalfR
+  ? [Math.min(winHalf[0], reach), Math.min(winHalf[1], reach)] : winHalf || null);
+
+const gain = { of: '', times: 1 };
+/**
+ * How many times as fine the window's ink would be as the piece's under it at the worst of this view (windowGain), with the texels that it has at rest, a tablet's more than in motion. Asked again where the zoom has gone a 24th of an octave
+ * or the chart an eighth of the pane, and not as a hand drags the plane under it (`M`), so that a window neither comes nor goes by that. Past 16 times the piece's texels are many px each.
+ */
+function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
+  const { W, H, chart, uhpAngle, zoom, G, curDpr } = frame, { currentDomain: domain, DYE_RES, dyeOnly } = ctx;
+  if (G.deep || !domain) return Infinity;
+  const of = [domain.key, chart, W, H, curDpr, Math.round(24 * Math.log2(zoom)), Math.round((8 * G.cx) / W), Math.round((8 * G.cy) / H), DYE_RES, G.ra, !!dyeOnly].join();
+  if (of === gain.of) return gain.times;
+  const base = ctx.hypWindowSizes(), mode = hypPlan.winMode || WIN_DISC, even = mode === WIN_BAND, highWall = domain.walls?.length >= 12, halves = halvesOf(hypPlan, reach);
+  const texels = hypZoomDyeRes(ctx.devGl, { ...base, atRest: true, maxDyeRes: 0, highWall, isUhp, dyeOnly, zoom, wantRes, even });
+  const win = freshWindow(mode, halves || [reach, reach], !!halves, texels, highWall && !even ? texels : 4096);
+  gain.of = of;
+  return (gain.times = windowGain(domain, chart, { W, H, zoom, uhpAngle, G, M, dpr: curDpr, dyeRes: DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS },
+    { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, ...win }));
+}
+
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
-// chart, device and surface (hypChildEnterPptOut). Gives the window's reach, `wantHalfR` or less where detail needs less.
-function askHypWindow(ctx, frame, wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn) {
-  const { chart, zoom, G, curDpr, tierR, shut } = frame;
+// chart, device and surface (hypChildEnterPptOut). Gives the window's reach, the plan's or less where detail needs less.
+function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActive, hypFlagOn) {
+  const { W, H, chart, zoom, G, curDpr, tierR, shut } = frame;
+  let { wantHalfR } = hypPlan;
   const { currentDomain, DYE_RES } = ctx;
   // (the thresholds' lever is asked after the two counts that stood between its two runs: what it moved past them
   //  does nothing but compute)
@@ -110,6 +134,7 @@ function askHypWindow(ctx, frame, wantHalfR, parentGridH, lowTierH, hypWasActive
   const sWant = hypChildEnterS;
   sWant.hypWasActive = hypWasActive; sWant.shut = shut; sWant.activePlayOrPaintH = !!(frame.playing || frame.painting); sWant.zoom = zoom; sWant.highCuspTabletUhp = highCuspTabletUhp;
   sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = parentGridH;
+  sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, curDpr), isUhpH) : 1;
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
   return wantHalfR;
 }
@@ -139,7 +164,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
   });
   const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
-  const wantHalfR = askHypWindow(ctx, frame, hypPlan.wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn);
+  const wantHalfR = askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActive, hypFlagOn);
   const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = hypChildEnterOut;
   // Zoom alone can request refinement even when the whole disc is
   // outside the viewport. Let any previous texture fade in its own frame.
@@ -155,16 +180,13 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     hypChildOn = !!(hzgCur && hzgCur.isActive());
   } else if (hStep) {
     const isFade = hStep === 'fade', winMode = hypPlan.winMode || WIN_DISC;
-    const planWinHalf = winMode === WIN_DISC && hypPlan.winHalf && wantHalfR < hypPlan.wantHalfR
-      ? [Math.min(hypPlan.winHalf[0], wantHalfR), Math.min(hypPlan.winHalf[1], wantHalfR)]
-      : hypPlan.winHalf || null;
     // (the window as the picture asks for it, for the view it keeps and for its step alike)
     const want = {
       M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: isFade ? 1.0 : zoom,
       enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID,
       winMode,
       winCenter: hypPlan.winCenter || null,
-      winHalf: planWinHalf,
+      winHalf: halvesOf(hypPlan, wantHalfR),
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, curDpr),

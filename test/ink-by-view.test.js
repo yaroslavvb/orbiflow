@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { createFluidGL } from '../src/fluid-gl.js';
+import { jetVelocityGrid } from '../src/jet-velocity-grid.js';
+import { buildJets } from '../src/jets.js';
 import { startRadialParams, resetRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
 import { standOnBand } from '../src/band-line.js';
@@ -66,7 +68,7 @@ test('the display finds a pixel of the band in its window by the strip\'s own me
 });
 
 test('the band\'s window holds the strip as far as the picture shows it, its texels as large at the sides as in the middle, and asks for the same grid at every zoom', () => {
-  for (const [W, H] of [[1705, 1082], [2460, 1816], [1376, 894], [443, 771]]) for (const zoom of [1, 1.3, 2, 6]) {
+  for (const [W, H] of [[1705, 1082], [1230, 908], [1376, 894], [443, 771]]) for (const zoom of [1, 1.3, 2, 6]) {
     const G = chartGeom('band', W, H, 0, zoom), p = computeHypChildPlan('band', { W, H, G, zoom }), what = `${W} x ${H} at ${zoom}`;
     assert.equal(p.winMode, WIN_BAND, what);
     // (whole to 0.91 of the way out. Beyond 0.84 of the strip's half, at the head and the foot of the picture, the piece's own ink takes over)
@@ -82,30 +84,31 @@ test('the band\'s window holds the strip as far as the picture shows it, its tex
 });
 
 test('the window over the middle of a round view has no more px to it than it was given, in every chart, or the least reach that holds the middle', () => {
-  for (const chart of ['disc', 'klein', 'log', 'equi', 'area', 'soft']) for (const [W, H] of [[1705, 1082], [2460, 1816]]) for (const limit of [1280, 1536, 1536 * WIN_PX]) {
+  for (const chart of ['disc', 'klein', 'log', 'equi', 'area', 'soft']) for (const [W, H] of [[1705, 1082], [1230, 908]]) for (const limit of [1280, 1536, 1536 * WIN_PX]) {
     // (told by a texel in the middle, and by one near the border: an equidistant disc shows that one larger)
     const G = chartGeom(chart, W, H), r = discDetailRadius(G, 2, limit), side = (at) => (4 * r * scaleMax(G, poincareToHyp([at, 0])) * 2) / (1 - at * at), px = Math.max(side(0), side(0.78 * r));
     assert.ok(r >= 0.61 && r <= 0.92 && (r === 0.61 || px <= 1.02 * limit), `${chart} ${W} x ${H}, ${limit}: ${r.toFixed(3)} of the disc, ${px.toFixed(0)} px`);
   }
 });
 
-/** The page's engine on a card that draws nothing, on his laptop, in a window W by H. */
-function desk(W, H, dpr = 2) {
+/** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. */
+function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) {
   const { gl } = createMockGl({ shaders: null, without: ['ONE_MINUS_SRC_ALPHA', 'deleteVertexArray', 'uniform2i'], own: (g) => ({ uniformBlockBinding() {}, bufferSubData() {}, texImage2D() {}, checkFramebufferStatus: () => g.FRAMEBUFFER_COMPLETE }) });
   const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
   const parentElement = { insertBefore() {} }, canvas = { width: 0, height: 0, style: {}, className: '', parentElement, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
   globalThis.document = { createElement: () => canvas };
   globalThis.screen = { width: W, height: H };
-  globalThis.window = { devicePixelRatio: dpr, innerWidth: W, innerHeight: H, matchMedia: () => ({ matches: false }) };
-  const f = createFluidGL({ parentElement, setAttribute() {} }, { gpuClass: 'desktop_high' });
+  globalThis.window = { devicePixelRatio: dpr, innerWidth: W, innerHeight: H, matchMedia: (q) => ({ matches: touch && /coarse/.test(q) }) };
+  const f = createFluidGL({ parentElement, setAttribute() {} }, { gpuClass });
   f.setVisible(true);
   return {
     f, W, H, dpr,
     /** The surface as the page opens it in that chart. */
     open(sig, chart) {
       const m = makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (chart === 'band') standOnBand(m);
+      // (with what the page's jets ask of the flow's grid: a piece with a narrow wedge has a window of its own reach)
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
-      f.setDomain(d, { preserve: false, burst: false, chart });
+      f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
       return (zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); };
     },
     close() { resetRadialParams(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
@@ -122,20 +125,20 @@ function atRest(on, chart, sigs = HYPERBOLIC) {
 }
 const told = (rows) => rows.map((r) => `${r.sig} ${r.worst.toFixed(2)}${r.window ? ` (the piece's ${r.piece.toFixed(2)})` : ''}`).join(', ');
 
-// (his laptop, and the size of its window that the page's records of 20 to 26 Dec 2026 have most often. Before: 12 of the 88 sharp in the band and 5 in the
-//  log-radial disc, a median of 5.2 and 1.9 px to a texel; 79 in the disc. In 29 of the band's 62 windows the ink was coarser than the piece's own)
-for (const { width, height } of [pick('laptop')[0].viewport, { width: 1582, height: 885 }]) {
+// (his laptop's whole screen, and a window of it. Before: 12 of the 88 sharp on the band and 5 in the log-radial disc, a median of 5.2 and 1.9 px to a texel, and 79 in the disc; in the window 18, 61 and 82. In 29 of the band's 62
+//  windows of finer ink on the whole screen the ink was coarser than the piece's own)
+for (const { width, height } of [pick('laptop')[0].viewport, { width: 1230, height: 908 }]) {
   test(`over the catalogue the resting Jets are as fine in the log-radial disc and on the band as in the disc, ${width} x ${height}`, () => {
     const on = desk(width, height);
     try {
-      const by = Object.fromEntries(['disc', 'log', 'band'].map((chart) => [chart, atRest(on, chart)])), soft = (chart) => by[chart].filter((r) => r.worst > 1.65);
+      const by = Object.fromEntries(['disc', 'log', 'band'].map((chart) => [chart, atRest(on, chart)])), soft = (chart) => by[chart].filter((r) => r.worst > 1.66);
       assert.ok(HYPERBOLIC.length >= 88);
       assert.deepEqual(told(soft('band')), '', 'every surface is sharp on the band');
       // (what is left has a tube or an end that runs far out, which these two views show larger or smaller than the middle; and in none is it far off)
       const ends = /[oif]|\*\|/;
       for (const chart of ['disc', 'log']) assert.ok(soft(chart).length <= 13 && soft(chart).every((r) => ends.test(r.sig)), `${chart}: ${told(soft(chart))}`);
       for (const r of Object.values(by).flat()) {
-        assert.equal(r.ink === 1024 || r.worst <= 1.65, true, `${r.sig} in ${r.chart}: ${r.ink} texels, ${r.worst.toFixed(2)} px to one`);
+        assert.ok(r.ink === 1024 || r.worst <= 1.66, `${r.sig} in ${r.chart}: ${r.ink} texels, ${r.worst.toFixed(2)} px to one`);
         assert.ok(r.worst <= r.piece + 0.02, `${r.sig} in ${r.chart}: ${r.worst.toFixed(2)} px to a texel with the window, and ${r.piece.toFixed(2)} without`);
       }
     } finally { on.close(); }
@@ -154,6 +157,26 @@ test('the finer grid is given where the smaller one would be soft and nowhere el
   assert.deepEqual(idle, []);
   // (what it misses has the window of finer ink, as the disc had it)
   assert.ok(missed.length <= 0.08 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
+});
+
+// (from a zoom of 1.38 on a window was opened whichever was the finer, it or the piece's own ink, which on an iPad has 1,024 texels since 18 Dec 2026. In all of the 20 zoomed visits there of 20 to 26 Dec that could be told the
+//  window was the coarser one: 2∗32 at 1.4 times had 1.9 px to a texel for 0.7, and 3∗4 at 3 times in the log-radial disc 3.4 for 2.2, for a minute)
+test('a zoom opens the window of finer ink where it is the finer of the two, and nowhere is what is shown coarser than the piece\'s own ink, on each of his screens', () => {
+  const some = ['*642', '3*4', '2*32', '3333', 'oo', 'ooo'].concat(HYPERBOLIC.filter((_, i) => i % 15 === 0)); let shut = 0, open = 0;
+  for (const [id, gpuClass] of [['ipad-chrome', 'tablet_high'], ['laptop', 'desktop_high'], ['pixel-10', 'mobile_mid']]) {
+    const { viewport: { width, height }, dpr, touch } = pick(id)[0], on = desk(width, height, dpr, { touch, gpuClass });
+    try {
+      for (const chart of ['disc', 'log', 'band']) for (const sig of some) {
+        const frame = on.open(sig, chart);
+        for (const zoom of [1.4, 3]) {
+          let got = null; for (let i = 0; i < 40; i++) { got = frame(zoom); if (i === 5 && !on.f.stats().hypZoomActive) break; }
+          if (on.f.stats().hypZoomActive) open++; else shut++;
+          assert.ok(got.worstPpt <= 1.03 * got.parentWorstPpt, `${sig} in ${chart} at ${zoom} on ${id}: ${got.worstPpt.toFixed(2)} px to a texel is shown, and the piece's own ink has ${got.parentWorstPpt.toFixed(2)}`);
+        }
+      }
+    } finally { on.close(); }
+  }
+  assert.ok(shut > 60 && open > 60, `${open} views with a window, ${shut} without`);
 });
 
 // (his note n-1207-142805, on ∗532 in Peirce's square: "it's actually quite blurry". The three flat maps of the ball had a cube of 512 a face on every

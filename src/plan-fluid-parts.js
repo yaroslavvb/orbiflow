@@ -140,11 +140,14 @@ export function hypZoomFrameNext(dev, s, out) {
  * 1536 until zoom 1.45, with the grid of the frame before kept up to 1.60. DYE_RES is the window's grid as it stands.
  * wantRes is how many texels a side show the window sharp at a zoom of 1. Where that is more than the 1536, in a chart that shows
  * its middle large or a window that has all of the band in it, it stands in their place; and that window (`even`) is as coarse as
- * it is all over, with no middle that a grid of 1280 on a high-wall piece could be kept for.
+ * it is all over, with no middle that a grid of 1280 on a high-wall piece could be kept for. `atRest` asks for the grid that a
+ * window will have at this zoom once it rests, whether it is there yet or not (fluid-display-hyp-child.js, gainOf): a tablet's
+ * in its deep rest, and the lesser of the two that may stand between 1.45 and 1.60.
  */
 export function hypZoomDyeRes(dev, s) {
   const { isPhone } = dev;
-  const { isTabletHigh, deepRest1024, BASE_DYE_RES, maxDyeRes, highWall, isUhp, dyeOnly, zoom, DYE_RES, wantRes, even } = s;
+  const { isTabletHigh, BASE_DYE_RES, maxDyeRes, highWall, isUhp, dyeOnly, zoom, wantRes, even, atRest } = s;
+  const deepRest1024 = atRest ? zoom >= 2 && !highWall && !dyeOnly : s.deepRest1024, DYE_RES = atRest ? Math.min(BASE_DYE_RES, Math.max(1536, wantRes)) : s.DYE_RES;
       // Cap hyperbolic child dyeRes on high-wall domains (e.g. 333333 with 18 walls), tablet_high (768 default, 1024 only deeply zoomed at rest),
       // or non-UHP low zoom (< 1.45) so 2560^2 RGBA16F passes never blow the frame budget while preserving sharpness.
       let targetDyeRes = isTabletHigh ? (deepRest1024 ? Math.max(BASE_DYE_RES, 1024) : BASE_DYE_RES) : BASE_DYE_RES;
@@ -375,7 +378,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-hyp-zoom-gl.js:842-851',
     dev: 'dev',
     when: 'frame',
-    reads: ['isTabletHigh', 'deepRest1024', 'BASE_DYE_RES', 'maxDyeRes', 'highWall', 'isUhp', 'dyeOnly', 'zoom', 'DYE_RES', 'wantRes', 'even'],
+    reads: ['isTabletHigh', 'deepRest1024', 'BASE_DYE_RES', 'maxDyeRes', 'highWall', 'isUhp', 'dyeOnly', 'zoom', 'DYE_RES', 'wantRes', 'even', 'atRest'],
     edges: {
       isTabletHigh: [false, true],
       deepRest1024: [false, true],
@@ -384,10 +387,11 @@ export const LEVERS = Object.freeze({
       highWall: [false, true],
       isUhp: [false, true],
       dyeOnly: [false, true],
-      zoom: [1.44, 1.45, 1.46, 1.59, 1.60, 1.61],
+      zoom: [1.44, 1.45, 1.46, 1.59, 1.60, 1.61, 1.99, 2],
       DYE_RES: [768, 1280, 1536, 2048, 2560],
       wantRes: [0, 1536, 1856],
       even: [false, true],
+      atRest: [false, true],
     },
     odd: 'the strong desktop\'s cap tests !isPhone beside BASE_DYE_RES > 1536, which on the page only desktop_high has (a phone\'s grid is 512 unless the caller gives one, and the one caller gives 2560 only to desktop_high with no touch): the phone test never decides there. The comment says the cap is for "non-UHP low zoom (< 1.45)", and between 1.45 and 1.60 the lines keep the grid of the frame before, which the comment does not say',
   },
