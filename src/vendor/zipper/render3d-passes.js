@@ -355,7 +355,7 @@ export function createPasses(pane, { fast }) {
       gl.uniform3f(u.uRight, r[0], r[1], r[2]); gl.uniform3f(u.uUp, r[3], r[4], r[5]);
       for (const out of [1, -1]) { gl.uniform1f(u.uOut, out); gl.drawElements(gl.TRIANGLES, 3 * surf.m, gl.UNSIGNED_INT, 0); }
     }
-    if (lineState.count) { begin(lineWayP, lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineState.count); }
+    if (lineState.count) { begin(lineWayP, lines.vao); gl.uniform1f(lineWayP.u.uDpr, pane.dpr); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineState.count); }
   }
 
   /**
