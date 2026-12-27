@@ -21,7 +21,6 @@ import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
-import { soon } from './loop.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -200,8 +199,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
             // (what the card draws into is asked here, and not by the first bake in a frame: it answers only when it is
             // through with all it was told, and held one up to 150 ms. Where it is at another painter's programs, once it is through with those)
             canRenderSrgbFbo();
-            const askTheRest = () => { if (cardIsBusy()) return true; if (!lost && !disposed) canRenderField(); return false; };
-            if (askTheRest()) soon('domain-gl.asks', askTheRest);
+            const askTheRest = () => { if (cardIsBusy()) setTimeout(askTheRest, 50); else if (!lost && !disposed) canRenderField(); };
+            askTheRest();
             ready = true;
             if (onShadersReady) onShadersReady();
           },

@@ -175,16 +175,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function glSoon() {
     if (glTask) return;
     glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
-    const asked = nowMs();
-    soon('pane-gl', () => {
+    const asked = nowMs(), begin = () => soon('pane-gl', () => {
       if (!glTask) return false;
       // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them;
       //  and for longer behind those that a card links in its line, where the page stood for 1.1 s as the Fluid opened on a phone)
-      if (cardIsBusy() && nowMs() - asked < (theLinks.isInLine() ? 4000 : 400)) return true;
+      if (cardIsBusy() && nowMs() - asked < (theLinks.isInLine() ? 4000 : 400)) { setTimeout(begin, 16); return false; }
       D.prepareGL();
       glTask.finish(); glTask = null;
       return false;
     });
+    begin();
   }
   /**
    * While chain-gl's programs are being made it is told what this picture would be drawn with: those have their first draws first, and

@@ -248,7 +248,6 @@ export function createShaderCompileManager({
     const results = new Array(list.length).fill(null);
     const errors = new Array(list.length).fill(null);
     const staged = [];
-    if (!patient) activeJobs.get(task.id).awaited = staged;
     const order = beginOrder(list, patient && !theLinks.isBeside());
     let stageIdx = 0;                          // (so many of them are begun)
     let timerId = 0;
@@ -297,6 +296,8 @@ export function createShaderCompileManager({
 
     /** Every program is there, and the card is through with the first draws of them all. (Those that nobody waits for may still be to come.) */
     const allDrawn = () => !staged.length && stageIdx >= list.length && !owed && (!turns || turns.isThrough());
+    // (what the card has linked for a picture that waits, and what is done and nobody was told of yet, comes before the next that nobody waits for: hasRoom)
+    activeJobs.get(task.id).isDue = () => (!patient && staged.length > 0) || allDrawn();
 
     /** The card is at a first draw, whichever context's: a question would wait there with the page. (As it would behind a link: isLinked.) */
     function cardAway() {
@@ -380,11 +381,18 @@ export function createShaderCompileManager({
       return false;
     }
 
-    /** May the next be begun now? (Not while a picture waits for programs that the card has linked in its line: with another begun there they would wait for that one too.) */
+    /** May the next be begun now? (Not while another batch is due that the card has linked in its line: with one more begun there it would wait for that too.) */
     function hasRoom() {
       if (!patient || theLinks.isBeside()) return true;
       const [vs = '', fs = ''] = Array.isArray(list[order[stageIdx]]) ? list[order[stageIdx]] : [];
-      return theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.awaited?.length);
+      return theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.isDue?.());
+    }
+
+    /** Where all of it is there, whoever began it is told. He asks the card about his programs then: not while it links another's in its line. */
+    function ended() {
+      if (!allDrawn()) return false;
+      if (theLinks.isInLine()) scheduleNext(4); else completeAll();
+      return true;
     }
 
     function stageSlice() {
@@ -418,7 +426,7 @@ export function createShaderCompileManager({
           }
         }
 
-        if (allDrawn()) { completeAll(); return; }
+        if (ended()) return;
         if (cardAway()) return;
 
         // Phase 2: finalize only the programs that the card is through with (isLinked: zero blocking). All of those, and then the
@@ -455,7 +463,7 @@ export function createShaderCompileManager({
           }
         }
 
-        if (allDrawn()) { completeAll(); return; }
+        if (ended()) return;
         if (drawing()) return;
         if (staged.length || stageIdx < list.length) scheduleNext(anyReady ? 0 : pollIntervalMs);
         else completeAll();

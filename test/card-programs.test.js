@@ -17,7 +17,7 @@ function createCard({ inLine = true, says = true } = {}) {
   const gl = {
     isContextLost: () => card.lost,
     getExtension: (name) => (says && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null),
-    getProgramParameter(prog, what) { assert.equal(what, COMPLETION); card.polls++; return card.at >= prog.at; },
+    getProgramParameter(prog, what) { assert.equal(what, COMPLETION); card.polls++; return card.lost || card.at >= prog.at; },   // (of a lost context every one is through: the extension's own rule)
   };
   const link = (links, ms, vs = 'v', fs = 'f' + ms) => {
     card.until = Math.max(inLine ? card.until : 0, card.at) + ms;
@@ -74,14 +74,29 @@ test('ahead of a need a card is given, in its line, only what is short and what 
   assert.equal(its.mayBeAhead('v', LONG), true);
 });
 
+// (Safari lets go of what a page keeps after a week without a visit, and the system does not)
+test('a card that is through with much that is new to the page in no time may have the rest ahead too; its pace with what it has made before says nothing of a new one', () => {
+  const HUGE = 'x'.repeat(30000), it = createCard(), links = visit(drawer(), it);
+  for (let i = 0; i < 5; i++) it.link(links, 4, 'v', LONG + i);
+  assert.equal(links.mayBeAhead('v', HUGE), false);
+  it.card.at = 10; assert.equal(links.isInLine(), true);
+  it.card.at = 25; assert.deepEqual([links.isInLine(), links.mayBeAhead('v', HUGE)], [false, false], '1 ms for a thousand signs: thirty such are more than a picture');
+  assert.equal(links.mayBeAhead('v', LONG + '!'), true, 'and five are not');
+  const box = drawer(), once = createCard(), had = visit(box, once), them = Array.from({ length: 5 }, (_, i) => LONG + i);
+  for (const fs of them) had.end(once.link(had, 100, 'v', fs).prog, true);
+  const again = createCard(), next = visit(box, again);
+  for (const fs of them) again.link(next, 0.2, 'v', fs);
+  again.card.at = 2; assert.deepEqual([next.isInLine(), next.mayBeAhead('v', HUGE)], [false, false]);
+});
+
 test('nobody waits for a program that was let go of, of a context that is lost, or of which the card says nothing for long', () => {
-  const it = createCard(), links = visit(drawer(), it), [a, b] = [10, 1e9].map((ms) => it.link(links, ms));
+  const it = createCard(), box = drawer(), links = visit(box, it), met = { has: (name) => createMet({ storage: () => box, browser: 'one' }).has(name) }, [a, b] = [10, 1e9].map((ms) => it.link(links, ms));
   it.card.at = 10;
   assert.equal(links.isLinked(it.gl, a), false);
   links.end(b.prog);
   assert.deepEqual([links.isLinked(it.gl, a), links.isInLine()], [true, false]);
   it.link(links, 1e9); assert.equal(links.isInLine(), true);
-  it.card.lost = true; assert.equal(links.isInLine(), false, 'the context is lost');
+  it.card.lost = true; assert.deepEqual([links.isInLine(), met.has(nameOfTexts('v', 'f' + 1e9))], [false, false], 'the context is lost, and nothing was made there');
   it.card.lost = false; it.link(links, 1e9); assert.equal(links.isInLine(), true);
   const slow = it.link(links, 9000);
   it.card.at += 8001; assert.deepEqual([links.isInLine(), links.isLinked(it.gl, slow)], [false, false], 'given up by the others, and who began it goes on asking');
@@ -123,7 +138,11 @@ test('of those that nobody waits for a card has one long one at a time in its li
 /** A WebGL2 context of a card that links in its line or beside it, and the page's timers by the card's clock. `asked`: what was asked of it while it linked, beside whether it is through; `atOnce`: how many it had. */
 function pageOn({ inLine }) {
   const card = { at: 0, until: 0, begun: [], asked: [], atOnce: [] }, timers = new Map(), at = () => card.begun.filter((p) => p.at > card.at).length;
-  const { gl } = createMockGl({ own: () => ({ isContextLost: () => false, flush() {}, getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null) }) });
+  // (a first draw takes it 30 ms)
+  const { gl } = createMockGl({ own: () => ({
+    isContextLost: () => false, flush() {}, getExtension: (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION } : null),
+    SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, ALREADY_SIGNALED: 4, fenceSync: () => ({ at: card.at + 30 }), clientWaitSync: (sync) => (card.at >= sync.at ? 3 : 2), deleteSync() {},
+  }) });
   const link = gl.linkProgram, ask = gl.getProgramParameter;
   let id = 0;
   gl.linkProgram = (p) => { link(p); card.until = Math.max(inLine ? card.until : 0, card.at) + Number(p.ms); p.at = card.until; card.begun.push(p); card.atOnce.push(at()); };
@@ -154,6 +173,15 @@ test('in its line: what a picture waits for is taken before another is begun the
   it.queue.compileBatchAsync(it.gl, [60, 60].map((ms) => program(ms)), { onDone() { done.awaited = it.card.at; } });
   it.run(1000);
   assert.deepEqual([done.awaited <= 240, done.patient >= 420, it.card.atOnce, it.card.asked], [true, true, [1, 2, 3, 1, 1], []], `they were there after ${done.awaited} ms, of 220, and the others after ${done.patient}`);
+});
+
+// (the folding painter had begun one of its own while the first draws of the strands' were made, and the page stood for it as the strands' painter asked where the blocks of its programs are)
+test('in its line: whoever is told that all of his are there finds it free, and may ask', () => {
+  const it = pageOn({ inLine: true }), aside = it.queue.compileAside(it.gl, [program(100, true)], { onReady() {} }); let done = 0;
+  it.queue.compileBatchAsync(it.gl, [program(50, true)], { firstDraws: () => [{ weight: 10, draw() {} }], onDone([made]) { done = it.card.at; it.gl.getProgramParameter(made.prog, 'its blocks'); } });
+  it.run(70); assert.equal(aside.begin(true), true);
+  it.run(140); assert.equal(done, 0, 'its own are through, and another is at the card');
+  it.run(300); assert.deepEqual([done >= 170 && done <= 190, it.card.asked], [true, []], `told after ${done} ms, of 170`);
 });
 
 test('in its line: of the programs that are made aside a long one waits until it is wanted, or nobody would see it', () => {

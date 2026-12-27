@@ -14,14 +14,16 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 //      first one the page does not say that it is at rest;
 //   4. nothing of it is begun under a hand, and all of it once the hand has let go;
 //   5. the first picture under the tab is drawn in no way that the card has not drawn in before (each has a program built at its
-//      first draw), and none is tried ahead while a print runs, whose own pictures would wait.
-// (and in how many ways the canvas is drawn on ahead. The print's program in three: as it stands, laid over what is there, and as a depth alone; the edges of a figure
+//      first draw), and none is tried ahead while a print runs, whose own pictures would wait: not before a mouse rests on the tab (his M5 stood
+//      for 0.2 s at the press, 25 Dec 2026).
+// (and in how many ways it is drawn ahead. The print's program in three: as it stands, laid over what is there, and as a depth alone; the edges of a figure
 // that opens in two, and the copies that wear no print in two; the stage's last picture in one; the figure's own programs in five; a torus's rule in one. Until Thu 24 Dec
-// 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest)
+// 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest. And into a frame of the shutter in six: four are the
+// edges' own, and two the print's and its lines', since Sun 27 Dec: the second picture under the tab is smeared, and had them)
 const VIEWS = [
-  ['3333 in the Quotient', 'k=3333&print=quotient', 13],
-  ['the torus o in the Quotient', 'k=o&print=quotient', 14],
-  ['the ball 223 in the Quotient', 'k=223&print=quotient', 13],
+  ['3333 in the Quotient', 'k=3333&print=quotient', 19],
+  ['the torus o in the Quotient', 'k=o&print=quotient', 20],
+  ['the ball 223 in the Quotient', 'k=223&print=quotient', 19],
   ['*642 in the Jets', 'k=*642&print=jets', 0],
 ];
 
@@ -30,7 +32,7 @@ const watch = () => {
   const P = WebGL2RenderingContext.prototype, LINKED = 0x91b1, W = window.__made = { begun: 0, most: 0, waits: [], early: [], looks: [], ways: 0 };
   const open = new Map(), names = new Set();       // the programs that are being linked, by their number; the extensions that were asked for
   let inTurn = 0, seen = false;
-  // each way in which the canvas was drawn on: the program, the slots that its corners come by, laid over what is there or not, with its colours or as a depth alone
+  // each way in which it was drawn: the program, the slots that its corners come by, laid over what is there or not, with its colours or as a depth alone, onto the canvas or into a frame of the shutter
   const ways = new Set(), number = new Map(), slots = new Map([[null, new Set()]]);
   let using = null, corners = null, onto = null, laid = false, seenAll = true, anew = 0;
   const wait = (what) => { if (open.size) W.waits.push(what); };
@@ -79,8 +81,8 @@ const watch = () => {
   on('colorMask', (gl, ...m) => { seenAll = m.some(Boolean); });
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
     on(name, (gl) => {
-      const way = `${number.get(using)}: ${[...slots.get(corners)].sort()}${laid ? ', laid over' : ''}${seenAll ? '' : ', a depth alone'}`;
-      if (!onto && !ways.has(way)) { ways.add(way); anew++; W.ways++; }
+      const way = `${number.get(using)}: ${[...slots.get(corners)].sort()}${laid ? ', laid over' : ''}${seenAll ? '' : ', a depth alone'}${onto ? ', into a frame' : ''}`;
+      if (!ways.has(way)) { ways.add(way); anew++; W.ways++; }
       if (seen) return;
       seen = true;
       queueMicrotask(() => { seen = false; if (W.looks.length < 40) W.looks.push({ ...look(gl.canvas), anew }); anew = 0; });
@@ -93,9 +95,13 @@ const watch = () => {
   W.open = () => open.size;
 };
 
-/** The page, watched from its first line, on the laptop. */
+/**
+ * The page, watched from its first line, on the laptop. It has seen on an earlier visit that this card links programs side by side (src/card-programs.js): here the system may have them all from the runs
+ * before, and then they are through too quickly to show it.
+ */
 async function openWatched(hash) {
   const ctx = await browser.newContext(contextOf(pickDevices('laptop')[0]));
+  await ctx.addInitScript(() => localStorage.setItem('orbiflow.card', JSON.stringify({ browser: navigator.userAgent, met: ['beside'] })));
   await ctx.addInitScript(watch);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => recordError({ kind: 'pageerror', message: e.message, stack: e.stack || '' }));
@@ -145,6 +151,20 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
         if (!ways) ok(!ahead.length, `${name}: while the print runs no draw is tried ahead`, `(${ahead.length})`);
         else ok(ahead.length === ways && ahead.every((n) => n === 1) && first === 0, `${name}: at rest each way of drawing it is tried ahead, one in a turn, and the first picture has no new one`, `(${ahead.join(' ') || 'none'}, then ${first})`);
         ok(up.begun === ready.begun && !up.early.length && dressed(up.looks), `${name}: the tab finds them made, and its pictures wear the print from the first`, `(${up.begun - ready.begun} more begun; too early ${few(up.early)}; bare: ${looksOf(up.looks)})`);
+      } finally { await ctx.close(); }
+    }
+    // -- a mouse rests on the tab while the print runs
+    if (!ways) {
+      const { ctx, page } = await openWatched(hash);
+      try {
+        await made(page).catch(() => {});
+        await page.hover('#tab-surface');
+        await page.waitForFunction(() => window.__made.looks.length > 4, null, { timeout: 30000 }).catch(() => {});
+        const ahead = (await account(page)).looks.map((l) => l.anew);
+        await page.click('#tab-surface');
+        await drawn(page);
+        const up = await account(page), pressed = up.looks.slice(ahead.length), first = pressed.find((l) => l.all > 200);
+        ok(ahead.length > 4 && ahead.every((n) => n === 1) && first?.anew === 0, `${name}: with a mouse at rest on the tab they are tried, one in a turn, and the first picture has no new one`, `(${ahead.join(' ') || 'none'}, then ${first?.anew})`);
       } finally { await ctx.close(); }
     }
     // -- its tab pressed at once

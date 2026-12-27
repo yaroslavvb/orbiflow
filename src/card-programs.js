@@ -10,7 +10,8 @@
 // On his Pixel 10, at the first visit after each release from 24 to 26 Dec 2026, the page stood for 0.3 to 1.6 s over its first question
 // while the thirty programs of an opening were being linked; and a third of a second after their first picture the Jets stood for 0.40 to
 // 0.67 s, for the program by which the Surface wears a print, begun there ahead of a press that had not come. No card says which of the two
-// it is. It shows: side by side a short one is through before a long one that was begun before it, and in a line none ever is.
+// it is. It shows: side by side a short one is through before a long one that was begun before it, and in a line none ever is. Where the system
+// has kept them all from a visit that the page has forgotten, they are through too quickly to show it, and then nobody need know.
 
 import { nowMs } from './browser.js';
 
@@ -44,8 +45,8 @@ export const metBefore = createMet();
 
 /** That the card links beside its line, among those keys: seen once, it is known on the next visit, when all may be linked too quickly to show it. */
 const BESIDE = 'beside';
-/** So much source takes no card longer than a picture, whatever is in it. */
-const SHORT = 3000;
+/** So much source takes no card longer than a picture, whatever is in it; and of so much one can tell how long a card takes for more. */
+const SHORT = 3000, TELLING = 20000, PICTURE_MS = 1000 / 60;
 /** One that the card goes on saying nothing of keeps the others waiting no longer than this after the last word of any, ms (as a fence does: first-draw.js). */
 const GIVEN_UP_MS = 8000;
 
@@ -53,6 +54,8 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
   // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs }; and, for the next visit, the names of those that it is through with in its line
   const begun = [], linked = [], names = new Map(), silent = new WeakMap();     // (silent: one that was given up, by its program. Who began it goes on asking)
   let sawBeside = false, changedAt = 0;
+  // (since when it is at them, and how many signs of theirs it had not made before; and how long it took for a sign of such the last time, ms)
+  let rowAt = 0, rowSigns = 0, perSign = Infinity;
   const isBeside = () => sawBeside || met.has(BESIDE);
   function noteBeside() {
     if (!isBeside()) met.add([BESIDE]);
@@ -67,18 +70,21 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
   function through(i) {
     const [one] = begun.splice(i, 1);
     changedAt = now();
-    if (!isBeside()) linked.push(nameOf(one.vs, one.fs));
+    // (of a context that was lost meanwhile it says that it is through with all of them, and has made none)
+    if (!isBeside() && !one.gl.isContextLost?.()) linked.push(nameOf(one.vs, one.fs));
     if (!begun.length && linked.length) met.add(linked.splice(0));
+    if (!begun.length && rowSigns >= TELLING) perSign = (now() - rowAt) / rowSigns;
     return one;
   }
-  /** Those of a context that is lost are nobody's to wait for, nor is any where the card has said nothing for so long. */
-  function forgetLost() {
-    if (now() - changedAt > GIVEN_UP_MS) for (const one of begun.splice(0)) silent.set(one.prog, one);
-    for (let i = begun.length - 1; i >= 0; i--) if (begun[i].gl.isContextLost?.()) begun.splice(i, 1);
+  /** Does it take no longer than a picture, by what this card has made before, and by its pace? */
+  const isQuick = (vs, fs) => (vs.length + fs.length) * perSign < PICTURE_MS || met.has(nameOf(vs, fs));
+  /** Where the card has said nothing for so long nobody waits for them any more, but who began them. */
+  function giveUp() {
+    if (begun.length && now() - changedAt > GIVEN_UP_MS) for (const one of begun.splice(0)) silent.set(one.prog, one);
   }
   /** Is the card at one of them, and all else behind it? In a line the last is through last. */
   function isInLine() {
-    if (begun.length) forgetLost();
+    giveUp();
     for (let after = null; begun.length && !isBeside();) {
       const last = begun.at(-1);
       if (!isAtIt(last)) after = through(begun.length - 1);
@@ -91,8 +97,10 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     isInLine,
     /** One is begun on `gl` (gl-utils.js, stageProgramSpec). Of a card that never says when one is through nothing is kept. */
     begin(gl, prog, vs, fs) {
-      const status = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR : null;
-      if (typeof status !== 'number' || typeof gl.getProgramParameter !== 'function') return;
+      const status = gl.getExtension?.('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
+      if (status === undefined || !gl.getProgramParameter) return;
+      if (!begun.length) { rowAt = now(); rowSigns = 0; }
+      if (!isBeside() && !met.has(nameOf(vs, fs))) rowSigns += vs.length + fs.length;
       begun.push({ gl, prog, status, vs, fs });
       changedAt = now();
     },
@@ -103,7 +111,7 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     },
     /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. */
     isLinked(gl, { prog }) {
-      if (begun.length) forgetLost();
+      giveUp();
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) {
         if (isAtIt(begun[i])) return false;
@@ -119,11 +127,11 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     isBeside,
     /**
      * May another be begun that nobody waits for, beside those that are being linked? In a line they would add up to one long stand: there one at a time, with the
-     * pictures between them. But for one that the card has made before, and a short one behind another, which cost next to nothing there; and the short one shows whether they go side by side.
+     * pictures between them. But for a quick one, and a short one behind another, which cost next to nothing there; and the short one shows whether they go side by side.
      */
-    hasRoom: (vs, fs) => !isInLine() || met.has(nameOf(vs, fs)) || (begun.length === 1 && vs.length + fs.length < SHORT),
-    /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short, and what this card has made before. */
-    mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || met.has(nameOf(vs, fs)),
+    hasRoom: (vs, fs) => !isInLine() || isQuick(vs, fs) || (begun.length === 1 && vs.length + fs.length < SHORT),
+    /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short or quick. */
+    mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || isQuick(vs, fs),
   };
 }
 /** The card's, whichever context of the page they are for. */

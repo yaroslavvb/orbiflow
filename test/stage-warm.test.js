@@ -45,7 +45,7 @@ function makeGl(canvas, { parallel = true } = {}) {
     createProgram: () => ({ id: begun.length + 1, life: card.life }),
     linkProgram: (p) => { begun.push(p); log.push('begun'); },
     getProgramParameter: (p, what) => {
-      if (what === COMPLETION) { asked.set(p, (asked.get(p) || 0) + 1); return linked(p); }
+      if (what === COMPLETION) { card.looked?.(); asked.set(p, (asked.get(p) || 0) + 1); return linked(p); }
       if (what === gl.LINK_STATUS) { ask('finished'); if (!linked(p)) early.push(p.id); return !card.reset; }
       return 0;
     },
@@ -184,8 +184,12 @@ test('where no picture is due each program has its first draw ahead, one in a tu
 // On his Pixel 10 the program of the Surface's print held the card for 0.40 to 0.67 s a third of a second after the Jets' first picture (24 to 26 Dec 2026).
 test('on a card that links in its line a long program is not begun ahead under a picture that moves: when nobody would see it, or a hand comes to the tab', async (t) => {
   const size = (p) => p.shaders.reduce((n, { src }) => n + src.length, 0), all = (work) => { let n = 0; while (work() && n < 300) n++; assert.ok(n < 300, 'it comes to an end'); };
+  // (it takes its time over them, half a second each, and the page has seen so by those of another figure)
+  let clock = performance.now(); t.mock.method(performance, 'now', () => clock);
+  const slow = () => { const it = openStage(t); it.gl.card.looked = () => { clock += 150; }; return it; };
+  { const { stage } = slow(); all(() => stage.warm(false, true)); }
   for (const how of ['at rest', 'a hand']) {
-    const { stage, gl } = openStage(t);
+    const { stage, gl } = slow();
     all(() => stage.warm(false, false));
     const short = gl.begun.length;
     assert.ok(short >= 5 && gl.begun.every((p) => size(p) < 3000), `the ${short} short ones`);
