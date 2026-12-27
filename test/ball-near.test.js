@@ -99,6 +99,21 @@ test('the text by which a shader knows of the ball: a pixel\'s place is right to
   }
 });
 
+test('beside the ball\'s edge too a pixel is told as much of the plane as it takes in, however large the ball is and however low all of the picture stands on it', () => {
+  // (until Sun 27 Dec 2026 no place was told as lower than 0.003 of the radius: at a hundred thousand times a pixel there was told a fifth of what it takes in and at ten million a fiftieth, and the prints stood by the edge as a moire of dots)
+  for (const Z of [1, 8, 1e3, 1e5, 1e7, 1e10]) for (const room of [30, 300]) for (const way of [0.4, 3.9]) {
+    // (the picture's middle is `room` px inside of the edge. The way of the plane for a px outward: worked out without the text, by the depth that such a px has and the way that the plane goes on the ball)
+    const v = standing({ W: 1705, H: 1082, Z, d: Math.min(1, 900 / (508 * Z)), tilt: 1.2 }), on = v.Rpx - room; v.cx = v.W / 2 - on * Math.cos(way); v.cy = v.H / 2 + on * Math.sin(way);
+    let low = Infinity, most = 0, n = 0;
+    for (const [x, y] of pixels(v)) {
+      const t = placeBig(v, x, y), l = Math.hypot(x - v.cx, y - v.cy); if (!t || v.Rpx - l < 1) continue;
+      const J = stepsBig(v, x, y), r = lay.run({ ...packNear(ballOf(v)), uInvPxScale: [1 / DPR, 1 / DPR], aAt: [x, y] }), o = [(x - v.cx) / l, (v.cy - y) / l], out = (a, b, c, d) => Math.hypot(a * o[0] + b * o[1], c * o[0] + d * o[1]), by = out(r.o[0], r.o[2], r.o[1], r.o[3]) / out(...J);
+      low = Math.min(low, by); most = Math.max(most, by); n++;
+    }
+    assert.ok(n > 3 && low > 0.99 && most < 1.01, `at ${Z}, ${room} px inside of the edge: told ${low} to ${most} of what a pixel takes in, over ${n}`);
+  }
+});
+
 test('and of its turns: where a spot stood within a step, back from the plane, and how far the edge is', () => {
   for (const Z of ZOOMS) {
     let back = 0, rim = 0, ahead = 0;
