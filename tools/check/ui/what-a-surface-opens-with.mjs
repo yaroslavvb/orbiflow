@@ -13,12 +13,16 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
   const desk = { viewport: { width: 1280, height: 860 } };
   const phone = { viewport: { width: 448, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const shown = (pg, sel) => pg.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }, sel);
-  /** A group picked from the book as a visitor picks it: the book, then its symbol in a bag, or its bag's sign and its key. */
-  const fromBook = async (pg, id, cat = null, how = 'click') => {
+  /**
+   * A group picked from the whole book as a visitor picks it: the book, then its symbol in a bag, or its bag's sign and its key.
+   * (The whole book is what a hold of its key opens, or the right button of a mouse, since Sun 20 Dec 2026, 11:43: "the single
+   * press should just give me these three, three tabs". A press opens the short one, which has no bags and no frieze.)
+   */
+  const fromBook = async (pg, id, cat = null) => {
     await pg.evaluate(() => window.orbiflow.famous.go(null));
-    await pg[how]('#famous-key'); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg);
-    if (cat) { await pg[how](`.famous-sign[data-open="${cat}"]`); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg); await pg[how](`.famous-tile[data-id="${id}"]`); }
-    else await pg[how](`.famous-mini[data-id="${id}"]`);
+    await pg.click('#famous-key', { button: 'right' }); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg);
+    if (cat) { await pg.click(`.famous-sign[data-open="${cat}"]`); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg); await pg.click(`.famous-tile[data-id="${id}"]`); }
+    else await pg.click(`.famous-mini[data-id="${id}"]`);
     await pg.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(pg);
   };
   const c3Painted = (pg) => pg.evaluate(() => {
@@ -167,21 +171,22 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     ok(d.w >= 36 && d.h >= 36 && d.same && d.under && d.clear, 'the key that changes the view (the question mark) is 36 px or more for a mouse, at the one size of the keys beside it and clear of them, in the column over the picture\'s right side (under the picture until his notes of Fri 11 Dec 2026, 16:38 and 18:24)', `(${Math.round(d.w)} by ${Math.round(d.h)} px; its neighbours ${Math.round(d.other)} px)`);
     const c0 = (await state(C)).chart;
     await C.mouse.click(d.x + d.w - 3, d.y + d.h - 3); await up(C); await waitFrames(C, 3);
-    const n = await sizeOf(C), r1 = n.rows.find((q) => q.id === 'klein'), r2 = n.rows.find((q) => q.id === 'band');
+    // (the three of the list: the log-radial disc has the place that Klein's had there since Sun 20 Dec 2026, his note of 11:24)
+    const n = await sizeOf(C), r1 = n.rows.find((q) => q.id === 'log'), r2 = n.rows.find((q) => q.id === 'band');
     if (r1) { await C.mouse.click(r1.x + r1.w - 3, r1.y + r1.h - 3); await rest(C); }
     const c1 = (await state(C)).chart;
     if (r2) { await C.mouse.click(r2.x + 3, r2.y + 3); await rest(C); }
     const c2 = (await state(C)).chart;
-    ok(n.open && n.rows.length === 3 && n.rows.every((q) => q.h >= 44 && q.w >= 200) && c0 === 'disc' && c1 === 'klein' && c2 === 'band', 'a click 3 px inside its far corner opens the note; each view\'s row there is 44 px tall or more and 200 px wide or more, a click 3 px inside the far corner of one changes the chart, and one 3 px inside the near corner of another changes it again', `(${c0} → ${c1} → ${c2}; rows ${n.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px)`);
+    ok(n.open && n.rows.length === 3 && n.rows.every((q) => q.h >= 44 && q.w >= 200) && c0 === 'disc' && c1 === 'log' && c2 === 'band', 'a click 3 px inside its far corner opens the note; each view\'s row there is 44 px tall or more and 200 px wide or more, a click 3 px inside the far corner of one changes the chart, and one 3 px inside the near corner of another changes it again', `(${c0} → ${c1} → ${c2}; rows ${n.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px)`);
     await ctx.close();
     const { ctx: pc, page: P } = await open(phone, 'k=3333', true, true);
     await rest(P);
     const p = await sizeOf(P);
     await P.touchscreen.tap(p.x + p.w - 4, p.y + p.h - 4); await up(P); await waitFrames(P, 6);
-    const pn = await sizeOf(P), pr = pn.rows.find((q) => q.id === 'klein');
+    const pn = await sizeOf(P), pr = pn.rows.find((q) => q.id === 'log');
     if (pr) { await P.touchscreen.tap(pr.x + pr.w - 4, pr.y + pr.h - 4); await rest(P); }
     const pcChart = (await state(P)).chart;
-    ok(p.w >= 38 && p.h >= 38 && p.same && p.under && p.clear && pn.open && pn.rows.length === 3 && pn.rows.every((q) => q.w >= 44 && q.h >= 44) && pcChart === 'klein', 'a phone: the key is 38 px, as the bar\'s other keys are (the key at the top was 46), clear of them; a finger at its corner opens the views, each a key of 44 px or more, and a finger at the corner of one changes the chart', `(${Math.round(p.w)} by ${Math.round(p.h)} px; the views' keys ${pn.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px; ${pcChart})`);
+    ok(p.w >= 38 && p.h >= 38 && p.same && p.under && p.clear && pn.open && pn.rows.length === 3 && pn.rows.every((q) => q.w >= 44 && q.h >= 44) && pcChart === 'log', 'a phone: the key is 38 px, as the bar\'s other keys are (the key at the top was 46), clear of them; a finger at its corner opens the views, each a key of 44 px or more, and a finger at the corner of one changes the chart', `(${Math.round(p.w)} by ${Math.round(p.h)} px; the views' keys ${pn.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px; ${pcChart})`);
     await pc.close();
   }
 }, 12);

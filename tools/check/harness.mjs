@@ -352,12 +352,16 @@ export const addressBar = async (page) => {
 // (a surface put up as a visitor does since Fri 4 Dec 2026, when the row of presets left the page: typed into the
 // field, which is then left, so that the keys pressed next reach the page and not the field)
 export const pick = async (page, sig) => { await page.fill('#custom-in', sig); await page.evaluate(() => document.getElementById('custom-in').blur()); };
-/** css position of the copy of cone point f nearest the pattern's centre */
+/**
+ * css position of the copy of cone point f nearest the pattern's centre, on the disc or on the plane. (Where the picture's
+ * middle is and how large it is the pane says: a round picture stands in the room beside the panel since Wed 16 Dec 2026
+ * (his notes of Sun 13 Dec, 09:03, and Tue 15 Dec, 09:54), and the middle of the window, which was reckoned with here until
+ * Sun 27 Dec, is 173 px beside it in a window of 1280.)
+ */
 export const discAt = (page, f) => page.evaluate((f) => {
-  const c = document.getElementById('c2'), r = c.getBoundingClientRect(), sc = window.orbiflow.scene(), kind = window.orbiflow.state().kind;
-  const R = Math.max(10, 0.94 * Math.min(r.width, r.height) / 2);
-  const best = sc.cones.filter((q) => q.f === f).sort((a, b) => (kind === 'H' ? a.p[2] - b.p[2] : Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1])))[0].p;
-  return kind === 'H' ? [r.left + r.width / 2 + (R * best[0]) / (1 + best[2]), r.top + r.height / 2 - (R * best[1]) / (1 + best[2])] : [r.left + r.width / 2 + (R / 2.35) * best[0], r.top + r.height / 2 - (R / 2.35) * best[1]];
+  const r = document.getElementById('c2').getBoundingClientRect(), sc = window.orbiflow.scene(), { kind, cx, cy, Rpx, scaleE } = window.orbiflow.paintView();
+  const best = sc.cones.filter((q) => q.f === f).sort((a, b) => (kind === 'H' ? a.p[2] - b.p[2] : Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1])))[0].p, k = kind === 'H' ? Rpx / (1 + best[2]) : scaleE;
+  return [r.left + cx + k * best[0], r.top + cy - k * best[1]];
 }, f);
 /** css position of the tip of the spike of cone point f on the surface, or null if it faces away */
 export const spikeAt = (page, f) => page.evaluate((f) => {
