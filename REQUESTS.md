@@ -29676,7 +29676,7 @@ By principle:
 
 **Not tried.** His iPads and his phones, Safari itself, a finger, a pencil, a session of hours.
 
-**His to decide.** Whether the Jets are plain Navier and Stokes without a reversal too, as he said of Mini. The plumes would be shorter and their curls neater.
+**His to decide.** Whether the Jets are plain Navier and Stokes without a reversal too, as he said of Mini. The plumes would be shorter and their curls neater. Answered on Sat 26 Dec 2026, about 13:05: *"yes, use plain navier stokes everywhere"* (the entry of that hour, Hub #575).
 
 **Waiting for his look** · on the laptop: [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0), [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tc=t2.r0.r0.r0), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&tc=c2.1.0_t2.r0.0) with its two colors, as he tried it on Tue 22 Dec, and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2).
 
@@ -29716,3 +29716,51 @@ His answer to four questions at the end of the work on speed (the entries of Wed
 By principle: 7, the picture gets softer by steps that one does not see, once in a view, and never sharper again by itself; 8, a weak card keeps its sixty pictures; 10, the telemetry says at which size a picture was drawn.
 
 **Not tried.** A card that is weak by itself, Firefox, Windows, and his devices. The app on his iPad has none of this until it is deployed.
+
+## Sat 26 Dec 2026, about 13:05, typed · The Jets: plain Navier and Stokes in every view, and sharper ink where time runs backwards · Hub #575
+
+*"yes, use plain navier stokes everywhere, and also see if you can make the backwards jets also sharper"*
+
+The first half answers the question at the end of the entry of Fri 25 Dec, 08:31 (Hub #573): shall the views without a reversal have the plain fluid too? The second half is what he saw on Sun 20 Dec, 12:02, on `∗632` zoomed eight times (*"I recently improved the rendering quality a lot by doing this ribbon animation"*, and the copies that run backwards had none of it), and what that entry names as known: zoomed in, backward ink was softer than the rest. Both stood under "His to decide" in `DESIGN_PRINCIPLES.md` and are settled there now.
+
+**Class.** The first half: every view of the full app's Jets, on the plane, strips, rosettes, the hyperbolic plane with its cusps and funnels, and the balls; plain, with offsets, colors or a reversal; both looks; every chart; the zoom's windows; the ink over the Clocks. The Fluid, a print that opens by its address alone, is another print and keeps its swirl. The second half: the ink that is going to be caught, on every surface with a reversal, at every zoom and size.
+
+**Built.**
+
+- *No swirl is added*, under either look. Until now every view without a reversal had one of 6, as the smoke of a film has it, and a ball had eddies of noise besides, which broke its jets into crumbs. The Curl under Turbulence opens at 0. A visitor's own counts as before, and so does the Kick, his ask of Wed 16 Dec, which adds 12.
+- *The pressure reaches from cell to cell in every view* (`src/fluid-gl-far.js`). It had done so only where time turns round.
+- *The pinwheels.* Without the swirl the streams about a cone shut themselves into rings and black discs from four streams on: `442`, `532`, `5•`, `732`. Orbiflow Mini had met the same on Thu 24 Dec (Hub #565), and its cure is here now: the more streams, the less they are turned, and they are as wide as any other. From six on they stand farther apart as well, up to 1.75 times: the heads of their plumes had run together, and at the brightest moment of a beat `237`, `642` and `6•` had a ring for a flower (`coneNozzle`, `src/jet-nozzles.js`).
+- *The backward ink is the film's own.* The film of the last period had copied the fluid's ink, which goes from cell to cell sixty times a second and is five or six cells wide at its edges after some seconds. Now each picture of the film is made of the one before by a single walk along the wind, and takes from the fluid only what is new since (`TURN_GROW_FS`, `src/fluid-turn-shaders.js`).
+- *Under a zoom* the window draws the edges of that ink a pixel or two wide, as it draws its own (`STEEPEN_GLSL`, `src/fluid-shaders-common.js`).
+- *Where old ink of the two kinds is about as strong*, the kind that is stronger round about has the place more firmly than it had. Sharp threads of the two would win by turns there, and the axis of `432` looked woven (`TURN_MEET_GLSL`).
+- *Links.* An address with a number of the Turbulence in it carries all five, so his `tune=6_28_2.75_2.56_0` says a swirl of 6 that he never asked for. A 6 there is read as "as it was", and a 6 that somebody sets from now on is written `06`.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| `∗442` with a reversal, three times zoomed, at his laptop's size: how much the backward ink changes from pixel to pixel, beside the forward ink at the mirrored moment | 52 % | 85 % |
+| His `∗632` of 20 December, four times zoomed | 48 % | 82 % |
+| The same, eight times zoomed as he had it | 30 % | 43 % |
+| How far a place of `∗442` is there from what its partner showed at the mirrored moment, of 255 | 9.4 | 8.1 |
+| Strength of the flow, the median of 498 plain views | 100 | 101 |
+| The same on the balls | 100 | 124 |
+| `o∗∗` with a reversal, left alone without friction: its flow after four seconds | 0.76 of itself | 0.33 of itself |
+| Memory of a film on the laptop, an iPad, a phone, at the most | 134, 58, 53 MB | 163, 69, 64 MB |
+
+**Found on the way.** The far part of the pressure could *feed* the flow it is to calm. The larger a surface, the coarser its sheet was, for it was counted by the length at the disc's middle, and most of a large surface lies far out: on `ooo` a flow that was left alone went twice as fast after a second. On the live page, where only the views with a reversal had it, `o∗∗` was the one of 246 that never calmed down. A reader of the code then found the same on long flat cells, Length at an end or an offset of twelfths: as many texels up as along on a cell twelve times as long as it is high, and the picture broke into blocks. The sheet is as fine now as the surface needs, its texels are near squares laid along the two shortest steps of the lattice, and it ends where a texel of it is too long to tell a wave by. All 559 plain views, 246 with a reversal and 505 flat shapes by the sliders and the offsets were left alone without friction since: none is fed.
+
+**What one sees.** Whole petals and plumes with a curl at their end, and no crumbs. The balls change the most. The plumes are a little shorter where mirrors close the cells, so there is more black between the flowers of `∗442` and `∗632`.
+
+**How it was checked.**
+
+- *Unit tests.* The whole suite on the tree that is joined with main: 6,887 tests, of which the 35 fail that fail on clean main. The new ones fail on the source before: the film's ink, the first step and the stopped print, the sheet over every shape, the edges, where the two inks meet, old replays. 17 faults put in on purpose were all caught.
+- *The page's own engine with no browser, on a card.* Left alone without friction: 559 plain views, 246 with a reversal, 505 flat shapes. The law on 364 of the 368 reversals (four ran out of time; they had kept it before the last changes): every film is whole, and a place is 5.5 of 255 from what its partner showed at the mirrored moment, 16.2 at the most; by the other way of time it is 55 from it, and never under 39. Every plain surface was drawn and looked at.
+- *Two readers of the code*, who had no part in writing it, one for the film's bookkeeping and one for the mathematics. They found the long cells; a print that was stopped and put on after the Fluid, whose first picture had the far part in some of its steps only; replays of old telemetry with a style of the visitor's; a wind that was given back and still read; and an edge rule that took every cell for a square. All are mended, each with its test. Known and left: at the walls of a hyperbolic piece the backward ink is as soft as the fluid's own for a cell or two.
+- *Browser sections on the lab machines*, on the joined tree beside clean main: the sections of the Jets, the zooms, the pencil and the reversal, some 320 checks. What fails there fails on clean main too, but for four whose limits were the old fluid's and go by the new one now: how much of `442` is lit under a zoom (48 of 100, it was 54), the passes of the window's own flow, the half steps of `237` and `248`, which their wider streams need no more, and the film's memory. One goes by the speed of a machine that draws in software (a texel of a frieze's ink). The even look, `jets=fill`, has no dark ground when it is opened by its address, as before.
+- *Cost of a step on the mini's card*, the least of many tries by turns, before and now: `∗442` with a reversal 7.5 and 7.6 ms, `∗642` 2.5 and 2.4, `432` 3.0 and 3.0, and the one step in ten that makes a picture of the film up to 1 ms more; plain views on the planes as before, within 0.1 ms; plain balls 2.8 and 3.2 ms.
+- *Stills* of four views at his five screens in both themes, looked at one by one, and eight views in this Mac's own WebKit at the iPad's size: all whole, no error, nothing off the side.
+
+By principle: 0, the class above, with the sliders' ends and the finest offsets, and not the two views he named; 1, every surface of the catalogue, in both looks; 5, an old link says of the swirl what it said, and a chosen 6 is written so that it stays; 7, a stopped print stands as its link opens it, and nothing pops in as the far part comes; 8, the cost above; 10, a replay of an old episode with a visitor's style plays; 11, his views wait for his look below.
+
+**Not tried.** The laptop's own card, which was in use all evening; his iPads and his phones, Safari itself, a finger, a pencil.
+
+**Waiting for his look** · on the laptop: [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets), [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets), [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets) and [`732`](https://yaroslavvb.github.io/orbiflow/#k=732&print=jets), plain; [`442` with a reversal, zoomed](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478); and [his `∗632` of 20 December](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&marks=1&tc=g1_c2.0.1_t2.0.r0&v=1.0901724_2.303603_0&z=8).

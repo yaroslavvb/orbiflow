@@ -47,11 +47,12 @@ section('his note of Tue 8 Dec 2026 ("when I uncheck the checkbox it uses a sing
   const many = await look(D), pMany = await passes(D);
   await D.evaluate(() => window.orbiflow.fluid.multiscale(false)); await follows();
   const pOne2 = await passes(D);
-  ok(one.window && many.window && one.engine === false && many.engine === true && many.api === true && silent(many) && Math.abs(one.zoom - 8) < 0.02 && pOne > 0 && pMany >= pOne + 10 && Math.abs(pOne2 - pOne) < 1.5,
-    'zoomed in eight times on 442 a window follows the zoom; told through the API to be multiscale (fn.fluid.multiscale(true)), the fluid draws at least ten passes a frame more, eddies of the window\'s own, and the address still says nothing of it; told to be at one scale again, it draws as few as before',
+  ok(one.window && many.window && one.engine === false && many.engine === true && many.api === true && silent(many) && Math.abs(one.zoom - 8) < 0.02 && pOne > 0 && pMany >= pOne + 6 && Math.abs(pOne2 - pOne) < 1.5,
+    'zoomed in eight times on 442 a window follows the zoom; told through the API to be multiscale (fn.fluid.multiscale(true)), the fluid draws at least six passes a frame more, those of the window\'s own flow, and the address still says nothing of it; told to be at one scale again, it draws as few as before',
     `(zoom ${one.zoom}; a window in use: ${one.window} at one scale, ${many.window} multiscale; passes a frame: ${pOne.toFixed(1)} at one scale, ${pMany.toFixed(1)} multiscale, ${pOne2.toFixed(1)} at one scale again; ${many.address})`);
   const shot1 = await D.evaluate(() => { const s = window.orbiflow.shot(); let lit = 0; for (let i = 0; i < s.data.length; i += 16) if (s.data[i] + s.data[i + 1] + s.data[i + 2] > 60) lit++; return lit / (s.data.length / 16); });
-  ok(shot1 > 0.5, 'and the picture at one scale is a picture: more than half of it is lit', `(${Math.round(100 * shot1)} in a hundred of it lit)`);
+  // (54 in a hundred with the added swirl of before Sat 26 Dec 2026, and 48 of plain Navier and Stokes, whose plumes are shorter)
+  ok(shot1 > 0.4, 'and the picture at one scale is a picture: more than two fifths of it are lit', `(${Math.round(100 * shot1)} in a hundred of it lit)`);
 
   // -- an address of Tue 8 or Wed 9 Dec 2026 that says multi=1 or multi=0 opens at one scale, as every address does
   await D.goto(D.url().split('#')[0] + '#k=442&print=jets&multi=1'); await D.reload(); await settled(D);

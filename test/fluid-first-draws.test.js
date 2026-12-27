@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
+import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
@@ -50,7 +52,7 @@ function watchViewports(gl) {
   return astray;
 }
 
-const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs]));
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6) };
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
@@ -62,7 +64,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
   const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -79,8 +81,13 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const link = gl.linkProgram;
   gl.linkProgram = (p) => { p.isSlow = at.slow; return link(p); };
+  // (how much of the pressure's far part each step of the flow is given)
+  const far = [], use = gl.useProgram;
+  let prog = null, gain = 0;
+  gl.useProgram = (p) => { prog = p; use(p); };
+  gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; };
   const draw = gl.drawArrays;
-  gl.drawArrays = (...a) => { if (!onto) painted++; draw(...a); };
+  gl.drawArrays = (...a) => { if (!onto) painted++; if (/GRAD_SUB/.test(prog?.tag)) far.push(gain); draw(...a); };
   const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
   // (two engines listen for the card's context, the fluid's and the Ripples', and here their canvases are one)
@@ -104,7 +111,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   };
   const pace = { openSec: 1 / 60, stepSec: 1 / 60 };
   return {
-    at, loop, events, stage: stage2.dataset,
+    at, loop, events, gl, far, stage: stage2.dataset,
     /** The surface, in its chart, with a law of colours where `tc` names one; and the pictures that are drawn before it, until the page says that it is ready. */
     async open(sig, chart, { tc = '', load = false } = {}) {
       stand(sig, chart);
@@ -200,6 +207,63 @@ for (const khr of [true, false]) {
     }
   });
 }
+
+test('the first step of the Jets has the far part of the pressure: its programs are made with those of the first picture', async () => {
+  // (made later, the flow would run without it for some steps, and it would come in by degrees after them)
+  for (const [sig, chart] of [['442', 'plane'], ['22i', 'plane'], ['*642', 'disc'], ['23i', 'uhp'], ['532', 'globe']]) {
+    const v = visit();
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(6);
+      const draws = (which) => [...v.events.drawsByTag].reduce((n, [tag, k]) => n + (which.test(tag) ? k : 0), 0), far = draws(/^far (farE|farH|ballFar)/), steps = draws(/GRAD_SUB/);
+      assert.ok(steps > 3, `${sig}: ${steps} steps`);
+      assert.equal(far, steps, `${sig} in ${chart}: the far part was laid in ${far} of ${steps} steps`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a print that is stopped, put on after the Fluid, waits for the far part of the pressure: each step of its first picture has all of it', async () => {
+  // Read in the code on Sat 26 Dec 2026: such a print runs its 72 steps and then stands for good. The programs were begun by the first of them, so 8 to 64 of
+  // the 72 had a far part, and the same view opened by its address was another picture.
+  for (const slow of [0, 12]) for (const [sig, chart] of [['*442', 'plane'], ['*642', 'disc'], ['432', 'globe']]) {
+    const v = visit(), name = `${sig}, on a card that takes ${slow} pictures to make them`;
+    try {
+      v.at.print = 'fluid'; v.at.stopped = true;
+      await v.open(sig, chart, { load: true });
+      v.frames(8);
+      v.far.length = 0;
+      v.at.slow = slow > 0;
+      v.put({ print: 'jets' });
+      if (slow) { v.frames(slow); assert.equal(v.far.length, 0, `${name}: it waits`); v.at.slow = false; }
+      v.frames(120);
+      const steps = v.far.length, all = Math.max(...v.far);
+      assert.ok(steps >= 72 && all > 0, `${name}: ${steps} steps`);
+      assert.equal(v.far.filter((x) => x === all).length, steps, `${name}: so many of its steps have all of it`);
+      assert.equal(v.loop.isRunning(), false, `${name} is done`);
+      // (one that runs waits for nothing: the far part comes in by degrees)
+    } finally { v.restore(); }
+  }
+});
+
+test('a change between the plane and the hyperbolic plane under Play begins two programs in its own frame at most, and the far part of the pressure comes after it', async () => {
+  for (const [[a, inA], [b, inB]] of [[['632', 'plane'], ['3333', 'disc']], [['3333', 'disc'], ['632', 'plane']]]) {
+    const v = visit(), name = `${a} to ${b}`;
+    try {
+      await v.open(a, inA, { load: true });
+      v.frames(150, { move: true, playing: true });
+      const was = v.events.programsCompiled;
+      v.put({ sig: b, chart: inB });
+      const begun = v.events.programsCompiled - was;
+      assert.ok(begun <= 2, `${name}: ${begun} programs`);
+      await shaderCompile.whenIdle();
+      v.far.length = 0;
+      for (const { begun: more } of v.frames(80, { move: true, playing: true })) assert.ok(more <= 1, `${name}: ${more} programs in a frame of the running picture`);
+      const all = Math.max(...v.far);
+      assert.ok(all > 0 && v.far.slice(-20).every((x) => x === all), `${name}: at the end each step has all of the far part`);
+      assert.ok(v.far.every((x, i) => !i || x >= v.far[i - 1]), `${name}: it comes in by degrees`);
+    } finally { v.restore(); }
+  }
+});
 
 test('the first drag makes no target, and a step of the quality, down or up, draws with nothing that has not been drawn with', async () => {
   for (const [sig, chart, opts] of [['*642', 'disc'], ['*23∞', 'disc'], ['732', 'klein'], ['632', 'plane'], ['*442', 'riemann', { window: true }], ['*532', 'globe']]) {
@@ -505,6 +569,32 @@ test('where the card refuses one of the film\'s programs, a print that stands ha
   }
 });
 
+test('where the card has no room for the film\'s own ink, the film is given back and nothing of it is drawn with again', async () => {
+  // Read in the code on Sat 26 Dec 2026: the ink is grown at the end of a step, and the sparks, the cusps and the zoom's window of that step were
+  // carried by the film's wind, which had just been given back.
+  for (const [sig, chart, tc] of [['*442', 'plane', 't4.r1.0.r2'], ['*642', 'disc', 't2.r0.r0.r0'], ['432', 'globe', 'c2.1.0_t2.r0.0']]) {
+    const v = visit(), { gl } = v, astray = [], make = gl.createTexture, drop = gl.deleteTexture, bind = gl.bindTexture;
+    let room = true;
+    gl.createTexture = () => { if (!room) throw new Error('no room'); return make(); };
+    gl.deleteTexture = (t) => { if (t) t.gone = true; drop(t); };
+    gl.bindTexture = (target, t) => { if (t?.gone) astray.push(t.id); bind(target, t); };
+    try {
+      await v.open(sig, chart, { tc, load: true });
+      v.frames(1);
+      await new Promise((done) => setTimeout(done, 400));
+      // (until the solve's last part, in which the ink moves again and the film begins to have one of its own)
+      let i = 0;
+      for (; i < 3000; i++) { v.frames(1, { playing: true }); const { solve, kept, slots } = v.loop.jetsTurn(); if (solve.total && kept === slots && solve.left < solve.total / 2) break; }
+      assert.ok(i < 3000, `${sig}: the solve is at its last part`);
+      room = false;
+      v.frames(12, { playing: true });
+      const { stuck, bytes } = v.loop.jetsTurn();
+      assert.deepEqual([stuck, bytes], [true, 0], `${sig}: the film is given back`);
+      assert.deepEqual(astray, [], `${sig}: nothing that is gone is bound`);
+    } finally { v.restore(); }
+  }
+});
+
 test('a context that is lost and comes back has its reversal solved again', async () => {
   for (const stopped of [false, true]) {
     const v = visit(), name = stopped ? 'a print that stands' : 'one that runs';
@@ -548,7 +638,7 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });
         const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
-        assert.deepEqual(late, later ? ['film ballFar', 'film ballShow', 'film ballSurplus', 'film ballWind', 'film layer', 'film pageShot', 'film pageShot', 'film pageStrong'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film keep', 'film layer', 'film pageShot', 'film pageShot', 'film pageStrong'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
         holds(name + ' at rest', v.frames(6), { window: true, still: true });
         holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
         holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });

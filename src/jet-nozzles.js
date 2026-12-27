@@ -208,12 +208,12 @@ function framesIn(K) {
 
 /** The well of ink on a point feature. */
 const wellOn = ({ D, r }) => (TUNE.well > 0 ? [{ J: D, radius: TUNE.well * r }] : []);
-/** The streams of a point of order n share its room. */
+/** The streams of a corner of order n share its room. */
 const slim = ({ r }, n) => r * clamp(TUNE.share / Math.max(1, n), TUNE.thin, 1);
-/** Keep nozzle >= APART * rj from nearest copy (narrow down to THIN * r if tight) so fluid returns between copies. */
-function fit({ K, a, r }, half, from = r) {
+/** Keep nozzle >= APART * rj from nearest copy (narrow down to THIN * r if tight) so fluid returns between copies. What stands at a rosette's point keeps to the inner half of the ring from which the dot's streams come in. */
+function fit({ K, domain, a, r }, half, from = r) {
   const sn = SINE[K];
-  const cap = sn(Math.min(0.42 * (a.room || Infinity), K === 'S' ? 1.2 : 2.2));
+  const cap = sn(Math.min(0.42 * (a.room || Infinity), domain.rosette ? 0.49 * ROSETTE_RING : K === 'S' ? 1.2 : 2.2));
   let rj = from, sh = (TUNE.apart * sn(rj)) / (2 * half);
   if (sh > cap) { rj = Math.max(TUNE.thin * r, Math.min(rj, (cap * 2 * half) / TUNE.apart)); sh = Math.min(cap, (TUNE.apart * sn(rj)) / (2 * half)); }
   return { rj, rho: ASINE[K](Math.max(sh, 1.2 * sn(rj))) };
@@ -232,11 +232,18 @@ const LAY = {
   funnel: funnelNozzles, halfFunnel: halfFunnelNozzles, dot: dotNozzles, end: endNozzle, free: freeNozzles,
 };
 
+/**
+ * A cone point wears a pinwheel: its n streams are turned from straight away from it. Their whirl grows with the square of their number, and a strong one shuts
+ * itself, so that its ink goes round in a disc and no farther: with one turn for all, and thinner streams, `5•`, `442`, `532` and `732` had rings or black
+ * discs there once no swirl was added to the flow (Sat 26 Dec 2026). So it is turned the less the more streams there are. And from six on they stand farther
+ * apart, up to 1.75 times as far: the heads of their plumes ran together, and at the brightest moment of the beat `237`, `642` and `6•` had a ring for a flower.
+ * (On a ball and in a rosette, whose middle would be bare, up to 1.25 times.)
+ */
 function coneNozzle(s) {
-  const { a, D, push, polar } = s, n = a.order, { rj, rho } = fit(s, Math.sin(Math.PI / n), slim(s, n));
+  const { K, domain, a, D, r, push, polar } = s, n = a.order, { rj, rho } = fit(s, Math.sin(Math.PI / n) / clamp((n - 1) / 4, 1, K === 'S' || domain.rosette ? 1.25 : 1.75), r);
   // Offset nozzle angle from mirror / midpoint axes by feature index to avoid false reflection symmetry.
   const phi = TUNE.spin ? (Math.PI / n) * ((a.fi % 2 ? 0.75 : 0.25) + 0.2 * (wrap01(0.37 + 0.618034 * a.fi) - 0.5)) : 0;
-  push(polar(D, rho, phi, TUNE.tilt), { radius: rj, sway: 0.4, turn: 1, wells: wellOn(s) });
+  push(polar(D, rho, phi, 4 * TUNE.tilt / (n * n)), { radius: rj, sway: 0.4, turn: 1, wells: wellOn(s) });
 }
 
 function cornerNozzle(s) {

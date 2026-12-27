@@ -24,9 +24,9 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 // slider, another assignment, another print. A zoom's window, flat, hyperbolic and round. His laptop's size, his phone's
 // and his iPad's.
 // What the film may hold of the card's memory, with its marks and tables: where a mouse is, and under a finger. (∗642 at his iPad's size holds
-// 72.15 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer. The limit was 72 until Thu 24 Dec 2026, and
-// only a machine too busy for that level came under it.)
-const ROOM = 160e6, ROOM_TOUCH = 73e6;
+// 83.7 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer, and since Sat 26 Dec 2026 12 of the four pictures and
+// the two winds by which the film keeps an ink of its own. A machine too busy for that level holds less.)
+const ROOM = 180e6, ROOM_TOUCH = 85e6;
 const bar = (pg) => pg.evaluate(() => {
   const e = document.getElementById('shader-progress');
   if (!e || e.hidden) return { hidden: true, label: '', meta: '' };
@@ -203,6 +203,29 @@ section('his report of Sun 20 Dec 2026, 12:02 ("the blue flow is kind of smooth,
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
 
+// (Two pixels apart, for what a zoom magnifies is soft from one pixel to the next. Until Sat 26 Dec 2026 the film copied the fluid's own ink, whose edges are five or six cells
+// wide after some seconds, and a zoom drew each cell of it three and more pixels wide.)
+section('his ask of Sat 26 Dec 2026 ("see if you can make the backwards jets also sharper"): under a zoom the ink that is going to be caught is nearly as fine as the ink that is blown, on the plane, the hyperbolic plane and a ball', async () => {
+  const err0 = errors.length, bad = [], said = [];
+  for (const [what, id, hash, reach, least] of [
+    ['quarter turns, 442', 'laptop', 'k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478', 1.4, 0.75],
+    ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t4.r1.0.r2&z=3', 1.4, 0.7],
+    ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t4.r1.0.r2&z=3', 0.9, 0.7],
+    ['a ball, 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0&z=2.5', 0.9, 0.7],
+  ]) {
+    const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
+    const solved = await solvedAtOnce(page);
+    if (solved) { await page.evaluate(() => window.orbiflow.jetsStep(60)); await waitFrames(page, 60); }
+    const r = solved ? await filmFine(page, { px: 2, reach, PER: 8 }) : null, z = await page.evaluate(() => window.orbiflow.state().zoom);
+    const line = r ? `${what}, ${dev.name}, ${Number(z).toFixed(1)} times: two pixels apart the light changes by ${r.back.toFixed(2)} backwards and ${r.forth.toFixed(2)} forwards, ${r.share.toFixed(2)} of it (${r.pairs} pairs, eight readings)` : `${what}, ${dev.name}: no film to read`;
+    said.push(line);
+    if (!(r && r.pairs >= 100 && r.forth > 0.5 && r.share >= least && r.share <= 1.4)) bad.push(line);
+    await ctx.close();
+  }
+  ok(bad.length === 0, 'over a whole period the light changes from pixel to pixel nearly as much in the copies that run backwards as in their partners', bad.length ? bad.join(' | ') : said.join(' | '));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 60);
+
 section('his note of Tue 22 Dec 2026, 20:23, under a zoom: the window over 432 shows the film too, at his laptop\'s and his iPad\'s size, and the picture does not jump as it comes and goes', async () => {
   const err0 = errors.length, seen = await underZoom([['his 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0'], ['his 432 at his iPad\'s size', 'ipad-chrome', 'k=432&print=jets&tc=c2.1.0_t2.r0.0']]);
   ok(seen.every((x) => x.kept), 'in the round window the copies that run backwards keep their light beside the others, two periods on', seen.map((x) => x.line).join(' | '));
@@ -235,7 +258,7 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
   const barBad = [], barSaid = [];
   const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';                      // (a ball: his note of Tue 22 Dec 2026, 20:23)
   for (const [id, hash, room] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH],
-    ['laptop', HIS_432, 112e6], ['ipad-chrome', HIS_432, 50e6], ['pixel-10', HIS_432, 15e6]]) {
+    ['laptop', HIS_432, 140e6], ['ipad-chrome', HIS_432, 64e6], ['pixel-10', HIS_432, 20e6]]) {
     const dev = pickDevices(id)[0];
     const { ctx, page } = await open(contextOf(dev), hash, true, true);
     const w = await watchSolve(page);

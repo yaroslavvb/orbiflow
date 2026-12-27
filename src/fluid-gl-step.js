@@ -247,9 +247,13 @@ function solveFlow(ctx, stepOpts, tuning) {
   // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
   const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : dt2D;
   if (!S.velOnly && ctx.holdStep?.(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
-  let u = prep2D(ctx, ctx.curlP, SIM_RES);
-  gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-  ctx.blit(curlFbo.fbo, SIM_RES, SIM_RES);
+  let u;
+  // (a fluid with no swirl added need not know where it turns)
+  if (tuning.curl > 0) {
+    u = prep2D(ctx, ctx.curlP, SIM_RES);
+    gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+    ctx.blit(curlFbo.fbo, SIM_RES, SIM_RES);
+  }
 
   u = prep2D(ctx, ctx.vorticityP, SIM_RES);
   gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
@@ -284,19 +288,20 @@ function solveFlow(ctx, stepOpts, tuning) {
     blitSwap(ctx, pressureFbo, SIM_RES);
   }
 
-  // ("Time + Color" with a time reversal: the jets of the copies that run backwards catch what those of the others blow. The cells of the two
-  // kinds feel each other by the far part of the pressure, and the wind is what the jets of both make together. fluid-turn-gl.js)
-  const far = ctx.turnFar?.() || null;
+  const far = ctx.farPart?.() || null;
   if (far) ctx.setPassState();
   u = prep2D(ctx, ctx.gradSubP, SIM_RES);
   gl.uniform1f(u.uFarGain, far ? far.gain : 0);
+  if (far) gl.uniform4f(u.uFarSteps, ...far.steps);
   gl.uniform1i(u.uFar, far ? far.fbo.attach(3) : 0);
   gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
   gl.uniform1i(u.uVelocity, velFbo.read.attach(1));
   bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
   blitSwap(ctx, velFbo, SIM_RES);
   if (!fuse) runSyncVel(ctx);
-  ctx.windFbo = far ? ctx.turnWind(!S.velOnly) : null;
+  // ("Time + Color" with a time reversal: the jets of the copies that run backwards catch what those of the others blow, and the wind is what
+  // the jets of both make together. fluid-turn-gl.js)
+  ctx.windFbo = ctx.turnWind?.(!S.velOnly, !!far) || null;
   if (far) ctx.setPassState();
 }
 

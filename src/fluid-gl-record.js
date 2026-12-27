@@ -87,6 +87,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     seepRate: TUNING.seep, seepCap: TUNING.seepCap, seepReach: TUNING.seepReach,
     multiscale: TUNING.multiscale,                       // (whether a window that follows a zoom makes eddies of its own; opens at one scale per fluid-quality.js)
     dyeOnly: false,
+    farOn: false,                                        // (whether the pressure has its far part: fluid-gl-far.js)
     holdClock: 0, holdRate: undefined,                   // (fluid-gl-film.js; no rate: as the hand opens)
     paintShine: [],
 

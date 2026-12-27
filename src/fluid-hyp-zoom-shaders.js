@@ -5,7 +5,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL, STEEPEN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -309,11 +309,17 @@ uniform sampler2D uLayer;
 uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform float uGain;
+uniform vec2 uCell;                      // (how large a cell of the piece's layer is on the window, at the window's middle)
+uniform vec4 uGrid;                      // (how many of those a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
-` + TURN_MEET_GLSL + `
+` + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(uSize);
-  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), max(textureLod(uLayer, uv, 0.0), vec4(0.0)), textureLod(uStrong, uv, 0.0).xy, uGain);
+  vec4 film = max(textureLod(uLayer, uv, 0.0), vec4(0.0));
+  float by;
+  vec4 sharp = steepen(uLayer, uv, uCell, uGrid, film, by);
+  film = mix(film, sharp, by);
+  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, textureLod(uStrong, uv, 0.0).xy, uGain);
 }`;
 const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,

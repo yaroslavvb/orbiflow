@@ -1095,19 +1095,6 @@ stands and say so.
   every finished cross-cap there, should be red too; whether the two folds' own lines, dashed ink until now, are
   right in plain red; whether a handle's feet, where the drawn sheet goes into the ball, should carry the line; and
   its width, 5.2 px. (`REQUESTS.md`, the entry of Mon 14 Dec, 10:14.)
-- **How sharp a copy of the Jets that runs backwards is under a zoom.** 20 Dec 12:02, under a view of ∗632 zoomed
-  eight times: *"I recently improved the rendering quality a lot by doing this ribbon animation (ribbon for the ink)
-  … Maybe this can be tied to numerical precision bugs, but I kind of want to add the time reversal to keep the
-  consistency."* The last sentence reads two ways: the flow that runs backwards is to have the forward flow's
-  quality, the ribbon's sharp side with it; or the reversal is to stay in the Jets, as the Clocks have it, whatever
-  its faults turn out to be. What was built serves both as far as it goes: the stripes and the cut he saw are gone,
-  and the reversal stays. Not built, and his to say: a copy that runs backwards as sharp as a forward one under a
-  zoom. The ribbon is laid in the ink of a zoom's window, which the jets that blow have laid; the ink that is going to be caught is a
-  film of the piece's own, 832 px across the piece on the laptop. Two ways to it. A film of the window's own ink
-  has the ribbon in it: 42 pictures of 1,024 px are 176 MB, the film is lost at every pan, and a copy comes into
-  focus a period after the hand rests. Or the piece's film is read with a sharp side made where its ink falls off:
-  cheap and at once, a smooth shape with a crisp side, and no finer than the film. (`REQUESTS.md`, the entry of Sun
-  20 Dec, 12:02; `QUEUE.md`, 37.)
 - **Where the Jets read the same played either way, and how wide.** 20 Dec 12:02: *"The core idea is that I want
   things to be like in the Tenet movie. There may be some fluids flowing forward in time, some flowing backward in
   time, and I could also have some regions to be time-symmetric, where they look the same when I play them either
@@ -1117,11 +1104,6 @@ stands and say so.
   whole picture can be asked to read the same either way (time's own mirror as a symmetry beside the surface's: every nozzle
   then blows and catches at once); and whether a region of his choosing can,
   which no symmetry of the picture gives. (`REQUESTS.md`, the entries of Sun 20 Dec, 12:02, and Fri 25 Dec.)
-- **Whether the Jets are plain Navier and Stokes without a reversal too.** 24 Dec, about 09:40, of Orbiflow Mini, shown six views of before and
-  after: *"yes, plain Navier Stokes everywhere"*. That was asked of Mini and answered of it. 25 Dec: *"Back port: the changes … into
-  the full Orbiflow"*, of the change that gave Mini one fluid for both directions of time. So the full app has a plain fluid where time turns
-  round (no added swirl, more friction, a pressure that reaches from cell to cell), and every other view keeps the look he
-  chose on 21 Dec. There the plumes would be shorter and their curls neater. His to say. (`REQUESTS.md`, the entry of Fri 25 Dec.)
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
@@ -1170,6 +1152,13 @@ Settled by a later note, and kept here because the earlier one is still in the r
   the page's step to the next view. It is still a chart: a link that names it opens it, and the list has it while it
   is in front.
 
+- The fluid of the Jets where no time turns round, and how sharp a copy that runs backwards is under a zoom. 25 Dec: the fluid of the views with
+  a reversal had become plain Navier and Stokes, as he had asked of Orbiflow Mini (24 Dec, *"yes, plain Navier Stokes everywhere"*), and the others kept
+  the added swirl of the look he chose on 21 Dec. 20 Dec 12:02, under ∗632 zoomed eight times, he had asked for a flow that runs backwards *"to keep the
+  consistency"* with the ribbon of the forward ink. Both stood here. 26 Dec, about 13:05: *"yes, use plain navier stokes everywhere, and also see if you
+  can make the backwards jets also sharper"*. No view of the Jets has an added swirl or a pressure that ends after a few texels; the Curl under
+  Turbulence and the Kick add one to it, for whoever presses them. The ink that is going to be caught is kept by the film itself, and a zoom's
+  window draws its edges as short as its own (`REQUESTS.md`, the entry of Sat 26 Dec, Hub #575).
 - What the Jets do where time is turned round: on 19 Dec the sources alone followed a reversal, the picture said
   *"Only the sources follow the time reversal. A fluid cannot run backwards."*, and three readings stood here for
   him. Typed that night, 22:57: *"introduce the fluid running backwards, so have some parts of the picture run

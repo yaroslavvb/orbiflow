@@ -28,7 +28,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   const ask = {
     dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
     pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false,
-    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, film: null, flowOnly: false,
+    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, far: null, film: null, flowOnly: false,
     inkDt: undefined,                                                // (under its window the ball's ink goes on by itself: for so many seconds in this step, or not at all)
   };
   const now = {
@@ -36,6 +36,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     fuse: false, fuseFold: 0, semilag: false, skipSyncVel: false, calm: false,
     dt: 0, inkDt: 0, iters: 0, curl: 0, velDissip: 0, dyeDissip: 0,  // `dt`, `inkDt`: how long the flow is carried in one part of the step, and the ink
     seep: 0, seepCap: 0, reachRad: 0, reachCos: 0, reachSin: 0,
+    far: null,                                                       // what gives the far part of the pressure (fluid-gl-far.js), or null
     film: null,                                                      // time that runs backwards ("Time + Color", fluid-turn-gl.js), or null
   };
 
@@ -154,17 +155,17 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       pressureCube.swap();
     }
 
-    const far = now.film?.far() || null;
+    const far = now.far?.() || null;
     if (far) setPassState();
     gl.useProgram(gradSubP.prog);
     gl.uniform1i(gradSubP.u.uPressure, pressureCube.read.attach(0));
     gl.uniform1i(gradSubP.u.uVelocity, velCube.read.attach(1));
     gl.uniform1i(gradSubP.u.uFar, far ? far.cube.attach(2) : 0);
-    gl.uniform1i(gradSubP.u.uFarOn, far ? 1 : 0);
+    gl.uniform1f(gradSubP.u.uFarGain, far ? far.gain : 0);
     gl.uniform1i(gradSubP.u.uRes, ball.simRes);
     passVel(gradSubP);
-    ball.wind = (far && now.film.wind(true)) || null;
-    if (far) setPassState();
+    ball.wind = now.film?.wind(true, !!far) || null;
+    if (now.film) setPassState();
   }
 
   /** Velocity RK2 geodesic advection + exact parallel transport, and the piece's symmetry again (skipped during high-velocity spin motion surrogate; restored cleanly at rest). */
@@ -248,8 +249,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     folds.bindState(p.u, 2, 3, ball.dyeRes, !!fuseArg);
     gl.uniform1i(p.u.uFuseFold, fuseArg);
     // (MacCormack takes the way there and back for what the reading loses: read sharper on the way there than on the way back, it gives the ink more than it
-    //  had, and old plumes get teeth like a comb's. The eddies of a ball without a reversal hide them, and its look is left as it is)
-    gl.uniform1i(p.u.uSharp, now.semilag || !now.film ? 1 : 0);
+    //  had, and old plumes get teeth like a comb's. Where swirl is added the eddies hide them, and that look is left as it is)
+    gl.uniform1i(p.u.uSharp, now.semilag || (now.curl > 0 && !now.film) ? 1 : 0);
     gl.uniform1f(p.u.uDt, dtArg);
     gl.uniform1f(p.u.uDissip, dissipArg);
     gl.uniform1f(p.u.uSeepRate, seepArg);
@@ -264,7 +265,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       curlStrength: ask.curlStrength = 28.0, viscosity: ask.viscosity = 0.5, seepRate: ask.seepRate = 0, seepCap: ask.seepCap = 0.7,
       seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
       tier: ask.tier = 0, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
-      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, film: ask.film = null,
+      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, far: ask.far = null, film: ask.film = null,
       flowOnly: ask.flowOnly = false, inkDt: ask.inkDt,
     } = options);
     const { dt, stepClock, splats, chart } = ask;
@@ -302,6 +303,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
     //  are left out: stirFlow)
     const { film } = ask;
+    now.far = ask.far;
     now.film = film;
     now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;
     readFades(effDt / nSub, inkS / Math.max(1, nInk));
@@ -309,7 +311,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
 
     ball.inkTurn++;
     for (let sub = 0; sub < nSub; sub++) {
-      stirFlow();
+      if (now.curl > 0) stirFlow();
       projectFlow();
       carryFlow();
       if (!ask.flowOnly && !apart) carryInk();

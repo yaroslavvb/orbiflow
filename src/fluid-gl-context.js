@@ -55,6 +55,7 @@ export function installContext(ctx) {
   function forgetContext(all) {
     if (all) {
       ctx.forgetPrograms();
+      ctx.farLost();
       ctx.filmLost();
       ctx.veil.lost();
       ctx.curShutScale = ctx.leastShutScale = 1.0;

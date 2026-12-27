@@ -820,20 +820,11 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   itself: on 22∞ with half a period on its second turn (`t2.r0.1`) the law of the first turn is not to be seen on the picture.
   The picture says that the sources alone follow the offsets. The hand that holds a wallpaper's fluid
   (`holdOf`, `src/fluid-gl-film.js`) would do for a strip as it is, by its maps (not tried); a rosette's need not be whole numbers.
-- **Under a zoom's window the ink that is going to be caught is soft.** Its film is as fine as the piece's own ink grid and
-  no finer than its memory allows (`turnInkRes`): 832 px across the piece at the laptop's size, 512 at the iPad's and
-  in the band, 256 to 512 at a phone's. The other ink has the window's, 2,560 px over what the
-  screen shows. The half plane and the band have a window from their opening view, so their large copies show it at
-  once. Not tried: a film of the window's own ink. It would keep the window's ink as the piece's is kept, and a
-  place of the window would read it at its partner's place in the window (the fold to
-  the piece, the table of the partner, and a map back from the piece to a place of the window, laid by a scatter pass
-  whenever the view moves), with the piece's film where the partner is out of the window. It costs memory (42
-  pictures of 1,024 px are 176 MB) and is lost at every pan, so a copy would come into focus a period after the hand
-  rests. Also not tried: a piece's grid kept finer while a film is on; fewer pictures a period, each finer; the
-  laptop's 120 MB on an iPad, whose film is held to 48 (no iPad was at hand to say what it bears); and the piece's
-  film read with a sharp side made where its ink falls off, which is cheap, at once, and no finer than the film. His
-  note of Sun 20 Dec 2026 (the blue flow crisp beside the orange one at a zoom of eight) is this item, and which way
-  he wants, if either, is under "His to decide" in `DESIGN_PRINCIPLES.md`.
+- **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
+  which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
+  three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
+  film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
+  screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
 - **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
   the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
   Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.
@@ -852,10 +843,6 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).
 - **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
   before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
-- **A ball without a reversal still reads its ink unevenly.** The way there of the correction that carries a ball's ink
-  (`MACCORMACK_DYE_SPEC`) reads it sharper than the way back, and so gives an old plume more than it had: teeth like a comb's along its side. Where time
-  turns round both read alike since Fri 25 Dec 2026 (`uSharp`, `src/fluid-sphere-step-shaders.js`). On the other balls the added swirl hides the teeth, and
-  their look was left alone. The cure is that one uniform, and it saves nine readings a texel; their plumes would come out softer.
 - **His devices.** The iPads, the phones and Safari were not tried.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.

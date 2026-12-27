@@ -12,9 +12,9 @@ export const TC_MAX_WELLS = 48;
 /** The look, in one place. */
 export const TUNE = {
   speed: 28,      // how hard a jet pushes: its stream settles at about this many nozzle radii a second
-  apart: 6,       // how far a nozzle stands from its nearest copy, in nozzle radii
+  apart: 6,       // how far a nozzle stands from its nearest copy, in nozzle radii (round a cone point of order six and more it is farther: coneNozzle)
   thin: 0.45,     // how much narrower a nozzle may be made to fit its feature's room
-  tilt: 0.9,      // how far a cone point's nozzle is turned from straight away from the point (radians)
+  tilt: 0.9,      // how far the nozzle of a cone point of order 2 is turned from straight away from the point (radians); of order n, 4/n² of it
   ink: 1,         // the ink's thread, as a part of the nozzle's width
   band: 0.55,     // how long one band of a tone lasts (seconds)
   sway: 1,        // how far the jets sway (1: as each kind of feature sets it)
@@ -31,7 +31,7 @@ export const TUNE = {
   well: 1.5,      // the well of ink on a point feature: its radius, in nozzle radii (0: no wells)
   wellCoarse: 2,  // no well on a point where a cell of the fluid's grid is wider than this many of the well's radii
   every: 1,       // a well gives its ink once in this many frames (1: every frame, with gentle deposition, no 15 Hz strobe)
-  share: 3.2,     // the n streams of a point of order n are 1/n of this many nozzles wide each (never wider than one)
+  share: 3.2,     // the streams of a corner of order n are 1/n of this many nozzles wide each (never wider than one)
   lean: 0.25,     // where in its wedge a corner's nozzle stands: this part of the way from one mirror to the other
   slant: 0.2,     // how far a corner's nozzle is turned from straight out of the corner, into the wedge (radians)
   spin: 1,        // whether a cone point's nozzle stands off the lines that join the point to its neighbours
@@ -57,17 +57,18 @@ export const TUNE = {
   darkPlume: 1, // out-of-sync dark-ink contrast plume strength in the dark half of each cycle (Hi-Q 2026-12-05 15:49)
 };
 /**
- * What the fluid runs on under the jets (fluid-gl.js, setTuning), for each of the two looks. `fill`: the ink does not
- * fade, and what a jet has filled stays filled; ground that holds little takes thin ink up to seepCap. `glow`: the ink
- * fades to a third in four seconds (0.9955 a sixtieth of a second), and the seep keeps a dim floor under it.
+ * What the fluid runs on under the jets (fluid-gl.js, setTuning), for each of the two looks. Under both the flow is plain Navier and Stokes (his word,
+ * Sat 26 Dec 2026: "use plain navier stokes everywhere"): no swirl is added to it (`curl`; until then 6, as the smoke of a film has it), and its pressure
+ * reaches from cell to cell (`far`: fluid-far-gl.js). `fill`: the ink does not fade, and what a jet has filled stays filled; ground that holds little takes
+ * thin ink up to seepCap. `glow`: the ink fades to a third in four seconds (0.9955 a sixtieth of a second), and the seep keeps a dim floor under it.
  */
 export const JET_LOOKS = {
-  fill: { velFade: 0.992, dyeFade: 1, curl: 6, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.7, seepReach: 2 },
+  fill: { velFade: 0.992, dyeFade: 1, curl: 0, far: true, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.7, seepReach: 2 },
   // Repeated seep replenishes even untouched ground. At 10% the
   // neighbours' colour stayed visible long after a flash had faded.
   // Keep the shared base and zoom floor within ~3 display levels of
   // the ground before lighting, without damping the streams themselves.
-  glow: { velFade: 0.992, dyeFade: 0.9955, curl: 6, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.01, seepReach: 2 },
+  glow: { velFade: 0.992, dyeFade: 0.9955, curl: 0, far: true, viscosity: JETS_VISCOSITY, seep: 0.1, seepCap: 0.01, seepReach: 2 },
 };
 /**
  * What the flow keeps in a sixtieth of a second where time runs backwards (tc-turn.js; at the page's viscosity 1.75 times as much is lost, fluid-quality.js:

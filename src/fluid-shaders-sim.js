@@ -203,18 +203,20 @@ export const GRAD_SUB_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
 uniform sampler2D uFar;                  // (its far part, where there is one: fluid-far-gl.js)
 uniform float uFarGain;
+uniform vec4 uFarSteps;                  // (from the piece's own coordinates to its sheet's: whole numbers)
 uniform sampler2D uVelocity;
 uniform sampler2D uFoldSim;
 uniform int uFuseSync;
 ` + SIM_INV_UNIFORMS_GLSL + `
 out vec4 o;` + HYP_MINKOWSKI_GLSL + `
+float farAt(vec2 p) { return textureLod(uFar, vec2(dot(uFarSteps.xy, p), dot(uFarSteps.zw, p)), 0.0).x; }
 void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
   float h = 1.0 / float(uRes);
   vec2 vel = texture(uVelocity, uv).xy;` + nbr4GLSL('float', 'p', 'uPressure', '.x') + `
   vec2 grad = 0.5 * vec2(pR - pL, pT - pB);
   if (uFarGain > 0.0) {
     vec2 x = vec2(h, 0.0), y = vec2(0.0, h);
-    grad += 0.5 * uFarGain * vec2(textureLod(uFar, uv + x, 0.0).x - textureLod(uFar, uv - x, 0.0).x, textureLod(uFar, uv + y, 0.0).x - textureLod(uFar, uv - y, 0.0).x);
+    grad += 0.5 * uFarGain * vec2(farAt(uv + x) - farAt(uv - x), farAt(uv + y) - farAt(uv - y));
   }
   if (uMode == 1) {
     vel -= vec2(uInv.x * grad.x + uInv.z * grad.y, uInv.y * grad.x + uInv.w * grad.y);

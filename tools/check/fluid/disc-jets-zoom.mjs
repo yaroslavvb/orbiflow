@@ -23,8 +23,10 @@ section('Disc and Klein Jets zoom follows the mean of sharp frames in both direc
       `${r.name} ${r.steps.toFixed(2)} of ${r.rule.toFixed(2)} steps, light ${pct(r.light)}, error ${pct(r.off)}, sharp error ${pct(r.sharp)}`;
     // Keep the Riemann zoom thresholds. A stationary frame must also lose
     // to the shutter on patches where the absolute error alone is small.
+    // (The light is a share of what there is. Without the added swirl, since Sat 26 Dec 2026, *642 has half the
+    // ink on this patch by then, and the same exposure is 7.5 % of it off where it was 6.4, the picture nearer.)
     const good = r => !r.why && r.passes >= 2 && Math.abs(r.steps - r.rule) <= 0.05
-      && Math.abs(r.light) < 0.075 && r.off < 0.5 * r.sharp && (r.off < 0.13 * r.sharp || r.off < 0.013);
+      && Math.abs(r.light) < (r.off < 0.01 ? 0.1 : 0.075) && r.off < 0.5 * r.sharp && (r.off < 0.13 * r.sharp || r.off < 0.013);
     ok(rows.length === views.length && rows.every(good),
       `at ${id} size the Jets follow 72 sharp frames through a disc or Klein zoom`, rows.map(say).join(' | '));
   }

@@ -147,8 +147,8 @@ export async function movingAgainstSharp(o) {
     for (const px of paces) {
       const name = `${sig} ${chart}${zoom === 1 ? '' : ' at ' + zoom}${spot ? ' off the middle by ' + spot.join(' ') : ''}, ${way} ${px}${zooming ? '%' : ' px'}${pan ? ' with slide ' + pan : ''}${pivot ? ' about ' + pivot.join(' ') : ''}${drift ? ', the pivot coming ' + drift.join(' ') + ' px a step' : ''}`;
       if (!st) { out.push({ name, why: 'no shutter' }); continue; }
-      // (on a busy machine the first sharp picture can be late: a card that is still making its program draws none)
-      for (let i = 0; i < 120; i++) { J.draw(pose(0, px)); const here = read(); J.draw(pose(1, px)); if (apart(here, read()) > BARE) break; await beat(); }
+      // (on a busy machine the first sharp picture can be late: a card that is still making its program draws none. And where no jet has come to the place yet they run on)
+      for (let i = 0; i < 300; i++) { J.draw(pose(0, px)); const here = read(); J.draw(pose(1, px)); if (apart(here, read()) > BARE) break; if (i > 60) J.flow(); await beat(); }
       moving(2, px); moving(1, px); moving(0, px); st = J.fluid.stats().flowTaps;
       if (!st) { out.push({ name, why: 'no shutter' }); continue; }
       // (72 sharp pictures, and in a faster stroke as many as leave two px between them: the mean is to have no copies of its own)

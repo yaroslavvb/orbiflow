@@ -26,7 +26,7 @@ const COARSE = 10 / 3;
 const SIDE = 40;
 
 /** What a length of the plane takes of a window's own chart, at the place (x, y) there: 1 over the plane's unit. */
-const shrinkAt = (mode, x, y) => (mode === 1 ? Math.max(1e-4, y) : Math.max(1e-4, 1 - x * x - y * y) / 2);
+export const shrinkAt = (mode, x, y) => (mode === 1 ? Math.max(1e-4, y) : Math.max(1e-4, 1 - x * x - y * y) / 2);
 
 export function createInkGrain() {
   // (0: the piece's own ink. wide: what the ink's texel takes of the screen, in parts of what counts as coarse)

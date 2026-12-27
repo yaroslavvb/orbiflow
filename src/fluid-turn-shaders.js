@@ -5,7 +5,6 @@
 import { GLSL_HEAD, QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, HYP_MINKOWSKI_GLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
 import { GROUP_GLSL, buildFaceShader } from './fluid-sphere-cube.js';
-import { FAR_PROGRAMS } from './fluid-far-shaders.js';
 
 /**
  * The ball's page (tc-turn.js, "The page"): a box of Lambert's equal-area map about its middle, [-uHalf, uHalf] each way. Where a place s of
@@ -28,19 +27,15 @@ vec2 pageRolled(vec2 at, vec3 v) { vec2 s = pageIn(at); float z = 1.0 - dot(s, s
 vec3 pageFlow(vec2 at, vec2 a) { vec2 s = pageIn(at); float k = dot(s, a); return vec3(a - k * s, -k * sqrt(2.0 - dot(s, s))); }
 `;
 
-/** A picture for the ring: the fluid as it is, at the ring's own size; the ink by its cube root, so that eight bits hold its faint ends. */
+/** A picture of the fluid at the film's own size: of its flow, of the wind, or of its ink. */
 const TURN_SHOT_FS = `${GLSL_HEAD}
 uniform sampler2D uSrc;
 uniform int uRes;
-uniform float uEnc;
 out vec4 o;
-void main() {
-  vec4 c = texture(uSrc, gl_FragCoord.xy / float(uRes));
-  o = uEnc > 0.5 ? pow(max(c, vec4(0.0)), vec4(1.0 / 3.0)) : c;
-}`;
+void main() { o = texture(uSrc, gl_FragCoord.xy / float(uRes)); }`;
 
 /**
- * The same for the ball: the ink, or the flow, of its cube where the partner of each place of the page stands (uFrom: from the page's
+ * The same for the ball, or its ink (uInk = 1): what its cube has where the partner of each place of the page stands (uFrom: from the page's
  * frame to there). The ink is the mean of four reads: a texel of a large page is as wide as three of the cube's, and a thread between
  * two reads would come and go from one picture to the next. The flow is kept times the pace that the chart had then
  * (fluid-sphere-shaders.js, sphereChartPace): what is carried between two pictures goes by that alone, whatever chart is looked at since.
@@ -49,16 +44,15 @@ const TURN_PAGE_SHOT_FS = GLSL_HDR + `
 uniform samplerCube uSrc;
 uniform mat3 uFrom;
 uniform int uRes;
-uniform float uEnc;
+uniform int uInk;
 uniform float uPace;
 out vec4 o;` + TURN_PAGE_GLSL + `
 void main() {
   vec2 s = (gl_FragCoord.xy / float(uRes) * 2.0 - 1.0) * uHalf;
-  if (uEnc > 0.5) {
+  if (uInk != 0) {
     vec2 h = 0.5 * uHalf / float(uRes);
-    vec4 c = textureLod(uSrc, uFrom * pageDir(s + h), 0.0) + textureLod(uSrc, uFrom * pageDir(s + vec2(-h.x, h.y)), 0.0)
-      + textureLod(uSrc, uFrom * pageDir(s + vec2(h.x, -h.y)), 0.0) + textureLod(uSrc, uFrom * pageDir(s - h), 0.0);
-    o = pow(max(0.25 * c, vec4(0.0)), vec4(1.0 / 3.0));
+    o = 0.25 * (textureLod(uSrc, uFrom * pageDir(s + h), 0.0) + textureLod(uSrc, uFrom * pageDir(s + vec2(-h.x, h.y)), 0.0)
+      + textureLod(uSrc, uFrom * pageDir(s + vec2(h.x, -h.y)), 0.0) + textureLod(uSrc, uFrom * pageDir(s - h), 0.0));
   } else {
     o = vec4(uPace * pageRolled(s, textureLod(uSrc, uFrom * pageDir(s), 0.0).xyz * uFrom), 0.0, 1.0);
   }
@@ -115,37 +109,128 @@ void main() {
   o = vec4(cur.xy - uGain * v, cur.zw);
 }`;
 
-/**
- * The layer: the film's ink at every place of the grid, each kept picture carried along the film's flow to the
- * film's time (at a nozzle as it stands: film), carried over by ρ and its inks turned. It is a picture of its own;
- * nothing of it goes into the fluid. (It was the wind that carried that ink. A ring that kept the wind too was tried, Fri 25 Dec 2026: read place by
- * place on an M5's card the picture half way between two of the film's was no nearer to the law, 6.3 to 14.4 of 255 beside 6.2 to 14.3, and on a
- * phone's grid the nozzles of `*642` flickered again.)
- */
-const TURN_LAYER_FS = GLSL_HDR + `
-uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
+// (what carries a place: the piece as it lies in its own coordinates)
+const CARRY_UNIFORMS_GLSL = `
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
-uniform vec4 uInv;                       // (the torus: from the plane to its own coordinates)
-uniform vec3 uT1;                        // (how far from A to B, and the seconds from A and to B)
-uniform vec3 uT2;                        // (the same of the film a period before)
-uniform float uW2;
-uniform float uEnc;
-uniform int uHueN;
-uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
-out vec4 o;` + HYP_MINKOWSKI_GLSL + TURN_PLACE_GLSL + TURN_PAGE_GLSL + `
-vec4 dec(vec4 c) { return uEnc > 0.5 ? c * c * c : c; }
+uniform vec4 uInv;                       // (the torus: from the plane to its own coordinates)`;
+const CARRIED_GLSL = `
 // (where the place x of the grid is brought in t seconds by the flow v that stands at the place m)
 vec2 carried(vec2 x, float t, vec2 m, vec2 v) {
   if (uMode == 2) return pageUv(pagePlace(normalize(pageDir((2.0 * x - 1.0) * uHalf) + t * pageFlow((2.0 * m - 1.0) * uHalf, v))));
   return x + t * (uMode == 1
     ? vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y)
     : v / (2.0 * uDomHalf * lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf)));
+}`;
+/** A picture read by a cubic (Catmull and Rom's), in five looks between its texels: it takes far less of the finest detail than the card's own reading. */
+const CUBIC_GLSL = `
+vec4 cubicAt(sampler2D t, vec2 x) {
+  float n = float(textureSize(t, 0).x);
+  vec2 p = x * n - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2, w = w1 + w2;
+  vec2 a = (i - 0.5) / n, m = (i + 0.5 + w2 / w) / n, b = (i + 2.5) / n;
+  float l = w0.x * w.y, r = w3.x * w.y, d = w.x * w0.y, u = w.x * w3.y, c = w.x * w.y;
+  return (textureLod(t, m, 0.0) * c + textureLod(t, vec2(a.x, m.y), 0.0) * l + textureLod(t, vec2(b.x, m.y), 0.0) * r
+    + textureLod(t, vec2(m.x, a.y), 0.0) * d + textureLod(t, vec2(m.x, b.y), 0.0) * u) / (c + l + r + d + u);
+}`;
+
+/**
+ * The film's own ink (fluid-turn-gl.js, growInk): each place is walked back along the wind to the picture before, a sixth of a second, and read there
+ * once. The fluid's ink goes from cell to cell at every step, and each time a little of its finest detail is lost: after some seconds its edges are five or
+ * six cells wide, and its threads are gone. Here ten steps are one reading, and what the flow has drawn out fine stays fine.
+ *
+ * What is new since then the walk cannot know: ink from a jet, or from a hand. The fluid's own picture of then tells it, carried along the same way: what
+ * the fluid has now beside that is new (`fresh`), and is added; and where that is much, a jet's stream, the fluid's is taken as it is. (Beside the film's own
+ * the fluid's would seem new at every edge that has gone soft in it, and each picture left a row of ticks there.) And the film is drawn a little to the
+ * fluid in the mean over some cells (uPull), which is the same for an edge, sharp or soft: it has the fluid's broad shapes however long it runs.
+ *
+ * Where the flow draws ink out into threads neighbours come from places farther apart than they stand, and one reading would skip what lay between: there the
+ * mean of three is taken along that way. The cubic reading is held within the four texels about the place: one that is free sharpens a little each time, and
+ * in a second every edge has teeth.
+ */
+const TURN_GROW_FS = GLSL_HDR + `
+uniform sampler2D uInk;                  // (the fluid's, at the film's own size)
+uniform sampler2D uHad;                  // (what it was uDt seconds ago)
+uniform sampler2D uWas;                  // (and the film's own then; uDt = 0: there is none)
+uniform sampler2D uVA;                   // (the wind then)
+uniform sampler2D uVB;                   // (and now)
+uniform float uDt;
+uniform float uFade;                     // (how much ink is left of what there was)
+uniform float uPull;
+uniform int uMode;                       // (as in TURN_PLACE_GLSL)
+uniform int uRes;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + TURN_PAGE_GLSL + CARRY_UNIFORMS_GLSL + CARRIED_GLSL + CUBIC_GLSL + `
+vec2 windAt(vec2 x, float k) { return mix(textureLod(uVB, x, 0.0).xy, textureLod(uVA, x, 0.0).xy, k); }
+vec4 was(vec2 x) { return textureLod(uWas, x, 0.0); }
+vec4 readOnce(vec2 x) {
+  float n = float(uRes);
+  vec2 p = x * n - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2, w = w1 + w2;
+  vec2 a = (i - 0.5) / n, m = (i + 0.5 + w2 / w) / n, b = (i + 2.5) / n, s = (i + 0.5) / n, t = (i + 1.5) / n;
+  vec4 c = (was(a) * w0.x + was(vec2(m.x, a.y)) * w.x + was(vec2(b.x, a.y)) * w3.x) * w0.y
+    + (was(vec2(a.x, m.y)) * w0.x + was(m) * w.x + was(vec2(b.x, m.y)) * w3.x) * w.y
+    + (was(vec2(a.x, b.y)) * w0.x + was(vec2(m.x, b.y)) * w.x + was(b) * w3.x) * w3.y;
+  vec4 q = was(s), r = was(vec2(t.x, s.y)), u = was(vec2(s.x, t.y)), v = was(t);
+  return clamp(c, min(min(q, r), min(u, v)), max(max(q, r), max(u, v)));
 }
+// (the mean about a place: of four looks, each at four cells' mean, for one look at a block of cells goes by where in it the place lies)
+vec4 broad(sampler2D t, vec2 x) {
+  vec2 a = vec2(2.0) / float(uRes), b = vec2(a.x, -a.y);
+  return 0.25 * (textureLod(t, x + a, 2.0) + textureLod(t, x - a, 2.0) + textureLod(t, x + b, 2.0) + textureLod(t, x - b, 2.0));
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes), x = uv;
+  vec4 now = textureLod(uInk, uv, 0.0);
+  if (uDt <= 0.0) { o = now; return; }
+  float h = 0.25 * uDt;
+  for (int i = 0; i < 4; i++) {
+    float k = 0.25 * float(i);
+    vec2 m = carried(x, -0.5 * h, x, windAt(x, k));
+    x = carried(x, -h, m, windAt(m, k + 0.125));
+  }
+  // (the way in which neighbours come from places the farthest apart, and how far, in cells)
+  vec2 p = float(uRes) * dFdx(x), q = float(uRes) * dFdy(x);
+  float a = p.x * p.x + q.x * q.x, b = p.x * p.y + q.x * q.y, d = p.y * p.y + q.y * q.y, l = 0.5 * (a + d) + sqrt(0.25 * (a - d) * (a - d) + b * b);
+  vec2 way = a > d ? vec2(l - d, b) : vec2(b, l - a);
+  // (a place that comes from past the end of a piece of the disc, or of a ball's page: nothing is known of it. Nor of one whose neighbours come from everywhere)
+  if (l > 36.0 || (uMode != 1 && any(greaterThan(abs(x - 0.5), vec2(0.5 - 2.0 / float(uRes)))))) { o = now; return; }
+  vec4 old = readOnce(x);
+  if (l > 1.05) {
+    way *= sqrt(l - 1.0) / (3.0 * float(uRes) * max(1e-9, length(way)));
+    old = (old + readOnce(x + way) + readOnce(x - way)) / 3.0;
+  }
+  vec4 fresh = now - uFade * cubicAt(uHad, x);
+  float much = length(fresh);
+  old = uFade * (old + uPull * (broad(uHad, x) - broad(uWas, x))) + smoothstep(0.02, 0.07, much) * fresh;
+  o = mix(clamp(old, vec4(0.0), vec4(1.0)), now, smoothstep(0.15, 0.4, much));
+}`;
+/** And a picture of it for the ring, by its cube root, so that eight bits hold its faint ends. */
+const TURN_KEEP_FS = `${GLSL_HEAD}
+uniform sampler2D uSrc;
+out vec4 o;
+void main() { o = pow(max(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0), vec4(0.0)), vec4(1.0 / 3.0)); }`;
+
+/**
+ * The layer: the film's ink at every place of the grid, each kept picture carried along the film's wind to the
+ * film's time (at a nozzle as it stands: film), carried over by ρ and its inks turned. It is a picture of its own;
+ * nothing of it goes into the fluid.
+ */
+const TURN_LAYER_FS = GLSL_HDR + `
+uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
+uniform vec3 uT1;                        // (how far from A to B, and the seconds from A and to B)
+uniform vec3 uT2;                        // (the same of the film a period before)
+uniform float uW2;
+uniform int uHueN;
+uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
+out vec4 o;` + HYP_MINKOWSKI_GLSL + TURN_PLACE_GLSL + TURN_PAGE_GLSL + CARRY_UNIFORMS_GLSL + `
+vec4 dec(vec4 c) { return c * c * c; }
+` + CARRIED_GLSL + CUBIC_GLSL + `
+// (by the flow of the jets that blow. By the wind, which carried it, the law is kept no better over so short a time, and the mouths of a phone's jets beat
+// twice as much in the rhythm of the pictures)
 vec2 flowAt(sampler2D a, sampler2D b, vec2 x, float k) { return mix(texture(a, x).xy, texture(b, x).xy, k); }
 float apart(vec4 a, vec4 b) { vec4 d = a - b; float s = dot(d, d); return s * s; }
 // The film at the place x and a time between the pictures A and B: t = (how far from A to B, seconds since A, seconds
-// to B). The ink now at x stood, at A's time, where the flow of the time between brings it from; and will stand, at
+// to B). The ink now at x stood, at A's time, where the wind of the time between brings it from; and will stand, at
 // B's, where it carries it to. Two short steps each way (the midpoint rule).
 // But ink comes out of a nozzle on the spot, and not from behind it. There the two pictures are far apart once they are
 // carried and alike as they stand, so there they are shown as they stand, or the nozzle fades between any two of them.
@@ -155,7 +240,7 @@ vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t
   vec2 fa = texture(va, x).xy, fb = texture(vb, x).xy;
   vec2 xm = carried(x, -0.5 * t.y, x, mix(fa, fb, ka)), xa = carried(x, -t.y, xm, flowAt(va, vb, xm, ka));
   vec2 xn = carried(x, 0.5 * t.z, x, mix(fa, fb, kb)), xb = carried(x, t.z, xn, flowAt(va, vb, xn, kb));
-  vec4 a = dec(texture(ia, xa)), b = dec(texture(ib, xb)), a0 = dec(texture(ia, x)), b0 = dec(texture(ib, x));
+  vec4 a = dec(max(cubicAt(ia, xa), vec4(0.0))), b = dec(max(cubicAt(ib, xb), vec4(0.0))), a0 = dec(texture(ia, x)), b0 = dec(texture(ib, x));
   float k = clamp(t.x, 0.0, 1.0), moved = apart(a, b);
   float still = moved / (moved + apart(a0, b0) + 0.03 * apart(max(a + b, a0 + b0), a0 + b0) + 1e-4);
   return mix(mix(a, b, k), mix(a0, b0, k), still);
@@ -273,19 +358,19 @@ uniform float uGain;`,
 
 /**
  * The programs of time that runs backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which has the card make them
- * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). The far part of the pressure is among
- * them (fluid-far-shaders.js), for no other fluid asks for it. A piece needs seven: TURN_ON.E on a flat one, turnOnBall on the ball; and TURN_ON.H on
- * the hyperbolic plane, with a table more, beside that of the partners, which is the hand's own (HOLD_PROGRAMS.table).
+ * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). A piece needs seven, TURN_ON on one that is
+ * no ball and turnOnBall on the ball; and on the hyperbolic plane the hand's own table (HOLD_PROGRAMS.table).
  */
 const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
 export const TURN_PROGRAMS = Object.freeze({
-  ...FAR_PROGRAMS,
-  shot: program(TURN_SHOT_FS, 'shown vel'),
+  shot: program(TURN_SHOT_FS, 'dye vel'),
+  grow: program(TURN_GROW_FS, 'dye'),
+  keep: program(TURN_KEEP_FS, 'shown'),
   wind: program(TURN_WIND_FS, 'vel'),
   layer: program(TURN_LAYER_FS, 'dye'),
   strong: program(TURN_STRONG_FS, 'vel'),
   show: program(TURN_SHOW_FS, 'dye'),
-  pageShot: program(TURN_PAGE_SHOT_FS, 'shown vel'),
+  pageShot: program(TURN_PAGE_SHOT_FS, 'dye vel'),
   pageStrong: program(TURN_PAGE_STRONG_FS, 'vel'),
   // (for passes of one, three and six faces of the ball: the card and the flags say which)
   ...Object.fromEntries([1, 3, 6].flatMap((w) => [
@@ -293,8 +378,7 @@ export const TURN_PROGRAMS = Object.freeze({
     [`ballShow${w}`, program(buildFaceShader(TURN_SHOW_S_SPEC, w), `faces${w}`)],
   ])),
 });
-/** What is drawn with, by its part in it: the far pressure's two, a picture for the ring, the wind, the layer, how strong the inks are round about, the picture that is shown. */
-const ON_PIECE = { shot: 'shot', wind: 'wind', layer: 'layer', strong: 'strong', show: 'show' };
-export const TURN_ON = Object.freeze({ E: Object.freeze({ surplus: 'surplusE', far: 'farE', ...ON_PIECE }), H: Object.freeze({ places: 'placesH', surplus: 'surplusH', far: 'farH', ...ON_PIECE }) });
+/** What is drawn with, by its part in it: a picture for the ring, the film's own ink and a picture of that, the wind, the layer, how strong the inks are round about, the picture that is shown. */
+export const TURN_ON = Object.freeze({ shot: 'shot', grow: 'grow', keep: 'keep', wind: 'wind', layer: 'layer', strong: 'strong', show: 'show' });
 /** The same on the ball, where a pass writes `flowW` faces of the flow, or `inkW` of the ink. */
-export const turnOnBall = (flowW, inkW) => ({ surplus: `ballSurplus${flowW}`, far: `ballFar${flowW}`, shot: 'pageShot', wind: `ballWind${flowW}`, layer: 'layer', strong: 'pageStrong', show: `ballShow${inkW}` });
+export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'grow', keep: 'keep', wind: `ballWind${flowW}`, layer: 'layer', strong: 'pageStrong', show: `ballShow${inkW}` });

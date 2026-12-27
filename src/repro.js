@@ -1038,7 +1038,8 @@ export function createReproRunner(deps = {}) {
     if (op === 'play') return replayPlayEdge(r, pos, stepT);
     if (op === 'jetStyle') {
       const style = parseJetStyle(to);
-      return answer(style && jetStyleToken(deps.jetStyle?.(style)) === to, 'unavailable:jetStyle');
+      // (beside the style as it is read, not beside its words: a swirl of 6 in a record from before Sat 26 Dec 2026 is read as the look's own)
+      return answer(style && jetStyleToken(deps.jetStyle?.(style)) === jetStyleToken(style), 'unavailable:jetStyle');
     }
     if (op === 'wells') {
       const n = Number(to);

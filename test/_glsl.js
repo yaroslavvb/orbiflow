@@ -6,8 +6,9 @@
 //   run.uniforms                                   // what it declares: [{ type, name, many }]
 //
 // A number is a number, a vector an array, a matrix { m } with its nine numbers by columns, as a uniform is given. A sampler is an object
-// with at(place) for texture and textureLod, and fetch(cell) for texelFetch. The numbers of a uniform block are given by their own names, like the
-// others. It is as much of the language as the passes of time that runs backwards use (src/fluid-turn-shaders.js, src/fluid-far-shaders.js): no
+// with at(place) for texture and textureLod (at(place, n) for the n-th of its smaller copies), fetch(cell) for texelFetch, and `size` for textureSize. The
+// numbers of a uniform block are given by their own names, like the others. A shader that asks how much a number changes to the next texel (dFdx, dFdy) is
+// run for that one too, as a card works out four at a time. It is as much of the language as the passes of time that runs backwards use (src/fluid-turn-shaders.js, src/fluid-far-shaders.js): no
 // structs, no overloaded functions, no division of whole numbers; and it counts in doubles, where a card has 32 bits.
 
 const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%<>=!?:;,.(){}[\]])/gy;
@@ -40,7 +41,7 @@ const LIB = {
   add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), neg: each((a) => -a),
   get: (v, names) => (names.length === 1 ? v[PLACES[names]] : [...names].map((n) => v[PLACES[n]])),
   put(v, names, x) { const out = v.slice(); [...names].forEach((n, i) => { out[PLACES[n]] = names.length === 1 ? x : x[i]; }); return out; },
-  float: (x) => +x, int: (x) => Math.trunc(x), mat3: (...v) => ({ m: v.flat() }), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
+  float: (x) => +x, int: (x) => Math.trunc(x), dFdx: null, dFdy: null, mat3: (...v) => ({ m: v.flat() }), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
   dot, length, normalize: (a) => { const l = length(a); return a.map((x) => x / l); },
   cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each(fract), mod: each((x, y) => x - y * Math.floor(x / y)), clamp: each(clamp),
@@ -49,7 +50,7 @@ const LIB = {
   atan: each((y, x = 1) => Math.atan2(y, x)),
   fwidth: each(() => 0),                                   // (a cell alone does not know how much a number changes to the next)
   ...Object.fromEntries(['abs', 'floor', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'log', 'sign'].map((name) => [name, each(Math[name])])),
-  texture: (s, at) => s.at(at), textureLod: (s, at) => s.at(at), texelFetch: (s, cell) => s.fetch(cell),
+  texture: (s, at) => s.at(at), textureLod: (s, at, n) => s.at(at, n), texelFetch: (s, cell) => s.fetch(cell), textureSize: (s) => s.size,
 };
 
 /** The text without its comments and its lines for the preprocessor; a #define with arguments is put in where it is called. */
@@ -85,7 +86,7 @@ function translate(source) {
   /** A call: of the shader's own function, whose `out` arguments are given back beside its value, or of the language's. */
   function call(name, args) {
     const own = functions.get(name);
-    if (!own) { if (!LIB[name]) throw new Error(`no function ${name}`); return `$.${name}(${args.join(', ')})`; }
+    if (!own) { if (!(name in LIB)) throw new Error(`no function ${name}`); return `$.${name}(${args.join(', ')})`; }
     const outer = own.map((isOut, i) => (isOut ? args[i] : null)).filter(Boolean);
     return outer.length ? `($r = ${name}(${args.join(', ')}), ${outer.map((a, i) => `${a} = $r[${i + 1}]`).join(', ')}, $r[0])` : `${name}(${args.join(', ')})`;
   }
@@ -196,10 +197,27 @@ export function glsl(source) {
   const names = uniforms.map((u) => u.name), body = `let $r, gl_FragCoord${outs.map((o) => `, ${o} = [0, 0, 0, 0]`).join('')};\nlet ${names.join(', ')};\n${code.join('\n')}
 return ($u, $at) => { ({ ${names.join(', ')} } = $u); gl_FragCoord = [$at[0], $at[1], 0, 1]; main(); return { ${outs.join(', ')} }; };`;
   // (a picture may be drawn by the same program as the one it is read for: each call that comes within another has a copy of its own)
-  const make = new Function('$', body), copies = [];
+  const make = new Function('$', body), copies = [], sloped = /\bdFd[xy]\b/.test(plain(source));
   let within = 0;
+  /**
+   * One that asks for slopes, run for the texel beside it and for the one above it in its four first: each says what it had where it asked, one after
+   * another, and what it had there less what this one has is the slope.
+   */
+  function runSloped() {
+    const lib = Object.create(LIB), run = make(lib), none = each(() => 0);
+    return (values, at) => {
+      const told = [[1, 0], [0, 1]].map((step) => {
+        const seen = [], k = step.indexOf(1), by = Math.floor(at[k]) % 2 ? -1 : 1, note = (axis) => (v) => { if (axis === k) seen.push(v); return none(v); };
+        lib.dFdx = note(0); lib.dFdy = note(1);
+        run(values, [at[0] + by * step[0], at[1] + by * step[1]]);
+        return { seen, by, n: 0 };
+      });
+      [lib.dFdx, lib.dFdy] = told.map((t) => (v) => each((next, here) => t.by * (next - here))(t.seen[t.n++], v));
+      return run(values, at);
+    };
+  }
   function ask(values, at) {
-    const run = copies[within] ||= make(LIB);
+    const run = copies[within] ||= sloped ? runSloped() : make(LIB);
     within++;
     try { return run(Object.fromEntries(uniforms.map((u) => [u.name, values[u.name] === undefined ? 0 : given(u, values[u.name])])), at); } finally { within--; }
   }

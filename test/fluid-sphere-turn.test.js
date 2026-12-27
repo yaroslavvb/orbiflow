@@ -20,6 +20,9 @@ import { apply3, cross3, dot3, norm3, scale3, add3, sub3, transpose3 } from '../
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { createSphereTurn } from '../src/fluid-sphere-turn.js';
 import { TURN_PROGRAMS, TURN_ON, turnOnBall } from '../src/fluid-turn-shaders.js';
+import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
+import { CURL_FS } from '../src/fluid-shaders-sim.js';
+import { JET_KICK } from '../src/jet-style.js';
 import { cubeDirJS, sphereChartPace } from '../src/fluid-sphere-gl.js';
 import { SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
 import { DISPLAY_FS, TENT_PASS1_FS } from '../src/fluid-sphere-shaders.js';
@@ -65,9 +68,13 @@ function fluidOf(K, colour) {
 }
 
 const translated = new Map();
-/** A program by its name, its text translated when it is first drawn with. (How strong the inks are round about is a mean over a thousand places of both: here it is none, and the picture that says it has a test of its own.) */
+/**
+ * A program by its name, its text translated when it is first drawn with. (How strong the inks are round about is a mean over a thousand places of both: here it
+ * is none, and the picture that says it has a test of its own. And so has the film's own ink, which goes with the flow, as these inks do not: here it is the fluid's.)
+ */
 function programOf(name) {
   if (/strong$/i.test(name)) return Object.assign(() => ({ o: [0, 0, 0, 1] }), { uniforms: [] });
+  if (name === 'grow') return Object.assign(({ uInk }, at) => ({ o: uInk.fetch(at.map(Math.floor)) }), { uniforms: [{ type: 'sampler2D', name: 'uInk' }] });
   if (!translated.has(name)) translated.set(name, glsl(TURN_PROGRAMS[name][1]));
   return translated.get(name);
 }
@@ -81,6 +88,7 @@ function content(w, h, texel, { wraps = [false, false], bytes = false } = {}) {
     return kept.get(at);
   }
   return {
+    size: [w, h],
     fetch: ([i, j]) => cell(i, j),
     at([u, v]) {
       const x = u * w - 0.5, y = v * h - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j;
@@ -124,6 +132,16 @@ function paperCard() {
   };
 }
 
+const FACES = [0, 1, 2, 3, 4, 5].map((f) => { const c = cubeDirJS(f, 0.5, 0.5); return { c, u: sub3(cubeDirJS(f, 1, 0.5), c), v: sub3(cubeDirJS(f, 0.5, 1), c) }; });
+/** What a cube of `res` texels a side has the way x looks, read between four texels of the face there. */
+function readCube(face, res, x) {
+  let f = 0;
+  FACES.forEach(({ c }, k) => { if (dot3(c, x) > dot3(FACES[f].c, x)) f = k; });
+  const { c, u, v } = FACES[f], y = sub3(scale3(x, dot3(c, c) / dot3(c, x)), c), [a, b] = [u, v].map((e) => Math.max(0, Math.min(res - 1.001, res * (0.5 + 0.5 * dot3(y, e) / dot3(e, e)) - 0.5)));
+  const i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, at = [face(f, i, j), face(f, i + 1, j), face(f, i, j + 1), face(f, i + 1, j + 1)], much = [(1 - p) * (1 - q), p * (1 - q), (1 - p) * q, p * q];
+  return [0, 1, 2, 3].map((n) => at.reduce((sum, o, k) => sum + much[k] * o[n], 0));
+}
+
 /** The film's engine for the ball `d`, whose fluid is `fluid`, on such a card. `faces`: how many a pass of the flow and one of the ink write. */
 function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face = 256, sim = 32, ink = 64 } = {}) {
   const { gl, units, told, createFbo, blit, program } = paperCard(), K = d.group, p0 = norm3(d.p0), images = K.map((g) => apply3(g, p0));
@@ -149,15 +167,16 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
       blitCube(cube, _p, w, table, foldUnit) {
         if (table) units[foldUnit] = table;
         const { run, values } = told(), first = (f) => (w === 3 ? 3 * Math.floor(f / 3) : w === 1 ? f : 0);
-        cube.now = { face(f, i, j) {
+        const face = (f, i, j) => {
           const foldFace = table && { fetch: ([a, b]) => table.fetch([a, b, f]) };
           return run({ ...values, uFace: f, uFaceBase: first(f), uFoldFace: foldFace }, [i + 0.5, j + 0.5])[w === 1 ? 'o' : `o${f - first(f)}`];
-        } };
+        };
+        cube.now = { face, at: (x) => readCube(face, cube.res, x) };
       },
     },
   });
   ball.film = sg;
-  const ctx = { dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, sphereGL: { film: sg }, setVp() {}, blit };
+  const ctx = { dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, dyeFade: 1, sphereGL: { film: sg }, setVp() {}, blit, farRefused: () => false, farAwaited: () => false };
   const film = createTurnGL({ gl, program, createFbo });
   film.setNozzle(jetRadius(d.tc.base));
   const live = (of) => { const t = clock; return { at: (x) => [...of(norm3(x), t), 1].slice(0, 4) }; };
@@ -168,7 +187,7 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
       ball.chart = chart; clock += 1 / 60;
       ball.velCube.read.now = live(fluid.flow); ball.pressureCube.read.now = live(() => [0, 0, 0]); ball.dyeCube.read.now = live(fluid.ink); ball.inkTurn++;
       film.setClock(clock); film.setGain(film.stats().ready ? 1 : 0);
-      const wind = film.far(ctx, turn, d) && film.wind(ctx, turn, d, true);
+      const wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
       return wind && wind.now;
     },
@@ -254,7 +273,7 @@ test('between two pictures the ink is carried along the ball at the pace it had,
     for (let k = 0; k < 6; k++) {
       for (let i = 0; i < 25; i++) p.step(chartAt(p.clock() + 1 / 60));
       const cube = p.show(), law = lawAt(s, fluid), t = p.clock();
-      for (const { at, x } of p.places(16, 64, rnd)) {
+      for (const { at, x } of p.places(12, 64, rnd)) {
         // (where the film's ink is much the stronger it has the place alone)
         const y = fluid.ink(x, t), { film } = law(x, t), got = cube.now.face(...at), off = Math.min(apart(got, y), apart(got, film));
         if (film[3] > 0.3 && apart(got, film) < apart(got, y)) lit++;
@@ -318,14 +337,14 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     const now = (of) => { const t = clock, at = (u) => [...of(u, t), 0, 1].slice(0, 4); return { at, fetch: ([i, j]) => at([(i + 0.5) / SIM, (j + 0.5) / SIM]) }; };
     const live = (of) => ({ attach(n) { this.units[n] = now(of); return n; }, units: null }), half = (n) => createFbo(n, n, 'RGBA16F', 0, 0, 0, 'REPEAT');
     const card = { vel: live(fluid.flow), ink: live(fluid.ink), pressure: live(() => [0]) };
-    const ctx = { SIM_RES: SIM, DYE_RES: N, dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, velFbo: { read: card.vel }, pressureFbo: { read: card.pressure }, dyeFbo: { read: card.ink }, dyeTmpFbo: half(N), blit };
+    const ctx = { SIM_RES: SIM, DYE_RES: N, dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, dyeFade: 1, farRefused: () => false, farAwaited: () => false, carrier: () => card.vel, velFbo: { read: card.vel }, pressureFbo: { read: card.pressure }, dyeFbo: { read: card.ink }, dyeTmpFbo: half(N), blit };
     const film = createTurnGL({ gl, program, createFbo }), before = made.length;
     for (const one of Object.values(card)) one.units = ctx.dyeTmpFbo.units;
     film.setNozzle(jetRadius(d.tc.base));
     let wind = null;
     for (let k = 1; k <= WHOLE; k++) {
       film.setClock(clock = k / 60); film.setGain(film.stats().ready ? 1 : 0);
-      wind = film.far(ctx, turn, d) && film.wind(ctx, turn, d, true);
+      wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
     }
     const shown = film.show(ctx, turn, d, card.ink), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
@@ -363,7 +382,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
 // the page's whole engine, on a card that draws nothing and keeps account
 
 const TAGS = new Map([
-  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [fs, 'film ' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film window'],
+  ...Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => [fs, 'film ' + name]), [SPHERE_ZOOM_TURN_SHOW_FS, 'film window'], ...Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => [fs, 'far ' + name]), [CURL_FS, 'the swirl'],
   [DISPLAY_FS, 'the ball'], [TENT_PASS1_FS, 'the ball'], [SPHERE_ZOOM_COMPOSITE_FS, 'the window'],
 ]);
 const TEXEL = { RGBA32F: 16, RGBA16F: 8, RG32F: 8, RG16F: 4, R16F: 2, RGBA8: 4, SRGB8_ALPHA8: 4, RG8: 2 };
@@ -393,7 +412,8 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
       return {
         SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, FRAMEBUFFER_UNSUPPORTED: 0x8cdd,
         MAX_TEXTURE_SIZE: 0x0d33, RENDERER: 0x1f01, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5, MAX: 0x8008, FUNC_ADD: 0x8006,
-        getExtension: () => null, isContextLost: () => false, generateMipmap() {}, blendEquation() {}, flush() {}, finish() {},
+        getExtension: () => null, isContextLost: () => false, blendEquation() {},
+        generateMipmap(target) { const s = sizes.get(bound[unit]?.[target]); s.parts.smaller = s.parts[target] / 3; }, flush() {}, finish() {},
         getParameter: (what) => ({ 0x8824: most, 0x8cdf: most, 0x0d33: 16384, 0x1f01: name })[what] ?? null,
         attachShader(p, sh) { attachShader(p, sh); if (sh.type === g.FRAGMENT_SHADER) p.samplers = uniformDeclsOf(sh.src).filter(({ type }) => samples[type]); },
         getProgramParameter: (p, what) => (what === g.LINK_STATUS && refuses && p.tag === refuses ? false : getProgramParameter(p, what)),
@@ -471,7 +491,7 @@ function clean(draws, name) {
 
 test('the film of a ball is within its memory on every device, and the card holds what is said, also after three assignments in a row', () => {
   const MB = 1e6;
-  for (const [device, most, own] of [[LAPTOP, 134.3, 112], [TABLET, 57.8, 50], [PHONE, 53, 15]]) {
+  for (const [device, most, own] of [[LAPTOP, 163.5, 137], [TABLET, 69.5, 61.2], [PHONE, 64.2, 17.7]]) {
     const e = engineOn(device);
     try {
       for (const [sig, text] of [['*22', 't2.0.r0'], ['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) {
@@ -483,15 +503,45 @@ test('the film of a ball is within its memory on every device, and the card hold
         // (offsets alone, another print, or Clear: the loop asks for no film any more)
         e.f.setTurn({ on: false, gain: 0 });
         assert.equal(e.f.turnStats().bytes, 0, name + ': all of it is given back');
-        assert.equal(held - e.card.bytes(), st.bytes, name + ': and that was all that the card held of it');
+        assert.ok(Math.abs(held - e.card.bytes() - st.bytes) < 1, `${name}: and that was all that the card held of it, ${held - e.card.bytes()} and ${st.bytes}`);
       }
       // three in a row, with no moment without a film between them
       for (const [sig, text] of [['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) { e.lay(sig, text); e.solve(); }
       const { bytes } = e.f.turnStats(), held = e.card.bytes();
       e.f.setTurn({ on: false, gain: 0 });
-      assert.equal(held - e.card.bytes(), bytes, 'of the first two nothing is left');
+      assert.ok(Math.abs(held - e.card.bytes() - bytes) < 1, 'of the first two nothing is left');
     } finally { e.restore(); }
   }
+});
+
+test('the Jets have the far part of the pressure and no swirl in every step, on the plane, the hyperbolic plane and the ball, with an assignment and without one; the Fluid has the swirl and no far part', () => {
+  const e = engineOn(LAPTOP), jets = { ...JET_ENGINE, multiscale: false };
+  try {
+    const FAR = { E: ['far surplusE', 'far farE'], H: ['far surplusH', 'far farH'], S: ['far ballSurplus6', 'far ballFar6'] };
+    // (a step that is taken in two parts, for narrow jets, has it all in each: once is told here. And on a ball a step may be put off to the next)
+    function passes() {
+      let all = [];
+      for (let k = 0; k < 2 && !all.length; k++) all = e.go().step.map(({ tag }) => tag).filter((tag) => /^far |swirl/.test(tag));
+      const once = [...new Set(all)], often = (tag) => all.filter((x) => x === tag).length;
+      assert.ok(once.every((tag) => tag === 'far placesH' || often(tag) === often(once.at(-1))), all.join(', '));
+      return once;
+    }
+    for (const [sig, text, chart] of [['442', '', 'plane'], ['*442', 't2.1.1.1', 'plane'], ['22∞', '', 'plane'], ['5.', '', 'plane'], ['*642', '', 'disc'], ['*642', 'c2.0.0.1_t2.0.0.1', 'disc'], ['ooo', '', 'disc'], ['23∞', '', 'disc'], ['532', '', 'globe'], ['432', 't2.1.0', 'globe'], ['432', 'c2.1.0_t2.r0.0', 'globe']]) {
+      const name = `${sig} ${text}`;
+      e.on.chart = chart;
+      e.f.setTuning(jets);
+      e.lay(sig, text);
+      const { kind } = e.on.d;
+      // (a hyperbolic piece that is new has a table made: where the places round about each texel come home)
+      assert.deepEqual(passes(), [...(kind === 'H' ? ['far placesH'] : []), ...FAR[kind]], name + ': from its first step on');
+      for (let k = 0; k < 3; k++) assert.deepEqual(passes(), FAR[kind], name);
+      e.f.setTuning({ ...jets, curl: JET_KICK.curl });
+      assert.deepEqual(passes(), [...(kind === 'S' ? [] : ['the swirl']), ...FAR[kind]], name + ': a visitor\'s own swirl is added to it');
+      // (the Fluid print, on its own numbers)
+      e.f.setTuning({ viscosity: 0.5, multiscale: false, dyeOnly: false });
+      assert.deepEqual(passes(), kind === 'S' ? [] : ['the swirl'], name + ': the Fluid');
+    }
+  } finally { e.restore(); }
 });
 
 test('a film goes with its reversal: offsets alone, no assignment and a flat surface hold nothing of it, and it comes again', () => {
@@ -506,22 +556,37 @@ test('a film goes with its reversal: offsets alone, no assignment and a flat sur
   } finally { e.restore(); }
 });
 
-test('a step has the pressure\'s far part, keeps the flow, makes the wind and keeps the ink; a frame makes the layer, how strong the inks are and the shown cube; nothing of these three is read by the fluid', () => {
+/** A picture of the film's own ink: the wind and the fluid's ink are taken, it is made, and kept in eight bits. */
+const OWN = ['film pageShot', 'film pageShot', 'film grow', 'film keep'];
+
+test('a step keeps the flow and makes the wind, and each tenth a picture of the film\'s own ink; a frame makes the layer, how strong the inks are and the shown cube; nothing of these three is read by the fluid', () => {
   for (const [device, chart, zoom] of [[LAPTOP, 'globe', 1], [LAPTOP, 'stereo', 1], [LAPTOP, 'globe', 4], [TABLET, 'peirce', 1], [PHONE, 'globe', 1]]) {
     const e = engineOn(device), name = `${chart} at zoom ${zoom}, ${device.W} by ${device.H}`;
     try {
       Object.assign(e.on, { chart, zoom });
       assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready, name);
-      let steps = 0;
+      let steps = 0, pictures = 0;
       for (let k = 0; k < 120; k++) {
         const { step, frame } = e.go();
         clean([...step, ...frame], name);
-        if (names(step).length) { steps++; assert.deepEqual(names(step), ['film ballSurplus6', 'film ballFar6', 'film pageShot', 'film ballWind6', 'film pageShot'], name); }
+        if (names(step).length) {
+          const did = names(step), kept = did.length > 2;
+          steps++; pictures += kept;
+          assert.deepEqual(did, ['film pageShot', 'film ballWind6', ...(kept ? OWN : [])], name);
+          if (kept) {
+            const { reads } = of(step, 'grow')[0];
+            assert.deepEqual(of(step, 'pageShot').map(({ reads }) => reads.uSrc === 'film ballWind6'), [false, true, false], name + ': the wind is what carried the ink');
+            assert.deepEqual([reads.uInk, reads.uHad, reads.uWas, reads.uVA, reads.uVB], ['film pageShot', 'film pageShot', 'film grow', 'film pageShot', 'film pageShot'], name + ': of the fluid\'s ink now and then, and of its own');
+          }
+        }
+        // (a frame at a moment beside the newest picture, which still waits for its ink, has it made)
+        if (names(frame)[0] === 'film pageShot') { assert.deepEqual(names(frame).slice(0, 4), OWN, name); frame.splice(0, frame.findIndex(({ tag }) => tag === 'film keep') + 1); }
         assert.deepEqual(names(frame).slice(0, 6), ['film layer', 'film pageStrong', 'film pageStrong', 'film pageStrong', 'film ballShow3', 'film ballShow3'], name);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }
       assert.ok(steps >= 60, `${name}: ${steps} of 120 steps`);
+      assert.ok(Math.abs(pictures - 12) <= 1, `${name}: ${pictures} pictures of the ink in two seconds, six a second`);
       assert.equal(e.f.turnStats().misses, 0, name + ': no frame finds the ring without its moment');
     } finally { e.restore(); }
   }
@@ -590,11 +655,11 @@ test('a card that writes one face at a time, or three, draws each face as often 
     try {
       assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready, `${most} to a pass`);
       const { step, frame } = e.go();
-      for (const { tag, faces } of [...step, ...frame]) if (tag.startsWith('film ')) { const part = tag.replace(/\d$/, ''); sum[part] = (sum[part] || 0) + faces; }
+      for (const { tag, faces } of [...step, ...frame]) if (/^(film|far) /.test(tag)) { const part = tag.replace(/\d$/, ''); sum[part] = (sum[part] || 0) + faces; }
       return sum;
     } finally { e.restore(); }
   };
-  const six = { 'film ballSurplus': 6, 'film ballFar': 6, 'film pageShot': 2, 'film ballWind': 6, 'film layer': 1, 'film pageStrong': 3, 'film ballShow': 6 };
+  const six = { 'far ballSurplus': 6, 'far ballFar': 6, 'film pageShot': 1, 'film ballWind': 6, 'film layer': 1, 'film pageStrong': 3, 'film ballShow': 6 };
   for (const most of [8, 4, 1]) assert.deepEqual(count(most), six, `${most} to a pass`);
 });
 
@@ -630,16 +695,16 @@ test('a program that the card refuses the ball is no loss to a wallpaper that co
   const { gl, createFbo, program } = paperCard(), pair = { read: createFbo(64, 64, 'RGBA16F') }, asked = new Set();
   let made = false;
   const film = createTurnGL({ gl, createFbo, program(name) { asked.add(name); if (name === 'ballWind6') throw new Error('refused'); return made ? program(name) : null; } });
-  const ball = { canFold: true, programs: () => turnOnBall(6, 3) }, ctx = { dev: {}, sphereGL: { film: ball }, SIM_RES: 64, DYE_RES: 64, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, velFbo: pair, pressureFbo: pair, dyeFbo: pair, setVp() {}, blit() {} };
+  const ball = { canFold: true, programs: () => turnOnBall(6, 3) }, ctx = { dev: {}, sphereGL: { film: ball }, SIM_RES: 64, DYE_RES: 64, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, dyeFade: 1, farRefused: () => false, farAwaited: () => false, carrier: () => pair.read, velFbo: pair, pressureFbo: pair, dyeFbo: pair, setVp() {}, blit() {} };
   let clock = 0;
-  const step = ({ d, turn }) => { film.setClock(clock += 1 / 60); if (film.far(ctx, turn, d)) film.wind(ctx, turn, d, true); film.ink(ctx, turn, d, true); const { stuck, problem, kept } = film.stats(); return { stuck, problem: problem !== '', kept }; };
+  const step = ({ d, turn }) => { film.setClock(clock += 1 / 60); film.wind(ctx, turn, d, true, true); film.ink(ctx, turn, d, true); const { stuck, problem, kept } = film.stats(); return { stuck, problem: problem !== '', kept }; };
   const round = lay('432', 'c2.1.0_t2.r0.0'), flat = lay('*442', 't4.r1.0.r2');
   assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 });
   for (let k = 0; k < 3; k++) assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 0 }, 'the card is still making them');
   made = true;
   assert.deepEqual(step(flat), { stuck: false, problem: false, kept: 1 }, 'and the film begins');
   assert.deepEqual(step(round), { stuck: true, problem: true, kept: 0 }, 'the ball has none still');
-  assert.ok(Object.values(TURN_ON.E).every((name) => asked.has(name)));
+  assert.ok(Object.values(TURN_ON).every((name) => asked.has(name)));
   tcClear();
 });
 

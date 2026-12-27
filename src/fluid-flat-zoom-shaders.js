@@ -3,7 +3,7 @@
 // step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles, and the picture of a film run backwards.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_MEET_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_MEET_GLSL, STEEPEN_GLSL } from './fluid-shaders-common.js';
 import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -198,13 +198,17 @@ uniform float uParentRes;
 uniform int uDomainType;
 uniform vec2 uRosette;
 uniform float uGain;
+uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
-` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + `
+` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
   vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
   vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
-  vec4 shown = meet(ink, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), textureLod(uStrong, pUv, 0.0).xy, uGain);
+  float by;
+  vec4 film = steepen(uLayer, pUv, vec2(1.0 / uParentRes), uGrid, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.0), by);
+  if (by < 1.0) film = mix(sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), film, by);
+  vec4 shown = meet(ink, film, textureLod(uStrong, pUv, 0.0).xy, uGain);
   o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;
 

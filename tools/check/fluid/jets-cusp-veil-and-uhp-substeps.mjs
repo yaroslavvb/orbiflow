@@ -74,8 +74,9 @@ section('his notes of Mon 14 Dec 2026 (n-1214-221617, n-1214-223038): cusped Jet
   const uhpCases = [
     { name: '*248 z=2.5', hash: 'k=*248&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1&z=2.5', expectSubstep: true, checkSpine: true },
     { name: '*248 default', hash: 'k=*248&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1&eye=-0.057_-0.037_1_2.498', expectSubstep: true },
-    { name: '248 UHP', hash: 'k=248&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1&eye=-0.057_-0.037_1_2.498', expectSubstep: true },
-    { name: '237 UHP', hash: 'k=237&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1', expectSubstep: true },
+    // (the streams about a cone point are as wide as any other since Sat 26 Dec 2026, and need no half steps: in one they make no ribs. A corner's are thin as before)
+    { name: '248 UHP', hash: 'k=248&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1&eye=-0.057_-0.037_1_2.498', expectSubstep: false },
+    { name: '237 UHP', hash: 'k=237&p=012&c=&chart=uhp&print=jets&visc=1&tc=c2.0.1_t2.0.1', expectSubstep: false },
     { name: '*238 UHP', hash: 'k=*238&p=012&c=&chart=uhp&print=jets&visc=1', expectSubstep: true },
     { name: '3333 UHP (wide)', hash: 'k=3333&p=012&c=&chart=uhp&print=jets&visc=1', expectSubstep: false },
   ];

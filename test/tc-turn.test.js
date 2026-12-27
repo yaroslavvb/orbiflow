@@ -504,7 +504,7 @@ test('two inks at one place: the stronger has it, with a start for the kind that
     same(p, turnMeet(f, y, [about[1], about[0]], 1, soft), 'the picture is the same from either side');
     // (with nothing of the film the fluid's own ink, but for the faintest of it)
     turnMeet(y, none, [about[0], 0], 0, soft).forEach((c, i) => assert.ok(Math.abs(c - y[i]) <= 0.09 * soft, 'with nothing of the film the fluid\'s own'));
-    const lead = inkStrength(y) - inkStrength(f) + 2 * (about[0] - about[1]);
+    const alike = Math.min(...about) / Math.max(...about), lead = inkStrength(y) - inkStrength(f) + (2 + 6 * alike * alike) * (about[0] - about[1]);
     if (Math.abs(lead) >= soft + 0.5 * Math.min(inkStrength(y), inkStrength(f))) { whole++; same(p, lead > 0 ? y : f, 'away from the line one of the two is there whole, and nothing of the other'); } else between++;
     // (no more of either than there is)
     p.forEach((c, i) => assert.ok(c <= Math.max(y[i], f[i]) + 1e-12 && c >= Math.min(y[i], f[i]) - 1e-12));
@@ -512,6 +512,17 @@ test('two inks at one place: the stronger has it, with a start for the kind that
     same(meet({ uInk: y, uFilm: f, uSquares: about.map((x) => x * x), uG: g, uFwidth: soft }, [0, 0]).o, turnMeet(y, f, about, g, soft), 'the shader');
   }
   assert.ok(whole > 300 && between > 5, `${whole} places whole, ${between} on a line`);
+  // (fine threads of two kinds, nearly as strong round about: by strength alone they win by turns, and the picture is a cloth. Round the axis of 432 it was one, once the threads were sharp:
+  //  seen on Sat 26 Dec 2026)
+  let own = 0, bare = 0;
+  for (let n = 0; n < 2000; n++) {
+    const a = 0.72 * rnd(), b = 0.6 * rnd(), rms = [0.72, 0.6].map((x) => x / Math.sqrt(3)), p = turnMeet([a, 0, 0, a], [0, b, 0, b], rms);
+    if (p[0] > p[1]) own++;
+    if (a > b) bare++;
+  }
+  assert.ok(own > 1750 && bare < 1300, `the kind that is stronger round about has ${own} of 2000 places, where by strength alone it would have ${bare}`);
+  // (and a strong plume takes no more from a faint ink beside it than it did)
+  assert.ok(turnMeet([0, 0, 0, 0], [0, 0.3, 0, 0.3], [0.13, 0.05])[1] > 0.25);
   // (black is no ink, whatever its strength says: the dark plumes of the Jets take no place from a light one)
   assert.equal(inkStrength([0, 0, 0, 1]), 0);
   assert.ok(inkStrength([0.1, 0.02, 0, 0.5]) === 0.4 && inkStrength([0.3, 0.9, 0.1, 0.5]) === 0.5);
@@ -575,7 +586,8 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
     SIM_RES: sim, DYE_RES: dye, inradiusCosh: 1.2, dev: { isTouch: false },
     lutFmt: fmt('RGBA32F', 'FLOAT'), displayUvFmt: fmt('RGBA16F', 'HALF_FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'),
     domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
-    foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'),
+    foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'), dyeFade: 1,
+    farRefused: () => false, farAwaited: () => false, carrier: () => ctx.velFbo.read,
     blit(target, w, h2) {
       const pictures = Object.fromEntries(Object.entries(set).filter(([, v]) => Number.isInteger(v) && units[v]).map(([k, v]) => [k, units[v]]));
       passes.push({ prog, target, w, h: h2, set: { ...set }, pictures });
@@ -589,9 +601,9 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
     /** A step of the fluid as the engine takes it (fluid-gl-step.js): the passes it took, and the wind that it gave. */
     step(dt = 1 / 60) {
       passes.length = 0; clock += dt; film.setClock(clock);
-      const far = film.far(ctx, turn, d), wind = far && film.wind(ctx, turn, d, true);
+      const wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
-      return { far, wind, passes: passes.slice() };
+      return { wind, passes: passes.slice() };
     },
     /** A frame's picture: what was shown, and the passes it took. */
     frame() { passes.length = 0; const shown = film.show(ctx, turn, d, ctx.dyeFbo.read); return { shown, passes: passes.slice() }; },

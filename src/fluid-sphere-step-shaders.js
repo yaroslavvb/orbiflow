@@ -415,10 +415,10 @@ export const PRESSURE_SPEC = {
 
 // The flow less the pressure's slope.
 export const GRAD_SUB_SPEC = {
-  // (uFar: the far part of the pressure, where there is one, uFarOn = 1: fluid-far-gl.js)
-  uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uVelocity;\nuniform samplerCube uFar;\nuniform int uFarOn;\nuniform int uRes;`,
+  // (uFar: the far part of the pressure, and how much of it there is: fluid-far-gl.js)
+  uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uVelocity;\nuniform samplerCube uFar;\nuniform float uFarGain;\nuniform int uRes;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + cubeNbr4GLSL('float', 'p', 'uPressure', '.x') + `
-  if (uFarOn == 1) {` + cubeNbr4GLSL('float', 'f', 'uFar', '.x') + `
+  if (uFarGain > 0.0) {` + cubeNbr4GLSL('float', 'f', 'uFar', '.x', 'uFarGain * ') + `
     pR += fR; pL += fL; pT += fT; pB += fB;
   }
   vec3 vel = textureLod(uVelocity, p, 0.0).xyz;

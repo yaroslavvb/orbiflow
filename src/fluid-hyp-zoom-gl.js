@@ -17,7 +17,7 @@ import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
-import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
+import { createInkGrain, shrinkAt, OWN_FADE } from './fluid-hyp-grain.js';
 import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
@@ -290,6 +290,9 @@ export function createFluidHypZoomGL(
         gl.uniform1i(u.uLayer, rt.bindTex(frames.layer(), 1));
         gl.uniform1i(u.uStrong, rt.bindTex(frames.strong(), 2));
         gl.uniform1f(u.uGain, layer.gain);
+        const cell = walls.texelOf(layer.res) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
+        gl.uniform2f(u.uCell, x, y);
+        gl.uniform4f(u.uGrid, 1 / (x * dyeW), 0, 0, 1 / (y * dyeH));
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

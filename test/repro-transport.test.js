@@ -770,7 +770,7 @@ test('Jets turbulence round trips all slider stops as a single bounded replay ev
   const run = trace => runner.run({ ...ep, trace }, { mount: false, settleAfterMs: 0 });
   const values = JET_TRAILS.map(trail => ({ ...JET_KICK, trail }));
   const trace = values.map((to, i) => formatUiEventStep('jetStyle', { from: defaultJetStyle(), to }, i * 10, 0));
-  assert.equal(trace[0].from, '6_28_1_2.56_0');
+  assert.equal(trace[0].from, '0_28_1_2.56_0');
   assert.equal(trace[1].to, '12_28_2.5_0.7_1');
   assert.equal((await run(trace)).parity, 'full');
   const token = jetStyleToken(JET_KICK);
@@ -779,6 +779,11 @@ test('Jets turbulence round trips all slider stops as a single bounded replay ev
     assert.equal((await run([{ op: 'jetStyle', to, t: 0 }])).status, 'unsupported');
   }
   assert.deepEqual(writes, values);
+  // (a record from before Sat 26 Dec 2026 tells the swirl that stood there, which nobody had asked for: it is played as the look's own now, and is no gap)
+  assert.equal((await run([{ op: 'jetStyle', to: '6_28_2.75_2.56_0', t: 0 }])).parity, 'full');
+  assert.deepEqual(writes.at(-1), { ...defaultJetStyle(), kick: 2.75 });
+  assert.equal((await run([{ op: 'jetStyle', to: '06_28_1_2.56_0', t: 0 }])).parity, 'full');
+  assert.equal(writes.at(-1).curl, 6);
 });
 
 test('a delayed wheel report replays between the original marks changes and keeps its trace index', async () => {

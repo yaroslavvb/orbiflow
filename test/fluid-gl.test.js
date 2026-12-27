@@ -4122,7 +4122,7 @@ test('a fast Play over a zoomed ball: the finer window, faded out, is filled no 
 test('the flow of a zoomed ball is, pass for pass, what it is without the finer window over it, and its own ink goes on in every second frame', () => {
   // (his typed ask of Thu 24 Dec 2026, 20:11, a pass over the full app for faults, Hub #570: under the window the ball took one step in 2 to 6 frames, with the push of one and
   // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window)
-  const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarOn: 'evened', uWind: 'carried', uSharp: 'ink' };
+  const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarGain: 'evened', uWind: 'carried', uSharp: 'ink' };
   const run = (gpuClass, chart, on) => {
     const env = createMockWebGL2Env({ fboFloatComplete: true });
     try {

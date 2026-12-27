@@ -89,6 +89,7 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       forceStep: S.forceStep || (S.filmed && (S.childCoveredS || S.dt > plan.PAIRED_FRAME_MOST)),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
+      far: ctx.farPart,
       film: S.filmed ? ctx.ballFilm : null,
       flowOnly: S.flowOnly,
     });
