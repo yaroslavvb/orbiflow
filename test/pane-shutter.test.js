@@ -261,6 +261,29 @@ test('a slow hand goes a px in the one picture and two in the next: what is laid
   }
 });
 
+// (found before the release of Sun 27 Dec 2026: with one, two or three heights to a slow thing a paler one was as strong as the strongest, or half of itself. A name grows paler as a drag takes it to the rim: its plate stood at full strength
+//  while its letters went, and then went in three steps. And the copies of a lit generator, paler than itself, were brighter or darker with every px that the hand went more)
+test('what is paler than the rest is as strong in motion as it stands, however slowly it goes', (t) => {
+  let now = 1000; t.mock.method(performance, 'now', () => now);
+  const m = makeModel('442'), pane = chartPane(m, 'plane', { W, H }), { scaleE } = pane.euclidGeom(), STRONG = [1, 0.875, 0.7, 0.5, 0.3, 0.12, 0.02], far = [];
+  const kinds = {
+    // (what is laid, and where nothing but it is seen all the while: over the letters of a name, in the middle of a dot)
+    'names': [(ctx, at) => drawNames(ctx, at.map(([x, y, v], i) => ({ f: i, text: 'P3', x, y, color: INK, alpha: STRONG[i], v })), PLATE, new Map()), () => [-5, -6.5]],
+    'dots': [(ctx, at) => { for (const { x, y, alpha } of smearMarks(ctx, at.map(([x, y, v], i) => ({ c: { f: 0 }, x, y, r: 8, alpha: STRONG[i], v })), { core: GLOW })) { ctx.globalAlpha = alpha; ctx.fillStyle = GLOW; ctx.beginPath(); ctx.arc(x, y, 8); ctx.fill(); ctx.globalAlpha = 1; } }, (dx) => [-dx / 2, 0]],
+  };
+  for (const [name, [lay, where]] of Object.entries(kinds)) for (const dx of [1, 2, 3, 4.5, 6, 9]) {
+    const S = shownBy({ m, pane, kind: 'E' }), rest = litCanvas({ pictures: true }); let at = [];
+    S.frame(null);
+    for (let i = 0; i < 3; i++) {
+      const go = i ? dx : 2; now += 1000 / 60; at = STRONG.map((_, k) => { const x = 100.3 + 90 * k + 2 + i * dx, y = 300.4; return [x, y, [x, y, pane.toPoint(x, y).p]]; });
+      S.canvas.clear(); S.frame({ kind: 'E', X: { k: 0, br: (60 * go) / scaleE, bi: 0 }, open: 2 / 60, step: 1 / 60, shutter: 2, frameT: 1 / 60 }); lay(S.ctx, at);
+    }
+    lay(rest.ctx, at);
+    at.forEach(([x, y], k) => { const [u, w] = where(dx), q = [x + u, y + w], is = lightness(S.canvas.at(q, BLUE)), was = lightness(rest.at(q, BLUE)); if (Math.abs(is - was) > 1.5) far.push(`${name}, ${dx} px a picture, a strength of ${STRONG[k]}: L* ${is.toFixed(1)}, and ${was.toFixed(1)} as it stands`); });
+  }
+  assert.deepEqual(far, []);
+});
+
 // (until Sat 26 Dec 2026 nothing took a ball along in its pane, and its middle stood. Alt and a drag do, and three fingers, and what lay over the ball had no way then, for its way was told by the turn, the slide of a sheet and the zoom)
 test('what lies over a ball goes through the shutter while a hand takes all of it along, on every chart of it: the names, what is chosen, the outline', () => {
   for (const chart of chartsOf(makeModel('532'))) {
