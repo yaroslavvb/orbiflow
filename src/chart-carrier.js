@@ -214,3 +214,16 @@ export function carrier(disc, kind) {
  * differences between its levels of detail. −Infinity on the other charts.
  */
 export const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math.sin(Math.min(1.5, r * 1.02)) - 1e-6 : -Infinity);
+
+/**
+ * What a hand on the picture asks of its chart, C the carrier (or null) and `placeAt(x, y)` the pane's own way back from the screen:
+ *   scaleAt(p)   how many px a unit has at the point p of the picture; 0 where the chart does not show it. In a radial view, which has two scales there, their mean, as Klein's disc tells it
+ *   radial       null but in such a view: { middle: [x, y] of the picture, scalesAt(p): [along the radius, across it], placeAt, onScreen(p) } (draw-hand.js)
+ */
+export function underHand(C, placeAt) {
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], scalesAt = C?.both ? (p) => C.both(I, p, [0, 0]) : null;
+  return {
+    scaleAt: (p) => { if (!C || !C.put(I, p, o)) return 0; if (!scalesAt) return o[2]; const [a, b] = scalesAt(p); return Math.sqrt(a * b); },
+    radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
+  };
+}

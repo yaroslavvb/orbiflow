@@ -2,14 +2,17 @@
 // What draw-ink.js lays there is held to the plane's own measure of it; the copies that are walked and what stands of them while the picture moves its middle are in picture-middle.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carrier } from '../src/chart-carrier.js';
+import * as CARRIER from '../src/chart-carrier.js';
 import { chartGeom, projectInto, scalesAt, unproject } from '../src/chart.js';
+import { createDrawHand } from '../src/draw-hand.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { pastRim } from '../src/draw-chip.js';
 import { createPrimFrame, CAP_STRIDE, TRI_STRIDE } from '../src/draw-prims-gl.js';
-import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { RADIAL_CHARTS, resetRadialParams, startRadialParams } from '../src/radial-chart.js';
+import { areaOfState } from '../src/tree.js';
+import { lay } from './_draw-helpers.js';
 
-const [W, H] = [1427, 963], I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const { carrier } = CARRIER, [W, H] = [1427, 963], I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const rnd = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 /** The place `along` a line from its point p, the way d, and `aside` from there. */
 function by(p, d, along, aside = 0) {
@@ -66,4 +69,39 @@ test('what lies past the rim of a view that ends there is the ground again, by t
       assert.ok(Math.abs(got - Math.max(0, Math.min(1, 0.5 + past))) < 0.08, `${chart} at ${zoom} times, ${past.toFixed(2)} px past the rim: ${got.toFixed(2)} of the ground`);
     }
   }
+});
+
+/** What the pen leaves, `pen` px wide, where a mouse goes through the places `way` of the picture on the surface `on` (lay's): the stroke that is kept, as the ink lays it in the picture. */
+function drawn(on, G, pen, way) {
+  const C = carrier({ hypGeom: () => G }, 'H'), o = [0, 0, 0, 0], made = [], none = () => {}, at = ([x, y]) => unproject(G, x, y);
+  const frame = () => ({ kind: 'H', set: on.set, locate: on.locate, toPiece: (p) => p, scaleAt: (p) => (C.put(I, p, o) ? o[2] : 0), screenAt: none, ...CARRIER.underHand?.(C, (x, y) => unproject(G, x, y)) });
+  const ui = { chosen: { tool: 'pen', ink: '#ff0000', sizePx: pen, alpha: 1, beads: 0 }, cur: { items: [] }, kind: 'H', liveRev: 0 }, acts = { pick: none, pickedItem: () => null, mine: none, addMade: (item) => made.push(item), putInPlace: none, changed: none, showPicked: none };
+  const hand = createDrawHand({ ui, parts: { keep: { frame, folded: () => [] }, acts }, view: { setLive: none }, redraw: none });
+  hand.start(at(way[0]), 1, way[0], 0, { pointerType: 'mouse' });
+  for (let i = 1; i < way.length; i++) hand.move(at(way[i - 1]), at(way[i]), 1, way[i], 0, null);
+  hand.end(1, false, at(way.at(-1)), 1, way.at(-1));
+  return laid(G, made[0].raw, made[0].w);
+}
+const beside = ([x, y], way) => way.slice(1).reduce((least, [bx, by], i) => { const [ax, ay] = way[i], [dx, dy] = [bx - ax, by - ay], t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.min(least, Math.hypot(ax + t * dx - x, ay + t * dy - y)); }, Infinity);
+
+test('the pen leaves a line of its own width under the hand, wherever in a radial view that goes: round the middle, out from it, or in a loop', () => {
+  // (until Sun 27 Dec 2026 a pen of 9 px left lines up to 50 px wide round the middle of oo, and 300 on oooooo; and between two places of a quick hand they swung in, by 20 px and by 140)
+  const pen = 9, said = [];
+  try {
+    for (const sig of ['3333', 'oo', 'oooooo']) {
+      const on = lay(sig); startRadialParams(areaOfState(on.m.st), true);
+      for (const chart of ['disc', ...RADIAL_CHARTS]) for (const out of [0.5, 0.8]) for (const [name, step] of [['round', 12], ['round', 25], ['out', 25], ['loop', 9]]) {
+        const G = chartGeom(chart, W, H, 0, 1), r = out * G.Rpx, way = Array.from({ length: name === 'loop' ? 29 : 13 }, (_, i) => {
+          if (name === 'loop') { const a = (i * step) / 40; return [G.cx + r * Math.cos(0.7) + 40 * Math.cos(a), G.cy - r * Math.sin(0.7) + 40 * Math.sin(a)]; }
+          const a = name === 'out' ? 0.7 : (i * step) / r, far = name === 'out' ? Math.min(r, 120) + ((r - Math.min(r, 120)) * i) / 12 : r; return [G.cx + far * Math.cos(a), G.cy - far * Math.sin(a)];
+        });
+        const caps = drawn(on, G, pen, way), long = caps.map((c) => Math.hypot(c.x1 - c.x0, c.y1 - c.y0)), all = long.reduce((a, b) => a + b, 0), is = `${sig} ${chart}, ${name} at ${out} of the radius, ${step} px from place to place`;
+        const wide = caps.map((c) => 2 * c.r), mean = wide.reduce((s, w, i) => s + w * long[i], 0) / all, off = Math.max(...caps.map((c) => beside([c.x1, c.y1], way)));
+        // (a line round the middle is as wide all along. One that goes out is the pen's width where it began, and thinner on the way, as in the disc; in a loop, begun at the side of it that is the farthest out, as wide in the mean as in the disc)
+        if (name === 'round' ? Math.max(...wide) > 1.12 * pen || Math.min(...wide) < 0.88 * pen : name === 'out' ? Math.abs(wide[0] - pen) > 0.12 * pen || Math.max(...wide) > 1.12 * pen : mean > 1.6 * pen || mean < 0.6 * pen) said.push(`${is}: ${Math.min(...wide).toFixed(1)} to ${Math.max(...wide).toFixed(1)} px wide, ${mean.toFixed(1)} in the mean`);
+        if (off > 1.2) said.push(`${is}: ${off.toFixed(1)} px beside the hand's way`);
+      }
+    }
+  } finally { resetRadialParams(); }
+  assert.deepEqual(said, []);
 });

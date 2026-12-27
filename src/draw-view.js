@@ -36,7 +36,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
-import { carrier } from './chart-carrier.js';
+import { carrier, underHand } from './chart-carrier.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
@@ -556,17 +556,18 @@ export function createDrawView(deps) {
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
      * (pixels to a length of the surface at a point of the picture), screenAt(X) (where the picture shows the point X
      * of the piece's frame, [x, y] in its pixels, or null where the chart does not show it: a press takes the chosen
-     * thing by a place that stands within GRIP_PX of it there) }, or null.
+     * thing by a place that stands within GRIP_PX of it there), radial (chart-carrier.js, underHand) }, or null.
      */
     frame: () => {
       const gr = ground();
       if (!gr) return null;
-      const { kind } = state.set, Cc = carrier(gr.disc, kind), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0];
+      const { kind } = state.set, Cc = carrier(gr.disc, kind), o = [0, 0, 0, 0], { scaleAt, radial } = underHand(Cc, gr.disc.toPoint);
       return {
         ...lite(gr),
         toPiece: (p) => fixPoint(kind, apply3(gr.F.toPieceM, fix0(kind, p))),
-        scaleAt: (p) => (Cc && Cc.put(I, fix0(kind, p), o) ? o[2] : 0),
+        scaleAt: (p) => scaleAt(fix0(kind, p)),
         screenAt: (X) => (Cc && Cc.put(gr.F.toPicM, X, o) === 1 ? [o[0], o[1]] : null),
+        radial,
       };
     },
     /** Which way the strokes are laid: 'auto' (from tiles where the drawing is heavy), or 'on' and 'off' for a check. */
