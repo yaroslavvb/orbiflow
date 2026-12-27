@@ -123,15 +123,14 @@ test('a pixel is looked up where what stood there then lies in the drawing, in e
 test('what comes of it is the light of all the pictures on the way, over the dark gray and over the light one', () => {
   for (const [where, P] of Object.entries(PLANE)) for (const [what, make] of Object.entries(WAYS)) for (const [step, dark, swift] of [[6, true, false], [30, false, true], [70, true, true]]) {
     const lies = make(P, step), { out, plan } = exposed(lies, step, { dark, swift }), [g0, g1] = graysOf(dark), n = 240, long = plan.steps, soft = plan.soft / plan.taps1;
-    for (const at of [[0.05, 0.1], [0.42, 0.33], [-0.45, 0.4], [0.2, -0.6]]) {
-      const sum = [0, 0, 0, 0]; let all = 0;
+    // (the last of them lies just within the rim, where a zoom that brings the picture nearer had none of it as it began: nothing stood there then, and that is so much of its light. The edges had all of theirs up to the rim, in rings)
+    for (const at of [[0.05, 0.1], [0.42, 0.33], [-0.45, 0.4], [0.2, -0.6], [0.02, -0.88]]) {
+      const sum = [0, 0, 0, 0];
       for (let i = 0; i < n; i++) {
-        const w = exposureShare(((i + 1) / n) * long, soft) - exposureShare((i / n) * long, soft), q = under(lies(((i + 0.5) / n) * long), at);
-        if (!q) continue;
-        const [r, g, b, a] = bands(q);
-        all += w; [r, g, b].forEach((c, k) => { sum[k] += w * lightIn(c + (1 - a) * g0); sum[3] += (w * lightIn(c + (1 - a) * g1)) / 3; });
+        const w = exposureShare(((i + 1) / n) * long, soft) - exposureShare((i / n) * long, soft), q = under(lies(((i + 0.5) / n) * long), at), [r, g, b, a] = q ? bands(q) : [0, 0, 0, 0];
+        [r, g, b].forEach((c, k) => { sum[k] += w * lightIn(c + (1 - a) * g0); sum[3] += (w * lightIn(c + (1 - a) * g1)) / 3; });
       }
-      const got = out(at), over = (g) => [0, 1, 2].map((k) => lightIn(got[k] + (1 - got[3]) * g)), off = Math.max(...over(g0).map((v, k) => Math.abs(v - sum[k] / all))), light = Math.abs(over(g1).reduce((s, v) => s + v / 3, 0) - sum[3] / all), whole = [0, 0.5, 1].every((x) => under(lies(x * long), at));
+      const got = out(at), over = (g) => [0, 1, 2].map((k) => lightIn(got[k] + (1 - got[3]) * g)), off = Math.max(...over(g0).map((v, k) => Math.abs(v - sum[k]))), light = Math.abs(over(g1).reduce((s, v) => s + v / 3, 0) - sum[3]), whole = [0, 0.5, 1].every((x) => under(lies(x * long), at));
       // (so many places stand for all of the way: at the end of a soft end a band goes by in two or three of them)
       assert.ok(Math.max(off, light) < (whole ? 0.02 : 0.05), `${where}, ${what} of ${step} px, at ${at}: the light is ${off.toFixed(4)} off over the dark gray, and ${light.toFixed(4)} over the light one`);
     }

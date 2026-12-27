@@ -65,22 +65,26 @@ vec4 asInk(vec4 l) {
   float bare = clamp(by/most, 0., 1.);
   return vec4(max(v - bare*uUnder.x, 0.), 1. - bare);
 }
+// how far within the disc or the globe the pixel lay in one of the three: not over 0 beside it, which a zoom had smaller then, or larger, and a hand elsewhere in the pane
+float within(vec4 now) { vec2 p = (vAt - now.zw)/now.xy; return uKind.x == 0. ? 1. : 1. - dot(p, p); }
 void main() {
   vec3 a = stoodAt(vAt, uBack[0], uNow[0], uThen, uKind), b = stoodAt(vAt, uBack[1], uNow[1], uThen, uKind), c = stoodAt(vAt, uBack[2], uNow[2], uThen, uKind), goes = 4.*b - 3.*a - c, bends = 2.*(a + c) - 4.*b;
-  vec4 all = vec4(0.);
+  vec3 far = vec3(within(uNow[0]), within(uNow[1]), within(uNow[2]));
+  vec4 all = vec4(0.), nothing = asLight(vec4(0.));
   float n = 0., none = max(a.z, max(b.z, c.z));
   for (int i = 0; i < ${MOST + 1}; i++) {
     if (i >= uMany || none <= 0.) break;
-    // (what was behind the globe then, or out of the drawing, has no say)
     float s = (float(i) + uFirst)/float(uMany);
     vec3 at = a + s*(goes + s*bends);
+    // (beside it nothing stood there then; and what was behind the globe, or out of the drawing, has no say)
+    if (far.x + s*(4.*far.y - 3.*far.x - far.z + s*(2.*(far.x + far.z) - 4.*far.y)) <= 0.) { all += nothing; n += 1.; continue; }
     at.xy *= uRoom;
     if (at.z <= 0. || max(abs(at.x), abs(at.y)) > 1.) continue;
     vec4 ink = textureLod(uFrom, (.5*at.xy + .5)*uPart, 0.);
     all += uDrawn ? asLight(ink) : ink;
     n += 1.;
   }
-  all = n > 0. ? all/n : asLight(vec4(0.));
+  all = n > 0. ? all/n : nothing;
   oInk = uShown ? asInk(all) : all;
 }`;
 
