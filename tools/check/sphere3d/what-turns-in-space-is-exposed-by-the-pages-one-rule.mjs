@@ -36,23 +36,32 @@ section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion
   ok(far.length === 0, 'closed, half open and in Zip it up, under a hand, by two fingers, running on and brought nearer, slow and fast: the page is within four levels of 255 of the light of sharp ones along its way', `(${said.join('; ')}) ${far.join('; ')}`);
   ok(long.length === 0, 'and it is exposed for as long as the rule says of the step and of the one before it', long.join('; '));
 
-  // ---- a flick: every picture from the hand's to the run's goes on, and none is sharp
-  // (in Zip it up the hand's pictures are drawn in the browser's frame and the run's after it, for the next one: at the lift there are two in one turn of this clock)
-  const { ctx, page: P } = await stepped('k=532&print=pebbles&zip=99&tab=surface', 'pixel-10');
-  await P.evaluate(handOver);
-  const pictures = await P.evaluate(async () => {
-    const f = window.orbiflow, D = window.__step, h = window.__hand(document.getElementById('zipc'), 83), seen = [];
-    const look = () => { const z = f.zip.state(); if (seen.at(-1)?.draws !== z.blur.draws) seen.push({ draws: z.blur.draws, q: z.q, on: z.blur.blurActive, why: z.blur.why }); };
-    // (asked for last, so that it looks at the end of the browser's frame, when the stage has drawn; and once more after what is drawn behind that)
-    const frame = async (act) => { await D.frame(() => { act?.(); requestAnimationFrame(look); }); look(); };
-    await D.frame(() => h.say('pointerdown'));
-    for (let i = 0; i < 8; i++) await frame(() => { h.x += 14; h.y += 6; h.say('pointermove'); });
-    await frame(() => h.say('pointerup'));
-    for (let i = 0; i < 6; i++) await frame();
-    return seen;
-  });
-  const turned = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.reduce((s, v, i) => s + v * b[i], 0)))), steps = pictures.slice(1).map((p, i) => turned(pictures[i].q, p.q)), last = steps.slice(3);
-  ok(pictures.length > 12 && pictures.slice(3).every((p) => p.on), 'a flick of the patch in Zip it up: no picture is a sharp one, the one at the lift and the first of the run among them', `(${pictures.map((p) => (p.on ? '+' : p.why)).join(' ')})`);
-  ok(Math.min(...last) > 0.7 * Math.max(...last), 'and none stands: each goes on from the one before it at the pace of the hand', `(${steps.map((s) => (1000 * s).toFixed(0)).join(' ')} thousandths of a radian)`);
-  await ctx.close();
-}, 9);
+  // ---- a flick: every picture from the hand's to the run's goes on, and none is sharp; on a patch at rest, and while a step of the zip plays
+  // (in Zip it up the hand's pictures are drawn in the browser's frame and the run's after it, for the next one: at the lift there are two in one turn of this clock. A step that plays draws them all, after the frame)
+  for (const [what, hash, plays] of [['the patch in Zip it up', 'k=532&print=pebbles&zip=99', false], ['a patch while a step of it plays', 'k=o33&print=pebbles&zip=2', true]]) {
+    const { ctx, page: P } = await stepped(`${hash}&tab=surface`, 'pixel-10');
+    await P.evaluate(handOver);
+    const { seen: pictures, thrown } = await P.evaluate(async (plays) => {
+      const f = window.orbiflow, D = window.__step, h = window.__hand(document.getElementById('zipc'), 83), seen = [];
+      const look = () => { const { draws, travel, blurActive: on, why } = f.zip.state().blur; if (seen.at(-1)?.draws !== draws) seen.push({ draws, travel, on, why }); };
+      // (asked for last, so that it looks at the end of the browser's frame, when the stage has drawn; and once more after what is drawn behind that)
+      const frame = async (act) => { await D.frame(() => { act?.(); requestAnimationFrame(look); }); look(); };
+      const go = () => { h.x += 14; h.y += 6; h.say('pointermove'); };
+      if (plays) { f.zip.play(); await D.frames(20); seen.length = 0; }
+      await D.frame(() => h.say('pointerdown'));
+      for (let i = 0; i < 8; i++) await frame(go);
+      await frame(() => h.say('pointerup'));
+      for (let i = 0; i < 6; i++) await frame();
+      // (and a hand that has stood still, and then turns it and is gone between two pictures)
+      if (plays) return { seen };
+      await D.frame(() => h.say('pointerdown')); await D.frames(30);
+      await D.frame(() => { go(); go(); h.say('pointerup'); });
+      return { seen, thrown: f.zip.state().blur };
+    }, plays);
+    const steps = pictures.slice(4).map((p) => p.travel);
+    ok(pictures.length > 12 && pictures.slice(3).every((p) => p.on), `a flick of ${what}: no picture is a sharp one, the one at the lift and the first of the run among them`, `(${pictures.map((p) => (p.on ? '+' : p.why)).join(' ')})`);
+    ok(Math.min(...steps) > 0.7 * Math.max(...steps), 'and none stands: each goes on from the one before it at the pace of the hand', `(${steps.map((s) => s.toFixed(0)).join(' ')} px)`);
+    if (!plays) ok(thrown.blurActive, 'a hand that had stood still, and turns the patch and lets go between two pictures: that turn is exposed too', `(${thrown.why || `${thrown.travel.toFixed(0)} px`})`);
+    await ctx.close();
+  }
+}, 12);

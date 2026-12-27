@@ -80,7 +80,7 @@ export function scrubRest(onRest, beat = requestBeat, cancel = cancelFrame) {
     },
   };
 }
-const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this is a hand on the picture
+const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this, or a hand that has gone since, is one on the picture
 const SHUT_MS = 220;
 /**
  * So long the way back takes when another key asks for the closed shape, s: the copies to the tile, and the tile to the shape; and first, where he has brought the Pattern nearer, so long home for each time that it is e times
@@ -135,12 +135,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const markEls = [];
   let marksSmeared = 0;                    // how many marks the latest frame drew as a smear (for the checks)
   let crossNow = null;                     // the red line the latest frame drew where the sheet passes through itself (unfold-look.js, crossShown; for the checks)
-  // The hand on the Surface under this view (every pointer is the Surface's own): while one is down, or a wheel has
-  // just turned there, or the eye still goes on from one (goesOn), the camera's steps are a motion, which the renderer
+  // The hand on the Surface under this view (every pointer is the Surface's own): while one is down, or one that has gone or a wheel has
+  // just turned there (ledAt), or the eye still goes on from one (goesOn), the camera's steps are a motion, which the renderer
   // exposes; a jump (a key's, an address's: the stage's camera counts them) is drawn sharp. What nobody's hand
   // moves is left to the renderer's own rule: it goes on from a motion, or it is a jump (render3d.js, "The shutter").
   const hands = new Set();
-  let wheelAt = -1e9, jumpNext = false;
+  let ledAt = -1e9, jumpNext = false;
   const goesOn = () => typeof host.moving === 'function' && host.moving();
   /**
    * stepped: the sheet has gone on as well, and its frame with it, which is drawn sharp. Of such a step, as of any in a play, the motion is
@@ -148,7 +148,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
    */
   const howEye = (stepped, turned) => {
     if (jumpNext) { jumpNext = false; return 'cut'; }
-    const hand = hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || goesOn();
+    const hand = hands.size > 0 || performance.now() - ledAt < HAND_WHEEL_MS || goesOn();
     return hand && (turned || !(stepped || inFrame || timeline.isPlaying())) ? 'move' : undefined;
   };
   /** What the stage itself opens of a surface now: { fold, shape, seconds }, its own figure's with `own` (copies: the seconds that they take; more: and those that the pattern then takes over its share, journey.js); null where the sheet of paper is to open. */
@@ -601,10 +601,11 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (timeline) return;
     const surfaceEl = (els.under || [])[0];
     if (surfaceEl && typeof surfaceEl.addEventListener === 'function') {
-      const lift = (ev) => hands.delete(ev.pointerId);
+      const lift = (ev) => hands.delete(ev.pointerId), led = () => { if (open) ledAt = performance.now(); };
       surfaceEl.addEventListener('pointerdown', (ev) => { if (open) hands.add(ev.pointerId); }, { passive: true });
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surfaceEl.addEventListener(type, lift, { passive: true });
-      surfaceEl.addEventListener('wheel', () => { if (open) wheelAt = performance.now(); }, { passive: true });
+      surfaceEl.addEventListener('pointermove', (ev) => { if (hands.has(ev.pointerId)) led(); }, { passive: true });
+      surfaceEl.addEventListener('wheel', led, { passive: true });
       if (typeof window !== 'undefined') window.addEventListener('blur', () => hands.clear());
     }
     let paceSeq = 0;

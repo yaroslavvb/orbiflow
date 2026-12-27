@@ -36,6 +36,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
    * The drag is drawn by the stage inside the browser's frame, and the run after it, for the next one (ahead.js). So at the lift the run
    * turns the patch on at once by what the drag has left of the picture that comes now, and its own first picture is a refresh later.
    * Until Sun 27 Dec 2026 nothing did: the picture at the lift stood where the last one had, or nearly, and was a sharp one in the middle of a flick.
+   * While a step plays that draws every picture, the hand's turn and the run's with it: the run turns the patch and draws nothing. (Each was drawn twice over until
+   * then, and the second of the two, seen for itself, had hardly moved, and was sharp or half as long)
    */
   function startSpin(vx, vy, spent = 0) {
     const stage = stageNow();
@@ -51,15 +53,20 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
       return st.more;
     };
     const left = 16.6667 - Math.max(0, spent), ahead = framesAhead();
+    let played = false;                      // did a step play at the turn before this one
     if (ahead) turnOn(performance.now(), left);
     const tick = (t) => {
       spinRaf = 0;
       if (!isOpen() || !spin.active()) { stopSpin(true); return; }
       if (!pictureDue(t)) { spinRaf = requestFrame(tick); return; }
       unwatch();                             // (not before: the picture at the lift is the hand's, and is told as those before it)
+      // (the step's last picture has just been drawn, with the turn as the one before left it: the run goes on from that at the next)
+      const landed = played && !isBusy();
+      played = isBusy();
+      if (landed) { spinLastT = t; spinRaf = requestFrame(tick); return; }
       const more = turnOn(t, spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : ahead ? loop.getPacer()?.nominalMs?.() || 16.6667 : left);
       spinLastT = t;
-      stage.R.render();
+      if (!played) stage.R.render();
       watchKey = viewKey();
       if (onFrame && !isBusy() && Number.isFinite(t)) onFrame(t);
       if (more) spinRaf = requestFrame(tick);
@@ -69,7 +76,11 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
   }
   /** The eye as the view opens with it. */
   function firstView() { stageNow().R.setView({ az: 0, el: 55, zoom: 1 }, 'cut'); takeView(); }
-  const showTurn = () => { stageNow().R.setView({ q: turner.q }); watchView(); };
+  /**
+   * The turn that a hand has made, handed to the stage and said to be a motion: also of a hand that had stood still, and turned the patch and let go
+   * between two pictures (no pointer is down by the time that is drawn, and until Sun 27 Dec 2026 it was a sharp one), and while a step plays.
+   */
+  const showTurn = () => { stageNow().R.setView({ q: turner.q }, 'move'); watchView(); };
   /**
    * The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp, at once. A wheel's is a motion, and the
    * stage draws it as it does a turn, a picture to a frame: a wheel may speak twice in one, and each word had a picture of its own, exposed over half of the step.

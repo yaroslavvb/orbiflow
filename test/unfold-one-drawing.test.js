@@ -218,6 +218,22 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
   }
 });
 
+onEach(['*642', '22x'], 'a hand that had stood still, and turns the figure and lets go between two pictures: that turn is exposed too, and one that no hand made is not', { at: 1 }, async (u, sig) => {
+  u.run();
+  for (const print of [false, true]) {
+    u.figure.fire('pointerdown', { pointerId: 1 });
+    await u.beats(20, { print });
+    u.figure.fire('pointermove', { pointerId: 1 }); u.figure.fire('pointerup', { pointerId: 1 });
+    const thrown = await u.beat({ print, turn: true });
+    assert.ok(thrown.moments > 1, `${sig}: ${thrown.why}`);
+    // (a pointer that passes over it with nothing pressed leads nothing)
+    await u.beats(20, { print });
+    u.figure.fire('pointermove', { pointerId: 2 });
+    assert.equal((await u.beat({ print, turn: true })).moments, 0, sig);
+    await u.beats(20, { print });
+  }
+});
+
 onEach(SURFACES, 'a view that is set, by a key or an address, is drawn sharp also as the figure goes on from a hand, and the next turn is exposed again', { at: 1 }, async (u, sig) => {
   u.run();
   for (const play of [false, true]) {
@@ -300,7 +316,7 @@ onEach(['*642', '22x'], 'the card is asked how the lines look once as the sheet 
   assert.equal(await looks(30), 1, `${sig}: under a still print the picture after a turn is looked at, as before`);
 });
 
-test('the shutter takes a turn that is said to be one over a step of the same surface, and no other surface, marker or print for a step', () => {
+test('the shutter takes a turn that is said to be one over a step of the same surface, and no other surface or print for a step', () => {
   const { clock, restore } = pageClock();
   try {
     const { canvas } = countingCanvas(), R = createRenderer(canvas, {}), square = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0), indices = [0, 1, 2, 0, 2, 3];
@@ -309,13 +325,13 @@ test('the shutter takes a turn that is said to be one over a step of the same su
     /** The next frame, after `change`, with the view turned and `said` of it: what became of the turn. */
     const turned = (change, said) => { clock.tick(200); R.render(); clock.tick(16); change?.(); angle += 0.1; R.setView({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], zoom: 1 }, said); R.render(); const { why, moments } = R.blurInfo(); return why || moments > 1; };
     surface();
-    const step = () => R.updatePositions(square), lines = () => R.setLines([line]), colours = () => R.setStyle({ front: '#112233' });
-    for (const [title, change] of [['nothing else', null], ['its points', step], ['its lines', lines], ['its colours', colours], ['all three', () => { step(); lines(); colours(); }]]) {
+    const step = () => R.updatePositions(square), lines = () => R.setLines([line]), colours = () => R.setStyle({ front: '#112233' }), marks = () => R.setMarkers([{ p: [0, 0, 0], color: [1, 0, 0] }]);
+    for (const [title, change] of [['nothing else', null], ['its points', step], ['its lines', lines], ['its colours', colours], ['its markers, as a zip that plays has them', marks], ['all four', () => { step(); lines(); marks(); colours(); }]]) {
       assert.equal(turned(change, 'move'), true, `${title}: exposed`);
       assert.equal(turned(change), change ? 'content' : 'cut', `${title}, and nothing said of the turn: sharp`);
       assert.equal(turned(change, 'cut'), change ? 'content' : 'cut', `${title}, and a jump: sharp`);
     }
-    for (const [title, change] of [['another surface', surface], ['markers', () => R.setMarkers([])], ['another print', () => R.setStyle({ print: { mode: 4, tex: {}, box: [0, 0, 1, 1] } })], ['no print', () => R.setStyle({ print: null })]])
+    for (const [title, change] of [['another surface', surface], ['another print', () => R.setStyle({ print: { mode: 4, tex: {}, box: [0, 0, 1, 1] } })], ['no print', () => R.setStyle({ print: null })]])
       assert.equal(turned(change, 'move'), 'content', `${title}: sharp`);
     // (what was said holds for one frame, and is not kept for the next)
     turned(null, 'move');
