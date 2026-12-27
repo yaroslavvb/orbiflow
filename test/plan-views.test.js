@@ -26,13 +26,11 @@ const DRAWN = {
   jets: 'fluid', fluid: 'fluid',
   chain: 'strands', commas: 'strands', pinwheels: 'strands', drops: 'strands',
   pebbles: 'strands', rings: 'strands', ripples: 'strands', quotient: 'strands', pants: 'strands',
-  // (since Sun 27 Dec 2026: both print and view are of his short lists, and one threw him out of the other)
-  scrolls: 'scrolls', clocks: 'scrolls',
+  // (since Sun 27 Dec 2026: these prints and the log-radial disc are of his short lists, and one threw him out of the other)
+  scrolls: 'scrolls', clocks: 'scrolls', weave: 'woven', kagome: 'woven',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. */
 const NOT_DRAWN = {
-  weave: 'a shader of its own over the folding painter\'s cell',
-  kagome: 'a shader of its own over the folding painter\'s cell',
   waves: 'the Ripples\' own shader, which turns a pixel into its point by the disc\'s map',
   draw: 'Draw lays its strokes out by the chart under the hand',
 };
@@ -40,7 +38,7 @@ const NOT_DRAWN = {
 test('the table is the prints a radial view draws, each with its painter, and nothing else', () => {
   assert.ok(Object.isFrozen(RADIAL_PAINTER), 'the table is frozen');
   assert.deepEqual({ ...RADIAL_PAINTER }, DRAWN);
-  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
+  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls', 'woven'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
 });
 
 test('every print the page offers is on one side: drawn, or not drawn with its reason', () => {
@@ -63,9 +61,9 @@ test('the Surface wears from an equidistant disc what a radial view draws by the
   assert.match(read('torus-print.js'), /&& radialWorn\(printKind\) \? radialParam\('equi'\) : 0;/);
 });
 
-test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders and the scrolls\' own', async () => {
+test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders, the scrolls\' own and the bands\'', async () => {
   const painters = new Set(Object.values(RADIAL_PAINTER));
-  assert.deepEqual([...painters].sort(), ['fluid', 'scrolls', 'strands']);
+  assert.deepEqual([...painters].sort(), ['fluid', 'scrolls', 'strands', 'woven']);
   // the fluid: a pixel becomes its point through the view's own map
   const { SCREEN_TO_QPIC_GLSL } = await import('../src/fluid-shaders-display.js');
   assert.match(SCREEN_TO_QPIC_GLSL, /if \(chart == 5\) \{\n(?:\s*\/\/[^\n]*\n)*\s*return radialToQ\(/, 'fluid-shaders-display.js: screenToQPic has the radial view');
@@ -81,6 +79,10 @@ test('each painter the table names has the radial projection: the fluid\'s displ
   assert.match(FOLD_FS, /if \(uChart == 5\) radialPixel\(/, 'clocks-fold-gl.js: a pixel of a radial view');
   for (const chart of RADIAL_CHARTS) assert.ok(canFoldPiece({ kind: 'H', walls: [{}] }, chartGeom(chart, 900, 600)), chart);
   assert.match(read('chart-carrier.js'), /G\.chartId === RADIAL_ID/, 'chart-carrier.js: a point of a copy goes to the screen by the view');
+  // the woven bands: a strip along the view's own curves, a pixel that knows how far the edge is there; and the outline of one, for the canvas (test/weave-radial.test.js has what they draw)
+  assert.match(strands.WEAVE_VS, /uChart == 5\) \{\n(?:\s*\/\/[^\n]*\n)*[^}]*radialStrip\(/, 'chain-gl-shaders.js: a band\'s strip in a radial view');
+  assert.match(strands.WEAVE_FS, /uChart == 5\) \{\n(?:\s*\/\/[^\n]*\n)*\s*vec3 q = radialToQ\(vUv\);/, 'chain-gl-shaders.js: and its pixels');
+  assert.match(read('disc-paint-2d.js'), /if \(isRadial\) \{ const pts = radialBand\(/, 'disc-paint-2d.js: a band without WebGL');
   // the folding painter stands aside, so that the strands painter is the one that draws
   assert.match(read('disc.js'), /D\.canUseDomainGL = \(opts\) => \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(D\.kind === 'H' && isRadialChart\(D\.chart\)\) return false;/, 'disc.js: the folding painter is refused in a radial view');
   assert.equal(RADIAL_CHARTS.length, 4, 'the four radial views');

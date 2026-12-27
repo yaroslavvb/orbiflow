@@ -1222,7 +1222,7 @@ out vec2 vUv;
 out vec2 vCssPos;
 out vec3 vN;
 out float vSh;
-${NDC_GLSL}${BAND_LINE_GLSL}${DEEP_LINE_GLSL}${DEEP_BESIDE_GLSL}
+${NDC_GLSL}${BAND_LINE_GLSL}${RADIAL_LINE_GLSL}${DEEP_LINE_GLSL}${DEEP_BESIDE_GLSL}
 void main() {
   vec2 pos, uv = vec2(0.0);
   vec3 vn = aBand.xyz;
@@ -1255,6 +1255,12 @@ void main() {
       // (the strip's two sides are the two curves beside the line, each a little further out than it is)
       if (run.x > 1.5) pos = vec2(-1e4);
       else pos = bandStrip(p0, v, n, ch, aStrip.y * sh, asin(run.x), asin(run.y), 16.0, 0.5 * aStrip.x + 0.5, -aStrip.y, padPx);
+    } else if (uChart == 5) {
+      // (a radial view: between the two curves beside the line, from aSpan.x to aSpan.y along it, chain-gl-weaves.js)
+      float h = length(vn.xy);
+      vec3 p0 = vec3(vn.z * vn.xy / h, h), v = vec3(vn.y / h, -vn.x / h, 0.0);
+      pos = radialStrip(p0, v, vn, ch, aStrip.y * sh, aSpan.x, aSpan.y, 16.0, 0.5 * aStrip.x + 0.5, -aStrip.y, 2.0 / uDpr + 1.0);
+      uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
     } else if (uChart == 1) {
       float a = vn.z - vn.y, b = vn.z + vn.y, padCss = 2.0 / uDpr + 2.5;
       if (aSpan.x > -50.0) {
@@ -1307,6 +1313,11 @@ void main() {
   } else if (uChart == 2) {
     float L = vN.z - dot(vN.xy, vUv), r2 = dot(vUv, vUv), s2 = vSh * vSh;
     sd = ((s2 * (1.0 - r2) - L * L) / (2.0 * max(1e-5, length(L * vN.xy - s2 * vUv)))) * uRpx;
+  } else if (uChart == 5) {
+    // (both edges at once: how much nearer the line than they are, and how many px that is the way straight off it, RADIAL_WAY_GLSL. funnelDist has one at a time, and works the view's own functions out for each)
+    vec3 q = radialToQ(vUv);
+    vec4 way = radialWay(q, vN);
+    sd = (asinh(vSh) - abs(asinh(vN.z * q.z - dot(vN.xy, q.xy)))) / length(way.zw / way.xy) * uRpx;
   } else {
     vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
     sd = min(funnelDist(uv, vN, -vSh), funnelDist(uv, -vN, -vSh)) * pxOfUv(uv);

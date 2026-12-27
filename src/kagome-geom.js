@@ -26,13 +26,13 @@
 // It answers the order in which the colours' coats are painted: after the cells (1024 + i, i in turn), the coats
 // (2048 + i, i as it answers). Nothing is made for a point: the points go through buf, the polygons through scratch
 // arrays kept here.
-import { projectInto } from './chart.js';
-import { DISC_ID } from './chart-ids.js';
+import { projectInto, scalesAt } from './chart.js';
+import { DISC_ID, RADIAL_ID } from './chart-ids.js';
 
 const PC1 = { side: 1, ends: 1 };
 
 export function createKagomeCells() {
-  const buf = new Float64Array(400), y3 = [0, 0, 0], p3 = [0, 0, 0], PB = [], KB = new Float64Array(24), PC = { side: 1, ends: 1 };
+  const buf = new Float64Array(400), y3 = [0, 0, 0], p3 = [0, 0, 0], two = [0, 0], PB = [], KB = new Float64Array(24), PC = { side: 1, ends: 1 };
   let hyp = false, G = null, W = 0, H = 0, scaleE = 1, minPx = 1, bendMul = 1, cellOf = null, emit = null;
   let nb = 0, DISC = false, GR = 0, GX = 0, GY = 0;
 
@@ -71,12 +71,15 @@ export function createKagomeCells() {
       const sc = c2 < 0 ? -1 : 1, k = sc / Math.sqrt(cc);
       y3[0] = c0 * k; y3[1] = c1 * k; y3[2] = c2 * k;
       projectInto(G, y3, p3);
-      const sin = Math.sqrt(den), px = (p3[2] * (wa + wb)) / sin, m = 2 * px + 4;
+      // (a radial view has two scales there: a cell is as long as the greater has it, and laps over the next by a pixel of the lesser)
+      let long = p3[2], least = p3[2];
+      if (G.chartId === RADIAL_ID && !G.deep) { scalesAt(G, y3, two); long = Math.max(two[0], two[1]); least = Math.min(two[0], two[1]); }
+      const sin = Math.sqrt(den), px = (long * (wa + wb)) / sin, m = 2 * px + 4;
       if (!(px > minPx) || !(p3[0] > -m && p3[0] < W + m && p3[1] > -m && p3[1] < H + m)) return null;
       f.X[0] = y3[0]; f.X[1] = y3[1]; f.X[2] = y3[2];
       f.na = na; f.nb = nb; f.g = g; f.den = den; f.id = 1 / den;
       f.c[0] = c0; f.c[1] = c1; f.c[2] = c2;
-      f.cc = cc; f.sc = sc; f.k = k; f.sin = sin; f.px = px; f.ppu = p3[2];
+      f.cc = cc; f.sc = sc; f.k = k; f.sin = sin; f.px = px; f.ppu = least;
       return f;
     }
     const det = na[0] * nb[1] - na[1] * nb[0];

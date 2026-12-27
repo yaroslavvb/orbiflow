@@ -212,14 +212,13 @@ vec2 radialFromQ(vec3 q) {
 /**
  * And for a painter that works out each pixel by its own point (clocks-fold-gl.js), after RADIAL_GLSL:
  *   radialPixel(k, rpx, q, dqDx, dqDy)   that point, and how far it goes for a css px to the right and for one down, where the rim's
- *                 radius has rpx of them. What lies past PIXEL_MOST, in the soft disc's last thousandth, is taken there: a card's numbers end soon after.
+ *                 radius has rpx of them. What lies more than 12 out, in the soft disc's last thousandth, is taken there: a card's numbers end soon after.
  *   radialPlace(z)   what the view does at a place, z the cosh of its way from the middle: (a unit along the radius and one across it, in the
  *                 rim's radii; the radius that the place is drawn at; and that way itself)
  */
-const PIXEL_MOST = 12;
 export const RADIAL_PIXEL_GLSL = `
 void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
-  float r = length(k), rho = min(radialRho(min(r, 0.99995)), ${PIXEL_MOST.toFixed(1)}), sh = sinh(rho), ch = cosh(rho);
+  float r = length(k), rho = min(radialRho(min(r, 0.99995)), 12.0), sh = sinh(rho), ch = cosh(rho);
   vec2 e = r > 1e-12 ? k / r : vec2(1.0, 0.0);
   q = vec3(e * sh, ch);
   vec3 along = vec3(e * ch, sh) / (rpx * radialDr(rho)), across = vec3(-e.y, e.x, 0.0) * ((r > 1e-5 ? sh / r : 1.0 / radialDr(0.0)) / rpx);

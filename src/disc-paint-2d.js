@@ -9,7 +9,7 @@
 
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineSeen } from './chart.js';
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
@@ -416,7 +416,7 @@ export function createDiscPaint2D() {
   // A group's bands are one fill, with the dark of their edges under all of them: where two of a group cross
   // nothing says which is above. A later group lies over the earlier ones, edges and all.
   function paintWeave(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, edge, isFluid, over, usedGL, glWeave } = p;
+    const { o, G, W, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isRadial, dark, edge, isFluid, over, usedGL, glWeave } = p;
     if (!o.weave || !o.weave.length || over || isFluid || (usedGL && glWeave)) return;
     const hyp = o.kind === 'H';
 
@@ -511,6 +511,7 @@ export function createDiscPaint2D() {
     const lay = (path, slow, l, half) => {
       if (!hyp) { slow.push(band(l, half)); return; }
       if (isKlein) { traceKleinBand(path, l.n, half); return; }
+      if (isRadial) { const pts = radialBand(G, unitLn(l.n), half); if (pts) { layPts(path, pts); path.closePath(); } return; }
       if (!isBand && layHypLune(path, l, half)) return;
       if (isUhp) {
         const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = Math.sinh(half);
@@ -564,7 +565,7 @@ export function createDiscPaint2D() {
   // For the paths of a group to fill as one, every band and cell in them runs round the same way: what is
   // laid point by point is turned so (poly), and so are the lunes of the disc and the half-plane (lune).
   function paintKagomeWeave(ctx, p, tooThin, layHypLune) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, ground, edge, funnels } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isRadial, dark, ground, edge, funnels } = p;
     const hyp = o.kind === 'H', pxE = hyp ? Infinity : scaleE;
     const poly = (path, pts) => {
       let a = 0;
@@ -578,6 +579,7 @@ export function createDiscPaint2D() {
       if (!hyp) return planeBand(l, half, p);
       const pts = [], n = l.n, ch = Math.cosh(half), sh = Math.sinh(half);
       if (isBand) return bandCurve(G, n, half).concat(bandCurve(G, n, -half).reverse());
+      if (isRadial) return radialBand(G, unitLn(n), half) || pts;
       if (isKlein || isUhp) {
         const h = Math.hypot(n[0], n[1]), p0 = [(n[2] * n[0]) / h, (n[2] * n[1]) / h, h], v = [n[1] / h, -n[0] / h, 0];
         const N = Math.max(10, Math.min(64, Math.ceil((2 * Rpx / h) / 10)));
@@ -620,7 +622,7 @@ export function createDiscPaint2D() {
           path.ellipse(x0, y0, A, B, rot, 0, TAU, true);
           return;
         }
-        if (!isBand && layHypLune(path, l, half)) return;
+        if (!isBand && !isRadial && layHypLune(path, l, half)) return;
       }
       const pts = ptsOf(l, half);
       if (pts.length >= 3) poly(path, pts);

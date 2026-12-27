@@ -1,6 +1,6 @@
 // chain-gl-weaves.js — the woven prints as the chain renderer draws them: the plain weave and the Kagome.
 
-import { bandLineScale } from './chart.js';
+import { bandLineScale, radialRunEnd } from './chart.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb } from './gl-math.js';
 import { unitLn } from './hyp.js';
@@ -9,7 +9,7 @@ import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut } from './pa
 import { WEAVE_FLOATS, WEAVE_VERTS, toColor3, bindChartProgram, uploadSubBuf } from './chain-gl-insts.js';
 
 function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
-  const { isEuclid, isUhp, isBand, isKlein, G, W, H, scaleE } = frame;
+  const { isEuclid, isUhp, isBand, isKlein, isRadial, G, W, H, scaleE } = frame;
   const uMinW = isUhp ? (-24 - G.cx) / G.S : 0;
   const uMaxW = isUhp ? (W + 24 - G.cx) / G.S : 0;
   const bigE = isEuclid ? Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2 : 0;
@@ -66,6 +66,11 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
         }
       } else if (isKlein) {
         if (2 * l.half * G.Rpx < BAND_MIN * Math.sqrt(1 + n2 * n2)) continue;
+      } else if (isRadial) {
+        // (from where it comes into the round to where it leaves it, along the line: as the shader counts it, chain-gl-shaders.js, radialAt)
+        const end = bandLeftOut(G, W, G.Rpx, [n0, n1, n2], l.half) ? 0 : Math.asinh(radialRunEnd(G, [n0, n1, n2], l.half * maxMul));
+        if (!(end > 0)) continue;
+        phi0 = -end; phi1 = end;
       } else {
         if (2 * l.half * G.Rpx < BAND_MIN * (1 + Math.sqrt(1 + n2 * n2))) continue;
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }

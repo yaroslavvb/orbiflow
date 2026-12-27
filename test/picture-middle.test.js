@@ -11,6 +11,9 @@ import { createDrawView } from '../src/draw-view.js';
 import { foldedItems, makeStroke } from '../src/draw-model.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { radialViewDraws } from '../src/plan-views.js';
+import { isRadialChart, resetRadialParams, startRadialParams } from '../src/radial-chart.js';
+import { areaOfState } from '../src/tree.js';
 
 /** Whatever is laid on it is written down, a mark at a time: each begins where the pen is set down, and of a path that is laid its own marks are taken. To a hundredth of a pixel. */
 function pen() {
@@ -33,6 +36,7 @@ const near = (kind, q, x, y) => { const a = q[0] + x, b = q[1] + y; if (kind ===
 const line = ({ kind, set }) => ({ ...makeStroke(kind, [[-0.05, 0], [0.04, 0.03], [0.09, -0.02]].flatMap(([x, y]) => near(kind, set.q, x, y)), { ink: 'c0', w: 0.02 }), id: 1 });
 const VIEWS = {
   'what the Clocks and the Scrolls have laid': createClocksView,
+  // (in no radial view as yet: plan-views.js)
   'what Draw has laid': (deps) => createDrawView({ ...deps, getPicked: () => null, onSet() {}, getItems: (fr) => ({ rev: 1, items: foldedItems({ rev: 1, items: [line(fr)] }, fr.set, fr.locate) }) }),
 };
 /** That print over the panes it is given: `lay(disc)`, the marks it lays over that one, in no order (which copy is walked to first is not the picture's). */
@@ -54,7 +58,11 @@ const FILL = [...each(['band', 'uhp'], '3333', '*237'), ...each(['stereo', 'merc
 
 for (const print of Object.keys(VIEWS)) test(`${print} comes along when only the middle of the picture moves, and back again, in every chart`, () => {
   for (const [sig, chart] of STAND) {
-    const m = makeModel(parseSignature(sig)), [beside, alone] = both(m, chart), lay = printOf(print, m), at = `${sig} in ${chart}`;
+    if (isRadialChart(chart) && VIEWS[print] !== createClocksView && !radialViewDraws('draw')) continue;
+    const m = makeModel(parseSignature(sig));
+    // (a radial view with the number that the surface opens it by, as on the page)
+    if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); else resetRadialParams();
+    const [beside, alone] = both(m, chart), lay = printOf(print, m), at = `${sig} in ${chart}`;
     assert.ok(Math.abs(alone.cx() - beside.cx() - (SIZE[0] - BESIDE) / 2) < 1 && alone.cy() === beside.cy(), `${at}: the middle goes from ${beside.cx()} to ${alone.cx()}`);
     const first = lay(beside), then = lay(alone);
     assert.ok(first.length > 1, `${at}: ${first.length} marks laid`);

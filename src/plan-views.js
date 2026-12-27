@@ -3,7 +3,7 @@
 // His ask, Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with the
 // central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The view's card
 // offers four radial views (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
-// the view's own projection, and three painters do:
+// the view's own projection, and four painters do:
 //   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;
 //   'strands'   the painter of the still picture lays every vertex out through one projection (chain-gl-shaders.js,
@@ -14,9 +14,13 @@
 //   'scrolls'   the painter of the Clocks and the Scrolls turns every pixel into its point too, and folds that home
 //               (clocks-fold-gl.js, radialPixel); without WebGL the scrolls are laid copy by copy through the chart's
 //               carrier (chart-carrier.js). Since Sun 27 Dec 2026: both are of his short list of prints (Tue 22 Dec,
-//               11:56), and the log-radial disc of his short list of views (Sun 20 Dec, 11:24).
-// The other prints lay their shapes out by the chart in painters of their own (Draw's strokes, the Weave, the Kagome
-// and the Ripples in shaders of their own) and have no radial view yet.
+//               11:56), and the log-radial disc of his short list of views (Sun 20 Dec, 11:24);
+//   'woven'     a band of the Weave is a strip between the two curves beside its line, as the view has them, and a
+//               pixel of it knows how far its edge is (chain-gl-shaders.js, WEAVE_VS and WEAVE_FS); the cells of the
+//               Kagome are laid through chart.js (kagome-geom.js); without WebGL a band is its outline (chart.js,
+//               radialBand). Since the same day.
+// Two prints have none yet: Draw, whose strokes are laid out by the chart under the hand, and the Ripples, whose shader
+// takes a pixel to its point by the disc's own map.
 // Under them the page shows a radial view gray in the view's card, takes none from a link, and goes back to
 // Poincaré's disc when one of them is chosen (page-charts.js, page-print.js and page-load.js).
 //
@@ -40,6 +44,8 @@ export const RADIAL_PAINTER = Object.freeze({
   pants: 'strands',
   scrolls: 'scrolls',
   clocks: 'scrolls',
+  weave: 'woven',
+  kagome: 'woven',
 });
 
 /** The painter that draws this print in a radial view: '' for a name the table does not hold. */

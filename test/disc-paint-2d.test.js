@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
-import { edgeInk } from '../src/paint-2d.js';
+import { BAND_RIM, edgeInk } from '../src/paint-2d.js';
 import { commasSphere } from '../src/sphere.js';
-import { chartGeom, project, projectIdeal } from '../src/chart.js';
+import { chartGeom, project, projectIdeal, scalesAt, unproject } from '../src/chart.js';
+import { RADIAL_CHARTS, isRadialChart } from '../src/radial-chart.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
@@ -15,11 +16,11 @@ import { swapGlobals } from './_dom.js';
 
 const W = 900, H = 600;
 
-/** A canvas that notes each stroke and fill: its colour and its path (the points gone through, and how many arcs). */
+/** A canvas that notes each stroke and fill: its colour and its path (the points gone through, each of its rounds by itself too, and how many arcs). */
 function notingCanvas() {
   class Path {
-    constructor() { this.pts = []; this.arcs = 0; }
-    moveTo(x, y) { this.pts.push([x, y]); } lineTo(x, y) { this.pts.push([x, y]); }
+    constructor() { this.pts = []; this.rounds = []; this.arcs = 0; }
+    moveTo(x, y) { this.pts.push([x, y]); this.rounds.push([[x, y]]); } lineTo(x, y) { this.pts.push([x, y]); this.rounds.at(-1)?.push([x, y]); }
     arc() { this.arcs++; } ellipse() { this.arcs++; } quadraticCurveTo(a, b, x, y) { this.pts.push([x, y]); } bezierCurveTo(a, b, c, d, x, y) { this.pts.push([x, y]); }
     rect() {} closePath() {} addPath(p) { this.pts.push(...p.pts); this.arcs += p.arcs; }
   }
@@ -36,7 +37,7 @@ function frameOf(chart, m, sc, o) {
   for (const c of sc.cones) if (byF[c.f]) byF[c.f].push(c);
   return {
     o: { kind: 'H', model: m, sel: {}, marks: false, colors: ['#111111', '#222222', '#333333', '#444444'], ...o }, G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 1, zoom: 1, chart, uhpAngle: 0,
-    isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isDisc: chart === 'disc', chartScale: G.Rpx, baseS: G.S, baseR: G.Rpx, collarWmax: () => 11, dark: false, ground: '#f3faf8', ink: '#22222a', edge: '#1d1d24',
+    isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isDisc: chart === 'disc', isRadial: isRadialChart(chart), chartScale: G.Rpx, baseS: G.S, baseR: G.Rpx, collarWmax: () => 11, dark: false, ground: '#f3faf8', ink: '#22222a', edge: '#1d1d24',
     isFluid: false, over: false, marksOff: true, lod: 0, fastLod: false, sc, n, byF, selC: new Set(), RIB: 0.055, conesShown: sc.cones, linesShown: [], segsShown: [], glidesShown: [], sel: {}, funnels: [], markStats: { n: {}, big: {}, dots: 0 },
   };
 }
@@ -79,6 +80,40 @@ test('a weave in the band runs along the strip: each band of it is laid by the s
     const curve = []; for (let i = -400; i <= 400; i++) for (const s of [-1, 1]) curve.push(at(i / 60, s));
     const off = Math.max(...pts.filter(([x]) => x > 5 && x < W - 5).map(([x, y]) => Math.min(...curve.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
     assert.ok(pts.length > 20 && off < 2.5, `band: ${pts.length} points, at most ${off.toFixed(2)} px off the two curves beside the line`);
+  }
+});
+
+/** Does a fill of the path cover the place? (By how often its rounds go about it: two that go opposite ways about one leave a hole there.) */
+function covers({ rounds }, x, y) {
+  let n = 0;
+  for (const r of rounds) for (let i = 0; i < r.length; i++) {
+    const [x0, y0] = r[i], [x1, y1] = r[(i + 1) % r.length], left = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0);
+    if (y0 <= y && y1 > y && left > 0) n++; else if (y1 <= y && y0 > y && left < 0) n--;
+  }
+  return n !== 0;
+}
+
+// (Such a view has no circles and no straight lines: a band lies between two curves that are laid point by point, chart.js, radialBand, and one that the rim cuts all along has one of them in the picture. Since Sun 27 Dec 2026)
+test('the Weave and the Kagome in a radial view: a place has the colour of the band that it lies on by the plane\'s own measure, and where two cross that of the one which is over', () => {
+  const m = makeModel(parseSignature('3333')), half = 0.12, inks = ['#0072b2', '#d55e00'];
+  let s = 11; const R = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  for (const woven of [false, true]) for (const chart of RADIAL_CHARTS) {
+    const lines = Array.from({ length: 14 }, (_, i) => { const d = (R() - 0.5) * (i % 4 ? 3 : 5), a = 2 * Math.PI * R(); return { n: [Math.cosh(d) * Math.cos(a), Math.cosh(d) * Math.sin(a), Math.sinh(d)], half, k: 0, i: i % 2 }; });
+    const { ctx, fills, Path } = notingCanvas(), fr = frameOf(chart, m, { cones: [] }, { woven, gap: 0.5, weave: inks.map((color, i) => ({ color, on: false, over: woven && !i ? [1] : [], lines: lines.filter((l) => l.i === i) })) }), at = { over: 0, alone: 0, none: 0 };
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, fr));
+    for (let k = 0; k < 4001; k++) {
+      // (any place of the picture, or one on a band)
+      const { n } = lines[(k >> 1) % 14], h = Math.hypot(n[0], n[1]), u = 4 * (R() - 0.5), d = half * (2 * R() - 1), q = [0, 1, 2].map((i) => ([n[2] * n[0], n[2] * n[1], h * h][i] * Math.cosh(u) + [-n[1], n[0], 0][i] * Math.sinh(u)) * (Math.cosh(d) / h) + n[i] * Math.sinh(d));
+      const [x, y] = k % 2 ? [W * R(), H * R()] : project(fr.G, q), p = unproject(fr.G, x, y)?.p;
+      if (!p || Math.hypot(x - fr.cx, y - fr.cy) > fr.Rpx - 2) continue;
+      const px = 1 / Math.min(...scalesAt(fr.G, p)), beside = lines.map((l) => Math.asinh(Math.abs(p[0] * l.n[0] + p[1] * l.n[1] - p[2] * l.n[2]))), on = lines.filter((_, i) => beside[i] < half - px), by = lines.filter((_, i) => beside[i] < half * (BAND_RIM + 0.5) + px);
+      // (and no two that lie over one another without their lines meeting: a surface has none such)
+      if (on.length !== by.length || on.length > 2 || (on.length === 2 && Math.abs(on[0].n[0] * on[1].n[0] + on[0].n[1] * on[1].n[1] - on[0].n[2] * on[1].n[2]) > 0.98)) continue;
+      const seen = fills.filter((f) => covers(f.path, x, y)).at(-1)?.ink, want = on.length ? inks[woven ? Math.min(...on.map((l) => l.i)) : Math.max(...on.map((l) => l.i))] : undefined;
+      at[on.length > 1 ? 'over' : on.length ? 'alone' : 'none']++;
+      assert.equal(seen, want, `${woven ? 'the Kagome' : 'the Weave'}, ${chart}, at ${x.toFixed(0)}, ${y.toFixed(0)}, on ${on.length} bands`);
+    }
+    assert.ok(at.over > 10 && at.alone > 100 && at.none > 100, `${chart}: ${JSON.stringify(at)}`);
   }
 });
 

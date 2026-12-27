@@ -2,7 +2,7 @@
 // arrows, the sides of a crown, the dots of the cusps.
 
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
-import { projectInto, projectIdeal, funnelView, bandLineScale, radialLineEnd } from './chart.js';
+import { projectInto, projectIdeal, funnelView, bandLineScale, radialRunEnd } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
@@ -161,9 +161,8 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
  * LINE_FS draw it from the one to the other: no circle and no chord, but its own points). null where none of it is seen.
  */
 function radialRun(G, n0, n1, a = null, b = null) {
-  const h = Math.hypot(n0, n1), far = radialLineEnd(G), C = Math.cosh(far) / Math.max(1e-9, h);
-  if (!(C > 1)) return null;
-  const T = Math.acosh(C);
+  const h = Math.hypot(n0, n1), T = radialRunEnd(G, [n0, n1, 0]);
+  if (!(T > 0)) return null;
   if (!a) return [-T, T];
   const at = (p) => Math.asinh((n1 * p[0] - n0 * p[1]) / h), sa = at(a), sb = at(b);
   const lo = Math.max(-T, Math.min(sa, sb)), hi = Math.min(T, Math.max(sa, sb));

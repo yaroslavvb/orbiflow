@@ -677,6 +677,14 @@ export function cornerRadius(G) {
  * the picture's own corner, where a zoom has taken the rim out of it.
  */
 export const radialLineEnd = (G) => Math.min(radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997), cornerRadius(G) + 0.2);
+/**
+ * And how far along the line with the unit normal n, counted either way from its point nearest the middle, a band `wide` to both
+ * sides of it goes on being drawn: until both of its edges are out there. 0: none of it is seen.
+ */
+export function radialRunEnd(G, n, wide = 0) {
+  const C = (Math.cosh(radialLineEnd(G)) + Math.abs(n[2]) * Math.sinh(wide)) / Math.max(1e-9, Math.hypot(n[0], n[1]) * Math.cosh(wide));
+  return C > 1 ? Math.acosh(C) : 0;
+}
 
 /**
  * A line of the plane as a radial view draws it, or a curve beside it: the places [x, y] in CSS px, from one end to the
@@ -725,6 +733,16 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
     tPrev = t; pPrev = pt;
   }
   return pts;
+}
+/**
+ * A band of the plane in such a view, `half` wide to either side of the line with the unit normal n: its outline, once round, CSS px; null where none of it is seen. One that
+ * the rim cuts all along, so that one of its edges is out of the picture, is closed round a place far out beyond it: whoever fills it keeps to the picture's round.
+ */
+export function radialBand(G, n, half) {
+  const edges = [radialCurve(G, n, half), radialCurve(G, n, -half).reverse()], [one, other] = edges;
+  if (one.length && other.length) return one.concat(other);
+  const edge = one.length ? one : other, side = n[2] > 0 ? 1 : -1, h = Math.hypot(n[0], n[1]);
+  return edge.length ? edge.concat([[G.cx + (4 * side * G.Rpx * n[0]) / h, G.cy - (4 * side * G.Rpx * n[1]) / h]]) : null;
 }
 /** Does the line with the unit normal n come into a radial view's picture? (asinh |n z| is how near the middle it comes.) */
 export const radialLineSeen = (G, n) => Math.asinh(Math.abs(n[2])) < (radialEnds(G.rk) ? G.ra : radialRho(G.rk, G.ra, 0.9997));
