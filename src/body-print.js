@@ -8,8 +8,8 @@
 // Pure: no DOM, no WebGL.
 //
 //   dressed(cut, model, rule, places) -> { tri, places, parts, cuffs }
-//        parts   [{ part, first, count, start }], as gl3-printed.js draws them (drawParts): the triangles that wear the print. tri is cut.tri itself, and all have their
-//                places in one row, three numbers a point (part: 0)
+//        parts   [{ part, first, count, start, own }], as gl3-printed.js draws them (drawParts): the triangles that wear the print. tri is cut.tri itself, and all have their
+//                places in one row, three numbers a point (part: 0). own: from the hexagon's frame to the model's home frame, where this very one lies
 //        cuffs   the same for the cuffs, each with its side (cut.sides). They are white; what lies under them is there for a cuff that comes and goes softly
 //        rule    skinPrint(asItStands(model), …), of the model as it stands (body-map.js: while a slider is dragged its geometry is put off); places: the row of the step before, to be filled again (none, or another body's: there is a new one)
 
@@ -23,7 +23,7 @@ export function dressed(cut, model, rule, places = null) {
   const { at, home } = standOn(cut, model), starts = new Map(), all = cut.hexagons.map(({ side, y, par, tile, from, count }) => {
     const key = 2 * y + par;
     if (!starts.has(key)) starts.set(key, skinStart(rule, mul(home, at(tile)), model.geo.hex[y].centre));
-    return { side, part: 0, first: 3 * from, count: 3 * count, start: starts.get(key) };
+    return { side, part: 0, first: 3 * from, count: 3 * count, start: starts.get(key), own: mul(home, at(tile)) };
   });
   places.set(inHexagons(cut, model));
   return { tri: cut.tri, places, parts: all.filter((x) => x.side < 0), cuffs: all.filter((x) => x.side >= 0) };

@@ -97,7 +97,7 @@ function made(text) {
 
 export const square = (values) => mat(Math.sqrt(values.length), values);
 
-const WIDE = { vec2: 2, vec3: 3, vec4: 4, mat2: 4, mat3: 9, mat4: 16 };
+const WIDE = { vec2: 2, vec3: 3, vec4: 4, ivec2: 2, mat2: 4, mat3: 9, mat4: 16 };
 /** The uniforms that a source declares: { name, type, wide: how many numbers one has, many: how many of them a list has, 0 where it is none }. */
 const declared = (source) => [...source.matchAll(/uniform\s+(?:highp\s+|mediump\s+)?(\w+)\s+([^;]+);/g)].flatMap(([, type, names]) => names.split(',').map((w) => w.trim().match(/^(\w+)(?:\s*\[(\d+)\])?/)).filter(Boolean).map(([, name, many]) => ({ name, type, wide: WIDE[type] ?? 1, many: +(many ?? 0) })));
 

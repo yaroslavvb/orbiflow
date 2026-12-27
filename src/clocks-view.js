@@ -26,7 +26,8 @@
 // The parts: which copies a picture shows (clocks-walk.js), where each scroll stands on the screen (clocks-layout.js), the
 // canvas painted from that (clocks-paint.js) or the mesh (clocks-mesh-gl.js), how far the fronts go in an exposure
 // (clocks-exposure.js), the sphere's shutter (clocks-shutter-gl.js), a ball for the flat surfaces (clocks-ball-gl.js), the
-// hyperbolic picture by its pixels (clocks-fold-gl.js), and the scroll nearest to the pointer (clocks-nearest.js). Here: what
+// hyperbolic picture by its pixels (clocks-fold-gl.js), and the scroll nearest to the pointer (clocks-nearest.js). A closed
+// figure in the Surface works the scrolls out for itself, and is told here what they show (skin-scrolls.js). Here: what
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
@@ -57,18 +58,20 @@ import { flatSphereDisc } from './chart-kinds.js';
  * deps: { canvas, getModel(), getBase() (the surface's own piece), getPlan(model, base) → { tc } | null (the
  * assignment's plan on it), getDisc(), rawToPiece(model, base) (hyperbolic: the picture into the piece's frame,
  * unfolded), foldedToPiece(model, base) (the same, folded: where no assignment is on), dark(), pop(detail) (a copy
- * came or went at once: the page's meter of pops), redraw() (ask the pane for a picture) }.
+ * came or went at once: the page's meter of pops), redraw() (ask the pane for a picture), isRuled() (nothing is to be drawn here:
+ * the Surface's figure alone shows the print, and works it out for itself) }.
  *   setOn(on, still)   Scrolls stays full and only redraws with the pane. Clocks runs its own timer.
  *   foldsMirrors()     the surface that is up is worked out at every pixel, and the mirrors' lines can be this view's to draw
  *   sync()        the pane drew in this frame: draw again now, so that marks and scrolls are one picture
  *   paintInto(g)  the pane asks for the scrolls on a canvas of its own, to pass them through the picture's shutter
  *                 with everything else that moves (disc.js): the canvas here stays empty until the pane draws again
+ *   worn(px)      what such a figure is told
  *   seek(t|null)  stand at the time t (seconds); null: run again
  *   state(most)   for the checks; `most`: how many of the copies' places at most (400)
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false, prepareAhead() {} };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, worn: () => null, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false, prepareAhead() {} };
   none.painter = ({ setOn }) => clocksPainter(none, { setOn });   // (a row of the pane's painters: clocksPainter, at the end of this file)
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
@@ -91,7 +94,7 @@ export function createClocksView(deps) {
   // (and the one of a hyperbolic surface at every pixel: clocks-fold-gl.js. `folded`: the last frame was its, here or in the pane's
   // shutter, and no copy was walked to for it; `mirrorsHere`: the pane has left the mirrors' lines to it)
   const fold = createFoldStage(canvas, redrawn);
-  let folded = false, mirrorsHere = false;
+  let folded = false, mirrorsHere = false, told = null;  // (told: what a closed figure was last told, worn)
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   const fronts = createFrontExposure();
   function holdAt(t) {
@@ -457,10 +460,10 @@ export function createClocksView(deps) {
   const tick = (t) => {
     raf = 0;
     if (!on) { endIdleAnim(); return; }
-    const stale = isGeoStale(deps.getModel?.());
+    const stale = isGeoStale(deps.getModel?.()), ruled = !!deps.isRuled?.();
     // (the pane has drawn them in this frame: their own motion goes on in its picture where it stood, and ends where the pane moves)
     if (inThisFrame(syncedAt)) { syncedAt = -Infinity; idleAnimating &&= !!deps.onPaneFrame?.(t); }
-    else if (baked > 0) {
+    else if (baked > 0 && !ruled) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
       if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (!stale && nowMs() - baked > 4 * BAKED_MOST) drawSeen(); }
@@ -469,7 +472,7 @@ export function createClocksView(deps) {
       // that are pictures by the page's pacer. Never gate sync(), an explicit seek, or recovery of the
       // sharp picture above.
       if (!deps.pictureDue || deps.pictureDue(t)) {
-        drawSeen();
+        if (!ruled) drawSeen();
         idleAnimating = true;
         if (typeof deps.onFrame === 'function') deps.onFrame(t);
       }
@@ -584,11 +587,28 @@ export function createClocksView(deps) {
       holdAt(paused ? at ?? CLOCK_PERIOD / 2 : null);
     },
     pausedAt: () => held,
+    /**
+     * What a closed figure is told of the scrolls, to work them out at each of its own pixels (skin-scrolls.js); null where there are none. px: about how far a scroll reaches there, CSS px.
+     *   set, kinds, still, expo, dark, ground   as the painter of the hyperbolic picture is told them (clocks-fold-gl.js);   toPiece: from the model's home frame into the piece, the copies counted on
+     *   runs   does their time go on? The same record comes again for as long as nothing in it is another
+     */
+    worn(px) {
+      const m = deps.getModel(), base = deps.getBase(), dark = isDark(), ground = groundRgb(dark);
+      if (!on || !m || !base || base.kind !== m.kind || !ground || isGeoStale(m) || standOn(m, base)) return null;
+      const t = still ? CLOCK_PERIOD / 2 : time(), runs = !still && held === null, { view } = m.st;
+      if (told?.set === set && told.t === t && told.runs === runs && told.dark === dark && told.view === view) return told;
+      const F = pieceFrames(deps, m, base, set.on ? set.tc : null), { W, H } = paneSize();
+      if (!F) return null;
+      const expo = clocksExposure(W, H, px);
+      last = { ...last, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r };
+      lastDrawAt = clock();
+      return (told = { set, t, view, runs, still, dark, ground, expo, kinds: kindsAt(set, still, t, false, expo), toPiece: mul3(F.toPieceM, view) });
+    },
     /** How far a scroll reaches from its middle, by the measure of the plane; 0: there is none. */
     reach: () => (on && set ? set.r : 0),
     /** The scrolls' own time now, in seconds: the held one where they stand (what the pencil's copies that run backwards come by: fluid-loop.js). */
     time: () => time(),
-    seek: (t) => { holdAt(t); if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
+    seek: (t) => { holdAt(t); if (on && !(baked > 0) && !deps.isRuled?.()) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
     /** The colour behind the canvas, for whoever compares this canvas with the pane's own picture (the page's probe). */
     ground: () => groundBehind(isDark()),
     /**

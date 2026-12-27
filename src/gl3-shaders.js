@@ -4,6 +4,7 @@
 import { MAXE } from './gl3-figure.js';
 import { PRINTED_FRAGMENT } from './gl3-printed.js';
 import { SKIN_GLSL } from './skin-shaders.js';
+import { SCROLL_SKIN_GLSL } from './skin-scrolls.js';
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
 import { GLSL_HEAD } from './gl-utils.js';
 
@@ -92,12 +93,13 @@ vec4 torusInk(vec2 uv) {
 ${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr: '0.2' })}
   return mix(linearInk, resCol, uCrisp*(1. - smoothstep(0.9, 1.35, footprint)));
 }`;
-// (skinned: the torus wears a print that is a rule, skin-shaders.js. A program of its own, made when it first does: the
+// (skinned: the torus wears a print that is a rule, skin-shaders.js, or scrolls that it works out for itself, skin-scrolls.js. A program of its own, made when it first does: the
 // figure's own is made as the page opens)
 const TORUS_SKIN = `
 #define SKIN_FOLD_ALONE
-${SKIN_GLSL}
+${SKIN_GLSL}${SCROLL_SKIN_GLSL}
 vec4 torusSkin(vec2 uv) {
+  if (uScOn.x > 0) { vec3 p = vec3(uv, 1.); return scrollInk(p, dFdx(p), dFdy(p)); }
   vec3 q = skinAt(uv);
   return skinInk(q, dFdx(q), dFdy(q));
 }`;
