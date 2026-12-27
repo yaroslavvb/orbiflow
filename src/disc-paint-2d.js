@@ -1519,9 +1519,9 @@ export function createDiscPaint2D() {
     }
     // (nameLook: the page's theme and the features' colours, told where the print and its ground have two tones of their own, as the commas past 16 times: the names look there as they do over the commas' pane)
     const { dark: night, colors } = o.nameLook ?? o, plate = plateInk(!!night), chosen = o.nameLook ? themeOf(!!night).ink : ink;
-    // (`v`: the vertex of the feature that the name goes with. A cusp's and a funnel's stand by no point of the picture, and go from where they stood in the last one: `was`)
+    // (`v`: the vertex of the feature that the name goes with. A cusp's and a funnel's stand by no point of the picture, and go from where they stood in the last one, `was`; or are there anew, where another copy of a funnel is the largest now)
     const names = [], put = (t, x, y, room, v = null) => {
-      const was = t.was > 0.004 ? [t.x - x, t.y - y] : [0, 0];
+      const was = t.was > 0.004 && Math.hypot(t.x - x, t.y - y) < 0.2 * Math.min(W, H) ? [t.x - x, t.y - y] : [0, 0];
       t.x = x; t.y = y; t.seen = t.a * room;
       names.push({ f: t.f, text: o.names[t.f], x, y, color: selC.has(t.f) ? chosen : colors[t.f], alpha: t.seen, v: v || Object.assign([x, y], { back: was }) });
     };

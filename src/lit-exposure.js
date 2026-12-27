@@ -22,7 +22,7 @@ import { GLOBE_ID, PROJDISC_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
 import { exposureSpan, parseCssColor } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
-import { fillSmears, smearOf, laySmearedWord, laySpecks, between, partOf, SLOW_PX, SMALL_PX } from './smear.js';
+import { fillSmears, smearOf, smearOfDot, laySmearedWords, laySpecks, between, partOf, SLOW_PX, SMALL_PX } from './smear.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { genExp, eExp } from './vendor/motion/motion-60hz.js';
 import { psuToSO21 } from './vendor/psu.js';
@@ -169,8 +169,8 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     laid = fillSmears(ctx, cores, { ...all, ...inkOf(core), dark: false }) || laid;
   }
   /**
-   * Small things that keep their shape, [{ v, alpha, polys(), word }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
-   * stands, each a row of points; `word`: what is written on it, if anything, { text, x, y, wide, color, font } (smear.js, laySmearedWord). `edge`: how wide its edge is, both sides together. Those that did not
+   * Small things that keep their shape, [{ v, alpha, polys(), dot, word }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
+   * stands, each a row of points, or `dot`: it is one, { x, y, r }, or a ring that goes further than it is large, with nothing within { …, hole } px; `word`: what is written on it, if anything, { text, x, y, wide, color, font } (smear.js, laySmearedWords). `edge`: how wide its edge is, both sides together. Those that did not
    * move are given back. (`ground`: how light it is under them, where they lie over something else than the print's own ground.)
    */
   function shapes(ctx, list, { edge, ...look }) {
@@ -178,14 +178,14 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     for (const t of list) {
       const d = new Float64Array(2 * MARK_PLACES);
       if (!wayBack(t.v, ofMarks, d) || Math.hypot(d[end], d[end + 1]) < TAP_PITCH_PX) { still.push(t); continue; }
-      const one = smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11, t.word ? 16 : 8);
+      const one = t.dot ? smearOfDot(t.dot.x, t.dot.y, t.dot.r, edge, d, t.alpha, t.dot.hole) : smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11, 8);
       if (edge > 0) edges.push(...one.edges);
       cores.push(...one.cores);
-      if (t.word) words.push([t, d]);
+      if (t.word) words.push({ word: t.word, rgb: inkOf(t.word.color).rgb, d, alpha: t.alpha });
     }
     lay(ctx, edges, cores, look);
     const plate = words.length ? inkOf(look.core) : null, light = plate && lerp(look.ground ?? ground, plate.rgb.reduce((a, b) => a + b, 0) / 3, plate.own);
-    for (const [{ word, alpha }, d] of words) laySmearedWord(ctx, word, d, { rgb: inkOf(word.color).rgb, ground: light, alpha, soft, dpr });
+    if (words.length) laySmearedWords(ctx, words, { ground: light, soft, dpr });
     return still;
   }
 
@@ -359,5 +359,5 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   }
   /** How a thing came that goes with no point of the picture, over the step: place(G, M) says where it stands on the chart G once the points have gone by M (null: they stand). */
   const back = (place) => { const a = place(was, first), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
-  return { G, was, stepPx, soft, steps, oneBack, shapes, specks, lines, stroke, back, laid: () => laid };
+  return { kind, G, was, stepPx, soft, steps, oneBack, shapes, specks, lines, stroke, back, laid: () => laid };
 }

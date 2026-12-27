@@ -150,10 +150,10 @@ export function createCopyLabelChooser() {
 
 /** A pill: how high it is and how round, px, and how much wider than its word. */
 const PILL_HIGH = 18, PILL_ROUND = 5, PILL_PAD = 8;
-/** Its outline about (x, y), `wide` px wide, as a row of points: four to a corner, a sixth of a px inside of the round at the most. */
+/** Its outline about (x, y), `wide` px wide, as a row of points: three to a corner, a sixth of a px inside of the round at the most. */
 function pillAt(x, y, wide) {
   const w = wide / 2 - PILL_ROUND, h = PILL_HIGH / 2 - PILL_ROUND, out = [];
-  for (let i = 0; i < 16; i++) { const k = i >> 2, a = ((i - k) * Math.PI) / 6; out.push([x + (k === 0 || k === 3 ? w : -w) + PILL_ROUND * Math.cos(a), y + (k < 2 ? h : -h) + PILL_ROUND * Math.sin(a)]); }
+  for (let i = 0; i < 12; i++) { const k = Math.floor(i / 3), a = ((i - k) * Math.PI) / 4; out.push([x + (k === 0 || k === 3 ? w : -w) + PILL_ROUND * Math.cos(a), y + (k < 2 ? h : -h) + PILL_ROUND * Math.sin(a)]); }
   return out;
 }
 function wideOf(ctx, text, widthCache) {

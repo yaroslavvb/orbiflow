@@ -32,16 +32,20 @@ export const shutterOn = (ctx) => openOn.get(ctx.canvas)?.() ?? null;
 /**
  * The pane D tells of each picture as it begins to draw it: what it was told to draw (`o`; null: a picture that is none of the pane's own, D.apart) and the motion that its
  * painters go by. → was anything of the picture before laid through its shutter? (Then the canvas is not to be kept as it is.)
+ * And D.laidOver() says of the last picture whether anything was laid over it through its shutter (`exposed`), and whether something was laid as it stands though the picture moved, for its painters said that they had not exposed it (`sharp`).
+ * Where they had, that is a ghost: pattern-ghost.js counts it.
  */
 export function createPaneShutter(D) {
-  let last = { kind: '', G: null, at: -Infinity, shut: null };
+  let last = { kind: '', G: null, at: -Infinity, shut: null, sharp: false };
+  D.laidOver = () => ({ sharp: last.sharp, exposed: !!last.shut && last.shut.laid() });
   return (o, motion) => {
     openOn.delete(D.canvas);
     if (!o) return false;
-    const { kind } = o, G = geomOf(D, kind), was = last, now = (last = { kind, G, at: nowMs(), shut: null }), moving = !!motion && motion.open > 0;
+    const { kind } = o, G = geomOf(D, kind), was = last, now = (last = { kind, G, at: nowMs(), shut: null, sharp: false }), moving = !!motion && motion.open > 0;
     const open = () => {
-      const { euclidChart } = D;
-      if (!was.G || was.kind !== kind || !(exposedUnder({ ...o, euclidChart }) ?? !!D.blurInfo().blurActive)) return null;
+      const { euclidChart } = D, own = exposedUnder({ ...o, euclidChart, underShut: o.underShut ?? (o.over || (o.fluid && !o.underPaint) ? D.underShut?.() : undefined) });
+      if (!(own ?? !!D.blurInfo().blurActive)) { now.sharp = own !== false; return null; }
+      if (!was.G || was.kind !== kind) return null;
       // (what a hand has zoomed is in the motion, disc.js, withZoomStep, but for the pane of the Commas, which was told of it by itself. A picture that leapt to another size has gone no way: of
       // its chart then only what a hand slides or turns counts, a sheet of the ball and Riemann's sphere)
       const before = o.over || motion.zoomLog ? was.G : { ...G, ox: was.G.ox, oy: was.G.oy, riemannView: was.G.riemannView };
@@ -58,17 +62,16 @@ export function createPaneShutter(D) {
 
 // ---- strokes
 
-/** What `trace` draws, as rows of places: the very way that is stroked at rest, so that its dashes are counted from the same end of it. */
-export function rowsBy(trace) {
+/** What `trace` draws, as rows of places: the very way that is stroked at rest, so that its dashes are counted from the same end of it. `fine`: how far a circle may lie beside them, px. */
+export function rowsBy(trace, fine = 0.05) {
   const rows = [];
   let row = null;
   const moveTo = (x, y) => { rows.push((row = [[x, y]])); }, lineTo = (x, y) => { if (row) row.push([x, y]); else moveTo(x, y); };
   trace({
     moveTo, lineTo, closePath: () => { if (row) lineTo(...row[0]); },
     quadraticCurveTo(x1, y1, x, y) { const [x0, y0] = row[row.length - 1]; for (let i = 1; i <= 32; i++) { const t = i / 32, s = 1 - t; lineTo(s * s * x0 + 2 * s * t * x1 + t * t * x, s * s * y0 + 2 * s * t * y1 + t * t * y); } },
-    // (within a twentieth of a px of the circle)
     arc(x, y, r, from, end, back = false) {
-      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, n = Math.max(2, Math.ceil(by / Math.sqrt(0.4 / r)));
+      const all = 2 * Math.PI, by = Math.abs(end - from) >= all ? all : (((back ? from - end : end - from) % all) + all) % all, n = Math.max(2, Math.ceil(by / Math.sqrt((8 * fine) / r)));
       for (let i = 0; i <= n; i++) { const a = from + ((back ? -1 : 1) * by * i) / n; lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); }
     },
   });
@@ -82,7 +85,7 @@ export const cameBy = (rows, back) => rows.map((row) => row.map((at) => Object.a
  */
 export function strokeBy(ctx, traces, { width, edge = 0, dash = [], core, halo = core }) {
   const shut = shutterOn(ctx);
-  if (shut) { shut.stroke(ctx, traces.flatMap(rowsBy), { width, edge, dash: dash.length ? dash : null, core, halo }); return; }
+  if (shut) { shut.stroke(ctx, traces.flatMap((trace) => rowsBy(trace)), { width, edge, dash: dash.length ? dash : null, core, halo }); return; }
   for (const trace of traces) {
     ctx.beginPath(); trace(ctx);
     if (edge > 0) { ctx.lineWidth = width + edge; ctx.strokeStyle = halo; ctx.stroke(); }
@@ -93,8 +96,8 @@ export function strokeBy(ctx, traces, { width, edge = 0, dash = [], core, halo =
 
 /** The shutter that is open on ctx's canvas, where the chart itself went since the picture before: a hand zooms. (The half-plane's rim is at the foot of the window or below it at every zoom.) */
 export function chartWent(ctx) {
-  const shut = shutterOn(ctx);
-  return shut && shut.G.chartId !== UHP_ID && Math.hypot(shut.was.cx - shut.G.cx, shut.was.cy - shut.G.cy) + Math.abs(shut.was.Rpx - shut.G.Rpx) > 0.5 ? shut : null;
+  const shut = shutterOn(ctx), { kind, G, was } = shut || {};
+  return shut && !(kind === 'H' && G.chartId === UHP_ID) && Math.hypot(was.cx - G.cx, was.cy - G.cy) + Math.abs(was.Rpx - G.Rpx) > 0.5 ? shut : null;
 }
 /** What goes with the chart, and with no point of the picture: the rim and what is on it, `trace`, in one ink. */
 export function strokeWithChart(ctx, trace, width, ink) {
@@ -106,8 +109,8 @@ export function strokeWithChart(ctx, trace, width, ink) {
 
 // ---- marks
 
-/** So many marks of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. */
-const MOST_MARKS = 60, MOST_RINGS = 24;
+/** So many marks of one look go through the shutter in their shape in a picture, and so many rings, the largest of them: towards a rim they are specks by the hundred, side by side. And a mark no larger than SPECK_PX is one in any case. */
+const MOST_MARKS = 24, MOST_RINGS = 40, SPECK_PX = 2.5;
 const largest = (list, most) => (list.length > most ? list.slice().sort((a, b) => b.r - a.r).slice(0, most) : list);
 /** An ink at a part `k` of its strength. */
 export function inkAt(css, k) { const [r, g, b, a] = parseCssColor(css, [0.5, 0.5, 0.5, 1]); return `rgba(${Math.round(255 * r)},${Math.round(255 * g)},${Math.round(255 * b)},${a * k})`; }
@@ -120,9 +123,10 @@ const vertexOf = (m) => m.v || [m.x, m.y, [m.c.p[0], m.c.p[1], m.c.p[2] ?? 1]];
 export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
-  const most = new Set(largest(list, MOST_MARKS)), things = [...most].map((m) => ({
-    m, v: vertexOf(m), alpha: m.alpha, polys: () => { const is = shapeOf(m); return sphereMarkPieces(is ? is.n : 0, m.x, m.y, m.r - pen / 2, rotatedAxes(is ? is.turn : 0)); },
-  }));
+  const most = new Set(largest(list.filter((m) => m.r > SPECK_PX), MOST_MARKS)), things = [...most].map((m) => {
+    const is = shapeOf(m), { x, y } = m, r = m.r - pen / 2;
+    return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
+  });
   const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: m.r - pen / 2, alpha: m.alpha })), { edge: wide, core, halo });
   return [...few, ...shut.shapes(ctx, things, { edge: wide, core, halo })].map((t) => t.m);
 }
@@ -130,23 +134,30 @@ export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core }, 
 export function smearRings(ctx, list, { width, core }) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
-  const most = new Set(largest(list, MOST_RINGS)), went = new Set(), sets = [...most].flatMap((m) => {
-    const back = shut.oneBack(vertexOf(m));
-    return back ? [{ m, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI)), back) }] : [];
-  });
-  for (const { m } of sets) went.add(m);
-  for (const { m } of shut.lines(ctx, sets, { width, edge: 0, core, halo: core })) went.delete(m);
+  // (one that goes further than it is large covers a place beside its way for as long as there is of it there: smear.js, smearOfDot. A slower one is a line that goes round)
+  const most = new Set(largest(list, MOST_RINGS)), went = new Set(), sets = [], things = [];
+  for (const m of most) {
+    const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2;
+    if (!back) continue;
+    went.add(m);
+    if (Math.hypot(...back) * shut.steps > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
+    else sets.push({ m, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
+  }
+  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core })]) went.delete(m);
   // (a smaller one has next to nothing in it: a speck, as much of one as it is filled)
   const specks = list.filter((m) => !most.has(m)).map((m) => { const r = m.r + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * m.r * width) / (r * r)) }; });
   return [...list.filter((m) => most.has(m) && !went.has(m)), ...shut.specks(ctx, specks, { core }).map((t) => t.m)];
 }
-/** The rings with a number in them, `n`, of the orders from ten on (marks.js, markBadge), in the ink `ink` on the ground's: plates with a word. */
+/** The rings with a number in them, `n`, of the orders from ten on (marks.js, markBadge), in the ink `ink` on the ground's: a plate with a word, and the ring on its edge. */
 export function smearBadges(ctx, list, ink, ground) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   const things = list.map((m) => {
     const { label, r, pen, font } = badgeOf(m.n, m.r);
-    return { m, v: vertexOf(m), alpha: m.alpha, polys: () => sphereMarkPieces(0, m.x, m.y, r - pen / 2, rotatedAxes(0)), word: { text: label, x: m.x, y: m.y + 0.45, wide: 2 * r, color: ink, font }, pen };
+    return { m, r, pen, v: vertexOf(m), alpha: m.alpha, dot: { x: m.x, y: m.y, r }, word: { text: label, x: m.x, y: m.y + 0.45, wide: 2 * r, color: ink, font } };
   });
-  return shut.shapes(ctx, things, { edge: 2 * things[0].pen, core: ground, halo: ink }).map((t) => t.m);
+  // (what stands under it is the print's colour there, and not the ground between)
+  const stand = new Set(shut.shapes(ctx, things, { edge: 0, core: ground, halo: ground, ground: 0.4 }).map((t) => t.m));
+  for (const { m, r, pen, v } of things) if (!stand.has(m)) smearRings(ctx, [{ ...m, v, r }], { width: pen, core: ink });
+  return [...stand];
 }
