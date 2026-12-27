@@ -307,8 +307,10 @@ export function handleLeadSets(scene, place, pose) {
     const bell = onBell(e.bell.rings, clamp01(far));
     return round(tau, piece, e.rimH + e.rimR * bell.A, e.rimR * bell.B);
   });
+  // (what lies between the ball and a rim, a waist, a handle's mouth or a cap goes along the figure, up the neck that is there, and not straight through it: until Sun 27 Dec 2026 each of these surfaces began a fiftieth to a thirtieth of the figure's radius off it)
+  const along = (p, rim, share) => { const d = norm(sub(lerp(p, rim, share), ball.c)); return share < 1 ? addScaled(ball.c, d, reach(d)) : rim; };
   const mirrorStart = funnelStart && rimsOnEnds(on, W.mirrors, mirrorEnds, (M, e, round) => (
-    e.kind === 'crown' ? crownStart(W, M, ball, e, az) : (rec, p) => lerp(p, round(rec.mTau, rec.piece, e.rimH, e.rimR), rec.mBlend)));
+    e.kind === 'crown' ? crownStart(W, M, ball, e, az) : (rec, p) => along(p, round(rec.mTau, rec.piece, e.rimH, e.rimR), rec.mBlend)));
   if (!mirrorStart) return null;
   const horns = conesOnSpikes(on, scene.cones, place.match, ends.filter((e) => e.kind === 'spike'));
   const warpAz = azimuthWarp(on.anchors);
@@ -335,11 +337,11 @@ export function handleLeadSets(scene, place, pose) {
     if (rec.fIdx >= 0) {
       const onFunnel = funnelStart[rec.fIdx];
       if (rec.fFar > 0) return onFunnel(rec.fTau, rec.fFar, rec.piece);
-      if (rec.fBlend > 0) return lerp(p, onFunnel(rec.fTau, 0, rec.piece), rec.fBlend);
+      if (rec.fBlend > 0) return along(p, onFunnel(rec.fTau, 0, rec.piece), rec.fBlend);
     }
     if (rec.mIdx >= 0 && rec.mBlend > 0) return mirrorStart[rec.mIdx](rec, p);
     if (rec.c < 0 || !(rec.f > 0)) return p;
-    return lerp(p, mouthStart[rec.c](0, rec.sig, rec.piece), smooth(rec.f / fNeck));
+    return along(p, mouthStart[rec.c](0, rec.sig, rec.piece), smooth(rec.f / fNeck));
   };
   return startSets(scene, place, startOf, ball, caps);
 }
