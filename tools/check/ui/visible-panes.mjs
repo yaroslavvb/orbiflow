@@ -68,12 +68,19 @@ section('Visible panes in a settled Cut recording', async () => {
     const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), hash, true, { shipped: true });
     try {
       await rest(page);
-      await page.waitForTimeout(300); // the settled mesh check is deferred by 100 ms
-      const result = await page.evaluate(() => {
-        const e = window.orbiflow.skipLog.flush('marker'), d = e.diagnostics;
+      // The page looks at the bands 100 ms after its last picture, and the
+      // stage has no answer while a picture is due. One more is when the
+      // sharp pictures of the print that the shape wears are ready
+      // (src/fine-coat.js): 292 to 347 ms after the rest in ten openings.
+      // Until Sun 27 Dec 2026 both were read at 300. Now at one moment
+      // that has them both.
+      const result = await page.evaluate(async () => {
+        const o = window.orbiflow, until = performance.now() + 15000;
+        while (!(o.fidelity.get().cutBands && o.stage.cutBandInfo()) && performance.now() < until) await new Promise((r) => requestAnimationFrame(r));
+        const sampled = o.stage.cutBandInfo()?.handleEnds, e = o.skipLog.flush('marker'), d = e.diagnostics;
         return { cut: e.decomposing, panes: d.visiblePanes, ends: d.cutBands?.handleEnds,
-          selection: d.cutBands?.selection, sampled: window.orbiflow.stage.cutBandInfo()?.handleEnds,
-          chosen: [...window.orbiflow.stage.deco.selected].sort().join() };
+          selection: d.cutBands?.selection, sampled,
+          chosen: [...o.stage.deco.selected].sort().join() };
       });
       const shape = await shapeOf(page);
       result.numbers = shape && Object.keys(shape.numbers).sort().join();

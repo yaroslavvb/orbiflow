@@ -26,7 +26,7 @@ section('his note of Fri 4 Dec 2026: a kaleidoscope opens with all its lines', a
       return { mid, all };
     }, b64);
   };
-  const opened = await lineInk(), marks = await K.evaluate(() => window.orbiflow.marksShown());
+  const opened = await lineInk();
   const box = await K.locator('#c2').boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
   await K.mouse.move(cx, cy); await K.mouse.down();
   for (let i = 1; i <= 6; i++) { await K.mouse.move(cx + 2 * i, cy + i); await K.waitForTimeout(16); }
@@ -34,6 +34,10 @@ section('his note of Fri 4 Dec 2026: a kaleidoscope opens with all its lines', a
   await rest(K);
   await K.waitForTimeout(900);
   const moved = await lineInk();
-  ok(marks.segs > 5000 && opened.mid > 2000 && opened.mid > 0.85 * moved.mid && opened.mid < 1.15 * moved.mid && opened.all > 0.85 * moved.all, '∗732 opens with its mirrors\' lines drawn all over the disc, as many in its middle as after the first move: none are missing until the picture is touched', `(${marks.segs} stretches of mirror; light pixels in the middle of the disc: ${opened.mid} as it opens, ${moved.mid} after a move; in the whole picture ${opened.all} and ${moved.all})`);
+  // (and what is counted there are the lines: without the marks next to nothing is left. The page's own list of what it shows was asked for that until Sun 27 Dec 2026. The disc's lines are in the picture that the folding painter
+  //  makes of one cell now, domain-gl.js, and that list has none of them)
+  await K.evaluate(() => window.orbiflow.setMarks(false)); await rest(K); await K.waitForTimeout(900);
+  const bare = await lineInk();
+  ok(opened.mid > 2000 && bare.mid < 0.1 * opened.mid && opened.mid > 0.85 * moved.mid && opened.mid < 1.15 * moved.mid && opened.all > 0.85 * moved.all, '∗732 opens with its mirrors\' lines drawn all over the disc, as many in its middle as after the first move: none are missing until the picture is touched', `(light pixels in the middle of the disc: ${opened.mid} as it opens, ${moved.mid} after a move, ${bare.mid} without the marks; in the whole picture ${opened.all}, ${moved.all} and ${bare.all})`);
   await ctx.close();
 }, 8);
