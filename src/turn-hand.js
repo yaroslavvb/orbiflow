@@ -17,8 +17,8 @@ export const PULLS = 5 * DEG, HOLDS = 2 * DEG;
 export const FIXED_STOPS = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => Object.freeze({ by: wrapTurn(d * DEG), of: null })));
 /** A hand that turns no faster than this feels all of a stop, and one that turns faster than that nothing, radians in an ms; and over how long its pace is taken, ms. */
 const SLOW = 40 * DEG / 1000, FAST = 120 * DEG / 1000, PACE_TAU = 60;
-/** How long a step of the hand takes to come through, ms: as in a drag that slides the picture (pattern-gestures.js, DRAG_TAU). */
-const HAND_TAU = 22;
+/** How long a step of the hand takes to come through, ms: as in a drag that slides the picture (pattern-gestures.js, DRAG_TAU); and the sign of a stop to come and to go (turn-sign.js). */
+const HAND_TAU = 22, GLOW_TAU = 50;
 /** What is left of it when it is less than this is made at once, radians; and so near to the middle, px, a pointer has no bearing. */
 const REST = 1e-5, LEAST_R = 8;
 
@@ -44,14 +44,15 @@ export function createTurnHand() {
   let hand = 0, seen = 0, shown = 0;          // how far round the hand is; how much of that has come through; and how far round the picture is
   let want = 0, pace = 0;                     // how much further a stop would have the picture; and how fast the hand goes
   let ask = () => null, stops = null, from = 0;   // whom the stops are asked of, what they are, and how far round the picture was when they were asked for
-  const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = from = 0; stops = null; };
+  let near = null, glow = 0, lit = 0;             // the stop that the picture is at or near, how strongly that is shown, and how strongly it is to be
+  const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = from = glow = lit = 0; stops = near = null; };
   // (a hand begins, and goes on by other stops, as one that is too fast to feel them: a picture that stands a degree beside one glides there with the next steps, and does not leap)
   const asks = () => { hand += shown - seen; seen = from = shown; want = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
   const H = {
     held: () => id !== null,
     has: (ev) => id !== null && ev.pointerId === id,
-    /** Has the picture still some of its way to go? */
-    moving: () => hand !== seen || shown !== seen + want,
+    /** Has the picture still some of its way to go, or the sign? */
+    moving: () => hand !== seen || shown !== seen + want || glow !== lit,
     /** Where the pointer is, and what the picture is turned about. */
     at: () => spot, middle: () => mid,
     /** turnStops(): the stops from how the picture stands now (turn-stops.js); none: the fixed ones. They are asked for as the hand comes down, where the picture stands still as yet: for a surface new to the page it takes some ms. */
@@ -64,10 +65,10 @@ export function createTurnHand() {
       if (!Number.isNaN(bearing)) hand += wrapTurn(now - bearing);
       bearing = now;
     },
-    lifts() { id = null; bearing = NaN; },
+    lifts() { id = null; bearing = NaN; lit = 0; },
     drop,
     /** Something else has moved the picture: the stops are asked for again as the hand goes on. */
-    anew() { stops = null; },
+    anew() { stops = near = null; glow = lit = 0; },
     /** One frame, dt ms long. → how far the picture is to turn */
     play(dt) {
       if (!H.moving()) return 0;
@@ -76,13 +77,17 @@ export function createTurnHand() {
       seen += (hand - seen) * (1 - Math.exp(-dt / HAND_TAU));
       if (Math.abs(hand - seen) < REST) seen = hand;
       pace += (Math.abs(seen - was) / dt - pace) * (1 - Math.exp(-dt / PACE_TAU));
-      const { d } = nearestStop(seen - from, stops), feels = 1 - smoothstep(SLOW, FAST, pace), stood = shown;
+      const { stop, d } = nearestStop(seen - from, stops), feels = 1 - smoothstep(SLOW, FAST, pace), stood = shown;
       want = drawnTo(d) - d;
       shown = seen + feels * want;
+      // (what stands upright is shown while the hand is down, as strongly as the stop has hold of the picture)
+      near = stop; lit = id !== null && stop.of ? feels * (1 - smoothstep(HOLDS, PULLS, Math.abs(d))) : 0;
+      glow += (lit - glow) * (1 - Math.exp(-dt / GLOW_TAU));
+      if (Math.abs(lit - glow) < 0.01) glow = lit;
       return shown - stood;
     },
-    /** The stop that the picture stands at, or within `most` of it, with how far it is from there; null: none. */
-    stands(most = REST) { if (!stops) return null; const { stop, d } = nearestStop(shown - from, stops); return Math.abs(d) <= most ? { stop, off: d } : null; },
+    /** What stands upright, to be shown (turn-sign.js): { of, by, glow }, the stop's own thing, how far the picture has turned since the stops were asked for, and how strongly it is shown; null: nothing does. */
+    sign: () => (glow > 0 && stops && near?.of ? { of: near.of, by: shown - from, glow } : null),
     /** For the checks: how far round the hand is, and the picture, and where the stops are from how that stood as the hand came. */
     state: () => (id === null && !H.moving() ? null : { held: id !== null, hand, turned: shown, stops: (stops || []).map(({ by }) => wrapTurn(by + from)) }),
   };

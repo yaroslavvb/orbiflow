@@ -1895,6 +1895,8 @@ export function attachPatternGestures(
   D.twin = () => !!twin;
   /** For the checks: what the hand that turns the picture about its middle has done (turn-hand.js, state), or null. */
   D.turnHand = () => round.state();
+  /** What stands upright where that hand has the picture come to rest, and the middle of the turn, px: { of, by, glow, middle } (turn-hand.js, sign), or null. */
+  D.turnSign = () => { const sign = round.sign(); return sign && { ...sign, middle: round.middle() }; };
   canvas.addEventListener('wheel', D.wheel, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(type, D.gesture, { passive: false });
   // (a run whose end never came here is not waited for: the pointer gone from the picture, or the window from the front, ends it)

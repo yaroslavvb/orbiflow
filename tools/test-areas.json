@@ -709,6 +709,7 @@
     "src/tree.js": "pane",
     "src/triple-domain.js": "unfold",
     "src/turn-hand.js": "motion",
+    "src/turn-sign.js": "motion",
     "src/turn-stops.js": "motion",
     "src/turn.js": "motion",
     "src/uhp-angle.js": "motion",

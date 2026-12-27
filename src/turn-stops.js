@@ -12,10 +12,11 @@
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
 //   onTheBall(sc, S, R)                      the scene of a flat surface as Riemann's sphere has it, for the first of these
+//   signOf(pic, of, a)                       where what stands upright is in the picture, to be shown (turn-sign.js)
 
-import { apply, footOn, mcross, mdot, toOrigin } from './hyp.js';
+import { apply, footOn, mcross, mdot, toOrigin, turnAbout } from './hyp.js';
 import { cross3, dot3, squareTo, unit3 } from './tc-group.js';
-import { clamp, smoothstep, wrapTurn } from './gl-math.js';
+import { clamp, rodrigues, smoothstep, wrapTurn } from './gl-math.js';
 
 const TAU = 2 * Math.PI, QUARTER = Math.PI / 2;
 /** No two stops are nearer to one another, radians: a turn has 24 at the most, and a hand can tell one from the next. */
@@ -35,12 +36,15 @@ const SAME = 0.004, AS_LOUD = 1e-6;
 /**
  * The three geometries: the motion that brings the place c to the middle of the model's own frame, and what that makes of a line's unit normal; how far from there a place is, and a line; the place of a line that is nearest to c (on Riemann's sphere a line of the plane
  * is a circle, whose plane passes `n[3]` beside the ball's middle); the line through two places, by a normal, and how long that is; and how near a place is to the one half-way between two, m, their sum: the less, the nearer. (Cusps by their horocycles, and funnels by
- * their cuffs' normals, which all point the same way: the same numbers say it of them.)
+ * their cuffs' normals, which all point the same way: the same numbers say it of them.) And the turn of the picture by `a` about c; and the place on a line that is s along it from the one nearest to c.
  */
 const GEOMETRY = {
-  H: { bring: toOrigin, line: apply, far: (q) => Math.asinh(Math.hypot(q[0], q[1])), off: (n) => Math.asinh(Math.abs(n[2])), foot: footOn, cross: mcross, long: (n) => Math.sqrt(Math.max(0, mdot(n, n))), gap: (p, m) => -mdot(p, m) },
-  E: { bring: (c) => [1, 0, -c[0], 0, 1, -c[1], 0, 0, 1], line: (T, n) => [n[0], n[1], n[2] - n[0] * T[2] - n[1] * T[5]], far: (q) => Math.hypot(q[0], q[1]), off: (n) => Math.abs(n[2]), foot: (c, n) => { const h = n[0] * c[0] + n[1] * c[1] + n[2]; return [c[0] - h * n[0], c[1] - h * n[1], 1]; }, cross: cross3, long: (n) => Math.hypot(n[0], n[1]), gap: (p, m) => Math.hypot(p[0] - m[0] / 2, p[1] - m[1] / 2) },
-  S: { bring: (c) => { const u = squareTo(c); return [...u, ...cross3(c, u), ...c]; }, line: (T, n) => [...apply(T, n), n[3] || 0], far: (q) => Math.acos(clamp(q[2], -1, 1)), off: (n) => Math.abs(Math.asin(clamp(n[2], -1, 1)) - Math.asin(n[3])), foot: (c, n) => { const k = dot3(c, n), h = n[3] || 0, u = unit3(c.map((v, i) => v - k * n[i])); return u.map((v, i) => Math.sqrt(1 - h * h) * v + h * n[i]); }, cross: cross3, long: (n) => Math.hypot(n[0], n[1], n[2]), gap: (p, m) => -dot3(p, m) },
+  H: { bring: toOrigin, line: apply, far: (q) => Math.asinh(Math.hypot(q[0], q[1])), off: (n) => Math.asinh(Math.abs(n[2])), foot: footOn, cross: mcross, long: (n) => Math.sqrt(Math.max(0, mdot(n, n))), gap: (p, m) => -mdot(p, m),
+    turn: turnAbout, along: (c, n) => { const f = footOn(c, n), t = mcross(f, n); return (s) => f.map((v, i) => Math.cosh(s) * v + Math.sinh(s) * t[i]); } },
+  E: { bring: (c) => [1, 0, -c[0], 0, 1, -c[1], 0, 0, 1], line: (T, n) => [n[0], n[1], n[2] - n[0] * T[2] - n[1] * T[5]], far: (q) => Math.hypot(q[0], q[1]), off: (n) => Math.abs(n[2]), foot: (c, n) => { const h = n[0] * c[0] + n[1] * c[1] + n[2]; return [c[0] - h * n[0], c[1] - h * n[1], 1]; }, cross: cross3, long: (n) => Math.hypot(n[0], n[1]), gap: (p, m) => Math.hypot(p[0] - m[0] / 2, p[1] - m[1] / 2),
+    turn: ([x, y], a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, x - c * x + s * y, s, c, y - s * x - c * y, 0, 0, 1]; }, along: (c, n) => { const f = GEOMETRY.E.foot(c, n); return (s) => [f[0] - s * n[1], f[1] + s * n[0], 1]; } },
+  S: { bring: (c) => { const u = squareTo(c); return [...u, ...cross3(c, u), ...c]; }, line: (T, n) => [...apply(T, n), n[3] || 0], far: (q) => Math.acos(clamp(q[2], -1, 1)), off: (n) => Math.abs(Math.asin(clamp(n[2], -1, 1)) - Math.asin(n[3])), foot: (c, n) => { const k = dot3(c, n), h = n[3] || 0, u = unit3(c.map((v, i) => v - k * n[i])); return u.map((v, i) => Math.sqrt(1 - h * h) * v + h * n[i]); }, cross: cross3, long: (n) => Math.hypot(n[0], n[1], n[2]), gap: (p, m) => -dot3(p, m),
+    turn: (c, a) => rodrigues(a * c[0], a * c[1], a * c[2]), along: (c, n) => { const h = n[3] || 0, u = GEOMETRY.S.foot(c, n).map((v, i) => v - h * n[i]), w = cross3(n, u), r = Math.sqrt(1 - h * h); return (s) => u.map((v, i) => h * n[i] + Math.cos(s / r) * v + Math.sin(s / r) * w[i]); } },
 };
 /** Which way a place of that frame lies from its middle, or a line's normal goes. */
 const bearing = (q) => Math.atan2(q[1], q[0]);
@@ -56,12 +60,12 @@ function linesOf(kind, sc) {
     ...[...glides, ...funnels, ...lines.filter((l) => l.cross || l.trans)].map((l) => [by(l), LINE]),
   ];
 }
-/** The rows: the lines through two of these, [{ v, d }], that no third one lies between, by the circle that has the two for its ends: [n, w, how far the farther one is, the two]. */
+/** The rows: the lines through two of these, [{ d, of }], that no third one lies between, by the circle that has the two for its ends: [n, w, how far the farther one is, the two]. */
 function rowsOf(kind, all) {
-  const { cross, long, gap } = GEOMETRY[kind], rows = [];
-  all.forEach(({ v: a, d }, i) => all.slice(0, i).forEach(({ v: b, d: e }) => {
-    const m = a.map((x, k) => x + b[k]), n = cross(a, b), near = gap(a, m);
-    if (long(n) > 1e-6 && !all.some(({ v }) => gap(v, m) < near - 1e-9 * Math.max(1, Math.abs(near)))) rows.push([n, ROW, Math.max(d, e), [a, b]]);
+  const { cross, long, gap } = GEOMETRY[kind], rows = [], at = all.map(({ of }) => of.p || of.X || of.n);
+  all.forEach((one, i) => all.slice(0, i).forEach((two, j) => {
+    const m = at[i].map((x, k) => x + at[j][k]), n = cross(at[i], at[j]), near = gap(at[i], m);
+    if (long(n) > 1e-6 && !at.some((v) => gap(v, m) < near - 1e-9 * Math.max(1, Math.abs(near)))) rows.push([n, ROW, Math.max(one.d, two.d), [one.of, two.of]]);
   }));
   return rows;
 }
@@ -100,8 +104,8 @@ const fourOf = (a, w, isLine, { right, up }, of) => [0, 1, 2, 3].map((k) => ({ b
  *              `turned` since it opened: it stands upright as it did then, and at every turn of its own
  *   at(x, y)   the place of the model that stands at a place of the pane, null where none does;  x, y: the picture's middle, px
  *   seen(p)    is that place of the model in sight?
- * → [{ by, of }]: the turns, radians, anticlockwise on the screen, from a half turn back to a half turn on; and what stands upright then: `p`, a point; `n`, a line, by its normal; `ends`, a row, by its two points; `X`, a point at
- * infinity. None where there is nothing in sight.
+ * → [{ by, of }]: the turns, radians, anticlockwise on the screen, from a half turn back to a half turn on; and what stands upright then: `p`, a point; `X`, one at infinity; `n`, a line, by its normal; or `ends`, a row, by the two of
+ * them that it goes through. None where there is nothing in sight.
  */
 export function uprightTurns(kind, sc, at, x, y, seen = () => true) {
   const { bring, line, far, off, foot, long } = GEOMETRY[kind], c = at(x, y), S = 8, sides = [[S, 0], [-S, 0], [0, -S], [0, S]].map(([dx, dy]) => at(x + dx, y + dy));
@@ -112,7 +116,7 @@ export function uprightTurns(kind, sc, at, x, y, seen = () => true) {
   // (a point at infinity is as far as its horocycle)
   const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = to(X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort((a, b) => a.d - b.d);
   const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort((a, b) => a.d - b.d);
-  const rows = [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF).map(({ d, of }) => ({ v: of.p || of.X || of.n, d }))));
+  const rows = [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)));
   const lines = [...linesOf(kind, sc), ...rows].map(([m, w, d, ends]) => {
     const size = long(m), n = m.map((v) => v / size), q = line(T, n);
     // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two)
@@ -127,10 +131,10 @@ export function uprightTurns(kind, sc, at, x, y, seen = () => true) {
   return stopsOf(asks);
 }
 
-/** A frieze that is bent into a ring: its points and the mirrors across it stand round the ring, `kappa` of the strip's units to a radian, and all of them as far from its middle. */
+/** A frieze that is bent into a ring: its points and the mirrors across it, `across`, by their two ends, stand round the ring, `kappa` of the strip's units to a radian, and all of them as far from its middle. */
 export function ringTurns(sc, kappa) {
   const screen = { right: 0, up: QUARTER }, round = (p) => QUARTER - p[0] / kappa;
-  return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, false, screen, { ends: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, false, screen, { p }))]);
+  return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, false, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, false, screen, { p }))]);
 }
 
 /** The scene of a flat surface as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js): its points on the ball, its lines as circles, and for its pole the plane's infinity, where all of them meet. */
@@ -140,4 +144,33 @@ export function onTheBall(sc, S, R) {
   const circle = ([n]) => { const l = Math.hypot(n[0], n[1]), h = -n[2] / l / S, k = Math.hypot(1, h); return [...apply(R, [n[0] / l / k, n[1] / l / k, h / k]), h / k]; };
   const lines = linesOf('E', sc).filter(([n]) => Math.hypot(n[0], n[1]) > 1e-9), of = (w) => lines.filter((l) => l[1] === w).map((l) => ({ n: circle(l) }));
   return { key: 'ball', cones: pointsOf('E', sc).map((p) => ({ p: ball(p), order: 2 })), mirrors: of(MIRROR), glides: of(LINE), pole: apply(R, [0, 0, 1]) };
+}
+
+/** A line is laid out by steps of so many px at the middle of the picture, and so many of them each way at the most; and it ends where it goes on by less than so much, px, at the rim of a disc. */
+const STEP_PX = 12, STEPS = 240, ENDS_PX = 0.25;
+/**
+ * Where the thing `of` of a stop is in the picture once that has turned by `a` since the stops were asked for: { rings, rows }, the places of its points, and its lines, each as a row of places, px.
+ *   pic     { kind, c, on(p, near), unit, sees(s) }: the geometry it turns in and the place that it turns about; where a place of the model is drawn (on a sheet that has it over and over, nearest to `near`), null: nowhere; how much of the
+ *           model's own length a px has in the middle; and whether a place of the pane is in the pane or hard by it.  kind 'ring': a frieze's, and c its kappa
+ */
+export function signOf({ kind, c, on, unit, sees }, of, a) {
+  if (of.ends) { const both = of.ends.map((one) => signOf({ kind, c, on, unit, sees }, one, a)); return { rings: both.flatMap((s) => s.rings), rows: both.flatMap((s) => s.rows) }; }
+  const T = kind === 'ring' ? [1, 0, -a * c, 0, 1, 0, 0, 0, 1] : GEOMETRY[kind].turn(c, a), at = (p, near) => { const s = on(apply(T, p), near); return s && sees(s) ? s : null; };
+  if (of.across) { const row = of.across.map((p) => at(p)); return { rings: [], rows: row.every(Boolean) ? [row] : [] }; }
+  if (!of.n) {
+    // (a cusp is where the way there ends: at the rim)
+    const [x, y] = of.X ? of.X.map((v) => (v * 1e5) / of.X[2]) : of.p, p = of.X ? [x, y, Math.hypot(1, x, y)] : of.p, s = at(p);
+    // (with the picture's own point there, where that is one of the model's: nothing under the rim tells how a cusp came, lit-exposure.js)
+    return { rings: s ? [kind === 'H' ? [s[0], s[1], apply(T, p)] : s] : [], rows: [] };
+  }
+  const way = GEOMETRY[kind].along(c, of.n), half = (dir) => {
+    const row = [];
+    for (let i = 0; i < STEPS; i++) {
+      const last = row[row.length - 1], s = at(way(dir * i * STEP_PX * unit), last);
+      if (!s || (last && Math.hypot(s[0] - last[0], s[1] - last[1]) < ENDS_PX)) break;
+      row.push(s);
+    }
+    return row;
+  }, row = [...half(-1).reverse(), ...half(1).slice(1)];
+  return { rings: [], rows: row.length > 1 ? [row] : [] };
 }

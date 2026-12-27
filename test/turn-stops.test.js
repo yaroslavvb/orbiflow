@@ -75,9 +75,9 @@ const askew = (s, [x, y]) => { const a = Math.atan2(y - s[1], s[0] - x) / DEG; r
 /** The places of the model that say how the thing `of` stands, seen from the middle c: a point, or the one of a line that is nearest. */
 function tells(kind, of, c) {
   if (of.p) return of.p;
-  // (the ends of a row are two places, or two cusps or funnels, that are none)
-  const places = of.ends && (kind !== 'H' || of.ends.every((p) => mdot(p, p) < -0.5)), n = of.n || mcross(...of.ends);
-  const [a, b] = places ? of.ends : onLine(kind, c, kind === 'H' ? n.map((v) => v / Math.sqrt(mdot(n, n))) : n), foot = footOf(kind, c, a, b);
+  // (a row goes through two places, or two cusps or funnels, that are none)
+  const two = of.ends?.map((one) => one.p || one.X || one.n), n = of.n || mcross(...two);
+  const [a, b] = of.ends?.[0].p ? two : onLine(kind, c, kind === 'H' ? n.map((v) => v / Math.sqrt(mdot(n, n))) : n), foot = footOf(kind, c, a, b);
   return FAR[kind](foot, c) > 1e-6 ? foot : FAR[kind](a, c) > 1e-6 ? a : b;
 }
 
@@ -123,7 +123,7 @@ test('a frieze\'s ring stands upright with a point or a mirror of it at its head
   for (const [sig, many] of [['22i', 16], ['2*i', 16], ['*22i', 16], ['*ii', 16], ['ii', 0], ['ix', 0], ['i*', 0]]) for (const aside of [false, true]) {
     const S = laid(sig, 'ring', aside), stops = stopsOf(S); assert.equal(stops.length, many, `${sig}${aside ? ', slid round' : ''}`);
     for (const { by, of } of stops) {
-      const G = S.disc.euclidGeom(), at = () => (of.p || of.ends[0]), place = S.hold(S.disc.toScreen(at())); turn(S, by); S.frames();
+      const G = S.disc.euclidGeom(), at = () => (of.p || of.across[0]), place = S.hold(S.disc.toScreen(at())); turn(S, by); S.frames();
       assert.ok(askew(place(), middleOf(S)) < 1e-4, `${sig}: ${askew(place(), middleOf(S)).toFixed(3)} degrees askew on a ring of ${G.ringCopies}`); turn(S, -by); S.frames();
     }
   }

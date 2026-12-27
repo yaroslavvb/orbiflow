@@ -5,7 +5,7 @@
 //   placeAt(p, unit)     the named place of the surface that stands at p, as near as a press that plays has to be, or null
 //   mirrorAt(p, unit)    the mirror whose line runs there, as the reflection in it, or null
 //   orderAt(f)           the order of the feature numbered f, or of the corner past them; 0 where it has none
-//   turnStops(x, y)      the turns about the picture's middle that have the pattern stand upright there, for the hand that turns it
+//   turnStops(x, y)      the turns about the picture's middle that have the pattern stand upright there, for the hand that turns it; and turnSign(of, a, x, y), where in the picture that is which stands upright then
 
 import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
@@ -17,7 +17,7 @@ import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
 import { specialPointsOf } from './centre-pop.js';
 import { areaOfState } from './tree.js';
 import { RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { onTheBall, ringTurns, uprightTurns } from './turn-stops.js';
+import { onTheBall, ringTurns, signOf, uprightTurns } from './turn-stops.js';
 
 /** So much of the hyperbolic plane is looked at round the middle, in pieces of the surface, and no farther than so many units; and of the flat one, whose pieces are all about as large, as far as that. */
 const PIECES = 30, FAR = 3.6, FLAT_FAR = 4;
@@ -103,25 +103,38 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     if (sc.rosette && !sc.rosette.mirror) sc.turned = Math.atan2(V[3], V[0]);
     return sc;
   }
+  /**
+   * The picture as a hand turns it about (x, y) of the pane (turn-stops.js, signOf): { kind, c, at(u, v), on(p, near), unit }, `at` the place of it at a place of the pane; and `sees`, whether a place of the model is in the pane. null: there is nothing to turn.
+   */
+  function turnable(m, x, y) {
+    const { disc } = parts, G = m.kind === 'E' ? disc.euclidGeom() : null, on = (p, near) => disc.toScreen(p, near);
+    if (G?.chartId === RING_ID) return { kind: 'ring', c: G.ringKappa, on, unit: 1 };
+    // (Riemann's sphere is turned as a ball, and shows the plane's places on it. What Unfold has laid open lies as yet a little beside the Pattern: page-camera.js, inPattern)
+    const ball = G?.chartId === RIEMANN_ID, own = m.kind === 'H' && disc.isElsewhere() ? parts.loop.torusPrint.inPattern : (p) => p;
+    const at = ball ? (u, v) => disc.toPoint(u, v)?.s2 : (u, v) => { const q = disc.toPoint(u, v); return q && own(q.p); }, c = at(x, y);
+    return c ? { kind: ball ? 'S' : m.kind, c, at, on: ball ? ([u, v, w]) => (w > 0 ? [G.cx + G.Rpx * u, G.cy - G.Rpx * v] : null) : on, unit: ball ? 1 / G.Rpx : disc.unitAt(c) } : null;
+  }
+  /** Is a place of the pane in it, or no more than so many px beside it? */
+  const inPane = (s, by = 0) => { const { width, height } = parts.disc.rect(); return !!s && s[0] > -by && s[0] < width + by && s[1] > -by && s[1] < height + by; };
   /** The turns about (x, y) of the pane, the picture's middle, from how it stands now, that have the pattern stand upright there: [{ by, of }] (turn-stops.js). null: Play has it slide, and nothing stands. */
   function turnStops(x, y) {
     const { disc } = parts, m = page.view.m;
     if (!m || m.kind === 'B' || parts.play.getPlay()) return null;
     parts.cuts.ensureGeoFresh();
-    const G = m.kind === 'E' ? disc.euclidGeom() : null, { width, height } = disc.rect(), inPane = (s) => !!s && s[0] > 0 && s[0] < width && s[1] > 0 && s[1] < height;
-    if (G?.chartId === RING_ID) return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
-    const mid = disc.toPoint(x, y);
-    if (!mid) return null;
-    // (Riemann's sphere is turned as a ball, and shows the plane's places on it. Its infinity is nothing to go by where it is out of sight)
-    if (G?.chartId === RIEMANN_ID) {
-      const sees = (p) => p[2] > 0 && inPane([G.cx + G.Rpx * p[0], G.cy - G.Rpx * p[1]]), sc = onTheBall(layRound(m, mid.p), G.stereoR, G.riemannView);
-      return uprightTurns('S', sees(sc.pole) ? sc : { ...sc, pole: null }, (u, v) => disc.toPoint(u, v)?.s2, x, y, sees);
-    }
-    // (what Unfold has laid open lies as yet a little beside the Pattern: page-camera.js, inPattern)
-    const open = disc.isElsewhere(), own = open && m.kind === 'H' ? parts.loop.torusPrint.inPattern : (p) => p;
-    const at = (u, v) => { const q = disc.toPoint(u, v); return q && own(q.p); };
-    return uprightTurns(m.kind, layRound(m, own(mid.p)), at, x, y, open ? undefined : (p) => inPane(disc.toScreen(p)));
+    const pic = turnable(m, x, y), G = m.kind === 'E' ? disc.euclidGeom() : null;
+    if (!pic) return null;
+    if (pic.kind === 'ring') return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
+    const sees = disc.isElsewhere() ? undefined : (p) => inPane(pic.on(p));
+    if (pic.kind === m.kind) return uprightTurns(m.kind, layRound(m, pic.c), pic.at, x, y, sees);
+    const ball = onTheBall(layRound(m, disc.toPoint(x, y).p), G.stereoR, G.riemannView);
+    // (the plane's infinity is nothing to go by where it is out of sight)
+    return uprightTurns('S', sees(ball.pole) ? ball : { ...ball, pole: null }, pic.at, x, y, sees);
+  }
+  /** Where what stands upright at a stop is in the picture, once that has turned by `a` about (x, y) since the stops were asked for: { rings, rows }, px (turn-stops.js, signOf). */
+  function turnSign(of, a, x, y) {
+    const pic = turnable(page.view.m, x, y);
+    return pic && signOf({ ...pic, sees: (s) => inPane(s, 40) }, of, a);
   }
 
-  return { hitAt, orderAt, playable, placeAt, mirrorAt, turnStops };
+  return { hitAt, orderAt, playable, placeAt, mirrorAt, turnStops, turnSign };
 }
