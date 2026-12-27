@@ -29,7 +29,8 @@ import {
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
 import { besideZoom } from './exposure.js';
-import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartPlanePoint, chartWay, zoomGrowth } from './e-chart-motion.js';
+import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartWay, chartSlides, zoomGrowth } from './e-chart-motion.js';
+import { fromAnchor, placeAt, setBall } from './ball-near.js';
 import {
   resolveBlurPlan, exposureSpan, rampedMotion, ringTravelPx, psuMul4, genExp4, uhpMob4, uhpMaxTravelPx, bandMaxTravelPx, discMaxTravelPx, fillPlaneTapMats,
   decimateClosedPoly, ID3, buildCommaMeshData, buildHypFillMeshData, buildLightFillMeshData, isCollapsedPoly, buildStripData,
@@ -44,7 +45,7 @@ import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
 import { soon } from './loop.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
@@ -147,7 +148,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
   let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
-  const echartMat = new Float32Array(9), echartWay = new Float32Array(16 * WAY_PARTS), echartGrown = new Float32Array(WAY_PARTS);
+  const echartWay = new Float32Array(16 * WAY_PARTS), echartGrown = new Float32Array(WAY_PARTS), echartSlid = new Float32Array(4 * WAY_PARTS);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
@@ -559,28 +560,38 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return [];
   });
 
-  // `echart`: { id (1 projective, 2 Riemann), cx, cy, Rpx (CSS px, y down), param (projR or stereoR), riemannView,
-  // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
+  // `echart`: e-chart-motion.js, echartOf; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, phase = 0.5 } = opts;
+    const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, phase = 0.5 } = opts, { near, cx, cy, Rpx } = echart;
     const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     gl.uniform1f(u.uShade, opts.shade && !dstFbo ? 1.0 : 0.0);      // (by the pass that comes to the screen, once)
-    const R = echart.riemannView || ID3, z0 = opts.z0 || 0, z1 = opts.z1 || 0;
-    gl.uniform4f(u.uRect, echart.cx, gH - echart.cy, echart.Rpx, echart.id);
-    gl.uniform1f(u.uParam, echart.param);
+    const z0 = opts.z0 || 0, z1 = opts.z1 || 0;
+    // (a place is told from the disc's middle, in its radii, and on the ball from its record's anchor, in px)
+    if (near) {
+      const [ax, ay] = motion.zoomAbout || [0, 0];
+      setBall(gl, u, near);
+      gl.uniform4f(u.uRect, near.at[0], gH - near.at[1], 1, echart.id);
+      gl.uniform2f(u.uZoomPivot, ...fromAnchor(near, cx + ax, cy + ay));
+    } else {
+      gl.uniform4f(u.uRect, cx, gH - cy, Rpx, echart.id);
+      gl.uniform1f(u.uParam, echart.param);
+      setZoomPivot(u, motion, Rpx);
+    }
+    // (of the picture's corners the one farthest from the ball: there the ground is)
+    gl.uniform2f(u.uGround, 2 * cx <= gW ? 1 - 1 / gW : 1 / gW, 2 * cy >= gH ? 1 - 1 / gH : 1 / gH);
     gl.uniform2f(u.uZoomSpan, z0, (z1 - z0) / taps);
-    setZoomPivot(u, motion, echart.Rpx);
     gl.uniform1fv(u.uGrown, zoomGrowth(z0, z1, echartGrown));
     gl.uniform1f(u.uGrownAll, Math.expm1(opts.zAll || 0));
     gl.uniform1f(u.uPast, echart.past || 0);
-    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, echartWay));
-    echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
-    gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
+    gl.uniformMatrix4fv(u.uWay, false, chartWay(echart, motion.X, motion.omega, tau0, tau1, echartWay));
+    const slides = chartSlides(echart, motion.X, tau0, tau1, echartSlid);
+    gl.uniform1f(u.uSlides, slides ? 1.0 : 0.0);
+    if (slides) gl.uniform4fv(u.uSlid, slides);
     const lat = motion.lattice, k = 1 / (echart.scaleE > 0 ? echart.scaleE : 1);
-    const uc = [(0.5 * gW - echart.cx) / echart.Rpx, -(0.5 * gH - echart.cy) / echart.Rpx], r2 = uc[0] * uc[0] + uc[1] * uc[1];
-    const wc = r2 < 1 ? chartPlanePoint(echart.id, [uc[0], uc[1], Math.sqrt(1 - r2)], echart.param, R) : null;
+    const uc = [(0.5 * gW - cx) / Rpx, (cy - 0.5 * gH) / Rpx], r2 = uc[0] * uc[0] + uc[1] * uc[1], s = echart.param / Math.sqrt(1 - r2);
+    const wc = near ? placeAt(near, 0.5 * gW, 0.5 * gH)?.w : r2 < 1 ? [s * uc[0], s * uc[1]] : null;
     const mode = lat && lat.mode > 0 && wc ? lat.mode : 0;
     setLatticeUniforms(gl, u, mode > 0 ? lat : null, k);
     gl.uniform4f(u.uLatMode, mode, wc ? wc[0] : 0, wc ? wc[1] : 0, 0);
@@ -1481,7 +1492,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
-      : ech ? echartTravelPx(ech, motion, W, H)
+      : ech ? echartTravelPx(ech, motion)
         : computeMotionTravel(kind, G, W, H, motion, scaleE);
     if (rawTravel < (Number.isFinite(opts.travelPx) ? 0.01 : 1.5)) { noteRest(); return false; }
     const travel = !isEuclid && G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
@@ -1598,7 +1609,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // be inherited by the next overlay.
   const overlayParams = {};
   /** How far a picture on the projective chart or on Riemann's sphere goes over the frame's exposure, CSS px, a zoom of the same step with it. */
-  const echartTravelPx = (ech, motion, W, H) => Math.hypot(chartTravelPx(ech.id, motion.X, motion.omega, motion.open, { W, H, cx: ech.cx, cy: ech.cy, Rpx: ech.Rpx, param: ech.param, R: ech.riemannView }), motion.zoomTravelPx || 0);
+  const echartTravelPx = (ech, motion) => Math.hypot(chartTravelPx(ech, motion.X, motion.omega, motion.open), motion.zoomTravelPx || 0);
   /**
    * Does the shutter for a finished picture open on this motion, and how far does the picture go under it? null where it stays shut: no
    * shutter for the chart, the deep camera, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
@@ -1611,7 +1622,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!(echart ? chartShutter.ask() : hasShutter(useChartBlur, useFastBlur)) || (kind === 'H' && G.deep)) return null;
     const rawTravel = travelPx ?? (isRingE
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
-      : echart ? echartTravelPx(echart, motion, W, H) : computeMotionTravel(kind, G, W, H, motion, scaleE));
+      : echart ? echartTravelPx(echart, motion) : computeMotionTravel(kind, G, W, H, motion, scaleE));
     if (rawTravel < 1.5) return null;
     const travel = travelPx != null && kind === 'H' ? (G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
     const ramp = blurOnsetRamp(travel);

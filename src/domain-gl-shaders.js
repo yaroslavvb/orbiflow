@@ -514,6 +514,7 @@ uniform int uMarkN;           // how many families of lines, and how many points
 uniform int uMarkP;
 uniform vec4 uMarkFam[${MARK_FAMS}];     // of each family: its t at the place w, x w.x + y w.y + z; and 0 for the mirrors, 1 the glides, 2 the slides
 uniform vec4 uMarkWay[${MARK_FAMS}];     // the way along it, a unit long; 1 where it is in dashes; 1 where it has arrows
+uniform vec2 uMarkFrom[${MARK_FAMS}];    // and how much farther on along it its dashes begin, and its arrows, than the place w says
 uniform vec4 uMarkPen;        // how wide a line is, the plane's unit; at most, CSS px; the dashes' step and the arrows', the plane's unit
 uniform vec4 uMarkPt[${MARK_POINTS}];      // of each point: its place by the lattice's two steps, its order, the radius of its mark, the plane's unit
 uniform vec2 uMarkTo[${MARK_POINTS}];      // and the way its mark is turned
@@ -559,12 +560,13 @@ vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px, vec2 way) {
     if (lie.z > 0.5) {
       // (part: of the open time the line is over the pixel; when: and at which moment, from the middle)
       float part = min(1.0, (wide + here) / max(1e-9, abs(dt))), when = part < 1.0 ? (1.0 - part) * clamp((floor(t + 0.5) - t) / dt, -0.5, 0.5) : 0.0;
-      ink *= lawInk((along + when * da) / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(vec2(length(vec2(dot(lie.xy, dx), dot(lie.xy, dy))) * side, part * da)) / uMarkPen.z));
+      ink *= lawInk((along + uMarkFrom[i].x + when * da) / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(vec2(length(vec2(dot(lie.xy, dx), dot(lie.xy, dy))) * side, part * da)) / uMarkPen.z));
     }
     vec4 col = uMarkInk[int(fam.w + 0.5)];
     c = inkOver(c, col, ink);
     if (lie.w > 0.5 && crowd > 0.0) {
-      vec2 at = vec2(along - uMarkPen.w * floor(along / uMarkPen.w + 0.5), (t - floor(t + 0.5)) / dense);
+      float a = along + uMarkFrom[i].y;
+      vec2 at = vec2(a - uMarkPen.w * floor(a / uMarkPen.w + 0.5), (t - floor(t + 0.5)) / dense);
       float r = uMarkArrow * crowd, cover = clamp(0.5 - markOff(at, -1.0, r) * aa, 0.0, 1.0), swept = smoothstep(0.5, 1.5, gone / r);
       if (swept > 0.0) cover = mix(cover, sweptBy(at, vec2(da, dt / dense), gone, 1.0 / aa, 0.38 * r), swept);
       c = inkOver(c, col, cover);

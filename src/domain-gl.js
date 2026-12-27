@@ -8,11 +8,11 @@ import { I3, apply } from './hyp.js';
 import { geometry, isGeoStale, seamsMirror } from './tree.js';
 import { chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
-import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
-import { ballOf, fromAnchor, poseAt, setBall, turnPx } from './ball-near.js';
+import { euclidChartGeom, euclidSubtype } from './euclid-chart.js';
+import { fromAnchor, poseAt, setBall, turnPx } from './ball-near.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
-import { isDiscChart, chartTravelPx, planeWay } from './e-chart-motion.js';
+import { echartOf, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { setFadeZUniform } from './chain-gl-insts.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
@@ -23,9 +23,9 @@ import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
-import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
 import { flatMarksOf } from './flat-marks.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
 import { isHalfPlane } from './plan-pattern.js';
 
@@ -764,6 +764,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (marks) {
       gl.uniform4fv(u.uMarkFam, marks.fam);
       gl.uniform4fv(u.uMarkWay, marks.way);
+      gl.uniform2fv(u.uMarkFrom, marks.from);
       gl.uniform4fv(u.uMarkPt, marks.pt);
       gl.uniform2fv(u.uMarkTo, marks.to);
       gl.uniform4fv(u.uMarkInk, marks.inks);
@@ -851,7 +852,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let t0;
     if (Ge) {
       t0 = Ge.chartId === PLANE_ID ? eMaxTravelPx(motion.X, motion.open, W, H, Ge.cx, Ge.cy, scaleE)
-        : echart ? chartTravelPx(echart.id, motion.X, motion.omega, motion.open, { W, H, cx: echart.cx, cy: echart.cy, Rpx: echart.Rpx, param: echart.param, R: echart.riemannView })
+        : echart ? chartTravelPx(echart, motion.X, motion.omega, motion.open)
           : -1;
       if (!(t0 >= 0)) return 0;
     } else if (G.deep) {
@@ -905,13 +906,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const motion = opts.motion || null;
     // (the projective chart and Riemann's sphere: the plane's step carried through the chart, and the sphere's turn,
     // e-chart-motion.js. Until Mon 14 Dec 2026 the plane chart alone had a shutter here: n-1214-204840)
-    const echart = Ge && isDiscChart(Ge.chartId)
-      ? {
-          id: Ge.chartId, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE,
-          param: Ge.chartId === PROJ_ID ? Ge.projR : Ge.stereoR,
-          riemannView: Ge.riemannView || defaultRiemannView(subE),
-        }
-      : null;
+    const echart = echartOf(Ge, scaleE), near = echart && echart.near;
     const travel = shutterTravel(opts, G, Ge, echart, scaleE);
     const blurRamp = travel >= 0.75 ? blurOnsetRamp(travel) : 0;
     const useBlur = !(blurRamp <= 0.02);
@@ -932,7 +927,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let drsScale = 1;
 
     // (the marks alone take their exposure in the pass that draws them, and go straight to the screen)
-    const near = Ge && Ge.chartId === RIEMANN_ID ? ballOf(Ge) : null, opened = alone && echart && motion && motion.open > 0 ? exposureOf(motion, Ge, near) : null;
+    const opened = alone && echart && motion && motion.open > 0 ? exposureOf(motion, Ge, near) : null;
     if (useBlur && !alone) {
       if (typeof chainGL.getBlurTarget === 'function') {
         sharpSlot = chainGL.getBlurTarget(wPx, hPx, opts.drsTier || 0, dpr, travel);
@@ -952,7 +947,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // (the ball's shade stands still while the pattern goes by under it: the shutter lays it, where the card has made that program.
     // The projective chart's disc has no shade: for a day, until Wed 23 Dec 2026, it got the ball's as a hand began to move it, a sixth
     // darker at the lower rim, and lost it as the hand let go)
-    const shadeLater = !!(useBlur && echart && echart.id === RIEMANN_ID && !alone && chainGL.prepareChartShutter && chainGL.prepareChartShutter());
+    const shadeLater = !!(useBlur && near && !alone && chainGL.prepareChartShutter && chainGL.prepareChartShutter());
 
     const fboDpr = dpr * (targetW / wPx);
     const invPxScaleX = W / targetW;
@@ -976,7 +971,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
       if (domain.kind === 'E') {
         // (the pattern's place is told at home, less whole steps of the cell that it repeats by: its colours', where they go by turns)
-        const cell = whole ? printCell(opts, domain) : domain, Vi = picToDom.Vi && (near ? poseAt(picToDom.Vi, near, cell) : whole ? homeVi(picToDom.Vi, cell) : picToDom.Vi);
+        const cell = whole ? printCell(opts, domain) : domain, Vi = picToDom.Vi && (whole ? poseAt(picToDom.Vi, near ? near.w0 : [0, 0], cell) : picToDom.Vi);
         if (!Vi) {
           gl.bindVertexArray(null);
           gl.bindTexture(gl.TEXTURE_2D, null);
@@ -986,7 +981,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, near,
           Rpx: Ge.Rpx, fboDpr, W, H, invPxScaleX, invPxScaleY,
           Vi, dstLinear, groundLin, groundSrgb, over: alone, shadeLater, opened, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
-          marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin }),
+          marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin, steps: Vi.slice(6) }),
         });
         if (!targetFbo) psoWarmedE = true;
       } else {

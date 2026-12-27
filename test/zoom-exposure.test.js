@@ -226,7 +226,8 @@ test('on Riemann\'s sphere and the projective disc a painted picture goes throug
       assert.equal(got.blurActive, goes, `${chart}, ${name}`); if (goes) { assert.equal(p.told.uRect[3], chart === 'proj' ? 1 : 2, 'by its own geometry'); assert.equal(p.disc.renderPath(), '2d-blur'); }
     }
     p.disc.setZoomAbout(1.04, 620, 220); assert.ok(p.draw().blurActive, `${chart}: a zoom`);
-    near(p.told.uZoomPivot[0] * p.disc.Rpx() + p.disc.cx(), 620, 1e-6, 'about the hand'); near(p.disc.cy() - p.told.uZoomPivot[1] * p.disc.Rpx(), 220, 1e-6, 'about the hand');
+    // (the place is told in the shutter's own unit from its own place: uRect, px from the left and from the foot, and the px of the unit)
+    const { uRect: at, uZoomPivot: by } = p.told; near(at[0] + by[0] * at[2], 620, 1e-3, 'about the hand'); near(p.disc.rect().height - at[1] - by[1] * at[2], 220, 1e-3, 'about the hand');
     p.draw(); assert.ok(!p.draw().blurActive && p.disc.renderPath() === '2d', 'and sharp once it rests');
   }
 });

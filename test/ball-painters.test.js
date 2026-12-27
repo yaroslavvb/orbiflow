@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { shader } from './_glsl-card.js';
 import { big, num, placeBig, stepsBig, spotBig, offBy, standing, angleFor } from './_ball-truth.js';
-import { ballOf, packNear, poseAt, turnPx, fromAnchor } from '../src/ball-near.js';
-import { planeWay } from '../src/e-chart-motion.js';
+import { ballOf, packNear, poseAt, placeAt, screenAt, turnPx, fromAnchor } from '../src/ball-near.js';
+import { eLog } from '../src/vendor/motion/motion-60hz.js';
+import { planeWay, echartOf, chartWay, chartSlides, zoomGrowth, WAY_PARTS } from '../src/e-chart-motion.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { DOMAIN_E_FS } from '../src/domain-gl-shaders.js';
+import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
 
 const DPR = 2, ZOOMS = [1, 8, 100, 1e4, 1e6, 1e8, 1e10], none = () => [0, 0, 0, 0];
 /** A flat surface as the painters have it: its piece, the picture's plane to the piece's, and how large its cells are drawn. */
@@ -26,7 +28,7 @@ const pixels = (v, n = 5, m = 4) => Array.from({ length: n * m }, (_, k) => pixe
 function tapped(text, after, what) { assert.ok(text.includes(after), after); return shader(text.replace(after, `${after} dbg = ${what};`).replace('out vec4 o;', 'out vec4 o;\nout vec4 dbg;')); }
 /** What every one of them is told: the record, and the piece's frame at the anchor. */
 function told(v, { dom, Vi } = S) {
-  const N = ballOf(v), V = poseAt(Vi, N, dom);
+  const N = ballOf(v), V = poseAt(Vi, N.w0, dom);
   return { N, V, u: { ...packNear(N), uSize: [v.W, v.H], uInvPxScale: [1 / DPR, 1 / DPR], uCenter: [v.cx, v.cy], uRpx: v.Rpx, uDpr: DPR, uScaleE: 200, uEuclidChart: 2, uEuclidParam: [v.stereoR, 0, 0, 0], uVi0: [V[0], V[1], V[2], 0], uVi1: [V[3], V[4], V[5], 0], uInv: dom.inv, uInvLat: dom.inv, uE1: dom.e1, uE2: dom.e2 } };
 }
 /** Pictures whose cells are 60 px wide, and as wide as the picture is high: infinity in sight and hidden behind the ball. */
@@ -62,8 +64,46 @@ test('the marks over another canvas are exposed in their own pass, over the way 
   }
 });
 
+// ---- the shutters: where on the picture, as it is now, each moment of an exposure is read
+const grey = [0.5, 0.5, 0.5, 1], fours = (a, n) => Array.from({ length: n }, (_, i) => Array.from(a.slice(4 * i, 4 * i + 4)));
+/** Each: (view, the motion { turn (the ball's, in the step), log and about (a zoom's), X (the plane's own, a step of 1 s) }, how many moments) => (pixel) => [{ x, y, t }]. */
+const SHUTTERS = {
+  'of the prints that are read from an atlas': (() => {
+    const sh = shader(FLOW_ECHART_FS), out = (e) => { const det = S.Vi[0] * S.Vi[4] - S.Vi[1] * S.Vi[3]; return [(S.Vi[4] * e[0] - S.Vi[1] * e[1]) / det, (-S.Vi[3] * e[0] + S.Vi[0] * e[1]) / det]; }, a = out(S.dom.e1), b = out(S.dom.e2), d = a[0] * b[1] - a[1] * b[0];
+    return (v, { turn = null, log = 0, about = [0, 0], X = null, copies = false }, n) => {
+      const N = ballOf(v), e = echartOf(v, 1), angle = turn ? Math.hypot(...turn) : 0, om = turn ? { wx: turn[0], wy: turn[1], wz: turn[2], radPerSec: angle } : null, way = chartWay(e, X, om, 0, 1), slides = chartSlides(e, X, 0, 1); let at = [];
+      sh.set({ ...packNear(N), uSrc: (uv) => { at.push(uv); return grey; }, uSrcLinear: 1, uDstLinear: 1, uCssSize: [v.W, v.H], uDstInv: [1 / (v.W * DPR), 1 / (v.H * DPR)], uTaps: n, uTapPhase: 0.5, uDpr: DPR, uRect: [N.at[0], v.H - N.at[1], 1, 2], uZoomPivot: fromAnchor(N, ...about), uZoomSpan: [0, log / n], uGrown: Array.from(zoomGrowth(0, log)), uGrownAll: Math.expm1(log),
+        uWay: Array.from({ length: WAY_PARTS }, (_, i) => fours(way.slice(16 * i, 16 * i + 16), 4)), uSlides: slides ? 1 : 0, uSlid: fours(slides || new Float32Array(20), WAY_PARTS), uLatMode: copies ? [2, ...placeAt(N, v.W / 2, v.H / 2).w, 0] : [0, 0, 0, 0], uLatE: [...a, ...b], uLatInv: [b[1] / d, -b[0] / d, -a[1] / d, a[0] / d] });
+      return (p) => { at = []; sh.run(p.at); return at.length < n ? [] : at.slice(-n).map((uv, j) => ({ x: uv[0] * v.W, y: (1 - uv[1]) * v.H, t: (j + 0.5) / n })); };
+    };
+  })(),
+};
+const inside = (v, { x, y }) => x >= 1 && y >= 1 && x <= v.W - 1 && y <= v.H - 1;
+/** How far off, device px, the moments of a shutter are at the worst, over the pixels of a view; truth: where they are to be, or null. */
+function apart(v, at, truth) { let most = 0, n = 0; for (const p of pixels(v)) { if (!placeBig(v, p.x, p.y)) continue; for (const g of at(p)) { const t = truth(p, g.t); if (!t || !inside(v, t)) continue; most = Math.max(most, DPR * Math.hypot(g.x - t.x, g.y - t.y)); n++; } } return { most, n }; }
+for (const [name, of] of Object.entries(SHUTTERS)) test(`the shutter ${name}: every moment is read where its spot stands now, by a turn of the ball and by a zoom, from 1 to ten thousand million times`, () => {
+  const about = [1100.25, 420.5], far = (Z) => (Z > 1e8 ? 0.02 : 0.004);
+  for (const Z of ZOOMS) for (const v of views(Z).slice(2)) {
+    for (const [px, n] of [[24, 6], [130, 24]]) { const turn = turnOf(v, px), { most, n: seen } = apart(v, of(v, { turn }, n), ({ x, y }, t) => spotBig(v, x, y, turn, t)); assert.ok(seen > 20 && most < far(Z), `a turn by ${px} px at ${Z}: ${most} device px off over ${seen} moments`); }
+    for (const log of [0.113, -0.113]) { const { most, n: seen } = apart(v, of(v, { log, about }, 12), ({ x, y }, t) => { const g = Math.exp(log * t); return { x: about[0] + (x - about[0]) * g, y: about[1] + (y - about[1]) * g }; }); assert.ok(seen > 20 && most < far(Z), `a zoom by ${log} at ${Z}: ${most} device px off over ${seen} moments`); }
+  }
+});
+
+test('and of the atlas prints: Play that turns the plane about a place of the picture, and the copy that a moment off the picture is read from', () => {
+  const of = SHUTTERS['of the prints that are read from an atlas'];
+  for (const Z of ZOOMS.slice(1)) {
+    const v = views(Z)[2], N = ballOf(v), P = placeAt(N, 640.5, 700.25), angle = 0.02, c = -2 * Math.sin(angle / 2) ** 2, s = Math.sin(angle), at = [N.w0[0] + P.w[0], N.w0[1] + P.w[1]];
+    // (a motion of the plane that leaves P where it is: w -> P + e^(i angle) (w - P))
+    const X = eLog([1 + c, s, -(c * at[0] - s * at[1]), -(c * at[1] + s * at[0])], 1), go = apart(v, of(v, { X }, 8), ({ x, y }, t) => { const q = placeAt(N, x, y), d = [q.w[0] - P.w[0], q.w[1] - P.w[1]], a = angle * t, k = -2 * Math.sin(a / 2) ** 2, l = Math.sin(a), to = screenAt(N, [q.w[0] + k * d[0] - l * d[1], q.w[1] + k * d[1] + l * d[0]]); return to; });
+    assert.ok(go.n > 20 && go.most < 0.01, `the plane's turn at ${Z}: ${go.most} over ${go.n}`);
+    const w = views(Z)[0], turn = turnOf(w, 260), read = of(w, { turn, copies: true }, 6); let most = 0, n = 0;
+    for (const p of pixels(w, 9, 7)) { if (!placeBig(w, p.x, p.y)) continue; for (const g of read(p)) { const t = spotBig(w, p.x, p.y, turn, g.t); if (inside(w, t) || !inside(w, g)) continue; const T = placeBig(w, t.x, t.y); if (!T) continue; const V = S.Vi, u = [V[0] * num(T.w[0]) + V[1] * num(T.w[1]) + V[2], V[3] * num(T.w[0]) + V[4] * num(T.w[1]) + V[5]], i = S.dom.inv, o = offBy(w, V, S.dom, g.x, g.y, [i[0] * u[0] + i[1] * u[1], i[2] * u[0] + i[3] * u[1]]); if (!o || !(o.cell > 6)) continue; most = Math.max(most, o.px * DPR); n++; } }
+    assert.ok(n > 10 && most < 0.02, `the copies at ${Z}: ${most} device px off over ${n}`);
+  }
+});
+
 test('no shader works the ball out for itself any more', () => {
-  const src = new URL('../src/', import.meta.url), WAIT = ['chain-gl-shaders.js', 'waves-gl.js', 'clocks-ball-gl.js', 'draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
+  const src = new URL('../src/', import.meta.url), WAIT = ['waves-gl.js', 'clocks-ball-gl.js', 'draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
   const has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT;|riemannDenom\(/.test(fs.readFileSync(new URL(f, src), 'utf8')));
   assert.deepEqual(has.sort(), WAIT.sort(), 'those that are still to go over');
 });

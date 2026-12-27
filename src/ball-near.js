@@ -149,12 +149,15 @@ export function turnWay(turn, part, Rpx) {
 
 // ---- what a painter is told
 
-/** The plane's pose V (six numbers, two rows) as a painter takes it beside BALL_GLSL: its slide is at the anchor, less whole steps of the painter's own cell { e1, e2, inv } (none: a rosette, whose plane repeats nothing). */
-export function poseAt(V, { w0 }, cell) {
+/**
+ * The plane's pose V (six numbers, two rows) as a painter takes it for places that are told from w0 (the record's, or on another chart the plane's own middle, [0, 0]): its slide is there, less whole steps of the painter's own cell
+ * { e1, e2, inv }, so that a picture far out has as many digits left for the pattern as one at home (none: a rosette, whose plane repeats nothing). And after the six the steps that were taken off it, for what does not repeat by the cell.
+ */
+export function poseAt(V, w0, cell) {
   const x = V[0] * w0[0] + V[1] * w0[1] + V[2], y = V[3] * w0[0] + V[4] * w0[1] + V[5];
-  if (!cell) return [V[0], V[1], x, V[3], V[4], y];
-  const i = Math.round(cell.inv[0] * x + cell.inv[1] * y), j = Math.round(cell.inv[2] * x + cell.inv[3] * y);
-  return [V[0], V[1], x - i * cell.e1[0] - j * cell.e2[0], V[3], V[4], y - i * cell.e1[1] - j * cell.e2[1]];
+  if (!cell) return [V[0], V[1], x, V[3], V[4], y, 0, 0];
+  const i = Math.round(cell.inv[0] * x + cell.inv[1] * y), j = Math.round(cell.inv[2] * x + cell.inv[3] * y), fx = i * cell.e1[0] + j * cell.e2[0], fy = i * cell.e1[1] + j * cell.e2[1];
+  return [V[0], V[1], x - fx, V[3], V[4], y - fy, fx, fy];
 }
 /** The record as the text below takes it. */
 export function packNear(N) {
@@ -178,11 +181,14 @@ vec2 ballMul(vec2 p, vec2 q) { return vec2(p.x * q.x - p.y * q.y, p.x * q.y + p.
 // The pixel \`pos\`, CSS px from the left and from the top, as it is told from the anchor, y up.
 vec2 ballD(vec2 pos) { return vec2(pos.x - uBall0.x, uBall0.y - pos.y); }
 // The place d px from the anchor, on the ball: from the anchor's own, px (z: toward the eye). room: twice how far inside of the ball's edge it is, px; up: how high it stands over that edge, in radii.
+float ballBeyond(vec2 d) { return dot(d, 2.0 * uBall0.zw + uBall1.x * d); }
+float ballRoom(vec2 d) { return uBall1.w - ballBeyond(d); }
 vec3 ballAt(vec2 d, out float room, out float up) {
-  float beyond = dot(d, 2.0 * uBall0.zw + uBall1.x * d);
+  float beyond = ballBeyond(d);
   room = uBall1.w - beyond;
-  up = sqrt(max(0.0, uBall1.x * room));
-  return vec3(d, -beyond / max(1e-30, up + uBall1.z));
+  // (a pixel that the edge goes through shows what lies a thirtieth of a px inside of it. At the edge itself a px has a long way of the ball in it, and a shutter would draw that in)
+  up = sqrt(uBall1.x * max(0.06, room));
+  return vec3(d, -min(beyond, uBall1.w - 0.06) / (up + uBall1.z));
 }
 // The same as a point of the unit ball, for its shade and its turns; and how far outside of its edge the place is, px (inside: less than 0).
 vec3 ballUnit(vec3 e, float up) { return vec3(uBall0.zw + uBall1.x * e.xy, up); }

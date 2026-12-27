@@ -117,9 +117,9 @@ test('and of its turns: where a spot stood within a step, back from the plane, a
 
 test('a pose is told at the anchor, less whole steps of the cell; and a program without the text is told nothing', () => {
   const v = standing({ Z: 1e6, d: angleFor(AREA, 2.1, 1e6, 400) }), N = ballOf(v), V = [0.8, -0.6, 0.31, 0.6, 0.8, -0.2], cell = { e1: [1.2, 0], e2: [0.4, 1.7], inv: [1 / 1.2, -0.4 / (1.2 * 1.7), 0, 1 / 1.7] };
-  const at = [V[0] * N.w0[0] + V[1] * N.w0[1] + V[2], V[3] * N.w0[0] + V[4] * N.w0[1] + V[5]], P = poseAt(V, N, cell), d = [at[0] - P[2], at[1] - P[5]], ij = [cell.inv[0] * d[0] + cell.inv[1] * d[1], cell.inv[2] * d[0] + cell.inv[3] * d[1]];
+  const at = [V[0] * N.w0[0] + V[1] * N.w0[1] + V[2], V[3] * N.w0[0] + V[4] * N.w0[1] + V[5]], P = poseAt(V, N.w0, cell), d = [at[0] - P[2], at[1] - P[5]], ij = [cell.inv[0] * d[0] + cell.inv[1] * d[1], cell.inv[2] * d[0] + cell.inv[3] * d[1]];
   assert.ok(Math.hypot(...at) > 100 && Math.hypot(P[2], P[5]) < 1.6); ij.forEach((n) => assert.ok(Math.abs(n - Math.round(n)) < 1e-9));
-  assert.deepEqual(poseAt(V, N, null), [V[0], V[1], at[0], V[3], V[4], at[1]]);
+  assert.deepEqual(poseAt(V, N.w0, null), [V[0], V[1], at[0], V[3], V[4], at[1], 0, 0]); assert.deepEqual([P[6], P[7]], [at[0] - P[2], at[1] - P[5]].map((c, i) => (Math.abs(c - P[6 + i]) < 1e-9 ? P[6 + i] : NaN)), 'and it says what was taken off');
   const told = [], gl = { uniform4f: (u) => told.push(u), uniform1f: (u) => told.push(u) }; setBall(gl, { uBall0: null }, N); assert.equal(told.length, 0); setBall(gl, { uBall0: 0, uBall1: 1, uBall2: 2, uBallPx: 3 }, N); assert.deepEqual(told, [0, 1, 2, 3]);
 });
 

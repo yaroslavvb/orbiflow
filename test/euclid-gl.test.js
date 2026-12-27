@@ -292,8 +292,9 @@ test('createDomainGLPass renders wallpapers on proj and riemann, tells the shade
   assert.equal(blurCalls, 2);
   assert.deepEqual(gl._lastUniform('uEuclidChart'), [2]);
   assert.equal(handed[1].echart.id, 2);
-  // (the painter's own view, which the chart keeps as a rotation: the same as rv to rounding)
-  handed[1].echart.riemannView.forEach((v, i) => assert.ok(Math.abs(v - rv[i]) < 1e-12, `riemannView[${i}]`));
+  // (the painter's own view, which the chart keeps as a rotation: the same as rv to rounding. The projective disc has no ball)
+  handed[1].echart.near.view.forEach((v, i) => assert.ok(Math.abs(v - rv[i]) < 1e-12, `riemannView[${i}]`));
+  assert.equal(handed[0].echart.near, null);
 
   // a turn of the sphere alone (Play's slide on Riemann's sphere moves no plane point) is a frame's motion too
   const turnOnly = { open: 1 / 60, step: 1 / 60, gate: 0, X: { k: 0, br: 0, bi: 0 }, omega: { wx: 0, wy: 3, wz: 0, radPerSec: 3 } };
@@ -303,7 +304,7 @@ test('createDomainGLPass renders wallpapers on proj and riemann, tells the shade
   assert.equal(handed[2].motion.omega.radPerSec, 3);
 
   // the ball as the shader is told it is the chart's own record (src/ball-near.js), and the piece's frame is the anchor's, less whole steps of the piece
-  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv }), near = packNear(ballOf(GeRiem)), dom = buildFluidDomain(m), { Vi } = picToDomMatrix(m, dom), pose = poseAt(Vi, ballOf(GeRiem), dom);
+  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv }), near = packNear(ballOf(GeRiem)), dom = buildFluidDomain(m), { Vi } = picToDomMatrix(m, dom), pose = poseAt(Vi, ballOf(GeRiem).w0, dom);
   for (const n of ['uBall0', 'uBall1', 'uBall2']) near[n].forEach((v, i) => assert.ok(Math.abs(gl._lastUniform(n)[i] - v) <= 1e-9 * Math.max(1, Math.abs(v)), `${n}[${i}]`));
   [gl._lastUniform('uVi0'), gl._lastUniform('uVi1')].flat().forEach((v, i) => assert.ok(Math.abs(v - pose[i]) < 1e-9, `the pose's ${i}`));
 
