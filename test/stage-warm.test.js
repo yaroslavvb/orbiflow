@@ -15,6 +15,12 @@ import { makeModel } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { skinPrint } from '../src/skin-print.js';
 import { modelPose, posedAs } from '../src/gl3-model.js';
+import { VS_BALL, FS_BALL } from '../src/gl3-shaders.js';
+import { nameOfTexts } from '../src/first-draw.js';
+
+// (what the browser kept for the page: on an earlier visit its card made the first draw with the balls' program)
+const KNOWN = nameOfTexts(VS_BALL, FS_BALL) + '3d';
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => JSON.stringify({ browser: globalThis.navigator?.userAgent || '', met: [KNOWN] }), setItem() {} }, configurable: true, writable: true });
 
 const COMPLETION = 0x91B1;
 /**
@@ -173,6 +179,39 @@ test('where no picture is due each program has its first draw ahead, one in a tu
     assert.ok(seen.length > 0, `${what} is drawn`);
     assert.deepEqual(seen.filter((way) => !ahead.has(way)), [], what);
   }
+});
+
+// On his Pixel 10 the program of the Surface's print held the card for 0.40 to 0.67 s a third of a second after the Jets' first picture (24 to 26 Dec 2026).
+test('on a card that links in its line a long program is not begun ahead under a picture that moves: when nobody would see it, or a hand comes to the tab', async (t) => {
+  const size = (p) => p.shaders.reduce((n, { src }) => n + src.length, 0), all = (work) => { let n = 0; while (work() && n < 300) n++; assert.ok(n < 300, 'it comes to an end'); };
+  for (const how of ['at rest', 'a hand']) {
+    const { stage, gl } = openStage(t);
+    all(() => stage.warm(false, false));
+    const short = gl.begun.length;
+    assert.ok(short >= 5 && gl.begun.every((p) => size(p) < 3000), `the ${short} short ones`);
+    assert.deepEqual([stage.isHeld(false), stage.firstDraw(false, false), gl.ways.length], [true, false, 0], 'and the page is told that more is to come');
+    if (how === 'at rest') { all(() => stage.warm(false, true)); assert.equal(gl.log.filter((x) => x === 'finished').length, 13); }
+    else { stage.near(false); assert.equal(gl.begun.length, 13, 'all at once'); await settled(); }
+    assert.deepEqual([gl.begun.length, stage.isHeld(false), gl.waits, gl.early], [13, false, [], []], how);
+  }
+});
+
+test('under a print that never rests only those first draws are made ahead that the card made on an earlier visit; the others wait for a rest, or a hand at the tab', (t) => {
+  const { stage, gl } = openStage(t);
+  for (let n = 0; stage.warm(false, true) && n < 300; n++);
+  assert.deepEqual([stage.firstDraw(false, false), stage.firstDraw(false, false), stage.hasFirstDraws(), gl.ways.length], [true, false, true, 1]);
+  let n = 0; while (stage.firstDraw(false, true) && n < 60) n++;
+  assert.deepEqual([stage.hasFirstDraws(), new Set(gl.ways).size], [false, gl.ways.length], 'and each is made once');
+});
+
+// (a press of the tab stood for 0.2 s on his M5, and for 0.5 s on a visitor's card: the meter asked the card for its errors behind the first draws of that picture)
+test('the first picture that is drawn in some way tells the page\'s line to its card of it, and the ones after it do not', async (t) => {
+  const { stage, gl } = openStage(t), { fenceSync } = gl;
+  let fences = 0; const picture = (at) => { fences = 0; stage.render(at); return fences; };
+  gl.fenceSync = () => { fences++; return fenceSync(); };
+  stage.setPose(modelPose('torus')); stage.render(900); await settled();
+  const more = [picture(2000), picture(2100), picture(2200)];
+  assert.deepEqual([more.at(-1), Math.max(...more)], [1, 2], `the painter's own fence behind each, and one more: ${more}`);
 });
 
 // ---- the first picture of a figure
