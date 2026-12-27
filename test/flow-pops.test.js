@@ -17,15 +17,15 @@ const film = (n, light) => Array.from({ length: n }, (_, i) => smallPicture((u, 
 /**
  * A film told to the meter as the page does it (src/scene-sample.js): `together` of its pictures go in one transfer, each looked at or, on a
  * phone, one of a third of the transfers. `told(i)`: what is told of picture i beside that (null: it never came). → [kind, picture] of each pop, or
- * the names of what else was `odd`, and how many looks at the picture's sharpness there were. `late`: so many times the card is asked for a transfer before it is through.
+ * the names of what else was `odd`, and how many looks at the picture's sharpness there were. `late`: so many times the card is asked for a transfer before it is through. `now(i)`: when picture i is told, ms.
  */
-function counted(pictures, { together = 8, phone = together > 8, told = () => ({}), odd = false, late = 0 } = {}) {
+function counted(pictures, { together = 8, phone = together > 8, told = () => ({}), odd = false, late = 0, now: clock = (i) => 1000 + i * PICTURE_MS } = {}) {
   let now = 1000, asked = 0; const card = meterCard();
   card.clientWaitSync = () => (asked++ % (late + 1) < late ? card.TIMEOUT_EXPIRED : card.CONDITION_SATISFIED);
   const meter = createFidelityTracker({ nowFn: () => now, spatialStats: true, log: 100 });
   assert.ok(meter.attachGL(card, {}));
-  for (let i = 0; i < pictures.length; i++, now += PICTURE_MS) {
-    const own = told(i);
+  for (let i = 0; i < pictures.length; i++) {
+    const own = told(i); now = clock(i);
     if (!own) continue;
     meter.sampleMetrics({ ppt: 1, simPpt: 1, source: 'fluid-h' });
     meter.sampleFrame({ picture: pictures[i] }, 1200, 800, {
@@ -70,6 +70,15 @@ test('a picture that comes late shows the way and the time of two or three, and 
   const pictures = film(110, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - 0.5 * i));
   counts(pictures, [], 'the flow alone goes on', { told: (i) => (late(i) ? null : {}) });
   counts(pictures, [], 'under a hand', { told: (i) => (late(i) ? null : { speedPx: pace(i, 14), wayPx: pace(i, 14), flowPx: pace(i, 14), shuttering: true }) });
+});
+
+test('where the page was held up the picture after the late one has the lost time in it, as the page tells, and is no pop; the same step in a picture of the usual time is one', () => {
+  // (the late picture shows a step like any other, for the browser had begun it in time. The next one comes 2 ms after it, and the flow goes on by the six pictures that were lost. The zoom of 432 under load, Sat 26 Dec 2026: five and six pops
+  // in twelve seconds at rest, each of them such a picture)
+  const held = [40, 63], at = [0], times = [1000]; for (let i = 1; i < 90; i++) { at.push(at[i - 1] + (held.includes(i - 1) ? 1.1 : 0.3)); times.push(times[i - 1] + (held.includes(i) ? 7 * PICTURE_MS : held.includes(i - 1) ? 2 : PICTURE_MS)); }
+  const pictures = film(90, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - at[i])), when = (i) => ({ t: times[i], dtMs: held.includes(i - 1) ? 6 * PICTURE_MS : PICTURE_MS });
+  counts(pictures, [], 'the lost time is told', { told: when, now: (i) => times[i] });
+  for (const together of [8, 24]) assert.equal(counted(pictures, { together, told: (i) => ({ ...when(i), dtMs: PICTURE_MS }), now: (i) => times[i] }).length, 2, `the same of themselves, ${together} together`);
 });
 
 /**

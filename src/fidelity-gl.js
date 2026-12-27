@@ -90,13 +90,14 @@ const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.b
  * within one picture. `inked`: ink of the pencil's came in between. (How far each went is `wayPx`. The pace that a flow is told with,
  * speedPx, runs out by and by: by that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.
  * And the last picture that such a finger holds stands, as the sharp one after it does, but is smeared over a whole step: the two are told by the pace of that step.)
- * `ms`: how long after the one before the newer one came.
+ * `ms`: how much time the newer one shows, as the page tells it (`dtMs`), or else how long after the one before it came. Where the page was held up the late picture shows
+ * a step like any other, for the browser had begun it in time, and the next one, a few ms after it, shows all that was lost: under load each of those was a pop, until late on Sat 26 Dec 2026.
  */
 function pairOf(was, now) {
   const apart = Math.max(...['way', 'smear'].map((k) => Math.hypot(...now[k].map((x, i) => x - was[k][i])))), least = Math.min(...[was, now].map((x) => Math.max(x.wayPx, Math.hypot(...x.smear))));
   const inked = now.inkLaid !== was.inkLaid, uneven = inked || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
   const by = uneven && (was.wayPx > now.wayPx || was.heldPx > Math.max(now.wayPx, now.heldPx)) ? was : now;
-  return { ...by, ...(uneven && { speedPx: Math.max(by.speedPx, by.heldPx) }), uneven, inked, ms: now.t - was.t };
+  return { ...by, ...(uneven && { speedPx: Math.max(by.speedPx, by.heldPx) }), uneven, inked, ms: now.dtMs > 0 ? now.dtMs : now.t - was.t };
 }
 
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */
@@ -379,7 +380,7 @@ export function createFidelityGL({
 
     const curEpoch = getEpoch(), curPpt = getPpt();
     const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0, curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
-    const goes = goingOf(went, opts, { speedPx: curSpeed, flowPx: curFlowPx, wayPx: Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed, shuttering: Boolean(opts.shuttering), inkLaid: opts.inkLaid ?? 0, t: nowT });
+    const goes = goingOf(went, opts, { speedPx: curSpeed, flowPx: curFlowPx, wayPx: Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed, shuttering: Boolean(opts.shuttering), inkLaid: opts.inkLaid ?? 0, t: nowT, dtMs: opts.dtMs });
     const pair = pairOf(went, goes), [sx, sy, rotRad, zoomLog] = carriedBy(went, goes), warpZoom = Math.exp(zoomLog);
     went = goes;
     const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curDiscMask = Array.isArray(opts.discMask) ? opts.discMask : null;
