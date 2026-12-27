@@ -568,7 +568,9 @@ export function createFidelityTracker({
 
   function evaluateVisualAnomalies(st, nowT, opts = {}, meta = null) {
     const srcOut = opts.source || source;
-    const isBlank = st.lumaStd < 0.015 && (st.blackFrac >= 0.92 || st.flatFrac >= 0.97);
+    // (blank is a pane of one tone, and that a ground's: dark, or nearly white. Until Sun 27 Dec 2026 four times as much of a difference was none, so the Jets on a ring at half its size, a fifteenth of the pane, were a blank screen while they
+    // ran, as a small figure on the Surface tab had been; and so was one strand of the Weave that fills the pane, forty times in)
+    const isBlank = st.lumaStd < 0.004 && (st.blackFrac >= 0.92 || st.flatFrac >= 0.97) && !(st.lumaMean > 0.2 && st.lumaMean < 0.9);
     // (what is left in the pane of a picture that was moved half out of it may well be empty: there a blank look is a fault only where the picture has been seen since it stands so)
     const place = String(asideOf(meta?.discMask)), isOut = isScrap(partOf(meta?.discMask));
     if (isOut && place !== lastPlace) { prevValidLumaStd = 0; hadValidFrame = false; blankStreak = 0; }
@@ -583,7 +585,8 @@ export function createFidelityTracker({
       }
     } else {
       blankStreak = 0;
-      if (st.lumaStd >= 0.03) { prevValidLumaStd = st.lumaStd; hadValidFrame = true; }
+      if (st.lumaStd >= 0.03) prevValidLumaStd = st.lumaStd;
+      if (st.lumaStd >= 0.008) hadValidFrame = true;             // (faint, and yet a picture: the next blank look but one is a blank screen)
     }
 
     // (nor do the thirds of the pane say anything of a rosette or a ring that was moved in it)
@@ -631,7 +634,8 @@ export function createFidelityTracker({
 
     // Is it no flow's, and drawn with a texel to a pixel? Then it is as sharp as it can be. Where it has few edges it has large figures: in the middle of the soft disc and of Klein's, far in on Riemann's sphere, at the top of the half-plane.
     // Until Sun 27 Dec 2026 two painters alone were known for that, and the Quotient and the Clocks were told for blurred there.
-    const isNative = !isFluidSrc && physPpt !== null && physPpt <= 1.05 && !physMismatch;
+    // (null: with the scissors on nobody says how many pixels a texel has. It is the pane's own painter then, and one)
+    const isNative = !isFluidSrc && !(physPpt > 1.05) && !physMismatch;
 
     const shutterActive = Boolean(meta?.shuttering);
     if (!shutterActive && !isNative && (opts?.isUhPlane || meta?.isUhPlane) && Number.isFinite(st.botSharpness) && Number.isFinite(st.topBlurRatio) && st.botSharpness >= 0.05 && st.topBlurRatio < 0.42 && st.lumaStd >= 0.04) {
