@@ -113,19 +113,20 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) { if (isMade) through(i); else begun.splice(i, 1); }
     },
-    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. */
+    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. null: it knows of none such any more. */
     isLinked(gl, { prog }) {
       giveUp();
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) {
         const says = saysOf(begun[i]);
         if (says === null) leave(...begun.splice(i, 1));
-        if (!says) return false;
+        if (!says) return says;
         through(i);
         const before = isBeside() ? -1 : begun.findIndex((one) => one.gl === gl);
         if (before >= 0 && before < i && saysOf(begun[before]) === false) noteBeside();
       } else if (silent.has(prog)) {
-        if (!saysOf(silent.get(prog))) return false;
+        const says = saysOf(silent.get(prog));
+        if (!says) return says;
         silent.delete(prog);
       }
       return !isInLine();

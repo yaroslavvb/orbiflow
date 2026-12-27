@@ -116,7 +116,7 @@ test('a program that the card knows nothing of any more holds up nobody, and is 
   assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew)], [true, false]);
   it.card.at = 31;
   assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew), links.isBeside(), visit(box, it).isBeside()], [false, true, false, false]);
-  assert.equal(links.isLinked(it.gl, old[0]), false, 'whoever still asks for it is told that it is not there');
+  assert.equal(links.isLinked(it.gl, old[0]), null, 'whoever still asks for it is told that there is none');
   // let go of behind another that the card is at
   const at = it.link(links, 40), let_ = it.link(links, 1);
   gone.add(let_.prog);
@@ -213,6 +213,20 @@ test('in its line: what is linked for a picture that waits is taken before the c
   assert.ok(done.figure >= 250 && done.figure <= 290, `the figure's are there after ${done.figure} ms, of 250`);
   assert.ok(done.jets > done.figure, `and the others, with ten first draws of 30 ms, after ${done.jets}`);
   assert.deepEqual(it.card.asked, []);
+});
+
+// (the Surface's, as its canvas was lost and given back within 10 ms: they were in the making for as long as the page was open, and nothing was made ahead beside them)
+test('a batch whose context went and came back between two looks is over, and holds up no other', () => {
+  const it = pageOn({ inLine: true }), gone = new Set(), ask = it.gl.getProgramParameter; let made = 0, told = 0, let_ = 0;
+  it.gl.getProgramParameter = (p, what) => (gone.has(p) ? null : ask(p, what));
+  it.queue.compileBatchAsync(it.gl, [program(100), program(100)], { onDone() { told++; }, onCancel() { let_++; } });
+  it.run(50);
+  for (const p of it.card.begun) gone.add(p);
+  it.card.until = it.card.at;
+  it.queue.compileBatchAsync(it.gl, [program(30, true)], { patient: true, onDone() { made = it.card.at; } });
+  it.run(9000);
+  assert.deepEqual([told, let_, it.queue.isActive()], [0, 1, false]);
+  assert.ok(made > 50 && made < 140, `the other is made after ${made} ms, of 80`);
 });
 
 test('in its line: of the programs that are made aside a long one waits until it is wanted, or nobody would see it', () => {

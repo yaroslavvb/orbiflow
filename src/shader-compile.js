@@ -450,6 +450,8 @@ export function createShaderCompileManager({
             if (!handleItemFailure(entry.idx, entry.st, err)) return;
             continue;
           }
+          // (its context went and came back between two looks: nothing of this batch is there any more. Asked for on and on it kept the page from every program that nobody waits for)
+          if (readyNow === null) { abortCancelled(); return; }
           if (!readyNow) {
             i++;
             continue;
