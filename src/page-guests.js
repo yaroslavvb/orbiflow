@@ -149,7 +149,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const ends = [...(s.orders || []), ...(s.mirrors || []).flat()];
     return {
       ready: !!made, copies, more, whole: (s.mirrors || []).length === 1 && !((s.orders || []).length || s.handles || s.cross || s.funnels),
-      // (for the words of the note: the geometry, whether it has a point at infinity, whether it runs on without end. The ∞ of a frieze is no such point: its strip is as wide out there)
+      // (for the words of the card behind (i): the geometry, whether it has a point at infinity, whether it runs on without end. The ∞ of a frieze is no such point: its strip is as wide out there)
       told: { geo: m.kind.toLowerCase(), far: m.kind === 'H' && ends.includes(Infinity), endless: !!(s.funnels || s.halfFunnels || s.rosette || s.frieze) },
     };
   }
@@ -171,7 +171,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     parts.cuts.finishMoves();
     if (!unfView) {
       let wasUnfOpen = false;
-      unfView = createUnfoldView({ root, host: stage3El, canvas: $('unfc'), labels: $('unf-labels'), cap: $('unf-cap'), nav: $('unf-nav'), fold: $('unf-fold'), next: $('unf-next'), scrub: $('unf-scrub'), range: $('unf-range'), help: $('unf-help'), pop: $('unf-pop'), key: unfOpenBtn, bar: decBtn ? decBtn.parentElement : null, under: [$('c3'), $('labels3')] }, {
+      unfView = createUnfoldView({ root, host: stage3El, canvas: $('unfc'), labels: $('unf-labels'), cap: $('unf-cap'), nav: $('unf-nav'), fold: $('unf-fold'), next: $('unf-next'), scrub: $('unf-scrub'), range: $('unf-range'), key: unfOpenBtn, bar: decBtn ? decBtn.parentElement : null, under: [$('c3'), $('labels3')] }, {
         isDark: parts.theme.isDark,
         host: {
           chart: () => page.view.chartKind,

@@ -1,4 +1,4 @@
-// page-says.test.js — what the page says where few look: the titles of its keys, what a reader of the screen is told, the help under Unfold's question mark, the names in the book; and where the
+// page-says.test.js — what the page says where few look: the titles of its keys, what a reader of the screen is told, what the card behind the ⓘ has of an open Unfold, the names in the book; and where the
 // keyboard goes. On the whole built page in Node (tools/lib/page-twin/), by addresses, presses and keys as a browser tells of them, over the lists that each of them belongs to. A pass over the page
 // on Thu 24 Dec 2026 found words here that were not true, and keys that nobody could reach or see: each stood beside a dozen of its kind that were right.
 import test, { after } from 'node:test';
@@ -205,19 +205,33 @@ test('a slider tells a reader of the screen the number that it shows, also where
   assert.deepEqual(said[0].slice(1).map(([[, told]]) => told), ['¼', '16', '⅓', '½', '1', '4', '8']);
 });
 
-// ---------------------------------------------------------------------------------------------- Unfold's help, and the book
+// ---------------------------------------------------------------------------------------------- what Unfold has open, on the card behind the (i); and the book
 
-test('what Unfold\'s help says of the end of the way is true in every chart of every geometry: the copies make the pattern', async () => {
-  const LIST = [...['disc', 'klein', 'band', 'uhp', 'log', 'equi', 'area', 'soft'].map((c) => ['3333', c]), ['oo', 'band'], ['*22222', 'uhp'], ['*22222', 'disc'], ['532', 'globe'], ['532', 'stereo'], ['532', 'mercator'], ['*532', 'stereo'], ['*532', 'lambert'], ['442', 'plane'], ['442', 'riemann'], ['*442', 'plane'], ['5.', 'plane'], ['ooxxxxxxx', 'disc']];
-  const help = ask(() => { const p = [...document.querySelectorAll('#unf-pop p')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent.replace(/\s+/g, ' ').trim()); return { p, geo: document.getElementById('unfview').dataset.geo }; });
-  const said = await walk('k=237', LIST.map(([k, c]) => [go(`k=${k}&chart=${c}&print=quotient&tab=surface&unf=1`, 24), click('#unf-help', 2), help]));
-  LIST.forEach(([k, c], i) => {
-    const { p, geo } = said[i], way = p.filter((t) => t.startsWith('▶')), [, end] = /(?:, then|;|▶The key on lays)(.*)/.exec(way[0]) ?? [];
-    assert.ok(way.length === 1 && /pattern\. The rail goes back\.$/.test(end), `${k} in ${c}: ${JSON.stringify(p)}`);
-    assert.doesNotMatch(end, /disc|globe|plane|band|cover|fill/, `${k} in ${c}, ${geo}: a chart is named at the end`);
-    if (k === 'ooxxxxxxx') assert.match(way[0], /each handle round its middle, opens the ball into one tile/, 'the line of a figure that is cut round its handles');
-    else if (geo === 'h' && !k.startsWith('*')) assert.match(way[0], c === 'klein' ? /one tile in the Klein disc/ : /one tile in the Poincaré disc/, `${k} in ${c}: the tile itself lies in one of the two discs`);
-  });
+test('while Unfold is open the card behind the ⓘ says what the edges of its tile are, in the words of each kind of surface; and shut, it says nothing of it', async () => {
+  // (a question mark on Unfold's strip said so until Sun 27 Dec 2026: his note of Mon 14 Dec, 21:22, "whereas unfolding doesn't need to say anything")
+  const CUT = 'Cut open from its front, it is one tile: edges of one colour are one cut.', SEAM = 'Opened along its seams, it is one tile: edges of one colour are one seam.', MIRRORS = 'It is cut nowhere: all of it is one tile, edged by mirrors, in red.';
+  const ENDLESS = ' An edge with no colour is cut off: there the surface runs on without end.', FAR = ' ∞ is no point of the tile: toward it the tile narrows to a needle.';
+  const LIST = {
+    3333: CUT, 442: CUT, 532: CUT, x: CUT, '*22222': MIRRORS, '*532': MIRRORS, '23i': CUT + FAR, '*23i': MIRRORS + FAR, '5.': CUT + ENDLESS, '*5.': MIRRORS + ENDLESS, ii: CUT + ENDLESS, '23f': CUT + ENDLESS,
+    ifo: CUT + ENDLESS + FAR, o: SEAM, '**': SEAM, ooxxxxxxx: SEAM,
+  };
+  const card = ask((o) => { o.about.open(); const said = [...document.querySelectorAll('#about-body .ab-unfolded')].map((x) => x.textContent); o.about.close(); return { said, open: o.unfold.state().open }; });
+  await Promise.all([0, 1, 2, 3].map(async (part) => {
+    const mine = Object.entries(LIST).filter((_, i) => i % 4 === part), said = await walk('k=237&print=quotient', mine.map(([k]) => [go(`k=${k}&print=quotient&tab=surface&unf=1`, 8), card, run('o.unfold.close()', 2), card]));
+    mine.forEach(([k, words], i) => {
+      assert.deepEqual(said[2 * i], { said: ['Unfolded' + words], open: true }, k);
+      assert.deepEqual(said[2 * i + 1], { said: [], open: false }, `${k}, shut`);
+    });
+  }));
+});
+test('Zip it up says on its ground whose proof it is: it comes up with the patch, and stands there as a step plays', async () => {
+  // (his note of Mon 14 Dec 2026, 21:22: "on the black background, it should, it should say something ... Maybe in the background it'll stylishly say that it's Conway's zip proof". Where it stands on his screens:
+  // tools/check/unfold/the-zip-proof-says-its-name-on-the-ground-behind-the-patch.mjs)
+  const name = ask(() => { const el = document.querySelector('.zip-name'), { opacity } = el.closest('.zip-stage').style; return { says: el.getAttribute('aria-label'), up: !el.closest('[hidden]'), under: el.nextElementSibling.id, seen: opacity === '' ? 1 : Number(opacity), own: el.getAttribute('style') }; });
+  const [shut, press, there, step, gone] = await walk('k=532&print=quotient&tab=surface&gk=zip', [name, { act: 'click', on: '#unf-open' }, name, rest(60), name, run('o.zip.play()', 20), name, run('o.zip.close()', 30), name]);
+  for (const s of [shut, press, there, step, gone]) assert.deepEqual([s.says, s.under, s.own], ['Conway’s ZIP proof', 'zipc', null]);
+  assert.deepEqual([shut, press, there, step, gone].map((s) => s.up), [false, true, true, true, false]);
+  assert.deepEqual([press.seen, there.seen, step.seen], [0, 1, 1], 'nothing of it before the patch is there');
 });
 test('the book tells a reader of the screen the name of every surface that is on its card', async () => {
   const labels = ask(() => [...document.querySelectorAll('#famous-list .famous-tile')].map((b) => [b.dataset.id, b.getAttribute('aria-label')]));

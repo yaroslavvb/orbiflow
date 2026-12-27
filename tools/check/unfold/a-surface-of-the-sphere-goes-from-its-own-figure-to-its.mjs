@@ -25,13 +25,12 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   // (the globe goes down behind the strip of keys: as round as the part above it shows it to be, by how far its border is from its middle, in each row from its top down to there)
   const round = ({ w, across }) => Math.max(...across.slice(0, Math.round(w / 2)).map((wide, y) => Math.abs(Math.hypot(wide / 2, w / 2 - 0.5 - y) - w / 2)));
   const f = await goThroughAll(P, CASES.map(([sig, key, order, points]) => ({ sig, key, order, points })), ({ sig, key, order, points }, r, f) => {
-    const { byLink: a, corner, note, seen } = r, kal = sig[0] === '*';
+    const { byLink: a, corner, seen } = r, kal = sig[0] === '*';
     if (!(a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.copies === order && a.print === 'plane' && a.mirrors === (kal ? Math.max(1, points) : a.mirrors))) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies for a group of ${order}, print ${a.print}, ${a.mirrors} mirrors`);
     if (!(r.at0.marks.n === points && r.tile.marks.n === points)) f.bad.push(`${sig}: ${r.at0.marks.n} marks closed and ${r.tile.marks.n} on the tile for ${points} points`);
     if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 's' && r.fold === (kal ? 'disc' : 'petals'))) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}`);
     globes.push(`${sig} ${seen.end.w} ${round(seen.end).toFixed(1)}`);
     if (!(seen.end.share > 0.3 && round(seen.end) < 0.02 * seen.end.w + 1)) f.lit.push(`${sig}: ${seen.end.w} wide, ${round(seen.end).toFixed(1)} from round, ${Math.round(100 * seen.end.share)} in a hundred of the box`);
-    if (!(note.length === 2 && (kal ? /piece of the sphere edged by mirrors/ : /cut open from its front: edges of one colour are one cut/).test(note[0]) && (kal ? /its mirror images round it: the pattern/ : /one tile on a globe; copies make the pattern/).test(note[1]) && note.join(' ').split(/\s+/).length <= 34 && !note.some((t) => /paper|hyperbolic|Poincaré/.test(t)))) f.notes.push(`${sig}: ${note.length} paragraphs of ${note.join(' ').split(/\s+/).length} words, "${(note[0] || '').slice(0, 40)}"`);
   });
   ok(f.bad.length === 0 && ['x', '2x', '3x'].every((s) => caps.includes(s)), 'each spherical case (the catalogue cross-caps, 5×, and sixteen others) has the Unfold key and unfolds in the box: the page\'s own figure, its tile, and as many copies as its group has turns and mirrors, with no bad point on the way; and a mark at each of its points, closed and on the tile', `(${f.bad.length ? 'not: ' + f.bad.join('; ') : f.said.join('; ')})`);
   ok(f.kinds.length === 0, 'every one has three places, surface — tile — pattern, the tile in the middle; and all but the seven kaleidoscopes, which have no seam, are cut from the middle of their front', f.kinds.join('; '));
@@ -39,7 +38,6 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   ok(f.loose.length === 0, 'and the Surface\'s camera stands where it stood before the press, at every place', f.loose.join(' '));
   ok(f.out.length === 0, 'at the tile the marked points are in the box and above the strip, and at the pattern they are gone', f.out.join('; '));
   ok(f.lit.length === 0, 'at the pattern the copies cover a globe: the picture is round, within a fiftieth of its width, and a third of the box or more', f.lit.length ? f.lit.join('; ') : `(wide, and from round, of 240: ${globes.join('; ')})`);
-  ok(f.notes.length === 0, 'the question mark\'s note speaks of the surface cut open from its front, or of a piece of the sphere with a mirror along its edge (half the sphere has one side and no corner: no polygon), then of the pattern, in 34 words at most, and nowhere of a flat surface, the hyperbolic plane or the Poincaré disc', f.notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern; Escape shuts the view
   await P.goto(baseFor() + '#k=532&tab=surface&coat=plane'); await P.reload();
