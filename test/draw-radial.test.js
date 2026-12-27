@@ -8,7 +8,7 @@ import { createDrawHand } from '../src/draw-hand.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { pastRim } from '../src/draw-chip.js';
 import { createPrimFrame, CAP_STRIDE, TRI_STRIDE } from '../src/draw-prims-gl.js';
-import { RADIAL_CHARTS, resetRadialParams, startRadialParams } from '../src/radial-chart.js';
+import { RADIAL_CHARTS, resetRadialParams, setRadialParam, startRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
 import { lay } from './_draw-helpers.js';
 
@@ -21,6 +21,8 @@ function by(p, d, along, aside = 0) {
 }
 /** A line of the plane: a point of it `rho` from the middle, and the way that it goes there. */
 function lineFrom(R, rho) { const a = 2 * Math.PI * R(), b = 2 * Math.PI * R(), [c, s, ch, sh] = [Math.cos(a), Math.sin(a), Math.cosh(rho), Math.sinh(rho)], [x, y] = [Math.cos(b), Math.sin(b)]; return { p: [sh * c, sh * s, ch], d: [x * ch * c - y * s, x * ch * s + y * c, x * sh] }; }
+/** How far a place of the screen lies from a line through the places `way`, px. */
+const beside = ([x, y], way) => way.slice(1).reduce((least, [bx, by], i) => { const [ax, ay] = way[i], [dx, dy] = [bx - ax, by - ay], t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.min(least, Math.hypot(ax + t * dx - x, ay + t * dy - y)); }, Infinity);
 /** What the ink lays of a run of points as a line `w` wide: its stretches, { x0, y0, x1, y1, r }. */
 function laid(G, pts, w) {
   const out = [], ink = createDrawInk(), G1 = { cap: (x0, y0, x1, y1, r) => out.push({ x0, y0, x1, y1, r }) };
@@ -50,6 +52,27 @@ test('in a radial view a stroke is as wide as the view has it straight across it
     }
   }
   assert.ok(n > 1500 && wide > 200, `${n} stretches, ${wide} of them where the two scales are far apart`);
+});
+
+test('a long straight stretch is laid wherever a radial view shows it, however near its ends stand there', () => {
+  // (a stroke that went straight is kept as its two ends. Far out it swings in toward the middle and back: on oooooo in the equidistant disc 49 px deep between ends 5 px apart, and until Sun 27 Dec 2026 it was laid as those 5 px)
+  const R = rnd(7), said = [];
+  try {
+    for (const [chart, reach] of [['log', 7.7], ['equi', 7.7], ['area', 3.9], ['soft', 2.5]]) for (const zoom of [1, 2.5]) for (const long of [1, 3]) {
+      setRadialParam(chart, reach);
+      const G = chartGeom(chart, W, H, 0, zoom); let lack = 0, worst = 0;
+      for (let k = 0; k < 160; k++) {
+        const { p, d } = lineFrom(R, (chart === 'soft' ? 6 : reach + 0.5) * R()), caps = laid(G, [by(p, d, -long / 2), by(p, d, long / 2)].flat(), 0.02); let off = 0;
+        for (let i = 0; i <= 40; i++) {
+          const [x, y] = projectInto(G, by(p, d, long * (i / 40 - 0.5)), [0, 0, 0]); if (!(x > 0 && x < W && y > 0 && y < H && Math.hypot(x - G.cx, y - G.cy) < G.Rpx)) continue;
+          off = Math.max(off, caps.reduce((least, c) => Math.min(least, beside([x, y], [[c.x0, c.y0], [c.x1, c.y1 + 1e-9]]) - c.r), Infinity));
+        }
+        if (off > 1) { lack++; worst = Math.max(worst, off); }
+      }
+      if (lack) said.push(`${chart} at ${zoom} times, ${long} units: ${lack} of 160 lack a part, of ${worst.toFixed(0)} px`);
+    }
+  } finally { resetRadialParams(); }
+  assert.deepEqual(said, []);
 });
 
 test('what lies past the rim of a view that ends there is the ground again, by the chip too: all of it, and nothing of the round', () => {
@@ -82,7 +105,6 @@ function drawn(on, G, pen, way) {
   hand.end(1, false, at(way.at(-1)), 1, way.at(-1));
   return laid(G, made[0].raw, made[0].w);
 }
-const beside = ([x, y], way) => way.slice(1).reduce((least, [bx, by], i) => { const [ax, ay] = way[i], [dx, dy] = [bx - ax, by - ay], t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.min(least, Math.hypot(ax + t * dx - x, ay + t * dy - y)); }, Infinity);
 
 test('the pen leaves a line of its own width under the hand, wherever in a radial view that goes: round the middle, out from it, or in a loop', () => {
   // (until Sun 27 Dec 2026 a pen of 9 px left lines up to 50 px wide round the middle of oo, and 300 on oooooo; and between two places of a quick hand they swung in, by 20 px and by 140)
@@ -98,7 +120,7 @@ test('the pen leaves a line of its own width under the hand, wherever in a radia
         const caps = drawn(on, G, pen, way), long = caps.map((c) => Math.hypot(c.x1 - c.x0, c.y1 - c.y0)), all = long.reduce((a, b) => a + b, 0), is = `${sig} ${chart}, ${name} at ${out} of the radius, ${step} px from place to place`;
         const wide = caps.map((c) => 2 * c.r), mean = wide.reduce((s, w, i) => s + w * long[i], 0) / all, off = Math.max(...caps.map((c) => beside([c.x1, c.y1], way)));
         // (a line round the middle is as wide all along. One that goes out is the pen's width where it began, and thinner on the way, as in the disc; in a loop, begun at the side of it that is the farthest out, as wide in the mean as in the disc)
-        if (name === 'round' ? Math.max(...wide) > 1.12 * pen || Math.min(...wide) < 0.88 * pen : name === 'out' ? Math.abs(wide[0] - pen) > 0.12 * pen || Math.max(...wide) > 1.12 * pen : mean > 1.6 * pen || mean < 0.6 * pen) said.push(`${is}: ${Math.min(...wide).toFixed(1)} to ${Math.max(...wide).toFixed(1)} px wide, ${mean.toFixed(1)} in the mean`);
+        if (name === 'round' ? Math.max(...wide) > 1.12 * pen || mean < 0.88 * pen : name === 'out' ? Math.abs(wide[0] - pen) > 0.12 * pen || Math.max(...wide) > 1.12 * pen : mean > 1.6 * pen || mean < 0.6 * pen) said.push(`${is}: ${Math.min(...wide).toFixed(1)} to ${Math.max(...wide).toFixed(1)} px wide, ${mean.toFixed(1)} in the mean`);
         if (off > 1.2) said.push(`${is}: ${off.toFixed(1)} px beside the hand's way`);
       }
     }

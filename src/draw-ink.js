@@ -11,6 +11,7 @@ const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
 const SUB_PX = 14, SUB_RADIAL_PX = 5;   // a stretch longer than this on the screen is laid as two, where the chart bends; and in a radial view, which bends a line far out within a few px
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
+const LONG_RADIAL = 0.2;                // a stretch longer than this, a length of the surface, may swing in from its chord in a radial view by more than that is long: one shorter by a px at the most
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
@@ -83,6 +84,9 @@ export function createDrawInk() {
    *   that), and the line no wider or narrower there than half way between its ends by more than FLAT_PX. (In a radial
    *   view a line bends to one side and then to the other, and its middle may lie on the chord: there a short stretch.)
    *
+   * And in a radial view the ends say little of a stretch that is long on the surface: far out it swings in toward the
+   * middle and back, 49 px deep where they stand 5 apart. It is laid as two whatever they say, until it is short.
+   *
    * In the half-plane the copies at the top are many times as large as the picture, and their stretches, a seventh
    * of a pixel from their chords at most, were cut in sixteen each, off the picture as on it: 62,000 stretches a
    * frame for twenty copies, of which a quarter is left (Sun 13 Dec 2026).
@@ -97,8 +101,9 @@ export function createDrawInk() {
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    if (!(d > subPx && (peirceG || wholeNow || d < 4000))) return;
-    if (offW > 0) {
+    const swings = !!C.both && lengthSq(a, b) > LONG_RADIAL * LONG_RADIAL;
+    if (!((d > subPx || swings) && (peirceG || wholeNow || d < 4000))) return;
+    if (offW > 0 && !swings) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
     }
@@ -115,6 +120,8 @@ export function createDrawInk() {
     if (peirceG) place(PM, b); else push(bx, by, bs, 1);
     refine(PM, kind, mid, b, depth + 1);
   }
+  /** How far the point a of the hyperbolic plane is from b, near enough for what is short: twice the sinh of half of it, squared. */
+  const lengthSq = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) - (a[2] - b[2]) * (a[2] - b[2]);
   /** A run of points [x, y, z, …] of the piece through the copy PM, every `stride`-th (and the last). */
   function layRun(PM, kind, pts, stride, closed) {
     nRun = 0;
