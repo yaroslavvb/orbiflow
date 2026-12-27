@@ -68,7 +68,7 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice, fl
     const sparing = mobile && busy && !hadQualityTransition, hasStats = fidelity.hasValidSpatial(), kick = fidelity.pboKicks();
     fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
       shiftUv: camMotion.ownShiftUv ?? camMotion.shiftUv, rotRad: camMotion.rotRad, wentUv: camMotion.wentUv, aspect: curW / Math.max(1, curH),
-      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isDeep: f.isDeep,
+      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isDeep: f.isDeep, evenSides: f.evenSides, magnified: f.patZoom || 1,
       speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, f.lodGov.velEma * 400 * f.dtSec) : 0),
       wayPx: camMotion.speedPx, flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
       moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || flowPx > 0.25),

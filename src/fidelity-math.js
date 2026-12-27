@@ -3,7 +3,7 @@
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { middleOf } from './disc-rim-gap.js';
-import { chartGeom, projectInto, unproject } from './chart.js';
+import { chartGeom, projectInto, scalesAt, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
@@ -460,6 +460,39 @@ export function outOfMotion(looks, i, spare, kx, ky = null) {
   return Math.max(0, Math.min(size, Math.hypot(d[0] - a[0] - at * vx, d[1] - a[1] - at * vy)) - spare * noise);
 }
 
+/** Is this one of the four sixteenths in the middle of a pane, counted four by four? */
+const inMiddle = (i) => (i & 1) !== (i >> 1 & 1) && (i >> 2 & 1) !== (i >> 3 & 1);
+
+/**
+ * Of the sixteenths of a picture W by H, four by four from its top left, those round the four in the middle that the chart G of the hyperbolic plane shows about as large as those: 16 answers, or null where that is so of none or
+ * of all. Where a chart shows the plane smaller it has more of it in a pixel, so a picture that is sharp all over has finer steps there: at the head and the foot of the band twice and three times as fine as in its middle.
+ */
+export function evenSides(G, W, H) {
+  const at = [0, 0], fine = new Array(16).fill(0);
+  for (let i = 0; i < 16; i++) for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+    const p = unproject(G, (W * ((i & 3) + u)) / 4, (H * ((i >> 2) + v)) / 4)?.p, [a, b] = p ? scalesAt(G, p, at) : [0, 0];
+    fine[i] += 0.5 / a + 0.5 / b;                                           // (how much of the plane a pixel has, along and across; no end of it where there is none)
+  }
+  const middle = fine.reduce((s, x, i) => s + (inMiddle(i) ? x / 4 : 0), 0), even = fine.map((x, i) => !inMiddle(i) && x < 1.5 * middle && x > middle / 1.5), n = even.filter(Boolean).length;
+  return n > 0 && n < 12 ? even : null;
+}
+
+/**
+ * The middle of a look beside its sides, told of its sixteenths (from the top left, or from the foot like `even`): how large the steps are there a pixel apart (`fine`) and far apart (`coarse`), and how much each counts (`w`). `even`: the
+ * sides that it may be held against (evenSides; null: all). One with hardly anything on it, as the ground over a frieze, says nothing. Gives how large the fine steps of those sides are, and the middle's beside them; 1 where it has no
+ * side to be held against.
+ */
+export function besideMiddle(fine, coarse, w, even = null) {
+  const isSide = (i) => w[i] > 0 && !inMiddle(i) && (!even || even[i]), fullest = fine.reduce((most, _, i) => (isSide(i) ? Math.max(most, coarse[i]) : most), 0);
+  const mean = (counts) => {
+    let f = 0, n = 0;
+    for (let i = 0; i < 16; i++) if (counts(i)) { f += w[i] * fine[i]; n += w[i]; }
+    return n > 0 ? f / n : null;
+  };
+  const middle = mean((i) => w[i] > 0 && inMiddle(i)), sides = mean((i) => isSide(i) && coarse[i] >= 0.35 * fullest);
+  return middle === null || sides === null ? { sides: middle ?? 0, ratio: 1 } : { sides, ratio: middle / Math.max(0.015, sides) };
+}
+
 // Where a pixel of a look lies.
 const IN = 1, CORE = 2, RIM = 4, OUTER = 8, BORDER = 16, TOP = 32, FOOT = 64, HEART = 128;
 let plan = null;
@@ -616,6 +649,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     let fineSum = 0, edgeSum = 0, lapSum = 0, flatCnt = 0, innerN = 0;
     let centerFineSum = 0, centerCnt = 0, edgeFineSum = 0, edgeCnt = 0;
     let sumAbsGx = 0, sumAbsGy = 0, sumAbsGd1 = 0, sumAbsGd2 = 0, topFineSum = 0, topFineCnt = 0, botFineSum = 0, botFineCnt = 0;
+    const blkFine = new Float32Array(16), blkEdge = new Float32Array(16), blkSeen = new Float32Array(16);
     for (let y = s; y < height - s; y++) {
       const rowOff = y * width;
       for (let x = s; x < width - s; x++) {
@@ -625,7 +659,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
         const gx1 = right - left, gy1 = down - up;
         const g1 = Math.min(1, far(gx1, gy1) * 0.8);
         fineSum += g1; innerN += 1;
-        edgeSum += Math.min(1, far(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65);
+        const e1 = Math.min(1, far(lumas[idx + s] - lumas[idx - s], lumas[idx + s * width] - lumas[idx - s * width]) * 0.65), bi = block[idx];
+        edgeSum += e1; blkFine[bi] += g1; blkEdge[bi] += e1; blkSeen[bi] += 1;
         lapSum += Math.min(1, far(right - 2 * l + left, down - 2 * l + up));
         sumAbsGx += Math.abs(gx1); sumAbsGy += Math.abs(gy1);
         sumAbsGd1 += Math.abs(lumas[idx + width + 1] - lumas[idx - width - 1]); sumAbsGd2 += Math.abs(lumas[idx + width - 1] - lumas[idx - width + 1]);
@@ -636,7 +671,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
         if (k & FOOT) { botFineSum += g1; botFineCnt += 1; }
       }
     }
-    return { fineSum, edgeSum, lapSum, flatCnt, innerN, centerFineSum, centerCnt, edgeFineSum, edgeCnt, sumAbsGx, sumAbsGy, sumAbsGd1, sumAbsGd2, topFineSum, topFineCnt, botFineSum, botFineCnt };
+    for (let i = 0; i < 16; i++) { blkFine[i] /= Math.max(1, blkSeen[i]); blkEdge[i] /= Math.max(1, blkSeen[i]); }
+    return { fineSum, edgeSum, lapSum, flatCnt, innerN, centerFineSum, centerCnt, edgeFineSum, edgeCnt, sumAbsGx, sumAbsGy, sumAbsGd1, sumAbsGd2, topFineSum, topFineCnt, botFineSum, botFineCnt, blkFine, blkEdge, blkSeen };
   };
 
   let inner = runInnerLoop(false);
@@ -691,6 +727,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     lapSharpness: meanLap / Math.max(0.015, meanEdge),
     centerSharpness, edgeSharpness,
     centerBlurRatio: centerSharpness / Math.max(0.015, edgeSharpness),
+    // (one that ends at a disc has most of its sides outside of that, and one that was moved in its pane its middle elsewhere: they are told by all that there is)
+    beside: dm || aside.some(Boolean) ? null : besideMiddle(inner.blkFine, inner.blkEdge, inner.blkSeen, opts?.evenSides),
     seamScore: Math.max(centerSeam(true), centerSeam(false)),
     bgLuma: bgL, bgSure, satMean, rgMean, ybMean, blockRgb, blockChroma,
     fgCov, inkMass, lumaContrast,
