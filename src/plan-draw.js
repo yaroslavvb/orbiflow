@@ -29,6 +29,7 @@ export function planDrawWalk(f) {
  *   slides  a turn slides the picture as a whole (Peirce's square): the exposure is along that slide, not round an axis
  *   mode    the shutter's own number for the chart: 0 the globe, 1 the stereographic plane, 2 Peirce's square, 3 the
  *           projective disc, 4 the equal-area disc
+ *   turned  the same for the ball itself turned on a sheet that slides (two fingers there): 6. 0: such a turn is the mode's own
  *   span    which length of the picture a turn of one radian travels: 'R' the ball's radius, 'halfR' half of it, 'S'
  *           the chart's scale
  *   globe   the chart is the ball itself (the shutter is rehearsed for it apart)
@@ -41,8 +42,8 @@ export function planDrawSphereShutter(chart) {
   return STEREO;
 }
 
-const PEIRCE = Object.freeze({ slides: true, mode: 2, span: 'S', globe: false });
-const GLOBE = Object.freeze({ slides: false, mode: 0, span: 'R', globe: true });
-const PROJDISC = Object.freeze({ slides: false, mode: 3, span: 'halfR', globe: false });
-const LAMBERT = Object.freeze({ slides: false, mode: 4, span: 'halfR', globe: false });
-const STEREO = Object.freeze({ slides: false, mode: 1, span: 'S', globe: false });
+const PEIRCE = Object.freeze({ slides: true, mode: 2, turned: 6, span: 'S', globe: false });
+const GLOBE = Object.freeze({ slides: false, mode: 0, turned: 0, span: 'R', globe: true });
+const PROJDISC = Object.freeze({ slides: false, mode: 3, turned: 0, span: 'halfR', globe: false });
+const LAMBERT = Object.freeze({ slides: false, mode: 4, turned: 0, span: 'halfR', globe: false });
+const STEREO = Object.freeze({ slides: false, mode: 1, turned: 0, span: 'S', globe: false });

@@ -290,7 +290,7 @@ export function createDrawView(deps) {
     const source = sphere ? canvas : disc && disc.canvas;
     if (!source || (!sphere && !(chain && chain.isReady()))) return;
     // (what lays the strokes is still being made: the page is told when it is there, and comes here again)
-    if (!(sphere ? shutter.prepare(primsFor) : primsFor(chain.peekGL?.(), redrawn))) return;
+    if (!(sphere ? shutter.prepare(primsFor, disc.sphereChart) : primsFor(chain.peekGL?.(), redrawn))) return;
     const key = [restKind, source.width, source.height, state.set ? state.set.kind : '', tiles.isOn() ? tiles.atlas.key : ''].join('|');
     wantKey = key;
     if (key === warmed || (warmTimer && key === warmKey)) return;
@@ -393,9 +393,10 @@ export function createDrawView(deps) {
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
     if (!G) { why = 'no chart'; return false; }
     // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
-    if (!shutter.prepare(state.meshWant ? primsFor : null)) { why = 'being made'; return false; }
+    if (!shutter.prepare(state.meshWant ? primsFor : null, disc.sphereChart)) { why = 'being made'; return false; }
     const size = paneSize(), step = stepOnBall(disc.sphereChart, G, motion, exposureSpan(motion), size.W, size.H), { travel } = step;
     if (step.why) { why = step.why; return false; }
+    if (step.sheet && !shutter.turnsOnSheet()) { why = 'being made'; return false; }
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
     clear(size, true);

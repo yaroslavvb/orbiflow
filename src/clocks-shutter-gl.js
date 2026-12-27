@@ -21,15 +21,17 @@
 // weighed by the light the exposure has there. An even step turns a thin hand into a flat ribbon with two hard
 // ends, and the ends are what an eye at rest sees of a picture too fast to follow (ghost-model.js).
 //
-// (Peirce's square with the sphere turning has no shutter: where a point of the sphere goes in the square is an
-// elliptic integral, which this pass does not have.)
+// The ball turned on one of its sheets (Peirce's square, Lee's triangle, Mercator's strip) is the fourth way, with a program of its own (SHEET_FRAG).
+// Until Sat 26 Dec 2026 it had no exposure: where a point of the ball goes on a sheet is an elliptic integral, and this pass did not have it. Two
+// fingers that turned *532 there left every scroll and every line as sharp as at rest.
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas, askAhead } from './gl-utils.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
+import { PEIRCE_GLSL, SHEET_GLSL, SHEET_FROM_GLSL, isSheetChart } from './sphere-chart.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -238,6 +240,63 @@ void main() {
   gl_FragColor.a = uPass == 1 ? n / taps : 1.0;
 }`;
 
+// The ball turned on a sheet that covers the plane with it. A place of the picture is a point of the ball; turned back it is where the place's pattern
+// stood, and the picture has it where the sheet shows that point (sphere-chart.js, sheetFrom), the slide and the zoom of the same step taken back first, as the
+// pane's own pass for such a ball has them (sphere-gl-shaders.js, sheetTaps). A sheet shows each point over and over: a moment is read at the place of it
+// that is nearest to the pixel, or where that is off the picture at the one nearest to its middle. The passes are the other program's: 0 straight to
+// the screen, 1 a short exposure, 2 the short exposures collected; the turn, the slide and the zoom are over the pass's whole exposure.
+export const SHEET_FRAG = `${GLSL_HEAD}precision highp sampler2D;
+uniform sampler2D uTex;    // the picture as light, or the short exposures of it
+uniform sampler2D uSharp;  // the picture as light, for the pass that collects
+uniform int uChart;        // 2 Peirce's square, 5 Lee's triangle, 6 Mercator's strip
+uniform vec2 uPan;         // the sheet's slide, in its unit
+uniform vec2 uSize;        // the picture, css pixels
+uniform vec2 uDstInv;
+uniform vec3 uGeom;        // the chart's middle, css pixels, and the pixels to its unit
+uniform vec3 uAxis;
+uniform float uAngle;
+uniform vec2 uSlide;       // css pixels
+uniform float uGrown;      // the logarithm of what a zoom made the picture larger by
+uniform float uTaps;
+uniform int uPass;
+uniform float uSoft;
+out vec4 o;
+${SRGB_GLSL}
+${PEIRCE_GLSL}
+${SHEET_GLSL}
+${SHEET_FROM_GLSL}
+float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
+vec3 turned(vec3 p, float a) { float c = cos(a), s = sin(a); return p * c + cross(uAxis, p) * s + uAxis * dot(uAxis, p) * (1.0 - c); }
+vec3 onBall(vec2 Z) { return uChart == 2 ? peirceToS2(Z) : sheetToS2(uChart, Z); }
+// (how far a unit of the plane reaches on the ball)
+float reachAt(vec3 p) { return uChart == 2 ? 1.41421356 * pow(max(1e-4, dot(p.yz, p.yz) * dot(p.xz, p.xz)), 0.25) : sheetReach(uChart, p); }
+// a place of the plane, from the chart's middle, as a part of the picture; and the other way
+vec2 inPicture(vec2 z) { return (uGeom.xy + uGeom.z * vec2(z.x, -z.y)) / uSize; }
+vec2 inPlane(vec2 at) { return (at * uSize - uGeom.xy) * vec2(1.0, -1.0) / uGeom.z; }
+bool isOff(vec2 at) { return any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))); }
+void main() {
+  // (row nought of a texture is the top of the picture)
+  vec2 at = gl_FragCoord.xy * uDstInv, z0 = inPlane(vec2(at.x, uPass == 1 ? at.y : 1.0 - at.y)), slide = uSlide * vec2(1.0, -1.0) / uGeom.z;
+  vec3 p0 = onBall(z0 - uPan), acc = vec3(0.0);
+  bool slides = uGrown != 0.0 || dot(uSlide, uSlide) > 0.0;
+  float grown = exp(uGrown) - 1.0, n = 0.0;
+  float way = uGeom.z * (length(z0 * grown + slide) + abs(uAngle) * length(cross(uAxis, p0)) / reachAt(p0));
+  // (the place that a turn goes about stands still and is looked at: the moments of a place that goes no farther than a few pixels are of the picture itself, for the short exposures are kept at half the screen's points)
+  bool gathers = uPass == 2 && way > 6.0;
+  float taps = gathers ? uTaps : clamp(ceil(way / 0.75), 1.0, uPass == 2 ? 8.0 : uTaps);
+  for (int j = 0; j < 96; j++) {
+    if (float(j) >= taps) break;
+    float u = (float(j) + (gathers ? 0.0 : 0.5)) / taps, w = shutW((1.0 + uSoft) * (float(j) + 0.5) / taps), more = exp(uGrown * u) - 1.0;
+    vec2 z = z0 + z0 * more + slide * (uGrown != 0.0 ? more / grown : u);
+    vec2 Z = sheetFrom(uChart, turned(slides ? onBall(z - uPan) : p0, uAngle * u)), to = inPicture(sheetNear(uChart, Z, z0 - uPan) + uPan);
+    if (isOff(to)) { vec2 there = inPicture(sheetNear(uChart, Z, inPlane(vec2(0.5)) - uPan) + uPan); if (!isOff(there)) to = there; }
+    acc += w * (uPass == 2 && !gathers ? texture(uSharp, to) : texture(uTex, to)).rgb;
+    n += w;
+  }
+  acc /= max(n, 1e-5);
+  o = vec4(uPass == 1 ? acc : linToSrgb(acc), 1.0);
+}`;
+
 // A long sweep uses the group law of a turn. A short exposure of A moments
 // over 1/B of a frame, sampled B times starting at 0, has the same sample
 // times (j*A + i + 1/2)/(A*B) as one long trailing exposure.
@@ -293,11 +352,15 @@ export const COPY_LIFT_BY_NIGHT = 1.3;
 /**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
  * picture is on it. `ready()`: it can draw now, and could not before.
- *   prepare(mesh)   whether it can draw, and nothing is being made of what lays its picture (`mesh`: that painter, of
+ *   prepare(mesh, chart)   whether it can draw, and nothing is being made of what lays its picture (`mesh`: that painter, of
  *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
- *     in the first picture of a sphere that turned they held it 65 ms, and up to 290
- *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, grown, taps, soft })   true if the picture was drawn
- *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it. With `paintMesh` in place of a painted
+ *     in the first picture of a sphere that turned they held it 65 ms, and up to 290. Where the ball lies on a sheet (`chart`) the
+ *     program for its turn there comes after them
+ *   turnsOnSheet()  whether that one is there
+ *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, grown, sheet, taps, soft })   true if the picture was drawn
+ *     (`sheet`: { chart, pan }, the sheet that the ball is turned on, by its number, and how far that has been slid. `past`: how far ink
+ *     stands over the edge of a round chart, px. `soft`: the exposure's
+ *     soft end, in steps; `taps` are laid over the whole of it. With `paintMesh` in place of a painted
  *     `src`: `overlay`, the canvas of the marks, and `dark`, the theme it is seen in)
  *   hide()                                                                       the canvas put away
  *   isShown()
@@ -309,12 +372,18 @@ export function createClocksShutter(under, ready = null) {
   let target = null, targetW = 0, targetH = 0;
   let lit = null, short = null, passes = 1, moments = 0;       // (the picture as light, and the short exposures: lightTarget)
   let layer = null;                                      // (the painter that lays its picture: begun once there is a context for it)
+  let onSheet = null, isForSheet = false;                // (the program for a ball turned on a sheet, { prog, u }; and whether one was in front: it is begun once there is a context for it, too)
   const made = programsAhead({
     context: open, specs: [[VERT, FRAG, { label: 'clocks-shutter' }]],
-    furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw, true), intoPicture(overPicture), () => { layer?.(gl, ready); }],
+    furnish: ([P]) => [() => furnish(P), firstDraw, intoPicture(firstDraw, true), intoPicture(overPicture), () => { layer?.(gl, ready); if (isForSheet && gl.createVertexArray) madeForSheets.ask(ready); }],
+  });
+  const madeForSheets = programsAhead({
+    context: () => gl, specs: [[QUAD_VS, SHEET_FRAG, { label: 'clocks-shutter-sheet' }]],
+    furnish: ([P]) => { onSheet = P; const draw = () => { gl.useProgram(P.prog); gl.uniform1i(P.u.uSharp, 0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.viewport(0, 0, 2, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); }; return [draw, intoPicture(draw, true)]; },
   });
   const canDraw = () => !!made.ask(ready);
-  const prepare = (mesh = null) => { layer = mesh || layer; return canDraw() && (!mesh || mesh(gl, ready) !== null); };
+  const turnsOnSheet = () => canDraw() && !!gl.createVertexArray && !!madeForSheets.ask(ready);
+  const prepare = (mesh = null, chart = '') => { layer = mesh || layer; if (isSheetChart(chart)) { isForSheet = true; turnsOnSheet(); } return canDraw() && (!mesh || mesh(gl, ready) !== null); };
   function open() {
     if (gl) return gl.isContextLost() ? null : gl;
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
@@ -330,8 +399,8 @@ export function createClocksShutter(under, ready = null) {
     fence = createGpuFenceTracker(gl);
     // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the turning
     // sphere is sharp until it is given back)
-    const anew = () => { made.forget(); if (ready) ready(); };
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = lit = short = overlayTex = null; fence.onContextLost(); anew(); });
+    const anew = () => { made.forget(); madeForSheets.forget(); if (ready) ready(); };
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = lit = short = overlayTex = onSheet = null; fence.onContextLost(); anew(); });
     cv.addEventListener('webglcontextrestored', () => { fence.reinit(gl); anew(); });
     return gl;
   }
@@ -480,7 +549,7 @@ export function createClocksShutter(under, ready = null) {
     return true;
   }
   function blur(o) {
-    if (!o || !o.src || !(o.W > 2) || !(o.H > 2) || !begin(o)) return false;
+    if (!o || !o.src || !(o.W > 2) || !(o.H > 2) || (o.sheet && !turnsOnSheet()) || !begin(o)) return false;
     const w = o.src.width, h = o.src.height;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -491,12 +560,22 @@ export function createClocksShutter(under, ready = null) {
     }
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1f(loc.uLit, layAsLight(w, h) ? 1 : 0);
-    gl.uniform2f(loc.uSize, o.W, o.H);
-    gl.uniform2f(loc.uPixels, w, h);
-    gl.uniform3f(loc.uGeom, o.geom[0], o.geom[1], o.geom[2]);
-    gl.uniform1i(loc.uMode, o.mode);
+    if (o.sheet && !lit) return false;
+    // (`at`: the uniforms of the program that draws the passes)
+    const at = o.sheet ? onSheet.u : loc;
+    if (o.sheet) {
+      gl.useProgram(onSheet.prog);
+      gl.uniform1i(at.uTex, 0);
+      gl.uniform1i(at.uChart, o.sheet.chart);
+      gl.uniform2f(at.uPan, o.sheet.pan[0], o.sheet.pan[1]);
+    } else {
+      gl.uniform2f(at.uPixels, w, h);
+      gl.uniform1i(at.uMode, o.mode);
+    }
+    gl.uniform2f(at.uSize, o.W, o.H);
+    gl.uniform3f(at.uGeom, o.geom[0], o.geom[1], o.geom[2]);
     const ax = o.axis || DEFAULT_AXIS;
-    gl.uniform3f(loc.uAxis, ax[0], ax[1], ax[2]);
+    gl.uniform3f(at.uAxis, ax[0], ax[1], ax[2]);
     const sx = o.slide ? o.slide[0] : 0, sy = o.slide ? o.slide[1] : 0;
     const maxCap = o.mode === 5 ? 128 : 96;
     const taps = Math.max(1, Math.min(maxCap, Math.round(o.taps || 8)));
@@ -507,36 +586,40 @@ export function createClocksShutter(under, ready = null) {
     const share = (part) => (zoomed ? Math.expm1(zoomed * part) / Math.expm1(zoomed) : part);
     const [sw, sh] = shortSize(w, h, o.W, o.H);
     // (the short exposures are kept at half the screen's points, where a turn blurs all of the picture. A zoom has a place that stands, and that is looked at)
-    const long = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= (zoomed ? 48 : 16);
+    const long = (o.mode !== 5 || !(soft > 0)) && taps >= (zoomed ? 48 : 16), looks = zoomed || o.sheet;
     if (long && lit) { short = lightTarget(short, sw, sh); gl.bindTexture(gl.TEXTURE_2D, lit.tex); }
     const split = long && short ? globeExposure(taps, soft) : null;
     if (split) {
       clearTarget(gl, short.fbo, sw, sh);
-      gl.uniform1i(loc.uPass, 1);
-      gl.uniform1f(loc.uSoft, 0);
-      gl.uniform1f(loc.uAngle, reach / split.groups);
-      gl.uniform1f(loc.uGrown, grown / split.groups);
+      if (o.sheet) gl.uniform2f(at.uDstInv, 1 / sw, 1 / sh);
+      gl.uniform1i(at.uPass, 1);
+      gl.uniform1f(at.uSoft, 0);
+      gl.uniform1f(at.uAngle, reach / split.groups);
+      gl.uniform1f(at.uGrown, grown / split.groups);
       const short1 = share((1 + soft) / split.groups);
-      gl.uniform2f(loc.uSlide, sx * short1, sy * short1);
-      gl.uniform1f(loc.uTaps, split.inner);
+      gl.uniform2f(at.uSlide, sx * short1, sy * short1);
+      gl.uniform1f(at.uTaps, split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (zoomed) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lit ? lit.tex : tex); gl.activeTexture(gl.TEXTURE0); }
+      if (looks) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lit ? lit.tex : tex); gl.activeTexture(gl.TEXTURE0); }
       gl.bindTexture(gl.TEXTURE_2D, short.tex);
     }
     // (each sampler has its own unit, in every pass: two of one unit would be one)
-    gl.uniform1i(loc.uSharp, split && zoomed ? 1 : 0);
+    gl.uniform1i(at.uSharp, split && looks ? 1 : 0);
     // (each of these passes paints its picture whole, and clears it first all the same: the card would else fetch what was there,
     // a fifth of a millisecond a picture at the iPad's size on an M4)
     clearTarget(gl, null, w, h);
-    gl.uniform1i(loc.uPass, split ? 2 : 0);
-    gl.uniform1f(loc.uSoft, soft);
-    gl.uniform1f(loc.uAngle, reach);
-    gl.uniform1f(loc.uGrown, o.mode === 2 && !split ? zoomed : grown);
-    gl.uniform2f(loc.uSlide, split ? sx * share(1 + soft) : sx, split ? sy * share(1 + soft) : sy);
-    gl.uniform1f(loc.uTaps, split ? split.groups : taps);
+    if (o.sheet) gl.uniform2f(at.uDstInv, 1 / w, 1 / h);
+    gl.uniform1i(at.uPass, split ? 2 : 0);
+    gl.uniform1f(at.uSoft, soft);
+    gl.uniform1f(at.uAngle, reach);
+    // (a slide alone, in one pass, is told by the step, and its moments go on past that. Every other pass is told all of its way)
+    const byStep = o.mode === 2 && !split;
+    gl.uniform1f(at.uGrown, byStep ? zoomed : grown);
+    gl.uniform2f(at.uSlide, byStep ? sx : sx * share(1 + soft), byStep ? sy : sy * share(1 + soft));
+    gl.uniform1f(at.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // (and lets go of its second texture: the next picture is laid into that one, and a card refuses to draw into what a sampler points at, whether the pass reads it or not. The pane went black)
-    gl.uniform1i(loc.uSharp, 0);
+    gl.uniform1i(at.uSharp, 0);
     return end(split ? 2 : 1, split ? split.groups * split.inner : taps);
   }
   function getGpuMetrics() {
@@ -595,7 +678,7 @@ export function createClocksShutter(under, ready = null) {
     gl.flush?.();
     return true;
   }
-  return { prepare, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  return { prepare, turnsOnSheet, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }
 
 /**

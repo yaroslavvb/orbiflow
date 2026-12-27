@@ -12,7 +12,8 @@ import { measureFlatFlow } from '../src/fluid-display-flat-shut.js';
 import { directSphereTaps, shutterWeight } from '../src/sphere-shutter.js';
 import { exposeSphere, stepOnBall } from '../src/print-canvas.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
-import { PLANE_ID } from '../src/chart-ids.js';
+import { PLANE_ID, RING_ID, PEIRCE_ID, LEE_ID, MERCATOR_ID } from '../src/chart-ids.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 
 const near = (a, b, eps, what) => assert.ok(Math.abs(a - b) <= eps, `${what}: ${a} against ${b}`);
 const STEP = 1 / 60;
@@ -106,7 +107,7 @@ test('the Jets in the half-plane have a zoom exposed as on every chart; two fing
 });
 
 test('a ball\'s step for the prints with a canvas of their own: a zoom alone has a way, a turn or a slide beside it adds its own', () => {
-  const G = { cx: 688, cy: 447, Rpx: 420, S: 210 }, zoom = { kind: 'S', open: 2 / 60, step: STEP, zoomLog: 0.03 }, turn = { wx: 0, wy: 1.2, wz: 0, radPerSec: 1.2 };
+  const G = { cx: 688, cy: 447, Rpx: 420, S: 210, originScale: 148 }, zoom = { kind: 'S', open: 2 / 60, step: STEP, zoomLog: 0.03 }, turn = { wx: 0, wy: 1.2, wz: 0, radPerSec: 1.2 };
   const alone = stepOnBall('globe', G, zoom, STEP, 1376, 894);
   assert.equal(alone.why, ''); near(alone.travel, 0.03 * 420, 1e-9, 'the globe\'s rim'); near(alone.grown, 0.03, 0, 'the whole of it'); assert.equal(alone.angle, 0);
   near(stepOnBall('globe', G, zoom, STEP / 2, 1376, 894).grown, 0.015, 1e-12, 'a shutter of half a step');
@@ -114,14 +115,19 @@ test('a ball\'s step for the prints with a canvas of their own: a zoom alone has
   const both = stepOnBall('stereo', G, { ...zoom, omega: turn }, STEP, 1376, 894);
   near(both.angle, 1.2 * STEP, 1e-12, 'the turn'); assert.ok(both.travel > 0.03 * 800 + 1.2 * STEP * 200);
   assert.deepEqual(stepOnBall('peirce', G, zoom, STEP, 1376, 894).slide, [0, 0]);
-  assert.equal(stepOnBall('peirce', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'the sphere turns in the square');
+  assert.equal(stepOnBall('peirce', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'no slide');
   assert.equal(stepOnBall('globe', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'no turn');
-  // two fingers that part also turn a little, by a third of a degree a picture, and on the sheets that is a turn of the ball: a pinch is a pinch all the same
-  const twist = (deg) => ({ wx: 0, wy: 0, wz: 1, radPerSec: (deg * Math.PI) / 180 / STEP });
-  for (const sheet of ['peirce', 'lee', 'mercator']) {
-    const pinched = stepOnBall(sheet, G, { ...zoom, omega: twist(0.4), peirceVel: [0.05, 0] }, STEP, 1376, 894);
-    assert.ok(!pinched.why && pinched.grown === 0.03 && pinched.slide[0] > 0, `${sheet}: with a turn of 0.4 degrees it is exposed`);
-    assert.ok(stepOnBall(sheet, G, { ...zoom, omega: twist(8), peirceVel: [0.05, 0] }, STEP, 1376, 894).turns, `${sheet}: and a ball that is turned in it is not`);
+  // two fingers that part also turn a little, by a third of a degree a picture, and on the sheets that is a turn of the ball: a pinch is a pinch all the same. A turn that is seen is told
+  // with the slide and the zoom beside it (until Sat 26 Dec 2026 such a picture had no exposure at all: *532 on Peirce's square stood sharp under two fingers that turned it)
+  const twist = (deg) => { const r = (deg * Math.PI) / 180 / STEP; return { wx: 0, wy: 0, wz: r, radPerSec: r }; }, sheets = { peirce: PEIRCE_ID, lee: LEE_ID, mercator: MERCATOR_ID };
+  for (const [sheet, chartId] of Object.entries(sheets)) {
+    const at = { ...G, chartId, originScale: sheet === 'peirce' ? 210 / Math.SQRT2 : 210, ox: 0.3, oy: -0.2 };
+    const pinched = stepOnBall(sheet, at, { ...zoom, omega: twist(0.4), peirceVel: [0.05, 0] }, STEP, 1376, 894);
+    assert.ok(!pinched.why && !pinched.sheet && pinched.mode === 2 && pinched.grown === 0.03 && pinched.slide[0] > 0, `${sheet}: with a turn of 0.4 degrees it is exposed, along its slide`);
+    const turned = stepOnBall(sheet, at, { ...zoom, omega: twist(8), peirceVel: [0.05, 0] }, STEP, 1376, 894), step = 0.05 * STEP * 210;
+    assert.deepEqual([turned.why, turned.mode, turned.axis, turned.sheet, turned.grown], ['', 6, [0, 0, 1], { chart: chartId, pan: [0.3, -0.2] }, 0.03], `${sheet}: and a ball that is turned on it as a turn`);
+    near(turned.angle, (8 * Math.PI) / 180, 1e-12, 'by all of it'); near(turned.slide[0], step, 1e-12, 'with the slide'); near(turned.travel, pinched.travel + turned.angle * at.originScale, 1e-9, 'and as far as the pane\'s own ball goes there');
+    near(stepOnBall(sheet, at, { ...zoom, zoomLog: 0, omega: twist(8) }, STEP / 2, 1376, 894).angle, (4 * Math.PI) / 180, 1e-12, `${sheet}: alone, and by a shutter of half a step`);
   }
   // a zoom's way is the farthest place's already: no more moments for the stretch toward the corner of the stereographic chart, which a turn has
   const taps = (motion, travel) => { const step = stepOnBall('stereo', G, motion, STEP, 1376, 894); return exposeSphere({ W: 1376, H: 894, ...step }, { ...G, rVis: 3.9 }, motion, travel ?? step.travel, 0).taps; };

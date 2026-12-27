@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { planDrawWalk, planDrawSphereShutter } from '../src/plan-draw.js';
 
-const HYP = ['disc', 'uhp', 'klein'], FLAT = ['plane', 'proj', 'riemann', 'ring'], SPHERE = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
+const HYP = ['disc', 'uhp', 'klein'], FLAT = ['plane', 'proj', 'riemann', 'ring'], SPHERE = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator'], SHEETS = ['peirce', 'lee', 'mercator'];
 
 test('the walk of copies depends only on the half-plane angle and the Riemann sphere rotation', () => {
   const clocks = (kind, chart, euclidChart) => (kind === 'H' && chart === 'uhp' ? 'uhpAngle' : kind === 'E' && euclidChart === 'riemann' ? 'riemannView' : '');
@@ -26,12 +26,13 @@ test('the walk of copies depends only on the half-plane angle and the Riemann sp
   assert.equal(planDrawWalk({ kind: 'H', chart: 'disc', euclidChart: 'riemann' }), '');
 });
 
-test('the sphere\'s shutter: Peirce\'s square slides; the other charts turn, each in its mode and over its own length', () => {
+test('the sphere\'s shutter: Peirce\'s square slides, and its two sisters; the other charts turn, each in its mode and over its own length', () => {
   for (const chart of [...SPHERE, 'riemann', undefined]) {
-    const p = planDrawSphereShutter(chart);
-    assert.equal(p.slides, chart === 'peirce', `${chart}: slides`);
+    const p = planDrawSphereShutter(chart), sheet = SHEETS.includes(chart);
+    assert.equal(p.slides, sheet, `${chart}: slides`);
     // (the Clocks' own: the mode before the chart is asked is Peirce's, 2)
-    assert.equal(p.mode, chart === 'peirce' ? 2 : chart === 'globe' ? 0 : chart === 'projdisc' ? 3 : chart === 'lambert' ? 4 : 1, `${chart}: mode`);
+    assert.equal(p.mode, sheet ? 2 : chart === 'globe' ? 0 : chart === 'projdisc' ? 3 : chart === 'lambert' ? 4 : 1, `${chart}: mode`);
+    assert.equal(p.turned, sheet ? 6 : 0, `${chart}: and the ball itself turned on a sheet, by two fingers`);
     // (the Clocks' travel: angle * (mode === 0 ? G.Rpx : (mode === 3 || mode === 4 ? G.Rpx * 0.5 : G.S)))
     if (!p.slides) assert.equal(p.span, p.mode === 0 ? 'R' : (p.mode === 3 || p.mode === 4) ? 'halfR' : 'S', `${chart}: span`);
     assert.equal(p.globe, chart === 'globe', `${chart}: the ball itself`);
@@ -42,6 +43,7 @@ test('the sphere\'s shutter: Peirce\'s square slides; the other charts turn, eac
 test('the view asks the plan, and holds none of these conditions itself', () => {
   const view = ['view', 'ink', 'paint', 'tiles', 'pole', 'chip', 'beside'].map((f) => fs.readFileSync(new URL(`../src/draw-${f}.js`, import.meta.url), 'utf8')).join('\n');
   assert.ok(view.includes('planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart })'), 'the walk\'s key');
-  assert.equal(view.split('planDrawSphereShutter(disc.sphereChart)').length - 1, 2, 'the shutter and its rehearsal');
+  assert.equal(view.split('planDrawSphereShutter(disc.sphereChart)').length - 1, 1, 'the shutter\'s rehearsal');
+  assert.ok(view.includes('stepOnBall(disc.sphereChart, G, motion,') && fs.readFileSync(new URL('../src/print-canvas.js', import.meta.url), 'utf8').includes('const plan = planDrawSphereShutter(chart)'), 'the shutter itself, asked for it and for the Clocks in one place');
   assert.ok(!/[cC]hart\w*\s*[!=]==?\s*'/.test(view), 'no chart is asked by name in src/draw-view.js');
 });
