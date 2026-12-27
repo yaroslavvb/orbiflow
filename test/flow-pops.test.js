@@ -176,6 +176,18 @@ test('a picture that goes further changes by more, and the first ones of a hand 
   counts(film(80, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - phase[i])), [], 'it sets out', { told: (i) => ({ speedPx: goes(i) ? 26 : 4, wayPx: goes(i) ? 26 : 0, shuttering: goes(i), exposed: goes(i) ? 2 : 0 }) });
 });
 
+test('in the quickest Play far in a zoom a picture has little to do with the one before it: few of the figures that cross the window in two pictures are told as pops, and few of the dark places between them', () => {
+  // six films of figures on a dark ground, unevenly apart, that go by at `px` a picture, and in each a gap as long as the window. (Found as the last of the pass was read, Sat 26 Dec 2026, Hub #570: 27 pops in these six before each measure
+  // was believed the less the further a picture goes)
+  const passing = (seed, px) => { let s = seed; const by = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }, at = [], dark = 50 * (px / 1200); for (let x = -1; x < 90 * (px / 1200) + 2; x += 0.45 + 0.9 * by()) at.push([x, 0.2 + 0.6 * by(), 0.3 + 0.4 * by()]); return at.filter(([x]) => x < dark - 0.2 || x > dark + 1.2); };
+  const told = (px) => () => ({ speedPx: px, wayPx: px, flowPx: px, shiftUv: [px / 1200, 0], shuttering: true, exposed: 1, isDeep: true }), px = 520; let far = 0, near = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const all = passing(11 * seed, px), pictures = film(90, (i, u, v) => all.reduce((l, [x, y, a]) => { const d = Math.hypot((x - (i * px) / 1200 - u) / 0.28, (y - v) / 0.42); return l + (d < 1 ? a * (1 - d * d) : 0); }, 0.01));
+    far += counted(pictures, { told: told(px) }).length; near += counted(pictures, { told: told(14) }).length;
+  }
+  assert.ok(far <= 10 && near > 25, `${far} pops as the picture goes ${px} px at a time, and ${near} in the same pictures under a hand that goes 14`);
+});
+
 test('a computer looks at each picture of a transfer, and so a small step of the light is told of its own; and a phone waits for the pictures of the next transfer', () => {
   // (a thirtieth of white, which is less than two pictures may differ by)
   const { length } = Array(90), step = film(length, (i, u, v) => 0.4 + 0.2 * Math.sin(5 * u + 3 * v) + (i >= 44 ? 0.032 : 0));

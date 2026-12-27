@@ -2200,14 +2200,14 @@
     const detectorKinds = new Set([...FEATURED_LABELS.keys(), ...CADENCE_JERK_KINDS, 'tc-tab-jump', 'sampled-scene-fringe', 'sampled-scene-raised-ground']);
     const popKinds = new Set(POP_LABELS.keys());
 
-    // Two rules count two different things (popRuleOf in stats-episodes.js), the old one many times as many. A number of pops
-    // says which count it is, and one sentence stands where a table or the timeline holds both.
-    const popCount = rule => rule === 'mixed' ? 'old + new count' : rule === 1 ? 'old count' : rule ? 'new count' : '';
+    // Each rule counts another thing (popRuleOf in stats-episodes.js; collector/README.md has the four), the first many times as many.
+    // A number of pops says which count it is, and one sentence stands where a table or the timeline holds more than one.
+    const popCount = rule => rule === 'mixed' ? 'by more than one rule' : rule === 1 ? 'old count' : rule ? `by rule ${rule}` : '';
     const popTag = rule => state.summary?.kpis?.popRule === 'mixed' && popCount(rule)
       ? `<div style="font-size:11px; color:var(--muted);">${popCount(rule)}</div>` : '';
     const newPops = () => Object.values(state.summary?.kpis?.popRules || {}).at(-1);
     const popNote = () => state.summary?.kpis?.popRule === 'mixed'
-      ? `<div style="font-size:12px; color:var(--muted); margin:4px 0;">Pops are counted a new way since ${esc(fmtShortTime(newPops().firstTs))}. Most false alarms are gone, so do not compare the old count with the new one.</div>` : '';
+      ? `<div style="font-size:12px; color:var(--muted); margin:4px 0;">Pops are counted by another rule since ${esc(fmtShortTime(newPops().firstTs))}. Compare only numbers of one rule.</div>` : '';
 
     function popBadges(causes = {}) {
       const entries = Object.entries(causes);
@@ -3191,8 +3191,8 @@
       $('kpi-pops').textContent = fmtNum(mixedPops ? newPops().pops : totalPops);
       $('kpi-pops').className = `kpi-val num ${totalPops > 0 ? 'sev-pop' : sevClass(popSev)}`;
       const popLinks = detectorLinks(k.popCauses, totalPops, true);
-      const popSince = mixedPops ? `<span style="width:100%">New count, since ${esc(fmtShortTime(newPops().firstTs))}. The old count was ${fmtNum(totalPops - newPops().pops)}. Do not compare them.</span> ` : '';
-      const popCoverage = `${mixedPops ? 'Both counts · ' : ''}${state.popKind ? 'All pops in ' : ''}${fmtNum(poppedEps)} episode${poppedEps === 1 ? '' : 's'}${k.popRule === 1 && totalPops ? ', old count' : ''}`;
+      const popSince = mixedPops ? `<span style="width:100%">By rule ${esc(Object.keys(k.popRules).at(-1))}, since ${esc(fmtShortTime(newPops().firstTs))}. ${Object.entries(k.popRules).slice(0, -1).reverse().map(([rule, r]) => `${rule === '1' ? 'The old count' : `Rule ${esc(rule)}`} had ${fmtNum(r.pops)}`).join('. ')}. Do not compare them.</span> ` : '';
+      const popCoverage = `${mixedPops ? 'All counts · ' : ''}${state.popKind ? 'All pops in ' : ''}${fmtNum(poppedEps)} episode${poppedEps === 1 ? '' : 's'}${k.popRule === 1 && totalPops ? ', old count' : ''}`;
       $('kpi-pops-sub').innerHTML = `${popSince}<span>${popCoverage}${popLinks.samples} · maxScore <b class="num">${maxPopScore.toFixed(2)}</b> · <b class="num">${fmtNum(totalReadbacks)}</b> rb</span> ${popLinks.links} `;
 
       $('kpi-quality').textContent = `${fmtNum(totalTierChanges)} shifts`;

@@ -499,6 +499,7 @@ export function createFidelityTracker({
       const { t, kind, fields } = b, beyond = b.moving && !b.uneven ? beyondItsLike(b, before.slice(0, 2), after) : 0;
       let { thresh } = b, score = b.score - (b.moving ? MOTION_SPARE * Math.max(least(before.slice(0, 2)), least(after.slice(0, 2)), least(steps)) * b.usual / b.denom : 0);
       if (beyond / CHANGE_STEP > score / thresh) { score = beyond; thresh = CHANGE_STEP; }
+      if (b.moving) score /= farther(fields.speedPx);
       if (score > thresh) emitOrNearMiss(t, kind, score, thresh, fields);
       else if (score >= thresh * 0.55 || b.known) {
         const refractory = Math.abs(t - lastPopAt) < REFRACTORY_MS;
@@ -727,12 +728,15 @@ export function createFidelityTracker({
   /** Is this look the next picture of a motion, after the look before it? */
   const nextTo = (l) => Boolean(l?.moved && l.pictures <= 2);
 
+  /** How much less a step is believed of a picture that goes so far that it has little to do with the one before it. */
+  const farther = (px) => 1 + Math.max(0, px - FAR_PX) / FAR_PX;
+
   /** What the motion leaves unexplained of a change `d` of the measure kx (or of kx and ky together) at look `i`. */
   function unexplained(i, d, kx, ky = null) {
     const l = looks[i];
     if (!l.moved || !d) return d;
     const out = outOfMotion(looks, i, EVEN_SPARE, kx, ky);
-    if (out !== null) return Math.sign(d) * out / (1 + Math.max(0, l.px - FAR_PX) / FAR_PX);
+    if (out !== null) return Math.sign(d) * out / farther(l.px);
     const motion = explainedByMotion(looks, i, kx, ky);
     // (over a gap, and where no pair of pictures beside it tells of the motion, this much is known: the further the picture went, the
     // more it may have changed. Of 24,000 pairs of pictures 99 in 100 kept to that. Where one pair alone tells, half of it is known.
@@ -740,7 +744,7 @@ export function createFidelityTracker({
     // is not judged)
     if (motion === null && !l.known && (l.self || (l.going && l.px < 1))) return 0;
     const unsure = motion === null || !nextTo(l) ? 1 : nextTo(looks[i - 1]) && nextTo(looks[i + 1]) ? 0 : 0.5;
-    return Math.sign(d) * Math.max(0, Math.abs(d) - MOTION_SPARE * (motion ?? 0)) / (1 + l.px / 60) ** unsure;
+    return Math.sign(d) * Math.max(0, Math.abs(d) - MOTION_SPARE * (motion ?? 0)) / Math.max(farther(l.px), (1 + l.px / 60) ** unsure);
   }
 
   /**
@@ -843,7 +847,7 @@ export function createFidelityTracker({
     // (what lies open flat, and has gone on over a gap: the pane shows another place of it by now, and may have more of one piece in it, or none)
     const elsewhere = st.pictures > 2 && meta?.gonePx >= 0 && st.px > ONE_PLACE_PX;
     // (a picture may also run out by its motion, as the Commas do that are zoomed until their ground fills the pane)
-    const ranOut = (st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd) || meta?.onePiece || elsewhere;
+    const ranOut = (st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd) || meta?.onePiece || elsewhere || (isFluid && st.going && st.px > FAR_PX);
     const abruptBlankPop = was.lumaStd >= 0.05 && st.lumaStd < 0.015 && !ranOut && !(was.inkMass < MIN_INK_STEP) && (!isFluid || !meta?.zooming)
       && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && was.lumaMean >= 0.08));
     const partialBlankPop = !onDisc(meta) && !meta?.isDeep && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
