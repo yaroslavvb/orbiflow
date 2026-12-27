@@ -18,7 +18,7 @@ import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRi
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND } from './euclid-rosette.js';
-import { createEuclidDrawer } from './euclid-draw.js';
+import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
 import { echartOf } from './e-chart-motion.js';
@@ -26,7 +26,7 @@ import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { soon } from './loop.js';
-import { isRingOrder, mirrorInk, themeOf } from './marks.js';
+import { beyondInk, isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
 import { IN_SIGHT, keptInSight } from './place-hand.js';
@@ -900,7 +900,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
     world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
     blur: null, ringBase: '', hasRingBase: false, patScale: 1,
-    p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null, onTop: false, ringGoes: false,
+    p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null, onTop: false, ringGoes: false, tintOver: false,
   };
   /** What the pane's plan is told of a frame (src/plan-pane.js planPane): plain facts, filled by each draw. */
   const view = {
@@ -949,7 +949,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.painters = P;
   D.draw = (o) => {
     drew.usedRimOnly = false; drew.sceneR = o.sceneR || 0;
-    drew.unblurredMarks = false;
+    drew.unblurredMarks = false; f.tintOver = false;
     D.kind = o.kind;
     lastDrawFluidNoMarks = !!(o && o.fluid && !o.underPaint && o.marks === false && !o.exposeGenerators);
     drew.commaStats = { round: 0, plain: 0, sizes: o.commas && o.commas.size ? Array.from(o.commas.size) : [], maxSpanFrac: 0 };
@@ -1371,6 +1371,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
             if (hasOverlayExtras) {
               resetBaseCtx();
               drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, tint: !f.ringGoes, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true, onGeneratorDraw: null });
+              f.tintOver = !f.ringGoes;
             } else layRingBase(f);
             drew.renderPath = ROWS['2d-blur'].path;
             drew.patScale = patScaleFluid;
@@ -1517,7 +1518,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
     }
     c2RimKey = f.ringBase;
+    f.tintOver = true;
   }
+  /** That tint, for the meter, which reads what turns and not #c2 (meter-probes.js): its two circles, px, and its ink. null: the last picture had none over it. */
+  D.ringTint = () => {
+    const edges = f.tintOver ? ringEdges(f.Ge, f.linesShown || NONE) : null;
+    return edges && { inner: edges[0], outer: edges[1], cx: f.Ge.cx, cy: f.Ge.cy, W, H, ink: beyondInk(f.dark, true) };
+  };
 
   /**
    * The row 'mesh' in the projected world: a print that paints its own mesh (the Clocks) turned in the ring by chain-gl's
@@ -1534,6 +1541,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       c2RimKey = '';
       resetBaseCtx();
       drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, tint: !f.ringGoes, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
+      f.tintOver = !f.ringGoes;
     } else layRingBase(f);
     chainGL.setVisible?.(true);
     drewInFull();
