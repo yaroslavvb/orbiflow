@@ -138,11 +138,11 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   const oneBack = (v) => { const d = [0, 0]; return wayBack(v, one, d) ? d : null; };
 
   // How far the picture goes in the step, px, by the measure that its own painter takes its shutter from: a ball's by its
-  // turn and its slide (sphere-gl.js), the others' where they go furthest, near the rim or at the sides of the window.
+  // turn, its slide, a zoom and how far a hand takes all of it along (sphere-gl.js), the others' where they go furthest, near the rim or at the sides of the window.
   let stepPx = 0;
   if (kind === 'S') {
-    stepPx = (motion.omega ? motion.omega.radPerSec * motion.step * G.originScale : 0) + (sheet ? Math.hypot(slid[0], slid[1]) * G.S : 0) + Math.abs(1 - was.S / G.S) * G.Rpx;
-    chartMoves = was.S !== G.S;
+    stepPx = (motion.omega ? motion.omega.radPerSec * motion.step * G.originScale : 0) + (sheet ? Math.hypot(slid[0], slid[1]) * G.S : 0) + Math.abs(1 - was.S / G.S) * G.Rpx + Math.hypot(was.cx - G.cx, was.cy - G.cy);
+    chartMoves = was.S !== G.S || was.cx !== G.cx || was.cy !== G.cy;
   } else {
     const r = roundRim(kind, G.chart) ? 0.95 * G.Rpx : G.chartId === RING_ID && kind === 'E' ? ringRadius(G, 1.5) : 0, put = (x, most) => Math.max(1, Math.min(most - 1, x));
     let own = 0;
@@ -193,6 +193,8 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     return still;
   }
 
+  /** How light it is under an edge in the ink `css`, over a print that is told as so light. One as light as that, white by day and black by night, parts the thing from the colours of the print, and is seen over those alone. */
+  const underEdge = (css, light) => (inkOf(css).rgb.every((c) => Math.abs(c - light) < 0.1) ? 0.4 : Math.max(light, 0.4));
   /** Specks, [{ v, r, alpha }…], too many and too small for shapes(): dots of the radius r (`ground` as there). Those that did not move are given back. */
   function specks(ctx, list, { edge = 0, core, halo, ground: under = ground }) {
     const still = [], went = [];
@@ -200,7 +202,7 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
       const [x, y] = t.v, d = oneBack(t.v) || [0, 0], dx = steps * d[0], dy = steps * d[1];
       if (Math.hypot(dx, dy) < TAP_PITCH_PX) still.push(t); else went.push({ x, y, r: t.r, dx, dy, alpha: t.alpha });
     }
-    if (went.length && edge > 0) laySpecks(ctx, went, edge / 2, soft, { ...inkOf(halo), ground: Math.max(under, 0.4) }, core !== halo);
+    if (went.length && edge > 0) laySpecks(ctx, went, edge / 2, soft, { ...inkOf(halo), ground: underEdge(halo, under) }, core !== halo);
     if (went.length && !(edge > 0 && core === halo)) laySpecks(ctx, went, 0, soft, { ...inkOf(core), ground: under });
     laid ||= went.length > 0;
     return still;
@@ -398,9 +400,9 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     return still;
   }
 
-  /** One line, its `rows` of vertices, with the look of `lines`: what of it moved through the shutter, and what stands as at rest. */
-  function stroke(ctx, rows, { width, edge = 0, dash = null, from = null, core, halo = core }) {
-    const still = lines(ctx, [{ rows, alpha: 1 }], { width, edge, dash, fromStart: true, from, core, halo, edgeOn: Math.max(ground, 0.4) }).flatMap((t) => t.rows);
+  /** One line, its `rows` of vertices, with the look of `lines`: what of it moved through the shutter, and what stands as at rest. (`ground`: how light it is under it, where that is not the print) */
+  function stroke(ctx, rows, { width, edge = 0, dash = null, from = null, core, halo = core, ground: under = ground }) {
+    const still = lines(ctx, [{ rows, alpha: 1 }], { width, edge, dash, fromStart: true, from, core, halo, ground: under, edgeOn: underEdge(halo, under) }).flatMap((t) => t.rows);
     if (!still.length) return;
     for (const [ink, w, line] of [[halo, width + edge, []], [core, width, dash || []]].slice(edge > 0 ? 0 : 1)) {
       ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.setLineDash(line); ctx.beginPath();

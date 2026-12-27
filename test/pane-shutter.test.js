@@ -183,6 +183,67 @@ test('the rim stands under a drag and goes with a zoom, and what was laid so is 
   }
 });
 
+/** The light of a stored value. */
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+// (how light it is under what is laid is told by the print, and a colour as light as that was laid with no strength at all: the grey outline of a round picture went out for the whole of a zoom over the Quotient and the
+//  Pants, by night, found before the release of Sun 27 Dec 2026. It lies on the page's own ground)
+test('the outline of a round picture is there all through a zoom, with the light that it has at rest, whatever print is in it, by night and by day', () => {
+  const far = [], seen = [];
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['632', 'riemann'], ['632', 'proj']]) for (const print of ['quotient', 'pants', 'pebbles', 'jets']) for (const dark of [true, false]) for (const zoom of [0.03, -0.03]) {
+    const A = posed(sig, chart, { zoom }, 0.7), S = shownBy(A), page = dark ? [0.0745, 0.0745, 0.09] : [1, 1, 1], ink = dark ? [0.365, 0.42, 0.408] : [0.49, 0.541, 0.529], o = { print, dark };
+    S.frame(null, null, o); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own, o); shutterOn(S.ctx); }
+    const G = A.pane.hypGeom(); strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, dark);
+    // (across it, from well inside to well outside: all the light that is there more than on the page, or less)
+    let got = 0; for (let r = -40; r < 40; r += 0.1) got += 0.1 * (lin(S.canvas.at([G.cx + 0.6 * (G.Rpx + r), G.cy + 0.8 * (G.Rpx + r)], page)[1]) - lin(page[1]));
+    const line = `${sig} ${chart}, ${print}, ${dark ? 'by night' : 'by day'}, ${zoom > 0 ? 'in' : 'out'}: ${(got / (1.3 * (lin(ink[1]) - lin(page[1])))).toFixed(2)} of its light`;
+    seen.push(line); if (!(parseFloat(line.split(': ')[1]) > 0.8 && parseFloat(line.split(': ')[1]) < 1.25)) far.push(line);
+  }
+  assert.deepEqual(far, [], seen.join('\n'));
+});
+test('a colour as light as the ground that is told is laid for as long as it was there, for the ground may be another one', () => {
+  for (const own of ['rgb(102,102,102)', 'rgb(110,96,105)', 'rgba(104,100,102,0.6)']) for (const alpha of [1, 0.5]) {
+    const A = posed('442', 'plane', { slide: 0.05 }), S = shownBy(A), row = [[200, 200], [700, 430]];
+    S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own, { print: 'quotient' }); shutterOn(S.ctx); }
+    const shut = shutterOn(S.ctx); shut.lines(S.ctx, [{ rows: [row], alpha }], { width: 3, edge: 0, core: own, halo: own });
+    const [dx, dy] = shut.oneBack(row[0]), shows = [0.2, 0.5, 0.8].map((s) => lightness(S.canvas.at([450 + s * shut.steps * dx, 315 + s * shut.steps * dy], BLACK)) - lightness(BLACK));
+    assert.ok(shows.every((l) => l > 3 && l < 45), `${own}, a strength of ${alpha}: ${shows.map((l) => l.toFixed(1))} L* over black`);
+  }
+});
+test('by day the white under the line of a cut to come is there in motion over the colours of a print', () => {
+  // (the line itself as blue as the print, so that the white alone is seen)
+  const blue = 'rgb(0,115,179)', look = { width: 2.6, edge: 2.4, dash: [7, 5], core: blue, halo: 'rgba(255,255,255,0.62)' }, ends = [[200, 200], [700, 430]], o = { dark: false }, lay = (ctx, [p, q]) => strokeBy(ctx, [(pen) => { pen.moveTo(...p); pen.lineTo(...q); }], look);
+  for (const print of ['pebbles', 'jets', 'quotient']) {
+    const A = posed('442', 'plane', { slide: 0.12 }), S = shownBy(A);
+    S.frame(null, null, o); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own, { ...o, print }); shutterOn(S.ctx); }
+    lay(S.ctx, ends);
+    const shut = shutterOn(S.ctx), back = shut.oneBack(ends[0]), N = 24, w = exposureWeights(N, Math.max(0, shut.steps - 1)), all = Array.from({ length: N }, (_, j) => { const c = litCanvas(), s = ((j + 0.5) / N) * shut.steps; lay(c.ctx, ends.map((p) => [p[0] + s * back[0], p[1] + s * back[1]])); return c; });
+    let got = 0, mean = 0;
+    for (let k = 0; k < 60; k++) for (let r = -30; r <= 30; r += 0.7) { const p = [300 + 5 * k + 0.42 * r, 246 + 2.3 * k - 0.9 * r], L = (c) => lightness(c) - lightness(BLUE); got += L(S.canvas.at(p, BLUE)); mean += L(average(all.map((c, j) => [c.at(p, BLUE), w[j]]))); }
+    assert.ok(mean > 100 && got / mean > 0.5 && got / mean < 1.35, `${print}: ${(got / mean).toFixed(2)} of its light`);
+  }
+});
+
+// (until Sat 26 Dec 2026 nothing took a ball along in its pane, and its middle stood. Alt and a drag do, and three fingers, and what lay over the ball had no way then, for its way was told by the turn, the slide of a sheet and the zoom)
+test('what lies over a ball goes through the shutter while a hand takes all of it along, on every chart of it: the names, what is chosen, the outline', () => {
+  for (const chart of chartsOf(makeModel('532'))) {
+    const A = posed('532', chart, {}), S = shownBy(A), { sphereGeom, toPoint } = A.pane, went = [9, -5];
+    let u = 0;
+    S.D.hypGeom = S.D.sphereGeom = () => { const G = sphereGeom(); return { ...G, cx: G.cx + u * went[0], cy: G.cy + u * went[1] }; };
+    S.D.toPoint = (x, y) => toPoint(x - u * went[0], y - u * went[1]);
+    // (as the pane tells it: a zoom by a hair about a place far off, exposure.js, SLIDE_AS_ZOOM)
+    const motion = { kind: 'S', X: { k: 0, br: 0, bi: 0 }, open: 2 / 60, step: 1 / 60, shutter: 2, frameT: 1 / 60, zoomLog: 5e-4 };
+    S.frame(null); for (let i = 0; i < 2; i++) { u++; S.canvas.clear(); S.frame(motion, null); }
+    const shut = shutterOn(S.ctx), G = S.D.sphereGeom(), [x, y] = [G.cx + 60, G.cy - 40], p = S.D.toPoint(x, y).p, back = shut?.oneBack([x, y, p]);
+    assert.ok(shut && Math.hypot(back[0] + went[0], back[1] + went[1]) < 1e-6, `${chart}: a thing on it came from where it was, ${back}`);
+    layAll(S.ctx, [[0, 0], [60, -40], [-70, 30], [40, 60]].map(([a, b]) => ({ x: G.cx + a, y: G.cy + b, v: [G.cx + a, G.cy + b, S.D.toPoint(G.cx + a, G.cy + b).p] })), []);
+    assert.ok(S.D.laidOver().exposed && S.canvas.ops.length > 8 && S.canvas.ops.every((o) => !o.line), `${chart}: names, marks, rings and numbers are smears`);
+    if (!['globe', 'lambert', 'projdisc'].includes(chart)) continue;
+    S.canvas.clear(); strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, true);
+    assert.ok(S.canvas.ops.length > 3 && S.canvas.ops.every((o) => !o.line), `${chart}: and so is its outline`);
+  }
+});
+
 test('the dashes of the cut to come stand where they stood when a motion begins, and what goes with no chart is stroked as it is', () => {
   const A = posed('442', 'plane', { slide: 0.01 }), S = shownBy(A), row = [[60, 240], [840, 420]], look = { width: 2.6, edge: 2.4, dash: [7, 5], core: '#ffffff', halo: 'rgba(12,18,17,0.5)' }, lay = (ctx) => strokeBy(ctx, [(pen) => { pen.moveTo(...row[0]); pen.lineTo(...row[1]); }], look);
   S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }

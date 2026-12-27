@@ -17,7 +17,7 @@ import { openShutter } from './lit-exposure.js';
 import { sphereMarkPieces, rotatedAxes } from './sphere-marks.js';
 import { badgeOf, isRingOrder } from './marks.js';
 import { parseCssColor } from './chain-gl-geom.js';
-import { exposedUnder, groundUnder } from './plan-pane.js';
+import { exposedUnder, groundUnder, groundBeside } from './plan-pane.js';
 import { UHP_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
 
@@ -48,12 +48,13 @@ export function createPaneShutter(D) {
       if (!was.G || was.kind !== kind) return null;
       // (what a hand has zoomed is in the motion, disc.js, withZoomStep, but for the pane of the Commas, which was told of it by itself. A picture that leapt to another size has gone no way: of
       // its chart then only what a hand slides or turns counts, a sheet of the ball and Riemann's sphere)
-      const before = o.over || motion.zoomLog ? was.G : { ...G, ox: was.G.ox, oy: was.G.oy, riemannView: was.G.riemannView };
-      return openShutter({
+      const before = o.over || motion.zoomLog ? was.G : { ...G, ox: was.G.ox, oy: was.G.oy, riemannView: was.G.riemannView }, last = now.at - was.at <= RECENT_MS ? was.shut : null;
+      const shut = openShutter({
         kind, G, was: before, motion: moving ? { ...motion, X: o.motion ? o.motion.X : null } : { open: D.shutter / 60, step: 1 / 60, shutter: D.shutter },
         pointAt: (x, y) => { const q = D.toPoint(x, y); return q && q.p; },
-        before: now.at - was.at <= RECENT_MS && was.shut ? was.shut.stepPx : 0, ground: groundUnder(o.print, !!o.dark), dpr: D.canvas.width / G.W,
+        before: last ? last.stepPx : 0, ground: groundUnder(o.print, !!o.dark), dpr: D.canvas.width / G.W,
       });
+      return shut && Object.assign(shut, { beside: groundBeside(!!o.dark) });
     };
     if (G && (moving || o.over)) openOn.set(D.canvas, () => (now.shut ||= open()));
     return !!was.shut && was.shut.laid();
@@ -100,12 +101,12 @@ export function chartWent(ctx) {
   const shut = shutterOn(ctx), { kind, G, was } = shut || {};
   return shut && !(kind === 'H' && G.chartId === UHP_ID) && Math.hypot(was.cx - G.cx, was.cy - G.cy) + Math.abs(was.Rpx - G.Rpx) > 0.5 ? shut : null;
 }
-/** What goes with the chart, and with no point of the picture: the rim and what is on it, `trace`, in one ink. */
+/** What goes with the chart, and with no point of the picture: the rim and what is on it, `trace`, in one ink. (It lies at the edge of the picture, on the page's own ground, and not on the print's.) */
 export function strokeWithChart(ctx, trace, width, ink) {
   const shut = chartWent(ctx);
   if (!shut) { ctx.beginPath(); trace(ctx); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(); return; }
   const { G, was } = shut, k = was.Rpx / G.Rpx;
-  shut.stroke(ctx, cameBy(rowsBy(trace), ([x, y]) => [was.cx + k * (x - G.cx) - x, was.cy + k * (y - G.cy) - y]), { width, core: ink });
+  shut.stroke(ctx, cameBy(rowsBy(trace), ([x, y]) => [was.cx + k * (x - G.cx) - x, was.cy + k * (y - G.cy) - y]), { width, core: ink, ground: shut.beside });
 }
 
 // ---- marks

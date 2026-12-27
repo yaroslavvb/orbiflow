@@ -103,6 +103,9 @@ function outline(ctx, { places, cap }, dark, { from, at }, dpr) {
  * strong as the one that shows the most of it.
  */
 function laidFor(rgb, own, ground, share) {
+  // (one as light as the ground that is told shows nothing over that. But the ground is told by the print, and here and there it is another one: such a colour is laid for as long as it was there. With nothing laid the grey outline of a round
+  // picture was gone for the whole of a zoom over the Quotient, whose colours are as light as that grey, and by day the white under the line of the cut to come went out as a hand moved)
+  if (rgb.every((c) => Math.abs(c - ground) <= 0.05)) return [...rgb.map((c) => own * share * c), own * share];
   const G = lightIn(ground), out = rgb.map((c) => lightOut(G + share * (lightIn(ground + own * (c - ground)) - G)));
   const a = own * Math.max(...out.map((x, j) => (Math.abs(rgb[j] - ground) > 0.05 ? (x - ground) / (own * (rgb[j] - ground)) : 0)));
   return [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a];
@@ -162,7 +165,7 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
     let top = 0, px = 0;
     for (const t of sets[i]) {
       let g = by.get(t.alpha), wide = 0;
-      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha), all: [] }));
+      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha) || 1 / t.alpha, all: [] }));
       g.all.push(t);
       for (const c of t.places) { const h = dark ? c.H : c.h; wide = Math.max(wide, 2 * h); top = Math.max(top, covered(soft, (2 * h) / Math.max(1e-9, Math.abs(c.go))) / g.k); }
       px = Math.max(px, Math.min(wide, t.far) + (soft / (1 + soft)) * t.far);
