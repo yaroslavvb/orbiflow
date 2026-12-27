@@ -52,7 +52,8 @@
 //   R.render()                                 draw now
 //   R.project([x,y,z]) -> [cssX, cssY, visible]   css px from the canvas's top left; visible = in front of the eye and inside the canvas
 //   R.hidden([[x,y,z], ...]) -> [bool, ...]    which of these points the surface hides from the eye; null when it is too big to ask
-//   R.getView() -> { q: [x,y,z,w], zoom }      R.setView(v)
+//   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y] }      R.setView(v)
+//   R.putBy(dx, dy) -> [dx, dy]                a hand takes the whole picture along in its pane, css px; how far it went, for a part of it stays in sight
 //   R.resize()
 //   R.ready() -> bool                          have the card's programs been made? (see "The start" below)
 //
@@ -63,8 +64,9 @@
 //
 // Conventions. World: the plane is z = 0, x right, y up, +z toward the viewer. The triangles of the surface are
 // counter-clockwise seen from +z in the flat tile; that side is the FRONT (style.front), the other the BACK.
-// The view is an orientation quaternion q (world -> camera space; camera space has x right, y up, z toward the eye)
-// and a zoom factor (1 = the frame sphere just fits; 0.5 … 3.2). Nothing but setView() and the person's own hand and
+// The view is an orientation quaternion q (world -> camera space; camera space has x right, y up, z toward the eye),
+// a zoom factor (1 = the frame sphere just fits; 0.5 … 3.2), and where a hand has put the picture in its pane (put: right
+// and down, by the pane's size: place-hand.js, placeUnit; a view that leaves it out moves nothing). Nothing but setView() and the person's own hand and
 // keys changes them: setSurface, updatePositions, setFrame and resize never touch the orientation.
 //
 // Calling pattern. The data setters copy what they are given (the arrays can be reused at once; the two exceptions are

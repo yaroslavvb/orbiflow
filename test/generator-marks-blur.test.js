@@ -186,9 +186,10 @@ async function ballOf(t, print, chart, pane = () => {}) {
   const wear = (kind) => { page.print.kind = kind; copies.clocksSync(); };      // (as the page does when a print is chosen: page-print.js)
   wear(print);
   const slides = ['peirce', 'lee', 'mercator'].includes(chart);
-  const turn = (w, marks = true, names = [null, null, null]) => {
+  const turn = (w, marks = true, names = [null, null, null], grows = 1) => {
     const told = [];
     rec.ops.length = 0; kept = true; lift = null;
+    if (grows !== 1) D.setZoomAbout(D.zoom * grows);
     D.draw({
       kind: 'S', sphereChart: chart, scene: canon, sphereCanonScene: canon, sphereView: m.st.view, peircePan: [0, 0],
       colors: ['#4af', '#fa4', '#4fa'], orders: [3, 3, 2], collar: [], names, fluid: true, dark: true, marks, rest: !w,
@@ -249,6 +250,20 @@ test('a print that lays its own copies keeps the marks of a ball that turns on #
     if (chart === 'lambert') { turn.wear('jets'); turn(0, false); turn.wear(print); assert.deepEqual(turn(0, false).ops, rim, `${print} on ${chart}: its rim is there after the Jets, which have none on this chart`); }
   }
   assert.ok(shut > 40, `the shutter had them in ${shut} frames`);
+});
+
+test('in a zoom the outline of a ball over a print of its own goes with it, through the shutter that the print has opened, with its marks and without', async (t) => {
+  // (found before the release of Sun 27 Dec 2026: with the marks off it was laid while the pane draws, before the print's shutter had opened, and stood sharp. As the ball grew smaller the ends of its scrolls came out over it)
+  for (const print of ['clocks', 'scrolls', 'draw']) for (const chart of ['globe', 'projdisc', 'lambert']) {
+    const turn = await ballOf(t, print, chart, (D) => { D.canvas.getContext('2d').canvas = D.canvas; }), rim = turn(0, false).ops.filter(ofRim);
+    assert.ok(rim.length > 0);
+    for (const marks of [false, true]) for (const grows of [0.95, 1.06]) {
+      const at = `${print} on ${chart}, the marks ${marks ? 'on' : 'off'}, ${grows} times as large in a picture`;
+      turn(0, marks);
+      for (let i = 0; i < 2; i++) { const { ops } = turn(0, marks, undefined, grows), last = marks ? ops.slice(ops.indexOf('wiped') + 1) : ops; assert.deepEqual([ops.filter(ofRim), last.includes('fill')], [[], true], `${at}: it is a smear, and no line`); }
+      assert.deepEqual(turn(0, marks).ops.filter(ofRim), rim, `${at}: and at rest it is a line again`);
+    }
+  }
 });
 
 test('over a fluid the marks of a ball that turns are the card\'s, and the rim stays #c2\'s: what it has at rest it has in the turn', async (t) => {

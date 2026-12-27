@@ -34,11 +34,11 @@ export const LAYERS = Object.freeze({
   '#c3': row('gl3.js', 'blur3.js'),                                          // (and at the end of Unfold the edges of the tiles, OVER)
   '#labels3': row('gl3-names.js', 'signs-gl.js'),                             // (page elements at rest; in motion the stage lays them into the exposed picture, and these are put away)
   '#unfc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
-  '#unf-labels': row('guesthelp.js', 'vendor/zipper/render3d-shutter.js'),
+  '#unf-labels': row('guesthelp.js', 'signs-gl.js'),                           // (and these: they are signs of the stage's in motion, and are put away)
   '.unf-last': stands('page-guests.js', 'the last picture of what was open, which goes as the view shuts'),
   '#zipc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
   '#zip-labels': row('vendor/zipper/render3d-labels.js', 'signs-gl.js'),       // (the same)
-  '.zip-marks': row('guesthelp.js', 'vendor/zipper/render3d-shutter.js'),
+  '.zip-marks': row('guesthelp.js', 'signs-gl.js'),
   // over the whole page
   '.pen-ring': stands('page-pen.js', 'it goes with the pencil\'s tip, and the picture goes under it'),
 });
@@ -67,7 +67,10 @@ export const OVER = Object.freeze({
   'disc-paint-2d.js': {
     in: ['paintPattern', 'paintOverlay'],
     layPlane: stands('disc-paint-2d.js', 'the outline that all of it is clipped to'),
-    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintCommas: PICTURE, paintWeave: PICTURE, paintCollars: PICTURE,
+    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintWeave: PICTURE,
+    // (part of the picture too, but for one print: the Commas on Poincaré's disc have a pane of their own, #p2, and what these lay over that knows no shutter: the lines round the cells, the line round a chosen cell and those round chosen
+    // commas. It opens by its address alone)
+    paintCommas: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`), paintCollars: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`),
     // (where the card has the picture these have what it leaves them: what is chosen, a high order's ring)
     paintCones: row('disc-paint-2d.js', 'pane-shutter.js'), paintFunnelCuffs: row('disc-paint-2d.js', 'pane-shutter.js'), paintLinesAndRungs: row('disc-paint-2d.js', 'pane-shutter.js'),
     paintPreview: row('disc-paint-2d.js', 'pane-shutter.js'), paintNames: row('disc-paint-2d.js', 'pane-shutter.js'),

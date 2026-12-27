@@ -99,7 +99,8 @@ for (const v of VIEWS) test(`what is lit over a moving picture is the average of
   const r = beside(v[0], v[1], v[2], v[3], { within: v[4] }), said = Object.entries(r).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ');
   assert.ok(r.places > 100, said);
   assert.ok(r.strength > 0.68 && r.strength < 1.2, `as strong: ${said}`);
-  assert.ok(r.alike > 0.84, `and at the same places: ${said}`);
+  // (one that goes two px a picture is exposed over a part of its way: lit-exposure.js, partExposed)
+  assert.ok(r.alike > (v[3].move.turn === 0.25 ? 0.75 : 0.84), `and at the same places: ${said}`);
 });
 
 /** The marks of the view as it stands, by the sharp drawing: the middles of the cores (their tails have four corners, and are thin), and how far their corners are from it, [x, y, px]. */
@@ -229,7 +230,7 @@ test('what stands while the picture moves is drawn as at rest, its ends too', ()
 
 // (sixteen places on a whole circle made a polygon of it from the first moving picture to the last)
 test('a curve keeps its bend in motion: a turn about a point at infinity and a great circle are where they are at rest, all along', () => {
-  for (const [sig, chart, type, move] of [['∞∞∞', 'disc', 'limit', { turn: 0.1 }], ['*23∞', 'disc', 'limit', { turn: 0.1 }], ['*332', 'globe', 'mirror', { slide: 0.005 }], ['*532', 'stereo', 'mirror', { slide: 0.005 }], ['*642', 'band', 'mirror', { turn: 0.1 }]]) {
+  for (const [sig, chart, type, move] of [['∞∞∞', 'disc', 'limit', { turn: 0.1 }], ['*23∞', 'disc', 'limit', { turn: 0.1 }], ['*332', 'globe', 'mirror', { slide: 0.01 }], ['*532', 'stereo', 'mirror', { slide: 0.005 }], ['*642', 'band', 'mirror', { turn: 0.1 }]]) {
     const A = lit(sig, chart, type, { move, ground: BLACK }), B = lit(sig, chart, type, { move, ground: BLACK });
     for (let i = 0; i < 9; i++) A.sharp();
     for (let i = 0; i < 3; i++) A.moved();
@@ -262,6 +263,15 @@ test('a circle that turns about its middle stands, however fast; one that goes a
   let worst = 0, a = 0, b = 0;
   for (let y = -26; y <= 26; y += 2) for (let x = -80; x <= 30; x += 2) { const t = want(W / 2 + x, H / 2 + y), g = lightness(canvas.at([W / 2 + x, H / 2 + y], BLACK.rgb)) - L0; worst = Math.max(worst, g - t); a += t; b += g; }
   assert.ok(b / a > 0.6 && b / a < 1.3 && worst < 22, `${(b / a).toFixed(2)} of its light, nowhere more than ${worst.toFixed(0)} too light`);
+});
+
+// (a mouse that goes slowly goes a px in the one picture and two in the next, and what lay over the picture was sharp and smeared by turns: test/pane-shutter.test.js)
+test('under a slow and uneven hand the marks of a generator change their drawing once, as it sets out', () => {
+  const move = { slide: 0 }, A = lit('442', 'plane', 'turn', { move, ground: BLACK }), px = 1 / A.pane.euclidGeom().scaleE, drawn = [];
+  for (let i = 0; i < 9; i++) A.sharp();
+  // (the pen strokes the dark edge of a mark, and a smear is filled)
+  for (let i = 0; i < 24; i++) { move.slide = px * [1, 1.41, 2, 1, 1, 2.24][i % 6]; drawn.push(A.moved().some((o) => o.line) ? 'S' : 'm'); }
+  assert.ok(/^S*m+$/.test(drawn.join('')) && drawn[2] === 'm', drawn.join(''));
 });
 
 test('the dashes of a glide stand where they stood when a motion begins', () => {

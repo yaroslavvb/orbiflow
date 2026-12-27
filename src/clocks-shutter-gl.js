@@ -38,7 +38,7 @@ attribute vec2 aPos;
 varying vec2 vUv;
 void main() { vUv = vec2(0.5 * (aPos.x + 1.0), 0.5 * (1.0 - aPos.y)); gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-const FRAG = `
+export const FRAG = `
 precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uSize;      // the picture, css pixels
@@ -168,9 +168,10 @@ void main() {
   if ((uMode == 0 || uMode == 3 || uMode == 4) && r2 >= 1.0) {
     // (past the edge there is the ground, and near it what a line that he drew goes over it by, half of its width: that goes round with the edge, and is told
     // from the edge's own place. Until Sat 26 Dec 2026 it stood there sharp, as beads round a ball that turned. And where a zoom has drawn the edge in, the ball had the place before.
-    // The equal-area disc's edge is all one point of the ball, and a turn carries what is there far off at once: under a turn alone its ink is left as it is)
+    // The equal-area disc's edge is all one point of the ball, and a turn carries what is there far off at once: under a turn alone its ink is left as it is.
+    // And where a zoom draws the edge out the ball had these places not at all: of its soft edge they have a moment, and the ground for the rest. Left as they are they were a row of bright points round it, once the outline went with the zoom)
     over = sqrt(r2);
-    if ((over * exp(min(0.0, uGrownAll)) - 1.0) * uGeom.z > (uMode == 4 && uGrownAll == 0.0 ? 0.0 : uPast)) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
+    if ((over * exp(min(0.0, uGrownAll)) - 1.0) * uGeom.z > (uGrownAll > 0.0 ? max(uPast, 2.5) : uMode == 4 && uGrownAll == 0.0 ? 0.0 : uPast)) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
     q /= 1.0001 * over;
     r2 = dot(q, q);
     ground = light(texture2D(uTex, clamp(step(2.0 * uGeom.xy, uSize), 1.0 / uSize, 1.0 - 1.0 / uSize)));   // (of the picture's corners the one farthest from the ball)
@@ -618,7 +619,8 @@ export function createClocksShutter(under, ready = null) {
       gl.uniform1f(at.uGrown, grown / split.groups);
       const short1 = share((1 + soft) / split.groups);
       gl.uniform2f(at.uSlide, sx * short1, sy * short1);
-      gl.uniform1f(at.uTaps, split.inner);
+      // (on a sheet every place has moments by its own way, and there is no end to that toward a knot: with as many as the program has there are no lines side by side there, and elsewhere it takes what it took)
+      gl.uniform1f(at.uTaps, o.sheet ? maxCap : split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (looks) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lit ? lit.tex : tex); gl.activeTexture(gl.TEXTURE0); }
       gl.bindTexture(gl.TEXTURE_2D, short.tex);
@@ -636,7 +638,7 @@ export function createClocksShutter(under, ready = null) {
     const byStep = o.mode === 2 && !split;
     gl.uniform1f(at.uGrown, byStep ? zoomed : grown);
     gl.uniform2f(at.uSlide, byStep ? sx : sx * share(1 + soft), byStep ? sy : sy * share(1 + soft));
-    gl.uniform1f(at.uTaps, split ? split.groups : taps);
+    gl.uniform1f(at.uTaps, split ? split.groups : o.sheet ? maxCap : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // (and lets go of its second texture: the next picture is laid into that one, and a card refuses to draw into what a sampler points at, whether the pass reads it or not. The pane went black)
     gl.uniform1i(at.uSharp, 0);

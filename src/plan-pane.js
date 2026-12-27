@@ -252,3 +252,5 @@ export function exposedUnder({ kind, euclidChart, underShut, underPaint, underLe
 }
 /** How light the picture is under what is laid over it, a stored value: the Quotient and the Pants fill it with colours, every other print stands on black, by day on near white. */
 export const groundUnder = (print, dark) => (print === 'quotient' || print === 'pants' ? 0.4 : dark ? 0.04 : 0.96);
+/** And beside a round picture, under its outline: the page's own (page.css, --ground). */
+export const groundBeside = (dark) => (dark ? 0.08 : 1);

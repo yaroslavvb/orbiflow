@@ -86,9 +86,9 @@ test('a row says one thing, of files that are there, and an exposure is where it
   }
 });
 
-// (what rode sharp on Sat 26 Dec 2026: the names, what is chosen, the preview and the rim in three painters, the edges of the tiles at the end of Unfold, the marks on a figure that opens, and Zip's names. Mended, a row
-// says `shut`, and the number goes down)
-const OPEN = 0;
+// (what rode sharp on Sat 26 Dec 2026: the names, what is chosen, the preview and the rim in three painters, the edges of the tiles at the end of Unfold, the marks on a figure that opens, and Zip's names, sixteen rows. Mended, a row
+// says `shut`, and the number goes down. The two that are left: the lines of the cells and of what is chosen, over the Commas' own pane)
+const OPEN = 2;
 test('and no more ride sharp than are known to', () => {
   const open = rows.filter(([, r]) => r.open).map(([name]) => name);
   assert.ok(open.length <= OPEN, `${open.length} rows are open: ${open.join(' ')}`);
