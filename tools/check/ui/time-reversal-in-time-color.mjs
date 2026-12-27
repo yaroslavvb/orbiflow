@@ -255,25 +255,34 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   await shut(c8);
   // On a ball, a strip and a rosette the page said until Thu 24 Dec 2026 "Only the sources follow the time reversal. The
   // fluid does not run backwards on this surface yet." (his note of Tue 22 Dec, 20:23, of 432 on the globe: "so it failed to
-  // solve it"). A strip's and a rosette's flow is still held to no offset, and that is said where there is one.
-  const OFFSETS = 'Only the sources follow the offsets. Flow feedback is unavailable here.', saidBad = [], saidAll = [];
-  for (const [what, hash, want] of [
-    ['his view, 432 with its two colours', 'k=432&print=jets&tc=c2.1.0_t2.r0.0', ''], ['∗532, every mirror turning time round', 'k=*532&print=jets&tc=t2.r0.r0.r0', ''],
-    ['a strip, ∗∞∞', 'k=*∞∞&print=jets&tc=t2.r0', ''], ['a rosette, ∗4•', 'k=*4.&print=jets&tc=t2.r0.r0', ''],
-    ['a strip with an offset beside the reversal, 22∞', 'k=22∞&print=jets&tc=t2.r0.1', OFFSETS], ['a rosette with one, ∗4•', 'k=*4.&print=jets&tc=t2.r0.1', OFFSETS],
+  // solve it"), and of an offset beside the reversal that a strip's or a rosette's fluid did not follow it until Sun 27 Dec
+  // (strips-and-rosettes-are-held-to-their-offsets.mjs).
+  const saidBad = [], saidAll = [];
+  let off = null;
+  for (const [what, hash, switched] of [
+    ['his view, 432 with its two colours', 'k=432&print=jets&tc=c2.1.0_t2.r0.0'], ['∗532, every mirror turning time round', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
+    ['a strip, ∗∞∞', 'k=*∞∞&print=jets&tc=t2.r0'], ['a rosette, ∗4•', 'k=*4.&print=jets&tc=t2.r0.r0'],
+    ['a strip with an offset beside the reversal, 22∞', 'k=22∞&print=jets&tc=t2.r0.1'], ['a rosette with one, ∗4•', 'k=*4.&print=jets&tc=t2.r0.1', true],
   ]) {
     const { ctx, page: P } = await open(desk, hash, true, true);
     await settled(P);
     await until(P, () => window.orbiflow.tc().index > 1 && window.orbiflow.jets().jets.length > 0);
     const say = await jetsSay(P), line = `${what} (${say.text}): ${say.index} kinds, ${say.back} of ${say.jets} jets backwards; "${say.warn}", ${say.shown ? 'in sight' : 'not in sight'}; the key: "${say.keyName}"`;
     saidAll.push(line);
-    if (!(say.problem === '' && say.jets > 0 && say.back === say.jets / 2 && say.loop === want && say.warn === want && say.shown === (want !== '')
-      && (want ? say.role === 'status' && say.keyName.includes(want) : !/Only the sources/.test(say.keyName)))) saidBad.push(line);
+    if (!(say.problem === '' && say.jets > 0 && say.back === say.jets / 2 && say.loop === '' && say.warn === '' && !say.shown && !/Only the sources/.test(say.keyName))) saidBad.push(line);
+    // (no surface is left on which the page has such a sentence to say: how it says one, by the hand on the flow switched off)
+    if (switched) {
+      await P.evaluate(() => window.orbiflow.fluid.hold(0));
+      await until(P, () => !!window.orbiflow.tc().info.loopProblem);
+      off = await jetsSay(P);
+    }
     await shut(ctx);
   }
   ok(saidBad.length === 0,
-    'on a ball, a strip and a rosette, where the fluid runs backwards too, half the nozzles run their round backwards and the page warns of nothing, on the picture or in the key\'s name; where a strip or a rosette has an offset beside the reversal, both say that the sources alone follow the offsets, and nothing more',
+    'on a ball, a strip and a rosette, where the fluid runs backwards too, half the nozzles run their round backwards and the page warns of nothing, on the picture or in the key\'s name, a strip and a rosette with an offset beside the reversal included',
     saidBad.length ? saidBad.join(' | ') : saidAll.join(' | '));
+  ok(off && off.warn === 'Loop feedback is off.' && off.shown && off.role === 'status' && off.keyName.includes(off.warn),
+    'and a law that the fluid is not held to is said on the picture, in sight, as a status, and in the key\'s name', `("${off && off.warn}", ${off && off.shown ? 'in sight' : 'not in sight'}; the key: "${off && off.keyName}")`);
 
   // ---- his touch screens: the card fits each, with the ways in it, and a finger works them
   for (const id of ['pixel-10', 'pixel-9', 'pixel-10-frame', 'ipad-chrome']) {

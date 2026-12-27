@@ -103,8 +103,8 @@ function dyeResUpdated(args) {
     // (a strip as a wallpaper: on a desk at the full level since Sat 19 Dec 2026, at the level under it and on a tablet since Sun 27
     //  Dec. And from then on, on a strong desk at the full level, the least of three grids of which no texel is wider than 1.2 px of the
     //  picture, before a zoom: a strip is two units long for each of the surface's own in it, and a unit .2 of the picture's shorter side)
-    const long = domain.frieze && !isTouch && gpuClass === 'desktop_high' && tier === 0 ? 2 * (domain.tcCells ?? 1) * 0.2 * Math.min(lastCanvasW, lastCanvasH) : 0;
-    return Math.max([1024, 1536].find((n) => long / n <= 1.2 + 1e-9) ?? 2048, base);
+    const long = domain.frieze && !isTouch && gpuClass === 'desktop_high' && tier === 0 ? Math.max(3, 2 * (domain.tcCells ?? 1)) * 0.2 * Math.min(lastCanvasW, lastCanvasH) : 0;
+    return Math.max([1024, 1536, 2048].find((n) => long / n <= 1.35 + 1e-9) ?? 2560, base);
   }
   if (isPowerVrD() && !dyeOnlyNow) {
     return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
@@ -256,7 +256,7 @@ test('plan-fluid.js: at the lowest level the ink is as fine as the smaller pictu
   assert.deepEqual(ink(view(true, true, 'mobile_low'), { DYE_RES_FLAT: 256, DYE_RES: 256, displayFilter: 'bilinear' }), [256, 256, 256, 256], 'a phone\'s is less already');
 });
 
-test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpaper on every device and at every level, and on a strong desk so much ink that no texel is wider than 1.2 px, of two and of three strips in one piece too', () => {
+test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpaper on every device and at every level, and on a strong desk so much ink that no texel is wider than 1.35 px, of two and of three strips in one piece too, and of four at the most he has', () => {
   const piece = (n, more) => ({ kind: 'E', e1: [2 * n, 0], e2: [0, 3], ...(n > 1 ? { tcCells: n } : null), ...more });
   const args = (dev, more) => ({
     chart: 'plane', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: dev.isPhone ? 256 : 512, DYE_RES: dev.isPhone ? 256 : 512, BASE_SIM_RES: dev.isPhone ? 128 : 160,
@@ -269,9 +269,9 @@ test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpape
     const how = args(dev, { tier, lastCanvasW, lastCanvasH, powerVrD }), at = `${id}, ${lastCanvasW} by ${lastCanvasH}, level ${tier}, ${n} strips`;
     const strip = { ...how, domain: piece(n, { frieze: true }) }, wall = { ...how, domain: piece(n) };
     assert.equal(plan.simRes(dev, strip), plan.simRes(dev, wall), `${at}: the flow`);
-    const ink = plan.dyeRes(dev, strip), its = plan.dyeRes(dev, wall), wide = (2 * n * 0.2 * Math.min(lastCanvasW, lastCanvasH)) / ink;
+    const ink = plan.dyeRes(dev, strip), its = plan.dyeRes(dev, wall), wide = (Math.max(3, 2 * n) * 0.2 * Math.min(lastCanvasW, lastCanvasH)) / ink;
     if (tier === 0 && !dev.isPhone && !dev.isTouch && dev.gpuClass === 'desktop_high') {
-      assert.ok(ink >= its && (wide <= 1.2 + 1e-9 || ink === 2048), `${at}: ${ink} texels of ink, ${wide.toFixed(2)} px each`);
+      assert.ok(ink >= its && (wide <= 1.35 + 1e-9 || (n > 3 && ink === 2560)), `${at}: ${ink} texels of ink, ${wide.toFixed(2)} px each`);
       if (ink > its) finer++;
     } else assert.equal(ink, its, `${at}: the ink`);
   }
@@ -281,8 +281,8 @@ test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpape
   const desk = row(false, false, 'desktop_high'), tablet = row(false, true, 'tablet_high'), phone = row(true, true, 'mobile_mid');
   const laptop = { lastCanvasW: 3410, lastCanvasH: 2164 }, ipad = { lastCanvasW: 2237, lastCanvasH: 1453 }, pixel = { lastCanvasW: 862, lastCanvasH: 1684 };
   // (before: 160 and 1024 for every n)
-  assert.deepEqual([1, 2, 3, 4].map((n) => grids(desk, n, laptop)), [[448, 1024], [448, 1536], [448, 2048], [448, 2048]], 'the laptop');
-  assert.deepEqual([1, 2, 3].map((n) => grids(desk, n)), [[448, 1024], [448, 1536], [448, 2048]], 'the window that ∞∞ stood in on Sat 26 Dec');
+  assert.deepEqual([1, 2, 3, 4].map((n) => grids(desk, n, laptop)), [[448, 1024], [448, 1536], [448, 2048], [448, 2560]], 'the laptop');
+  assert.deepEqual([1, 2, 3, 4].map((n) => grids(desk, n)), [[448, 1024], [448, 1536], [448, 2048], [448, 2560]], 'the window that ∞∞ stood in on Sat 26 Dec');
   assert.deepEqual([1, 2, 3].map((n) => grids(desk, n, { lastCanvasW: 900, lastCanvasH: 700 })), [[448, 1024], [448, 1024], [448, 1024]], 'a small pane shows no more');
   assert.deepEqual([1, 2].map((n) => grids(desk, n, { ...laptop, tier: 1 })), [[160, 1024], [160, 1024]], 'a lowered level');
   // (before: 160 and 512; 128 and 256)
