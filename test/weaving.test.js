@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weave, linesOf, bandOf, crossingsOf } from '../src/weave.js';
 import { partOf, rankOf, colorOf, groupsOf, crossOf, rightRun, shadeOf, rampOf, rampStep, tellColours, PARTS, PLAIN, ALONE, THROUGH, RAMPS, RAMP_SPAN, RAMP_STEPS } from '../src/weaving.js';
-import { makeModel, parseSignature, decode, featuresOf, piecesOf, doCut, setTw, setLen, refresh } from '../src/model.js';
+import { makeModel, parseSignature, decode, featuresOf, isCorner, piecesOf, doCut, setTw, setLen, refresh } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { createPageWeave } from '../src/page-weave.js';
 import { rng } from './support.js';
 
 const model = (sig) => (/=/.test(sig) ? decode(sig) : makeModel(parseSignature(sig)));
@@ -444,4 +445,30 @@ test('3∗22, a cone point inside a ring of mirrors: the band along the mirror p
   groupsOf(p.W, p.lines, bandOf, p.pts, p.nF, forced, { colors: p.colors, side: () => true });  // (were the rule applied here)
   const clash = mir.some((a) => inside.some((b) => forced.get(a.c.key) === forced.get(b.c.key) && crossOf(p.W, a.c, b.c) === true));
   assert.ok(clash, 'with the rule, a band along the mirror and a band inside would cross in one colour');
+});
+
+/** What the page's own weave (page-weave.js) shows of a surface as it opens: its bands, the colours that the page gives them, and how many pairs of one colour cross. */
+function pageBands(sig) {
+  const m = model(sig), feats = featuresOf(m), points = feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), corners = feats.filter(isCorner), all = points.concat(corners), noop = () => {};
+  const { wv, weaveOf } = createPageWeave({
+    page: { view: { m, feats, featAt: new Map(feats.map((x) => [x.key, x])) }, print: { kind: 'weave' } },
+    getDisc: () => ({ sightOf: () => Infinity }), getTimes: () => ({}), ensureGeoFresh: noop, woven: noop, say: noop, markDirty2AndRequest: noop,
+  }, { sceneRadius: () => 4.6 });
+  Object.assign(wv, { pointAt: new Map(points.map((x, j) => [x.i, j])), cornerAt: new Map(corners.map((x, j) => [x.corner, points.length + j])), nF: all.length, colors: all.map((x) => x.color) });
+  weaveOf(scene(m, 4.6), new Set());
+  const bands = wv.W.classes.filter((c, k) => bandOf(wv.W, k).half > 0), colours = bands.map((c) => wv.memo.get(c.key));
+  return { bands, colours, clash: bands.reduce((n, a, i) => n + bands.filter((b, j) => i < j && colours[i] === colours[j] && crossOf(wv.W, a, b) === true).length, 0) };
+}
+
+// (The tests above hand the rule to groupsOf themselves, and it is the page that asks. From Wed 9 to Sun 27 Dec 2026 it gave the arcs that a polygon comes cut along one colour, as it does those in a crown's collar:
+// ∗2223 had an orange band in place of its blue one, and ∗22222 two of its five in one colour.)
+test('the page gives each band of a polygon of mirrors the colour of what it parts, the arcs that it comes cut along among them, and one of its own up to six corners; the arcs in a crown keep theirs', () => {
+  for (const sig of ['*2223', '*222i', '*3333', '*2424']) assert.deepEqual(pageBands(sig).colours.sort(), [PARTS[0], PARTS[2]].sort(), `${sig}: blue and purple`);
+  for (const [sig, n] of [['*22222', 5], ['*33333', 5], ['*23232', 5], ['*222222', 9]]) {
+    const { bands, colours } = pageBands(sig);
+    assert.equal(bands.length, n, `${sig}: its bands`);
+    assert.ok(new Set(colours).size === n && !colours.includes(PLAIN), `${sig}: ${n} colours, none of them gray: ${colours}`);
+  }
+  // (an arc in a crown's collar parts what the crown's neck parts, or the band round the cone point inside it, which it crosses)
+  for (const sig of ['33*23', '2*32']) { const { colours, clash } = pageBands(sig); assert.ok(new Set(colours).size === 2 && !clash, `${sig}: ${colours}`); }
 });

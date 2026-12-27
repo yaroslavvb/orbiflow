@@ -103,7 +103,10 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
           const x = featAt.get('c' + c.cut);
           if (x) return x.color;
         }
-        if (q.arc !== undefined) {
+        // (an arc in a crown's collar parts what the crown's neck parts, or the band round the cone point inside it, and has a colour of its own. A polygon of mirrors has neither: each of its arcs parts its corners in
+        // a way of its own, and has that way's colour, as every band there has. From Wed 9 to Sun 27 Dec 2026 they all had one colour: ∗22222 had two of its five bands in it, though he had asked for "different
+        // colors", Fri 4 Dec, 14:19)
+        if (q.arc !== undefined && m.st.mirrorDouble !== 'poly') {
           const fLen = page.view.feats.length;
           return COLORS[(fLen + q.arc) % COLORS.length];
         }
