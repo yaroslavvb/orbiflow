@@ -1,6 +1,7 @@
 // lit-exposure.js — the shutter of what is lit over the pattern (tc-over.js), so that the yellow marks and lines go through
 // the exposure that the pattern under them does. His note of Wed 23 Dec 2026, 17:29, of a generator of 3333 lit under Play:
 // "the motion blur is not quite correct. I can see the ghosting in the rotating generator."
+// And of what the pane itself lays over the pattern: the names, what is chosen, what Cut would do, the rim (pane-shutter.js).
 //
 // A picture shows the way it came since the picture before: behind itself and never ahead, along the way it really made,
 // averaged as light, with a soft end at speed (exposure.js). The pattern's painters read that average in a shader. What is lit
@@ -13,15 +14,15 @@
 // slide of a sheet of the ball and the turn of Riemann's sphere, which move the chart and not the points, need no rule of
 // their own.
 
-import { apply3, rodrigues, lerp, clamp, parseHexRgb } from './gl-math.js';
+import { apply3, rodrigues, lerp, clamp } from './gl-math.js';
 import { project } from './chart.js';
 import { projectEuclid, ringRadius } from './euclid-chart.js';
 import { projectSphere, isSheetChart, sheetOf, sheetNear, sheetStep } from './sphere-chart.js';
 import { GLOBE_ID, PROJDISC_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
-import { exposureSpan } from './chain-gl-geom.js';
+import { exposureSpan, parseCssColor } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
-import { fillSmears, smearOf, between, partOf, SLOW_PX, SMALL_PX } from './smear.js';
+import { fillSmears, smearOf, laySmearedWord, laySpecks, between, partOf, SLOW_PX, SMALL_PX } from './smear.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { genExp, eExp } from './vendor/motion/motion-60hz.js';
 import { psuToSO21 } from './vendor/psu.js';
@@ -75,7 +76,7 @@ function placeOn(kind, G, p) {
  *   ground          how light the picture under it is, a stored value from 0 to 1
  *   dpr             the canvas's pixels to one of CSS
  * A vertex is a place on the canvas with the picture's point there, [x, y, p]; on a sheet of the ball with which way up the
- * copy of the ball there lies as well (1, -1). Without them they are looked up.
+ * copy of the ball there lies as well (1, -1). Without them they are looked up. What goes with no point of the picture, as the rim does, says itself how it came: `back`, [dx, dy], its way over the step.
  */
 export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground = 0.4, dpr = 1 }) {
   const span = motion ? exposureSpan(motion) : 0, open = span / (motion && motion.step > 0 ? motion.step : 1);
@@ -88,6 +89,7 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   /** The way back of what stands at the vertex v, at the places `set`: [dx, dy] for each, px from where it is, into `out` from `o`
    *  on. False: that cannot be told. */
   function wayBack(v, set, out, o = 0) {
+    if (v.back) { set.s.forEach((s, i) => { out[o + 2 * i] = s * v.back[0]; out[o + 2 * i + 1] = s * v.back[1]; }); return true; }
     const p = v[2] || pointAt(v[0], v[1]);
     if (!p) return false;
     if (sheet) backOnSheet(v, p, set, out, o); else backOnChart(v, p, set, out, o);
@@ -159,25 +161,43 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   const evenly = (n) => placesAt(Array.from({ length: n }, (_, i) => (steps * (i + 1)) / n)), ofMarks = evenly(MARK_PLACES), ofLines = evenly(LINE_PLACES);
   let laid = false;
 
-  /** Things of one look (smear.js): first the dark edges of all of them, and then the yellow of all, as at rest. (Over black the edges are not seen.) */
-  function lay(ctx, edges, cores, { core, halo }) {
-    const all = { ground, soft, dpr };
-    if (ground > 0.1) laid = fillSmears(ctx, edges, { ...all, dark: true, rgb: [0, 0, 0], own: parseFloat(String(halo).split(',')[3]) || 1 }) || laid;
-    laid = fillSmears(ctx, cores, { ...all, dark: false, rgb: parseHexRgb(core), own: 1 }) || laid;
+  const inkOf = (css) => { const [r, g, b, a] = parseCssColor(css, [0.5, 0.5, 0.5, 1]); return { rgb: [r, g, b], own: a }; };
+  /** Things of one look (smear.js): first the edges of all of them, `halo`, and then all of them, `core`, as at rest. (Over black a dark edge is not seen. `edgeOn`: how light it is under the edges, where they part the things from what is there already.) */
+  function lay(ctx, edges, cores, { core, halo, ground: under = ground, edgeOn = under }) {
+    const all = { ground: under, soft, dpr }, edge = inkOf(halo);
+    if (edges.length && (edgeOn > 0.1 || Math.max(...edge.rgb) > 0.1)) laid = fillSmears(ctx, edges, { ...all, ground: edgeOn, ...edge, dark: true }) || laid;
+    laid = fillSmears(ctx, cores, { ...all, ...inkOf(core), dark: false }) || laid;
   }
   /**
-   * Small things that keep their shape, [{ v, alpha, polys() }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
-   * stands, each a row of points. `edge`: how wide its dark edge is, both sides together. Those that did not move are given back.
+   * Small things that keep their shape, [{ v, alpha, polys(), word }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
+   * stands, each a row of points; `word`: what is written on it, if anything, { text, x, y, wide, color, font } (smear.js, laySmearedWord). `edge`: how wide its edge is, both sides together. Those that did not
+   * move are given back. (`ground`: how light it is under them, where they lie over something else than the print's own ground.)
    */
   function shapes(ctx, list, { edge, ...look }) {
-    const still = [], edges = [], cores = [], end = 2 * MARK_PLACES - 2;
+    const still = [], edges = [], cores = [], words = [], end = 2 * MARK_PLACES - 2;
     for (const t of list) {
       const d = new Float64Array(2 * MARK_PLACES);
       if (!wayBack(t.v, ofMarks, d) || Math.hypot(d[end], d[end + 1]) < TAP_PITCH_PX) { still.push(t); continue; }
-      const one = smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11);
-      edges.push(...one.edges); cores.push(...one.cores);
+      const one = smearOf(t.polys(), edge, d, t.alpha, list.length > MANY ? 5 : 11, t.word ? 16 : 8);
+      if (edge > 0) edges.push(...one.edges);
+      cores.push(...one.cores);
+      if (t.word) words.push([t, d]);
     }
     lay(ctx, edges, cores, look);
+    const plate = words.length ? inkOf(look.core) : null, light = plate && lerp(look.ground ?? ground, plate.rgb.reduce((a, b) => a + b, 0) / 3, plate.own);
+    for (const [{ word, alpha }, d] of words) laySmearedWord(ctx, word, d, { rgb: inkOf(word.color).rgb, ground: light, alpha, soft, dpr });
+    return still;
+  }
+
+  /** Specks, [{ v, r, alpha }…], too many and too small for shapes(): dots of the radius r. Those that did not move are given back. */
+  function specks(ctx, list, { edge = 0, core, halo }) {
+    const still = [], went = [];
+    for (const t of list) {
+      const [x, y] = t.v, d = oneBack(t.v) || [0, 0], dx = steps * d[0], dy = steps * d[1];
+      if (Math.hypot(dx, dy) < TAP_PITCH_PX) still.push(t); else went.push({ x, y, r: t.r, dx, dy, alpha: t.alpha });
+    }
+    if (went.length && edge > 0) laySpecks(ctx, went, edge / 2, { ...inkOf(halo), ground: Math.max(ground, 0.4) });
+    if (went.length) { laySpecks(ctx, went, 0, { ...inkOf(core), ground }); laid = true; }
     return still;
   }
 
@@ -262,13 +282,28 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     }
     return foot;
   }
+  /** The places of a line whose dashes are counted from its beginning: each stood where the line was so far on, and not where its point of the surface was (on a disc the two part, for the line is stretched as it goes). */
+  function counted(places) {
+    const long = (row) => { const out = [0]; for (let k = 1; k < row.length; k++) out.push(out[k - 1] + Math.hypot(row[k][0] - row[k - 1][0], row[k][1] - row[k - 1][1])); return out; };
+    const now = long(places.map((c) => [c.x, c.y])), d = places.map((c) => c.d.slice());
+    for (let i = 0; i < 2 * LINE_PLACES; i += 2) {
+      const then = places.map((c) => [c.x + c.d[i], c.y + c.d[i + 1]]), was = long(then);
+      for (let k = 0, j = 0; k < places.length; k++) {
+        while (j < was.length - 2 && was[j + 1] < now[k]) j++;
+        const t = (now[k] - was[j]) / (was[j + 1] - was[j] || 1);
+        d[k][i] = lerp(then[j][0], then[j + 1][0], t) - places[k].x; d[k][i + 1] = lerp(then[j][1], then[j + 1][1], t) - places[k].y;
+      }
+    }
+    return places.map((c, k) => ({ ...c, d: d[k] }));
+  }
   /**
-   * The dashes of a line, `dash` = [a dash, a gap], px, each a thing. They are counted from the line's beginning, and go with the surface, where that is in the window; else from
+   * The dashes of a line, `dash` = [a dash, a gap], px, each a thing. They are counted from the line's beginning, where that is in the window or the painter does so everywhere (`fromStart`); else from
    * where the line passes the middle of the window (tc-over.js, dashRow), which goes along the line by itself: they go with that.
    */
-  function dashesOf(line, [on, off]) {
+  function dashesOf(line, [on, off], fromStart) {
     let { places } = line;
-    if (!inside([places[0].x, places[0].y])) {
+    if (fromStart || inside([places[0].x, places[0].y])) places = counted(places);
+    else {
       const now = footOf(places), c = between(places[now.k], places[now.k + 1], now.t);
       const along = Array.from({ length: LINE_PLACES }, (_, i) => { const then = footOf(places, i); return (then.x - now.x - c.d[2 * i]) * c.ny - (then.y - now.y - c.d[2 * i + 1]) * c.nx; });
       places = places.map((q) => ({ ...q, d: q.d.map((x, i) => x + along[i >> 1] * (i & 1 ? -q.nx : q.ny)) }));
@@ -292,7 +327,7 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
    * Lines: `sets` = [{ rows, alpha }…], rows of vertices; { width, edge, dash, core, halo }: how wide the line is and its dark edge (both sides
    * together), and in what colours. The rows that stand are given back, as sets (`part`: others of the set moved).
    */
-  function lines(ctx, sets, { width, edge, dash = null, core, halo }) {
+  function lines(ctx, sets, { width, edge, dash = null, fromStart = false, ...look }) {
     const still = [], things = [], bent = sets.reduce((n, t) => n + t.rows.length, 0) < MANY ? BEND_PX : BEND_OF_MANY_PX;
     for (const set of sets) {
       const kept = [];
@@ -306,10 +341,23 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
     }
     // (where there are too many dashes to draw them one by one, those of the lines that go far are one line, so much the paler)
     const many = dash && things.reduce((n, t) => n + t.size, 0) > MOST_DASHES * (dash[0] + dash[1]);
-    const cores = dash ? things.flatMap((t) => (many && t.far > SLOW_PX ? { ...t, alpha: (t.alpha * (dash[0] + 0.8 * width)) / (dash[0] + dash[1]) } : dashesOf(t, dash))) : things;
-    lay(ctx, edge > 0 ? things.map((t) => ({ ...t, cap: 0.4 * (width + edge) })) : [], cores, { core, halo });
+    const cores = dash ? things.flatMap((t) => (many && t.far > SLOW_PX ? { ...t, alpha: (t.alpha * (dash[0] + 0.8 * width)) / (dash[0] + dash[1]) } : dashesOf(t, dash, fromStart))) : things;
+    lay(ctx, edge > 0 ? things.map((t) => ({ ...t, cap: 0.4 * (width + edge) })) : [], cores, look);
     return still;
   }
 
-  return { stepPx, soft, steps, oneBack, shapes, lines, laid: () => laid };
+  /** One line, its `rows` of vertices, with the look of `lines`: what of it moved through the shutter, and what stands as at rest. */
+  function stroke(ctx, rows, { width, edge = 0, dash = null, core, halo = core }) {
+    const still = lines(ctx, [{ rows, alpha: 1 }], { width, edge, dash, fromStart: true, core, halo, edgeOn: Math.max(ground, 0.4) }).flatMap((t) => t.rows);
+    if (!still.length) return;
+    for (const [ink, w, line] of [[halo, width + edge, []], [core, width, dash || []]].slice(edge > 0 ? 0 : 1)) {
+      ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.setLineDash(line); ctx.beginPath();
+      for (const r of still) { ctx.moveTo(r[0][0], r[0][1]); for (let i = 1; i < r.length; i++) ctx.lineTo(r[i][0], r[i][1]); }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  /** How a thing came that goes with no point of the picture, over the step: place(G, M) says where it stands on the chart G once the points have gone by M (null: they stand). */
+  const back = (place) => { const a = place(was, first), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
+  return { G, was, stepPx, soft, steps, oneBack, shapes, specks, lines, stroke, back, laid: () => laid };
 }

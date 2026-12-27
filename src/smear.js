@@ -51,6 +51,12 @@ function heightAt(soft, e) {
 //   x, y, nx, ny   where the place is, px, and the way across the thing there, a unit vector
 //   go, d          how far it went that way back while the shutter was open, px; and its ways back, [dx, dy] at so many times evenly spaced
 //   h, q; H, Q     how far the yellow reaches to either side of the place, px, and partOf that; the same of the dark edge round it
+/** How far a thing went by its ways back, px. */
+function farOf(d) {
+  let far = 0;
+  for (let i = 0; i < d.length; i += 2) far += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
+  return far;
+}
 /** The place a part `t` of the way between two. */
 export function between(a, b, t) {
   const c = {}, d = new Float64Array(a.d.length);
@@ -178,19 +184,17 @@ function about(polys, row, step, from, to) {
   for (let i = 0; i < lines; i++) {
     const at = row + ((i + 0.5) / lines - 0.5) * step;
     if (at < from - 1e-6 || at > to + 1e-6) continue;
-    const [here, mid] = inRow(polys, at);
+    const [here, mid] = inRow(polys, clamp(at, from + SIDE, to - SIDE));
     long += here; sum += here * mid; n++;
   }
   return [long / n, long > 0 ? sum / long : 0];
 }
 /**
  * A small thing that keeps its shape, as things to lay: { cores, edges }. `polys`: the convex pieces of it as it stands, each a row of points; `edge`:
- * how wide its dark edge is, both sides together; `d`: its ways back; `most`: in how many rows beside its way it is looked at, at the most.
+ * how wide its dark edge is, both sides together; `d`: its ways back; `most`: in how many rows beside its way it is looked at, at the most, and `each`: every piece of it, where it goes less far than it is large.
  */
-export function smearOf(polys, edge, d, alpha, most = 11) {
-  let far = 0;
-  for (let i = 0; i < d.length; i += 2) far += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
-  const l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l;
+export function smearOf(polys, edge, d, alpha, most = 11, each = 8) {
+  const far = farOf(d), l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l;
   const own = polys.map((p) => p.map(([x, y]) => [x * my - y * mx, x * mx + y * my])), round = own.map((p) => widened(p, edge / 2));
   const [from, to] = rowsOf(round, 2).rows, along = round.flatMap((p) => p.map((v) => v[1])), size = Math.max(to - from, Math.max(...along) - Math.min(...along));
   const place = (row, mid, h, H) => ({ x: row * my + mid * mx, y: -row * mx + mid * my, nx: mx, ny: my, go: far, h, q: partOf(h, far), H, Q: partOf(H, far), d });
@@ -198,7 +202,8 @@ export function smearOf(polys, edge, d, alpha, most = 11) {
   // (it goes further than it is large: a place beside its way is covered for as long as there is of it there, whatever its shape)
   if (far > size) {
     const { rows, step } = rowsOf(own, most), first = rows[0], last = rows[rows.length - 1], places = [], none = [0, 0];
-    const lay = (row, [core, mid], [all, middle]) => places.push(place(row, core > 0 ? mid : middle, core / 2, Math.max(0, all - core) / 2));
+    // (just before its first row and just after its last one there is nothing of a thing with no edge, and the place would be nowhere: until Sat 26 Dec 2026 such a one had a needle to the canvas's own corner)
+    const lay = (row, [core, mid], [all, middle]) => { if (core > 0 || all > 0) places.push(place(row, core > 0 ? mid : middle, core / 2, Math.max(0, all - core) / 2)); };
     lay(from, none, inRow(round, from + SIDE));
     for (const row of rows) {
       // (before the row and after it)
@@ -209,9 +214,99 @@ export function smearOf(polys, edge, d, alpha, most = 11) {
     const one = thing(places);
     return { cores: [one], edges: [one] };
   }
-  const each = (list) => list.map((p) => {
-    const { rows } = rowsOf([p], 8), last = rows.length - 1;
+  const pieces = (list) => list.map((p) => {
+    const { rows } = rowsOf([p], each), last = rows.length - 1;
     return thing(rows.map((row, i) => { const [long, mid] = inRow([p], row + (i === 0 ? SIDE : i === last ? -SIDE : 0)); return place(row, mid, long / 2, long / 2); }));
   });
-  return { cores: each(own), edges: each(round) };
+  return { cores: pieces(own), edges: pieces(round) };
+}
+
+/** How strong an ink is laid where it was for a share `e` of the exposure: as strong as the average of light over the ground shows it, by the channel that shows the most of it. */
+function strengthOf({ rgb, own = 1, ground }) {
+  const main = ground + own * (rgb.reduce((o, c) => (Math.abs(c - ground) > Math.abs(o - ground) ? c : o), ground) - ground), G = lightIn(ground), more = lightIn(main) - G;
+  return (e) => own * clamp((lightOut(G + e * more) - ground) / (main - ground || 1), 0, 1);
+}
+/** Specks, by the hundred and side by side: of each the stroke that a dot of its size leaves, as strong all along as it is on the average. [{ x, y, r, dx, dy, alpha }…], (dx, dy) its way back, px; `more`: how much wider each is than its r tells. */
+export function laySpecks(ctx, list, more, ink) {
+  const strong = strengthOf(ink), by = new Map();
+  for (const { x, y, r, dx, dy, alpha } of list) {
+    const wide = Math.round(4 * (r + more)) / 2, a = Math.ceil(24 * alpha * strong(1 / (1 + (4 * Math.hypot(dx, dy)) / (Math.PI * wide)))) / 24, key = 1000 * wide + a;
+    if (!by.has(key)) by.set(key, { wide, a, path: new Path2D() });
+    const { path } = by.get(key);
+    path.moveTo(x, y); path.lineTo(x + dx, y + dy);
+  }
+  const cap = ctx.lineCap;
+  ctx.lineCap = 'round'; ctx.strokeStyle = `rgb(${ink.rgb.map((c) => Math.round(255 * c))})`;
+  for (const { wide, a, path } of by.values()) { ctx.globalAlpha = a; ctx.lineWidth = wide; ctx.stroke(path); }
+  ctx.globalAlpha = 1; ctx.lineCap = cap;
+}
+
+// ---- a word
+// Its letters are read once, how much of each pixel they cover, and spread along the way by running sums: the average over the step, and once more over the soft end behind it (exposure.js). The word
+// laid at moments of its way, one over another, was tried first (Sat 26 Dec 2026): a hair apart they are a comb of its strokes on a screen of two pixels to the px, and there have to be sixteen of them at 12 px a picture.
+
+/** A word that goes further than this, px, nobody reads: it is spread at one pixel to the px. */
+const WORD_FAR = 24;
+/** So much of the canvas is read for a word, up and down, px; and so many words are kept. */
+const WORD_ROOM = 22, MOST_WORDS = 300;
+const words = new Map();
+let small = null;
+/** The small canvas that words are read off and laid from, w by h pixels and empty. */
+function smallCanvas(w, h) {
+  small ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  small.canvas.width = w; small.canvas.height = h;
+  return small;
+}
+/** The word as a canvas of `k` pixels to the px draws it: { w, h, a (how much of each pixel is covered), x, y (where the middle of it is) }. */
+function lettersOf(text, font, wide, k) {
+  const key = `${k}|${font}|${text}`, kept = words.get(key);
+  if (kept) return kept;
+  const w = Math.ceil(wide * k) + 4, room = Math.ceil(WORD_ROOM * k), g = smallCanvas(w, room);
+  g.setTransform(k, 0, 0, k, w / 2, room / 2);
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 0, 0);
+  const px = g.getImageData(0, 0, w, room).data, any = (j) => { for (let i = 0; i < w; i++) if (px[4 * (j * w + i) + 3]) return true; return false; };
+  let top = 0, end = room;
+  while (top < end - 1 && !any(top)) top++;
+  while (end > top + 1 && !any(end - 1)) end--;
+  const word = { w, h: end - top, a: Float32Array.from({ length: w * (end - top) }, (_, i) => px[4 * (i + top * w) + 3] / 255), x: w / 2, y: room / 2 - top };
+  if (words.size >= MOST_WORDS) words.clear();
+  words.set(key, word);
+  return word;
+}
+/**
+ * The word spread over the way (dx, dy), pixels, whose last part is a soft end `soft`, from where its own corner stands at (x, y): { left, top, w, h, a }, a picture of whole pixels.
+ * It is told along lines that go the way it goes, `m` pixels aside for each one on, and read off the two lines that a pixel lies between.
+ */
+function spread(word, x, y, dx, dy, soft) {
+  const flat = Math.abs(dx) >= Math.abs(dy), go = flat ? dx : dy, m = (flat ? dy : dx) / go, far = Math.abs(go), [n, rows, on, beside] = flat ? [word.w, word.h, 1, word.w] : [word.h, word.w, word.w, 1];
+  // (`tail`: the soft end, and the width of a pixel at the least)
+  const step = far / (1 + soft), tail = Math.max(1, far - step), [ax, ay] = flat ? [x, y] : [y, x], ahead = (go < 0 ? far : 0) + (tail - far + step) / 2;
+  const i0 = Math.floor(ax + Math.min(0, go)) - 1, ni = Math.ceil(ax + n + Math.max(0, go)) + 1 - i0, j0 = Math.floor(ay + Math.min(0, m * go)) - 1, nj = Math.ceil(ay + rows + Math.max(0, m * go)) + 1 - j0;
+  const first = -Math.max(0, m * n) - 1, lines = Math.ceil(rows + Math.abs(m) * n) + 4, along = new Float32Array(lines * ni), once = new Float32Array(n + 1), twice = new Float32Array(n + 1);
+  // (the sum of the sum up to u)
+  const upTo = (u) => { if (u <= 0) return 0; if (u >= n) return twice[n] + once[n] * (u - n); const i = Math.floor(u), t = u - i; return twice[i] + t * (once[i] + 0.5 * t * (once[i + 1] - once[i])); };
+  for (let k = 0; k < lines; k++) {
+    for (let u = 0; u < n; u++) {
+      const v = first + k + m * (u + 0.5) - 0.5, j = Math.floor(v), f = v - j, at = u * on;
+      const c = (j >= 0 && j < rows ? (1 - f) * word.a[at + j * beside] : 0) + (j >= -1 && j < rows - 1 ? f * word.a[at + (j + 1) * beside] : 0);
+      twice[u + 1] = twice[u] + once[u] + c / 2; once[u + 1] = once[u] + c;
+    }
+    if (once[n] > 0) for (let i = 0, u = i0 + 0.5 - ax + ahead; i < ni; i++, u++) along[k * ni + i] = (upTo(u) - upTo(u - tail) - upTo(u - step) + upTo(u - step - tail)) / (step * tail);
+  }
+  const [w, h] = flat ? [ni, nj] : [nj, ni], a = new Float32Array(w * h);
+  for (let i = 0; i < ni; i++) {
+    const r = j0 + 0.5 - ay - m * (i0 + i + 0.5 - ax) - first;
+    for (let j = Math.max(0, Math.ceil(-r)); j < nj && r + j < lines - 1; j++) { const k = Math.floor(r + j), f = r + j - k, q = k * ni + i; a[flat ? j * w + i : i * w + j] = (1 - f) * along[q] + f * along[q + ni]; }
+  }
+  return { left: flat ? i0 : j0, top: flat ? j0 : i0, w, h, a };
+}
+/** A word that goes with the plate it stands on: `text`, about the place (x, y) and `wide` px wide, in `font`; `d`: its ways back. `rgb`: its colour, and `ground`: how light the plate is. */
+export function laySmearedWord(ctx, { text, x, y, wide, font }, d, { rgb, ground, alpha, soft, dpr }) {
+  const k = farOf(d) > WORD_FAR ? 1 : dpr, word = lettersOf(text, font, wide, k), { left, top, w, h, a } = spread(word, k * x - word.x, k * y - word.y, k * d[d.length - 2], k * d[d.length - 1], soft);
+  const strong = strengthOf({ rgb, ground }), shows = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 * alpha * strong(i / 255)));
+  const g = smallCanvas(w, h), image = g.createImageData(w, h), [r, gr, b] = rgb.map((c) => Math.round(255 * c));
+  for (let i = 0, q = 0; i < a.length; i++, q += 4) if (a[i] > 0.002) { image.data[q] = r; image.data[q + 1] = gr; image.data[q + 2] = b; image.data[q + 3] = shows[Math.min(255, Math.round(255 * a[i]))]; }
+  g.putImageData(image, 0, 0);
+  ctx.drawImage(g.canvas, left / k, top / k, w / k, h / k);
 }
