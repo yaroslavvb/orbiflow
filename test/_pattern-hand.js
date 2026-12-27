@@ -7,6 +7,8 @@ import { createPageAsk } from '../src/page-ask.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPageCharts } from '../src/page-charts.js';
 import { createPageDisc } from '../src/page-disc.js';
+import { createPageLoad } from '../src/page-load.js';
+import { lookOf } from '../src/page-address.js';
 import { createPagePlay } from '../src/page-play.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { createPageState } from '../src/page-state.js';
@@ -91,6 +93,14 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
     gone: () => gone.slice(),
   };
   return S;
+}
+
+/** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. */
+export function opens(S, words) {
+  const { page, parts, m } = S, ask = createPageAsk(page, { fluidHasPiece: no }), more = (own = {}) => quiet(own), el = () => quiet({ dataset: {} });
+  Object.assign(parts, { play: more({ ...parts.play }), loop: more({ ...parts.loop }), scene: more({ wv: {} }), figures: more(), cards: more(), surfaceViews: more(), playWarm: more(), about: more({ about: more() }), guests: more({ guestKinds: more() }), timeColor: more({ tcDialog: more() }) });
+  createPageLoad({ page, ask, parts, dom: { $: el } }).load(m, { look: lookOf('#' + words, m, { prints: ['pebbles'], eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, flatChartOf: () => ask.activeEuclidChart(), defaultTabOf: () => 'pattern' }) });
+  S.frames(2);
 }
 
 export const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

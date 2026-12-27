@@ -29,7 +29,7 @@ import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
-import { keptInSight } from './place-hand.js';
+import { IN_SIGHT, keptInSight } from './place-hand.js';
 import { zoomOrSlide } from './exposure.js';
 import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
@@ -304,7 +304,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** Is the picture a frieze's strip? It has a place in the pane up and down alone, for across it goes on for ever. */
   const isStrip = () => D.kind === 'E' && D.euclidChart === 'plane' && D.euclidSubtype === 'frieze';
   // (the sheets of the ball, a flat pattern, the half-plane and the band fill the pane from rim to rim, and have no place of their own in it)
-  const hasViewOffset = () => !!aside || D.kind === 'B' || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
+  const hasViewOffset = () => !!aside || (D.kind === 'H' && !straightRim(D.chart)) || (D.kind === 'S' && !isSheetChart(D.sphereChart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype !== 'wallpaper'));
   const fitWidth = () => (isOpenCenteredView({
     kind: D.kind,
@@ -329,13 +329,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** The picture's middle, where nothing has shifted it. */
   const middleAt = (fw = fitWidth()) => (elsewhere ? [elsewhere.x, elsewhere.y] : [fw / 2, H / 2]);
   /** Where a zoom or a hand has shifted that to: some of the picture stays in sight (place-hand.js), in a window of another shape too. */
-  const shiftedTo = ([x, y], base, fw) => {
+  const shiftedTo = ([x, y], base) => {
     if (!hasViewOffset()) return [x, y];
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
-    return aside || elsewhere || deepState ? at : keptInSight(at, reach(base), [fw, H]);
+    return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
   };
-  /** How far the picture reaches from its middle, px: a strip not at all, for its own line stays in the pane. (A bad surface's diagram: disc-paint-sphere.js) */
-  const reach = (base) => (isStrip() ? 0 : base * D.zoom * (D.kind === 'B' ? 0.72 : 1));
+  /**
+   * How far beside the pane its middle may stand, px. A disc's or a ball's goes out as far as leaves IN_SIGHT px of it in sight. What is printed on a rosette's plane and in a frieze's ring does not reach that disc's rim,
+   * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.)
+   */
+  const mostOut = (base) => (D.kind !== 'E' || roundRim(D.kind, D.euclidChart) ? base * D.zoom - IN_SIGHT : D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0);
   /** The shift is no more than what is seen of it. */
   const standWhereSeen = () => { const [x, y] = middleAt(); viewOffX = (cx - x) / RpxBase; viewOffY = (cy - y) / RpxBase; };
   /** How far that is, px. */
@@ -344,7 +347,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!(W > 2) || !(H > 2)) return;
     const fw = fitWidth();
     const nextRpxBase = elsewhere?.r || Math.max(10, (0.94 * Math.min(fw, H)) / 2);
-    const [nextCx, nextCy] = shiftedTo(middleAt(fw), nextRpxBase, fw);
+    const [nextCx, nextCy] = shiftedTo(middleAt(fw), nextRpxBase);
     const nextRpx = nextRpxBase * D.zoom;
     const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
@@ -496,6 +499,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const nz = clampPatZoom(z);
     if (Math.abs(nz - prevZ) < 1e-9) return D.zoom;
     const prevCx = cx, prevCy = cy;
+    // (a ball that a hand has taken so far that its middle is out of the pane comes in as it grows smaller: about its own middle it would leave a strip of itself at the edge)
+    if (!Number.isFinite(x + y) && nz < prevZ && !(cx >= 0 && cx <= W && cy >= 0 && cy <= H)) [x, y] = middleAt();
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
@@ -527,8 +532,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js). → how far that went: at the edge some of it stays in sight */
   D.shiftBy = (dx, dy) => {
     ensureSize();
-    const was = [cx, cy], at = keptInSight([cx + dx, cy + dy], reach(RpxBase), [fitWidth(), H]);
-    viewOffX += (at[0] - cx) / RpxBase; viewOffY += (at[1] - cy) / RpxBase;
+    // (it goes on from where it is seen. In a pane that has become narrower that is nearer than the place that is kept, and the hand had that way to make up first: nothing moved, and then the picture leapt)
+    const was = [cx, cy], [x, y] = middleAt(), at = keptInSight([cx + dx, cy + dy], mostOut(RpxBase), [W, H]);
+    viewOffX = (at[0] - x) / RpxBase; viewOffY = (at[1] - y) / RpxBase;
     byHand = true;
     bumpLayout();
     const went = [cx - was[0], cy - was[1]];
@@ -604,11 +610,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
-  // (linked: an address has it so. What stands farther aside there than a zoom leaves it was put there by a hand, and no zoom draws it in)
-  D.setViewOffset = (ox = 0, oy = 0, linked = false) => {
+  // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)
+  D.setViewOffset = (ox = 0, oy = 0, linked = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }
     const off = hasViewOffset();
-    byHand = off && linked && Math.hypot(ox, oy) > Math.max(1, D.zoom) + 1e-3;
+    byHand = off && linked > 0 && Math.hypot(ox, oy) > Math.max(1, linked) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
     const ny = off && Number.isFinite(oy) ? oy : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
@@ -849,7 +855,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function zoomStep(motion, shuts, kind, chartKey, model) {
     const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
     // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's)
-    const zoomLog = zoomOrSlide(grew, dx, dy);
+    const zoomLog = zoomOrSlide(grew, dx, dy, 2 * Rpx + W + H);
     // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.

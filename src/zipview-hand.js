@@ -233,8 +233,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   // it has changed is reported as a frame, and one in which it has not as a frame with nothing to draw. (The
   // frames that are pictures, by the page's pacer: the stage draws in no other.)
   let watchId = 0, watchKey = '', watchStill = 0, watchLive = false;
-  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit)
-  const viewKey = () => { try { const { q, zoom } = stageNow().R.getView(); return [...q, zoom].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
+  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit. And with its place in the pane: two taps on a patch that a hand has put aside and not turned change that alone)
+  const viewKey = () => { try { const { q, zoom, put = [] } = stageNow().R.getView(); return [...q, zoom, ...put].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
   function watchTick(t) {
     watchId = 0;
     if (!isOpen() || !stageNow()) { watchLive = false; return; }

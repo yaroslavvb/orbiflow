@@ -52,6 +52,10 @@ function wholeHand() {
     };
     return { way, ...lengths.map(against).sort((a, b) => a.off / a.own - b.off / b.own)[0] };
   };
+  /** How many of the screen's pixels are not the ground's, which is what the picture shows in the corner of it that is nearest to the ground's own color. */
+  W.inked = (name) => { const { w, h, d } = kept[name]; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(d[i + c] - d[4 * (3 * w + 3) + c]))) > 14 && Math.max(...[0, 1, 2].map((c) => Math.abs(d[i + c] - d[4 * ((h - 4) * w + w - 4) + c]))) > 14) n++; return n; };
+  /** Two taps on the patch of Zip it up. */
+  W.twoTaps = async () => { const box = stage().getBoundingClientRect(), x = box.left + 0.5 * box.width, y = box.top + 0.5 * box.height, on = document.elementFromPoint(x, y); for (let i = 0; i < 2; i++) { await S.frame(() => say('pointerdown', 1, x, y, on, { pointerType: 'mouse' })); await S.frame(() => say('pointerup', 1, x, y, on, { pointerType: 'mouse' })); await S.frames(3); } await S.frames(60); };
   W.words = (key) => (location.hash.match(new RegExp(`[#&]${key}=([^&]*)`)) || ['', ''])[1];
 }
 
@@ -59,7 +63,7 @@ const HAND = [false, true];
 section('Alt and a drag, or three fingers, take the whole picture along in its pane: on every chart, on the Surface, in Unfold and in Zip it up, and the frames of it are exposed along the way ("I want to be able to Alt, Drag, to move it to a better place")', async () => {
   const err0 = errors.length, says = [], beside = [], again = [], home = [], blurred = [], smeared = [], VIEWS = [
     ['k=2222&chart=riemann&print=pebbles&z=0.4&pan=0.9_-0.05'], ['k=*642&chart=disc&print=quotient'], ['k=3333&chart=klein&print=jets'], ['k=3333&chart=soft&print=pebbles'], ['k=442&chart=proj&print=commas'], ['k=*22i&chart=ring&print=scrolls'], ['k=*22i&chart=plane&print=quotient'], ['k=5•&chart=plane&print=clocks'],
-    ['k=*532&chart=globe&print=quotient'], ['k=*532&chart=stereo&print=scrolls'], ['k=*532&chart=projdisc&print=weave'], ['k=332&chart=lambert&print=pebbles'], ['k=442&chart=plane&print=pebbles'], ['k=3333&chart=band&print=pebbles', [90, 0]], ['k=*532&chart=peirce&print=quotient'], ['k=*642&chart=disc&print=quotient&z=40'], ['k=23&tab=pattern&z=1'],
+    ['k=*532&chart=globe&print=quotient'], ['k=*532&chart=stereo&print=scrolls'], ['k=*532&chart=projdisc&print=weave'], ['k=332&chart=lambert&print=pebbles'], ['k=442&chart=plane&print=pebbles'], ['k=3333&chart=band&print=pebbles', [90, 0]], ['k=*532&chart=peirce&print=quotient'], ['k=*642&chart=disc&print=quotient&z=40'],
     ['k=3333&tab=surface'], ['k=22222&tab=surface&unf=0.3'], ['k=*642&tab=surface&unf=0.8'], ['k=2223&tab=surface&zip=1'],
   ];
   const { ctx, page } = await stepped('k=3333&print=quotient&marks=0&dec=0&theme=dark', 'ipad-chrome');
@@ -77,6 +81,15 @@ section('Alt and a drag, or three fingers, take the whole picture along in its p
   ok(!beside.length, 'the picture of after is that of before so far beside, to a fifth of a level of 255', `(${(beside.length ? beside : says).join('; ')})`);
   ok(!again.length, 'opened again from its address it stands there, to a third of a level', `(${again.join('; ')})`);
   ok(!home.length, 'and the target brings it home', `(${home.join('; ')})`);
+  // (what is printed in a frieze's ring and on a rosette's plane, and a figure in space, does not reach the rim of the frame that it is fitted into. With 48 px of that in the pane there was nothing to be seen)
+  const far = [], lost = [];
+  for (const hash of ['k=3333&tab=surface&print=pebbles', 'k=22i&chart=ring&print=quotient', 'k=5.&chart=plane&print=quotient', 'k=*642&chart=disc&print=quotient', 'k=2223&tab=surface&zip=1']) {
+    await standAt(page, `${hash}&marks=0&dec=0&theme=dark`); await rested();
+    for (const [dx, dy] of [[-3000, 0], [0, 3000]]) { const px = await page.evaluate(async (by) => { const W = window.__whole; await W.take(false, ...by); W.grab('far'); return W.inked('far'); }, [dx, dy]), line = `${hash} by ${dx}, ${dy}: ${px} px`; far.push(line); if (!(px > 1000)) lost.push(line); }
+  }
+  const tapped = await page.evaluate(async () => { const W = window.__whole, was = W.words('put'); await W.twoTaps(); return { was, now: W.words('put'), at: [window.orbiflow.stage.view.x, window.orbiflow.stage.view.y] }; });
+  ok(!lost.length, 'however far a hand takes it something of it is seen (the screen\'s own pixels)', `(${(lost.length ? lost : far).join('; ')})`);
+  ok(tapped.was && !tapped.now && !tapped.at.some(Boolean), 'and two taps bring the patch of Zip it up home, with the figure under it and the address', `(${JSON.stringify(tapped)})`);
   // (how long the Surface's shutter is, one step of its eye or two, is asked where that is turned: here it is that the figure's way is in it)
   for (const [hash, three, lengths = [1]] of [['k=2222&chart=riemann&print=pebbles&z=0.6', false], ['k=*642&chart=disc&print=quotient&z=0.8', true], ['k=*532&chart=globe&print=quotient&z=0.8', false], ['k=*532&chart=stereo&print=clocks&z=0.8', true], ['k=*22i&chart=ring&print=scrolls&z=0.8', false], ['k=5•&chart=plane&print=clocks&z=0.8', true], ['k=3333&tab=surface', false, [1, 2]], ['k=2223&tab=surface&zip=1', true]]) {
     await standAt(page, `${hash}&marks=0&dec=0&theme=dark`, { zoom: Number((hash.match(/&z=([\d.]+)/) || [])[1] || 1) }); await rested();

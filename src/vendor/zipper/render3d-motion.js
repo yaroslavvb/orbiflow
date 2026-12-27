@@ -5,7 +5,7 @@ import { openCanvasBounds } from '../../open-space.js';
 import { placePx, placeUnit } from '../../place-hand.js';
 import { smooth } from './geo/vec.js';
 import {
-  DEFAULT_AZ, DEFAULT_EL, FIT_MARGIN, ZL_MIN, ZL_MAX, SPIN_TAU, qMul, qAxisAngle, qNormalize, qSlerp, viewFromAzEl, cameraMatrices, softLimit,
+  DEFAULT_AZ, DEFAULT_EL, ZL_MIN, ZL_MAX, SPIN_TAU, qMul, qAxisAngle, qNormalize, qSlerp, viewFromAzEl, cameraMatrices, softLimit,
 } from './render3d-camera.js';
 
 const ZOOM_OVER = Math.log(1.05);  // how far past a zoom limit the picture can be pushed before it springs back
@@ -172,8 +172,8 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   // ---- where a hand has put the picture in its pane (place-hand.js)
   /** What of the canvas the page leaves clear, css px. */
   const clear = () => [pane.openW > 0 ? pane.openW : pane.cssW, pane.cssH];
-  /** The camera's place in css px: as much of it as leaves some of the sphere in sight that the picture is framed by. */
-  function putPx(c) { const ends = clear(); return placePx(c.put, 1, (Math.min(...ends) * Math.exp(c.zl)) / (2 * FIT_MARGIN), ends.map((v) => v / 2), ends); }
+  /** The camera's place in css px: as much of it as leaves the picture's middle in the pane. */
+  function putPx(c) { const [wide, high] = clear(); return placePx(c.put, 1, [wide / 2, high / 2], [wide, high], [pane.cssW, pane.cssH]); }
   /** The picture goes (dx, dy) css px along with a hand. -> how far it went */
   function putBy(dx, dy) {
     const was = putPx(cam), unit = placeUnit(...clear());

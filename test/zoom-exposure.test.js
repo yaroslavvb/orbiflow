@@ -266,6 +266,36 @@ test('a zoom that the page sets is a leap and no way to show: Reload under Play 
   }
 });
 
+test('a zoom that dies away is itself to the last picture, far in too: what stands in the window is smeared by the way that it goes, and by no more', (t) => {
+  // (a notch of the wheel, the pointer by the rim at 14 times: the disc's middle is thousands of px away, and goes by a px a picture as the zoom goes by some ten thousandths. Told as a hand's slide of the whole picture it was a zoom by more, about
+  // another place, and what lay in the middle of the window went soft again for a quarter of a second)
+  const steps = Array.from({ length: 22 }, (_, i) => 0.03 * 0.7 ** i), places = [[0, 0], [W, 0], [W / 2, H / 2], [100, 500], [W, H]], way = ([x, y], [px, py], log) => Math.hypot(x - px, y - py) * Math.abs(Math.expm1(-log));
+  for (const [sig, chart, sub, z] of [['3333', 'disc', undefined, 14], ['3333', 'klein', undefined, 14], ['632', 'proj', 'wallpaper', 7.5], ['632', 'riemann', 'wallpaper', 160]]) {
+    const p = paneOf(t, sig, chart, sub), { disc, told } = p, hand = [disc.cx() + 0.93 * disc.Rpx(), 280]; p.draw();
+    while (disc.zoom < z) disc.setZoomAbout(disc.zoom * 1.1, ...hand); p.draw(); p.draw(null, 500); let exposed = 0;
+    for (const by of steps) {
+      disc.setZoomAbout(disc.zoom * Math.exp(by), ...hand); if (!p.draw().blurActive) continue; exposed++;
+      const about = [told.uZoomPivot[0] * disc.Rpx() + disc.cx(), disc.cy() - told.uZoomPivot[1] * disc.Rpx()], off = Math.max(...places.map((q) => way(q, about, told.uZoomSpan[1]) - way(q, hand, by)));
+      assert.ok(off < 0.05, `${sig} on ${chart} at ${disc.zoom.toFixed(1)} times, a step by ${by.toExponential(1)}: a place in the window is smeared by ${off.toFixed(2)} px more than it goes`);
+    }
+    assert.ok(exposed > 3 && exposed < 14, `${sig} on ${chart}: ${exposed} of its pictures are exposed, and the last ones are sharp`);
+    // (and a hand that takes the picture along meanwhile, by Alt, has the exposure of its way)
+    p.draw(null, 500); disc.setZoomAbout(disc.zoom * Math.exp(4e-5), ...hand); disc.shiftBy(-18, 6); assert.ok(p.draw().blurActive, `${sig} on ${chart}: a slide beside the last of a zoom`);
+    const about = [told.uZoomPivot[0] * disc.Rpx() + disc.cx(), disc.cy() - told.uZoomPivot[1] * disc.Rpx()], goes = way([about[0] + Math.hypot(18, 6) / told.uZoomSpan[1], about[1]], about, told.uZoomSpan[1]); near(goes, Math.hypot(18, 6), 0.1, 'by a zoom about a place so far off that it is one');
+  }
+  // the fluids' shutter, by the hand's own account
+  let zoom = 14, cx = -3300, cy = 300, clock = 5000; const now = performance.now, hand = [660, 280], R = 282, pace = { openSec: 2 / 60, stepSec: STEP, frameT: STEP }, disc = { get zoom() { return zoom; }, cx: () => cx, cy: () => cy, Rpx: () => R * zoom, deep: () => null };
+  const shutter = createFluidShutter({ deps: { getChartKind: () => 'disc', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'H' } }, isWaves: () => false, devLoop: { isPhone: false } });
+  const picture = (by, slid = [0, 0]) => { const f = Math.exp(by), was = [cx, cy]; clock += 1000 / 60; zoom *= f; cx = hand[0] + f * (cx - hand[0]) + slid[0]; cy = hand[1] + f * (cy - hand[1]) + slid[1]; return shutter.expose({ kind: 'H', M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, pace, W, H, { zoomLogDelta: Math.log(f), zoomDx: cx - was[0], zoomDy: cy - was[1] }); };
+  performance.now = () => clock;
+  try {
+    picture(0); let exposed = 0;
+    for (const by of steps) { const said = picture(by); if (!said) continue; exposed++; near(said.before.zoomLogDelta, by, 1e-12, 'the Jets: the zoom of the step'); near(cx - said.before.zoomOffsetX, hand[0], 1e-6, 'about the hand'); }
+    assert.ok(exposed > 3 && exposed < 14, `the Jets: ${exposed} of its pictures are exposed`);
+    const said = picture(4e-5, [-18, 6]); assert.ok(said, 'and a slide beside the last of it is'); near(said.before.zoomLogDelta * Math.hypot(said.before.zoomOffsetX, said.before.zoomOffsetY), Math.hypot(18, 6), 0.4, 'by its way');
+  } finally { performance.now = now; }
+});
+
 test('a size read anew in the middle of a pinch forgets nothing where it is the same size; the way into the deep camera and out of it stands sharp', (t) => {
   const p = paneOf(t, '3333', 'disc'), turn = { ...slide(0.01, 0.005), kind: 'H' };
   p.draw();

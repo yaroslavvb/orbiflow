@@ -461,7 +461,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const figureR = () => (S.figurePx() * rectH) / Math.max(1, canvas.height);
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
   const bareMiddle = () => [(rectW * (1 + shiftX)) / 2, (rectH * (1 - lift())) / 2], paneEnds = () => [openW > 2 ? openW : rectW, rectH];
-  const placedBy = () => placePx(place, placeShare(), place[0] || place[1] ? figureR() : 0, bareMiddle(), paneEnds());
+  const placedBy = () => placePx(place, placeShare(), bareMiddle(), paneEnds(), [rectW, rectH]);
   S.aside = () => { const at = placedBy(); return at.some(Boolean) ? { at, middle: bareMiddle(), r: figureR(), size: [rectW, rectH] } : null; };
   /** Where the figure is to stand in the pane as that is now: its middle and its radius, px of the page. */
   const placeInPane = () => { const [x, y] = bareMiddle(), [dx, dy] = placedBy(); return { x: rectLeft + x + dx, y: rectTop + y + dy, r: figureR() }; };
