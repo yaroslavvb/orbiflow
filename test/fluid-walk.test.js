@@ -17,8 +17,8 @@ import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { turnFor, turnPage } from '../src/tc-turn.js';
 import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
-import { mouthPlaces } from '../src/fluid-mouths-gl.js';
-import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE } from '../src/fluid-walk-shaders.js';
+import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
+import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { GLSL_HDR } from '../src/fluid-shaders-common.js';
@@ -102,15 +102,35 @@ test('the mouths stand in the walk\'s table where the engine\'s splats stand, ea
   tcClear();
 });
 
+test('another number of wells under a running film: those that are no more keep what they laid in its pictures, and lay nothing after', () => {
+  const gl = new Proxy({}, { get: (_, k) => (/^[A-Z][A-Z0-9_]*$/.test(k) ? k : () => ({})) }), createFbo = (w, h) => ({ w, h, attach: (n) => n }), p = { prog: 'near', u: {} };
+  const { d, set } = lay('*442', 't2.0.0.r0'), mouths = createMouths({ gl, createFbo }), wells = set.wells.filter((w) => (w.fwdOnly !== undefined ? w.fwdOnly : w.tfwd !== false)), wide = 4 * STRETCHES;
+  assert.ok(wells.length >= 3);
+  const fit = (jets, piece) => mouths.fit({ dyeFmt: {}, blit() {} }, { jets, piece, domain: d, page: null, res: 8, near: p, home: null, setPiece() {} }), few = { ...set, wells: wells.slice(0, 2) }, others = { ...set, wells: wells.slice(1) }, T = 1.37, EVERY = 1 / 6;
+  assert.equal(fit(few, 'a').moved, null, 'at first there is nothing to move');
+  const jets = inkMouths(few).length - 2, was = mouths.laidAfter(T, EVERY).slice(), moved = fit(others, 'a').moved(was), now = mouths.laidAfter(T, EVERY), rows = now.length / wide, row = (t, k) => Array.from(t.subarray(wide * k, wide * (k + 1)));
+  assert.equal(rows, jets + (wells.length - 1) + 1, 'the jets, the wells of now, and the one that is no more');
+  for (let k = 0; k < jets; k++) assert.deepEqual(row(moved, k), row(was, k), 'the jets as they were');
+  assert.deepEqual(row(moved, jets), row(was, jets + 1), 'the well that stays, by its new number');
+  assert.deepEqual(row(moved, rows - 1), row(was, jets), 'and the one that is no more');
+  assert.ok(row(moved, jets + 1).every((x) => x === 0) && row(now, rows - 1).every((x) => x === 0), 'a new one laid nothing before, and that one nothing after');
+  assert.equal(fit(others, 'another piece').moved, null, 'on another piece another film begins');
+  // (the same jets laid anew, as a slider lays them that comes back to where it was, are the same mouths)
+  const again = lay('*442', 't2.0.0.r0').set;
+  fit(set, 'b');
+  assert.equal((fit(again, 'b'), mouths.laidAfter(T, EVERY).length / wide), inkMouths(set).length);
+  tcClear();
+});
+
 // ---- the shaders, on pictures that are functions of a place
 
 const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] };
 /** A table of numbers `of(i, j)`, asked cell by cell. */
 const table = (w, h, of) => { const kept = new Map(), fetch = ([i, j]) => { const k = j * w + i; if (!kept.has(k)) kept.set(k, of(i, j)); return kept.get(k); }; return { size: [w, h], fetch, at: ([u, v]) => fetch([Math.min(w - 1, Math.max(0, Math.floor(u * w))), Math.min(h - 1, Math.max(0, Math.floor(v * h)))]) }; };
 /** What a walk is told of a piece on which nothing lies and nothing blows. */
-const BARE = { uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uStretch: 1 / 48, uFadeS: 1, uLeast: 0 };
+const BARE = { uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uStretch: 1 / 48, uLeast: 0 };
 const probe = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform sampler2D uA, uB; uniform float uWhole, uSince; out vec4 o; out vec4 home_;' + WALK_GLSL + `
-void main() { vec2 p; float bare; vec4 ink = walk(uA, uB, uAt, uWhole, uSince, 0, p, bare); o = ink; home_ = vec4(p, bare, 1.0); }`);
+void main() { vec2 p; float bare; vec4 ink = walk(uA, uB, uAt, uWhole, uSince, 1.0, 0, p, bare); o = ink; home_ = vec4(p, bare, 1.0); }`);
 
 test('the list of the mouths that are near each place: the nearest four, the nearest first, and none where none reaches', () => {
   for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['432', 't2.r0.0'], ['*∞∞', 't2.r0.0']]) {
@@ -208,11 +228,11 @@ test('the last frame before a picture of the film and the first after it are the
   const blot = (x) => { const a = 0.5 - 0.5 * Math.tanh((Math.hypot(x[0] - 0.4 - Math.round(x[0] - 0.4), x[1] - 0.45 - Math.round(x[1] - 0.45)) - 0.21) * 9); return [0.16 * a, 0.7 * a, 0.35 * a, 0.8 * a]; }, ink = { size: [64, 64], at: blot, fetch: () => null };
   const kept = { size: [64, 64], at: (x) => blot(x).map(Math.cbrt) }, laid = [table(16, 2, (i, j) => (j ? [0.9, 0.5, 0.1, 0.05] : [0.1 + 0.05 * i, 0.9 - 0.05 * i, 0.3, 0.04 + 0.002 * i]))];
   const jets = { uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [0.45, 0.5, 0, 1 / 16]), uLaid: laid[0] }, grow = glsl(TURN_PROGRAMS.grow[1]), layer = glsl(TURN_PROGRAMS.layer[1]);
-  const film = { ...BARE, ...jets, uFadeS: 0.8, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uRes: 64, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE };
+  const film = { ...BARE, ...jets, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uRes: 64, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE };
   let most = 0, change = 0;
   for (let k = 0; k < 60; k++) {
-    const dot = [(23 * k) % 64 + 0.5, (37 * k + 5) % 64 + 0.5], next = grow({ ...film, uInk: ink, uWas: ink, uVA: winds[0], uVB: winds[1], uDt: EVERY, uDrawn: 0 }, dot).o;
-    const frame = (since) => layer({ ...film, uIA: kept, uVA: winds[0], uVB: winds[1], uT1: [EVERY, since] }, dot).o;
+    const dot = [(23 * k) % 64 + 0.5, (37 * k + 5) % 64 + 0.5], next = grow({ ...film, uInk: ink, uWas: ink, uVA: winds[0], uVB: winds[1], uDt: EVERY, uFade: 0.8, uDrawn: 0 }, dot).o;
+    const frame = (since) => layer({ ...film, uIA: kept, uVA: winds[0], uVB: winds[1], uT1: [EVERY, since, 0.8] }, dot).o;
     // (the frame after it is that picture itself, moved on by nothing yet)
     most = Math.max(most, far(frame(EVERY - 1e-6), next)); change = Math.max(change, far(frame(0), next));
   }

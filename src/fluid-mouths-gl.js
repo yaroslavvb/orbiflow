@@ -44,9 +44,12 @@ function placesS({ o }, { group, B, half, G }, reach) {
   return out.map((p) => ({ p, times: 1 }));
 }
 
-/** The mouths of the jets `set` as the walk's table of places has them: { list: [[x, y, z, source and how many stand there]…], mouths, reach }. `page`: the ball's { B, half, G, group }. */
-export function mouthPlaces(set, domain, page = null) {
-  const mouths = inkMouths(set), reach = REACH * inkReach(mouths), list = [];
+/**
+ * The mouths of the jets `set` as the walk's table of places has them: { list: [[x, y, z, source and how many stand there]…], mouths, reach }. `page`: the ball's { B, half, G, group }.
+ * `gone`: mouths that are no more, and in the film still.
+ */
+export function mouthPlaces(set, domain, page = null, gone = []) {
+  const mouths = [...inkMouths(set), ...gone], reach = REACH * inkReach(mouths), list = [];
   mouths.forEach((m, k) => {
     const at = domain.kind === 'E' ? placesE(m, domain) : domain.kind === 'S' ? placesS(m, page, reach) : placesH(m);
     // (the source's number, and the count in sixteenths behind it)
@@ -55,10 +58,14 @@ export function mouthPlaces(set, domain, page = null) {
   return { list, mouths, reach };
 }
 
-/** `program(name)`: one of the turn's programs, or null while the card makes it; `createFbo` as the engine's. */
-export function createMouths({ gl, program, createFbo }) {
+const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
+/** Whether two mouths are one, also where the jets have been laid anew. */
+const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && a.o.radius === b.o.radius && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+
+/** `createFbo` as the engine's. */
+export function createMouths({ gl, createFbo }) {
   const sheets = new Map();                                              // (small tables of numbers, written from here: { tex, w, h } by name)
-  let set = null, key = '', of = null, nearFbo = null, homeFbo = null, homes = 0, both = new Float32Array(0);
+  let set = null, key = '', of = null, live = 0, nearFbo = null, homeFbo = null, homes = 0, both = new Float32Array(0);
 
   /** A table of w by h times four numbers, written whole: into the one there is, where it has that size. */
   function write(name, w, h, numbers) {
@@ -77,20 +84,18 @@ export function createMouths({ gl, program, createFbo }) {
   }
   function forget() { sheets.clear(); nearFbo = homeFbo = of = null; key = ''; homes = 0; }
 
-  /** The ball: which symmetry brings each place of the page home. None is asked for where the page is the whole ball. */
-  function bakeHome(ctx, page, res, setPiece) {
-    homes = 0;
-    if (page.group.length < 2) return true;
-    const p = program('home'), { u } = p, { group, B, p0 } = page, Bi = transpose3(B), turns = new Float32Array(12 * group.length);
+  /** The ball: which symmetry brings each place of the page home, by the program `home`. None is asked for where the page is the whole ball. */
+  function bakeHome(ctx, { prog, u }, page, res, setPiece) {
+    if (page.group.length < 2) return;
+    const { group, B, p0 } = page, Bi = transpose3(B), turns = new Float32Array(12 * group.length);
     // (the one that moves nothing first, for its number says that a place is at home)
     [...group].sort((a, b) => b[0] + b[4] + b[8] - a[0] - a[4] - a[8]).forEach((g, k) => { const m = mul3(Bi, mul3(g, B)); for (let r = 0; r < 3; r++) turns.set([m[3 * r], m[3 * r + 1], m[3 * r + 2], 0], 4 * (3 * k + r)); });
     write('turns', 3, group.length, turns);
     const { internal, format, type } = ctx.dyeFmt;
-    homeFbo ||= createFbo(res, res, internal, format, type, gl.NEAREST);
-    gl.useProgram(p.prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, group.length); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
+    homeFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
+    gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, group.length); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
     ctx.blit(homeFbo.fbo, res, res);
     homes = 1;
-    return true;
   }
 
   return {
@@ -98,27 +103,29 @@ export function createMouths({ gl, program, createFbo }) {
     isOf: (jets, piece) => of && jets === set && piece === key,
     /**
      * The tables are made for the jets `jets` on the piece `piece` (its key). `res`: cells a side of the list of the mouths near a place; `setPiece(u)`: how the piece is told to a program;
-     * `page`: the ball's. Throws where the card has no room.
+     * `page`: the ball's; `near`, `home`: the programs. Throws where the card has no room. Gives `moved(table)`: what a table of the mouths before says by the numbers of these, where the piece is
+     * the same and its film goes on; null: there were none. (Another number of wells: those that are no more keep a row, for in the film they still lay.)
      */
-    fit(ctx, { jets, piece, domain, page, res, setPiece }) {
+    fit(ctx, { jets, piece, domain, page, res, near, home, setPiece }) {
+      const was = of && piece === key ? of.mouths : null, now = inkMouths(jets), gone = was ? was.slice(0, live).filter((m) => !now.some((k) => isSame(k, m))) : [];
       letGo();
-      of = mouthPlaces(jets, domain, page); set = jets; key = piece;
+      of = mouthPlaces(jets, domain, page, gone); set = jets; key = piece; live = now.length;
       const n = of.list.length, rows = Math.max(1, Math.ceil(n / PLACES_WIDE)), numbers = new Float32Array(4 * PLACES_WIDE * rows);
       of.list.forEach((p, i) => numbers.set(p, 4 * i));
       write('places', PLACES_WIDE, rows, numbers);
-      const { internal, format, type } = ctx.dyeFmt, p = program('near'), { u } = p;
+      const { internal, format, type } = ctx.dyeFmt, { prog, u } = near;
       nearFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
-      gl.useProgram(p.prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uReach, of.reach); bind(u.uPlaces, 'places', 1);
+      gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uReach, of.reach); bind(u.uPlaces, 'places', 1);
       ctx.blit(nearFbo.fbo, res, res);
-      if (page) bakeHome(ctx, page, res, setPiece);
+      if (page) bakeHome(ctx, home, page, res, setPiece);
+      const rowOf = of.mouths.map((m) => (was ? was.findIndex((w) => isSame(w, m)) : -1)), wide = 4 * STRETCHES;
+      return { moved: was && ((table) => { const out = new Float32Array(wide * Math.max(1, rowOf.length)); rowOf.forEach((j, k) => { if (j >= 0) out.set(table.subarray(wide * j, wide * (j + 1)), wide * k); }); return out; }) };
     },
-    /** How many sources there are: rows of a table of what is laid. */
-    sources: () => (of ? of.mouths.length : 0),
-    /** What each source lays in the stretches that come after the time t (seconds), `every` of them long together eight: a table for lay(), into `out` where that is large enough. */
+    /** What each source lays in the stretches that come after the time t (seconds), `every` of them long together eight: a table for lay(), into `out` where that is as large. */
     laidAfter(t, every, out = null) {
-      const n = of.mouths.length, size = 4 * STRETCHES * Math.max(1, n), table = out && out.length === size ? out : new Float32Array(size);
-      for (let i = 0; i < STRETCHES; i++) inkAt(set, of.mouths, t + ((i + 0.5) * every) / STRETCH, table, 4 * i, 4 * STRETCHES);
-      return table;
+      const wide = 4 * STRETCHES, size = wide * Math.max(1, of.mouths.length), table = out && out.length === size ? out : new Float32Array(size), lay = of.mouths.slice(0, live);
+      for (let i = 0; i < STRETCHES; i++) inkAt(set, lay, t + ((i + 0.5) * every) / STRETCH, table, 4 * i, wide);
+      return table.fill(0, wide * live);
     },
     /** The tables told to a program of the walk, on the units from `unit` on (five of them): what is laid by one or two pictures of the film; `home`: the hyperbolic plane's own table, else the ball's. */
     tell(u, unit, tables, home = null) {

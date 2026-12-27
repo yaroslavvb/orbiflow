@@ -120,6 +120,7 @@ uniform sampler2D uWas;                  // (the film's picture before)
 uniform sampler2D uVA;                   // (the wind then)
 uniform sampler2D uVB;                   // (and now)
 uniform float uDt;                       // (the seconds between; 0: there is no picture before)
+uniform float uFade;                     // (what is left of an ink after a second)
 uniform int uDrawn;                      // (1: a hand has drawn meanwhile)
 out vec4 o;` + WALK_GLSL + `
 vec4 was(vec2 x) { return textureLod(uWas, x, 0.0); }
@@ -137,7 +138,7 @@ vec4 readOnce(vec2 x) {
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes), p; float bare;
   if (uDt <= 0.0) { o = textureLod(uInk, uv, 0.0); return; }
-  vec4 laid = walk(uVA, uVB, uv, uDt, uDt, 0, p, bare);
+  vec4 laid = walk(uVA, uVB, uv, uDt, uDt, uFade, 0, p, bare);
   vec2 way = between(p, float(uRes));
   vec4 old = readOnce(p);
   if (way != vec2(0.0)) old = (old + readOnce(p + way) + readOnce(p - way)) / 3.0;
@@ -157,7 +158,7 @@ void main() { o = pow(max(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0), vec4(0.0)
 const TURN_LAYER_FS = GLSL_HDR + `
 uniform sampler2D uIA, uVA, uVB;         // (the picture before; the wind at it, and at the next one)
 uniform sampler2D uIA2, uVA2, uVB2;      // (the same of the film a period before)
-uniform vec2 uT1, uT2;                   // (the seconds between the two, and since the first)
+uniform vec3 uT1, uT2;                   // (the seconds between the two, and since the first; what is left of an ink after a second of that time)
 uniform float uW2;
 uniform int uRow2;                       // (where in uLaid the rows of the film a period before begin)
 uniform sampler2D uIB;                   // (the next picture, asked where a hand has drawn between the two)
@@ -166,8 +167,8 @@ uniform int uHueN;
 uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + `
 vec4 dec(vec4 c) { c = max(c, vec4(0.0)); return c * c * c; }
-vec4 film(sampler2D pic, sampler2D a, sampler2D b, vec2 x, vec2 t, int row) {
-  vec2 p; float bare; vec4 laid = walk(a, b, x, t.x, t.y, row, p, bare);
+vec4 film(sampler2D pic, sampler2D a, sampler2D b, vec2 x, vec3 t, int row) {
+  vec2 p; float bare; vec4 laid = walk(a, b, x, t.x, t.y, t.z, row, p, bare);
   vec2 way = between(p, float(textureSize(pic, 0).x));
   vec4 old = dec(cubicAt(pic, p));
   if (way != vec2(0.0)) old = (old + dec(cubicAt(pic, p + way)) + dec(cubicAt(pic, p - way))) / 3.0;

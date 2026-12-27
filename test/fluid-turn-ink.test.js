@@ -42,7 +42,7 @@ const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] }
  */
 function next(n, { now = NONE, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, drawn = false }) {
   const flow = { at: (x) => [...wind(x), 0, 1] }, told = {
-    uInk: now, uWas: was, uVA: flow, uVB: flow, uDt: dt, uDrawn: drawn ? 1 : 0, uFadeS: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uRes: n, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uHomes: 0, uHome: NONE, uTurns: NONE,
+    uInk: now, uWas: was, uVA: flow, uVB: flow, uDt: dt, uDrawn: drawn ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uRes: n, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uHomes: 0, uHome: NONE, uTurns: NONE,
     uNear: jet ? { size: [1, 1], fetch: () => [1, 0, 0, 0] } : NONE, uPlaces: { fetch: () => [...jet.at, 0, 1 / 16] }, uLaid: { fetch: () => [...jet.colour, jet.wide] },
   };
   let k = 0;

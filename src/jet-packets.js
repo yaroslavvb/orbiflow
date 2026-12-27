@@ -336,8 +336,8 @@ export function inkMouths(set) {
   const jets = (set?.jets || []).filter((j) => j.tfwd !== false), wells = (set?.wells || []).filter((w) => (w.fwdOnly !== undefined ? !!w.fwdOnly : w.tfwd !== false));
   return [...jets.map((o) => ({ o, well: false })), ...wells.map((o) => ({ o, well: true }))];
 }
-/** The widest that any of them ever lays its ink. */
-export const inkReach = (mouths) => mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * TUNE.ink * (o.wide === undefined ? o.radius : o.wide)), 0);
+/** The widest that any of them ever lays its ink. (A width that has changed follows by degrees: easeJets.) */
+export const inkReach = (mouths) => mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * TUNE.ink * Math.max(o.radius, o.wide || 0)), 0);
 /**
  * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour and how wide it is laid; below 0 a well's, which has a rim and fills
  * slowly, and 0 where nothing is laid.

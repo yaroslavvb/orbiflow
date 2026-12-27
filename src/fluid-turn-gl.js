@@ -58,6 +58,9 @@ const KIND = { H: 0, E: 1, S: 2 };
 /** What is said where the card has no room for the film's pictures, or cannot make one of its programs or of the far pressure's. */
 const NO_ROOM = 'This device has no room to run the fluid backwards.';
 
+/** What is left of an ink after a second (the engine has it for a step of a sixtieth). */
+const fadeOf = (ctx) => Math.pow(ctx.dyeFade, 60);
+
 /** How many cells a side a picture of the ink has, for a grid of `dye` cells: as many, within the memory it may take. */
 export function turnInkRes(dye, slots, touch) {
   const most = Math.floor(Math.sqrt((touch ? INK_BUDGET_TOUCH : INK_BUDGET) / (4 * Math.max(1, slots))) / 64) * 64;
@@ -70,10 +73,11 @@ export function turnInkRes(dye, slots, touch) {
  * and then it is given its ink. A picture may have none (while a solve finds the flow the ink stands still). `forgotten()` is told when the film starts again. The ring
  * holds the pictures of one film: on the ball every group has a page of its own size, and those of the last assignment would stand beside this one's.
  *
- * Beside each picture stands what the mouths lay in the time that comes after it (`laid`, fluid-mouths-gl.js), and whether a hand has drawn in the time before it (`drawn`).
+ * Beside each picture stands what the mouths lay in the time that comes after it (`laid`, fluid-mouths-gl.js) and how fast an ink fades then (`fades`), by which the next picture is made and
+ * every frame before it: a hand on the Trail slider, or another number of wells, would have them apart. And whether a hand has drawn in the time before it (`drawn`).
  */
 function createRing({ gl, createFbo, forgotten }) {
-  let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
+  let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), fades = new Float64Array(2), inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, shots = 0;
   // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; the fluid's at the same size, kept for as long as it is asked for; and for how many
@@ -136,6 +140,7 @@ function createRing({ gl, createFbo, forgotten }) {
       wind = Array(n).fill(null);
       laid = Array(n).fill(null);
       times = new Float64Array(n);
+      fades = new Float64Array(n);
       inked = new Uint8Array(n);
       drawn = new Uint8Array(n);
       slots = n; inkRes = wantInk; velRes = wantVel; key = now;
@@ -181,6 +186,10 @@ function createRing({ gl, createFbo, forgotten }) {
       gl.uniform1i(u.uVB, wind[newest].attach(3));
       gl.uniform1i(u.uRes, inkRes);
       gl.uniform1f(u.uDt, on ? dt : 0);
+      const fade = fadeOf(ctx);
+      if (on) fades[before] = fade;
+      fades[newest] = fade;
+      gl.uniform1f(u.uFade, fade);
       gl.uniform1i(u.uDrawn, on && strokes ? 1 : 0);
       ctx.blit(own[1].fbo, inkRes, inkRes);
       gl.useProgram(keep.prog);
@@ -190,8 +199,8 @@ function createRing({ gl, createFbo, forgotten }) {
       laid[newest] = laidAfter(times[newest], every, laid[newest]);
       return true;
     },
-    /** What the mouths lay after each picture, told anew: they are others now. */
-    relay(laidAfter) { for (let i = 0; i < slots; i++) if (inked[i]) laid[i] = laidAfter(times[i], every, laid[i]); },
+    /** The mouths have other numbers now: the tables of what they laid are told by these (`moved(table)`; null: there were none), but the newest picture's, after which these lay. */
+    relay(moved, laidAfter) { for (let i = 0; i < slots; i++) if (inked[i]) laid[i] = moved && i !== newest ? moved(laid[i]) : laidAfter(times[i], every); },
 
     /** What the film has at the mirrored moment of the clock's: the pictures round it, or null where the ring does not hold them yet (`withInk`: the ink of the earlier). `ahead`: how far past the newest it may be asked. */
     at(turn, clock, ahead, withInk = false) {
@@ -206,6 +215,8 @@ function createRing({ gl, createFbo, forgotten }) {
     vel: (i) => vel[i],
     wind: (i) => wind[i],
     laid: (i) => laid[i],
+    /** The way of the walk from the first of the two pictures of `b` (turnBracket): the seconds between them and since the first, and what is left of an ink after a second of that time. */
+    way: ({ a, da, db }) => [da + db, da, fades[a]],
     /** Whether a hand has drawn between that picture and the one before it, and both have their ink. */
     drawn: (i) => !!(inked[i] && drawn[i]),
     /** How long a stretch of the walk is (seconds). */
@@ -246,7 +257,7 @@ function createRing({ gl, createFbo, forgotten }) {
  *   stats()                   { on, ready, covered, need, kept, slots, inkRes, velRes, bytes, gain, wind, far, shown, shots, bakes, misses, problem, stuck }
  */
 export function createTurnGL({ gl, program, createFbo }) {
-  const programs = waitedPrograms(program), mouths = createMouths({ gl, createFbo, program: (part) => programFor(part, ballHeld) });
+  const programs = waitedPrograms(program), mouths = createMouths({ gl, createFbo });
   let films = true, clock = 0, gain = 0, nozzle = 0, jets = NO_JETS, brushes = 0, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0;
   const band = { ink: 1, flow: 1 }, mat3 = new Float32Array(9);
@@ -391,10 +402,10 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** The mouths of the jets there are now, told to the card. Gives whether it had the room. */
   function ensureMouths(ctx, turn, domain, piece, ball) {
     if (mouths.isOf(jets, piece)) return true;
-    const page = ball ? { B: ball.page.B, half: ball.page.half, G: turn.G, group: domain.group, p0: turn.p0 } : null;
-    if (attempt(() => { mouths.fit(ctx, { jets, piece, domain, page, res: NEAR_RES, setPiece: (u) => setPiece(ctx, u, domain, ball) }); return true; }) !== true) return false;
-    if (ball) ctx.setVp(0, 0);
-    ring.relay(mouths.laidAfter); shownOk = false;
+    const page = ball ? { B: ball.page.B, half: ball.page.half, G: turn.G, group: domain.group, p0: turn.p0 } : null, near = programFor('near', ball), home = ball ? programFor('home', ball) : null;
+    const fitted = attempt(() => mouths.fit(ctx, { jets, piece, domain, page, res: NEAR_RES, near, home, setPiece: (u) => setPiece(ctx, u, domain, ball) }));
+    if (!fitted) return false;
+    ring.relay(fitted.moved, mouths.laidAfter); shownOk = false;
     return true;
   }
   /** What the walk is told: the piece, the time, and the tables of what the mouths lay after each of its pictures (none: there is no walk). On the units 9 to 13. Gives how many rows such a table has. */
@@ -402,7 +413,6 @@ export function createTurnGL({ gl, program, createFbo }) {
     setPiece(ctx, u, domain, ball);
     if (!tables) return 0;
     gl.uniform1f(u.uStretch, ring.stretch());
-    gl.uniform1f(u.uFadeS, Math.pow(ctx.dyeFade, 60));
     // (the least a spot is wide in the fluid's own ink: fluid-shaders-splat.js and fluid-sphere-step-shaders.js, minR)
     const { kind, e1, e2 } = domain, box = kind === 'H' ? ctx.domainBox(domain) : null;
     gl.uniform1f(u.uLeast, 0.85 * (kind === 'E' ? Math.max(Math.hypot(...e1), Math.hypot(...e2)) / ctx.DYE_RES : box ? (box.hx + box.hy) / ctx.DYE_RES : 1.6 / ball.inkSide()));
@@ -504,8 +514,8 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uVA, va); gl.uniform1i(u.uVB, vb);
     gl.uniform1i(u.uIA2, b2 ? ring.ink(b2.a).attach(6) : ia); gl.uniform1i(u.uVA2, b2 ? ring.wind(b2.a).attach(7) : va); gl.uniform1i(u.uVB2, b2 ? ring.wind(b2.b).attach(8) : vb);
     gl.uniform1i(u.uIB, drawn ? ring.ink(b1.b).attach(14) : ia); gl.uniform1i(u.uDrawn, drawn ? 1 : 0);
-    gl.uniform2f(u.uT1, b1.da + b1.db, b1.da);
-    gl.uniform2f(u.uT2, b2 ? b2.da + b2.db : 1, b2 ? b2.da : 0);
+    gl.uniform3f(u.uT1, ...ring.way(b1));
+    gl.uniform3f(u.uT2, ...(b2 ? ring.way(b2) : [1, 0, 1]));
     gl.uniform1f(u.uW2, w2);
     gl.uniform1i(u.uRow2, rows);
     const hues = Array.isArray(turn.hues) ? turn.hues : null, hn = hues ? Math.min(8, hues.length) : 0;

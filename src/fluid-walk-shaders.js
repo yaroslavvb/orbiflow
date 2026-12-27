@@ -116,7 +116,6 @@ uniform highp sampler2D uNear, uLaid, uHome, uTurns;
 uniform int uHomes;                      // (0: a place is never taken home)
 uniform int uOpen;                       // (1: a rosette's square, past which there is nothing)
 uniform float uStretch;                  // (seconds)
-uniform float uFadeS;                    // (what is left of an ink after a second)
 uniform float uLeast;                    // (no spot is narrower than about a cell of the fluid's ink: so wide it is where the surface is as large as its grid)
 const int STRETCHES = ${STRETCHES};
 vec2 home(vec2 x) {
@@ -133,8 +132,8 @@ vec2 home(vec2 x) {
   vec2 w = (x - middle) * lamH(middle, uDomCenter, uDomHalf) * uDomHalf; float s = f.x < 0.0 ? -1.0 : 1.0;
   return at + vec2(f.z * w.x - s * f.w * w.y, f.w * w.x + s * f.z * w.y) / (lamH(at, uDomCenter, uDomHalf) * uDomHalf);
 }
-// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i, \`old\` seconds before now: over what has come there before, and under what came later.
-void lay(vec2 m, int i, int row, float part, float old, inout vec4 ink, inout float bare) {
+// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now.
+void lay(vec2 m, int i, int row, float part, float left, inout vec4 ink, inout float bare) {
   ivec2 n = textureSize(uNear, 0); vec2 at = m;
   if (uMode == 1) at = vec2(fract(m.x), uFrieze == 0 ? fract(m.y) : m.y);
   vec4 near = texelFetch(uNear, clamp(ivec2(floor(at * vec2(n))), ivec2(0), n - 1), 0);
@@ -160,23 +159,23 @@ void lay(vec2 m, int i, int row, float part, float old, inout vec4 ink, inout fl
   if (uFrieze != 0) { float in_ = smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y); sum *= in_; all *= in_; }
   if (all < 1e-5) return;
   float take = bare * (1.0 - exp(-all));
-  ink += take * pow(uFadeS, old) * vec4(sum / all, 1.0); bare -= take;
+  ink += take * left * vec4(sum / all, 1.0); bare -= take;
 }
 vec2 windOf(sampler2D a, sampler2D b, vec2 x, float k) { return mix(textureLod(a, x, 0.0).xy, textureLod(b, x, 0.0).xy, k); }
-// A walk from x back to the picture before: a and b, the wind at that picture and at the next one, \`whole\` seconds later; \`since\`: the seconds from that picture to now. It
-// ends at p. Gives what was laid on the way; \`bare\`: how much of the place that leaves to the picture.
-vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, int row, out vec2 p, out float bare) {
+// A walk from x back to the picture before: a and b, the wind at that picture and at the next one, \`whole\` seconds later; \`since\`: the seconds from that picture to now;
+// \`fade\`: what is left of an ink after a second of that time. It ends at p. Gives what was laid on the way; \`bare\`: how much of the place that leaves to the picture.
+vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade, int row, out vec2 p, out float bare) {
   vec4 ink = vec4(0.0); float old = 0.0; bare = 1.0; p = x;
   for (int i = STRETCHES - 1; i >= 0; i--) {
     float part = min(uStretch, since - float(i) * uStretch);
     if (part <= 1e-6) continue;
     float k = min(1.0, (float(i) + 0.5) * uStretch / whole);
     vec2 m = carried(p, -0.5 * part, p, windOf(a, b, p, k)), v = windOf(a, b, m, k);
-    lay(m, i, row, part, old + 0.5 * part, ink, bare);
+    lay(m, i, row, part, pow(fade, old + 0.5 * part), ink, bare);
     p = home(carried(p, -part, m, v));
     old += part;
   }
-  bare *= pow(uFadeS, since);
+  bare *= pow(fade, since);
   if (uOpen == 1 && max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) bare = 0.0;
   return ink;
 }
