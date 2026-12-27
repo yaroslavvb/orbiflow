@@ -206,21 +206,29 @@ export function netPage({ px = 40 } = {}) {
   };
   const send = (ev, at) => { (document.elementFromPoint(at.clientX, at.clientY) || document.body).dispatchEvent(ev); };
   const wheel = (o) => { const at = mid(); send(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaMode: 0, clientX: at.clientX, clientY: at.clientY, ...o }), at); };
+  /** The hand that takes the whole picture along in its pane (src/place-hand.js): a mouse with Alt, down from its first step until N.lift. */
+  let held = null;
+  const alt = (type, button, buttons) => held.on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'mouse', isPrimary: true, altKey: true, button, buttons, clientX: held.x, clientY: held.y }));
+  N.lift = async () => { if (!held) return; await S.frame(() => { alt('pointerup', 0, 0); held = null; }); };
   let turned = 0;
   const twist = (type, deg) => { const at = mid(), ev = new Event(type, { bubbles: true, cancelable: true, composed: true }); Object.assign(ev, { rotation: deg, scale: 1, clientX: at.clientX, clientY: at.clientY }); send(ev, at); };
   /** So much of a frame's step, by the hand of that name. (A slide goes a little aslant: under one that goes straight across a level line is as sharp as it is at rest.) */
   const hands = {
     scroll: (part) => wheel({ deltaX: part * px * 0.92, deltaY: part * px * 0.39 }),
+    place: (part) => {
+      if (!held) { const { clientX: x, clientY: y } = mid(); held = { x, y, on: document.elementFromPoint(x, y) || document.body }; alt('pointerdown', 0, 1); }
+      held.x += part * px * 0.92; held.y += part * px * 0.39; alt('pointermove', -1, 1);
+    },
     zoom: (part) => { const by = -(part * px * 100) / (0.4 * mid().side); wheel({ deltaY: by, ...(page().zip.state().open ? { altKey: true } : { ctrlKey: true }) }); },
     turn: (part) => { if (!turned) twist('gesturestart', 0); turned += (part * px * 180) / Math.PI / (0.35 * mid().side); twist('gesturechange', turned); },
   };
-  /** How the pane stands, as numbers that go evenly with an even hand: the pattern's way since the page opened, its zoom and its middle; the figure's eye; the patch's. */
+  /** How the pane stands, as numbers that go evenly with an even hand: the pattern's way since the page opened, its zoom and its middle, on a tile that lies open too; the figure's eye and its place; the patch's. */
   let panWas = null, panOff = [0, 0];
   /** The slide of a ball's sheet, on and on: the page takes whole turns of it away. */
   const slid = (pan) => { if (panWas) pan.forEach((v, i) => { const d = v - panWas[i]; if (Math.abs(d) > 2) panOff[i] -= d; }); panWas = pan.slice(); return pan.map((v, i) => v + panOff[i]); };
   const pose = () => {
     const o = page(), m = o.model(), st = m.st, d = o.disc, z = o.zip.state(), flat = (v) => (typeof v === 'number' ? [v] : Array.isArray(v) || ArrayBuffer.isView(v) ? Array.from(v).flatMap(flat) : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []);
-    return flat([m.kind === 'H' ? o.gone() : st.view || [], st.peircePan ? slid([...st.peircePan]) : [], m.kind === 'E' ? d.riemannView : [], Math.log(o.state().zoom), d.viewOffset(), o.stage.view, z.open ? [z.q, Math.log(z.zoom || 1)] : []]);
+    return flat([m.kind === 'H' ? o.gone() : st.view || [], st.peircePan ? slid([...st.peircePan]) : [], m.kind === 'E' ? d.riemannView : [], Math.log(o.state().zoom), d.placed().off, o.stage.view, z.open ? [z.q, Math.log(z.zoom || 1)] : []]);
   };
   /** One frame with a hand's part in it, and how the pane stands after it. */
   N.go = async (hand, part = 0) => { await S.frame(hands[hand] && part ? () => hands[hand](part) : null); return pose(); };
@@ -271,11 +279,11 @@ export const RUN = 10;
 /**
  * A view taken in each of its motions: for each, a picture in the middle of the motion, and the sharp ones at even places of the way that this one came.
  *   browser, url   an open Chromium, and where the built page is served
- *   view           { hash, motions: some of 'scroll', 'turn', 'zoom', 'play', act }
+ *   view           { hash, motions: some of 'scroll', 'turn', 'zoom', 'place' (Alt and a drag, which takes the whole picture along), 'play', act }
  *   context        what a Playwright context is given;  px  the step of a frame, CSS px;  sharp  how many sharp pictures to a step, and for how many `steps` back
  *   each(motion, got)    called with each as it is there: { says, kind, build, dpr, moving: a PNG, taken: [{ at, png }], hidden: [{ name, png }] (the moving picture without each of its layers), off, errors },
  *                  or { says, …, note }: why there is nothing to read (stands: the view takes no such motion, as a frieze takes no turn)
- * The hand of a scroll, a turn or a zoom goes back over its own way for the sharp ones, a small part of its step at a time, with the shutter shut, and then home, where the next motion begins. Play cannot, and a second
+ * The hand of any other than Play goes back over its own way for the sharp ones, a small part of its step at a time, with the shutter shut, and then home, where the next motion begins. Play cannot, and a second
  * page goes the same way from the start at a slow pace. (One that went as fast at first and slowed down took another line, on a ball)
  */
 export async function takeView(browser, url, view, { context, px = 40, sharp = 20, steps = 2, each }) {
@@ -292,21 +300,21 @@ export async function takeView(browser, url, view, { context, px = 40, sharp = 2
     return {
       ...up, ask: (f, arg) => page.evaluate(f, arg),
       go: (motion, part = 0) => { gone += part; return page.evaluate(([h, p]) => window.__net.go(h, p), [motion, part]); },
-      home: async (motion) => { while (Math.abs(gone) > 1e-6) { const part = Math.max(-1, Math.min(1, -gone)); gone += part; await page.evaluate(([h, p]) => window.__net.go(h, p), [motion, part]); } gone = 0; await page.evaluate(() => window.__step.frames(20)); },
+      home: async (motion) => { while (Math.abs(gone) > 1e-6) { const part = Math.max(-1, Math.min(1, -gone)); gone += part; await page.evaluate(([h, p]) => window.__net.go(h, p), [motion, part]); } gone = 0; await page.evaluate(async () => { await window.__net.lift(); await window.__step.frames(20); }); },
       still: async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { ...up.box, scale: 1 }, captureBeyondViewport: false })).data, 'base64'),
     };
   };
   const one = async (A, motion) => {
     const says = { says: A.says, kind: A.kind, build: A.build, errors }, poses = [], played = motion === 'play';
     if (played) await A.ask(() => window.__net.play(16));
-    // (a slide sets out from half its length on the other side: a tile that lies open comes to its wall after a pane's width, and is brought back. A zoom sets out from far out, and is read near the size that the view
+    // (a slide sets out from half its length on the other side, and so does the hand that takes all of it along: a tile that lies open comes to its wall after a pane's width, and is brought back. A zoom sets out from far out, and is read near the size that the view
     // opens at: ten steps in from there are nearly four times, and the names and the marks had gone out of the window)
-    const back = { scroll: RUN / 2, zoom: RUN - 2 }[motion] || 0;
+    const back = { scroll: RUN / 2, place: RUN / 2, zoom: RUN - 2 }[motion] || 0;
     for (let i = 0; i < back; i++) await A.go(motion, -1);
     for (let i = 0; back && i < 12; i++) await A.go(motion, 1e-3);
     for (let i = 0; i < RUN; i++) poses.push(await A.go(motion, played ? 0 : 1));
     const [before, was, now] = poses.slice(-3), place = (pose) => placeOnWay(pose, now, was, before);
-    if (!(Math.hypot(...now.map((v, i) => v - was[i])) > 1e-6)) return { ...says, stands: true, note: 'takes no such motion' };
+    if (!(Math.hypot(...now.map((v, i) => v - was[i])) > 1e-6)) { await A.home(motion); return { ...says, stands: true, note: 'takes no such motion' }; }
     // (two stills, and the second is kept: the browser shows a canvas when it is asked for a picture)
     await A.still(); const moving = await A.still(), hidden = [], names = await A.ask(() => window.__net.layers());
     for (const [i, name] of names.entries()) { await A.ask((i) => window.__net.hide(i), i); hidden.push({ name, png: await A.still() }); }
@@ -371,13 +379,13 @@ const KINDS = [
 const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', '22i', '5.'];
 /** The places on Unfold's way: the figure opening, the flat tile, among the copies, the end. */
 const STOPS = [['opens', 0.3], ['tile', 0.5], ['copies', 0.75], ['end', 1]];
-const HANDS = ['scroll', 'turn', 'zoom'];
+const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.
- *   the Pattern   every print of the list in every chart of every kind, each in one motion in its turn, and the Pebbles in all four; and over every chart what the page lays on the picture: the names and what is
+ *   the Pattern   every print of the list in every chart of every kind, each in one motion in its turn, and the Pebbles in all five; and over every chart what the page lays on the picture: the names and what is
  *                 chosen, with the scissors on, and a generator that is lit, over four painters in turn
- *   the Surface   closed, with and without the scissors; at four places of Unfold's way; and Zip it up; under the three motions of a hand, each surface and stage in another print
+ *   the Surface   closed, with and without the scissors; at four places of Unfold's way; and Zip it up; under the four motions of a hand, each surface and stage in another print
  * `lists`: { prints, chartsOf(kind) }, from the page's own sources, so that a print or a chart that comes to them is a cell the same day.
  */
 export function gridOf({ prints, chartsOf }) {
@@ -393,7 +401,7 @@ export function gridOf({ prints, chartsOf }) {
   const shown = prints.filter((p) => p !== 'draw');
   for (const sig of SHAPES) for (const [stage, words] of [['surface', 'dec=0'], ['surface-scissors', 'dec=1'], ['zip', 'dec=0&zip=1.5'], ...STOPS.map(([place, unf]) => [`unfold-${place}`, `dec=0&unf=${unf}`])]) {
     const print = shown[turn++ % shown.length];
-    add(`${stage}/${sig}/${print}`, `k=${sig}&print=${print}&tab=surface&${words}`, stage === 'zip' ? ['scroll', 'zoom'] : HANDS);   // (Zip it up takes no twist)
+    add(`${stage}/${sig}/${print}`, `k=${sig}&print=${print}&tab=surface&${words}`, stage === 'zip' ? HANDS.filter((h) => h !== 'turn') : HANDS);   // (Zip it up takes no twist)
   }
   return views;
 }

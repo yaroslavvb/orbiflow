@@ -10,8 +10,8 @@
 // of each of the last two steps. What goes through an exposure is as soft in the picture as it is in the truth. A layer that rides sharp keeps fine structure that the truth has not, and there the tool
 // draws a box: how many px² of it, how far it stands out (steps of lightness), how much that is of what a picture with no shutter has there, and which canvas it is on.
 //
-//   node tools/sharp-layers.mjs --view 'scroll,zoom:k=442&print=pebbles'     a view in two motions; there are scroll, turn, zoom and play (at x16)
-//   node tools/sharp-layers.mjs --part 3/18                             a part of the grid (lib/sharp-layers.mjs, gridOf): some thirty cells, about a minute
+//   node tools/sharp-layers.mjs --view 'scroll,zoom:k=442&print=pebbles'     a view in two motions; there are scroll, turn, zoom, place (Alt and a drag) and play (at x16)
+//   node tools/sharp-layers.mjs --part 3/24                             a part of the grid (lib/sharp-layers.mjs, gridOf): some thirty cells, about a minute
 //   node tools/sharp-layers.mjs --only 'unfold-end|scissors' --list     which cells of it have such a name (without --list they are run)
 //     --out <dir>    where cells.json and a picture of every cell with a place go: the moving picture with the boxes, and the truth beside it
 //     --html <file>  another build than docs/index.html;   --device <id>  one of his screens (lib/devices.mjs) in place of 1000 by 720;   --jobs 3   cells at a time;   --px 40   how far a frame moves the picture

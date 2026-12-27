@@ -19,6 +19,9 @@ const CELLS = [
   ['the plane with the same', 'k=632&print=jets&dec=1', ['turn', 'zoom'], 'choose:0,1'],
   ['the Clocks on Riemann\'s sphere, with a mark', 'k=5•&chart=riemann&print=clocks&dec=0', ['scroll']],
   ['Zip it up, with its names', 'k=22i&print=quotient&tab=surface&dec=0&zip=1.5', ['scroll']],
+  // (the hand that takes the whole picture along, Alt and a drag: src/place-hand.js. It passes only where what is laid over a ball goes through its shutter by how far the ball's middle went as well: src/lit-exposure.js, openShutter. Without that the names
+  // stand there with 83 % of what a sharp picture has. What the ball's rim cuts off of the print is sharp in this motion as under a zoom, QUEUE.md, 17, and nothing is asked of the print's own canvas)
+  ['the globe with its names and two features chosen', 'k=*532&chart=globe&print=pebbles&z=0.6&dec=1', ['place'], 'choose:0,1', '', '.chain-gl'],
   // (and these are right on every build: all of the one goes through the exposure, and over the other the check draws a ring that does not)
   ['a print with nothing over it', 'k=442&print=pebbles&marks=0&dec=0', ['scroll', 'zoom']],
   ['the same print', 'k=442&print=pebbles&marks=0&dec=0', ['scroll'], 'plant:0.6', '#planted'],
@@ -33,8 +36,8 @@ section('no layer rides sharp over a moving picture ("I thought there was a shar
     seen.set(cell[0] + motion, { note: got.note, errors: got.errors, places: got.note ? [] : readTaken(got).places.filter((p) => !p.edge) });
   } }); } };
   await Promise.all([some(), some()]);
-  for (const [what, , motions, , planted] of CELLS) for (const motion of motions) {
-    const { note, places } = seen.get(what + motion), [p] = places;
+  for (const [what, , motions, , planted, print] of CELLS) for (const motion of motions) {
+    const { note, places: all } = seen.get(what + motion), places = all.filter((p) => p.by !== print), [p] = places;
     const more = note || (p ? `${places.length} places, the worst ${p.w} by ${p.h} px at ${p.x}, ${p.y} on ${p.by || 'no one layer'}, ${p.strong.toFixed(1)} L* over the mean, ${Math.round(100 * Math.min(1, p.kept))} % of what a sharp picture has there` : 'nothing was found');
     if (planted) ok(!note && places.some((q) => q.by === planted && q.kept > 0.5), `a ring that the check lays over ${what} is found, under a ${motion}`, more);
     else ok(!note && !p, `nothing rides sharp over ${what}, under a ${motion}`, more);
