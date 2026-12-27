@@ -197,7 +197,9 @@ export function createPrimFrame() {
   // test for "off the picture" is false of it, so until Mon 14 Dec 2026 it went to the chip. `x * 0 === 0` holds of
   // every number and of nothing else.)
   let boxW = 0, boxH = 0, nOff = 0;
-  const groups = new Map(), pool = [];
+  // (`groups`: those of this flush, in the order they were first asked for; `rows`: an ink's own among them, each at its strength's place)
+  let groups = [];
+  const rows = new Map(), pool = [];
   let lastG = null, lastCol = '', lastA = -1, lastFill = false;
 
   function makeGroup() {
@@ -243,14 +245,17 @@ export function createPrimFrame() {
   function group(col, a = 0, fill = false) {
     // (the one asked for last is asked for again nine times in ten)
     if (lastG && col === lastCol && a === lastA && fill === lastFill) return lastG;
-    const key = col + '|' + a + (fill ? 'f' : '');
-    let G = groups.get(key);
-    if (!G) { G = pool.pop() || makeGroup(); G.col = col; G.n = 0; G.m = 0; groups.set(key, G); }
+    let row = rows.get(col);
+    if (!row) rows.set(col, row = []);
+    const at = 2 * a + (fill ? 1 : 0);
+    let G = row[at];
+    if (!G) { G = row[at] = pool.pop() || makeGroup(); G.col = col; G.n = 0; G.m = 0; groups.push(G); }
     lastG = G; lastCol = col; lastA = a; lastFill = fill;
     return G;
   }
+  function empty() { groups = []; rows.clear(); lastG = null; lastCol = ''; lastA = -1; }
   function flush() {
-    if (!groups.size) return;
+    if (!groups.length) return;
     for (const G of byColour(groups)) {
       if (G.n || G.m) {
         caps = roomFor(caps, CAP_STRIDE * nCap, CAP_STRIDE * (nCap + G.n));
@@ -263,7 +268,7 @@ export function createPrimFrame() {
       }
       pool.push(G);
     }
-    groups.clear(); lastG = null; lastCol = ''; lastA = -1;
+    empty();
   }
   /** A region: the closed line [x, y, …] round it (three places at least; the last joins the first). */
   function poly(xy) {
@@ -280,7 +285,7 @@ export function createPrimFrame() {
     nPoly += n; nRim += n;
   }
   return {
-    reset: () => { for (const G of groups.values()) pool.push(G); groups.clear(); lastG = null; lastCol = ''; lastA = -1; nCap = 0; nTri = 0; inksOut = []; nPoly = 0; nRim = 0; spans = []; clipNow = false; boxW = 0; boxH = 0; nOff = 0; },
+    reset: () => { pool.push(...groups); empty(); nCap = 0; nTri = 0; inksOut = []; nPoly = 0; nRim = 0; spans = []; clipNow = false; boxW = 0; boxH = 0; nOff = 0; },
     group, flush, poly,
     /** The picture is W by H, in the lengths the places are given in: what lies off it, its width and a pixel counted, is left out from here on. Until the next reset. */
     box: (W, H) => { boxW = W > 0 && H > 0 ? W : 0; boxH = boxW > 0 ? H : 0; },

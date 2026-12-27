@@ -494,7 +494,10 @@ export function createFoldStage(under, redraw = null, lines = false) {
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
     g = askAhead(cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
     if (!g) return null;
-    under.parentElement.insertBefore(cv, under.nextSibling);
+    // (the lines lie over the print's other canvases, whichever of them comes first: over Draw's own stands the chip's picture of it)
+    let last = under;
+    while (lines && last.nextElementSibling?.classList.contains('clocks')) last = last.nextElementSibling;
+    under.parentElement.insertBefore(cv, last.nextSibling);
     fence = createGpuFenceTracker(g);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); if (redraw) redraw(); });
     // (an iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)

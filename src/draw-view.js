@@ -58,6 +58,11 @@ import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
 const WALK_PAD = 90;
+/**
+ * From so many dots and lines of the things that move by themselves on, a picture that stands is laid by the chip, and down to so many. (Below it the canvas has them in a quarter of a picture's time, on an M4, and a phone in most of one.
+ * It is asked for no less: the chip needs a WebGL context for it, and of those Chrome on Android keeps eight)
+ */
+const CHIP_FROM = 6000, CHIP_UNTIL = 4000;
 
 export function createDrawView(deps) {
   const canvas = deps.canvas;
@@ -93,6 +98,7 @@ export function createDrawView(deps) {
   let shutTravelPx = 0, shutAt = -Infinity;
   let stillCv = null, stillKey = '', shownKey = '';
   const shutter = createClocksShutter(canvas, redrawn);
+  let isMany = false, touches = 0;                           // (the picture that stands is the chip's to lay; and how often something changed that no key of it knows of)
   // (a hyperbolic surface's mirrors lie over the drawing as lines worked out at every pixel, on a canvas of their own at rest: the pane has
   // no end of them to walk then. clocks-fold-gl.js. `mirrorsHere`: the pane has left them to this view)
   const lines = createFoldStage(canvas, redrawn, true);
@@ -353,7 +359,20 @@ export function createDrawView(deps) {
     return true;
   }
   /**
-   * One frame on the canvas here. A drawing in which nothing moves is drawn once and left; where things move, the
+   * The picture that stands, laid by the chip as one that moves is, and sharp, on the shutter's canvas: where so much moves by itself, by the record `was` of the last picture, that the canvas would be late with it. Painted copy by copy his
+   * drawing on ∗642 of Sat 19 Dec 2026 took 38 to 49 ms of script a picture. `key`: what its lines are. false: the canvas is to paint it.
+   */
+  function layAtRest(pr, key, t, dt, was) {
+    if (was.drawn) isMany = was.balls + was.prims > (isMany ? CHIP_UNTIL : CHIP_FROM);
+    // (a ball's shutter is rehearsed while its canvas is out of sight: warmAtRest)
+    if (!isMany || !state.meshWant || (pr.kind === 'S' && !warmed) || !shutter.prepare(primsFor)) return false;
+    const { ms } = state.last, paintMesh = (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt, `${key}|${touches}`);
+    if (!shutter.present({ W: pr.W, H: pr.H, src: canvas, paintMesh })) return false;
+    state.last.ms = ms + state.lastMesh.ms;
+    return true;
+  }
+  /**
+   * One frame of the pattern that stands: on the canvas here, or by the chip where much of it moves by itself. A drawing in which nothing moves is drawn once and left; where things move, the
    * strokes are kept on a canvas of their own and only what moves is drawn again each frame. True where the picture
    * it made has things that move by themselves: a frame of the print's own motion, which the loop below tells the
    * page's meters of.
@@ -361,17 +380,19 @@ export function createDrawView(deps) {
   function draw() {
     const size = paneSize(), wasBaked = baked > 0;
     baked = 0; own = false;
-    shutter.hide();
     const shown = state.last;
     const pr = prepare(size);
     layLines(pr);
-    if (!pr) { clear(size); return false; }
+    if (!pr) { shutter.hide(); clear(size); return false; }
     const t = time(), dt = frameSpan(t), going = moves(pr);
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, tiles.hideKey(), state.tilesWant, tiles.gl.counts().made].join('|');
     const fits = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - density()) < 0.01;
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
-    if (!going && !wasBaked && fits && key === shownKey) { state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
-    clear(size);
+    if (!going && !wasBaked && fits && key === shownKey) { shutter.hide(); state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
+    // (under the shutter's canvas this one is empty already)
+    if (!shutter.isShown() || !fits) clear(size);
+    if (going && layAtRest(pr, key, t, dt, shown)) { warmAtRest(); return true; }
+    shutter.hide();
     ctx.save(); cutAtRim(ctx, pr);
     if (going && layStill(pr, key)) {
       pole.paintInto(ctx, pr, t, dt);
@@ -550,7 +571,7 @@ export function createDrawView(deps) {
     /** What is under the hand, to draw with the rest (see `state`, live), or null. */
     setLive: (l) => { state.live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
-    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on && !(baked > 0)) draw(); },
+    touch: () => { touches++; copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on && !(baked > 0)) draw(); },
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
@@ -577,7 +598,7 @@ export function createDrawView(deps) {
     },
     state: () => {
       const { last, lastTiles, lastMesh, tilesWant, reach } = state;
-      return { on, held: held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why, reach, still: !!stillKey, tiles: lastTiles ? { want: tilesWant, ...lastTiles } : { want: tilesWant, on: false, why: '' }, mesh: { want: state.meshWant ? 'auto' : 'off', ...lastMesh, frames: chipFrames, byCanvas: canvasFrames, tileMakes: state.tileMakes, warmed: warmed !== '' && warmed === wantKey } };
+      return { on, held: held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why, reach, still: !!stillKey, tiles: lastTiles ? { want: tilesWant, ...lastTiles } : { want: tilesWant, on: false, why: '' }, mesh: { want: state.meshWant ? 'auto' : 'off', ...lastMesh, frames: chipFrames, byCanvas: canvasFrames, tileMakes: state.tileMakes, warmed: warmed !== '' && warmed === wantKey, atRest: !(baked > 0) && shutter.isShown() } };
     },
   };
 }

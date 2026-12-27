@@ -45,7 +45,7 @@ export function offPicture(line, pr) {
 /**
  * The tiles of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `paint`: createDrawPaint's;
  * `canvas`: the view's; `ready()`: the chip can lay what it could not before.
- *   plan(pr), sort(pr, plan, k)   whether a frame's strokes are laid from tiles and what from; and its copies sorted for them
+ *   plan(pr, own), sort(pr, plan, k)   whether a frame's strokes are laid from tiles and what from (own: by the chip's part here, on a canvas; else in another context); and its copies sorted for them
  *   paintFrame(g, pr, t, dt, what)   a frame onto the canvas g, the strokes from the tiles where they are laid that way
  *   list, gl, atlas  the copies that are laid (createTileList), the chip's part (createTileGl), and the tiles' pictures: `key`,
  *                    what they are of, and `lay(v, g)`, which paints the one of the value v
@@ -56,7 +56,7 @@ export function offPicture(line, pr) {
  */
 export function createDrawTiles(state, paint, canvas, ready) {
   // (whether they are laid from tiles now; the piece's own geometry, kept)
-  let tilesOn = false, tg = null, tgSeq = 0, atlasOk = false, layerCv = null, exactCv = null, statsKey = '', stats = null;
+  let tilesOn = false, tg = null, tgSeq = 0, atlasOk = false, ownKey = '', layerCv = null, exactCv = null, statsKey = '', stats = null;
   const tileGl = createTileGl(undefined, null, ready), tileList = createTileList(), atlas = { key: '', lay: null }, o4 = [0, 0, 0, 0];
   const hideKey = () => (state.live && state.live.hide && state.live.hide.size ? Array.from(state.live.hide).sort().join(',') : '');
   /** The strokes of the drawing as they are drawn now: { items, parts (how many parts they are kept in), wide (half the widest, a length), sheer (whether any of their ink lets the ground through) }. */
@@ -88,9 +88,10 @@ export function createDrawTiles(state, paint, canvas, ready) {
   }
   /**
    * Whether this frame's strokes are laid from tiles, and what from: { cell, N, chart, items }, or null (the painter
-   * lays them). The tiles' pictures are painted here when the drawing, the inks or the piece have changed.
+   * lays them). The tiles' pictures are painted when the drawing, the inks or the piece have changed: here, for a frame on the
+   * canvas (`own`), or by whoever lays them in a context of its own (draw-chip.js).
    */
-  function tilePlan(pr) {
+  function tilePlan(pr, own = true) {
     const no = (why) => { state.lastTiles = { on: false, why }; return null; };
     const { set, tilesWant } = state;
     if (tilesWant === 'off') return no('off');
@@ -112,25 +113,32 @@ export function createDrawTiles(state, paint, canvas, ready) {
     const spill = ss.wide > 0 ? Math.pow(1.5, Math.ceil(Math.log(ss.wide) / Math.log(1.5))) : 0;
     if (G.nbSpill !== spill) { G.nb = tileNeighbours(set, G.geo, G.coarse, spill); G.nbSpill = spill; }
     if (G.nb.cut) return no('too many copies reach into the piece');
-    if (!tileGl.ok(parts > TILES_NOW)) return no('no WebGL 2, or it is being made');
+    if (own && !tileGl.ok(parts > TILES_NOW)) return no('no WebGL 2, or it is being made');
     const N = pr.N > 1 ? pr.N : 1, cell = tileCellFor(N);
     if (!G.chart || G.chart.cell !== cell) G.chart = tileChart(kind, set.q, G.far, cell);
-    // (and which context holds them: one that was lost and came back has no pictures. Until Mon 14 Dec 2026 the key
-    // did not say so, the chip then would not draw, and the painter laid every stroke until the drawing next changed)
-    const key = [G.id, spill, cell, N, pr.rev, pr.dark ? 1 : 0, pr.tc ? 1 : 0, hideKey(), tileGl.counts().made].join('|');
+    const key = [G.id, spill, cell, N, pr.rev, pr.dark ? 1 : 0, pr.tc ? 1 : 0, hideKey()].join('|');
     if (key !== atlas.key) {
-      const t1 = nowMs(), keep = { ...state.last }, chart = G.chart, mulT = pr.mul;
+      const chart = G.chart, mulT = pr.mul;
       // (kept: the shutter's context has tiles of its own, made from this same painter, draw-chip.js)
       atlas.lay = (v, g) => {
         const copies = G.nb.map((c) => ({ PM: mul3(chart.into, c.M), vi: N > 1 ? mulT[v * N + c.vi] : 0, px: 1e9 }));
         paint(g, { ...pr, W: cell, H: cell, C: chart, copies, peirce: null, tiles: null, items: ss.items, fine: true, arcs: false }, 0, 0, 'still');
       };
-      atlasOk = tileGl.setTiles(cell, N, atlas.lay);
-      state.last = keep;
       atlas.key = key;
-      G.made = (G.made || 0) + 1; G.madeMs = nowMs() - t1;
     }
-    if (!atlasOk) return no('the tiles could not be made');
+    if (own) {
+      // (and which context holds them: one that was lost and came back has no pictures. Until Mon 14 Dec 2026 the key
+      // did not say so, the chip then would not draw, and the painter laid every stroke until the drawing next changed)
+      const mine = key + '|' + tileGl.counts().made;
+      if (mine !== ownKey) {
+        const t1 = nowMs(), keep = { ...state.last };
+        atlasOk = tileGl.setTiles(cell, N, atlas.lay);
+        state.last = keep;
+        ownKey = mine;
+        G.made = (G.made || 0) + 1; G.madeMs = nowMs() - t1;
+      }
+      if (!atlasOk) return no('the tiles could not be made');
+    }
     return { cell, N, chart: G.chart, items: ss.items, G, ss };
   }
   /**
@@ -264,7 +272,7 @@ export function createDrawTiles(state, paint, canvas, ready) {
     const exact = sortCopies(pr, plan, k);
     if (!exact) return false;
     const glc = tileGl.draw(tileList, { W: pr.W, H: pr.H, pxW, pxH, walls: G.walls });
-    if (!glc) { atlas.key = ''; state.lastTiles = { on: false, why: 'the chip would not draw' }; return false; }
+    if (!glc) { ownKey = ''; state.lastTiles = { on: false, why: 'the chip would not draw' }; return false; }
     let cut = 0, plain = 0;
     if (!exact.length) g.drawImage(glc, 0, 0, pr.W, pr.H);
     else {
@@ -328,9 +336,9 @@ export function createDrawTiles(state, paint, canvas, ready) {
   const tiles = {
     hideKey, stats: strokeStats, plan: tilePlan, sort: sortCopies, exactCopies, rimLine, paintFrame, list: tileList, gl: tileGl, atlas, not: null,
     isOn: () => tilesOn,
-    newPiece: () => { tg = null; atlas.key = ''; statsKey = ''; },
-    forget: () => { atlas.key = ''; statsKey = ''; },
-    again: () => { tilesOn = false; atlas.key = ''; },
+    newPiece: () => { tg = null; atlas.key = ''; ownKey = ''; statsKey = ''; },
+    forget: () => { atlas.key = ''; ownKey = ''; statsKey = ''; },
+    again: () => { tilesOn = false; atlas.key = ''; ownKey = ''; },
   };
   return tiles;
 }

@@ -297,7 +297,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
         if (css) { rimGround = css; g.fillStyle = css; g.fillRect(0, 0, 32, 32); }
       }
       shrink(g, baseEl);
-      if (linesEl && baseEl === clocksEl) shrink(g, linesEl);
+      if (linesEl && baseEl !== c2El) shrink(g, linesEl);
       if (isOver()) shrink(g, c2El);
     };
     const meta = { source, isHyperbolicDisc: isHypDisc, flipY: false, ...ctx2d }, here = inTurn();
@@ -305,7 +305,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       if (deps.isShown2() && source === deps.getPrint()?.kind) sample(pixels, 32, 32, meta);
     });
     const glUnder = Boolean((shutter && baseEl === shutter) || (wavesEl && baseEl === wavesEl));
-    const over = isOver() ? (g) => { g.clearRect(0, 0, 32, 32); shrink(g, c2El); } : null;
+    const over = isOver() ? (g) => { g.clearRect(0, 0, 32, 32); if (linesEl) shrink(g, linesEl); shrink(g, c2El); } : null;
     try {
       if ((glUnder && looker.lookAt(baseEl, null, got, over, ctx2d.last)) || looker.look(paint, got, ctx2d.last)) {
         if (rimGround && isHypDisc && !ctx2d.moving && !ctx2d.zooming && !ctx2d.sliding && clocksEl && !shutter) {
