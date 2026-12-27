@@ -134,6 +134,7 @@ export function installGrids(ctx) {
       blitResized(false, res, oldRead, ctx.dyeFbo.read.fbo);
       ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP, res);
       bakeFold(ctx, ctx.currentDomain, { sim: false, dye: true });
+      ctx.sparks.layAgain();
     } else if (!hit) {
       ctx.dyeEpoch++;
       clearFboList([ctx.dyeFbo.read, ctx.dyeFbo.write, ctx.dyeTmpFbo]);

@@ -311,7 +311,7 @@ export function createSparkSystem(deps) {
     }
   }
 
-  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk). */
+  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). */
   function resizeGridFbos(canKeep, dyeRes, dyeFmt) {
     const gl = deps.getGl();
     const old = (canKeep && ok && inkFbo && (glowUntil > 0 || (inkDirty && shown > 0))) ? inkFbo : null;
@@ -322,7 +322,6 @@ export function createSparkSystem(deps) {
       inkFbo = litFbo = null;
       createGridFbos(gl, dyeRes, dyeFmt);
       if (!canKeep) kill();
-      else lit = false;
     } catch {
       ok = lit = false;
     }
@@ -389,7 +388,8 @@ export function createSparkSystem(deps) {
 
   /**
    * The picture of both made again, once the ink under it has been carried over. (A step does it anyway. While the print is stopped there is none, and until Sat 26 Dec 2026 the picture of the last step was shown on the
-   * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides)
+   * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides. And where the ink goes to another grid, as a zoom begins or ends, the picture comes before the next step:
+   * until Sun 27 Dec 2026 that one had no star in it, and the Jets were a tenth darker for as long)
    */
   const layAgain = () => { if (lit && litFbo) layOverDye(); };
 
