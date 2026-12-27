@@ -13,7 +13,7 @@ import { fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
 import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
-import { deepAsChart, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
+import { deepAsChart, deepInPane, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { apply, fromOrigin, inv, mul, tx } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { shader } from './_glsl-card.js';
@@ -213,6 +213,24 @@ test('past 16 times, in a pane that has another size since the last zoom, a slid
     }
   }
   assert.ok(seen > 400 && (turned === 0 || turned === 15), `${seen} places, and ${turned} panes with no chart`);
+});
+
+// Until the next step of a zoom the camera kept the radius of the pane before, and that step took the new one: the picture leapt, by 846 px on a laptop that had gone to the whole screen at 22 times, and on an iPad with another app beside
+// it, a third of the screen for the page, no place of the disc was left in the pane. (Found with the one above, Sat 26 Dec 2026, Hub #570; older than the pass.)
+test('past 16 times the camera goes with the pane: what stood in the middle stands there, and the first step of a zoom after it is a zoom of the screen, in all four charts', () => {
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of [0, 0.5]) for (const [[W0, H0], [W, H]] of [[[1376, 894], [1376, 894]], [[1705, 850], [1705, 1080]], [[1376, 894], [683, 894]], [[1376, 894], [438, 894]], [[438, 894], [1376, 894]], [[860, 412], [412, 860]]]) for (const z of [17, 22, 200]) {
+    const G = chartGeom(chart, W0, H0, 0, 16.5); if (chart === 'disc' || chart === 'klein') { G.cx -= away * G.Rpx * Math.sin(0.6); G.cy -= away * G.Rpx * Math.cos(0.6); }
+    let d0 = enterDeepFromChart(G, W0, H0, Math.log(16.5)).deep; if (chart === 'band') d0 = { ...d0, h0Px: (1 - away) * d0.h0Px };
+    d0 = stepDeepZoom(d0, W0, H0, Math.log(z / 16.5), W0 / 2, H0 / 2, G.RpxBase, G.SBase).deep;
+    const N = chartGeom(chart, W, H, 0, z), unit = chart === 'band' ? N.SBase : N.RpxBase, d = deepInPane(d0, unit, !!N.upright), at = `${chart}, ${away} of the way out, ${z} times, ${W0} x ${H0} and now ${W} x ${H} (camera ${d0.mode})`;
+    if (W === W0 && H === H0) assert.equal(d, d0, `${at}: it is the same camera`);
+    const was = deepUnproject(d0, W0, H0, W0 / 2, H0 / 2).p, is = deepUnproject(d, W, H, W / 2, H / 2).p; is.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 1e-6 * was[2], `${at}: another place stands in the middle`));
+    const f = 1.02, { deep, S_picToOld: S } = stepDeepZoom(d, W, H, Math.log(f), W / 2, H / 2, N.RpxBase, N.SBase), old = [0, 0, 0];
+    for (const [u, v] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.2], [0.2, 0.9]]) {
+      const x = u * W, y = v * H, q = deepUnproject(deep, W, H, x, y); if (!q) { assert.ok(away > 0 && u !== 0.5, `${at}: nothing at ${x}, ${y}`); continue; }
+      deepProjectInto(d, W, H, apply(S, q.p), old); const off = Math.hypot(old[0] - (W / 2 + (x - W / 2) / f), old[1] - (H / 2 + (y - H / 2) / f)); assert.ok(off < 0.05, `${at}: ${x.toFixed(0)}, ${y.toFixed(0)} comes from ${off.toFixed(1)} px beside its place`);
+    }
+  }
 });
 
 // A step of the flow is as long as a part of the picture a few hundred times in. What it brought from beyond the window's border was read from the border's last texel, one level band to a step, and a stream's front went through the picture

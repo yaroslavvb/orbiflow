@@ -695,6 +695,18 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
   return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
 }
 
+/**
+ * The camera for a pane in which the chart has a unit of `unit` px at a zoom of 1 (the disc's radius; the band's own), and in which a strip stands `upright`: its lengths go with the pane, about the middle of it, as the whole
+ * picture's do below 16 times. The same camera where nothing has changed. (Its radius, 1 / kap, stayed that of the size before, until the next step of a zoom took the new one: there the picture leapt, by 850 px as a laptop at 22
+ * times had gone to the whole screen. The half-plane has no such length.)
+ */
+export function deepInPane(d, unit, upright) {
+  const by = d.kap * unit * Math.exp(d.logZ), turned = d.chartId === BAND_ID && upright !== Math.abs(d.nx) > 0.5;
+  if (!(by > 0 && by < Infinity) || (Math.abs(by - 1) < 1e-9 && !turned)) return d;
+  const { logH0 } = d, log = Math.log(by);
+  return { ...d, h0Px: by * d.h0Px, kap: d.kap / by, vRefPx: by * d.vRefPx, scalePx: by * d.scalePx, logScalePx: d.logScalePx + log, ...(Number.isFinite(logH0) ? { logH0: logH0 + log } : null), ...(turned ? { nx: d.ny, ny: d.nx } : null) };
+}
+
 /** The most px that a chart's own unit has where a part of a px can still be told by it in single precision. */
 const CHART_MOST_PX = 1.5e6;
 /**

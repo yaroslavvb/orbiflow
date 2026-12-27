@@ -46,7 +46,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
-import { deepViewport } from './hyp-deep-zoom.js';
+import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
@@ -446,6 +446,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
   }
   D.deep = () => deepState;
+  /** The deep camera goes with the pane's size (hyp-deep-zoom.js, deepInPane). */
+  const fitDeep = () => { if (!deepState || !(W > 2) || !(H > 2)) return; const G = geom(); deepState = deepInPane(deepState, hypChart() === 'band' ? G.SBase : RpxBase, !!G.upright); };
   D.setDeep = (d) => {
     if (aside) { aside.deep = d || null; return; }
     deepState = d || null;
@@ -454,6 +456,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       D.zoom = Math.exp(Math.min(690, d.logZ));
     }
     bumpLayout();
+    fitDeep();
     syncUhpViewport();
   };
   D.RpxBase = () => { ensureSize(); return RpxBase; };
@@ -607,6 +610,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       W = r.width; H = r.height; openW = nextOpenW;
       if (resized) zoomed = noZoom;             // (a level that takes the size anew in the middle of a pinch moves nothing)
       syncCenter();
+      fitDeep();
       for (let i = 0; i < patPools.length; i++) {
         const pd = patDprOf(i, dpr, W, H);
         const bw = Math.max(2, Math.round(W * pd));
