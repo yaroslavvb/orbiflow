@@ -17,25 +17,23 @@ const CARET_MS = 350;
  * caret is where it was pressed, as in any field; and a selection is left to whoever made it, himself or a helper that writes the field anew. (From Sun 6 Dec 2026 to then the whole name was offered to be typed over.)
  */
 function standsAtEnd(field, isPassing) {
-  // (how: what is about to bring the focus, 'mouse', 'touch', 'pen' or the Tab 'key'; coming: he has just come, and by which of the last three; away: the window went with the caret in the field, and not he)
-  let how = '', coming = '', timer = 0, away = false;
-  const isIn = () => document.activeElement === field && !away, isRange = () => field.selectionStart !== field.selectionEnd;
+  // (how: what is about to bring the focus, 'mouse', 'touch', 'pen' or the Tab 'key'; coming: he has just come, and by which of the last three. A window that comes back brings the focus with nothing before it: the caret is as he left it)
+  let how = '', coming = '', timer = 0;
   const toEnd = () => { const n = field.value.length; if (field.selectionStart !== n) caretTo(field, n); };
-  const came = () => { clearTimeout(timer); coming = ''; };
   // (a range that a finger has made meanwhile is a long press, and his)
-  const look = () => { if (coming && isIn() && (coming === 'key' || !isRange())) toEnd(); };
+  const look = () => { if (coming === 'key' || (coming && field.selectionStart === field.selectionEnd)) toEnd(); };
+  const came = () => { clearTimeout(timer); coming = ''; };
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') { how = 'key'; setTimeout(() => { how = ''; }, 0); } }, true);
-  field.addEventListener('pointerdown', (ev) => { came(); how = isIn() ? '' : ev.pointerType; });
+  field.addEventListener('pointerdown', (ev) => { came(); how = document.activeElement === field ? '' : ev.pointerType; });
   field.addEventListener('pointercancel', () => { how = ''; });
   field.addEventListener('focus', () => {
     came();
     if (how && how !== 'mouse' && !isPassing()) { coming = how; timer = setTimeout(() => { look(); came(); }, CARET_MS); toEnd(); setTimeout(look, 0); }
-    how = ''; away = false;
+    how = '';
   });
   // (WebKit does not always tell of it when the Tab key has selected the name: it is looked at in the next turn of the page, too)
   document.addEventListener('selectionchange', look);
-  for (const type of ['keydown', 'input']) field.addEventListener(type, came);
-  field.addEventListener('blur', () => { came(); away = document.activeElement === field; });
+  for (const type of ['keydown', 'input', 'blur']) field.addEventListener(type, came);
 }
 
 export function createPageSigField({ page, parts, dom: { $ } }) {

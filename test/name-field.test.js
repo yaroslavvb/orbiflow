@@ -63,9 +63,9 @@ async function walk(steps, device = 'laptop', address = '#k=3333&print=quotient'
 }
 
 test('back in the field, by whatever way, the caret stands at the end of the name, nothing is selected or dimmed, and the next key goes on from there', async () => {
-  // (a finger's and a pencil's own caret goes where they came down, on the name's first sign; the cost stands beside the name)
+  // (a finger's and a pencil's own caret goes where they came down, on the name's first sign; on an iPad it comes from outside of the page, a while later; the cost stands beside the name)
   const WAYS = [
-    ['a finger', "hand.press('touch', 1)"], ['the Pencil', "hand.press('pen', 0)"], ['the Tab key in Chrome', 'hand.tab(true)'], ['the Tab key in WebKit', 'hand.tab(false)'],
+    ['a finger', "hand.press('touch', 1)"], ['a finger on an iPad', "hand.press('touch', 4); setTimeout(() => hand.caret(1), 20)"], ['the Pencil', "hand.press('pen', 0)"], ['the Tab key in Chrome', 'hand.tab(true)'], ['the Tab key in WebKit', 'hand.tab(false)'],
     ['a press on the cost', "document.getElementById('sig-cost').click()"], ['a mouse, beside the name', "hand.press('mouse', 4)"],
   ];
   const said = await walk([
@@ -94,10 +94,11 @@ test('a mouse has its caret where it was pressed, a selection is whoever made it
     // (left while it was selected: the browser has the selection there again when a press on the cost brings the focus)
     ['the cost, with the name selected before', "hand.press('mouse', 0, 4); hand.f.blur(); document.getElementById('sig-cost').click()", [4, 4], '33332'],
     ['a second tap', "hand.press('touch', 3); hand.press('touch', 1)", [1, 1], '32333'],
+    ['a finger whose caret comes late, and with no word of it', [run("hand.press('touch', 4); setTimeout(() => hand.f.setSelectionRange(1, 1), 20)", 25)], [4, 4], '33332'],
     ['the caret drawn along by its handle, a while after the tap', [run("hand.press('touch', 3)", 40), run('hand.caret(2)')], [2, 2], '33233'],
     ['an arrow right after the Tab key', "hand.tab(false); hand.key('ArrowLeft', () => hand.caret(3))", [3, 3], '33323'],
     // (another window in front, and this one again: the browser tells of the focus anew)
-    ['the window gone and back', "hand.press('touch', 4); hand.key('ArrowLeft', () => hand.caret(3)); for (const type of ['blur', 'focus']) hand.f.dispatchEvent(new FocusEvent(type))", [3, 3], '33323'],
+    ['the window gone and back', "hand.press('touch', 4); hand.press('touch', 3); for (const type of ['blur', 'focus']) hand.f.dispatchEvent(new FocusEvent(type))", [3, 3], '33323'],
   ];
   const said = await walk(TRIES.map(([, does]) => [anew, typeof does === 'string' ? run(does) : does, SAYS, run("hand.sign('2')"), SAYS]));
   TRIES.forEach(([what, , sel, value], i) => {
