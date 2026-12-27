@@ -31,20 +31,48 @@ function inside([x, y], rows) {
   return round !== 0;
 }
 
+/** A path by itself, as Path2D is one: its rows. (A test that asks for one puts it in the global's place.) */
+export class LitPath {
+  constructor() { this.rows = []; }
+  moveTo(x, y) { this.rows.push([[x, y]]); }
+  lineTo(x, y) { this.rows[this.rows.length - 1].push([x, y]); }
+  closePath() {}
+  arc(x, y, r) { this.rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); }
+}
+
+// A word is written here as its letters' uprights: bars 2.4 px wide and 9 px high, one every 7 px. So a sharp word and the small canvas that a smeared one is read off have the same letters.
+const LETTER = 7, BAR = 2.4, HIGH = 9;
+const barsOf = (text, x, y) => Array.from(String(text), (_, i) => { const at = x + (i - (text.length - 1) / 2) * LETTER; return [at - BAR / 2, y - HIGH / 2, at + BAR / 2, y + HIGH / 2]; });
+/** A document that can make the small canvases of a smeared word (src/smear.js): what is written on one can be read, and what is put on one can be laid by a canvas of litCanvas(). */
+export const litDocument = () => ({ createElement: () => {
+  const canvas = { width: 1, height: 1, getContext: () => g };
+  let bars = [], k = 1, e = 0, f = 0;
+  const over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+  const g = {
+    canvas, setTransform(a, _b, _c, _d, x, y) { k = a; e = x; f = y; bars = []; }, fillText(text, x, y) { bars.push(...barsOf(text, x, y).map(([x0, y0, x1, y1]) => [k * x0 + e, k * y0 + f, k * x1 + e, k * y1 + f])); },
+    getImageData(x, y, w, h) { const data = new Uint8ClampedArray(4 * w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[4 * (j * w + i) + 3] = 255 * Math.min(1, bars.reduce((n, [x0, y0, x1, y1]) => n + over(x0, x1, x + i, x + i + 1) * over(y0, y1, y + j, y + j + 1), 0)); return { data, width: w, height: h }; },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }), putImageData(image) { canvas.shows = { data: image.data.slice(), width: image.width }; },
+  };
+  return canvas;
+} });
+
 /**
  * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), cap (how its ends are), dash, rgb, a, corners };
- * at(p, ground): what it shows at the point p over a ground [r, g, b], stored values.
+ * at(p, ground): what it shows at the point p over a ground [r, g, b], stored values. `pictures`: a small picture may be laid on it (litDocument), { picture, box } among the ops; without, that is an error.
  */
-export function litCanvas() {
+export function litCanvas({ pictures = false } = {}) {
   let rows = [], ops = [];
   const s = { globalAlpha: 1, lineWidth: 1, lineCap: 'butt', fillStyle: '#000000', strokeStyle: '#000000' }, saved = [];
   let dash = [];
-  const put = (line, style) => { const [r, g, b, a] = rgba(style); ops.push({ rows: rows.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], rgb: [r, g, b], a: a * s.globalAlpha, corners: rows.reduce((n, q) => n + q.length, 0) }); };
+  const put = (line, style, path = null) => { const [r, g, b, a] = rgba(style), all = path ? path.rows : rows; ops.push({ rows: all.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], rgb: [r, g, b], a: a * s.globalAlpha, corners: all.reduce((n, q) => n + q.length, 0) }); };
   const own = {
     beginPath() { rows = []; }, moveTo(x, y) { rows.push([[x, y]]); }, lineTo(x, y) { rows[rows.length - 1].push([x, y]); }, closePath() {},
     arc(x, y, r) { rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); },
-    fill() { put(0, s.fillStyle); }, stroke() { put(s.lineWidth, s.strokeStyle); }, setLineDash(d) { dash = d.slice(); },
-    clearRect() { ops = []; }, drawImage() { throw new Error('a small picture was laid'); },
+    fill(path) { put(0, s.fillStyle, path); }, stroke(path) { put(s.lineWidth, s.strokeStyle, path); }, setLineDash(d) { dash = d.slice(); },
+    roundRect(x, y, w, h, r) { rows.push([[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]]); },
+    measureText: (text) => ({ width: LETTER * String(text).length }), fillText(text, x, y) { const was = rows; rows = barsOf(text, x, y).map(([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); put(0, s.fillStyle); rows = was; },
+    clearRect() { ops = []; },
+    drawImage(canvas, sx, sy, sw, sh, x, y, w, h) { if (!pictures) throw new Error('a small picture was laid'); ops.push({ rows: [], corners: 0, picture: canvas.shows, from: [sx, sy, sw, sh], box: [x, y, w, h], a: s.globalAlpha }); },
     save() { saved.push({ ...s }); }, restore() { Object.assign(s, saved.pop()); }, setTransform() {}, clip() {}, rect() {},
   };
   // (a strength over 1 is not taken, as on a real one)
@@ -53,7 +81,12 @@ export function litCanvas() {
     ctx, get ops() { return ops; }, clear() { ops = []; },
     at(p, ground) {
       let c = ground;
-      for (const { rows: rs, line, dash: d, rgb, a } of ops) {
+      for (const { rows: rs, line, dash: d, rgb, a, picture, from, box } of ops) {
+        if (picture) {
+          const i = Math.floor(from[0] + ((p[0] - box[0]) * from[2]) / box[2]), j = Math.floor(from[1] + ((p[1] - box[1]) * from[3]) / box[3]), q = 4 * (j * picture.width + i);
+          if (p[0] >= box[0] && p[0] < box[0] + box[2] && p[1] >= box[1] && p[1] < box[1] + box[3]) c = c.map((x, n) => x + ((a * picture.data[q + 3]) / 255) * (picture.data[q + n] / 255 - x));
+          continue;
+        }
         const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0; return far < line / 2 && (!lap || u < d[0] + line / 2 || u > lap - line / 2); }) : inside(p, rs);
         if (on) c = c.map((x, i) => x + a * (rgb[i] - x));
       }
