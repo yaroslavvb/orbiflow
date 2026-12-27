@@ -154,6 +154,14 @@ test('a wheel that zooms about another place in the middle of such a drag moves 
   assert.ok(Math.max(...way.slice(1).map((v, i) => Math.abs(v - way[i]))) < 2.5 * DEG, 'and it does not leap there');
 });
 
+test('where the deep camera tells the picture in another frame under such a drag, no sign is told in the old one, and the stops are asked for again', () => {
+  // (past 16 times: page-camera.js, applyDeepShift. The two came together on Sun 27 Dec 2026)
+  const S = turnable('*642', 'disc'), own = S.parts.pick.turnStops; let asked = 0; S.parts.pick.turnStops = (...at) => { asked++; return own(...at); };
+  const by = aStop(S); turns(S, by); assert.ok(S.disc.turnSign(), 'the hand rests at a stop, and what stands upright is shown'); assert.equal(asked, 2);
+  S.disc.reframe([1, 0, 0, 0, 1, 0, 0, 0, 1]); assert.equal(S.disc.turnSign(), null);
+  S.say('pointermove', 1, round(middleOf(S), 0.3 + by + 0.5 * DEG), { pointerType: 'mouse', ...SHIFT }); S.frames(4); assert.equal(asked, 3);
+});
+
 test('the wheel of the view\'s card turns a frieze\'s ring too', () => {
   // (in the ring's middle there is no place of the strip, and until Sun 27 Dec 2026 that wheel did nothing there)
   const S = turnable('*22i', 'ring'); S.disc.turnBy(0.4); S.frames(60);

@@ -386,6 +386,7 @@ export function attachPatternGestures(
   const DRAG_TAU = 22, DRAG_EPS = 1e-4;
   /** The picture is told in another frame of its deep camera (page-camera.js, applyDeepShift): S from the old one to the new. What a mouse holds, and how far it has yet to go, is told in that one too; or let go of (null), and the mouse's next move takes hold where it is. */
   D.reframe = (S) => {
+    round.anew();
     if (!S) { last = pend = null; resetHardDrag(); if (run) run.behind = null; return; }
     const told = (z) => (z ? toDisc(apply(S, fromDisc(z[0], z[1]))) : z);
     if (last) last.z = told(last.z);
