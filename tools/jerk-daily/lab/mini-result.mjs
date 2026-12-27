@@ -11,7 +11,7 @@
 //   clocks.out/.err/.code/.sec/.cap, clocks-posts.txt     tools/clocks-sweep.mjs, as it is
 //   play4x.json/.out/.err/.code/.sec/.cap                 lab/play4x.mjs (its JSON is rewritten after every case)
 //   stepped.json/.err/.code/.sec/.size, traces.txt, stepped-posts.txt    tools/perf/stepped-cost.mjs
-//   meters.json/.out/.err/.code/.sec                      tools/meter-net.mjs --night: the page's own meters over a fifth of the net's views
+//   meters.json/.out/.err/.code/.sec                      tools/meter-net.mjs --night: the page's own meters over some of the net's views
 //   ratchet.out/.err/.code/.sec/.cap, ratchet.skip        tools/ratchet.mjs --jobs 4, a batch of sections after the other, or why it did not start
 //   sections.json, batches.txt                            all the sections of the checks that night, and the batches made of them
 //   head.txt, cases.json, free-kb.txt, load-*.txt, notes.txt, problems.txt

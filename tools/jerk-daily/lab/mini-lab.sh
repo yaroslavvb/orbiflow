@@ -21,7 +21,7 @@
 #      the browser, and each post is counted;
 #    - tools/perf/stepped-cost.mjs on the traces, --repeats 3 --json, at --profile's size (tools/lib/devices.mjs), with
 #      the same guard;
-#    - the page's own meters over a fifth of the net's views, by the date: tools/meter-net.mjs in the clone (--meters-min, 7).
+#    - the page's own meters over as many of the net's views as its minutes are for, each night from another place of the list: tools/meter-net.mjs in the clone (--meters-min, 7).
 #      Every count has to be nought where nothing is wrong, and four planted faults have to be told;
 #    - main's health: the browser checks through tools/ratchet.mjs --jobs 4, which names the failures that
 #      test/check-baseline.json does not. All of them take an hour and more, so a night takes those whose turn is the

@@ -166,8 +166,10 @@ and runs the lab there over ssh.
   2. `tools/perf/stepped-cost.mjs` on the traces, 3 repeats, at the laptop's size from `tools/lib/devices.mjs`. A trace
      whose pane has not its picture, or shows another one than the trace says, has no number, and its row says why. (From
      the night of 25 Dec to that of 27 Dec 2026 it timed an empty pane, 0.1 ms for 8 to 10.)
-  3. The page's own meters: `tools/meter-net.mjs --night`, a fifth of the net's views by the date, for 7 minutes. Every
-     count has to be nought where nothing is wrong, and four planted faults have to be told.
+  3. The page's own meters: `tools/meter-net.mjs --night`, as many of the net's views (some 330) as 7 minutes are for,
+     about 40, each night from another place of the list. Every count has to be nought where nothing is wrong, and four
+     planted faults have to be told. What is told and left for now stands with its reason in `KNOWN`
+     (`tools/lib/meter-net.mjs`), and is not among the new failures of the morning page.
   4. Main's health: the browser checks through `tools/ratchet.mjs --jobs 4`, which names the failures that
      `test/check-baseline.json` does not. All of them take an hour and more, so a night takes those whose turn is the
      longest ago, as many as its 25 minutes are for, in batches that are judged one by one

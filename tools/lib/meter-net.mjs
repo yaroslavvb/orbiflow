@@ -20,7 +20,7 @@ const ASIDE = [
   ['Klein aside', 'k=3333&chart=klein&print=chain&pan=0.6_-0.5', 'scroll'],
   ['a small globe above', 'k=*532&chart=globe&print=jets&z=0.6&pan=0_1', 'play'],
   ['a small Lambert at the left', 'k=532&chart=lambert&print=pebbles&z=0.5&pan=-1_0', 'place'],
-  ['a small rosette in a corner', 'k=5.&chart=riemann&print=pebbles&z=0.6&pan=0.7_0.7', 'turn'],
+  ['a small rosette in a corner', 'k=5.&chart=riemann&print=jets&z=0.6&pan=0.7_0.7', 'turn'],
   ['a small ring at the right', 'k=ii&chart=ring&print=jets&z=0.5&pan=0.8_0', 'scroll'],
   ['a small log view below', 'k=2224&chart=log&print=jets&z=0.6&pan=-0.7_-0.5', 'zoom'],
   ['near the rim of the disc', 'k=*642&chart=disc&print=jets&z=3&pan=2.4_1.2', 'scroll'],
@@ -177,7 +177,7 @@ export function judgeView({ alone, clean, spoilt, motion }) {
 
 /**
  * What is told and left so for now: { view, what: patterns of a view's name and of `<at>: <what>`, why }. Some of it is a wrong word of the meters, some a true one about the page, and some is what they cannot see. A line leaves when its cause is
- * mended. (All of Sun 27 Dec 2026, from the first 59 views of the walk)
+ * mended. (All of Sun 27 Dec 2026, from the first 60 views of the walk, of 333)
  */
 export const KNOWN = [
   { view: /./, what: /^turn: motion-cadence-jerk( ×\d+)?$/, why: 'a turn by two fingers on a trackpad, which Safari alone tells a page of, is no hand to the rhythm\'s judge (frame-travel.js, holdingNow), and where it turns back a picture that runs by itself has reversed' },

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // meter-net.mjs: reads the page's own meters (skips, pops, ghosts, the alarms of the picture) over the net's list of views, before he reads them. lib/meter-net.mjs has why, and what is done in a view.
 //
-// The screen is the tool's own (check/helpers/own-screen.mjs), so no picture is late because the machine is busy, and it is known which stayed too long. A view takes some fifteen seconds: opened, left alone for five with
-// its print running, rubbed to and fro in one motion, and then the four faults in that same motion.
+// The screen is the tool's own (check/helpers/own-screen.mjs), so no picture is late because the machine is busy, and it is known which stayed too long. A view is opened, left alone for five seconds with its print running,
+// rubbed to and fro in one motion, and then the four faults come in that same motion: some fifteen seconds of a machine that is free, eleven a view with four at a time on the mini while others worked there.
 //
 //   node tools/meter-net.mjs --part 3/24                       a part of the list, some of every kind (some fourteen views)
 //   node tools/meter-net.mjs --only 'surface/|unfold' --list   which views have such a name (without --list they are run)
 //   node tools/meter-net.mjs --view 'turn:k=2222&print=clocks&tab=surface'     a view of one's own, <motion>:<address>[|<act>]; scroll, turn, zoom, place (Alt and a drag), play (at x16)
-//   node tools/meter-net.mjs --night 2026-12-28 --minutes 7    what the lab on the mini runs: a fifth of the list by the date, and no view is begun after so many minutes
+//   node tools/meter-net.mjs --night 2026-12-28 --minutes 6    what the lab on the mini runs: a fifth of the list by the date and on, and no view is begun after so many minutes
 //     --out <file>   the answer as JSON;   --html <file>   another build than docs/index.html;   --device <id>   one of his screens (lib/devices.mjs; the laptop);   --jobs 2   views at a time;   --rest 5   seconds left alone;
 //     --clean        without the four faults
 //
