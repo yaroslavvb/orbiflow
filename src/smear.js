@@ -398,8 +398,8 @@ export function smearOfDot(x, y, r, edge, d, alpha, hole = 0) {
 // end behind it (exposure.js). The word laid at moments of its way, one over another, was tried first (Sat 26 Dec 2026): a hair apart they are a comb of its strokes on a screen of two pixels to the px, and there have to be sixteen of them
 // at 12 px a picture.
 // A word is the one thing here that is read, and beside the pen's own any other drawing of it is seen: it goes from the one to the other as a hand sets out. So it is the pen's to the pixel where it has no way: written in its own ink (a
-// browser makes the edges of a light letter heavier than a dark one's), set where a browser sets it (to a whole pixel up and down, to a quarter of one along), and by the light that an edge half covered has on the screen, a third of the
-// letter's and not half. Spread by how much of a pixel is covered the names of 3333 had a twelfth more light in motion than at rest, and were bolder.
+// browser makes the edges of a light letter heavier than a dark one's), set where a browser sets it (to a whole pixel up and down, the nearest in Chrome and the one below in WebKit, and to a quarter of one along), and by the light that an
+// edge half covered has on the screen, a third of the letter's and not half. Spread by how much of a pixel is covered the names of 3333 had a twelfth more light in motion than at rest, and were bolder.
 
 /** A word that goes further than this, px, nobody reads: it is spread at one pixel to the px. */
 const WORD_FAR = 24;
@@ -418,6 +418,13 @@ function footOf(font) {
   g.font = font;
   feet.set(font, (under = above('alphabetic') - above('middle') || 0));
   return under;
+}
+let below = null;
+/** Does this browser set a letter whose foot is asked for between two rows of pixels on the lower one (WebKit), and not on the nearer (Chrome)? It is asked once, of a letter that it draws. */
+function setsBelow() {
+  if (below !== null) return below;
+  const g = (read ||= canvasOf(1, 1)), drawn = (y) => { g.canvas.width = 16; g.canvas.height = 24; g.setTransform(1, 0, 0, 1, 2, 0); g.font = '16px sans-serif'; g.textBaseline = 'alphabetic'; g.fillText('H', 0, y); return g.getImageData(0, 0, 16, 24).data.join(); };
+  return (below = drawn(18.25) === drawn(19));
 }
 /**
  * The word as a canvas of `k` pixels to the px draws it in the ink `color` on a plate so light, `ground`, `quarter` quarters of a pixel to the right of a whole one: { w, h, a (of each pixel, how much of the letters' light it has),
@@ -498,7 +505,7 @@ export function laySmearedWords(ctx, list, { ground, soft, dpr }) {
   let x0 = 0, y0 = 0, high = 0;
   for (const { word: { text, x, y, wide, color, font }, rgb, d, alpha } of list) {
     const k = farOf(d) > WORD_FAR ? 1 : dpr, quarters = Math.round(4 * k * x), quarter = ((quarters % 4) + 4) % 4, word = lettersOf(text, font, wide, k, { color, rgb }, ground, quarter);
-    const is = spread(word, (quarters - quarter) / 4 - word.x, Math.round(k * (y + footOf(font))) - word.y, k * d[d.length - 2], k * d[d.length - 1], soft);
+    const foot = k * (y + footOf(font)), row = setsBelow() ? Math.ceil(foot - 1e-3) : Math.round(foot), is = spread(word, (quarters - quarter) / 4 - word.x, row - word.y, k * d[d.length - 2], k * d[d.length - 1], soft);
     if (is.w >= SHEET_WIDE) continue;
     if (x0 + is.w >= SHEET_WIDE) { x0 = 0; y0 += high; high = 0; }
     laid.push({ ...is, k, rgb, alpha, at: [x0, y0] });

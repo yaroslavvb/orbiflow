@@ -299,6 +299,33 @@ test('the letters of a name that has gone no way yet are as the pen draws them, 
     assert.ok(Math.abs(is - pen) < 0.012, `${color}: ${is.toFixed(3)}, and by the pen ${pen.toFixed(3)}`);
   }
 });
+
+// (found in WebKit, the engine of his iPad, in the same night: a letter whose foot is asked for between two rows of pixels stands on the lower one there, and Chrome takes the nearer. By Chrome's rule a name stood a pixel higher than the pen had
+//  it in half the pictures of a slow drag)
+test('the letters of a name stand on the row of pixels where this browser\'s own pen sets them, the nearer one or the one below', async (t) => {
+  const was = globalThis.document, UNDER = 4.17; t.after(() => { globalThis.document = was; });
+  for (const [name, row] of [['nearer', Math.round], ['below', Math.ceil]]) {
+    // (a canvas on which a word is a block of ten pixels by nine that stands on its foot, and that is UNDER px below its middle)
+    globalThis.document = { createElement: () => {
+      let k = 1, e = 0, f = 0, blocks = [];
+      const c = { width: 1, height: 1, getContext: () => g }, g = {
+        canvas: c, textBaseline: '', setTransform(a, _b, _c, _d, x, y) { k = a; e = x; f = y; blocks = []; }, measureText: () => ({ width: 10, fontBoundingBoxAscent: g.textBaseline === 'middle' ? 13 - UNDER : 13 }),
+        fillText(_text, x, y) { blocks.push([Math.round(k * x + e), row(k * (y + (g.textBaseline === 'middle' ? UNDER : 0)) + f)]); },
+        getImageData(_x, _y, w, h) { const data = new Uint8ClampedArray(4 * w * h); for (const [x, y] of blocks) for (let j = y - 9; j < y; j++) for (let i = x; i < x + 10; i++) if (i >= 0 && i < w && j >= 0 && j < h) data[4 * (j * w + i) + 3] = 255; return { data }; },
+        createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }), putImageData(image) { c.shows = image; },
+      };
+      return c;
+    } };
+    const { laySmearedWords } = await import(`../src/smear.js?sets=${name}`), off = [];
+    for (const dpr of [1, 2, 3]) for (let i = 0; i < 16; i++) {
+      const y = 50 + (i + 0.3) / (16 * dpr), laid = [];
+      laySmearedWords({ drawImage: (c, x, y, w, h, _left, top) => laid.push([c.shows, x, y, w, h, top]) }, [{ word: { text: 'P3', x: 50, y, wide: 14, color: '#fff', font: 'x' }, rgb: [1, 1, 1], d: new Float64Array(8), alpha: 1 }], { ground: 0.13, soft: 0, dpr });
+      const [[{ data, width }, x0, y0, w, h, top]] = laid, inked = Array.from({ length: h }, (_, j) => j).filter((j) => Array.from({ length: w }, (_, i) => data[4 * ((y0 + j) * width + x0 + i) + 3]).some((a) => a > 200)), foot = Math.round(dpr * top) + inked[inked.length - 1] + 1;
+      if (foot !== row(dpr * (y + UNDER))) off.push(`${dpr} pixels to the px, ${y.toFixed(3)}: on ${foot}, and by the pen on ${row(dpr * (y + UNDER))}`);
+    }
+    assert.deepEqual(off, [], name);
+  }
+});
 test('no more of a slow thing\'s way is left open between two pictures than an eye sees two of a thing by, and from seven px on none', () => {
   let was = 0;
   for (let far = 0; far < 30; far += 0.05) {
