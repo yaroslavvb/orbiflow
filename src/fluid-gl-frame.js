@@ -36,7 +36,7 @@ export function installFrame(ctx) {
   // display's own, kept from one frame to the next.)
   const frame = {
     uhpPeriod: null, foldDomain: -1, foldDue: 0, directDue: 0,
-    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
+    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, fullDye: 1024, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
     chart: 'disc', uhpAngle: 0, zoom: 1, G: null, Ge: null, euclidChartId: 0, subtypeE: null,
     picToDom: null, dark: false, before: null, useBilinear: 0, tierR: 0, activeDrs: 1,
     zooming: false, playing: false, painting: false, movingTouch: false, overlay: false,
@@ -163,6 +163,7 @@ export function installFrame(ctx) {
     const { currentDomain, hypZoomGL, zoomGL } = ctx, { kind } = currentDomain, { chart, zoom, tierR } = frame;
     frame.resized2D = false;
     if (kind !== 'S' && (!ctx.ensure2DResources(kind) || !ctx.ensureKindProgramsAsync(kind))) return false;
+    if (kind !== 'S') frame.fullDye = ctx.finestDyeRes(currentDomain, chart);
     ctx.setPassState();
     const inMotion = frame.zooming || (ctx.rendersSinceDomain > 0 && (ctx.activeMovingTouch || S.mAlphaR > 0.15));
     if (kind === 'S' || args.paused || inMotion) return true;

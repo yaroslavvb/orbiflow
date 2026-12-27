@@ -7,6 +7,7 @@ import {
   EUCLID_FOLD_SEAM_GLSL,
 } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
+import { starsAtGLSL } from './fluid-shaders-sparks.js';
 import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL } from './ball-near.js';
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
@@ -61,6 +62,12 @@ float riemannLod(float tpp) {
   // Offset slightly so filaments stay crisp toward the pole while entering linear-light mips without a dark sRGB gap.
   return tpp > 1.4 ? max(0.0, log2(tpp) - 0.25) * smoothstep(1.4, 2.6, tpp) : 0.0;
 }
+// How much of a pixel's light is the average of the ink's own (uLinMip), where tpp of its texels fall on it. The average is much the brighter of the two where the ink is
+// thin: it lays the ink over the ground as light, and the ink itself is laid as colour. So its share goes by the pixels that the window has at level 0, and not by
+// the picture's, which a fast move and a lower level paint larger; and by the texels of the finest grid that the ink has here (uFinePx: how many of those fall on a pixel
+// of the window for one of this grid's on one of the picture's), as on the hyperbolic plane (uCoarser, fluid-shaders-parts-h.js). Until Sun 27 Dec 2026 a ring round infinity grew brighter as the ball was flung, and dark again as it stopped.
+uniform float uFinePx;
+float riemannLight(float tpp) { return smoothstep(0.4, 1.4, riemannLod(tpp * uFinePx)); }
 vec2 screenPosE() { return vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y); }
 vec2 xmOf(vec4 r0, vec4 r1, vec2 wp) { return vec2(r0.x * wp.x + r0.y * wp.y + r0.z, r1.x * wp.x + r1.y * wp.y + r1.z); }
 bool applyFriezeRimE(float absY, float scale, bool allowDiscard, bool minSoft, inout float rimCov, inout float rimSoft) {
@@ -110,11 +117,30 @@ ${DISC_RIM_ENDS_GLSL.slice(1)}
   vec2 xm = xmOf(uVi0, uVi1, wp);
   if (uFrieze != 0 && !applyFriezeRimE(abs(xm.y), localScale, uEuclidChart != 2, uEuclidChart == 2, rimCov, rimSoft)) discard;`;
 
+// The zoom window of a flat surface (fluid-zoom-gl.js), as both shaders are told it: its ink, and where it lies on the plane; and the piece's own layer of the
+// sparks and the specks (fluid-sparks-gl.js, bindOver), of which the window's ink has none.
+export const E_CHILD_UNIFORMS_GLSL = `uniform sampler2D uChildDye;
+uniform vec4 uChildRect; // (originX, originY, invSpan, blendWeight)
+uniform float uChildDyeRes;
+uniform sampler2D uChildStars;
+uniform float uChildStarGain;
+`;
+
 // The normal display and its shutter must look up the same fine dye. A ring
 // uses the true translation of the ink (including Time + Color). The child
 // evolves locally, so the two copies can differ slightly. Crossfade across
 // their overlap, entirely inside the child’s full-weight interior.
+//
+// The window steps ink alone. The stars are the piece's: they are laid over the window's ink here, read at the pixel's place on the piece, as on the hyperbolic
+// plane since Tue 15 Dec 2026 (fluid-shaders-parts-h.js, applyHypChild). Until Sun 27 Dec 2026 those of a flat surface went out as the window came in, from 1.25
+// times on, and were gone for as long as it stood. (childDyeAtE and starsAtE, the two readings, are each shader's own: sharp or soft at rest, and plain for a moment of an exposure.)
 export const E_CHILD_DYE_GLSL = `
+vec4 withStarsE(vec4 ink, vec2 xm) {
+  vec2 uv = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y + (uFrieze != 0 ? 0.5 : 0.0));
+  if (uChildStarGain <= 0.0 || (uRosette.x > 0.0 && length(uv - 0.5) >= uRosette.x)) return ink;
+  vec4 s = starsAtE(vec2(fract(uv.x), uFrieze != 0 ? uv.y : fract(uv.y)));
+  return ink * (1.0 - s.a) + s;
+}
 vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
   if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
     vec2 cUv = (xmW - uChildRect.xy) * uChildRect.z;
@@ -134,7 +160,7 @@ vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
       float edge = smoothstep(0.004, 0.075, min(min(cUv.x, 1.0 - cUv.x), min(cUv.y, 1.0 - cUv.y)));
       vec4 childCol = childDyeAtE(cUv, mag);
       if (weight > 0.0) childCol = mix(childCol, childDyeAtE(cUv - vec2(shift, 0.0), mag), weight);
-      return mix(baseDye, childCol, edge * uChildRect.w);
+      return mix(baseDye, withStarsE(childCol, xmW), edge * uChildRect.w);
     }
   }
   return baseDye;
@@ -143,14 +169,13 @@ vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
 
 // (Riemann's sphere at rest, where many texels fall on a pixel: the ink averaged as light, by degrees over the sharp one)
 const E_RIEMANN_FAR_GLSL = `    if (taps <= 1 && useLinMipE) {
-      float lodC = riemannLod(tppC);
-      if (lodC > 0.4) {
+      float mipW = riemannLight(tppC);
+      if (mipW > 0.0) {
         vec2 uvRawC = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y);
         vec2 uvMipC = fract(uvRawC);
         float sfMip = 1.0;
         vec2 baseUvMip = uSkipSymFold != 0 ? uvMipC : foldSymEWithSeam(uvMipC, 0, sfMip);
-        vec4 mLin = textureLod(uLinMip, baseUvMip, max(0.0, lodC - uLinMipShift));
-        float mipW = smoothstep(0.4, 1.4, lodC);
+        vec4 mLin = textureLod(uLinMip, baseUvMip, max(0.0, riemannLod(tppC) - uLinMipShift));
         if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
           vec2 cUvC = (xm - uChildRect.xy) * uChildRect.z;
           if (cUvC.x > 0.004 && cUvC.x < 0.996 && cUvC.y > 0.004 && cUvC.y < 0.996) {
@@ -194,14 +219,13 @@ const E_RIEMANN_MOMENTS_GLSL = `        int used = 0;
           vec4 dJ = evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
           dye += dJ;
           if (useLinMipE) {
-            float lodJ = riemannLod(scaleJ / denomJ);
+            float wJ = riemannLight(scaleJ / denomJ);
             vec3 tapLin = srgbToLin(clamp(shadeFluid(dJ, uDark, 1.0, 1.0, globeShade, 0.0, 0.0).rgb, 0.0, 1.0));
-            if (lodJ > 0.4) {
+            if (wJ > 0.0) {
               vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
               float sfJ = 1.0;
               vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
-              vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
-              float wJ = smoothstep(0.4, 1.4, lodJ);
+              vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, riemannLod(scaleJ / denomJ) - uLinMipShift));
               tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), wJ);
             }
             lightAcc += tapLin;
@@ -287,10 +311,7 @@ uniform int uTaps;
 uniform float uTurn;
 uniform vec3 uRosette;
 uniform float uSimTime;
-uniform sampler2D uChildDye;
-uniform vec4 uChildRect; // (originX, originY, invSpan, blendWeight)
-uniform float uChildDyeRes;
-uniform float uRpx;
+` + E_CHILD_UNIFORMS_GLSL + `uniform float uRpx;
 uniform float uDpr;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
@@ -322,7 +343,7 @@ vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float m
 vec4 childDyeAtE(vec2 cUv, float mag) {
   return sampleDyeChild(uChildDye, cUv, uChildDyeRes, uFilter, mag);
 }
-` + E_CHILD_DYE_GLSL + `
+` + starsAtGLSL('starsAtE', 'uChildStars', 'uChildStarGain') + E_CHILD_DYE_GLSL + `
 vec4 sampleUvAndChildE(vec2 uvRaw, vec2 xmPos, int frieze, int filt, float mag, float ppt, float simTime, bool applyChild) {
   if (frieze == 0 && beyondRosette(uvRaw)) return vec4(0.0);
   vec2 uvl = frieze == 0 ? fract(uvRaw) : vec2(fract(uvRaw.x), clamp(uvRaw.y, 0.001, 0.999));

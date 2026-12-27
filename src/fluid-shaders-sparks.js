@@ -305,5 +305,31 @@ void main() {
   o = vec4(d.rgb * (1.0 - s.a) + s.rgb, d.a + (1.0 - d.a) * s.a);
 }`;
 
+/**
+ * The particles' light at the place uv of the piece, as much of it as the quality shows (`gain`, a uniform), for a zoom's window, whose own ink has none of it. `fn` reads the piece's layer of
+ * it (the sampler `tex`; fluid-sparks-gl.js, ink) softly, by a cubic B-spline in four reads: a texel of the layer is many pixels wide there, and a plain reading shows its corners. `held`: a place that
+ * is read, kept on the picture where the piece ends at the picture's side.
+ */
+export const starsAtGLSL = (fn, tex, gain, held = (at) => at) => `vec4 ${fn}(vec2 uv) {
+  vec2 sz = vec2(textureSize(${tex}, 0));
+  if (sz.x < 4.0 || sz.y < 4.0) return vec4(0.0);
+  vec2 p = uv * sz - 0.5;
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) * (1.0 / 6.0);
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) * (1.0 / 6.0);
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) * (1.0 / 6.0);
+  vec2 w3 = f3 * (1.0 / 6.0);
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = ${held('(i - 0.5 + w1 / max(vec2(1e-5), g0)) / sz')};
+  vec2 h1 = ${held('(i + 1.5 + w3 / max(vec2(1e-5), g1)) / sz')};
+  vec4 c = g0.y * (g0.x * textureLod(${tex}, vec2(h0.x, h0.y), 0.0)
+                 + g1.x * textureLod(${tex}, vec2(h1.x, h0.y), 0.0))
+         + g1.y * (g0.x * textureLod(${tex}, vec2(h0.x, h1.y), 0.0)
+                 + g1.x * textureLod(${tex}, vec2(h1.x, h1.y), 0.0));
+  return clamp(c, vec4(0.0), vec4(1.0)) * ${gain};
+}`;
+
 /** The sparks' shaders (kept apart from FLUID_SHADERS, whose count the tests of the fluid's own passes hold). */
 export const SPARK_SHADERS = Object.freeze({ SPARK_UPDATE_FS, SPARK_DRAW_VS, SPARK_DRAW_FS, SPARK_FADE_FS, SPARK_LIT_FS });

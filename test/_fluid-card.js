@@ -1,11 +1,12 @@
 // _fluid-card.js — the fluid's own engine (src/fluid-gl.js) in plain Node, on a card that draws nothing and keeps what it is told: of every draw the
 // program's text and the values of its uniforms. So a test asks what the card is handed (test/fluid-soft-end.test.js), and may run that text with those
-// very values (test/ball-fluid.test.js, with _glsl-card.js).
+// very values (test/ball-fluid.test.js, with _glsl-card.js); and which picture each draw read and wrote (test/stars-in-a-zoom.test.js: `units`, `into`).
 import { createFluidGL } from '../src/fluid-gl.js';
 
-/** A WebGL2 that keeps, for every draw, the program and the values its uniforms held. */
+/** A WebGL2 that keeps, for every draw, the program and the values its uniforms held; the texture that each unit had, { id, w }, and the one that was drawn into (null: the canvas). */
 export function recordingGL({ halfFloats = true } = {}) {
-  let id = 1, prog = null, clip = false, lastType = null;
+  let id = 1, prog = null, clip = false, lastType = null, unit = 0, target = null;
+  const units = [];
   const real = {
     VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82, ACTIVE_UNIFORMS: 0x8b86,
     FRAMEBUFFER_COMPLETE: 0x8cd5, INVALID_INDEX: 0xffffffff, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515, COLOR_ATTACHMENT0: 0x8ce0, TEXTURE0: 0x84c0,
@@ -24,12 +25,14 @@ export function recordingGL({ halfFloats = true } = {}) {
     getUniformLocation: (p, name) => (p.names.includes(name.replace(/\[0\]$/, '')) ? { p, name: name.replace(/\[0\]$/, '') } : null),
     getUniformBlockIndex: () => 0, getExtension: () => ({}), getError: () => 0,
     // (a card with no half floats: a sheet of that kind, the last one given a size, cannot be drawn into)
-    texImage2D: (...a) => { lastType = a[7]; }, texImage3D: (...a) => { lastType = a[8]; },
+    texImage2D: (...a) => { lastType = a[7]; if (units[unit]) units[unit].w = a[3]; }, texImage3D: (...a) => { lastType = a[8]; },
+    activeTexture: (u) => { unit = u - real.TEXTURE0; }, bindTexture: (_, t) => { units[unit] = t; },
+    bindFramebuffer: (_, f) => { target = f; }, framebufferTexture2D: (_, __, ___, t) => { if (target) target.tex = t; },
     checkFramebufferStatus: () => (!halfFloats && lastType === gl.HALF_FLOAT ? 0 : real.FRAMEBUFFER_COMPLETE),
     getParameter: (k) => (k === real.MAX_DRAW_BUFFERS || k === real.MAX_COLOR_ATTACHMENTS ? 0 : 8192), isContextLost: () => false,
     useProgram: (p) => { prog = p; },
     enable: (k) => { if (k === real.SCISSOR_TEST) clip = true; }, disable: (k) => { if (k === real.SCISSOR_TEST) clip = false; },
-    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.values } }); },
+    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.values }, units: units.slice(), into: target ? target.tex : null }); },
   };
   for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
   const gl = new Proxy(base, {
@@ -47,11 +50,11 @@ export function recordingGL({ halfFloats = true } = {}) {
 }
 
 /**
- * The flat engine on that card, on the screen of a phone, a tablet or a desktop. The time is the test's own, and `wait`
- * moves it: the engine takes a tenth of a second without a frame for rest, and a busy machine's pause between two frames
- * here read as one (Sun 13 Dec 2026, at a load of 134).
+ * The flat engine on that card, on the screen of a phone, a tablet or a desktop (`gpuClass`: with another card than such a one has).
+ * The time is the test's own, and `wait` moves it: the engine takes a tenth of a second without a frame for rest, and a busy
+ * machine's pause between two frames here read as one (Sun 13 Dec 2026, at a load of 134).
  */
-export function flatEngine(device, getKnob) {
+export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device]) {
   const { gl, draws } = recordingGL();
   let clock = 1000;
   Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
@@ -62,7 +65,7 @@ export function flatEngine(device, getKnob) {
   globalThis.document = { createElement: () => canvas };
   globalThis.screen = { width: size[0], height: size[1] };
   globalThis.window = { devicePixelRatio: 2, innerWidth: size[0], innerHeight: size[1], matchMedia: () => ({ matches: touch }) };
-  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass: { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device] });
+  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass });
   f.setVisible(true);
   return { f, draws, size, wait(ms) { clock += ms; }, restore() { delete performance.now; for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
 }
