@@ -2808,6 +2808,25 @@ test('evaluateVisualAnomalies detects partial-blank, uhp-top-blur, and empirical
   assert.equal(tf.get().grade, 'blurry', 'fluid with severely pixelated center must downgrade even without simMismatch');
 });
 
+test('a print with a texel to a pixel is not called blurred where its figures are large, in the middle of a disc or at the top of the half-plane; one that is stretched is, and a flow', () => {
+  // (Sun 27 Dec 2026, by the walk over every view, tools/meter-net.mjs: the Quotient on the soft disc under a zoom, the Clocks in the half-plane under a slide. His own Clocks of ∗442 far in on Riemann's sphere were told so the evening before)
+  const w = 32, h = 32, fine = (x, y) => (((x >> 1) + (y >> 1)) & 1 ? 230 : 25), picture = (v) => { const p = new Uint8Array(4 * w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.set([v(x, y), v(x, y), v(x, y), 255], 4 * (y * w + x)); return p; };
+  const middle = picture((x, y) => (x >= 8 && x < 24 && y >= 8 && y < 24 ? (x >> 3 & 1 ? 150 : 140) : fine(x, y))), top = picture((x, y) => (y < h / 3 ? (x >> 3 & 1 ? 132 : 128) : fine(x, y)));
+  const told = (pixels, source, ppt, meta = {}) => {
+    let now = 1000; const t = createFidelityTracker({ nowFn: () => now });
+    t.sampleMetrics({ ppt, simPpt: ppt, source });
+    for (let i = 0; i < 4; i++) { now += 1200; t.sampleCanvasPixels(pixels, w, h, { t: now, source, ...meta }); }
+    return t.get().anomalies.map((a) => a.kind);
+  };
+  for (const source of ['quotient', 'clocks', 'chain', 'weave']) {
+    assert.deepEqual(told(middle, source, 1), [], source);
+    assert.deepEqual(told(top, source, 1, { isUhPlane: true }), [], source);
+    assert.ok(told(middle, source, 1.4).includes('center-pixelated'), `${source}, 1.4 pixels to a texel`);
+    assert.ok(told(top, source, 1.4, { isUhPlane: true }).includes('uhp-top-blur'), `${source}, 1.4 pixels to a texel`);
+  }
+  assert.ok(told(top, 'fluid-h', 1, { isUhPlane: true }).includes('uhp-top-blur'), 'a flow has cells of its own, and is soft where they are large');
+});
+
 test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding while guarding Play start/stop, and an uneven step is no pop', () => {
   let now = 1000;
   const t = createFidelityTracker({ nowFn: () => now });
