@@ -143,7 +143,7 @@ test('where its pane has another size, the picture that stands keeps its shape a
 test('where the browser cannot say whether a program is linked, none is asked for before a figure is to be seen', async (t) => {
   const { stage, gl } = openStage(t, { parallel: false });
   let turns = 0; while ((stage.warm(true) || stage.firstDraw(true)) && turns < 200) turns++;
-  assert.equal(gl.begun.length, 13);
+  assert.equal(gl.begun.length, 14);
   assert.ok(!gl.log.includes('finished') && !gl.ways.length, 'nor drawn with');
   stage.setPose(modelPose('torus')); stage.render(900);
   await settled();

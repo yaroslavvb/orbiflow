@@ -152,7 +152,11 @@ test('a picture that stands, a hand that goes less than a hair, and what is pain
   assert.deepEqual(third('3333', 'disc', step(), { exposed: false }).drew, plain, 'its painter had no shutter yet');
   assert.deepEqual(third('3333', 'disc', step({ underShut: false })).drew, plain, 'a fluid whose shutter did not run');
   assert.deepEqual(third('532', 'globe', step({ underPaint: () => {} })).drew, plain, 'a ball under the Clocks: they take this canvas through their own');
-  assert.deepEqual(third('442', 'proj', step({ underPaint: () => {}, underSharp: true })).drew, plain, 'Draw on the projective disc, which stands sharp');
+  // (a drawing on a round picture lends its canvas to the pane's own shutter since Sun 27 Dec 2026, disc.js, blurRound. The Clocks have one of their own there, whatever the pane's painters say)
+  const lent = { underPaint: () => {}, underLent: true };
+  assert.deepEqual(third('442', 'proj', step(lent), { exposed: false }).drew, plain, 'Draw on the projective disc, where the pane\'s shutter has not taken it');
+  assert.notDeepEqual(third('442', 'proj', step(lent)).drew, plain, 'and where it has');
+  assert.notDeepEqual(third('442', 'proj', step({ underPaint: () => {} }), { exposed: false }).drew, plain, 'the Clocks there');
   assert.deepEqual(third('3333', 'disc', (A, S) => S.apart()).drew, plain, 'a picture that is none of the pane\'s own');
   assert.deepEqual(third('3333', 'disc', step(), { by: { slide: 0.0008 } }).drew, plain, 'and a hair is no way');
   const { S } = third('3333', 'disc', step()), pool = litCanvas({ pictures: true });

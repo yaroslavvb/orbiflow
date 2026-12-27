@@ -19,8 +19,8 @@ export const LAYERS = Object.freeze({
   '.waves-gl': row('waves-gl.js', 'fluid-shutter.js'),
   '.pat-gl': row('vendor/motion/pattern-gl.js', 'vendor/motion/flow-blur.js'),
   '#p2': row('vendor/motion/pattern-ext.js', 'vendor/motion/flow-blur.js'),
-  // (these four stand at rest. In motion the pane takes what they paint into its own shutter: disc.js, underPaint and underMesh. Where it has none they still ride sharp, all of the picture: a drawing on Riemann's sphere
-  // and on the projective chart, the ring of a frieze under a zoom, and the ball's own turn on its three sheets. QUEUE.md, 17)
+  // (these four stand at rest. In motion the pane takes what they paint into its own shutter: disc.js, underPaint and underMesh, and on Riemann's sphere and the projective chart blurRound. Until Sun 27 Dec 2026 it had
+  // none for a drawing there, for the ring of a frieze under a zoom, and for the ball's own turn on its three sheets, and all of the picture rode sharp)
   '#clocks': row('clocks-paint.js', 'chain-gl.js'),
   '.clocks-fold': row('clocks-fold-gl.js', 'chain-gl.js'),
   '.clocks-lines': row('clocks-fold-gl.js', 'chain-gl.js'),
@@ -32,12 +32,12 @@ export const LAYERS = Object.freeze({
   '#tc-over': row('tc-over.js', 'lit-exposure.js'),
   // the Surface, and its two guests
   '#c3': row('gl3.js', 'blur3.js'),                                          // (and at the end of Unfold the edges of the tiles, OVER)
-  '#labels3': open('gl3-names.js', 'Sat 26 Dec 2026, on a figure that opens (on a closed one each is drawn out along its way)'),
+  '#labels3': row('gl3-names.js', 'signs-gl.js'),                             // (page elements at rest; in motion the stage lays them into the exposed picture, and these are put away)
   '#unfc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
   '#unf-labels': row('guesthelp.js', 'vendor/zipper/render3d-shutter.js'),
   '.unf-last': stands('page-guests.js', 'the last picture of what was open, which goes as the view shuts'),
   '#zipc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
-  '#zip-labels': open('vendor/zipper/render3d-labels.js', 'Sat 12 Dec 2026 (render3d.js, "NOT DONE")'),
+  '#zip-labels': row('vendor/zipper/render3d-labels.js', 'signs-gl.js'),       // (the same)
   '.zip-marks': row('guesthelp.js', 'vendor/zipper/render3d-shutter.js'),
   // over the whole page
   '.pen-ring': stands('page-pen.js', 'it goes with the pencil\'s tip, and the picture goes under it'),
@@ -69,24 +69,25 @@ export const OVER = Object.freeze({
     layPlane: stands('disc-paint-2d.js', 'the outline that all of it is clipped to'),
     paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintCommas: PICTURE, paintWeave: PICTURE, paintCollars: PICTURE,
     // (where the card has the picture these have what it leaves them: what is chosen, a high order's ring)
-    paintCones: open('disc-paint-2d.js', HIS), paintFunnelCuffs: open('disc-paint-2d.js', HIS), paintLinesAndRungs: open('disc-paint-2d.js', HIS),
-    paintPreview: open('disc-paint-2d.js', HIS), paintNames: open('disc-paint-2d.js', HIS),
-    paintRimAndCusps: open('disc-paint-2d.js', 'Thu 24 Dec 2026, under a zoom (QUEUE.md, 17)'),
+    paintCones: row('disc-paint-2d.js', 'pane-shutter.js'), paintFunnelCuffs: row('disc-paint-2d.js', 'pane-shutter.js'), paintLinesAndRungs: row('disc-paint-2d.js', 'pane-shutter.js'),
+    paintPreview: row('disc-paint-2d.js', 'pane-shutter.js'), paintNames: row('disc-paint-2d.js', 'pane-shutter.js'),
+    paintRimAndCusps: row('disc-paint-2d.js', 'pane-shutter.js'),
   },
   'euclid-draw.js': {
     in: ['drawEuclidProjected'],
     openChart: PICTURE, paintOpenTint: PICTURE, paintWeave: PICTURE, paintCollarsEuclid: PICTURE, paintCommasEuclid: PICTURE, shadeLimb: PICTURE,
-    paintLines: open('euclid-draw.js', HIS), paintCones: open('euclid-draw.js', HIS), paintPreview: open('euclid-draw.js', HIS), paintNames: open('euclid-draw.js', HIS),
-    strokeRim: open('paint-2d.js', 'Thu 24 Dec 2026, under a zoom (QUEUE.md, 17)'),
+    paintLines: row('euclid-draw.js', 'pane-shutter.js'), paintCones: row('euclid-draw.js', 'pane-shutter.js'), paintPreview: row('euclid-draw.js', 'pane-shutter.js'), paintNames: row('euclid-draw.js', 'pane-shutter.js'),
+    strokeRim: row('paint-2d.js', 'pane-shutter.js'),
   },
   'disc-paint-sphere.js': {
     in: ['paintSphereGLOverlay'],
     strokeGlobeLines: PICTURE, globeMarks: PICTURE, paintSphereMarksFlush: PICTURE, drawSphereProjected: PICTURE,
-    drawSphereDiscRim: open('sphere-draw.js', 'Thu 24 Dec 2026, under a zoom (QUEUE.md, 17)'), paintSphereNamePills: open('sphere-draw.js', HIS),
+    drawSphereDiscRim: row('sphere-draw.js', 'pane-shutter.js'), paintSphereNamePills: row('sphere-draw.js', 'pane-shutter.js'),
   },
   'gl3.js': {
     in: ['draw'],
-    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), paintSharp: open('gl3-printed.js', `the edges of the tiles at the end of Unfold: ${HIS}`),
+    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), exposeEdges: row('gl3.js', 'edge-shutter.js'),
+    paintSharp: stands('gl3-printed.js', 'the picture at rest, and one whose edges do not move'),
     layLast: stands('last-picture.js', 'the last picture, which goes as the pane takes another size'),
   },
 });
@@ -94,7 +95,7 @@ export const OVER = Object.freeze({
 /** Canvases that nobody sees, by file, and how many each makes: what is painted on them is read, or laid on one of the above. */
 export const UNSEEN = Object.freeze({
   'canvas-probe.js': 4, 'clocks-shutter-gl.js': 1, 'disc.js': 2, 'draw-beside.js': 3, 'draw-pole.js': 1, 'draw-tile-gl.js': 2, 'draw-view.js': 1, 'clocks-paint.js': 1, 'meter-probes.js': 1, 'page-shot.js': 1, 'print-canvas.js': 1,
-  'sig-cost.js': 1, 'sphere-draw.js': 1, 'sphere-gl.js': 1, 'surface-view-pics.js': 1, 'torus-print.js': 3, 'vendor/motion/pattern-ext.js': 1, 'waves-probe.js': 1,
+  'sig-cost.js': 1, 'signs-gl.js': 1, 'smear.js': 1, 'sphere-draw.js': 1, 'sphere-gl.js': 1, 'surface-view-pics.js': 1, 'torus-print.js': 3, 'vendor/motion/pattern-ext.js': 1, 'waves-probe.js': 1,
 });
 /** Files that move an element of the page which does not go with the picture. */
 export const ELSEWHERE = Object.freeze({
