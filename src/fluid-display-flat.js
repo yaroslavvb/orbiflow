@@ -57,12 +57,12 @@ function paintShockVelocity(ctx, frame, out, pose) {
 }
 
 /**
- * Whether the picture shows a place where the ball, turned by V, shrinks the plane until more than one texel of the finest ink falls on a pixel of the window (riemannLight): a part of the ball's edge, or else
+ * Whether the picture shows a place where the ball, turned by V, shrinks the plane until more than one texel of the ink falls on a pixel of the window (riemannLight): a part of the ball's edge, or else
  * a corner of the picture, for while infinity is behind the ball no place inside shrinks it more than all four of them. (A unit of the plane is Rpx (1 + n · N) / stereoR px long at the place n of
  * the unit ball, N the plane's origin on it, and a pixel takes in 1 / √n.z as much of it: BALL_PIXEL_GLSL)
  */
-function shrunkInSight(ctx, { W, H, cx, cy, Rpx, Ge, fullW, fullDye }, V) {
-  const [a, b, c, d] = ctx.currentDomain.inv, texels = (fullDye * Math.sqrt(Math.abs(a * d - b * c)) * Ge.stereoR * W) / (fullW * Rpx);
+function shrunkInSight(ctx, { W, H, cx, cy, Rpx, Ge, fullW, lightDye }, V) {
+  const [a, b, c, d] = ctx.currentDomain.inv, texels = (lightDye * Math.sqrt(Math.abs(a * d - b * c)) * Ge.stereoR * W) / (fullW * Rpx);
   for (let i = 0; i < 4; i++) {
     const x = ((i & 1 ? W : 0) - cx) / Rpx, y = (cy - (i & 2 ? H : 0)) / Rpx, z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
     if (texels > 1.4 * Math.sqrt(z) * (1 + V[2] * x + V[5] * y + V[8] * z)) return true;

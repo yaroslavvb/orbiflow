@@ -3,7 +3,7 @@
 // Where many texels of the ink fall on a pixel, its light is worked out from the average of the ink's own (uLinMip), more and more of it from one texel and a half to three. That average is much
 // the brighter of the two where the ink is thin, and its share went by the pixels of the picture. A ball that is flung is painted at a half or a third of its size (fluid-display-flat.js, fastRiem),
 // and a lower level of the quality paints a smaller picture as well: so a ring round infinity was up to two fifths brighter there, and dark again as the hand stopped (until Sun 27 Dec 2026).
-// And it went by the texels of the grid that the ink was on, which the lowest level makes smaller.
+// And as the ink went to another grid it went over with it in one picture. Now it has a second for that (fluid-gl-frame.js, weighLight), and between two steps of the print none: at every level here it is weighed as at level 0.
 //
 // The engine runs on a card that draws nothing (_fluid-card.js), and the texts of its programs with the values that they were told (_glsl-card.js), on an ink that is as thin everywhere. What differs
 // from one size of the picture to another is then the share alone.
@@ -131,16 +131,25 @@ test('at the full size of the picture its light is worked out as it was, to the 
   } finally { e.restore(); }
 });
 
-test('on a phone, whose ink has one grid in a chart at every zoom, the light of the hyperbolic plane is weighed as it was; and on a desk by the finest one, in a small window too', () => {
-  for (const [device, charts, finest] of [['phone', ['disc', 'klein', 'uhp', 'band'], null], ['desktop', ['disc', 'klein', 'uhp'], 1024], ['tablet', ['disc'], 1024]]) for (const chart of charts) {
-    const e = flatEngine(device), model = makeModel(parseSignature('3333')), piece = buildFluidDomain(model), [W, H] = e.size;
+// Until Sun 27 Dec 2026 the light went over with the ink in the one picture in which that went to another grid, 6 to 13 % darker as a zoom ended. For some hours of that day it was weighed by the finest grid of the card, whatever grid the ink
+// was on, and a pattern of small tiles, which rests on the coarser one in a window under 2,500 by 1,900 pixels, had a halo of the average round every shape.
+test('a picture that rests has the share of the average that its own ink asks for, and no more, on whichever grid that is; and where the ink goes to another grid the light goes over in a second, by no more than a fiftieth of a level in a picture', () => {
+  let went = 0;
+  for (const [sig, device, chart] of [['3333', 'phone', 'disc'], ['3333', 'phone', 'uhp'], ['3333', 'desktop', 'disc'], ['∗642', 'desktop', 'disc'], ['∗642', 'desktop', 'klein'], ['∗237', 'desktop', 'disc'], ['∗642', 'tablet', 'disc']]) {
+    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size;
     try {
-      e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
-      for (const zoom of [1, 2.4, 1]) {
-        for (let i = 0; i < 130; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(model, piece), dark: true, jets: true }); }
-        const d = e.draws.filter((x) => x.u.uCoarser !== undefined).at(-1), grid = e.f.stats().dyeRes;
-        assert.equal(d.u.uCoarser, Math.log2(grid / (finest || grid)), `${device}, ${chart} at ${zoom}: an ink of ${grid}`);
+      e.f.setDomain(piece, { preserve: false, burst: false, chart });
+      let was = null, grid = 0;
+      for (const zoom of [1, 2.4, 1]) for (let i = 0; i < 260; i++) {
+        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(model, piece), dark: true, jets: true });
+        const { u } = e.draws.filter((x) => x.u.uCoarser !== undefined).at(-1), has = e.f.stats().dyeRes, by = u.uCoarser - Math.log2(has), where = `${sig} on a ${device}, ${chart} at ${zoom}, picture ${i}`;
+        if (grid && has !== grid) went++;
+        if (was !== null) assert.ok(Math.abs(by - was) < 0.02, `${where}: the light goes by ${Math.abs(by - was).toFixed(3)} of a level from one picture to the next, the ink from ${grid} texels a side to ${has}`);
+        if (!i && was === null) assert.equal(u.uCoarser, 0, `${where}: as it opens`);
+        if (i > 200) assert.equal(u.uCoarser, 0, `${where}: at rest, on an ink of ${has}`);
+        was = by; grid = has;
       }
     } finally { e.restore(); }
   }
+  assert.ok(went >= 4, `the ink went to another grid ${went} times, or nothing is tried here`);
 });

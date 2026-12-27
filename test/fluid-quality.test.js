@@ -384,11 +384,11 @@ test('under a long smear the moving picture goes on down to its far size, by the
 
 // Thu 24 Dec 2026: the average of the ink's light is brighter than the ink itself where that is thin, and a moving frame's smaller picture, whose
 // larger pixels asked for more of it, was up to 13 % too bright.
-// Sun 27 Dec 2026: and an ink on a coarser grid asked for less of it. As a zoom ended and the ink went back to 512 texels, the Jets of ∗642 were 13 % darker from one picture to the next.
-test('a smaller picture of a moving frame is told by how many levels its pixels are larger, and one of the window\'s size that they are not; and an ink on a coarser grid by how many levels it is coarser than the finest', () => {
+// Sun 27 Dec 2026: and an ink on a coarser grid asks for less of it. As a zoom ended and the ink went back to 512 texels, the Jets of ∗642 were 13 % darker from one picture to the next: it goes over in a second (fluid-gl-frame.js, weighLight).
+test('a smaller picture of a moving frame is told by how many levels its pixels are larger, and one of the window\'s size that they are not; and an ink that has just gone to a coarser grid by how many levels its light has still to go', () => {
   const told = (outW, outH, dye = 1024) => {
     const set = {}, gl = new Proxy({}, { get: () => (name, ...v) => { set[name] = v; } }), u = new Proxy({}, { get: (_, name) => name });
-    const frame = { W: 1376, H: 894, wPx: 2237, hPx: 1453, fullW: 2237, fullDye: 1024, cx: 688, cy: 447, Rpx: 420, curDpr: 2237 / 1376, G: chartGeom('disc', 1376, 894) };
+    const frame = { W: 1376, H: 894, wPx: 2237, hPx: 1453, fullW: 2237, lightDye: 1024, cx: 688, cy: 447, Rpx: 420, curDpr: 2237 / 1376, G: chartGeom('disc', 1376, 894) };
     bindHypScreenUniforms({ gl, domCx: 0, domCy: 0, domHx: 1, domHy: 1, DYE_RES: dye }, frame, { meshMode: 0, meshR: 0, meshYMax: 0 }, u, outW, outH);
     return { coarser: set.uCoarser[0], byDpr: Math.log2(frame.curDpr / set.uDpr[0]) };
   };

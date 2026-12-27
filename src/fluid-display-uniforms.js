@@ -97,9 +97,8 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   bindRadialUniform(gl, u, G);
   // (by the pixels that the window has at level 0, at any level. Until Fri 25 Dec 2026 it was by those of the canvas, which a
   // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter.
-  // And by the texels of the finest grid that the ink has here: until Sun 27 Dec 2026 by those of the grid that it was on, so the
-  // Jets of 3333, ∗237 and ∗642 went 6 to 10 % darker as a zoom ended and their ink went back to 512 texels from 1,024)
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * (ctx.DYE_RES / frame.fullDye)));
+  // And where the ink has just gone to another grid, by how much its light has still to go over to that: fluid-gl-frame.js, weighLight)
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * (ctx.DYE_RES / frame.lightDye)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }

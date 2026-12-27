@@ -6395,9 +6395,9 @@ test('the scene that is kept is that of the frame drawn last: a picture drawn wi
 });
 
 // The average of the ink's light is brighter than the ink where that is thin, and which of the two a pixel shows goes by how many cells of ink fall on it. Until Fri 25 Dec 2026 a level down, which makes the canvas
-// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56). And until Sun 27 Dec an ink on fewer cells had less of it: as a
-// zoom ended and the ink went back from 1,024 cells a side to 512, the Jets of 3333, ∗237 and ∗642 were 6 to 13 % darker from one picture to the next (item 62).
-test('the average of the ink\'s light is weighed by the window\'s pixels at level 0 and by the finest grid of the ink, at every level of every class, zoomed or not, in a picture that rests and in one that moves', () => {
+// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56). And until Sun 27 Dec, as a
+// zoom ended and the ink went back from 1,024 cells a side to 512, the Jets of 3333, ∗237 and ∗642 were 6 to 13 % darker from one picture to the next (item 62): the light goes over in a second of the print's own time now, and here, where no step is made, not at all.
+test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, zoomed or not, in a picture that rests and in one that moves, and stays as it was in the picture in which the ink goes to another grid', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let dprNow = 0, told = null;                               // (the pixels to a CSS pixel that the program was told just before, and it)
   env.gl.uniform1f = (loc, v) => { if (loc?.name === 'uDpr') dprNow = v; else if (loc?.name === 'uCoarser') told = [dprNow, v]; };
@@ -6414,10 +6414,10 @@ test('the average of the ink\'s light is weighed by the window\'s pixels at leve
         const where = `${gpuClass}, ${W} wide, level ${tier}, ${zoom} times, ${moves ? 'moving' : 'at rest'}`, grid = f.stats().dyeRes;
         assert.ok(told, `${where}: the picture is told it`);
         const [has, coarser] = told, cells = (grid / has) * 2 ** -coarser;
-        // (none of these is a phone, whose ink is on one grid at every zoom: test/riemann-light.test.js)
-        if (!by) { by = 1024 / has; assert.equal(coarser, Math.log2(grid / 1024), `${where}: to the last bit`); }
+        // (how the light goes over to the new grid, and what it rests at there: test/riemann-light.test.js)
+        if (!by) { by = grid / has; assert.equal(coarser, 0, `${where}: to the last bit`); }
         sizes.add(f.getFidelityMetrics().wPx); grids.add(grid);
-        assert.ok(Math.abs(Math.log2(cells / by)) < 2e-3, `${where}: ${cells.toFixed(1)} cells of ink to a pixel, by which it is weighed, and ${by.toFixed(1)} at level 0 on the finest grid`);
+        assert.ok(Math.abs(Math.log2(cells / by)) < 2e-3, `${where}: ${cells.toFixed(1)} cells of ink to a pixel, by which it is weighed, and ${by.toFixed(1)} at first`);
       }
       assert.ok(sizes.size > 1 && grids.size > 1, `${gpuClass}: a level makes the canvas smaller, and the ink's grid, or nothing is tried here (${[...grids]})`);
       f.dispose?.();
