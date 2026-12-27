@@ -3,7 +3,7 @@
 // carried it (fluid-display-flat-shut.js), from a sheet of a turning sphere (fluid-riemann-sheet-gl.js), or folded
 // moment by moment (fluid-display-chart-shut.js, and the display's own program).
 
-import { defaultRiemannView } from './euclid-chart.js';
+import { ballOf, poseAt, poseBeside } from './ball-near.js';
 import { flag } from './flags.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 import { computeViewportPptGrid } from './fluid-ppt.js';
@@ -24,33 +24,34 @@ import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 /**
  * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).
  *   Vi            the picture's plane to the piece's              lowTierE      the plan's low level of quality
+ *   pose, poseWas the same, now and a step ago, as the programs take it: on Riemann's sphere at the ball's anchor, less whole steps of the cell (ball-near.js)
  *   zoomChildOn   the zoom window is shown                        skipSymFold   the ink holds the piece's symmetries: no fold
  *   displayEP     the display's program                           mainOutFbo    where the frame is painted (null: the canvas)
  *   shownDyeObjE  the ink that is shown                           linMipObjE    the small picture of its light, or null
  *   didMipE       coarser copies are read                         mipTargetE    and of which of the two
  */
 const flatFrame = {
-  Vi: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, displayEP: null, mainOutFbo: null,
+  Vi: I3, pose: I3, poseWas: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, displayEP: null, mainOutFbo: null,
   shownDyeObjE: null, linMipObjE: null, mipTargetE: null, didMipE: false,
 };
 
 // The flow of the ink under this picture, for the shock filter: painted once the picture is (finishTwoDRender).
-function paintShockVelocity(ctx, frame, out, Vi) {
+function paintShockVelocity(ctx, frame, out, pose) {
   const { W, H, cx, cy, Rpx, scaleE, Ge, euclidChartId } = frame, { currentDomain } = ctx;
   return out.shockPassRef.renderVelocityE({
     velTex: ctx.velFbo ? ctx.carrier().tex : null,
     center: [Ge ? Ge.cx : cx, Ge ? Ge.cy : cy],
     size: [W, H],
     scaleE,
-    vi0: [Vi[0], Vi[1], Vi[2]],
-    vi1: [Vi[3], Vi[4], Vi[5]],
+    vi0: pose.slice(0, 3),
+    vi1: pose.slice(3, 6),
     inv: currentDomain.inv,
     frieze: currentDomain.frieze,
     stripHalf: currentDomain.stripHalf || 0,
     rpx: Ge ? Ge.Rpx : Rpx,
     euclidChart: euclidChartId,
-    euclidParam: euclidChartId === PROJ_ID ? [Ge.projR, 0, 0, 0] : euclidChartId === RIEMANN_ID ? [Ge.stereoR, 0, 0, 0] : euclidChartId === RING_ID ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
-    riemannT: (Ge && Ge.riemannView) || defaultRiemannView(frame.subtypeE || 'wallpaper'),
+    euclidParam: euclidChartId === PROJ_ID ? [Ge.projR, 0, 0, 0] : euclidChartId === RING_ID ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
+    near: Ge && euclidChartId === RIEMANN_ID ? ballOf(Ge) : null,
     forceSync: shockForceSyncNow(ctx, frame),
   });
 }
@@ -166,6 +167,9 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const eLow = flatLowTierS;
   eLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); eLow.perfGovernor = flag('perf.governor'); eLow.useBilinear = frame.useBilinear;
   F.lowTierE = plan.flatLowTier(ctx.dev, eLow);
+  const near = frame.Ge && euclidChartId === RIEMANN_ID ? ballOf(frame.Ge) : null, Vp = frame.before?.Vi || Vi;
+  F.pose = near ? poseAt(Vi, near.w0, currentDomain.rosette || currentDomain.frieze ? null : currentDomain) : Vi;
+  F.poseWas = near ? poseBeside(Vp, near.w0, F.pose) : Vp;
   const eMax = Math.max(
     Math.hypot(currentDomain.e1[0], currentDomain.e1[1]),
     Math.hypot(currentDomain.e2[0], currentDomain.e2[1])
@@ -196,7 +200,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
   F.displayEP = ctx.displayEP;
   F.mainOutFbo = sceneFboOf(out);
-  if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, Vi);
+  if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F.pose);
   const flow = measureFlatFlow(ctx, frame, Vi);
   try {
     if (flow.canFlowBlurE) exposeFlatFlow(ctx, frame, F, flow);

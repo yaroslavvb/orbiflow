@@ -159,6 +159,8 @@ export function poseAt(V, w0, cell) {
   const i = Math.round(cell.inv[0] * x + cell.inv[1] * y), j = Math.round(cell.inv[2] * x + cell.inv[3] * y), fx = i * cell.e1[0] + j * cell.e2[0], fy = i * cell.e1[1] + j * cell.e2[1];
   return [V[0], V[1], x - fx, V[3], V[4], y - fy, fx, fy];
 }
+/** Another pose of the same plane, that of a step ago, told at the same place and less the same steps as `pose`: folded by itself it would leap a cell within an exposure. */
+export const poseBeside = (V, w0, pose) => [V[0], V[1], V[0] * w0[0] + V[1] * w0[1] + V[2] - pose[6], V[3], V[4], V[3] * w0[0] + V[4] * w0[1] + V[5] - pose[7], pose[6], pose[7]];
 /** The record as the text below takes it. */
 export function packNear(N) {
   const large = N.k < 1 / BALL_MOST, k = large ? 1 / BALL_MOST : N.k, room = large ? Math.max(Math.min(N.room, EDGE_MOST), N.c * N.c * BALL_MOST) : N.room, c = large ? Math.sqrt(k * room) : N.c;
@@ -244,10 +246,10 @@ vec3 ballFrom(vec2 w) {
   return (vec3(s - (uBall1.y * lean) * p, -lean) - (0.5 * uBall1.x * s2) * vec3(p, uBall1.z)) / (1.0 + 0.25 * uBall1.x * uBall1.x * s2);
 }
 `;
-/** How many times the way v (px) goes from a place of the picture until it comes to the ball's edge (u: that place on the unit ball; room: ballAt's): fluid-shaders-common.js, rimAhead, by the ball's own numbers. */
+/** How many times the way v goes from the place d (px from the anchor) until it comes to the ball's edge: fluid-shaders-common.js, rimAhead, by the ball's own numbers. */
 export const BALL_AHEAD_GLSL = `
-float ballAhead(vec2 u, float room, vec2 v) {
-  float b = dot(u, v), a = max(1e-30, uBall1.x * dot(v, v)), q = sqrt(max(0.0, b * b + a * room));
+float ballAhead(vec2 d, vec2 v) {
+  float room = ballRoom(d), b = dot(uBall0.zw + uBall1.x * d, v), a = max(1e-30, uBall1.x * dot(v, v)), q = sqrt(max(0.0, b * b + a * room));
   return b > 0.0 ? room / (q + b) : (q - b) / a;
 }
 `;

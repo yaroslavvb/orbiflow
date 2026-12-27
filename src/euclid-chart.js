@@ -393,7 +393,7 @@ export function unprojectEuclid(G, sx, sy) {
     const qx = R[0] * ux + R[3] * uy + R[6] * pz;
     const qy = R[1] * ux + R[4] * uy + R[7] * pz;
     const qz = R[2] * ux + R[5] * uy + R[8] * pz;
-    // Same rationalized south hemisphere as RIEMANN_GLSL. Bound the
+    // The south hemisphere by its rationalized form. Bound the
     // hit-test radius itself to 10,000 stereo radii. A fixed floor on
     // 1 + z would reverse direction on approach to the pole. Retain the
     // finite (0,0) sentinel for a hit at the pole itself.

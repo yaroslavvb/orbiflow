@@ -6,10 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  planeStood, sheetTurn, turnAbout, sheetMargin, sheetZMin, sheetSpanRim, sheetReach, sheetLayout, sheetUv, sheetHolds, sheetNodes, sheetNodeWeight, sheetSpanWeights,
+  planeStood, sheetMargin, sheetZMin, sheetSpanUp, sheetReach, sheetSeen, sheetLayout, sheetUv, sheetHolds, sheetNodes, sheetNodeWeight, sheetSpanWeights,
   sheetShutterTaps, sheetSoftEndOff,
   SHEET_MAX_TURN, SHEET_MARGIN_PX, SHEET_MIN_RADIUS_PX, SHEET_TWO_PASSES_FROM, SHEET_STRIDE_MAX, SHEET_NODES_MAX, SHEET_READS_MAX,
 } from '../src/riemann-sheet.js';
+import { turnFrom, turnWay } from '../src/ball-near.js';
 // (the one pass's moments for a frame, by device and level: what the sheet's count is set beside)
 import { chartShutterTaps } from '../src/plan-fluid-render.js';
 import { exposureShare } from '../src/exposure.js';
@@ -20,49 +21,27 @@ const mul = (A, B) => { const o = new Array(9); for (let c = 0; c < 3; c++) { co
 const tr = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
 const unit = (v) => { const n = Math.hypot(...v); return v.map((x) => x / n); };
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** A turn by the angle about a unit vector, column by column. */
+const turnAbout = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [c + t * x * x, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, c + t * y * y, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, c + t * z * z]; };
+/** The layout with its places told from the ball's middle, in its radii: a point of the unit sphere is one of them. */
+const byUnit = (wPx, hPx, cx, cy, rx, ry, reach, grow, tw, th, L) => sheetLayout(wPx, hPx, cx, cy, rx, ry, reach, grow, tw, th, [cx, cy, rx, ry], L);
 const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1], unit([1, 2, 3]), unit([-2, 1, 0.5]), unit([0.3, -0.4, -1])];
 const ANGLES = [1e-5, 0.003, 0.05, 0.4, 1.0, 2.5];
 // (the screen's sphere, front and rim, and the points a moment can have come from behind the rim)
 const POINTS = [[0, 0, 1], unit([0.3, 0.2, 0.9]), unit([-0.7, 0.1, 0.4]), unit([0.6, -0.79, 0.05]), unit([0.99, 0, 0.01]), unit([0.2, -0.9, -0.3])];
 
-test('turnAbout is a turn about its axis by its angle, column by column', () => {
-  for (const k of AXES) for (const a of ANGLES) {
-    const M = turnAbout(k, a, new Array(9));
-    assert.ok(dist(mulv(M, k), k) < 1e-12, 'the axis stands');
-    const I = mul(tr(M), M);
-    for (let i = 0; i < 9; i++) assert.ok(Math.abs(I[i] - (i % 4 === 0 ? 1 : 0)) < 1e-12, 'a turn keeps lengths and angles');
-    // a point at right angles to the axis goes by the angle, to the left of the axis (the right hand's rule)
-    const p = unit([k[1] - k[2], k[2] - k[0], k[0] - k[1]].map((x, i) => x + (Math.abs(k[0] - k[1]) + Math.abs(k[1] - k[2]) < 1e-9 ? [1, -1, 0][i] : 0)));
-    const q = mulv(M, p);
-    const cr = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
-    assert.ok(Math.abs((p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) - Math.cos(a)) < 1e-12);
-    assert.ok(Math.abs((cr[0] * k[0] + cr[1] * k[1] + cr[2] * k[2]) - Math.sin(a)) < 1e-12);
-  }
-});
-
-test('sheetTurn: the spot that stood at p a frame ago stands in the sheet at D p; its axis and angle are the turn\'s', () => {
-  const out = { D: new Array(9), axis: [0, 0, 1], angle: 0 };
+test('the step\'s turn as the reader goes by it: the spot that stood at p a frame ago stands in the sheet at D p, and part of the way by the same part of the turn', () => {
   for (const kView of AXES) for (const k of AXES) for (const a of ANGLES) {
     // the view now, any turn; the view a frame ago: the same after a turn of the screen's sphere about k by a
-    const R = turnAbout(kView, 0.7, new Array(9));
-    const Rp = mul(R, turnAbout(k, a, new Array(9)));
-    const th = sheetTurn(R, Rp, out);
-    assert.ok(Math.abs(th - a) < 1e-9, `the angle ${a}: ${th}`);
-    if (a > 1e-4) assert.ok(dist(out.axis, k) < 1e-6, 'the axis');
-    for (const p of POINTS) {
-      // the pattern's point the screen showed at p a frame ago, and where the sheet (the picture of now) holds it
-      const qWas = mulv(Rp, p);
-      const inSheet = mulv(tr(R), qWas);
-      assert.ok(dist(mulv(out.D, p), inSheet) < 1e-12);
-      // and part of the way: a turn about the axis by that part of the angle, which is what the shader steps by
-      for (const t of [0.25, 0.5, 1.5]) {
-        const Rt = mul(R, turnAbout(k, a * t, new Array(9)));
-        assert.ok(dist(mulv(turnAbout(out.axis, th * t, new Array(9)), p), mulv(tr(R), mulv(Rt, p))) < 1e-6);
-      }
+    const now = turnAbout(kView, 0.7), was = mul(now, turnAbout(k, a)), turn = turnFrom(was, now);
+    assert.ok(Math.abs(Math.hypot(...turn) - a) < 1e-9 && dist(turn, k.map((x) => a * x)) < 1e-9, `the turn ${a} about ${k}: ${turn}`);
+    for (const p of POINTS) for (const t of [0.25, 0.5, 1, 1.5]) {
+      const way = turnWay(turn, t, 500), went = mulv(way, p), inSheet = mulv(tr(now), mulv(mul(now, turnAbout(k, a * t)), p));
+      assert.ok(dist(p.map((x, i) => x + went[i] / 500), inSheet) < 1e-9);
     }
   }
-  assert.equal(sheetTurn(turnAbout(AXES[3], 0.7, new Array(9)), turnAbout(AXES[3], 0.7, new Array(9)), out), 0, 'no turn');
-  assert.deepEqual(out.axis, [0, 0, 1], 'and an axis all the same');
+  const same = turnAbout(AXES[3], 0.7);
+  assert.deepEqual(turnFrom(same, same), [0, 0, 0], 'no turn');
 });
 
 // (his screens, as the fluid draws on them: the picture's size in its pixels, and the sphere at the chart's own radius)
@@ -94,7 +73,7 @@ test('the sheet\'s map: a pixel\'s own spot is its own texel; the texture\'s roo
     const { wPx, hPx } = d, r = 0.44 * Math.min(wPx, hPx) * zoom, ry = r * 1.0004, cx = wPx * (0.5 + off[0]), cy = hPx * (0.5 + off[1]);
     const m = sheetMargin(wPx, hPx), tw = wPx + 2 * m + 64, th = hPx + 2 * m, roomX = tw - wPx, roomY = th - hPx;
     for (const reach of [[0, 0, 0, 0], [3.2, 0, 40, 0.5], [0, 255, 0, 256], [0, 2 * m - 30, 0, 0], [900, 20, 900, 0], [NaN, 0, 0, 0]]) for (const grow of [0, 7.3, 40, 9000]) {
-      assert.equal(sheetLayout(wPx, hPx, cx, cy, r, ry, reach, grow, tw, th, L), L);
+      assert.equal(byUnit(wPx, hPx, cx, cy, r, ry, reach, grow, tw, th, L), L);
       const g = Math.ceil(grow), want = reach.map((v) => (Number.isFinite(v) ? Math.ceil(v) + 2 : Infinity));
       for (const k of ['ox', 'oy', 'x0', 'y0', 'w', 'h', 'ax0', 'ay0', 'aw', 'ah']) assert.ok(Number.isInteger(L[k]), `${k} is a whole texel`);
       // where the picture's corner lies in the texture: the room, by what the sides want (the frame's reach there, two
@@ -143,22 +122,35 @@ test('the sheet\'s map: a pixel\'s own spot is its own texel; the texture\'s roo
   }
   // his iPad's picture and a drag from the right that reaches 400 px: the whole reach is in the sheet, where a margin
   // of 256 on each side would have held 256 of it
-  assert.ok(sheetLayout(2237, 1453, 1118, 726, 3000, 3000, [0, 400, 0, 0], 0, 2237 + 512, 1453 + 512, L));
+  assert.ok(byUnit(2237, 1453, 1118, 726, 3000, 3000, [0, 400, 0, 0], 0, 2237 + 512, 1453 + 512, L));
   assert.ok(L.ox === 56 && L.oy === 256 && L.x0 === 54 && L.x0 + L.w === 56 + 2237 + 402, `${L.ox} ${L.oy} ${L.x0} ${L.w}`);
   const ten = [10, 10, 10, 10];
-  assert.equal(sheetLayout(1000, 800, 500, 400, 300, 300, ten, 0, 999, 1056, L), null, 'a texture smaller than the picture');
-  assert.equal(sheetLayout(1000, 800, -900, 400, 300, 300, ten, 0, 1256, 1056, L), null, 'a sphere off the picture has nothing to paint');
-  assert.equal(sheetLayout(1000, 800, 500, 400, 0, 300, ten, 0, 1256, 1056, L), null);
+  assert.equal(byUnit(1000, 800, 500, 400, 300, 300, ten, 0, 999, 1056, L), null, 'a texture smaller than the picture');
+  assert.equal(byUnit(1000, 800, -900, 400, 300, 300, ten, 0, 1256, 1056, L), null, 'a sphere off the picture has nothing to paint');
+  assert.equal(byUnit(1000, 800, 500, 400, 0, 300, ten, 0, 1256, 1056, L), null);
+});
+
+test('the sheet\'s map from the ball\'s own anchor, in CSS px: the same texel for the same place, and one for one beside a ball of a million million px', () => {
+  const L = newL(), M = newL(), o1 = [0, 0], o2 = [0, 0], wPx = 2237, hPx = 1453, k = 2, tw = wPx + 512, th = hPx + 512, ten = [10, 10, 10, 10];
+  for (const [cx, cy, r] of [[1118, 726, 3000], [-4000, 900, 6000]]) {
+    byUnit(wPx, hPx, cx, cy, r, r, ten, 0, tw, th, L); sheetLayout(wPx, hPx, cx, cy, r, r, ten, 0, tw, th, [1100, 700, k, k], M);
+    for (const [x, y] of [[3.5, 7.5], [2000.5, 1000.5]]) { sheetUv([(x - cx) / r, (y - cy) / r], L, o1); sheetUv([(x - 1100) / k, (y - 700) / k], M, o2); assert.ok(Math.abs(o1[0] - o2[0]) * tw < 1e-6 && Math.abs(o1[1] - o2[1]) * th < 1e-6, `${o1} and ${o2}`); }
+  }
+  const r = 1e12, cx = 1118 - 0.6 * r, cy = 726 + 0.3 * r;
+  assert.ok(sheetLayout(wPx, hPx, cx, cy, r, r, ten, 0, tw, th, [1100, 700, k, k], M));
+  sheetUv([(2000.5 - 1100) / k, (1000.5 - 700) / k], M, o2);
+  assert.ok(Math.abs(o2[0] * tw - (2000.5 + M.ox)) < 1e-6 && Math.abs(o2[1] * th - (1000.5 + M.oy)) < 1e-6 && M.w === wPx + 24 && M.h === hPx + 24, `${o2} ${M.w} ${M.h}`);
 });
 
 test('every moment of a pixel of the picture is in the sheet or is painted by the reader: in it where it is over the rim and the frame\'s reach is within the room', () => {
   const L = newL();
   let read = 0, painted = 0;
-  for (const d of SCREENS) for (const zoom of [0.6, 1.506]) for (const k of AXES) for (const turn of [0.004, 0.05, 0.2, SHEET_MAX_TURN]) {
+  for (const d of SCREENS) for (const zoom of [0.6, 1.506]) for (const k of AXES) for (const turn of [0.004, 0.05, 0.2, SHEET_MAX_TURN]) for (const whole of [true, false]) {
     const { wPx, hPx } = d, r = 0.44 * Math.min(wPx, hPx) * zoom, cx = wPx / 2, cy = hPx / 2, m = sheetMargin(wPx, hPx), zMin = sheetZMin(r);
-    const reach = sheetReach(k, turn, r, r, [0, 0, 0, 0]);
+    // (by the whole of the half that shows, and by the part of it that the picture has)
+    const reach = whole ? sheetReach(k, turn, r, r, [0, 0, 0, 0]) : sheetReach(k, turn, r, r, [0, 0, 0, 0], sheetSeen(cx, cy, r, wPx, hPx, new Array(6)));
     assert.ok(reach.every((v) => v >= 0 && v <= 2 * turn * r), 'a reach is a length, and under twice the way the sphere\'s middle goes');
-    assert.ok(sheetLayout(wPx, hPx, cx, cy, r, r, reach, 0, wPx + 2 * m, hPx + 2 * m, L));
+    assert.ok(byUnit(wPx, hPx, cx, cy, r, r, reach, 0, wPx + 2 * m, hPx + 2 * m, L));
     const fits = Math.ceil(reach[0]) + Math.ceil(reach[1]) + 4 <= 2 * m && Math.ceil(reach[2]) + Math.ceil(reach[3]) + 4 <= 2 * m;
     for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) {
       const i = Math.min(wPx - 1, Math.floor((a / 6) * wPx)), j = Math.min(hPx - 1, Math.floor((b / 6) * hPx));
@@ -166,7 +158,7 @@ test('every moment of a pixel of the picture is in the sheet or is painted by th
       if (!(z2 > 0)) continue;
       const p = [px, py, Math.sqrt(z2)];
       for (const t of [0, 0.13, 0.5, 0.87, 1]) {
-        const q = mulv(turnAbout(k, turn * t, new Array(9)), p);
+        const q = mulv(turnAbout(k, turn * t), p);
         // no moment stands further from its pixel, towards any side, than the frame's reach there
         const dx = (q[0] - p[0]) * r, dy = (q[1] - p[1]) * r;
         assert.ok(-dx <= reach[0] + 1e-6 && dx <= reach[1] + 1e-6 && -dy <= reach[2] + 1e-6 && dy <= reach[3] + 1e-6, `a moment ${dx.toFixed(2)}, ${dy.toFixed(2)} px off, a reach of ${reach.map((v) => v.toFixed(2))}`);
@@ -202,6 +194,29 @@ test('a drag across reaches to one side, a spin to all four: the sheet is painte
   assert.deepEqual(sheetReach([0, 1, 0], 9, r, r, o), sheetReach([0, 1, 0], Math.PI / 2, r, r, [0, 0, 0, 0]), 'held at a quarter turn');
 });
 
+test('of a sphere far larger than the picture the reach is what the picture\'s own part of it goes: a turn about a finger by its way from that, and a drag to its one side wherever on the ball', () => {
+  const w = 1400, h = 900, seen = new Array(6), o = [0, 0, 0, 0];
+  for (const r of [4000, 1e6, 1e12]) for (const at of [unit([0.1, 0.2, 1]), unit([-0.8, 0.3, 0.4])]) {
+    const cx = w / 2 - at[0] * r, cy = h / 2 + at[1] * r;                        // (the place `at` of the sphere stands in the picture's middle)
+    sheetSeen(cx, cy, r, w, h, seen);
+    assert.ok(seen[0] <= at[0] && at[0] <= seen[1] && seen[2] <= at[1] && at[1] <= seen[3] && seen[4] <= at[2] + 1e-9 && at[2] <= seen[5] + 1e-9, `${seen}`);
+    // about that place by 0.05: at a corner 832 px off that is 42 px, whatever the ball's size (a ball seen slantwise goes farther along its one side)
+    sheetReach(at, 0.05, r, r, o, seen);
+    assert.ok(o.every((v) => v > 5 && v < 200), `about the middle, a radius of ${r}: ${o}`);
+    // up the screen by 60 px
+    const by = [-at[2], 0, at[0]], l = Math.hypot(...by), axis = by.map((v) => v / l);
+    sheetReach(axis, 60 / r / l, r, r, o, seen);
+    const bent = 1 + 60 * (1700 / r);                                             // (what of it is the ball's bend over the picture)
+    assert.ok(o[3] > 59.5 && o[3] < 60 + bent && o[0] < 20 + bent && o[1] < 20 + bent && o[2] < bent, `a drag up, a radius of ${r}: ${o}`);
+    for (let k = 0; k < 40; k++) {
+      // (and no spot of the picture goes farther)
+      const p2 = [((k * 0.37) % 1) * w, ((k * 0.61) % 1) * h], p = [(p2[0] - cx) / r, (cy - p2[1]) / r]; p.push(Math.sqrt(1 - p[0] ** 2 - p[1] ** 2)); if (!(p[2] >= 0)) continue;
+      const goes = mulv(turnWay(at.map((v) => 0.05 * v), 1, r), p), far = sheetReach(at, 0.05, r, r, [0, 0, 0, 0], seen), slack = 1e-3;
+      assert.ok(-goes[0] <= far[0] + slack && goes[0] <= far[1] + slack && -goes[1] <= far[2] + slack && goes[1] <= far[3] + slack, `${goes} in ${far}`);
+    }
+  }
+});
+
 test('how near the rim a moment is read from the sheet: where the way across the rim hides the wide texel, and never at the rim', () => {
   for (const r of [SHEET_MIN_RADIUS_PX, 120, 180, 400, 908, 1367, 2700, 6000]) {
     const z = sheetZMin(r);
@@ -219,7 +234,9 @@ test('how near the rim a moment is read from the sheet: where the way across the
       }
     }
   }
-  assert.ok(sheetZMin(1e9) === 0.08 && sheetZMin(1) === 0.3 && sheetZMin(NaN) === 0.3);
+  assert.ok(sheetZMin(8000) === 0.08 && sheetZMin(1) === 0.3 && sheetZMin(NaN) === 0.3);
+  // (by the rim of a sphere so large that nothing of the picture stands 0.08 high: 26 px inside of it, and the short exposures are laid 2 px farther out)
+  for (const r of [2e4, 1e6, 1e9]) assert.ok(Math.abs(r * sheetZMin(r) ** 2 / (1 + Math.sqrt(1 - sheetZMin(r) ** 2)) - 25.95) < 0.1 && Math.abs(r * (sheetZMin(r) ** 2 - sheetSpanUp(r) ** 2) / 2 - 2) < 0.01, `${r}: ${sheetZMin(r)} ${sheetSpanUp(r)}`);
 });
 
 test('planeStood: the same view, or one set again to what it was; never one that moved', () => {
@@ -240,8 +257,8 @@ test('two passes: a short exposure the second sheet holds was laid whole, and ev
     const { n1, n, nodes } = plan, da = (stepPx / r) / (n * n1), whole = da * n1 * (nodes + 1);
     const reach = sheetReach(k, whole, r, r, [0, 0, 0, 0]);
     const grow = Math.max(...sheetReach(k, (n1 - 1) * da, r, r, [0, 0, 0, 0])) + 1;
-    assert.ok(sheetLayout(wPx, hPx, cx, cy, r, r, reach, grow, tw, th, L));
-    const rim = sheetSpanRim(r);
+    assert.ok(byUnit(wPx, hPx, cx, cy, r, r, reach, grow, tw, th, L));
+    const rim = Math.sqrt(1 - sheetSpanUp(r) ** 2);
     assert.ok(rim < 1 && rim > Math.sqrt(1 - zMin * zMin), 'the short exposures are laid past where one is read, and inside the rim');
     for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
       const i = Math.min(wPx - 1, Math.floor((a / 5) * wPx)), j = Math.min(hPx - 1, Math.floor((b / 5) * hPx));
@@ -249,7 +266,7 @@ test('two passes: a short exposure the second sheet holds was laid whole, and ev
       if (!(z2 > 0)) continue;
       const p = [px, py, Math.sqrt(z2)];
       for (const node of [1, Math.ceil(nodes / 2), nodes]) {
-        const q = mulv(turnAbout(k, node * n1 * da, new Array(9)), p);
+        const q = mulv(turnAbout(k, node * n1 * da), p);
         if (!sheetHolds(q, L, zMin, true)) { laidHere++; continue; }
         held++;
         // the four texels its read takes: in the second sheet's box, and laid (inside the rim the first pass lays to)
@@ -261,7 +278,7 @@ test('two passes: a short exposure the second sheet holds was laid whole, and ev
           // that texel's own short exposure: each moment over the rim is in the first sheet, never past its side
           const mid = [c[0], c[1], Math.sqrt(Math.max(0, 1 - c[0] * c[0] - c[1] * c[1]))];
           for (const at of [-(n1 - 1), -1, 0, 1, n1 - 1]) {
-            const s = mulv(turnAbout(k, at * da, new Array(9)), mid);
+            const s = mulv(turnAbout(k, at * da), mid);
             if (s[2] >= zMin) { assert.ok(sheetHolds(s, L, zMin), `${d.id} zoom ${zoom}, a step of ${stepPx} px: a moment of a short exposure, over the rim, is in the first sheet`); fromSheet++; } else painted++;
           }
         }
@@ -390,23 +407,23 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes('const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;'), 'Riemann\'s sphere alone, and only with its flag on');
   assert.ok(src.includes('sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut)'), 'its count is set beside the one pass\'s for the frame');
   assert.ok(src.includes('releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }') && src.includes('if (item.noW === needW && item.noH === needH) return null;'), 'a picture no sheet can be made for is not asked again at every frame');
-  assert.ok(src.includes('const stepAngle = (radial || th) * (two ? fbOpenE / (sN * sN1) : openAll / sTaps);') && src.includes('const whole = two ? stepAngle * sN1 * (sNodes + 1) : (radial || th) * openAll;'), 'a moment\'s turn: by the step in two passes, by the whole exposure in one');
-  assert.ok(src.includes('(!radial || th < 1e-8) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null'), 'a turn the sheet is used for, of a sphere that is not a speck');
+  assert.ok(src.includes('const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;') && src.includes('const whole = (radial || th) * (two ? part * sN1 * (sNodes + 1) : openAll);'), 'a moment\'s turn: by the step in two passes, by the whole exposure in one');
+  assert.ok(src.includes('(!radial || th * rCss * kx < 0.01) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null'), 'a turn the sheet is used for, of a sphere that is not a speck');
   assert.ok(src.includes('const fits = have && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH);') && src.includes('if (fits && item.whole) return have;'), 'sheets large enough are kept, and only a frame at rest makes smaller ones');
-  assert.ok(src.includes('sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut)') && src.includes('sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut)')
-    && src.includes('sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, sheetLayoutOut)'), 'the frame paints what it reaches, by side');
+  assert.ok(src.includes('sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut, seen)') && src.includes('sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut, seen)')
+    && src.includes('sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, [ax * kx, (H - ay) * ky, kx, ky], sheetLayoutOut)'), 'the frame paints what it reaches, by side');
   assert.ok(src.includes('drawBox(L.x0, L.y0, L.w, L.h)') && src.includes('drawBox(L.ax0, L.ay0, L.aw, L.ah)') && src.includes('gl.uniform2f(u.uSheetOff, L.ox, L.oy)'), 'those boxes, where the frame laid the picture');
   assert.ok(src.includes('gl.uniform4f(u.uSheetMap, L.cu, L.cv, L.ku, L.kv)') && src.includes('gl.uniform4f(u.uSheetBox, L.ulo, L.vlo, L.uhi, L.vhi)') && src.includes('gl.uniform4f(mu.uSpanBox, L.aulo, L.avlo, L.auhi, L.avhi)')
-    && src.includes('zMin = sheetZMin(rMin)') && src.includes('gl.uniform1f(su.uSheetRim, sheetSpanRim(rMin))'), 'and the readers are handed the same map, boxes and heights');
-  assert.ok(src.includes('if (s.z >= uSheetZMin && uv.x >= uSheetBox.x && uv.y >= uSheetBox.y && uv.x <= uSheetBox.z && uv.y <= uSheetBox.w) {') && src.includes('return sheetLight(s, zPix);'), 'a moment the sheet does not hold is painted where it is asked for');
-  assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, pSheet.z));'), 'by the function the sheet is painted with');
-  assert.ok(src.includes('if (pj.z >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, pScreen.z);')
-    && src.includes('d = sheetSpanFew(pj, pScreen.z, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
+    && src.includes('zMin = sheetZMin(rMin)') && src.includes('gl.uniform1f(su.uSheetRim, sheetSpanUp(rMin))'), 'and the readers are handed the same map, boxes and heights');
+  assert.ok(src.includes('if (ballUp(s) >= uSheetZMin && uv.x >= uSheetBox.x && uv.y >= uSheetBox.y && uv.x <= uSheetBox.z && uv.y <= uSheetBox.w) {') && src.includes('return sheetLight(s, zPix);'), 'a moment the sheet does not hold is painted where it is asked for');
+  assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, up));'), 'by the function the sheet is painted with');
+  assert.ok(src.includes('if (ballUp(pj) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, up);')
+    && src.includes('d = sheetSpanFew(pj, up, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
     && src.includes('float x = (float(i) + ph) * apart - n1;') && src.includes('float wI = 1.0 - abs(x) / n1;') && src.includes('apart = 2.0 * n1 / float(k);'), 'and a short exposure the second sheet does not hold is laid by the second pass, whole or by a few of its moments');
   // the two shaders' weights are the module's: a tent over two strides, and a step's worth of ones over the soft end
-  assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1) * uSheetStepAngle);') && src.includes('if (i >= 2 * n1 - 1) break;'));
+  assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1));') && src.includes('if (i >= 2 * n1 - 1) break;'));
   assert.ok(src.includes('float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);') && src.includes('gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN))'));
-  assert.ok(src.includes('vec3 pj = turnBy(pScreen, (float(clamp(uSpanN, 1, 16)) + ph) * uSheetStepAngle);') && src.includes('sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat, uOx, uOy)'), 'the strides begin one stride from the pose');
+  assert.ok(src.includes('vec3 pj = turnBy(eScreen, float(clamp(uSpanN, 1, 16)) + ph);') && src.includes('gl.uniformMatrix3fv(mu.uSpanStride, false, wayOf(Math.max(1, sN1)))'), 'the strides begin one stride from the pose');
   assert.ok(src.includes('for (int j = 1; j < 32; j++) {') && src.includes('int nodes = clamp(uTaps, 1, 31);') && src.includes('for (int i = 0; i < 31; i++) {') && src.includes('int n1 = clamp(uSpanN, 1, 16);'), 'the loops take the plan\'s most');
   assert.equal(SHEET_STRIDE_MAX, 16);
   assert.equal(SHEET_NODES_MAX, 31);

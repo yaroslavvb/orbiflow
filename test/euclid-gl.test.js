@@ -189,8 +189,8 @@ test('DISPLAY_E_FS and DOMAIN_E_FS declare Euclidean chart uniforms and paths', 
     for (const sym of [
       'uniform int uEuclidChart;',
       'uniform vec4 uEuclidParam;',
-      'uniform mat3 uRiemannT;',
-      'uniform mat3 uRiemannTPrev;',
+      'uniform vec4 uBall0;',
+      'uniform vec3 uBallTurn;',
       'uniform float uRpx;',
       'uniform float uDpr;',
       'uEuclidChart == 1',
@@ -585,7 +585,9 @@ test('Riemann zoomed child window centers on translated plane coordinates (n-121
     const uChildRect = gl._lastUniform('uChildRect');
     assert.ok(uChildRect && uChildRect[2] > 0, 'uChildRect carries active inverse span');
     const originX = uChildRect[0], originY = uChildRect[1], span = 1 / uChildRect[2];
-    const cx = originX + 0.5 * span, cy = originY + 0.5 * span;
+    // (told less the steps of the cell that the picture's own phase is told less, at the ball's anchor: src/ball-near.js. They are added again here)
+    const w0 = ballOf(euclidChartGeom('riemann', view.W, view.H, { zoom: view.zoom, cellScale: view.cellScale, riemannView: ball })).w0, phase = [gl._lastUniform('uVi0')[2], gl._lastUniform('uVi1')[2]];
+    const cx = originX + 0.5 * span + w0[0] + Vi[2] - phase[0], cy = originY + 0.5 * span + w0[1] + Vi[5] - phase[1];
     assert.ok(cx < -3 && cy < -9, `child center (${cx.toFixed(2)}, ${cy.toFixed(2)}) follows translated plane (-5.99, -12.47) instead of clamping near origin`);
     const fm = fluid.getFidelityMetrics();
     assert.ok(fm && fm.ppt <= 1.5, `ep-15013 zoomed 632 ppt=${fm?.ppt} is sharp`);

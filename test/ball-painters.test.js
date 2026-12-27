@@ -158,7 +158,6 @@ test('the Clocks\' ball stands where it stood as the exposure began and in its m
 });
 
 test('no shader works the ball out for itself any more', () => {
-  const src = new URL('../src/', import.meta.url), WAIT = ['fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
-  const has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT;|riemannDenom\(/.test(fs.readFileSync(new URL(f, src), 'utf8')));
-  assert.deepEqual(has.sort(), WAIT.sort(), 'those that are still to go over');
+  const src = new URL('../src/', import.meta.url), has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT|riemannDenom|RIEMANN_GLSL/.test(fs.readFileSync(new URL(f, src), 'utf8')));
+  assert.deepEqual(has, [], 'they take it from src/ball-near.js');
 });

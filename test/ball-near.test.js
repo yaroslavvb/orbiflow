@@ -84,7 +84,7 @@ test('the turn between two views has its digits however small it is, and its mat
 // ---- the shaders' own text, with a card's 24 bits
 const HEAD = '#version 300 es\nprecision highp float;\nin vec2 aAt; uniform vec2 uInvPxScale; out vec4 o; out vec4 q;\n';
 const lay = shader(`${HEAD}${BALL_GLSL}${BALL_STEPS_GLSL}${BALL_PIXEL_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up); vec2 dx, dy; q = vec4(ballPlane(e, px), px, room); ballSteps(e, up, dx, dy); o = vec4(dx, dy); q.w = ballPixel(up, px); }`);
-const moved = shader(`${HEAD}uniform float uT; uniform vec2 uGo;\n${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}${BALL_AHEAD_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up), u = ballUnit(e, up); o = vec4(ballMoved(e, u, uT), ballAhead(u.xy, room, uGo)); q = vec4(ballFrom(ballPlane(e, px)) - e, ballRim(room)); }`);
+const moved = shader(`${HEAD}uniform float uT; uniform vec2 uGo;\n${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}${BALL_AHEAD_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up), u = ballUnit(e, up); o = vec4(ballMoved(e, u, uT), ballAhead(e.xy, uGo)); q = vec4(ballFrom(ballPlane(e, px)) - e, ballRim(room)); }`);
 
 test('the text by which a shader knows of the ball: a pixel\'s place is right to 0.003 device px up to a hundred million times, and its steps to a hundred-thousandth', () => {
   for (const Z of ZOOMS) {

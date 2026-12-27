@@ -3,7 +3,7 @@
 
 import { bindDeepUniforms, deepNear } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
-import { defaultRiemannView } from './euclid-chart.js';
+import { ballOf, fromAnchor, setBall, turnFrom, turnPx } from './ball-near.js';
 import { I3, mul3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
 import { stepShutFade } from './fluid-zoom-core.js';
@@ -124,13 +124,13 @@ export function bindCuspDisplay(ctx, u, shown) {
   }
 }
 
-/** The zoom window of a flat surface, or none (`on`: it is shown), for a program that lays it over the parent's ink. */
-export function bindFlatChild(ctx, u, on) {
+/** The zoom window of a flat surface, or none (`on`: it is shown), for a program that lays it over the parent's ink. pose: the one that the program is told (fluid-display-flat.js), and after its six numbers the steps of the cell that it is less. */
+export function bindFlatChild(ctx, u, on, pose) {
   const { gl, zoomGL } = ctx;
   if (u.uChildRect != null) {
     const childOn = on && zoomGL && zoomGL.isActive(), rc = childOn ? zoomGL.rect() : null;
     if (u.uChildDye != null) gl.uniform1i(u.uChildDye, childOn ? zoomGL.shownTex().attach(1) : 0);
-    gl.uniform4f(u.uChildRect, childOn ? rc.originX : 0, childOn ? rc.originY : 0, childOn ? rc.invSpan : 0, childOn ? zoomGL.blendWeight() : 0);
+    gl.uniform4f(u.uChildRect, childOn ? rc.originX - pose[6] : 0, childOn ? rc.originY - pose[7] : 0, childOn ? rc.invSpan : 0, childOn ? zoomGL.blendWeight() : 0);
     if (u.uChildDyeRes != null) gl.uniform1f(u.uChildDyeRes, childOn ? zoomGL.dyeRes : 0);
   }
 }
@@ -138,37 +138,25 @@ export function bindFlatChild(ctx, u, on) {
 export function bindEuclidChartUniforms(ctx, frame, u) {
   if (!u) return;
   const gl = ctx.gl;
-  const mat3Scratch = ctx.mat3Scratch;
-  const { Ge, euclidChartId, Rpx, curDpr, cx, cy, subtypeE, shut, before } = frame;
+  const { Ge, euclidChartId, Rpx, curDpr, cx, cy, shut, before } = frame, near = Ge && euclidChartId === RIEMANN_ID ? ballOf(Ge) : null;
   if (u.uEuclidChart != null) gl.uniform1i(u.uEuclidChart, euclidChartId);
   const rpxE = Ge ? Ge.Rpx : Rpx;
   const zoomR = shut && (euclidChartId === RIEMANN_ID || euclidChartId === PROJ_ID) ? before?.zoomLogDelta || 0 : 0;
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, zoomR);
-  if (u.uZoomOffset != null) {
-    gl.uniform2f(
-      u.uZoomOffset,
-      zoomR ? (before.zoomOffsetX || 0) / Math.max(1e-6, rpxE) : 0,
-      zoomR ? -(before.zoomOffsetY || 0) / Math.max(1e-6, rpxE) : 0,
-    );
+  if (u.uZoomAbout != null) {
+    const ox = zoomR ? before.zoomOffsetX || 0 : 0, oy = zoomR ? before.zoomOffsetY || 0 : 0;
+    gl.uniform2f(u.uZoomAbout, ...(near ? fromAnchor(near, Ge.cx - ox, Ge.cy - oy) : [-ox / Math.max(1e-6, rpxE), oy / Math.max(1e-6, rpxE)]));
   }
   if (u.uRpx != null) gl.uniform1f(u.uRpx, Ge ? Ge.Rpx : Rpx);
   if (u.uDpr != null) gl.uniform1f(u.uDpr, curDpr);
   if (u.uCenter != null) gl.uniform2f(u.uCenter, Ge ? Ge.cx : cx, Ge ? Ge.cy : cy);
   if (u.uEuclidParam != null && Ge) {
     if (euclidChartId === PROJ_ID) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
-    else if (euclidChartId === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
     else if (euclidChartId === RING_ID) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
     else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
   }
-  if (u.uRiemannT != null) {
-    mat3Scratch.set((Ge && Ge.riemannView) || defaultRiemannView(subtypeE || 'wallpaper'));
-    gl.uniformMatrix3fv(u.uRiemannT, false, mat3Scratch);
-  }
-  if (u.uRiemannTPrev != null) {
-    const rvPrev = (shut && before && Array.isArray(before.riemannView) && before.riemannView.length === 9)
-      ? before.riemannView
-      : ((Ge && Ge.riemannView) || defaultRiemannView(subtypeE || 'wallpaper'));
-    mat3Scratch.set(rvPrev);
-    gl.uniformMatrix3fv(u.uRiemannTPrev, false, mat3Scratch);
+  if (near) {
+    setBall(gl, u, near);
+    if (u.uBallTurn != null) gl.uniform3f(u.uBallTurn, ...(shut && before?.riemannView ? turnPx(turnFrom(before.riemannView, Ge.riemannView), 1, Ge.Rpx) : [0, 0, 0]));
   }
 }

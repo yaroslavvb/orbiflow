@@ -19,26 +19,6 @@ export const fluidDarkMode = (dark, jets) => dark ? (jets ? 2 : 1) : 0;
 export const fluidGroundGLSL = (mode = 'uDark') =>
   `(${mode} > 1.5 ? vec3(0.0) : ${mode} > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973))`;
 
-// On the southern hemisphere 1 + z loses all its significant bits near
-// infinity. Rationalize it on the unit sphere. The guard is for the one
-// point without a finite preimage, well inside a single pixel's footprint.
-export const RIEMANN_GLSL = `
-float riemannDenom(vec3 q) {
-  return q.z < 0.0 ? max(1e-12, dot(q.xy, q.xy) / (1.0 - q.z)) : 1.0 + q.z;
-}
-vec2 riemannPlane(vec3 q, float denom) {
-  // Keep the singular point outside any finite drawing or zoom patch.
-  return denom <= 1e-12 ? vec2(1e6) : q.xy / denom;
-}
-// Linear size of a framebuffer pixel on the plane, before division by
-// the stereographic denominator. Orthographic projection compresses
-// area by z. At the silhouette use the depth spanned by one pixel.
-float riemannPixel(float radius, vec2 px, float z, float stereo) {
-  float stepR = sqrt(px.x * px.y) / radius;
-  return stereo * stepR * inversesqrt(max(z, sqrt(stepR)));
-}
-`;
-
 // The walls of a hyperbolic piece, as packHypWallBuf (fluid-gl-programs.js) packs them: uWallW, a wall's vector, and in its w
 // whether the way over it mirrors (-1); uWallInv0 to 2, the matrix that brings a place back over it, and in the first one's w
 // which inks change places there.
@@ -135,13 +115,14 @@ float lamH(vec2 uv, vec2 domCenter, vec2 domHalf) {
   return 2.0 / (1.0 - min(dot(z, z), 0.985));
 }`;
 
-/** The rim of a picture that is a disc of uRpx about uCenter, in the lines of a main() that has declared rimCov, rimSoft and specMask. */
-export const DISC_RIM_GLSL = `
-    float distRim = length(pos - uCenter) - uRpx;
+/** The rim of a picture that is a disc of uRpx about uCenter, in the lines of a main() that has declared rimCov, rimSoft and specMask; and those lines alone that go by how far outside of it the pixel is, distRim. */
+export const DISC_RIM_ENDS_GLSL = `
     rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
     if (rimCov <= 0.002) discard;
     rimSoft = smoothstep(0.0, 2.0, -distRim * uDpr);
     specMask = smoothstep(1.0, 3.0, -distRim * uDpr);`;
+export const DISC_RIM_GLSL = `
+    float distRim = length(pos - uCenter) - uRpx;` + DISC_RIM_ENDS_GLSL;
 
 /** The corners of a disc of uMeshR about uCenter, in the lines of a vertex shader's main(). */
 export const DISC_MESH_GLSL = `

@@ -8,6 +8,7 @@ import { toColMajor3 } from './gl-math.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { setBall } from './ball-near.js';
 import { SHOCK_SHADERS } from './fluid-shock-shaders.js';
 import { createPassPrograms, passVao } from './fluid-pass-gl.js';
 
@@ -185,9 +186,8 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
 
     renderVelocityE: ({
       velTex, center, size, scaleE, vi0, vi1, inv, frieze = 0, stripHalf = 1,
-      rpx = 1, euclidChart = 0, euclidParam, riemannT, forceSync = false,
+      rpx = 1, euclidChart = 0, euclidParam, near = null, forceSync = false,
     } = {}) => renderVelocity('E', velTex, forceSync, size, (p, uInvPxScale) => {
-      if (p.u.uRiemannT != null && riemannT) mat3Scratch.set(riemannT);
       bindUniforms(gl, p, {
         uVelocity: { tex: velTex, unit: 0 },
         uCenter: center,
@@ -202,8 +202,8 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
         uRpx: rpx,
         uEuclidChart: { i: euclidChart },
         uEuclidParam: euclidParam,
-        uRiemannT: riemannT ? mat3Scratch : null,
       });
+      if (near) setBall(gl, p.u, near);
     }),
 
     renderVelocityS: ({

@@ -86,6 +86,12 @@ function createFlatCell(gl) {
       gl.uniform1i(u.uDomainType, kind);
       gl.uniform2f(u.uRosette, rosette[0], rosette[1]);
     },
+    /** The steps of the cell that bring a place of the plane near to where that lies. A strip and a rosette stay where they are. */
+    stepsTo(x, y) {
+      if (kind !== 0) return [0, 0];
+      const i = Math.round(inv[0] * x + inv[1] * y), j = Math.round(inv[2] * x + inv[3] * y);
+      return [i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]];
+    },
     /** How many of its cells a pixel of the window goes, `per` as many as a step of one in the plane is long on a side of one. */
     bindGrid(u, per) { gl.uniform4f(u.uGrid, per * inv[0], per * inv[1], per * inv[2], per * inv[3]); },
   };
@@ -136,8 +142,11 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   const anchorRateNow = () => (st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate);
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
 
+  // (told less whole steps of the cell: the programs ask only where in that a place lies, and by the infinity of Riemann's sphere, as far out
+  //  on the plane as a deep zoom goes, a float has no digits left for it)
   function bindWindow(u) {
-    gl.uniform2f(u.uOrigin, originX, originY);
+    const [x, y] = cell.stepsTo(originX, originY);
+    gl.uniform2f(u.uOrigin, originX - x, originY - y);
     gl.uniform1f(u.uSpan, span);
   }
 
@@ -167,7 +176,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     gl.uniform1f(u.uParentRes, parentRes);
     bindWindow(u);
     gl.uniform1i(u.uHasPrevChild, start.prev ? 1 : 0);
-    gl.uniform2f(u.uPrevOrigin, start.prevX, start.prevY);
+    const [x, y] = cell.stepsTo(originX, originY);
+    gl.uniform2f(u.uPrevOrigin, start.prevX - x, start.prevY - y);
     gl.uniform1f(u.uPrevSpan, start.prevSpan);
     const cs = smoothCurlScale(st.blendAlpha);
     bindZoomShiftExtras(gl, u, st, {
