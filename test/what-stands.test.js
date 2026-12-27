@@ -52,9 +52,11 @@ async function through(file, at, change, comes, first = null, n = 40) {
   // (the Jets' canvas that was put away holds a picture still, of the surface that had it. The Ripples' is hidden by the stage's words too)
   const old = lines.slice(0, from), away = old.findLast((l) => l.startsWith(`style ${FLUID} visibility =`))?.endsWith('hidden') && old.some((l) => l.startsWith(`paint ${FLUID} `));
   const putBack = (l) => away && l.startsWith(`style ${FLUID} visibility =`) && !l.endsWith('hidden');
+  // (and one that never had a picture may be given its size: nobody sees that)
+  const isBare = !old.some((l) => l.startsWith(`paint ${comes} `)), unseen = (l) => isBare && l.startsWith(`set ${comes}.`);
   return {
     stood: frames.filter((i) => i < start).length, away: !!away,
-    changed: after.slice(0, start).filter((l) => onStage(l) || putBack(l)),
+    changed: after.slice(0, start).filter((l) => (onStage(l) && !unseen(l)) || putBack(l)),
     pictured: after.slice(start, end).some((l) => l.startsWith(`paint ${comes} `)),
   };
 }

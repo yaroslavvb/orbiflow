@@ -112,6 +112,10 @@ test('of those that nobody waits for a card has one long one at a time in its li
   const mac = createCard({ inLine: false }), its = visit(drawer(), mac);
   assert.equal(give({ links: its, card: mac }, list), 2);
   mac.card.at = 3; assert.equal(give({ links: its, card: mac }, list.slice(2)), 2, 'side by side');
+  // (on a later visit the system has them all, and one at a time between two looks of the page they would come a third of a second later than they can)
+  const box = drawer(), once = createCard(), had = visit(box, once);
+  for (const [ms, fs] of list) had.end(once.link(had, ms, 'v', fs).prog, true);
+  const again = createCard(); assert.equal(give({ links: visit(box, again), card: again }, list), 4, 'what it has made before, all at once');
 });
 
 // ---- the queues of the page on such a card (src/shader-compile.js). The page has one card, so the one that links in its line comes first here: once it was seen to link beside it, it does for good.

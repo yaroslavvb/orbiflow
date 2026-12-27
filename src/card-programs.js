@@ -119,9 +119,9 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     isBeside,
     /**
      * May another be begun that nobody waits for, beside those that are being linked? In a line they would add up to one long stand: there one at a time, with the
-     * pictures between them; but for a short one behind another, which costs next to nothing there and shows whether they go side by side.
+     * pictures between them. But for one that the card has made before, and a short one behind another, which cost next to nothing there; and the short one shows whether they go side by side.
      */
-    hasRoom: (vs, fs) => !isInLine() || (begun.length === 1 && vs.length + fs.length < SHORT),
+    hasRoom: (vs, fs) => !isInLine() || met.has(nameOf(vs, fs)) || (begun.length === 1 && vs.length + fs.length < SHORT),
     /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short, and what this card has made before. */
     mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || met.has(nameOf(vs, fs)),
   };
