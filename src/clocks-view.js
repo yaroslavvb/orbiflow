@@ -343,10 +343,11 @@ export function createClocksView(deps) {
     const open = exposureSpan(motion);
     if (open > 0) fronts.moved(open, clock());
     // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
-    if (!shutter.prepare(meshOf())) { why = 'being made'; return false; }
+    if (!shutter.prepare(meshOf(), disc.sphereChart)) { why = 'being made'; return false; }
     const size = paneSize(), step = stepOnBall(disc.sphereChart, G, motion, open, size.W, size.H), { travel } = step;
-    if (step.why) { shutSharpOk = step.turns; why = step.why; return false; }
+    if (step.why) { why = step.why; return false; }
     shutSharpOk = travel >= 0.6;
+    if (step.sheet && !shutter.turnsOnSheet()) { why = 'being made'; return false; }
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
     clear(size, true); ball.hide(); fold.hide();
@@ -414,7 +415,7 @@ export function createClocksView(deps) {
     // (a painter that is still being made tells the page when it is there: the pane draws anew then, and comes here again. It is
     // begun by the first picture at rest, in no turn of its own: Play pressed as the page came to rest began with six pictures
     // from the canvas, at 0.55 of their size on a laptop, the coarse start of his note of Mon 14 Dec 2026, 22:36)
-    if (!(sphere ? shutter.prepare(meshOf()) : (folded ? foldPainter : clockMesh)(chain.peekGL?.(), redrawn))) return;
+    if (!(sphere ? shutter.prepare(meshOf(), disc.sphereChart) : (folded ? foldPainter : clockMesh)(chain.peekGL?.(), redrawn))) return;
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
@@ -515,7 +516,7 @@ export function createClocksView(deps) {
       // (each of the three below has a WebGL context of its own. Chrome on Android keeps eight, and for a ninth it takes away the one drawn
       // with longest ago: that was the Jets', dead until a reload. There each is opened by the first picture that asks for it)
       if (/Android/i.test(globalThis.navigator?.userAgent)) return;
-      if (disc.kind === 'S') shutter.prepare(meshOf(disc.canvas));             // (the canvas here has no size before its first picture)
+      if (disc.kind === 'S') shutter.prepare(meshOf(disc.canvas), disc.sphereChart);   // (the canvas here has no size before its first picture)
       else if (disc.kind === 'H') fold.prepare(disc);
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },

@@ -356,6 +356,53 @@ vec3 mercToS2(vec2 Z) {
 }
 `;
 
+/**
+ * The other way, from the ball to the sheet, for a shutter that is handed a finished picture of the sheet and has to know where the ball's
+ * points stood in it before the ball turned (clocks-shutter-gl.js). A sheet is told from the knot that is nearest to the point: with s the
+ * stereographic coordinate from there, the way in the plane is a root of s times a row in a power of s, whose terms go down by 8 on Lee's
+ * triangle and by 5 at the least on Peirce's square (sphere-chart.js, which has a second row, from its poles). Half a turn about a knot is
+ * nothing to the ball, so either root will do.
+ */
+export const COMPLEX_GLSL = `
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 croot(vec2 a) {
+  float r = sqrt(0.5 * (length(a) + abs(a.x))), i = r > 0.0 ? 0.5 * a.y / r : 0.0;
+  return a.x >= 0.0 ? vec2(r, i) : vec2(abs(i), a.y < 0.0 ? -r : r);
+}`;
+/** The integral of dt / sqrt(1 - t^m) from 0 to t, over t, as a shader's function of the complex v = t^m: so many terms of its row. */
+export function rowGLSL(name, m, terms) {
+  const c = [1];
+  for (let k = 1; k < terms; k++) c.push((c[k - 1] * (2 * k - 1)) / (2 * k));
+  const a = c.map((x, k) => f(x / (m * k + 1)));
+  return `
+vec2 ${name}(vec2 v) {
+  vec2 h = vec2(${a[terms - 1]}, 0.0);
+${a.slice(0, -1).reverse().map((x) => `  h = cmul(h, v) + vec2(${x}, 0.0);`).join('\n')}
+  return h;
+}`;
+}
+
+// (the half turns of the ball carry the point to where the knot on the right in front is the nearest; the edge to the one on the left is the
+// real axis, so that the other three knots stand at the cube roots of 2 sqrt 2)
+export const LEE_FROM_GLSL = `${rowGLSL('leeRow', 6, 5)}
+vec2 leeFrom(vec3 p) {
+  vec2 knot = vec2(${f(FACE / 2)}, 0.0);
+  if (${f(R23)} * (abs(p.x) - abs(p.y)) + ${f(2 * R13)} * p.z >= 0.0) {
+    if (p.x < 0.0) { knot.x = -knot.x; p.xy = -p.xy; }
+  } else {
+    knot = vec2(0.0, p.y < 0.0 ? ${f(-FACE_UP)} : ${f(FACE_UP)});
+    p = p.y < 0.0 ? vec3(-p.y, -p.x, -p.z) : vec3(p.y, p.x, -p.z);
+  }
+  vec2 s = vec2(${f(R23)} * p.z - ${f(R13)} * p.x, -p.y) / (1.0 + ${f(R23)} * p.x + ${f(R13)} * p.z);
+  return knot - ${f(2 * 2 ** 0.25)} * cmul(croot(s), leeRow(${f(Math.SQRT1_2 / 2)} * cmul(s, cmul(s, s))));
+}`;
+
+export const MERC_FROM_GLSL = `
+vec2 mercFrom(vec3 p) {
+  float up = min(log((1.0 + abs(p.y)) / max(length(p.xz), 1e-6)), ${f(MERC_END)});
+  return vec2(atan(p.x, p.z), p.y < 0.0 ? -up : up);
+}`;
+
 /** How far a pixel reaches on the ball, against the plane: 1 / the sheet's scale. */
 export const SHEET_REACH_GLSL = `
 float leeReach(vec3 p) {

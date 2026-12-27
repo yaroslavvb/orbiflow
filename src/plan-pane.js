@@ -74,14 +74,18 @@ export function planPane(v) {
  *             Clocks', Draw's): on the two charts that show the whole plane (the row 'folding' too)
  *   ring      chain-gl's shutter opens on the ring's turn: the print's own mesh where `mesh` (the row 'mesh'), then the
  *             picture made on the pool (the row '2d-blur')
+ *   round     it opens on one of the two charts that show the whole plane, for a picture there that nobody else exposes:
+ *             one that the folding pass did not draw and a canvas has, the Kagome's; and a print under the pane that has
+ *             no shutter of its own there and lends itself to this one, what he drew. By the same two rows
  *   last      the row that draws when none of those did: 'pool' (the picture made for the shutter, as it is, where a
  *             print is under the pane) or 'flat-2d'
  * Facts (v): isFluid, over, hasAnyWeaveE, hasAnyCollarE, useDomainGL (as the page hands it), euclidChart, wallpaper (its
  * pattern has a lattice), marksShown (the group's marks are to be drawn over a fluid's canvas), underPaint
- * (a print under the pane, the Clocks), underMesh (it paints its own mesh), motion (the page's), chainReady, marksOff,
- * chosen, preview, hasNames. Questions: collarGL (chain-gl can draw the collar's strands: a walk of the collar),
- * folding.pass (the pane makes its folding pass, the first time it is asked), folding.asks (the pass can be asked and
- * can render), ringOpens (the shutter opens on this turn of the ring: chain-gl.js opens2D, as in planShutter).
+ * (a print under the pane, the Clocks), underLent (it has no shutter on those two charts), underMesh (it paints its own
+ * mesh), motion (the page's), chainReady, marksOff, chosen, preview, hasNames. Questions: collarGL (chain-gl can draw the
+ * collar's strands: a walk of the collar), folding.pass (the pane makes its folding pass, the first time it is asked),
+ * folding.asks (the pass can be asked and can render), ringOpens and roundOpens (the shutter opens on this motion there:
+ * chain-gl.js opens2D, as in planShutter).
  */
 export function* planFlat(v) {
   let folding = false, marks = false;
@@ -97,12 +101,14 @@ export function* planFlat(v) {
   // (underPaint: a print on a canvas of its own under this one, the Clocks, goes through the ring's blur with the marks)
   const ringCanBlur = !!(v.euclidChart === 'ring' && (!v.isFluid || v.underPaint) && !v.over && v.motion && v.motion.open > 0 && v.chainReady);
   const ring = ringCanBlur && (yield 'ringOpens');
-  // a print's own mesh, with no mark, choice, preview or name to lay over it (:750); the pool's picture where a print is
-  // under the pane and the shutter could not take it (:771)
-  const mesh = ring && !!(v.underPaint && v.underMesh && v.marksOff && !v.chosen && !v.preview && !v.hasNames);
-  return done({ folding, marks, ring, mesh, last: ring && v.underPaint ? 'pool' : 'flat-2d' });
+  const roundCanBlur = !!(v.euclidChart !== 'ring' && !folding && (v.underPaint ? v.underLent : !v.isFluid) && !v.over && v.motion && v.motion.open > 0 && v.chainReady);
+  const round = roundCanBlur && !!(yield 'roundOpens');
+  // a print's own mesh, with no mark, choice, preview or name to lay over it (:750), or on those two charts with the marks
+  // laid over it by the folding pass; the pool's picture where a print is under the pane and the shutter could not take it (:771)
+  const mesh = !!(v.underPaint && v.underMesh) && (round ? marks || (!!v.marksOff && !v.chosen) : ring && !!v.marksOff && !v.chosen && !v.preview && !v.hasNames);
+  return done({ folding, marks, ring, round, mesh, last: (ring || round) && v.underPaint ? 'pool' : 'flat-2d' });
 }
-planFlat.asks = done(['collarGL', 'folding.pass', 'folding.asks', 'ringOpens']);
+planFlat.asks = done(['collarGL', 'folding.pass', 'folding.asks', 'ringOpens', 'roundOpens']);
 
 /**
  * The plane, hyperbolic or flat: its GL rows, once D.draw has shown its scene. A step.

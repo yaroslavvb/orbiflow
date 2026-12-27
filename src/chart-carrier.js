@@ -17,7 +17,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    chart has no place for it.
  *   space(P, x, t)   the point itself, into t
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
- *   limb             { cx, cy, R }: the circle a globe ends at, or null
+ *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   whole            the chart tears nothing, however long a stretch is in it: the disc, Klein's, the half-plane and the band, and past 16 times the camera there (draw-ink.js)
  *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
@@ -119,7 +119,7 @@ export function carrier(disc, kind) {
     if (chart === 'globe') {
       const R = G.Rpx, cx = G.cx, cy = G.cy;
       return {
-        ...base, pieces: true, limb: { cx, cy, R },
+        ...base, pieces: true, limb: { cx, cy, R, k: R },
         put: (P, x, out) => { at(P, x); out[2] = R; out[3] = t[2]; if (t[2] < 0) return hide(out, cx, cy, R, t[0], t[1]); out[0] = cx + R * t[0]; out[1] = cy - R * t[1]; return 1; },
       };
     }
@@ -129,7 +129,7 @@ export function carrier(disc, kind) {
     if (chart === 'projdisc') {
       const R = G.Rpx, cx = G.cx, cy = G.cy;
       return {
-        ...base, pieces: true, limb: { cx, cy, R },
+        ...base, pieces: true, limb: { cx, cy, R, k: R },
         put: (P, x, out) => {
           at(P, x);
           if (t[2] < 0) { out[2] = R; out[3] = t[2]; return hide(out, cx, cy, R, t[0], t[1]); }
@@ -142,7 +142,7 @@ export function carrier(disc, kind) {
     if (chart === 'lambert') {
       const R = G.Rpx, cx = G.cx, cy = G.cy;
       return {
-        ...base, pieces: true, limb: { cx, cy, R },
+        ...base, pieces: true, limb: { cx, cy, R, k: 0.5 * R },
         put: (P, x, out) => {
           at(P, x);
           if (t[2] < -0.995) return 0;
@@ -161,7 +161,7 @@ export function carrier(disc, kind) {
       // (the plane on Riemann's sphere, seen as a globe: euclid-chart.js, projectEuclidInto, with the far side told apart)
       const R = G.riemannView, sr = G.stereoR, Rp = G.Rpx, cx = G.cx, cy = G.cy;
       return {
-        ...base, pieces: true, limb: { cx, cy, R: Rp },
+        ...base, pieces: true, limb: { cx, cy, R: Rp, k: ((0.82 * Rp) / sr) * (1 + Math.hypot(R[2], R[5])) },
         put: (P, x, out) => {
           at(P, x);
           const ax = t[0] / sr, ay = t[1] / sr, a2 = ax * ax + ay * ay, inv = 1 / (1 + a2), qx = 2 * ax * inv, qy = 2 * ay * inv, qz = (1 - a2) * inv;

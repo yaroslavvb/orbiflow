@@ -54,7 +54,7 @@ const circle = (kind, q, dir, r, K) => { const out = new Array(3 * K); for (let 
  * The painter of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `ink`: createDrawInk's; `deps`:
  * the view's, for getPicked and getPickedCopy.
  *   paint(g, pr, t, dt, what)   one frame, or a part of it
- *   moves(pr), widest(pr)       what a frame has
+ *   moves(pr), widest(pr), halfOf(items)       what a frame has
  */
 export function createDrawPaint(state, ink, deps) {
   const { line, dot, spot, wedge, sizeAt, scaleAt, dashes, flush } = ink;
@@ -64,6 +64,8 @@ export function createDrawPaint(state, ink, deps) {
   const rimOf = (el, kind) => { let r = rims.get(el); if (!r) { r = circle(kind, el.q, el.dir, el.r, 40); rims.set(el, r); } return r; };
   /** Whether a frame has anything that is not the same from one frame to the next while the picture stands. */
   const moves = (pr) => !!state.live || !!(deps.getPicked && deps.getPicked()) || pr.items.some((it) => it.type !== 'stroke' || it.beads > 0);
+  /** How far the ink of these things reaches at the most from the line or the point that each is told by, a length of the surface. */
+  const halfOf = (items) => items.reduce((w, it) => Math.max(w, 0.5 * (it.w || 0), it.type === 'wheel' ? 1.9 * it.w : it.type !== 'stroke' ? it.r || 0 : it.beads > 0 ? it.r || 1.6 * it.w : 0), 0);
   /** The widest line or ball of a frame, as a length of the surface: of the drawing, and of what is under the hand. */
   function widest(pr) {
     const { live } = state;
@@ -313,5 +315,5 @@ export function createDrawPaint(state, ink, deps) {
     last.drawn = drawnOf(pr.copies); last.prims += ink.prims(); last.balls = ink.balls(); last.ms += nowMs() - t1; last.t = t; last.loop = pr.loop; last.N = N;
     return true;
   }
-  return { paint, moves, widest };
+  return { paint, moves, widest, halfOf };
 }

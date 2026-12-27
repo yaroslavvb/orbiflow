@@ -7,7 +7,7 @@ import { defineFlag, flag } from './flags.js';
 import { QUAD_VS, linkProgram } from './gl-utils.js';
 import { chartMeant, chartNamed } from './chart-common.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
-import { LEE, MERCATOR, LEE_SIDE, LEE_GLSL, MERC_GLSL, SHEET_REACH_GLSL, MERC_END } from './sphere-sheet.js';
+import { LEE, MERCATOR, LEE_SIDE, LEE_GLSL, MERC_GLSL, SHEET_REACH_GLSL, MERC_END, COMPLEX_GLSL, rowGLSL, LEE_FROM_GLSL, MERC_FROM_GLSL } from './sphere-sheet.js';
 
 defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic lookup table for inverse Peirce Quincuncial projection' });
 //   View-space unit vectors p = [x, y, z] on S^2 have +z toward the viewer, +x right, +y up.
@@ -923,6 +923,41 @@ export const SHEET_AT_GLSL = SHEET_GLSL + `
 bool onSheet(int chart) { return chart == 2 || chart >= 5; }
 vec3 sheetAt(int chart, vec2 Z, sampler2D lut, int useLut) {
   return chart == 2 ? peirceToS2Fast(Z, lut, useLut) : sheetToS2Fast(chart, Z, lut, useLut);
+}
+`;
+
+/**
+ * The other way, in a shader that has PEIRCE_GLSL and COMPLEX_GLSL before it: one of the places of the point p of the ball on Peirce's square
+ * (sphere-sheet.js has how, at Lee's). From the pole in the middle of a tile by the fourth power of the disc's own coordinate, or from the
+ * nearest knot by the square of the coordinate there, whichever is the smaller: 0.21 at the most.
+ */
+const PEIRCE_FROM_GLSL = `${rowGLSL('peirceRow', 4, 6)}
+vec2 peirceFrom(vec3 p) {
+  vec3 a = abs(p);
+  bool over = a.y > a.x;       // (the map is its own mirror image over the diagonal)
+  if (over) a.xy = a.yx;
+  vec2 w = a.xy / (1.0 + a.z), s = vec2(a.z, -a.y) / (1.0 + a.x), w2 = cmul(w, w), byPole = cmul(w2, w2), byKnot = -cmul(s, s);
+  vec2 Z = dot(byPole, byPole) < dot(byKnot, byKnot) ? 1.414213562 * cmul(w, peirceRow(byPole)) : vec2(PEIRCE_K, 0.0) - 2.0 * cmul(croot(s), peirceRow(byKnot));
+  if (over) Z = Z.yx;
+  if (p.z < 0.0) Z = PEIRCE_K - Z.yx;
+  return vec2(p.x < 0.0 ? -Z.x : Z.x, p.y < 0.0 ? -Z.y : Z.y);
+}`;
+/** The same of any sheet, in a shader that has PEIRCE_GLSL before it: `sheetFrom`, one of the point's places, and `sheetNear`, the one of all of them (Z is one) that is nearest to a place. */
+export const SHEET_FROM_GLSL = COMPLEX_GLSL + PEIRCE_FROM_GLSL + LEE_FROM_GLSL + MERC_FROM_GLSL + `
+vec2 sheetFrom(int chart, vec3 p) { return chart == 2 ? peirceFrom(p) : chart == 5 ? leeFrom(p) : mercFrom(p); }
+// (the sheet's own period that is nearest to d)
+vec2 sheetLap(int chart, vec2 d) {
+  if (chart == 6) return vec2(6.28318531 * floor(d.x / 6.28318531 + 0.5), 0.0);
+  if (chart == 2) { vec2 n = floor(vec2(d.x + d.y, d.x - d.y) / PEIRCE_PERIOD + 0.5); return PEIRCE_TILE * vec2(n.x + n.y, n.x - n.y); }
+  float j = floor(d.y * ${(1 / LEE.at(0, 1)[1]).toFixed(10)} + 0.5), i = floor(d.x * ${(1 / LEE_SIDE).toFixed(10)} - 0.5 * j + 0.5);
+  return vec2((i + 0.5 * j) * ${LEE_SIDE.toFixed(8)}, j * ${LEE.at(0, 1)[1].toFixed(8)});
+}
+vec2 sheetNear(int chart, vec2 Z, vec2 to) {
+  Z += sheetLap(chart, to - Z);
+  if (chart == 6) return Z;
+  vec2 other = vec2(chart == 2 ? PEIRCE_TILE : ${LEE.half[0].toFixed(8)}, 0.0) - Z;
+  other += sheetLap(chart, to - other);
+  return dot(Z - to, Z - to) <= dot(other - to, other - to) ? Z : other;
 }
 `;
 

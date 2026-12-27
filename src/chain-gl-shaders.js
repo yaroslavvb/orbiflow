@@ -1759,12 +1759,13 @@ void main() {
 // point stood then: by the plane's step carried through the chart, and on Riemann's sphere by the sphere's own turn. The
 // page has that as a matrix for each of five moments (uWay: e-chart-motion.js, chartWay). wayTo makes a place of one, and
 // the pixel's way is a polynomial through its five. The moments stand at (j + phase) / uTaps of the exposure, or at a
-// pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan, uGrown) widens the
-// picture about the point that it leaves where it is (uZoomPivot). Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
+// pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan, uGrown; uGrownAll: by the end of all
+// passes) widens the picture about the point that it leaves where it is (uZoomPivot). Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
 // A sample that falls off the screen, or behind the sphere, goes by the pattern's lattice (plane units) to the copy nearest
 // the plane point at the screen's centre (uLatMode.yz: copyOf). If that copy is off the screen too, a sample still on the
 // sphere's front and inside the disc is taken at the screen's edge, as the plane's pass takes it; one behind the sphere or
-// past the disc is left out. (Until Tue 15 Dec 2026 the first kind was left out as well. Zoomed in past a lattice cell, near
+// past the disc is left out; but where a zoom has brought the disc's edge out over a place, the moments before that are of the ground.
+// (Until Sat 26 Dec 2026 they were left out too, and a zoom made the picture brighter toward the edge the faster it went. Until Tue 15 Dec 2026 the first kind was left out as well. Zoomed in past a lattice cell, near
 // the edge that the motion comes from, both passes then lost the moments past the edge, and the second no longer filled
 // between the first's: an outline stood in copies a first-pass pitch apart, a comb, at his view of 442 on Riemann's sphere
 // at zoom 5 and x16.) The disc's own edge keeps the sharp picture's coverage: the moments are averaged as colours of what
@@ -1778,6 +1779,8 @@ uniform vec2 uZoomSpan;
 uniform vec2 uZoomPivot;
 uniform mat4 uWay[${WAY_PARTS}];
 uniform float uGrown[${WAY_PARTS}];
+uniform float uGrownAll;
+uniform float uPast;
 uniform mat3 uRiemannT;
 uniform vec4 uLatE;
 uniform vec4 uLatInv;
@@ -1814,21 +1817,53 @@ bool copyOf(vec3 p, bool riem, float zs, out vec2 pos) {
   pos = uRect.xy + q.xy * uRect.z;
   return q.z > 0.0 && dot(q.xy, q.xy) < 1.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
 }
+// the pixel's way: a polynomial of the time through the places of p at those five, less p itself
+void wayOf(vec3 p, bool riem, out vec3 a[${WAY_PARTS}]) {
+  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], uGrown[${i}], p, riem)`).join(', ')};
+  ${WAY_K.map((k) => `a[${k}] = ${WAY_K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')};`).join('\n  ')}
+}
+// Past the edge there is what the picture has there, nothing or the ground. By the edge a line that he drew goes over it, by its round end (uPast, px): that ink goes with the edge, and is told
+// from the edge's own place. And where a zoom has drawn the edge in, the ball had the place before. (u: the place, in radii)
+vec4 pastEdge(vec2 u, vec2 uv0, float ph) {
+  vec2 went = (u - uZoomPivot) * uGrownAll, by = u * (0.9999 * inversesqrt(dot(u, u)));
+  float near = length(u + clamp(-dot(u, went) / max(1e-12, dot(went, went)), 0.0, 1.0) * went), n = 0.0;
+  if ((near - 1.0) * uRect.z > uPast) return sampleLin(uv0);
+  vec4 acc = vec4(0.0), around = sampleLin(clamp(step(2.0 * uRect.xy, uCssSize), 1.0 / uCssSize, 1.0 - 1.0 / uCssSize));   // (the ground: of the picture's corners the one farthest from the ball)
+  vec3 p = vec3(by, sqrt(1.0 - dot(by, by))), a[${WAY_PARTS}];
+  wayOf(p, uRect.w > 1.5, a);
+  float part = 1.0 / float(uTaps), grew = exp(uZoomSpan.x + ph * uZoomSpan.y), more = exp(uZoomSpan.y);   // (by how much the picture has grown since the moment, and from one to the next)
+  for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+    if (j >= uTaps) break;
+    float s = (float(j) + ph) * part;
+    vec3 to = p + a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4])));
+    vec2 q = to.xy + (u - by) * grew, pos = uRect.xy + q * uRect.z, was = mix(uZoomPivot, u, grew);
+    grew *= more;
+    if (to.z <= 0.0 || any(lessThan(pos, vec2(0.0))) || any(greaterThan(pos, uCssSize))) continue;
+    vec4 has = sampleLin(pos / uCssSize);
+    // (what has gone in from the edge since is a whole line there, and a third of one reached the edge, the less the farther out: clocks-shutter-gl.js, ended)
+    if (dot(was, was) > 1.0 && dot(q, q) < 1.0) { float left = max(0.0, 1.0 - (length(was) - 1.0) * uRect.z / max(uPast, 1e-3)); has = mix(around, has, left * left / 3.0); }
+    acc += has;
+    n += 1.0;
+  }
+  return n > 0.0 ? acc / n : sampleLin(uv0);
+}
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, u = (cssPos - uRect.xy) / uRect.z;
-  float r2 = dot(u, u);
-  if (r2 >= 1.0) { o = uSrcTransparent > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
+  float r2 = dot(u, u), ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
   bool riem = uRect.w > 1.5;
-  vec3 p = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
+  if (r2 >= 1.0) {
+    o = encodeOut(pastEdge(u, uv0, ph));
+    if (uShade > 0.5) { vec3 pScreen = vec3(u, 0.0); o.rgb *= ${GLOBE_SHADE_GLSL}; }
+    return;
+  }
+  vec3 p = vec3(u, sqrt(1.0 - r2)), a[${WAY_PARTS}];
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], uGrown[${i}], p, riem)`).join(', ')};
-  vec3 ${WAY_K.map((k) => `a${k} = ${WAY_K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')}`).join(',\n    ')};
-  vec3 reach = ${WAY_K.map((k) => `abs(a${k})`).join(' + ')};
+  wayOf(p, riem, a);
+  vec3 reach = ${WAY_K.map((k) => `abs(a[${k}])`).join(' + ')};
   vec2 far = reach.xy * uRect.z, toUv = uRect.z / uCssSize;
   if (reach.z < p.z && sqrt(r2) + length(reach.xy) < 1.0 && all(greaterThan(cssPos, far)) && all(lessThan(cssPos + far, uCssSize))) {
-    vec2 b0 = uv0 + a0.xy * toUv, ${WAY_K.slice(1).map((k) => `b${k} = a${k}.xy * toUv`).join(', ')};
+    vec2 b0 = uv0 + a[0].xy * toUv, ${WAY_K.slice(1).map((k) => `b${k} = a[${k}].xy * toUv`).join(', ')};
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float s = (float(j) + ph) * part;
@@ -1839,10 +1874,12 @@ void main() {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float s = (float(j) + ph) * part;
-      vec3 to = p + a0 + s * (a1 + s * (a2 + s * (a3 + s * a4)));
+      vec3 to = p + a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4])));
       vec2 pos = uRect.xy + to.xy * uRect.z, there;
-      bool faces = to.z > 0.0 && dot(to.xy, to.xy) < 1.0;
+      // (a zoom that has brought the edge out over a place found the ground there, and the picture has that past its edge)
+      bool faces = to.z > 0.0, ground = faces && dot(to.xy, to.xy) >= 1.0;
       if (!(faces && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize)))) {
+        if (ground) continue;
         if (uLatMode.x > 0.5 && copyOf(to, riem, exp(uZoomSpan.x + (float(j) + ph) * uZoomSpan.y), there)) pos = there;
         else if (!faces) continue;
       }
@@ -1850,12 +1887,11 @@ void main() {
       wSum += 1.0;
     }
   }
+  vec4 mean = wSum > 0.0 ? acc / wSum : sampleLin(uv0);
   float cov = clamp(0.5 - (sqrt(r2) - 1.0) * uRect.z * uDpr, 0.0, 1.0);
-  if (uSrcTransparent > 0.5) {
-    vec4 lin = wSum > 0.0 ? (acc / wSum) : sampleLin(uv0);
-    o = encodeOut(lin * cov);
-    return;
-  }
-  o = encodeOut(acc.a <= 1e-5 ? sampleLin(uv0) : vec4(acc.rgb / acc.a * cov, cov));
+  // (the edge that a zoom moves is in the mean itself: a moment has as much of the ball as it had then)
+  if (uGrown[4] != 0.0) o = encodeOut(mean);
+  else if (uSrcTransparent > 0.5) { o = encodeOut(mean * cov); return; }
+  else o = encodeOut(acc.a <= 1e-5 ? sampleLin(uv0) : vec4(acc.rgb / acc.a * cov, cov));
   if (uShade > 0.5) { vec3 pScreen = p; o.rgb *= ${GLOBE_SHADE_GLSL}; }
 }`;

@@ -1345,8 +1345,8 @@ export function createEuclidDrawer(labelTracker) {
     paintWeave(ctx, p);
     if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
     else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
-    // (the Riemann sphere's limb, where no fluid runs)
-    if (chartId === RIEMANN_ID && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
+    // (the Riemann sphere's limb, where no fluid runs. It stands still while what is under it moves: of a picture that goes through a shutter it is laid on what comes out, disc.js, blurRound)
+    if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
     paintLines(ctx, p);
     paintCones(ctx, p);
     paintPreview(ctx, p);

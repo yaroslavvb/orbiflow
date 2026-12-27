@@ -12,7 +12,8 @@ import { measureFlatFlow } from '../src/fluid-display-flat-shut.js';
 import { directSphereTaps, shutterWeight } from '../src/sphere-shutter.js';
 import { exposeSphere, stepOnBall } from '../src/print-canvas.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
-import { PLANE_ID } from '../src/chart-ids.js';
+import { PLANE_ID, RING_ID, PEIRCE_ID, LEE_ID, MERCATOR_ID } from '../src/chart-ids.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 
 const near = (a, b, eps, what) => assert.ok(Math.abs(a - b) <= eps, `${what}: ${a} against ${b}`);
 const STEP = 1 / 60;
@@ -81,6 +82,21 @@ test('the Jets on the plane: the pose before says the size the picture had, and 
   }
 });
 
+test('the Jets in a frieze\'s ring have a zoom about the hand, and beside it the strip\'s own slide: one motion, and the hand\'s own place stands', () => {
+  const W = 1376, H = 894, V = [1, 0, 0.4, 0, 1, 0, 0, 0, 1], ctx = { currentDomain: { frieze: true, stripHalf: 1.5 }, ensureFlowPlaneFastP: () => true, ensureShutFbos: () => true };
+  for (const ratio of [1.03, 0.95, 1.12]) for (const turned of [0, 0.05]) {
+    const Ge = euclidChartGeom('ring', W, H, { subtype: 'frieze', zoom: 1.4 }), x = 700, y = 150, cx = 660, cy = 480, scaleE = 233;
+    // (the ring's middle went away from the hand with the zoom: before it stood at x - (x - cx) / ratio. The place that stands is told from the middle of now, x to the right and y down, the other way round)
+    const grown = Math.log(ratio), before = { kind: 'E', Vi: [1, 0, V[2] + turned * Ge.ringKappa, 0, 1, 0, 0, 0, 1], zoomLogDelta: grown, zoomOffsetX: cx - x, zoomOffsetY: cy - y, zoomPx: Math.abs(1 - 1 / ratio) * 700 };
+    const f = measureFlatFlow(ctx, { W, H, wPx: W, hPx: H, cx, cy, scaleE, euclidChartId: RING_ID, before, picToDom: { kind: 'E', Vi: V }, shut: true, shutOpen: 1, useFastShutter: true, Ge }, V);
+    near(f.grownE, grown, 0, 'what it grew by'); assert.ok(f.canFlowBlurE && f.flowTravelE >= before.zoomPx, 'and it is exposed');
+    if (turned) { near(f.flowXE.k, -0.5 * turned, 1e-12, 'the ring\'s turn'); continue; }
+    const out = new Float64Array(4 * 7); fillPlaneTapMats(out, new Float64Array(4), f.flowXE, 0, 2, 7, 0.5, scaleE, 0, 2 * grown, 0, 1);
+    const u = (x - cx) / scaleE, v = (cy - y) / scaleE;
+    for (let j = 0; j < 7; j++) near(Math.hypot(out[4 * j] * u - out[4 * j + 1] * v + out[4 * j + 2] - u, out[4 * j + 1] * u + out[4 * j] * v + out[4 * j + 3] - v) * scaleE, 0, 1e-6, `${ratio}: px that the held place goes by moment ${j}`);
+  }
+});
+
 test('the Jets in the half-plane have a zoom exposed as on every chart; two fingers that slid and stop fade as one does; and a zoom of a millionth beside a slide adds nothing to its way', () => {
   let zoom = 1.4, M = [1, 0, 0, 0, 1, 0, 0, 0, 1], clock = 5000;
   const disc = { get zoom() { return zoom; }, cx: () => 400, cy: () => 300, Rpx: () => 280 * zoom, deep: () => null }, now = performance.now; performance.now = () => clock;
@@ -106,7 +122,7 @@ test('the Jets in the half-plane have a zoom exposed as on every chart; two fing
 });
 
 test('a ball\'s step for the prints with a canvas of their own: a zoom alone has a way, a turn or a slide beside it adds its own', () => {
-  const G = { cx: 688, cy: 447, Rpx: 420, S: 210 }, zoom = { kind: 'S', open: 2 / 60, step: STEP, zoomLog: 0.03 }, turn = { wx: 0, wy: 1.2, wz: 0, radPerSec: 1.2 };
+  const G = { cx: 688, cy: 447, Rpx: 420, S: 210, originScale: 148 }, zoom = { kind: 'S', open: 2 / 60, step: STEP, zoomLog: 0.03 }, turn = { wx: 0, wy: 1.2, wz: 0, radPerSec: 1.2 };
   const alone = stepOnBall('globe', G, zoom, STEP, 1376, 894);
   assert.equal(alone.why, ''); near(alone.travel, 0.03 * 420, 1e-9, 'the globe\'s rim'); near(alone.grown, 0.03, 0, 'the whole of it'); assert.equal(alone.angle, 0);
   near(stepOnBall('globe', G, zoom, STEP / 2, 1376, 894).grown, 0.015, 1e-12, 'a shutter of half a step');
@@ -114,14 +130,19 @@ test('a ball\'s step for the prints with a canvas of their own: a zoom alone has
   const both = stepOnBall('stereo', G, { ...zoom, omega: turn }, STEP, 1376, 894);
   near(both.angle, 1.2 * STEP, 1e-12, 'the turn'); assert.ok(both.travel > 0.03 * 800 + 1.2 * STEP * 200);
   assert.deepEqual(stepOnBall('peirce', G, zoom, STEP, 1376, 894).slide, [0, 0]);
-  assert.equal(stepOnBall('peirce', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'the sphere turns in the square');
+  assert.equal(stepOnBall('peirce', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'no slide');
   assert.equal(stepOnBall('globe', G, { ...zoom, zoomLog: 0 }, STEP, 1376, 894).why, 'no turn');
-  // two fingers that part also turn a little, by a third of a degree a picture, and on the sheets that is a turn of the ball: a pinch is a pinch all the same
-  const twist = (deg) => ({ wx: 0, wy: 0, wz: 1, radPerSec: (deg * Math.PI) / 180 / STEP });
-  for (const sheet of ['peirce', 'lee', 'mercator']) {
-    const pinched = stepOnBall(sheet, G, { ...zoom, omega: twist(0.4), peirceVel: [0.05, 0] }, STEP, 1376, 894);
-    assert.ok(!pinched.why && pinched.grown === 0.03 && pinched.slide[0] > 0, `${sheet}: with a turn of 0.4 degrees it is exposed`);
-    assert.ok(stepOnBall(sheet, G, { ...zoom, omega: twist(8), peirceVel: [0.05, 0] }, STEP, 1376, 894).turns, `${sheet}: and a ball that is turned in it is not`);
+  // two fingers that part also turn a little, by a third of a degree a picture, and on the sheets that is a turn of the ball: a pinch is a pinch all the same. A turn that is seen is told
+  // with the slide and the zoom beside it (until Sat 26 Dec 2026 such a picture had no exposure at all: *532 on Peirce's square stood sharp under two fingers that turned it)
+  const twist = (deg) => { const r = (deg * Math.PI) / 180 / STEP; return { wx: 0, wy: 0, wz: r, radPerSec: r }; }, sheets = { peirce: PEIRCE_ID, lee: LEE_ID, mercator: MERCATOR_ID };
+  for (const [sheet, chartId] of Object.entries(sheets)) {
+    const at = { ...G, chartId, originScale: sheet === 'peirce' ? 210 / Math.SQRT2 : 210, ox: 0.3, oy: -0.2 };
+    const pinched = stepOnBall(sheet, at, { ...zoom, omega: twist(0.4), peirceVel: [0.05, 0] }, STEP, 1376, 894);
+    assert.ok(!pinched.why && !pinched.sheet && pinched.mode === 2 && pinched.grown === 0.03 && pinched.slide[0] > 0, `${sheet}: with a turn of 0.4 degrees it is exposed, along its slide`);
+    const turned = stepOnBall(sheet, at, { ...zoom, omega: twist(8), peirceVel: [0.05, 0] }, STEP, 1376, 894), step = 0.05 * STEP * 210;
+    assert.deepEqual([turned.why, turned.mode, turned.axis, turned.sheet, turned.grown], ['', 6, [0, 0, 1], { chart: chartId, pan: [0.3, -0.2] }, 0.03], `${sheet}: and a ball that is turned on it as a turn`);
+    near(turned.angle, (8 * Math.PI) / 180, 1e-12, 'by all of it'); near(turned.slide[0], step, 1e-12, 'with the slide'); near(turned.travel, pinched.travel + turned.angle * at.originScale, 1e-9, 'and as far as the pane\'s own ball goes there');
+    near(stepOnBall(sheet, at, { ...zoom, zoomLog: 0, omega: twist(8) }, STEP / 2, 1376, 894).angle, (4 * Math.PI) / 180, 1e-12, `${sheet}: alone, and by a shutter of half a step`);
   }
   // a zoom's way is the farthest place's already: no more moments for the stretch toward the corner of the stereographic chart, which a turn has
   const taps = (motion, travel) => { const step = stepOnBall('stereo', G, motion, STEP, 1376, 894); return exposeSphere({ W: 1376, H: 894, ...step }, { ...G, rVis: 3.9 }, motion, travel ?? step.travel, 0).taps; };
@@ -141,22 +162,22 @@ const { fakeCanvas, swapGlobals } = await import('./_dom.js'), { createMockGl } 
 const W = 800, H = 600, collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
 
 function paneOf(t, sig, chart, subtype) {
-  const none = () => {}, quiet = () => new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 14 }) : none), set: () => true }), told = {}, box = () => ({ left: 0, top: 0, width: W, height: H });
+  const none = () => {}, quiet = () => new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 14 }) : /Gradient/.test(k) ? () => ({ addColorStop: none }) : none), set: () => true }), told = {}, box = () => ({ left: 0, top: 0, width: W, height: H });
   const { gl } = createMockGl({ uniforms: 'program', tagOf: (src) => (/uniform vec2 uZoomSpan|uJitStep/.test(src) ? 'shutter' : 'other'), own: () => ({
     ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88e4, LINEAR_MIPMAP_LINEAR: 0x2703, SRGB8_ALPHA8: 0x8c43, TRIANGLE_STRIP: 5, isContextLost: () => false, getExtension: () => null, getParameter: () => 4096, pixelStorei: none, generateMipmap: none,
-    deleteBuffer: none, scissor: none, enableVertexAttribArray: none, vertexAttribPointer: none, vertexAttribDivisor: none, drawArraysInstanced: none, drawElements: none, drawElementsInstanced: none }) });
+    deleteBuffer: none, scissor: none, enableVertexAttribArray: none, vertexAttribPointer: none, vertexAttribDivisor: none, drawArraysInstanced: none, drawElements: none, drawElementsInstanced: none, uniformMatrix4fv: none }) });
   // (the first pass of a picture is the one that goes over the whole exposure)
-  for (const k of ['uniform1i', 'uniform2f', 'uniform4f', 'uniform4fv']) { const was = gl[k]; gl[k] = (loc, ...v) => { if (loc?.p?.tag === 'shutter' && !(loc.name in told)) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v; return was(loc, ...v); }; }
+  for (const k of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform4f', 'uniform4fv']) { const was = gl[k]; gl[k] = (loc, ...v) => { if (loc?.p?.tag === 'shutter' && !(loc.name in told)) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v; return was(loc, ...v); }; }
   const canvas = fakeCanvas({ gl, ctx2d: quiet, width: W, height: H, className: 'chain-gl', getBoundingClientRect: box }), overlay = fakeCanvas({ ctx2d: quiet, width: W, height: H, parentElement: canvas.parentElement, without: ['style', 'remove'], getBoundingClientRect: box });
   const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 1, addEventListener: none, matchMedia: () => ({ matches: false }) }, Path2D: class { moveTo() {} lineTo() {} closePath() {} arc() {} quadraticCurveTo() {} rect() {} } });
   t.after(page.restore);
   let clock = 2000; t.mock.method(globalThis.performance, 'now', () => clock);
   const disc = createDisc(overlay), model = makeModel(sig), kind = model.kind;
   disc.kind = kind; if (subtype) disc.setEuclidSubtype(subtype); if (subtype === 'rosette') disc.setWhole(3.2); disc.setChart(chart); disc.cx();
-  /** A picture `ms` after the last one, with the frame's motion beside a zoom, or none. */
-  const draw = (motion = null, ms = 1000 / 60) => {
+  /** A picture `ms` after the last one, with the frame's motion beside a zoom, or none. (`more`: what the page says otherwise of the draw) */
+  const draw = (motion = null, ms = 1000 / 60, more = {}) => {
     clock += ms; for (const k of Object.keys(told)) delete told[k];
-    disc.setChart(chart); disc.draw({ kind, chart, print: 'chain', model, colors: ['#18a'], names: [null], collar, scene: { cones: [], lines: [], rims: [], funnels: [] }, motion, useDomainGL: false, zoom: disc.zoom });
+    disc.setChart(chart); disc.draw({ kind, chart, print: 'chain', model, colors: ['#18a'], names: [null], collar, scene: { cones: [], lines: [], rims: [], funnels: [] }, motion, useDomainGL: false, zoom: disc.zoom, ...more });
     return disc.blurInfo();
   };
   /** On the plane: how far the first pass's last moment reads the pixel (x, y) from itself, px. */
@@ -175,6 +196,51 @@ test('a rosette in the plane is kept by its point, and a zoom about the hand car
     p.disc.setZoomAbout(p.disc.zoom * by, 620, 220);
     assert.ok(p.draw().blurActive, `${by}: exposed`); near(p.readsAside(620, 220), 0, 1e-3, `${by} about 620,220, px`);
     assert.ok(p.readsAside(100, 500) > 200 * Math.abs(1 - 1 / by), `${by}: and the far side goes`);
+  }
+});
+
+// (his question of Sat 26 Dec 2026, 13:41, "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?": under a zoom every print in a frieze's ring stood sharp, for the exposure knew only its turn)
+test('a zoom in a frieze\'s ring is exposed about the hand, with the ring\'s own turn beside it', (t) => {
+  const p = paneOf(t, '22i', 'ring', 'frieze'), turn = (angle) => ({ ...slide(0, 0), X: { k: -0.5 * angle / STEP, br: 0, bi: 0 } });
+  assert.ok(p.disc.exposesZoom('E'), 'it has a shutter for one');
+  p.draw();
+  for (const by of [1.03, 0.95, 1.1]) {
+    p.disc.setZoomAbout(p.disc.zoom * by, 420, 150);
+    assert.ok(p.draw().blurActive, `${by}: exposed`); near(p.readsAside(420, 150), 0, 1e-3, `${by}: the hand\'s place, px`);
+    assert.ok(p.readsAside(400, 560) > 300 * Math.abs(1 - 1 / by), `${by}: and the far side of the ring goes`);
+    p.disc.setZoomAbout(p.disc.zoom / by, 420, 150);
+    assert.ok(p.draw(turn(0.04)).blurActive, 'with a turn beside it');
+    const [a, b] = p.told.uTapsMat.slice(4 * (p.told.uTaps[0] - 1)), u = (p.told.uTaps[0] - 1) / p.told.uTaps[0];
+    near(Math.hypot(a, b), by ** -u, 2e-3, 'it grew'); near(Math.atan2(b, a), -0.04 * u, 2e-3, 'and turned');
+  }
+  p.draw(null, 500); assert.ok(!p.draw().blurActive, 'and at rest it is sharp');
+});
+
+test('on Riemann\'s sphere and the projective disc a painted picture goes through the shutter of those charts, under a drag, a turn and a zoom', (t) => {
+  for (const chart of ['riemann', 'proj']) {
+    const p = paneOf(t, '632', chart, 'wallpaper'), ways = { drag: slide(0.05, 0.02), ball: { ...slide(0, 0), omega: { wx: 0, wy: 3, wz: 0.5, radPerSec: Math.hypot(3, 0.5) } } };
+    p.draw(); assert.ok(!p.draw().blurActive, `${chart}: sharp at rest`);
+    // (its program is made by the first who asks)
+    for (const [name, motion] of Object.entries(ways)) {
+      const goes = chart === 'riemann' || name === 'drag', got = p.draw(motion);
+      assert.equal(got.blurActive, goes, `${chart}, ${name}`); if (goes) { assert.equal(p.told.uRect[3], chart === 'proj' ? 1 : 2, 'by its own geometry'); assert.equal(p.disc.renderPath(), '2d-blur'); }
+    }
+    p.disc.setZoomAbout(1.04, 620, 220); assert.ok(p.draw().blurActive, `${chart}: a zoom`);
+    near(p.told.uZoomPivot[0] * p.disc.Rpx() + p.disc.cx(), 620, 1e-6, 'about the hand'); near(p.disc.cy() - p.told.uZoomPivot[1] * p.disc.Rpx(), 220, 1e-6, 'about the hand');
+    p.draw(); assert.ok(!p.draw().blurActive && p.disc.renderPath() === '2d', 'and sharp once it rests');
+  }
+});
+
+// (the Clocks and the Scrolls have a shutter of their own on Riemann's sphere, and the page says of a fluid alone that its marks are to be exposed: exposeGenerators is false for these two)
+test('a rosette\'s marks go through that shutter as well, over the Clocks, which expose themselves there, and over what he drew, with the drawing', (t) => {
+  const p = paneOf(t, '5.', 'riemann', 'rosette'), ball = { ...slide(0, 0), omega: { wx: 0, wy: 3, wz: 0.5, radPerSec: Math.hypot(3, 0.5) } };
+  const over = { fluid: true, collar: null, marks: true, exposeGenerators: false, scene: { cones: [{ f: 0, p: [0.6, 0.2, 1], order: 5, T: [1, 0, 0.6, 0, 1, 0.2, 0, 0, 1] }], lines: [], rims: [], funnels: [] }, orders: [5] };
+  for (const [name, under] of [['the Clocks', { underPaint: () => {} }], ['a drawing', { underPaint: () => {}, underLent: true, underPast: 3 }]]) {
+    const heard = [], more = { ...over, ...under, onGeneratorDraw: (drawn, exposed) => heard.push(drawn && exposed) };
+    p.draw(null, 500, more); assert.ok(!p.draw(null, 16, more).blurActive && p.disc.renderPath() === '2d', `${name}: sharp at rest`);
+    heard.length = 0;
+    assert.ok(p.draw(ball, 16, more).blurActive, `${name}: exposed as the ball turns`); assert.equal(p.disc.renderPath(), '2d-blur'); assert.equal(p.told.uRect[3], 2, 'by the ball\'s own geometry');
+    assert.deepEqual(heard, [true], `${name}: and the page is told so`); assert.equal(p.told.uPast[0], under.underPast || 0, 'with how far ink stands over the edge');
   }
 });
 

@@ -438,7 +438,8 @@ test('drawProjected routes fluid moving proj, riemann, and ring through chainGL 
 test('FLOW_ECHART_FS supports transparent marks and euclid-draw suppresses ringBadges/bigCones when glDrewCones is true', (t) => {
   assert.match(FLOW_ECHART_FS, /uniform float uSrcTransparent;/);
   assert.match(FLOW_ECHART_FS, /float wSum = 0\.0;/);
-  assert.match(FLOW_ECHART_FS, /if \(uSrcTransparent > 0\.5\)\s*\{[\s\S]*?acc \/ wSum/);
+  assert.match(FLOW_ECHART_FS, /vec4 mean = wSum > 0\.0 \? acc \/ wSum/);
+  assert.match(FLOW_ECHART_FS, /if \(uSrcTransparent > 0\.5\)\s*\{ o = encodeOut\(mean \* cov\)/);
 
   const prevPath = globalThis.Path2D;
   t.after(() => {

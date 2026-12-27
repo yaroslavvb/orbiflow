@@ -9,6 +9,7 @@ import { euclidChartGeom, projectEuclidInto, stepRiemannView, spinRiemannView, d
 import { sphereDeltaOmega } from '../src/sphere-shutter.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
+import { shader } from './_glsl-card.js';
 
 // The flat pattern's shutter on the projective chart and on Riemann's sphere (n-1214-204840, his notes of Mon 14 Dec
 // 2026, 20:48 to 21:06: "the motion blur is not there"). These pin the map that FLOW_ECHART_FS runs per moment.
@@ -184,9 +185,60 @@ test('the way that the card is given goes where the tap says, on both charts: wi
 
 test('the shutter asks nothing of a pixel whose whole way is on the picture, and has no sine and no logarithm of its own', () => {
   const main = FLOW_ECHART_FS.slice(FLOW_ECHART_FS.indexOf('void main()'));
-  assert.equal((main.match(/wayTo\(uWay\[\d\], uGrown\[\d\], p, riem\)/g) || []).length, WAY_PARTS);
+  assert.equal((FLOW_ECHART_FS.match(/wayTo\(uWay\[\d\], uGrown\[\d\], p, riem\)/g) || []).length, WAY_PARTS);
+  assert.match(main, /if \(r2 >= 1\.0\) \{\s*o = encodeOut\(pastEdge\(u, uv0, ph\)\);[^}]*\}\s*return;/, 'a place past the edge has a way of its own, and the others know nothing of it');
   assert.doesNotMatch(FLOW_ECHART_FS, /\b(sin|cos|log|atan)\(/);
   const quick = main.slice(main.indexOf('if (reach.z < p.z'), main.indexOf('} else {'));
   assert.match(quick, /acc \+= sampleLin\(b0 \+ s \* \(b1 \+ s \* \(b2 \+ s \* \(b3 \+ s \* b4\)\)\)\);/);
   assert.doesNotMatch(quick, /exp\(|copyOf|continue/);
+});
+
+// The program itself, on a picture made up for it: what it leaves of a pixel, once the exposure is `turn` radians about the middle of the ball and a zoom of `zoom` (a logarithm) about `pivot`, in radii.
+const PANE = { W: 640, H: 480, cx: 300, cyUp: 250, Rpx: 180 };
+function exposed(lit, { turn = 0, zoom = 0, pivot = [0, 0], taps = 24, clear = false, lattice = null, past = 0 }) {
+  const { W, H, cx, cyUp, Rpx } = PANE, omega = { wx: 0, wy: 0, wz: turn, radPerSec: turn }, way = chartWay(E_CHART_RIEMANN, null, turn ? omega : null, 2.1, null, 0, 1), sh = shader(FLOW_ECHART_FS);
+  sh.set({ uSrc: (uv) => lit(uv[0] * W - cx, uv[1] * H - cyUp), uSrcFlipY: 0, uSrcLinear: 1, uDstLinear: 1, uCssSize: [W, H], uDstInv: [1 / W, 1 / H], uTaps: taps, uJit: [0, 0], uRect: [cx, cyUp, Rpx, 2], uParam: 2.1, uZoomSpan: [0, zoom / taps], uZoomPivot: pivot, uGrownAll: Math.expm1(zoom), uPast: past,
+    uWay: Array.from({ length: WAY_PARTS }, (_, i) => Array.from({ length: 4 }, (_, c) => Array.from(way.slice(16 * i + 4 * c, 16 * i + 4 * c + 4)))), uGrown: Array.from(zoomGrowth(0, zoom)),
+    uRiemannT: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], uLatE: lattice ? [1, 0, 0, 1] : [0, 0, 0, 0], uLatInv: lattice ? [1, 0, 0, 1] : [0, 0, 0, 0], uLatMode: lattice ? [2, 0, 0, 0] : [0, 0, 0, 0], uTapPhase: 0.5, uDpr: 1, uSrcTransparent: clear ? 1 : 0, uShade: 0 });
+  return (x, y) => sh.run({ gl_FragCoord: [cx + x, cyUp + y, 0, 1] }).o;
+}
+
+// (what he drew goes through this shutter since Sat 26 Dec 2026. A line that comes to the ball's edge is a bead over it, of half its width, and the beads stood sharp round a picture that turned)
+test('what goes over the ball\'s edge goes round with it, and farther out the picture is as it was', () => {
+  const { Rpx } = PANE, turn = 0.2, taps = 24;
+  // a picture of one spoke in sixteen, out to 9 px past the edge, on a ground of 0.1
+  const at = (a, r) => (r < Rpx + 9 && Math.cos(16 * a) > 0.4 ? 0.9 : 0.1), lit = (x, y) => { const v = at(Math.atan2(y, x), Math.hypot(x, y)); return [v, v, v, 1]; };
+  for (const lattice of [null, true]) {
+    const got = exposed(lit, { turn, taps, lattice, past: 9 }); let worst = 0, sharp = 0, n = 0;
+    for (let i = 0; i < 90; i++) for (const r of [Rpx + 1.5, Rpx + 6]) {
+      const a = (2 * Math.PI * i) / 90 + 0.01, is = got(r * Math.cos(a), r * Math.sin(a))[0];
+      let mean = 0; for (let j = 0; j < taps; j++) mean += at(a + (turn * (j + 0.5)) / taps, r) / taps;
+      worst = Math.max(worst, Math.abs(is - mean)); sharp = Math.max(sharp, Math.abs(at(a, r) - mean)); n++;
+    }
+    assert.ok(worst < 0.09 && sharp > 0.4, `${n} places past the edge: ${worst} off the mean of their way, and the sharp ink ${sharp}`);
+    assert.deepEqual(got(Rpx + 40, 0).map((v) => +v.toFixed(4)), [0.1, 0.1, 0.1, 1]);
+  }
+  // (and no farther than the ink stands there: the pattern that goes in from the edge would be laid past it, 24 px wide, round the projective disc of *532 as it was dragged)
+  const far = exposed(lit, { turn, taps, past: 4 }); let round = 0;
+  for (let i = 0; i < 90; i++) { const a = (2 * Math.PI * i) / 90 + 0.01, x = (Rpx + 6) * Math.cos(a), y = (Rpx + 6) * Math.sin(a); round = Math.max(round, Math.abs(far(x, y)[0] - lit(x, y)[0])); }
+  assert.ok(round < 1e-6, `past the ink the picture is as it was: ${round}`);
+  // (and marks alone, which are cut off at the edge, leave nothing past it)
+  const marks = exposed((x, y) => (Math.hypot(x, y) < Rpx && Math.cos(16 * Math.atan2(y, x)) > 0.4 ? [0.9, 0.9, 0.9, 1] : [0, 0, 0, 0]), { turn, clear: true });
+  for (let i = 0; i < 12; i++) assert.deepEqual(marks((Rpx + 4) * Math.cos(i / 2), (Rpx + 4) * Math.sin(i / 2)), [0, 0, 0, 0]);
+});
+
+// (toward the edge a picture was the brighter the faster it was zoomed: the moments before the edge had come so far were left out, and they are of the ground. Found Sat 26 Dec 2026, on *4. as he drew on it, at 14 % a picture)
+test('a zoom moves the ball\'s edge, and the edge is exposed with it, in and out, over a ground and over none', () => {
+  const { Rpx } = PANE, taps = 24, ink = (x, y) => 0.3 + 0.25 * Math.sin(x / 9) + 0.25 * Math.cos(y / 7);
+  for (const [name, ground] of [['a ground', [0.1, 0.1, 0.1, 1]], ['none', [0, 0, 0, 0]]]) for (const zoom of [0.14, -0.14, 0.03]) for (const pivot of [[0, 0], [0.5, -0.3], [150, 40]]) {
+    const by = Math.hypot(...pivot) > 10 ? zoom / 150 : zoom, lit = (x, y) => (Math.hypot(x, y) < Rpx ? [ink(x, y), ink(x, y), ink(x, y), 1] : ground), got = exposed(lit, { zoom: by, pivot, taps }), what = `${name}, ${by} about ${pivot}`;
+    let worst = 0, sharp = 0, n = 0;
+    for (let i = 0; i < 40; i++) for (const r of [0.4, 0.8, 0.9, 0.96, 1.04, 1.1, 1.2]) {
+      const a = 0.157 * i, x = r * Rpx * Math.cos(a), y = r * Rpx * Math.sin(a), is = got(x, y), mean = [0, 0, 0, 0], px = pivot.map((v) => v * Rpx);
+      for (let j = 0; j < taps; j++) { const g = Math.exp((by * (j + 0.5)) / taps); lit(px[0] + (x - px[0]) * g, px[1] + (y - px[1]) * g).forEach((v, k) => { mean[k] += v / taps; }); }
+      worst = Math.max(worst, ...is.map((v, k) => Math.abs(v - mean[k]))); sharp = Math.max(sharp, ...lit(x, y).map((v, k) => Math.abs(v - mean[k]))); n++;
+    }
+    // (a moment that stands within a hair of the edge may be taken to be on the other side of it)
+    assert.ok(worst < 1.6 / taps && sharp > Math.min(0.25, 3 * Math.abs(zoom)), `${what}: ${n} places, ${worst} off the mean of their way, and the sharp picture ${sharp}`);
+  }
 });

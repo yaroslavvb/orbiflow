@@ -76,6 +76,7 @@ export function createDrawView(deps) {
     // or moved, folded; { ways } cannons whose way is shown; { hide } ids of the drawing's things not to draw meanwhile
     live: null,
     reach: 0,                              // how far the drawing reaches from the place a copy is known by, a length of the surface
+    half: 0, past: 0,                      // half of its widest line, the same; and in px where a round picture ends: so far the ink of a line there stands over the edge
     sink: null,                            // the chip's frame while the painter lays into it (draw-prims-gl.js); null while it paints a canvas
     tilesWant: 'auto', meshWant: true,     // which way the strokes are laid: 'auto', or 'on' and 'off' for a check; whether a moving frame is asked of the chip
     last: { copies: 0, drawn: 0, prims: 0, balls: 0, ms: 0 },   // the record of the last frame
@@ -159,7 +160,7 @@ export function createDrawView(deps) {
     const { set, live } = state, { kind } = set, pickedId = deps.getPicked ? deps.getPicked() : null;
     const rk = rev + '|' + (live ? live.rev || 0 : 0) + '|' + (pickedId || '');
     if (rk === reachKey && state.reach !== 0) return;
-    reachKey = rk;
+    reachKey = rk; state.half = painter.halfOf(items);
     let far = Math.max(reachFrom(items, kind, set.q), set.room || 0, 1e-6);
     // (the chosen thing's end is drawn too, and a cannon's stands farther out than the cannon is large)
     const chosen = pickedId ? (live && live.items ? live.items.find((it) => it.id === pickedId) : null) || items.find((it) => it.id === pickedId) : null;
@@ -258,6 +259,7 @@ export function createDrawView(deps) {
     const got = deps.getItems ? deps.getItems(lite(gr)) : null, items = got ? got.items : [], rev = got ? got.rev : -1;
     measure(items, rev);
     walk(gr, C, W, H);
+    state.past = C.limb ? 1 + state.half * C.limb.k : 0;
     const { peirce } = C, N = set.N || 1, loop = !!(tc && tc.m > 1);
     const seen = poleSeen(gr, items), square = peirce ? sheetCopies(peirce, sheetOf(peirce.chartId).span) : null;
     state.last.copies = copies.length; state.last.ms = nowMs() - t1;
@@ -290,7 +292,7 @@ export function createDrawView(deps) {
     const source = sphere ? canvas : disc && disc.canvas;
     if (!source || (!sphere && !(chain && chain.isReady()))) return;
     // (what lays the strokes is still being made: the page is told when it is there, and comes here again)
-    if (!(sphere ? shutter.prepare(primsFor) : primsFor(chain.peekGL?.(), redrawn))) return;
+    if (!(sphere ? shutter.prepare(primsFor, disc.sphereChart) : primsFor(chain.peekGL?.(), redrawn))) return;
     const key = [restKind, source.width, source.height, state.set ? state.set.kind : '', tiles.isOn() ? tiles.atlas.key : ''].join('|');
     wantKey = key;
     if (key === warmed || (warmTimer && key === warmKey)) return;
@@ -393,16 +395,17 @@ export function createDrawView(deps) {
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
     if (!G) { why = 'no chart'; return false; }
     // (until it is made the sphere that turns is drawn as it stands: a tenth of a second of the same picture, sharp)
-    if (!shutter.prepare(state.meshWant ? primsFor : null)) { why = 'being made'; return false; }
+    if (!shutter.prepare(state.meshWant ? primsFor : null, disc.sphereChart)) { why = 'being made'; return false; }
     const size = paneSize(), step = stepOnBall(disc.sphereChart, G, motion, exposureSpan(motion), size.W, size.H), { travel } = step;
     if (step.why) { why = step.why; return false; }
+    if (step.sheet && !shutter.turnsOnSheet()) { why = 'being made'; return false; }
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
     clear(size, true);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     const t = time(), dt = frameSpan(t);
-    const opts = exposeSphere({ W: size.W, H: size.H, geom: null, taps: 0, soft: 0, ...step }, G, motion, travel, stepBefore);
+    const opts = exposeSphere({ W: size.W, H: size.H, geom: null, taps: 0, soft: 0, past: state.past, ...step }, G, motion, travel, stepBefore);
     // (laid by the chip straight into the shutter's own source where it can be, the pane's marks over it there:
     // draw-chip.js. Else painted on a canvas first and handed over, as before.)
     let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay, dark: pr.dark });
@@ -489,8 +492,9 @@ export function createDrawView(deps) {
     covers: () => on && shutter.isShown(),                                      // (as the Clocks': clocks-view.js)
     shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
-    /** On Riemann's sphere and the projective disc a drawing has no shutter yet: it stands sharp while it moves. */
-    sharpOnBall: true,
+    /** On Riemann's sphere and the projective disc a drawing goes through the pane's shutter too, where the Clocks have one of their own (clocks-ball-gl.js); and how far its ink stands over the edge there, px. */
+    lentOnBall: true,
+    overEdge: () => state.past,
     /** The length of that shutter's exposure, in steps of the picture: 1 the even step, up to 2 with its soft end. */
     shutterSteps: () => (on && own && baked > 0 ? ownSteps : 0),
     /** The print onto the pane's own canvas g, for the pane to take through its shutter with the rest of the moving picture. */
