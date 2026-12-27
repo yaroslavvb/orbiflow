@@ -184,9 +184,10 @@ section('Jets print', async () => {
 
   // the three geometries, the charts, and the kinds of feature
   // (of: a funnel that has a body carries two jets since Fri 4 Dec 2026, one into the surface and one out along its
-  // flare. The last number is how many wells: one on each cone point and corner, four up a cusp)
+  // flare. The last number is how many wells: one on each cone point and corner, and none up a cusp, which had four until
+  // Wed 9 Dec 2026: they flooded it with ink out to infinity, jet-look.js)
   let bad = '', listed = '', grids = '';
-  for (const [sig, ch, n, wells, wide] of [['3333', 'klein', 4, 4], ['23i', 'uhp', 4, 6], ['333*', 'disc', 4, 3], ['22*i', 'disc', 4, 6], ['oo', 'disc', 4, 0, true], ['of', 'disc', 4, 0, true], ['2222', '', 4, 4], ['*632', '', 3, 3], ['ii', '', 2, 0], ['532', '', 3, 3], ['1', '', 4, 0]]) {
+  for (const [sig, ch, n, wells, wide] of [['3333', 'klein', 4, 4], ['23i', 'uhp', 4, 2], ['333*', 'disc', 4, 3], ['22*i', 'disc', 4, 2], ['oo', 'disc', 4, 0, true], ['of', 'disc', 4, 0, true], ['2222', '', 4, 4], ['*632', '', 3, 3], ['ii', '', 2, 0], ['532', '', 3, 3], ['1', '', 4, 0]]) {
     await J.evaluate(([h]) => { location.hash = h; }, [`k=${sig}${ch ? '&chart=' + ch : ''}&print=jets&jets=fill`]);
     await up(J, sig);
     const k = await J.evaluate(() => window.orbiflow.jetsStep(200));
@@ -196,12 +197,13 @@ section('Jets print', async () => {
     grids += ` ${sig}:${r.dyeRes}`;
     // (a sphere's ink and Klein's 2x magnified chart have twice the grid: his notes of 2*2 and 222∞/o2 Klein blurriness.
     // And so has a piece that fills the disc, since his note of Sun 6 Dec 2026, 13:24, of oof: oo is 0.93 of the disc's
-    // radius wide and of 0.88, where 0.85 is the least for it; 333* and 22*i are smaller and keep 512. And since Sun 27 Dec
-    // 2026 on a strong desk each that would be soft on 512: 23∞ in the half-plane, at 2.6 px to a texel)
-    const wantDye = (kind === 'S' || ch === 'klein' || wide || (ch === 'uhp' && r.gpuClass === 'desktop_high')) ? 1024 : 512;
-    if (!(k === 200 && r.jets && r.jets.on && r.jets.jets.length === n && r.jets.wells.length === wells && !r.lost && r.glErr === 0 && c.col > 8 && !r.barHidden && r.pressed === 'pan' && r.dyeRes === wantDye)) bad += ` ${sig}${ch ? '/' + ch : ''}: jets ${r.jets ? r.jets.jets.length : 0} (${n} expected), wells ${r.jets && r.jets.wells ? r.jets.wells.length : 0} (${wells}), ran ${k}, lost ${r.lost}, glErr ${r.glErr}, ${c.col.toFixed(1)} % coloured, grid ${r.dyeRes}, pressed ${r.pressed}`;
+    // radius wide and of 0.88, where 0.85 is the least for it. That is the least they may have. On a strong card some have
+    // more: 2222 and ∗632 1024 and a ball 1536, and since his ask of Sat 19 Dec 2026, "Look for holes in rendering quality",
+    // a frieze and the ball with no symmetry too. How much by which card, the unit tests hold: test/plan-fluid.test.js)
+    const leastDye = (kind === 'S' || ch === 'klein' || wide) ? 1024 : 512;
+    if (!(k === 200 && r.jets && r.jets.on && r.jets.jets.length === n && r.jets.wells.length === wells && !r.lost && r.glErr === 0 && c.col > 8 && !r.barHidden && r.pressed === 'pan' && r.dyeRes >= leastDye && r.dyeRes <= 1.5 * 1024)) bad += ` ${sig}${ch ? '/' + ch : ''}: jets ${r.jets ? r.jets.jets.length : 0} (${n} expected), wells ${r.jets && r.jets.wells ? r.jets.wells.length : 0} (${wells}), ran ${k}, lost ${r.lost}, glErr ${r.glErr}, ${c.col.toFixed(1)} % coloured, grid ${r.dyeRes}, pressed ${r.pressed}`;
   }
-  ok(!bad, 'Jets streams on the hyperbolic plane in each chart (3333 in Klein\'s, 23∞ in the half-plane), over a mirror, a corner at infinity, handles and a funnel, on the flat 2222, ∗632 and the frieze ∞∞, and on the spheres 532 and 1; every cone point and corner has its well, a cusp four; a sphere\'s and Klein\'s ink have a grid of 1024, and so has a piece that fills the disc (oo, of) and on a strong desk 23∞ in the half-plane; the others of 512', bad || `(jets+wells:${listed}; grids:${grids})`);
+  ok(!bad, 'Jets streams on the hyperbolic plane in each chart (3333 in Klein\'s, 23∞ in the half-plane), over a mirror, a corner at infinity, handles and a funnel, on the flat 2222, ∗632 and the frieze ∞∞, and on the spheres 532 and 1; every cone point and corner has its well, a cusp none; a sphere\'s and Klein\'s ink have a grid of 1024 at least, and so has a piece that fills the disc (oo, of); the others of 512 at least', bad || `(jets+wells:${listed}; grids:${grids})`);
   // no black space on the kinds of surface that had the most of it: a funnel, a cusp, mirrors that meet, a sphere
   let bareBad = '', bareList = '';
   for (const [sig, lim] of [['23f', 2], ['23i', 2], ['*632', 1], ['2*2', 1]]) {

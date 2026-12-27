@@ -3659,6 +3659,12 @@ test('733 Jets needs repeated central loss of detail and coarse flow at that sam
   assert.equal(t.grade(), 'sharp', 'good measured detail clears the warning despite coarse flow');
   for (let i = 0; i < 3; ++i) sample({ centerSimPpt: 3.75, simPpt: 5.5 });
   assert.equal(t.grade(), 'sharp', 'smooth dye on a fine grid is allowed');
+  // The same picture where the flow has nothing finer in it than its cells carry: broad plumes with sharp sides on much ground, as 333* has
+  // them (its middle .035 and its sides .063, in the laptop's window, Sun 27 Dec 2026). It is no soft one.
+  for (let i = 0; i < 6; ++i) sample({ flowFits: true });
+  assert.equal(t.grade(), 'sharp', 'few steps in the middle are no blur where the flow carries every jet');
+  for (let i = 0; i < 3; ++i) sample();
+  assert.equal(t.grade(), 'blurry', 'and with a nozzle too narrow for them the same picture is told again');
 });
 
 test('fidGrade vs fidPpt reconciliation: Catmull dye ppt<=1.25 stays sharp without center-pixelated spam while deep unrefined zoom still flags blur', () => {
@@ -3712,12 +3718,12 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   // 2026, 16:38 and 18:24. The finest steps are read a pixel apart: 532 read 0.150 of the coarse ones there and 0.106
   // here, under the limit of 0.11, and the top line said "blurry" at 1.32 px to a texel)
   const stats = (f) => { const a = new Uint8Array(64); for (let i = 0; i < 16; i++) { const o = i * 4; a[o] = ((i & 3) + (i >> 2)) & 1 ? 175 : 95; a[o + 1] = 100; a[o + 2] = f; a[o + 3] = 120; } return a; };
-  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f }) => {
+  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f, flowFits = false }) => {
     let now = 50_000;
     const t = createFidelityTracker({ nowFn: () => now, spatialStats: true }), gl = createMockWebGL2(), tex = { id: 71 };
     assert.equal(t.attachGL(gl, { id: 1 }), true);
     for (let i = 0; i < 5; i++) {
-      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, displayFilter: 'catmull', source: 'fluid-s', canvasW: W, canvasH: H });
+      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, flowFits, displayFilter: 'catmull', source: 'fluid-s', canvasW: W, canvasH: H });
       now += 120;
       gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0, c: 0 }));
       gl.pushPboPayload(stats(f));
@@ -3737,6 +3743,13 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   assert.equal(gradeOf({ W: 1596, H: 1596, f: 11 }).grade, 'blurry');
   assert.equal(gradeOf({ W: 3410, H: 2164, f: 6 }).grade, 'blurry');
   assert.notEqual(gradeOf({ ppt: 2.11, W: 3410, H: 2164, f: 15 }).grade, 'sharp');
+  // (1 and 22 in that window have a flow of 10.6 px to a cell, for their jets are wide and need no finer one, and fine steps .05 to .10 of the coarse ones: blurry
+  //  at every look until Sun 27 Dec 2026, with ink at 1.32 px to a texel. Where the flow fits its cells the ink decides alone)
+  for (const f of [5, 7, 9]) {
+    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f }).grade, 'blurry');
+    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f, flowFits: true }).grade, 'sharp', `fine steps ${(f / 100).toFixed(2)} of the coarse ones`);
+  }
+  assert.notEqual(gradeOf({ ppt: 2.11, simPpt: 10.6, W: 3410, H: 2164, f: 9, flowFits: true }).grade, 'sharp', 'and by the ink a coarse one is told all the same');
 });
 
 test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosting source, and tablet_high 24-frame PBO throttling', async (t) => {

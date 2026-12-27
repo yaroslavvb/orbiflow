@@ -43,6 +43,9 @@ export function beginScene(ctx, frame, out, shockPpt) {
   out.bloomPassRef = (bloomLevels > 0 && flag('fluid.bloom')) ? ctx.ensureBloomPass() : null;
   out.shockActive = false;
   out.bloomActive = false;
+  // (the scene kept is this frame's, or there is none: on the planes the last frame with a glow stood on in the ones without, and the
+  // pencil of the Jets, which takes its colour from it, took one that the picture had had before)
+  ctx.lastSceneTex = null;
   if (shockPlan.active && out.shockPassRef) {
     if (out.bloomPassRef) {
       out.bloomActive = !!out.bloomPassRef.ensureTargets(wPx, hPx);

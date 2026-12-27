@@ -1,6 +1,8 @@
+import { pick as pickDevices } from '../../lib/devices.mjs';
 import {
   section, errors, ok, waitFrames, open, state, pickPrint, inkTo, rest, snap, diff, inked,
 } from '../harness.mjs';
+import { steppedAt } from '../helpers/stepped-at.mjs';
 
 // ---- Fluid print
 section('Fluid print', async () => {
@@ -202,113 +204,74 @@ section('Fluid print', async () => {
     }
   }
 
+  // (his iPad held upright, taken for one, on a clock of the check's own: how far the fluid has run when it is looked at is then no matter of this machine's pace)
+  const upright = async (hash) => {
+    const p = await steppedAt({ ...pickDevices('ipad-chrome')[0], viewport: { width: 834, height: 1194 } }, hash, '');
+    await p.page.evaluate(async () => {
+      const S = window.__step, up = () => window.orbiflow?.fluid?.().ready && window.orbiflow.fluid().active && !window.orbiflow.state().moving;
+      for (let i = 0; i < 600 && !up(); i++) await S.frame();
+      await S.frames(3);
+    });
+    return p;
+  };
   {
-    const { ctx: ic, page: I } = await open({ viewport: { width: 834, height: 1194 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=3333&chart=uhp&print=fluid', true, true);
-    await I.waitForFunction(() => window.orbiflow && window.orbiflow.fluid().ready && window.orbiflow.fluid().active && !window.orbiflow.state().moving);
-    await waitFrames(I, 3);
+    const { ctx: ic, page: I } = await upright('k=3333&chart=uhp&print=fluid');
     const ipadDyeRes = await I.evaluate(() => window.orbiflow.fluid().dyeRes);
-    ok(ipadDyeRes === 512 && phoneDyeRes === 256, 'Fluid dyeRes is 512 on iPad (834x1194) and 256 on phone (390x844)', `(ipad=${ipadDyeRes}, phone=${phoneDyeRes})`);
+    // (512 until Wed 16 Dec 2026: his notes of 6 and 14 Dec, "The half-plane in the 3333 animation is quite blurry", "high quality but blurry")
+    ok(ipadDyeRes === 1024 && phoneDyeRes === 256, 'Fluid dyeRes is 1024 on iPad (834x1194) in the half-plane and 256 on phone (390x844)', `(ipad=${ipadDyeRes}, phone=${phoneDyeRes})`);
 
-    const c2Box = await I.locator('#c2').boundingBox();
-    const xMid = c2Box.x + c2Box.width * 0.5;
-    const tapSplotch = async (tag, yFrac) => {
-      const cy = c2Box.y + c2Box.height * yFrac;
-      await snap(I, `${tag}0`);
-      const s0 = await I.evaluate(() => window.orbiflow.fluid().stepCount);
-      await I.mouse.click(xMid, cy);
-      await I.waitForFunction((n) => {
-        const fl = window.orbiflow.fluid();
-        return fl.queueLen === 0 && fl.stepCount > n;
-      }, s0);
-      await snap(I, `${tag}1`);
-      return I.evaluate(([aName, bName, cxPage, cyPage]) => {
-        const A = window['__' + aName], B = window['__' + bName], w = window.__sw;
-        if (!A || !B || A.length !== B.length) return { found: false };
-        const h = Math.floor(B.length / 4 / w);
-        const st2 = document.getElementById('stage2').getBoundingClientRect();
-        const scale = w / st2.width;
-        const sx = Math.round((cxPage - st2.left) * scale), sy = Math.round((cyPage - st2.top) * scale);
-        const dAt = (idx) => {
-          const p = idx * 4;
-          return Math.abs(A[p] - B[p]) + Math.abs(A[p + 1] - B[p + 1]) + Math.abs(A[p + 2] - B[p + 2]);
-        };
-        const rSeed = Math.round(24 * scale);
-        let best = -1, bestD = 48;
-        for (let yy = Math.max(0, sy - rSeed); yy <= Math.min(h - 1, sy + rSeed); yy++) {
-          for (let xx = Math.max(0, sx - rSeed); xx <= Math.min(w - 1, sx + rSeed); xx++) {
-            const idx = yy * w + xx, d = dAt(idx);
-            if (d > bestD) { bestD = d; best = idx; }
-          }
-        }
-        if (best < 0) { window.__box = null; return { found: false }; }
-        const maxR = Math.round(200 * scale);
-        const vis = new Uint8Array(w * h), q = [best];
-        vis[best] = 1;
-        let hd = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
-        while (hd < q.length) {
-          const cur = q[hd++], cx = cur % w, cy = Math.floor(cur / w);
-          if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
-          for (const nb of [cx > 0 ? cur - 1 : -1, cx + 1 < w ? cur + 1 : -1, cy > 0 ? cur - w : -1, cy + 1 < h ? cur + w : -1]) {
-            if (nb >= 0 && !vis[nb] && Math.hypot((nb % w) - sx, Math.floor(nb / w) - sy) <= maxR && dAt(nb) > 48) {
-              vis[nb] = 1; q.push(nb);
-            }
-          }
-        }
-        window.__box = [x0, y0, x1, y1, w];
-        const dx = (x1 - x0 + 1) / scale, dy = (y1 - y0 + 1) / scale;
-        return { found: true, dx, dy, diag: Math.hypot(dx, dy) };
-      }, [`${tag}0`, `${tag}1`, xMid, cy]);
-    };
-
-    const top = await tapSplotch('uhpTop', 0.16);
-    const bot = await tapSplotch('uhpBot', 0.72);
-    const ratio = top.found && bot.found && bot.diag > 0 ? top.diag / bot.diag : Infinity;
+    // How wide the ink is that a tap leaves, as a disc of as many pixels, CSS px. The pencil asks for the same on the screen wherever it is, 2 x 1.15 x 17.9 px here, and
+    // its soft side adds a little. Without the light that a tap gives off, which is twice as wide and goes out in half a second (since Wed 9 Dec 2026), and within
+    // 60 px of the tap: low down a copy of the splash may stand beside it, and until Sun 27 Dec 2026 the two were measured as one, 214 px for 125 above.
+    const tapSplotch = (yFrac) => I.evaluate(async (yFrac) => {
+      const S = window.__step, o = window.orbiflow, c2 = document.getElementById('c2'), box = c2.getBoundingClientRect(), X = box.left + box.width / 2, Y = box.top + box.height * yFrac;
+      o.flags.set({ 'fluid.bloom': false }); await S.frames(60);
+      const a = o.shot(), n0 = o.fluid().stepCount, ev = (type, buttons) => c2.dispatchEvent(new PointerEvent(type, { pointerId: 3, pointerType: 'touch', isPrimary: true, button: 0, buttons, clientX: X, clientY: Y, bubbles: true, cancelable: true }));
+      await S.frame(() => { ev('pointerdown', 1); ev('pointerup', 0); });
+      for (let i = 0; i < 20 && !(o.fluid().queueLen === 0 && o.fluid().stepCount > n0); i++) await S.frame();
+      const b = o.shot(), w = b.w, st = document.getElementById('stage2').getBoundingClientRect(), k = w / st.width, x = (X - st.left) * k, y = (Y - st.top) * k, R = 60 * k;
+      let n = 0;
+      for (let v = Math.ceil(y - R); v < y + R; v++) for (let u = Math.ceil(x - R); u < x + R; u++) {
+        const i = 4 * (v * w + u);
+        if (Math.hypot(u - x, v - y) < R && Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 48) n++;
+      }
+      return (2 * Math.sqrt(n / Math.PI)) / k;
+    }, yFrac);
+    const top = await tapSplotch(0.16), bot = await tapSplotch(0.72), ratio = top / Math.max(1, bot);
     ok(
-      top.found && bot.found && top.diag < 110 && ratio >= 0.55 && ratio <= 1.85,
+      Math.min(top, bot) > 36 && Math.max(top, bot) < 58 && ratio > 0.8 && ratio < 1.25,
       'iPad UHP (834x1194) Fluid taps produce constant screen-size splotches in top vs lower half',
-      `(top=${top.found ? top.diag.toFixed(1) : 'none'}px, bot=${bot.found ? bot.diag.toFixed(1) : 'none'}px, ratio=${Number.isFinite(ratio) ? ratio.toFixed(2) : ratio})`,
+      `(top=${top.toFixed(1)}px, bot=${bot.toFixed(1)}px, ratio=${ratio.toFixed(2)})`,
     );
     await ic.close();
   }
 
   {
-    const { ctx: ic2, page: I2 } = await open({ viewport: { width: 834, height: 1194 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=23∞&chart=uhp&print=fluid', true, true);
-    await I2.waitForFunction(() => window.orbiflow && window.orbiflow.fluid().ready && window.orbiflow.fluid().active && window.orbiflow.fluid().stepCount >= 40);
-    const m23 = await I2.evaluate(() => {
-      const fl = window.orbiflow.fluid();
-      const gl = document.querySelector('.fluid-gl')?.getContext('webgl2');
-      const s = window.orbiflow.shot();
-      const w = s.w;
-      const h = Math.floor(s.data.length / 4 / w);
-      const y0 = Math.floor(0.12 * h);
-      const y1 = Math.floor(0.62 * h);
-      const x0 = Math.floor(0.10 * w);
-      const x1 = Math.floor(0.90 * w);
-      const grads = [];
-      let inkedPx = 0;
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1 - 1; x++) {
-          const p = (y * w + x) * 4;
-          const q = (y * w + x + 1) * 4;
-          grads.push(Math.abs(s.data[p] - s.data[q]) + Math.abs(s.data[p + 1] - s.data[q + 1]) + Math.abs(s.data[p + 2] - s.data[q + 2]));
-          const mx = Math.max(s.data[p], s.data[p + 1], s.data[p + 2]);
-          const mn = Math.min(s.data[p], s.data[p + 1], s.data[p + 2]);
-          if (mx - mn > 16) inkedPx++;
-        }
+    const { ctx: ic2, page: I2 } = await upright('k=23∞&chart=uhp&print=fluid');
+    // (80 steps in, over the middle of the picture. `rise`: of an edge of the ink, how much of its rise is made from one pixel to the next, the middle one of all the places that rise by 40 of 255 and more within 9 px.
+    //  How steep the steps are went by how much ink there is, 6 to 9 by the moment where 8 was asked. And it said nothing of a fault that stood here since Fri 18 Dec 2026, when the piece's ink was made twice as
+    //  fine on a tablet: the window of a zoom lay over it at rest, with an ink half as fine as that, 0.23 for 0.38. Such a window is not to open: hypChildEnter, plan-fluid-render.js)
+    const m23 = await I2.evaluate(async () => {
+      const S = window.__step, o = window.orbiflow;
+      while (o.fluid().stepCount < 80) await S.frame();
+      const fl = o.fluid(), gl = document.querySelector('.fluid-gl')?.getContext('webgl2'), { w, data: d } = o.shot(), h = Math.floor(d.length / 4 / w), rises = [];
+      let n = 0, ink = 0;
+      const light = (p) => 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+      for (let y = Math.floor(0.12 * h); y < Math.floor(0.62 * h); y++) for (let x = Math.floor(0.10 * w); x < Math.floor(0.90 * w); x += 2) {
+        const p = (y * w + x) * 4;
+        n++;
+        if (Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]) > 16) ink++;
+        let least = 255, most = 0, step = 0, was = light(p - 16);
+        for (let q = p - 16; q <= p + 16; q += 4) { const l = light(q); least = Math.min(least, l); most = Math.max(most, l); step = Math.max(step, Math.abs(l - was)); was = l; }
+        if (most - least >= 40) rises.push(step / (most - least));
       }
-      grads.sort((a, b) => a - b);
-      return {
-        domHalfX: fl.domHalf ? fl.domHalf[0] : 1,
-        glErr: gl ? gl.getError() : -1,
-        inkPct: (100 * inkedPx) / Math.max(1, grads.length),
-        p95Grad: grads[Math.floor(0.95 * grads.length)] || 0,
-        p99Grad: grads[Math.floor(0.99 * grads.length)] || 0,
-      };
+      rises.sort((a, b) => a - b);
+      return { domHalfX: fl.domHalf ? fl.domHalf[0] : 1, glErr: gl ? gl.getError() : -1, inkPct: (100 * ink) / n, rise: rises[rises.length >> 1] || 0, edges: rises.length };
     });
     ok(
-      m23.glErr === 0 && m23.domHalfX < 0.35 && m23.inkPct >= 8 && m23.p95Grad >= 8 && m23.p99Grad >= 20,
+      m23.glErr === 0 && m23.domHalfX < 0.35 && m23.inkPct >= 8 && m23.edges > 2000 && m23.rise >= 0.3,
       '23∞ iPad UHP Fluid uses tight domain box and stays crisp across the middle fluid',
-      `(domHalfX=${m23.domHalfX.toFixed(3)}, ink=${m23.inkPct.toFixed(1)}%, p95=${m23.p95Grad}, p99=${m23.p99Grad}, glErr=${m23.glErr})`,
+      `(domHalfX=${m23.domHalfX.toFixed(3)}, ink=${m23.inkPct.toFixed(1)}%, of an edge's rise ${m23.rise.toFixed(2)} is made in one pixel, at ${m23.edges} places, glErr=${m23.glErr})`,
     );
     await ic2.close();
   }

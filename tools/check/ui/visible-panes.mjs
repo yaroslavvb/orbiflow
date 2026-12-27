@@ -236,47 +236,52 @@ section('Riemann pole coverage on Jets and Weave', async () => {
 // The recording used a fine window already open on returning from zoom.
 // Loading the same hash from rest can legitimately use only the parent.
 section('Velocity sampling in time-offset Jets on a sevenfold disc', async () => {
-  const hash = 'k=733&p=012&c=&print=jets&tc=c3.0.1_t3.0.1&v=0_-1.9472213641_0.5929975752_0.020598347&z=1.154&eye=-0.256_-0.924_1_0.547';
-  const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), hash, true, { shipped: true });
-  try {
-    await page.waitForFunction(() => window.orbiflow?.fluid?.()?.ready);
-    const read = () => page.evaluate(() => {
-      const o = window.orbiflow, f = o.fluid(), q = o.fidelity.get();
-      return { gpu: f.gpuClass, sim: f.simRes, child: f.hypZoomActive, dye: q.ppt, flow: q.simPpt,
-        pulls: o.fluid.hold()?.pulls };
-    });
-    const full = await read();
-    ok(full.gpu !== 'desktop_high' || full.sim === 256,
-      'the wide cover resolves narrow nozzles on a high-end desktop', JSON.stringify(full));
-    await page.evaluate(() => window.orbiflow.setZoom(1.8));
-    await waitFrames(page, 60);
-    await page.evaluate(() => window.orbiflow.setZoom(1.154));
-    await waitFrames(page, 96);
-    const back = await read();
-    ok(back.pulls > 0 && (back.gpu !== 'desktop_high' ||
-      (back.child && back.flow > 0 && back.flow < 6 && back.dye > 0 && back.dye < 1.65)),
-      'the fine grid stays sharp on returning to the reported zoom with periodic feedback running', JSON.stringify(back));
-    if (back.gpu === 'desktop_high') {
-      // Compare one frozen simulation state. The parent already includes
-      // sparks so only count the middle of the active window.
-      const sample = await page.evaluate(() => {
-        const o = window.orbiflow;
-        const a = o.shot(), w = a.w, h = a.data.length / (4 * w);
-        o.jetsTune({ sparks: { show: 0 } });
-        let b;
-        try { b = o.shot(); } finally { o.jetsTune({ sparks: { show: 1 } }); }
-        const r = Math.floor(Math.min(w, h) * 0.18);
-        let lit = 0;
-        for (let y = (h >> 1) - r; y < (h >> 1) + r; y++) {
-          for (let x = (w >> 1) - r; x < (w >> 1) + r; x++) {
-            const i = 4 * (y * w + x);
-            if (a.data[i] + a.data[i + 1] + a.data[i + 2] >
-                b.data[i] + b.data[i + 1] + b.data[i + 2] + 90) lit++;
-          }
-        }
-        return { lit, child: o.fluid().hypZoomActive };
-      });
-      ok(sample.child && sample.lit > 5, 'the zoom window keeps the live spark layer', JSON.stringify(sample));
+  // Two sevenfold discs. 733 is the view of his note of Tue 15 Dec 2026, 23:08 ("looks extremely blurry"): its nozzles were narrower than two cells of the
+  // flow then. Since the plain fluid of Sat 26 Dec the streams about a cone are as wide as any, so the rule for a narrow nozzle (jet-velocity-grid.js) is
+  // tried on ∗773, whose corners squeeze theirs to half of that.
+  const read = page => page.evaluate(() => {
+    const o = window.orbiflow, f = o.fluid(), q = o.fidelity.get();
+    return { gpu: f.gpuClass, sim: f.simRes, child: f.hypZoomActive, dye: q.ppt, flow: q.simPpt,
+      pulls: o.fluid.hold()?.pulls };
+  });
+  const see = async (hash, then = null) => {
+    const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), hash, true, { shipped: true });
+    try {
+      await page.waitForFunction(() => window.orbiflow?.fluid?.()?.ready);
+      const full = await read(page);
+      await page.evaluate(() => window.orbiflow.setZoom(1.8));
+      await waitFrames(page, 60);
+      await page.evaluate(() => window.orbiflow.setZoom(1.154));
+      await waitFrames(page, 96);
+      return { full, back: await read(page), sample: then && await then(page) };
+    } finally { await ctx.close(); }
+  };
+  const strong = r => r.gpu === 'desktop_high';
+  const narrow = await see('k=*773&c=&print=jets&tc=t2.1.1.1');
+  ok(!strong(narrow.full) || narrow.full.sim === 256,
+    'the wide cover resolves narrow nozzles on a high-end desktop', JSON.stringify(narrow.full));
+  const his = await see('k=733&p=012&c=&print=jets&tc=c3.0.1_t3.0.1&v=0_-1.9472213641_0.5929975752_0.020598347&z=1.154&eye=-0.256_-0.924_1_0.547', page => page.evaluate(() => {
+    // Compare one frozen simulation state. The parent already includes
+    // sparks so only count the middle of the active window.
+    const o = window.orbiflow;
+    const a = o.shot(), w = a.w, h = a.data.length / (4 * w);
+    o.jetsTune({ sparks: { show: 0 } });
+    let b;
+    try { b = o.shot(); } finally { o.jetsTune({ sparks: { show: 1 } }); }
+    const r = Math.floor(Math.min(w, h) * 0.18);
+    let lit = 0;
+    for (let y = (h >> 1) - r; y < (h >> 1) + r; y++) {
+      for (let x = (w >> 1) - r; x < (w >> 1) + r; x++) {
+        const i = 4 * (y * w + x);
+        if (a.data[i] + a.data[i + 1] + a.data[i + 2] >
+            b.data[i] + b.data[i + 1] + b.data[i + 2] + 90) lit++;
+      }
     }
-  } finally { await ctx.close(); }
+    return { lit, child: o.fluid().hypZoomActive };
+  }));
+  // (∗773 has half a period on its mirrors, which is more of the film than it has yet to be pulled by)
+  const sharpInk = ({ back }) => !strong(back) || (back.child && back.dye > 0 && back.dye < 1.65);
+  ok(his.back.pulls > 0 && sharpInk(his) && sharpInk(narrow) && (!strong(narrow.back) || (narrow.back.flow > 0 && narrow.back.flow < 6)),
+    'the fine grid stays sharp on returning to the reported zoom with periodic feedback running', JSON.stringify({ 733: his.back, '∗773': narrow.back }));
+  if (strong(his.back)) ok(his.sample.child && his.sample.lit > 5, 'the zoom window keeps the live spark layer', JSON.stringify(his.sample));
 });

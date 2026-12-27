@@ -302,8 +302,7 @@ export function createPageFidelity(deps) {
     else if (isWavesNow) waves.sample(fluid, exposurePx);
     else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);
-    // A render without bloom can leave the previous scene texture
-    // attached. Sampling that again would invent a frozen picture.
+    // (the picture before its glow, where it has one)
     if (fm?.bloomLevels > 0) f.sceneTex = fluid.getSceneTex();
     sceneMeters.sample(f);
     pausedStars.frame(f);
