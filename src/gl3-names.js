@@ -3,10 +3,10 @@
 //
 //   const names = createFigureNames(layer, fov);
 //                             layer: the element they stand in (none: nothing is written); fov: the eye's angle, up and down
-//   names.look(cam, width, height, opening, sheet)
+//   names.look(cam, width, height, opening, sheet, sheetWas)
 //                             the eye they are seen from, the canvas's size in css px, and the projection of the picture as
 //                             the shutter opened (null: a sharp frame); sheet: the figure opens (Unfold), and its marks go with the
-//                             points they mark (gl3-printed.js, sheetOnScreen; null: it is shut)
+//                             points they mark (gl3-printed.js, sheetOnScreen; null: it is shut); sheetWas: that one as the shutter opened
 //   names.place(pose, deco, radius, shade, keepHidden)
 //                             every name and mark where it is seen now; radius: the figure's; shade: its sheets (gl3-mesh.js,
 //                             shadeOf); keepHidden: one that is seen no more is hidden, and not taken out of the page
@@ -238,8 +238,8 @@ export function createFigureNames(layer, fov) {
       told.push(args); points.push(point || [args[2], args[3], args[4]]); unseen.push(hid);
     };
     /** Where a mark stands on the sheet as it opens: as far from its point as on the figure, and in a while outward from the sheet's middle. */
-    const onSheet = ([, , x, y, z], p, sheet) => {
-      const s = sheet.at(p), a = projectInto(x, y, z, {}), b = projectInto(p[0], p[1], p[2], {}), k = smooth(sheet.way / SHEET_WAY), dx = s.x - sheet.mid.x, dy = s.y - sheet.mid.y, l = Math.hypot(dx, dy) || 1;
+    const onSheet = ([, , x, y, z], p, sheet, VP) => {
+      const s = sheet.at(p), a = projMat4(VP, x, y, z, {}), b = projMat4(VP, p[0], p[1], p[2], {}), k = smooth(sheet.way / SHEET_WAY), dx = s.x - sheet.mid.x, dy = s.y - sheet.mid.y, l = Math.hypot(dx, dy) || 1;
       return a && b ? { x: s.x + (1 - k) * (a.x - b.x) + (k * SHEET_OFF * dx) / l, y: s.y + (1 - k) * (a.y - b.y) + (k * SHEET_OFF * dy) / l, w: s.w } : null;
     };
     const corners = cornersNow(pose, looks);
@@ -349,7 +349,7 @@ export function createFigureNames(layer, fov) {
     for (let i = 0; i < told.length; i++) {
       const hid = unseen[i] || !!(behind && behind[i]);
       if (!sheet) { if (!hid) show(...told[i]); continue; }
-      const on = onSheet(told[i], points[i], sheet), onWas = on && sheetWas && onSheet(told[i], points[i], sheetWas);
+      const on = onSheet(told[i], points[i], sheet, cam.VP), onWas = on && sheetWas && onSheet(told[i], points[i], sheetWas, smearVP ?? cam.VP);
       if (on) show(...Array.from({ length: 10 }, (_, k) => told[i][k]), on, sheet.left * (hid ? smoothstep(...SHEET_SEEN, sheet.way) : 1), onWas);
     }
     for (const [k, el] of labels) {

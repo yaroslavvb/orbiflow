@@ -147,13 +147,13 @@ test('what the renderer says of a frame: exposed only with two moments or more a
   assert.deepEqual(ghostExposureFields({ blurActive: true, blurTaps: 8 }, 41), { blurActive: true, blurTaps: 8, blurPasses: 1, blurJitter: false, blurSteps: 1 });
 });
 
-test('Surface reports the density of its actual box exposure, including short turns', () => {
+test('Surface reports the density of its actual exposure, even up to a step and with a soft end beyond it, including short turns', () => {
   const snap = { paneKey: 'gl3', blurActive: true, blurTaps: 12 };
   const fields = patch => ghostExposureFields({ ...snap, ...patch }, 24);
   for (const steps of [0.25, 0.75, 1, 1.25, 2]) {
     for (const samples of [2, 6, 72]) {
       const f = fields({ blurSamples: samples, blurSteps: steps });
-      assert.equal(f.blurBox, true);
+      assert.equal(f.blurBox, steps <= 1);
       assert.equal(f.blurTaps, samples / steps);
       assert.equal(f.blurSteps, steps);
       assert.equal(f.blurPasses, 1);

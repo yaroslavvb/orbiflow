@@ -49,7 +49,7 @@ export function guestExposure(view) {
 }
 
 /**
- * The Surface averages a row of camera pictures with equal weights, and one that lies open flat ('flat') the pictures of a
+ * The Surface averages a row of camera pictures by the page's rule (exposure.js), evenly up to a step and with a soft end beyond it, and one that lies open flat ('flat') the pictures of a
  * slide. Its renderer reports how many samples contributed across the entire exposure, including any gather along the motion hull.
  * A guest pane's renderer gives the distance between its moments, so the taps
  * are the meter's step over that distance and the model's gap is the renderer's own: close moments
@@ -69,7 +69,7 @@ export function ghostExposureFields(snap, stepPx) {
   if (box) {
     // One step can be longer or shorter than the shutter, especially after a missed frame or a capped turn.
     const blurTaps = snap.blurSamples / snap.blurSteps;
-    return { blurActive: true, blurTaps, blurPasses: 1, blurJitter: false, blurSteps: snap.blurSteps, blurBox: true };
+    return { blurActive: true, blurTaps, blurPasses: 1, blurJitter: false, blurSteps: snap.blurSteps, blurBox: snap.blurSteps <= 1 };
   }
   const blurSteps = !surface && snap.blurSteps > 0 ? snap.blurSteps : 1;
   if (snap.blurGap > 0) {

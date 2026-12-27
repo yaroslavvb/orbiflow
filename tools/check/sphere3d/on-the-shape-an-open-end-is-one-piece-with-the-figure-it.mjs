@@ -42,13 +42,15 @@ section('on the shape an open end is one piece with the figure it runs out of: n
   }, lines);
   const off = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), mean = (l) => [0, 1, 2].map((k) => l.reduce((t, q) => t + q[k], 0) / l.length);
   const LIST = ['*iii', '*iiii', '*iiiii', '*23i', '*2ii', '*i', '3*i', '2*ii', '*i|*|*', '22*i', '333*i', 'o*i', '*i*i', 'f*2i', '*ix'], bad = [], say = { line: 0, step: 0, n: 0 };
-  // (how much of the figure there is in a frame of a fast turn, beside the frame at rest: what it covers, and its light;
-  // `moments`: how many the shutter added up. Two do not show the fault: the sum went wrong at the third)
+  // (how much of the figure there is in a frame of a fast turn, beside sharp ones of the same turn: what it covers, and its light;
+  // `moments`: how many the shutter added up. Two do not show the fault: the sum went wrong at the third. So the turn is one that takes several, which since Sat 26 Dec 2026 is no slow one)
   const turned = (P) => P.evaluate(() => {
     const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true }), home = { ...S.view };
     const ink = () => { o.width = c.width; o.height = c.height; g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height).data; let a = 0, l = 0; for (let i = 0; i < d.length; i += 4) { a += d[i + 3]; l += (d[i] + d[i + 1] + d[i + 2]) * d[i + 3]; } return { a, l }; };
-    S.expose(home); const still = ink();
-    S.expose(home, { ...home, az: home.az - 0.06 }); const fast = ink(), { moments } = S.blurInfo();
+    const from = { ...home }, still = { a: 0, l: 0 };
+    do { from.az -= 0.06; S.expose(home, from); } while (S.blurInfo().moments < 3 && home.az - from.az < 0.9);
+    const fast = ink(), { moments } = S.blurInfo();
+    for (let k = 0; k < 6; k++) { S.expose(S.viewBetween(from, home, (k + 0.5) / 6)); const i = ink(); still.a += i.a / 6; still.l += i.l / 6; }
     S.expose(home);
     return { moments, cover: fast.a / still.a, light: fast.l / still.l };
   });
