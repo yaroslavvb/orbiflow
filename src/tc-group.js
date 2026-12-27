@@ -626,11 +626,11 @@ export function describeIso(kind, M) {
  * The piece of surface that is nearer to p0 than to any of its copies (its Dirichlet cell), in a chart centred on p0
  * where straight lines are straight: the plane measured from p0 (E); the sphere seen from its middle (S); the
  * hyperbolic plane in Klein's disc, p0 = (0, 0, 1) at its middle (H). There "nearer to p0 than to g p0" is a
- * half-plane, and the cell is what is left of a large square (H: of the disc) when every one is cut off.
+ * half-plane, and the cell is what is left of a large square (H: of the disc, a hair inside its rim, or of all of it: `whole`) when every one is cut off.
  * { poly: its corners in order ([X, Y] each), own: for each corner, the number of the element whose cut the edge
  * that starts there lies on (-1: none, the chart's own edge) }, or null if nothing is left.
  */
-export function dirichletCell(kind, p0, els) {
+export function dirichletCell(kind, p0, els, whole = false) {
   const planes = [];
   let e1 = null, e2 = null;
   if (kind === 'S') { e1 = squareTo(p0); e2 = cross3(p0, e1); }
@@ -653,8 +653,9 @@ export function dirichletCell(kind, p0, els) {
   const BIG = 1e3;
   let P, own;
   if (kind === 'H') {
-    // (Klein's disc itself, a hair inside its rim)
-    P = Array.from({ length: 96 }, (_, k) => [0.99999 * Math.cos((TAU * k) / 96), 0.99999 * Math.sin((TAU * k) / 96)]);
+    // (Klein's disc itself, a hair inside its rim: the middles of the sides of this polygon are 4.1 away. The other one lies about all of the disc)
+    const R = whole ? 1 / Math.cos(TAU / 192) : 0.99999;
+    P = Array.from({ length: 96 }, (_, k) => [R * Math.cos((TAU * k) / 96), R * Math.sin((TAU * k) / 96)]);
     own = P.map(() => -1);
   } else { P = [[-BIG, -BIG], [BIG, -BIG], [BIG, BIG], [-BIG, BIG]]; own = [-1, -1, -1, -1]; }
   for (const pl of planes) {

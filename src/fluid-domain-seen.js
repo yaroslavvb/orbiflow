@@ -155,11 +155,11 @@ export function releaseSeen(s) {
 }
 
 const _tilePool = [];
-/** An empty set of tiles. */
-export function acquireTileSet(cap = 1024) {
-  const ts = _tilePool.pop();
-  if (ts) { ts.clear(); return ts; }
-  return new TileSet(cap);
+/** An empty set of tiles. loose: how loosely it matches them at the least (tile-set.js, knownWithin). */
+export function acquireTileSet(cap = 1024, loose = 0) {
+  const ts = _tilePool.pop() || new TileSet(cap);
+  ts.clear(loose);
+  return ts;
 }
 export function releaseTileSet(ts) {
   if (_tilePool.length < 14) _tilePool.push(ts);

@@ -20,6 +20,7 @@ import { retarget } from './figure-layout.js';
 import { levelLineIs } from './band-line.js';
 import { keyOf } from './tree.js';
 import { scrollFrameAfter } from './scroll-frame.js';
+import { tcPillowAnew } from './tc-kernel.js';
 import { across, isFixedCut } from './page-ask.js';
 
 export function createPageCuts({ page, ask, parts }) {
@@ -225,6 +226,8 @@ export function createPageCuts({ page, ask, parts }) {
     let r;
     try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
+    // (2222 is told from other points then: "Time + Color" goes by how it was told before)
+    if (page.view.m.kind === 'E') page.view.m.st.view = tcPillowAnew(before.st, page.view.m.st, parts.timeColor.tcBase());
     parts.body.changed(before);
     if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase());
     // (the scrolls' next piece is made here, before the Jets' is, which has another middle: each scroll has the colour of its copy, and that is the one it had only where the two pieces have one middle)

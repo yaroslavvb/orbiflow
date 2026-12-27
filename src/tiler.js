@@ -3,8 +3,8 @@
 
 import { I3, mul, mulInto, inv, invInto, tidy, det } from './hyp.js';
 import { inv3, sameMat9 } from './gl-math.js';
-import { TileSet } from './tile-set.js';
-import { elementaryTiles, rootTile, geoMaxHexR, bandWindow, normalizeUhpFrustum, NO_FRUSTUM, uhpPointInFrustum, uhpFrustumCovers, uhpFrustumEqual, coshGapRow, coshGapLe, fillZLim } from './tile-walk.js';
+import { TileSet, knownWithin } from './tile-set.js';
+import { elementaryTiles, rootTile, geoMaxHexR, bandWindow, normalizeUhpFrustum, NO_FRUSTUM, startInWindow, uhpPointInFrustum, uhpFrustumCovers, uhpFrustumEqual, coshGapRow, coshGapLe, fillZLim } from './tile-walk.js';
 import { cusped } from './tree.js';
 import { tileHere } from './tile-locate.js';
 
@@ -142,7 +142,7 @@ export function createIncrementalTiler() {
 
   function fullRebuild(geo, R, max, relViewIn, needM, why = '', uf = null) {
     dropAhead();
-    activeSet.clear();
+    activeSet.clear(knownWithin(geo));
     releaseActive();
     queue.length = 0;
     while (evicted.length) releaseTile(evicted.pop());
@@ -199,7 +199,22 @@ export function createIncrementalTiler() {
     first.inView = coshGapLe(geo.hc[startY], first.Mc[6], first.Mc[7], fz, job.zmax, job.shmax);
     job.set.addIdxXYZ(first.y, first.par, fx, fy, fz, TileSet.slack(fz), first.no);
     job.list.push(first);
+    addInWindow(geo, useUf, { y: startY, par: startPar, M: startM }, job.set, job.list, job.needM, job.zmax, job.shmax, null);
     job.q = 0;
+  }
+
+  /** The tile under the window's own middle, where the window tells it (tile-walk.js, startInWindow), laid with those of `into`; null where it is one of them, or lies out of reach. back: the motion from the picture's frame to the one they are laid in, null where it is the same. */
+  function addInWindow(geo, uf, start, set, into, needM, zmax, shmax, back) {
+    const at = startInWindow(geo, uf, start);
+    if (!at) return null;
+    const t = acquireTile(at.y, at.par, needM), c = mulInto(t.Mc, at.M, geo.C[at.y]), a = back ? mulInto(t.Mca, back, c) : t.Mca;
+    if (!back) copy9(a, c);
+    mulInto(t.Ma, a, geo.Ci[at.y]);
+    if (needM) copy9(t.M, at.M);
+    t.cx = c[2]; t.cy = c[5]; t.cz = c[8];
+    if (!coshGapLe(geo.hc[at.y], c[6], c[7], c[8], zmax, shmax) || !set.addIdxXYZ(at.y, at.par, a[2], a[5], a[8], TileSet.slack(a[8]), t.no)) { releaseTile(t); return null; }
+    into.push(t);
+    return t;
   }
 
   function advanceBfs(job, sliced, deadline) {
@@ -304,7 +319,7 @@ export function createIncrementalTiler() {
       if (job.stage === 0) {
         job.set = spareSet || new TileSet(1024);
         spareSet = null;
-        job.set.clear();
+        job.set.clear(knownWithin(geo));
         job.list = [];
         initBfs(job, geo, R + AHEAD_MARGIN, job.y, job.par, job.M, aheadUf);
         job.stage = 1;
@@ -548,8 +563,10 @@ export function createIncrementalTiler() {
     const evMaxDen = uf ? uMaxDen * 1.161834242728283 : Infinity;
     const evSh = evBand ? evBand.sh : uf ? uSh * 1.161834242728283 + 0.15 : 0;
 
+    const uAt = uf ? uf.at : null;
+
     evicted.length = 0;
-    let write = 0, reusedCount = 0, minGap = Infinity;
+    let write = 0, reusedCount = 0, minGap = Infinity, uNear = null, uNearZ = Infinity;
     for (let i = 0; i < active.length; i++) {
       const t = active[i], a = t.Mca, ty = t.y, H = hc[ty];
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
@@ -592,6 +609,7 @@ export function createIncrementalTiler() {
       mc[6] = m6; mc[7] = m7; mc[8] = m8;
       t.inView = inRad && inFrustum;
       if (t.inView) reusedCount++;
+      if (uAt) { const z = uAt[2] * m8 - uAt[0] * mc2 - uAt[1] * mc5; if (z < uNearZ) { uNearZ = z; uNear = t; } }
       if (needM) {
         if (!t.M) t.M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
         mulInto(t.M, mc, Ci[ty]);
@@ -700,6 +718,9 @@ export function createIncrementalTiler() {
     }
 
     let addedCount = 0;
+    // (and from the tile under the window's own middle, looked for from the nearest: as the window comes out of a cusp, in whose depth no tile is kept, none of those on the other side leads to it)
+    const uTile = uNear ? addInWindow(geo, uf, { y: uNear.y, par: uNear.par, M: mul(uNear.Mc, Ci[uNear.y]) }, activeSet, active, needM, zView, shView, invInto(_inv, relView)) : null;
+    if (uTile) { uTile.isBoundary = true; uTile.bMask = 15; queue.push(uTile); addedCount++; }
     let qHead = 0;
     for (; qHead < queue.length && active.length < max; qHead++) {
       const t = queue[qHead], list = nb[t.y][t.par], a = t.Mca;

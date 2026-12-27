@@ -21,6 +21,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
   let zHeld = false;                       // the Z key is down: a wheel zooms
   const dragPts = new Map();
   let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
+  let madeX = 0, madeY = 0;                // how far a drag has turned the patch since the last picture, px
   function stopSpin(idle = false) {
     const was = spin.active() || !!spinRaf || spinLastT > 0;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
     spin.stop();
@@ -30,7 +31,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
   }
   /** The way the stage has the patch turned, read into the trackball. */
   const takeView = () => { turner.set(stageNow().R.getView().q); };
-  function startSpin(vx, vy) {
+  /** spent: so many ms of its first picture the drag's own last step has had. (The two of them were 14.6 degrees where the hand went 7.3, until Fri 25 Dec 2026) */
+  function startSpin(vx, vy, spent = 0) {
     const stage = stageNow();
     if (!isOpen() || !stage || stage.R.reducedMotion) return;
     stopSpin(false);
@@ -41,9 +43,9 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
       spinRaf = 0;
       if (!isOpen() || !spin.active()) { stopSpin(true); return; }
       if (!pictureDue(t)) { spinRaf = requestFrame(tick); return; }
-      const dtMs = spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : 16.6667;
+      const dtMs = spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : 16.6667 - Math.max(0, spent);
       spinLastT = t;
-      const st = spin.step(t, dtMs);
+      const st = dtMs > 0.5 ? spin.step(t, dtMs) : { dq: [0, 0, 0, 1], more: true };
       if (!st) { stopSpin(true); return; }
       const nextQ = qunit(qmul(st.dq, stage.R.getView().q));
       turner.set(nextQ);
@@ -85,7 +87,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen' });
     takeView();
     if (dragPts.size === 1) {
-      dragMoved = 0; dragCrossed = false; dragCaught = wasFast;
+      dragMoved = madeX = madeY = 0; dragCrossed = false; dragCaught = wasFast;
       const t = performance.now(), s = stampOf(ev);
       dragLastDead = { x: ev.clientX, y: ev.clientY, t, s };
       dragTrail = [dragLastDead];
@@ -118,6 +120,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
       turner.turn(dx * SPIN_TURN, dy * SPIN_TURN, t);
     } else dragMoved = 99;                                   // (a pinch: render3d zooms, and the turn is kept, which turning.js's level() would otherwise strip of its roll)
     showTurn();
+    if (dragPts.size === 1 && watchId) { madeX += dx; madeY += dy; }
   }
   function turnUp(ev) {
     const p = dragPts.get(ev.pointerId);
@@ -125,7 +128,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     dragPts.delete(ev.pointerId);
     const stage = stageNow();
     if (!isOpen() || !stage) { drop(); return; }
-    if (dragPts.size === 1) { dragTrail = []; takeView(); return; }
+    // (of two fingers one is left, and its speed is measured from where it is: not from where the other had come down, or a slip of a px at the lift spins the patch by 30 degrees)
+    if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; takeView(); return; }
     if (dragPts.size !== 0) return;
     if (dragMoved <= 5) {
       if (dragCaught && ev.type === 'pointerup') stage.R.setView({ q: turner.q });
@@ -134,7 +138,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     if (ev.type === 'pointerup') {
       stage.R.setView({ q: turner.q });
       const fv = flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
-      if (fv) startSpin(fv.vx, fv.vy);
+      if (fv) startSpin(fv.vx, fv.vy, (madeX * fv.vx + madeY * fv.vy) / (fv.vx * fv.vx + fv.vy * fv.vy));
     }
   }
   /** Two fingers on a trackpad, or a wheel: they turn the patch, and with Option, Command or Z zoom it. */
@@ -170,6 +174,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     watchId = 0;
     if (!isOpen() || !stageNow()) { watchLive = false; return; }
     if (!pictureDue(t)) { watchId = requestBeat(watchTick); return; }
+    madeX = madeY = 0;
     const k = viewKey();
     if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; if (onFrame && !isBusy()) onFrame(t); }
     else if (watchLive) { watchStill++; if (watchStill <= 2) { if (onStill && !isBusy()) onStill(t); } else { watchLive = false; if (onIdle && !isBusy()) onIdle(); } }

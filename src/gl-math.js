@@ -25,6 +25,8 @@ export function det3(M) {
 export function srgbChanToLin(c) {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
+/** And back. */
+export const linChanToSrgb = (l) => (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
 
 /** The light a shutter averages, of a stored value in [0, 1]: gl-utils.js, SHUTTER_LIGHT_GLSL. */
 export const lightIn = (c) => { const x = Math.max(c, 0); return x * (x * (0.305306011 * x + 0.682171111) + 0.012522878); };

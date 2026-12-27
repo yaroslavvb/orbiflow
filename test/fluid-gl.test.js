@@ -33,10 +33,10 @@ import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
-import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, doCut, doJoin, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { tcGens, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { tcGens, tcPillowAnew, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
@@ -66,7 +66,7 @@ function checkBalancedDelimiters(src, name) {
 }
 
 test('module exports expected constants, factory, and shader registry', () => {
-  assert.equal(MAX_FLUID_WALLS, 72);
+  assert.equal(MAX_FLUID_WALLS, 96);
   assert.equal(MAX_SPLAT_COPIES, 12);
   assert.equal(MAX_BATCH_COPIES, 80);
   assert.equal(MAX_BATCH_JETS, 12);
@@ -108,10 +108,10 @@ test('all GLSL shaders use valid #version 300 es syntax and consistent uniforms/
   for (const name of ['BAKE_FOLD_LUT_FS', 'REMAP_FS', 'DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'BAKE_DISPLAY_UV_FS']) {
     const src = FLUID_SHADERS[name];
     assert.ok(src.includes('layout(std140) uniform WallBlock'), `${name}: missing WallBlock std140 UBO`);
-    assert.ok(src.includes('vec4 uWallW[72];'), `${name}: missing uWallW[72]`);
-    assert.ok(src.includes('vec4 uWallInv0[72];'), `${name}: missing uWallInv0[72]`);
-    assert.ok(src.includes('vec4 uWallInv1[72];'), `${name}: missing uWallInv1[72]`);
-    assert.ok(src.includes('vec4 uWallInv2[72];'), `${name}: missing uWallInv2[72]`);
+    assert.ok(src.includes('vec4 uWallW[96];'), `${name}: missing uWallW[96]`);
+    assert.ok(src.includes('vec4 uWallInv0[96];'), `${name}: missing uWallInv0[96]`);
+    assert.ok(src.includes('vec4 uWallInv1[96];'), `${name}: missing uWallInv1[96]`);
+    assert.ok(src.includes('vec4 uWallInv2[96];'), `${name}: missing uWallInv2[96]`);
     assert.ok(src.includes('uniform int uWallCount;'), `${name}: missing uWallCount`);
     assert.ok(src.includes('uniform int uMaxFoldSteps;'), `${name}: missing uMaxFoldSteps`);
   }
@@ -1986,6 +1986,22 @@ test('2222 unimodularLatticeRemap catches every Gauss reduction snap with exact 
   // REMAP_FS supports Euclidean unimodular mode while preserving the 27-shader registry.
   assert.ok(FLUID_SHADERS.REMAP_FS.includes('uniform vec4 uEuclidU;'));
   assert.ok(FLUID_SHADERS.REMAP_FS.includes('if (uMode == 1)'));
+});
+
+// (some cuts later the piece has the key of the first one, and by that alone the window was taken for its own: on Riemann's sphere blue and orange had changed places in the middle of the stopped picture, Sat 26 Dec 2026)
+test('after a cut of 2222 the finer window of a zoom is filled anew, for it lies in the plane that was', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true }), m = makeModel(parseSignature('2222')), f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' }), view = { W: 1180, H: 740, dpr: 2, chart: 'plane', zoom: 3, scaleE: 960, picToDom: { kind: 'E', Vi: [1, 0, 0.2, 0, 1, 0.3, 0, 0, 1] }, tier: 0, gpuClass: 'tablet_high' };
+  const goesOn = (says) => { for (let i = 0; i < 30; i++) { f.render(view); f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' }); } assert.equal(f.stats().zoomActive, true, says); };
+  const cut = (a, b) => { const was = m.st; if (was.vis) doJoin(m, 1); const st = m.st; doCut(m, { f: a }, { f: b }); m.st.view = tcPillowAnew(st, m.st, null); return buildFluidDomain(m); };
+  try {
+    const first = buildFluidDomain(m);
+    f.setVisible(true); f.setDomain(first, { preserve: false, burst: false }); goesOn('the window is there');
+    // (a slider's piece leaves it: it is filled anew by the piece's key, in the next picture)
+    const slid = makeModel(parseSignature('2222')); slid.st.len = 2.02; f.setDomain(buildFluidDomain(slid), { preserve: true }); assert.equal(f.stats().zoomActive, true, 'under a slider');
+    f.setDomain(first, { preserve: true }); goesOn('and back');
+    // (the cut about 1 and 2 is the one about 0 and 3, which is there: it changes nothing, cutFlat, and the window is its own still)
+    for (const [a, b, isAnew] of [[0, 3, true], [1, 2, false], [0, 1, true]]) { const next = cut(a, b); f.setDomain(next, { preserve: true, burst: false }); assert.equal(f.stats().zoomActive, !isAnew, `cut about ${a} and ${b}`); goesOn(`${a} and ${b}, a few pictures later`); if (b === 1) assert.equal(next.key, first.key, 'the key of the first piece again'); }
+  } finally { env.restore(); }
 });
 
 test('createFluidLoop emits brush sparkles when drawing in both Fluid and Jets modes (respecting Tier 2 and dark strokes)', async () => {
@@ -4101,6 +4117,42 @@ test('a fast Play over a zoomed ball: the finer window, faded out, is filled no 
     assert.ok(first >= 0 && first <= 3, `slower again, the window is back within a few frames (${first})`);
     assert.ok(slow.slice(0, first + 1).some((r) => r.filled > 0), 'and it was filled before it was shown');
   } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
+});
+
+test('the flow of a zoomed ball is, pass for pass, what it is without the finer window over it, and its own ink goes on in every second frame', () => {
+  // (his typed ask of Thu 24 Dec 2026, 20:11, a pass over the full app for faults, Hub #570: under the window the ball took one step in 2 to 6 frames, with the push of one and
+  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window)
+  const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarGain: 'evened', uWind: 'carried', uSharp: 'ink' };
+  const run = (gpuClass, chart, on) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true });
+    try {
+      resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
+      const { gl } = env, told = new Map(), { useProgram, drawArrays } = gl; let prog = null, passes = [];
+      gl.useProgram = (p) => { prog = p; useProgram(p); };
+      gl.uniform1f = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
+      gl.drawArrays = (...args) => { const kind = Object.keys(KIND).find((u) => prog?.uniforms.includes(u)); if (kind && !prog.uniforms.includes('uHalfR')) { const { uDt = 0, uDissip = 0 } = told.get(prog) || {}; passes.push(`${KIND[kind]} ${uDt.toFixed(5)} ${uDissip.toFixed(5)}`); } drawArrays(...args); };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
+      for (let i = 0; i < 76; i++) {
+        passes = [];
+        f.queueSplat({ kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }], color: [0.3, 0.9, 0.8], radius: 0.04 });
+        f.step(1 / 60, { tier: 0 });
+        if (i >= 60) frames.push(passes);
+        f.render(view);
+      }
+      assert.equal(f.stats().sphereZoomActive, on, `${gpuClass} ${chart}: the window ${on ? 'stands' : 'is off'}`);
+      return { flow: frames.map((l) => l.filter((x) => !x.startsWith('ink'))), ink: frames.map((l) => l.filter((x) => x.startsWith('ink')).length), dt: frames.flat().filter((x) => x.startsWith('ink')).map((x) => +x.split(' ')[1]) };
+    } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
+  };
+  for (const gpuClass of ['desktop_high', 'tablet_high', 'mobile_mid']) for (const chart of ['globe', 'stereo']) {
+    const under = run(gpuClass, chart, true), home = run(gpuClass, chart, false), at = `${gpuClass} ${chart}`;
+    assert.ok(home.flow.every((l) => l.length > 8 && ['push', 'eddies', 'pressure', 'evened', 'carried'].every((k) => l.some((x) => x.startsWith(k)))), `${at}: every frame has a whole step of the flow`);
+    assert.deepEqual(under.flow, home.flow, `${at}: the same passes over the same time, with what fades in it`);
+    assert.ok(home.ink.every((n) => n > 0 && n === home.ink[0]), `${at}: without the window the ink goes on in every frame`);
+    assert.deepEqual(under.ink, home.ink.map((n, i) => ((i & 1) === (under.ink[0] ? 0 : 1) ? n : 0)), `${at}: under it in every second one`);
+    assert.ok(Math.abs(under.dt[0] - 2 * home.dt[0]) < 2e-5, `${at}: and over the time of two`);
+  }
 });
 
 test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet UHP fullscreen shutter/sim cost', () => {

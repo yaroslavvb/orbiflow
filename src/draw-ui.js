@@ -16,7 +16,8 @@
 // colour the assignment carries it to. An ink of the second group is the same in every copy.
 //
 // On a phone held upright the bar stands under the page's own keys, which keep their place, and is two rows: the
-// tools and what undoes them, then what the moving things say, and Solve. How wide and how opaque, and the counts
+// tools and what undoes them, then what the moving things say, and Solve. (Held on its side, the phone has the bar
+// in the column, in the same two rows.) How wide and how opaque, and the counts
 // of the tool, stand behind a key there; the inks have a row of their own between the two where the page then
 // still fits its window, and stand behind a key where it does not (the Pixel 10 in Spacesheep's frame, 721 px tall:
 // as it was, four rows between the picture and the page's keys, those keys were below the window's foot).
@@ -152,8 +153,9 @@ export function createDrawUi(deps) {
   // browser may not bring the page back)
   // (and the line that was under the pen as the page was left is a line of the drawing first: letGo)
   const keepOnLeave = () => { if (isOn()) hand.letGo(); keep.saveDue(); };
-  if (win && win.addEventListener) { win.addEventListener('pagehide', keepOnLeave); win.addEventListener('blur', () => { if (isOn()) hand.letGo(); }); }
-  if (doc.addEventListener) doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') keepOnLeave(); });
+  // (and another tab may have the same drawing open: what it has kept comes here, and is asked for when this one is seen again, for one that slept may not have heard)
+  if (win && win.addEventListener) { win.addEventListener('pagehide', keepOnLeave); win.addEventListener('blur', () => { if (isOn()) hand.letGo(); }); win.addEventListener('storage', (ev) => keep.heard(ev.key)); }
+  if (doc.addEventListener) doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') keepOnLeave(); else keep.heard(); });
 
   // ---- keys -------------------------------------------------------------------------------------------------
   function onKey(ev) {

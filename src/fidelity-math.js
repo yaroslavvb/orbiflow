@@ -8,6 +8,7 @@ import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectS
 import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
 import { onBall } from './chart-common.js';
 import { apply } from './hyp.js';
+import { deepStepPx } from './hyp-deep-zoom.js';
 import { smooth, turnAngle } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
@@ -660,9 +661,15 @@ export function computeCameraFidelityMotion({
   const effRpx = deepScale > 0 ? deepScale : (Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom);
   let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = effRpx;
 
-  if (kind === 'H') {
+  if (kind === 'H' && deep) {
+    // (past 16 times: by what is in the window. Until Fri 25 Dec 2026 it was by the camera's own middle, thousands of px outside of it: a drag of 12 px a picture was told as steps of 4,000 to
+    // 13,000, and every one of its pictures for a ghost; and so was a pinch, by a disc as large as the whole)
+    zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
+    const way = frameAccH ? deepStepPx(deep, safeW, safeH, psuToSO21Mat(frameAccH)) : null;
+    if (way && way.far > 1e-3) { ({ dx, dy, far: flowPx } = way); rotRad = Math.abs(way.turn) < 1e-5 ? 0 : way.turn; }
+  } else if (kind === 'H') {
     if (frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12)) {
-      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW, 0, 0, deep), S = psuToSO21Mat(frameAccH);
+      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW), S = psuToSO21Mat(frameAccH);
       let p0 = [0, 0, 1];
       if (G.chartId === UHP_ID) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
       const out = projectInto(G, apply(S, p0), [0, 0, 0]);

@@ -15,7 +15,10 @@
 //                   surface's whole plane, Riemann's sphere and the projective disc: a slider's way, those two prints and
 //                   the disc's Weave (askFolding, strandsOnly), and the marks over a fluid's canvas, which then want no
 //                   scene (marksFolded). And since 24 Dec 2026 with a ball's marks made ahead at rest over a fluid too, and
-//                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114).
+//                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114). And since 25 Dec 2026
+//                   with the marks laid over the folded picture on the disc and on Klein's chart too, wherever the painter
+//                   says so (marksLaid, marksOverUhp: domain-gl.js, marksOf; Hub #570), and with its picture of the cell
+//                   with them and the one without, and their list, made ahead at rest (both).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -115,7 +118,7 @@ const GROUPS = {
   sphere: ['useSphereGL', 'skipViewScene', 'painter', 'scene', 'commas', 'weave', 'kagome', 'named'],
   sphereRest: ['restS'],
   phase: ['movingOverlay', 'rest'],
-  painter: ['isWallpaper', 'askFolding', 'domainGLSupported', 'isDomainGLCrisp', 'ringsAtRest', 'ticksAtRest', 'allowFiguredRest', 'symPainted', 'onePainter', 'zoomStretchedDom', 'cellTooLarge', 'strandsOnly', 'steadyVoronoi', 'useDomainGLNow', 'painter', 'marksFolded'],
+  painter: ['isWallpaper', 'askFolding', 'domainGLSupported', 'isDomainGLCrisp', 'ringsAtRest', 'ticksAtRest', 'allowFiguredRest', 'symPainted', 'onePainter', 'zoomStretchedDom', 'cellTooLarge', 'strandsOnly', 'steadyVoronoi', 'useDomainGLNow', 'painter', 'marksFolded', 'marksLaid'],
   reproject: ['pureRot', 'fastDragAlt', 'zoomAlt', 'slowOrTouchReproj', 'reproject', 'why', 'painter'],
   lines: ['useOnlyLines'],
   scene: ['needMarkUnitsNow', 'marksOverUhp', 'needSceneForMore', 'needOverlayScene', 'marksAlone', 'skippedSceneForDomain', 'simpleMovingScrolls', 'carryNames', 'scene', 'overlay', 'useOnlyLines'],
@@ -335,6 +338,7 @@ const DISC_CAN = {
   canUseDomainGL: (o) => { hear('disc.canUseDomainGL'); eff('folding asked of', o.kind + ' ' + o.chart + ' ' + o.collar.length + ' ' + o.marks + ' ' + o.fluid + ' ' + o.over); all('folding asked of', o); ASKED_OF = o; return X.folding; },
   isDomainGLCrisp: (o) => { hear('disc.isDomainGLCrisp'); eff('sharp asked of the same', o === ASKED_OF); return X.crisp; },
   isDomainGLCoarse: (o) => { hear('disc.isDomainGLCoarse'); eff('coarse asked of the same', o === ASKED_OF); return X.coarse; },
+  laysMarks: (o) => { hear('disc.laysMarks'); eff('where the marks are asked of the same', o === ASKED_OF); return X.laid; },
   canReprojectGL: () => { hear('disc.canReprojectGL'); return PHASE ? X.canReproject2 : X.canReproject; },
   lodInfo: () => { hear('disc.lodInfo'); return LOD_INFO[X.lodInfo]; },
   warmSphereMarks: (o) => { hear('disc.warmSphereMarks'); eff('warmSphereMarks.kind', o.kind); eff('warmSphereMarks: what was drawn', o === DRAWN); seen('sphere marks warmed'); },
@@ -366,6 +370,7 @@ const disc = {
   get canUseDomainGL() { return X.hasFolding ? DISC_CAN.canUseDomainGL : undefined; },
   get isDomainGLCrisp() { return X.hasCrisp ? DISC_CAN.isDomainGLCrisp : undefined; },
   get isDomainGLCoarse() { return X.hasCoarse ? DISC_CAN.isDomainGLCoarse : undefined; },
+  get laysMarks() { return DISC_CAN.laysMarks; },
   get canReprojectGL() { return X.hasReproject ? DISC_CAN.canReprojectGL : undefined; },
   get warmSphereMarks() { return X.canWarmMarks ? DISC_CAN.warmSphereMarks : undefined; },
   get prepareGLTargets() { return X.canPrepare ? DISC_CAN.prepareGLTargets : undefined; },
@@ -819,8 +824,9 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     || (m.kind === 'E' && activeEuclidChart() !== 'plane')
   ));
   const marksFolded = !!(isWallpaper && activeEuclidChart() !== 'plane' && fluidOn && marksOn() && flag('domain.gl') && disc.canUseDomainGL && !inLodStill && !paneBridge.on);
+  const marksLaid = !!(useDomainGLNow && marksOn() && m.kind === 'H' && chartNow !== 'uhp' && disc.laysMarks(domProbeOpts));
   const sharpAnchor = getSharpAnchor();
-  note('painter', isWallpaper, !!domProbeOpts, domainGLSupported, isDomainGLCrisp, ringsAtRest, ticksAtRest, allowFiguredRest, symPainted, onePainter, zoomStretchedDom, cellTooLarge, strandsOnly, steadyVoronoi, useDomainGLNow, useDomainGLNow ? 'folding' : 'strands', marksFolded); // ~
+  note('painter', isWallpaper, !!domProbeOpts, domainGLSupported, isDomainGLCrisp, ringsAtRest, ticksAtRest, allowFiguredRest, symPainted, onePainter, zoomStretchedDom, cellTooLarge, strandsOnly, steadyVoronoi, useDomainGLNow, useDomainGLNow ? 'folding' : 'strands', marksFolded, marksLaid); // ~
   // (since Tue 22 Dec 2026 every picture of what is laid tile by tile is drawn: "it's quite slow, but it's still showing up as
   // 60 fps", Sat 19 Dec, ∗842 in the Quotient on his iPad, where one in three was and two were the last one moved)
   if (
@@ -914,7 +920,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // (the half-plane's marks are never in the folding painter's picture: they are drawn over it, from a scene of the
   // marks alone. Until Sat 12 Dec 2026 it moved without one, and the marks went as a hand came down and came back when
   // it let go.)
-  const marksOverUhp = marksOn() && m.kind === 'H' && chartNow === 'uhp';
+  const marksOverUhp = marksOn() && m.kind === 'H' && (chartNow === 'uhp' || marksLaid);
   const needSceneForMore = !!(decomposing || cones.size > 0 || cuts.size > 0 || active !== null || (sel.length === 2 && pv) || disc.fading() || ringsAtRest || ticksAtRest);
   const needOverlayScene = marksOverUhp || needSceneForMore || (useDomainGLNow && woven() && !m.euclid);
   const marksAlone = useDomainGLNow && marksOverUhp && !needSceneForMore && !preRaw && !rest;
@@ -1114,13 +1120,14 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     if (draw2.warmedKey !== warmKey) {
       draw2.warmedKey = warmKey;
       // (what the folding painter will move: nothing, where the painter of the still picture moves it too)
-      const warmOpts = domainGLSupported && !useDomainGLNow && !strandsOnly && !onePainter ? { ...drawOptsBase, motion: null, useDomainGL: true } : null;
-      note('warm', !!warmOpts, !!(warmOpts && marksOverUhp)); // ~
+      const folding = domainGLSupported && !useDomainGLNow && !strandsOnly && !onePainter, both = useDomainGLNow && marksOn() && m.kind === 'H' && chartNow !== 'uhp';
+      const warmOpts = folding || both ? { ...drawOptsBase, motion: null, useDomainGL: true } : null, marksAhead = (folding && marksOverUhp) || (both && !marksOverUhp);
+      note('warm', !!warmOpts, !!marksAhead); // ~
       setTimeout(() => {
         if (getModel() && draw2.warmedKey === warmKey && !disc.moving() && !getGlide() && !playCtrl.getPlay()) {
           try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
           try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
-          try { if (warmOpts && marksOverUhp) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
+          try { if (marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
         }
       }, 16);
     }
@@ -1365,7 +1372,7 @@ function drawPlane(f) {
   const look = lookOf(f, t1);
   const { view, phase } = look;
   const painter = painterOf(f, look);
-  note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter, painter.marksFolded); // ~
+  note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter, painter.marksFolded, painter.marksLaid); // ~
   if (!coat.apart && showAgain(f, look, painter, t1)) return;
   last.reproj = false;
   const linesPlan = ask(planLines(view, phase), answers);
@@ -1439,6 +1446,7 @@ function painterOf({ m, feats, riemannView, base, collars }, { chartNow, view, p
     crisp: () => disc.isDomainGLCrisp && disc.isDomainGLCrisp(domProbeOpts),
     ringOrders: () => feats.some((x) => (x.kind === 'cone' || x.kind === 'corner') && isRingOrder(x.order)),
     coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
+    laid: () => disc.laysMarks && disc.laysMarks(domProbeOpts),
     cellArea: () => areaOfState(m.st),
   });
 }
@@ -1573,6 +1581,8 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
   const fluidDomainNow = fluid.domain ? fluid.domain() : null;
   note('draw', drawPlan.weaving, drawPlan.bare, drawPlan.needMarkUnits, drawPlan.captureSharp, drawPlan.fullOverlay, drawPlan.commas); // ~
   const crownOf = (k) => feats.find((x) => x.kind === 'crown' && x.corners.includes(k));
+  // (the commas' own pane has two tones, by night as by day, and past 16 times they are drawn here in the same: page-pane.js. The names over them stay as they are over the pane)
+  const tones = paneBridge.tones?.() ?? null;
   return {
     kind: m.kind, chart: chartNow, uhpAngle: turnOnDisc(f.uhpAngle), scene: sc, weave: bandGroups, woven: drawPlan.kagome,
     ...(m.kind === 'E' ? { euclidSubtype: f.subE || 'wallpaper', riemannView: f.riemannView, cellScale: disc.cellScale } : null),
@@ -1580,13 +1590,13 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     // (the Surface shows its far places from nearer by than the picture has them: they keep their rings)
     levelGap: drawPlan.ripples ? rippleStep(m) * (coat.px && coat.px[1] < 1 ? 4 : 1) : 0,
     commas,
-    colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
+    colors: tones ? [...feats, ...extraCorners].map(() => tones[1]) : feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
     orders: ordersWith(feats, extraCorners),
     markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
     preview: drawPlan.preview ? f.pv : null,
     names: feats.map((x) => (!drawPlan.named || coat.apart === 'plain' || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
     carryNames: drawPlan.carryNames,
-    rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
+    rest: drawPlan.rest, dark: isDark() && !tones, ...(tones && { ground: tones[0], nameLook: { dark: isDark(), colors: feats.map((x) => x.color) } }), over: paneBridge.on, cutInk: page.pane.cutInkCached,
     motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
     lod: drawPlan.lod,
     drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rFade || 0,
@@ -1663,8 +1673,8 @@ function noteCosts({ motion, glide, collars, times }, sc) {
   protoStats.avgCones = protoStats._coneSum / protoStats._frames;
 }
 
-function warmPlane({ phase, anchorKey }, painter, scenePlan, drawOpts) {
-  const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
+function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
+  const warmPlan = planWarm(view, phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
   if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
   const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
   note('warm', !!warmOpts, warmPlan.marksAhead); // ~
@@ -1836,7 +1846,7 @@ const BASE = () => ({
   // the flags
   flagDomainGL: true, flagSphereGL: true, flagCommasGlRest: true, flagSliderWorker: true,
   // what the painters say
-  hasFolding: true, folding: false, hasCrisp: true, crisp: false, hasCoarse: true, coarse: false, cellArea: 2, ringOrders: false,
+  hasFolding: true, folding: false, hasCrisp: true, crisp: false, hasCoarse: true, coarse: false, cellArea: 2, ringOrders: false, laid: false,
   chainGL: false, glDrew: true, fading: false, fading2: false, canCarryNames: false, structuralOverlay: false, tagsSeeded: false,
   hasReproject: true, canReproject: false, canReproject2: false, travelPx: 0, mobile: false, reprojectOk: true, rpx: 100,
   canWarmMarks: true, canPrepare: true, warmLine: true,
@@ -1995,8 +2005,8 @@ const PHASES = [
   { pendingSlide: THING, sinceMoved: 400 },
 ];
 const AT_REST = PHASES[0], IN_MOTION = PHASES[2];
-// what the folding painter says of itself: it cannot; it can, and is neither sharp nor coarse; coarse; sharp; sharp and coarse
-const FOLDING = [{ folding: false }, { folding: true }, { folding: true, coarse: true }, { folding: true, crisp: true }, { folding: true, crisp: true, coarse: true }];
+// what the folding painter says of itself: it cannot; it can, and is neither sharp nor coarse; coarse; sharp; sharp and coarse; sharp, with the marks laid over its picture
+const FOLDING = [{ folding: false }, { folding: true }, { folding: true, coarse: true }, { folding: true, crisp: true }, { folding: true, crisp: true, coarse: true }, { folding: true, crisp: true, laid: true }];
 const CANNOT = FOLDING[0], SHARP = FOLDING[3];
 const VIEWS_H = ['disc', 'klein', 'uhp'].map((c) => ({ kind: 'H', chart: c, chartKind: c }));
 const VIEWS_E = ['plane', 'proj', 'riemann', 'ring'].map((c) => ({ kind: 'E', chart: c, euclidChart: c }));
@@ -2038,8 +2048,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '49e7d261528f7d00a1b79e36d9d89a7de60eccde', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 594); assert.equal(sha1(copy('legacy')), '6fc3575d05a8d269a3d15ae9fcc3a54ce26a72b2', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, and a ball\'s marks made at rest for each zoom and over a fluid, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '10b2c25befb7a0ce2b0c2c854ab8dcbdcf298135', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), '0ecf1302f0a0286a59f87b0fdd8a452730751211', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 
@@ -2283,7 +2293,7 @@ const ANY = {
   slideUntil: [900, 1000, 1100], sinceMoved: [0, 100, 179, 180, 400], tick: [0, 1],
   moving: [false, true], moving2: [false, true], moving3: [false, true], holding: [false, true], play: [null, null, THING], play2: [null, THING], play3: [null, THING], glide3: [null, THING], model3: [true, true, false], sameKey3: [true, true, false],
   flagDomainGL: [true, true, false], flagSphereGL: [true, false], flagCommasGlRest: [true, false], flagSliderWorker: [true, false],
-  hasFolding: [true, true, false], folding: [false, true, true], hasCrisp: [true, true, false], crisp: [false, true], hasCoarse: [true, true, false], coarse: [false, false, true], cellArea: [0, 0.5, 1, 2], ringOrders: [false, true],
+  hasFolding: [true, true, false], folding: [false, true, true], hasCrisp: [true, true, false], crisp: [false, true], hasCoarse: [true, true, false], coarse: [false, false, true], cellArea: [0, 0.5, 1, 2], ringOrders: [false, true], laid: [false, true],
   chainGL: [false, true], glDrew: [true, false], fading: [false, false, true], fading2: [false, true], canCarryNames: [false, true], structuralOverlay: [false, true], tagsSeeded: [false, true],
   hasReproject: [true, true, false], canReproject: [false, true, true], canReproject2: [false, true], travelPx: [0.5, 0.75, 1, 1.5, 2], mobile: [false, true], reprojectOk: [true, false], rpx: [290, 298, 300],
   canWarmMarks: [true, false], canPrepare: [true, false], warmLine: [true, false],
@@ -2463,12 +2473,16 @@ test('settle gives a stage every answer as a plain value, and says which one is 
   assert.deepEqual(phase, { movingOverlay: false, rest: true });
   assert.deepEqual(heard, ['moving', 'holding', 'play', 'moving', 'holding', 'play'], 'the hand is asked twice over, as draw2 asked it');
   // the scissors on, a cut, a print with figures: the other painter, unless the cell is one of the small ones
-  const answers = { folding: true, crisp: true, ringOrders: false, coarse: false };
+  const answers = { folding: true, crisp: true, ringOrders: false, coarse: false, laid: false };
   const small = plan.settle(plan.planPainter(view, phase), { ...answers, cellArea: 0.5 }), large = plan.settle(plan.planPainter(view, phase), { ...answers, cellArea: 4.2 });
   assert.equal(small.painter, 'folding'); assert.equal(small.strandsOnly, false);
   assert.equal(large.painter, 'strands'); assert.equal(large.strandsOnly, true);
   assert.throws(() => plan.settle(plan.planPainter(view, phase), answers), /the plan asks "cellArea", and no answer was given/);
   assert.throws(() => plan.ask(plan.planPainter(view, phase), { folding: () => true }), /the plan asks "crisp", and the page was given no answer to it/);
+  // where the marks are is asked of the folding painter where it draws a round chart with marks: laid over its picture they want their list, and at rest both its pictures of the cell are made
+  const marked = (more, laid) => { heard.length = 0; const v = { ...view, decomposing: false, marks: true, ...more }, painter = plan.settle(plan.planPainter(v, phase), { ...answers, cellArea: 0.5, laid }, (q) => heard.push(q)); return [heard.includes('laid'), painter.marksLaid, plan.settle(plan.planScene(v, phase, painter, { useOnlyLines: false }, { cones: 0, cuts: 0, markUnitsFor: '', markUnits: null }), { fading: false, structuralOverlay: false, tagsSeeded: false, canCarryNames: false }).marksOverUhp, painter]; };
+  assert.deepEqual([marked({}, true), marked({}, false), marked({ chart: 'klein', chartKind: 'klein' }, true), marked({ marks: false }, true), marked({ chart: 'uhp', chartKind: 'uhp' }, true)].map((r) => r.slice(0, 3)), [[true, true, true], [true, false, false], [true, true, true], [false, false, false], [false, false, true]]);
+  for (const laid of [true, false]) { const [, , over, painter] = marked({}, laid), w = plan.planWarm({ ...view, decomposing: false, marks: true }, phase, painter, { marksOverUhp: over }, { canPrepare: true }); assert.deepEqual([w.folding, w.marksAhead], [true, !laid], `laid ${laid}`); }
   // a painter that cannot be asked is not asked
   heard.length = 0;
   const away = plan.settle(plan.planPainter({ ...view, hasFolding: false, decomposing: false }, phase), { ringOrders: false }, (q) => heard.push(q));

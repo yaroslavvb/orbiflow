@@ -8,7 +8,7 @@ import { between, handOf, handToken } from '../src/open-hand.js';
 import { I3, PLANES, apply, det, mul } from '../src/three-planes.js';
 import { dist, inv, rot, tx } from '../src/hyp.js';
 import { quatToMat3 } from '../src/sphere.js';
-import { ROOT_NEAR, cutsOf, decode, encode, makeModel, nameView, piecesOf, placed, refreshView, rootAt, settle, viewToken } from '../src/model.js';
+import { ROOT_NEAR, cutsOf, decode, encode, makeModel, nameView, piecesOf, placed, refreshView, rootAt, setLen, settle, viewToken } from '../src/model.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
 import { createPageState } from '../src/page-state.js';
@@ -174,7 +174,10 @@ test('the copies come in the same order in the page that a link opens, also thos
 
 test('a long way off from the tile of before the picture is the same, too', () => {
   // (in five places a tile eight units away lay a px beside its place in the picture, and one twelve away twenty-eight)
-  const m = makeModel('3333'), id = Object.keys(m.st.cuts)[0], words = addressOf(m, { hand: { by: tx(12), view: m.st.view, root: m.st.root, ...STILL, now: STILL } }), few = decode(addressOf(m)), all = decode(words);
+  // (of a Length of his own: the one that the surface opens with is read whole from five places as well)
+  const m = makeModel('3333'), id = Object.keys(m.st.cuts)[0];
+  setLen(m, id, Math.E);
+  const words = addressOf(m, { hand: { by: tx(12), view: m.st.view, root: m.st.root, ...STILL, now: STILL } }), few = decode(addressOf(m)), all = decode(words);
   assert.equal(all.st.cuts[id].len, m.st.cuts[id].len, words);
   let least = Infinity, most = 0;
   for (let k = 0; k < 12; k++) {

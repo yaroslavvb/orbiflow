@@ -602,6 +602,12 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
   return { sides, mirrors, border: border.map(({ from, to, side, mirror, spare = [0, 0], edges: own }) => ({ from, to, side, mirror, spare, length: sum(own), points: [own[0].a, ...own.map((e) => e.b)] })), over, along, round: rounds.length === 1 && rounds[0][rounds[0].length - 1].b === rounds[0][0].a ? rounds[0].map((e) => e.a) : null };
 }
 
+/**
+ * Into so many pieces, at the most, the border of a tile comes that can open: into 46 on seven handles, and into 262 there at the ends of their sliders, where it does not open any more. One that reaches 12.5 and more from its middle,
+ * where its numbers have no digit left, came in 1,400 to 10,000. Every step after this one goes over each of them, and the page was at work on it for minutes.
+ */
+const PIECES = 400;
+/** -> null where the numbers of the tile give out */
 export function* openSheet({ plane, pos, places, standard = places, tri, fade = null, rails = [], pinch = [], piece = null, folded = false }, rest = createRest()) {
   let far = 0;
   for (let i = 0; i < pos.length; i++) far = Math.max(far, Math.abs(pos[i]));
@@ -612,6 +618,7 @@ export function* openSheet({ plane, pos, places, standard = places, tri, fade = 
   figure = yield* evened(plane, figure, rest);
   figure.tri = yield* cleaned(plane, figure, rest);
   let sheet = (yield* petals(plane, figure, rest)) || asCut(figure), found = yield* sidesOf(plane, sheet, figure, rest);
+  if (found.border.length > PIECES) return null;
   // (a cut that goes over from one piece of the sheet to another is not straight yet)
   const straight = sheet.petals ? yield* straightened(plane, sheet, found, rest) : null;
   if (straight) { sheet = straight; found = yield* sidesOf(plane, sheet, figure, rest); }

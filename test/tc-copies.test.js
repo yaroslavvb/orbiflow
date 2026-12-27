@@ -9,7 +9,7 @@ import { createTcOverlay } from '../src/tc-over.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, traceCurve } from '../src/tc-copies.js';
 import { tcGenShapes } from '../src/tc-over.js';
 import { apply3, fixOf, gapOf, invIso, mul3, permCycles, permShift } from '../src/tc-group.js';
-import { tcGroup, tcGenSets, tcLocate } from '../src/tc-kernel.js';
+import { tcGroup, tcGenSets, tcLocate, tcPillowAnew } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
@@ -334,6 +334,7 @@ function cardRows(t) {
       // (as page-cuts.js makes one)
       const before = { ...m }, oldBase = own.scrollBase();
       own.countOn(); doCut(m, { f: cut[0] }, { f: cut[1] });
+      if (m.kind === 'E') m.st.view = tcPillowAnew(before.st, m.st, own.tcBase());
       page.print.scrollFrame = scrollFrameAfter(before, oldBase, m, own.tcBase()); own.countOn();
     }
     own.tcDialog.open(tab);
@@ -365,6 +366,7 @@ test('the generator that a row of the card lights does what the row says, wherev
     ['*333', 't3.r2.r2.r1'], ['333', 'p4.0231.1320'], ['2222', 't4.r3.r1.r2'], ['*632', 'p3.210.102.102'], ['*442', 'p5.21034.31402.21043'], ['22x', 't6.r1.r5'], ['22*', 'p3.210.102.102'],
     ['*433', 't3.r2.r2.r1'], ['2223', 't3.2.r1.0'], ['*2223', 't6.r2.3.r0.3'], ['*642', 'p3.021.102.012'], ['3333', 'p4.2130.2013.1203'], ['oo', 't4.r3.1.1.r3'],
     ['3333', 't3.1.0.0', 1, 2], ['3333', 'p4.2130.2013.1203', 0, 2], ['22222', 'c2.1.0.1.0', 2, 4], ['22222', 't2.1.1.0.0', 0, 3], ['2223', 't3.2.r1.0', 1, 3], ['2222', 't4.r3.r1.r2', 0, 1],
+    ['2222', 't4.r3.r1.r2', 0, 3], ['2222', 'p3.102.021.102', 2, 0], ['2222', 'c2.1.0.0', 1, 2],
   ];
   const { on, over } = cardRows(t);
   let lit = 0, elsewhere = 0, near = 0;
@@ -418,7 +420,7 @@ test('the generator that a row of the card lights does what the row says, wherev
 test('after a cut a row lights the turn about the very point that it names, with nothing on, too', (t) => {
   const { on, over } = cardRows(t);
   let asked = 0;
-  for (const kind of ['clocks', 'scrolls', 'draw']) for (const [sig, text, ...cut] of [['3333', '', 1, 2], ['3333', '', 0, 2], ['3333', '', 1, 3], ['22222', '', 2, 4], ['22222', '', 0, 3], ['2223', '', 1, 3], ['2222', '', 0, 1], ['3333', 'c3.1.0.0', 1, 2]]) {
+  for (const kind of ['clocks', 'scrolls', 'draw']) for (const [sig, text, ...cut] of [['3333', '', 1, 2], ['3333', '', 0, 2], ['3333', '', 1, 3], ['22222', '', 2, 4], ['22222', '', 0, 3], ['2223', '', 1, 3], ['2222', '', 0, 1], ['3333', 'c3.1.0.0', 1, 2], ['2222', '', 0, 3], ['2222', 'c2.0.1.1', 2, 1]]) {
     on({ sig, kind, text, cut, tab: 'color' }, ({ m, pane, own }) => {
       for (let step = 0; step < 6; step++) {
         dragOn(m, step, tcGroup(own.scrollBase()).scale || 1);

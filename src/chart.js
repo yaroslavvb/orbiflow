@@ -15,7 +15,7 @@ import { mul, rot, ty, fromDisc, toDisc, uhpTranslate, bandPoint } from './hyp.j
 import { makeModel, sigOf, sigText } from './model.js';
 import { scene } from './pattern.js';
 import {
-  deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
+  deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
 } from './hyp-deep-zoom.js';
 import {
   RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
@@ -560,6 +560,7 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
  * Project an ideal boundary null vector X (X[2] > 0) into chart screen info { x, y, atInf, rad, ... }.
  */
 export function projectIdeal(G, X) {
+  if (G.deep) return deepIdeal(G.deep, G.W, G.H, X);
   if (G.chartId === UHP_ID) {
     const rx = G.cosA * X[0] - G.sinA * X[1];
     const ry = G.sinA * X[0] + G.cosA * X[1];
@@ -653,10 +654,13 @@ export function bandReachSeen(G, x, y, k, r, pad = 0) {
   return at(d - r) + pad >= 0 && at(d + r) - pad <= G.H;
 }
 
-/** How far the picture's farthest corner lies from the middle, on the disc and on Klein's chart: Infinity where it lies outside them. */
+/** How far the picture's farthest corner lies from the middle: Infinity where it lies outside the plane. */
 export function cornerRadius(G) {
   if (G.deep) return deepCornerRadius(G.deep, G.W, G.H);
-  if (G.chartId === UHP_ID) return Infinity;
+  if (G.chartId === UHP_ID) {
+    const u = G.W / (2 * G.S), far = (v) => (v > 0 ? Math.acosh((1 + u * u + v * v) / (2 * v)) : Infinity);
+    return Math.max(far(G.y0 / G.S), far((G.y0 - G.H) / G.S));
+  }
   if (G.chartId === BAND_ID) {
     const y = (G.upright ? Math.max(G.cx, G.W - G.cx) : Math.max(G.cy, G.H - G.cy)) / G.S;
     const x = (G.upright ? Math.max(G.cy, G.H - G.cy) : Math.max(G.cx, G.W - G.cx)) / G.S;
@@ -747,13 +751,13 @@ export function viewRadius(G) {
     const vMax = Math.max(1, G.y0 / G.S);
     const zBot = (1 + uMax * uMax) / vMin;
     const zTop = (1 + uMax * uMax + vMax * vMax) / (2 * vMax);
-    return Math.min(6.6, Math.acosh(Math.max(1.5, zBot, zTop)));
+    return Math.min(6.6, Math.max(1.8, Math.acosh(Math.max(1, zBot, zTop))));
   }
   if (G.chartId === BAND_ID) {
     // (out to where a unit has 3.2 px, or to the picture's own corner where the edges are out of it)
     const cross = G.upright ? G.W : G.H, along = G.upright ? G.H : G.W;
     const cMin = Math.max(3.2 / G.S, Math.cos(Math.min(HALF_PI, cross / (2 * G.S))));
-    return Math.min(6.6, Math.acosh(Math.max(1.5, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin))));
+    return Math.min(6.6, Math.max(1.8, Math.acosh(Math.max(1, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin)))));
   }
   if (G.chartId === RADIAL_ID) {
     // (out to the picture's corner or its rim, and no farther than where a unit across the radius has under a third of
@@ -791,8 +795,9 @@ export function viewRadius(G) {
  */
 export function sightOf(G, half, bandMin = 0.6) {
   if (G.deep) {
-    const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
-    return Math.min(6.6, Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)));
+    const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx), corner = deepCornerRadius(G.deep, G.W, G.H);
+    // (and to the window's own end where the rim is out of it. A window about the middle of the disc lies nearly 5 from the camera by the rim: on a phone some narrow bands were beyond their sight there)
+    return Math.min(6.6, Math.max(Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)), corner < Infinity ? corner + 0.2 : 0));
   }
   if (G.chartId === UHP_ID) {
     const uMax = G.W / (2 * G.S);

@@ -12,6 +12,14 @@ import { flatLawOf } from './flat-law.js';
 export const DOMAIN_CACHE_SLOTS = 8;
 
 /**
+ * How many times wider than its pen a line baked into the folding painter's atlas comes out in the middle of the picture: that atlas is the cell in Poincaré's disc at the size of zoom 1 (domain-cell.js,
+ * discCell), and Klein's chart has a unit twice as large in its middle.
+ */
+export const bakedSwell = (chart, zoom) => (chart === 'klein' ? 2 : 1) * (zoom > 0 ? zoom : 1);
+/** How much too wide a line may be: from there on the marks go over to where they are laid over the picture (domain-cell.js, marksLook), and beside a cusp a mirror is held to it (domain-gl-shaders.js). */
+export const SWOLLEN = 1.2;
+
+/**
  * 8-slot (default) LRU cache for baked fundamental-domain WebGL atlas textures/FBOs.
  */
 export class DomainBakeCache {
@@ -207,6 +215,11 @@ export function packDomainWalls(domain, outBuf = null) {
     buf[stride3 + o + 2] = gInv[8];
     buf[stride3 + o + 3] = 0.0;
   }
+  // (and 1 for a mirror that runs up a cusp, where it and another meet at the plane's edge: the product of their unit normals is -1)
+  for (let i = 0; i < count; i++) for (let j = 0; j < i; j++) {
+    const [a, b] = [walls[i].w, walls[j].w], [si, sj] = [buf[stride2 + 4 * i + 3], buf[stride2 + 4 * j + 3]];
+    if (si > 0 && sj > 0 && Math.abs(si * sj * (a[0] * b[0] + a[1] * b[1] - (a[2] - 1) * (b[2] - 1)) + 1) < 1e-5) buf[stride3 + 4 * i + 3] = buf[stride3 + 4 * j + 3] = 1;
+  }
   const inradiusCosh = count === 0
     ? 1e9
     : Math.max(1.0, Math.sqrt(0.5 * (1.0 + Math.max(1.0, minWz))) - 1e-3);
@@ -317,7 +330,7 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const markUnits = Array.isArray(opts.markUnit) ? opts.markUnit.map((v) => Number(v).toFixed(3)).join(',') : '';
   const litBands = litBandsOf(opts), litTag = litBands ? '|lit=' + Array.from(litBands).sort((a, b) => a - b).join(',') : '';
   const omitTag = (opts.marks !== false && opts.omitGen && opts.omitGen.omit) ? '|og=' + opts.omitGen.omit.key : '';
-  const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : 1}${omitTag}`;
+  const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : opts.mirrors === false ? 2 : 1}${omitTag}`;
   const pat = patternFingerprint(opts);
   const rTag = ((opts.kind || 'H') === 'H' && opts && Number.isFinite(opts.Rpx) && opts.Rpx > 0)
     ? '|r=' + resolveHypTargetRpx(opts, domain)

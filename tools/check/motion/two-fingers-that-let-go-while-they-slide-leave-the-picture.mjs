@@ -8,6 +8,8 @@ import { contextOf, pick } from '../../lib/devices.mjs';
 // it stood, whatever they were doing. Here the hand moves in real time (so many px a millisecond, whatever the frames
 // do), and how far the picture goes is the page's own count of it (fn.trip), in the picture's lengths: a run that
 // begins at v px a ms and ends at RUN_END is RUN_TAU (v - RUN_END) px long, at any frame rate.
+// "Identical to using one finger" is, since Fri 25 Dec 2026, the place too: two fingers have hold of the picture at the place between them, and leave it a run from there, as one finger does at its own. Until then both
+// were the middle's, wherever the two were, and this section asked for that: 113 px beside the middle of the disc a px is 7.8 % more of a length than in the middle. So what is due is told at the place now.
 section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they slide leave the picture running on, as one finger does (a zoom that was let go stayed, until his note of Sun 6 Dec, 16:09)', async () => {
   const TAU = 500, END = 0.02, V = 0.54;                                  // (release.js: RUN_TAU, RUN_END; the hand's speed here, px a ms)
   const errors = [];
@@ -17,10 +19,11 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
    * o.ms (200) in real time, stand still for o.rest, and lift, the last first, o.gap ms apart (o.on: the finger that
    * is left goes on sliding until it lifts). The picture is then followed until it stands. o.then ('two' or 'one'):
    * so many fingers come down on it 150 ms after the lift, and go up again. What comes back: px (how far the point
-   * between the fingers went; with o.on, how far the finger that lifted last went), scale and scaleEnd (px to one length
-   * of the picture at its middle, before and after), under and after (how far the picture went under the hand, and
+   * between the fingers went; with o.on, how far the finger that lifted last went), scale (px to one length
+   * of the picture at its middle), under and after (how far the picture went under the hand, and
    * after it), early (how fast over the first tenth of a second after the lift, lengths a ms), ms, zoom, y; and zoomUp,
-   * the zoom as the fingers left it (their last move may not be in it yet: a frame's worth short).
+   * the zoom as the fingers left it (their last move may not be in it yet: a frame's worth short). way: how far apart the
+   * places are that the hand came from and went to, in the picture's lengths; scaleUp: px to one length where it let go.
    */
   const hand = (pg, fingers, o = {}) => pg.evaluate(async ([fingers, o]) => {
     // The scale and the stationary pinch anchor below are the picture's
@@ -32,6 +35,9 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     const at = (f, t) => [f.x + (f.vx || 0) * t, f.y + (f.vy || 0) * t];
     const mid = (t) => [fingers.reduce((s, f) => s + at(f, t)[0], 0) / fingers.length, fingers.reduce((s, f) => s + at(f, t)[1], 0) / fingers.length];
     const scaleNow = () => { const pv = window.orbiflow.paintView(); return window.orbiflow.state().kind === 'E' ? pv.scaleE : pv.originScale; };
+    // (how far a place of the pane is from another in the hyperbolic plane; q: px from the picture's middle)
+    const place = (q) => window.orbiflow.disc.toPoint(pv.cx + q[0], pv.cy + q[1]).p, state = window.orbiflow.state();
+    const apart = (a, b) => { const p = place(a), q = place(b), [x, y, z] = p.map((v, i) => v - q[i]); return 2 * Math.asinh(Math.sqrt(Math.max(0, x * x + y * y - z * z)) / 2); };
     const scale = scaleNow(), ink0 = window.orbiflow.disc.painted(), trip0 = window.orbiflow.trip(), y0 = window.orbiflow.model().st.view[5];
     fingers.forEach((f) => ev('pointerdown', f, at(f, 0)));
     const t0 = performance.now();
@@ -48,6 +54,11 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
       if (k > 0 && o.gap && o.on) { for (;;) { await fr(); tLast = performance.now() - t0; ev('pointermove', fingers[0], at(fingers[0], tLast)); if (tLast - t >= o.gap) break; } }
     }
     const under = window.orbiflow.trip() - trip0, tUp = performance.now(), zoomUp = window.orbiflow.state().zoom;
+    const a = o.on ? at(fingers[0], 0) : mid(0), b = o.on ? at(fingers[0], tLast) : mid(t), px = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // (where the run sets out: between the two as the first of them left, or at the finger that had taken the picture over; and the way there, the two's and then that finger's. The page counts what the middle goes: in the
+    // half-plane that is as much for a px along the rim at every height, and on a ball it is told in px of the middle)
+    const even = state.kind !== 'H' || state.chart === 'uhp', from = o.on && o.gap > 70 ? b : mid(t), [vx, vy] = [fingers[0].vx || 0, fingers[0].vy || 0], by = [vx, vy].map((v) => (4 * v) / (Math.hypot(vx, vy) || 1));
+    const scaleUp = even ? scale : 8 / apart([from[0] - by[0], from[1] - by[1]], [from[0] + by[0], from[1] + by[1]]), way = even ? px / scale : apart(mid(0), mid(t)) + (o.on ? apart(at(fingers[0], t), b) : 0);
     let early = null, caught = null;
     for (let i = 0; i < 1500 && (window.orbiflow.state().moving || i < 8); i++) {
       await fr();
@@ -61,12 +72,12 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
         more.forEach((f) => ev('pointerup', f, [f.x, f.y]));
       }
     }
-    const ink1 = window.orbiflow.disc.painted(), a = o.on ? at(fingers[0], 0) : mid(0), b = o.on ? at(fingers[0], tLast) : mid(t);
-    return { px: Math.hypot(b[0] - a[0], b[1] - a[1]), scale, scaleEnd: scaleNow(), under, after: window.orbiflow.trip() - trip0 - under, early: early || 0, ms: Math.round(performance.now() - tUp), caught, zoom: window.orbiflow.state().zoom, zoomUp, y: window.orbiflow.model().st.view[5] - y0, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps };
+    const ink1 = window.orbiflow.disc.painted();
+    return { px, scale, scaleUp, way, under, after: window.orbiflow.trip() - trip0 - under, early: early || 0, ms: Math.round(performance.now() - tUp), caught, zoom: window.orbiflow.state().zoom, zoomUp, y: window.orbiflow.model().st.view[5] - y0, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps };
   }, [fingers, o]);
   const two = (vx = V, vy = 0) => [{ id: 41, x: -60, y: 10, vx, vy }, { id: 42, x: 60, y: -10, vx, vy }], one = (vx = V, vy = 0) => [{ id: 43, x: 0, y: 0, vx, vy }];
-  const wanted = (r, v = V) => (TAU * (v - END)) / r.scaleEnd;             // (how far a run that begins at v goes, in the picture's lengths)
-  const beyond = (r) => r.under + r.after - r.px / r.scale;                // (how far the picture went beyond the hand: one finger's picture is still behind it when it lifts)
+  const wanted = (r, v = V) => (TAU * (v - END)) / r.scaleUp;              // (how far a run that begins at v goes, in the picture's lengths, where the hand let go)
+  const beyond = (r) => r.under + r.after - r.way;                         // (how far the picture went beyond the hand: one finger's picture is still behind it when it lifts)
   const pc = (x) => `${(100 * x).toFixed(1)}%`;
   const opened = async (hash, ctxOpts = pad) => {
     const { ctx, page } = await open(ctxOpts, hash, true, true);
@@ -89,9 +100,9 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
       `(${a.after.toFixed(3)} after the hand; a run from ${V} px a ms is ${want.toFixed(3)}: ${pc(a.after / want - 1)} off; ${a.ms} ms)`);
     ok(Math.abs(beyond(o1) / want - 1) < 0.05 && Math.abs(a.after - beyond(o1)) / want < 0.06, 'as far as one finger takes it with the pencil off, from the same speed',
       `(one finger: ${beyond(o1).toFixed(3)} beyond the hand, ${o1.ms} ms; two: ${a.after.toFixed(3)}, ${a.ms} ms)`);
-    ok(Math.abs(a.under / (a.px / a.scale) - 1) < 0.015, 'under the hand the picture has gone as far as the fingers when they let go (their last move was not made: it stood a frame\'s worth short)',
-      `(${a.under.toFixed(4)} for ${a.px.toFixed(1)} px, which are ${(a.px / a.scale).toFixed(4)})`);
-    const handSpeed = V / a.scale;
+    ok(Math.abs(a.under / a.way - 1) < 0.015, 'under the hand the picture has gone as far as the fingers when they let go (their last move was not made: it stood a frame\'s worth short)',
+      `(${a.under.toFixed(4)} for ${a.px.toFixed(1)} px, which are ${a.way.toFixed(4)})`);
+    const handSpeed = V / a.scaleUp;
     ok(a.early / handSpeed > 0.5 && a.early / handSpeed < 1.02, 'it goes on at once, at the speed it had under the hand, and slows from there',
       `(over the first tenth of a second and more: ${(a.early / handSpeed).toFixed(2)} of the hand's speed)`);
     const b = await hand(J, two(), { gap: 30 }); await again(J);
@@ -105,8 +116,8 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     // run is the pair's; later the finger has taken the picture over, and leaves a run by one finger's rule)
     const g1 = await hand(J, two(), { gap: 30, on: true }); await again(J);
     const g2 = await hand(J, two(), { gap: 150, on: true }); await again(J);
-    ok(Math.abs(beyond(g1) / want - 1) < 0.06 && Math.abs(beyond(g2) / want - 1) < 0.06, 'one finger lifts and the other goes on sliding, 30 ms or 150 ms more, and lifts too: the picture runs on as far',
-      `(${beyond(g1).toFixed(3)} and ${beyond(g2).toFixed(3)} beyond the hand, where ${want.toFixed(3)} is due)`);
+    ok(Math.abs(beyond(g1) / wanted(g1) - 1) < 0.06 && Math.abs(beyond(g2) / wanted(g2) - 1) < 0.06, 'one finger lifts and the other goes on sliding, 30 ms or 150 ms more, and lifts too: the picture runs on as far',
+      `(${beyond(g1).toFixed(3)} and ${beyond(g2).toFixed(3)} beyond the hand, where ${wanted(g1).toFixed(3)} and ${wanted(g2).toFixed(3)} are due)`);
     const p1 = await hand(J, [{ id: 41, x: -60, y: 10, vx: -0.3, vy: 0 }, { id: 42, x: 60, y: -10, vx: 0.3, vy: 0 }]); await again(J);
     const p2 = await hand(J, [{ id: 41, x: -60, y: 10, vx: 0, vy: 0 }, { id: 42, x: 60, y: -10, vx: V, vy: 0 }]); await again(J);
     // (until his note of Sun 6 Dec 2026, 16:09 this said that a zoom that is let go stays. It runs on now: the section of
@@ -154,8 +165,8 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     const { ctx, page: P } = await opened(hash);
     if (/print=(jets|fluid)/.test(hash)) await inkTo(P, 'draw');
     const r = await hand(P, two());
-    ok(Math.abs(r.after / wanted(r) - 1) < 0.04 && Math.abs(r.under / (r.px / r.scale) - 1) < 0.02 && r.moves === 0, `${what}: two fingers slide and let go, and the picture runs on as far`,
-      `(${r.after.toFixed(3)} after the hand, ${pc(r.after / wanted(r) - 1)} off; ${r.under.toFixed(3)} under it, ${pc(r.under / (r.px / r.scale) - 1)} off)`);
+    ok(Math.abs(r.after / wanted(r) - 1) < 0.04 && Math.abs(r.under / r.way - 1) < 0.02 && r.moves === 0, `${what}: two fingers slide and let go, and the picture runs on as far`,
+      `(${r.after.toFixed(3)} after the hand, ${pc(r.after / wanted(r) - 1)} off; ${r.under.toFixed(3)} under it, ${pc(r.under / r.way - 1)} off)`);
     await ctx.close();
   }
 
@@ -164,7 +175,7 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     const { ctx, page: F } = await opened('k=ii&print=jets');
     await inkTo(F, 'draw');
     const r = await hand(F, two(0.4, 0.3));
-    const want = (TAU * (0.4 - END)) / r.scaleEnd;
+    const want = (TAU * (0.4 - END)) / r.scale;
     ok(Math.abs(r.after / want - 1) < 0.04 && Math.abs(r.y) < 1e-9, 'a frieze, fingers that slide askew: the strip runs on along itself, as far as their speed along it takes it, and not across', `(${r.after.toFixed(3)} after the hand, ${pc(r.after / want - 1)} off; ${r.y.toExponential(1)} across)`);
     await ctx.close();
   }
@@ -174,7 +185,7 @@ section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they s
     const { ctx, page: Q } = await opened('k=3333&print=jets', { ...pad, reducedMotion: 'reduce' });
     await inkTo(Q, 'draw');
     const r = await hand(Q, two());
-    ok(r.after < 1e-9 && Math.abs(r.under / (r.px / r.scale) - 1) < 0.015, 'where motion is to be reduced nothing runs on: the picture is where the two fingers left it', `(${r.after.toExponential(1)} after the hand; ${r.under.toFixed(3)} under it)`);
+    ok(r.after < 1e-9 && Math.abs(r.under / r.way - 1) < 0.015, 'where motion is to be reduced nothing runs on: the picture is where the two fingers left it', `(${r.after.toExponential(1)} after the hand; ${r.under.toFixed(3)} under it)`);
     await ctx.close();
   }
 

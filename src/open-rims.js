@@ -16,14 +16,18 @@
 const SIDES = 8, WIDE = 12, SOLID = 3;
 const CS = Array.from({ length: SIDES }, (_, j) => Math.cos((2 * Math.PI * j) / SIDES)), SN = Array.from({ length: SIDES }, (_, j) => Math.sin((2 * Math.PI * j) / SIDES));
 
+/** How many rings a line has. A closed one has its first a second time, laid as the frame has come round to it: that is turned by then, by up to half a turn, and joined to the first as it began the rail was wrung there, on ∗2225 to a hundredth of its thickness. (The closed figure's lines have it so: gl3-mesh.js, extrudeCurve) */
+const ringsOf = ({ points: { length: n }, closed }) => (closed ? n + 1 : n);
+
 export function createRails(rims, seams = []) {
-  const lines = [...rims, ...seams].filter((r) => r.points.length > 1), rings = lines.reduce((s, r) => s + r.points.length, 0);
+  const lines = [...rims, ...seams].filter((r) => r.points.length > 1), rings = lines.reduce((s, r) => s + ringsOf(r), 0);
   if (!rings) return null;
   const verts = new Float32Array(WIDE * SIDES * rings), tri = [];
   let first = 0;
-  for (const { points: { length: n }, closed } of lines) {
-    for (let i = 0; i < (closed ? n : n - 1); i++) for (let j = 0; j < SIDES; j++) {
-      const a = SIDES * (first + i), b = SIDES * (first + ((i + 1) % n)), k = (j + 1) % SIDES;
+  for (const line of lines) {
+    const n = ringsOf(line);
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < SIDES; j++) {
+      const a = SIDES * (first + i), b = a + SIDES, k = (j + 1) % SIDES;
       tri.push(a + j, b + j, a + k, a + k, b + j, b + k);
     }
     first += n;
@@ -35,11 +39,12 @@ export function createRails(rims, seams = []) {
     const p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0];
     let o = 0;
     rails.pales = false;
-    for (const { points, closed, much = 1 } of lines) {
-      const n = points.length, held = typeof points[0] !== 'number', thick = held ? seam * much : rail;
+    for (const line of lines) {
+      const { points, closed, much = 1 } = line, n = points.length, held = typeof points[0] !== 'number', thick = held ? seam * much : rail;
       const take = (i, out) => { if (held) { out[0] = points[i][0]; out[1] = points[i][1]; out[2] = points[i][2]; } else { const k = 3 * points[i]; out[0] = P[k]; out[1] = P[k + 1]; out[2] = P[k + 2]; } };
       let ux = 0, uy = 0, uz = 0, tx = 0, ty = 0, tz = 1;
-      for (let i = 0; i < n; i++) {
+      for (let ring = 0; ring < ringsOf(line); ring++) {
+        const i = ring % n;
         take(i, p); take(closed ? (i + n - 1) % n : Math.max(0, i - 1), a); take(closed ? (i + 1) % n : Math.min(n - 1, i + 1), b);
         const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
         let l = Math.hypot(x, y, z);

@@ -99,7 +99,7 @@ function paintHypPicture(ctx, frame, F) {
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);
       bindCommonDisplayHUniforms(ctx, frame, F, u, wPx, hPx, useBilinear, F.needCuspUv);
-      bindHypChildDisplay(ctx, u, F.hypChildOn, 0, 0, false);
+      bindHypChildDisplay(ctx, frame, u, F.hypChildOn, 0, 0, false);
       gl.uniform1i(u.uDisplayUv, uvCache.fbo.attach(5));
       gl.bindVertexArray(ctx.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);

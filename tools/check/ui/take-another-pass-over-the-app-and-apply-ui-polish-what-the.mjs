@@ -133,6 +133,21 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     await ctx.close();
   }
 
+  // (a picture has the keyboard too. Where its own canvas is clear, the Commas' and the stage's over the Pattern at the end of Unfold, the ring was as clear as that is: it stands over the picture)
+  for (const [what, hash, id] of [['the Commas', 'k=3333&print=commas', 'p2'], ['the half-plane that a figure has opened into', 'k=3333&print=quotient&chart=uhp&tab=surface&unf=1', 'c3']]) {
+    const { ctx, page } = await openBare({ viewport: { width: 1280, height: 800 } }, hash);
+    await rest(page);
+    for (let i = 0; i < 40 && !(await page.evaluate((q) => document.activeElement.id === q, id)); i++) await page.keyboard.press('Tab');
+    // (the figure's last picture takes half a second to go from over the Pattern)
+    await page.waitForFunction((q) => Number(getComputedStyle(document.getElementById(q)).opacity) === 0, id, { timeout: 4000 }).catch(() => {});
+    const g = await page.evaluate((q) => {
+      const e = document.getElementById(q), cs = getComputedStyle(e.closest('.stage'), '::after'), b = e.closest('.stage').getBoundingClientRect();
+      return { on: document.activeElement === e, own: Number(getComputedStyle(e).opacity), drawn: cs.content !== 'none', style: cs.outlineStyle, w: parseFloat(cs.outlineWidth), out: parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), wide: Math.abs(parseFloat(cs.width) - b.width) < 1 && Math.abs(parseFloat(cs.height) - b.height) < 1 };
+    }, id);
+    ok(g.on && g.own === 0 && g.drawn && g.style === 'solid' && g.w >= 2 && g.out <= 0 && g.wide, `the Tab key goes to ${what}, whose canvas is clear, and a ring round the picture says so`, `(${JSON.stringify(g)})`);
+    await ctx.close();
+  }
+
   // -- 4. the sheet of people and years: its grip in its own colour, its facts told from it, and no lit key under it
   for (const scheme of ['light', 'dark']) {
     // (the page is dark whatever the device asks for, and light where its address says so: his notes of Fri 4 Dec 2026,

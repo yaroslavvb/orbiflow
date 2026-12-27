@@ -20,7 +20,7 @@ import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
-import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, rot, tx, ORIGIN } from './hyp.js';
+import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, leashed, turnAbout, rot, tx, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { transpose3, wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
@@ -30,12 +30,28 @@ import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './eucli
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 import { straightRim, isSheetChart } from './chart-kinds.js';
+import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { PLANES, partWay } from './three-planes.js';
 
 const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
 const DEEP_STEP = 1;
+
+/** The farthest that a change of the camera's frame takes the picture's middle in one go. */
+const GO_MOST = 3;
+/**
+ * A motion that takes the picture's middle far off, as the same one in several goes: a turn about the middle, and the slide part by part. From the disc's own middle the camera turns to where the rim is nearest, and that takes its frame
+ * seven units and more away. From there the tile under the picture was not found where a surface has two half turns side by side: 2223, zoomed to 28 times by the keys and on by a wheel, had an empty pane, and each notch took up to four
+ * seconds of looking. And a view that an address had told, in some seven digits, was none any more after one such motion: 3333, zoomed to 40 times, loaded again and zoomed on. Until Sat 26 Dec 2026.
+ */
+function inGoes(S) {
+  const far = Math.acosh(Math.max(1, S[8]));
+  if (!(far > 2 * GO_MOST)) return [S];
+  // (which way it goes and how it turns are told by its largest numbers alone, which have all their digits)
+  const n = Math.ceil(far / GO_MOST), way = Math.atan2(S[5], S[2]), part = mul(mul(rot(way), tx(far / n)), rot(-way));
+  return [rot(way - Math.atan2(S[7], S[6])), ...Array.from({ length: n }, () => part)];
+}
 
 /** A point of the plane in the half-plane whose point at infinity is straight up: [u, v]. */
 function halfPlaneOf(p) {
@@ -233,9 +249,9 @@ export function createPageCamera({ page, ask, parts }) {
     }
     return step ? moveStep(step, 0, batch, false, sample) : false;
   }
-  /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it. */
+  /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it; or, 'kept', the hand goes on from what that took hold of. */
   const takeHold = (a, anew) => { if (anew) page.view.home = a.slice(); };
-  const letGo = (anew) => { if (anew) page.view.home = ORIGIN.slice(); };
+  const letGo = (anew) => { if (anew && anew !== 'kept') page.view.home = ORIGIN.slice(); };
   /** Past 16 times (hyp-deep-zoom.js) the picture is a half-plane's, slid by its own exact motion; or, in mode 2, a disc's. */
   function slideDeep(deep, a, b, batch, anew, sample) {
     if (deep.mode !== 2) {
@@ -266,7 +282,8 @@ export function createPageCamera({ page, ask, parts }) {
     takeHold(a, anew);
     const step = straightStep(page.view.home, a, b), applied = funnelDragStep(page.view.m, step, page.view.home);
     if (sample && applied !== step) sample.excluded = true;
-    const moved = moveStep(applied, 0, batch, anchor, sample);
+    const moved = moveStep(applied, 0, batch, anchor, sample), chart = chartKind();
+    if (isRadialChart(chart)) page.view.home = leashed(page.view.home, radialLeash(radialIndex(chart), radialParam(chart)));
     letGo(anew);
     return moved;
   }
@@ -274,7 +291,7 @@ export function createPageCamera({ page, ask, parts }) {
   /**
    * The point `from` of the pattern goes to `to`.
    *   batch    more of this motion comes: the pane is told after the last of it
-   *   anew     a move of its own, not the next of a hand's
+   *   anew     a move of its own, not the next of a hand's; or 'kept', the first of one that goes on from there
    *   sample   what the meter of the hand's own slides keeps of it
    *   anchor   it holds a point under a pointer: nothing may change where it ends
    */
@@ -290,8 +307,8 @@ export function createPageCamera({ page, ask, parts }) {
     return slideDisc(from, to, batch, anew, sample, anchor);
   }
 
-  /** `free`: by Play, whatever a hand may do; `own`: a slide of a rosette, which is this turn already. */
-  function turnPattern(p, a, free = false, own = false, rotation = null) {
+  /** `free`: by Play, whatever a hand may do; `own`: a slide of a rosette, which is this turn already; `held`: two fingers turn it as they hold it. */
+  function turnPattern(p, a, free = false, own = false, rotation = null, held = false) {
     const kind = page.view.m.kind;
     if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || kind === 'B') return;
     page.hand.probedSlideId = null;
@@ -299,8 +316,11 @@ export function createPageCamera({ page, ask, parts }) {
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
     if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
-    moveStep({ S: turnAbout(inPattern(p), a) }, 0, true);
-    page.view.home = ORIGIN.slice();
+    const S = turnAbout(inPattern(p), a), made = moveStep({ S }, 0, true);
+    // (no two fingers keep the line between them still, and with home let go of at each turn, however small, three small rounds of them left the disc turned by 66 degrees. So it stays where it stands in the pane: then
+    // all their turns are about the one place that they hold, and once their line is back nothing is left of them. A radial view is turned about its middle, wherever they are, and home goes round with it)
+    if (!held) page.view.home = ORIGIN.slice();
+    else if (made && isRadialChart(chartKind())) page.view.home = apply(S, page.view.home);
   }
 
   // ---- one step of the hyperbolic plane
@@ -473,7 +493,7 @@ export function createPageCamera({ page, ask, parts }) {
     const m = page.view.m;
     if (!m || m.kind !== 'H' || !S_picToOld || !S_picToOld.every(Number.isFinite)) return;
     const S = inv(S_picToOld);
-    shift(m, S);
+    inGoes(S).forEach((go, i) => { if (i) parts.pane.settleAll(); shift(m, go); });
     carryFrames(S);
     parts.play?.ride(S);
     carryMarks(S);
@@ -518,7 +538,8 @@ export function createPageCamera({ page, ask, parts }) {
     const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
     if (out) {
       const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = chartKind() === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
-      applyDeepShift(at.T_exit);
+      // (the camera stands upright on the rim, and the half-plane's chart may stand turned: that turn is put back)
+      applyDeepShift(chartKind() === 'uhp' ? mul(at.T_exit, rot(page.view.uhpAngle)) : at.T_exit);
       leaveDeep(at.logZ, [at.viewOffX, at.viewOffY]);
       // (the strip lies in the middle of the picture again, and the place is brought back under the pointer, as in zoomPlain)
       const was = held && toBand(apply(inv(at.T_exit), held.p)), now = held && pointUnder(ax, ay, null);
@@ -588,9 +609,10 @@ export function createPageCamera({ page, ask, parts }) {
   }
   function zoomPlain(factor, x, y, asked) {
     const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
-    // (about the middle of the picture, which a ball that was zoomed in about a pointer has its own far away from)
-    if (flat && !Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle();
-    const pointed = !!m && m.kind !== 'B' && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
+    // (about the middle of the picture, which a ball or a disc that was zoomed in about a pointer has its own far away from: under Play the hyperbolic ones still went by their own until Sat 26 Dec 2026, and out of the pane)
+    if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle();
+    // (a rosette is zoomed about its point, wherever the hand is: that stands in the middle of the picture for good. His notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00)
+    const pointed = !!m && m.kind !== 'B' && !(flat && lockedRosette()) && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
     const held = pointed && !onScreen, G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);

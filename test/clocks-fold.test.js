@@ -16,6 +16,7 @@ import { carrier } from '../src/chart-carrier.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { canFold, canFoldPiece, drawFold, foldAt, foldLines, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
 import { packKinds } from '../src/clocks-ball-gl.js';
+import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { SCREEN_TO_Q_GLSL } from '../src/domain-gl-shaders.js';
 import { mdot } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
@@ -97,7 +98,7 @@ test('a copy is one size all over, the size the walk draws it at', () => {
 });
 
 test('the mirrors: every wall that is one is told with what makes a distance of it, and where two meet at a cusp the ideal point stands as the pane has it', () => {
-  const S = clocksOf('*238'), F = foldOf(S.set), stride = 4 * 72;
+  const S = clocksOf('*238'), F = foldOf(S.set), stride = 4 * MAX_FLUID_WALLS;
   assert.equal(F.mirrors, true);
   assert.equal(F.wallCount, 3);
   assert.ok(F.allLines > 2 && F.allLines < 8, `${F.allLines}`);

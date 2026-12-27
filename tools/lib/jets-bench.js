@@ -6,7 +6,11 @@
 //                        is that as long, and as soft at its ends, as the rule asks (src/exposure.js)?
 //   copiesAlike          at rest on the sphere, is every copy of a jet like the next?
 //
-// In both the ink is held still while the pictures are taken, so that they differ by the view alone. The glow is left out: it
+// and one of Fri 25 Dec 2026 (the pass over the full app for faults, Hub #570):
+//
+//   lightUnderWindow     are the jets of a zoomed ball as bright under its window of finer ink as they are without it?
+//
+// In the first two the ink is held still while the pictures are taken, so that they differ by the view alone. The glow is left out: it
 // is laid over the picture after the shutter, by a pass of its own (src/fluid-bloom-gl.js).
 import { createFluidGL } from '/src/fluid-gl.js';
 import { buildFluidDomain } from '/src/fluid-domain.js';
@@ -43,7 +47,7 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
   const subtype = /•/.test(sig) ? 'rosette' : /∞/.test(sig) ? 'frieze' : 'wallpaper', flat = domain.kind === 'E';
   const scaleE = flat ? euclidChartGeom(chart, W, H, { subtype, zoom }).scaleE || 0.2 * Math.min(W, H) * zoom : 0;
   let t = 0;
-  const flow = () => { t += 1 / 60; for (const p of jetPackets(set, t, 1 / 60)) fluid.queueSplat(p); fluid.step(1 / 60); };
+  const flow = (how = null) => { t += 1 / 60; for (const p of jetPackets(set, t, 1 / 60)) fluid.queueSplat(p); fluid.step(1 / 60, how); };
   const draw = (pose, more = null) => fluid.render({ W, H, dpr, dark, chart, subtype, zoom, scaleE, uhpAngle: 0, before: null, open: 0, exposed: 0, taps: 0, shutter: 0, movingTouch: false, motionAlpha: 0, ...pose, ...more });
   // the middle of the picture as it stands, over the page's ground where it is clear: its light, 0 to 1, three numbers a pixel.
   // `spot` moves the square off the middle, by so many of the chart's radii across and up (the rim of a sphere is at 1)
@@ -251,6 +255,38 @@ export async function copiesAlike(o) {
     const seen = copies.filter((c) => c.area > (2 * Math.PI) / copies.length), gives = seen.map((c) => c.over / c.under).sort((a, b) => a - b), mid = gives[gives.length >> 1];
     out.push({ name: `${sig} ${chart}${zoom === 1 ? '' : ' at ' + zoom}`, fine, copies: copies.length, seen: seen.length, least: gives[0] / mid, most: gives[gives.length - 1] / mid, mid, err: g.getError() });
     J.close();
+  }
+  return out;
+}
+
+/**
+ * `views`: [signature, chart, zoom, the class of the card]. The jets run on two fluids for as many frames each, one with the ball's window and one without: its ink
+ * is the window's own there, and goes by the ball's flow. One row a view: the light of both (0 to 255, as it is shown), the mean of `moments` of
+ * the jets' round from the frame `warm` on, and how much of the finest steps of light the window's picture has beside the other's.
+ */
+export async function lightUnderWindow(o) {
+  const { warm = 300, moments = 12, gap = 24 } = o, out = [];
+  for (const [sig, chart, zoom, gpu = o.gpu] of o.views) {
+    const seen = {};
+    for (const on of [true, false]) {
+      // (a small picture is enough for the light, and is drawn in every third frame: what takes the time is the fluid. `seeding`: many steps are made at a
+      //  time here, and a card that is late with them is none that is late on the page, where a zoomed ball is given less then)
+      const J = jetsOn(sig, chart, zoom, { ...o, size: [900, 620], dpr: 1, gpu, flags: { ...o.flags, 'fluid.sphereZoom': on } }), pose = { picToDom: { kind: 'S', view: ASLANT, peircePan: [0, 0] } };
+      let light = 0, step = 0, n = 0, open = 0;
+      for (let i = 0; i < warm + moments * gap; i++) {
+        J.flow({ seeding: true }); if (i % 3 === 0) J.draw(pose);
+        if (i >= warm && (i - warm) % gap === 0) {
+          const l = J.read(), M = Math.round(Math.sqrt(l.length / 3)), at = (k) => 0.2126 * byte(l[3 * k]) + 0.7152 * byte(l[3 * k + 1]) + 0.0722 * byte(l[3 * k + 2]);
+          for (let y = 0; y < M; y += 2) for (let x = 0, was = at(y * M); x + 1 < M; x++) { const now = at(y * M + x + 1); light += now; step += Math.abs(now - was); n++; was = now; }
+          open += J.fluid.stats().sphereZoomActive ? 1 : 0;
+        }
+        if (i % 4 === 3) await beat();
+      }
+      seen[on ? 'under' : 'without'] = { light: light / n, step: step / n, open: open / moments, err: J.gl().getError() };
+      J.close();
+    }
+    const { under, without } = seen;
+    out.push({ name: `${sig} ${chart} at ${zoom}, ${gpu}`, light: under.light, without: without.light, fine: under.step / without.step, open: [under.open, without.open], err: under.err || without.err });
   }
   return out;
 }

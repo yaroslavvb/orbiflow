@@ -39,13 +39,16 @@ section('his note of Sun 6 Dec 2026, 13:03: a hand that slows to a stop, or stan
   const slowing = (far, n = 10) => Array.from({ length: n }, (_, i) => far * (1 - ((n - 1 - i) / n) ** 2));
   const V = 8 / EVERY, thrown = (V - END) * TAU, half = (0.5 * V - END) * TAU, mean = (slowing(80)[9] - slowing(80)[0]) / (9 * EVERY), before = (mean - END) * TAU;
   const px = (x) => `${x.toFixed(1)} px`;
+  // (how far a picture goes beyond the hand's own 80 px. The moves that a mouse has made since the last picture, three of these at the most, are played out with the run since Fri 25 Dec 2026: until then they were made at one
+  // stroke as it let go, and the run's first step with them)
+  const beyond = (h) => h.all - 80, isUnder = (h) => h.under < 81 && h.under > 80 - 3.1 * 8;
 
   // -- the picture of 22∞ under a mouse: the page as it opens, as he had it
   let { ctx, page: F } = await open({ viewport: { width: 1280, height: 800 } }, 'k=22i', true, true);
   await rest(F);
   const a = await hand(F, '#c2', even(8));
-  ok(a.kind === 'E' && Math.abs(a.under - 80) < 1 && a.going && Math.abs(a.after / thrown - 1) < 0.04,
-    '22∞ under a mouse that lets go as it moves, 0.8 px a ms: the picture runs on as far as a run of that speed goes, as before', `(${px(a.under)} under the hand, ${px(a.after)} after it; a run of that speed goes ${px(thrown)})`);
+  ok(a.kind === 'E' && isUnder(a) && a.going && Math.abs(beyond(a) / thrown - 1) < 0.04,
+    '22∞ under a mouse that lets go as it moves, 0.8 px a ms: the picture runs on as far as a run of that speed goes, as before', `(${px(a.under)} under the hand, ${px(beyond(a))} beyond its 80; a run of that speed goes ${px(thrown)})`);
   await F.keyboard.press('Home'); await rest(F);
   const b = await hand(F, '#c2', slowing(80));
   ok(Math.abs(b.under - 80) < 1 && !b.going && Math.abs(b.after) < 0.5,
@@ -56,11 +59,11 @@ section('his note of Sun 6 Dec 2026, 13:03: a hand that slows to a stop, or stan
     'a mouse that stands 45 ms before it lets go: the picture stays (it ran on whole, after standing three frames)', `(${px(c.under)} under the hand, ${px(c.after)} after it)`);
   await F.keyboard.press('Home'); await rest(F);
   const d = await hand(F, '#c2', even(8), { hold: SLACK * EVERY + RAMP / 2 });
-  ok(d.going && Math.abs(d.after / half - 1) < 0.06,
-    `one that stands ${SLACK * EVERY + RAMP / 2} ms (a step of its own moves and a quarter, and half of the ${RAMP} ms it takes to lose all): the picture runs on at half the speed`, `(${px(d.after)} after the hand; a run of half that speed goes ${px(half)})`);
+  ok(d.going && Math.abs(beyond(d) / half - 1) < 0.06,
+    `one that stands ${SLACK * EVERY + RAMP / 2} ms (a step of its own moves and a quarter, and half of the ${RAMP} ms it takes to lose all): the picture runs on at half the speed`, `(${px(beyond(d))} beyond the hand; a run of half that speed goes ${px(half)})`);
   await F.keyboard.press('Home'); await rest(F);
   const e = await hand(F, '#c2', even(8), { hold: SLACK * EVERY - 0.5 });
-  ok(e.going && Math.abs(e.after / thrown - 1) < 0.04, 'and one whose last move is a step old when it lets go, as a moving hand\'s is: all of the run', `(${px(e.after)} after the hand)`);
+  ok(e.going && Math.abs(beyond(e) / thrown - 1) < 0.04, 'and one whose last move is a step old when it lets go, as a moving hand\'s is: all of the run', `(${px(beyond(e))} beyond the hand)`);
   await ctx.close();
 
   // -- a finger: its moves are played out by a filter, so the whole way is compared, with the way of a finger that rests long

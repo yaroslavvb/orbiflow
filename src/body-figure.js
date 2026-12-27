@@ -37,6 +37,7 @@ import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
+import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { figureOf } from './printed-shapes.js';
 import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 
@@ -74,7 +75,12 @@ const turnOf = (before, now) => mul(inv(now.st.view), before.st.view);
 function* withTwists(cut, pause) { cut.twists = createTwists(cut); yield* cut.twists.ready(pause); return cut; }
 
 export const createBodyFigure = (model) => atOnce(making(model, createRest()));
-export function* figureAhead(model) { return yield* making(isPillow(model) ? { ...model, st: { ...model.st } } : still(model), createRest()); }
+export function* figureAhead(model) {
+  if (!isPillow(model)) return yield* making(still(model), createRest());
+  const st = { ...model.st };
+  tcStandAgain(st, tcStanding(model.st));
+  return yield* making({ ...model, st }, createRest());
+}
 function* making(model, pause) {
   // (the one flat surface that a hand can cut)
   if (isPillow(model)) return yield* makingPillow(model, pause);

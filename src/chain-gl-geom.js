@@ -954,8 +954,11 @@ const LIGHT_STEP = 4, LIGHT_ROWS = 3;
  */
 export function buildLightFillMeshData(poly) {
   const half = poly.half | 0, strip = half >= 2 && poly.length === 2 * half, last = strip ? half - 1 : poly.length - 1, at = [], verts = [];
-  for (let i = 0; i <= last; i += strip ? LIGHT_STEP : LIGHT_STEP / 2) at.push(i);
-  if (strip && at[at.length - 1] !== last) at.push(last);
+  // (and where the rim bends by more than half a px between two of them, in a copy as large as they go, 10 px from its place to the farthest of its rim, the point half way as well. At long Lengths the round heads of the stones were
+  //  drawn pointed, up to 2 px off on 22∗∞ and 333∗∞ and 4 on 22∗3∞, and leapt to round as a hand brought them nearer)
+  const step = strip ? LIGHT_STEP : LIGHT_STEP / 2, size = Math.sqrt((strip ? poly.slice(0, half) : poly).reduce((most, q) => Math.max(most, q[2] * q[2] - 1), 0));
+  const go = (i, j) => { const k = (i + j) >> 1, q = poly[k]; if (k > i && (10 / size) * (q[2] + Math.sqrt(q[2] * q[2] - 1)) * hypDist3(q, hypLerp3(poly[i], poly[j], 0.5)) > 0.5) { go(i, k); go(k, j); } else at.push(j); };
+  at.push(0); for (let i = 0; i < last; i += step) go(i, Math.min(last, i + step));
   const corner = (p, o, ext, alp) => { verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp); };
   const tri = (a, b, c) => { corner(a, a, 0, 1); corner(b, b, 0, 1); corner(c, c, 0, 1); };
   // (row 0: the floor; the last one: the rim, or all there is of a closed one. The strip of a stone at a cusp runs nine down, and past its rim's own row it has the disc: next to the rim it has the row of the full mesh, the last of

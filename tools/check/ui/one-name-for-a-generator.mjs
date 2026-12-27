@@ -145,7 +145,7 @@ section('his note of Thu 17 Dec 2026, 11:48: a generator has one name and one ch
   ok(stale.length === 0, 'no Auto in Play\'s list and no Origin in Reload\'s, on any of the ' + SWEEP.length + ' surfaces', stale.slice(0, 6).join('; '));
   ok(seen.surfaces === SWEEP.length && seen.ways > 100 && seen.places > 80 && seen.rows > 60 && seen.sides > 30 && seen.handles >= 3,
     'the sweep read every list: paths, places, rows, mirrors named by their two corners, handles', JSON.stringify(seen));
-  // (a translation is a longer word than a slide, and ooooooo has sixteen that belong to no handle: the card ends inside the
+  // (a translation is a longer word than a slide, and ooooooo has twelve that belong to no handle: the card ends inside the
   //  window on each of his screens, over the next key of the page, and what has no room there is a scroll away. The Jets
   //  have two keys of their own in the picture)
   for (const device of pickDevices('all')) {

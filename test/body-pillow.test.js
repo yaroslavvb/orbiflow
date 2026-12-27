@@ -4,12 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, mul } from '../src/hyp.js';
 import { AREA, modelOf } from '../src/flat.js';
-import { decode, doCut, doJoin, encode, makeModel, preview, setLen, setTw } from '../src/model.js';
+import { canCutM, decode, doCut, doJoin, encode, featuresOf, makeModel, piecesOf, preview, setLen, setTw, viewToken } from '../src/model.js';
 import { createBodyFigure, wordOf } from '../src/body-figure.js';
 import { asItOpens, isPillow } from '../src/body-pillow.js';
 import { figureOf, giveFigure, printedShape } from '../src/printed-shapes.js';
 import { makeOpen, openOf } from '../src/open-unfold.js';
 import { whole } from '../src/in-steps.js';
+import { tcAddressText, tcSigOf } from '../src/fluid-domain-key.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { baseFluidDomain, tcPlanOn } from '../src/fluid-domain.js';
+import { tcCopyWord, tcPillowAnew, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 
 const PAIRS = [[0, 1], [0, 3], [0, 2], [1, 2], [2, 3], [1, 3]];
 /** A pillow, its figure, and what the page does to the two. */
@@ -63,6 +67,30 @@ test('a cut about any two of its points opens there, as wide everywhere, and the
     const shut = p.shape().mesh.at(1).pos, home = pillow().shape().mesh.at(1).pos;
     for (let i = 0; i < home.length; i++) assert.ok(Math.abs(shut[i] - home[i]) < 1e-6, `${says}: closed`);
   }
+});
+
+// (R2 and S2 stand on one side of the pillow's cut and P2 and Q2 on the other, so it is one cut by either name. By the other name blue and green had changed places on the shape and in the pattern, and Time + Color was gone)
+test('a cut that is there already, asked for by the two ends on either side of it and in either order, is shown and changes nothing else: on 2222 as elsewhere', () => {
+  const told = ({ kind, st }) => JSON.stringify(kind === 'E' ? [st.pair, st.other, st.len, st.tw, st.view] : [st.pants, Object.entries(st.cuts).map(([id, { len, tw }]) => [id, len, tw]), st.root, st.view]);
+  // (the pillow as it opens, drawn out and twisted, and told from another pair since a cut)
+  const pillows = [() => {}, (m) => { setLen(m, 1, 1.6); setTw(m, 1, 0.4); }, (m) => { doCut(m, { f: 1 }, { f: 2 }); doJoin(m, 1); }];
+  for (const [sig, ...ways] of [['2222', ...pillows], ['3333', () => {}], ['22222', () => {}], ['o22', () => {}]]) for (const way of ways) {
+    const made = () => { const m = makeModel(sig); way(m); return m; }, ends = featuresOf(made()).map((x) => x.end);
+    let shown = 0;
+    for (const x of ends) for (const y of ends) {
+      const m = made();
+      if (!canCutM(m, x, y).ok) continue;
+      tcSet({ ...tcParse('c2.1'), sig: tcSigOf(m) });
+      const was = told(m), { fresh } = doCut(m, x, y), says = `${sig}, cut about ${JSON.stringify([x, y])}`;
+      if (fresh) continue;
+      shown++;
+      assert.equal(told(m), was, says);
+      assert.equal(tcAddressText(m), 'c2.1', `${says}: Time + Color goes on`);
+      assert.equal(piecesOf(m).length, 2, says);
+    }
+    assert.ok(shown >= (sig === '2222' ? 4 : 2), `${sig}: ${shown}`);
+  }
+  tcClear();
 });
 
 test('the loop about any two of its points closes, however the pillow stands and is told', () => {
@@ -140,4 +168,23 @@ test('its address brings a cut back where he left it, however far he has slid it
       far(figure, again).forEach((d, i) => assert.ok(Math.abs(d - were[i]) < 1e-3, `${says}: the print is another one, ${d} and ${were[i]}`));
     }
   }
+});
+
+test('the page of its link has the shape of this one, cut once or twice, with an assignment that waits for its print or with none; and the link says no more than it must', (t) => {
+  // (`copy=` was said only under a print that shows the assignment, page-url.js. Else the names on its points stood on their heads in the page of the link, and after a second cut the bands went round it another way. Found Sat 26 Dec 2026)
+  t.after(tcClear);
+  const BOTH = PAIRS.flatMap(([a, b]) => [[a, b], [b, a]]), lies = (figure, m) => figure.formOf(m).split('|')[1].split(',').slice(0, 4).join();   // (but for a slide of the whole, which is the same shape)
+  let said = 0, silent = 0;
+  for (const law of ['', 'c2.1.0.0_t2.0.0.1']) for (const first of BOTH) for (const second of [null, ...BOTH.filter((_, i) => i % 3 === 0)]) {
+    const { m, figure, join } = pillow(), count = () => { if (law) tcPlanOn(m, baseFluidDomain(m), true); };
+    tcClear(); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    for (const [a, b] of second ? [first, second] : [first]) {
+      if (m.st.vis) join();
+      count(); const before = { ...m }; doCut(m, { f: a }, { f: b }); m.st.view = tcPillowAnew(before.st, m.st, baseFluidDomain(m)); figure.after(before, m); count();
+    }
+    const word = tcCopyWord(tcStanding(m.st), null, false), link = `${encode(m)}&v=${viewToken(m)}`, opened = (copy) => { const n = decode(link); if (copy) tcStandOn(n.st, copy); return lies(createBodyFigure(n), n); }, says = `${law || 'none'}, ${first}, ${second}: ${link}&copy=${word}`;
+    assert.equal(opened(word), lies(figure, m), says);
+    if (word) { said++; assert.notEqual(opened(''), lies(figure, m), `${says}, for nothing`); } else silent++;
+  }
+  assert.ok(said > 20 && silent > 20, `${said} links say it, and ${silent} do not`);
 });

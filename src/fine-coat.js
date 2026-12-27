@@ -34,7 +34,8 @@ const SPARE = 4;
 
 export function createFineCoat({ stage, page, busy, subject, paint, tell, inSight = () => false }) {
   // set: { key, root, figure px, places: [{ from, lens }], closed, open: the two meshes in parts, painted: how many of the pictures are }
-  let set = null, steps = null, on = false, timer = 0, since = 0;
+  // told: the pattern's view by which what is half made is told
+  let set = null, steps = null, told = null, on = false, timer = 0, since = 0;
 
   function wait(ms = REST) {
     if (timer) return;
@@ -90,6 +91,10 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     const it = subject();
     if (!it) { steps = null; return false; }
     if (busy() || nowMs() - since < REST - 8) { wait(120); return false; }
+    // (What is made in many turns is told by one view of the pattern. Has a chart been taken since, or the pattern slid, it is begun again. Until Fri 25 Dec 2026 it went on: the places told half by the one
+    // view and half by the other left o∗642 and ooo soft, or threw, and a sheet told so was read at other places of the pattern, until the surface had another shape)
+    const { view } = it.model.st;
+    if (!told || view.some((x, i) => x !== told[i])) { told = view.slice(); steps = null; if (set) set.going = null; }
     // Where they are to stand. (A figure brought much nearer wants more of them.)
     if (!set || set.key !== it.key || set.handed !== it.handed || set.side !== it.side || !(stage.figurePx() < NEARER * set.px)) {
       if (steps?.key !== it.key || steps.handed !== it.handed) steps = { key: it.key, handed: it.handed, go: laidFor(it) };
@@ -97,9 +102,9 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
       do {
         const { done, value } = steps.go.next();
         if (!done) continue;
-        // (a flow that is read off some already, and has been brought so much nearer that it is given others: those are painted over the ones before, at whose places the stage has it read until it is told anew. So it goes back to
-        // the one picture first, softly. Until Fri 25 Dec 2026 its sharp pictures never stood, and as they did, a torn one was taken for its last and stood over it for a third of a second. A hand that slowed just then turned a torn figure)
-        if (on && isFlow(page.print?.kind)) { stage.keepLast?.(); on = false; tell(); }
+        // (one that is read off some already, and has been brought so much nearer that it is given others: those are painted over the ones before, at whose places the stage has it read. So it is told of the one picture first, and nothing is
+        // drawn for that: what stands there stays, sharp as it was, and only where something asks for a picture meanwhile, as a hand does, that is of the one. Until Sat 26 Dec 2026 such a hand turned a torn figure where it slowed)
+        if (on) { on = false; tell(true); }
         steps = null; set = value || { key: it.key, handed: it.handed, side: it.side, px: Infinity, closed: null };
         if (set.closed) { stage.setFine(set.closed.pictures.length, null); stage.whenLarger?.(NEARER * set.px, again); }
         break;

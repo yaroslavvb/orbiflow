@@ -184,8 +184,9 @@ test('a flat Pattern on a ball or a ring: the open picture is as large as it lay
       assert.ok(px(S, held, to) < 0.01 && Math.abs(S.picture().r - r) < 1e-9 * r, `${says}: what a finger held is ${px(S, held, to)} px off, and it is ${S.picture().r / r} times as large`); S.frames(120);
     }
     for (const n of [-3, 2]) {
-      const Q = at(70, 0), size = S.picture().r, held = S.under(Q); notches(S, n, Q);
-      assert.ok(px(S, held, Q) < 0.01 && (n < 0 ? S.picture().r < 0.8 * size : S.picture().r > 1.15 * size), `${says}, ${n} notches: ${px(S, held, Q)} px off, and ${S.picture().r / size} times as large`);
+      // (about the pointer; but a rosette about its point, which stands in the middle for good: his note of Sun 6 Dec 2026, 16:00)
+      const Q = at(70, 0), size = S.picture().r, stays = sig === '*4.' ? S.picture().mid : Q, held = S.under(stays); notches(S, n, Q);
+      assert.ok(px(S, held, stays) < 0.01 && (n < 0 ? S.picture().r < 0.8 * size : S.picture().r > 1.15 * size), `${says}, ${n} notches: ${px(S, held, stays)} px off, and ${S.picture().r / size} times as large`);
     }
     if (tile > 0.8 && mode === 'paint') {
       const { zoom: near } = S.stands(); S.toEnd(); S.frames(3);

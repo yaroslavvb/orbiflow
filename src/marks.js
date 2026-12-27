@@ -4,6 +4,7 @@
 import { projectEuclidInto } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { radialRho } from './radial-chart.js';
+import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
@@ -59,7 +60,7 @@ export function markRefScale(kind, G, scaleE = 0) {
     return G.Rpx > 0 ? 0.5 * G.Rpx : 0;
   }
   if (!G) return 0;
-  if (G.chartId === UHP_ID) return Math.max(G.S || 0, (G.y0 || 0) - 0.5 * (G.H || 0));
+  if (G.chartId === UHP_ID) return Math.max(G.S || 0, G.deep ? G.deep.h0Px : (G.y0 || 0) - 0.5 * (G.H || 0));
   if (G.chartId === KLEIN_ID) return G.Rpx || 0;
   if (G.chartId === BAND_ID) return G.S || 0;
   if (G.chartId === RADIAL_ID) return G.originScale || 0;
@@ -126,6 +127,7 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
     return scaleE > 0 ? scaleE : (G.scaleE || 0);
   }
   if (!G) return 0;
+  if (G.deep) { const k = deepPixelScale(G.deep, G.W, G.H, x, y); return G.deep.mode === 3 ? k * Math.sqrt(k * G.deep.kap) : k; }   // (the camera's own numbers; Klein's chart has two scales, and tells their mean)
   if (G.chartId === UHP_ID) return Math.max(0, G.y0 - y);
   if (G.chartId === BAND_ID) {
     const d = Math.abs(G.upright ? x - G.cx : y - G.cy) / Math.max(1, G.S);
@@ -557,7 +559,8 @@ export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {
   let ix = 0, iy = -1;
-  if (G.chartId === BAND_ID) {
+  if (pt.inward) [ix, iy] = pt.inward;
+  else if (G.chartId === BAND_ID) {
     if (G.upright) { ix = pt.up; iy = 0; }
     else iy = pt.up;
   } else if (G.chartId !== UHP_ID) {
@@ -643,6 +646,16 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
     if (cur && cur.length >= 2) runs.push(cur);
     return runs;
   };
+  if (G && G.deep) {
+    // (as many places as the line needs, and no two of them that show farther apart than 14 px: where it is all but straight there are two in a picture, and no run between them)
+    const pts = [];
+    for (const [x, y] of deepLine(G.deep, W, H, [n0, n1, n2], deepSight(G.deep, W, H))) {
+      const [x0, y0] = pts.at(-1) || [x, y], N = Math.max(1, Math.min(400, Math.ceil(Math.hypot(x - x0, y - y0) / 14)));
+      for (let i = 1; i <= N; i++) pts.push([x0 + ((x - x0) * i) / N, y0 + ((y - y0) * i) / N]);
+    }
+    if (sgn < 0) pts.reverse();
+    return splitRuns(pts);
+  }
   if (G && G.chartId === BAND_ID) {
     if (!bandLineScale(G, [n0, n1, n2], 24)) return [];
     const pts = bandCurve(G, [n0, n1, n2], 0, 24);
@@ -925,7 +938,12 @@ function hypLineSeen(G, flags, rawN) {
   const v0 = [n1 / w, -n0 / w, 0];
   const { W, H, cx, cy, Rpx, isUhp, isBand, isKlein } = flags;
   let sMin, sMax;
-  if (G && G.chartId === RADIAL_ID) {
+  if (G && G.deep) {
+    // (told in the deep camera's own frame, as far as the window reaches)
+    const run = runIn(deepSight(G.deep, W, H), n0, n1, n2);
+    if (!run) return null;
+    [sMin, sMax] = run;
+  } else if (G && G.chartId === RADIAL_ID) {
     if (!radialLineSeen(G, [n0, n1, n2])) return null;
     const seen = G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
     const sBound = Math.acosh(Math.max(1, Math.cosh(seen) / w));
@@ -1041,6 +1059,13 @@ function hypLineSeen(G, flags, rawN) {
  * Local screen scale (CSS px per hyperbolic unit along geodesic tangent `v0`) at hyperboloid point `p`.
  */
 function hypLineScaleAt(G, flags, p, v0) {
+  if (G && G.deep) {
+    if (G.deep.mode !== 3) return project(G, p)[2];
+    // (along the line, for Klein's chart has another scale across it: the way along it at p, from p0 and v0's own)
+    const e = 1e-4, sh = p[0] * v0[0] + p[1] * v0[1], ch = Math.sqrt(1 + sh * sh), way = [0, 1, 2].map((i) => (sh * (p[i] - sh * v0[i])) / ch + ch * v0[i]);
+    const a = project(G, p.map((v, i) => v + e * way[i])), b = project(G, p.map((v, i) => v - e * way[i]));
+    return Math.hypot(a[0] - b[0], a[1] - b[1]) / (2 * e);
+  }
   if (G && G.chartId === RADIAL_ID) return project(G, p)[2];
   if (flags.isBand) return G.S / Math.sqrt(1 + p[1] * p[1]);
   if (flags.isUhp) {
@@ -1286,8 +1311,9 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
     const segLenPx = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]);
     if (segLenPx < 0.2) continue;
     dashPath.moveTo(pA[0], pA[1]);
-    if (segLenPx > 12) {
-      const pM = project(G, pointAt(0.5 * (a + b)));
+    // (past 16 times a dash may be as long as the picture: it bends with its line)
+    for (let j = 1, bits = segLenPx <= 12 ? 1 : G.deep ? Math.ceil(segLenPx / 40) + 1 : 2; j < bits; j++) {
+      const pM = project(G, pointAt(a + ((b - a) * j) / bits));
       if (pM && Number.isFinite(pM[0] + pM[1])) dashPath.lineTo(pM[0], pM[1]);
     }
     dashPath.lineTo(pB[0], pB[1]);

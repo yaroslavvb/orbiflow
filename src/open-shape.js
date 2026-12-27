@@ -334,7 +334,7 @@ const CHORD = 2 * Math.sin(0.06 / 2);
 const UPRIGHT = 0.08;
 
 export function* openParts(figure, { pole = 1, sheet = null, rest = createRest(), exact = null } = {}) {
-  const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = yield* backTo(plane, O, figure.places, rest);
+  const { plane } = figure, O = sheet ?? (yield* openSheet(figure, rest)), G = O && (yield* backTo(plane, O, figure.places, rest));
   if (!G) return null;
   let { lay, turn3, scale } = yield* layOf(plane, O, pole, rest), into = G, over = null;
   // The tile shows the pattern as it is. Where it would show its mirror image, it is told as another tile of the pattern, which has a mirror between the two. (None of the page's own figures

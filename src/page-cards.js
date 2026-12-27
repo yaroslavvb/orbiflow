@@ -39,9 +39,10 @@ function buildFeats(deps) {
   /** Is an end `is(end)` names on no piece that can still be cut? It is carved off already. */
   const isInside = (is) => !open.some((p) => (p.ends || []).some(is));
   /** A chip for the end `item`. dress(b): what it looks like; title: what a pointer held over it is told. */
-  const chip = (item, key, dress, inside, title) => {
+  const chip = (item, dress, inside, title) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'feat'; b.dataset.key = key;
+    // (named by what a press on it chooses, for that lights it: syncCards. An open end of a rosette or a strip has another name in the list of features, and its chip never lit)
+    b.type = 'button'; b.className = 'feat'; b.dataset.key = keyOf(item);
     dress(b);
     if (inside) b.dataset.inside = '1';
     b.title = title;
@@ -50,15 +51,15 @@ function buildFeats(deps) {
   };
   box.textContent = '';
   for (const x of deps.page.view.feats) {
-    const inside = isInside((e) => keyOf(e) === x.key);
-    chip(x.end, x.key, (b) => { b.textContent = x.name; b.style.color = x.color; }, inside, inside
+    const inside = isInside((e) => keyOf(e) === keyOf(x.end));
+    chip(x.end, (b) => { b.textContent = x.name; b.style.color = x.color; }, inside, inside
       ? (open.length ? 'Carved off already: a tap chooses its cut' : 'Nothing is left to cut round it')
       : (FEATURE_SAYS[x.kind] || FEATURE_SAYS.handle)(x, m.st.H || 0));
   }
   cutsOf(m).forEach((c, i) => {
     if (isFixedCut(c)) return;
     const inside = isInside((e) => e.c === c.id && e.s === undefined);
-    chip({ c: c.id }, 'c' + c.id, (b) => { b.dataset.cut = '1'; b.innerHTML = `<span class="no">${i + 1}</span>cut`; }, inside, inside
+    chip({ c: c.id }, (b) => { b.dataset.cut = '1'; b.innerHTML = `<span class="no">${i + 1}</span>cut`; }, inside, inside
       ? 'The cut ' + (i + 1) + ' is used up (a pair of pants on either side)' + (open.length ? ': a tap chooses the cut round it' : '')
       : 'The cut ' + (i + 1) + ', as a feature');
   });

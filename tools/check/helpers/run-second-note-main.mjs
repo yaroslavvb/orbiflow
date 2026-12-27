@@ -124,7 +124,7 @@ export async function runSecondNoteMain(mode) {
   // want the rotation to work on the pattern. Actually, rotation should work in all, in all of them". Now the two hold
   // the picture between them: it slides as the point between them goes, and turns as they turn about each other.
   await D.click('#reset2'); await settled(D);
-  { // (side by side, from the opening picture: one plain slide, the way the fingers go)
+  { // (side by side, from the opening picture: one plain slide, and what is between the two stays there. Until Fri 25 Dec 2026 they slid the middle of the picture as they went, and the place between them slipped)
     const r = await D.evaluate(async ([cx, cy, R]) => {
       const el = document.elementFromPoint(cx, cy), fr = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
       const ev = (type, id, z) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 41, clientX: cx + R * z[0], clientY: cy - R * z[1], bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
@@ -137,8 +137,8 @@ export async function runSecondNoteMain(mode) {
     }, [g.cx, g.cy, g.R]);
     await settled(D);
     // (what the picture has done since Centre: a slide of its middle to `gone` of the middle, after a turn by turnOf)
-    const gone = await D.evaluate(() => window.orbiflow.gone()), far = Math.acosh(Math.max(1, gone[8])), turn = HY.turnOf(gone), way = Math.atan2(gone[5], gone[2]) - Math.atan2(0.02, 0.03);
-    ok(far > 0.2 && Math.abs(turn) < 1e-9 && Math.abs(way) < 1e-6 && r.sel === 0, `${name}: two fingers side by side slide the picture the way they go, and turn nothing`, `(its middle went ${far.toFixed(2)}, ${way.toExponential(1)} off the fingers' line; turned by ${turn.toExponential(1)})`);
+    const gone = await D.evaluate(() => window.orbiflow.gone()), far = Math.acosh(Math.max(1, gone[8])), turn = HY.turnOf(gone), at = HY.toDisc(HY.apply(gone, HY.fromDisc(-0.15, 0.2))), slip = Math.hypot(at[0] - 0.09, at[1] - 0.36);
+    ok(far > 0.2 && Math.abs(turn) < 1e-9 && slip < 1e-6 && r.sel === 0, `${name}: two fingers side by side slide the picture the way they go, and turn nothing`, `(its middle went ${far.toFixed(2)}; what was between them is ${slip.toExponential(1)} of the radius from there; turned by ${turn.toExponential(1)})`);
   }
   await D.click('#reset2'); await settled(D);
   { const r = await D.evaluate(async ([cx, cy, R]) => {

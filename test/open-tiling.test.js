@@ -3,7 +3,7 @@
 // own: what was held of those (test/double-copies.test.js, handle-shape.test.js, printed-unfold.test.js) is held here of surfaces of every kind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutsOf, makeModel, refresh, setLen, setTw } from '../src/model.js';
+import { cutsOf, decode, encode, makeModel, refresh, setLen, setTw } from '../src/model.js';
 import { I3, apply, det, mul } from '../src/three-planes.js';
 import { matDiff, rot, tx } from '../src/hyp.js';
 import { tilesNear } from '../src/tile-walk.js';
@@ -181,5 +181,18 @@ test('where the numbers of a tile give out it does not open, and the sheet of pa
     assert.notEqual(o, undefined, `${len}, ${tw}: it is still being made`);
     assert.equal(!!o, opens, `${len}, ${tw}`);
     if (o) { const { none, two } = covered(o); assert.ok(none + two <= 3, `${len}, ${tw}: ${none} of 150 on none, ${two} on two`); }
+  }
+});
+
+test('nor does one that comes by an address with every cut about 12 long, and it says so soon', () => {
+  // (no slider makes such cuts, but a hand can type them. The border came in thousands of pieces, and the page was at work on it for minutes)
+  for (const len of [11.5, 12, 12.5]) {
+    const typed = makeModel('oo'), say = console.error;
+    for (const c of Object.values(typed.st.cuts)) Object.assign(c, { len, tw: 0.49 });
+    refresh(typed);
+    const model = decode(encode(typed)), begun = process.cpuUsage().user;
+    console.error = () => {};
+    try { while (makeSome(model, 100)) assert.ok(process.cpuUsage().user - begun < 2e7, `${len}: still at it after 20 s of the processor`); } finally { console.error = say; }
+    assert.equal(openOf(model), null, `${len}`);
   }
 });

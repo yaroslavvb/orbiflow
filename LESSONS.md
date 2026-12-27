@@ -145,6 +145,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   pattern (`test/euclid-sites.test.js`). It failed on `∗632` and on `∗442`, whose second 2-fold corner had the
   same fault and whose pebble, nearly a square, had hidden it. Write the rule's test over the list before the
   fix, and expect it to name cases no note has.
+- **A walk by lot finds only what its acts can do.** Draw open in two tabs was tried by 300 walks that drew, erased and
+  stepped back and forward, and all passed. None of them carried a wheel or changed its count, and a second reader soon saw
+  a wheel that one tab had carried stand twice in the other (Fri 25 Dec 2026). With those two acts in them 143 walks of 400
+  ended so. List what a hand can do to the thing and give the walk every act on the list. Then take the parts of the mend
+  out one at a time: six of 23 were still asked by no test.
 - **A measure of the picture is tried on the build before, too.** The same night two readings of where the
   Clocks' scrolls stand were written from the picture and thrown out: the fill comes and goes with the time, and
   "not the ground's colour" was the whole picture, which passed on the build with the fault. The print's own
@@ -754,6 +759,24 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   nothing there. In views stood on purpose, with the cusp's point beside the picture and its disc many times as large, it had opened
   holes on four surfaces. Stand the picture where the thing is at its worst, and ask places of the picture, not copies of the list
   (`test/cusp-stones.test.js`). And have the truth from another source than the list: on `2∞3` a strip was missing from both, and the two agreed.
+- **What a window leaves out is told by the camera that draws the picture.** Past 16 times the half-plane's picture stands in a frame of that
+  camera's own, upright, and its list was still cut by the chart's window, which is turned as the chart is: as the zoom passed 16 a stone of
+  `222∞` went, with a fifth of the pane, and a ring of `∞∞f` (Fri 25 Dec 2026). A sweep over eight surfaces, four charts and 1,110 looks had
+  found nothing, for none of the eight stands turned in the half-plane. The ones with a cusp often do (`defaultUhpAngle`, `src/chart.js`), and
+  some with a funnel: take `222∞` and `∞∞f` into every sweep of that chart.
+- **The Jets' window past 16 times cost two looks that nobody had taken** (Sat 26 Dec 2026). Just after a zoom the window has the ink that it
+  brought along, and the sides of the streams were two to five times as steep as before. After two seconds of rest it has what flowed in from
+  beyond its border, which is soft unless a nozzle stands in the window, and they were no better than with no window at all. Measure the
+  sides by how long the picture has rested, on both builds with one hand. And the way of a slide through the shutter's passes was right to
+  0.02 px by the page's own functions, while the card read a strip of 94 px along the rim from one line: ask the shader's own words
+  (`test/_glsl-card.js`), at places by the rim too. The cure of a third fault, the piece's ink where the flow comes in over the window's border, was clean on
+  the laptop's card and laid a comb of stripes at the iPad's, below 16 times too, for there that ink is brought in at every other step and
+  is a step old. Look at both kinds of card, at the same moments of the page's own clock.
+- **A walk needs a way in.** The tiles of a picture are found one from the next, from the one under its own middle, through those that the
+  window lets in. Past 16 times that middle stands up to four units from the window, in the half-plane and on the band. Where it was deep in
+  a cusp none of the tiles round it led on, and the pane was empty: one such view in ten, but one in a thousand of those taken by chance, so
+  that sweeps had passed it by (Fri 25 Dec 2026). The walk sets out from the window's own tile too (`startInWindow`, `src/tile-walk.js`).
+  Stand the picture's middle deep in a cusp on purpose.
 - **Between two points that nearly meet there is no direction, only rounding.** A motion made from the direction of a step of a millionth turned the whole picture by up to 125 px, and more the further it had come from where it opened (Thu 24 Dec 2026). A short step is two half turns, about its middle and about its end, and those need no direction (`slideTwice`, `src/hyp.js`). Try steps down to 1e-12, and with the picture 8 units from home.
 - **What Unfold and Cut on one shape cost** (Wed 23 and Thu 24 Dec 2026). Each of these showed on a few surfaces of the
   hundreds, and only once a sweep asked all of them.
@@ -816,6 +839,34 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     change of name (`src/tc-kernel.js`, `tcToldAnew`) has to be put back as it was (`tcStandAgain`).
   - A test of a word of the address that does by hand what the page does with it passes with the page's own line gone. Make
     the link on the built page, and open it (`test/open-hand-link.test.js`).
+- **What a long cut cost** (Sat 26 Dec 2026). A cut may be 12 long, and the tiles beside it are thin and reach three units and
+  more from their middles. The Pattern then drew each tile some 250 times, and one later cut in six was refused, "the shape is too
+  stretched". All of it was lost digits:
+  - The root: the third end of a hexagon was found from the two seams that it joins, and those run on beside each other for six and
+    farther. It was right to nine places where the rest is right to fourteen, and every step from tile to tile is told by it. Go to
+    it along a seam (`hexagon(ends, exact)`, `src/pants.js`). Five causes farther on were mended before anybody saw this one. What
+    showed it was the same sums done in seventy digits (whole numbers, `BigInt`) beside the page's, one hexagon at a time. Begin there.
+  - A step across the cut went from in-foot to in-foot, a product of motions as long as the cut: at 14.5 its fourth place was
+    wrong. Go from the foot of one middle on the cut's line to the foot of the other (`acrossLong`, `src/tree.js`).
+  - The origin of a long tile's own frame lies three to four units off the tile. Walk by its middle, and make its motion true again by
+    what stands in the picture's middle (`neatTile`).
+  - Two ways to one tile come out apart, more so the farther out the ways led. A walk that knows its tiles again to a millionth
+    lists them for ever (`knownWithin`, `src/tile-set.js`). Its cells must be as wide as what it lets pass: it looks one cell on.
+  - From 15 units on a distance comes out as 0, and a search that takes the nearest first follows it for ever. Say too how near
+    a thing can be at the least, by its middle (`gapTo`, `src/carve.js`). And never tell how far apart two far places are by the
+    `acosh` of their product: an error in the twelfth place reads as a tenth. Compare them in the disc.
+  - What is left beside a long cut and is cut by the nearest end may get a hidden cut of 17. Look for the end that leaves a
+    short one before you refuse.
+  - A Length slider held the line of its own cut in place, and beside a long one that is up to 11 off the middle: all that was in
+    sight flew away. Hold what is nearest to the middle, and one thing for the whole stroke (`nearestFoot`, `src/tree.js`). Chosen anew at
+    every step, the picture was not back when the slider was.
+  - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
+    they open, and the offsets of a link hang on the last digit of such a one.
+  - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:
+    two addresses in a reader's notes did. Ask such cases again before you take a part out.
+  - A test that tells cuts one after another by their numbers tells others once a tie is broken otherwise, by another lane's rule
+    or by WebKit's last digit. Try it on the joined tree, and in WebKit's own engine, which every Mac has without a browser
+    (`jsc -m`, as in `test/color-address.test.js`).
 
 ## 5. Adding a print
 
@@ -1083,6 +1134,10 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   the pinwheels of four streams and more shut into rings and black discs (`5•`, `442`, `532`, `732`). Orbiflow Mini had met the same two days before, and its entry of Hub #565 names it: read what the other version met first.
 - **What is asked twice at one moment is asked in a test.** The ball's step may be taken in two parts, and each part keeps the flow for the film: the second time the newest picture forgot that
   it was to stay, and the film never filled. The same fault had stood since 22 Dec for a stroke on a stopped print, written down and not mended.
+- **What is shown may be a picture made of the one you mended.** Over a cut of `2222` the ink was carried to its place, by a test to five
+  digits, and in Chrome the stopped Jets leapt as before. While sparks or specks are about, the eye is given the ink with them laid over it
+  (`layOverDye`, `src/fluid-sparks-gl.js`). A step makes that, and a stopped print takes none (Sat 26 Dec 2026). Look at the picture itself, stopped
+  and running.
 - **What is only shown is never laid into what is simulated.** The first film of the reversed Jets laid its ink into
   the fluid's own ink in the copies that run backwards. It was the short way to show it: the display, the zoom's
   windows and the motion's shutter read that ink already. The fluid's flow does not stop at a wall between two

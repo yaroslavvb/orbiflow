@@ -24,11 +24,11 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       const moved = parts.camera.movePattern(from, to, batch, anew, sample);
       if (sample) meter.finish(sample, page.view.m, parts.disc, from, to, moved !== false);
     },
-    onTurn: (p, a) => {
+    onTurn: (p, a, held = false) => {
       parts.meters.getSkipLog()?.recordAction('turn');
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
       if (!page.hand.inTick) parts.loop.beforePan();
-      parts.camera.turnPattern(p, a);
+      parts.camera.turnPattern(p, a, false, false, null, held);
     },
     onPanEnd: () => {
       parts.pane.settleAll();

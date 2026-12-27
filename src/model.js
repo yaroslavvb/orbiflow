@@ -12,7 +12,7 @@
 
 import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import { defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
+import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
@@ -20,7 +20,7 @@ import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
 } from './flat.js';
-import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num } from './euclidean.js';
+import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num, numOf } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
   panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
@@ -719,6 +719,20 @@ export function endTokens(m) {
 }
 
 /**
+ * What is chosen, as an address says it (`s=`): each end by its letter (endTokens), or, where that would not bring it back, by its place in the row of features: '.0', '.1', … A corner of a mirror has no letter, nor has the
+ * mirror of a ball, nor either end of a tube. Until Fri 25 Dec 2026 a reload let go of all these, and on a triangle of mirrors it put the scissors away with them.
+ */
+export function chosenWords(m, sel) {
+  const tok = endTokens(m), row = featuresOf(m), is = (a, b) => !!a && keyOf(a) === keyOf(b);
+  return sel.map((e) => { const ch = tok.of(e), i = row.findIndex((x) => is(x.end, e)); return is(tok.end(ch), e) ? ch : i >= 0 && i < 36 ? '.' + i.toString(36) : ''; }).join('');
+}
+/** The ends that such words name, two at the most. */
+export function chosenOf(m, words) {
+  const tok = endTokens(m), row = featuresOf(m);
+  return (String(words).match(/\.?[^.]/g) ?? []).map((w) => (w[0] === '.' ? row[parseInt(w[1], 36)]?.end : tok.end(w))).filter(Boolean).slice(-2);
+}
+
+/**
  * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
  */
@@ -795,28 +809,34 @@ export function applyView(m, token) {
   return true;
 }
 
-/** A model from an address, or null if it does not describe one. */
+/**
+ * A model from an address, or null if it names none. What nobody can make out beside the name leaves the surface as it opens. (Until Fri 25 Dec 2026 a word of its shape that broke off, e=0 on 2222 or p=1-2 on 3333, took the
+ * surface with it, and the page opened its own first one.)
+ */
 export function decode(text) {
   try {
     const q = new URLSearchParams(String(text || '').replace(/^#/, '')), sig = parseSignature(q.get('k') || '');
     if (!sig.orders) return null;
-    const m = makeModel(sig), v = q.get('v');
-    if (m.kind === 'H') return decodeHyp(m, sig, q);
-    if (m.euclid) { decodeEuclid(m.st, q); return m; }
-    const e = m.kind === 'E' && q.get('e');
-    if (e) {
-      const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
-      if ([...pair, ...other].sort().join('') !== '0123') return m;
-      Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
-      m._rev = (m._rev || 0) + 1;
-      if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
-      recentre(m);
-    }
-    // (two of the ball's charts have a stand of their own: the view an address gives is told from there)
-    if (m.kind === 'S') standSphere(m.st, (q.get('chart') || '').trim().toLowerCase());
-    if (v) applyView(m, v);
-    return m;
+    try { return modelAt(sig, q); } catch { return makeModel(sig); }
   } catch { return null; }
+}
+function modelAt(sig, q) {
+  const m = makeModel(sig), v = q.get('v');
+  if (m.kind === 'H') return decodeHyp(m, sig, q);
+  if (m.euclid) { decodeEuclid(m.st, q); return m; }
+  const e = m.kind === 'E' && q.get('e');
+  if (e) {
+    const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
+    if ([...pair, ...other].sort().join('') !== '0123') return m;
+    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
+    m._rev = (m._rev || 0) + 1;
+    if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
+    recentre(m);
+  }
+  // (two of the ball's charts have a stand of their own: the view an address gives is told from there)
+  if (m.kind === 'S') standSphere(m.st, (q.get('chart') || '').trim().toLowerCase());
+  if (v) applyView(m, v);
+  return m;
 }
 
 function decodeHyp(m, sig, q) {
@@ -858,7 +878,7 @@ function decodeState(opens, sig, pants, cuts) {
     }
   });
   const list = cuts ? cuts.split(/[,/]/) : [];
-  list.forEach((t, i) => decodeCut(st, i + 1, t));
+  list.forEach((t, i) => decodeCut(st, i + 1, t, opens.cuts[i + 1]));
   // For two-border with 2 crowns, both crowns share neck c1
   if (md === 'two-border' && st.cuts[1]) {
     for (const cr of st.crowns) if (cr && !cr.neck) cr.neck = 1;
@@ -872,15 +892,17 @@ function decodeState(opens, sig, pants, cuts) {
   // Keep default home pair when decoded pants match default pants, so reloaded URL centers identically.
   else if (Number.isInteger(opens.home) && opens.home >= 0 && opens.home < st.pants.length && samePants(st.pants, opens.pants)) st.root = opens.home;
   st.home = st.root;
+  // (a link to a surface that nobody has cut: tree.js, LONG)
+  st.asOpened = samePants(st.pants, opens.pants) && Object.entries(st.cuts).every(([id, c]) => c.len <= LEN_MAX || Math.abs(c.len - opens.cuts[id]?.len) < 1e-4);
   centreView(st);
   reroot(st);
   return st;
 }
 
-/** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. */
-function decodeCut(st, id, text) {
+/** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. first: the cut of that number as the surface opens (numOf). */
+function decodeCut(st, id, text, first) {
   const [len, tw, vis, mark] = text.split('_'), [, what, digits] = /^([ohmxca])(\d+)$/.exec(mark || '') || [], k = Number(digits);
-  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0 };
+  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: Math.max(-0.5, Math.min(0.5, numOf(tw, first?.tw))), vis: Number(vis) | 0 };
   if (what === 'h' || what === 'm' || what === 'x') cut.tw = 0;
   if (what === 'o') cut.o = k;
   else if (what === 'h') { cut.halfFunnel = k; cut.mir = k; cut.open = 1; }

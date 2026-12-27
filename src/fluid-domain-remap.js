@@ -1,5 +1,32 @@
 // fluid-domain-remap.js — the fields of one torus laid over another torus of the same flat surface, with nothing stretched.
 
+import { tcToldSince } from './tc-kernel.js';
+
+/** The two sides of a torus of 2222 in the slides that its Length and Twist give (flat.js, modelOf): the first is a of the one and c of the other, the second b and d. */
+function sidesIn({ len, tw, e1, e2 }) {
+  const inSlides = ([x, y]) => { const v = (y * len) / 4; return [Math.round(x / len - 2 * tw * v), Math.round(v)]; }, [a, c] = inSlides(e1), [b, d] = inSlides(e2);
+  return [a, b, c, d];
+}
+/**
+ * After a Cut 2222 is told in another plane (flat.js; how that lies to the one before: tc-kernel.js, tcToldFrom). The new torus lies turned in the old plane, and maybe a slide or half of one aside, and the picture is to
+ * stay as it is: { U, Uinv, T, Tinv, turn }, with `old_uv = fract(U * new_uv + T)` and `new_uv = fract(Uinv * old_uv + Tinv)`; `turn`, the angle by which the new plane lies turned in the old one, is for what has a direction.
+ *
+ * Until Sat 26 Dec 2026 the fields were laid over by the sides of the two alone, and the ink leapt, by a slide, a half or a quarter of a turn. The Jets painted it over within seconds; while they were stopped it stayed so,
+ * under "Time + Color" with blue ink at the orange nozzles.
+ *
+ * Null where there was no cut between the two, or where they are not tori of one lattice (an assignment that comes or goes with the cut).
+ */
+export function cutRemap(oldDomain, newDomain) {
+  const { told: was, len, tw } = oldDomain, { told: now } = newDomain;
+  if (!was || !now || String(was.at) === String(now.at)) return null;
+  // (a place of the new torus in its slides, in those of the old one, and by the old one's sides)
+  const [a, b, c, d, x, y] = tcToldSince(was, now), [p, q, r, s] = sidesIn(oldDomain), [e, f, g, h] = sidesIn(newDomain), det = p * s - q * r, bySides = (u, v) => [(s * u - q * v) / det, (p * v - r * u) / det];
+  const [A, C] = bySides(a * e + b * g, c * e + d * g), [B, D] = bySides(a * f + b * h, c * f + d * h), T = bySides(x, y), k = A * D - B * C;
+  if (![A, B, C, D].every(Number.isInteger) || Math.abs(k) !== 1) return null;
+  const Uinv = [D / k, -B / k, -C / k, A / k];
+  return { U: [A, B, C, D], Uinv, T, Tinv: [-Uinv[0] * T[0] - Uinv[1] * T[1], -Uinv[2] * T[0] - Uinv[3] * T[1]], turn: Math.atan2((4 * c) / len, (a + 2 * tw * c) * len) };
+}
+
 /**
  * The fluid's fields carried from one torus of a flat surface to another of the same surface, under "Time + Color"
  * (tc-kernel.js): the torus of the symmetries that cost nothing is a whole number of the surface's own tori, and a

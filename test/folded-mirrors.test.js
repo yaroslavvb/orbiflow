@@ -1,0 +1,176 @@
+// The mirrors' lines as the folding painter's shader draws them on the disc and on Klein's chart (src/domain-gl-shaders.js, DOMAIN_H_FS), where they are in no atlas (src/domain-gl.js, marksOf): the shader's own text run
+// at pixels, by the walls of a surface's piece. On a surface with a mirror up a cusp it draws them at every zoom, as the atlas would have them but none much wider than the pen; the others once they have gone over.
+// And the lines at the funnels' waists, which it lays over the bands where those come from a field of distances and would hide the atlas's own.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { shader } from './_glsl-card.js';
+import { glsl } from './_glsl-lines.js';
+import { chartGeom, project } from '../src/chart.js';
+import { computeHypBakeZoom, packDomainWalls, SWOLLEN } from '../src/domain-bake.js';
+import { discCell, packCuffs } from '../src/domain-cell.js';
+import { DOMAIN_H_FS, DOMAIN_MAX_WALLS } from '../src/domain-gl-shaders.js';
+import { buildFluidDomain, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
+import { toColMajor3 } from '../src/gl-math.js';
+import { apply, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
+import { mirrorPen } from '../src/marks.js';
+import { cuspDepth, makeModel, parseSignature, settle, shift } from '../src/model.js';
+import { scene } from '../src/pattern.js';
+
+const W = 700, H = 700, dpr = 2, INK = 0.62, PEN = mirrorPen(false);
+
+/** The surface with its picture's middle so many units deep in the nearest cusp, a little to the side of a mirror, and that cusp's corner straight up. */
+function inCusp(sig, depth) {
+  const m = makeModel(parseSignature(sig)), nearest = () => scene(m, 3, { cache: false }).tips.map((c) => c.X).sort((a, b) => a[2] - b[2])[0], X = nearest(), turn = Math.atan2(X[1], X[0]), aside = rot(turn - Math.PI / 2);
+  shift(m, mul(rot(turn), mul(tx(-depth - Math.log(X[2])), rot(-turn)))); shift(m, mul(aside, mul(tx(0.06), inv(aside)))); const Y = nearest(); shift(m, rot(Math.PI / 2 - Math.atan2(Y[1], Y[0]))); settle(m);
+  assert.ok(Math.abs(cuspDepth(m) - depth) < 0.02, `${sig}: ${cuspDepth(m)} deep`); return m;
+}
+/** The shader over that picture, on a black ground: how strong a white ink of INK comes out at a place, css px. gone: how far the marks have gone over; steps: how many times a pixel may be folded. */
+function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, more = {}, text = DOMAIN_H_FS } = {}) {
+  const G = chartGeom(chart, W, H, 0, zoom), dom = buildFluidDomain(m), { buf, wallCount, inradiusCosh } = packDomainWalls(dom), P = new Float32Array(9); toColMajor3(picToDomMatrix(m, dom).M, P);
+  const row = (k) => Array.from({ length: DOMAIN_MAX_WALLS }, (_, i) => Array.from(buf.subarray(4 * (k * DOMAIN_MAX_WALLS + i), 4 * (k * DOMAIN_MAX_WALLS + i) + 4))), black = () => [0, 0, 0, 1];
+  const told = {
+    uWallW: row(0), uWallInv0: row(1), uWallInv1: row(2), uWallInv2: row(3), uWallCount: wallCount, uInradiusCosh: inradiusCosh, uMaxFoldSteps: steps, uPicToDom: Array.from(P), uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
+    uChart: G.chartId, uUhp: [0, 1, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: dpr, uSize: [W, H], uInvPxScale: [1 / dpr, 1 / dpr], uOpaqueRim: 0, uBakeTex: black, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uGroundLin: [0, 0, 0], uGroundSrgb: [0, 0, 0],
+    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uMarked: 0, uMarkedTex: black, uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
+  }, run = glsl(text, told), srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const at = (x, y) => { told.gl_FragCoord = [x * dpr, (H - y) * dpr, 0, 1]; const got = run('main'); return !got ? 0 : gone > 0.5 ? srgb(got.o[0]) : got.o[0]; };
+  // (how many times as large as in its piece the picture shows the place p of the plane, whichever copy it lies in)
+  const M = picToDomMatrix(m, dom).M, larger = (p) => { const q = foldPoint(dom, apply(M, p)).q; return ((chart === 'klein' ? 2 : 1) * zoom * (1 + q[2])) / (1 + p[2]); };
+  return { G, at, larger, told };
+}
+/** Where the surface's mirrors cross the picture's row y: { x, p: the place of the plane, lean: how much longer than across it the row goes over a line, up: it runs up a cusp }, from left to right. */
+function crossings(m, G, y, far = 4.6) {
+  const out = [], at = (p) => { const [x, h] = project(G, p); return [x, h]; };
+  for (const [a, b, , tips] of scene(m, far, { cache: false }).segs) {
+    const n = mcross(a, b), l = Math.sqrt(mdot(n, n)), k = n.map((v) => v / l), h = Math.hypot(k[0], k[1]), pt = (s) => { const c = Math.cosh(s) / h, t = Math.sinh(s) / h; return [k[2] * k[0] * c + k[1] * t, k[2] * k[1] * c - k[0] * t, h * h * c]; }, along = (p) => Math.asinh((k[1] * p[0] - k[0] * p[1]) / h);
+    let s0 = Math.max(-9, Math.min(along(a), along(b))), s1 = Math.min(9, Math.max(along(a), along(b))); const N = 24;
+    for (let i = 0; i < N; i++) { let u = s0 + ((s1 - s0) * i) / N, v = s0 + ((s1 - s0) * (i + 1)) / N; if ((at(pt(u))[1] - y) * (at(pt(v))[1] - y) > 0) continue; for (let j = 0; j < 40; j++) { const w = (u + v) / 2; if ((at(pt(u))[1] - y) * (at(pt(w))[1] - y) <= 0) v = w; else u = w; } const p = pt(u), [x] = at(p), [x2, y2] = at(pt(u + 1e-4)), dx = x2 - x, dy = y2 - y; if (x > 4 && x < W - 4) out.push({ x, p, lean: Math.hypot(dx, dy) / Math.max(1e-12, Math.abs(dy)), up: !!tips }); }
+  }
+  return out.sort((a, b) => a.x - b.x).filter((c, i, l) => !i || c.x - l[i - 1].x > 1e-4);
+}
+/** The lines that stand by themselves in that row, `clear` px and more from the next: how wide each comes out, css px across it, by all of its ink. */
+function widths(m, look, y, clear = 5) {
+  const all = crossings(m, look.G, y), out = [];
+  for (const [i, c] of all.entries()) {
+    const left = i ? c.x - all[i - 1].x : 99, right = i < all.length - 1 ? all[i + 1].x - c.x : 99, half = Math.min(9, left / 2, right / 2); if (half < clear / 2 || c.lean > 1.6 || Math.hypot(c.x - look.G.cx, y - look.G.cy) > 0.87 * look.G.Rpx) continue;
+    let sum = 0; for (let k = Math.ceil((c.x - half) * dpr); k < (c.x + half) * dpr; k++) sum += look.at((k + 0.5) / dpr, y) / dpr;
+    out.push({ ...c, wide: sum / (INK * c.lean), larger: look.larger(c.p) });
+  }
+  return out;
+}
+
+test('beside a cusp a mirror comes out as wide as the atlas would have it, but by a fifth wider than the pen at the most, however deep the picture stands in it: each by its own place', () => {
+  let lines = 0, held = 0, thin = 0, others = 0;
+  // (zoomed in, as the page has it a little before the marks go over, the lines that run up no cusp are larger than their piece too)
+  for (const [sig, depth, zoom] of [['*23∞', 0.1, 1], ['*23∞', 1, 1], ['*23∞', 1.9, 1], ['*∞∞∞', 1.4, 1], ['22*∞', 1.2, 1], ['*23∞', 0.05, 1.7]]) {
+    const m = inCusp(sig, depth), look = inked(m, { zoom, lays: sig === '*∞∞∞' ? 1 : 0 });
+    for (const y of zoom > 1 ? [170.25, 250.25, 352.25, 430.25, 520.25, 600.25] : [352.25, 520.25]) for (const l of widths(m, look, y)) {
+      const want = PEN * Math.min(SWOLLEN, l.larger); lines++; if (l.larger > SWOLLEN) { held++; if (!l.up) others++; } if (l.larger < 0.9) thin++;
+      assert.ok(Math.abs(l.wide - want) < 0.07 * want + 0.035, `${sig}, ${depth} deep, at ${l.x.toFixed(1)}, ${y}: ${l.wide.toFixed(2)} px wide, where the copy is ${l.larger.toFixed(2)} times as large as its piece and the pen ${PEN}`);
+    }
+  }
+  assert.ok(lines > 60 && held > 15 && others > 3 && thin > 10, `${lines} lines, ${held} of them held to the pen, ${others} of those up no cusp, and ${thin} thinner than that`);
+});
+
+test('once they have gone over the mirrors are as wide as the pen wherever they stand, on the disc and on Klein\'s chart, and go out up the cusp', () => {
+  let lines = 0;
+  for (const [sig, chart, zoom] of [['*23∞', 'disc', 1], ['*23∞', 'klein', 1], ['*∞∞∞', 'disc', 2.2], ['22*∞', 'klein', 1.3]]) {
+    const m = inCusp(sig, 1.1), look = inked(m, { chart, zoom, gone: 1 });
+    // (of a row that has the pattern's unit 7 px wide and more, and the lines past where they begin to go out up the cusp)
+    for (const y of [352.25, 480.25]) for (const l of widths(m, look, y, 6)) { if (project(look.G, l.p)[2] < 14) continue; lines++; assert.ok(Math.abs(l.wide / PEN - 1) < 0.08, `${sig}, ${chart} at ${zoom} times, at ${l.x.toFixed(1)}, ${y}: ${l.wide.toFixed(2)} px wide, the pen ${PEN}`); }
+    // (the corner at infinity is right over the middle: up to it the lines close in, and where they are a px apart none is left)
+    const { G } = look, tip = chart === 'klein' ? null : G.cy - G.Rpx, light = (d) => { let s = 0; for (let x = -3; x < 3; x += 0.25) s += look.at(G.cx + 0.06 * G.Rpx * (d / G.Rpx) + x, tip + d) / 24; return s; };
+    if (tip !== null && tip > 0) assert.ok(light(0.02 * G.Rpx) < 0.01 && light(0.62 * G.Rpx) > 0.05, `${sig}: ${light(0.02 * G.Rpx)} of the ink by the tip, ${light(0.62 * G.Rpx)} far down`);
+  }
+  assert.ok(lines > 40, `${lines} lines`);
+});
+
+// (Most of the picture lies in the arms of the cusps, and only by their tips do the lines come close: elsewhere the shader spares itself the rest)
+test('that the lines up a cusp are one grating is worked out where they come close alone, and changes no ink', () => {
+  const whole = DOMAIN_H_FS.replace(/if \(uChart == 2 \|\| near < -1\.0 \|\| apart < [^{]*\{/, 'if (true) {'); let inky = 0; assert.notEqual(whole, DOMAIN_H_FS);
+  for (const [sig, depth, zoom, gone] of [['*23∞', 1.1, 1, 0], ['*23∞', 1.9, 1.25, 0.5], ['*∞∞∞', 1.6, 1.3, 1], ['22*∞', 0.6, 1, 0]]) {
+    const m = inCusp(sig, depth), a = inked(m, { zoom, gone, lays: 1 }), b = inked(m, { zoom, gone, lays: 1, text: whole });   // (laid twice, each way)
+    for (let y = 9.25; y < H; y += 47) for (let x = 7.25; x < W; x += 17) { const v = a.at(x, y), w = b.at(x, y); if (w > 0.05) inky++; assert.ok(Math.abs(v - w) < 0.02, `${sig}, ${depth} deep at ${zoom} times, at ${x}, ${y}: ${v.toFixed(3)} of the ink, ${w.toFixed(3)} where it is worked out everywhere`); }
+  }
+  assert.ok(inky > 150, `${inky} places with ink`);
+});
+
+// (By fixed px of a unit they went out sooner than the other painter's lines: where that took the picture over, a sixth of the light changed by day in the crowded strip between two cusps, in one picture)
+test('toward the rim they go out where the other painter\'s lines do, by how far the page\'s list goes', () => {
+  const m = inCusp('*23∞', 0.4); let places = 0;
+  for (const chart of ['disc', 'klein']) {
+    const fade = chart === 'klein' ? [3.5, 8] : [30, 70], whole = inked(m, { chart, gone: 1 }), some = inked(m, { chart, gone: 1, more: { uFadeZ: fade } }), { G } = whole;
+    for (const y of [352.25, 430.25, 500.25]) for (const c of crossings(m, G, y, 5)) {
+      const z = c.p[2], a = whole.at(c.x, y), b = some.at(c.x, y), t = Math.min(1, Math.max(0, (z - fade[0]) / (fade[1] - fade[0]))), want = 1 - t * t * (3 - 2 * t); if (!(a > 0.1) || G.Rpx - Math.hypot(c.x - G.cx, y - G.cy) < 2) continue; if (t > 0.05) places++;
+      assert.ok(Math.abs(b - want * a) < 0.05, `${chart}, ${z.toFixed(0)} high, at ${c.x.toFixed(1)}, ${y}: ${b.toFixed(3)} of the ink, where all of it is ${a.toFixed(3)} and ${want.toFixed(2)} of that is wanted`);
+    }
+  }
+  assert.ok(places > 12, `${places} places on the way out`);
+});
+
+test('while the marks go over the picture is the atlas that has them and the one without, by turns of so much', () => {
+  const m = makeModel(parseSignature('*642')), grey = (v) => () => [v, v, v, 1];
+  for (const share of [0, 0.35, 1]) { const { at } = inked(m, { more: { uMirror: [0, 0, 0, 0], uMirrorPen: [0, 0, 1, 1], uBakeTex: grey(0.2), uMarkedTex: grey(0.8), uMarked: share } }); assert.ok(Math.abs(at(W / 2 + 40.25, H / 2 - 30.25) - (0.2 + 0.6 * share)) < 1e-6, `${share}: ${at(W / 2 + 40.25, H / 2 - 30.25)}`); }
+});
+
+// (The other painter lays a mirror that runs up a cusp once for each of the two copies that share it: src/marks-kept.js, holdSpecial.)
+test('a mirror up a cusp is laid twice where the surface is one side of a mirror, as the other painter lays it, and the others once', () => {
+  const m = inCusp('*23∞', 0.9), once = inked(m, { gone: 1 }), twice = inked(m, { gone: 1, lays: 1 }), seen = { up: 0, other: 0 };
+  for (const y of [352.25, 470.25, 540.25]) for (const [i, c, all] of ((l) => l.map((c, i) => [i, c, l]))(crossings(m, once.G, y))) {
+    if (project(once.G, c.p)[2] < 25 || all.some((o, j) => j !== i && Math.abs(o.x - c.x) < 7)) continue; const [a, b] = [once, twice].map((l) => l.at(c.x, y)); seen[c.up ? 'up' : 'other']++;
+    assert.ok(Math.abs(a - INK) < 0.03 && Math.abs(b - (c.up ? 1 - (1 - INK) ** 2 : INK)) < 0.03, `${c.up ? 'up the cusp' : 'another'} at ${c.x.toFixed(1)}, ${y}: ${a.toFixed(3)} and ${b.toFixed(3)}`);
+  }
+  assert.ok(seen.up > 6 && seen.other > 3, JSON.stringify(seen));
+});
+
+// The folding has 56 steps, and beside a cusp each brings a pixel nearer by one mirror. Pixels farther to its side were left with no line: two black lobes stood at every cusp by the rim, and broken arcs in them.
+test('by the rim beside a cusp the lines go on where a pixel lies more mirrors from its piece than the folding has steps', () => {
+  let far = 0, inky = 0;
+  for (const [sig, zoom, gone] of [['*23∞', 1, 0], ['*∞∞∞', 1, 0], ['22*∞', 1.4, 0.5]]) {
+    const m = inCusp(sig, 0.8), all = inked(m, { zoom, gone, steps: 64 }), few = inked(m, { zoom, gone, steps: 7 }), { G } = all, u = (p) => p[0] / (p[2] - p[1]), segs = [...scene(m, 4.4, { cache: false }).segs];
+    // (in the half-plane that has the cusp up at infinity: the mirrors that run up it stand at even steps, and above the highest of the others nothing else is)
+    const at = segs.filter((g) => g[3] && Math.abs(u(g[0]) - u(g[1])) < 1e-3).map((g) => u(g[0])).filter((v) => Math.abs(v) < 1.6).sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 1e-4), step = (at[at.length - 1] - at[0]) / (at.length - 1), one = at.find((v) => Math.abs(v) <= 0.51 * step), top = Math.max(...segs.filter((g) => Math.abs(u(g[0]) - u(g[1])) > 1e-3).map(([a, b]) => { const n = mcross(a, b); return Math.sqrt(mdot(n, n)) / Math.abs(n[2] - n[1]); }));
+    assert.ok(at.length > 5 && at.every((v, i) => !i || Math.abs(v - at[i - 1] - step) < 1e-4) && top > 0.01, `${sig}: ${at.length} mirrors up the cusp, ${step} apart, the others below ${top}`);
+    // (a place on a line and one halfway between two, by turns)
+    for (const h of [1.3, 1.6, 2.4, 4]) for (let j = 9; j < 60; j += 4.5) for (const side of [-1, 1]) {
+      const x = one + side * j * step, v = h * top, [sx, sy] = project(G, [x / v, (x * x + v * v - 1) / (2 * v), (x * x + v * v + 1) / (2 * v)]); if (!(sx > 2 && sy > 2 && sx < W - 2 && sy < H - 2)) continue;
+      const mean = (l) => { let sum = 0; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) sum += l.at(sx + 0.4 * i, sy + 0.4 * k) / 9; return sum; }, [want, got] = [mean(all), mean(few)]; far++; if (want > 0.05) inky++;
+      assert.ok(Math.abs(want - got) < 0.02, `${sig}, ${j} mirrors to the side and ${h} times as high as the others, at ${sx.toFixed(0)}, ${sy.toFixed(0)}: ${want.toFixed(3)} of the ink with all the steps, ${got.toFixed(3)} with seven`);
+    }
+  }
+  assert.ok(far > 150 && inky > 30, `${far} places, ${inky} of them with ink`);
+});
+
+// (The first cure of the line that slipped behind the bands laid it as strong as those had come in, over an atlas that had it under them by so much: half way there it was a quarter paler. And by the rim, where a copy has a px or two, the
+// line of every one was as wide as the pen.)
+test('over the bands of the field the line at a funnel\'s waist is whole from the first on, and goes from the atlas\'s width to the other painter\'s; beside them, and by the rim, there is no more of it than the atlas has', () => {
+  const sh = shader(DOMAIN_H_FS); let places = 0, rim = 0, thin = 0;
+  for (const [sig, zoom] of [['23f', 2.2], ['33f', 1.8], ['fff', 1.3], ['f*23', 2.6]]) {
+    const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { funnels } = discCell({ kind: 'H', model: m, W, H, dpr, chart: 'disc', marks: false, collar: [], zoom: 1, Rpx: 329 }, dom, 2048, true, computeHypBakeZoom(dom)), { n, way, ink } = packCuffs({ funnels, colors: Array(9).fill('#ffffff'), ground: '#000000' }, true), three = (l) => Array.from({ length: n }, (_, i) => Array.from(l.slice(3 * i, 3 * i + 3)));
+    // (a band everywhere, or nowhere, grey; a white line in the atlas at the place asked for, and of the atlas elsewhere another grey)
+    let line = 1, band = 0; const atlas = () => [line, line, line, 1], look = (law, near = zoom) => {
+      const { told, ...is } = inked(m, { zoom: near, more: { uMirror: [0, 0, 0, 0], uBakeTex: atlas, uBands: 1, uField: () => [band, 9, 9, 9], uBand: [[0.075, 11, 0]], uBandInk: [[0.2, 0.2, 0.2], [0.2, 0.2, 0.2]], uBandLeast: 0.075, uBandOver: 1, uBandLaw: [...law, near, 329], uCuffs: n, uCuff: three(way), uCuffInk: three(ink) } });
+      sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) }); return { ...is, at: (x, y) => sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] })?.o[0] ?? 0 };
+    };
+    // (the law: how far the widths have gone over, and how much of the field is seen. [0, 1] is a finer part's, whose atlas has no line)
+    for (const law of [[0.004, 0.3], [0.02, 0.6], [0.1, 1], [0.5, 1], [1, 1], [0, 1]]) {
+      const { G, at, larger } = look(law);
+      for (const { n: l } of scene(m, 3.4, { cache: false }).funnels) for (const s of [-1.6, -0.9, -0.2, 0.4, 1.2, 1.9]) {
+        const h = Math.hypot(l[0], l[1]), to = (t) => { const c = Math.cosh(t) / h, u = Math.sinh(t) / h; return [l[2] * l[0] * c + l[1] * u, l[2] * l[1] * c - l[0] * u, h * h * c]; }, p = to(s), [x, y, k] = project(G, p), [x2, y2] = project(G, to(s + 1e-3)), d = Math.hypot(x2 - x, y2 - y), nx = (y2 - y) / d, ny = (x - x2) / d; if (!(x > 12 && y > 12 && x < W - 12 && y < H - 12 && k > 40)) continue;
+        places++; line = 1; const on = at(x, y); assert.ok(on > 0.97, `${sig} at ${zoom} times, ${law}: ${on.toFixed(3)} of its ink at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+        line = 0.2; let wide = 0; for (let t = -9; t < 9; t += 0.125) wide += ((at(x + t * nx, y + t * ny) - 0.2) / 0.8) * 0.125; const want = 1.6 * (larger(p) * (1 - law[0]) + law[0]) * law[1]; assert.ok(Math.abs(wide - want) < 0.05 * want + 0.05, `${sig} at ${zoom} times, ${law}: ${wide.toFixed(2)} px of ink across it at ${x.toFixed(1)}, ${y.toFixed(1)}, for ${want.toFixed(2)}`);
+        band = 9; line = 0.6; const beside = at(x, y); band = 0; assert.ok(law[0] ? Math.abs(beside - 0.6) < 1e-6 : beside > 0.97, `${sig} at ${zoom} times, ${law}: ${beside.toFixed(3)} beside the bands, where the atlas has 0.6`);
+      }
+    }
+    // (far out, where a copy has a dozen px, the line is a tenth of one wide: as pale as that, and no wider than a pixel has it)
+    line = 0.2; const far = look([0.02, 1], 0.7);
+    for (const { n: l } of scene(m, 4.8, { cache: false }).funnels) for (const s of [-0.8, 0, 0.8]) {
+      const h = Math.hypot(l[0], l[1]), to = (t) => { const c = Math.cosh(t) / h, u = Math.sinh(t) / h; return [l[2] * l[0] * c + l[1] * u, l[2] * l[1] * c - l[0] * u, h * h * c]; }, p = to(s), [x, y, k] = project(far.G, p), [x2, y2] = project(far.G, to(s + 1e-3)), d = Math.hypot(x2 - x, y2 - y), nx = (y2 - y) / d, ny = (x - x2) / d, want = 1.6 * (far.larger(p) * 0.98 + 0.02);
+      if (!(x > 6 && y > 6 && x < W - 6 && y < H - 6 && k > 6 && want < 0.25)) continue;   // (nearer to the rim the band itself pales)
+      thin++; let wide = 0; for (let t = -1.5; t < 1.5; t += 1 / 32) wide += (far.at(x + t * nx, y + t * ny) - 0.2) / 0.8 / 32; assert.ok(Math.abs(wide - want) < 0.1 * want + 0.004, `${sig}: ${wide.toFixed(3)} px of ink across a line at ${x.toFixed(1)}, ${y.toFixed(1)}, for ${want.toFixed(3)}`);
+    }
+    line = 0.37; const { G, at } = look([1, 1]);
+    for (let a = 0; a < 6.28; a += 0.11) { const r = G.Rpx - 1.3, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a); if (!(x > 0 && y > 0 && x < W && y < H)) continue; rim++; assert.ok(Math.abs(at(x, y) - 0.37) < 1e-6, `${sig}: ${at(x, y)} by the rim, where the atlas has 0.37`); }
+  }
+  assert.ok(places > 60 && thin > 30, `${places} places on the lines, ${thin} where they are thin, ${rim} by the rim`);
+});

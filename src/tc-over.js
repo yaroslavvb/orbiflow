@@ -19,7 +19,8 @@ import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
 import { marked, turnTails, arrowHeadPath, arrowHeadHalves, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
-import { layDeepSide } from './hyp-deep-zoom.js';
+import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
+import { foldPoint } from './fluid-domain-fold.js';
 import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { walkPlaces } from './clocks.js';
@@ -484,9 +485,34 @@ export function createTcOverlay(deps) {
   let way = null, seat = { G: null, t: -Infinity, stepPx: 0 };   // (the motion of the page's last picture; and how its chart stood, when, and how far it had gone)
   let walk = { grp: null, key: '', most: 0, list: [] };   // (the copies of the piece in the view: the same ones for every generator)
   const MOST = 900;                      // (how many copies of the piece are walked to, at the most)
+  let held = null, stayed = null;        // (the copy that the last picture had lit, where that was in the picture: { grp, at: PLACES, each with the point of the generator's own frame that it showed, deep: past 16 times, stayed }; and
+                                         //  the symmetry that this one has it by still, sameCopy)
+  const PLACES = [0.2, 0.5, 0.8].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [x, y]));
+  /**
+   * The symmetry that leaves what is lit at the copy where the last picture had it, however the camera tells of the surface now (from: fromPicture): the places of the window hardly move from one picture to the
+   * next, so each shows the same place of the same copy, then and now. It is told by the one that lies farthest inside of the piece. null: the pictures are too far apart to say.
+   */
+  function sameCopy({ grp, at }, from, disc) {
+    const set = walkOf(grp); let best = null, most = 0;
+    for (const [x, y, then] of at) {
+      const pt = then && disc.toPoint(x, y); if (!pt || !pt.p || !pt.p.every(Number.isFinite)) continue;
+      const now = onH(apply3(from, pt.p)), a = tcLocate(set, then).g, b = tcLocate(set, now).g, q = onH(apply3(invIso('H', a), then));
+      // (how far it lies from the nearest side of the piece, over how far it has gone: by a side it may have crossed it, and by a corner several)
+      const room = Math.min(...set.walls.map(({ w }) => Math.asinh((q[2] * (w[2] - 1) - q[0] * w[0] - q[1] * w[1]) / Math.sqrt(2 * (w[2] - 1))))) - 2 * gapOf('H', q, onH(apply3(invIso('H', b), now)));
+      if (room > most) { most = room; best = mul3(b, invIso('H', a)); }
+    }
+    return best;
+  }
+
+  /** The place of the picture in the middle of the window, where that is not its own: past 16 times the deep camera's lies far outside of the window. */
+  const middleOf = (kind) => {
+    const G = kind === 'H' ? geomOf(deps.getDisc(), 'hypGeom') : null, T = G && G.deep ? deepMiddle(G.deep, G.W, G.H).T : null;
+    return T ? [T[2], T[5], T[8]] : [0, 0, 1];
+  };
 
   /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view. */
-  function homeMotion(kind, d, grp, P, m) {
+  function homeMotion(kind, d, grp, P, m, from) {
+    stayed = null;
     if (kind === 'E') {
       const steps = homeSteps(m, d, grp.p0);
       return steps && slideOf(d, steps);
@@ -497,7 +523,13 @@ export function createTcOverlay(deps) {
       for (const k of d.group || []) { const q = apply3(k, grp.p0), v = dot3(q, c); if (v > bd) { bd = v; best = k; } }
       return best ? Array.from(best) : null;
     }
-    return null;
+    // (past 16 times the surface stands by the deep camera's own middle, and nothing that is lit was in the picture. So it is the copy in the middle of the window that is lit there. But one that is in the picture
+    //  stays lit, as the zoom passes 16 in and out too: it leapt to another mirror there. Out again it stays until the tile in the middle of the chart, whose copy is lit below 16 times, is another one)
+    const disc = deps.getDisc(), G = geomOf(disc, 'hypGeom'), deep = !!(G && G.deep), was = held && held.grp === grp && (deep || held.deep || held.stayed) ? held : null, as = was && sameCopy(was, from, disc);
+    if (as && (deep || was.deep || !(G.cx >= 0 && G.cx <= G.W && G.cy >= 0 && G.cy <= G.H) || as.every((v, i) => Math.abs(v - was.stayed[i]) < 1e-6 * (1 + Math.abs(v))))) return (stayed = as);
+    if (!deep || !d.walls) return null;
+    const over = invIso('H', foldPoint(d, apply3(P.M, middleOf('H'))).M);
+    return d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
   }
 
   /**
@@ -538,8 +570,8 @@ export function createTcOverlay(deps) {
     //  not brought home by the walls, for that would lose the count)
     const kind = grp.kind, tc = shown.row && !d.tc ? deps.getPlan() : null, P = deps.picToDom(m, tc ? { ...d, tc, walls: [] } : d);
     if (!P) return null;
-    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m);
-    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, [0, 0, 1])), home) : home, hi = h ? invIso(kind, h) : null;
+    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m, from);
+    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, middleOf(kind))), home) : home, hi = h ? invIso(kind, h) : null;
     const to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
     const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
@@ -705,9 +737,9 @@ export function createTcOverlay(deps) {
    * has no shutter). `rest`: the pattern is drawn sharp again after a motion, and so is this, though the view is the same.
    */
   function draw(now, motion = null, rest = true) {
-    const v = viewNow(), { grp, disc, W, H, dpr, mp, key } = v;
+    const v = viewNow(), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
-    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; stood = new Map(); drawnKey = ''; return; }
+    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; stood = new Map(); drawnKey = ''; return; }
     // (the picture under it moves by itself; this one is drawn again only where the view has changed)
     if (key === drawnKey && !(last && last.exposed && rest)) return;
     drawnKey = key;
@@ -1040,9 +1072,12 @@ export function createTcOverlay(deps) {
     for (const of of sharp) if (i++ % every === 0 && stood.has(of)) sharpPx = Math.max(sharpPx, wentPx({ at: were, rows: stood.get(of).rows }, here.get(of)));
     stood = here;
     last = { sharpPx, exposed: !!shutter && shutter.laid(), stepPx: shutter ? shutter.stepPx : 0, steps: shutter ? shutter.steps : 0, at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, sense: mark.sense, tails: mark.tails.length, x: mark.x, y: mark.y, turn: Math.atan2(mark.axes[1], mark.axes[0]) } : null };
+    held = kind === 'H' && (long > 0 || mark) ? { grp, at: PLACES.map(([x, y]) => [x * W, y * H, mp.back([x * W, y * H])]), deep: !!geomOf(disc, 'hypGeom')?.deep, stayed } : null;
+    again = !!stayed && !held;
     } finally {
       ctx.restore();
     }
+    if (again) { drawnKey = ''; draw(now, motion, rest); }                  // (it has gone out of the picture: another one)
   }
 
   /**
@@ -1079,7 +1114,7 @@ export function createTcOverlay(deps) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.row === !!look.row && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
     shown = { M: Array.from(M), row: !!look.row, shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
-    drawnKey = ''; way = null; seat = { G: null, t: -Infinity, stepPx: 0 };
+    drawnKey = ''; way = null; held = null; seat = { G: null, t: -Infinity, stepPx: 0 };
     t0 = nowMs();
     canvas.hidden = false;
     deps.defer?.(first);

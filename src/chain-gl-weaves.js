@@ -4,6 +4,7 @@ import { bandLineScale } from './chart.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb } from './gl-math.js';
 import { unitLn } from './hyp.js';
+import { deepWindow, stretchIn, writeDeepNormal } from './hyp-deep-zoom.js';
 import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut } from './paint-2d.js';
 import { WEAVE_FLOATS, WEAVE_VERTS, toColor3, bindChartProgram, uploadSubBuf } from './chain-gl-insts.js';
 
@@ -18,6 +19,7 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
   ctx.ensureWeaveCap(ls.length);
   const weaveBuf = ctx.weaveBuf;
   let cnt = 0;
+  const deep = !isEuclid && G.deep ? deepWindow(G.deep, W, H) : null;
   for (let i = 0; i < ls.length; i++) {
     const l = ls[i];
     if (!(l.half > 0)) continue;
@@ -43,8 +45,11 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
       n0 /= nn; n1 /= nn; n2 /= nn;
       if (skipHyp && skipHyp(n0, n1, n2)) continue;
       let phi0 = 0, phi1 = 0;
-      if (G.deep) {
+      if (deep) {
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
+        const run = stretchIn(deep, n0, n1, n2, l.half * maxMul);
+        if (!run) continue;
+        phi0 = run[0]; phi1 = run[1];
       } else if (isBand) {
         if (2 * l.half * bandLineScale(G, [n0, n1, n2], 60) < BAND_MIN) continue;
         const t = n0; n0 = -n1; n1 = t;
@@ -67,6 +72,7 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
       }
       weaveBuf[o] = n0; weaveBuf[o + 1] = n1; weaveBuf[o + 2] = n2; weaveBuf[o + 3] = l.half;
       weaveBuf[o + 4] = phi0; weaveBuf[o + 5] = phi1; weaveBuf[o + 6] = 0; weaveBuf[o + 7] = 0;
+      if (deep) writeDeepNormal(weaveBuf, o, G.deep, n0, n1, n2);
     }
     cnt++;
   }
@@ -127,13 +133,17 @@ function drawKagomeWeaveLayer(ctx, frame) {
     const colRgb = parseHexRgb(g.color);
     return { g, colLin: toColor3(colRgb, sharpLinear), rimLin: toColor3(rimRgb(colRgb, edgeRgb), sharpLinear), any: false, ls: [] };
   });
+  // (past 16 times the bands that the window shows, and no others: the chart's rule goes by the chart's own frame, which the deep camera's is not, and of thousands listed each was
+  // held against each other for where they cross)
+  const win = hyp && G.deep ? deepWindow(G.deep, W, H) : null;
+  const leftOut = (l) => { if (!win) return hyp && bandLeftOut(G, W, G.Rpx, l.n, l.half); const [n0, n1, n2] = unitLn(l.n); return !stretchIn(win, n0, n1, n2, l.half * BAND_GLOW); };
   let cmax = 0, nls = 0;
   for (let gi = 0; gi < P.length; gi++) {
     const q = P[gi], src = q.g && q.g.lines;
     if (!src || !src.length) continue;
     for (let li = 0; li < src.length; li++) {
       const l = src[li];
-      if (!(l.half > 0) || (hyp && bandLeftOut(G, W, G.Rpx, l.n, l.half))) continue;
+      if (!(l.half > 0) || leftOut(l)) continue;
       const rim = l.half * BAND_RIM + eRimAdd, halo = rim + l.half * GAP + (hyp ? 0 : 0.6 * invScaleE);
       if (!q.g.on) {
         const nv = hyp ? unitLn(l.n) : [-l.t[1], l.t[0], -l.t[1] * l.p[0] + l.t[0] * l.p[1]];

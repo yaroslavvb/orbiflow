@@ -6,7 +6,7 @@ import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
-import { KLEIN_ID, UHP_ID, BAND_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
+import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
  * How a point of the picture's model goes to the screen, with nothing made on the way.
@@ -19,6 +19,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
  *   limb             { cx, cy, R }: the circle a globe ends at, or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
+ *   whole            the chart tears nothing, however long a stretch is in it: the disc, Klein's, the half-plane and the band, and past 16 times the camera there (draw-ink.js)
  *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
  *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
  *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
@@ -56,7 +57,7 @@ export function carrier(disc, kind) {
         out[3] = 1;
         return fine(out) ? 1 : 0;
       };
-      return { ...base, uhp: false, rim: null, reach, put };
+      return { ...base, uhp: false, rim: null, reach, put, whole: true };
     }
     if (G.chartId === UHP_ID) {
       const { cosA, sinA, S, cx, y0 } = G;
@@ -111,7 +112,7 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
     }
-    return { ...base, uhp: G.chartId === UHP_ID, rim: G.chartId !== UHP_ID && G.chartId !== BAND_ID ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID } : null, reach, put };
+    return { ...base, uhp: G.chartId === UHP_ID, rim: G.chartId !== UHP_ID && G.chartId !== BAND_ID ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID } : null, reach, put, whole: G.chartId !== RADIAL_ID };
   }
   if (kind === 'S' && typeof disc.sphereGeom === 'function') {
     const G = disc.sphereGeom(), chart = disc.sphereChart;

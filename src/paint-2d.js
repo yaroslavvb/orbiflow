@@ -48,8 +48,13 @@ export function shadeLimb(ctx, cx, cy, Rpx, dark) {
   ctx.fillStyle = shade; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
 }
 
-/** Do the two ends of a stretch both lie more than 24 px beyond one side of the picture? */
-export const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
+const beyond = (room, ax, ay, bx, by, W, H) => (ax < -room && bx < -room) || (ax > W + room && bx > W + room) || (ay < -room && by < -room) || (ay > H + room && by > H + room);
+/**
+ * Do the two ends of a stretch both lie beyond one side of the picture, so far that nothing of it comes in? It is drawn 24 px round the picture, and it bends towards that by half the way
+ * between its ends at the most. (Until Fri 25 Dec 2026 the 24 px were all, and a mirror that runs from one corner at infinity to another was left out wherever both of them lay beyond one side
+ * of a picture that it crosses: half of ∗∞∞∞'s in the band at 1.1 times, nearly all of ∗∞∞∞∞'s in the half-plane beside a cusp, some in the disc.)
+ */
+export const bothBeyond = (ax, ay, bx, by, W, H) => beyond(24, ax, ay, bx, by, W, H) && beyond(24 + 0.5 * Math.hypot(bx - ax, by - ay), ax, ay, bx, by, W, H);
 /** Stroke a chosen line: its glow, then the line. */
 export function strokeChosen(ctx, path, width, ink, dark) {
   ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
@@ -265,7 +270,11 @@ export function collarTiers(got, strands, col, viewFlip) {
   return { base, byCol, many, of };
 }
 
-/** Paint a collar's tiers, colour by colour: under them all the glow of a chosen feature (sel). fine: a ribbon thinner than half a pixel is drawn that much fainter. */
+/**
+ * Paint a collar's tiers: under them all the glow of a chosen feature (sel), then what is filled, in every colour, and then the lines, colour by colour. fine: a ribbon thinner than half a pixel is drawn that much
+ * fainter. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
+ * lines: where the first copy listed was the dark one of a mirrored pair, or the first piece a dark one, the light tiles lay over half of every line of the Quotient, on a page without WebGL.)
+ */
 export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
   if (sel) {
     ctx.strokeStyle = glowInk(dark);
@@ -277,8 +286,8 @@ export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
   }
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
-  for (const [col, { buckets, lines, plains, body }] of byCol) {
-    if (body) { ctx.fillStyle = col; ctx.fill(body); }
+  for (const [col, { body }] of byCol) if (body) { ctx.fillStyle = col; ctx.fill(body); }
+  for (const [col, { buckets, lines, plains }] of byCol) {
     ctx.strokeStyle = edgeInk(col, edge);
     for (const bp of buckets.values()) {
       const w = Math.max(0.5, bp.w);

@@ -758,10 +758,14 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     schedulePreCapture();
     // (the Surface's own figure gives way to the patch: not at a stroke. It stays where the card does not draw the patch)
     const under = (stage.R.ok ? els.under || [] : []).filter(Boolean);
+    lieUnder(stage.R.ok);
     if (was) fade([{ els: under, from: 0, to: 0 }], 0);
     else endFade = fade([{ els: [els.stageEl], from: 0, to: 1 }, { els: under, from: 1, to: 0 }], stage.R.reducedMotion ? 0 : SWAP_MS, () => { endFade = null; });
     if (goesOn) toggle();
   }
+
+  /** The Surface's own figure lies under the patch, and is not in the way of the Tab key while it does. (Until Sat 26 Dec 2026 the keyboard stopped at its canvas there, with nothing to show for it, and its keys turned a figure that nobody saw) */
+  const lieUnder = (on) => { for (const el of els.under || []) if (el) el.inert = on; };
 
   /** The middle of a line, by its length. */
   const middleOf = (q) => {
@@ -834,6 +838,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       // (the Surface's figure comes back as the patch goes; the strip goes at once)
       if (endFade) { endFade(); endFade = null; }
       const under = (!stage || stage.R.ok ? els.under || [] : []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
+      lieUnder(false);
       closing = true;
       els.root.dataset.closing = '1';
       endFade = fade([{ els: [els.stageEl], from: 1, to: 0 }, { els: under, from: 0, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
@@ -852,6 +857,8 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     play() { if (!playing()) toggle(); },
     /** The eye as the view opens with it (the Surface's target key, while this view is up). */
     resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(); stage.R.render(); watchView(); },
+    /** Nearer, or farther: the page's keys + and −, while this view is up and no part of it has the keyboard. */
+    zoomBy(k) { if (!up()) return; stopSpin(false); zoomPatch(k, 'cut'); },
     /** The page turned to night or to day. */
     theme() { syncTheme(); if (open && !busy) show(false); },
     getGpuMetrics() { return stage?.R.getGpuMetrics?.(); },

@@ -1,7 +1,8 @@
 // The sharp pictures of a surface at rest (src/fine-pictures.js), and how the figure comes to wear them (src/fine-coat.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, refreshView } from '../src/model.js';
+import { isDeepStrictEqual as alike } from 'node:util';
+import { makeModel, parseSignature, refreshView, settle } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
@@ -78,15 +79,15 @@ test('a flow that is stopped goes over to its sharp pictures by and by, for wher
   for (const kind of PRINTS) {
     let px = 850;
     const log = [], stage = { figurePx: () => px, setFine() {}, keepLast: () => log.push('goes over') };
-    const coat = createFineCoat({ stage, page: { print: { kind } }, busy: () => false, tell: () => log.push('told'), paint: (p, k) => { if (px > 850) log.push(`painted ${k}`); return true; }, subject: () => ({ model: s.model, mesh: s.mesh, key: s.mesh, side: 2048, made: () => made, open: () => null }) });
+    const coat = createFineCoat({ stage, page: { print: { kind } }, busy: () => false, tell: (quietly) => log.push(quietly ? 'told, quietly' : 'told'), paint: (p, k) => { if (px > 850) log.push(`painted ${k}`); return true; }, subject: () => ({ model: s.model, mesh: s.mesh, key: s.mesh, side: 2048, made: () => made, open: () => null }) });
     coat.behind();
     await until(() => coat.state().on);
     assert.deepEqual(log, isFlow(kind) ? ['goes over', 'told'] : ['told'], kind);
-    // (and brought a good deal nearer it is given others, which are painted over those of before: a flow lets go of those first, or it is read at their places off the new ones)
+    // (and brought a good deal nearer it is given others, which are painted over those of before: it lets go of those first, or a hand that comes meanwhile has it read at their places off the new ones. Nothing is drawn for that)
     log.length = 0; px = 2000; coat.again();
     await until(() => coat.state().painted === 0 || log.includes('painted 0'));
     await until(() => coat.state().on && coat.state().painted === coat.state().pictures);
-    assert.deepEqual(log.filter((l) => !/^painted [1-9]/.test(l)), isFlow(kind) ? ['goes over', 'told', 'painted 0', 'goes over', 'told'] : ['painted 0', 'told'], `${kind}, nearer`);
+    assert.deepEqual(log.filter((l) => !/^painted [1-9]/.test(l)), ['told, quietly', 'painted 0', ...(isFlow(kind) ? ['goes over'] : []), 'told'], `${kind}, nearer`);
     coat.drop();
   }
   assert.ok(PRINTS.some(isFlow) && !PRINTS.every(isFlow));
@@ -104,13 +105,13 @@ test('the same pictures do for another mesh of the surface, and for the pattern 
 });
 
 const rest = (ms) => new Promise((r) => { setTimeout(r, ms); }), until = async (is, ms = 8000) => { for (const t0 = Date.now(); !is(); await rest(20)) assert.ok(Date.now() - t0 < ms, 'it does not come'); };
-/** A stage and a page for the coat, which write down what they are asked for. */
-function standing(name) {
-  const s = surfaces.get(name), made = s.made(), log = [], it = { moves: false, wanted: true, mesh: s.mesh, px: 850 };
+/** A stage and a page for the coat, which write down what they are asked for. it.turn: what the page does between two turns of the work. */
+function standing(name, s = surfaces.get(name)) {
+  const made = s.made(), log = [], painted = [], it = { moves: false, wanted: true, mesh: s.mesh, px: 850 };
   const stage = { figurePx: () => it.px, setFine: (k, picture) => { if (!picture) log.push(`none from ${k}`); }, whenLarger: (px, fn) => { it.larger = { px, fn }; } };
-  const coat = createFineCoat({ stage, page: {}, busy: () => it.moves, tell: () => { log.push('told'); }, paint: (p, k, back) => { log.push(`${k}${back ? ' and back' : ''}`); return true; },
-    subject: () => (it.wanted ? { model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open || null } : null) });
-  return { it, log, coat, made, mesh: s.mesh };
+  const coat = createFineCoat({ stage, page: {}, busy: () => it.moves, tell: () => { log.push('told'); }, paint: (p, k, back) => { log.push(`${k}${back ? ' and back' : ''}`); painted[k] = p; return true; },
+    subject: () => { it.turn?.(); return it.wanted ? { model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => { it.begun = 'the places'; return made; }, open: () => it.open || null } : null; } });
+  return { it, log, coat, made, painted, mesh: s.mesh };
 }
 
 test('the figure wears them once the page has stood still, all at once, and the one picture as soon as the print is another', async () => {
@@ -156,4 +157,22 @@ test('the sheet that opens is read off the same pictures', async () => {
   coat.drop();
   await rest(400);
   assert.equal(coat.state().painted, 0, 'and where none are wanted none are painted');
+});
+
+test('where the pattern is slid while its places are looked for, or the sheet that opens is told, that is begun again', async () => {
+  for (const when of ['the places', 'the sheet']) {
+    const s = closed('ooo'), { it, coat, made, painted, mesh } = standing('ooo', s), { model } = s, root = model.st.root;
+    let turns = 0;
+    // (in the midst of it, so far that the model stands on another pair of pants then)
+    it.turn = () => { if (it.begun === when && ++turns === 4) { model.st.view = mul(mul(mul(rot(4.7), tx(2.4)), rot(-4.7)), model.st.view); refreshView(model); settle(model); coat.behind(); } };
+    it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { it.begun = 'the sheet'; for (let i = 0; i < 6; i++) yield; return made; } };
+    coat.again();
+    await until(() => coat.state().on && coat.state().opens);
+    assert.ok(turns > 4 && model.st.root !== root, when);
+    const shut = coat.of(mesh, false), open = coat.of(mesh, true);
+    // (the places are those that the pattern has as it stands now, and the sheet is read in the pictures as they are painted now)
+    if (when === 'the places') assert.ok(alike(shut, whole(fineParts(model, made, placesFor(s).pictures))), 'the closed figure is read off other pictures than from a fresh start');
+    assert.ok(alike(open.parts, whole(fineParts(model, made, painted, true)).parts), `${when}: the sheet is read where the pattern has other places`);
+    coat.drop();
+  }
 });

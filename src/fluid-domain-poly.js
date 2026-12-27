@@ -2,7 +2,7 @@
 // its area, its corners, the walls it keeps and the box of the fluid's grid round it.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { inv, invInto, det, tidyInto, triArea } from './hyp.js';
+import { inv, invInto, tidyInto, triArea } from './hyp.js';
 import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 
 /** No element is looked at that carries the piece's own point farther than this (z of its copy). */
@@ -198,13 +198,14 @@ export const wallOwners = (poly) => [...new Set(poly.own)].filter((i) => i >= 0)
 /** How far out the fluid's grid goes for a closed piece that reaches out to rMaxP. */
 export const gridRadius = (rMaxP) => Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
 
-export function isCompactExactArea(poly, surfArea) {
+/** Whether the polygon is closed and has the area `surfArea` of the surface, within `off` for 1 and that area. */
+export function isCompactExactArea(poly, surfArea, off = 1e-3) {
   for (let i = 0; i < poly.own.length; i++) if (poly.own[i] < 0) return false;
   for (let i = 0; i < poly.P.length; i++) {
     const pp = poly.P[i];
     if (!(pp[0] * pp[0] + pp[1] * pp[1] < 1 - 1e-12)) return false;
   }
-  return Math.abs(polyAreaHyp(poly.P.map(kleinToHyp)) - surfArea) < 1e-3 * (1 + surfArea);
+  return Math.abs(polyAreaHyp(poly.P.map(kleinToHyp)) - surfArea) < off * (1 + surfArea);
 }
 
 /** The outward unit normal of the wall half-way from a piece's own point (the origin) to its copy `w`. */
@@ -247,17 +248,18 @@ export function collectPolyWalls(els, finalPoly, fallbackAll, far = Infinity) {
   const right = (g) => { if (g[8] < far) tidyInto(_wTidy, g); else for (let i = 0; i < 9; i++) _wTidy[i] = g[i]; };
   try {
     wallSeen.addXYZ(0, 0, 1, false);
-    const addWall = (g) => {
+    const addWall = (g, flip) => {
       right(g);
       const w0 = _wTidy[2], w1 = _wTidy[5], w2 = _wTidy[8];
       if (!(w2 > 1 + 1e-6)) return;
-      const flip = det(_wTidy) < 0;
       if (!wallSeen.addXYZ(w0, w1, w2, flip)) return;
+      // (from some twelve units on the set's product of two places has no digits left for so short a way, and their difference tells it)
+      if (w2 > 5e4 && selected.some(({ w, flip: f }) => f === flip && (w[0] - w0) ** 2 + (w[1] - w1) ** 2 - (w[2] - w2) ** 2 < 4e-6)) return;
       const gm = [_wTidy[0], _wTidy[1], w0, _wTidy[3], _wTidy[4], w1, _wTidy[6], _wTidy[7], w2];
       right(invInto(_wTmp, gm));
       selected.push({ w: [w0, w1, w2], g: gm, gInv: Array.from(_wTidy), flip });
     };
-    const both = (e) => { addWall(e.g); addWall(inv(e.g)); };
+    const both = (e) => { addWall(e.g, e.flip); addWall(inv(e.g), e.flip); };
     if (finalPoly) for (const i of wallOwners(finalPoly)) both(els[i]);
     if (fallbackAll && !selected.length) for (const e of els) both(e);
   } finally {

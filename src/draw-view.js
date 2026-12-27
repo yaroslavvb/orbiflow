@@ -146,11 +146,13 @@ export function createDrawView(deps) {
   function lite(gr) {
     const { set } = state;
     return {
-      kind: set.kind, set, locate, sig: gr.base.tcSig || '', base: gr.base, tc: set.on ? set.tc : null, loop: !!(gr.tc && gr.tc.m > 1),
+      kind: set.kind, set, locate, sig: drawnOn(gr.base), base: gr.base, tc: set.on ? set.tc : null, loop: !!(gr.tc && gr.tc.m > 1),
       start: () => startHere(gr),
     };
   }
   const locate = (x) => tcLocate(state.set.tc, x);
+  /** By which name the drawing of a piece's surface is kept: its own, and on 2222 with the two points that it is told from, whose plane has coordinates of its own (flat.js). */
+  const drawnOn = ({ tcSig = '', gaussPair = '' }) => (gaussPair ? `${tcSig}:${gaussPair}` : tcSig);
 
   /** How far the drawing reaches from the place a copy is known by, into state.reach: a copy is as large as that, on the screen. */
   function measure(items, rev) {

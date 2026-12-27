@@ -122,7 +122,7 @@ export function createDrawBar({ ui, parts, doc, win, bar, stage, isOn, isDark, l
    * In a narrow window: whether the inks have their row, or stand behind their key. They have it where the page is
    * then no taller than its window; the page is asked, so that a frame round it, or a bar of the browser's, counts.
    */
-  const narrow = win && win.matchMedia ? win.matchMedia('(max-width: 639px)') : null;
+  const narrow = win && win.matchMedia ? win.matchMedia('(max-width: 639px), (max-height: 500px) and (pointer: coarse)') : null;   // (page.css has the same)
   function fit() {
     // (where the bar lies on the picture, what else stands at the picture's foot stands above it: the cut view's
     // own key and its line of help. page.css, --draw-lift)

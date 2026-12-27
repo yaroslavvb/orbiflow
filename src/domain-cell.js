@@ -11,7 +11,7 @@ import { atlasWeave } from './flat-weave.js';
 import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb, rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
-import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
+import { FAR_TEXELS, SWOLLEN, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
 import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
@@ -62,18 +62,19 @@ function discCellReach(collar, domain, bz) {
   return Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
 }
 
-/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). */
+/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). opts.mirrors false: with all its marks but the mirrors, which the shader draws (domain-gl.js, marksOf). */
 export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   const canonSt = { ...opts.model.st, root: domain.domPants || 0, view: domain.C0 ? domain.C0.slice() : I3.slice() };
   const canonModel = { ...opts.model, st: canonSt, geo: geometry(canonSt) }, feats = featuresOf(opts.model);
   const bz = Math.max(1.0, bakeZoom || 1.0), targetRpx = resolveHypTargetRpx(opts, domain), canonW = (2 * targetRpx) / bz;
-  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
+  const unmirrored = opts.marks === false || opts.mirrors === false;
+  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(unmirrored ? { skipSegs: true } : null) });
   const frames = framesOf(canonModel, opts.theta || []);
   const extraCorners = mirrorCorners(canonModel);
   const cell = cellOpts(opts, feats, extraCorners, canonW, bakeSize / canonW, isSrgb), { marksOff, mark: lit } = cell;
   const all = sceneByFeature(raw, canonModel, feats, new Map(feats.map((x) => [x.key, x])), frames);
   const shown = (list) => (!marksOff ? list : lit && lit.size ? list.filter((c) => lit.has(c.f)) : []);
-  let marks = { cones: shown(all.cones), lines: marksOff ? [] : raw.lines || [], segs: marksOff ? [] : raw.segs || [] };
+  let marks = { cones: shown(all.cones), lines: marksOff ? [] : (raw.lines || []).filter((l) => !(unmirrored && l.mirror)), segs: unmirrored ? [] : raw.segs || [] };
   if (!marksOff && opts.omitGen && opts.omitGen.omit) {
     const { cones, lines, segs } = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, { ...marks, lit });
     marks = { cones, lines, segs };
@@ -118,9 +119,24 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
 }
 
 /**
- * The lines at the waists of a domain's funnels, each { n: [x, y, z], f } (pattern.js), for a finer part of a picture that the Surface wears (disc.js, setPart): the strands' painter lays them over the bands, and so they are in the
- * atlas. There the bands come from the field and lie over that. So its atlas has none of them, and the shader lays them last, as wide as the atlas has them. (Until Fri 25 Dec 2026 the line of 23f lay under the bands of its
- * Voronoi as the part came, and over them before that and at the end of Unfold.)   -> { n, way, ink } as the shader takes it, of the few that lie nearest to the domain's middle; null: it has none
+ * How the marks go over from the atlas's look to the other painter's, as the disc or Klein's chart is zoomed into: { gone: how far they have gone, 0 to 1; laid: how strong those are that are laid over the
+ * folded picture, in the other painter's own way (0: none is) }. The atlas that has the marks is seen for the rest, 1 - gone (domain-gl-shaders.js, uMarked).
+ *
+ * In the atlas they are `swell` times as wide as they should be in the middle (domain-bake.js, bakedSwell), and the thinner the farther out their copy lies; and a small point there has its shape, where the
+ * other painter has a dot. So whatever is changed at one zoom changes in one frame, somewhere in the picture. The one comes in as the other goes, over a third more of zoom: from SWOLLEN on, or from two thirds
+ * of where the other painter takes over (stretch: atlasStretch, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
+ * hundredths of where this would begin the marks are the atlas's until it does. (laid: so much more than `gone` that a line that is in both keeps its light)
+ */
+export function marksLook(swell, stretch) {
+  const over = swell / Math.max(1e-6, stretch), from = Math.min(SWOLLEN, over > 1 ? Math.max(1, (2 / 3) * over) : (2 / 3) * over), to = Math.min(over, (4 / 3) * from);
+  const t = to > 1.03 * from ? Math.min(1, Math.max(0, (swell - from) / (to - from))) : 0, gone = t * t * (3 - 2 * t);
+  return { gone, laid: gone / (1 - 0.7 * (1 - gone)) };
+}
+
+/**
+ * The lines at the waists of a domain's funnels, each { n: [x, y, z], f } (pattern.js): the strands' painter lays them over the bands, and so they are in the atlas. Where the bands come from the field they lie over that, and the
+ * shader lays the lines over them, as wide as the atlas has them at first (the atlas of a finer part of a picture that the Surface wears, disc.js, setPart, has none of them). Until Fri 25 Dec 2026 the line of 23f lay under the
+ * bands of its Voronoi as such a part came, and over them before that and at the end of Unfold.   -> { n, way, ink } as the shader takes it, of the few that lie nearest to the domain's middle; null: it has none
  */
 export function packCuffs({ funnels, colors, ground }, linear) {
   if (!funnels?.length) return null;

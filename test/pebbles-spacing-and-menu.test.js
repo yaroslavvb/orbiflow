@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { FAMOUS } from '../src/famous-data.js';
-import { makeModel } from '../src/model.js';
+import { cutsOf, makeModel, setLen } from '../src/model.js';
 import { rims, collars, scene, CUSP_DEEP } from '../src/pattern.js';
 import { PEBBLE, printOf } from '../src/prints.js';
-import { I3, dist } from '../src/hyp.js';
+import { I3, apply, dist, mul, rot, tx } from '../src/hyp.js';
 import { deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { chartGeom } from '../src/chart.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
@@ -293,4 +293,25 @@ test('a stone at infinity ends on the same line whichever mesh it is laid with, 
     }
   }
   assert.ok(looked >= 10, `${looked} ends looked at`);
+});
+
+test('a small copy keeps the round heads of its stone, however long the crown is: each place of the rim, where it is seen largest, is less than a pixel off', () => {
+  /** The outline of a mesh: its fringe goes along it, six corners to a step. */
+  const outline = ({ data, vertCount }) => { const fringe = (i) => [0, 0, 1, 0, 1, 1].every((far, k) => data[8 * (i + k) + 6] === far); let i = vertCount; while (i >= 6 && fringe(i - 6)) i -= 6; return Array.from({ length: (vertCount - i) / 6 }, (_, q) => [0, 1, 2].map((k) => data[8 * (i + 6 * q) + k])); };
+  const off = (q, line) => line.reduce((best, a, i) => { const b = line[(i + 1) % line.length], d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1e-12))); return Math.min(best, Math.hypot(q[0] - a[0] - t * d[0], q[1] - a[1] - t * d[1])); }, Infinity);
+  let looked = 0;
+  for (const sig of ['22*i', '333*i', 'o*i', '22*22', '22*3i']) for (const len of [2.4, 5, 7]) {
+    const m = makeModel(sig); setLen(m, cutsOf(m).find((c) => c.crown !== undefined).id, len);
+    for (const [key, e] of Object.entries(printOf(m, {}, 'pebbles'))) for (const s of e) {
+      if (!s.light) continue;
+      const rim = s.slice(0, s.half || s.length), size = Math.sqrt(rim.reduce((most, q) => Math.max(most, q[2] * q[2] - 1), 0)), [fine, light] = [buildHypFillMeshData(s), buildLightFillMeshData(s)].map(outline);
+      // (a copy far out in the disc, 10 px from its place to the farthest of its rim, turned so that the place that is asked lies towards the middle)
+      for (const q of fine.filter((p) => rim.some((r) => dist(p, r) < 0.09))) {
+        const T = mul(tx(6), rot(Math.PI - Math.atan2(q[1], q[0]))), k = (10 / size) * (1 + T[8]), flat = (p) => { const [x, y, z] = apply(T, p); return [(k * x) / (1 + z), (k * y) / (1 + z)]; }, by = off(flat(q), light.map(flat));
+        assert.ok(by < 1, `${sig} at Length ${len}, ${key}: ${by.toFixed(1)} px off`);
+        looked++;
+      }
+    }
+  }
+  assert.ok(looked > 5000, `${looked} looked at`);
 });

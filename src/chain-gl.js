@@ -1342,7 +1342,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
       nearer: !args.sliding && isNearer(zoom * finer, G.chartId === UHP_ID) ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
-      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
+      drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, laid: 1, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
     });
     pictures++;
     finerLeft = args.rest === false ? FINER_A_PICTURE : Infinity;
@@ -1451,7 +1451,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
-      wholeBands: !!opts.wholeBands, px: null, finer: 1, folded: false, noCuffs: !!opts.noCuffs, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
+      wholeBands: !!opts.wholeBands, laid: opts.laid ?? 1, px: null, finer: 1, folded: false, noCuffs: !!opts.noCuffs, bandField: field, lineField: lines, noLines: !!opts.noLines, marksOff: !!opts.marksOff, noFunnelFill: !!opts.noFunnelFill,
     });
     pictures++;
     finerLeft = Infinity;

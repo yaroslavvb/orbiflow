@@ -36,7 +36,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
 export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
-  let lastCamera = I3, pausedAnchor = null, lastRequested = null;
+  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
   const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
@@ -77,13 +77,20 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     });
   }
 
-  function followFade(gate, camera) {
+  /**
+   * The way from the camera `to` back to the camera `from`, over the walls where that is shorter. Each is told about the picture's middle (C):
+   * past 16 times a camera stands on the rim (hyp-deep-zoom.js), and by its own middle the way in and out of there was as long as any, and the
+   * window was carried off to another copy.
+   */
+  const wayBack = (from, fromC, to, toC) => hypMul(fromC, hypMul(walls.shiftOf(walls.homeOf(hypMul(from, fromC)), walls.homeOf(hypMul(to, toC))), hypInv(toC)));
+
+  function followFade(gate, camera, middle) {
     // The fading texture stays in its old chart. Move the lookup with the camera,
     // including changes of representative at walls. Taking each step separately
     // keeps the patch attached to the same copy even after a long swipe.
     if (gate === 'fading' && maxAbsDiff3(lastCamera, camera) > 1e-10) {
-      win.Cinv = hypMul(win.Cinv, walls.shiftOf(lastCamera, camera));
-      lastCamera = camera.slice();
+      win.Cinv = hypMul(win.Cinv, wayBack(lastCamera, lastMiddle, camera, middle));
+      lastCamera = camera.slice(); lastMiddle = middle;
     }
     lastRequested = null;
     f.stillFrames = 0;
@@ -94,11 +101,9 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. */
   function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 }) {
-    lastCamera = camera.slice();
     const childC = isMat3(C) ? C : I3;
+    lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
-    f.M = childC === I3 ? camera.slice() : hypMul(camera, childC);
-    f.MDet = signOf(f.M);
     f.wasActive = f.kin && st.active;
     // The visible crop can shrink much faster than the whole disc.
     // Use the half-plane's two-step resize hysteresis for it too.
@@ -107,6 +112,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.shrink = hypWindowShrink(dev, f);
     f.isUhp = isUhp;   // (the grid's lever, in fitGrid, asks for the chart itself)
     if (st.domainKey !== f.domain.key) walls.upload(f.domain);
+    f.M = walls.homeOf(childC === I3 ? camera.slice() : hypMul(camera, childC));
+    f.MDet = signOf(f.M);
 
     f.hasPrev = f.kin && win.halfR > 0;
     from.shiftM = f.hasPrev ? walls.shiftOf(win.M, f.M) : I3.slice();
@@ -148,10 +155,12 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.DYE_RES = grid.dyeRes;
     const budget = hypZoomDyeRes(dev, f);
     f.resized = false;
-    const keepAr = custom && f.sameDomain && Math.abs(Math.log(wantAr / (grid.dyeW / Math.max(1, grid.dyeH)))) < 0.22
-      && Math.abs(Math.log((grid.dyeW * grid.dyeH) / (budget * budget))) < 0.25;
+    const sideCap = highWall ? Math.min(maxTexSize, budget) : maxTexSize, ar = grid.dyeW / Math.max(1, grid.dyeH);
+    // (as many texels as a grid of this shape may have: a long one of twelve walls or more, whose side is capped, has fewer than the budget. Asked by
+    // the budget alone it was made anew each time its shape changed by a texel block, and the window began again from the piece's ink)
+    const full = Math.min(budget * budget, sideCap * sideCap * Math.min(ar, 1 / ar));
+    const keepAr = custom && f.sameDomain && Math.abs(Math.log(wantAr / ar)) < 0.22 && Math.abs(Math.log((grid.dyeW * grid.dyeH) / full)) < 0.25;
     if (keepAr) return;
-    const sideCap = highWall ? Math.min(maxTexSize, budget) : maxTexSize;
     const [dyeW, dyeH] = custom ? rectGridSize(budget, wantAr, sideCap, 256, 64) : [budget, budget];
     const [simW, simH] = custom ? rectGridSize(SIM_RES, dyeW / dyeH, Math.max(256, SIM_RES * 2), 64, 16) : [SIM_RES, SIM_RES];
     if (dyeW === grid.dyeW && dyeH === grid.dyeH && simW === grid.simW && simH === grid.simH) return;
@@ -258,7 +267,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       st.stateAge = Math.min(10, st.stateAge + f.dt);
       pausedAnchor = null;
       const camera = isMat3(M) ? M : I3, gate = askGate(parentPpt);
-      if (gate !== 'active') return followFade(gate, camera);
+      if (gate !== 'active') return followFade(gate, camera, isMat3(opts.C) ? opts.C : lastMiddle);
 
       aim(camera, opts);
       noteRest();
@@ -284,11 +293,11 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     // Resolve wall crossings relative to the camera at pause. The grid
     // itself can be far off-centre, so using its own camera could
     // select a different copy on the very first pixel of travel.
-    trackPaused(M) {
+    trackPaused(M, C = lastMiddle) {
       if (maxAbsDiff3(lastCamera, M) <= 1e-10) return;
-      pausedAnchor ??= { camera: lastCamera, lookup: win.Cinv };
-      win.Cinv = hypMul(pausedAnchor.lookup, walls.shiftOf(pausedAnchor.camera, M));
-      lastCamera = M.slice();
+      pausedAnchor ??= { camera: lastCamera, middle: lastMiddle, lookup: win.Cinv };
+      win.Cinv = hypMul(pausedAnchor.lookup, wayBack(pausedAnchor.camera, pausedAnchor.middle, M, C));
+      lastCamera = M.slice(); lastMiddle = C;
     },
 
     /** The window is let go: it lies nowhere, and what was asked of it last is forgotten. */

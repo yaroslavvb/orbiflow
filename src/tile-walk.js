@@ -4,7 +4,7 @@
 
 import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
-import { TileSet } from './tile-set.js';
+import { TileSet, knownWithin } from './tile-set.js';
 import { locate, tileHere, barred } from './tile-locate.js';
 
 /** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
@@ -74,7 +74,7 @@ export function bandWindow(xHalf, slack, maxDen, coreZ) {
  */
 export function normalizeUhpFrustum(raw, geo) {
   if (!raw || !flag('uhp.frustumPrune')) return null;
-  if (raw.band) return bandWindow(raw.xHalf, raw.slack, raw.maxDen, raw.coreZ || 0);
+  if (raw.band) return { ...bandWindow(raw.xHalf, raw.slack, raw.maxDen, raw.coreZ || 0), at: raw.at };
   let cosA = 1, sinA = 0, xMin = -Infinity, xMax = Infinity, maxDen, sh, coreZ = 0;
   if (Array.isArray(raw)) {
     xMin = Number.isFinite(raw[0]) ? raw[0] : -Infinity;
@@ -107,6 +107,13 @@ export function normalizeUhpFrustum(raw, geo) {
 
 /** The numbers of a walk with no such window. */
 export const NO_FRUSTUM = { cosA: 0, sinA: 0, xMin: -Infinity, xMax: Infinity, maxDen: Infinity, sh: 0, coreZ: 0, band: false };
+
+/**
+ * Where a walk in a window sets out besides the tile `start` under the picture's own middle: the tile under the window's, uf.at. Past 16 times that stands as much as four units from there (hyp-deep-zoom.js, deepViewport), and where the
+ * middle is deep in a cusp the tiles round it may all lie beside the window, so that no way led on to those in it. (Until Fri 25 Dec 2026: one such view in ten had an empty pane, on the band as in the half-plane.) null where the window
+ * says no such place, or no tile is found there: in an open funnel is none.
+ */
+export const startInWindow = (geo, uf, start) => (uf && uf.at ? locate(geo, uf.at, start, 400) : null);
 
 export function uhpPointInFrustum(uf, cx, cy, cz) {
   if (uf.coreZ > 0 && cz <= uf.coreZ) return true;
@@ -154,7 +161,7 @@ export function tilesWithin(geo, zmax, { from = null, cross = null, max = 60000,
   }
   const start = from || rootTile(geo);
   const seen = _twSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const out = [start], hex = geo.hex, nb = geo.nb;
   try {
     const s0 = hex[start.y].centre, sM = start.M;
@@ -338,7 +345,7 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
   const start = from || tileHere(geo) || rootTile(geo);
   const zFront = dirCull ? dirCull.zFront : Math.cosh(R), shFront = Math.sqrt(Math.max(0, zFront * zFront - 1));
   const seen = _tnSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const rFront = dirCull ? dirCull.rFront : R, rBack = dirCull ? dirCull.rBack : R, rSpan = rFront - rBack;
   const ux = dirCull ? dirCull.ux : 0, uy = dirCull ? dirCull.uy : 0, stats = dirCull ? dirCull.stats : null;
   let zLut = null, shLut = null;
@@ -354,6 +361,8 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
   const first = { y: start.y, par: start.par, M: start.M, Mc: firstMc }, out = [first];
   try {
     seen.addXYZ(first.y, first.par, firstMc[2], firstMc[5], firstMc[8]);
+    const more = startInWindow(geo, uf, start), moreMc = more && mul(more.M, geo.C[more.y]);
+    if (more && coshGapLe(hc[more.y], moreMc[6], moreMc[7], moreMc[8], zFront, shFront) && seen.addXYZ(more.y, more.par, moreMc[2], moreMc[5], moreMc[8], TileSet.slack(moreMc[8]))) out.push({ y: more.y, par: more.par, M: more.M, Mc: moreMc });
     for (let q = 0; q < out.length && out.length < max; q++) {
       const t = out[q], list = nb[t.y][t.par], a = t.Mc;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
@@ -454,7 +463,7 @@ export function tilesAroundPoint(geo, pt, R, max = 320) {
   const zLim = fillZLim(hc, zR, shR, 1 + 1e-9);
   const firstTMc = mul(T, mul(start.M, geo.C[start.y]));
   const seen = _tnSeenPool.pop() || new TileSet(512);
-  seen.clear();
+  seen.clear(knownWithin(geo));
   const out = [{ y: start.y, par: start.par, M: start.M, TMc: firstTMc }];
   try {
     seen.addXYZ(start.y, start.par, firstTMc[2], firstTMc[5], firstTMc[8]);

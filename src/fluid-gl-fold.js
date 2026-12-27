@@ -96,17 +96,21 @@ export function runRemapE(ctx, remap) {
   if (!remap) return;
   const remapP = ctx.ensureRemapP();
   if (!remapP) return;
-  const { gl } = ctx, { u } = remapP, { U, Uinv } = remap;
+  const { gl } = ctx, { u } = remapP, { U, T = [0, 0], turn = 0 } = remap;
   gl.useProgram(remapP.prog);
   if (u.uMode != null) gl.uniform1i(u.uMode, 1);
   if (u.uEuclidU != null) gl.uniform4f(u.uEuclidU, U[0], U[1], U[2], U[3]);
 
-  // Velocity is stored in world Cartesian (vx, vy), so only torus UV coordinates remap.
+  // Velocity is stored in world Cartesian (vx, vy), so only torus UV coordinates remap; after a Cut (cutRemap) the plane is another one, and it turns.
+  gl.uniform3f(u.uEuclidT, T[0], T[1], turn);
   carryField(ctx, u, ctx.velFbo, ctx.SIM_RES, 1);
+  gl.uniform3f(u.uEuclidT, T[0], T[1], 0);
   carryField(ctx, u, ctx.pressureFbo, ctx.SIM_RES, 1);
   carryField(ctx, u, ctx.dyeFbo, ctx.DYE_RES, 0);
 
-  ctx.sparks.remapE(remapP, Uinv, ctx.DYE_RES, ctx.dyeTmpFbo);
+  ctx.sparks.remapE(remapP, remap, ctx.DYE_RES, ctx.dyeTmpFbo);
+  // (a plain copy says nothing of it: setPlainCopy)
+  gl.uniform3f(u.uEuclidT, 0, 0, 0);
 }
 
 // ---- every copy of the piece the same again

@@ -148,6 +148,7 @@ export function createPageDraw2Plane(deps, {
       crisp: () => disc.isDomainGLCrisp && disc.isDomainGLCrisp(domProbeOpts),
       ringOrders: () => feats.some((x) => (x.kind === 'cone' || x.kind === 'corner') && isRingOrder(x.order)),
       coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
+      laid: () => disc.laysMarks && disc.laysMarks(domProbeOpts),
       cellArea: () => areaOfState(m.st),
     });
   }
@@ -286,6 +287,8 @@ export function createPageDraw2Plane(deps, {
     const thetaNow = figureTheta();
     const fluidDomainNow = fluid.domain ? fluid.domain() : null;
     const crownOf = (k) => feats.find((x) => x.kind === 'crown' && x.corners.includes(k));
+    // (the commas' own pane has two tones, by night as by day, and past 16 times they are drawn here in the same: page-pane.js. The names over them stay as they are over the pane)
+    const tones = paneBridge.tones?.() ?? null;
     return {
       kind: m.kind, chart: chartNow, uhpAngle: turnOnDisc(f.uhpAngle), scene: sc, weave: bandGroups, woven: drawPlan.kagome,
       ...(m.kind === 'E' ? { euclidSubtype: f.subE || 'wallpaper', riemannView: f.riemannView, cellScale: disc.cellScale } : null),
@@ -293,13 +296,13 @@ export function createPageDraw2Plane(deps, {
       // (the Surface shows its far places from nearer by than the picture has them: they keep their rings)
       levelGap: drawPlan.ripples ? rippleStep(m) * (coat.px && coat.px[1] < 1 ? 4 : 1) : 0,
       commas,
-      colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
+      colors: tones ? [...feats, ...extraCorners].map(() => tones[1]) : feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
       orders: ordersWith(feats, extraCorners),
       markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
       preview: drawPlan.preview ? f.pv : null,
       names: feats.map((x) => (!drawPlan.named || coat.apart === 'plain' || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
       carryNames: drawPlan.carryNames,
-      rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
+      rest: drawPlan.rest, dark: isDark() && !tones, ...(tones && { ground: tones[0], nameLook: { dark: isDark(), colors: feats.map((x) => x.color) } }), over: paneBridge.on, cutInk: page.pane.cutInkCached,
       motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
       lod: drawPlan.lod,
       drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rFade || 0,
@@ -380,9 +383,9 @@ export function createPageDraw2Plane(deps, {
     protoStats.avgCones = protoStats._coneSum / protoStats._frames;
   }
 
-  /** Ahead of the first moving frame: the folding painter's picture of the cell, and the half-plane's marks (planWarm). */
-  function warmPlane({ phase, anchorKey }, painter, scenePlan, drawOpts) {
-    const warmPlan = planWarm(phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
+  /** Ahead of the first moving frame: the folding painter's pictures of the cell, and the marks that are laid over it (planWarm). */
+  function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
+    const warmPlan = planWarm(view, phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
     if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
     const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
     warmSoon(anchorKey, () => {
