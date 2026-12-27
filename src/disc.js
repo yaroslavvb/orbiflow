@@ -43,6 +43,7 @@ import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
+import { nameAhead, hasNamesToCome } from './copy-labels.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
@@ -2022,10 +2023,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
-  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
-  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js), and then one more name as a motion has it (copy-labels.js). True while there may be more. */
+  D.firstDraw = () => (!!chainGL && chainGL.firstDraw()) || nameAhead();
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
-  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
+  D.hasFirstDraws = () => (!!chainGL && chainGL.hasFirstDraws()) || hasNamesToCome();
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

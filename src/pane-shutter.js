@@ -18,7 +18,7 @@ import { sphereMarkPieces, rotatedAxes } from './sphere-marks.js';
 import { badgeOf, isRingOrder } from './marks.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { exposedUnder, groundUnder, groundBeside } from './plan-pane.js';
-import { UHP_ID } from './chart-ids.js';
+import { GLOBE_ID, UHP_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
 
 /** A step before the last one counts for the soft end of this one when the picture between them is no older than this, ms (tc-over.js has the same). */
@@ -28,6 +28,11 @@ const geomOf = (D, kind) => (kind === 'H' ? D.hypGeom() : kind === 'S' ? D.spher
 const openOn = new WeakMap();
 /** The shutter (openShutter) of the picture that is being laid on ctx's canvas, or null: it stands sharp there. It is opened when the first asks for it. */
 export const shutterOn = (ctx) => openOn.get(ctx.canvas)?.() ?? null;
+/** ctx's canvas, which nobody sees, has a shutter open over no picture: what is laid there is laid as in motion, `dpr` pixels to the px, and what that asks for is there when the first motion comes. */
+export function rehearseOn(ctx, dpr) {
+  const G = { chartId: GLOBE_ID, W: ctx.canvas.width, H: ctx.canvas.height, S: 1, Rpx: 1, cx: 0, cy: 0, originScale: 1 }, shut = openShutter({ kind: 'S', G, was: { ...G, cx: 9 }, motion: { open: 1 / 60, step: 1 / 60, shutter: 2 }, pointAt: () => null, dpr });
+  openOn.set(ctx.canvas, () => shut);
+}
 
 /**
  * The pane D tells of each picture as it begins to draw it: what it was told to draw (`o`; null: a picture that is none of the pane's own, D.apart) and the motion that its

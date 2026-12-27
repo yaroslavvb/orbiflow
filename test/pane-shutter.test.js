@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createPaneShutter, shutterOn, strokeBy, strokeWithChart, smearMarks, smearRings, smearBadges, inkAt } from '../src/pane-shutter.js';
-import { drawNames } from '../src/copy-labels.js';
+import { drawNames, hasNamesToCome, nameAhead } from '../src/copy-labels.js';
 import { strokeRim } from '../src/paint-2d.js';
 import { arrowHeadHalves, markBadge, markShape } from '../src/marks.js';
 import { exposureWeights } from '../src/exposure.js';
@@ -29,6 +29,9 @@ import { litCanvas, litDocument, LitPath, lightness, average } from './support/l
 
 const W = 900, H = 700, turnOf = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 globalThis.document ??= litDocument(); globalThis.Path2D ??= LitPath; globalThis.window ??= { devicePixelRatio: 2 };
+/** How often a small canvas was read, for the letters of a name. (One that nobody sees is drawn on as well: copy-labels.js, nameAhead) */
+const asked = { reads: 0 }, plainCanvas = globalThis.document.createElement;
+globalThis.document.createElement = (...a) => { const c = plainCanvas(...a), g = c.getContext('2d'), read = g.getImageData; g.getImageData = (...b) => { asked.reads++; return read(...b); }; for (const k of ['beginPath', 'moveTo', 'lineTo', 'closePath', 'fill', 'drawImage']) g[k] ??= () => {}; return c; };
 /** What stands under it: the black of most prints and a blob of the Pebbles on it, each a stored colour. */
 const BLACK = [0.02, 0.02, 0.03], BLUE = [0.0, 0.45, 0.7];
 
@@ -302,6 +305,19 @@ test('what lies over a ball goes through the shutter while a hand takes all of i
     S.canvas.clear(); strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, true);
     assert.ok(S.canvas.ops.length > 3 && S.canvas.ops.every((o) => !o.line), `${chart}: and so is its outline`);
   }
+});
+
+// (found before the release of Sun 27 Dec 2026: the first picture of the first scroll on a fresh page took 23 to 49 ms, where the page before took 4: a scroll set out with a hitch)
+test('what a motion asks for a name is there before the first motion comes: its letters at every quarter of a pixel, one name at a time while the page rests', () => {
+  const m = makeModel('442'), pane = chartPane(m, 'plane', { W, H }), { scaleE } = pane.euclidGeom(), S = shownBy({ m, pane, kind: 'E' }), at = (u) => [['Y7', INK], ['Z8', TEAL], ['Y7', TEAL]].map(([text, color], f) => { const x = 200 + 90 * f + u, y = 300 + u / 3; return { f, text, x, y, color, alpha: 1, v: [x, y, pane.toPoint(x, y).p] }; });
+  S.ctx.font = '600 13px x'; while (nameAhead()) { /* (those of the tests before) */ }
+  S.frame(null); drawNames(S.ctx, at(0), PLATE, new Map()); assert.ok(hasNamesToCome(), 'a picture at rest with names that are new');
+  let steps = 0; const reads = []; while (hasNamesToCome()) { const was = asked.reads; assert.ok(nameAhead()); reads.push(asked.reads - was); steps++; }
+  assert.deepEqual([steps, reads], [3, [4, 4, 4]]);
+  const before = asked.reads; for (let i = 1; i < 9; i++) { const u = 5.13 * i; S.canvas.clear(); S.frame({ kind: 'E', X: { k: 0, br: (60 * 5.13) / scaleE, bi: (-20 * 5.13) / scaleE }, open: 2 / 60, step: 1 / 60, shutter: 2, frameT: 1 / 60 }); drawNames(S.ctx, at(u), PLATE, new Map()); }
+  assert.ok(S.canvas.ops.some((o) => o.picture), 'the names go through the shutter');
+  assert.equal(asked.reads - before, 0, 'and nothing is read for them then');
+  S.frame(null); drawNames(S.ctx, at(3), PLATE, new Map()); assert.ok(!hasNamesToCome(), 'nor is a name that is known made ready again');
 });
 
 // (a pen mixes the numbers of the screen, by which an edge half covered has a third of a light letter's light. Spread by how much of a pixel is covered the names had a twelfth more light in motion than at rest)
