@@ -43,7 +43,8 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const isHyperbolicDisc = Boolean(m?.kind === 'H' && chartNow === 'disc');
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
     const isRound = roundRim(m?.kind, chartNow);
-    const isDeep = Boolean(m?.kind === 'H' && disc.deep?.());                  // (such a view ends at no circle)
+    // (such a view ends at no circle; nor does Riemann's sphere, far in)
+    const isDeep = Boolean(m?.kind === 'H' ? disc.deep?.() : camMotion && chartNow === 'riemann' && !camMotion.discMask[0]);
     let discMask = camMotion ? camMotion.discMask : null;
     if (f.exposedSteps && camMotion) discMask = seenBehind(discMask, camMotion.wentUv.map((v) => 0.5 * f.exposedSteps * v));
     if (!discMask && shown2Now) {

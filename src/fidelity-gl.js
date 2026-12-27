@@ -1,6 +1,6 @@
 // fidelity-gl.js — WebGL2 downsample/reduce with ordered, asynchronous readback.
 
-import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS, CADENCE_FS, asideOf, seenBehind, sixteenthsOf } from './fidelity-math.js';
+import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS, CADENCE_FS, asideOf, middleOf, seenBehind, sixteenthsOf } from './fidelity-math.js';
 import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, finalizeReadyBatch, cleanupStagedPrograms } from './gl-utils.js';
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
@@ -56,9 +56,10 @@ function stepOf({ shiftUv, rotRad, warpZoom, zoomRatio, wentUv }) {
   return [...parseShiftUv(shiftUv), Number.isFinite(rotRad) ? rotRad : 0, Math.log(zoom), ...parseShiftUv(wentUv)];
 }
 
-/** The `px` that a picture went, as one way: along the window and up it, round its middle, and in or out. */
-function wayOf({ shiftUv, rotRad, zoomRatio, aspect, wentUv }, px) {
-  const [sx, sy] = parseShiftUv(shiftUv), [wx, wy] = parseShiftUv(wentUv), asp = aspect > 0 ? aspect : 1, half = 0.5 * Math.hypot(asp, 1);
+/** The `px` that a picture went, as one way: along the window and up it, round its middle, and in or out. (Of one that stands aside: what is in the window's middle. Its own may be hundreds of windows away, and a zoom takes that along by whole windows a picture) */
+function wayOf({ shiftUv, rotRad, zoomRatio, aspect, wentUv, discMask }, px) {
+  const by = asideOf(discMask).some(Boolean) && zoomRatio > 0 ? 1 - 1 / zoomRatio : 0, [left, top] = middleOf(discMask), went = parseShiftUv(wentUv);
+  const [sx, sy] = parseShiftUv(shiftUv), [wx, wy] = [went[0] + (0.5 - left) * by, went[1] - (0.5 - top) * by], asp = aspect > 0 ? aspect : 1, half = 0.5 * Math.hypot(asp, 1);
   const way = [(sx + wx) * asp, sy + wy, half * (rotRad || 0), half * Math.log(zoomRatio > 0 ? zoomRatio : 1)], size = Math.hypot(...way);
   return size > 0 ? way.map((x) => (px * x) / size) : [px, 0, 0, 0];
 }
@@ -66,21 +67,25 @@ function wayOf({ shiftUv, rotRad, zoomRatio, aspect, wentUv }, px) {
 /**
  * How a picture went, which came after `was`, and where it stands: an exposed one in the middle of the way that its shutter was open for, `exposed`
  * steps long (exposure.js), so `behind` its camera by half of that, and smeared by all of it (`smear`, px). A hand that has stopped holds on to
- * the exposure of its last step for two pictures (fluid-shutter.js): `heldPx`, how far that step went.
+ * the exposure of its last step for two pictures (fluid-shutter.js): `heldPx`, how far that step went. (ends: does the picture end at a disc? By that it is told how far its middle went: the disc's own, or the window's, isVastBall.
+ * A zoom takes that middle along by its own law, and not by equal parts: a thousand times in, 200 windows away from it, half of the way was a third of a window beside the half.)
  */
 function goingOf(was, opts, now) {
   const step = stepOf(opts), way = wayOf(opts, now.wayPx), exposed = now.shuttering ? opts.exposed ?? 1 : 0, held = exposed > 0 && now.wayPx < 0.5;
-  const over = held ? was.over : step, overPx = held ? was.overPx : way;
-  return { ...now, step, way, over, overPx, heldPx: held ? Math.hypot(...overPx) : 0, behind: over.map((x) => 0.5 * exposed * x), smear: overPx.map((x) => exposed * x) };
+  const over = held ? was.over : step, overPx = held ? was.overPx : way, half = 0.5 * exposed, along = Math.abs(over[3]) > 1e-6 ? Math.expm1(-half * over[3]) / Math.expm1(-over[3]) : half;
+  return { ...now, step, way, over, overPx, heldPx: held ? Math.hypot(...overPx) : 0, behind: over.map((x, i) => (i > 3 ? along : half) * x), smear: overPx.map((x) => exposed * x), half, ends: opts.discMask?.[0] > 0 };
 }
 const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, heldPx: 0, shuttering: false, inkLaid: 0, t: 0, ...Object.fromEntries(['way', 'over', 'overPx', 'behind', 'smear'].map((k) => [k, [0, 0, 0, 0, 0, 0]])) };
 
 /**
  * By how much the picture before has to be taken on to stand where this one does (as stepOf). Until Sat 26 Dec 2026 it was by this one's step, as
  * if both stood where their cameras do. A hand that rubs a picture to and fro brakes before each turn: at 26 px after 38 the two were held
- * against each other 12 px off, and each turn or two was a pop.
+ * against each other 12 px off, and each turn or two was a pop. (Where a zoom goes over from a picture that ends at a disc to one that ends at none, or back, the two middles are not one: there it is reckoned by this one's middle, as far as the zoom of the one before had taken that along.)
  */
-const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.behind[i]);
+const carriedBy = (was, now) => {
+  const grew = now.step[3], other = was.ends === !now.ends && Math.abs(grew) > 1e-6 ? (Math.exp(-grew) * Math.expm1(-was.half * was.over[3])) / Math.expm1(-grew) : NaN;
+  return now.step.map((x, i) => x - now.behind[i] + (i > 3 && other === other ? other * x : was.behind[i]));
+};
 
 /** The disc that the picture ends at (`mask`, null: none), and how far aside of its usual place that stands and stood in the one before, `went` further on: to the program that holds the two against each other. */
 function tellMask(g, maskAt, asideAt, mask, [wentX, wentY]) {

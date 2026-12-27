@@ -8,6 +8,7 @@ import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
 import { onBall } from './chart-common.js';
+import { wentAt } from './exposure.js';
 import { apply } from './hyp.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { smooth, turnAngle } from './gl-math.js';
@@ -741,6 +742,12 @@ export function discMaskFor(radius, width, height, exponent, fitW = width, aside
 const MIDDLE = Object.freeze([0, 0]);
 /** Its two numbers in a mask: none, where the picture stands in its usual place. */
 const asideFor = (width, height, aside) => (aside?.[0] || aside?.[1] ? [aside[0] / width, aside[1] / height] : []);
+/**
+ * Is Riemann's sphere so far zoomed in (some thousand times and more) that to the meter it is as good as no ball? Its middle is hundreds of windows away then, and by that place the two pictures that are held against each other were laid
+ * beside one another: from a million times on a smooth zoom was a pop, or two, and from a hundred million on nothing was one, a leap neither, for a card had no digits left for the window itself. Such a picture is told by the window's middle,
+ * as one past 16 times on the hyperbolic plane is.
+ */
+export const isVastBall = (kind, chart, Rpx, W, H) => kind === 'E' && chart === 'riemann' && Rpx > 500 * Math.max(W, H);
 /** That disc on this chart, or null where the picture ends at none. Its edge is softer where the picture is a sphere's. */
 export const chartDiscMask = (kind, chart, radius, width, height, fitW, aside) => (roundRim(kind, chart)
   ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW, aside) : null);
@@ -773,7 +780,10 @@ export function computeCameraFidelityMotion({
   // (a zoom takes what is in the window as far as the window is large, however large the disc is. Until Sat 26 Dec 2026 a pinch was told by the disc's rim: at 15 times as four times as long as it is, and at 16, where
   // the page takes the camera of the depth, as long as it is. So its pace broke off there within one picture, and a step of the light in that picture went for its blur's)
   let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
-  const isAside = !deep && !!(aside?.[0] || aside?.[1]), went = !deep && aside && prevAside ? [aside[0] - prevAside[0], aside[1] - prevAside[1]] : MIDDLE;
+  const vast = isVastBall(kind, chart, effRpx, safeW, safeH), isAside = !deep && !vast && !!(aside?.[0] || aside?.[1]);
+  let went = !deep && aside && prevAside ? [aside[0] - prevAside[0], aside[1] - prevAside[1]] : MIDDLE;
+  // (so vast a ball: how far what is in the window's middle went in the pane)
+  if (vast && ballAt) went = wentAt(Math.log(zoomRatio), ...went, 0.5 * safeW - ballAt[0], 0.5 * safeH - ballAt[1]);
   let own = null;                 // the step of the picture's own middle, where the one that is told is that of the window's
   let reach = kind === 'E' && euclidSubtype === 'rosette' ? effRpx : 0;     // of a picture that ends at no disc: a rosette's, and the ring's
 
@@ -887,7 +897,7 @@ export function computeCameraFidelityMotion({
     turnPx: Number.isFinite(turnPx) ? turnPx : 0,
     rotRad: Number.isFinite(rotRad) ? rotRad : 0,
     // (such a view ends at no circle. Until Sat 26 Dec 2026 the pictures of one by the rim were compared within the disc unzoomed alone, and as if the hand's way ran out towards its edge)
-    discMask: deep ? [0, 0, 0] : chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW, aside) || placeMask(safeW, safeH, aside, reach),
+    discMask: deep || vast ? [0, 0, 0] : chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW, aside) || placeMask(safeW, safeH, aside, reach),
     zoomRatio, warpZoom,
     zoomPx: Number.isFinite(zoomPx) ? zoomPx : 0,
     speedPx: Number.isFinite(speedPx) ? speedPx : 0,
