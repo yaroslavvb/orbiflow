@@ -12,7 +12,7 @@ import { foldedItems, makeStroke } from '../src/draw-model.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { radialViewDraws } from '../src/plan-views.js';
-import { isRadialChart, resetRadialParams, startRadialParams } from '../src/radial-chart.js';
+import { RADIAL_CHARTS, isRadialChart, radialParam, resetRadialParams, setRadialParam, startRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
 
 /** Whatever is laid on it is written down, a mark at a time: each begins where the pen is set down, and of a path that is laid its own marks are taken. To a hundredth of a pixel. */
@@ -69,6 +69,17 @@ for (const print of Object.keys(VIEWS)) test(`${print} comes along when only the
     assert.notDeepEqual(then, first, `${at}: it moves`);
     assert.deepEqual(then, printOf(print, m)(alone), `${at}: as one that was never beside the controls`);
     assert.deepEqual(lay(beside), first, `${at}: and back`);
+  }
+});
+test('and what the Clocks and the Scrolls have laid follows a radial view\'s own number, which its slider moves under the same window, zoom and place', () => {
+  const [print] = Object.keys(VIEWS), m = makeModel(parseSignature('3333'));
+  for (const chart of RADIAL_CHARTS) {
+    startRadialParams(areaOfState(m.st), true);
+    const lay = printOf(print, m), [over] = both(m, chart), first = lay(over);
+    setRadialParam(chart, radialParam(chart) + 0.5);
+    const then = lay(over);
+    assert.notDeepEqual(then, first, `${chart}: laid as it was`);
+    assert.deepEqual(then, printOf(print, m)(over), `${chart}: as one that never had the other number`);
   }
 });
 test('and a chart that fills the pane has its middle in the pane\'s, whatever stands beside', () => {

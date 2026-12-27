@@ -13,7 +13,8 @@ import { stepped } from '../helpers/stepped.mjs';
 //   two painters  the band rested with the one and moved with the other where the marks are shown.
 // The rings of the picture are read in every frame of one motion, from rest to rest (helpers/ring-light.mjs). Swept: the four
 // radial views, the band and the disc; handles, cone points, mirrors, a cusp, funnels, a crosscap; a wheel, a pinch and Play;
-// the marks shown and hidden; dark and light; his laptop's size, the iPad's and the phone's.
+// the marks shown and hidden; dark and light; his laptop's size, the iPad's and the phone's. And since Sun 27 Dec 2026 the
+// prints that came to the radial views that day, the Clocks, the Scrolls and the Weave, each by a painter of its own.
 const HIS = 'k=o2&p=aA0&c=2_0_1_o0&chart=log&print=quotient&v=0_-2.0117836928_0.4090209463_-2.5214606141&eye=3.127_0.084_1_-2.399';
 section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m seeing pops happening when I scroll, so I think it switches between the regular view and the approximate view, and there\'s something about approximation that changes the intensity"): in the radial views, on the band and on the disc no ring of the picture gets lighter or darker in the frame in which a motion begins or ends', async () => {
   const err0 = errors.length, seams = [], said = [], sharp = [], n1 = (x) => x.toFixed(1), n2 = (x) => x.toFixed(2);
@@ -22,8 +23,9 @@ section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m
     ['laptop', 'dark', [
       [HIS, slide], [HIS, pinch], [HIS, play], ['k=*642&chart=soft&print=quotient&marks=0', slide], ['k=3333&chart=equi&print=chain&marks=1', slide], ['k=23i&chart=area&print=quotient&marks=1', slide],
       ['k=fff&chart=log&print=quotient&marks=1', slide], ['k=o×&chart=equi&print=drops&marks=1', slide], ['k=*642&chart=band&print=rings&marks=1', slide], ['k=*642&chart=band&print=ripples&marks=1', slide], ['k=3333&chart=disc&print=quotient&marks=1', slide],
+      ['k=*642&chart=log&print=clocks&marks=1', slide], ['k=3333&chart=soft&print=scrolls&marks=1', pinch], ['k=oooooo&chart=equi&print=clocks&marks=0', play], ['k=3333&chart=log&print=weave&marks=1', slide],
     ]],
-    ['laptop', 'light', [[HIS, slide], ['k=*642&chart=band&print=ripples&marks=1', slide]]],
+    ['laptop', 'light', [[HIS, slide], ['k=*642&chart=band&print=ripples&marks=1', slide], ['k=*642&chart=soft&print=scrolls&marks=1', slide]]],
     ['ipad-chrome', 'dark', [['k=*642&chart=soft&print=quotient&marks=1', slide]]],
     ['pixel-10', 'dark', [['k=o2&chart=log&print=quotient&marks=0', slide]]],
   ]) {
@@ -50,7 +52,7 @@ section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m
     }
     await ctx.close();
   }
-  ok(seams.length === 0 && said.length === 15, 'the frame in which a motion begins and the one in which it ends change no ring of the picture by more than a frame of the motion does and 1.2 of CIELAB (at the band\'s edges 3.5), nor its whole light by 0.12 of L* (the band 0.45); and one painter draws all of it', seams.length ? seams.join('; ') : `(${said.join('; ')})`);
+  ok(seams.length === 0 && said.length === 20, 'the frame in which a motion begins and the one in which it ends change no ring of the picture by more than a frame of the motion does and 1.2 of CIELAB (at the band\'s edges 3.5), nor its whole light by 0.12 of L* (the band 0.45); and one painter draws all of it', seams.length ? seams.join('; ') : `(${said.join('; ')})`);
   ok(sharp.length === 0, 'and the marks go through the shutter with the print: none lies sharp on a picture that is blurred', sharp.join('; '));
 
   // -- the rim: as light as the rest at rest, and under a fast slide, on the side that comes in as well
