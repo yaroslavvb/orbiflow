@@ -617,8 +617,12 @@ export function createFidelityTracker({
       || (st.lumaMean >= 0.74 && st.whiteFrac >= 0.45 && st.flatFrac >= 0.75)
       || (st.lumaMean >= 0.74 && st.flatFrac >= 0.78 && st.blackFrac < 0.15 && !((simMismatch || physMismatch) && st.whiteFrac < 0.35 && st.meanEdge >= 0.035));
 
+    // Is it no flow's, and drawn with a texel to a pixel? Then it is as sharp as it can be. Where it has few edges it has large figures: in the middle of the soft disc and of Klein's, far in on Riemann's sphere, at the top of the half-plane.
+    // Until Sun 27 Dec 2026 two painters alone were known for that, and the Quotient and the Clocks were told for blurred there.
+    const isNative = !isFluidSrc && physPpt !== null && physPpt <= 1.05 && !physMismatch;
+
     const shutterActive = Boolean(meta?.shuttering);
-    if (!shutterActive && (opts?.isUhPlane || meta?.isUhPlane) && Number.isFinite(st.botSharpness) && Number.isFinite(st.topBlurRatio) && st.botSharpness >= 0.05 && st.topBlurRatio < 0.42 && st.lumaStd >= 0.04) {
+    if (!shutterActive && !isNative && (opts?.isUhPlane || meta?.isUhPlane) && Number.isFinite(st.botSharpness) && Number.isFinite(st.topBlurRatio) && st.botSharpness >= 0.05 && st.topBlurRatio < 0.42 && st.lumaStd >= 0.04) {
       if (++uhpTopBlurStreak >= 3) recordAnomaly('uhp-top-blur', { t: nowT, topSharpness: +st.topSharpness.toFixed(4), botSharpness: +st.botSharpness.toFixed(4), topBlurRatio: +st.topBlurRatio.toFixed(3), source: srcOut });
     } else if (!shutterActive) uhpTopBlurStreak = 0;
 
@@ -642,8 +646,7 @@ export function createFidelityTracker({
       physPpt !== null ? physPpt : 0,
       (!simRefined && simPpt !== null) ? simPpt : 0,
     );
-    const crispAnalytical = (srcName === 'waves' || srcName === 'surface') && physPpt !== null && physPpt <= 1.05 && !physMismatch;
-    const crispSmallPpt = crispAnalytical || (physPpt !== null && physPpt <= SHARP_MAX && st.centerBlurRatio >= 0.85 && !simMismatch && !physMismatch);
+    const crispSmallPpt = isNative || (physPpt !== null && physPpt <= SHARP_MAX && st.centerBlurRatio >= 0.85 && !simMismatch && !physMismatch);
     const degradedCenterRatio = centerPixelated || (st.centerBlurRatio > 0 && st.centerBlurRatio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
     const unrefinedPixelation = effUnrefinedPpt > 2.2 && globalBlurry;
     const canEmitCenterPixelated = !crispSmallPpt && (degradedCenterRatio || unrefinedPixelation);

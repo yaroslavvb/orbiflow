@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { pick, contextOf } from './lib/devices.mjs';
 import { clockInit } from './perf/motion-naturalness.mjs';
+import { cardAtOnce } from './lib/pane-ready.mjs';
 
 // Episode 13122 names paint but has no sampled path. Use a reproducible bright
 // source in its own view, then the same gesture across other offset assignments.
@@ -100,6 +101,7 @@ try {
     for (const hash of args.includes('--all') ? cases : cases.slice(0, 1)) {
       const page = await browser.newPage(contextOf(dev));
       try {
+        await page.addInitScript(cardAtOnce);
         await page.addInitScript(clockInit);
         await page.addInitScript(() => Object.defineProperty(PointerEvent.prototype, 'timeStamp', { get: () => performance.now() }));
         await page.goto(`http://127.0.0.1:${server.address().port}/pair`);

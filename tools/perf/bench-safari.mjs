@@ -26,6 +26,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TRACES, TRACE_BY_ID, resolveTraces } from './traces.mjs';
+import { paneReadyScript, pictureFault } from '../lib/pane-ready.mjs';
 import { assertIosDeviceReady } from './bench-ios.mjs';
 import { maskIdentifier, scrubText } from './privacy.mjs';
 import { extractBuildInfo } from './soj-schema.mjs';
@@ -175,9 +176,9 @@ function allocateFreePort() {
 
 // ---- Pre-page init script injected into <head> before page JS executes ----
 
-function buildSafariInitScript({ stepped }) {
+export function buildSafariInitScript({ stepped }) {
   return `// bench-safari pre-page init (injected at start of <head>)
-(() => {
+${paneReadyScript}(() => {
   const real = performance.now.bind(performance);
   globalThis.__perfRealNow = real;
 
@@ -260,7 +261,8 @@ function buildSafariInitScript({ stepped }) {
 
   // Deterministic 1/60 s virtual clock for --stepped mode (mirrors tools/perf/stepped-cost.mjs)
   const RawMC = window.MessageChannel;
-  const W = (window.__w = { real, RawMC, task: 0, tasks: 0, gls });
+  const later = window.setTimeout.bind(window);
+  const W = (window.__w = { real, RawMC, task: 0, tasks: 0, gls, breathe: (ms) => new Promise((r) => { later(r, ms); }) });
 
   const desc = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
   window.MessageChannel = function () {
@@ -680,6 +682,8 @@ const [cfg, done] = arguments;
     const wantGpu = !!cfg.gpuFrame;
 
     // Warmup frames on virtual 1/60 s clock (skip GPU sync during warmup for speed)
+    // (once the pane has its picture: its programs are made in the card's time, and this clock is through before they are there)
+    const { lacks } = await window.__untilPictured({ frame: () => W.frame(null, { externalGpuSync: false }), breathe: W.breathe, real: W.real });
     for (let i = 0; i < nWarmup; i++) await W.frame(null, { externalGpuSync: false });
 
     if (!(window.orbiflow && window.orbiflow.state)) {
@@ -774,6 +778,7 @@ const [cfg, done] = arguments;
       flags,
       knobs,
       state: { sig: st.sig, print: st.print, chart: st.chart, main: st.main, dec: !!st.dec, moving: !!st.moving },
+      lacks,
       gls: W.gls.length,
       gpuRenderer,
       glErrors,
@@ -815,6 +820,7 @@ const [cfg, done] = arguments;
     if (!(window.orbiflow && window.orbiflow.state)) {
       return finish({ ok: false, err: 'window.orbiflow.state missing after load' });
     }
+    const { lacks } = await window.__untilPictured({ frame: () => sleep(16), breathe: sleep, real: () => performance.now() });
 
     // Warmup on real Safari rAF clock so shaders, vsync clockHz, and pacer stabilize
     const warmupMs = Math.max(300, Math.round(nWarmup * (1000 / 60)));
@@ -929,6 +935,7 @@ const [cfg, done] = arguments;
       flags,
       knobs,
       state: { sig: st.sig, print: st.print, chart: st.chart, main: st.main, dec: !!st.dec, moving: !!st.moving },
+      lacks,
       gls: gls.length,
       gpuRenderer,
       glErrors,
@@ -1131,6 +1138,8 @@ export async function runSafariBench(opts = {}) {
           raw = { ok: false, err: `Invalid JSON from Safari: ${String(rawJson).slice(0, 160)}` };
         }
 
+        const fault = raw && raw.ok ? pictureFault(trace, { ...raw.state, lacks: raw.lacks }) : '';
+        if (fault) raw = { ok: false, err: fault, pageErrors: raw.pageErrors };
         if (!raw || !raw.ok) {
           const failErrs = [];
           for (const e of [...((raw && raw.pageErrors) || []), (raw && raw.err) || 'Unknown Safari runner failure']) {

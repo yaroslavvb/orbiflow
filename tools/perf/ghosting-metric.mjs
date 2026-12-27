@@ -27,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../lib/playwright.mjs';
 import { servePage } from '../lib/serve.mjs';
+import { cardAtOnce, paneReadyScript } from '../lib/pane-ready.mjs';
 
 // ---- Pure Perceptual Ghosting Math (exported for unit tests) ----
 
@@ -537,12 +538,20 @@ async function runScenario(browser, baseUrl, sc, { viewport, dpr, subSteps = 12,
   const capturePass = async ({ shutter, sub }) => {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr });
     const page = await ctx.newPage();
+    await page.addInitScript(cardAtOnce);
+    await page.addInitScript({ content: paneReadyScript });
     await page.addInitScript(ghostingClockInitScript);
     await page.goto(`${baseUrl}#${sc.hash}&sync=0`, { waitUntil: 'load' });
     await page.evaluate(async () => {
       for (let i = 0; i < 12; i++) await window.__gm.step(1000 / 60);
     });
     await page.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig);
+    // (an empty pane has no ghosts. The card answers at once, so both passes are through with this after as many frames)
+    const lacks = await page.evaluate(async () => {
+      for (let i = 0; i < 300 && window.__paneLacks().length; i++) await window.__gm.step(1000 / 60);
+      return window.__paneLacks();
+    });
+    if (lacks.length) throw new Error(`no picture to measure at #${sc.hash}: the pane still waits for ${lacks.join(' and ')}`);
 
     const res = await page.evaluate(async ({ sc, shutter, sub, numFrames, warmupFrames }) => {
       const frameMs = 1000 / 60;

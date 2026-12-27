@@ -163,10 +163,20 @@ and runs the lab there over ssh.
 - **The steps**, in this order of priority, each within what is left of 45 minutes:
   1. `tools/clocks-sweep.mjs` as it is (its 27 cases, eight of them under Play), and Play at ×4 (`lab/play4x.mjs`).
      play4x takes the views his notes named first, then his most used of the week, then the rotation.
-  2. `tools/perf/stepped-cost.mjs` on the traces, 3 repeats, at the laptop's size from `tools/lib/devices.mjs`.
-  3. Main's health: `tools/ratchet.mjs --jobs 4`, the whole run, which names the failures that
-     `test/check-baseline.json` does not. It starts only with at least 16 minutes left and the load not over 8,
-     because its verdict comes only at its end.
+  2. `tools/perf/stepped-cost.mjs` on the traces, 3 repeats, at the laptop's size from `tools/lib/devices.mjs`. A trace
+     whose pane has not its picture, or shows another one than the trace says, has no number, and its row says why. (From
+     the night of 25 Dec to that of 27 Dec 2026 it timed an empty pane, 0.1 ms for 8 to 10.)
+  3. The page's own meters: `tools/meter-net.mjs --night`, a fifth of the net's views by the date, for 7 minutes. Every
+     count has to be nought where nothing is wrong, and four planted faults have to be told.
+  4. Main's health: the browser checks through `tools/ratchet.mjs --jobs 4`, which names the failures that
+     `test/check-baseline.json` does not. All of them take an hour and more, so a night takes those whose turn is the
+     longest ago, as many as its 25 minutes are for, in batches that are judged one by one
+     (`tools/lib/night-checks.mjs`). All have had a turn after about three nights. What each section said at its last turn
+     is kept in `~/work/orbiflow-jerk-daily/health.json` on the mini, and with a new failure stand the night and the commit
+     at which it was last seen to hold. A batch that does not end is stopped, and its
+     sections come first the next night and in smaller ones, until the one that never ends is alone and named. It does
+     not start with the load over 8. (On the 13 nights from 15 to 27 Dec 2026 one run of them all was stopped before its
+     end, and nothing was judged.)
 - **The rotation** covers every print of `orbiflow.state().prints` within a week, in every chart of its kind. The prints
   come from the running page. The charts come from the page's own lists (`src/chart.js`, `src/sphere-chart.js`,
   `src/euclid-chart.js`). One surface of each kind a night comes from `data/famous-orbifolds.json`, turned by the night.
@@ -554,9 +564,10 @@ The headline at the top is the day in one line, for example
   - Which build each live copy of each page serves (GitHub Pages; the spacesheep copy, framed), and how far behind its
     page's main it is.
 - **Main's health.** From the mini's night: the ratchet's new failures (those `test/check-baseline.json` does not name,
-  after the ratchet's second run of them alone), by name; the checks the baseline names that pass now; and the count
-  of failing checks against the night before. A ratchet run that was cut judges nothing and says why; one that was not
-  whole gives its new failures, but not what is mended or gone.
+  after the ratchet's second run of them alone), by name, and what the page's own meters got wrong; the checks the
+  baseline names that pass now; and the count of failing checks against the night before. A night judges a part of the
+  checks. A failure whose section had no turn still stands, with the night it is from. The count is of all of main, from
+  each section's last turn, and there is none before every section has had one.
 - **Cells.** The cells the lab holds next, each a class · print · chart · action at its pace (`play@4` for Play at ×4),
   with why it was picked: named by a note, hot in his use, or carried from earlier days until it has run clean.
 - **Views × devices.** The views he used that day, each cell with its skips and ghosts per 1000 attended frames. Each

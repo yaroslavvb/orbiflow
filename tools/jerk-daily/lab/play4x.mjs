@@ -51,7 +51,7 @@ export const GHOSTS_OK = 2;            // tools/clocks-sweep.mjs fails a Play ca
 export const INGEST_PATH = '/api/ingest';
 export const NIGHTS = 7;
 export const DEFAULT_PROFILE = 'laptop';
-const SETTLE_MS = 900, PLAY_SETTLE_MS = 700, FRAME_LIMIT_MS = 30_000, CASE_BUDGET_MS = 25_000;
+const PICTURE_LIMIT_MS = 15_000, SETTLE_MS = 900, PLAY_SETTLE_MS = 700, FRAME_LIMIT_MS = 30_000, CASE_BUDGET_MS = 25_000;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const THIS_FILE = fileURLToPath(import.meta.url);
 const CODEX_PLAYWRIGHT = path.join(os.homedir(), '.cache', 'codex-runtimes', 'codex-primary-runtime', 'dependencies', 'node', 'node_modules', 'playwright', 'index.mjs');
@@ -429,6 +429,9 @@ async function ready(page) {
     return !!(o && o.state && o.path && o.goOn && o.fidelity && o.skipLog && o.perf && o.motion);
   }, null, { timeout: 30_000 });
   await page.waitForFunction(() => !window.orbiflow.state().settling, null, { timeout: 8000 }).catch(() => null);
+  // (the picture itself: since Wed 23 Dec 2026 a print's programs are made beside the page, and what stood before stands until they are there)
+  await page.waitForFunction(() => { const o = window.orbiflow; return !o.fluid?.().awaited && !o.shaders?.().active; }, null, { timeout: PICTURE_LIMIT_MS })
+    .catch(() => { throw new Error(`no picture to play: its programs were still being made after ${PICTURE_LIMIT_MS / 1000} s`); });
   await page.waitForTimeout(SETTLE_MS);
 }
 
