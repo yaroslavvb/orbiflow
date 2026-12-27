@@ -574,7 +574,7 @@ export function createPageCamera({ page, ask, parts }) {
    */
   function zoomEnd(x = NaN, y = NaN) {
     if (page.view.m?.kind !== 'E') return patZoomMax();
-    return euclidZoomEnd(disc.euclidGeom(), ...(Number.isFinite(x + y) ? [x, y] : disc.middle()));
+    return euclidZoomEnd(disc.euclidGeom(), ...(Number.isFinite(x + y) ? [x, y] : disc.middle(true)));
   }
   // (what the hand that zooms a flat picture has had: how far in, where it left it, and when)
   const pull = { far: 1, left: 0, at: -Infinity }, PULL_MS = 250;
@@ -612,7 +612,7 @@ export function createPageCamera({ page, ask, parts }) {
   function zoomPlain(factor, x, y, asked) {
     const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
     // (about the middle of the picture, which a ball or a disc that was zoomed in about a pointer has its own far away from: under Play the hyperbolic ones still went by their own until Sat 26 Dec 2026, and out of the pane)
-    if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle();
+    if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle(factor > 1);
     // (a rosette is zoomed about its point, wherever the hand is: that stands in the middle of the picture for good. His notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00)
     const pointed = !!m && m.kind !== 'B' && !(flat && lockedRosette()) && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
     const held = pointed && !onScreen, G = held ? halfPlane() : null;
@@ -628,16 +628,15 @@ export function createPageCamera({ page, ask, parts }) {
     page.view.patZoom = next;
     page.view.patLogZoom = Math.log(next);
     parts.meters.governor.suppressMotionAdaptation(1500);
-    let dx = 0, dy = 0;
+    const cx = disc.cx(), cy = disc.cy();
     if (onScreen) {
-      const cx = disc.cx(), cy = disc.cy();
       disc.setZoomAbout(next, x, y);
-      // Only the displacement caused by this gesture can be exposed.
-      // A layout change or a recentre between draws must stay sharp.
-      dx = disc.cx() - cx; dy = disc.cy() - cy;
       page.pane.sharpAnchor = null;
       disc.invalidateSharpAnchor();
     } else disc.setZoomAbout(next);
+    // Only the displacement caused by this gesture can be exposed.
+    // A layout change or a recentre between draws must stay sharp.
+    const dx = disc.cx() - cx, dy = disc.cy() - cy;
     pane.setZoom(next, { sync: false });
     if (before) {
       const after = pointUnder(x, y, halfPlane());

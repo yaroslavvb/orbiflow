@@ -89,7 +89,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setChart(activeChart(), page.view.uhpAngle);
     disc.takeBack(page.view.patZoom);
     disc.setDeep(null);
-    disc.setViewOffset(...(look?.viewOffset ?? [0, 0]), true);
+    // (with the address's own zoom, for the disc has the one before yet: openZoom)
+    disc.setViewOffset(...(look?.viewOffset ?? [0, 0]), look ? clampPatZoom(look.zoom) : 0);
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   }
 

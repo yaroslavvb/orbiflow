@@ -1168,10 +1168,17 @@ export function attachPatternGestures(
    * hyperbolic plane, past 16 times too, and on a flat surface's ball, disc or ring, at a thousand times half a million px
    * outside the picture. (Until Sat 26 Dec 2026 the discs were left out here, and − left the pane empty.)
    */
-  // (and of a picture that stands beside the pane's middle, where a hand has put it, it is its own: from the keys it grows where it stands)
-  D.middle = () => { const mid = D.paneMiddle?.(); return mid && D.toPoint(...mid) ? mid : [getCx(), getCy()]; };
+  // (where that is bare, the picture standing beside it, it is the chart's own if that is in the pane: from the keys the picture grows where it stands. If it is out of the pane, the pane's middle has the picture come in as it
+  // grows smaller; and what a hand has put half out of the pane grows larger, `nearer`, about the place there that is nearest to its own middle, for about the pane's it would go out of sight. Past 16 times it is the pane's:
+  // the camera goes by the window there, and the chart's own middle is where it was as that was gone into)
+  D.middle = (nearer = false) => {
+    const own = [getCx(), getCy()], mid = D.paneMiddle?.() ?? own, { width, height } = getRect();
+    if (D.toPoint(...mid) || D.deep?.()) return mid;
+    const near = [Math.min(width, Math.max(0, own[0])), Math.min(height, Math.max(0, own[1]))], isIn = near[0] === own[0] && near[1] === own[1];
+    return isIn || (nearer && D.placed?.().byHand) ? near : mid;
+  };
   /** A zoom asked for by a control, about the picture's middle: the + and − keys', or, `source` 'asked', to a number that was asked for (the slider of the view's card). */
-  D.zoomBy = (dLogZ, x = D.middle()[0], y = D.middle()[1], source) => queueZoom(dLogZ, x, y, 0, source);
+  D.zoomBy = (dLogZ, x = D.middle(dLogZ > 0)[0], y = D.middle(dLogZ > 0)[1], source) => queueZoom(dLogZ, x, y, 0, source);
   /**
    * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift, the wheel of the
    * view's card): the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is

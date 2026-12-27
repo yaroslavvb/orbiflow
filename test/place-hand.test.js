@@ -146,13 +146,49 @@ test('what a hand has put somewhere stays there: a zoom goes by the pointer alon
     for (const linked of [false, true]) for (const side of [1, -1]) {
       let S = patternUnder(sig, { chart }); notches(S, -9, [600, 400]); const z = S.page.view.patZoom; assert.ok(z < 0.5);
       takes(S, 'a mouse', [600, 400], [1130, 160])(); S.frames(30); const far = apart([S.disc.cx(), S.disc.cy()], [600, 400]) / S.disc.RpxBase(); assert.ok(far > 1.4, `${sig} on ${chart}: ${far} radii aside`);
-      if (linked) { const off = S.disc.viewOffset(); S = patternUnder(sig, { chart }); Object.assign(S.page.view, { patZoom: z, patLogZoom: Math.log(z) }); S.disc.setZoom(z); S.disc.setViewOffset(...off, true); }
+      if (linked) { const off = S.disc.viewOffset(); S = patternUnder(sig, { chart }); opens(S, `k=${sig}&chart=${chart}&print=pebbles&z=${z}&pan=${off.join('_')}`); assert.ok(Math.abs(S.page.view.patZoom - z) < 1e-9 && S.disc.placed().byHand); }
       const at = [1130 + side * 0.4 * S.disc.Rpx(), 160 - side * 0.3 * S.disc.Rpx()], place = S.hold(at);
       for (const n of [2, -2, 3]) { notches(S, n, at); S.frames(60); assert.ok(apart(place(), at) < 0.01, `${sig} on ${chart}${linked ? ', from its link' : ''}, ${n} notches: the place under the pointer is ${apart(place(), at).toFixed(2)} px from it`); }
     }
     const T = patternUnder(sig, { chart }); notches(T, -9, [600, 400]); takes(T, 'a mouse', [600, 400], [1130, 160])(); T.frames(30);
     for (const by of [1.2, 1 / 1.2]) { T.disc.zoomBy(Math.log(by)); T.frames(90); assert.ok(apart([T.disc.cx(), T.disc.cy()], [1130, 160]) < 0.01, `${sig} on ${chart}, by the keys: its middle is ${[T.disc.cx(), T.disc.cy()]}`); }
   }
+});
+
+test('a link that is zoomed in is none that a hand has put aside, in whatever page it is opened: a wheel out has the picture come in, as it does where the zoom was made', () => {
+  // (the page's load tells the disc the place before the zoom. Judged by the zoom of before, a link at 5 times was a hand\'s, and an ordinary wheel out left the picture half out of the pane; and a hand\'s at 0.4 times, opened in a
+  // tab that stood at 6 times, was not)
+  for (const was of [1, 6, 0.4]) {
+    for (const [sig, chart, z, pan, at] of [['2222', 'riemann', 5, [-3, 2], [30, 780]], ['*642', 'disc', 6, [3, 2], [1180, 780]], ['442', 'proj', 3, [1.4, -2], [900, 20]]]) {
+      const S = patternUnder(sig, { chart }), { disc } = S; disc.setZoom(was); Object.assign(S.page.view, { patZoom: was, patLogZoom: Math.log(was) }); opens(S, `k=${sig}&chart=${chart}&print=pebbles&z=${z}&pan=${pan.join('_')}`);
+      assert.ok(S.page.view.patZoom === z && !disc.placed().byHand && apart(disc.viewOffset(), pan) < 1e-9, `${sig} on ${chart}: opened at ${S.page.view.patZoom}, ${disc.viewOffset()}`);
+      notches(S, -40, at); const off = apart([disc.cx(), disc.cy()], [600, 400]) / disc.RpxBase(); assert.ok(off < 1 + 1e-6 && beside(S) === 0, `${sig} on ${chart}, from a page at ${was} times: zoomed out its middle is ${off.toFixed(2)} radii aside`);
+    }
+    const S = patternUnder('*642', { chart: 'disc' }); S.disc.setZoom(was); Object.assign(S.page.view, { patZoom: was, patLogZoom: Math.log(was) }); opens(S, 'k=*642&chart=disc&print=pebbles&z=0.4&pan=1.5_-0.4');
+    const at = [S.disc.cx() - 40, S.disc.cy() + 30], place = S.hold(at); notches(S, 3, at); assert.ok(S.disc.placed().byHand && apart(place(), at) < 0.01, `a hand's at 0.4 times, opened in a page at ${was}: the place under the pointer slips by ${apart(place(), at).toFixed(1)} px`);
+  }
+});
+
+/** How much of the pane shows the picture, %. */
+const shows = ({ disc, size: [W, H] }) => { let n = 0, all = 0; for (let x = 10; x < W; x += 20) for (let y = 10; y < H; y += 20) { all++; if (disc.toPoint(x, y)) n++; } return (100 * n) / all; };
+test('where the pane\'s middle is bare the keys take no picture out of the pane: − brings more of it in, and + makes more of it of what a hand has put half out', () => {
+  const key = (S, by, n) => Array.from({ length: n }, () => { S.disc.zoomBy(by * Math.log(1.2)); S.frames(90); return shows(S); }), told = (all) => all.map((v) => v.toFixed(1)).join(' ');
+  // (a wheel alone, by a place outside of the rim, has the rim come to the pane's middle, past 16 times too. They went by the chart's own middle there, 16 radii away, and one press of − left the pane empty)
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'klein'], ['2222', 'riemann'], ['442', 'proj'], ['*642', 'soft']]) for (const n of [12, 24]) {
+    const S = patternUnder(sig, { chart }); notches(S, n, [1150, 400]); const all = [shows(S), ...key(S, -1, 3)];
+    assert.ok(all.every((v, i) => !i || v > Math.min(40, all[i - 1] + 0.5)), `${sig} on ${chart}, ${n} notches in beside the rim, then −: ${told(all)} % of the pane, and half of it is what the rim leaves at the middle`);
+  }
+  // (and a hand can bare it at any zoom)
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'klein'], ['2222', 'riemann'], ['*532', 'globe'], ['332', 'lambert'], ['3333', 'soft']]) for (const n of [6, 10, 24]) for (const way of [[-1, 0], [1, 0], [0, 1], [0.7, -0.7]]) {
+    const S = patternUnder(sig, { chart }), { disc } = S; notches(S, n, [600, 400]); for (let k = 0; k < 20 && shows(S) > 9; k++) takes(S, 'a mouse', [600, 400], [600 + 2400 * way[0], 400 + 2400 * way[1]], { n: 4, stay: 30 })(); S.frames(30);
+    const all = [shows(S), ...key(S, -1, 3)]; assert.ok(all[0] < 9 && all.every((v, i) => !i || v > all[i - 1]), `${sig} on ${chart} at ${n} notches, taken aside by ${way}, then −: ${told(all)} % of the pane`);
+  }
+  for (const [sig, chart] of [['*642', 'disc'], ['2222', 'riemann'], ['*532', 'globe'], ['442', 'proj']]) for (const n of [-9, 0, 5]) for (const to of [[1300, 400], [-90, 300], [600, 5000]]) {
+    const S = patternUnder(sig, { chart }); notches(S, n, [600, 400]); takes(S, 'a mouse', [600, 400], to)(); S.frames(30); const all = [shows(S), ...key(S, 1, 4)];
+    assert.ok(all.every((v, i) => !i || v > all[i - 1]), `${sig} on ${chart} at ${n} notches, half out of the pane at ${to}, then +: ${told(all)} % of the pane`);
+  }
+  // (a wheel over a ball zooms it about its own middle wherever it is, and that may be out of the pane)
+  const S = patternUnder('*532', { chart: 'globe' }); takes(S, 'a mouse', [600, 400], [1350, 400])(); S.frames(30); assert.ok(beside(S) > 100); notches(S, -6, [1150, 400]); assert.ok(beside(S) < 1, `the ball's middle is ${beside(S).toFixed(1)} px beside the pane as it is zoomed out`);
 });
 
 test('a drag, a turn, a pinch and Play go on from there as they do anywhere, and with an ordinary hand the picture stays where it was put', () => {

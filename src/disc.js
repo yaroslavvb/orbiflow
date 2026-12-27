@@ -499,6 +499,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const nz = clampPatZoom(z);
     if (Math.abs(nz - prevZ) < 1e-9) return D.zoom;
     const prevCx = cx, prevCy = cy;
+    // (a ball that a hand has taken so far that its middle is out of the pane comes in as it grows smaller: about its own middle it would leave a strip of itself at the edge)
+    if (!Number.isFinite(x + y) && nz < prevZ && !(cx >= 0 && cx <= W && cy >= 0 && cy <= H)) [x, y] = middleAt();
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const [baseCx, baseCy] = middleAt();
@@ -608,11 +610,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
-  // (linked: an address has it so. What stands farther aside there than a zoom leaves it was put there by a hand, and no zoom draws it in)
-  D.setViewOffset = (ox = 0, oy = 0, linked = false) => {
+  // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)
+  D.setViewOffset = (ox = 0, oy = 0, linked = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }
     const off = hasViewOffset();
-    byHand = off && linked && Math.hypot(ox, oy) > Math.max(1, D.zoom) + 1e-3;
+    byHand = off && linked > 0 && Math.hypot(ox, oy) > Math.max(1, linked) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
     const ny = off && Number.isFinite(oy) ? oy : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
