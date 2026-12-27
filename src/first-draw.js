@@ -23,13 +23,12 @@ const BLANKS = [
  * One draw with the program `made` ({ prog, u, types }: gl-utils.js, finalizeStagedProgram), for what the driver builds at it.
  * The way it draws: { into     the kind of picture, { internal, format, type }; a list of them where it draws into several at
  *                              once; null for the canvas, whose corner is emptied after it
- *                     blend    where it is laid over what is there: the names of its two factors (`max`: the greater is kept)
- *                     points   it draws points }
+ *                     blend    where it is laid over what is there: the names of its two factors (`max`: the greater is kept) }
  * The program is one that nobody has drawn with: its uniforms are left as the card gives them, all nought. The viewport is
  * left as it is: each engine on a context keeps account of its own. And whoever asks may have a picture half painted, as where a
  * sphere's chart has been opened: its target is bound again after this.
  */
-export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false, points = false }) {
+export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false }) {
   const textures = [], moved = [];
   // (the page's own side of the context knows what is bound: the card is not asked)
   const bound = (what) => gl.getParameter?.(what) ?? null, onto = bound(gl.FRAMEBUFFER_BINDING), corners = bound(gl.VERTEX_ARRAY_BINDING);
@@ -62,7 +61,7 @@ export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend =
   gl.bindVertexArray(vao);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
   if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl[blend[0]], gl[blend[1]]); if (max) gl.blendEquation(gl.MAX); } else gl.disable(gl.BLEND);
-  gl.drawArrays(points ? gl.POINTS : gl.TRIANGLES, 0, 3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (!into) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (max) gl.blendEquation(gl.FUNC_ADD);
   gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);

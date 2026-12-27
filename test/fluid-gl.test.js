@@ -5615,7 +5615,7 @@ test('toned sparks use gl.MAX blending, sparser brush emitters, and bounded comp
   const V = SPARK_SHADERS.SPARK_DRAW_VS;
   assert.ok(V.includes(`e >= ${SPARK_EMITTERS - 4}`), 'SPARK_DRAW_VS identifies brush emitters separately from jets');
   assert.ok(V.includes('mod(slot, 3.0)'), 'SPARK_DRAW_VS thins dense brush stroke sparkles');
-  assert.ok(/if \(gl_VertexID >= uSpeckFrom\) \{[\s\S]*?return;\s*\}/.test(V), 'specks keep their own branch above sparks');
+  assert.ok(/if \(at >= uSpeckFrom\) \{[\s\S]*?return;\s*\}/.test(V), 'specks keep their own branch above sparks');
 
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
