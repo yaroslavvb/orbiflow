@@ -142,9 +142,9 @@ export { phasesOf };
  *          and shuts the view; under: the Surface's own canvas and labels, which give way while the view is up
  *   opts   { isDark(), onChange(), onFrame(at), onStill(at), onIdle() }: is the page dark now; something of the view changed; and the
  *          hooks of the page's counter of frames: a frame of motion was drawn at the frame time `at`, the frame clock came
- *          and nothing had moved, the motion is over
+ *          and nothing had moved, the motion is over; figurePlace: where the Surface's figure stands in its pane (zipview-hand.js)
  */
-export function createZipView(els, { isDark = () => false, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
+export function createZipView(els, { isDark = () => false, figurePlace = undefined, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   // (pos: the steps that are done; part, 0 .. 1: how far the next one has come, where a hand or a key has left it)
   let stage = null, patch = null, all = null, pos = 0, part = 0, busy = null, open = false, closing = false, picks = [], name = '', back = null, plays = 0, endFade = null;
   let markLayer = null, activeMarks = null, activeCones = null;   // (activeCones: the spikes on the stage now, for the checks)
@@ -164,7 +164,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   const SWAP_MS = 180;
   const capturedPhases = new WeakMap();
   let preCapTimer = 0;
-  const hand = createPatchHand(els, { stageNow: () => stage, isOpen: () => open, isBusy: () => !!busy }, { onFrame, onStill, onIdle });
+  const hand = createPatchHand(els, { stageNow: () => stage, isOpen: () => open, isBusy: () => !!busy, figurePlace }, { onFrame, onStill, onIdle });
   const { stopSpin, zoomPatch, watchView } = hand;
   // The pieces the patch opens in (null: a patch with one feature), where they lie, and how many presses bring them
   // together. pos counts those presses first and then the patch's own zips: pos - T of them are done.
@@ -856,7 +856,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     /** The key's play, from where it stands (from the pieces, where all is zipped). Nothing where it is on already. */
     play() { if (!playing()) toggle(); },
     /** The eye as the view opens with it (the Surface's target key, while this view is up). */
-    resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(); stage.R.render(); watchView(); },
+    resetView() { if (!open || making || !stage) return; stopSpin(true); hand.firstView(true); stage.R.render(); watchView(); },
     /** Nearer, or farther: the page's keys + and −, while this view is up and no part of it has the keyboard. */
     zoomBy(k) { if (!up()) return; stopSpin(false); zoomPatch(k, 'cut'); },
     /** The page turned to night or to day. */

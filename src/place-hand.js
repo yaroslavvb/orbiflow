@@ -40,6 +40,18 @@ export const holdsAlt = (ev) => !!ev && !!ev.altKey && !ev.ctrlKey && !ev.metaKe
 /** Does this press ask for the whole picture: a finger, a pencil or the main button, with Alt held? */
 export const asksForPlace = (ev) => holdsAlt(ev) && !(ev.pointerType === 'mouse' && ev.button !== 0);
 
+/**
+ * The measure in which a picture's place is told, px: how far its middle stands from where it would, right and down, in the radius that a disc
+ * has at zoom 1 in a pane `wide` by `high` (disc.js, RpxBase). A link has it so in a window of another size too.
+ */
+export const placeUnit = (wide, high) => 0.47 * Math.min(wide, high);
+/** The same in px, for a figure of the radius r whose middle would stand at `mid`: as much of it as leaves some of the figure in sight. */
+export const placePx = (place, share, r, mid, [wide, high]) => {
+  if (!(share > 0) || !(place[0] || place[1])) return [0, 0];
+  const unit = placeUnit(wide, high) * share;
+  return keptInSight(mid.map((v, i) => v + place[i] * unit), r, [wide, high]).map((v, i) => v - mid[i]);
+};
+
 /** The hand of one pane. Its places are px of the window. */
 export function createPlaceHand() {
   const hands = new Map();                    // the pointers that hold the picture, each where it was last

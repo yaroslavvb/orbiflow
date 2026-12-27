@@ -7,13 +7,15 @@ import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SP
 import { stampOf, trimTrail } from './release.js';
 import { wheelUnit } from './wheel-kind.js';
 import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
+import { asksForPlace, createPlaceHand } from './place-hand.js';
 
 /**
  *   stageNow()   the stage (vendor/zipper/stage.js), null before it is made;   isOpen(), isBusy(): is the view up, does a step play
+ *   figurePlace  where the Surface's figure stands in its pane, that a hand has put it: the patch stands there too. { now() -> [x, y], put([x, y]) }
  *   onFrame(t), onStill(t), onIdle()   what the page asks to be told of the frames (or null): one that a hand drew, one with
  *                nothing to draw, and that no more will come
  */
-export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, onStill, onIdle }) {
+export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = { now: () => [0, 0], put: () => {} } }, { onFrame, onStill, onIdle }) {
   // Shared drift-free quaternion trackball & damped flick-spin inertia (uniform with release.js: RUN_TAU = 500 ms).
   const turner = createTurner();
   const spin = createSpinStepper({ tau: SPIN_TAU, turn: SPIN_TURN });
@@ -58,13 +60,13 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     };
     spinRaf = requestFrame(tick);
   }
-  /** The eye as the view opens with it. */
-  function firstView() { stageNow().R.setView({ az: 0, el: 55, zoom: 1 }, 'cut'); takeView(); }
+  /** The eye as the view opens with it. home: and the patch in the middle of its pane. */
+  function firstView(home = false) { if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: 0, el: 55, zoom: 1, put: figurePlace.now() }, 'cut'); takeView(); }
   const showTurn = () => { stageNow().R.setView({ q: turner.q }); watchView(); };
   /** The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp. */
   function zoomPatch(by, how) {
     const { R } = stageNow(), v = R.getView();
-    R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1 }, how);
+    R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0] }, how);
     R.render();
     watchView();
   }
@@ -77,14 +79,53 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     R.render();
     watchView();
   }
-  function drop() { dragPts.clear(); dragTrail = []; }
+  function drop() { dragPts.clear(); dragTrail = []; placeHand.letGo(); }
+
+  // ---- the whole patch goes along in its pane, with Alt and a drag or with three fingers, and is not turned (place-hand.js, as over the Pattern and the Surface)
+  const placeHand = createPlaceHand(), heardBelow = new Set();      // (heardBelow: the two that the renderer's own hand had before the third came down)
+  let placeRaf = 0, placeLast = 0;
+  function placeTick(t) {
+    placeRaf = 0;
+    const stage = stageNow();
+    if (!isOpen() || !stage || !placeHand.moving()) { placeLast = 0; return; }
+    if (!pictureDue(t)) { placeRaf = requestFrame(placeTick); return; }
+    const dt = placeLast > 0 ? Math.min(50, Math.max(2, t - placeLast)) : 16.6667;
+    placeLast = t;
+    const more = placeHand.play(dt, stage.R.putBy);
+    figurePlace.put(stage.R.getView().put);
+    stage.R.render();
+    watchKey = viewKey();
+    if (onFrame && !isBusy() && Number.isFinite(t)) onFrame(t);
+    if (more) placeRaf = requestFrame(placeTick);
+    else { placeLast = 0; if (!placeHand.held() && onIdle && !isBusy()) onIdle(); }
+  }
+  /** Heard before the patch's own hands hear it, and kept from them. */
+  function placeHears(ev) {
+    if (ev.type === 'pointerdown') {
+      if (!isOpen() || !stageNow() || ev.target !== els.canvas) return;
+      if (!placeHand.held()) {
+        if (!asksForPlace(ev) && !(ev.pointerType === 'touch' && [...dragPts.values()].filter((p) => p.touch).length === 2)) return;
+        stopSpin(true); unwatch(); heardBelow.clear();
+        for (const [pointerId, p] of dragPts) { placeHand.take({ pointerId, clientX: p.x, clientY: p.y, pointerType: 'touch' }); heardBelow.add(pointerId); }
+        dragPts.clear(); dragTrail = [];
+      }
+      placeHand.take(ev);
+      try { els.canvas.setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the hand works without */ }
+    } else {
+      if (!placeHand.has(ev)) return;
+      if (ev.type === 'pointermove') placeHand.goes(ev); else placeHand.lifts(ev);
+      if (ev.type !== 'pointermove' && heardBelow.delete(ev.pointerId)) return;
+    }
+    ev.stopPropagation();
+    if (!placeRaf) placeRaf = requestFrame(placeTick);
+  }
   // A finger, a pencil or the mouse on the patch: the free quaternion trackball and the 500 ms flick inertia of the
   // main 3D Surface viewer (uniform across all 3D views).
   function turnDown(ev) {
     if (!isOpen() || !stageNow() || ev.target !== els.canvas || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     const wasFast = spin.speed() > SPIN_CATCH;
     stopSpin(true);
-    dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen' });
+    dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen', touch: ev.pointerType === 'touch' });
     takeView();
     if (dragPts.size === 1) {
       dragMoved = madeX = madeY = 0; dragCrossed = false; dragCaught = wasFast;
@@ -176,7 +217,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     if (!pictureDue(t)) { watchId = requestBeat(watchTick); return; }
     madeX = madeY = 0;
     const k = viewKey();
-    if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; if (onFrame && !isBusy()) onFrame(t); }
+    if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; figurePlace.put(stageNow().R.getView().put); if (onFrame && !isBusy()) onFrame(t); }
     else if (watchLive) { watchStill++; if (watchStill <= 2) { if (onStill && !isBusy()) onStill(t); } else { watchLive = false; if (onIdle && !isBusy()) onIdle(); } }
     else watchStill++;
     if (watchStill < 45) watchId = requestBeat(watchTick);
@@ -209,6 +250,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, on
     }
     watchModifiers();
     els.root.addEventListener('wheel', turnWheel, { capture: true, passive: false });
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) els.root.addEventListener(type, placeHears, { capture: true });
   }
 
   return { listen, stopSpin, spinning: () => spin.active(), firstView, zoomPatch, tip, drop, letZ() { zHeld = false; }, watchView, unwatch };

@@ -324,13 +324,14 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function aimEye(stepped) {
     const cam = sheetUp() && place && host.camera ? host.camera() : null;
     if (!cam) return false;
-    const { w, h } = boxOf(), a = cam.openAspect || (w / h), turn = cam.q.join() + '|' + cam.zoom, key = turn + '|' + cam.target.join() + '|' + cam.radius + '|' + a + '|' + w + 'x' + h;
+    const { w, h } = boxOf(), a = cam.openAspect || (w / h), put = (cam.place ?? [0, 0]).map((v) => v * (1 - smooth(state.tile))), turn = cam.q.join() + '|' + cam.zoom + '|' + put, key = turn + '|' + cam.target.join() + '|' + cam.radius + '|' + a + '|' + w + 'x' + h;
     const jumped = cam.jumps !== eyeJumps;
     eyeJumps = cam.jumps;
     if (!stepped && key === eyeKey) return false;
     jumpNext ||= jumped;
     const e = eyeFor(place, cam, a, RN, state.tile);
-    R.setView({ q: e.q, zoom: e.zoom }, howEye(stepped, eyeTurn !== '' && turn !== eyeTurn));
+    // (the sheet stands where the figure stood in its pane, and as the copies come it goes to the middle: they are the Pattern, which has a place of its own)
+    R.setView({ q: e.q, zoom: e.zoom, put }, howEye(stepped, eyeTurn !== '' && turn !== eyeTurn));
     R.setFrame({ center: e.center, radius: e.radius }, true);
     eyeKey = key; eyeTurn = turn; eyeOpen = a;
     return true;

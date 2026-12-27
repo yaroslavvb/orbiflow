@@ -66,7 +66,7 @@ export function viewFromAzEl(azDeg = DEFAULT_AZ, elDeg = DEFAULT_EL, zoom = 1) {
  * Camera matrices (column-major Float32Array(16), as WebGL wants them) for orientation q, zoom, the frame sphere
  * and the canvas aspect ratio. Fills and returns `out`.
  */
-export function cameraMatrices(q, zoom, center, radius, aspect, out, openAspect = aspect, shiftX = 0) {
+export function cameraMatrices(q, zoom, center, radius, aspect, out, openAspect = aspect, shiftX = 0, shiftY = 0) {
   const rot = qToMat3(q, out.rot);
   const half = FOV_Y / 2;
   const fitHalf = Math.min(half, Math.atan(Math.tan(half) * openAspect));
@@ -83,11 +83,11 @@ export function cameraMatrices(q, zoom, center, radius, aspect, out, openAspect 
   v[15] = 1;
   const f = 1 / Math.tan(half), p = out.proj;
   p.fill(0);
-  p[0] = f / aspect; p[5] = f; p[8] = -shiftX; p[10] = (far + near) / (near - far); p[11] = -1; p[14] = 2 * far * near / (near - far);
+  p[0] = f / aspect; p[5] = f; p[8] = -shiftX; p[9] = -shiftY; p[10] = (far + near) / (near - far); p[11] = -1; p[14] = 2 * far * near / (near - far);
   const pv = out.pv;   // proj * view (proj is sparse)
   for (let c = 0; c < 4; c++) {
     const x = v[4 * c], y = v[4 * c + 1], z = v[4 * c + 2], w = v[4 * c + 3];
-    pv[4 * c] = p[0] * x - shiftX * z; pv[4 * c + 1] = p[5] * y; pv[4 * c + 2] = p[10] * z + p[14] * w; pv[4 * c + 3] = -z;
+    pv[4 * c] = p[0] * x - shiftX * z; pv[4 * c + 1] = p[5] * y - shiftY * z; pv[4 * c + 2] = p[10] * z + p[14] * w; pv[4 * c + 3] = -z;
   }
   out.dist = dist; out.near = near; out.far = far;
   return out;
