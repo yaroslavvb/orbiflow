@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { here, section, errors, ok, waitFrames, open } from '../harness.mjs';
+import { here, section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 
 section('his notes of Wed 9 Dec 2026, 15:05 and 16:35 ("pick a subgroup of star two three eight, which is not normal, and um the generators of the group also permute the colors ... a perfect transitive coloring"; then "need to think of it at the level of jets ... a copy of it, it has a color determined by applying the generators of the spatial group ... I have a jet that\'s split between uh pink and yellow"): at ∗238c every jet is whole in one of three inks, a copy of a jet is in the ink the mirrors\' permutations give, and the Geodesics and the chainmail are coloured by the same rule', async () => {
   // (the page's own modules, in node: the same fold and the same permutations the page works with. The picture is
@@ -207,17 +207,29 @@ section('his notes of Wed 9 Dec 2026, 15:05 and 16:35 ("pick a subgroup of star 
   await P.waitForTimeout(900);
   const C = await agreement(P);
   ok(C.inks === 3 && C.places > 20 && C.agree > 0.9, 'the chainmail: its collars are in the three inks, permuted triangle by triangle as the inks of the Jets are', `(${(100 * C.agree).toFixed(1)}% over ${C.places} places; ${C.strong} pixels clearly in an ink)`);
-  // the ground of the octagon in the middle has that octagon's tint, far in as well as out (zoomed in, another
-  // painter used to take over, one that knows nothing of the colouring)
-  const tint = () => P.evaluate(() => {
-    const s = window.orbiflow.shot(), d = s.data, H = Math.floor(d.length / 4 / s.w);
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let y = Math.floor(0.3 * H); y < 0.7 * H; y += 3) for (let x = Math.floor(0.3 * s.w); x < 0.7 * s.w; x += 3) {
-      const i = 4 * (y * s.w + x), hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
-      if (hi < 110 && hi - lo < 46) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  // the octagon in the middle has its tint, far in as well as out (zoomed in, another painter used to take over, one that knows nothing of the colouring), and one tint in all its sixteen triangles. By day it is the ground's. By night the
+  // ground is black since his note of Fri 18 Dec 2026, 14:58 ("my Voronoi disk has a tinted background; it should be completely black"), and the mirrors' lines have it
+  const tint = async () => {
+    const got = [];
+    for (const theme of ['light', 'dark']) {
+      await P.evaluate((t) => window.orbiflow.setTheme(t), theme); await rest(P);
+      got.push(await P.evaluate(() => {
+        const s = window.orbiflow.shot(), d = s.data, H = Math.floor(d.length / 4 / s.w), seen = [], times = new Map();
+        for (let y = Math.floor(H / 2 - 40); y < H / 2 + 40; y++) for (let x = Math.floor(s.w / 2 - 40); x < s.w / 2 + 40; x++) {
+          const r = Math.hypot(x + 0.5 - s.w / 2, y + 0.5 - H / 2);
+          if (r > 40 || r < 10) continue;                                    // (inside the band round the middle, and off the mark in it)
+          const c = [0, 1, 2].map((k) => d[4 * (y * s.w + x) + k]);
+          seen.push(c); times.set(c.join(), (times.get(c.join()) || 0) + 1);
+        }
+        const ground = [...times].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), off = (c) => Math.max(...c.map((v, k) => Math.abs(v - ground[k])));
+        const bare = seen.filter((c) => off(c) < 12), lines = seen.filter((c) => off(c) > 40);
+        return { ground, one: bare.filter((c) => off(c) < 2).length / bare.length, line: [0, 1, 2].map((k) => Math.round(lines.reduce((t, c) => t + c[k], 0) / lines.length)) };
+      }));
     }
-    return n ? { r: r / n, g: g / n, b: b / n, n } : { r: 0, g: 0, b: 0, n: 0 };
-  });
+    return { day: got[0], night: got[1] };
+  };
+  const warm = ([r, g]) => r > g + 4, tinted = ({ day, night }) => warm(day.ground) && day.one > 0.7 && night.ground.every((v) => v === 0) && warm(night.line);
+  const of = ({ day, night }) => `by day a ground of ${day.ground.join(' ')}, ${(100 * day.one).toFixed(0)} % of it that one; by night of ${night.ground.join(' ')}, the lines ${night.line.join(' ')}`;
   const t1 = await tint();
   await xc.close();
   // (a page that opens far in, and stands still there: it is then that the other painter used to paint, once the
@@ -225,8 +237,8 @@ section('his notes of Wed 9 Dec 2026, 15:05 and 16:35 ("pick a subgroup of star 
   ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 760 }, colorScheme: 'dark' }, 'k=*238c&print=chain&z=24', true, true));
   await P.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving, null, { timeout: 20000 });
   await P.waitForTimeout(1500);
-  const t8 = await tint();
-  ok(t1.n > 200 && t1.r > t1.g + 4 && t8.n > 200 && t8.r > t8.g + 4, 'the octagon in the middle has its tint on a page that opens 24 times in, as it has at 1: the colouring does not go out with the zoom', `(ground at 1: ${t1.r.toFixed(0)} ${t1.g.toFixed(0)} ${t1.b.toFixed(0)}; at 24: ${t8.r.toFixed(0)} ${t8.g.toFixed(0)} ${t8.b.toFixed(0)})`);
+  const t24 = await tint();
+  ok(tinted(t1) && tinted(t24), 'the octagon in the middle has its tint on a page that opens 24 times in, as it has at 1: the colouring does not go out with the zoom', `(at 1: ${of(t1)}; at 24: ${of(t24)})`);
   await xc.close();
 
   // ---- and ∗238 without the letter is as it was: the page's own inks, no permutation

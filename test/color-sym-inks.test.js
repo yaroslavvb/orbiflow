@@ -13,6 +13,8 @@ import {
   SYM_PERMS, SYM_INKS, permCode, permOf, swapOf, swapPerm, mulPerm, invPerm, keptBy, inkBasis, inkParts, twistRgb, untwistRgb,
   wallDistances, slotsFor,
 } from '../src/color-sym.js';
+import { discCell } from '../src/domain-cell.js';
+import { themeOf } from '../src/marks.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import * as SIM from '../src/fluid-shaders-sim.js';
 import * as SHOW from '../src/fluid-shaders-display.js';
@@ -431,4 +433,15 @@ test('star238c: exact screen-space color invariance across multi-step pan, settl
   // Verify recentre resets colorPerm back to canonical [0, 1, 2]
   recentre(m);
   assert.deepEqual(m.st.colorPerm, [0, 1, 2]);
+});
+
+// (the folding painter, domain-gl-shaders.js, turns every colour of the atlas by the permutation of the triangle that it lays it in)
+test('∗238c: the picture that is folded has the pattern alone, with no ground in it, which by day the inks\' permutations would change', () => {
+  const day = themeOf(false).ground, rgb = [1, 3, 5].map((i) => parseInt(day.slice(i, i + 2), 16) / 255);
+  const off = Math.max(...SYM_PERMS.map((p) => Math.max(...twistRgb(rgb, p).map((x, c) => Math.abs(x - rgb[c])))));
+  assert.ok(off > 5 / 255, `a permutation takes ${day} ${(255 * off).toFixed(1)} of 255 away from itself`);
+  for (const [sig, ground] of [['*238c', false], ['*238', true]]) {
+    const model = makeModel(sig), dom = buildFluidDomain(model);
+    assert.equal(discCell({ kind: 'H', model, Rpx: 268, zoom: 1, dpr: 1, chart: 'disc', collar: [], ground: day }, dom, 2048, false, 5.5).drawGround, ground, `${sig}: is the ground in it?`);
+  }
 });
