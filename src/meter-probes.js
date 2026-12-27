@@ -356,7 +356,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       drsScale: Number.isFinite(ctx.drsScale) ? ctx.drsScale : 1.0,
       ...(Number.isFinite(ctx.ppt) ? { ppt: ctx.ppt } : {}),
       discMask: ctx.discMask || null, isHyperbolicDisc: !!ctx.isHyperbolicDisc,
-      isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette, isDeep: !!ctx.isDeep, evenSides: ctx.evenSides || null,
+      isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette, isDeep: !!ctx.isDeep,
       stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
       zooming: !!ctx.zooming, sliding: !!ctx.sliding,
       flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,

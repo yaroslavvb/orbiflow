@@ -355,6 +355,7 @@ export const FILES = [
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
   'fluid/black-stays-black-under-a-fast-scroll.mjs',
   'meters/a-picture-that-only-moves-is-no-pop-and-one-that-steps-is.mjs',
+  'meters/a-sharp-picture-of-the-jets-is-called-sharp-in-every-view-and-a-soft-middle-is-not.mjs',
   'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
   'pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs',
   'pane/alt-and-a-drag-takes-the-whole-picture-along-in-its-pane.mjs',
