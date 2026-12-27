@@ -28,16 +28,23 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   let mended = [];        // (the generators whose permutations followed the last one changed)
   let soon = [];          // (looks to come)
 
-  /** Put an assignment on (the fields given replace this surface's). */
-  function put(patch) {
-    const v = view();
-    if (!page.view.m || v.off) return;
-    const next = { ...v.a, n: v.n, m: v.m, set: v.set || 0, ...patch, sig: v.sig };
+  /** The assignment that is on, as the card shows it, with the fields of `patch` in place of its own. */
+  function withThese(patch) {
+    const v = view(), next = { ...v.a, n: v.n, m: v.m, set: v.set || 0, ...patch, sig: v.sig };
     next.col = pad(next.col || [], patch.set !== undefined ? (v.sets[patch.set] || []).length : v.k);
     next.time = pad(next.time || [], next.col.length);
     next.rev = pad(next.rev || [], next.col.length).map((x) => (x ? 1 : 0));
     if (!next.rev.some(Boolean)) next.rev = [];
     next.perms = next.generic ? next.col.map((_, i) => permAt(next.perms, i, next.n)) : [];
+    return next;
+  }
+  /** Put an assignment on (the fields given replace this surface's). */
+  function put(patch) {
+    if (!page.view.m || view().off) return;
+    const next = withThese(patch);
+    // (a press on what is on already puts nothing on: an assignment put on anew is another one to the fluid. Until Sat 26 Dec
+    //  2026 a press on a lit offset under a time reversal had the Jets solved again, four to six seconds behind their bar)
+    if (JSON.stringify(next) === JSON.stringify(withThese({}))) return;
     tcSet(next);
     if (onChange) onChange();
     // (the fluid takes the assignment up at its next frame or two, and says then how many copies it runs on, or why
@@ -56,8 +63,8 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   }
   function setColors(n) {
     const v = view(), a = v.a;
-    draft = null;
-    if (n !== v.n) keptPerms = null;
+    if (n === v.n) return;   // (the count that is on: its permutations stay, and a draft of them)
+    draft = null; keptPerms = null;
     put({ n, col: a.generic ? new Array(v.k).fill(0) : carried(v, a.col, a.n, n), generic: a.generic, perms: [] });
   }
   function setParts(m) {
