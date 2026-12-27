@@ -3,10 +3,16 @@
 
 import { placeUnderBar, putAt } from './float-place.js';
 
-/** Where the word for what a generator is would be cut short beside its offsets, three of them or four take a line of their own under it, as more of them do (page.css). */
+/** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? */
+const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight);
+/**
+ * Where a word is cramped, three offsets of a row or four take a line of their own under it, as more of them do; and two as
+ * well, on a phone narrower than his, where a word is cramped still (page.css).
+ */
 function giveWordsRoom(box) {
   const rows = box.querySelector('.tc-gens-time');
-  if (rows && [...rows.querySelectorAll('.tc-what')].some((w) => w.scrollWidth > w.clientWidth)) rows.classList.add('tc-gens-tight');
+  if (!rows) return;
+  for (const more of ['tc-gens-tight', 'tc-gens-apart']) if ([...rows.querySelectorAll('.tc-what')].some(cramped)) rows.classList.add(more);
 }
 
 /** How much taller `panel` would be with `html` in it, laid out unseen in its width. */

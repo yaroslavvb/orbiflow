@@ -28,16 +28,23 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   let mended = [];        // (the generators whose permutations followed the last one changed)
   let soon = [];          // (looks to come)
 
-  /** Put an assignment on (the fields given replace this surface's). */
-  function put(patch) {
-    const v = view();
-    if (!page.view.m || v.off) return;
-    const next = { ...v.a, n: v.n, m: v.m, set: v.set || 0, ...patch, sig: v.sig };
+  /** The assignment that is on, as the card shows it, with the fields of `patch` in place of its own. */
+  function withThese(patch) {
+    const v = view(), next = { ...v.a, n: v.n, m: v.m, set: v.set || 0, ...patch, sig: v.sig };
     next.col = pad(next.col || [], patch.set !== undefined ? (v.sets[patch.set] || []).length : v.k);
     next.time = pad(next.time || [], next.col.length);
     next.rev = pad(next.rev || [], next.col.length).map((x) => (x ? 1 : 0));
     if (!next.rev.some(Boolean)) next.rev = [];
     next.perms = next.generic ? next.col.map((_, i) => permAt(next.perms, i, next.n)) : [];
+    return next;
+  }
+  /** Put an assignment on (the fields given replace this surface's). */
+  function put(patch) {
+    if (!page.view.m || view().off) return;
+    const next = withThese(patch);
+    // (a press on what is on already puts nothing on: an assignment put on anew is another one to the fluid. Until Sat 26 Dec
+    //  2026 a press on a lit offset under a time reversal had the Jets solved again, four to six seconds behind their bar)
+    if (JSON.stringify(next) === JSON.stringify(withThese({}))) return;
     tcSet(next);
     if (onChange) onChange();
     // (the fluid takes the assignment up at its next frame or two, and says then how many copies it runs on, or why
@@ -56,8 +63,8 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   }
   function setColors(n) {
     const v = view(), a = v.a;
-    draft = null;
-    if (n !== v.n) keptPerms = null;
+    if (n === v.n) return;   // (the count that is on: its permutations stay, and a draft of them)
+    draft = null; keptPerms = null;
     put({ n, col: a.generic ? new Array(v.k).fill(0) : carried(v, a.col, a.n, n), generic: a.generic, perms: [] });
   }
   function setParts(m) {
@@ -123,7 +130,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   /**
    * The turnings `rev` are put on (one 0 or 1 for each generator; a map of the group into a group of two). The
    * offsets in time stay where they still fit the relations as the new turnings make them; where they do not, as
-   * few of them move as can be, and the card's line says how many. `by`: the generator whose switch was pressed;
+   * few of them move as can be, and the card's line says how many. `by`: the generator whose key was pressed;
    * another generator that had to turn with it is named.
    */
   function putTurns(rev, by) {
@@ -137,9 +144,9 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     if (said.length) say(said.join('. '));
     put({ m, time, rev: any ? rev.slice() : [] });
   }
-  /** A generator's switch: its time runs the other way. Those the relations tie to it follow, as few as can be. */
-  function setTurn(gen) {
-    const v = view(), next = offsetsWith(v.rows, v.rev, 2, gen, v.rev[gen] ? 0 : 1);
+  /** A generator's time runs on (`back` 0) or back (1). Those the relations tie to it follow, as few as can be. */
+  function setTurn(gen, back) {
+    const v = view(), next = offsetsWith(v.rows, v.rev, 2, gen, back);
     if (!next) { say(`No time reversal for ${shown(v, gen).label} on this surface`); return; }
     putTurns(next, gen);
   }

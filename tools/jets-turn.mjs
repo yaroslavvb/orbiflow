@@ -66,8 +66,11 @@ const TABLE = [
   it('s432', 'k=432&print=jets&tc=c2.1.0_t2.r0.0'), it('s432s', 'k=432&print=jets&chart=stereo&tc=c2.1.0_t2.r0.0'), it('s532', 'k=*532&print=jets&tc=t2.r0.r0.r0', { reach: 0.9 }),
   it('s2s3', 'k=2*3&print=jets&tc=t2.r0.1'), it('s226', 'k=226&print=jets&tc=t2.r0.0'),
   it('sm', 'k=*&print=jets&chart=stereo&tc=t2.r0'), it('sx', 'k=x&print=jets&chart=stereo&tc=t2.r0'), it('s22', 'k=22&print=jets&chart=stereo&tc=t2.r0'),
-  // (strips and rosettes)
-  it('fmii', 'k=*∞∞&print=jets&tc=t2.r0'), it('f22i', 'k=22∞&print=jets&tc=t2.r0.0'), it('rm4', 'k=*4.&print=jets&tc=t2.r0.r0'), it('rm5', 'k=*5.&print=jets&tc=t2.r0.r0'),
+  // (strips and rosettes. The strips with no mirror since Sat 26 Dec 2026, his note of 11:08 at ∞∞: "not allowing me the time
+  // backward flow"; ∞∞ plain, in the two colours that he had on, and with the half that he had on)
+  it('fiip', 'k=∞∞&print=jets&tc=t2.r0'), it('fiic', 'k=∞∞&print=jets&tc=c2.1_t2.r0'), it('fiih', 'k=∞∞&print=jets&tc=t2.r1'), it('fix', 'k=∞×&print=jets&tc=t2.r0'), it('f22i', 'k=22∞&print=jets&tc=t2.r0.0'),
+  it('fmii', 'k=*∞∞&print=jets&tc=t2.r0'), it('fim', 'k=∞*&print=jets&tc=t2.r0.0'), it('f2mi', 'k=2*∞&print=jets&tc=t2.r0.0'), it('fm22i', 'k=*22∞&print=jets&tc=t2.r0.0.0'),
+  it('rm4', 'k=*4.&print=jets&tc=t2.r0.r0'), it('rm5', 'k=*5.&print=jets&tc=t2.r0.r0'),
 ];
 const cases = names.length ? TABLE.filter((s) => names.some((n) => s.name === n || s.name.startsWith(n))) : TABLE;
 if (!cases.length) { console.error('no such case; the table has: ' + TABLE.map((s) => s.name).join(' ')); process.exit(2); }

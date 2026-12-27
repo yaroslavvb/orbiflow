@@ -17,7 +17,7 @@ import { createGenNamer, namesOf, KIND_WORDS } from '../src/gen-names.js';
 import { genIconHtml, genChipHtml } from '../src/gen-chip.js';
 import { tcGenShapes, motionSteps } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
-import { tcClear, tcSetInfo } from '../src/tc-store.js';
+import { tcClear, tcParse, tcSet, tcSetInfo, tcText, tcUid } from '../src/tc-store.js';
 import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
@@ -396,7 +396,7 @@ test('a press on a chip writes the card once, whatever it changes, and what the 
       ['a colour of one generator', { act: 'col', gen: '0', val: '2' }, (s) => s.gens[0].col === 2],
       ['a count of delays', { act: 'm', val: '4' }, (s) => s.m === 4],
       ['a delay of one generator', { act: 'time', gen: '1', val: '2' }, (s) => s.gens[1].time === 2],
-      ['time turned round in one generator', { act: 'dir', gen: '0' }, (s) => s.gens[0].back],
+      ['time turned round in one generator', { act: 'dir', gen: '0', val: '1' }, (s) => s.gens[0].back],
       ['the colours cleared', { act: 'none' }, (s) => s.gens.every((g) => !g.col)],
       ['the other set of generators', { act: 'set', val: '1' }, (s) => s.set === 1 && s.gens.length !== n],
     ]) {
@@ -412,4 +412,30 @@ test('a press on a chip writes the card once, whatever it changes, and what the 
     card.sync();
     assert.ok(writes() === 1 && pop.innerHTML.includes('It did not close.'), 'what the fluid cannot do is, and is written once');
   } finally { card.close(); tcClear(); tcSetInfo({ sig: '', problem: '', index: 1 }); }
+});
+
+test('a press on what is on already puts nothing on, neither an offset, nor a count, nor a set of generators, and is told as one that changed nothing', async (t) => {
+  // (an assignment put on is another one to the fluid, by its number. Until Sat 26 Dec 2026 a press on the lit ½ of ∞∞ under a
+  //  time reversal had the Jets solved again, 1,764 steps and 4 s behind their bar, and one on the lit count of colours took
+  //  the permutations off)
+  const { createTcDialog } = await import('../src/tc-ui.js');
+  for (const [sig, text] of [['ii', ''], ['ii', 'c2.1_t2.r1'], ['*642', 't4.r1.0.r2'], ['*333', 'c2.1.1.1_t3.r1.r2.r0'], ['*2223', 'g1_t2.1.1.r0'], ['3333', 'p3.012.120.201']]) {
+    tcClear();
+    const { pop, writes, press } = cardPage(t), m = makeModel(sig), base = baseFluidDomain(m);
+    if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+    const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
+    try {
+      card.open('color'); writes();
+      assert.equal(tcText(), text, 'an assignment that the group takes');
+      const uid = tcUid(), { n, m: parts, set, gens, generic } = card.state(), told = [];
+      window.dispatchEvent = (ev) => told.push(`${ev.detail.control} ${ev.detail.reason}`);
+      for (const key of [{ act: 'n', val: n }, { act: 'm', val: parts }, { act: 'set', val: set }, ...gens.flatMap((g, gen) => [{ act: 'time', gen, val: g.time }, ...(generic ? [] : [{ act: 'col', gen, val: g.col }])])]) {
+        press(Object.fromEntries(Object.entries(key).map(([k, v]) => [k, String(v)])), true);
+        assert.deepEqual([tcText(), tcUid(), writes(), told.splice(0)], [text, uid, 1, [`tc-${key.act} on`]], `${sig} ${text}: ${JSON.stringify(key)}`);
+      }
+      // (another value is no such press)
+      press({ act: 'n', val: String(n === 4 ? 2 : 4) });
+      assert.deepEqual(told, []);
+    } finally { card.close(); tcClear(); }
+  }
 });

@@ -183,7 +183,7 @@ const timeAndColour = () => [
   mark('time and colour'), ...run('o.setPrint("jets")', 10), ...click('#print-tc', 0, 8),
   ...click('#tc-tab-color', 0, 4), ...click('#tc-pop [data-act="tab"]', 1, 4), ...click('#tc-pop .tc-chip', 1, 10),
   ...click('#tc-pop .tc-chip', 3, 10), ...over('#tc-pop .tc-name', 0), ...over('#tc-pop .tc-name', 1), ...away(),
-  ...click('#tc-pop .tc-dir', 0, 6), ...click('#tc-generic', 0, 6), ...click('#tc-pop [data-act="none"]', 0, 6),
+  ...click('#tc-pop .tc-dir[data-val="1"]', 0, 6), ...click('#tc-generic', 0, 6), ...click('#tc-pop [data-act="none"]', 0, 6),
   ...run('return o.tc("c2.0.0.1_t2.0.0.1")', 14), ...run('return o.tcCard("color")', 4),
   ...run('o.setPrint("clocks")', 12), ...run('return o.clocks(1.25)', 4), ...run('return o.clocks(null)', 6),
   ...run('return o.tcCard("time")', 6), ...run('o.setPrint("scrolls")', 8), ...run('o.setPrint("chain")', 6),

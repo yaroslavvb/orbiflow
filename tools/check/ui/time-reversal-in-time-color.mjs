@@ -8,6 +8,9 @@ import { scrollsSeen } from '../helpers/scrolls-seen.mjs';
 // Under the color/time control, design a proper UI that lets me all explore time reversal symmetries, and give a
 // corresponding solver which works with clocks and jets."
 //
+// Until his note of Sat 26 Dec 2026, 11:08, a generator's row had one key for this, a switch; since then it has both ways, ▶
+// and ◀, one choice of two (both-ways-of-time-stand-in-every-row.mjs). Here they are pressed for what they do.
+//
 // The list (principle 0): the card's Time tab on surfaces where every generator can turn time round alone (∗642),
 // where they must turn together (∗333), where one cannot (3∗3), where none can (333) and where there are many ways
 // (oo); under a mouse, the keys and a finger; at his laptop's size, his phones' and his iPad's; an address opened and
@@ -24,7 +27,12 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
       text: t.text, index: t.index, problem: t.info.problem, loop: t.info.loopProblem || '', address: window.orbiflow.state().address,
       rev: c.rev, m: c.m, turnings: c.turnings || [], note: (document.getElementById('tc-note') || {}).textContent || '',
       back: c.gens.map((g) => !!g.back), canTurn: c.gens.map((g) => !!g.canTurn), times: c.gens.map((g) => g.time || 0),
-      dirs: q('.tc-dir').map((b) => ({ gen: Number(b.dataset.gen), on: b.getAttribute('aria-checked') === 'true', gray: gray(b), dead: b.disabled, role: b.getAttribute('role'), name: b.getAttribute('aria-label') || '', title: b.title, drawn: !!b.querySelector('svg'), words: b.textContent.trim(), ...box(b) })),
+      // (a generator's two ways, told by its way back: whether that is on, or gray; `fore` is the other)
+      dirs: q('.tc-ways').map((w) => {
+        const [fore, b] = [...w.querySelectorAll('.tc-dir')], lit = (x) => x.getAttribute('aria-checked') === 'true';
+        return { gen: Number(b.dataset.gen), on: lit(b), gray: gray(b), dead: b.disabled, role: b.getAttribute('role'), name: b.getAttribute('aria-label') || '', title: b.title, drawn: !!b.querySelector('svg') && !!fore.querySelector('svg'), words: w.textContent.trim(),
+          fore: { on: lit(fore), gray: gray(fore), title: fore.title, ...box(fore) }, group: w.getAttribute('role'), ...box(b) };
+      }),
       strip: q('.tc-turn-strip [data-act="turn"]').map((b) => ({ val: b.dataset.val, on: b.getAttribute('aria-checked') === 'true', name: b.getAttribute('aria-label') || '', drawn: !!b.querySelector('svg'), ...box(b) })),
       stripBox: strip ? { ...box(strip), group: strip.getAttribute('role'), scroll: strip.scrollWidth, wide: strip.clientWidth } : null,
       counts: q('[data-act="m"]').map((b) => ({ v: Number(b.dataset.val), gray: gray(b), on: b.getAttribute('aria-checked') === 'true', title: b.title })),
@@ -36,7 +44,9 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   });
   const press = async (pg, sel, n = 8) => { await pg.click(sel); await waitFrames(pg, n); };
   const cardOpen = async (pg) => { await pg.evaluate(() => window.orbiflow.tcCard('time')); await pg.waitForSelector('#tc-pop .tc-gen'); await waitFrames(pg, 8); };
-  const onSwitch = (c) => c.dirs.map((d) => (d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
+  /** The key of a generator's way: on (0) or back (1). */
+  const wayKey = (gen, back) => `.tc-dir[data-gen="${gen}"][data-val="${back}"]`;
+  const onSwitch = (c) => c.dirs.map((d) => (d.on === d.fore.on ? '?' : d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
   const until = (pg, f, arg) => pg.waitForFunction(f, arg, { timeout: 8000 }).catch(() => null);
   const shut = async (ctx) => { await ctx.close(); };
 
@@ -85,7 +95,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   const lawHolds = (l) => !!l && l.looked >= 150 && l.full >= 20 && l.differ <= 0.03 * l.looked;
   const lawAt = async (pg, gen, reach) => { await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 6); await pg.evaluate(scrollsSeen); return lawOnScreen(pg, gen, reach); };
 
-  // ---- ∗642: every mirror can turn time round alone. The card's Time tab has a switch on each and a row of all eight ways
+  // ---- ∗642: every mirror can turn time round alone. The card's Time tab has both ways on each
   const { ctx, page: D } = await open(desk, 'k=*642&print=clocks', true, true);
   await settled(D);
   await press(D, '#print-tc', 8);
@@ -94,17 +104,17 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   ok(a.strip.length === 0 && !a.stripBox && a.turnings.length === 8 && a.turnings[0] === '000' && new Set(a.turnings).size === 8,
     'on ∗642 the card\'s Time tab drops the Reversal row (n-1220-090028) while the model still reports all eight ways',
     `(strip=${a.strip.length}; ways=${a.turnings.join(' ')})`);
-  ok(a.dirs.length === 3 && a.dirs.every((d) => d.role === 'switch' && !d.on && !d.gray && d.drawn && d.words === '' && /^Time reversal of /.test(d.name) && /time runs forwards$/.test(d.title)) && a.rev === '000' && a.text === '',
-    'and each generator\'s row has a switch for the way its time runs: a drawing and no words, off as the card opens, named for a reader of the screen',
+  ok(a.dirs.length === 3 && a.dirs.every((d) => d.group === 'radiogroup' && d.role === 'radio' && !d.on && !d.gray && d.fore.on && !d.fore.gray && d.drawn && d.words === '' && /time runs backwards$/.test(d.name) && d.title === d.name && /time runs forwards$/.test(d.fore.title)) && a.rev === '000' && a.text === '',
+    'and each generator\'s row has both ways that its time can run: two drawings and no words, on and not back as the card opens, named for a reader of the screen',
     `(${onSwitch(a)}; "${(a.dirs[0] || {}).name}", "${(a.dirs[0] || {}).title}")`);
 
-  // a press of the first mirror's switch: that mirror alone runs backwards; the address and the Clocks have it
-  await press(D, '.tc-dir[data-gen="0"]', 10);
+  // a press of the first mirror's way back: that mirror alone runs backwards; the address and the Clocks have it
+  await press(D, wayKey(0, 1), 10);
   await until(D, () => window.orbiflow.clocks().index === 2);
   const b = await card(D);
   ok(b.rev === '100' && onSwitch(b) === 'BFF' && b.text === 't2.r0.0.0' && /(^|&)tc=t2\.r0\.0\.0(&|$)/.test(b.address) && b.problem === '' && !b.stripBox
-      && b.clocksIndex === 2 && b.classes.length === 2 && b.classes.filter((k) => k.back).length === 1 && /time runs backwards$/.test(b.dirs[0].title),
-    'a press of the first mirror\'s switch turns that mirror\'s time round and no other\'s: the address says tc=t2.r0.0.0, and the Clocks have two kinds of copy, one of them running backwards',
+      && b.clocksIndex === 2 && b.classes.length === 2 && b.classes.filter((k) => k.back).length === 1,
+    'a press of the first mirror\'s way back turns that mirror\'s time round and no other\'s: the address says tc=t2.r0.0.0, and the Clocks have two kinds of copy, one of them running backwards',
     `(${b.rev}, ${onSwitch(b)}; ${b.text}; ${b.classes.length} kinds, ${b.classes.filter((k) => k.back).length} backwards; ${b.address})`);
   const law0 = await lawAt(D, 0, 2.4), lawFree = await lawAt(D, 1, 2.4);
   ok(lawHolds(law0) && law0.back && law0.plain >= 0.2 * law0.looked && lawHolds(lawFree) && !lawFree.back && lawFree.plain <= 0.03 * lawFree.looked,
@@ -122,12 +132,12 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     'with the period in quarters the mirror that turns time round can have any of the four offsets, where a mirror that keeps time\'s direction has a half at the most; with a quarter on it the law holds across it read backwards, and not read forwards',
     `(a may have ${q0.offs[0].join(', ')}; b ${q0.offs[1].join(', ')}; ${q1.text}, ${q1.clocksIndex} kinds; a: ${lawSaid(lawQ)})`);
 
-  // the row of reversals was removed (n-1220-090028); per-generator switches remain and cover reversals
+  // the row of reversals was removed (n-1220-090028); each generator's own ways cover them
   ok(b.strip.length === 0 && !b.stripBox && a.turnings.length === 8,
-    'the row of reversals is removed (n-1220-090028) while the model still exposes all eight ways and per-generator switches control them',
+    'the row of reversals is removed (n-1220-090028) while the model still exposes all eight ways and each generator\'s own keys control them',
     `(strip=${b.strip.length}; ways=${a.turnings.length})`);
-  // Clear takes the turnings off with the offsets (reach 101 via per-generator switch)
-  await press(D, '.tc-dir[data-gen="2"]', 6);
+  // Clear takes the turnings off with the offsets
+  await press(D, wayKey(2, 1), 6);
   const c0 = await card(D);
   await press(D, '#tc-pop [data-act="none"]', 8);
   const c1 = await card(D);
@@ -142,11 +152,11 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   await settled(P);
   await cardOpen(P);
   const s0 = await card(P);
-  await press(P, '.tc-dir[data-gen="0"]', 10);
+  await press(P, wayKey(0, 1), 10);
   const s1 = await card(P);
   const three0 = s0.counts.find((x) => x.v === 3), three1 = s1.counts.find((x) => x.v === 3);
   ok(s0.strip.length === 0 && s0.turnings.join() === '000,111' && onSwitch(s0) === 'FFF' && s1.rev === '111' && onSwitch(s1) === 'BBB' && s1.text === 't2.r0.r0.r0' && /follow, to fit the group/.test(s1.note) && s1.problem === '',
-    'on ∗333 the group has two ways, none and all three; a press of one mirror\'s switch turns all three, and the card\'s line says who followed',
+    'on ∗333 the group has two ways, none and all three; a press of one mirror\'s way back turns all three, and the card\'s line says who followed',
     `(${s0.turnings.join(' ')}; ${onSwitch(s0)} → ${onSwitch(s1)}; ${s1.text}; "${s1.note}")`);
   ok(three0 && three0.gray && /^No offsets in thirds of the period on this surface$/.test(three0.title) && three1 && !three1.gray,
     'the period in thirds is gray on ∗333 while no time is turned round, and says why; under the reversal it is a key',
@@ -160,15 +170,15 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   ok(s2.text === 't3.r1.r2.r0' && s2.clocksIndex === 6 && s2.classes.filter((k) => k.back).length === 3 && lawHolds(law3) && law3.back && law3.time === 2 && law3.fwd >= 0.2 * law3.looked,
     'a third of the period on one mirror of time and two thirds on the next: six kinds of copy, three of them running backwards, and the law holds across the second mirror read backwards, and not forwards',
     `(${s2.text}; ${s2.clocksIndex} kinds, ${s2.classes.filter((k) => k.back).length} backwards; b: ${lawSaid(law3)})`);
-  // the switch pressed again: all three run on again, and the offsets that no longer fit are taken off, which is said
-  await press(P, '.tc-dir[data-gen="1"]', 10);
+  // the other way pressed: all three run on again, and the offsets that no longer fit are taken off, which is said
+  await press(P, wayKey(1, 0), 10);
   const s3 = await card(P);
   ok(s3.rev === '000' && onSwitch(s3) === 'FFF' && s3.text === '' && /follow, to fit the group/.test(s3.note) && /2 delays changed to fit the symmetry/.test(s3.note),
-    'the switch pressed again turns all three back, and the two offsets that fit only under the reversal are taken off: the line says both',
+    'the way on, pressed, turns all three back, and the two offsets that fit only under the reversal are taken off: the line says both',
     `(${onSwitch(s3)}; "${s3.text}"; "${s3.note}")`);
   await shut(c3);
 
-  // ---- 3∗3 and 333: a switch with nothing to turn is gray, says why, and a press on it is not dead
+  // ---- 3∗3 and 333: a way back with nothing to turn is gray, says why, and a press on it is not dead
   const { ctx: c4, page: G } = await open(desk, 'k=3*3&print=clocks', true, true);
   await settled(G);
   await cardOpen(G);
@@ -179,18 +189,18 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   const g1 = await card(G), noops = await G.evaluate(() => window.__noops.slice());
   ok(g0.strip.length === 0 && g0.turnings.join() === '00,10' && onSwitch(g0) === 'Fx' && !gd.dead && /^No time reversal for .+ on this surface$/.test(gd.title)
       && g1.rev === '00' && g1.text === '' && g1.note.replace(/\.$/, '') === gd.title && noops.includes('tc-dir:none') && Math.abs(g1.pop.h - g0.pop.h) < 1.5,
-    'on 3∗3 the mirror can turn time round and the turn by a third cannot: its switch is gray and says why; a press on it changes nothing, the card\'s line says why for a moment, the press is in the page\'s record of those that changed nothing, and the card keeps its height',
+    'on 3∗3 the mirror can turn time round and the turn by a third cannot: its way back is gray and says why; a press on it changes nothing, the card\'s line says why for a moment, the press is in the page\'s record of those that changed nothing, and the card keeps its height',
     `(${g0.turnings.join(' ')}; ${onSwitch(g0)}; "${gd.title}"; the line: "${g1.note}"; recorded: ${noops.join(', ') || 'nothing'}; the card ${Math.round(g0.pop.h)} → ${Math.round(g1.pop.h)} px)`);
-  await press(G, '.tc-dir[data-gen="0"]', 10);
+  await press(G, wayKey(0, 1), 10);
   const g2 = await card(G);
-  ok(g2.rev === '10' && g2.text === 't2.r0.0' && onSwitch(g2) === 'Bx', 'its mirror\'s switch is a key: pressed, the mirror turns time round', `(${onSwitch(g2)}; ${g2.text})`);
+  ok(g2.rev === '10' && g2.text === 't2.r0.0' && onSwitch(g2) === 'Bx', 'its mirror\'s way back is a key: pressed, the mirror turns time round', `(${onSwitch(g2)}; ${g2.text})`);
   await shut(c4);
   const { ctx: c5, page: N } = await open(desk, 'k=333&print=clocks', true, true);
   await settled(N);
   await cardOpen(N);
   const n0 = await card(N);
   ok(n0.strip.length === 0 && !n0.stripBox && onSwitch(n0) === 'xx' && n0.dirs.every((d) => /^No time reversal for .+ on this surface$/.test(d.title)) && n0.turnings.length === 1,
-    'on 333, whose turns by a third can never turn time round, there is no row of reversals, and both switches are gray and say why',
+    'on 333, whose turns by a third can never turn time round, there is no row of reversals, and both ways back are gray and say why',
     `(${n0.strip.length} ways in a row; ${onSwitch(n0)}; "${(n0.dirs[0] || {}).title}")`);
   await shut(c5);
 
@@ -241,7 +251,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   // the card under the Jets is the same card
   await cardOpen(J);
   const j1 = await card(J);
-  ok(onSwitch(j1) === 'BFB' && !j1.stripBox && j1.turnings.length === 8 && j1.rev === '101', 'under the Jets the card has the same switches and no reversals row (n-1220-090028)', `(${onSwitch(j1)}; ${j1.turnings.length} ways)`);
+  ok(onSwitch(j1) === 'BFB' && !j1.stripBox && j1.turnings.length === 8 && j1.rev === '101', 'under the Jets the card has the same ways and no reversals row (n-1220-090028)', `(${onSwitch(j1)}; ${j1.turnings.length} ways)`);
   await shut(c8);
   // On a ball, a strip and a rosette the page said until Thu 24 Dec 2026 "Only the sources follow the time reversal. The
   // fluid does not run backwards on this surface yet." (his note of Tue 22 Dec, 20:23, of 432 on the globe: "so it failed to
@@ -265,7 +275,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     'on a ball, a strip and a rosette, where the fluid runs backwards too, half the nozzles run their round backwards and the page warns of nothing, on the picture or in the key\'s name; where a strip or a rosette has an offset beside the reversal, both say that the sources alone follow the offsets, and nothing more',
     saidBad.length ? saidBad.join(' | ') : saidAll.join(' | '));
 
-  // ---- his touch screens: the card fits each, with the row and the switches in it, and a finger works them
+  // ---- his touch screens: the card fits each, with the ways in it, and a finger works them
   for (const id of ['pixel-10', 'pixel-9', 'pixel-10-frame', 'ipad-chrome']) {
     const dev = pickDevices(id)[0];
     const { ctx: cf, page: F } = await open(contextOf(dev), 'k=*642&print=clocks&tc=t4.r1.0.r2', true, true);
@@ -273,20 +283,20 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     await cardOpen(F);
     const f0 = await card(F);
     ok(f0.pop.scroll <= f0.pop.wide + 1 && f0.page.scroll <= f0.page.wide + 1 && f0.pop.x >= -0.5 && f0.pop.r <= f0.page.w + 0.5 && f0.pop.b <= f0.page.h + 0.5
-        && f0.dirs.length === 3 && f0.dirs.every((d) => d.w >= 30 && d.h >= 38 && d.x >= f0.pop.x && d.r <= f0.pop.r + 0.5)
+        && f0.dirs.length === 3 && f0.dirs.flatMap((d) => [d.fore, d]).every((d) => d.w >= 33.9 && d.h >= 39.9 && d.x >= f0.pop.x && d.r <= f0.pop.r + 0.5)
         && !f0.stripBox,
-      `${dev.name}: the card is no wider than the screen and no taller; the switches are in it, a finger wide; no reversals row is rendered (n-1220-090028)`,
-      `(the screen ${f0.page.w}×${f0.page.h}; the card ${Math.round(f0.pop.wide)} px wide, its content ${Math.round(f0.pop.scroll)}, down to ${Math.round(f0.pop.b)}; switches ${f0.dirs.map((d) => Math.round(d.w) + '×' + Math.round(d.h)).join(', ')})`);
-    await F.tap('.tc-dir[data-gen="2"]'); await waitFrames(F, 10);
+      `${dev.name}: the card is no wider than the screen and no taller; the ways are in it, each a finger wide; no reversals row is rendered (n-1220-090028)`,
+      `(the screen ${f0.page.w}×${f0.page.h}; the card ${Math.round(f0.pop.wide)} px wide, its content ${Math.round(f0.pop.scroll)}, down to ${Math.round(f0.pop.b)}; ways ${f0.dirs.flatMap((d) => [d.fore, d]).map((d) => Math.round(d.w) + '×' + Math.round(d.h)).join(', ')})`);
+    await F.tap(wayKey(2, 0)); await waitFrames(F, 10);
     const f1 = await card(F);
-    await F.tap('.tc-dir[data-gen="0"]'); await waitFrames(F, 10);
+    await F.tap(wayKey(0, 0)); await waitFrames(F, 10);
     const f2 = await card(F);
     ok(f1.rev === '100' && onSwitch(f1) === 'BFF' && f1.problem === '' && f2.rev === '000' && onSwitch(f2) === 'FFF' && f2.problem === '' && f2.pop.scroll <= f2.pop.wide + 1,
-      `${dev.name}: a finger on each switch turns that mirror's time back off`,
+      `${dev.name}: a finger on each mirror's way on turns its time back`,
       `(${onSwitch(f0)} → ${onSwitch(f1)} (${f1.text}) → ${onSwitch(f2)} ("${f2.text}"))`);
     await shut(cf);
   }
-  // a surface with many ways (two handles: sixteen), on the narrowest of them: switches fit without widening the card
+  // a surface with many ways (two handles: sixteen), on the narrowest of them: they fit without widening the card
   {
     const dev = pickDevices('pixel-10-frame')[0];
     const { ctx: cf, page: F } = await open(contextOf(dev), 'k=oo&print=clocks&tc=t2.r0.r0.r0.r0', true, true);
@@ -384,22 +394,22 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
 
   // ---- the rows of the Time tab, swept (the screens: his laptop, his iPad, his phone, and the phone in Spacesheep's
   //      frame; the generators: mirrors with long names, a rotation, handles, glide reflections, a rotoreflection; the
-  //      periods: 4, 5 and 12, which put two to twelve offsets on a row): the switches stand in one column; what a
-  //      generator is stands whole between its name and its switch (at ÷ 12 on ∗333 the word "mirror" ran under the
-  //      switch, and on the iPad "translation" had 56 px of the 68 it needs); offsets that do not fit beside the
-  //      switch stand on a line of their own under it, and more than four always do
+  //      periods: 4, 5 and 12, which put two to twelve offsets on a row): the ways stand in one column; what a
+  //      generator is stands whole between its name and its ways (at ÷ 12 on ∗333 the word "mirror" ran under the
+  //      key, and on the iPad "translation" had 56 px of the 68 it needs); offsets that do not fit beside the
+  //      ways stand on a line of their own under them, and more than four always do
   const rowsOf = (pg) => pg.evaluate(() => {
     const pop = document.getElementById('tc-pop');
     const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, r: r.right, y: r.top, b: r.bottom }; };
     return {
       text: window.orbiflow.tc().text, problem: window.orbiflow.tc().info.problem, pop: { wide: pop.clientWidth, scroll: pop.scrollWidth },
-      // (a chip in a generator's row is a value on offer, and older checks and tools count them so: the switch is none,
-      //  and the row of reversals has no chip of a permutation. The M5's whole run of Sat 19 Dec 2026 found the hover
-      //  section's ".tc-gen .tc-chip:first-of-type" on two elements while the switch was a chip.)
+      // (a chip in a generator's row is a value on offer, and older checks and tools count them so: a way is none, and
+      //  there is no chip of a permutation. The M5's whole run of Sat 19 Dec 2026 found the hover section's
+      //  ".tc-gen .tc-chip:first-of-type" on two elements while the key for time's way was a chip.)
       stray: pop.querySelectorAll('.tc-gen .tc-chip').length - pop.querySelectorAll('.tc-gen .tc-chips .tc-chip').length, pchips: pop.querySelectorAll('.tc-pchip').length,
       rows: [...pop.querySelectorAll('.tc-gen-time')].map((row) => {
         const what = row.querySelector('.tc-what'), chips = [...row.querySelectorAll('.tc-chips .tc-chip')].map(box);
-        return { what: what.textContent, cut: what.scrollWidth > what.clientWidth + 0.5, whatBox: box(what), name: box(row.querySelector('.tc-name')), dir: box(row.querySelector('.tc-dir')), row: box(row),
+        return { what: what.textContent, cut: what.scrollWidth > what.clientWidth + 0.5, whatBox: box(what), name: box(row.querySelector('.tc-name')), dir: box(row.querySelector('.tc-ways')), row: box(row),
           n: chips.length, lines: new Set(chips.map((c) => Math.round(c.y))).size, top: Math.min(...chips.map((c) => c.y)), left: Math.min(...chips.map((c) => c.x)), right: Math.max(...chips.map((c) => c.r)) };
       }),
     };
@@ -428,20 +438,20 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
       if (r.text !== text || r.problem || !r.rows.length) bad.push(`${name}: the address gave "${r.text}" ("${r.problem}"), ${r.rows.length} rows`);
       if (r.pop.scroll > r.pop.wide + 1) bad.push(`${name}: the card's content is ${r.pop.scroll} px in ${r.pop.wide}`);
       if (r.stray || r.pchips) bad.push(`${name}: ${r.stray} chips in the generators' rows that are no value on offer, ${r.pchips} chips of a permutation on the Time tab`);
-      if (col.length && Math.max(...col) - Math.min(...col) > 0.5) bad.push(`${name}: the switches stand at ${col.map((x) => Math.round(x)).join(', ')}`);
+      if (col.length && Math.max(...col) - Math.min(...col) > 0.5) bad.push(`${name}: the ways stand at ${col.map((x) => Math.round(x)).join(', ')}`);
       for (const x of r.rows) {
         rowsSeen++;
         const beside = x.top < x.dir.b - 1;
         if (!beside) under++;
-        if (x.cut || x.name.r > x.whatBox.x + 0.5 || x.whatBox.r > x.dir.x + 0.5) bad.push(`${name}: "${x.what}" ${x.cut ? 'is cut short' : 'runs into its neighbour'} (${Math.round(x.whatBox.x)}–${Math.round(x.whatBox.r)}, the switch from ${Math.round(x.dir.x)})`);
-        if (beside && (x.left < x.dir.r - 0.5 || x.lines !== 1)) bad.push(`${name}: ${x.n} offsets beside the switch on ${x.lines} lines, from ${Math.round(x.left)} (the switch ends at ${Math.round(x.dir.r)})`);
-        if ((x.n > 4 && beside) || (x.n < 4 && !beside)) bad.push(`${name}: ${x.n} offsets ${beside ? 'beside the switch' : 'under the row'}`);
+        if (x.cut || x.name.r > x.whatBox.x + 0.5 || x.whatBox.r > x.dir.x + 0.5) bad.push(`${name}: "${x.what}" ${x.cut ? 'is cut short' : 'runs into its neighbour'} (${Math.round(x.whatBox.x)}–${Math.round(x.whatBox.r)}, the ways from ${Math.round(x.dir.x)})`);
+        if (beside && (x.left < x.dir.r - 0.5 || x.lines !== 1)) bad.push(`${name}: ${x.n} offsets beside the ways on ${x.lines} lines, from ${Math.round(x.left)} (the ways end at ${Math.round(x.dir.r)})`);
+        if ((x.n > 4 && beside) || (x.n < 4 && !beside)) bad.push(`${name}: ${x.n} offsets ${beside ? 'beside the ways' : 'under the row'}`);
         if (x.left < x.row.x - 0.5 || x.right > x.row.r + 0.5) bad.push(`${name}: the offsets run from ${Math.round(x.left)} to ${Math.round(x.right)}, the row from ${Math.round(x.row.x)} to ${Math.round(x.row.r)}`);
       }
       said.push(`${name}: ${r.rows.map((x) => x.n + (x.top < x.dir.b - 1 ? '' : '↓')).join(' ')}`);
     }
     ok(!bad.length && rowsSeen >= 20 && under >= 8,
-      `${dev.name}: in every row of the Time tab, on ${ROWS.length} surfaces and periods, the switches stand in one column, what the generator is stands whole between its name and its switch, and the offsets stand beside the switch on one line or under it, more than four always under; every chip of a generator's row is an offset on offer`,
+      `${dev.name}: in every row of the Time tab, on ${ROWS.length} surfaces and periods, the ways stand in one column, what the generator is stands whole between its name and its ways, and the offsets stand beside the ways on one line or under them, more than four always under; every chip of a generator's row is an offset on offer`,
       `(${rowsSeen} rows, ${under} with their offsets under; offsets by row, ↓ where under: ${said.join('; ')}${bad.length ? '. NOT SO: ' + bad.slice(0, 6).join('; ') : ''})`);
     await shut(cl);
   }
@@ -467,10 +477,10 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     const moved = namesA.length === 4 && namesB.length === 4 && namesA.join('|') !== namesB.join('|') && [...namesA].sort().join('|') === [...namesB].sort().join('|');
     const way = rowB.find((p) => /1/.test(p) && /0/.test(p)) || rowB[rowB.length - 1];
     const gIdx = way.indexOf('1');
-    if (gIdx >= 0) await press(S, `.tc-dir[data-gen="${gIdx}"]`);
+    if (gIdx >= 0) await press(S, wayKey(gIdx, 1));
     const set = await card(S);
     ok(moved && rowA.length === 4 && rowB.length === 4 && rowA[0] === '0000' && rowB[0] === '0000' && rowA.join(' ') !== rowB.join(' ') && set.rev === way && !set.problem && onSwitch(set) === way.replace(/1/g, 'B').replace(/0/g, 'F'),
-      '∗3232 along its shape slider, with nothing set: the mirrors come to stand at other places, the model offers the ways of the places as they are now, and toggling a switch takes the matching way',
+      '∗3232 along its shape slider, with nothing set: the mirrors come to stand at other places, the model offers the ways of the places as they are now, and a press on a mirror\'s way back takes the matching one',
       `(the mirrors ${namesA.join(', ')}, then ${namesB.join(', ')}; the ways ${rowA.join(' ')}, then ${rowB.join(' ')}; set ${set.rev} "${set.problem}")`);
     // and with a way set, the slider moved back as a hand moves it, in small steps: the same mirrors go on running
     // backwards, the card says them by the places its generators have, and the Clocks keep the law across every one
