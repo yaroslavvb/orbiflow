@@ -74,6 +74,12 @@ test('a look at a painted picture says the same of it wherever it stands: its li
   for (const [dx, dy] of [[6, 0], [-3, 3], [9, -5], [0, 5]]) { const own = look(dx, dy); for (const k of same) assert.ok(Math.abs(own[k] - home[k]) < 1e-9, `${k} at ${dx}, ${dy}: ${own[k]} and ${home[k]}`); }
   // (and it is no larger than what counts as the middle of a picture, which is its own middle, also where the controls take a part of the canvas)
   for (const at of [[6, 0], [9, -5]]) assert.equal(look(...at).centerBlurRatio, 1, `its middle at ${at}`);
+  // (a bright line where two halves of a picture were joined is sought in the picture's own middle, and nowhere else in it)
+  const lined = (at) => { const px = new Uint8Array(4096), mid = 0.375 * 32 + 7; for (let i = 0; i < 1024; i++) { const x = (i % 32) + 0.5, on = Math.hypot((x - mid) / (32 * 0.3), ((i >> 5) + 0.5 - 16) / (32 * 0.47)) < 1, l = !on ? 5 : Math.abs(x - mid - at) < 1 ? 235 : 70; px.set([l, l, l, 255], 4 * i); } return analyzePixelGrid(px, 32, 32, { discMask: [0.3, 0.47, 0.5, 0.375, 7 / 32, 0] }).seamScore; };
+  assert.ok(lined(0) > 0.3 && lined(4) === 0 && lined(-4) === 0, `${lined(0)}, ${lined(4)} and ${lined(-4)}`);
+  // (and one that is hardly larger than its own middle is not held against the two or three pixels that it has outside of that)
+  const edged = (x) => { const px = new Uint8Array(4096); for (let i = 0; i < 1024; i++) { const b = (i >> 5) + 0.5 - 16, on = Math.hypot(((i % 32) + 0.5 - 16 - 32 * x) / 6.2, b / 9.3) < 1, l = !on ? 4 : Math.abs(b) > 8 ? 220 * (i & 1) : 90 + (i & 1); px.set([l, l, l, 255], 4 * i); } return analyzePixelGrid(px, 32, 32, { discMask: [6.2 / 32, 9.3 / 32, 0.5, 0.5, ...(x ? [x, 0] : [])] }).centerBlurRatio; };
+  assert.ok(edged(0) < 0.45 && edged(0.125) === 1, `${edged(0)} and ${edged(0.125)}`);
   const rosette = (discMask) => {
     let now = 1000; const m = createFidelityTracker({ nowFn: () => now }), px = new Uint8Array(4096); for (let k = 0; k < 1024; k++) px.set([...((k >> 5) < 9 && (k + (k >> 5)) % 3 ? [190, 120, 60] : [4, 5, 5]), 255], 4 * k);
     for (let i = 0; i < 12; i++, now += 480) m.sampleCanvasPixels(px, 32, 32, { source: 'pebbles', isCircularOrRosette: true, discMask, t: now }); return m.get().anomalies.map((a) => a.kind);

@@ -460,6 +460,8 @@ export function outOfMotion(looks, i, spare, kx, ky = null) {
 // Where a pixel of a look lies.
 const IN = 1, CORE = 2, RIM = 4, OUTER = 8, BORDER = 16, TOP = 32, FOOT = 64, HEART = 128;
 let plan = null;
+/** How far from the canvas's middle, gone along with it, a picture that stands aside has its own: where the controls take a part of the canvas the two are not one. (In its usual place the canvas's counts.) */
+const ownMiddle = (dm, aside) => (aside.some(Boolean) ? (dm?.[3] ?? 0.5) - 0.5 : 0);
 /**
  * Of each pixel, where it lies and which of the 16 blocks it is in: the same for every look at one view, so the last is kept. Where it lies is told
  * of the picture and not of the pane: `aside`, how far that stands from its usual place.
@@ -470,8 +472,7 @@ function planOf(width, height, dm, aside) {
   const n = width * height, at = new Uint8Array(n), block = new Uint8Array(n);
   const topBandEnd = height / 3, botBandStart = (2 * height) / 3;
   const cxMin = width * 0.25, cxMax = width * 0.75, cyMin = height * 0.25, cyMax = height * 0.75;
-  // (the middle of a picture that stands aside is its own, and not that of the canvas gone along with it: where the controls take a part of the canvas the two are not one)
-  const own = left || down ? (centreX - 0.5) * width : 0;
+  const own = ownMiddle(dm, aside) * width;
   let inside = 0;
   for (let y = 0; y < height; y++) {
     const up = y - down * height, v = (y + 0.5) / height - down, by = Math.min(3, Math.floor((y * 4) / height)), band = (up >= 0 && up < topBandEnd ? TOP : 0) | (up >= botBandStart && up < height ? FOOT : 0);
@@ -640,8 +641,10 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   const meanFine = meanOr(inner.fineSum, inner.innerN, 0);
   const meanEdge = meanOr(inner.edgeSum, inner.innerN, 0);
   const meanLap = meanOr(inner.lapSum, inner.innerN, 0);
-  const centerSharpness = meanOr(inner.centerFineSum, inner.centerCnt, meanFine);
-  const edgeSharpness = meanOr(inner.edgeFineSum, inner.edgeCnt, meanFine);
+  // (a picture that was moved, and is hardly larger than what counts as its middle, has no outside to hold that against)
+  const small = aside.some(Boolean) && inner.edgeCnt < 0.1 * inner.innerN;
+  const centerSharpness = small ? meanFine : meanOr(inner.centerFineSum, inner.centerCnt, meanFine);
+  const edgeSharpness = small ? meanFine : meanOr(inner.edgeFineSum, inner.edgeCnt, meanFine);
   const topSharpness = meanOr(inner.topFineSum, inner.topFineCnt, meanFine);
   const botSharpness = meanOr(inner.botFineSum, inner.botFineCnt, meanFine);
 
@@ -667,7 +670,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   };
   const centerSeam = (vertical) => {
     // (the middle of the picture, where that stands aside)
-    const dim = vertical ? width : height, off = Math.round(dim * aside[vertical ? 0 : 1]);
+    const dim = vertical ? width : height, off = Math.round(dim * (vertical ? aside[0] + ownMiddle(dm, aside) : aside[1]));
     let seam = off ? axisSeamAt(vertical, Math.floor(dim / 2) - 1 + off, Math.floor(dim / 2) + off) : axisSeamAt(vertical, Math.max(2, Math.floor(dim / 2) - 1), Math.min(dim - 3, Math.floor(dim / 2)));
     if (seam > 0 && dim >= 16) {
       const q1 = Math.floor(dim / 4) + off, q3 = Math.floor((3 * dim) / 4) + off;
