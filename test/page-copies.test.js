@@ -1,5 +1,6 @@
 // page-copies.test.js: when what one press can bring is begun before the press (src/page-copies.js, prepareAhead): once nothing has
-// been drawn for a second, one thing at a time, and not while the page moves, sleeps or has the Surface in front.
+// been drawn for a second, one thing at a time, and not while the page moves, sleeps or has the Surface in front; and under a picture that moves
+// when a hand is at the key of a list, or the list is open.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageCopies } from '../src/page-copies.js';
@@ -9,22 +10,28 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, names: 0 }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, forPress: 0, names: 0, list: '', fluid: false, quick: true }, nothing = new Proxy({}, { get: () => () => null });
+  const keys = Object.fromEntries(['print-pick', 'views-key'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
-  t.mock.method(globalThis, 'setTimeout', (fn, ms) => timers.push({ at: now + ms, fn }));
+  let made = 0;
+  t.mock.method(globalThis, 'setTimeout', (fn, ms, ...a) => { timers.push({ id: ++made, at: now + ms, fn: () => fn(...a) }); timers.sort((x, y) => x.at - y.at); return made; });
+  t.mock.method(globalThis, 'clearTimeout', (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); });
   t.mock.method(loop, 'isActive', () => is.moves);
   t.mock.method(loop, 'isPaused', () => is.asleep);
   t.mock.method(loop, 'afterPicture', (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
-  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), hasFirstDraws: () => is.left > 0,
+  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, mayComeAhead: () => is.quick, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), firstDrawForPress: ({ moves, whole }) => begun.includes('pane') && is.forPress > 0 && !!begun.push((moves ? 'move' : 'rest') + (whole ? 'all' : '') + is.forPress--), hasFirstDraws: () => is.left > 0,
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
-  createPageCopies({
-    page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
-    parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: () => null, stage2: null },
+  Object.assign(parts, { printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
+  const copies = createPageCopies({
+    page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
+    parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
   });
   const to = (ms) => { while (timers.length && timers[0].at <= ms) { const next = timers.shift(); now = next.at; next.fn(); } now = ms; return [begun.join(' '), timers.length]; };
-  return { is, disc, to, turns, draw: () => disc.draw({}) };
+  /** The same, with a picture drawn at each sixtieth of a second, after which one waiting turn is taken. */
+  const runTo = (ms) => { while (now + 1000 / 60 <= ms) { to(now + 1000 / 60); disc.draw({}); turns.splice(0, 1)[0]?.fn(); } return begun.join(' '); };
+  return { is, disc, to, runTo, turns, copies, hand: (key, type, pointerType = 'mouse') => keys[key].heard[type]({ pointerType }), draw: () => disc.draw({}) };
 }
 
 test('what one press can bring is begun once nothing has been drawn for a second, one thing at a time, and then nothing waits', (t) => {
@@ -79,6 +86,33 @@ test('and nothing is begun while the page moves, sleeps or has the Surface in fr
   assert.deepEqual(p.to(620_000), ['pane globe', 0]);
   p.is.front = true; p.draw();
   assert.deepEqual(p.to(630_000), ['pane globe pane peirce', 0]);
+});
+
+// (out of the running Jets every press set out cold until Sun 27 Dec 2026: another painter stood in for the print's own for 0.6 to 2.5 s, softer, and then it jumped)
+test('under a picture that moves it is begun when a press is near: a mouse rests on the key of the prints, a finger comes down on it, or their list is open', (t) => {
+  for (const [how, comes] of [
+    ['a mouse', (p) => { p.hand('print-pick', 'pointerenter'); assert.equal(p.runTo(1050), '', 'one that passes over it asks for nothing'); }],
+    ['a finger', (p) => p.hand('print-pick', 'pointerdown', 'touch')], ['the list, by the keyboard', (p) => { p.is.list = 'prints'; }],
+  ]) {
+    const p = page(t);
+    Object.assign(p.is, { moves: true, left: 1, forPress: 3, fluid: true });
+    assert.equal(p.runTo(1000), '', 'the Jets never rest');
+    comes(p);
+    assert.equal(p.runTo(how === 'the list, by the keyboard' ? 2300 : 1400), 'pane rest3 rest2 rest1 globe', `${how}: the painter, the first draws that a print at rest waits for, and then what else a press may ask for`);
+    p.is.forPress = 1; p.disc.sphereChart = 'lee';
+    if (how === 'a finger') { p.hand('print-pick', 'pointerleave', 'touch'); assert.equal(p.runTo(5000), 'pane rest3 rest2 rest1 globe', 'and nothing once it has gone, with no list open'); }
+    t.mock.restoreAll();
+  }
+});
+
+test('the views\' list has it begun for a print of the pane\'s, and not for a fluid, which makes its own; and a card that would hold each picture for it, in its line, is left alone', (t) => {
+  for (const [list, more, made] of [['views', {}, 'pane globe'], ['card', {}, 'pane globe'], ['views', { fluid: true }, ''], ['prints', { quick: false }, ''], ['', {}, '']]) {
+    const p = page(t);
+    Object.assign(p.is, { moves: true, list }, more);
+    assert.equal(p.runTo(3000), made, JSON.stringify({ list, ...more }));
+    assert.deepEqual([p.copies.isNear('prints'), p.copies.isNear('views')], [list === 'prints', list === 'views' || list === 'card']);
+    t.mock.restoreAll();
+  }
 });
 
 // (their first scroll under the Jets or the Clocks, where no rest comes, stood for the 23 to 49 ms of it: Sun 27 Dec 2026)

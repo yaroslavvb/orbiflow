@@ -477,14 +477,15 @@ export function drawFold(gl, dst, w, h, pic, backed = !!pic && !pic.over) {
  *   hide(), isShown(), canvas(), getGpuMetrics()
  * The stage's own ground is seen between the scrolls, as on the canvas under it. `redraw()`: asks the page for its picture anew, once a
  * program is there that was not when it was asked for. `lines`: the canvas has the mirrors' lines alone (foldLines), over a drawing.
+ * `isForPress()`: a press may be about to bring its print, under a picture that moves (page-copies.js).
  */
-export function createFoldStage(under, redraw = null, lines = false) {
+export function createFoldStage(under, redraw = null, lines = false, isForPress = () => false) {
   let cv = null, g = null, painter = null, shown = false, up = false, fence = null, frames = 0;
   // (the context too: in the print's first picture it stood 13 ms in the way, and up to 190. No first draw while the pattern
-  // moves: this canvas has the picture that stands, and the driver would have held those that move to build what they do not use)
+  // moves, unless this print may be the next: this canvas has the picture that stands, and the driver would have held those that move to build what they do not use)
   const made = programsAhead({
     context: open, specs: PROGRAM,
-    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive()) painter.draw(null, 2, 2, BLANK, false); }],
+    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive() || isForPress()) painter.draw(null, 2, 2, BLANK, false); }],
   });
   const here = () => made.ask(redraw) && painter;
   function open() {

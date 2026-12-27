@@ -96,3 +96,26 @@ test('the first press of the Surface: a finger has its programs begun as it come
   assert.ok(drawn(mac).isAhead && drawn(mac).at < 1800, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
   assert.equal(drawn(passes), undefined, 'and not before a hand comes, under a print that never rests');
 });
+
+// (out of the running Jets, which never rest, a press found nothing made until Sun 27 Dec 2026: the canvas's painter stood in for the print's own for 0.9 s on
+//  this card, softer, and then it jumped. LISTED in src/plan-pane.js names what the short list's prints are drawn with: a print that needs more than that shows here)
+test('another print out of the running Jets comes at once and by its own painter: what its first picture is drawn with is made while the list is open', async () => {
+  const cases = [['*642', 'quotient'], ['*642', 'weave'], ['*642', 'clocks'], ['632', 'quotient'], ['632', 'weave'], ['*532', 'weave']];
+  const runs = await Promise.all(cases.map(([sig, print]) => opened('--seconds', '3.6', '--device', 'laptop', '--links', 'beside', '--address', `#k=${sig}&print=jets`, '--press', '#print-pick@600', '--press', `.print-opt[data-print="${print}"]@3000`)));
+  for (const [i, [visit]] of runs.entries()) {
+    const name = `${cases[i][1]} on ${cases[i][0]}`, isFirst = (x) => x.at >= 2990 && x.at < 3000 + 2 * PICTURE;
+    assert.deepEqual(visit.errors, [], name);
+    const made = visit.told.filter((x) => x.what === 'link' && x.on === 'chain-gl' && x.at > 600 && x.at < 3000).length;
+    assert.ok(made > 15, `${name}: ${made} programs of the pattern's painter are made while the list is open, and the canvas's would have to stand in for it`);
+    assert.deepEqual(visit.told.filter((x) => x.what === 'draw' && !x.isAhead && isFirst(x)).map((x) => `${x.on}, ${x.size} signs, by ${x.by.slice(0, 9).join(' < ')}`), [], `${name}: what its first pictures draw with for the first time`);
+    assert.deepEqual(asked({ waits: visit.waits.filter(isFirst) }), [], `${name}: what the page stands for in them`);
+  }
+});
+
+test('and on a card that links in its line nothing is made for the open list but what it has made before, and the picture under it goes on', async () => {
+  const [first, next] = await opened('--seconds', '2.5', '--visits', '2', '--press', '#print-pick@600');
+  const since = (visit, what) => visit.told.filter((x) => x.what === what && x.at > 600 && /^(chain-gl|clocks)/.test(x.on));
+  assert.deepEqual([since(first, 'link'), since(first, 'draw')], [[], []]);
+  assert.ok(lost(first.stands.filter((x) => x.at > 600)) <= 1, 'no picture but the one that the Jets lose without a list');
+  assert.ok(lost(next.stands.filter((x) => x.at > 600)) <= 2, `the next visit: ${lost(next.stands.filter((x) => x.at > 600))} lost`);
+});

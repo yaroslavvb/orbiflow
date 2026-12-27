@@ -36,7 +36,7 @@ import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
-import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
+import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
@@ -194,7 +194,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * on the card (planFlat).
    */
   function tellChain(o, f) {
-    if (!chainGL || chainGL.isInitialized()) return;
+    if (!chainGL || (chainGL.isInitialized() && !chainGL.hasFirstDraws())) return;
     const alone = !!o.fluid, isBall = o.kind === 'S';
     if (isBall || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, isBall }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
@@ -2032,6 +2032,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
+  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }));
+  /** May its painter be made under a picture that moves, for a press that is near? (chain-gl.js) */
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead();
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */

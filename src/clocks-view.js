@@ -90,7 +90,7 @@ export function createClocksView(deps) {
   const ball = createBallPainter(canvas, { scrolls: flatScrolls, ready: redrawn });
   // (and the one of a hyperbolic surface at every pixel: clocks-fold-gl.js. `folded`: the last frame was its, here or in the pane's
   // shutter, and no copy was walked to for it; `mirrorsHere`: the pane has left the mirrors' lines to it)
-  const fold = createFoldStage(canvas, redrawn);
+  const fold = createFoldStage(canvas, redrawn, false, deps.isForPress);
   let folded = false, mirrorsHere = false;
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   const fronts = createFrontExposure();

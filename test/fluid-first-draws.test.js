@@ -492,6 +492,34 @@ test('the table of Peirce\'s square, or of Lee\'s triangle, is made between two 
   }
 });
 
+test('what another view is drawn with is made whole while a hand is at the list of the views, or it is open: one program in a frame, one first draw at a time, and the press finds it there', async () => {
+  // (∗642's list has no view that wants a program of its own. On a card that links in its line only what it has made before: test/card-programs.test.js, mayBeAhead)
+  for (const [sig, from, ...charts] of [['632', 'plane', 'riemann', 'proj'], ['*442', 'proj', 'riemann', 'plane'], ['∞×', 'plane', 'ring', 'riemann'], ['*532', 'globe', 'peirce', 'lee', 'mercator']]) {
+    const v = visit();
+    try {
+      await v.open(sig, from, { load: true });
+      const idle = async (n) => { const all = []; for (let i = 0; i < n; i++) { all.push(...v.frames(2)); await shaderCompile.whenIdle(); } return all; };
+      await idle(40);                                                                   // (what any piece has made at idle)
+      const before = v.events.programsCompiled;
+      holds(`${sig}, with no hand near`, await idle(20), { still: true, window: true });
+      assert.equal(v.events.programsCompiled, before, `${sig}: nothing more is made for later`);
+      v.at.near = 'views';
+      v.ahead();
+      holds(`${sig}, with a hand at the views`, await idle(40), { still: true, window: true });
+      const made = v.events.programsCompiled - before;
+      assert.ok(made > 0, `${sig}: something is made`);
+      for (const chart of charts) {
+        v.turnTo(chart);
+        const pressed = v.frames(12), own = (tags) => tags.filter((tag) => /^chart |table$/.test(tag));   // (Riemann's sphere has a window of finer ink besides)
+        holds(`${sig}, pressed into ${chart}`, pressed, { still: true, window: true });
+        assert.deepEqual(own(pressed.flatMap((f) => [...f.linked, ...f.first.map(({ prog }) => prog.tag)])), [], `${sig} in ${chart}: what is begun there, or drawn with for the first time`);
+        if (chart === 'peirce' || chart === 'lee') assert.ok(pressed.every((f) => f.byTable), `${chart}: read by its table from the first picture on`);
+        await shaderCompile.whenIdle();
+      }
+    } finally { v.restore(); }
+  }
+});
+
 test('an offset in time finds its programs made at idle; and where the card does not say when one is linked, has them made then, one in a frame', async () => {
   for (const khr of [true, false]) {
     for (const [sig, chart, tc] of [['3333', 'disc', 't3.1.0.0'], ['632', 'plane', 't6.1.2'], ['332', 'globe', 't3.1.2']]) {

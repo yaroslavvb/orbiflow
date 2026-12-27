@@ -168,6 +168,18 @@ export function watchBar(doc, fn) {
 export const onKey = (el) => !!(el && typeof el.closest === 'function' && el.closest('button, a[href], input, select, label, [role="button"], [role="tab"], [role="slider"]'));
 
 /**
+ * A hand is about to press `key`: comes(isDown) once a mouse has rested on it a moment (one that only passes over it asks for nothing), and as a
+ * pointer goes down on it, a finger's some 80 ms before its press; leaves() as it goes. can(): whether a press there brings anything now.
+ */
+export function nearKey(key, { can = () => true, comes, leaves = () => {} }) {
+  let dwells = 0;
+  const come = (isDown) => { clearTimeout(dwells); if (can()) comes(isDown); };
+  key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') dwells = setTimeout(come, 80, false); });
+  key?.addEventListener('pointerleave', () => { clearTimeout(dwells); leaves(); });
+  key?.addEventListener('pointerdown', () => come(true));
+}
+
+/**
  * Do `fn` once the tap that has just come up has reached its key: after its click, or a moment later where none comes.
  * The browser asks anew what is under the finger for the click, some time after the finger has gone, and on a busy
  * machine a page that had begun to move by then gave it to nothing.

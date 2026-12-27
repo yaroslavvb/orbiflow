@@ -175,6 +175,24 @@ planStrands.asks = done(['collarGL', 'outlineOnly', 'effTravelE', 'effTravelPsu'
 
 /** The shutter that a picture of the plane goes through in chain-gl while it moves, by the name of its program there: the flat plane's, the disc's, or the one that every other hyperbolic chart has. */
 export const strandsShutter = (kind, chart) => (kind === 'E' ? 'flowPlaneFast' : kind !== 'H' ? '' : chart === 'disc' ? 'flowDiscFast' : 'flowChart');
+/** The first draws that a picture waits for as it moves ('program picture', as chain-gl.js names them): of the programs of its scene, or of the painter that folds it, of its shutter and of the two copies that one is given. */
+export function moversOf({ kind, chart, names = [], folds = '' }) {
+  const shutter = strandsShutter(kind, chart);
+  return [...(folds ? [`fold${kind} light`] : [...names].map((name) => `${name} shown`)), `${shutter} light`, `${shutter} canvas`, 'meshCopy light', 'gather light'];
+}
+/** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
+const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
+/** The first draws of the others, which the folding painter has, and its picture of one piece. */
+const FOLDED = ['canvas', 'light'], PIECE = ['ground', 'ribbon', 'comma'];
+/**
+ * The first draws that a print's first picture waits for, whichever of the list a press brings: on the canvas for a pattern that stands, or as Play moves it (`moves`); `whole`: the long list is open. (Each holds the card for 20 to
+ * 200 ms, so no more is made ahead under a picture that moves. What a print that stands needs as a hand takes it is made while it stands: chain-gl.js, prepareShutter.)
+ */
+export function firstOfPress({ kind, chart, moves = false, whole = false }) {
+  const names = LISTED[kind];
+  if (!names) return [];
+  return [...(moves ? moversOf({ kind, chart, names }) : names.map((name) => `${name} canvas`)), ...(whole ? [`fold${kind} ${FOLDED[+moves]}`, ...PIECE.map((name) => `${name} light`)] : [])];
+}
 
 /**
  * Whether the plane's picture, where no GL row drew it, is painted on the pool for chain-gl's 2D shutter (wants2DBlur:

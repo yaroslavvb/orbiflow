@@ -121,8 +121,9 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
   asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
 - **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
-  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`), and
-  on Android never one that opens a WebGL context of its own: Chrome keeps eight there.
+  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`): at rest, or
+  under a picture that moves once a hand is at a list (`isNear`; what a new print of the short list is drawn with goes into `LISTED`,
+  `plan-pane.js`). On Android never one that opens a WebGL context of its own: Chrome keeps eight there.
 - **Anything that lies on a picture that moves** (a canvas, a label, a line over a print) goes through the picture's own
   exposure, and has its row in `moving-layers.js`, which says through which (`test/moving-layers.test.js`).
   `tools/sharp-layers.mjs` reads the picture itself, and shows what rides sharp over it.
