@@ -175,15 +175,18 @@ export function createPainter(gl, scene, { size = 256, moments = 60, hops = 48, 
     return s;
   }
 
-  /** A picture. t: seconds. view: { chart, middle: [x, y] (px), px (to a unit of the chart), pan, toBall (by columns) }. kinds: 1 blown, 2 caught, 3 both. whole: the whole walk at every pixel. */
-  function draw(flow, { t, view, w, h, target = null, kinds = 3, soft = 0.12, whole = false, nudge = [0, 0], ...opts }) {
+  /** A picture. t: seconds. view: { chart, middle: [x, y] (px), px (to a unit of the chart), pan, toBall (by columns) }. kinds: 1 blown, 2 caught, 3 both. whole: the whole walk at every pixel. clip: [x0, x1]. */
+  function draw(flow, { t, view, w, h, target = null, kinds = 3, soft = 0.12, whole = false, nudge = [0, 0], clip = null, ...opts }) {
     const now = t / scene.period, p = whole ? tracedP : relayedP, { u } = p, na = Math.floor(now * hops + 1e-4), nb = Math.floor(-now * hops + 1e-4);
     const A = whole ? null : sheetOf(flow, na, opts), B = whole ? null : sheetOf(flow, nb, opts);
     begin(p); tell(u, flow, opts);
     if (!whole) { tex(3, gl.TEXTURE_2D, A.t); tex(4, gl.TEXTURE_2D, B.t); gl.uniform1i(u.uSheetA, 3); gl.uniform1i(u.uSheetB, 4); gl.uniform2f(u.uPart, Math.max(0, now - na / hops), Math.max(0, -now - nb / hops)); }
     gl.uniform1f(u.uSoft, soft); gl.uniform1f(u.uNow, now); gl.uniform1i(u.uKinds, kinds); gl.uniform2f(u.uNudge, nudge[0], nudge[1]);
     aim(u, view, h);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // (clip: only the pixels from the one x to the other, for two pictures beside each other in one)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h);
+    if (clip) { gl.enable(gl.SCISSOR_TEST); gl.scissor(clip[0], 0, Math.max(0, clip[1] - clip[0]), h); }
+    gl.drawArrays(gl.TRIANGLES, 0, 3); if (clip) gl.disable(gl.SCISSOR_TEST);
   }
   let driftP = null;
   /** How far the wind carries what is at each pixel in dt seconds (from t on), into the frame that is bound: DRIFT_FS. */
