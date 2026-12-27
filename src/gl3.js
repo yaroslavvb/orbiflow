@@ -22,6 +22,7 @@
 //   S.keepLast(moving, goes)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
+//   S.aside()                 where a hand has put the figure in its pane: { at: how far from its usual place, middle: that place, r: its radius, size: the pane's }, CSS px; null: nowhere else
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
 //   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
@@ -221,7 +222,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = S.parting = () => false; S.invalidateRect = () => {};
-  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.slid = () => null;
+  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.slid = S.aside = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
@@ -460,6 +461,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
   const bareMiddle = () => [(rectW * (1 + shiftX)) / 2, (rectH * (1 - lift())) / 2], paneEnds = () => [openW > 2 ? openW : rectW, rectH];
   const placedBy = () => placePx(place, placeShare(), place[0] || place[1] ? figureR() : 0, bareMiddle(), paneEnds());
+  S.aside = () => { const at = placedBy(); return at.some(Boolean) ? { at, middle: bareMiddle(), r: figureR(), size: [rectW, rectH] } : null; };
   /** Where the figure is to stand in the pane as that is now: its middle and its radius, px of the page. */
   const placeInPane = () => { const [x, y] = bareMiddle(), [dx, dy] = placedBy(); return { x: rectLeft + x + dx, y: rectTop + y + dy, r: figureR() }; };
   /** Where it stands in the picture at the time `at`, and how much of the last picture is there still. */

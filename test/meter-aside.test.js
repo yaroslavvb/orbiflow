@@ -232,6 +232,20 @@ test('so little of a picture as a hand leaves in its pane is no look at it, and 
   assert.ok(flowing({ at: way, n: 90, hidden: (i) => i >= 30 }).odd.includes('content-vanished'), 'black in the middle of a zoom');
 });
 
+test('a figure on the Surface that a hand takes to the edge of its pane has not vanished, and one that is gone where it stands has', () => {
+  const size = [1230, 908], r = 260, shown = (at, dark) => {
+    let now = 1000; const m = createFidelityTracker({ nowFn: () => now }), mask = (c) => math.figureMask(c.some(Boolean) ? { at: c, middle: [453, 454], r, size } : null);
+    for (let i = 0; i < 70; i++, now += 60) {
+      const c = at(i), px = new Uint8Array(4096); for (let k = 0; k < 1024; k++) { const q = Math.hypot((((k % 32) + 0.5) / 32) * 1230 - 453 - c[0], (((k >> 5) + 0.5) / 32) * 908 - 454 - c[1]) / r, on = q > 0.45 && q < 0.95 && !dark(i); px.set([...(on ? [60 + 50 * (k % 3), 130, 120] : [0, 0, 0]), 255], 4 * k); }
+      m.sampleCanvasPixels(px, 32, 32, { source: 'surface', discMask: mask(c), moving: String(c) !== String(at(i - 1)), stepPx: Math.hypot(...c.map((v, j) => v - at(i - 1)[j])), picture: i + 1, t: now });
+    }
+    const g = m.get(); return [g.pops, [...new Set(g.anomalies.map((a) => a.kind))]];
+  };
+  // (as far as the page lets it go, there, and home)
+  for (const [x, y] of [[-453 - r + 48, 0], [0, 454 + r - 48], [340, -454 - r + 48]]) assert.deepEqual(shown((i) => { const s = smooth(i / 25) * (1 - smooth((i - 40) / 25)); return [s * x, s * y]; }, () => false), [0, []], `to ${x}, ${y}`);
+  assert.deepEqual(shown(() => [200, 100], (i) => i > 30), [1, ['content-vanished']]);
+});
+
 test('the card is told where this picture is seen and where the one before was, and a ball that is turned where it stands by the step of its own middle', () => {
   const told = [], gl = meterCard(), own = gl.uniform4f; gl.uniform4f = (at, ...v) => { if (at?.name === 'uAside') told.push(v.map((x) => +x.toFixed(6))); return own(at, ...v); };
   const pipe = createFidelityGL({ useSpatialStats: true }), picture = smallPicture((u) => u); assert.ok(pipe.attachGL(gl, {}));

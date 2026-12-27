@@ -743,6 +743,8 @@ export const chartDiscMask = (kind, chart, radius, width, height, fitW, aside) =
   ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW, aside) : null);
 /** … and of a picture that ends at none: where it stands, and how far it reaches from there (0: it goes on for ever). */
 const placeMask = (width, height, aside, reach) => (aside?.[0] || aside?.[1] ? [0, 0, 0, 0.5, ...asideFor(width, height, aside), reach / width, reach / height] : [0, 0, 0]);
+/** … and of a figure on the Surface's stage (gl3.js, aside), which a hand can take to the edge of its pane as well. null: it stands in its usual place. */
+export const figureMask = (aside) => aside && [0, 0, 0, aside.middle[0] / aside.size[0], ...asideFor(...aside.size, aside.at), aside.r / aside.size[0], aside.r / aside.size[1]];
 /** How far aside of its usual place the picture of the pane `disc` stands, px across and down (disc.js, viewOffset). */
 export function asideIn(disc) {
   const middle = disc?.cx && (disc.paneMiddle?.() ?? null);

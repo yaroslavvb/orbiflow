@@ -156,6 +156,9 @@ test('the Surface\'s look is told how far its camera went, whether a slider move
   at = null; look(); assert.equal(look().moving, false);
   animating = true; const turned = look({}, { stepPx: 31, zoomPx: 0 }); assert.deepEqual([turned.moving, turned.stepPx, turned.zooming, turned.sliding, turned.alive], [true, 31, false, false, false]);
   const zoomed = look({ slidingNow: true, fstate: { fluidRunning: true } }, { stepPx: 9, zoomPx: 9 }); assert.deepEqual([zoomed.zooming, zoomed.sliding, zoomed.alive], [true, true, true]);
+  // (and where a hand has put the figure in its pane, in parts of that)
+  assert.equal(zoomed.discMask, null); stage.aside = () => ({ at: [200, -100], middle: [400, 300], r: 160, size: [1000, 600] });
+  assert.deepEqual(look().discMask, [0, 0, 0, 0.4, 0.2, -100 / 600, 0.16, 160 / 600]);
 });
 
 test('how far the Surface\'s camera went from one picture to the next is said once, and not across two panes', () => {

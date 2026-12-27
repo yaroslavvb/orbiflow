@@ -16,7 +16,7 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     if (!isFluidNow && !activeDraw) return;
     // (where the picture stands in its pane, and stood: a zoom moves it, and a hand that takes the whole of it along, place-hand.js. Where the page itself has set it that is no travel)
     const aside = asideIn(disc), prevAside = f.fstate?.zoomChanged ? lastAside : aside;
-    lastAside = aside;
+    lastAside = disc.deep?.() ? null : aside;               // (past 16 times a picture has no middle that goes along with it)
     const cameraStep = {
       kind: m ? m.kind : 'H', chart: activeChart(),
       W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,

@@ -211,9 +211,10 @@ test('the Surface has the same hand: the figure goes along in its pane, the eye 
       const { S } = F, q = S.camera().q.slice(), frame = () => F.frames();
       takes(F, how, [400, 300], [490, 240], { frame })(); F.frames(60); const { x, y } = S.view;
       assert.ok(Math.abs(x * R - 90) < 1e-6 && Math.abs(y * R + 60) < 1e-6 && turned(q, S.camera().q) === 0 && S.camera().zoom === 1, `${how}: ${x * R}, ${y * R}`);
+      const { at, middle, r, size } = S.aside(); assert.ok(at.every((v, i) => Math.abs(v - [90, -60][i]) < 1e-6) && middle.join() === '400,300' && size.join() === '800,600' && Math.abs(r - S.figurePx()) < 1e-6, `${how}: and the stage says so to the meter, ${at}, ${r} px`);
       takes(F, how, [400, 300], [9400, 300], { frame })(); F.frames(60); assert.ok(S.view.x * R > 300 && S.view.x * R < 400 + (S.figurePx() - IN_SIGHT) + 1, `${how}: some of it stays in sight, ${S.view.x * R}`);
       takes(F, 'a mouse', [400, 300], [400, 300], { frame })(); F.say('pointerdown', 1, [400, 300], { pointerType: 'mouse' }); for (let i = 1; i < 9; i++) { F.say('pointermove', 1, [400 + 9 * i, 300], { pointerType: 'mouse' }); F.frames(); } const kept = S.view.x;
-      assert.ok(turned(q, S.camera().q) > 20 && S.view.x === kept, `${how}: an ordinary drag turns it where it stands`); S.resetView(); assert.deepEqual([S.view.x, S.view.y, S.view.zoom], [0, 0, 1]);
+      assert.ok(turned(q, S.camera().q) > 20 && S.view.x === kept, `${how}: an ordinary drag turns it where it stands`); S.resetView(); assert.deepEqual([S.view.x, S.view.y, S.view.zoom, S.aside()], [0, 0, 1, null]);
       const eye = S.camera().q.slice(); onAnIpad(F, [400, 300], frame); F.frames(60);
       assert.ok(S.view.zoom === 1 && turned(eye, S.camera().q) === 0 && Math.abs(S.view.x * R + 60) < 0.01 && Math.abs(S.view.y * R - 40) < 0.01, `on an iPad: zoom ${S.view.zoom}, at ${S.view.x * R}, ${S.view.y * R}`);
       S.view = { az: 0.2, el: 0.1, zoom: 1.2, x: 0.3, y: -0.2 }; assert.deepEqual([S.view.x, S.view.y], [0.3, -0.2]); S.view = { az: 0.2, el: 0.1, zoom: 1.2 }; assert.deepEqual([S.view.x, S.view.y], [0, 0], 'a view is set whole');
