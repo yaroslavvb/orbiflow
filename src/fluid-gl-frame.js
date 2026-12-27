@@ -162,13 +162,15 @@ export function installFrame(ctx) {
   // The average is the brighter of the two where the ink is thin. So where the ink goes to another grid, as a zoom ends, its share goes over in LIGHT_S of the print's own time, and not in the one picture: on 3333,
   // ∗237 and ∗642 that was 6 to 13 % darker than the one before it until Sun 27 Dec 2026. (For some hours of that day it went by the finest grid of the card, whatever grid the ink was on. In a window under 2,500 by 1,900
   // pixels a pattern of small tiles rests on the coarser one, sharp, and had a halo of the average round each shape: the strongest edges of ∗642 a third and more weaker than before)
+  // A lower level of the quality, whose ink is on a coarser grid, keeps the share that level 0 has in this window.
   const LIGHT_S = 1;
   const light = { domain: -1, chart: '', lod: 0, at: 0 };
   function weighLight() {
-    const lod = Math.log2(ctx.DYE_RES), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
+    const dye = frame.tierR > 0 ? Math.max(ctx.DYE_RES, ctx.wantAdaptiveDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
+    const lod = Math.log2(dye), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
     light.lod = isOther ? lod : light.lod + Math.max(-may, Math.min(may, lod - light.lod));
     light.domain = ctx.domainSeq; light.chart = frame.chart; light.at = ctx.simTime;
-    return light.lod === lod ? ctx.DYE_RES : 2 ** light.lod;
+    return light.lod === lod ? dye : 2 ** light.lod;
   }
 
   /** The grids that the picture wants, given to it while it rests. Gives whether there are any, with the programs to draw them. */

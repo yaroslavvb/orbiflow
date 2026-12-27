@@ -153,3 +153,24 @@ test('a picture that rests has the share of the average that its own ink asks fo
   }
   assert.ok(went >= 4, `the ink went to another grid ${went} times, or nothing is tried here`);
 });
+
+test('a lower level of the quality, whose ink is on a coarser grid, leaves the light of the picture as it was, and so does the way back', () => {
+  let coarser = 0;
+  for (const [sig, chart, device] of [['3333', 'disc', 'desktop'], ['3333', 'disc', 'tablet'], ['∗642', 'disc', 'desktop'], ['∗237', 'klein', 'phone'], ['2222', 'riemann', 'desktop'], ['2222', 'riemann', 'tablet']]) {
+    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
+      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, of = flat ? { subtype: 'wallpaper', cellScale, scaleE: euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }).scaleE, riemannView: view } : null;
+      let own = null, grid = 0;
+      for (const tier of [0, 1, 2, 3, 0]) for (let i = 0; i < 80; i++) {
+        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...of });
+        const u = e.draws.filter((d) => (flat ? d.u.uFinePx : d.u.uCoarser) !== undefined).at(-1)?.u; if (!u) continue;
+        // (how many texels of the ink fall on a pixel, as the average's share goes by them)
+        const has = e.f.stats().dyeRes, texels = Math.log2(has / e.f.getFidelityMetrics().wPx) + (flat ? Math.log2(u.uFinePx) : -u.uCoarser);
+        own ??= texels; grid ||= has; if (has < grid) coarser++;
+        assert.ok(Math.abs(texels - own) < 5e-3, `${sig} on a ${device}, ${chart}, level ${tier}, picture ${i}, an ink of ${has}: weighed as ${(2 ** (texels - own)).toFixed(3)} times as fine`);
+      }
+    } finally { e.restore(); }
+  }
+  assert.ok(coarser > 200, `${coarser} pictures on a coarser ink than level 0 has`);
+});

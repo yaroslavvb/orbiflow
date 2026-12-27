@@ -66,8 +66,8 @@ export function installDomain(ctx) {
     domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
     displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false, inkPitch: 0,
   };
-  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly) => {
-    const { isPhone, isTouch } = ctx.dev, { lastCanvasW, lastCanvasH, domHx, domHy } = ctx;
+  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW, lastCanvasH = ctx.lastCanvasH) => {
+    const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
