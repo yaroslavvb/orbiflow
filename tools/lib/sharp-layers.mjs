@@ -327,7 +327,7 @@ export async function takeView(browser, url, view, { context, px = 40, sharp = 2
     }
     const off = Math.max(0, ...taken.map((s) => s.off));
     if (taken.length < 0.6 * sharp || off > 0.3) return { ...says, note: taken.length < 0.6 * sharp ? `only ${taken.length} sharp pictures on its way` : `the way back is another: ${off.toFixed(2)} of a step beside it` };
-    return { ...says, dpr: Math.round(context.deviceScaleFactor || 1), moving, hidden, taken, off };
+    return { ...says, dpr: context.deviceScaleFactor || 1, moving, hidden, taken, off };
   };
   try {
     const A = await pageAt(true);
@@ -347,7 +347,9 @@ export function readTaken({ moving, taken, hidden, dpr }, { picture = false } = 
     const without = hidden.map((o) => ({ name: o.name, map: sharpOver(lit(o.png), way, told) }));
     for (const p of read.places) { const all = sum(read.map, p), left = without.map((o) => [sum(o.map, p) / all, o.name]).sort((a, b) => a[0] - b[0]); p.by = left.length && left[0][0] < 0.5 ? left[0][1] : ''; }
   }
-  return { places: read.places, score: read.score, ...(picture ? { picture: encodeRgbaPng(marked(M, truths[names.indexOf('soft')], read.places), 2 * w + 8, h) } : {}) };
+  // (a phone has 2.44 of its own pixels to one of CSS, and is read by twos: its places are told in CSS px all the same)
+  const css = Math.max(1, Math.round(dpr)) / dpr, inCss = (p) => ({ ...p, ...Object.fromEntries(['x', 'y', 'w', 'h'].map((k) => [k, Math.round(css * p[k])])) });
+  return { places: read.places.map(inCss), score: read.score, ...(picture ? { picture: encodeRgbaPng(marked(M, truths[names.indexOf('soft')], read.places), 2 * w + 8, h) } : {}) };
 }
 
 /** Two pictures side by side as RGBA, with a frame round each place in the first. */

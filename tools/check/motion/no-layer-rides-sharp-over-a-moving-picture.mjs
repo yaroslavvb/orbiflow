@@ -34,11 +34,11 @@ section('no layer rides sharp over a moving picture ("I thought there was a shar
   } }); } };
   await Promise.all([some(), some()]);
   for (const [what, , motions, , planted] of CELLS) for (const motion of motions) {
-    const { note, places, errors: said } = seen.get(what + motion), [p] = places;
-    errors.push(...said);
+    const { note, places } = seen.get(what + motion), [p] = places;
     const more = note || (p ? `${places.length} places, the worst ${p.w} by ${p.h} px at ${p.x}, ${p.y} on ${p.by || 'no one layer'}, ${p.strong.toFixed(1)} L* over the mean, ${Math.round(100 * Math.min(1, p.kept))} % of what a sharp picture has there` : 'nothing was found');
     if (planted) ok(!note && places.some((q) => q.by === planted && q.kept > 0.5), `a ring that the check lays over ${what} is found, under a ${motion}`, more);
     else ok(!note && !p, `nothing rides sharp over ${what}, under a ${motion}`, more);
   }
   ok(!unknown.size, 'and every layer in sight has its row in src/moving-layers.js', [...unknown].join(' '));
+  errors.push(...new Set([...seen.values()].flatMap((s) => s.errors || [])));
 }, 60);

@@ -30,6 +30,7 @@ test('every canvas of the page has a row, or is none that is seen', () => {
   let made = 0;
   for (const f of files) {
     const all = code(f), here = [...all.matchAll(/(\w+) = (?:\w+ = )?(?:document|doc)\.createElement\('canvas'\)|(?:document|doc)\.createElement\('canvas'\)|new OffscreenCanvas\(/g)];
+    assert.equal(here.length, (all.match(/createElement\(\s*['"`]canvas|<canvas\b|OffscreenCanvas\(/g) || []).length, `src/${f} makes a canvas in a way that this test does not read`);
     let unnamed = 0;
     for (const m of here) {
       made++;
