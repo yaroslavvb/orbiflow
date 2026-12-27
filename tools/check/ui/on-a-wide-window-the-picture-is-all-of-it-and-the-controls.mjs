@@ -39,8 +39,11 @@ for (const host of ['pages', 'frame']) {
           // (a tap outside: on the picture beside it; with the scissors on, where the picture chooses, on the title)
           const dec = !!g.side, x = what === 'the ⓘ' || what === 'the catalogue' ? [10, 10] : dec ? [g.field.l + 30, g.field.t - 22] : [g.W * 0.3, g.H * 0.6];
           if (touch) await P.touchscreen.tap(...x); else await P.mouse.click(...x);
-          const gone = await P.waitForFunction((s) => { const el = document.querySelector(s); return !el || el.hidden || !el.getClientRects().length || !!(el.closest('dialog') && !el.closest('dialog').open); }, sel, { timeout: 4000 }).then(() => true, () => false);
-          if (!gone) { stays.push(at); await P.keyboard.press('Escape'); }
+          const goes = () => P.waitForFunction((s) => { const el = document.querySelector(s); return !el || el.hidden || !el.getClientRects().length || !!(el.closest('dialog') && !el.closest('dialog').open); }, sel, { timeout: 4000 }).then(() => true, () => false);
+          // (Play's card stays under a hand on the picture, and has a key of its own to put it away: his notes of Wed 16 Dec 2026, 09:52, "keep that selector there until I press play again" and "have a little dismiss button")
+          const card = sel === '#path-pop';
+          if (card) { await waitFrames(P, 12); if (!(await up(P, sel))) stays.push(`${at}: it went at the tap`); else await press('#path-close'); }
+          if (!(await goes())) { stays.push(card ? `${at}: its own key leaves it` : at); await P.keyboard.press('Escape'); }
           await rest(P);
         }
       };
@@ -104,7 +107,7 @@ for (const host of ['pages', 'frame']) {
     ok(lines.length === 0, 'on the full screen the line of the meter has its width', list(lines));
     ok(moved.length === 0, 'the full-screen key stands at the right end of its row, and it, the field and the two tabs at one place in every pane', list(moved));
     ok(covers.length === 0 && opened >= 40, 'nothing that opens (the prints with the viscosity, the views, Time + Color, Play\'s card, the question mark of Unfold, the ⓘ, the catalogue) lies on a key or leaves the window, and no key in any pane is under anything', covers.length ? list(covers) : `(${opened} opened)`);
-    ok(stays.length === 0, 'a tap outside puts each of them away', list(stays));
+    ok(stays.length === 0, 'a tap outside puts each of them away; but Play\'s card stays under it, and goes at its own key', list(stays));
     ok(presses.length === 0, 'a press beside the card, under it or in the middle of the picture reaches the picture; one on the card\'s own ground does not', list(presses));
     ok(twins.length === 0, 'with the scissors on, and both pictures up, the round arrow of each stands on its own picture: no two of them together in the column', list(twins));
     // (the scissors went out of the bar while a guest was up until Thu 24 Dec 2026. His note of that day, 11:03: "When I start unfolding, the cut button disappears and is replaced
