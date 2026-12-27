@@ -98,7 +98,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
   }
 
   function planeMotion() {
-    const { m } = page.view, { H, E: [c, s, x, y], prevSphereView } = camAcc.frame;
+    const m = page.view.m, { H, E: [c, s, x, y], prevSphereView } = camAcc.frame;
     return m.kind === 'H' ? psuToSO21(H) : m.kind === 'E' ? [c, -s, x, s, c, y, 0, 0, 1] : prevSphereView ? mul3(m.st.view, transpose3(prevSphereView)) : I3;
   }
 
