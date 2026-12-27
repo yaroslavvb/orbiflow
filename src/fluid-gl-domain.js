@@ -66,10 +66,9 @@ export function installDomain(ctx) {
     domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
     displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false, inkPitch: 0,
   };
-  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, knobs = true) => {
+  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, stepRate = ctx.readKnob('fluid.stepRate')) => {
     const { isPhone, isTouch } = ctx.dev, { lastCanvasW, lastCanvasH, domHx, domHy } = ctx;
-    const stepRate = knobs ? ctx.readKnob('fluid.stepRate') : undefined;
-    const displayFilter = knobs ? adaptiveGridDisplayFilter(stepRate) : undefined;
+    const displayFilter = adaptiveGridDisplayFilter(stepRate);
     dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
     dyeS.DYE_RES = ctx.DYE_RES; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
     dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
@@ -85,8 +84,11 @@ export function installDomain(ctx) {
     return res;
   };
 
-  /** The finest grid that this card has of the ink of a piece in a chart: under a zoom, at level 0. By its texels the average of the ink's light is weighed, whatever grid the ink is on (fluid-display-uniforms.js, uCoarser). */
-  const finestDyeRes = (domain, chart) => wantAdaptiveDyeRes(domain, chart, 2, 0, ctx.dyeOnly, false);
+  /**
+   * The finest grid that this card has of the ink of a piece in a chart: under a zoom, at level 0, at the full step rate. By its texels the average of the ink's light is weighed, whatever grid the
+   * ink is on (fluid-display-uniforms.js, uCoarser). (A phone of the weakest class has the smallest one at every level and zoom: gridDisplayFilter)
+   */
+  const finestDyeRes = (domain, chart) => wantAdaptiveDyeRes(domain, chart, 2, 0, ctx.dyeOnly, 1);
 
   /** The picture's size before there is a picture: the canvas's under it. */
   function seedCanvasDimsFromOverlay() {

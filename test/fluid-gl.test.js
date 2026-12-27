@@ -6404,7 +6404,9 @@ test('the average of the ink\'s light is weighed by the window\'s pixels at leve
   try {
     resetFlags(); clearForcedKnobs();
     for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2], ['desktop_high', 1200, 900, 2]]) {
-      const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature('3333')), d = buildFluidDomain(m), p = picToDomMatrix(m, d);
+      // (the weakest class reads its ink plainly, and has no finer grid than the one before a zoom: src/plan-fluid.js, gridDisplayFilter)
+      const weak = gpuClass === 'mobile_low', finest = weak ? 512 : 1024;
+      const f = createFluidGL(env.overlayCanvas, { gpuClass, ...(weak ? { getKnob: (name) => (name === 'fluid.displayFilter' ? 'bilinear' : undefined) } : null) }), m = makeModel(parseSignature('3333')), d = buildFluidDomain(m), p = picToDomMatrix(m, d);
       f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
       const sizes = new Set(), grids = new Set();
       let by = 0;
@@ -6415,7 +6417,7 @@ test('the average of the ink\'s light is weighed by the window\'s pixels at leve
         assert.ok(told, `${where}: the picture is told it`);
         const [has, coarser] = told, cells = (grid / has) * 2 ** -coarser;
         // (none of these is a phone, whose ink is on one grid at every zoom: test/riemann-light.test.js)
-        if (!by) { by = 1024 / has; assert.equal(coarser, Math.log2(grid / 1024), `${where}: to the last bit`); }
+        if (!by) { by = finest / has; assert.equal(coarser, Math.log2(grid / finest), `${where}: to the last bit`); }
         sizes.add(f.getFidelityMetrics().wPx); grids.add(grid);
         assert.ok(Math.abs(Math.log2(cells / by)) < 2e-3, `${where}: ${cells.toFixed(1)} cells of ink to a pixel, by which it is weighed, and ${by.toFixed(1)} at level 0 on the finest grid`);
       }
