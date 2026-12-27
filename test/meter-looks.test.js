@@ -141,6 +141,30 @@ test('both ways of looking at the Clocks see them on the stage\'s own ground, an
   asked[0](new Uint8ClampedArray(4096).fill(40)); assert.deepEqual(told.map((x) => x[0]), [40, 50, 60]);
 });
 
+test('a ring that turns is looked at with the tint that stands beyond it, on a canvas over what turns, as it is at rest', (t) => {
+  // (the Clocks, the Scrolls and Draw on a frieze's ring with its marks shown. From Fri 25 Dec 2026 on that tint stays in motion on the pane's own canvas (disc.js, layRingBase), the look did not see it there, and the
+  // first picture of Play, and at times of a drag, was a pop: 0.027 of the light gone, where the picture on the screen had what it had at rest)
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const had = globalThis.getComputedStyle; globalThis.getComputedStyle = () => ({ backgroundColor: 'rgb(0, 0, 0)' });
+  t.after(() => { if (had) globalThis.getComputedStyle = had; else delete globalThis.getComputedStyle; });
+  const looked = [], asked = [], pane = { width: 1200, height: 800, parentElement: { parentElement: null } }, tint = { inner: 100, outer: 250, cx: 400, cy: 300, W: 1200, H: 800, ink: 'rgba(100,200,50,0.5)' };
+  let stands = tint, come = [];
+  const probes = createCanvasProbes({
+    looker: {}, getC2El: () => pane, isShown2: () => true, isInTick: () => false, fluidy: () => false, getFluid: () => null, getModel: () => ({ kind: 'E' }), activeChart: () => 'ring',
+    getDisc: () => ({ isGlActive: () => true, hasGlProbePending: () => come.length > 0, pollGlProbe: () => ({ results: come.splice(0) }), kickGlProbe: (meta) => asked.push(meta) > 0, ringTint: () => stands }),
+  }, { fidelity: createFidelityTracker(), sample: (pixels, w, h, meta) => looked.push([pixels.slice(), meta.flipY]), readBack() {}, printKind: () => 'clocks', isMobile: () => false, isIdleMobile: () => false });
+  const look = () => {
+    probes.maybeScheduleNonFluidProbe({ force: true, source: 'clocks', moving: true, renderPath: '2d-blur' });
+    // (it comes some pictures later, and by then the ring may stand)
+    stands = null; come = [{ buf: new Uint8Array(4096), w: 32, h: 32, meta: asked.pop() }]; probes.runNonFluidProbe();
+    return looked.pop();
+  };
+  const [seen, fromTheFoot] = look(), at = (x, y) => [...seen.slice(4 * (32 * (31 - Math.floor(y / 25)) + Math.floor(x / 37.5)), 4 * (32 * (31 - Math.floor(y / 25)) + Math.floor(x / 37.5)) + 3)];
+  assert.equal(fromTheFoot, true);
+  assert.deepEqual([at(400, 300), at(400, 470), at(230, 300), at(400, 20), at(1100, 300), at(400, 700)], [[50, 100, 25], [0, 0, 0], [0, 0, 0], [50, 100, 25], [50, 100, 25], [50, 100, 25]], 'in the hole and beyond the ring, and not on it');
+  assert.ok(look()[0].every((v, i) => (i % 4 === 3 ? v === 255 : v === 0)), 'and none where there is none');
+});
+
 test('the Surface\'s look is told how far its camera went, whether a slider moves it, and that Unfold opens it', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 0);
   const told = [], print = { kind: 'pebbles', torusMode: 'paint' }; let at = null, animating = false;
