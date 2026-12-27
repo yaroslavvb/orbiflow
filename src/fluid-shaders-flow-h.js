@@ -4,7 +4,7 @@
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { GLSL_HDR } from './fluid-shaders-common.js';
+import { GLSL_HDR, RIM_AHEAD_GLSL } from './fluid-shaders-common.js';
 import { MOBIUS_H_APPLY_GLSL } from './fluid-shaders-parts-h.js';
 
 // Keep the radius decision outside the hot pan loop. Both paths use the
@@ -13,7 +13,7 @@ const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
       vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? radialFromW(wj) : wj;
       vec2 posj = uRect.xy + pj * uRect.z;`;
 const discFlowTap = `${discFlowPosition}
-      float weight = cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
+      float weight = share * (cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0);
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
       if (weight > 0.0) {
@@ -161,7 +161,7 @@ out vec4 o;
 // (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
 vec2 radialToW(vec2 q) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
 vec2 radialFromW(vec2 w) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
-` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
+` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + RIM_AHEAD_GLSL + `
 vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w;
   float di = m.z * z.y;
@@ -247,7 +247,7 @@ ${FLOW_HALF_PLANE_GLSL}
     q *= inversesqrt(max(1e-8, r2)) * sqrt(held);
     r2 = held;
   }
-  float wSum = 0.0;
+  float wSum = 0.0, share = 1.0;
   // An uncropped disc stays inside its source rectangle under every isometry.
   vec2 inset = min(uRect.xy, uCssSize - uRect.xy);
   bool cropped = uRect.z > min(inset.x, inset.y);
@@ -276,9 +276,13 @@ ${FLOW_HALF_PLANE_GLSL}
       // Scale in the displayed chart before the inverse camera move.
       // A centred inner pass may re-enter the visible disc at later taps.
       vec2 qt = q * gain + uZoomOffset * (gain - 1.0);
-      gain *= uRadiusStep.y;
       float rr = dot(qt, qt);
-      if (rr >= 1.0) continue;
+      // (as a place comes in over the rim behind the disc, the moment that has it first is no whole one: a tap stands for the time half way to the next on either
+      // side. With whole ones a line along that rim had one more than the next, and they stood there as a comb, as a hand took the whole disc along)
+      share = clamp(rimAhead(qt, (qt + uZoomOffset) * (uRadiusStep.y - 1.0)) + 0.5, 0.0, 1.0);
+      gain *= uRadiusStep.y;
+      if (share <= 0.0) continue;
+      if (rr >= held) { qt *= sqrt(held / rr); rr = held; }
       vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : uChart == 5 ? radialToW(qt) : qt;
       ${discFlowTap}
     }

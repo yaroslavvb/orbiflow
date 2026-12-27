@@ -138,7 +138,8 @@ const MOMENTS_BY_ZOOM_GLSL = `      vec2 uvBase = vec2((pos.x - uCenter.x) / uSp
         float r0 = length(uvBase);
         fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
       }
-      int zoomTaps = fSpan < tentT ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
+      // (as many of them for all of a slide: with fewer where less of it is, the numbers of moments stood along the rim ahead as fine lines)
+      int zoomTaps = fSpan < tentT && uZoomAbout == vec2(0.0) ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
       float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
       vec3 groundS = ground * globeShade;
       if (fSpan > 1e-6) {
