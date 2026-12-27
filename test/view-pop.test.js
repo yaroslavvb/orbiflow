@@ -67,6 +67,8 @@ test('a zoom is written as its number alone: a half as a fraction, no "×", and 
   assert.equal(zoomText(8), '8');
   assert.equal(zoomText(12.4), '12');
   assert.equal(zoomText(10000), '10000');
+  // (Riemann's sphere goes on to ten thousand million: from a hundred thousand on by the power of ten, which has room in the card)
+  for (const [z, text] of [[99999, '99999'], [99999.6, '10⁵'], [1e5, '10⁵'], [1.6e5, '2·10⁵'], [3.2e7, '3·10⁷'], [9.6e8, '10⁹'], [1e10, '10¹⁰']]) assert.equal(zoomText(z), text);
   assert.equal(zoomText(NaN), '');
   assert.equal(zoomText(0), '');
   for (const z of [0.35, 0.5, 1, 2, 4, 8, 250]) assert.ok(!/[×x]/.test(zoomText(z)), String(z));

@@ -156,15 +156,6 @@ export function packBands(bands, linear) {
   return { n: bands.length, law, ink, least: Math.min(...bands.map((b) => b.rib)) };
 }
 
-/**
- * The same place of a flat pattern near the lattice's middle: Vi (the picture's plane to the model's) without the whole steps
- * of the lattice that it holds, so that a picture slid far away has as many digits left for the pattern as one at home.
- */
-export function homeVi(Vi, { inv, e1, e2 }) {
-  const i = Math.round(inv[0] * Vi[2] + inv[1] * Vi[5]), j = Math.round(inv[2] * Vi[2] + inv[3] * Vi[5]);
-  return i || j ? [Vi[0], Vi[1], Vi[2] - i * e1[0] - j * e2[0], Vi[3], Vi[4], Vi[5] - i * e1[1] - j * e2[1]] : Vi;
-}
-
 /** A law as the shader takes it (domain-gl-shaders.js, FLAT_LAW_GLSL). zoom: the widest a line is goes with it, and not under what it is at 1, as in every other picture of these prints. */
 export function packLaw(law, { zoom = 1, edge = null } = {}) {
   const fam = new Float32Array(4 * LAW_MOST), line = new Float32Array(4 * LAW_MOST), tone = new Float32Array(12), ink = new Float32Array(9), most = Math.max(1, zoom), edgeRgb = safeHexRgb(edge, [0.07, 0.09, 0.09]);
@@ -189,15 +180,17 @@ const THIN_FROM = 0.5;
  * over another canvas (a fluid's, the Clocks'), in the inks and the finer pen that marks have there, and keep their size
  * under a zoom, where in the prints drawn here a zoom is a magnifying glass (chain-gl-layers.js, pen). There a line keeps
  * its width until the copies are half as large as in the plane (THIN_FROM): so fine a one would soon be lost.
+ * steps: what the pose was told less of (ball-near.js, poseAt). The dashes and the arrows along a line do not repeat by the cell: they are told by how much they begin sooner for it, or they would go to and fro on their lines as he drags.
  */
-export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin }) {
+export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin, steps = [0, 0] }) {
+  const dash = euclidDashSpec(cssScale).periodE, arrows = euclidArrowSpec(cssScale, 85).periodE, from = new Float32Array(2 * MARK_FAMS), of = (l, step) => { const t = (l.to[0] * steps[0] + l.to[1] * steps[1]) / step; return (t - Math.round(t)) * step; };
   const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(20);
-  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
-  marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); });
+  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE, !over)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
+  marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); from.set([of(l, dash), of(l, arrows)], 2 * i); });
   marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (MARK_MAX * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
   const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, markFill(over)], over ? parseCssColor(markRimInk(dark)) : [0, 0, 0, 0]];
   all.forEach((c, i) => inks.set(over ? [...rgbToLin(c), c[3]] : rgbaOverGroundToLin(c, groundSrgb, groundLin), 4 * i));
-  return { lines: marks.lines.length, points: marks.points.length, fam, way, pt, to, inks, pen: [pen / (cssScale * (over ? THIN_FROM : 1)), pen * mag, euclidDashSpec(cssScale).periodE, euclidArrowSpec(cssScale, 85).periodE], arrow: (6.2 * mag) / kRef };
+  return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [pen / (cssScale * (over ? THIN_FROM : 1)), pen * mag, dash, arrows], arrow: (6.2 * mag) / kRef };
 }
 
 /**

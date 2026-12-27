@@ -9,6 +9,9 @@ import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { installViewPop } from './page-pops.js';
 
+/** The largest zoom that the card's slider has. */
+const SLIDER_MOST = 1000;
+
 export function installViewCard({ page, ask, parts, dom: { $ } }) {
   const { disc } = parts;
   const { isKind, hasPattern, onBand, patZoomMin, patZoomMax, activeEuclidChart } = ask;
@@ -28,10 +31,11 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
     setView: (id) => parts.charts.setChart(id),
     // (the slider goes from the chart's one end to the other, and stands still as the picture moves. `end`: how far in the place in the middle
     //  of the picture lets one go, which on Riemann's sphere is another with every step of the ball; or how far in it stands already, taken there
-    //  by a pointer. A hyperbolic picture goes on past the slider's 8 under a wheel alone)
+    //  by a pointer. A hyperbolic picture goes on past the slider's 8 under a wheel alone, and Riemann's sphere past its 1,000: with all of
+    //  its ten thousand million the zooms that he uses would stand in the first fifth of the slider)
     zoom: () => {
       if (!hasPattern()) return null;
-      const z = page.view.patZoom, max = isKind('H') ? ZOOM_MAX : patZoomMax();
+      const z = page.view.patZoom, max = isKind('H') ? ZOOM_MAX : Math.min(SLIDER_MOST, patZoomMax());
       return { z, min: patZoomMin(), max, end: isKind('E') ? Math.max(parts.camera.zoomEnd(), z) : max };
     },
     zoomBy: (d) => disc.zoomBy(d, undefined, undefined, 'asked'),

@@ -236,7 +236,7 @@ export function createPlayController(deps) {
     }
     if (!q.customV) {
       const wantV = goSpeed(q);
-      if (wantV > 0 && Math.abs(wantV - q.v) > 1e-9) { q.v = wantV; q.plan = null; }
+      if (wantV > 0 && Math.abs(wantV / q.v - 1) > 1e-6) { q.v = wantV; q.plan = null; }   // (a part of itself: ten thousand million times in on Riemann's sphere all of it is 2e-11)
     }
     return Math.min((q.v * stride) / 1000, q.until - q.done);
   }

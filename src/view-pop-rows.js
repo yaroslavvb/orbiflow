@@ -12,10 +12,12 @@ const CLOSE_DETENTS = [0.5, 2, 4], DOUBLING_LEAST = 0.13;
 /** The slider goes by the zoom's logarithm to base 2, so that a doubling is the same way anywhere on it. */
 export const zoomOfSlider = (v) => 2 ** Number(v);
 export const sliderOfZoom = (z) => Math.log2(Math.max(1e-9, z));
-/** A zoom as the card writes it: the number alone, a half as a fraction (as Play's card writes its pace). */
+const RAISED = [...'⁰¹²³⁴⁵⁶⁷⁸⁹'];
+/** A zoom as the card writes it: the number alone, a half as a fraction (as Play's card writes its pace), and from a hundred thousand on by its power of ten, 3·10⁷. */
 export function zoomText(z) {
   if (!Number.isFinite(z) || !(z > 0)) return '';
   if (Math.abs(z - 0.5) < 0.005) return '½';
+  if (z >= 99999.5) { const [first, power] = z.toExponential(0).split('e+'); return `${first === '1' ? '' : first + '·'}10${[...power].map((d) => RAISED[d]).join('')}`; }
   if (z >= 99.5) return String(Math.round(z));
   if (z >= 9.95) return z.toFixed(0);
   const t = z.toFixed(z < 0.995 ? 2 : 1);

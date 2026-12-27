@@ -5,19 +5,39 @@
 import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
-import { UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
+import { ballOf, edgeAt } from './ball-near.js';
 import { strokeWithChart } from './pane-shutter.js';
 
 export const TAU = 2 * Math.PI;
+
+/** The largest circle that a canvas is given, px: its numbers have 24 bits, and this one is 0.03 px off there. */
+const CIRCLE_MOST = 5e5;
+const isHuge = (G) => G.chartId === RIEMANN_ID && G.Rpx > CIRCLE_MOST;
+/** The disc that a chart ends at (G: its geometry, euclid-chart.js), laid on a canvas's path. Of Riemann's sphere that is zoomed in on past that largest circle, what the picture has of it: the points of its edge, and round by the inside; or all of the picture. */
+export function layDisc(ctx, G) {
+  const N = isHuge(G) ? ballOf(G) : null, edge = N && edgeAt(N, G.W, G.H);
+  if (!N) { ctx.arc(G.cx, G.cy, G.Rpx, 0, TAU); return; }
+  if (!edge) { ctx.rect(0, 0, G.W, G.H); return; }
+  const r = Math.hypot(...N.p), far = (4 * Math.hypot(G.W, G.H)) / r, inward = ([x, y]) => [x - far * N.p[0], y + far * N.p[1]];
+  [...edge, inward(edge.at(-1)), inward(edge[0])].forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  ctx.closePath();
+}
+/** The rim of such a disc: strokeRim's, or of so large a ball the line of its edge through the picture, where there is one. */
+export function strokeDisc(ctx, G, width, dark) {
+  if (!isHuge(G)) { strokeRim(ctx, G.cx, G.cy, G.Rpx, width, dark); return; }
+  const edge = edgeAt(ballOf(G), G.W, G.H);
+  if (edge) strokeWithChart(ctx, (pen) => edge.forEach(([x, y], i) => { if (i) pen.lineTo(x, y); else pen.moveTo(x, y); }), width, rimInk(dark));
+}
 
 /**
  * Begin the picture of a flat chart (the sphere's, or one of the plane's projected ones): clip to its disc, or to the
  * window, on the ground's colour, or, where `ground` is null, over what is painted there already.
  */
-export function openChart(ctx, { W, H, cx, cy, Rpx }, disc, ground) {
+export function openChart(ctx, G, disc, ground) {
   ctx.save();
   ctx.beginPath();
-  if (disc) ctx.arc(cx, cy, Rpx, 0, TAU); else ctx.rect(0, 0, W, H);
+  if (disc) layDisc(ctx, G); else ctx.rect(0, 0, G.W, G.H);
   if (ground !== null) { ctx.fillStyle = ground; ctx.fill(); }
   ctx.clip();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -42,8 +62,15 @@ export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, 
   }, width, rimInk(dark));
 }
 
-/** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. */
-export function shadeLimb(ctx, cx, cy, Rpx, dark) {
+/** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. seen: how large the picture is, [W, H], for a ball so large that a canvas has no digits for its circles: there all of the picture is as dark as its middle. */
+export function shadeLimb(ctx, cx, cy, Rpx, dark, seen = null) {
+  if (seen && Rpx > CIRCLE_MOST) {
+    // (which of the circles from that of 0.55 to the ball's own goes through the middle: the larger root)
+    const [u, v] = [(seen[0] / 2 - cx) / Rpx + 0.18, (seen[1] / 2 - cy) / Rpx + 0.18], a = 2 * 0.18 ** 2 - 0.45 ** 2, b = -0.18 * (u + v) - 0.55 * 0.45, c = u * u + v * v - 0.55 ** 2;
+    const t = Math.max(0, Math.min(1, (-b - Math.sqrt(Math.max(0, b * b - a * c))) / a));
+    ctx.fillStyle = dark ? `rgba(0,0,0,${0.34 * t})` : `rgba(20,40,38,${0.14 * t})`; ctx.fillRect(0, 0, ...seen);
+    return;
+  }
   const shade = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
   shade.addColorStop(0, 'rgba(0,0,0,0)');
   shade.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');

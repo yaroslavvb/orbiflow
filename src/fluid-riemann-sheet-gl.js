@@ -3,7 +3,8 @@
 
 import { defineFlag } from './flags.js';
 import { deleteFbo } from './gl-utils.js';
-import { turnAbout, sheetTurn, sheetMargin, sheetZMin, sheetSpanRim, sheetReach, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
+import { sheetMargin, sheetZMin, sheetSpanUp, sheetReach, sheetSeen, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
+import { ballOf, turnFrom, turnPx, turnWay } from './ball-near.js';
 import { readMaxTexSize } from './device-profile.js';
 import { beginScaledOut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { countPasses } from './fluid-display-metrics.js';
@@ -73,28 +74,15 @@ export function releaseRiemannSheet(ctx) {
 /** At rest: the sheets are made, and those of a picture that has changed its size are made again, now and not under the next hand. */
 export const refitRiemannSheets = (ctx, frame, F, sheetP) => { ensureRiemannSheetFbo(ctx, sheetP, frame.wPx, frame.hPx, F.mainOutFbo, true); };
 
-const sheetTurnOut = { D: new Array(9).fill(0), axis: [0, 0, 1], angle: 0 };
-const sheetStepMat = new Array(9).fill(0);
-const sheetStrideMat = new Array(9).fill(0);
 const sheetShutterTapsOut = { cTaps: 0, cNoJit: false, n1: 0, n: 0, nodes: 0, few: 0, soft: 0, reads: 0 };
 const sheetReachOut = [0, 0, 0, 0];
 const sheetGrowOut = [0, 0, 0, 0];
-function sheetStep(axis, step, radial, out, ox = 0, oy = 0) {
-  if (!radial) return turnAbout(axis, step, out);
-  const e = Math.exp(step), d = e - 1;
-  out.fill(0);
-  out[0] = out[4] = e;
-  out[6] = ox * d;
-  out[7] = oy * d;
-  out[8] = 1;
-  return out;
-}
+const sheetSeenOut = [0, 0, 0, 0, 0, 0];
 
 // Look back along rays from the zoom pivot. For an expanding disc, the source
 // may be outside the screen but never beyond the disc itself; for a shrinking
 // off-screen pivot, pixels can still be pulled past the edge toward it.
-function zoomReach(d, cx, cy, radius, w, h, kx, ky, out, ox = 0, oy = 0) {
-  const px = cx - ox, py = cy - oy;
+function zoomReach(d, cx, cy, radius, w, h, kx, ky, out, px, py) {
   const x0 = Math.max(0, cx - radius), x1 = Math.min(w, cx + radius);
   const y0 = Math.max(0, cy - radius), y1 = Math.min(h, cy + radius);
   const g = Math.expm1(d);
@@ -117,46 +105,45 @@ const sheetLayoutOut = { ox: 0, oy: 0, x0: 0, y0: 0, w: 0, h: 0, ax0: 0, ay0: 0,
 // ---- a frame from the sheet
 
 // How the sphere went over the step, written again at each frame that asks for a sheet: a zoom about a point (radial, its
-// log; ox, oy the point's offset, uOx, uOy the same on the unit sphere) or a turn about sheetTurnOut.axis; the angle from
-// one moment to the next (stepAngle) and over the whole exposure; in two passes or in one; and the size of the sphere.
-const T = { radial: 0, ox: 0, oy: 0, uOx: 0, uOy: 0, kx: 1, ky: 1, rCss: 0, two: false, stepAngle: 0, whole: 0, canSheet: false };
+// log; px, py the point in the picture) or a turn (its axis as long as its angle); the part of either from one moment to
+// the next (part), and its log or its angle over the whole exposure; in two passes or in one; and the size of the sphere.
+const T = { radial: 0, px: 0, py: 0, turn: [0, 0, 0], kx: 1, ky: 1, rCss: 0, two: false, part: 0, whole: 0, canSheet: false };
 
 function turnOfFrame(frame, S) {
   const { W, H, wPx, hPx, Rpx, Ge, before, nTaps } = frame;
   const { fbOpenE, openAll, chartTravelPx, cReachPx, cTaps } = S;
-  const th = sheetTurn(Ge.riemannView, before.riemannView, sheetTurnOut);
-  const radial = before.zoomLogDelta || 0;
-  const ox = radial ? before.zoomOffsetX || 0 : 0;
-  const oy = radial ? before.zoomOffsetY || 0 : 0;
+  const turn = turnFrom(before.riemannView, Ge.riemannView), th = Math.hypot(...turn), radial = before.zoomLogDelta || 0;
   const kx = wPx / W, ky = hPx / H, rCss = Ge.Rpx || Rpx;
   // (the sheet's own count, beside the one pass's for this frame, which is the plan's by device and level. In
   //  one pass the moments share the whole exposure. In two a step of the picture is sN strides of sN1 moments,
   //  and the exposure the strides that carry light and one more: riemann-sheet.js, sheetSpanWeights)
   const { cTaps: sTaps, n1: sN1, n: sN, nodes: sNodes } = sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut);
   const two = sNodes > 0;
-  const stepAngle = (radial || th) * (two ? fbOpenE / (sN * sN1) : openAll / sTaps);
-  const whole = two ? stepAngle * sN1 * (sNodes + 1) : (radial || th) * openAll;
-  T.radial = radial; T.ox = ox; T.oy = oy; T.uOx = ox / Math.max(1e-6, rCss); T.uOy = -oy / Math.max(1e-6, rCss);
-  T.kx = kx; T.ky = ky; T.rCss = rCss; T.two = two; T.stepAngle = stepAngle; T.whole = whole;
+  const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;
+  const whole = (radial || th) * (two ? part * sN1 * (sNodes + 1) : openAll);
+  T.radial = radial; T.px = Ge.cx - (radial ? before.zoomOffsetX || 0 : 0); T.py = Ge.cy - (radial ? before.zoomOffsetY || 0 : 0); T.turn = turn;
+  T.kx = kx; T.ky = ky; T.rCss = rCss; T.two = two; T.part = part; T.whole = whole;
   // Rotation and radial scaling do not commute. Mixed steps take
-  // the one pass, which evaluates both at each sample.
-  T.canSheet = (!radial || th < 1e-8) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX;
+  // the one pass, which evaluates both at each sample. (A turn of a hundredth of a pixel is none.)
+  T.canSheet = (!radial || th * rCss * kx < 0.01) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX;
 }
 
 // Where a picture of wPx x hPx of its own pixels, kx and ky to a CSS pixel, lies in the sheet: null where it does not fit.
 function layOutSheet(frame, sheet, kx, ky, wPx, hPx) {
   const { W, H, Ge } = frame;
-  const { radial, ox, oy, rCss, two, stepAngle, whole } = T;
-  const axis = sheetTurnOut.axis;
+  const { radial, px, py, turn, rCss, two, part, whole } = T;
+  const th = Math.hypot(...turn), axis = th > 0 ? turn.map((v) => v / th) : [0, 0, 1], seen = sheetSeen(Ge.cx, Ge.cy, rCss, W, H, sheetSeenOut);
   // (how far from its pixel a moment of this exposure can stand, towards each side: a drag reaches to one; and
   //  how far from its middle a moment of a short exposure stands, either way)
-  const zoomSpanR = rCss + Math.hypot(ox, oy);
-  const reach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut, ox, oy)
-    : sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut);
-  const halfSpan = (sheetShutterTapsOut.n1 - 1) * Math.abs(stepAngle);
-  const grow = !two ? 0 : 1 + (radial ? zoomSpanR * Math.max(kx, ky) * Math.expm1(halfSpan)
-    : Math.max(...sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut)));
-  return sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, sheetLayoutOut);
+  const reach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut, px, py)
+    : sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut, seen);
+  const halfSpan = (sheetShutterTapsOut.n1 - 1) * Math.abs(part * (radial || th));
+  const far = Math.max(kx, ky) * Math.min(rCss + Math.hypot(Ge.cx - px, Ge.cy - py), Math.hypot(Math.max(Math.abs(px), Math.abs(W - px)), Math.max(Math.abs(py), Math.abs(H - py))));
+  const grow = !two ? 0 : 1 + (radial ? (far + Math.max(...reach)) * Math.expm1(halfSpan)
+    : Math.max(...sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut, seen)));
+  // (the reader's places are the ball's own, CSS px from its anchor: ball-near.js)
+  const [ax, ay] = ballOf(Ge).at;
+  return sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, [ax * kx, (H - ay) * ky, kx, ky], sheetLayoutOut);
 }
 
 // The frame's passes: the sharp picture into the sheet, its short exposures into the second one where the frame is laid in
@@ -164,8 +151,9 @@ function layOutSheet(frame, sheet, kx, ky, wPx, hPx) {
 function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
   const gl = ctx.gl;
   const { cSoft, openAll } = S;
-  const { radial, uOx, uOy, two, stepAngle } = T;
-  const axis = sheetTurnOut.axis;
+  const { radial, turn, two, part, rCss } = T;
+  // (the way of so many moments: a zoom's by how much larger, a turn's as a matrix; less the place itself)
+  const wayOf = (steps) => { const by = Math.expm1(steps * part * radial); return radial ? [by, 0, 0, 0, by, 0, 0, 0, 0] : turnWay(turn, steps * part, rCss); };
   const { cTaps: sTaps, cNoJit: sNoJit, n1: sN1, n: sN, nodes: sNodes, few: sFew, soft: sSoft } = sheetShutterTapsOut;
   const zMin = sheetZMin(rMin);
   // (what each of the four is told of the sheet and of the turn)
@@ -176,9 +164,9 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
     if (u.uSheetBox != null) gl.uniform4f(u.uSheetBox, L.ulo, L.vlo, L.uhi, L.vhi);
     if (u.uSheetZMin != null) gl.uniform1f(u.uSheetZMin, zMin);
     if (u.uSheetLinear != null) gl.uniform1f(u.uSheetLinear, sheet.srgb ? 1.0 : 0.0);
-    if (u.uSheetAxis != null) gl.uniform3f(u.uSheetAxis, axis[0], axis[1], axis[2]);
-    if (u.uSheetStepAngle != null) gl.uniform1f(u.uSheetStepAngle, stepAngle);
-    if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, sheetStep(axis, stepAngle, radial, sheetStepMat, uOx, uOy));
+    if (u.uBallTurn != null) gl.uniform3f(u.uBallTurn, ...turnPx(turn, part, rCss));
+    if (u.uSheetStepLog != null) gl.uniform1f(u.uSheetStepLog, part * radial);
+    if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, wayOf(1));
     if (u.uSheetOff != null) gl.uniform2f(u.uSheetOff, L.ox, L.oy);
     if (u.uSpanN != null) gl.uniform1i(u.uSpanN, Math.max(1, sN1));
     return u;
@@ -197,7 +185,7 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
   if (two) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheetP.fbo2.fbo);
     const su = bindSheet(sheetP.span, 1, true);
-    if (su.uSheetRim != null) gl.uniform1f(su.uSheetRim, sheetSpanRim(rMin));
+    if (su.uSheetRim != null) gl.uniform1f(su.uSheetRim, sheetSpanUp(rMin));
     drawBox(L.ax0, L.ay0, L.aw, L.ah);
   }
   countPasses(ctx, two ? 2 : 1);
@@ -210,7 +198,7 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
     if (mu.uSpanBox != null) gl.uniform4f(mu.uSpanBox, L.aulo, L.avlo, L.auhi, L.avhi);
     if (mu.uSpanSteps != null) gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN));
     if (mu.uSpanFew != null) gl.uniform1i(mu.uSpanFew, sFew);
-    if (mu.uSpanStride != null) gl.uniformMatrix3fv(mu.uSpanStride, false, sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat, uOx, uOy));
+    if (mu.uSpanStride != null) gl.uniformMatrix3fv(mu.uSpanStride, false, wayOf(Math.max(1, sN1)));
   } else bindSheet(sheetP.read, sTaps, sNoJit);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

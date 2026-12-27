@@ -5,6 +5,7 @@ import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
+import { BALL_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 
 export const FLOW_MAX_TAPS = 44;
 
@@ -1758,7 +1759,8 @@ void main() {
 // The flat pattern's shutter on the projective chart and on Riemann's sphere. A moment's sample is taken where the pixel's
 // point stood then: by the plane's step carried through the chart, and on Riemann's sphere by the sphere's own turn. The
 // page has that as a matrix for each of five moments (uWay: e-chart-motion.js, chartWay). wayTo makes a place of one, and
-// the pixel's way is a polynomial through its five. The moments stand at (j + phase) / uTaps of the exposure, or at a
+// the pixel's way is a polynomial through its five. On the projective chart a place is told in the disc's radii from its middle; on the ball in px from one of the
+// picture's own places (ball-near.js), or there would be no digits left for it far in. uRect has that place and that unit, and nothing below asks which it is but where the chart itself is meant (onBall). The moments stand at (j + phase) / uTaps of the exposure, or at a
 // pixel's own part of a part along when jittered, as in the plane's pass; a zoom over the step (uZoomSpan, uGrown; uGrownAll: by the end of all
 // passes) widens the picture about the point that it leaves where it is (uZoomPivot). Of a pixel whose whole way is on the picture nothing more is asked, and that is nearly every one.
 // A sample that falls off the screen, or behind the sphere, goes by the pattern's lattice (plane units) to the copy nearest
@@ -1773,7 +1775,8 @@ void main() {
 // the ball, while what moves goes by under it: the pass that comes to the screen lays it on the exposed picture (uShade), as
 // the resting picture has it.
 const WAY_K = [0, 1, 2, 3, 4];
-export const FLOW_ECHART_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;
+export const FLOW_ECHART_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;   // where the places are told from, CSS px from the left and from the foot; how many px their unit has; and the chart
+uniform vec2 uGround;  // a corner of the picture where its ground is
 uniform float uParam;
 uniform vec2 uZoomSpan;
 uniform vec2 uZoomPivot;
@@ -1781,7 +1784,8 @@ uniform mat4 uWay[${WAY_PARTS}];
 uniform float uGrown[${WAY_PARTS}];
 uniform float uGrownAll;
 uniform float uPast;
-uniform mat3 uRiemannT;
+uniform vec4 uSlid[${WAY_PARTS}];   // on the ball: what the plane's own motion adds to a place of it by each of those moments
+uniform float uSlides;  // 1: it has one
 uniform vec4 uLatE;
 uniform vec4 uLatInv;
 uniform vec4 uLatMode;
@@ -1790,58 +1794,69 @@ uniform float uDpr;
 uniform float uSrcTransparent;
 uniform float uShade;
 out vec4 o;
-${SRGB_LINEAR_GLSL}
-// from p to where its point stood at one of the five moments, since when a zoom has made the picture larger by the share grown: x and y in the disc's radii, z toward the eye
-vec3 wayTo(mat4 way, float grown, vec3 p, bool riem) {
-  vec4 d = way * vec4(p, 1.0);
-  float q = dot(d.xyz, 2.0 * p + d.xyz), n = riem ? 1.0 + d.w : sqrt(1.0 + q);
-  vec3 e = (d.xyz - p * (riem ? d.w : q / (1.0 + n))) / n;
-  return vec3(e.xy + (p.xy + e.xy - uZoomPivot) * grown, e.z);
+${SRGB_LINEAR_GLSL}${BALL_GLSL}${BALL_BACK_GLSL}
+bool onBall() { return uRect.w > 1.5; }
+// A place of the picture, u: the chart's point of its sphere (p, a unit long), and that as it is told here (at); how far inside of the edge it is, and how high over it toward the eye, in the same unit.
+void placeOf(vec2 u, out vec3 p, out vec3 at, out float inside, out float tall) {
+  if (onBall()) { float room, up; at = ballAt(u, room, up); p = ballUnit(at, up); inside = -ballRim(room); tall = up / uBall1.x; return; }
+  float r2 = dot(u, u);
+  p = at = vec3(u, sqrt(max(0.0, 1.0 - r2)));
+  inside = 1.0 - sqrt(r2); tall = p.z;
 }
-// the copy, by the lattice, of what the chart shows at the point p of its sphere that is nearest the middle of the screen: whether the picture has it, and where
-bool copyOf(vec3 p, bool riem, float zs, out vec2 pos) {
+float outside(vec2 u) { return onBall() ? ballRim(ballRoom(u)) : length(u) - 1.0; }
+// from there to where its point stood at one of the five moments, since when a zoom has made the picture larger by the share grown (z: toward the eye)
+vec3 wayTo(mat4 way, vec4 slid, float grown, vec3 p, vec3 at) {
+  vec3 e = (way * vec4(p, 1.0)).xyz;
+  if (!onBall()) { float q = dot(e, 2.0 * p + e), n = sqrt(1.0 + q); e = (e - p * (q / (1.0 + n))) / n; }
+  else if (uSlides > 0.5) { float px; vec2 w = ballPlane(at + e, px); e = ballFrom(w + ballMul(slid.xy, w) + slid.zw) - at; }
+  return vec3(e.xy + (at.xy + e.xy - uZoomPivot) * grown, e.z);
+}
+// the copy, by the lattice, of what the chart shows at the place p that is nearest the middle of the screen: whether the picture has it, and where
+bool copyOf(vec3 p, float zs, out vec2 pos) {
   vec3 q = vec3(uZoomPivot + (p.xy - uZoomPivot) / zs, p.z);
-  if (riem) q = uRiemannT * q;
-  float below = !riem ? q.z : q.z < 0.0 ? dot(q.xy, q.xy) / (1.0 - q.z) : 1.0 + q.z;   // (as riemannDenom, fluid-shaders-common.js: by the plane's infinity 1 + q.z has no digits left)
-  vec2 w = uParam * q.xy / max(riem ? 1e-12 : 1e-6, below), d = uLatMode.yz - w;
+  float px;
+  vec2 w = onBall() ? ballPlane(q, px) : uParam * q.xy / max(1e-6, q.z), d = uLatMode.yz - w;
   if (uLatMode.x > 1.5) {
     vec2 ij = floor(vec2(uLatInv.x * d.x + uLatInv.y * d.y, uLatInv.z * d.x + uLatInv.w * d.y) + 0.5);
     w += ij.x * uLatE.xy + ij.y * uLatE.zw;
   } else {
     w += floor(dot(d, uLatE.xy) / max(1e-12, dot(uLatE.xy, uLatE.xy)) + 0.5) * uLatE.xy;
   }
-  w /= uParam;
-  float w2 = dot(w, w), inv = 1.0 / (1.0 + w2);
-  q = riem ? transpose(uRiemannT) * vec3(2.0 * w * inv, (1.0 - w2) * inv) : normalize(vec3(w, 1.0));
-  q.xy = mix(uZoomPivot, q.xy, zs);
+  q = onBall() ? ballFrom(w) : normalize(vec3(w / uParam, 1.0));
+  bool faces = onBall() ? ballUp(q) > 0.0 : q.z > 0.0;
+  q.xy = uZoomPivot + (q.xy - uZoomPivot) * zs;
   pos = uRect.xy + q.xy * uRect.z;
-  return q.z > 0.0 && dot(q.xy, q.xy) < 1.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
+  return faces && outside(q.xy) < 0.0 && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize));
 }
 // the pixel's way: a polynomial of the time through the places of p at those five, less p itself
-void wayOf(vec3 p, bool riem, out vec3 a[${WAY_PARTS}]) {
-  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], uGrown[${i}], p, riem)`).join(', ')};
+void wayOf(vec3 p, vec3 at, out vec3 a[${WAY_PARTS}]) {
+  vec3 ${WAY_K.map((i) => `e${i} = wayTo(uWay[${i}], uSlid[${i}], uGrown[${i}], p, at)`).join(', ')};
   ${WAY_K.map((k) => `a[${k}] = ${WAY_K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')};`).join('\n  ')}
 }
 // Past the edge there is what the picture has there, nothing or the ground. By the edge a line that he drew goes over it, by its round end (uPast, px): that ink goes with the edge, and is told
-// from the edge's own place. And where a zoom has drawn the edge in, the ball had the place before. (u: the place, in radii)
+// from the edge's own place. And where a zoom has drawn the edge in, the ball had the place before.
 vec4 pastEdge(vec2 u, vec2 uv0, float ph) {
-  vec2 went = (u - uZoomPivot) * uGrownAll, by = u * (0.9999 * inversesqrt(dot(u, u)));
-  float near = length(u + clamp(-dot(u, went) / max(1e-12, dot(went, went)), 0.0, 1.0) * went), n = 0.0;
-  if ((near - 1.0) * uRect.z > uPast) return sampleLin(uv0);
-  vec4 acc = vec4(0.0), around = sampleLin(clamp(step(2.0 * uRect.xy, uCssSize), 1.0 / uCssSize, 1.0 - 1.0 / uCssSize));   // (the ground: of the picture's corners the one farthest from the ball)
-  vec3 p = vec3(by, sqrt(1.0 - dot(by, by))), a[${WAY_PARTS}];
-  wayOf(p, uRect.w > 1.5, a);
-  float part = 1.0 / float(uTaps), grew = exp(uZoomSpan.x + ph * uZoomSpan.y), more = exp(uZoomSpan.y);   // (by how much the picture has grown since the moment, and from one to the next)
+  // (out1: the place from the middle, in radii; bend: 1 over the radius, in the places' unit)
+  float bend = onBall() ? uBall1.x : 1.0, inside, tall;
+  vec2 went = (u - uZoomPivot) * uGrownAll, out1 = onBall() ? uBall0.zw + uBall1.x * u : u;
+  if (outside(u + clamp(-dot(out1, went) / max(1e-30, bend * dot(went, went)), 0.0, 1.0) * went) * uRect.z > uPast) return sampleLin(uv0);
+  vec2 by = u - normalize(out1) * (outside(u) + (onBall() ? min(1e-4 / bend, 0.25) : 1e-4));
+  vec4 acc = vec4(0.0), around = sampleLin(uGround);
+  vec3 p, at, a[${WAY_PARTS}];
+  placeOf(by, p, at, inside, tall);
+  wayOf(p, at, a);
+  float part = 1.0 / float(uTaps), grew = exp(uZoomSpan.x + ph * uZoomSpan.y), more = exp(uZoomSpan.y), n = 0.0;   // (by how much the picture has grown since the moment, and from one to the next)
   for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
     if (j >= uTaps) break;
     float s = (float(j) + ph) * part;
-    vec3 to = p + a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4])));
-    vec2 q = to.xy + (u - by) * grew, pos = uRect.xy + q * uRect.z, was = mix(uZoomPivot, u, grew);
+    vec3 gone = a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4])));
+    vec2 q = by + gone.xy + (u - by) * grew, pos = uRect.xy + q * uRect.z;
+    float was = outside(uZoomPivot + (u - uZoomPivot) * grew);
     grew *= more;
-    if (to.z <= 0.0 || any(lessThan(pos, vec2(0.0))) || any(greaterThan(pos, uCssSize))) continue;
+    if (tall + gone.z <= 0.0 || any(lessThan(pos, vec2(0.0))) || any(greaterThan(pos, uCssSize))) continue;
     vec4 has = sampleLin(pos / uCssSize);
     // (what has gone in from the edge since is a whole line there, and a third of one reached the edge, the less the farther out: clocks-shutter-gl.js, ended)
-    if (dot(was, was) > 1.0 && dot(q, q) < 1.0) { float left = max(0.0, 1.0 - (length(was) - 1.0) * uRect.z / max(uPast, 1e-3)); has = mix(around, has, left * left / 3.0); }
+    if (was > 0.0 && outside(q) < 0.0) { float left = max(0.0, 1.0 - was * uRect.z / max(uPast, 1e-3)); has = mix(around, has, left * left / 3.0); }
     acc += has;
     n += 1.0;
   }
@@ -1849,20 +1864,20 @@ vec4 pastEdge(vec2 u, vec2 uv0, float ph) {
 }
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, u = (cssPos - uRect.xy) / uRect.z;
-  float r2 = dot(u, u), ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
-  bool riem = uRect.w > 1.5;
-  if (r2 >= 1.0) {
+  float inside, tall, ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase, part = 1.0 / float(uTaps);
+  vec3 p, at, a[${WAY_PARTS}];
+  placeOf(u, p, at, inside, tall);
+  if (inside <= 0.0) {
     o = encodeOut(pastEdge(u, uv0, ph));
-    if (uShade > 0.5) { vec3 pScreen = vec3(u, 0.0); o.rgb *= ${GLOBE_SHADE_GLSL}; }
+    if (uShade > 0.5) { vec3 pScreen = vec3(p.xy, 0.0); o.rgb *= ${GLOBE_SHADE_GLSL}; }
     return;
   }
-  vec3 p = vec3(u, sqrt(1.0 - r2)), a[${WAY_PARTS}];
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  wayOf(p, riem, a);
+  wayOf(p, at, a);
   vec3 reach = ${WAY_K.map((k) => `abs(a[${k}])`).join(' + ')};
   vec2 far = reach.xy * uRect.z, toUv = uRect.z / uCssSize;
-  if (reach.z < p.z && sqrt(r2) + length(reach.xy) < 1.0 && all(greaterThan(cssPos, far)) && all(lessThan(cssPos + far, uCssSize))) {
+  if (reach.z < tall && length(reach.xy) < inside && all(greaterThan(cssPos, far)) && all(lessThan(cssPos + far, uCssSize))) {
     vec2 b0 = uv0 + a[0].xy * toUv, ${WAY_K.slice(1).map((k) => `b${k} = a[${k}].xy * toUv`).join(', ')};
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
@@ -1874,13 +1889,13 @@ void main() {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float s = (float(j) + ph) * part;
-      vec3 to = p + a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4])));
-      vec2 pos = uRect.xy + to.xy * uRect.z, there;
+      vec3 gone = a[0] + s * (a[1] + s * (a[2] + s * (a[3] + s * a[4]))), to = at + gone;
+      vec2 pos = cssPos + gone.xy * uRect.z, there;
       // (a zoom that has brought the edge out over a place found the ground there, and the picture has that past its edge)
-      bool faces = to.z > 0.0, ground = faces && dot(to.xy, to.xy) >= 1.0;
+      bool faces = tall + gone.z > 0.0, ground = faces && outside(to.xy) >= 0.0;
       if (!(faces && all(greaterThanEqual(pos, vec2(0.0))) && all(lessThanEqual(pos, uCssSize)))) {
         if (ground) continue;
-        if (uLatMode.x > 0.5 && copyOf(to, riem, exp(uZoomSpan.x + (float(j) + ph) * uZoomSpan.y), there)) pos = there;
+        if (uLatMode.x > 0.5 && copyOf(to, exp(uZoomSpan.x + (float(j) + ph) * uZoomSpan.y), there)) pos = there;
         else if (!faces) continue;
       }
       acc += sampleLin(clamp(pos / uCssSize, vec2(0.0), vec2(1.0)));
@@ -1888,7 +1903,7 @@ void main() {
     }
   }
   vec4 mean = wSum > 0.0 ? acc / wSum : sampleLin(uv0);
-  float cov = clamp(0.5 - (sqrt(r2) - 1.0) * uRect.z * uDpr, 0.0, 1.0);
+  float cov = clamp(0.5 + inside * uRect.z * uDpr, 0.0, 1.0);
   // (the edge that a zoom moves is in the mean itself: a moment has as much of the ball as it had then)
   if (uGrown[4] != 0.0) o = encodeOut(mean);
   else if (uSrcTransparent > 0.5) { o = encodeOut(mean * cov); return; }

@@ -226,8 +226,14 @@ test('on Riemann\'s sphere and the projective disc a painted picture goes throug
       assert.equal(got.blurActive, goes, `${chart}, ${name}`); if (goes) { assert.equal(p.told.uRect[3], chart === 'proj' ? 1 : 2, 'by its own geometry'); assert.equal(p.disc.renderPath(), '2d-blur'); }
     }
     p.disc.setZoomAbout(1.04, 620, 220); assert.ok(p.draw().blurActive, `${chart}: a zoom`);
-    near(p.told.uZoomPivot[0] * p.disc.Rpx() + p.disc.cx(), 620, 1e-6, 'about the hand'); near(p.disc.cy() - p.told.uZoomPivot[1] * p.disc.Rpx(), 220, 1e-6, 'about the hand');
+    // (the place is told in the shutter's own unit from its own place: uRect, px from the left and from the foot, and the px of the unit)
+    const { uRect: at, uZoomPivot: by } = p.told; near(at[0] + by[0] * at[2], 620, 1e-3, 'about the hand'); near(p.disc.rect().height - at[1] - by[1] * at[2], 220, 1e-3, 'about the hand');
     p.draw(); assert.ok(!p.draw().blurActive && p.disc.renderPath() === '2d', 'and sharp once it rests');
+    // (zoomed in on, the ball's own middle is thirty thousand million px off, and a card has no digits for a place of the picture beside it: until it was told a near one a drag took all that lay outside the pane from one spot)
+    if (chart === 'riemann') for (const zoom of [1e4, 1e8]) {
+      p.disc.setZoomAbout(zoom, 420, 300); p.draw(null, 500); assert.ok(p.draw({ ...slide(0, 0), omega: { wx: 0, wy: 12 / p.disc.Rpx() / STEP, wz: 0, radPerSec: 12 / p.disc.Rpx() / STEP } }).blurActive, `${zoom} times: a drag`);
+      assert.ok(Math.hypot(...p.told.uZoomPivot) < 1e4, `${zoom} times: what the zoom, of which there is none, goes about is ${p.told.uZoomPivot}`);
+    }
   }
 });
 
@@ -271,17 +277,20 @@ test('a zoom that dies away is itself to the last picture, far in too: what stan
   // another place, and what lay in the middle of the window went soft again for a quarter of a second)
   const steps = Array.from({ length: 22 }, (_, i) => 0.03 * 0.7 ** i), places = [[0, 0], [W, 0], [W / 2, H / 2], [100, 500], [W, H]], way = ([x, y], [px, py], log) => Math.hypot(x - px, y - py) * Math.abs(Math.expm1(-log));
   for (const [sig, chart, sub, z] of [['3333', 'disc', undefined, 14], ['3333', 'klein', undefined, 14], ['632', 'proj', 'wallpaper', 7.5], ['632', 'riemann', 'wallpaper', 160]]) {
-    const p = paneOf(t, sig, chart, sub), { disc, told } = p, hand = [disc.cx() + 0.93 * disc.Rpx(), 280]; p.draw();
+    const p = paneOf(t, sig, chart, sub), { disc, told } = p, hand = [disc.cx() + 0.93 * disc.Rpx(), 280];
+    // (where the zoom leaves the picture: in the rim's radii from the middle, or, by a flat surface's globes, in the shutter's own unit from its own place: uRect, px from the left and from the foot, and the px of the unit)
+    const aboutNow = () => { const [x, y] = told.uZoomPivot, [left, foot, unit] = told.uRect; return sub ? [left + x * unit, disc.rect().height - foot - y * unit] : [x * disc.Rpx() + disc.cx(), disc.cy() - y * disc.Rpx()]; };
+    p.draw();
     while (disc.zoom < z) disc.setZoomAbout(disc.zoom * 1.1, ...hand); p.draw(); p.draw(null, 500); let exposed = 0;
     for (const by of steps) {
       disc.setZoomAbout(disc.zoom * Math.exp(by), ...hand); if (!p.draw().blurActive) continue; exposed++;
-      const about = [told.uZoomPivot[0] * disc.Rpx() + disc.cx(), disc.cy() - told.uZoomPivot[1] * disc.Rpx()], off = Math.max(...places.map((q) => way(q, about, told.uZoomSpan[1]) - way(q, hand, by)));
+      const about = aboutNow(), off = Math.max(...places.map((q) => way(q, about, told.uZoomSpan[1]) - way(q, hand, by)));
       assert.ok(off < 0.05, `${sig} on ${chart} at ${disc.zoom.toFixed(1)} times, a step by ${by.toExponential(1)}: a place in the window is smeared by ${off.toFixed(2)} px more than it goes`);
     }
     assert.ok(exposed > 3 && exposed < 14, `${sig} on ${chart}: ${exposed} of its pictures are exposed, and the last ones are sharp`);
     // (and a hand that takes the picture along meanwhile, by Alt, has the exposure of its way)
     p.draw(null, 500); disc.setZoomAbout(disc.zoom * Math.exp(4e-5), ...hand); disc.shiftBy(-18, 6); assert.ok(p.draw().blurActive, `${sig} on ${chart}: a slide beside the last of a zoom`);
-    const about = [told.uZoomPivot[0] * disc.Rpx() + disc.cx(), disc.cy() - told.uZoomPivot[1] * disc.Rpx()], goes = way([about[0] + Math.hypot(18, 6) / told.uZoomSpan[1], about[1]], about, told.uZoomSpan[1]); near(goes, Math.hypot(18, 6), 0.1, 'by a zoom about a place so far off that it is one');
+    const about = aboutNow(), goes = way([about[0] + Math.hypot(18, 6) / told.uZoomSpan[1], about[1]], about, told.uZoomSpan[1]); near(goes, Math.hypot(18, 6), 0.1, 'by a zoom about a place so far off that it is one');
   }
   // the fluids' shutter, by the hand's own account
   let zoom = 14, cx = -3300, cy = 300, clock = 5000; const now = performance.now, hand = [660, 280], R = 282, pace = { openSec: 2 / 60, stepSec: STEP, frameT: STEP }, disc = { get zoom() { return zoom; }, cx: () => cx, cy: () => cy, Rpx: () => R * zoom, deep: () => null };

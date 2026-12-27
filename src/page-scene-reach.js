@@ -10,7 +10,7 @@
 import { cuspDepth, cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
-import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
+import { listedRound, riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
@@ -213,7 +213,7 @@ export function createPageSceneReach({
     if (onlyLines && !fluidHasStructuralOverlay()) return { empty: true };
     const skipSegs = !marksOn() || want.mirrorsUnder;
     const scaleCull = scaleCullOf(want, uhpCull, radial);
-    let coneR = null, lineR = radial ? radial.to : null;
+    let coneR = null, lineR = radial ? radial.to : null, at = null;
     if (m.kind === 'E') {
       const ec = activeEuclidChart();
       if (isFrieze(m) && ec === 'ring') rBase = Math.max(rBase, 9);
@@ -221,6 +221,7 @@ export function createPageSceneReach({
         const Ge = disc.euclidGeom();
         coneR = riemannConeRadius(Ge);
         lineR = riemannLineRadius(Ge);
+        at = listedRound(Ge);
       }
     }
     // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far. The figures, and the chain that stands in for a fluid, go no farther than it has them anyway)
@@ -232,7 +233,7 @@ export function createPageSceneReach({
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
     const stars = laid && (alone || marksAlone) ? { cull: uhpCull, R: reachOf(m.geo, rBase, { scaleCull }, !!uhpCull).rWalk, leastPx: endOfPieces(), farther: FARTHER[page.view.chartKind] } : null;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: alone, stars, marksAlone, seenTo: marksAlone ? seenTo(disc) : undefined, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, at, reach, mirrorsUnder: want.mirrorsUnder, sliding: !!want.sliding };
   }
 
   /**

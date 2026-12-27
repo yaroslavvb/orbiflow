@@ -2,7 +2,8 @@
 // a hyperbolic, a flat and a round piece; the tensor of the picture's edges, guided by it, and its blur; and the filter's step.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, RIEMANN_GLSL, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
+import { BALL_GLSL } from './ball-near.js';
+import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { SCREEN_TO_QPIC_GLSL } from './fluid-shaders-display.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
@@ -77,7 +78,7 @@ void main() {
   float g00 = mdot(qX, qX), g01 = mdot(qX, qY), g11 = mdot(qY, qY);
   float b0 = mdot(qX, wPic), b1 = mdot(qY, wPic);` + BY_METRIC_GLSL;
 
-const SHOCK_VEL_E_FS = GLSL_HDR + `
+export const SHOCK_VEL_E_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
 uniform vec2 uCenter;
 uniform vec2 uSize;
@@ -91,9 +92,8 @@ uniform float uStripHalf;
 uniform float uRpx;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
-uniform mat3 uRiemannT;
 out vec4 o;
-` + RIEMANN_GLSL + `
+` + BALL_GLSL + `
 vec2 xmOf(vec4 r0, vec4 r1, vec2 wp) {
   return vec2(r0.x * wp.x + r0.y * wp.y + r0.z, r1.x * wp.x + r1.y * wp.y + r1.z);
 }
@@ -102,20 +102,18 @@ bool wpAtE(vec2 pos, out vec2 wpOut) {
     wpOut = (pos - uCenter) / vec2(uScaleE, -uScaleE);
     return true;
   }
-  if (uEuclidChart == 1 || uEuclidChart == 2) {
+  if (uEuclidChart == 1) {
     if (length(pos - uCenter) >= uRpx) { wpOut = vec2(0.0); return false; }
     vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(u, u);
-    if (uEuclidChart == 1) {
-      if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
-      wpOut = uEuclidParam.x * u * inversesqrt(max(6e-4, 1.0 - r2));
-    } else {
-      if (r2 >= 1.0) { u *= inversesqrt(r2) * 0.9999; r2 = dot(u, u); }
-      vec3 qR = uRiemannT * vec3(u, sqrt(max(0.0, 1.0 - r2)));
-      float denom = riemannDenom(qR);
-      wpOut = uEuclidParam.x * riemannPlane(qR, denom);
-    }
+    if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
+    wpOut = uEuclidParam.x * u * inversesqrt(max(6e-4, 1.0 - r2));
     return true;
+  }
+  if (uEuclidChart == 2) {
+    float room, up, px;
+    wpOut = ballPlane(ballAt(ballD(pos), room, up), px);
+    return room > 0.0;
   }
   vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
   float r = length(d);

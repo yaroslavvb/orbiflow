@@ -1096,7 +1096,7 @@ export const LIMB_PLACES = 36;
 export function walkPlaces(W, H, limb = null) {
   const out = [[W / 2, H / 2]];
   if (!limb) return out;
-  const { cx, cy } = limb, R = 0.985 * limb.R;
+  const { cx, cy } = limb, R = limb.R - Math.min(0.015 * limb.R, 40);
   for (const [x, y] of [[0, 0], [W / 2, 0], [W, 0], [W, H / 2], [W, H], [W / 2, H], [0, H], [0, H / 2]]) {
     const dx = x - cx, dy = y - cy, far = Math.sqrt(dx * dx + dy * dy), k = far > R ? R / far : 1;
     out.push([cx + k * dx, cy + k * dy]);

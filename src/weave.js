@@ -894,7 +894,7 @@ const sharedFeet = new Feet();
  * Every line of every class in sight that passes within R of the picture's centre, each once.
  *   hyperbolic: linesOf(model, W, tiles, R) -> [{ n, k }]: n the line's unit normal in the picture, k its class in
  *     W.classes; tiles: tile-walk.js tilesNear(geo, R, ...), the tiles that meet that disc, however they were walked.
- *   flat:       linesOf(model, W, null, R)  -> [{ p, t, k }]: a point (the foot of the picture's centre) and a unit
+ *   flat:       linesOf(model, W, null, R, at)  -> [{ p, t, k }]: a point (the foot of the picture's centre, or of the place `at` = [x, y]) and a unit
  *     direction, as flat.js sceneFlat gives the cut's lines.
  * W must be of the model's present numbers (weave(model, W) first, after a slider moved). A line is listed from the
  * tile that holds the foot of the picture's centre on it: one tile, or the few that share that point.
@@ -902,10 +902,10 @@ const sharedFeet = new Feet();
  * more tiles than a picture has, or tiles that are the same tile over and over (tilesNear, where all cuts are 15 long
  * and more, runs to its own limit of 60 000 tiles).
  */
-export function linesOf(model, W, tiles, R) {
+export function linesOf(model, W, tiles, R, at = [0, 0]) {
   if (!W || W.kind === 'B') return [];
   if (W.kind === 'S') return W.bands || [];
-  if (W.kind === 'E') return model.euclid ? linesWeaveEuclid(model.st, W, R) : linesFlat(model, W, R);
+  if (W.kind === 'E') return model.euclid ? linesWeaveEuclid(model.st, W, R, at) : linesFlat(model, W, R, at);
   if (model.st.elementary) {
     const n = apply(model.st.view, [0, 1, 0]);
     return Math.abs(Math.asinh(n[2])) <= R + 1 ? [{ n, k: 0 }] : [];
@@ -1011,16 +1011,16 @@ function weaveFlat(model, opts) {
   const lmin = list[0].len;
   return { ...blankW('E', o), lmin, D, classes: list.filter((c) => c.len <= reach * lmin * (1 + 1e-9)), walk: noWalk(far, 1) };
 }
-function linesFlat(model, W, R) {
-  const V = model.st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c, out = [];
-  const ox = (b * V[5] - d * V[2]) / dt, oy = (c * V[2] - a * V[5]) / dt;          // the picture's centre, in the model's plane
+function linesFlat(model, W, R, [ax, ay]) {
+  const V = model.st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c, out = [], x = V[2] - ax, y = V[5] - ay;
+  const ox = (b * y - d * x) / dt, oy = (c * x - a * y) / dt;                      // the picture's centre, in the model's plane
   W.classes.forEach((cls, k) => {
     if (!shown(W, k)) return;
     // the lines in the direction v through the cone points (which are half the lattice) stand D / (2 |v|) apart, one
     // through the model's origin; with opts.between, the lines half way between those (where the page draws 2222's cut)
     const ux = cls.v[0] / cls.len, uy = cls.v[1] / cls.len, nx = -uy, ny = ux, step = W.D / (2 * cls.len), off = W.opt.between ? 0.5 : 0, co = nx * ox + ny * oy;
     const t = [a * ux + b * uy, c * ux + d * uy], np = [a * nx + b * ny, c * nx + d * ny];
-    for (let j = Math.ceil((co - R) / step - off); j <= Math.floor((co + R) / step - off); j++) { const e = (j + off) * step - co; out.push({ p: [e * np[0], e * np[1], 1], t, k }); }
+    for (let j = Math.ceil((co - R) / step - off); j <= Math.floor((co + R) / step - off); j++) { const e = (j + off) * step - co; out.push({ p: [ax + e * np[0], ay + e * np[1], 1], t, k }); }
   });
   return out;
 }

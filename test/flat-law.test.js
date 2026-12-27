@@ -8,7 +8,8 @@ import { makeModel } from '../src/model.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { flatLawOf, LAW_MOST } from '../src/flat-law.js';
 import { hasPantsFlat, pantsCutNamesFlat } from '../src/pants-flat.js';
-import { packLaw, homeVi } from '../src/domain-cell.js';
+import { packLaw } from '../src/domain-cell.js';
+import { poseAt } from '../src/ball-near.js';
 import { canRenderDomainGL, wholePlane, lawOf, printCell } from '../src/domain-bake.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { lawAt, piecesOf } from './support/flat-law-reference.js';
@@ -83,7 +84,7 @@ test('the shader is told the same: its families, their widths and inks; and a pi
     assert.deepEqual([...told.fam.slice(4 * i, 4 * i + 4)], [Math.fround(f.k[0]), Math.fround(f.k[1]), Math.fround(f.c), 1]);
     assert.ok(Math.abs(told.line[4 * i] - 2 * 0.008 * Math.hypot(...f.k)) < 1e-6 && Math.abs(told.line[4 * i + 1] - 3 * 1.6) < 1e-6, 'a line has its share of the way to the next, and at most 1.6 px, three times as much at zoom 3');
   }
-  const far = { ...m, st: { ...m.st, view: [1, 0, -2360.1934513, 0, 1, 287.45212, 0, 0, 1] } }, d = buildFluidDomain(far), { Vi } = picToDomMatrix(far, d), home = homeVi(Vi, d);
+  const far = { ...m, st: { ...m.st, view: [1, 0, -2360.1934513, 0, 1, 287.45212, 0, 0, 1] } }, d = buildFluidDomain(far), { Vi } = picToDomMatrix(far, d), home = poseAt(Vi, [0, 0], d);
   assert.ok(Math.hypot(home[2], home[5]) < Math.hypot(...d.e1) + Math.hypot(...d.e2) && Math.hypot(Vi[2], Vi[5]) > 2000);
   const rnd = randoms(3);
   for (let i = 0; i < 200; i++) {

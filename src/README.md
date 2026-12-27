@@ -29,7 +29,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The page** | |
 | `page-boot.js`, `page-sleep.js` | the page opens, and rests while it is out of sight; it sleeps when no hand is on it |
 | `page-load.js` | a surface is opened: `load()`, a list of named steps |
-| `page-url.js`, `page-address.js` | the address is kept to what is on the screen; its words, written and read |
+| `page-url.js`, `page-address.js`, `ball-words.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere |
 | `page-layout.js` | which picture is in front, the scissors, the compact page |
 | `page-theme.js`, `page-chrome.js` | dark or light; the picture on the whole screen |
 | `page-popups.js` | one card, menu or list is up at a time |
@@ -75,7 +75,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 |---|---|---|
 | Surfaces: a name read, its geometry, its cuts | `signature.js`, `tree.js`, `euclidean.js` and `euclid-*.js`, `flat.js`, `sphere.js`, `bad.js`, `hyp.js`, `carve.js` | `model.js`, one set of verbs for every kind |
 | The tiles of a hyperbolic surface | `tile-set.js`, `tile-locate.js` (which holds a point), `tile-walk.js` (which a view shows), `tiler.js` (kept while it moves) | `tile-walk.js` |
-| Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js`, `sphere-chart.js` with `sphere-sheet.js` (Lee's triangle and Mercator's strip), `hyp-deep-zoom.js`, `chart-common.js`, `chart-ids.js` (their numbers), `chart-kinds.js` (what is asked of a chart by its name), `chart-carrier.js` (a point of a copy to the screen), `peirce-table.js` | the chart's own file |
+| Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js` with `ball-near.js` (Riemann's sphere told from a place of its own picture, to the page and to every shader: how it is zoomed into without end), `sphere-chart.js` with `sphere-sheet.js` (Lee's triangle and Mercator's strip), `hyp-deep-zoom.js`, `chart-common.js`, `chart-ids.js` (their numbers), `chart-kinds.js` (what is asked of a chart by its name), `chart-carrier.js` (a point of a copy to the screen), `peirce-table.js` | the chart's own file |
 | The pattern pane | `disc.js`, `pattern.js`, `pane-painters.js`; in WebGL `chain-gl*.js` (what is laid tile by tile: `chain-gl-sheets.js`, with the meshes of `tile-sheet.js`), `domain-gl*.js` with `domain-bake.js` and `domain-cell.js` (on a flat surface's whole plane also `flat-law.js` and `flat-marks.js`), `sphere-gl*.js` with `sphere-shutter.js` and `sphere-cube-faces.js`; on a 2D canvas `paint-2d.js`, `disc-paint-*.js`, `euclid-draw.js`, `sphere-draw.js`; `marks.js`, `copy-labels.js`; the shutter of what the 2D canvas lays over a picture in motion, `pane-shutter.js` (over `lit-exposure.js` and `smear.js`) | `plan-pane.js` (which painter), then `disc.js` |
 | The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `crown-cells.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
 | The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |

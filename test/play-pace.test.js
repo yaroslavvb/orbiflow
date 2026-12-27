@@ -9,7 +9,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { chartGeom, CHARTS, defaultUhpAngle, project } from '../src/chart.js';
 import { sphereSubtype, sphereChartsFor, sphereChartGeom, projectSphere, isSheetChart } from '../src/sphere-chart.js';
 import { projectSphereCompat } from '../src/sphere-draw.js';
-import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
+import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, stepRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { flatFit, rosetteWhole, ROSETTE_WHOLE, ROSETTE_VIEW } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { createPlayController } from '../src/play-controller.js';
@@ -29,7 +29,7 @@ function cellScaleOf(m) {
   return 1;
 }
 
-function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false } = {}) {
+function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false, ball = null } = {}) {
   const m = makeModel(parseSignature(sig));
   const isRosette = !!(m.st && m.st.rosette);
   const isFrieze = !!(m.st && m.st.frieze);
@@ -43,7 +43,7 @@ function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false 
   let shown = true;
   let curW = W, curH = H;
   const sub = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper';
-  const riemannView = defaultRiemannView(sub);
+  const riemannView = ball || defaultRiemannView(sub);
 
   const geoms = () => {
     const rBase = Math.max(10, (0.94 * Math.min(curW, curH)) / 2);
@@ -321,4 +321,24 @@ test('n-1216-123314 / n-1216-135102 / n-1217-123109: named generators traverse 1
   wall.ctrl.refreshSpeed();
   assert.ok(Math.abs(wall.ctrl.getPlay().v / vAuto - 0.5) < 1e-9, 'numeric dial dir=0 scales with zoom');
   wall.ctrl.stopPlay();
+});
+
+test('n-1218-100234: far in on Riemann\'s sphere a named generator takes the picture by as many px a second as at 8 times, a turn about a place of the picture or infinity goes as fast as ever, and Play\'s own way keeps its px a second', () => {
+  const W = 1705, H = 1082, half = Math.hypot(W, H) / 2, FAR = [1, 0, 0, 0, -1, 0, 0, 0, -1], period = 1.4;
+  // (infinity stands D px to the right of the picture's middle)
+  const rigAt = (Z, D) => { const a = D / (0.47 * H * Z), ball = stepRiemannView(FAR, [0, 0, 1], [Math.sin(a), 0, Math.cos(a)]), rig = makePaceRig('442', 'riemann', { W, H, zoom: Z, ball }); rig.ctrl.setPath({ rate: 1, dir: 'slide' }, true); return { ...rig, ball }; };
+  for (const Z of [0.5, 1, 8, 12, 100, 1000, 1e5, 1e8, 1e10]) for (const D of [40, 700, 3000]) {
+    const { ctrl, ball, geoms } = rigAt(Z, D), { Rpx } = geoms().G_E, own = period / TC_PERIOD, turn = (2 * Math.PI) / TC_PERIOD, what = `${Z} times in, infinity ${D} px off`;
+    const slide = ctrl.goSpeed({ axis: apply3(ball, [0.6, 0.8, 0]), genLen: period, len: 2 * Math.PI });
+    assert.ok(Math.abs((slide * Rpx) / (own * 0.47 * H * Math.min(8, Z)) - 1) < 1e-6, `${what}: a slide goes ${slide * Rpx} px a second`);
+    if (Z < 8) { assert.equal(slide, own); continue; }
+    // (round infinity itself, by the ball's axis, and round a cone point of the plane, which far out is the same)
+    const round = ctrl.goSpeed({ axis: apply3(ball, [0, 0, 1]), len: 2 * Math.PI }), about = Z >= 100 ? ctrl.goSpeed({ orbit: true, orbitAt: [0.4, 0.7, 1], len: 2 * Math.PI }) : round, most = Math.min(1, Math.max(8 / Z, half / D));
+    for (const v of [round, about]) assert.ok(Math.abs(v / (turn * most) - 1) < 0.02, `${what}: a turn goes ${v}, ${v * D} px a second in the middle, and as it is named ${turn}`);
+  }
+  // (from a thousand million times to ten all of the pace is less than what a change of it used to be asked to be)
+  const rig = makePaceRig('442', 'riemann', { W, H, ball: FAR });
+  rig.ctrl.goOn(true);
+  for (const Z of [8, 1e6, 1e9, 1e10, 3]) { rig.setZoom(Z); rig.ctrl.stepPlay(1016, 16.67); assert.ok(Math.abs((rig.ctrl.getPlay().v * rig.geoms().G_E.Rpx) / PLAY.PX_PER_SEC - 1) < 1e-5, `its own way, ${Z} times in: ${rig.ctrl.getPlay().v * rig.geoms().G_E.Rpx} px a second`); }
+  rig.ctrl.stopPlay();
 });

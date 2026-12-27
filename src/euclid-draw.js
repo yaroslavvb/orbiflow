@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, fadedRim, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, chosenLook, NONE } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, fadedRim, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
@@ -1326,14 +1326,14 @@ export function createEuclidDrawer(labelTracker) {
     if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
 
     const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID;
-    openChart(ctx, p, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
+    openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
     paintOpenTint(ctx, p);
     if (o.tint === 'only') { ctx.restore(); return { markStats, commaStats }; }
     paintWeave(ctx, p);
     if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
     else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
     // (the Riemann sphere's limb, where no fluid runs. It stands still while what is under it moves: of a picture that goes through a shutter it is laid on what comes out, disc.js, blurRound)
-    if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
+    if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark, [p.W, p.H]);
     paintLines(ctx, p);
     paintCones(ctx, p);
     paintPreview(ctx, p);
@@ -1341,7 +1341,7 @@ export function createEuclidDrawer(labelTracker) {
     ctx.restore();
 
     // (the crisp circular border of proj and riemann)
-    if (!o.skipRim && isDiscChart && !over) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
+    if (!o.skipRim && isDiscChart && !over) strokeDisc(ctx, G, 1.3, dark);
 
     const { generatorLine } = p, genDrawn = p.genStroked || p.genConeDrawn || markStats.dots > 0 || Object.keys(markStats.n).length > 0;
     if (o.onGeneratorDraw && !over) {

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { makeModel, featuresOf } from '../src/model.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { scene } from '../src/pattern.js';
-import { buildFluidDomain, baseFluidDomain } from '../src/fluid-domain.js';
+import { buildFluidDomain, baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { poseAt } from '../src/ball-near.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
 import { flatMarksOf, MARK_FAMS, MARK_POINTS } from '../src/flat-marks.js';
@@ -78,5 +79,19 @@ test('the shader is told of a line its share of the cell far out and its width o
     assert.ok(Math.abs(told.pen[0] - pen / (over ? 39 : 78)) < 1e-9 && Math.abs(told.pen[1] - pen * mag) < 1e-9, `${chart} at ${zoom}: a line is ${told.pen[1]} px wide at most`);
     const k = markRefScale('E', G, G.scaleE);                // (the largest that the plane's unit gets in the picture, px)
     for (let i = 0; i < 6; i++) assert.ok(told.pt[4 * i + 3] * k <= MARK_MAX * mag + 1e-4 && told.pt[4 * i + 3] <= MARK_UNIT + 1e-6, `${chart} at ${zoom}: a mark of ${told.pt[4 * i + 3] * k} px`);
+  }
+});
+
+// (a painter is told a place less whole steps of the cell, which change as the ball turns, and a dash is no part of a step. Found Sun 27 Dec 2026, on o eight times in: the arrows of its lines stood elsewhere)
+test('the dashes and the arrows of a line stay where they are on it, whichever steps of the cell the painter\'s pose was told less of', () => {
+  for (const sig of ['o', '*x', '22*', '*442']) {
+    const m = makeModel(sig), d = buildFluidDomain(m), marks = flatMarksOf(m, d), { Vi } = picToDomMatrix(m, d), G = euclidChartGeom('riemann', 1705, 1082, {}), w = [812.25, -340.5]; let moved = 0;
+    const alongs = [[0, 0], [811.4, -341.2], [790.3, -300.7], [-4000.1, 52.6]].map((w0) => {
+      const P = poseAt(Vi, w0, d), t = packMarks(marks, G, { cssScale: 78, dark: true, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0], steps: P.slice(6) }), at = [0, 3].map((r) => P[r] * (w[0] - w0[0]) + P[r + 1] * (w[1] - w0[1]) + P[r + 2]);
+      moved = Math.max(moved, Math.hypot(P[6], P[7]));
+      return marks.lines.map((l, i) => [2, 3].map((k) => ((l.to[0] * at[0] + l.to[1] * at[1] + t.from[2 * i + k - 2]) / t.pen[k]) % 1));
+    });
+    assert.ok(moved > 1000 && marks.lines.length > 0);
+    for (const a of alongs.slice(1)) a.forEach((pair, i) => pair.forEach((v, k) => { const off = v - alongs[0][i][k]; assert.ok(Math.abs(off - Math.round(off)) < 1e-4, `${sig}, line ${i}: ${off} of a ${k ? 'way from arrow to arrow' : 'dash'} apart`); }));
   }
 });

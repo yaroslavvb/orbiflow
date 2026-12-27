@@ -1,0 +1,68 @@
+// _fluid-card.js — the fluid's own engine (src/fluid-gl.js) in plain Node, on a card that draws nothing and keeps what it is told: of every draw the
+// program's text and the values of its uniforms. So a test asks what the card is handed (test/fluid-soft-end.test.js), and may run that text with those
+// very values (test/ball-fluid.test.js, with _glsl-card.js).
+import { createFluidGL } from '../src/fluid-gl.js';
+
+/** A WebGL2 that keeps, for every draw, the program and the values its uniforms held. */
+export function recordingGL({ halfFloats = true } = {}) {
+  let id = 1, prog = null, clip = false, lastType = null;
+  const real = {
+    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82, ACTIVE_UNIFORMS: 0x8b86,
+    FRAMEBUFFER_COMPLETE: 0x8cd5, INVALID_INDEX: 0xffffffff, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515, COLOR_ATTACHMENT0: 0x8ce0, TEXTURE0: 0x84c0,
+    MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, SCISSOR_TEST: 0x0c11, NO_ERROR: 0,
+  };
+  const draws = [], enums = new Map();
+  const base = {
+    createProgram: () => ({ id: id++, names: [], src: '', values: {} }),
+    createShader: (type) => ({ id: id++, type }),
+    shaderSource: (s, src) => { s.src = src; s.names = [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(\w+)(?:\[\w+\])?\s*;/g)].map((m) => m[1]); },
+    attachShader: (p, s) => { p.names.push(...(s.names || [])); p.src += s.src || ''; },
+    linkProgram: (p) => { p.names = [...new Set(p.names)]; },
+    getShaderParameter: () => true, getShaderInfoLog: () => '', getProgramInfoLog: () => '',
+    getProgramParameter: (p, k) => (k === real.ACTIVE_UNIFORMS ? p.names.length : true),
+    getActiveUniform: (p, i) => ({ name: p.names[i], size: 1, type: 0 }),
+    getUniformLocation: (p, name) => (p.names.includes(name.replace(/\[0\]$/, '')) ? { p, name: name.replace(/\[0\]$/, '') } : null),
+    getUniformBlockIndex: () => 0, getExtension: () => ({}), getError: () => 0,
+    // (a card with no half floats: a sheet of that kind, the last one given a size, cannot be drawn into)
+    texImage2D: (...a) => { lastType = a[7]; }, texImage3D: (...a) => { lastType = a[8]; },
+    checkFramebufferStatus: () => (!halfFloats && lastType === gl.HALF_FLOAT ? 0 : real.FRAMEBUFFER_COMPLETE),
+    getParameter: (k) => (k === real.MAX_DRAW_BUFFERS || k === real.MAX_COLOR_ATTACHMENTS ? 0 : 8192), isContextLost: () => false,
+    useProgram: (p) => { prog = p; },
+    enable: (k) => { if (k === real.SCISSOR_TEST) clip = true; }, disable: (k) => { if (k === real.SCISSOR_TEST) clip = false; },
+    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.values } }); },
+  };
+  for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
+  const gl = new Proxy(base, {
+    get(t, key) {
+      if (key in t) return t[key];
+      if (key in real) return real[key];
+      const name = String(key);
+      if (/^uniform/.test(name)) return (loc, ...v) => { if (loc && loc.p) loc.p.values[loc.name] = name.startsWith('uniformMatrix') ? Array.from(v[1]) : /v$/.test(name) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; };
+      if (/^[A-Z][A-Z0-9_]*$/.test(name)) { if (!enums.has(name)) enums.set(name, 0x10000 + enums.size); return enums.get(name); }
+      return () => undefined;
+    },
+    set(t, key, v) { t[key] = v; return true; },
+  });
+  return { gl, draws };
+}
+
+/**
+ * The flat engine on that card, on the screen of a phone, a tablet or a desktop. The time is the test's own, and `wait`
+ * moves it: the engine takes a tenth of a second without a frame for rest, and a busy machine's pause between two frames
+ * here read as one (Sun 13 Dec 2026, at a load of 134).
+ */
+export function flatEngine(device, getKnob) {
+  const { gl, draws } = recordingGL();
+  let clock = 1000;
+  Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
+  const size = { phone: [443, 771], tablet: [1024, 1366], desktop: [1440, 900] }[device], touch = device !== 'desktop';
+  const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
+  const canvas = { width: 0, height: 0, style: {}, className: '', setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
+  canvas.parentElement = { insertBefore() {} };
+  globalThis.document = { createElement: () => canvas };
+  globalThis.screen = { width: size[0], height: size[1] };
+  globalThis.window = { devicePixelRatio: 2, innerWidth: size[0], innerHeight: size[1], matchMedia: () => ({ matches: touch }) };
+  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass: { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device] });
+  f.setVisible(true);
+  return { f, draws, size, wait(ms) { clock += ms; }, restore() { delete performance.now; for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
+}

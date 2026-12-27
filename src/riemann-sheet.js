@@ -49,40 +49,6 @@ export function planeStood(Vi, Vp) {
 }
 
 /**
- * The turn that carries a point of the screen's sphere to where the same spot of the picture stands in the sheet.
- * `R` and `Rp` are the sphere's views now and at the frame before, as the shader is handed them (nine numbers,
- * column by column: a point p of the screen's sphere shows the pattern's point R p). The sheet holds the picture of
- * now, by the screen's sphere; the spot that stood at p a frame ago is in it at D p, D = Rᵀ Rp. Writes D into `out.D`
- * (column by column), its axis into `out.axis` (a unit vector; 0 0 1 where there is no turn), and returns the angle.
- */
-export function sheetTurn(R, Rp, out) {
-  const D = out.D;
-  for (let c = 0; c < 3; c++) {
-    for (let r = 0; r < 3; r++) {
-      D[c * 3 + r] = R[r * 3] * Rp[c * 3] + R[r * 3 + 1] * Rp[c * 3 + 1] + R[r * 3 + 2] * Rp[c * 3 + 2];
-    }
-  }
-  const ax = D[5] - D[7], ay = D[6] - D[2], az = D[1] - D[3];
-  const sLen = Math.hypot(ax, ay, az);
-  const cosTh = Math.max(-1, Math.min(1, 0.5 * (D[0] + D[4] + D[8] - 1)));
-  const angle = Math.atan2(0.5 * sLen, cosTh);
-  const a = out.axis;
-  if (sLen > 1e-12) { a[0] = ax / sLen; a[1] = ay / sLen; a[2] = az / sLen; } else { a[0] = 0; a[1] = 0; a[2] = 1; }
-  out.angle = angle;
-  return angle;
-}
-
-/** A turn by `angle` about the unit vector `axis`, column by column, into `out` (nine numbers). */
-export function turnAbout(axis, angle, out) {
-  const x = axis[0], y = axis[1], z = axis[2];
-  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
-  out[0] = c + t * x * x; out[1] = t * x * y + s * z; out[2] = t * x * z - s * y;
-  out[3] = t * x * y - s * z; out[4] = c + t * y * y; out[5] = t * y * z + s * x;
-  out[6] = t * x * z + s * y; out[7] = t * y * z - s * x; out[8] = c + t * z * z;
-  return out;
-}
-
-/**
  * Half of what the sheet's texture is larger than a picture of `wPx` by `hPx` pixels, each way: an eighth of the
  * longer side, in whole sixteens, no more than SHEET_MARGIN_PX, and no more than a card's largest texture (`maxSide`)
  * leaves room for. 0 where there is no room: such a picture has no sheet.
@@ -100,28 +66,45 @@ export function sheetMargin(wPx, hPx, maxSide = 16384) {
  * at height z squeezed to z of its size across the rim, so a texel there holds 1/z of what a pixel at the middle holds:
  * read by a pixel higher up, at height Z, it is Z/z pixels wide. The mean over the moment's way hides that where the
  * way across the rim is much longer than the texel, and from z = 4/√rPx up it is: twelve times as long where a texel
- * is two pixels wide, and more where it is wider. Held between 0.08 and 0.3. That height is 8 pixels or more inside
+ * is two pixels wide, and more where it is wider. Held between 0.08 and 0.3; and on a sphere of more than 8100 pixels, by
+ * whose rim nothing of the picture stands so high, at 26 pixels inside of that. That height is 8 pixels or more inside
  * the rim from a radius of 180 pixels up and 3 at the smallest sphere the sheet is used for (SHEET_MIN_RADIUS_PX), so
  * the reader's two-by-two never reaches past the rim.
  */
 export function sheetZMin(rPx) {
-  return Math.max(0.08, Math.min(0.3, 4 / Math.sqrt(rPx > 1 ? rPx : 1)));
+  const one = 1 / Math.sqrt(rPx > 1 ? rPx : 1);
+  return Math.max(Math.min(0.08, 7.2 * one), Math.min(0.3, 4 * one));
 }
 
 /**
  * How far from its pixel a moment of a frame can stand, towards each of the picture's four sides: [left, right, down,
  * up] into `out`, in the picture's pixels, for a turn of `angle` radians in all about the unit vector `axis` of the
  * screen's sphere (x to the right, y up, z to the eye) whose radius is `rxPx` across and `ryPx` up. A point p of the
- * half that shows goes by sin(angle)·(axis × p), and towards the axis by no more than 1 − cos(angle). So a drag
- * across reaches to one side only, and the sheet is painted past that side alone.
+ * half that shows goes by sin(angle)·(axis × p), and towards the axis by no more than 1 − cos(angle) of its way from
+ * that. So a drag across reaches to one side only, and the sheet is painted past that side alone. `seen` is the part of
+ * that half which the picture has (sheetSeen): a sphere far larger than the picture goes by as one flat piece, whatever
+ * the rest of it does.
  */
-export function sheetReach(axis, angle, rxPx, ryPx, out) {
-  const a = Math.max(0, Math.min(Math.PI / 2, angle > 0 ? angle : 0)), s = Math.sin(a), c1 = 1 - Math.cos(a);
-  const ax = axis[0], ay = axis[1], az = Math.abs(axis[2]);
-  out[0] = rxPx * (s * (Math.max(0, -ay) + az) + c1);
-  out[1] = rxPx * (s * (Math.max(0, ay) + az) + c1);
-  out[2] = ryPx * (s * (Math.max(0, ax) + az) + c1);
-  out[3] = ryPx * (s * (Math.max(0, -ax) + az) + c1);
+export function sheetReach(axis, angle, rxPx, ryPx, out, seen = ALL_SEEN) {
+  const a = Math.max(0, Math.min(Math.PI / 2, angle > 0 ? angle : 0)), s = Math.sin(a), h = Math.sin(0.5 * a), c1 = 2 * h * h;
+  const [ax, ay, az] = axis, [x0, x1, y0, y1, z0, z1] = seen, most = (k, lo, hi) => Math.max(k * lo, k * hi);
+  const right = most(ay, z0, z1) + most(-az, y0, y1), left = most(-ay, z0, z1) + most(az, y0, y1);
+  const up = most(az, x0, x1) + most(-ax, z0, z1), down = most(-az, x0, x1) + most(ax, z0, z1);
+  const off = c1 * Math.min(1, Math.hypot(Math.max(left, right), Math.max(up, down), Math.max(most(ax, y0, y1) + most(-ay, x0, x1), most(-ax, y0, y1) + most(ay, x0, x1))));
+  out[0] = rxPx * (s * Math.max(0, left) + off);
+  out[1] = rxPx * (s * Math.max(0, right) + off);
+  out[2] = ryPx * (s * Math.max(0, down) + off);
+  out[3] = ryPx * (s * Math.max(0, up) + off);
+  return out;
+}
+const ALL_SEEN = Object.freeze([-1, 1, -1, 1, 0, 1]);
+/** The part of the unit sphere, the half that shows, which a picture of w by h has: from and to in x, y (up) and z, into `out`. Its middle is at (cx, cy) in the picture, y down, its radius r, all in one measure. */
+export function sheetSeen(cx, cy, r, w, h, out) {
+  const held = (v) => Math.max(-1, Math.min(1, v));
+  out[0] = held(-cx / r); out[1] = held((w - cx) / r); out[2] = held((cy - h) / r); out[3] = held(cy / r);
+  const near = (lo, hi) => (lo > 0 ? lo : hi < 0 ? hi : 0), far = (lo, hi) => Math.max(-lo, hi);
+  out[4] = Math.sqrt(Math.max(0, 1 - far(out[0], out[1]) ** 2 - far(out[2], out[3]) ** 2));
+  out[5] = Math.sqrt(Math.max(0, 1 - near(out[0], out[1]) ** 2 - near(out[2], out[3]) ** 2));
   return out;
 }
 
@@ -135,19 +118,21 @@ export function sheetReach(axis, angle, rxPx, ryPx, out) {
  *   grow         for an exposure of two passes: how far a moment of a short exposure stands from its middle, in
  *                pixels (the sheet is read that much past what the short exposures are laid for); 0 for one pass
  *   tw, th       the size of the texture that holds the sheet, no smaller than the picture
+ *   at           what the reader's places are told from, and in what: the pixel of the picture, from its left and from its
+ *                foot, and how many pixels its measure has across and up (the ball's anchor and CSS px: ball-near.js)
  *
  * The texture's room past the picture goes to the sides by what each wants: the frame's reach there, two texels for the
  * reader's two-by-two, and `grow`. Where the two sides of a way want no more than there is, both have it and share the
  * rest; where they want more, they share the room as they want it. Into `out`: where the picture's corner lies in the
  * texture (ox, oy); the box of texels to paint (x0, y0, w, h: the picture and as much past each side as the frame
- * reaches there, no further than the room and no further than a pixel past the sphere); the map of the sphere's point p
- * to the texture, uv = (cu + p.x·ku, cv + p.y·kv); and the part of the texture a read may come from, half a texel
+ * reaches there, no further than the room and no further than a pixel past the sphere); the map of a place p, told from
+ * `at`, to the texture, uv = (cu + p.x·ku, cv + p.y·kv); and the part of the texture a read may come from, half a texel
  * inside the box (ulo, vlo, uhi, vhi), since the texels beyond it are another frame's. For two passes the same of the
  * second sheet, which holds the short exposures (ax0, ay0, aw, ah and aulo, avlo, auhi, avhi): it lies `grow` inside
  * the first on every side the sphere goes on. Returns `out`, or null where the box is empty (the sphere is off the
  * picture) or the texture is too small.
  */
-export function sheetLayout(wPx, hPx, cxPx, cyPx, rxPx, ryPx, reach, grow, tw, th, out) {
+export function sheetLayout(wPx, hPx, cxPx, cyPx, rxPx, ryPx, reach, grow, tw, th, at, out) {
   if (!(wPx > 0 && hPx > 0 && rxPx > 0 && ryPx > 0)) return null;
   const roomX = tw - wPx, roomY = th - hPx;
   if (!(roomX >= 0 && roomY >= 0)) return null;
@@ -170,8 +155,8 @@ export function sheetLayout(wPx, hPx, cxPx, cyPx, rxPx, ryPx, reach, grow, tw, t
   out.ox = ox; out.oy = oy;
   out.x0 = xa + ox; out.y0 = ya + oy; out.w = xb - xa; out.h = yb - ya;
   out.ax0 = axa + ox; out.ay0 = aya + oy; out.aw = axb - axa; out.ah = ayb - aya;
-  out.cu = (cxPx + ox) / tw; out.cv = (cyPx + oy) / th;
-  out.ku = rxPx / tw; out.kv = ryPx / th;
+  out.cu = (at[0] + ox) / tw; out.cv = (at[1] + oy) / th;
+  out.ku = at[2] / tw; out.kv = at[3] / th;
   out.ulo = (out.x0 + 0.5) / tw; out.vlo = (out.y0 + 0.5) / th;
   out.uhi = (out.x0 + out.w - 0.5) / tw; out.vhi = (out.y0 + out.h - 0.5) / th;
   out.aulo = (out.ax0 + 0.5) / tw; out.avlo = (out.ay0 + 0.5) / th;
@@ -179,7 +164,7 @@ export function sheetLayout(wPx, hPx, cxPx, cyPx, rxPx, ryPx, reach, grow, tw, t
   return out;
 }
 
-/** Where the sheet holds a point `p` of the screen's sphere, as its reader places it: two numbers into `out`. */
+/** Where the sheet holds a place `p` of the picture (told from the layout's `at`), as its reader places it: two numbers into `out`. */
 export function sheetUv(p, L, out) {
   out[0] = L.cu + p[0] * L.ku;
   out[1] = L.cv + p[1] * L.kv;
@@ -187,9 +172,9 @@ export function sheetUv(p, L, out) {
 }
 
 /**
- * Whether a moment that stands at the point `p` of the screen's sphere is read from the sheet (the reader's own test):
- * it is high enough over the rim, and the frame painted the texels around it. Otherwise the reader paints it itself.
- * `second` asks the same of the sheet of short exposures.
+ * Whether a moment that stands at the place `p` (told from the layout's `at`, and third how high over the rim, in radii) is
+ * read from the sheet (the reader's own test): it is high enough there, and the frame painted the texels around it.
+ * Otherwise the reader paints it itself. `second` asks the same of the sheet of short exposures.
  */
 export function sheetHolds(p, L, zMin, second = false) {
   if (!(p[2] >= zMin)) return false;
@@ -198,12 +183,13 @@ export function sheetHolds(p, L, zMin, second = false) {
 }
 
 /**
- * How far from the sphere's middle the sheet of short exposures is laid, in radii: two pixels past where a read of it
- * may stand (sheetZMin), and inside the rim.
+ * How high over the rim's plane the sheet of short exposures is laid, and no nearer to the rim: two pixels past where a
+ * read of it may stand (sheetZMin). (Of √(1 − z²) + 2/r radii from the middle: by the height, for beside a sphere of a
+ * million pixels and more the way from the middle has no digits left.)
  */
-export function sheetSpanRim(rPx) {
-  const z = sheetZMin(rPx);
-  return Math.min(0.9999, Math.sqrt(1 - z * z) + 2 / Math.max(1, rPx));
+export function sheetSpanUp(rPx) {
+  const z = sheetZMin(rPx), two = 2 / Math.max(1, rPx);
+  return Math.sqrt(Math.max(0, z * z - two * (2 * Math.sqrt(1 - z * z) + two)));
 }
 
 /**

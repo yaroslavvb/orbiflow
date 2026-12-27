@@ -25,7 +25,8 @@ export function latticeRange(m, o, R) {
 
 /**
  * Everything the pattern pane draws within radius R of the picture's centre (opts.reach: how far the print goes from the
- * place that it hangs on; coneR and lineR: another radius for the places and for the lines):
+ * place that it hangs on; coneR and lineR: another radius for the places and for the lines; at: another place than
+ * the plane's own middle, [x, y], to go out from: euclid-chart.js, listedRound):
  *   kind:    'E'
  *   key:     canonical wallpaper/frieze key
  *   frieze:  frieze key or null
@@ -38,7 +39,7 @@ export function latticeRange(m, o, R) {
  *   glides:  [{ p, t, c? }]                        — glide reflection axes in picture coordinates
  */
 export function sceneEuclid(st, R = 4, opts = null) {
-  const m = modelOfEuclid(st), V = st.view, Vi = invE(V), o = apply(Vi, [0, 0, 1]);
+  const m = modelOfEuclid(st), V = st.view, Vi = invE(V), at = opts?.at || [0, 0], o = apply(Vi, [at[0], at[1], 1]);
   const coneR = Number.isFinite(opts?.coneR) && opts.coneR > R ? opts.coneR : R;
   const lineR = Number.isFinite(opts?.lineR) && opts.lineR > R ? opts.lineR : R;
   // (a copy is listed by its own place, and its figure comes from there into the picture: from no farther than half across the lattice's cell, corner to corner, which is `pad`, or than the print in hand says that it goes, opts.reach:
@@ -112,14 +113,15 @@ export function sceneEuclid(st, R = 4, opts = null) {
         step = Math.max(d1, d2);
       }
       const p0 = apply(V, [ln.x, ln.y, 1]);
-      const baseOff = nx * p0[0] + ny * p0[1];
+      // (how far beside the place that is gone out from the line lies. Its own point is the nearest to that)
+      const baseOff = nx * (p0[0] - at[0]) + ny * (p0[1] - at[1]), of = (off) => ({ p: [at[0] + off * nx, at[1] + off * ny, 1], t });
       if (step < 1e-7) {
         // (a rosette's line is listed wherever it is: one line through one point, and the picture may be anywhere)
         if (m.rosette || Math.abs(baseOff) <= lineR + pad) {
           const kKey = `${Math.round(t[0] * 1e4)},${Math.round(t[1] * 1e4)},${Math.round(baseOff * 1e4)}`;
           if (!seen.has(kKey)) {
             seen.add(kKey);
-            const item = { ...(ln.c !== undefined ? { c: ln.c } : {}), p: [baseOff * nx, baseOff * ny, 1], t, ...flags };
+            const item = { ...(ln.c !== undefined ? { c: ln.c } : {}), ...of(baseOff), ...flags };
             target.push(item);
           }
         }
@@ -131,7 +133,7 @@ export function sceneEuclid(st, R = 4, opts = null) {
           const kKey = `${Math.round(t[0] * 1e4)},${Math.round(t[1] * 1e4)},${Math.round(off * 1e4)}`;
           if (seen.has(kKey)) continue;
           seen.add(kKey);
-          const item = { ...(ln.c !== undefined ? { c: ln.c } : {}), p: [off * nx, off * ny, 1], t, step, ...flags };
+          const item = { ...(ln.c !== undefined ? { c: ln.c } : {}), ...of(off), step, ...flags };
           target.push(item);
         }
       }

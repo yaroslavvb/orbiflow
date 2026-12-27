@@ -192,12 +192,12 @@ export function weaveEuclid(st, opts = {}) {
 }
 
 /**
- * Visible weave lines in picture coordinates within radius R, matching weave.js `linesFlat` format:
+ * Visible weave lines in picture coordinates within radius R of the place `at`, matching weave.js `linesFlat` format:
  *   [{ p: [x, y, 1], t: [tx, ty], k, color, half, a?, b? }]
  */
-export function linesWeaveEuclid(st, W, R = 4) {
-  const V = st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c;
-  const ox = (b * V[5] - d * V[2]) / dt, oy = (c * V[2] - a * V[5]) / dt;
+export function linesWeaveEuclid(st, W, R = 4, at = [0, 0]) {
+  const V = st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c, x = V[2] - at[0], y = V[5] - at[1];
+  const ox = (b * y - d * x) / dt, oy = (c * x - a * y) / dt;
   const out = [];
 
   W.classes.forEach((_, i) => {
@@ -234,7 +234,7 @@ export function linesWeaveEuclid(st, W, R = 4) {
     const aside = cls.aside || 0, jMin = Math.ceil((co - R) / step - aside), jMax = Math.floor((co + R) / step - aside);
     for (let j = jMin; j <= jMax; j++) {
       const e = (j + aside) * step - co;
-      out.push({ p: [e * np[0], e * np[1], 1], t, k, color: cls.color, half });
+      out.push({ p: [at[0] + e * np[0], at[1] + e * np[1], 1], t, k, color: cls.color, half });
     }
   });
   return out;

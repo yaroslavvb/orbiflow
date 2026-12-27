@@ -44,9 +44,11 @@ export function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
   if (Vp && Vi) {
     const vScale = Math.hypot(Vi[0], Vi[3]) || 1;
     const spanR = euclidChartId === RING_ID ? (Ge.ringMid * 1.4 || 0.7 * Rpx) : Rpx;
+    // (deep in on Riemann's sphere the ball's middle is far out of the picture: by the nearest places in it)
+    const far = euclidChartId === RIEMANN_ID && Rpx > 3.8 * Math.min(W, H), seen = (v, most) => (far ? Math.max(0, Math.min(most, v)) : v);
     for (let i = 0; i < _euclidProbes.length; i++) {
-      const sx = cx + _euclidProbes[i][0] * spanR;
-      const sy = cy + _euclidProbes[i][1] * spanR;
+      const sx = seen(cx + _euclidProbes[i][0] * spanR, W);
+      const sy = seen(cy + _euclidProbes[i][1] * spanR, H);
       const u = unprojectEuclid(Ge, sx, sy);
       if (!u || !u.z) continue;
       const wx = u.z[0], wy = u.z[1];
@@ -113,8 +115,8 @@ export function finishScaledOut(ctx, frame, F, S) {
 
 /** The chart, the ink, the piece and the exposure, for the program `P`: the one pass's or one of the sheet's four. Gives its uniforms. */
 export function bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit) {
-  const { W, H, wPx, cx, cy, curDpr, scaleE, before } = frame;
-  const { Vi, zoomChildOn, skipSymFold, shownDyeObjE, linMipObjE, didMipE } = F;
+  const { W, H, wPx, cx, cy, curDpr, scaleE } = frame;
+  const { pose, poseWas, zoomChildOn, skipSymFold, shownDyeObjE, linMipObjE, didMipE } = F;
   const { gl, DYE_RES } = ctx;
   if (P === S.shutChartP && S.fastRiem && !S.fastTarget) beginScaledOut(ctx, frame, F, S, S.chartTravelPx >= 220 ? 0.35 : 0.5);
   const { outW, outH } = S;
@@ -132,11 +134,10 @@ export function bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit) {
   if (su.uOverlay != null) gl.uniform1f(su.uOverlay, frame.overlay ? 1.0 : 0.0);
   if (su.uDyeOnly != null) gl.uniform1i(su.uDyeOnly, ctx.dyeOnly ? 1 : 0);
   if (su.uScaleE != null) gl.uniform1f(su.uScaleE, scaleE);
-  if (su.uVi0 != null) gl.uniform4f(su.uVi0, Vi[0], Vi[1], Vi[2], 0);
-  if (su.uVi1 != null) gl.uniform4f(su.uVi1, Vi[3], Vi[4], Vi[5], 0);
-  const Vp = before?.Vi || Vi;
-  if (su.uVi0p != null) gl.uniform4f(su.uVi0p, Vp[0], Vp[1], Vp[2], 0);
-  if (su.uVi1p != null) gl.uniform4f(su.uVi1p, Vp[3], Vp[4], Vp[5], 0);
+  if (su.uVi0 != null) gl.uniform4f(su.uVi0, pose[0], pose[1], pose[2], 0);
+  if (su.uVi1 != null) gl.uniform4f(su.uVi1, pose[3], pose[4], pose[5], 0);
+  if (su.uVi0p != null) gl.uniform4f(su.uVi0p, poseWas[0], poseWas[1], poseWas[2], 0);
+  if (su.uVi1p != null) gl.uniform4f(su.uVi1p, poseWas[3], poseWas[4], poseWas[5], 0);
   if (su.uSkipSymFold != null) gl.uniform1i(su.uSkipSymFold, skipSymFold ? 1 : 0);
   if (su.uTaps != null) gl.uniform1i(su.uTaps, taps);
   if (su.uOpen != null) gl.uniform1f(su.uOpen, open);
@@ -148,7 +149,7 @@ export function bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit) {
   if (su.uLinearLight != null) gl.uniform1f(su.uLinearLight, frame.overlay ? 0.0 : 1.0);
   if (su.uNoJit != null) gl.uniform1f(su.uNoJit, noJit ? 1.0 : 0.0);
   if (su.uUseMip != null) gl.uniform1f(su.uUseMip, didMipE ? 1.0 : 0.0);
-  bindFlatChild(ctx, su, zoomChildOn);
+  bindFlatChild(ctx, su, zoomChildOn, pose);
   gl.bindVertexArray(ctx.emptyVao);
   return su;
 }

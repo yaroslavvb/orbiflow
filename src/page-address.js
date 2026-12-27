@@ -15,6 +15,8 @@ import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
+import { ZOOM_MAX } from './chart-common.js';
+import { ballWords, ballFrom } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
@@ -132,7 +134,9 @@ function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, de
   const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
-  const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
+  const onBall = m.kind === 'E' && activeEuclidChart === 'riemann', ball = onBall ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
+  // (past 8 times the ball, the zoom and the shift are told by words of their own, whose digits do not run out: at a million times the seventh of these was fifty px)
+  if (onBall && patZoom > ZOOM_MAX) return [...words, ...ballWords(m, { zoom: patZoom, off: viewOffset, ball: riemannView })];
   if (ball) words.push('ball=' + ball);
   // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
   if (deep) return [...words, ...deep];
@@ -238,7 +242,7 @@ export function lookOf(hash, model, opts) {
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
-  const eSub = euclidSubtype(model);
+  const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && flatChart === 'riemann' ? ballFrom(q, model) : null;
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);
@@ -247,13 +251,13 @@ export function lookOf(hash, model, opts) {
     // (a radial view's number as the link has it, or null: the view opens with its own)
     chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',
-    euclidChart: eSub ? flatChartOf(hash, eSub) : null,
-    zoom: Number.isFinite(zv) && zv > 0 ? zv : 1,                             // (its chart's own ends: page-load.js, openZoom)
-    viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0],
+    euclidChart: flatChart,
+    zoom: far?.zoom ?? (Number.isFinite(zv) && zv > 0 ? zv : 1),              // (its chart's own ends: page-load.js, openZoom)
+    viewOffset: far?.off ?? (pan.length === 2 && pan.every(x => Math.abs(x) < (model.kind === 'H' ? 1e12 : 1e4)) ? pan : [0, 0]),
     deep,
     colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
-    ball: model.kind === 'E' ? ballOf(q.get('ball')) : null,
+    ball: far?.ball ?? (model.kind === 'E' ? ballOf(q.get('ball')) : null),
     named: prints.includes(q.get('print')),
     print: prints.includes(q.get('print')) ? q.get('print') : null,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,

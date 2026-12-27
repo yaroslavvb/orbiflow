@@ -80,7 +80,7 @@ export const OVER = Object.freeze({
     in: ['drawEuclidProjected'],
     openChart: PICTURE, paintOpenTint: PICTURE, paintWeave: PICTURE, paintCollarsEuclid: PICTURE, paintCommasEuclid: PICTURE, shadeLimb: PICTURE,
     paintLines: row('euclid-draw.js', 'pane-shutter.js'), paintCones: row('euclid-draw.js', 'pane-shutter.js'), paintPreview: row('euclid-draw.js', 'pane-shutter.js'), paintNames: row('euclid-draw.js', 'pane-shutter.js'),
-    strokeRim: row('paint-2d.js', 'pane-shutter.js'),
+    strokeDisc: row('paint-2d.js', 'pane-shutter.js'),
   },
   'disc-paint-sphere.js': {
     in: ['paintSphereGLOverlay'],

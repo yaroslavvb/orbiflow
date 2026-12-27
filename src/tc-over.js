@@ -28,7 +28,8 @@ import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, fl
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { openShutter } from './lit-exposure.js';
-import { riemannLineRadius, projectEuclid } from './euclid-chart.js';
+import { listedRound, riemannLineRadius, projectEuclid } from './euclid-chart.js';
+import { layDisc } from './paint-2d.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
@@ -69,9 +70,7 @@ export function overlayClipOf(kind, disc) {
   }
   if (kind === 'E') {
     const G = geomOf(disc, 'euclidGeom');
-    if (G && (G.chartId === PROJ_ID || G.chartId === RIEMANN_ID)) {
-      return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
-    }
+    if (G && (G.chartId === PROJ_ID || G.chartId === RIEMANN_ID)) return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx, G };
     return { type: 'none' };
   }
   return { type: 'none' };
@@ -81,7 +80,7 @@ function applyOverlayClip(ctx, clip) {
   if (!clip || clip.type === 'none') return false;
   ctx.beginPath();
   if (clip.type === 'circle') {
-    ctx.arc(clip.cx, clip.cy, clip.r, 0, TAU);
+    if (clip.G) layDisc(ctx, clip.G); else ctx.arc(clip.cx, clip.cy, clip.r, 0, TAU);
   } else if (clip.type === 'rect') {
     ctx.rect(clip.x, clip.y, clip.w, clip.h);
   } else if (clip.type === 'deep') {
@@ -577,9 +576,10 @@ export function createTcOverlay(deps) {
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
     // (of Riemann's sphere over a flat surface the pane's map gives the far side too: nothing is drawn through the ball)
     const ball = kind === 'E' && disc.euclidChart === 'riemann' && typeof disc.unitAt === 'function';
-    const mid = fromPic([0, 0, 1]), globe = ball ? geomOf(disc, 'euclidGeom') : null;
+    // (far in on that ball the plane's own middle is thousands of cells away: what is told of the lines goes out from the picture's own place)
+    const globe = ball ? geomOf(disc, 'euclidGeom') : null, round = listedRound(globe), mid = fromPic(round ? [round[0], round[1], 1] : [0, 0, 1]);
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
-    const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) * Math.sqrt(Math.max(1, globe.zoom / 8)) : reach;
+    const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) * Math.sqrt(Math.max(1, Math.min(150, globe.zoom / 8))) : reach;
     const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
     return {
       at: (x) => { const q = toPicModel(x), s = globe ? projectEuclid(globe, q) : disc.toScreen(q); if (!s || (globe && !(s[2] > 1e-9 && Number.isFinite(s[0] + s[1])))) return null; s[2] = q; return s; },
@@ -698,7 +698,7 @@ export function createTcOverlay(deps) {
   /** What the window of Riemann's sphere shows of the plane, as far out as lines are drawn: about which point of it, and how far from that; null: all of it lies farther out. */
   function planeShown(mp, W, H) {
     const at = [];
-    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) { const x = mp.back([(W * i) / 8, (H * j) / 6]); if (x && Math.hypot(x[0], x[1]) <= mp.lineReach) at.push(x); }
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) { const x = mp.back([(W * i) / 8, (H * j) / 6]); if (x && Math.hypot(x[0] - mp.mid[0], x[1] - mp.mid[1]) <= mp.lineReach) at.push(x); }
     const o = at.length && [0, 1].map((k) => at.reduce((sum, x) => sum + x[k], 0) / at.length);
     return o && { o, reach: 1.25 * Math.max(...at.map((x) => Math.hypot(x[0] - o[0], x[1] - o[1]))) };
   }

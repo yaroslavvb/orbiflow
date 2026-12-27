@@ -21,7 +21,7 @@ export function euclidGroupsOf(W, lines, lit) {
 }
 
 /** The lines a flat Kagome is painted along: midway between the rows of cone points, where linesOf's own run through them. */
-export const linesBetween = (model, W, R) => linesOf(model, { ...W, opt: { ...W.opt, between: true } }, null, R);
+export const linesBetween = (model, W, R, at) => linesOf(model, { ...W, opt: { ...W.opt, between: true } }, null, R, at);
 
 // At the plane's infinity a finite list of lines around the observer
 // always runs out. Draw the lines through the atlas and its margin in

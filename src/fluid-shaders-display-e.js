@@ -3,10 +3,11 @@
 
 import { GLOBE_SHADE_GLSL } from './gl-utils.js';
 import {
-  GLSL_HDR, TAP_PHASE_GLSL, DISC_RIM_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL,
+  GLSL_HDR, TAP_PHASE_GLSL, DISC_RIM_GLSL, DISC_RIM_ENDS_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL,
   EUCLID_FOLD_SEAM_GLSL,
 } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
+import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL } from './ball-near.js';
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
 // (fluid-shaders-chart-shut.js E_CHART_SHUT_FS, whose head the Riemann sheet's passes take too). What they write alike is written
@@ -26,37 +27,34 @@ uniform vec4 uVi1;
 uniform vec4 uVi0p;
 uniform vec4 uVi1p;
 uniform float uZoomLogDelta; // the two round charts, log(current radius / previous radius)
-uniform vec2 uZoomOffset;   // the two round charts, current centre minus pivot, sphere radii, Y up
+uniform vec2 uZoomAbout;    // and the place that it leaves where it is, Y up: on the ball px from the anchor (ball-near.js), on the projective disc in its radii from the middle
 ` + E_SYM_UNIFORMS_GLSL.replace('uniform vec4 uSymA[12];\n', '') + `uniform int uFrieze;
 uniform float uStripHalf;
 `;
-export const E_CHART_SCREEN_GLSL = RIEMANN_GLSL + `
-// Reconstruct the visible hemisphere at the earlier radius. Negative z
-// marks a pixel the disc did not yet cover. Never sample its far side.
-vec3 radialPoint(vec2 xy) {
-  float z2 = 1.0 - dot(xy, xy);
-  return vec3(xy, z2 < 0.0 ? -1.0 : sqrt(max(0.0, z2)));
-}
+export const E_CHART_SCREEN_GLSL = BALL_GLSL + BALL_PIXEL_GLSL + BALL_MOVED_GLSL + `
+// By how much larger e^a makes, less one: a small one has its digits.
+float grownBy(float a) { return abs(a) < 0.05 ? a * (1.0 + a * (0.5 + a * (1.0 / 6.0 + a / 24.0))) : exp(a) - 1.0; }
 // One planar unit spans sqrt(|det(inv)|) periods in area-equivalent
 // length. Use the actual draw buffer pixel, even in a reduced motion pass.
 // The factor is common to every moment of an exposure at this pixel.
 float riemannDyeScale(float z) {
   float density = sqrt(abs(uInv.x * uInv.w - uInv.y * uInv.z));
-  return float(uDyeRes) * density * riemannPixel(uRpx, uInvPxScale, z, uEuclidParam.x);
+  return float(uDyeRes) * density * ballPixel(z, 1.0);
 }
 // In a mixed gesture, change the radius before applying either rotation.
 // A pixel first exposed at this frame's rim always gets its present ink.
-bool zoomTap(vec3 screen, int j, inout float t, out vec3 q, out float scale) {
-  float gain = exp(uZoomLogDelta * t);
-  vec3 p = radialPoint(screen.xy * gain + uZoomOffset * (gain - 1.0));
-  if (p.z < 0.0) {
+bool zoomTap(vec3 at, int j, inout float t, out vec3 e, out float scale) {
+  float grown = grownBy(uZoomLogDelta * t), room, up;
+  e = ballAt(at.xy + grown * (at.xy - uZoomAbout), room, up);
+  // (the ball did not yet cover this pixel)
+  if (room < 0.0) {
     if (j > 0) return false;
-    p = screen;
+    e = ballAt(at.xy, room, up);
     t = 0.0;
-    gain = 1.0;
+    grown = 0.0;
   }
-  q = normalize(mix(uRiemannT * p, uRiemannTPrev * p, t));
-  scale = uUseMip > 0.5 ? riemannDyeScale(p.z) * gain : 0.0;
+  e = ballMoved(e, ballUnit(e, up), t);
+  scale = uUseMip > 0.5 ? riemannDyeScale(up) * (1.0 + grown) : 0.0;
   return true;
 }
 float riemannLod(float tpp) {
@@ -76,30 +74,30 @@ bool applyFriezeRimE(float absY, float scale, bool allowDiscard, bool minSoft, i
 }
 `;
 // The point of the chart under the pixel `pos`, in the lines of a main() that has declared pos and the floats rimCov,
-// rimSoft, globeShade, specMask, localScale and infFade. It sets those, declares wp, pScreen, qRiem
-// and xm (the point of the lattice), and lays a strip's rim over the pixel. Written at the shutter's depth;
+// rimSoft, globeShade, specMask, localScale and infFade. It sets those, declares wp, pScreen, eBall and pxBall (the ball's: the place
+// from its anchor, and how many px the plane's unit has there) and xm (the point of the lattice), and lays a strip's rim over the pixel. Written at the shutter's depth;
 // DISPLAY_E_FS takes it two spaces deeper, inside its branch of the charts.
 export const E_CHART_UNPROJECT_GLSL = `  vec2 wp = vec2(0.0);
-  vec3 pScreen = vec3(0.0, 0.0, 1.0), qRiem = vec3(0.0, 0.0, 1.0);
-  if (uEuclidChart == 1 || uEuclidChart == 2) {
+  vec3 pScreen = vec3(0.0, 0.0, 1.0), eBall = vec3(0.0);
+  float pxBall = 1.0;
+  if (uEuclidChart == 1) {
 ${DISC_RIM_GLSL.slice(1)}
     vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(u, u);
-    if (uEuclidChart == 1) {
-      if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
-      float oneMinusR2 = max(6e-4, 1.0 - r2);
-      wp = uEuclidParam.x * u * inversesqrt(oneMinusR2);
-      localScale = (uRpx / max(1e-3, uEuclidParam.x)) * oneMinusR2;
-      if (oneMinusR2 < 0.03) infFade = smoothstep(0.002, 0.030, oneMinusR2);
-    } else {
-      if (r2 >= 1.0) { u *= inversesqrt(r2) * 0.9999; r2 = dot(u, u); }
-      pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-      globeShade = ${GLOBE_SHADE_GLSL};
-      qRiem = uRiemannT * pScreen;
-      float denom = riemannDenom(qRiem);
-      wp = uEuclidParam.x * riemannPlane(qRiem, denom);
-      localScale = (uRpx / max(1e-3, uEuclidParam.x)) * denom * (0.82 + 0.18 * pScreen.z);
-    }
+    if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
+    float oneMinusR2 = max(6e-4, 1.0 - r2);
+    wp = uEuclidParam.x * u * inversesqrt(oneMinusR2);
+    localScale = (uRpx / max(1e-3, uEuclidParam.x)) * oneMinusR2;
+    if (oneMinusR2 < 0.03) infFade = smoothstep(0.002, 0.030, oneMinusR2);
+  } else if (uEuclidChart == 2) {
+    float room, up;
+    eBall = ballAt(ballD(pos), room, up);
+    float distRim = ballRim(room);
+${DISC_RIM_ENDS_GLSL.slice(1)}
+    pScreen = ballUnit(eBall, up);
+    globeShade = ${GLOBE_SHADE_GLSL};
+    wp = ballPlane(eBall, pxBall);
+    localScale = pxBall * (0.82 + 0.18 * pScreen.z);
   } else if (uEuclidChart == 3) {
     vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
     float r = length(d);
@@ -179,20 +177,18 @@ const E_RIEMANN_FAR_GLSL = `    if (taps <= 1 && useLinMipE) {
     }`;
 
 // (… and turning: each moment by its own place on the sphere, and far out averaged as light too)
-const E_RIEMANN_MOMENTS_GLSL = `        vec3 qPrev = uRiemannTPrev * pScreen;
-        int used = 0;
+const E_RIEMANN_MOMENTS_GLSL = `        int used = 0;
         vec3 lightAcc = vec3(0.0);
         vec3 groundS = ${fluidGroundGLSL()} * globeShade;
         for (int j = 0; j < 8; j++) {
           if (j >= taps) break;
           float tFrac = uOpen * (float(j) + ph) / float(taps);
-          vec3 qJ;
-          float scaleJ = dyeScale;
+          vec3 eJ;
+          float scaleJ = dyeScale, denomJ;
           if (uZoomLogDelta != 0.0) {
-            if (!zoomTap(pScreen, j, tFrac, qJ, scaleJ)) break;
-          } else qJ = normalize(mix(qRiem, qPrev, tFrac));
-          float denomJ = riemannDenom(qJ);
-          vec2 wpJ = uEuclidParam.x * riemannPlane(qJ, denomJ);
+            if (!zoomTap(eBall, j, tFrac, eJ, scaleJ)) break;
+          } else eJ = ballMoved(eBall, pScreen, tFrac);
+          vec2 wpJ = ballPlane(eJ, denomJ);
           float pptJ = uUseMip > 0.5 ? denomJ / scaleJ : 0.0;
           vec2 xmJ = mix(xmOf(uVi0, uVi1, wpJ), xmOf(uVi0p, uVi1p, wpJ), tFrac);
           vec4 dJ = evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
@@ -298,8 +294,6 @@ uniform float uRpx;
 uniform float uDpr;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
-uniform mat3 uRiemannT;
-uniform mat3 uRiemannTPrev;
 uniform float uUseMip;
 uniform float uDstLinear;
 out vec4 o;
@@ -363,7 +357,7 @@ void main() {
 ` + E_CHART_UNPROJECT_GLSL.replace(/^(?=.)/gm, '  ') + `
     float invScalePx = 1.0 / max(1e-4, localScale * max(1.0, uDpr));
     float dyeScale = uEuclidChart == 2 ? riemannDyeScale(pScreen.z) : 0.0;
-    float tppC = uEuclidChart == 2 ? dyeScale / riemannDenom(qRiem)
+    float tppC = uEuclidChart == 2 ? dyeScale / pxBall
       : float(uDyeRes) * invScalePx * min(length(uInv.xy), length(uInv.zw));
     float magC = (taps <= 1 && uFilter == 0) ? 1.0 - smoothstep(0.22, 0.95, tppC) : 0.0;
     float pptC = (taps <= 1 && (uFilter == 0 || uUseMip > 0.5)) ? (1.0 / max(0.02, tppC)) : 0.0;

@@ -22,6 +22,8 @@
 
 import { PEIRCE_GLSL, SHEET_GLSL, sheetStep } from './sphere-chart.js';
 import { riemannTurnPx } from './euclid-chart.js';
+import { planeStood } from './riemann-sheet.js';
+import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
@@ -32,7 +34,7 @@ import {
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
-import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
@@ -160,11 +162,11 @@ vec4 water(vec4 acc, float cov, float soft, float globe) {
 }`;
 
 // A chart whose picture is a disc: how much of the pixel is inside, and how its colour comes up behind the rim.
-const LIMB_GLSL = `    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+const LIMB_ENDS_GLSL = `    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
     if (cov <= 0.002) discard;
     soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-`;
+`, LIMB_GLSL = `    float distRim = length(pos - uCenter) - uRpx;
+${LIMB_ENDS_GLSL}`;
 // Its place there as uv and r2, one on the rim or past it brought inside.
 const INSIDE_GLSL = `    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(uv, uv);
@@ -300,7 +302,7 @@ void main() {
   o = outCol;
 }`;
 
-const FS_E = HEAD + `
+export const FS_E = HEAD + `
 uniform float uScaleE;
 uniform vec4 uVi0;
 uniform vec4 uVi1;
@@ -312,8 +314,7 @@ uniform float uStripHalf;
 uniform float uRosette;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
-uniform mat3 uRiemannT;
-` + RIEMANN_GLSL + SRGB_GLSL + ringsOf(
+` + BALL_GLSL + BALL_PIXEL_GLSL + SRGB_GLSL + ringsOf(
     'dot(x.xy - A.xy, x.xy - A.xy)',
     'sqrt(h)',
     'dot(x.xy - A.xy, C.xy)',
@@ -343,20 +344,13 @@ ${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) /
     scale = (uRpx / max(1e-3, uEuclidParam.x)) * left;
     if (left < 0.03) far = smoothstep(0.002, 0.030, left);
   } else if (uEuclidChart == 2) {
-${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(u, u);
-    if (r2 >= 1.0) {
-      u *= inversesqrt(r2) * 0.9999;
-      r2 = dot(u, u);
-    }
-    vec3 pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-    globe = ${GLOBE_SHADE_GLSL};
-    vec3 qRiem = uRiemannT * pScreen;
-    float denom = riemannDenom(qRiem);
-    wp = uEuclidParam.x * riemannPlane(qRiem, denom);
-    scale = (uRpx / max(1e-3, uEuclidParam.x)) * denom * (0.82 + 0.18 * pScreen.z);
-    if (uFrieze == 0 && uRosette <= 0.0)
-      wallpaperUpp = riemannPixel(uRpx, uInvPxScale, pScreen.z, uEuclidParam.x) / denom;
+    float room, up, px;
+    vec3 e = ballAt(ballD(pos), room, up), pScreen = ballUnit(e, up);
+    float distRim = ballRim(room);
+${LIMB_ENDS_GLSL}    globe = ${GLOBE_SHADE_GLSL};
+    wp = ballPlane(e, px);
+    scale = px * (0.82 + 0.18 * pScreen.z);
+    if (uFrieze == 0 && uRosette <= 0.0) wallpaperUpp = ballPixel(up, px);
   } else if (uEuclidChart == 3) {
     vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
     float r = length(d);
@@ -388,13 +382,17 @@ ${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) /
   // Fixed strata avoid scintillation as the pole crosses a pixel.
   // (The mean is one of light, as at the rim of the hyperbolic disc above:
   // the mean of the strata's inks is a darker water. And eight places of
-  // a cell with many pebbles are far from its mean, so each pixel sets
-  // them off by a step of its own, and a few pixels together have it.)
+  // a cell with many pebbles are far from its mean, so the sixteen pixels
+  // of a square have 128 of them between them, eight each, neighbors far
+  // from each other: every such square has the same mean. Set off by a noise,
+  // as they were until Sun 27 Dec 2026, they had its own stripes, over all of
+  // the picture where infinity is zoomed into.)
   if (wallpaperUpp > 0.0) {
     float cells = upp * sqrt(abs(uInv.x * uInv.w - uInv.y * uInv.z));
     if (cells > 0.25) {
-      const vec2 grain = vec2(0.06711056, 0.00583715);
-      vec2 off = fract(52.9829189 * fract(vec2(dot(gl_FragCoord.xy, grain), dot(gl_FragCoord.yx + 47.0, grain))));
+      ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+      int r = (((q.x ^ q.y) & 1) << 3) | ((q.y & 1) << 2) | (((q.x ^ q.y) >> 1) << 1) | (q.y >> 1);
+      vec2 off = vec2(float(r), float((r * 51) & 127)) / 128.0;
       vec3 mean = vec3(0.0);
       for (int i = 0; i < 8; i++) {
         vec2 site = fract((vec2(float(i), float((i * 3) & 7)) + 0.5) / 8.0 + off);
@@ -562,17 +560,15 @@ ${HYP_SCREEN_TO_Q_GLSL}`,
     }`,
 });
 
-const BLUR_E = blurShader({
+export const BLUR_E = blurShader({
   uniforms: `uniform int uEuclidChart;
 uniform float uScaleE;
 uniform vec4 uEuclidParam;
 uniform vec4 uPrevVi0;
 uniform vec4 uPrevVi1;
-uniform mat3 uRiemannT;
-uniform mat3 uPrevFromNow;
-${RIEMANN_GLSL}`,
+${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
   setup: `  vec2 wp = vec2(0.0);
-  vec3 pScreen = vec3(0.0, 0.0, 1.0);
+  vec3 pScreen = vec3(0.0, 0.0, 1.0), eBall = vec3(0.0);
   if (uEuclidChart == 0) {
     wp = vec2((pos.x - uCenter.x) / uScaleE, -(pos.y - uCenter.y) / uScaleE);
   } else if (uEuclidChart == 1) {
@@ -581,12 +577,9 @@ ${RIEMANN_GLSL}`,
     if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
     wp = uEuclidParam.x * u * inversesqrt(max(6e-4, 1.0 - r2));
   } else if (uEuclidChart == 2) {
-    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(u, u);
-    if (r2 >= 1.0) { u *= inversesqrt(r2) * 0.9999; r2 = dot(u, u); }
-    pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-    vec3 qRiem = uRiemannT * pScreen;
-    wp = uEuclidParam.x * riemannPlane(qRiem, riemannDenom(qRiem));
+    float room, up;
+    eBall = ballAt(ballD(pos), room, up);
+    pScreen = ballUnit(eBall, up);
   } else if (uEuclidChart == 3) {
     vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
     float r = max(2.0, length(d));
@@ -601,14 +594,13 @@ ${RIEMANN_GLSL}`,
       vec2 u = wN * inversesqrt(1.0 + dot(wN, wN));
       posAt = uCenter + vec2(u.x, -u.y) * uRpx;
     } else if (uEuclidChart == 2) {
-      vec2 wN = wpAt / max(1e-3, uEuclidParam.x);
-      float w2 = dot(wN, wN);
       // (the ball's turn goes by the moment, as the pan does, and back along it. Until Thu 24 Dec 2026 every moment had the
       // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
-      vec3 psAt = (vec3(2.0 * wN, 1.0 - w2) / (1.0 + w2)) * uRiemannT;
-      psAt = normalize(mix(psAt, uPrevFromNow * psAt, tau));
-      if (psAt.z <= 0.01) ok = 0.0;
-      posAt = uCenter + vec2(psAt.x, -psAt.y) * uRpx;
+      vec3 to = ballMoved(eBall, pScreen, tau);
+      // (and after the ball the plane, where Play turns that about a point: uPrevVi0 and uPrevVi1 have it for a place that is told from the anchor's)
+      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0)) { float px; vec2 w = ballPlane(to, px); to = ballFrom(mix(w, vec2(dot(uPrevVi0.xy, w) + uPrevVi0.z, dot(uPrevVi1.xy, w) + uPrevVi1.z), tau)); }
+      if (ballUp(to) <= 0.0) ok = 0.0;
+      posAt = uBall0.xy + vec2(to.x, -to.y);
     } else if (uEuclidChart == 3) {
       float r = uEuclidParam.y * exp(wpAt.y / max(1e-3, uEuclidParam.x));
       float th = wpAt.x / max(1e-3, uEuclidParam.x);
@@ -698,7 +690,13 @@ const tentTaps = (travel, slow) => (slow ? (travel <= 24 ? 5 : travel <= 54 ? 7 
 
 const SOURCES = { H: FS_H, E: FS_E, S: FS_S };
 const BLUR_SOURCES = { H: BLUR_H, E: BLUR_E, S: BLUR_S };
-const DEFAULT_RIEMANN = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** The ball's record, where the flat chart Ge is Riemann's sphere; or null. */
+const nearIn = (Ge) => (Ge && Ge.chartId === RIEMANN_ID ? ballOf(Ge) : null);
+/** The plane's step from the pose B to the pose V (six numbers each), V^-1 B, as it takes on a place that is told from (x, y): the ball's anchor (ball-near.js, w0), or the plane's own middle. */
+function stepBetween(V, B, [x, y]) {
+  const d = V[0] * V[4] - V[1] * V[3] || 1, back = (u, v) => [(V[4] * u - V[1] * v) / d, (V[0] * v - V[3] * u) / d], a = back(B[0], B[3]), b = back(B[1], B[4]), t = back(B[2] - V[2], B[5] - V[5]);
+  return [a[0], b[0], t[0] + (a[0] - 1) * x + b[0] * y, a[1], b[1], t[1] + a[1] * x + (b[1] - 1) * y];
+}
 
 /** How many pixels a frame may have (a phone's picture is drawn smaller than a desk's, as the fluid's is). */
 function areaMost() {
@@ -736,7 +734,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   const compilingMain = {}, compilingBlur = {};
   const A = new Float32Array(4 * WAVE_ROOM), B = new Float32Array(4 * WAVE_ROOM), src = new Float32Array(8 * WAVE_ROOM);
   const C = new Float32Array(4 * WAVE_ROOM), D = new Float32Array(4 * WAVE_ROOM), srcFrame = new Float32Array(8 * WAVE_ROOM);
-  const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), mat2 = new Float32Array(9), scratchA = new Float32Array(9), scratchB = new Float32Array(9), inkBuf = new Float32Array(3 * INKS), onePx = new Uint8Array(4);
+  const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), scratchA = new Float32Array(9), scratchB = new Float32Array(9), inkBuf = new Float32Array(3 * INKS), onePx = new Uint8Array(4);
 
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
@@ -956,11 +954,10 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     gl.uniform1f(u.uScaleE, view.scaleE);
     gl.uniform1i(u.uEuclidChart, id);
     if (id === PROJ_ID) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
-    else if (id === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
     else if (id === RING_ID) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
     else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
-    mat.set((Ge && Ge.riemannView) || DEFAULT_RIEMANN);
-    gl.uniformMatrix3fv(u.uRiemannT, false, mat);
+    const near = nearIn(Ge);
+    if (near) setBall(gl, u, near);
   }
 
   /**
@@ -1036,7 +1033,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
       gl.uniform1f(u.uInradiusCosh, inradiusCosh);
     } else if (domain.kind === 'E') {
-      const Vi = picToDom.Vi;
+      const near = nearIn(view.euclidGeom), Vi = near ? poseAt(picToDom.Vi, near.w0, domain.rosette || domain.frieze ? null : domain) : picToDom.Vi;
       setEuclidUniforms(u, view, view.euclidGeom);
       gl.uniform4f(u.uVi0, Vi[0], Vi[1], Vi[2], 0);
       gl.uniform4f(u.uVi1, Vi[3], Vi[4], Vi[5], 0);
@@ -1058,8 +1055,10 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     // (a zoom of the same step is one of the screen, about the chart's middle or the point under the hand: fluid-shutter.js, zoomTravelPx)
     const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.cx ?? view.cx ?? 0.5 * args.W, cy = G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
     // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
-    gl.uniform1f(bu.uGrown, Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0);
-    gl.uniform2f(bu.uPivot, cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0));
+    const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
+    gl.uniform1f(bu.uGrown, grown);
+    // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
+    gl.uniform2f(bu.uPivot, grown ? cx - (bef.zoomOffsetX || 0) : 0, grown ? cy - (bef.zoomOffsetY || 0) : 0);
     return setSurfaceStep(bu, args, bef) + (bef.zoomPx || 0);
   }
   function setSurfaceStep(bu, { W, H, domain, picToDom, view }, bef) {
@@ -1078,21 +1077,19 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx);
     }
     if (domain.kind === 'E') {
-      const Ge = view.euclidGeom, Vi = picToDom.Vi, Vb = bef.Vi || Vi;
+      const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi;
       setEuclidUniforms(bu, view, Ge);
-      // (the step itself, before -> now, as on the hyperbolic plane above: inv(Vi) Vb)
-      const dV = (Vi[0] * Vi[4] - Vi[1] * Vi[3]) || 1;
-      const iv0 = Vi[4] / dV, iv1 = -Vi[1] / dV, iv3 = -Vi[3] / dV, iv4 = Vi[0] / dV;
-      const iDx = -(iv0 * Vi[2] + iv1 * Vi[5]), iDy = -(iv3 * Vi[2] + iv4 * Vi[5]);
-      gl.uniform4f(bu.uPrevVi0, iv0 * Vb[0] + iv1 * Vb[3], iv0 * Vb[1] + iv1 * Vb[4], iv0 * Vb[2] + iv1 * Vb[5] + iDx, 0);
-      gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
+      // (the step itself, before -> now, as on the hyperbolic plane above. Where the plane stood it is told as that to the last digit: on Riemann's sphere the shader asks no more of it then)
+      const [a, b, x, c, d, y] = planeStood(Vi, Vb) ? [1, 0, 0, 0, 1, 0] : stepBetween(Vi, Vb, near ? near.w0 : [0, 0]);
+      gl.uniform4f(bu.uPrevVi0, a, b, x, 0);
+      gl.uniform4f(bu.uPrevVi1, c, d, y, 0);
       // (and of Riemann's sphere, as of the sphere below)
-      const rvNow = (Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev = bef.riemannView || DEFAULT_RIEMANN;
-      gl.uniformMatrix3fv(bu.uPrevFromNow, false, mul3(rvPrev, toColMajor3(rvNow, scratchA), mat2));
+      const rvPrev = near && (bef.riemannView || Ge.riemannView);
+      if (near) gl.uniform3f(bu.uBallTurn, ...turnPx(turnFrom(rvPrev, Ge.riemannView), 1, Ge.Rpx));
       const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-      return Math.max(dPan + dRot, Ge && Ge.chartId === RIEMANN_ID ? riemannTurnPx(Ge, rvPrev, W, H) : 0);
+      return Math.max(dPan + dRot, near ? riemannTurnPx(Ge, rvPrev, W, H) : 0);
     }
     const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
     setSphereUniforms(bu, Gs);

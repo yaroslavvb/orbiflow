@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ballOf, packNear, poseAt } from '../src/ball-near.js';
+import { planeWay } from '../src/e-chart-motion.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import {
@@ -187,8 +189,8 @@ test('DISPLAY_E_FS and DOMAIN_E_FS declare Euclidean chart uniforms and paths', 
     for (const sym of [
       'uniform int uEuclidChart;',
       'uniform vec4 uEuclidParam;',
-      'uniform mat3 uRiemannT;',
-      'uniform mat3 uRiemannTPrev;',
+      'uniform vec4 uBall0;',
+      'uniform vec3 uBallTurn;',
       'uniform float uRpx;',
       'uniform float uDpr;',
       'uEuclidChart == 1',
@@ -204,7 +206,7 @@ test('DISPLAY_E_FS and DOMAIN_E_FS declare Euclidean chart uniforms and paths', 
     'uniform vec4 uEuclidParam;',
     'uniform float uRpx;',
     'uniform float uDpr;',
-    'uniform mat3 uRiemannT;',
+    'uniform vec4 uBall0;',
     'textureGrad(uBakeTex, uv, ddx, ddy)',
     'globeShade',
   ]) {
@@ -234,7 +236,7 @@ test('canRenderDomainGL accepts wallpapers in plane, proj, riemann (including 22
 
 // (until Mon 14 Dec 2026 the domain painter had no shutter on these two charts, and this test held that; since then
 // the frame's motion is carried through the chart, e-chart-motion.js, n-1214-204840)
-test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT as R^T, and blurs through the chart', () => {
+test('createDomainGLPass renders wallpapers on proj and riemann, tells the shader the ball\'s record, and blurs through the chart', () => {
   resetFlags();
   const gl = createTrackingGL();
   let blurCalls = 0;
@@ -290,8 +292,9 @@ test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT 
   assert.equal(blurCalls, 2);
   assert.deepEqual(gl._lastUniform('uEuclidChart'), [2]);
   assert.equal(handed[1].echart.id, 2);
-  // (the painter's own view, which the chart keeps as a rotation: the same as rv to rounding)
-  handed[1].echart.riemannView.forEach((v, i) => assert.ok(Math.abs(v - rv[i]) < 1e-12, `riemannView[${i}]`));
+  // (the painter's own view, which the chart keeps as a rotation: the same as rv to rounding. The projective disc has no ball)
+  handed[1].echart.near.view.forEach((v, i) => assert.ok(Math.abs(v - rv[i]) < 1e-12, `riemannView[${i}]`));
+  assert.equal(handed[0].echart.near, null);
 
   // a turn of the sphere alone (Play's slide on Riemann's sphere moves no plane point) is a frame's motion too
   const turnOnly = { open: 1 / 60, step: 1 / 60, gate: 0, X: { k: 0, br: 0, bi: 0 }, omega: { wx: 0, wy: 3, wz: 0, radPerSec: 3 } };
@@ -300,14 +303,10 @@ test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT 
   assert.equal(blurCalls, 3);
   assert.equal(handed[2].motion.omega.radPerSec, 3);
 
-  // Verify column-major uRiemannT applied to pScreen = [0, 0, 1] gives q = R^T * [0, 0, 1] = [R[6], R[7], R[8]]
-  const mat = gl._lastUniform('uRiemannT');
-  assert.equal(mat.length, 9);
-  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv });
-  const unp = unprojectEuclid(GeRiem, GeRiem.cx, GeRiem.cy);
-  const denom = Math.max(1e-4, 1 + mat[8]);
-  assert.ok(Math.abs(GeRiem.stereoR * mat[6] / denom - unp.z[0]) < 1e-6);
-  assert.ok(Math.abs(GeRiem.stereoR * mat[7] / denom - unp.z[1]) < 1e-6);
+  // the ball as the shader is told it is the chart's own record (src/ball-near.js), and the piece's frame is the anchor's, less whole steps of the piece
+  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv }), near = packNear(ballOf(GeRiem)), dom = buildFluidDomain(m), { Vi } = picToDomMatrix(m, dom), pose = poseAt(Vi, ballOf(GeRiem).w0, dom);
+  for (const n of ['uBall0', 'uBall1', 'uBall2']) near[n].forEach((v, i) => assert.ok(Math.abs(gl._lastUniform(n)[i] - v) <= 1e-9 * Math.max(1, Math.abs(v)), `${n}[${i}]`));
+  [gl._lastUniform('uVi0'), gl._lastUniform('uVi1')].flat().forEach((v, i) => assert.ok(Math.abs(v - pose[i]) < 1e-9, `the pose's ${i}`));
 
   pass.destroy();
 });
@@ -343,11 +342,14 @@ test('the marks over another canvas are exposed in the pass that draws them: ove
   const motion = { open: 2 / 60, step: 1 / 60, X: { k: 0.3, br: 6, bi: -3 }, omega: { wx: 0, wy: 3, wz: 4, radPerSec: 5 }, zoomLog: 0.02 };
   const ball = pass.render({ ...ask, chart: 'riemann', motion });
   assert.deepEqual([ball.blurActive, ball.blurPasses, gl._lastUniform('uOpen')[0]], [true, 1, 1]);
-  near(gl._lastUniform('uTurn'), [0, 0.6, 0.8, 5 / 60], 'the ball\'s turn');
-  near(gl._lastUniform('uSlide'), [0.6 / 60, 6 / 60, -3 / 60, 0.02], 'the plane\'s');
+  const Rpx = 0.47 * 800, { w0 } = ballOf(euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', scaleE: 140 }));
+  near(gl._lastUniform('uBallTurn'), [0, (3 / 60) * Rpx, (4 / 60) * Rpx], 'the ball\'s turn, px at its edge');
+  near(gl._lastUniform('uSlid'), planeWay(motion.X, 1 / 60, w0), 'the plane\'s, told at the anchor');
+  near(gl._lastUniform('uGrown'), [Math.expm1(0.02)], 'the zoom\'s');
   const disc = pass.render({ ...ask, chart: 'proj', motion });
   assert.equal(disc.blurActive, true);
-  near(gl._lastUniform('uTurn'), [0, 0, 1, 0], 'the projective disc has no ball to turn');
+  near(gl._lastUniform('uBallTurn'), [0, 0, 0], 'the projective disc has no ball to turn');
+  near(gl._lastUniform('uSlid'), planeWay(motion.X, 1 / 60), 'and its plane is told from its own middle');
   assert.deepEqual(noted, ['sharp', 'sharp', 'exposed', 'sharp', 'exposed']);
   pass.destroy();
 });
@@ -583,7 +585,9 @@ test('Riemann zoomed child window centers on translated plane coordinates (n-121
     const uChildRect = gl._lastUniform('uChildRect');
     assert.ok(uChildRect && uChildRect[2] > 0, 'uChildRect carries active inverse span');
     const originX = uChildRect[0], originY = uChildRect[1], span = 1 / uChildRect[2];
-    const cx = originX + 0.5 * span, cy = originY + 0.5 * span;
+    // (told less the steps of the cell that the picture's own phase is told less, at the ball's anchor: src/ball-near.js. They are added again here)
+    const w0 = ballOf(euclidChartGeom('riemann', view.W, view.H, { zoom: view.zoom, cellScale: view.cellScale, riemannView: ball })).w0, phase = [gl._lastUniform('uVi0')[2], gl._lastUniform('uVi1')[2]];
+    const cx = originX + 0.5 * span + w0[0] + Vi[2] - phase[0], cy = originY + 0.5 * span + w0[1] + Vi[5] - phase[1];
     assert.ok(cx < -3 && cy < -9, `child center (${cx.toFixed(2)}, ${cy.toFixed(2)}) follows translated plane (-5.99, -12.47) instead of clamping near origin`);
     const fm = fluid.getFidelityMetrics();
     assert.ok(fm && fm.ppt <= 1.5, `ep-15013 zoomed 632 ppt=${fm?.ppt} is sharp`);

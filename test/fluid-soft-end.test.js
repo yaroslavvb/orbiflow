@@ -9,7 +9,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mul3 } from '../src/gl-math.js';
-import { createFluidGL } from '../src/fluid-gl.js';
 import { createSphereFluidGL, softSphereTentPlan, SPHERE_FLUID_MAX_TAPS } from '../src/fluid-sphere-gl.js';
 import { shutterMoments } from '../src/plan-fluid-sphere.js';
 import { deviceView } from '../src/device-profile.js';
@@ -31,6 +30,7 @@ import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.
 import { resetFlags, setFlags } from '../src/flags.js';
 import { knob } from '../src/knobs.js';
 import { sheetNodes } from '../src/riemann-sheet.js';
+import { recordingGL, flatEngine } from './_fluid-card.js';
 
 // (The moments of the sphere's two passes as the engine takes them: the plan's even ones, by device and level
 // (src/plan-fluid-sphere.js, shutterMoments: `low` is a phone, or a level under the full one), carried over the soft end
@@ -183,70 +183,6 @@ function ghostOf(moments, fill, stepPx, ppd = 38, hz = 60) {
 // ---------------------------------------------------------------------------------------------------------------
 // What the card is handed, in every chart
 // ---------------------------------------------------------------------------------------------------------------
-
-/** A WebGL2 that keeps, for every draw, the program and the values its uniforms held. */
-function recordingGL({ halfFloats = true } = {}) {
-  let id = 1, prog = null, clip = false, lastType = null;
-  const real = {
-    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82, ACTIVE_UNIFORMS: 0x8b86,
-    FRAMEBUFFER_COMPLETE: 0x8cd5, INVALID_INDEX: 0xffffffff, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515, COLOR_ATTACHMENT0: 0x8ce0, TEXTURE0: 0x84c0,
-    MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, SCISSOR_TEST: 0x0c11, NO_ERROR: 0,
-  };
-  const draws = [], enums = new Map();
-  const base = {
-    createProgram: () => ({ id: id++, names: [], src: '', values: {} }),
-    createShader: (type) => ({ id: id++, type }),
-    shaderSource: (s, src) => { s.src = src; s.names = [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(\w+)(?:\[\w+\])?\s*;/g)].map((m) => m[1]); },
-    attachShader: (p, s) => { p.names.push(...(s.names || [])); p.src += s.src || ''; },
-    linkProgram: (p) => { p.names = [...new Set(p.names)]; },
-    getShaderParameter: () => true, getShaderInfoLog: () => '', getProgramInfoLog: () => '',
-    getProgramParameter: (p, k) => (k === real.ACTIVE_UNIFORMS ? p.names.length : true),
-    getActiveUniform: (p, i) => ({ name: p.names[i], size: 1, type: 0 }),
-    getUniformLocation: (p, name) => (p.names.includes(name.replace(/\[0\]$/, '')) ? { p, name: name.replace(/\[0\]$/, '') } : null),
-    getUniformBlockIndex: () => 0, getExtension: () => ({}), getError: () => 0,
-    // (a card with no half floats: a sheet of that kind, the last one given a size, cannot be drawn into)
-    texImage2D: (...a) => { lastType = a[7]; }, texImage3D: (...a) => { lastType = a[8]; },
-    checkFramebufferStatus: () => (!halfFloats && lastType === gl.HALF_FLOAT ? 0 : real.FRAMEBUFFER_COMPLETE),
-    getParameter: (k) => (k === real.MAX_DRAW_BUFFERS || k === real.MAX_COLOR_ATTACHMENTS ? 0 : 8192), isContextLost: () => false,
-    useProgram: (p) => { prog = p; },
-    enable: (k) => { if (k === real.SCISSOR_TEST) clip = true; }, disable: (k) => { if (k === real.SCISSOR_TEST) clip = false; },
-    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.values } }); },
-  };
-  for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
-  const gl = new Proxy(base, {
-    get(t, key) {
-      if (key in t) return t[key];
-      if (key in real) return real[key];
-      const name = String(key);
-      if (/^uniform/.test(name)) return (loc, ...v) => { if (loc && loc.p) loc.p.values[loc.name] = name.startsWith('uniformMatrix') ? Array.from(v[1]) : /v$/.test(name) ? Array.from(v[0]) : v.length === 1 ? v[0] : v; };
-      if (/^[A-Z][A-Z0-9_]*$/.test(name)) { if (!enums.has(name)) enums.set(name, 0x10000 + enums.size); return enums.get(name); }
-      return () => undefined;
-    },
-    set(t, key, v) { t[key] = v; return true; },
-  });
-  return { gl, draws };
-}
-
-/**
- * The flat engine on that card, on the screen of a phone, a tablet or a desktop. The time is the test's own, and `wait`
- * moves it: the engine takes a tenth of a second without a frame for rest, and a busy machine's pause between two frames
- * here read as one (Sun 13 Dec 2026, at a load of 134).
- */
-function flatEngine(device, getKnob) {
-  const { gl, draws } = recordingGL();
-  let clock = 1000;
-  Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
-  const size = { phone: [443, 771], tablet: [1024, 1366], desktop: [1440, 900] }[device], touch = device !== 'desktop';
-  const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
-  const canvas = { width: 0, height: 0, style: {}, className: '', setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
-  canvas.parentElement = { insertBefore() {} };
-  globalThis.document = { createElement: () => canvas };
-  globalThis.screen = { width: size[0], height: size[1] };
-  globalThis.window = { devicePixelRatio: 2, innerWidth: size[0], innerHeight: size[1], matchMedia: () => ({ matches: touch }) };
-  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass: { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device] });
-  f.setVisible(true);
-  return { f, draws, size, wait(ms) { clock += ms; }, restore() { delete performance.now; for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
-}
 
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const mul = (A, B) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o.push(A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c]); return o; };
@@ -1161,34 +1097,25 @@ test('Riemann zoom strides compose to the previous radius and mixed turns leave 
         const repeat = taps.passes === 2 ? taps.effective : taps.total / taps.steps;
         const M = read.u.uSheetStep;
         assert.equal(M[0], M[4]);
-        assert.ok(Math.abs(Math.log(M[0]) * repeat - delta) < 1e-4);
-        if (taps.passes === 2) assert.ok(Math.abs(read.u.uSpanStride[0] - M[0] ** taps.n1) < 1e-5);
+        // (told as what is added to a place, not as what it becomes: src/ball-near.js)
+        assert.ok(Math.abs(Math.log1p(M[0]) * repeat - delta) < 1e-9 && Math.abs(read.u.uSheetStepLog * repeat - delta) < 1e-9);
+        if (taps.passes === 2) assert.ok(Math.abs(1 + read.u.uSpanStride[0] - (1 + M[0]) ** taps.n1) < 1e-9);
       }
-      // Off-centre Riemann zoom passes Y-up normalised uZoomOffset and affine step translations.
-      const ox = W * 0.18, oy = -H * 0.11, rpx = 0.47 * Math.min(W, H) * 1.823;
+      // (a zoom about another place than the middle: that place is told from the ball's anchor, which is the picture's middle here, y up)
+      const ox = W * 0.18, oy = -H * 0.11, about = (u) => Math.hypot(u.uZoomAbout[0] - (W / 2 - ox - u.uBall0[0]), u.uZoomAbout[1] - (u.uBall0[1] - (H / 2 - oy))) < 1e-9;
       assert.equal(draw(0.15, V, ox, oy).steps, 1, 'pivot change resets soft end');
       const offTaps = draw(0.15, V, ox, oy);
       assert.ok(offTaps.sheet > 0 && offTaps.steps > 1);
       const offRead = draws.find(d => !d.clip && d.u.uSheetStep);
-      assert.ok(Math.abs(offRead.u.uZoomOffset[0] - ox / rpx) < 1e-6);
-      assert.ok(Math.abs(offRead.u.uZoomOffset[1] + oy / rpx) < 1e-6);
-      const dStep = offRead.u.uSheetStep[0] - 1;
-      assert.ok(Math.abs(offRead.u.uSheetStep[6] - offRead.u.uZoomOffset[0] * dStep) < 1e-6);
-      assert.ok(Math.abs(offRead.u.uSheetStep[7] - offRead.u.uZoomOffset[1] * dStep) < 1e-6);
-      if (offTaps.passes === 2) {
-        const dStride = offRead.u.uSpanStride[0] - 1;
-        assert.ok(Math.abs(offRead.u.uSpanStride[6] - offRead.u.uZoomOffset[0] * dStride) < 1e-6);
-        assert.ok(Math.abs(offRead.u.uSpanStride[7] - offRead.u.uZoomOffset[1] * dStride) < 1e-6);
-      }
+      assert.ok(about(offRead.u) && offRead.u.uBall0[0] === W / 2 && offRead.u.uBall0[1] === H / 2, `${offRead.u.uZoomAbout} from ${offRead.u.uBall0}`);
       assert.equal(draw(0.15, V, -ox, -oy).steps, 1, 'pivot flip resets soft end');
       const turned = mul(V, yaw(0.05));
       assert.ok(!draw(0.08, turned, ox, oy).sheet, 'rotation with off-centre zoom is evaluated directly');
       const mixed = draws.find(d => !d.clip && d.u.uZoomLogDelta === 0.08 && d.u.uTaps > 1);
       assert.ok(mixed);
-      assert.ok(Math.abs(mixed.u.uZoomOffset[0] - ox / rpx) < 1e-6);
-      assert.ok(Math.abs(mixed.u.uZoomOffset[1] + oy / rpx) < 1e-6);
+      assert.ok(about(mixed.u));
       assert.ok(draw(0, turned).sheet > 0);
-      assert.ok(draws.every(d => !d.u.uZoomLogDelta && (!d.u.uZoomOffset || (d.u.uZoomOffset[0] === 0 && d.u.uZoomOffset[1] === 0))), 'no radius or pivot leaks into the next turn');
+      assert.ok(draws.every(d => !d.u.uZoomLogDelta && !d.u.uSheetStepLog), 'no growth leaks into the next turn');
     } finally { resetFlags(); restore(); }
   }
 });
@@ -1300,8 +1227,9 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
   // His note of Mon 14 Dec 2026, 09:36, from the iPad ("the scrolling is quite slow"): such a frame is read from one
   // sharp sheet of the sphere (src/riemann-sheet.js), a long exposure in two passes. What the card is handed must make
   // the exposure the rule asks: the turn of one step cut into the plan's moments, the soft end in strides, as light.
-  const still = [1, 0, 0, 0, 1, 0], angleOf = (M) => Math.acos(Math.max(-1, Math.min(1, (M[0] + M[4] + M[8] - 1) / 2)));
-  const is = { bake: 'o = sheetStored(sheetLight(pSheet, pSheet.z));', span: 'o = sheetStored(sheetSpan(mid, mid.z));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
+  // (a turn is told as it goes at the ball's edge, px, and its matrix as what that adds to a place: src/ball-near.js)
+  const still = [1, 0, 0, 0, 1, 0], angleOf = (M, R) => Math.acos(Math.max(-1, Math.min(1, 1 + (M[0] + M[4] + M[8]) / (2 * R))));
+  const is = { bake: 'o = sheetStored(sheetLight(pSheet, up));', span: 'o = sheetStored(sheetSpan(mid, up));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
   const seen = { 1: 0, 2: 0 };
   for (const device of ['phone', 'tablet', 'desktop']) {
     const { f, draws, size: [W, H], restore } = flatEngine(device);
@@ -1323,8 +1251,8 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
           assert.ok(span.u.uSpanN === n1 && sum.u.uSpanN === n1 && sum.u.uTaps === nodes, label);
           assert.ok(Math.abs(sum.u.uSpanSteps[0] - n) < 1e-9 && Math.abs(sum.u.uSpanSteps[1] - soft * n) < 1e-6, `${label}: the strides of a step and of the soft end, ${sum.u.uSpanSteps}`);
           // (a moment's turn is the step's, cut into its moments; a stride is n1 of them)
-          for (const d of [of('bake')[0], span, sum]) assert.ok(Math.abs(d.u.uSheetStepAngle * n * n1 - a) < 1e-9, `${label}: ${d.u.uSheetStepAngle} a moment`);
-          assert.ok(Math.abs(angleOf(sum.u.uSpanStride) - n1 * sum.u.uSheetStepAngle) < 1e-7, `${label}: a stride of ${angleOf(sum.u.uSpanStride)}`);
+          for (const d of [of('bake')[0], span, sum]) assert.ok(Math.abs((Math.hypot(...d.u.uBallTurn) / Ge.Rpx) * n * n1 - a) < 1e-9, `${label}: ${d.u.uBallTurn} px a moment`);
+          assert.ok(Math.abs(angleOf(sum.u.uSpanStride, Ge.Rpx) - (n1 * Math.hypot(...sum.u.uBallTurn)) / Ge.Rpx) < 1e-7, `${label}: a stride of ${angleOf(sum.u.uSpanStride, Ge.Rpx)}`);
           assert.ok(Math.abs(sum.u.uSoft - soft) < 1e-6 && Math.abs(sum.u.uOpen - 1 - soft) < 1e-6 && sum.u.uLinearLight === 1, label);
           assert.ok(ft.tentTravel / ft.effective <= TAP_PITCH_PX + 1e-9, `${label}: the moments of a step stand ${ft.tentTravel / ft.effective} px apart`);
           assert.equal(ft.jitter, ft.tentTravel / ft.effective > 1.8, label);
@@ -1332,7 +1260,7 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
           const [read] = of('read');
           assert.ok(of('read').length === 1 && !read.clip && of('span').length === 0 && of('sum').length === 0, `${label}: one pass over the frame`);
           assert.ok(read.u.uTaps === ft.total && ft.reads === ft.total && ft.effective === Math.floor(ft.total / (1 + soft) + 1e-9), label);
-          assert.ok(Math.abs(read.u.uSheetStepAngle * ft.total - a * (1 + soft)) < 1e-9, `${label}: the whole exposure in its moments`);
+          assert.ok(Math.abs((Math.hypot(...read.u.uBallTurn) / Ge.Rpx) * ft.total - a * (1 + soft)) < 1e-9, `${label}: the whole exposure in its moments`);
           assert.ok(Math.abs(read.u.uSoft - soft) < 1e-6 && Math.abs(read.u.uOpen - 1 - soft) < 1e-6 && read.u.uLinearLight === 1, label);
           assert.equal(ft.jitter, ft.tentTravel * ft.steps / ft.total > 1.8, label);
         }

@@ -14,6 +14,7 @@ import { tcSet, tcClear, tcParse, tcInfo } from '../src/tc-store.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { SCROLL, buildClocks, clockAt, inScroll, alongScroll, frameAt } from '../src/clocks.js';
 import { bakeScroll, edgeAt, flatCell, cellAt, frontAt, momentsOf, scaleOf, BAKE_HALF, createBallPainter } from '../src/clocks-ball-gl.js';
+import { ballOf, fromAnchor } from '../src/ball-near.js';
 import { softEnd, exposureSteps } from '../src/exposure.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { createProxyMockGl } from './_gl-mock.js';
@@ -198,7 +199,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
     shaderSource() {}, compileShader() {}, attachShader() {}, deleteShader() {}, linkProgram() { links++; }, deleteFramebuffer() {},
     getProgramParameter: (_, p) => (p === 3 ? true : 22),
     getActiveUniform: (_, i) => ({
-      name: ['uScroll', 'uPose', 'uKind', 'uGrid', 'uO', 'uA', 'uB', 'uN', 'uTotal', 'uGround', 'uTint', 'uGroundL', 'uEmptyL', 'uEmpty', 'uLineA', 'uSrgb', 'uSide', 'uCell', 'uLi', 'uMid', 'uDpr', 'uStereo', 'uReach', 'uPeriodic', 'uChart', 'uTaps', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT', 'uSpine', 'uDPhi', 'uBack', 'uBackA', 'uBackB'][i] || `u${i}`,
+      name: ['uScroll', 'uPose', 'uKind', 'uGrid', 'uO', 'uA', 'uB', 'uN', 'uTotal', 'uGround', 'uTint', 'uGroundL', 'uEmptyL', 'uEmpty', 'uLineA', 'uSrgb', 'uSide', 'uCell', 'uLi', 'uMid', 'uDpr', 'uStereo', 'uReach', 'uPeriodic', 'uChart', 'uTaps', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT', 'uSpine', 'uDPhi', 'uBack', 'uBackA', 'uBackB', 'uGrow'][i] || `u${i}`,
     }),
     getUniformLocation: (_, name) => name,
     createVertexArray: () => ({}), bindVertexArray() {},
@@ -222,7 +223,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
     uniform4fv(loc, v) { uniforms.set(loc, Array.from(v)); },
     uniformMatrix3fv(loc, _t, v) { uniforms.set(loc, Array.from(v)); },
   };
-  fakeGl.getProgramParameter = (_, p) => (p === 3 ? true : 37);
+  fakeGl.getProgramParameter = (_, p) => (p === 3 ? true : 38);
   const oldDoc = globalThis.document;
   t.after(() => { if (oldDoc === undefined) delete globalThis.document; else globalThis.document = oldDoc; });
   const parent = { insertBefore() {} };
@@ -325,9 +326,10 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   const at = [300, 200], about = (zoom) => euclidChartGeom('riemann', 443, 771, { subtype: 'wallpaper', zoom, panX: (at[0] - 443 / 2) * (1 - zoom), panY: (at[1] - 771 / 2) * (1 - zoom) });
   const look = { set, W: 443, H: 771, dpr: 2, V: V0, kinds: kRest3, still: true, dark: true, ground: [19, 19, 23], shutter: 2 };
   P.forget(); P.draw({ ...look, G: about(100), at: 300 }); P.draw({ ...look, G: about(103), at: 316.7 });
-  const mids = uniforms.get('uMid'), radii = [3, 7, 11].map((i) => uniforms.get('uV')[i]), places = radii.map((r, j) => [(at[0] - mids[2 * j]) / r, (771 - at[1] - mids[2 * j + 1]) / r]);
-  assert.ok(P.taps() > 0 && radii[0] < 0.98 * radii[2] && Math.hypot(mids[0] - mids[4], mids[1] - mids[5]) > 300, `the ball grew about it: ${radii}, ${mids}`);
-  for (const p of places) assert.ok(Math.hypot(p[0] - places[2][0], p[1] - places[2][1]) * radii[2] < 0.05, `it is at ${places}`);
+  // (told from the ball's anchor: how much larger the picture is than it was at each of the three times, and how far that took the anchor's own place)
+  const grow = uniforms.get('uGrow'), radii = [3, 7, 11].map((i) => uniforms.get('uV')[i]), d = fromAnchor(ballOf(about(103)), ...at), places = [0, 1, 2].map((j) => d.map((v, i) => v + grow[3 * j] * v + grow[3 * j + 1 + i]));
+  assert.ok(P.taps() > 0 && radii[0] < 0.98 * radii[2] && grow[0] > 0.02 && grow[6] === 0, `the ball grew: ${radii}, ${grow}`);
+  for (const p of places) assert.ok(Math.hypot(p[0] - d[0], p[1] - d[1]) < 0.05, `it is at ${places}, and stood at ${d}`);
 
   // 9) shutter=0 disables both spatial and phase sweeps
   uniforms.clear();

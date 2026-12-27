@@ -141,7 +141,7 @@ function trackPlaneTravel(ctx, frame, X, grown) {
 /** The display's pass over the picture: `tapsVal` moments along `openVal` of the way back to `before` (0: sharp), as light where `dstLin`. */
 export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin) {
   const { W, H, wPx, hPx, cx, cy, scaleE, before } = frame;
-  const { Vi, zoomChildOn, skipSymFold, displayEP, shownDyeObjE, linMipObjE, didMipE } = F;
+  const { Vi, pose, poseWas, zoomChildOn, skipSymFold, displayEP, shownDyeObjE, linMipObjE, didMipE } = F;
   const { gl, currentDomain, DYE_RES } = ctx;
   const u = displayEP.u, invE = currentDomain.inv;
   const invPxX = W / wPx;
@@ -177,20 +177,20 @@ export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
   gl.uniform1f(u.uScaleE, scaleE);
-  gl.uniform4f(u.uVi0, Vi[0], Vi[1], Vi[2], 0);
-  gl.uniform4f(u.uVi1, Vi[3], Vi[4], Vi[5], 0);
+  gl.uniform4f(u.uVi0, pose[0], pose[1], pose[2], 0);
+  gl.uniform4f(u.uVi1, pose[3], pose[4], pose[5], 0);
   gl.uniform1i(u.uTaps, tapsVal);
   gl.uniform1f(u.uOpen, openVal);
   gl.uniform1f(u.uTurn, turnArg);
   bindUvRows(Vi, u.uScreenToUvX, u.uScreenToUvY);
   if (tapsVal > 1) {
     const Vp = before.Vi || Vi;
-    gl.uniform4f(u.uVi0p, Vp[0], Vp[1], Vp[2], 0);
-    gl.uniform4f(u.uVi1p, Vp[3], Vp[4], Vp[5], 0);
+    gl.uniform4f(u.uVi0p, poseWas[0], poseWas[1], poseWas[2], 0);
+    gl.uniform4f(u.uVi1p, poseWas[3], poseWas[4], poseWas[5], 0);
     bindUvRows(Vp, u.uScreenToUvXp, u.uScreenToUvYp);
   }
   if (u.uSkipSymFold != null) gl.uniform1i(u.uSkipSymFold, skipSymFold ? 1 : 0);
-  bindFlatChild(ctx, u, zoomChildOn);
+  bindFlatChild(ctx, u, zoomChildOn, pose);
   gl.bindVertexArray(ctx.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

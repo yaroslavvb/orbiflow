@@ -46,7 +46,7 @@ function makeWebGL2Mock(extra = {}) {
     'uBakeTex', 'uChart', 'uUhp', 'uCenter', 'uRpx', 'uDpr', 'uInvPxScale', 'uPicToDom', 'uWallCount',
     'uMaxFoldSteps', 'uInradiusCosh', 'uBakeSize', 'uBakeZoom', 'uBakeLinear', 'uDstLinear', 'uOpaqueRim',
     'uGroundLin', 'uGroundSrgb', 'uScaleE', 'uVi0', 'uVi1', 'uInvLat', 'uE1', 'uE2', 'uBakeScaleRatio',
-    'uCell', 'uLi', 'uMid', 'uStereo', 'uReach', 'uPeriodic', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT',
+    'uCell', 'uLi', 'uMid', 'uStereo', 'uReach', 'uPeriodic', 'uLight', 'uAt', 'uTurns', 'uGrow', 'uV', 'uT',
     'uTint', 'uGroundL', 'uEmptyL', 'uCellKind', 'uSrgb', 'uCopy', 'uDark', 'uGrid', 'uPoses', 'uCellSize',
     'uSrc', 'uG', 'uY0', 'uS', 'uDir', 'uP0', 'uP1', 'uP2', 'uT0', 'uT1', 'uT2',
   ];

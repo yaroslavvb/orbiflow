@@ -168,11 +168,19 @@ export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY
  */
 export const SLIDE_AS_ZOOM = 5e-4;
 /**
- * What a step of the camera is to a shutter that knows a zoom: its own zoom, in logarithm; or that hair, where it zoomed by less and the chart's middle went (dx, dy) px, farther than that zoom takes it. `reach`: no place that a
- * zoom goes about is farther from the middle, px. (A zoom that dies away is itself to the last. The middle goes with it, and far in by a px a picture where nothing in the window goes by a tenth of one: told by the hair, all that
+ * What a step of the camera is to a shutter that knows a zoom: its own zoom, in logarithm; or that hair, where it zoomed by less and the chart's middle went (dx, dy) px, farther than that zoom takes it. (Or, of a chart that is told from a place of the pane, that place: wentAt.) `reach`: no place that a
+ * zoom goes about is farther from there, px. (A zoom that dies away is itself to the last. The middle goes with it, and far in by a px a picture where nothing in the window goes by a tenth of one: told by the hair, all that
  * stood 5,900 px from the middle was smeared by three px, for a quarter of a second.)
  */
 export const zoomOrSlide = (zoomLog, dx, dy, reach) => (Math.abs(zoomLog) < SLIDE_AS_ZOOM && Math.hypot(dx, dy) > Math.abs(zoomLog) * reach + 1e-6 ? SLIDE_AS_ZOOM : zoomLog);
+
+/** How far the picture went, px, in the place that stands (mx, my) px from the chart's middle, where the chart grew by `grew`, in logarithm, and that middle went (dx, dy). */
+export const wentAt = (grew, dx, dy, mx, my) => { const by = -Math.expm1(-grew); return [dx + mx * by, dy + my * by]; };
+/**
+ * And a place for that: from the chart's middle (cx, cy) to where the pane is nearest to it, px, which is no way at all while it is in the pane. A chart that is zoomed into has its middle far outside: on Riemann's sphere a million times in it is
+ * 500 million px away, where the last hairs of any zoom are thousands of px and that of a hand's slide is 250,000, and the pictures of both were blurred so.
+ */
+export const intoPane = (cx, cy, W, H) => [Math.min(W, Math.max(0, cx)) - cx, Math.min(H, Math.max(0, cy)) - cy];
 
 // A zoom is made about a point, and the soft end follows this step's zoom on behind the step, about this step's
 // point. The picture came about the point of the step before. Where the two points stand (dx, dy) CSS px apart, the two

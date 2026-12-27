@@ -27,7 +27,8 @@ export function discDetailRadius(G, dpr, limit) {
 export function visibleDisc(G, W, H) {
   const { cx, cy, Rpx } = G;
   const dx = Math.max(0, -cx, cx - W), dy = Math.max(0, -cy, cy - H);
-  const r2 = .9995 * Rpx * Rpx;
+  // (two px inside of the edge at the most: of Riemann's sphere, zoomed in on, a four-thousandth is many times the picture)
+  const r2 = Math.max(.9995 * Rpx * Rpx, (Rpx - 2) ** 2);
   if (dx * dx + dy * dy >= r2) return null;
   const rx = Math.sqrt(r2 - dy * dy), ry = Math.sqrt(r2 - dx * dx);
   return {

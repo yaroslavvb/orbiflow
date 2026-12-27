@@ -297,11 +297,12 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           let u = (ax - cx) / denom, v = -(ay - cy) / denom;
           const du = stepPxX / denom, dv = -stepPxY / denom;
           let r2 = u * u + v * v;
-          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || chart === 'riemann' ? 0.9995 : Infinity;
+          // (by the edge the place under the finger goes more slowly than the ball turns, and at the edge itself not at all. Riemann's sphere may be as large as it likes: it is held a quarter of a px inside)
+          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || chart === 'riemann' ? Math.max(0.9995, isE ? 1 - 0.5 / denom : 0) : Infinity;
           if (r2 > maxR2) { const s = Math.sqrt(maxR2 / r2); u *= s; v *= s; r2 = maxR2; }
           let p, dp;
           if (chart === 'globe' || chart === 'riemann') {
-            const z = Math.sqrt(Math.max(1e-6, 1 - r2)), dot = u * du + v * dv;
+            const z = Math.sqrt(Math.max(isE ? 0 : 1e-6, 1 - r2)), dot = u * du + v * dv;
             p = [u, v, z]; dp = [du, dv, -dot / z];
           } else if (chart === 'lambert') {
             const sq = Math.sqrt(Math.max(1e-6, 1 - r2)), s = 2 * sq, dot = u * du + v * dv;
@@ -313,7 +314,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
             dp = [inv2 * ((1 + r2) * du - 2 * u * dot), inv2 * ((1 + r2) * dv - 2 * v * dot), -2 * inv2 * dot];
           }
           const rawAng = Math.hypot(dp[0], dp[1], dp[2]);
-          if (!(rawAng > 1e-12)) return;
+          if (!(rawAng > 0)) return;
           const ang = Math.min(mostOf(du, dv, Math.PI), rawAng), scale = ang / rawAng;
           const parts = Math.max(1, Math.ceil(ang / 0.25)), subAng = ang / parts;
           const c = Math.cos(subAng), s = (Math.sin(subAng) / ang) * scale;

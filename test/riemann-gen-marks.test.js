@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { euclidChartGeom, euclidViewRadius, projectEuclid, riemannConeRadius, riemannLineRadius, unprojectEuclid } from '../src/euclid-chart.js';
+import { listedRound, euclidChartGeom, euclidViewRadius, projectEuclid, riemannConeRadius, riemannLineRadius, unprojectEuclid } from '../src/euclid-chart.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
@@ -22,7 +22,7 @@ function makeFakeCtx() {
   return {
     ops,
     save() {}, restore() {}, setLineDash() {}, beginPath() {}, closePath() {}, clip() {},
-    moveTo() {}, lineTo() {}, arc() {},
+    moveTo() {}, lineTo() {}, arc() {}, rect() {},
     createRadialGradient: () => ({ addColorStop() {} }),
     globalAlpha: 1, lineWidth: 1, strokeStyle: '', fillStyle: '', font: '', textAlign: '', textBaseline: '',
     stroke(p) { if (p?.ops) rec('S', this.strokeStyle, this.globalAlpha, p.ops); },
@@ -159,13 +159,13 @@ test('far in on the ball the canvas\'s painter lays each line where it is, and n
   const restore = installFakePath2D(), [W, H] = [1705, 1082];
   try {
     const drawE = createEuclidDrawer(), ball = faceInfinity(0.05), slack = 60;
-    for (const [sig, print] of [['*632', 'drops'], ['22x', 'commas']]) for (const zoom of [1, 8, 60, 1000]) {
+    for (const [sig, print] of [['*632', 'drops'], ['22x', 'commas']]) for (const zoom of [1, 8, 60, 1000, 1e5]) {
       const m = makeModel(sig), feats = featuresOf(m), n = feats.length, det = modelOfEuclid(m.st).det, opts = { subtype: 'wallpaper', zoom, cellScale: det > 4.01 ? 2 / Math.sqrt(det) : 1, riemannView: ball };
       // the point of the plane at which one piece is as high as the picture at this zoom, or the nearest to it that a mirror or a glide goes through, in the middle of the picture
-      const one = euclidChartGeom('riemann', W, H, opts), sc = scene(m, euclidViewRadius(one), { coneR: riemannConeRadius(one), lineR: riemannLineRadius(one) }), lines = [...(sc.lines || []), ...(sc.glides || [])];
-      const far = one.stereoR * Math.sqrt(Math.max(0, (2 * one.Rpx * Math.SQRT2) / (one.stereoR * H) - 1)), l0 = lines.reduce((best, l) => { const off = (x) => Math.abs((x.p[0] - 0.8 * far) * x.t[1] - (x.p[1] - 0.6 * far) * x.t[0]) / Math.hypot(...x.t.slice(0, 2)); return off(l) < off(best) ? l : best; });
+      const linesOf = (s) => [...(s.lines || []), ...(s.glides || [])], listed = (g) => scene(m, euclidViewRadius(g), { coneR: riemannConeRadius(g), lineR: riemannLineRadius(g), at: listedRound(g) });
+      const one = euclidChartGeom('riemann', W, H, opts), far = one.stereoR * Math.sqrt(Math.max(0, (2 * one.Rpx * Math.SQRT2) / (one.stereoR * H) - 1)), l0 = linesOf(scene(m, 9, { at: [0.8 * far, 0.6 * far] })).reduce((best, l) => { const off = (x) => Math.abs((x.p[0] - 0.8 * far) * x.t[1] - (x.p[1] - 0.6 * far) * x.t[0]) / Math.hypot(...x.t.slice(0, 2)); return off(l) < off(best) ? l : best; });
       const tl = Math.hypot(l0.t[0], l0.t[1]), u = [l0.t[0] / tl, l0.t[1] / tl], along = (0.8 * far - l0.p[0]) * u[0] + (0.6 * far - l0.p[1]) * u[1], at = projectEuclid(one, [l0.p[0] + along * u[0], l0.p[1] + along * u[1], 1]);
-      const G = euclidChartGeom('riemann', W, H, { ...opts, panX: W / 2 - at[0], panY: H / 2 - at[1] }), byF = feats.map((_, i) => sc.cones.filter((c) => c.f === i)), stats = { round: 0, plain: 0, sizes: [] };
+      const G = euclidChartGeom('riemann', W, H, { ...opts, panX: W / 2 - at[0], panY: H / 2 - at[1] }), sc = listed(G), lines = linesOf(sc), byF = feats.map((_, i) => sc.cones.filter((c) => c.f === i)), stats = { round: 0, plain: 0, sizes: [] };
       const draw = (more) => { const ctx = makeFakeCtx(); drawE(ctx, { euclidGeom: G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: G.scaleE, zoom, dark: true, ground: '#111', edge: '#000', ink: '#e8e8ed', colors: feats.map(() => '#56B4E9'), n, orders: feats.map(() => 0), byF, names: [], scene: sc, ...more }); return ctx.ops; };
       // -- the marks over a fluid
       const laid = [];
@@ -183,8 +183,7 @@ test('far in on the ball the canvas\'s painter lays each line where it is, and n
       const figures = fixedEuclidFigures(m.st, print); stats.round = stats.plain = 0;
       draw({ commas: figures, commaStats: stats, marksOff: true });
       const copies = (stats.round + stats.plain) / Math.max(...figures.polys.map((p) => p?.length || 1));
-      // (a list of copies ends somewhere, and past it the canvas has none: the painter that folds the plane has them all)
-      assert.ok((copies > 0 || far > riemannConeRadius(one)) && (zoom < 8 || copies < sc.cones.length / 4) && (zoom < 60 || copies < 60), `${sig} at ${zoom}: ${copies.toFixed(0)} of ${sc.cones.length} copies are traced`);
+      assert.ok(copies > 0 && (zoom < 8 || copies < sc.cones.length / 4) && (zoom < 60 || copies < 60), `${sig} at ${zoom}: ${copies.toFixed(0)} of ${sc.cones.length} copies are traced`);
     }
   } finally { restore(); }
 });
