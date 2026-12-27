@@ -95,6 +95,7 @@ export function installChildren(ctx) {
         piece: ctx.currentDomain,
         morePrograms: ctx.ballPrograms,
         mayBegin: (ahead) => ctx.mayBegin(ahead),
+        isAtViews: () => ctx.handNear('views'),
         onReady: () => {
           ctx.setVp(0, 0);
           if (ctx.onShadersReady) ctx.onShadersReady();

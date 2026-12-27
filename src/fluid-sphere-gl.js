@@ -54,7 +54,7 @@ export function cubeDirJS(face, u, v) {
  * `morePrograms(piece, flowW, inkW)`: those of the pressure's far part and of the film run backwards that this sphere wants, for passes of so many faces (fluid-gl-compile.js).
  * `mayBegin(ahead)`: whether a program may be begun in this frame of a picture that runs (`ahead`, 1: a step asks, whose picture is still to come).
  */
-export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, morePrograms = null, mayBegin = () => true, onReady = null } = {}) {
+export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, piece = null, morePrograms = null, mayBegin = () => true, isAtViews = () => false, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
   const devHead = deviceView({ isPhone, isTouch });
   const { BASE_SIM_RES, SIM_RES, BASE_DYE_RES } = base(devHead, {}, {});
@@ -116,7 +116,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   const stepper = createSphereStep(gl, ball, { dev, baseIters: PRESSURE_ITERS, formats, targets, programs, folds, laySplats, hand, setPassState });
   const far = createSphereFar(gl, ball, { formats, targets, setPassState });
   const tent = createSphereTent(gl, { dev, fmt: formats.vecFmt, parallelExt, linkMade: programs.linkMade });
-  const picture = createSphereRender(gl, ball, { dev, baseDyeRes: BASE_DYE_RES, formats, targets, programs, tent, vao: ownedVao, setDyeRes, setPassState });
+  const picture = createSphereRender(gl, ball, { dev, baseDyeRes: BASE_DYE_RES, formats, targets, programs, tent, vao: ownedVao, setDyeRes, setPassState, asyncCompile });
 
   function setSimRes(wantRes) {
     const changed = wantRes !== ball.simRes;
@@ -176,12 +176,16 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   }
 
   let tentWarmDone = false;
-  /** The idle step: the two passes of a turning globe's shutter, and then the hand's program, so that an offset put on a generator finds it made. */
+  /**
+   * The idle step: the two passes of a turning globe's shutter; the tables of Peirce's square and Lee's triangle, where this card has made them on an earlier visit or
+   * a hand is at the list of the views (isAtViews); and then the hand's program, so that an offset put on a generator finds it made.
+   */
   function warmIdleStep(budget = 1) {
     if (!tent.hasFailed() && !tentWarmDone) {
       tentWarmDone = tent.warm(budget);
       return tentWarmDone;
     }
+    picture.prepareTables(isAtViews());
     return hand.warm(formats.mrtWidth());
   }
 
