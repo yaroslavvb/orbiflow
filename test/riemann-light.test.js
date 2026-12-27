@@ -174,3 +174,20 @@ test('a lower level of the quality, whose ink is on a coarser grid, leaves the l
   }
   assert.ok(coarser > 200, `${coarser} pictures on a coarser ink than level 0 has`);
 });
+
+// (the weakest phones read their ink plainly at the level that they are held at, and it has 256 cells a side in every chart: src/plan-fluid.js, gridDisplayFilter. Told for the 384 or 512 of a stronger one, the ring round
+//  infinity and the rims of Klein's disc and of the half-plane were brighter there at rest, for good, than on the page of before)
+test('on the weakest phones too, whose ink is on the smallest grid in every chart, the light is weighed as it was', () => {
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'uhp'], ['632', 'riemann'], ['2222', 'riemann']]) {
+    const e = flatEngine('phone', (name) => (name === 'fluid.displayFilter' ? 'bilinear' : undefined), 'mobile_low'), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
+      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, G = flat ? euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }) : null;
+      const at = (tier) => { for (let i = 0; i < 6; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...(flat ? { subtype: 'wallpaper', cellScale, scaleE: G.scaleE, riemannView: view } : null) }); } return e.f.getFidelityMetrics().wPx; };
+      // (its picture is smaller than the window at that level, and by that alone is it weighed)
+      const window = at(0), picture = at(2), name = flat ? 'uFinePx' : 'uCoarser', told = e.draws.filter((x) => x.u[name] !== undefined).at(-1).u[name], fine = (flat ? told : 2 ** -told) * (window / picture);
+      assert.equal(e.f.stats().dyeRes, 256, `${sig}, ${chart}`);
+      assert.ok(picture < window && Math.abs(fine - 1) < 2e-3, `${sig}, ${chart}: an ink of 256 cells is weighed as one ${fine.toFixed(3)} times as fine`);
+    } finally { e.restore(); }
+  }
+});
