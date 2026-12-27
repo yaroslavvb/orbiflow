@@ -220,7 +220,7 @@ export function wantAdaptiveDyeRes(domain, chart = 'disc', zoom = 1, opts = {}) 
   if (isPhone) {
     if (opts.dyeOnly) return 512;
     if (domain.kind === 'H' && chart === 'klein' && maxH >= 0.36) return 512;
-    return (domain.kind === 'E' && !domain.frieze) ? 384 : dyeResFlat;
+    return domain.kind === 'E' ? 384 : dyeResFlat;
   }
   const curDyeRes = Number.isFinite(opts.currentDyeRes) && opts.currentDyeRes > 0 ? opts.currentDyeRes : dyeResFlat;
   const wantZoomHi = curDyeRes >= 1024 ? (zoom >= 1.55) : (zoom >= 1.75);
@@ -240,11 +240,14 @@ export function dyeGrid(dev, s) {
 
 /**
  * The flow grid the engine wants for a surface in a chart: the base by surface and chart (wantAdaptiveSimRes), and
- * finer on the strong classes at the levels that keep the full grids, for a colour-symmetric hyperbolic piece and a
- * wallpaper in the plane. The engine has read the step rate's knob and the display filter (gridDisplayFilter) and
- * hands both in s. The old lines called wantAdaptiveSimResCfg (the engine's name for wantAdaptiveSimRes), and two
- * helpers that moved too: `fullGrids(lastRenderTier)` is `fullGrids(dev, s)`, s.tier being lastRenderTier, and
- * `isWideEuclidPlane(domain)` is `isWideEuclidPlane(dev, s)`, s.domain being that domain.
+ * finer on the strong classes at the levels that keep the full grids, for a colour-symmetric hyperbolic piece and for a
+ * wallpaper or a strip in the plane. (The strips had been left out until Sun 27 Dec 2026: a cell of their flow was 8 px wide
+ * on the laptop, and 11 where "Time + Color" makes one piece of two of them. So ∞∞ with two colours, his longest view of the
+ * day before, was called blurry for as long as it stood there.)
+ * The engine has read the step rate's knob and the display filter (gridDisplayFilter) and hands both in s. The old lines
+ * called wantAdaptiveSimResCfg (the engine's name for wantAdaptiveSimRes), and two helpers that moved too:
+ * `fullGrids(lastRenderTier)` is `fullGrids(dev, s)`, s.tier being lastRenderTier, and `isWideEuclidPlane(domain)` is
+ * `isWideEuclidPlane(dev, s)`, s.domain being that domain.
  */
 export function simRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
@@ -256,7 +259,7 @@ export function simRes(dev, s) {
       if (!isTouch && gpuClass === 'desktop_high') return Math.max(256, baseSim);
       if (gpuClass === 'tablet_high') return Math.max(192, baseSim);
     }
-    if (domain.kind === 'E' && !domain.frieze && !domain.rosette && chart === 'plane') {
+    if (domain.kind === 'E' && !domain.rosette && chart === 'plane') {
       if (!isTouch && gpuClass === 'desktop_high') {
         return Math.max(isWideEuclidPlane(dev, s) ? 448 : 256, baseSim);
       }
@@ -268,11 +271,20 @@ export function simRes(dev, s) {
 }
 
 /**
+ * The ink of a strip on a strong desk: in steps of 512, within 1024 and 2048, so many texels a side that none is wider than 1.2 px of a
+ * picture `px` wide on its shorter side, before a zoom. `n`: how many of the surface's own strips are in the piece, for "Time + Color"
+ * makes two of them one, or three, or more, where their translation costs something. (A strip is two units long, and a unit is a fifth of that
+ * side. Two had the ink of one until Sun 27 Dec 2026, 1.7 px to a texel on the laptop, and three 2.5. Of five the picture shows a part, and
+ * the window of finer ink opens.)
+ */
+const stripInk = (px, n = 1) => Math.max(1024, Math.min(2048, 512 * Math.ceil(n * px / 1536)));
+
+/**
  * The ink grid the engine wants for a surface in a chart at a zoom and a level: the base by surface, chart and zoom
  * (wantAdaptiveDyeRes), and finer on a desktop_high desk at the full level in a large window, on the strong classes for
- * a colour-symmetric piece and a wide wallpaper, on a tablet for a wide piece in the disc, on a phone in Klein; at
- * most 256, 384 or 512 on a PowerVR D-Series card; and at the lowest level 384 for 512 and 512 for 1024, as the ball's
- * ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read the step rate's knob and the display filter
+ * a colour-symmetric piece, a wide wallpaper and a strip (stripInk), on a tablet for a wide piece in the disc, on a phone
+ * in Klein; at most 256, 384 or 512 on a PowerVR D-Series card; and at the lowest level 384 for 512 and 512 for 1024, as the
+ * ball's ink has it (dyeFaceRes, plan-fluid-sphere.js). The engine has read the step rate's knob and the display filter
  * (gridDisplayFilter) and hands both in s, with what the old arrow's parameters were (`zoom`, `tier`, `dyeOnlyNow`).
  * The old lines called wantAdaptiveDyeResCfg (the engine's name for wantAdaptiveDyeRes), two helpers that moved too
  * (`fullGrids(tier)` is `fullGrids(dev, s)`, s.tier being that tier; `isWideEuclidPlane(domain)` is
@@ -311,18 +323,16 @@ export function dyeRes(dev, s) {
       && (gpuClass === 'tablet_high' || (chart === 'disc' && Math.max(domHx, domHy) >= 0.55))
     ) return Math.max(1024, base);
     if (domain.kind === 'H' && chart === 'klein' && isPhone && fullGrids(dev, s)) return Math.max(512, base);
+    // (not of BASE: a strip, on a desk since Sat 19 Dec 2026, when 512 texels were 2.5 px each on the laptop, on a tablet since
+    //  Sun 27 Dec; and what a long one has besides)
     if (
-      domain.kind === 'E' && !domain.frieze && !domain.rosette && chart === 'plane'
+      domain.kind === 'E' && !domain.rosette && chart === 'plane'
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
       && tier <= 1 && isWideEuclidPlane(dev, s)
-    ) return Math.max(1024, base);
-    // (not of BASE: a frieze in the plane on a desk, as a wallpaper has had it. Its 512 texels were 2.5 device px to a
-    //  texel in the laptop's window, which the page calls soft, on each of the seven friezes, Sat 19 Dec 2026.)
-    if (
-      domain.kind === 'E' && domain.frieze && chart === 'plane'
-      && DEVICE_PREDICATES.desktopHighNoTouch(dev)
-      && tier === 0 && Math.min(lastCanvasW, lastCanvasH) >= 900
-    ) return Math.max(1024, base);
+    ) {
+      const fine = domain.frieze && tier === 0 && DEVICE_PREDICATES.desktopHighNoTouch(dev);
+      return Math.max(fine ? stripInk(Math.min(lastCanvasW, lastCanvasH), domain.tcCells) : 1024, base);
+    }
     if (powerVrD && !dyeOnlyNow) {
       return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
     }
@@ -819,7 +829,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:861-875',
     dev: 'dev',
     when: 'view',
-    reads: ['domain', 'domain.kind', 'domain.colorSym', 'domain.frieze', 'domain.rosette', 'domain.domHalf', 'domain.e1', 'domain.e2',
+    reads: ['domain', 'domain.kind', 'domain.colorSym', 'domain.rosette', 'domain.domHalf', 'domain.e1', 'domain.e2',
       'chart', 'BASE_SIM_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'tier', 'lastCanvasW', 'lastCanvasH'],
     // (each arm's surface: a colour-symmetric piece narrow and wide, one without the symmetry, a wallpaper narrow and
     // wide, a frieze, a rosette, a sphere, none; the plane and two other charts; both filters; the step rates; the
@@ -876,16 +886,18 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:881-915',
     dev: 'dev',
     when: 'view',
-    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.colorSym', 'domain.domHalf', 'domain.e1', 'domain.e2',
+    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.tcCells', 'domain.colorSym', 'domain.domHalf', 'domain.e1', 'domain.e2',
       'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD'],
-    // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze, a wallpaper; the charts the
-    // rules name; the levels about 0 and 1; the picture's sides at and one under each number they are set against
-    // (900, 950, 1000, 1200, 1800, 1900, 2500), the half-widths about 0.55 by the larger of the two)
+    // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze by itself, two and three in one piece,
+    // a wallpaper; the charts the rules name; the levels about 0 and 1; the picture's sides at and one under each number they
+    // are set against (900, 950, 1000, 1200, 1800, 1900, 2500), at and one over the one from which two strips get finer
+    // ink (1536), and past the one from which one does (3072); the half-widths about 0.55 by the larger of the two)
     edges: {
       // (and a narrow piece, under 0.36: the base a phone is given in Klein is then under the 512 its rule raises it to)
       domain: [
         null, { kind: 'E', rosette: true }, { kind: 'H', colorSym: true }, { kind: 'H' }, { kind: 'H', domHalf: [0.1, 0.1] },
-        { kind: 'E', frieze: true }, { kind: 'E', e1: [1, 0], e2: [0, 1] },
+        { kind: 'E', frieze: true, e1: [2, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 2, e1: [4, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 3, e1: [6, 0], e2: [0, 3] },
+        { kind: 'E', e1: [1, 0], e2: [0, 1] },
       ],
       chart: ['uhp', 'disc', 'klein', 'ring', 'plane'],
       zoom: [1],
@@ -897,8 +909,8 @@ export const LEVERS = Object.freeze({
       domHy: [0.1, 0.6],
       displayFilter: ['catmull', 'bilinear'],
       stepRate: [1, 2],
-      lastCanvasW: [899, 900, 949, 950, 999, 1000, 1199, 1200, 1799, 1800, 2499, 2500],
-      lastCanvasH: [899, 900, 949, 950, 999, 1000, 1799, 1800, 1899, 1900],
+      lastCanvasW: [899, 900, 949, 950, 999, 1000, 1199, 1200, 1536, 1537, 1799, 1800, 2499, 2500, 3100],
+      lastCanvasH: [899, 900, 949, 950, 999, 1000, 1536, 1537, 1799, 1800, 1899, 1900, 3100],
       powerVrD: [false, true],
     },
     odd: 'its first test lets a phone and a lowered level through, where the flow grid\'s (simRes) stops both. The PowerVR D-Series ceiling is met only where no rule above has returned: a phone in Klein at a level that keeps the full grids is given 512 or more by the rule before it, over the D-Series\' 384',
