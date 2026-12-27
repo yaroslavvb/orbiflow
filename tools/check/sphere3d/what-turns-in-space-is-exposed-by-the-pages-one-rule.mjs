@@ -11,7 +11,7 @@ import { handOver, movedPatch, movedSurface, offTheLight } from '../helpers/ligh
 // space: closed, half open and in Zip it up; under a hand, by two fingers, run on from a hand, and brought nearer; slow and fast. Each is set
 // beside the light of sixteen sharp pages along the same way, most of them at the phone's size, which are soon read.
 section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion blur … why do I keep finding new cases?"): what turns in space is exposed by the page\'s one rule, whatever moves it', async () => {
-  const far = [], long = [], said = [];
+  const far = [], long = [], said = [], torn = [];
   for (const [name, device, hash, moves] of [
     ['3333', 'pixel-10', 'k=3333&print=pebbles', [['drag', 4], ['drag', 36], ['scroll', 12], ['run', 12], ['zoom', 4]]],
     ['3333 on the laptop', 'laptop', 'k=3333&print=pebbles', [['scroll', 24]]],
@@ -20,6 +20,8 @@ section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion
     ['o3× half open', 'pixel-10', 'k=o3x&print=quotient&unf=0.25', [['drag', 20]]],
     // (nearly open it faces the eye, and a turn hardly moves it: it was drawn as one that goes as far as if it were shut, small and soft)
     ['ooo nearly open', 'pixel-10', 'k=ooo&print=pebbles&unf=0.4', [['drag', 60]]],
+    // (a sheet has an edge, and by the normals alone nobody said which way the tips of it had gone: they stood in the smear as sharp shards, Sun 27 Dec 2026)
+    ['fff half open', 'pixel-10', 'k=fff&print=pebbles&unf=0.3', [['twist', 30], ['alt', 30]]],
     ['532 in Zip it up', 'pixel-10', 'k=532&print=pebbles&zip=99', [['drag', 4], ['drag', 30]]],
   ]) {
     const { ctx, page: P } = await stepped(`${hash}&tab=surface`, device);
@@ -29,11 +31,13 @@ section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion
       const is = `${name}, ${how} ${px}`, rule = exposureSteps(m.step, 2, m.before, m.span);
       said.push(`${is}: ${r.off} (sharp ${r.sharp}) at ${m.step.toFixed(0)} px`);
       if (!(m.on && r.moved > 1000 && r.off < 4 && r.off < 0.25 * r.sharp)) far.push(`${is}: ${JSON.stringify(r)}`);
+      if (!(r.torn < 0.002 * r.moved)) torn.push(`${is}: ${r.torn} px of ${r.moved}`);
       if (!(Math.abs(m.steps - rule) < 0.02)) long.push(`${is}: ${m.steps} steps for ${rule.toFixed(2)}; ${JSON.stringify(m.said)}`);
     }
     await ctx.close();
   }
   ok(far.length === 0, 'closed, half open and in Zip it up, under a hand, by two fingers, running on and brought nearer, slow and fast: the page is within four levels of 255 of the light of sharp ones along its way', `(${said.join('; ')}) ${far.join('; ')}`);
+  ok(torn.length === 0, 'and no bit of it stands out of that light: not one px in five hundred is more than sixty levels off, at the tips of a figure that stands half open either', torn.join('; '));
   ok(long.length === 0, 'and it is exposed for as long as the rule says of the step and of the one before it', long.join('; '));
 
   // ---- a flick: every picture from the hand's to the run's goes on, and none is sharp; on a patch at rest, and while a step of the zip plays

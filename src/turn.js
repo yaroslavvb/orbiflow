@@ -24,9 +24,9 @@ export function qrot(q, v) {
 }
 /** The angle between two views (radians, 0 to pi): as good for the smallest angles as for the largest. */
 export const qangle = (a, b) => { const d = qmul(a, qconj(b)); return 2 * Math.atan2(Math.hypot(d[0], d[1], d[2]), Math.abs(d[3])); };
-/** q taken t times over (t may be a fraction, or negative): the same axis, t times the angle, the short way round. */
-export function qpow(q, t) {
-  const s = q[3] < 0 ? -1 : 1, w = Math.min(1, s * q[3]), l = Math.hypot(q[0], q[1], q[2]);
+/** q taken t times over (t may be a fraction, or negative): the same axis, t times the angle, the short way round; or (long) the way that q itself tells, which may be more than half a turn. */
+export function qpow(q, t, long = false) {
+  const s = !long && q[3] < 0 ? -1 : 1, w = Math.min(1, s * q[3]), l = Math.hypot(q[0], q[1], q[2]);
   if (l < 1e-12) return [0, 0, 0, 1];
   const a = Math.atan2(l, w) * t, k = (s * Math.sin(a)) / l;
   return [q[0] * k, q[1] * k, q[2] * k, Math.cos(a)];

@@ -49,7 +49,7 @@ import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
 import { icosphere, shadeOf, mirrorCol, chosen, CORNER_BEAD, RAIL } from './gl3-mesh.js';
 import { SEAM } from './gl3-model.js';
-import { wrapTurn } from './gl-math.js';
+import { lerp, wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
@@ -862,15 +862,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). A figure that opens comes to face the eye as it does, and ever
    * less of a turn is seen of it: that is told in the figure's own space, as it is drawn there. (Until Sun 27 Dec 2026 it was told as if it stood: at 0.4 of the way of Unfold a figure that
    * went 3 px was drawn as one that goes 260, small and in several pictures, and was the softer the less it moved)
-   * It comes there by the shorter way round, and where the eye goes past half a turn from where it stood, that is another one: the figure leaps. A leap is no way, and its picture is a sharp one.
    */
   function travel(a, b) {
-    const opens = printed() && torusUnfold.t < 1 ? printFrame(torusUnfold, rectW, rectH, openW) : null, shut = travelOn(a, b, a.tg, radius);
-    if (!opens) return shut;
-    const far = travelOn(printedHullCamera(opens, a, _openA), printedHullCamera(opens, b, _openB), ORIGIN, radius / sizeOf(opens, a));
-    return far > LEAP * shut ? 0 : far;
+    const opens = printed() && torusUnfold.t < 1 ? printFrame(torusUnfold, rectW, rectH, openW) : null;
+    return opens ? travelOn(printedHullCamera(opens, a, _openA), printedHullCamera(opens, b, _openB), ORIGIN, radius / sizeOf(opens, a)) : travelOn(a, b, a.tg, radius);
   }
-  const _openA = mkCamSlot(), _openB = mkCamSlot(), ORIGIN = [0, 0, 0], LEAP = 1.25;   // (so many times as far as it would go if it were shut: it never does otherwise)
+  const _openA = mkCamSlot(), _openB = mkCamSlot(), ORIGIN = [0, 0, 0];
   /** Of the sphere about `mid`, as far as `radius` reaches, in the space that the eyes a and b are told in. */
   function travelOn(a, b, mid, radius) {
     const hw = canvas.width / 2, hh = canvas.height / 2;
@@ -1162,6 +1159,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         if (small) blur.hullSmall(end, start.VP, clear && !i, scale); else blur.hull(end, start.VP, 0, clear && !i, scale);
         gl.uniform4f(u.uBall, 0, 0, 0, 0);
         bothWays(u, printMotion.draw);
+        gl.uniform1f(u.uOut, 0); printMotion.sweep();
       }
       return;
     }
@@ -1284,7 +1282,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.rimBeads = () => fig.onRims.map((b) => ({ at: b.at.slice(), r: b.r }));
   S.viewBetween = (a, b, s) => {
     const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
-    return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s) };
+    return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s), x: lerp(a.x || 0, b.x || 0, s), y: lerp(a.y || 0, b.y || 0, s) };
   };
 
   let lastPoseAt = 0, poseIdleTicks = 0;
@@ -1591,6 +1589,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
       // where the eye was.)
       veiledFrames++;
+    if (torusUnfold) torusUnfold.eye = cam.q;                              // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
       noFigure(); viewSet = true;
       onChange();
       if (pace && (wasMoving || moving) && onFrame) onFrame(at, pace);

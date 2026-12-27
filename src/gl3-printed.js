@@ -39,9 +39,12 @@ export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)))
 // It comes to face the eye while it opens, and lies then as its tile will lie in the pattern: turned by f.turn in the picture.
 // (His note of Tue 22 Dec 2026, 12:02: "maybe change the orientation so that you need to do less rotation in the end". The open
 // tile used to make that turn with all of its copies, on their last way to the pattern.)
+// It comes there by the shorter way round, and past half a turn from where it stood that is another one: the figure leaps. One picture is all of one side: what an exposure has of a time before the leap lies
+// where the figure would have come from on the side of the picture's own eye (f.eye). Until Sun 27 Dec 2026 a leap was taken for no way at all, and stood as one sharp picture among smeared ones.
 function printAxes(f, q) {
-  const start = standOf(f, f.disc), facing = qmul(rollQ(-f.turn), q);
-  return axesOf(qmul(qpow(qmul(facing, qconj(start)), f.align), start));
+  const start = standOf(f, f.disc), facing = (q) => qmul(qmul(rollQ(-f.turn), q), qconj(start)), way = facing(q), own = f.eye ? facing(f.eye) : way;
+  const same = own[3] * way.reduce((s, v, i) => s + v * own[i], 0) < 0 ? -1 : 1;
+  return axesOf(qmul(qpow(way.map((v) => same * v), f.align, true), start));
 }
 
 /**
@@ -557,12 +560,36 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // Keep both camera endpoints alive until the segment has been submitted.
   const slot = () => ({ VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) });
   const motion = {
-    frame: null, from: slot(), to: slot(),
+    frame: null, from: slot(), to: slot(), round: null,
     draw() {
       gl.bindVertexArray(vao);
       triangles(last.tri);
     },
+    sweep,
   };
+  /**
+   * What the border of the sheet passes over, for the ways that the shutter smears it along (blur3.js, HULL_VS, uOut 0): of each stretch the four corners between where it was and where it is. The normals say that of a closed
+   * figure, which turns away all round; but a sheet has an edge, and at a tip of it all of them point one way: the tip was drawn where it was and where it is, a whole way apart, and the picture of the middle of the exposure
+   * stood between the two as a sharp shard (found Sun 27 Dec 2026 on fff, 3333 and o3x half open, under a twist and with Alt). Laid out as the sheet is, for to the graphics driver another layout is another program.
+   */
+  const swept = { vao: null, at: gl.createBuffer(), end: gl.createBuffer(), ends: new Float32Array(0), of: null, mesh: null, t: -1 };
+  function sweep() {
+    const { round } = motion, n = 3 * (round?.length ?? 0);                     // (two triangles to a stretch, and two numbers)
+    if (!n) return;
+    swept.vao ??= layout(swept.at, swept.end, swept.at, swept.at);
+    gl.bindVertexArray(swept.vao);
+    if (swept.of !== round) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, swept.end);
+      gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: 3 * n }, (_, i) => (i % 3 ? 0 : [-1, -1, 1, 1, -1, 1][(i / 3) % 6])), gl.STATIC_DRAW);
+    }
+    if (swept.of !== round || swept.mesh !== last || swept.t !== time) {
+      if (swept.ends.length !== 3 * n) swept.ends = new Float32Array(3 * n);
+      for (let k = 0; k < n; k++) { const v = 3 * round[2 * Math.floor(k / 6) + [0, 1, 0, 0, 1, 1][k % 6]]; for (let i = 0; i < 3; i++) swept.ends[3 * k + i] = last.pos[v + i]; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, swept.at); gl.bufferData(gl.ARRAY_BUFFER, swept.ends, gl.DYNAMIC_DRAW);
+    }
+    Object.assign(swept, { of: round, mesh: last, t: time });
+    gl.drawArrays(gl.TRIANGLES, 0, n);
+  }
   // A mesh in parts, its triangles sorted by part, and each part's places told in the frame of the hexagon it lies in: for a
   // rule (skin-print.js, skinParts), or for a picture that is read off the nearest copies (printed-near.js). It stays on the
   // card while it is the same one. `tell`: what the program is told of a part before it is drawn.
@@ -827,7 +854,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       if (pen && t < 1 && told) told.lined = true;
       if (pen && t < 1) edges.onSheet(pen, shape, way, { mesh: m, t, place: { VP: c.VP, eye: c.eye, at, axes }, left: edges.comes(t), depth: -0.001 });
       if (t > 0 && t < 1) {
-        motion.frame = f;
+        motion.frame = f; motion.round = shape.edges?.round;
         return motion;
       }
       return;

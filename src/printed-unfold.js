@@ -248,7 +248,8 @@ export const eyeLeft = ({ goes }, own) => mul(own, inv(goes));
 // hand: what a hand has done with the open tile and its copies on their way (open-hand.js). The way is the one to where the Pattern stood before it, and the picture there is moved, and brought nearer about the
 // same place, as the Pattern was. In the hyperbolic plane the eye's own way comes last: what is seen is the Pattern as it stands now, through what is `left` of that way. Told the other way round, a half unit
 // that was left of it was as long as what the hand had gone: after a flick of three units on oo the picture whirled six by itself as it went to its end (found in the night of Thu 24 Dec 2026).
-export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0, cover = 0, off: offNow = MIDDLE, cell = null, foot = 0, hand = null }, width, height, openW = width) {
+// eye: the one that the picture is seen by, for a figure on its way, which comes to face it (gl3-printed.js, printAxes)
+export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0, cover = 0, off: offNow = MIDDLE, cell = null, foot = 0, hand = null, eye = null }, width, height, openW = width) {
   const { zoom, off } = hand ?? { zoom: zoomNow, off: offNow }, nearer = zoomNow / zoom;
   const ball = shape.kappa < 0 && !!shape.opens, disc = ball || isDiscShape(shape.id), full = tile >= (ball ? LANDS[-1] : ALL_OUT) && !(ball && cell?.own);
   const fw = openW > 2 ? openW : width, held = !disc && (whole > 0 || cover > 0);
@@ -264,7 +265,7 @@ export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0
   const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*box*gone/width, clear.up - off[1]*box*gone/height];
   if (hand) { const as = disc ? box * grown * grows / target : box; at[0] += (offNow[0] - off[0])*as/width; at[1] -= (offNow[1] - off[1])*as/height; }
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
-  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, step: q, left, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0,
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, step: q, left, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0, eye,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:
