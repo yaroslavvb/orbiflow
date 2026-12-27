@@ -399,9 +399,10 @@ export function createFidelityGL({
     went = goes;
     const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curDiscMask = seenBehind(Array.isArray(opts.discMask) ? opts.discMask : null, goes.behind.slice(4));
     taken++;
-    // (picture: its number, where each is looked at)
+    // (picture: its number, where each is looked at. openPx: how long its smear is, and none has one that stands sharp. A flow is told a pace of 4 px at least, which is its own: by that a picture that stood
+    // was as smeared as the first one of a slow hand, and the tenth of its light that the blur brings was a pop in every other slow drag of Riemann's sphere, until Sun 27 Dec 2026)
     const own = {
-      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: Math.max(curSpeed, goes.heldPx), inkLaid: goes.inkLaid,
+      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: goes.shuttering || goes.wayPx >= 0.5 ? Math.max(curSpeed, goes.heldPx) : 0, inkLaid: goes.inkLaid,
       causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
       looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
     };

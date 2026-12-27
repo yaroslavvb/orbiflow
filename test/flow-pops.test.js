@@ -173,6 +173,19 @@ test('the first picture of a hand that sets out, and the one in which a finger s
   counts(pictures, [], 'with a change of the quality', { told: (i) => ({ ...told(i), ...(i === 31 && { causeHint: 'tier-change', flushReadback: true }) }) });
 });
 
+test('the light that comes with the blur of a slow hand is its shutter\'s, and no pop: a picture that stands sharp had none open, whatever pace the flow has at rest; the same light of itself is one, and so is a step of it on the way', () => {
+  // (the light and the ways as recorded, of the Jets on Riemann's sphere, Sun 27 Dec 2026: a tenth more in the first picture of a hand that goes 2.6 px)
+  const ways = [2.63, 1.79, 1.43, 0.97, 1.5, 1.02, 1.7, 1.15], lights = [0.2849, 0.2824, 0.2778, 0.2765, 0.28, 0.2797, 0.2846, 0.2844], from = 40;
+  const slow = (dim = () => 1) => film(100, (i, u, v) => dim(i) * (i < from ? 0.26 : lights[i - from] ?? 0.2844) * (1 + 0.5 * Math.sin(5 * u + 3 * v)));
+  const under = (i) => { const px = i < from ? 0 : ways[i - from] ?? 1.4; return { wayPx: px, flowPx: px, shuttering: px > 0, exposed: px > 0 ? 1 : 0 }; };
+  counts(slow(), [], 'a slow hand sets out', { told: under });
+  assert.deepEqual(counted(slow()), [['luma-pop', from]], 'as much light of itself');
+  // (soon after it set out a step went untold, for the false pop was a moment ago)
+  for (const at of [from + 4, 70]) assert.deepEqual(counted(slow((i) => (i < at ? 1 : 0.85)), { told: under }).map(([, i]) => i), [at], `a step of the light on the way, in picture ${at}`);
+  // (and so is one picture of the way that is drawn sharp, and darker by as much as the blur had brought)
+  assert.ok(counted(slow((i) => (i === 70 ? 0.88 : 1)), { told: (i) => ({ ...under(i), ...(i === 70 && { shuttering: false, exposed: 0 }) }) }).some(([, i]) => i === 70), 'one sharp picture among smeared ones');
+});
+
 test('ink of the pencil that comes in between two pictures is no pop, and the same light of itself is one', () => {
   const dab = (i, u, v) => 0.3 + (i >= 40 && Math.hypot(1.5 * (u - 0.37), v - 0.37) < 0.085 ? 0.65 : 0);
   counts(film(80, dab), [], 'a dab', { told: (i) => ({ inkLaid: i < 40 ? 3 : 4 }) });
