@@ -85,7 +85,7 @@ test('each painter the table names has the radial projection: the fluid\'s displ
   for (const text of [FS_H, BLUR_H]) assert.match(text, /if \(uChart == 5\) return radialToQ\(z\);/, 'waves-gl.js: a pixel of a radial view');
   assert.match(BLUR_H, /uChart == 5 \? radialFromQ\(qt\)/, 'waves-gl.js: and where its point stood');
   // Draw: a stroke is as wide as the view has it straight across it, and what lies past the rim is cut, on the canvas and by the chip (test/draw-radial.test.js has what they draw)
-  assert.match(read('draw-ink.js'), /if \(C\.across\) lean\(\);/); assert.match(read('draw-view.js'), /ctx\.save\(\); cutAtRim\(ctx, pr\);/); assert.match(read('draw-chip.js'), /if \(pr\.C\.both\) pastRim\(/);
+  assert.match(read('draw-ink.js'), /if \(C\.both\) lean\(\);/); assert.match(read('draw-view.js'), /ctx\.save\(\); cutAtRim\(ctx, pr\);/); assert.match(read('draw-chip.js'), /if \(pr\.C\.both\) pastRim\(/);
   // the folding painter stands aside, so that the strands painter is the one that draws
   assert.match(read('disc.js'), /D\.canUseDomainGL = \(opts\) => \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(D\.kind === 'H' && isRadialChart\(D\.chart\)\) return false;/, 'disc.js: the folding painter is refused in a radial view');
   assert.equal(RADIAL_CHARTS.length, 4, 'the four radial views');
