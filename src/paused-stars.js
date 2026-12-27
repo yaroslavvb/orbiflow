@@ -1,15 +1,15 @@
 // paused-stars.js — The stars of a paused picture: a few bright points of a flow that stands still, carried with the view and looked at
 // again, so that a picture which changes though nothing flows is seen.
 
-import { transportChartPoints, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity.js';
+import { transportChartPoints, extractBackbufferSurveyHits, measureBackbufferStarPatches, middleOf } from './fidelity.js';
 
 // A look reads 32 × 4 px: a survey one from each of its sites, a look at the stars 4 × 4 around each of at most eight.
 const LOOK_BYTES = 32 * 4 * 4, SITES = 128, WATCHED = 8, WAITING = 16;
 
-/** The disc that the picture ends at, as far out as a star can be trusted (null: it ends at none). */
+/** The disc that the picture ends at, as far out as a star can be trusted (null: it ends at none). (The places of this file count from the foot, as the card's do) */
 const rimOf = ({ chartNow, discMask }) => (discMask && discMask[0] > 0 && discMask[1] > 0
-  ? { rx: discMask[0], ry: discMask[1], cx: discMask[3] ?? 0.5, most: chartNow === 'globe' ? 0.85 : 0.955 } : null);
-const inRim = (rim, u, v) => !rim || Math.hypot((u - rim.cx) / rim.rx, (v - 0.5) / rim.ry) <= rim.most;
+  ? { rx: discMask[0], ry: discMask[1], cx: middleOf(discMask)[0], cy: 1 - middleOf(discMask)[1], most: chartNow === 'globe' ? 0.85 : 0.955 } : null);
+const inRim = (rim, u, v) => !rim || Math.hypot((u - rim.cx) / rim.rx, (v - rim.cy) / rim.ry) <= rim.most;
 
 const allFar = (list, p, dist) => list.every((s) => Math.hypot(s.u - p.u, s.v - p.v) >= dist);
 
@@ -27,7 +27,7 @@ function surveySites({ kind, chart }, rim, { wPx, hPx }, turn) {
     const rings = chart === 'globe' ? [0.72] : kind === 'H' ? [0.892, 0.908, 0.922, 0.935] : [0.896];
     for (let k = 0; k < 512 && boxes.length < SITES; k++) {
       const ang = (k + 0.37 * turn) * (2 * Math.PI / 512), q = rings[(k + turn) % rings.length];
-      take(rim.cx + Math.cos(ang) * q * rim.rx, 0.5 + Math.sin(ang) * q * rim.ry);
+      take(rim.cx + Math.cos(ang) * q * rim.rx, rim.cy + Math.sin(ang) * q * rim.ry);
     }
   } else {
     const bands = [0.08, 0.14, 0.86, 0.92];

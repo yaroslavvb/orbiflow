@@ -1,6 +1,6 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
-import { clampVal, analyzePixelGrid, discMaskOf, explainedByMotion, outOfMotion, meanOr } from './fidelity-math.js';
+import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr } from './fidelity-math.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
@@ -12,7 +12,7 @@ import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
 export { CADENCE_BURST_LEN };
-export { discMaskFor, chartDiscMask, FIDELITY_SHADERS, CADENCE_FS, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
+export { discMaskFor, chartDiscMask, asideIn, asideOf, middleOf, seenBehind, partOf, figureMask, FIDELITY_SHADERS, CADENCE_FS, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
 
 const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;
@@ -78,9 +78,24 @@ function makeDefaultSpatial() {
  * none: the window has no rim that could brighten and no corners outside of it, and may well be black in a third, between two figures.
  */
 const onDisc = (meta) => !meta?.isDeep && Boolean(meta?.isHyperbolicDisc || (Array.isArray(meta?.discMask) && meta.discMask[0] > 0 && meta.discMask[1] > 0));
-const discInside = (meta) => !(Array.isArray(meta?.discMask) && (meta.discMask[0] + Math.abs((meta.discMask[3] ?? 0.5) - 0.5) >= 0.49 || meta.discMask[1] >= 0.49));
+const discInside = (meta) => {
+  const m = meta?.discMask;
+  if (!Array.isArray(m)) return true;
+  // (one that ends at no disc, a rosette in the plane, may reach any edge that it was moved to)
+  if (!discMaskOf(meta) && asideOf(m).some(Boolean)) return false;
+  const [off, down] = middleOf(m).map((v) => Math.abs(v - 0.5));
+  return !(m[0] + off >= 0.49 || m[1] + down >= 0.49);
+};
 /** Does the picture end at a disc that leaves a corner of the canvas free? One that is larger than the canvas is as good as none. */
-const endsWithin = (meta) => { const m = discMaskOf(meta); return m !== null && ((0.5 + Math.abs((m[3] ?? 0.5) - 0.5)) / m[0]) ** 2 + (0.5 / m[1]) ** 2 > 1; };
+const endsWithin = (meta) => {
+  const m = discMaskOf(meta);
+  if (m === null) return false;
+  const [off, down] = middleOf(m).map((v) => Math.abs(v - 0.5));
+  return ((0.5 + off) / m[0]) ** 2 + ((0.5 + down) / m[1]) ** 2 > 1;
+};
+
+/** Does the picture stand aside of its usual place? */
+const isAside = (meta) => asideOf(meta?.discMask).some(Boolean);
 
 const positiveOr = (v, other) => (Number.isFinite(v) && v > 0 ? v : other);
 
@@ -186,7 +201,7 @@ export function createFidelityTracker({
   }
 
   const spatial = makeDefaultSpatial();
-  let prevValidLumaStd = 0, hadValidFrame = false;
+  let prevValidLumaStd = 0, hadValidFrame = false, lastPlace = '';
   let blankStreak = 0, partialBlankStreak = 0, uhpTopBlurStreak = 0, blankFrames = 0, blankProbes = 0;
   let whiteSwathStreak = 0, centerBlurStreak = 0, seamStreak = 0, anomalyCount = 0, lastZoomAt = -Infinity;
   let lastAppPop = null;
@@ -554,12 +569,16 @@ export function createFidelityTracker({
   function evaluateVisualAnomalies(st, nowT, opts = {}, meta = null) {
     const srcOut = opts.source || source;
     const isBlank = st.lumaStd < 0.015 && (st.blackFrac >= 0.92 || st.flatFrac >= 0.97);
+    // (what is left in the pane of a picture that was moved half out of it may well be empty: there a blank look is a fault only where the picture has been seen since it stands so)
+    const place = String(asideOf(meta?.discMask)), isOut = isScrap(partOf(meta?.discMask));
+    if (isOut && place !== lastPlace) { prevValidLumaStd = 0; hadValidFrame = false; blankStreak = 0; }
+    lastPlace = place;
     if (!opts.skipBlank) blankProbes += 1;
     if (!opts.skipBlank && isBlank) {
       blankStreak += 1; blankFrames += 1;
       if (blankStreak >= 2 && prevValidLumaStd >= 0.05) {
         recordAnomaly('content-vanished', { t: nowT, lumaMean: +st.lumaMean.toFixed(3), lumaStd: +st.lumaStd.toFixed(4), prevLumaStd: +prevValidLumaStd.toFixed(4), blackFrac: +st.blackFrac.toFixed(3), source: srcOut });
-      } else if ((hadValidFrame ? blankStreak >= 2 : blankStreak >= 6) && (nowT >= suppressUntil || keepBlankWatchActive)) {
+      } else if ((hadValidFrame ? blankStreak >= 2 : blankStreak >= 6 && !isOut) && (nowT >= suppressUntil || keepBlankWatchActive)) {
         recordAnomaly('blank-screen', { t: nowT, lumaMean: +st.lumaMean.toFixed(3), lumaStd: +st.lumaStd.toFixed(4), blackFrac: +st.blackFrac.toFixed(3), flatFrac: +st.flatFrac.toFixed(3), source: srcOut });
       }
     } else {
@@ -567,7 +586,8 @@ export function createFidelityTracker({
       if (st.lumaStd >= 0.03) { prevValidLumaStd = st.lumaStd; hadValidFrame = true; }
     }
 
-    if (!onDisc(meta) && !meta?.isDeep && !opts.skipBlank && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
+    // (nor do the thirds of the pane say anything of a rosette or a ring that was moved in it)
+    if (!onDisc(meta) && !meta?.isDeep && !isAside(meta) && !opts.skipBlank && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
       if (++partialBlankStreak >= 3 && nowT >= suppressUntil) {
         recordAnomaly('partial-blank', { t: nowT, topBlackFrac: Number.isFinite(st.topBlackFrac) ? +st.topBlackFrac.toFixed(3) : 0, botBlackFrac: Number.isFinite(st.botBlackFrac) ? +st.botBlackFrac.toFixed(3) : 0, lumaStd: +st.lumaStd.toFixed(4), source: srcOut });
       }
@@ -678,8 +698,8 @@ export function createFidelityTracker({
   // it are there.
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
     // (a look at the whole pane and one at the disc in it measure two things)
-    const before = looks[looks.length - 1]?.meta;
-    if (looks.length && !discMaskOf(before) !== !discMaskOf(meta) && (endsWithin(before) || endsWithin(meta))) looks.length = 0;
+    const last = looks[looks.length - 1], before = last?.meta;
+    if (last && (!discMaskOf(before) !== !discMaskOf(meta) ? endsWithin(before) || endsWithin(meta) : !last.whole !== !st.whole && (isAside(before) || isAside(meta)))) looks.length = 0;
     const was = looks[looks.length - 1], srcName = String(opts?.source || source || ''), isFluid = srcName.startsWith('fluid');
     const stepPx = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
     const renderPath = String(meta?.renderPath || ''), hint = String(meta?.causeHint || '');
@@ -701,6 +721,7 @@ export function createFidelityTracker({
       ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
       ms, pictures, px, shown: meta?.pair?.ms, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
       nearZoom: nowT - lastZoomAt <= 450, inked: was?.meta?.inkLaid !== meta?.inkLaid,
+      part: partOf(meta?.discMask),
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
       // which stand and still go on, are looked at every half second, and what they do in that time their looks tell. Of a flow that is
       // looked at in every picture only those next to each other do: far in a zoom its light goes by a tenth of white in eight)
@@ -766,13 +787,24 @@ export function createFidelityTracker({
     * (looks[i].srcName === 'surface' && !looks[i].meta?.flat ? OF_SURFACE : 1);
 
   /**
-   * What the shutter leaves of a change `d` of the measure kx (or of kx and ky together) at look `i`. The mean light a longer blur
+   * What part of it the pane's edge may have, where a hand takes a picture along that hangs out of the pane: as much as came into it or left it since the look before. (A picture that comes back in from a strip of
+   * 48 px shows other jets with each step.)
+   */
+  function byEdge(i) {
+    const now = looks[i], was = looks[i - 1];
+    if (!now.part || !was.part || now.meta.discMask[0] !== was.meta.discMask[0]) return 0;
+    return 1 - Math.min(now.part.covers, was.part.covers) / Math.max(now.part.covers, was.part.covers, 1e-6);
+  }
+
+  /**
+   * What the shutter and the pane's edge leave of a change `d` of the measure kx (or of kx and ky together) at look `i`. The mean light a longer blur
    * only raises: a picture that sets out and is darker has lost light.
    */
   function unblurred(i, d, kx, ky = null) {
     const l = looks[i], was = looks[i - 1], of = (x) => (ky ? Math.hypot(x[kx], x[ky]) : Math.abs(x[kx]));
-    if (!d || (kx === 'lumaMean' && d * (l.openPx - was.openPx) < 0)) return d;
-    return Math.sign(d) * Math.max(0, Math.abs(d) - byShutter(i) * Math.max(of(l), of(was)));
+    const edge = byEdge(i), shutter = kx === 'lumaMean' && d * (l.openPx - was.openPx) < 0 ? 0 : byShutter(i);
+    if (!d || !(edge + shutter)) return d;
+    return Math.sign(d) * Math.max(0, Math.abs(d) - (edge + shutter) * Math.max(of(l), of(was)));
   }
 
   /** The fine detail of a picture that is zoomed, or was a moment ago: did it come or go at once? */
@@ -850,7 +882,7 @@ export function createFidelityTracker({
     const ranOut = (st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd) || meta?.onePiece || elsewhere || (isFluid && st.going && st.px > FAR_PX);
     const abruptBlankPop = was.lumaStd >= 0.05 && st.lumaStd < 0.015 && !ranOut && !(was.inkMass < MIN_INK_STEP) && (!isFluid || !meta?.zooming)
       && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && was.lumaMean >= 0.08));
-    const partialBlankPop = !onDisc(meta) && !meta?.isDeep && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
+    const partialBlankPop = !onDisc(meta) && !meta?.isDeep && !isAside(meta) && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
 
     // (the Clocks and the Scrolls stand on the stage's own ground, which must hold the same black or white while the pane's
     // shutter is on and as it comes on and goes off: n-1212-194952, "*532's black areas get blacker while moving")
@@ -931,7 +963,9 @@ export function createFidelityTracker({
         considerChange('sharpness-pop', byFine, fineRelMin, dFine);
       }
 
-      if (!isFluid && !shutterTurn && samePace && both('diagAniso') && both('hvAniso')) {
+      // (which way the lines of a small picture go hangs on where it lies on the grid of a look, as it goes along over that)
+      const tiny = st.part !== null && st.part.covers < 0.1;
+      if (!isFluid && !shutterTurn && samePace && !tiny && both('diagAniso') && both('hvAniso')) {
         const dDiag = rest('diagAniso'), dHv = rest('hvAniso'), d = Math.abs(dDiag) >= Math.abs(dHv) ? dDiag : dHv;
         considerChange('structure-pop', Math.min(Math.abs(d) / 0.24, Math.max(st.meanEdge, was.meanEdge) / 0.04), 0.24, d);
       }
@@ -987,31 +1021,39 @@ export function createFidelityTracker({
   }
 
   function ingestSpatialStatsBytes(buf, nowT, meta = null) {
-    const dm = discMaskOf(meta);
-    const fromCentre = (bx, by) => Math.hypot(((bx + 0.5) / 4 - (dm[3] ?? 0.5)) / dm[0], ((by + 0.5) / 4 - 0.5) / dm[1]);
+    const dm = discMaskOf(meta), own = sixteenthsOf(meta?.discMask);
+    // (WebGL counts from the foot)
+    const [left, top] = middleOf(meta?.discMask), foot = 1 - top;
+    const fromCentre = (bx, by) => Math.hypot(((bx + 0.5) / 4 - left) / dm[0], ((by + 0.5) / 4 - foot) / dm[1]);
+    // (of a picture that stands aside: no farther from its middle than the four in the middle of the canvas are from that)
+    const isHeart = (bx, by) => Math.abs((bx + 0.5) / 4 - left) < 0.25 && Math.abs((by + 0.5) / 4 - foot) < 0.25;
     const calc = (useMask) => {
       let sumW = 0, sumL = 0, sumL2 = 0, sumE = 0, sumF = 0, sumFlat = 0, blackW = 0, whiteW = 0, innerFine = 0, innerW = 0, outerFine = 0, outerW = 0;
       for (let i = 0; i < 16; i++) {
         const bx = i & 3, by = i >> 2;
-        let w = 1;
-        if (useMask && dm) {
+        let w = own ? own.counts[i] : 1;
+        if (useMask && dm && !own) {
           const q = fromCentre(bx, by);
           if (q >= 1.04) continue;
           if (q > 0.72) { const t = (1.04 - q) / 0.32; w = t * t * (3 - 2 * t); }
         }
+        if (!w) continue;
         const o = i * 4, l = buf[o] / 255, e = buf[o + 1] / 255, f = buf[o + 2] / 255, fl = buf[o + 3] / 255;
         sumW += w; sumL += l * w; sumL2 += l * l * w; sumE += e * w; sumF += f * w; sumFlat += fl * w;
         if (l < 0.03 && e < 0.015) blackW += w;
         if (l > 0.88 && f < 0.03) whiteW += w;
-        if ((bx === 1 || bx === 2) && (by === 1 || by === 2)) { innerFine += f * w; innerW += w; }
+        if (isAside(meta) ? isHeart(bx, by) : (bx === 1 || bx === 2) && (by === 1 || by === 2)) { innerFine += f * w; innerW += w; }
         else { outerFine += f * w; outerW += w; }
       }
       return { sumW, sumL, sumL2, sumE, sumF, sumFlat, blackW, whiteW, innerFine, innerW, outerFine, outerW };
     };
     let s = calc(true);
-    if (s.sumW < 0.5) s = calc(false);
+    const whole = own ? !own.disc : !!dm && s.sumW < 0.5;            // (its disc is so small that the canvas is looked at)
+    if (whole && !own) s = calc(false);
+    // (hardly a sixteenth of the canvas has the middle of one of the picture's own: no look either)
+    if (own && s.sumW < 0.1) { dropLooks(); return; }
     const denom = Math.max(1e-6, s.sumW), meanL = s.sumL / denom, meanE = s.sumE / denom, meanF = s.sumF / denom;
-    const cSharp = meanOr(s.innerFine, s.innerW, meanF), eSharp = meanOr(s.outerFine, s.outerW, meanF);
+    const small = isAside(meta) && s.outerW < 0.1 * s.sumW, cSharp = small ? meanF : meanOr(s.innerFine, s.innerW, meanF), eSharp = small ? meanF : meanOr(s.outerFine, s.outerW, meanF);
     let rimLumaSum = 0, rimEdgeSum = 0, rimFineSum = 0, rimCnt = 0, coreLumaSum = 0, coreCnt = 0, topFineSum = 0, topCnt = 0, botFineSum = 0, botCnt = 0;
     const blkLumas = [];
     for (let i = 0; i < 16; i++) {
@@ -1037,7 +1079,7 @@ export function createFidelityTracker({
       centerSharpness: cSharp, edgeSharpness: eSharp, centerBlurRatio: cSharp / Math.max(0.015, eSharp), seamScore: 0,
       bgLuma: bgLumaVal, rimLuma: rimLumaVal, rimEdge: meanOr(rimEdgeSum, rimCnt, meanE), rimFine: meanOr(rimFineSum, rimCnt, meanF),
       rimContrast: Math.abs(rimLumaVal - bgLumaVal), coreLuma: meanOr(coreLumaSum, coreCnt, meanL),
-      topSharpness: topSharpVal, botSharpness: botSharpVal, topBlurRatio: topSharpVal / Math.max(0.015, botSharpVal),
+      topSharpness: topSharpVal, botSharpness: botSharpVal, topBlurRatio: topSharpVal / Math.max(0.015, botSharpVal), whole,
     }, nowT, meta);
   }
 
@@ -1105,7 +1147,10 @@ export function createFidelityTracker({
     const activeHint = pendingHint || (opts.causeHint ? String(opts.causeHint) : '');
     if (pendingHintFrames > 0 && --pendingHintFrames === 0) pendingHint = '';
     if (opts.zooming && glPipe.isGpuReady()) lastZoomAt = nowT;
-    glPipe.sampleFrame(srcTex, wPx, hPx, opts, nowT, activeHint);
+    // (too little of the picture is in its pane: that is no look, and the next one has none before it)
+    const isLook = !isSliver(partOf(opts.discMask));
+    if (!isLook) dropLooks();
+    glPipe.sampleFrame(srcTex, wPx, hPx, isLook ? opts : { ...opts, skipCompare: true, skipStats: true, lookEach: false, cadenceSlot: undefined }, nowT, activeHint);
   }
 
   function pollReadback(nowT = nowFn(), opts = {}) {
@@ -1115,6 +1160,7 @@ export function createFidelityTracker({
   }
 
   function sampleCanvasPixels(rgbaBytes, w, h, opts = {}) {
+    if (isSliver(partOf(opts.discMask))) { dropLooks(); return null; }
     const parsed = analyzePixelGrid(rgbaBytes, w, h, { discMask: opts.discMask || null, flipY: Boolean(opts.flipY) });
     if (!parsed) return null;
     readbacks += 1;

@@ -1,7 +1,7 @@
 // frame-travel.js — How far the picture went since the last frame that was measured: the camera's step and what it came to on the screen, the disc
 // that the picture ends at, the zoom and the turn in it, and the rhythm of a drag.
 
-import { computeCameraFidelityMotion, chartDiscMask } from './fidelity.js';
+import { computeCameraFidelityMotion, chartDiscMask, asideIn, seenBehind } from './fidelity.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { roundRim } from './chart-kinds.js';
 
@@ -9,16 +9,14 @@ import { roundRim } from './chart-kinds.js';
 export function createFrameTravel({ page, meter, tell, activeChart, isRosette, getSkipLog }) {
   const { fidelity, noteDragCadenceFrame } = meter;
 
-  let lastZoom = 1, lastMiddle = null;
-  /** How far a hand took the whole picture along in its pane since then (place-hand.js), px: it is as large as it was, and its middle is elsewhere. */
-  function placePx(f, step) {
-    const was = lastMiddle, at = lastMiddle = step.ballAt;
-    return was && at && f.fstate?.zoomChanged && step.zoom === step.prevZoom ? Math.hypot(at[0] - was[0], at[1] - was[1]) : 0;
-  }
+  let lastZoom = 1, lastAside = null;
   /** How far the picture went since the last frame that was measured. A jump of the labels on the way is the page's fault, and told. */
   function measureCamera(f) {
     const { t, m, disc, box, fidSnap, patZoom, activeDraw, isFluidNow, shown2Now, slidingNow } = f;
     if (!isFluidNow && !activeDraw) return;
+    // (where the picture stands in its pane, and stood: a zoom moves it, and a hand that takes the whole of it along, place-hand.js. Where the page itself has set it that is no travel)
+    const aside = asideIn(disc), prevAside = f.fstate?.zoomChanged ? lastAside : aside;
+    lastAside = disc.deep?.() ? null : aside;               // (past 16 times a picture has no middle that goes along with it)
     const cameraStep = {
       kind: m ? m.kind : 'H', chart: activeChart(),
       W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
@@ -30,12 +28,12 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
       riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView, ballAt: disc.cx ? [disc.cx(), disc.cy()] : null,
       ringY: m?.st?.view?.[5] || 0,
       euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
-      hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
+      hadSlide: slidingNow, slideDelta: fidSnap.slideDelta, aside, prevAside,
     };
     const camMotion = computeCameraFidelityMotion(cameraStep);
     const jump = disc.takeLabelJump?.(camMotion.speedPx);
     if (jump && shown2Now && activeDraw && !slidingNow) fidelity.noteLabelJump({ ...jump, t });
-    f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx, placePx(f, cameraStep));
+    f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
   }
 
   /** The chart the picture is in, and the disc it ends at: the camera's own, or a resting picture's worked out here. */
@@ -47,10 +45,11 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const isRound = roundRim(m?.kind, chartNow);
     const isDeep = Boolean(m?.kind === 'H' && disc.deep?.());                  // (such a view ends at no circle)
     let discMask = camMotion ? camMotion.discMask : null;
+    if (f.exposedSteps && camMotion) discMask = seenBehind(discMask, camMotion.wentUv.map((v) => 0.5 * f.exposedSteps * v));
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
       discMask = !isDeep && effRpx > 0
-        ? chartDiscMask(m?.kind, chartNow, effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600, disc.fitW?.())
+        ? chartDiscMask(m?.kind, chartNow, effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600, disc.fitW?.(), asideIn(disc))
         : null;
     }
     f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask; f.isDeep = isDeep;

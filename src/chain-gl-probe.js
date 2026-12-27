@@ -165,7 +165,7 @@ export function createPixelProbe({ canvas, getGl, isReady, isActive }) {
         const a = rimRects(meta.rimRegion, w, h);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
         gl.blitFramebuffer(a.x, h - a.y, a.x + a.w, h - a.y - a.h, 0, 0, 32, 16, gl.COLOR_BUFFER_BIT, gl.LINEAR);
-        gl.blitFramebuffer(a.x, a.y, a.x + a.w, a.y + a.h, 0, 16, 32, 32, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+        gl.blitFramebuffer(a.x, h - a.foot - a.h, a.x + a.w, h - a.foot, 0, 16, 32, 32, gl.COLOR_BUFFER_BIT, gl.LINEAR);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target);
         look.rim = open.used;
         gl.readPixels(0, 0, 32, 32, gl.RGBA, gl.UNSIGNED_BYTE, look.rim);

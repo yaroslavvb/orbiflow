@@ -4,6 +4,7 @@
 import { createTorusMeter } from './fidelity-torus.js';
 import { createPrintMeter } from './fidelity-printed.js';
 import { engineDraws } from './print-kinds.js';
+import { figureMask } from './fidelity.js';
 
 export function createSurfaceQuality({
   page, meter, guests, c3El, getStage, getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
@@ -113,7 +114,7 @@ export function createSurfaceQuality({
       // (what moves and not by its camera, as the donut that opens, moves by itself to the meter: nobody says how far it went. Nor does anybody where Unfold goes on under a hand that slides it)
       const { stepPx, zoomPx } = slid ? { stepPx: way, zoomPx: slid.zoomPx } : step ?? {}, zooming = zoomPx > 0.1, bySelf = !slidingNow && (slid ? ownWay : moving && !(stepPx > 0.05) && !zooming);
       maybeScheduleSurfaceProbe({
-        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: slid && { gonePx: gone, openPx: slid.openPx, onePiece: slid.onePiece, inSight: slid.inSight },
+        moving, drawn: true, t, stepPx, zooming, sliding: slidingNow, discMask: figureMask(stage?.aside?.() ?? null), alive: !!(fstate.fluidRunning || fstate.hadPhase || bySelf), flat: slid && { gonePx: gone, openPx: slid.openPx, onePiece: slid.onePiece, inSight: slid.inSight },
       });
     }
   }

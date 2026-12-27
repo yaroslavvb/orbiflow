@@ -8,7 +8,7 @@ import { createLooker, createShrinker } from './canvas-probe.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
-import { chartDiscMask } from './fidelity.js';
+import { chartDiscMask, asideIn } from './fidelity.js';
 import { looksInARow } from './plan-pattern.js';
 import { detectDevice } from './device-profile.js';
 
@@ -404,7 +404,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const meta = {
       source: 'surface', moving, motionOnset: turned && moving, restSnap: turned && !moving, picture: surfaceRuns.picture,
       stepPx: ctx.stepPx, zooming: !!ctx.zooming, sliding: !!ctx.sliding, alive: !!ctx.alive, t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-      ...(ctx.flat && { flat: true, gonePx: ctx.flat.gonePx, openPx: ctx.flat.openPx }),
+      ...(ctx.discMask && { discMask: ctx.discMask }), ...(ctx.flat && { flat: true, gonePx: ctx.flat.gonePx, openPx: ctx.flat.openPx }),
     };
     // (one piece of what lies open may fill the pane, as the black between the Pebbles does, and the pane is of one colour then. It is blank all the same where it has the ground that the look laid it on, and nothing over that:
     // unless the hand that holds it has taken it out of sight)
@@ -434,7 +434,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const disc = deps.getDisc(), m = deps.getModel(), radius = disc.Rpx?.(), box = disc.rect?.();
     // (a deep view of the hyperbolic plane has no rim)
     if (!(radius > 0 && box?.width > 0 && box.height > 0) || (m?.kind === 'H' && disc.deep?.())) return null;
-    return chartDiscMask(m?.kind, deps.activeChart(), radius, box.width, box.height, disc.fitW?.());
+    return chartDiscMask(m?.kind, deps.activeChart(), radius, box.width, box.height, disc.fitW?.(), asideIn(disc));
   }
 
   function triggerImmediateProbe() {
