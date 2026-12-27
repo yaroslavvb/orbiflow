@@ -142,19 +142,21 @@ const looks = new Map();
 /**
  * The heights of a colour, `n` of them up to `top`, the longest that any place is covered: [{ e, f, style }…], each a share of the exposure and how that is filled over the ones below it. They stand so that each shows about as much more
  * than the one before. (What is laid at the same speeds has the same ones picture after picture: they are kept.) `hair`: by how much wider than one edge all of theirs are where they lie one on another, pixels.
+ * `stands`: how long the colour would be there at its full strength to show as much as each of its strengths does where a thing never leaves a place. Each has a height of its own, in place of the one nearest to it: a slow thing has one, two or
+ * three heights, and by those alone a paler one was as strong as the strongest or half of itself. (A name that grew paler towards the rim under a slow drag did so in four steps: found before the release of Sun 27 Dec 2026.)
  */
-function heightsOf(rgb, own, ground, n, top) {
-  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}`;
+function heightsOf(rgb, own, ground, n, top, stands) {
+  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}|${stands}`;
   let all = looks.get(key);
   if (all) return all;
-  const most = Math.exp(near / 60);
-  let over = [0, 0, 0, 0];                                         // (what is laid already)
+  // (by their numbers: the m-th shows a share (m / n) ** 1.6 of the longest, and is where a thing was for longer than half-way from the one below it)
+  const most = Math.exp(near / 60), whole = stands.map((t) => n * (t / most) ** 0.625), at = [...Array.from({ length: n }, (_, m) => m + 0.85).filter((m) => whole.every((w) => Math.abs(m - w) >= 0.5)), ...whole].sort((a, b) => a - b);
+  let over = [0, 0, 0, 0], was = -0.15;                            // (what is laid already, and up to which number)
   all = [];
-  for (let m = 0; m < n; m++) {
-    const share = most * (m + 1 < n || most < 0.99 ? ((m + 0.85) / n) ** 1.6 : 1);
-    const is = laidFor(rgb, own, ground, share), f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
-    all.push({ e: most * ((m + 0.35) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
-    over = is;
+  for (const m of at) {
+    const is = laidFor(rgb, own, ground, most * (m / n) ** 1.6), f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
+    all.push({ e: most * (Math.max(0.1 * m, Math.min(was + 0.5, (was + m) / 2)) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
+    over = is; was = m;
   }
   // (a pixel that an edge covers a part `c` of has more than that part of the ink, once every height has been laid there)
   const inked = (c) => 1 - all.reduce((left, { f }) => left * (1 - Math.max(0, f) * c), 1);
@@ -188,20 +190,20 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
   const many = [Math.min(SLOW_HEIGHTS, few(CORNERS / corners[0], 3)), few((CORNERS - corners[2] * large) / corners[1]), large];
   let any = false;
   for (let i = 0; i < 3; i++) if (sets[i].length) {
-    // (by strength: k, how much longer a thing so pale has to be there to show as much. `top`: the longest that any place is covered; `px`: how far it is, at the most, from where a thing begins to show to where it shows most)
+    // (by strength: k, how much longer a thing so pale has to be there to show as much; `stands`: one of them has a place that it never left. `top`: the longest that any place is covered; `px`: how far it is, at the most, from where a thing begins to show to where it shows most)
     const by = new Map();
     let top = 0, px = 0;
     for (const t of sets[i]) {
       let g = by.get(t.alpha), wide = 0;
-      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha) || 1 / t.alpha, all: [] }));
+      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha) || 1 / t.alpha, all: [], stands: false }));
       g.all.push(t);
-      for (const c of t.places) { const h = dark ? c.H : c.h; wide = Math.max(wide, 2 * h); top = Math.max(top, covered(soft, (2 * h) / Math.max(1e-9, Math.abs(c.go))) / g.k); }
+      for (const c of t.places) { const h = dark ? c.H : c.h, is = covered(soft, (2 * h) / Math.max(1e-9, Math.abs(c.go))); wide = Math.max(wide, 2 * h); top = Math.max(top, is / g.k); g.stands ||= is > 0.99; }
       px = Math.max(px, Math.min(wide, t.far) + (soft / (1 + soft)) * t.far);
     }
     if (!(top > 0)) continue;
     // (no more heights than that has px, or pixels where it has few: what hardly goes is laid once, as the pen lays it; nor steps of light that an eye tells apart)
     const count = i === 1 ? sets[i].length : 0, n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 1 + Math.ceil(dpr * px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
-    const heights = heightsOf(rgb, own, ground, n, top);
+    const heights = heightsOf(rgb, own, ground, n, top, [...by.values()].filter((g) => g.stands).map((g) => 1 / g.k));
     for (const { e, f, style } of heights) {
       let here = false;
       ctx.beginPath();

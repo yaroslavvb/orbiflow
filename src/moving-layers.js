@@ -97,7 +97,7 @@ export const OVER = Object.freeze({
 
 /** Canvases that nobody sees, by file, and how many each makes: what is painted on them is read, or laid on one of the above. */
 export const UNSEEN = Object.freeze({
-  'canvas-probe.js': 4, 'clocks-shutter-gl.js': 1, 'disc.js': 2, 'draw-beside.js': 3, 'draw-pole.js': 1, 'draw-tile-gl.js': 2, 'draw-view.js': 1, 'clocks-paint.js': 1, 'meter-probes.js': 1, 'page-shot.js': 1, 'print-canvas.js': 1,
+  'canvas-probe.js': 4, 'clocks-shutter-gl.js': 1, 'copy-labels.js': 1, 'disc.js': 2, 'draw-beside.js': 3, 'draw-pole.js': 1, 'draw-tile-gl.js': 2, 'draw-view.js': 1, 'clocks-paint.js': 1, 'meter-probes.js': 1, 'page-shot.js': 1, 'print-canvas.js': 1,
   'sig-cost.js': 1, 'signs-gl.js': 1, 'smear.js': 1, 'sphere-draw.js': 1, 'sphere-gl.js': 1, 'surface-view-pics.js': 1, 'torus-print.js': 3, 'vendor/motion/pattern-ext.js': 1, 'waves-probe.js': 1,
 });
 /** Files that move an element of the page which does not go with the picture. */

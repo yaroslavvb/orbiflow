@@ -22,7 +22,7 @@
 //   createEdgeShutter(gl, { p, u })
 //        size(w, h, px)   what is needed for a canvas of w x h pixels, `px` to one of CSS, is made now, and not at the first slide: true where that is another canvas than the last time.  drop() gives it back
 //        expose({ lies, step, plan, dark, coarse }, draw)   the edges, exposed, onto the canvas. lies(x): how the picture lay x steps ago (printed-unfold.js, printFrame);  step: how far any of it goes in one, CSS px;  plan: planOf's;
-//                         dark: is the page dark;  coarse: they are drawn in pixels of CSS;  draw(f, w, h, px): they are drawn sharp as they lay in f, in a pane of w x h CSS px, px pixels to one
+//                         dark: is the page dark;  coarse: they are drawn in pixels of CSS;  draw(f, w, h, px): they are drawn sharp as they lay in f, in a pane of w x h CSS px, as hard at their sides as px pixels to one make them: the canvas's (lay)
 //        first(n, draw)   the first draws of all that, with nothing to see: 0, the edges (draw) in a picture of its own;  1, a pass into each of a pair;  2, and one onto the canvas
 
 import { SHUTTER_LIGHT_GLSL, setTexParams } from './gl-utils.js';
@@ -144,10 +144,13 @@ export function createEdgeShutter(gl, { p, u }) {
   const on = ({ fbo, w, h }) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); };
   const into = (it, [r, g, b, a] = [0, 0, 0, 0]) => { on(it); gl.clearColor(r, g, b, a); gl.clear(ALL); };
   const flat = () => gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
-  /** They are drawn as they lay in the picture f, in the first of a pair. */
+  /**
+   * They are drawn as they lay in the picture f, in the first of a pair, and each as hard at its sides as on the canvas, however coarse that one is. (Half a pixel covered has a fifth of the light and not half of it, so a line as soft as a
+   * coarse pixel is wide had less than the fine one: 14 to 21 of a hundred on the thinnest. All the edges went paler by so much as a hand came past 10 px a picture, and brighter again under 8: found before the release of Sun 27 Dec 2026)
+   */
   function lay(f, { one, dense, room: [x, y] }, draw) {
     into(one); gl.enable(gl.DEPTH_TEST);
-    draw({ ...f, x: f.x * x, y: f.y * y, shift: [f.shift[0] * x, f.shift[1] * y] }, one.w / dense, one.h / dense, dense);
+    draw({ ...f, x: f.x * x, y: f.y * y, shift: [f.shift[0] * x, f.shift[1] * y] }, one.w / dense, one.h / dense, made.px);
     flat();
   }
   function begin({ kappa, pole }, { room }, dark) {
