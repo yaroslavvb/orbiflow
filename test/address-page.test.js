@@ -174,3 +174,38 @@ test('past 16 times the Commas keep the two tones of their own pane, by hand, by
   assert.deepEqual([hand[1].names, other[1].names], [hand[0].names, other[0].names]); assert.ok(other[0].names.dark && new Set(other[0].names.colors).size > 1);
   for (const s of [...half, ...seven, ...cusp, ...five]) assert.ok(own(s) && !s.pane, `with no pane, at ${s.zoom} times: ${JSON.stringify(s)}`);
 });
+
+// His note of Mon 14 Dec 2026, 15:51, at ×f: "a best view would be a conformal bend, the point-caress strip. So build this visualizer or viewer and make it wire it up where it's default for appropriate OrbiFolds, like the XF." (Which
+// surfaces those are: chart.test.js.) The view that he chose stays (principle 5), and so does the picture that a link was made of: until Sun 27 Dec 2026 a tube opened in the disc, and its links named no view for that.
+const typed = (sig) => [{ act: 'write', on: '#custom-in', text: sig, end: 'Enter' }, ...rest(20)], inView = (said) => said.map((s) => `${s.sig} ${s.chart}`), chartWord = (s) => /&chart=(\w+)/.exec(s.bar)?.[1] ?? '', inChain = [run("o.setPrint('chain')"), ...rest(5)];
+test('n-1214-155117: a tube opens on the band, by its name alone, typed and from the catalogue, and says so in its address; the next surface opens in its own view', async () => {
+  const fromBook = (id) => [run("o.famous.open(); o.famous.go('funnels-schottky')"), rest(30), run(`document.querySelector('#famous-list [data-id="${id}"]').click()`), rest(30)];
+  const [bare, picked, ...rows] = await walk('#k=xf', SAYS, inChain, fromBook('ff'), SAYS, ['f×', 'f*', '22f', 'of', '23f', '2f*', 'fff', '*|*|*', '3333', '*642', '23∞', '∞∞', 'ff'].map((sig) => [typed(sig), SAYS]));
+  assert.deepEqual(inView([bare, picked, ...rows]), ['f× band', 'ff band', 'f× band', 'f* band', '22f band', 'of disc', '23f disc', '2f* disc', 'fff disc', '*|*|* disc', '3333 disc', '*642 disc', '23∞ disc', '∞∞ plane', 'ff band']);
+  // (its place there is where it opens: no word of it)
+  for (const s of [bare, picked, ...rows]) { assert.equal(chartWord(s), s.chart === 'band' ? 'band' : '', s.bar); assert.doesNotMatch(s.bar, /&(v|z|pan)=/, s.bar); }
+  // each address opens the picture that it was taken from, in this tab and in another one
+  await Promise.all(rows.slice(0, 4).map(async (s) => { const [here] = await again(s), [there] = await walk(s.bar, SAYS); assert.deepEqual([here.chart, here.bar, there.chart, there.bar], [s.chart, s.bar, s.chart, s.bar], s.bar); }));
+});
+
+test('n-1214-155117: a link of before that names no view opens in the disc as it did, whatever else it says, and from then on says so', async () => {
+  // (the page's own addresses have always had the Length, `c`; the others are from its record and from the page of the surfaces by their area)
+  const OLD = ['k=ff&c=2.4_0_1&print=jets&visc=0&v=0_-0.4523166852_12.0017559755_-0.0000142099', 'k=ff&c=2.4_0_1', 'k=22f&p=01a&c=2.4_0_1_m0&print=chain', 'k=ff&print=pebbles&marks=1', 'k=f*&tab=surface', 'k=xf&z=2', 'k=fx&play=1'];
+  const said = await walk('#k=3333&print=chain', OLD.map((words) => [type(words), SAYS]));
+  assert.deepEqual(said.map((s) => s.chart), OLD.map(() => 'disc'));
+  for (const s of said) assert.equal(chartWord(s), 'disc', s.bar);
+  // it was nobody's choice: the next one opens in its own view, and the same one begun anew stays as it is. The link that names the disc has been made since, and means it
+  const LINK = '#k=ff&c=2.4_0_1&print=chain', next = [typed('f×'), SAYS, typed('3333'), SAYS], [old, made] = await Promise.all([walk(LINK, press('#startover'), SAYS, next), walk(`${LINK}&chart=disc`, SAYS, next)]);
+  assert.deepEqual(inView(old), ['ff disc', 'f× band', '3333 disc']); assert.deepEqual(inView(made), ['ff disc', 'f× disc', '3333 disc']);
+});
+
+test('n-1214-155117: the view that he chose stays with every surface, over a reload too; gone back to the one that a surface opens in, each opens in its own again', async () => {
+  const take = (chart) => [run(`o.setChart('${chart}')`), rest(5)], BODY = 'k=3333&print=chain', TUBE = 'k=ff&chart=band&print=chain', VIEWS = ['disc', 'log', 'band', 'uhp'], says = (sig) => [typed(sig), SAYS];
+  // chosen on a surface with a body, and on a tube; and at the end there and back again, and past a surface of another geometry
+  const said = await walk(`#${BODY}`, VIEWS.map((chart) => [type(BODY), take(chart), SAYS, says('ff'), says('237'), type(TUBE), take(chart), SAYS, says('f*'), says('3333')]), type(BODY), take('log'), take('disc'), says('ff'), take('disc'), take('band'), says('f×'), says('3333'), take('klein'), typed('∞∞'), says('ff'));
+  const its = Object.fromEntries(VIEWS.map((chart, i) => [chart, said.slice(6 * i, 6 * i + 6)]));
+  for (const chart of VIEWS) assert.deepEqual(inView(its[chart]), [`3333 ${chart}`, `ff ${chart === 'disc' ? 'band' : chart}`, `237 ${chart}`, `ff ${chart}`, `f* ${chart}`, `3333 ${chart === 'band' ? 'disc' : chart}`], `${chart}, chosen on 3333 and on ff`);
+  assert.deepEqual(inView(said.slice(-4)), ['ff band', 'f× band', '3333 disc', 'ff klein']);
+  // (loaded again in the middle of it, the page goes on as it would have: on ff the band is no sign of a choice, and the tab remembers whose it was)
+  await Promise.all(['band', 'log'].map(async (chart) => { const at = its[chart][1], [here, on] = await again(at, says('237')); assert.deepEqual([here.bar, ...inView([on])], [at.bar, `237 ${chart}`], chart); }));
+});

@@ -1,5 +1,6 @@
 // page-charts.js — the chart the pattern is shown in: taking another, and what each of them keeps.
 //
+//   openIn(look, another)       the view that a hyperbolic surface opens in
 //   setChart(kind)              another view of the same surface, with what goes by the old one let go: FAMILY has what
 //                               each geometry's charts do as one is taken; whyNotView says why the card has one gray
 //   setChartParam(v)            a radial view's own number (the view's card)
@@ -11,7 +12,7 @@
 import { request } from './loop.js';
 import { fence, forgetCam } from './model.js';
 import { takesTc } from './print-kinds.js';
-import { chartOf, chartGeom, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
+import { chartOf, chartGeom, defaultHypChart, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
 import { DEEP_ENTER_LOG_Z, deepMiddle, safeLinearZoom } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
@@ -37,6 +38,13 @@ export function createPageCharts({ page, ask, parts }) {
   const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin } = ask;
   const { aimTilt, aims, aim, uhpAngleFor, aimNow } = parts.aim;
 
+  /**
+   * The view that a hyperbolic surface opens in: its address's; else the one that he chose, and with none chosen the surface's own (chart.js, defaultHypChart). `another`: than the one that was up; the same one opened anew stays in its view.
+   */
+  function openIn(look, another) {
+    const { view, choice } = page;
+    if (look) { view.chartKind = look.chart; choice.chartHis = look.whose?.chart === undefined ? look.chartHis : look.whose.chart; } else if (another) view.chartKind = choice.chartHis ?? defaultHypChart(view.m);
+  }
   function openAxis(saved = false) {
     page.view.zoomAxis = page.view.chartKind === 'uhp' && isKind('H') ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
   }
@@ -229,6 +237,8 @@ export function createPageCharts({ page, ask, parts }) {
     const chart = named(kind), changed = chart !== now();
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
+    // (the view that the surface opens in is no choice: gone back to it, the page opens each surface in its own again. Nor is the disc that a print brings which a radial view does not draw: page-print.js)
+    if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
     take(chart, changed, stood);
     // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
     if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
@@ -260,7 +270,7 @@ export function createPageCharts({ page, ask, parts }) {
         : nextChart(page.view.chartKind));
 
   return {
-    openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

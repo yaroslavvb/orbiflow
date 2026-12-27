@@ -48,6 +48,7 @@ export function createPageState() {
       printWant: HOME_PRINT,                // the print he asked for, kept while a surface has to show another
       printExplicit: false,                 // the print that is up was his own choice, and nothing but he changes it
       marksHis: null,                       // the marks as he set them, on or off; null while the print decides
+      chartHis: null,                       // the view of the hyperbolic plane that he chose, which every surface opens in; null while each opens in its own (chart.js, defaultHypChart)
       openCut: null,                        // the cut whose card is open, where the cards are tabs
       // The place Reload goes to, by its id among the surface's named places (null: none, and Reload goes to Play's
       // generator or home). His note of Fri 18 Dec 2026, 09:37, of Reload's list: "it should remember it, so clicking

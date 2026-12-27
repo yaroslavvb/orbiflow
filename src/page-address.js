@@ -10,7 +10,7 @@ import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
-import { chartOf } from './chart.js';
+import { chartOf, defaultHypChart } from './chart.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
@@ -92,7 +92,10 @@ export function ballOf(token) {
   return q.length === 4 && q.every(Number.isFinite) ? quatToMat3(q) : null;
 }
 
-/** The view that is shown, where the surface does not open in it, and a radial view's own number, where a hand has set it: its reach, or the soft disc's pull. */
+/**
+ * The view that is shown, where the surface does not open in it, and a radial view's own number, where a hand has set it: its reach, or the soft disc's pull.
+ * A surface that opens on the band names its view always, the disc too: it opened in the disc until Sun 27 Dec 2026, and a link from before that names none means that one (chartIn).
+ */
 function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
   const chart = (name, opens) => (name === opens ? [] : ['chart=' + name]);
   if (m.kind === 'S') return chart(sphereChart, 'globe');
@@ -100,7 +103,15 @@ function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
   if (m.kind === 'E') return chart(activeEuclidChart, opensIn(euclidSubtype(m) || 'wallpaper'));
   if (m.kind !== 'H') return [];
   const own = isRadialChart(chartKind) && Math.abs(radialParam(chartKind) - radialStartNow(chartKind)) > 1e-9;
-  return [...chart(chartKind, 'disc'), ...(own ? [(chartKind === 'soft' ? 'pull=' : 'reach=') + String(Math.round(radialParam(chartKind) * 100) / 100)] : [])];
+  return [...chart(chartKind, defaultHypChart(m) === 'disc' ? 'disc' : ''), ...(own ? [(chartKind === 'soft' ? 'pull=' : 'reach=') + String(Math.round(radialParam(chartKind) * 100) / 100)] : [])];
+}
+/**
+ * The hyperbolic chart that an address means, and which of them is somebody's choice (page-state.js, chartHis; null: none). The surface's name and nothing else asks for the surface as it opens. Whatever says more was written for a
+ * picture, by this page (its addresses all have the Lengths, `c`) or by hand, and where it names no chart that picture was the disc's.
+ */
+function chartIn(hash, q, model) {
+  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k');
+  return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
 /** The print, always (an address that names none shows the print its reader wants, printWant), and what is set of it. */
@@ -247,7 +258,7 @@ export function lookOf(hash, model, opts) {
   const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);
   return {
-    chart: chartOf(hash),
+    ...chartIn(hash, q, model),
     // (a radial view's number as the link has it, or null: the view opens with its own)
     chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',

@@ -13,6 +13,7 @@
 
 import { mul, rot, ty, fromDisc, toDisc, uhpTranslate, bandPoint } from './hyp.js';
 import { makeModel, sigOf, sigText } from './model.js';
+import { areaOfState } from './tree.js';
 import { scene } from './pattern.js';
 import {
   deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
@@ -42,6 +43,15 @@ export const CHARTS_OFFERED = ['disc', 'log', 'band'];
 export const CHARTS_MORE = ['klein', ...RADIAL_CHARTS.filter((c) => c !== 'log')];
 /** Is this the name of a chart of the hyperbolic plane: one of CHARTS, or a radial view? */
 export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart);
+/**
+ * The chart a hyperbolic surface opens in, where nothing else is asked: Poincaré's disc; the band where all of the surface
+ * goes round one closed line. His note of Mon 14 Dec 2026, 15:51, at ×f: "a best view would be a conformal [band] … wire
+ * it up where it's default for appropriate OrbiFolds, like the XF". A tube (ff), a Möbius strip (f×), a tube that a mirror
+ * cuts along its waist (f∗), and a funnel closed by two half turns (22f) have no body, only what flares out from that line:
+ * their patterns are the friezes of this plane, and the band lays each out as the strip that it is. What has a body shows
+ * it beside the line alone, small at the band's edge, and opens in the disc.
+ */
+export const defaultHypChart = (model) => (model?.kind === 'H' && areaOfState(model.st) < 1e-9 ? 'band' : 'disc');
 /** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
 export const chartsListed = (now) => (isHypChart(now) && !CHARTS_OFFERED.includes(now) ? [...CHARTS_OFFERED, now] : CHARTS_OFFERED);
 export const CHART_NAMES = {
@@ -82,10 +92,8 @@ export function uhpAnchorZoom(G, zoom, factor, y) {
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
 export const normChart = (chart) => (chart === 'uhp' || chart === UHP_ID ? 'uhp' : chart === 'klein' || chart === KLEIN_ID ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) ? chart : 'disc');
 
-/**
- * Parse `chart=...` from URL search/hash text, defaulting to `'disc'`.
- */
-export const chartOf = (text) => chartNamed(text, (v) => isHypChart(v) && v) || 'disc';
+/** The hyperbolic chart that `chart=` names in URL search/hash text, or `none` where it names none. */
+export const chartOf = (text, none = 'disc') => chartNamed(text, (v) => isHypChart(v) && v) || none;
 
 /**
  * Exact Borel subgroup motion S = R_{-theta} T_beta ty(ln lambda) R_theta carrying fromUV to toUV
