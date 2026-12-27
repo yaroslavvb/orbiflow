@@ -474,9 +474,8 @@ function hypPptGrid(domain, chart, opts) {
 /**
  * How many px a texel of a piece's ink takes at the most in a picture W by H of the hyperbolic plane, `res` of them over a box `half` disc
  * units to either side of its middle: a texel of that middle, where the chart shows the plane largest, upwards or to the side. Out in the
- * piece a texel is larger yet, so where this says that the ink is soft it is (computeViewportPptGrid counts it there, once it is drawn);
- * and of the catalogue's 88 surfaces at six sizes of a window it misses 5 views of 100. It goes by the chart, the zoom and the piece, and
- * by no place, so that a hand that drags the picture does not change it.
+ * piece a texel is larger yet, so where this says that the ink is soft it is (computeViewportPptGrid counts it there, once it is drawn).
+ * It goes by the chart, the zoom and the piece, and by no place, so that a hand that drags the picture does not change it.
  */
 export function inkPitchH(chart, W, H, zoom, half, res) {
   if (!(W > 2 && H > 2)) return 0;

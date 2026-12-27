@@ -317,9 +317,10 @@ export function dyeRes(dev, s) {
     ) return Math.max(1024, base);
     // (not of BASE, which named the half-plane and the disc: the log-radial disc and the band came after it and drew from 512,
     //  at the laptop's size 1.9 and 5.2 px to a texel in the middle one of the catalogue's 88 surfaces, Sun 27 Dec 2026. By what
-    //  the view shows, soft from 1.65 px to a texel on (SHARP_MAX, fidelity.js), the next chart has it by itself)
+    //  the view shows the next chart has it by itself: from 1.5 px on to a texel in the middle of the piece, for its others are larger, and the page calls an ink soft from 1.65 on (SHARP_MAX, fidelity.js). A hair over that
+    //  the view had a window of finer ink instead, of 1,536 texels a side where these are 1,024, and with no steeper sides)
     if (
-      ((domain.kind === 'H' && (inkPitch > 1.65 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
+      ((domain.kind === 'H' && (inkPitch > 1.5 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
         || (domain.kind === 'E' && domain.frieze && chart === 'ring' && lastCanvasW >= 1200 && lastCanvasH >= 1000))
       && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
     ) return Math.max(1024, base);
@@ -917,7 +918,7 @@ export const LEVERS = Object.freeze({
       lastCanvasW: [899, 900, 949, 950, 999, 1000, 1152, 1153, 1199, 1200, 1728, 1729, 1799, 1800, 2304, 2305, 2499, 2500],
       lastCanvasH: [899, 900, 949, 950, 999, 1000, 1152, 1153, 1728, 1729, 1799, 1800, 1899, 1900, 2304, 2305],
       powerVrD: [false, true],
-      inkPitch: [0, 1.65, 1.66],
+      inkPitch: [0, 1.5, 1.51],
     },
     odd: 'its first test lets a phone and a lowered level through, where the flow grid\'s (simRes) stops both. The PowerVR D-Series ceiling is met only where no rule above has returned: a phone in Klein at a level that keeps the full grids is given 512 or more by the rule before it, over the D-Series\' 384',
   },

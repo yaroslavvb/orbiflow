@@ -83,10 +83,10 @@ function dyeResUpdated(args) {
     && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
     && fullGrids(tier)
   ) return Math.max(1024, base);
-  // (Sun 27 Dec 2026: on a desk at the full level the hyperbolic plane has 1024 wherever the base's ink would be soft, 1.65 px to a
-  //  texel, whatever the chart's name; the half-plane, and the disc in a large window, had it before)
+  // (Sun 27 Dec 2026: on a desk at the full level the hyperbolic plane has 1024 wherever the base's ink would be soft, 1.5 px to a
+  //  texel of the piece's middle and more at its sides, whatever the chart's name; the half-plane, and the disc in a large window, had it before)
   if (
-    ((domain.kind === 'H' && (inkPitch > 1.65 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
+    ((domain.kind === 'H' && (inkPitch > 1.5 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
       || (domain.kind === 'E' && domain.frieze && chart === 'ring' && lastCanvasW >= 1200 && lastCanvasH >= 1000))
     && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
   ) return Math.max(1024, base);
