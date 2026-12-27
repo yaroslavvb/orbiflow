@@ -185,7 +185,9 @@ test('the hand by itself: it ends where the pointer does, one that joins or leav
 });
 
 test('to a shutter it is a zoom by a hair about a place far off; for the prints that stand in every copy of a ball, a slide', () => {
-  assert.deepEqual([zoomOrSlide(0, 24, -10), zoomOrSlide(0, 0, 0), zoomOrSlide(0.02, 9, 9), zoomOrSlide(-1e-5, 9, 9)], [SLIDE_AS_ZOOM, 0, 0.02, SLIDE_AS_ZOOM]);
+  assert.deepEqual([zoomOrSlide(0, 24, -10, 3000), zoomOrSlide(0, 0, 0, 3000), zoomOrSlide(0.02, 9, 9, 3000)], [SLIDE_AS_ZOOM, 0, 0.02]);
+  // (a zoom that dies away takes the middle along, and is itself to the last; and a hand's slide in a picture of it is a slide)
+  assert.deepEqual([zoomOrSlide(-1e-5, 0.02, 0.01, 3000), zoomOrSlide(1e-4, 0.7, 0, 15000), zoomOrSlide(-1e-5, 9, 9, 3000), zoomOrSlide(9e-5, 9, 9, 15000)], [-1e-5, 1e-4, SLIDE_AS_ZOOM, SLIDE_AS_ZOOM]);
   const far = -Math.expm1(-SLIDE_AS_ZOOM), motion = { kind: 'S', open: 1 / 60, step: 1 / 60, zoomLog: SLIDE_AS_ZOOM, zoomAbout: [-24 / far, 10 / far] }, G = { cx: 500, cy: 300, Rpx: 200, S: 200 };
   for (const chart of ['globe', 'stereo', 'projdisc', 'lambert']) { const s = stepOnBall(chart, G, motion, 1 / 60, 1000, 600); assert.ok(s.mode === 2 && !s.grown && !s.why && apart(s.slide, [24, -10]) < 1e-9 && Math.abs(s.travel - 26) < 1e-9, `${chart}: ${JSON.stringify(s)}`); }
   const turns = stepOnBall('globe', G, { ...motion, omega: { wx: 0, wy: 20, wz: 0, radPerSec: 20 } }, 1 / 60, 1000, 600); assert.ok(turns.mode === 0 && turns.angle > 0 && !turns.grown, 'a ball that turns faster under it has the turn\'s');

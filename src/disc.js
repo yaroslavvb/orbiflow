@@ -849,7 +849,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function zoomStep(motion, shuts, kind, chartKey, model) {
     const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
     // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's)
-    const zoomLog = zoomOrSlide(grew, dx, dy);
+    const zoomLog = zoomOrSlide(grew, dx, dy, 2 * Rpx + W + H);
     // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.

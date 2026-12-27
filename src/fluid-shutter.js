@@ -204,13 +204,14 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const exactStep = exactStepForPic(pic, frameMotion);
     if (!was && exactStep === null) return bare();
 
-    const grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0, dZoom = was ? zoomOrSlide(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0) : 0;
+    const deep = now.deep || !!(was && was.deep), grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0;
+    // (of a zoom of the deep camera the hand's account has the place that it went about, and not how far the middle did)
+    const dZoom = !was || (deep && grew) ? grew : zoomOrSlide(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0, 2 * now.radius + W + H);
     const zoomStep = madeByZoom(pic, disc, grew, dZoom, frameMotion) || cameOut(now, was, dZoom, frameMotion);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
     // Holding a stationary pinch cannot reuse that displacement. (A ball is zoomed about its own middle, which goes along with a hand alone.)
     const pivotZoom = zoomStep;
-    const deep = now.deep || !!(was && was.deep);
     if (was && !stoodAlike(was, now, zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12), pivotZoom, deep, frameMotion)) return bare();
     const gapMs = was ? (at - was.at) : 0;
     // Allow single late frames up to 200 ms with clamped exposure instead of flashing an unblurred mid-scroll frame.
