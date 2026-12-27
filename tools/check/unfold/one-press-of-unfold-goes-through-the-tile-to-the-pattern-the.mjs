@@ -1,4 +1,5 @@
 import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
+import { holdBook } from '../helpers/famous-still.mjs';
 
 // His voice notes of Thu 10 Dec 2026, 17:28:11, 17:29:23, 17:31:43, and of Fri 11 Dec, 10:15:31, 10:18:33 and
 // 10:20:18: six suggestions about the interface, each read here on the page as shipped (the other sections open the
@@ -123,21 +124,23 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
     return { a, b, lifted, least: L.length ? Math.min(...L.map((x) => x.contrast)) : 0, leastPlain: b.length ? Math.min(...b.map((x) => x.contrast)) : 0,
       ok: a.length >= 3 && b.length >= 3 && L.every((x) => !x.dot && x.alpha > 0.99 && x.contrast >= 4.5) && a.every((x) => x.weight >= 700) && b.every((x) => x.weight <= 520) && lifted === a.length };
   };
-  const mk = await marksIn(P);
-  await P.evaluate(() => window.orbiflow.famous.go('hyperbolic-triangles')); await waitFrames(P, 6);
-  const mt = await marksIn(P);
-  const K = told(mk, true), T = told(mt, true);
+  // (the short book first, which a press opens since Sun 20 Dec 2026; then the whole one, its kinds and an open bag of it)
+  const books = async (pg) => {
+    const s = await marksIn(pg);
+    await pg.evaluate(() => window.orbiflow.famous.open()); await waitFrames(pg, 6);
+    const k = await marksIn(pg);
+    await pg.evaluate(() => window.orbiflow.famous.go('hyperbolic-triangles')); await waitFrames(pg, 6);
+    return [s, k, await marksIn(pg)];
+  };
+  const [S, K, T] = (await books(P)).map((l) => told(l, true));
   // (and by day)
   const { ctx: lc, page: LP } = await open({ viewport: { width: 1100, height: 800 }, colorScheme: 'light' }, 'k=*642&print=jets&theme=light', true, true);
   await LP.click('#famous-key'); await LP.waitForFunction(() => window.orbiflow.famous.state().open); await waitFrames(LP, 4);
-  const lk = await marksIn(LP);
-  await LP.evaluate(() => window.orbiflow.famous.go('hyperbolic-triangles')); await waitFrames(LP, 6);
-  const lt = await marksIn(LP);
+  const [DS, DK, DT] = (await books(LP)).map((l) => told(l, false));
   await lc.close();
-  const DK = told(lk, false), DT = told(lt, false);
   const two = (v) => v.toFixed(2);
-  ok(K.ok && T.ok && DK.ok && DT.ok, 'in the catalog no key has a dot; a group whose card has a history has its sign in a lifted ink (brighter by night, darker by day) and a heavy hand, and the others have the ink every sign had in a thinner hand; no sign is faded, and each reads at 4.5 to 1 or better against its own key, on the kinds and in an open bag, by night and by day',
-    `(by night, the kinds: ${K.a.length} with a history, ${K.b.length} without, the least contrast ${two(K.least)}; the triangles: ${T.a.length} and ${T.b.length}, ${two(T.least)}; by day: ${DK.a.length} and ${DK.b.length}, ${two(DK.least)}; ${DT.a.length} and ${DT.b.length}, ${two(DT.least)}; weights ${K.a[0] ? K.a[0].weight : '?'} and ${K.b[0] ? K.b[0].weight : '?'})`);
+  ok(S.ok && DS.ok && K.ok && T.ok && DK.ok && DT.ok, 'in the catalog no key has a dot; a group whose card has a history has its sign in a lifted ink (brighter by night, darker by day) and a heavy hand, and the others have the ink every sign had in a thinner hand; no sign is faded, and each reads at 4.5 to 1 or better against its own key, on the kinds, in an open bag and in the short book, by night and by day',
+    `(by night, the short book: ${S.a.length} with a history, ${S.b.length} without, the least contrast ${two(S.least)}; the kinds: ${K.a.length} with a history, ${K.b.length} without, the least contrast ${two(K.least)}; the triangles: ${T.a.length} and ${T.b.length}, ${two(T.least)}; by day: ${DS.a.length} and ${DS.b.length}, ${two(DS.least)}; ${DK.a.length} and ${DK.b.length}, ${two(DK.least)}; ${DT.a.length} and ${DT.b.length}, ${two(DT.least)}; weights ${K.a[0] ? K.a[0].weight : '?'} and ${K.b[0] ? K.b[0].weight : '?'})`);
 
   // ---- the catalog: two fingers down on a trackpad go up a level, up comes back; the tail of a swipe is no second swipe
   const fs = () => P.evaluate(() => { const s = window.orbiflow.famous.state(); return { open: s.open, level: s.level, cat: s.cat, cameFrom: s.cameFrom, downTo: s.downTo, sliding: s.slide.on, zoom: window.orbiflow.state().zoom }; });
@@ -182,7 +185,8 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   // ---- the same under a finger, on a tablet: a pull down, then a swipe up
   const pad10 = { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'dark' };
   ({ ctx: xc, page: P } = await open(pad10, 'k=3333&print=jets', true, true));
-  await P.tap('#famous-key'); await P.waitForFunction(() => window.orbiflow.famous.state().open); await waitFrames(P, 4);
+  // (the whole book, by a hold on its key: the kinds and their bags are in that one alone since Sun 20 Dec 2026, his note of 11:43)
+  await holdBook(P);
   const cdp = await xc.newCDPSession(P);
   const sheet = await P.evaluate(() => { const r = document.querySelector('#famous .famous-sheet').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, h: r.height }; });
   const finger = async (y0, y1) => {
