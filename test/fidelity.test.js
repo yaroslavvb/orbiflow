@@ -3762,7 +3762,8 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   // (1 and 22 in that window have a flow of 10.6 px to a cell, for their jets are wide and need no finer one, and fine steps .05 to .10 of the coarse ones: blurry
   //  at 29 and at 30 of 30 looks until Sun 27 Dec 2026, with ink at 1.32 px to a texel. Where the flow fits its cells the ink decides alone)
   for (const f of [5, 7, 9]) {
-    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f }).grade, 'blurry');
+    // (with .09 the picture has the fine steps that one of its size has to have, and there a coarse flow alone is no fault of any view since the same day)
+    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f }).grade, f < 9 ? 'blurry' : 'sharp', `the flow too coarse for it, fine steps ${(f / 100).toFixed(2)}`);
     assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f, flowFits: true }).grade, 'sharp', `fine steps ${(f / 100).toFixed(2)} of the coarse ones`);
   }
   assert.notEqual(gradeOf({ ppt: 2.11, simPpt: 10.6, W: 3410, H: 2164, f: 9, flowFits: true }).grade, 'sharp', 'and by the ink a coarse one is told all the same');
