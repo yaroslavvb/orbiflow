@@ -5,7 +5,7 @@ import { SPARK_EMITTERS } from './fluid-gl.js';
 import { BRUSH_SLOTS } from './stroke-round.js';
 import { untwistRgb } from './color-sym.js';
 import { readRealNow } from './perf.js';
-import { sparkTint } from './paint-pick.js';
+import { sparkShare, sparkTint } from './paint-pick.js';
 import { brushSparksOff } from './plan-fluid-loop.js';
 
 /** The shine of a loop's strokes, one for each pointer. */
@@ -31,11 +31,15 @@ export function createPaintShine({ deps, fluidGL }) {
     shineListDirty = out.length > 0;
     fluidGL.setPaintShine(out);
   };
-  /** The pointer `pid` shines at (lx, ly) of the picture, CSS px, in this ink; a tap brighter than a stroke. */
+  /**
+   * The pointer `pid` shines at (lx, ly) of the picture, CSS px, in this ink; a tap brighter than a stroke, and a dim ink as much less as its
+   * sparks are ("the paint should take the color … and intensity of the thing I initially hit", Mon 7 Dec 2026). The light is nearly white:
+   * as strong on a dim ink as on a bright one, it made that stroke a pale one under the pencil.
+   */
   const note = (pid, lx, ly, rgb, isTap = false) => {
     if (!Array.isArray(rgb) || !Number.isFinite(lx) || !Number.isFinite(ly)) return;
     const { W, H } = discSize();
-    paintShines.set(pid, { lx, ly, rgb, radUv: Math.max(0.025, Math.min(0.085, 22 / Math.max(120, Math.min(W, H)))), strength: isTap ? 1.25 : 1.05, t: readRealNow() });
+    paintShines.set(pid, { lx, ly, rgb, radUv: Math.max(0.025, Math.min(0.085, 22 / Math.max(120, Math.min(W, H)))), strength: (isTap ? 1.25 : 1.05) * sparkShare(rgb), t: readRealNow() });
     shineListDirty = true;
   };
   /** Is one still to go out? It does by the clock, in a frame that is drawn (sync). */
