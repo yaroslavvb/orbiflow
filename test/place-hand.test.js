@@ -310,13 +310,13 @@ test('a figure that opens under that hand goes along by what is seen of its plac
 });
 
 test('and so has the patch of Zip it up, whose place is the figure\'s; its frames are exposed along the way', () => {
-  let now = 5000, asked = [], put = [0, 0]; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {}, releasePointerCapture() {}, style: {}, hasAttribute: () => true };
+  let now = 5000, asked = [], put = [0, 0], plays = false, drawn = 0; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {}, releasePointerCapture() {}, style: {}, hasAttribute: () => true };
   const own = performance.now, was = swapGlobals({ requestAnimationFrame: (cb) => { asked.push({ cb }); return asked.length; }, cancelAnimationFrame: (id) => { if (asked[id - 1]) asked[id - 1].cb = null; } });
   performance.now = () => now; setFramesAhead(false);
-  const pane = { canvas, surf: {}, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [] }, cssW: 800, cssH: 600, openW: 800, shiftX: 0, camVersion: 0 }, R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() {}, reducedMotion: false };
+  const pane = { canvas, surf: {}, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [] }, cssW: 800, cssH: 600, openW: 800, shiftX: 0, camVersion: 0 }, R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() { drawn++; }, reducedMotion: false };
   installHand(pane, { ...R, schedule() {}, invalidate() {} });
   try {
-    const hand = createPatchHand({ canvas, root: listener('root') }, { stageNow: () => ({ R }), isOpen: () => true, isBusy: () => false, figurePlace: { now: () => put, put: (v) => { put = v; } } }, { onFrame() {}, onStill() {}, onIdle() {} }); hand.listen();
+    const hand = createPatchHand({ canvas, root: listener('root') }, { stageNow: () => ({ R }), isOpen: () => true, isBusy: () => plays, figurePlace: { now: () => put, put: (v) => { put = v; } } }, { onFrame() {}, onStill() {}, onIdle() {} }); hand.listen();
     const Z = { say(type, pointerId, [clientX, clientY], more = {}) { let on = true; const ev = { type, pointerId, pointerType: 'touch', target: canvas, clientX, clientY, button: 0, timeStamp: now, stopPropagation() { on = false; }, preventDefault() {}, ...more }; for (const where of ['root', 'canvas', 'stage']) if (on) for (const fn of heard[`${where} ${type}`] || []) fn(ev); } };
     const frame = () => { now += FRAME; const list = asked; asked = []; for (const { cb } of list) cb?.(now); }, unit = 0.47 * 600;
     for (const how of HANDS) {
@@ -325,6 +325,8 @@ test('and so has the patch of Zip it up, whose place is the figure\'s; its frame
       assert.ok(Math.abs(put[0] * unit - 60) < 1e-6 && Math.abs(put[1] * unit + 30) < 1e-6 && turned(q, R.getView().q) < 1e-6, `${how}: ${put.map((v) => v * unit)}, turned by ${turned(q, R.getView().q)}`);
       R.updateMatrices(); assert.ok(Math.abs(pane.M.proj[8] + 60 / 400) < 1e-6 && Math.abs(pane.M.proj[9] - -30 / 300) < 1e-6, `${how}: the picture itself stands there: ${pane.M.proj[8]}, ${pane.M.proj[9]}`);
     }
+    // (a step of the zip that plays draws every picture itself, and this hand none: of two in one frame the second had gone no way, and was sharp)
+    for (plays of [true, false]) { hand.firstView(true); drawn = 0; takes(Z, 'a mouse', [400, 300], [460, 270], { frame })(); for (let i = 0; i < 60; i++) frame(); assert.ok(Math.abs(put[0] * unit - 60) < 1e-6 && (plays ? drawn === 0 : drawn > 12), `${plays ? 'as a step plays' : 'by itself'}: ${drawn} pictures of the hand's own, and the patch went ${put[0] * unit} px`); }
     let heardOfIt = 0; canvas.addEventListener('gesturechange', () => { heardOfIt++; }); hand.firstView(true); onAnIpad(Z, [400, 300], frame);
     assert.equal(heardOfIt, 0, 'and on an iPad the renderer\'s own hand hears of no pinch while the patch is held so');
     const half = cameraBetween({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.2, 0] }, { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.4, 0.1] }, 0.5, { q: [0, 0, 0, 1], center: [0, 0, 0] }); assert.ok(apart(half.put, [0.3, 0.05]) < 1e-12);
