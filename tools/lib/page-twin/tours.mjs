@@ -112,7 +112,7 @@ const folds = () => [
   ...run('o.zip.pause()'), ...run('o.zip.go(1)', 16), ...range('#zip-range', [0.3, 0.5]), ...run('o.zip.to(1)', 6),
   ...click('#zip-next', 0, 10), ...run('o.zip.reset()', 6), ...run('return o.unfold.open()', 14),
   ...run('o.unfold.play(1)', 24), ...run('o.unfold.pause()'), ...range('#unf-range', [0.2, 0.6, 0.9]),
-  ...click('#unf-next', 0, 14), ...click('#unf-help', 0, 4), ...drag(0.1, 0.06, 5), ...run('o.setPrint("weave")', 10),
+  ...click('#unf-next', 0, 14), ...drag(0.1, 0.06, 5), ...run('o.setPrint("weave")', 10),
   ...run('o.unfold.to(1)', 8), ...run('o.setChart("klein")', 6), ...run('o.unfold.close()', 14),
   ...click('#unf-open', 0, 14), ...click('#unf-kind', 0, 10), ...key('Escape', 8), ...click('#zip-kind', 0, 14),
   ...key('Escape', 10), ...click('#sv-key', 0, 6), ...click('#sv-board .sv-tile', 1, 10), ...click('#sv-key', 0, 6),

@@ -147,7 +147,6 @@ test('n-1214-095558: page.css lifts Unfold/Zip/bottom-stage controls on wide tou
   assert.match(css, /@media \(min-width: 700px\) and \(pointer: coarse\) \{\s*:root \{ --touch-foot: 28px; \}/, 'iPad/tablet coarse-pointer lifts bottom stage floor by 28px');
   assert.match(css, /--lift:\s*max\(0px,\s*max\(env\(safe-area-inset-bottom,\s*0px\),\s*var\(--touch-foot,\s*0px\)\)\s*-\s*var\(--host-foot,\s*0px\)\);/, 'bleed --lift incorporates --touch-foot without double-lifting over --host-foot');
   assert.match(css, /html\.full \.slot-main > \.stage > \.guest > \.jbar \{ bottom: calc\(8px \+ max\(0px, max\(env\(safe-area-inset-bottom, 0px\), var\(--touch-foot, 0px\)\) - var\(--host-foot, 0px\)\)\); \}/, 'fullscreen .jbar also lifts cleanly on iPad');
-  assert.match(css, /html\.full \.slot-main > \.stage > \.guest > \.jpop \{ bottom: calc\(50px \+ max\(0px, max\(env\(safe-area-inset-bottom, 0px\), var\(--touch-foot, 0px\)\) - var\(--host-foot, 0px\)\)\); \}/, 'fullscreen .jpop lifts in step with .jbar');
   assert.match(css, /html\.bleed:not\(\.toy\) \.about-sheet \{ max-height: min\(800px, calc\(100% - 128px - 2 \* var\(--touch-foot, 0px\)\)\); \}/, 'about-sheet stays clear of lifted bottom bar on iPad');
 });
 

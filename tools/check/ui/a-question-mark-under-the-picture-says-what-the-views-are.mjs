@@ -255,7 +255,7 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     // keyboard alone the note is still up then: a press on the field would have put it away by itself)
     await P.click('#views-key'); await opened(P);
     const t0 = await look(P);
-    await P.focus('#custom-in'); await P.keyboard.type('23'); await P.waitForFunction(() => window.orbiflow.state().kind === 'B'); await waitFrames(P, 3);
+    await P.focus('#custom-in'); await P.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a'); await P.keyboard.type('23'); await P.waitForFunction(() => window.orbiflow.state().kind === 'B'); await waitFrames(P, 3);
     const t = await look(P);
     ok(t0.open && t.kind === 'B' && t.main === 'pattern' && !t.open && t.hidden && !t.key.shown && t.key.expanded === 'false',
       'typed into the field by the keyboard with the note up, 23 stays on the Pattern while it is typed: the note is put away there too, and the key is away', `(${t.kind} on the ${t.main}; the note ${t.open ? 'up' : 'away'}; the key ${t.key.shown ? 'shown' : 'away'})`);

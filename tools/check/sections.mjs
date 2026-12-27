@@ -118,6 +118,7 @@ export const FILES = [
   'unfold/unfold-in-the-surfaces-box-each-of-the-seventeen-flat.mjs',
   'unfold/zip-it-up-plays-in-the-surfaces-box-with-the-pages-own-keys.mjs',
   'unfold/zip-it-up-in-the-surfaces-box-addresses-night-the-viewers.mjs',
+  'unfold/the-zip-proof-says-its-name-on-the-ground-behind-the-patch.mjs',
   'motion/on-the-peirce-map-play-slides-the-map-and-the-sphere-is-not.mjs',
   'model/oof-opens-with-its-middle-pair-of-pants-in-the-middle-of-the.mjs',
   'ui/a-question-mark-under-the-picture-says-what-the-views-are.mjs',

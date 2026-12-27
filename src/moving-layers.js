@@ -39,6 +39,7 @@ export const LAYERS = Object.freeze({
   '#zipc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
   '#zip-labels': row('vendor/zipper/render3d-labels.js', 'signs-gl.js'),       // (the same)
   '.zip-marks': row('guesthelp.js', 'signs-gl.js'),
+  '.zip-name': stands('zipview.js', 'the name of the zip proof, on the ground behind the patch, which goes over it'),
   // over the whole page
   '.pen-ring': stands('page-pen.js', 'it goes with the pencil\'s tip, and the picture goes under it'),
 });

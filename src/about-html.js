@@ -123,6 +123,16 @@ function cutOn(now) {
   return section('Cut into pairs of pants', `<p>${esc(now.parting)}</p>${names}${tile('pants')}`, ' ab-cut');
 }
 
+/** What the edges of the open tile are, while Unfold has the surface open. (A question mark on its strip said so until Sun 27 Dec 2026. His note of Mon 14 Dec, 21:22: "unfolding doesn't need to say anything") */
+function unfoldedOn(now) {
+  if (!now || !now.unfolded) return '';
+  const { fold, endless, far } = now.unfolded, words = [
+    fold === 'disc' ? 'It is cut nowhere: all of it is one tile, edged by mirrors, in red.' : fold === 'petals' ? 'Cut open from its front, it is one tile: edges of one colour are one cut.' : 'Opened along its seams, it is one tile: edges of one colour are one seam.',
+    endless ? 'An edge with no colour is cut off: there the surface runs on without end.' : '', far ? '∞ is no point of the tile: toward it the tile narrows to a needle.' : '',
+  ];
+  return section('Unfolded', `<p>${words.filter(Boolean).join(' ')}</p>`, ' ab-cut ab-unfolded');
+}
+
 /**
  * A card. `place`: { t: 'card', id, base, open }: base: this is the surface on the page (then `now`, about.js's
  * current(), says how the page has it; its id may be a kind's, where the surface has no card of its own); open: the
@@ -151,7 +161,7 @@ export function cardHtml(place, now, canShow) {
     + section('Connections', linksOf(id, open))) : '';
   const around = column('ab-c', (c ? section(!general ? 'Relatives' : KIND[id] && /^kind-/.test(id) ? 'Among them' : 'Where to see it', kinOf(id)) : '')
     + (fam ? section('Its kind', tile(fam)) : '')
-    + (base ? cutOn(now) : ''));
+    + (base ? cutOn(now) + unfoldedOn(now) : ''));
 
   const research = own && c.cat && !c.local ? `<a class="ab-quiet" href="${SHOWCASE}#id=${encodeURIComponent(id)}" target="_blank" rel="noopener">The research on ${esc(c.sig)}${OUT}</a>` : '';
   const foot = `<footer class="ab-foot">${id !== 'orbifold' ? quietKey('orbifold', esc(CARDS.orbifold.name)) : ''}${EVERYONE}${research}${c ? sourcesOf(id, open) : ''}</footer>`;

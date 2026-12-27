@@ -87,7 +87,6 @@ html.no-topline .fps-row { display: none; }
 @media (pointer: coarse) {
   .custom-in { font-size: 16px; }
   @media (max-width: 345px) { .custom-in { padding-left: 8px; } }
-  .custom-in[data-armed="1"] { color: var(--faint); }
   .sig-pad:not([hidden]) { display: grid; gap: 6px; justify-items: center; position: fixed; left: 0; right: 0; bottom: var(--host-foot, 0px); z-index: 60; padding: 8px max(4px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); background: var(--ground); border-top: 1px solid var(--hairline); box-shadow: 0 -8px 28px rgba(0,0,0,0.18); touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .sig-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; width: min(100%, 560px); }
   .sig-row[data-row="0"] { gap: 3px; }
@@ -730,7 +729,6 @@ html.full .win { position: static; }
 /* (Draw's bar & guest strips stay clear of the bottom edge on touch tablets when the picture is maximized) */
 html.full .slot-main > .stage > .guest > .guest-keys,
 html.full .slot-main > .stage > .guest > .jbar { bottom: calc(8px + max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px))); }
-html.full .slot-main > .stage > .guest > .jpop { bottom: calc(50px + max(0px, max(env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px)) - var(--host-foot, 0px))); }
 html.full .app .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + max(var(--host-foot, 0px), env(safe-area-inset-bottom, 0px), var(--touch-foot, 0px))); z-index: 91; width: min(412px, calc(100vw - 16px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 @media (pointer: coarse) { html.full .app .draw-bar { width: min(486px, calc(100vw - 16px)); } }
 html.full .fps-row { z-index: 92; opacity: 0; transition: opacity 0.3s; }
@@ -1100,7 +1098,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 /* Zip it up & Unfold guest layers inside Surface stage */
 .guest { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .guest[data-closing] { z-index: 1; }
-.guest[data-closing] .jbar, .guest[data-closing] .jpop { display: none; }
+.guest[data-closing] .jbar { display: none; }
 .guest[data-closing] .zip-stage { pointer-events: none; }
 .guest canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0 0 7px 7px; }
 .slot-main > .stage > .guest canvas { border-radius: 7px 7px 0 0; }
@@ -1118,6 +1116,13 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .zip-stage > canvas:active { cursor: grabbing; }
 /* (Alt, or Option, is held: a drag takes the whole picture along in its pane, whatever else a press there would do; but not a bad surface's diagram, which no hand moves. page-ui-input.js, cursorUnderAlt) */
 :root[data-takes-whole] :is(.stage:not([data-kind="B"]), .zip-stage) > canvas { cursor: move !important; }
+/* What this is, on the picture's ground (his note of Mon 14 Dec 2026, 21:22: "on the black background, it should, it should say something. It should just give a short phrase explaining what this is. Maybe in the background it'll
+   stylishly say that it's Conway's zip proof"): two lines, and between them the zip that joins them. Behind the patch, in the corner that its round frame leaves free; the patch goes over it, and no hand meets it. */
+.zip-name { position: absolute; left: 12px; top: 6px; margin: 0; color: var(--muted); font-size: clamp(22px, 5.6vmin, 60px); line-height: 1; font-weight: 300; letter-spacing: -0.012em; white-space: nowrap; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.zip-name > * { display: block; }
+.zip-name > svg { width: 5.6em; height: 0.6em; margin: -0.04em 0 -0.26em; color: var(--accent); opacity: 0.8; }
+@supports (color: color-mix(in srgb, red 50%, blue)) { .zip-name { color: color-mix(in srgb, var(--muted) 82%, var(--ground)); } }
+html.full .zip-name { left: calc(24px + env(safe-area-inset-left, 0px)); top: calc(20px + env(safe-area-inset-top, 0px)); }
 .jbar { --thumb: 16px; position: absolute; left: 8px; right: 8px; bottom: 8px; height: 36px; display: flex; align-items: center; gap: 6px; pointer-events: auto; container: jbar / inline-size; }
 .jbar > .btn-icon, .jrail { background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .jbar > .btn-icon, .jrail { background: color-mix(in srgb, var(--ground) 84%, transparent); } }
@@ -1129,7 +1134,6 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .jbar > .jkey:not(:disabled):active { transform: translateY(1px); }
 .jkey .j-stop, .jkey[data-state="pause"] .j-go { display: none; }
 .jkey[data-state="pause"] .j-stop { display: inline; }
-.jbar > .jask[aria-expanded="true"] { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--ground); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .zip-dot { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: #8a8a94; box-shadow: 0 0 0 1.5px var(--ground); pointer-events: none; }
 .jrail { position: relative; flex: 1 1 auto; min-width: 64px; height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 8px; }
 .jscrub { --rail-y: 25px; position: relative; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1158,21 +1162,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 }
 @container jbar (max-width: 289px) { .jticks > i[data-main="mid"]::after { content: none; } }
 @container jbar (max-width: 229px) { .jticks > i[data-main]::after { content: none; } .jscrub { --rail-y: 18px; } .jcount { display: none; } }
-.jpop { position: absolute; right: 8px; bottom: 50px; z-index: 1; box-sizing: border-box; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 50px - 46px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 11px 13px 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); font-size: 14px; line-height: 1.42; pointer-events: auto; -webkit-user-select: text; user-select: text; }
-.jpop:focus { outline: none; }
-.jpop:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.jpop p { margin: 0 0 8px; }
-.jpop p:last-child { margin-bottom: 0; }
-.jpop b { color: var(--accent); font-weight: 700; margin-right: 3px; }
-.jpop a { color: var(--accent); }
 .jsr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-.unfview[data-fold="disc"] [data-when="fold"], .unfview:not([data-fold="disc"]) [data-when="disc"] { display: none; }
-.unfview[data-fold="handle"] [data-when="fold"], .unfview:not([data-fold="handle"]) [data-when="handle"] { display: none; }
-.unfview[data-fold="projective"] [data-doubled], .unfview:not([data-fold="projective"]) [data-when="projective"] { display: none; }
-.unfview[data-fold="petals"] [data-sheet], .unfview:not([data-fold="petals"]) [data-when="petals"] { display: none; }
-.unfview[data-geo="h"] [data-geo]:not([data-geo="h"]), .unfview[data-geo="s"] [data-geo]:not([data-geo="s"]), .unfview:not([data-geo="h"]):not([data-geo="s"]) [data-geo]:not([data-geo="e"]) { display: none; }
-.unfview:not([data-far="1"]) [data-far] { display: none; }
-.unfview:not([data-open="1"]) [data-open], .unfview[data-open="1"] [data-shut] { display: none; }
 
 /* Toy compact mode */
 @media (max-width: 420px) { .title-row { gap: 6px; } }
@@ -1539,12 +1529,12 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys { right: var(--side-w); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys > .btn-unf { height: 48px; padding: 0 23px 0 19px; font-size: 18px; }
   html.bleed:not(.toy) .app .slot-main > .stage > .stage-tools { right: 8px; bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .zip-name { left: calc(26px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-sv { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: calc(100% - var(--side-w, 0px) - 24px); }
   /* (with Draw's bar on the picture's lower left corner, the Cut key and the line of help stand above it: --draw-lift
      is the bar's height, draw-ui.js) */
   html.bleed:not(.toy) .app .slot-main > .stage > #cut, html.bleed:not(.toy) .app .slot-main > .stage > .hint { bottom: calc(10px + var(--lift) + var(--draw-lift, 0px)); }
-  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jpop { bottom: calc(50px + var(--lift)); }
   /* (Draw's bar: on the picture's lower left corner, as opaque as the card; --draw-w is wider under a finger) */
   html.bleed:not(.toy):not(.full) .app .draw-bar { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(8px + var(--host-foot, 0px) + var(--lift)); z-index: 11; width: min(var(--draw-w, 412px), calc(100vw - var(--side-w) - 32px)); margin: 0; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
   @supports (background: color-mix(in srgb, red 50%, blue)) { html.bleed:not(.toy):not(.full) .app .draw-bar { background: color-mix(in srgb, var(--ground) 88%, transparent); } }
