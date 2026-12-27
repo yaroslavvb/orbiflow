@@ -21,6 +21,7 @@
 //   A place that is no number (behind the eye) has nothing.
 
 import { GLSL_HEAD, bindTex2D, setTexParams } from './gl-utils.js';
+import { parseHexRgb } from './gl-math.js';
 import { markPath } from './marks.js';
 
 export const SIGN_PROGRAM = [`${GLSL_HEAD}layout(location=0) in vec3 aPos; uniform vec4 uAt, uCell; out vec2 vAt;
@@ -28,8 +29,10 @@ void main() { vAt = uCell.xy + uCell.zw * (0.5 + vec2(0.5, -0.5) * aPos.xy); gl_
 `${GLSL_HEAD}in vec2 vAt; uniform sampler2D uSigns; uniform float uLeft; out vec4 o;
 void main() { o = uLeft * texture(uSigns, vAt); }`];
 
-/** So many pixels of their pictures to a css px, so much room about each for its glow, how high a row of them is, and the texture's size. */
-const FINE = 2, ROOM = 8, ROW = 20 + 2 * ROOM, SIDE = [1024, 512];
+/** So much room about each for its glow, how high a row of them is, and the size of the texture that has their pictures, css px. */
+const ROOM = 8, ROW = 20 + 2 * ROOM, SIDE = [512, 256];
+/** The pictures are as fine as the screen: so many pixels to a css px, at the least and at the most. (Two on every screen, until Sun 27 Dec 2026: on a phone, which has 2.4 to 3, the names went soft as a turn began) */
+const FEWEST = 2, FINEST = 3, fineness = () => Math.max(FEWEST, Math.min(FINEST, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
 /** The texture unit they are read at: the stage and the shutters have those before it (gl3-torus-tile.js, last-picture.js, render3d-exposure.js). */
 const SIGN_UNIT = 5;
 
@@ -61,36 +64,47 @@ function footOf(font) {
   return under;
 }
 
-/** Draws a look about (0, 0) of the 2D context `g`, in css px. -> how wide and how high it is */
-function drawLook(g, { sym, box, r, text, font, ink, glow, blurs, plate }) {
+/**
+ * Draws a look about (0, 0) of the 2D context `g`, in css px, `fine` pixels to one: all of it but the glow of what is written, or of three parts one, which are laid over one another in this order: what stands before the words, their glow
+ * (in white), and they. -> how wide and how high it is
+ * (A canvas that is read keeps a colour times how much of it there is, in whole numbers and rounded down. Of the page's dark ground, laid softly twice, a tenth was gone so, and round each name that moved there was a shade that was
+ * darker than the ground, until Sun 27 Dec 2026. White loses nothing, and its colour comes to it afterwards: pictureOf)
+ */
+function drawLook(g, fine, { sym, box, r, text, font, ink, glow, blurs, plate }, part = 'all') {
   const page = getComputedStyle(document.documentElement), tone = (name) => page.getPropertyValue(name).trim(), ground = glow || tone('--ground');
   const cut = /is-cut/.test(plate), on = /is-on/.test(plate), colour = on ? '#1a1a1f' : cut ? tone('--ground') : ink || tone('--ink');
   g.font = `${cut ? '700 12px' : font} ${getComputedStyle(document.body).fontFamily}`; g.lineJoin = 'round';
   const wide = text ? g.measureText(text).width : 0, foot = text ? footOf(g.font) : 0, across = (sym ? box : 0) + (sym && text ? 3 : 0) + wide, left = -across / 2;
   const size = cut ? [Math.max(19, wide + 10), 19] : on ? [across + 12, Math.max(box, 13.5) + 6] : [across, Math.max(sym ? box : 0, text ? 13.5 : 0)];
   if (plate) { g.fillStyle = on ? tone('--hi') : tone('--ink'); g.beginPath(); g.roundRect(-size[0] / 2, -size[1] / 2, ...size, cut ? size[1] / 2 : 6); g.fill(); }
-  if (sym) {
+  if (sym && (part === 'all' || part === 'sign')) {
     const shape = new Path2D(sym === 'cusp' ? 'M3.8 0A3.8 3.8 0 1 1 -3.8 0A3.8 3.8 0 1 1 3.8 0Z' : markPath(sym, r));
     g.save(); g.translate(left + box / 2, 0); g.scale(box / 18, box / 18);
     if (!on) { g.strokeStyle = ground; g.lineWidth = 1.4; g.stroke(shape); }
     g.fillStyle = colour; g.fill(shape); g.restore();
   }
-  if (text) {
-    const x = left + (sym ? box + 3 : 0);
-    // (each shadow alone, of letters that stand far outside, and then the letters over them all)
-    if (!plate) for (const blur of blurs) { g.shadowColor = ground; g.shadowBlur = FINE * blur; g.shadowOffsetX = FINE * 999; g.fillText(text, x - 999, foot); }
-    g.shadowColor = 'transparent'; g.fillStyle = colour; g.fillText(text, x, foot);
-  }
+  const x = left + (sym ? box + 3 : 0);
+  // (each shadow alone, of letters that stand far outside)
+  if (part === 'glow') { g.shadowColor = '#fff'; g.shadowOffsetX = fine * 999; for (const blur of blurs) { g.shadowBlur = fine * blur; g.fillText(text, x - 999, foot); } g.shadowColor = 'transparent'; }
+  if (text && (part === 'all' || part === 'words')) { g.fillStyle = colour; g.fillText(text, x, foot); }
   return size;
 }
 
 export function createSigns(gl) {
   const S = { night: false, get able() { return !!program; } }, cells = new Map();         // night: is the page dark (the same look has other colours then)
-  let program = null, tex = null, quad = null, sheet = null, x = 0, y = 0;
+  let program = null, tex = null, quad = null, sheet = null, x = 0, y = 0, fine = 0, side = SIDE;
 
-  function begin() {
+  /** An empty texture for their pictures, as fine as the screen is now. (A window may go to another screen, and the page be made larger in it) */
+  function empty() {
+    if (fine === fineness()) return;
+    fine = fineness(); side = SIDE.map((v) => Math.round(fine * v));
+    cells.clear(); x = y = 0;
+    if (tex) gl.deleteTexture(tex);
     tex = gl.createTexture();
-    bindTex2D(gl, tex, SIGN_UNIT); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ...SIDE); setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); unbind();
+    bindTex2D(gl, tex, SIGN_UNIT); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ...side); setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); unbind();
+  }
+  function begin() {
+    empty();
     // (a square whose corners' normals point out of it: the ways are drawn by those, blur3.js)
     const corners = gl.createBuffer();
     quad = gl.createVertexArray();
@@ -104,19 +118,26 @@ export function createSigns(gl) {
   function pictureOf(look) {
     const key = S.night + look.key, had = cells.get(key);
     if (had) return had;
-    const g = sheet, H = ROW * FINE;
-    const draw = (W) => { g.canvas.width = W; g.canvas.height = H; g.setTransform(FINE, 0, 0, FINE, W / 2, H / 2); return drawLook(g, look); };
-    const W = Math.min(SIDE[0], 2 * Math.ceil((draw(1)[0] / 2 + ROOM) * FINE)), size = draw(W);
-    if (x + W > SIDE[0]) { x = 0; y += H; }
-    if (y + H > SIDE[1]) { cells.clear(); x = y = 0; }   // (it is full: what is looked at now is drawn anew)
-    // (its colours times how much they cover, which is how a canvas on the page has them)
-    const { data } = g.getImageData(0, 0, W, H);
-    for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) data[i + k] = (data[i + k] * data[i + 3]) / 255;
+    const g = sheet, H = 2 * Math.ceil((ROW * fine) / 2);
+    const draw = (W, part) => { g.canvas.width = W; g.canvas.height = H; g.setTransform(fine, 0, 0, fine, W / 2, H / 2); return drawLook(g, fine, look, part); };
+    const size = draw(1), W = Math.min(side[0], 2 * Math.ceil((size[0] / 2 + ROOM) * fine));
+    if (x + W > side[0]) { x = 0; y += H; }
+    if (y + H > side[1]) { cells.clear(); x = y = 0; }   // (it is full: what is looked at now is drawn anew)
+    // (its colours times how much they cover, which is how a canvas on the page has them: each part over the ones before)
+    const all = new Float32Array(4 * W * H), glow = parseHexRgb(look.glow || getComputedStyle(document.documentElement).getPropertyValue('--ground').trim());
+    for (const part of look.text && !look.plate ? ['sign', 'glow', 'words'] : ['all']) {
+      draw(W, part);
+      const { data } = g.getImageData(0, 0, W, H);
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3] / 255;
+        for (let k = 0; a && k < 4; k++) all[i + k] = (1 - a) * all[i + k] + a * (k === 3 ? 255 : part === 'glow' ? 255 * glow[k] : data[i + k]);
+      }
+    }
     const was = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL].map((name) => [name, gl.getParameter(name)]);
     for (const [name] of was) gl.pixelStorei(name, false);
-    bindTex2D(gl, tex, SIGN_UNIT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer)); unbind();
+    bindTex2D(gl, tex, SIGN_UNIT); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, W, H, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.from(all, Math.round)); unbind();
     for (const [name, v] of was) gl.pixelStorei(name, v);
-    const c = { cell: [x / SIDE[0], y / SIDE[1], W / SIDE[0], H / SIDE[1]], w: W / FINE, h: H / FINE, r: Math.hypot(...size) / 2 + 1 };
+    const c = { cell: [x / side[0], y / side[1], W / side[0], H / side[1]], w: W / fine, h: H / fine, r: Math.hypot(...size) / 2 + 1 };
     x += W;
     cells.set(key, c);
     return c;
@@ -125,7 +146,7 @@ export function createSigns(gl) {
   S.give = (made) => { program = made; };
   S.ready = (list) => {
     if (!program || !list.length) return false;
-    if (!quad) begin();
+    if (!quad) begin(); else empty();
     sheet ??= (typeof document !== 'undefined' && document.createElement('canvas').getContext?.('2d', { willReadFrequently: true })) || null;
     if (sheet) for (const { look } of list) pictureOf(look); else program = null;
     return !!sheet;

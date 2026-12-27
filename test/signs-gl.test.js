@@ -4,7 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import fs from 'node:fs';
 import { createSigns, signLook } from '../src/signs-gl.js';
+import { createFigureNames } from '../src/gl3-names.js';
 import { createStage3 } from '../src/gl3.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
@@ -13,22 +15,26 @@ import { pose } from '../src/figure.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
+import { eyeAt } from './_eye.js';
 
 const W = 800, H = 600;
 
-/** The signs on a card that draws nothing, with what it was asked to draw: each square's uniforms as they stood. pictures: how many looks were drawn into the texture. */
-function onCard(run) {
+/** The signs on a card that draws nothing, with what it was asked to draw: each square's uniforms as they stood. pictures: how many looks were drawn into the texture;  sheet: that, as { size, laid: the last picture put there }. dense: the screen's; pixel(part): what a pixel of a canvas has. */
+function onCard(run, { dense = 2, pixel = () => [0, 0, 0, 0] } = {}) {
   const gl = createProxyMockGl(), drawn = [], now = {}, counts = { pictures: 0 };
   for (const f of ['uniform4f', 'uniform3f', 'uniform2f', 'uniform1f']) gl[f] = (u, ...v) => { now[u.name] = v; };
   gl.uniformMatrix4fv = (u, _, m) => { now[u.name] = [...m]; };
   gl.useProgram = (p) => { now.program = p; };
   gl.drawArrays = () => { drawn.push({ ...now }); };
-  gl.texSubImage2D = () => { counts.pictures++; };
-  const g = new Proxy({ canvas: { width: 0, height: 0 }, measureText: (s) => ({ width: 8 * s.length }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-  const page = swapGlobals({ document: { createElement: () => ({ getContext: () => g, style: {}, append() {}, remove() {}, getBoundingClientRect: () => ({ top: 0, bottom: 14 }) }), documentElement: {}, body: { append() {} } }, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#131317' }), Path2D: class {} });
+  const sheet = { size: null, laid: null };
+  gl.texSubImage2D = (_, lod, x, y, w, h, format, type, laid) => { counts.pictures++; Object.assign(sheet, { laid, w, h }); };
+  gl.texStorage2D = (_, n, format, ...size) => { sheet.size = size; };
+  let part = null;
+  const g = new Proxy({ canvas: { width: 0, height: 0 }, measureText: (s) => ({ width: 8 * s.length }), setTransform() { part = 'words'; }, fillText() { if (this.shadowColor === '#fff') part = 'glow'; }, getImageData: (x, y, w, h) => ({ data: Uint8ClampedArray.from({ length: 4 * w * h }, (_, i) => pixel(part)[i % 4]) }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const page = swapGlobals({ window: { devicePixelRatio: dense }, document: { createElement: () => ({ getContext: () => g, style: {}, append() {}, remove() {}, getBoundingClientRect: () => ({ top: 0, bottom: 14 }) }), documentElement: {}, body: { append() {} } }, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#131317' }), Path2D: class {} });
   const u = (...names) => Object.fromEntries(names.map((name) => [name, { name }])), program = { p: 'signs', u: u('uAt', 'uCell', 'uLeft', 'uSigns') };
   const hull = { p: 'hull', u: u('uVP', 'uVPs', 'uBall', 'uPrevBall', 'uBack', 'uRight', 'uUp', 'uHalf', 'uStepScale', 'uOut') };
-  try { const signs = createSigns(gl); signs.give(program); run({ signs, drawn, counts, hull }); } finally { page.restore(); }
+  try { const signs = createSigns(gl); signs.give(program); run({ signs, drawn, counts, hull, sheet }); } finally { page.restore(); }
 }
 const two = [{ look: signLook({ sym: 3, ink: '#e69f00' }), left: 1 }, { look: signLook({ sym: 2, text: 'A2' }), left: 0.3 }];
 const close = (a, b, says) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-4, `${says}: ${a} for ${b}`));
@@ -72,6 +78,30 @@ test('its way among the figure\'s: a square from where it was to where it is, th
   }
 }));
 
+// (A phone's screen has 2.4 to 3 pixels to a css px, and their pictures had two: the names went soft as a turn began, and sank by up to 0.7 css px. Sun 27 Dec 2026)
+test('their pictures are as fine as the screen, within bounds, and made anew where the page comes to one that is finer', () => {
+  for (const [dense, fine] of [[1, 2], [2, 2], [2.44, 2.44], [3, 3], [3.5, 3]]) onCard(({ signs, drawn, counts, sheet }) => {
+    signs.paint(two.slice(0, 1), [200, 150], W, H);
+    assert.deepEqual(sheet.size, [512, 256].map((v) => Math.round(fine * v)), `a screen of ${dense}`);
+    // (as large on the page, whatever it is drawn with)
+    const [, , w, h] = drawn[0].uAt; assert.ok(Math.abs(w * W - 29) < 1 && Math.abs(h * H - 36) < 1 && Math.abs(sheet.h / fine - 36) < 1, `${w * W} by ${h * H}`);
+    globalThis.window.devicePixelRatio = 1; const was = counts.pictures;
+    signs.paint(two.slice(0, 1), [200, 150], W, H);
+    assert.equal(counts.pictures - was, fine > 2 ? 1 : 0, `from ${dense} to 1`);
+  }, { dense });
+});
+
+// (A canvas that is read keeps a colour times how much of it there is, rounded down. The glow of a name, the page's own dark ground laid twice, came out up to four levels darker than that ground: a shade round every name that moved)
+test('the glow round a name has the whole of its colour, however little of it there is', () => {
+  for (const a of [4, 20, 81, 174, 209]) onCard(({ signs, sheet }) => {
+    signs.paint(two.slice(1), [200, 150], W, H);
+    const laid = [...sheet.laid.slice(0, 4)], ground = [19, 19, 23];
+    assert.equal(laid[3], a);
+    // (over the ground it is the ground)
+    ground.forEach((v, k) => assert.ok(Math.abs(laid[k] + (1 - a / 255) * v - v) <= 0.51, `${a} of 255: ${laid}`));
+  }, { pixel: (part) => (part === 'glow' ? [255, 255, 255, a] : [0, 0, 0, 0]) });
+});
+
 test('until the card has made what they are drawn with, and where the page has no canvas to draw them on, nothing is drawn', () => {
   onCard(({ signs, drawn, hull }) => { signs.give(null); signs.paint(two, [1, 1, 2, 2], W, H); signs.ways(hull, two, [1, 1, 2, 2], [1, 1, 2, 2], W, H, [1, 1]); assert.equal(drawn.length, 0); });
   onCard(({ signs, drawn }) => { document.createElement = () => ({}); signs.paint(two, [1, 1, 2, 2], W, H); assert.equal(drawn.length, 0); });
@@ -105,4 +135,21 @@ test('on the Surface: a frame that is exposed has its signs in every moment, wit
     assert.deepEqual([signs, shown(), S.markInfo().smeared], [0, n, 0]);
     assert.deepEqual(layer.children.map((el) => el.style.transform), at, 'where they stood');
   } finally { page.restore(); clock.uninstall(); }
+});
+
+// (The yellow plate of a chosen name is set aside by the margin of its element. In a moving picture it stood 6 px right of that and 3 below: two chosen names leapt as a turn began, and back as it ended. Sun 27 Dec 2026)
+test('a name stands in a moving picture where its element does at rest, a chosen one with its plate among them', () => {
+  const margin = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8').match(/\.fig-label\.is-on \{[^}]*margin: (-?\d+)px (-?\d+)px/).slice(1).map(Number);
+  const layer = { style: {}, children: [], appendChild(el) { this.children.push(el); } }, page = swapGlobals({ document: { createElement: () => ({ style: {}, insertAdjacentHTML() {}, remove() {} }) } });
+  try {
+    const m = makeModel(parseSignature('3333')), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, names = createFigureNames(layer, 0.5), eye = eyeAt(0, [0, 0], 12);
+    const deco = { color: () => [0.9, 0.6, 0], name: (f) => 'PQRS'[f] + 3, order: (f) => m.st.orders[f], port: () => null, selected: new Set(['f0', 'f1']), loop: null, cutNo: () => '', cutSide: () => -1 };
+    names.look(eye, W, H, null); names.tell(pose(build(v), v), deco, 2, null); names.place(false);
+    const { list, at } = names.signs(), stands = at(eye, null), chosen = list.filter(({ look }) => look.plate === 'is-on').length;
+    assert.ok(list.length >= 3 && chosen >= 1 && chosen < list.length, `${list.map(({ look }) => look.text + (look.plate ? '*' : ''))}`);
+    list.forEach(({ look }, i) => {
+      const [x, y] = layer.children[i].style.transform.match(/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/).slice(1).map(Number), [up, left] = look.plate ? margin : [0, 0];
+      assert.ok(Math.abs(stands[2 * i] - x - left) <= 0.13 && Math.abs(stands[2 * i + 1] - y - up) <= 0.13, `${look.text}: ${stands.slice(2 * i, 2 * i + 2)} for ${x + left}, ${y + up}`);
+    });
+  } finally { page.restore(); }
 });
