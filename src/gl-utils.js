@@ -43,6 +43,16 @@ vec4 encodePremul(vec4 lin) {
   return vec4(linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0)) * a, a);
 }`;
 
+/** A motion of the unit disc, a and b of PSU(1,1), and where it takes the place w. */
+export const LAB_APPLY_GLSL = `
+vec2 labApply(vec4 g, vec2 w) {
+  float nr = g.x * w.x - g.y * w.y + g.z;
+  float ni = g.x * w.y + g.y * w.x + g.w;
+  float dr = g.z * w.x + g.w * w.y + g.x;
+  float di = g.z * w.y - g.w * w.x - g.y;
+  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
+}`;
+
 /** PSU(1,1) one-parameter group flow exponential & Mobius action (shared by chain-gl-shaders.js and flow-blur.js). */
 export const LAB_FLOW_GLSL = `
 vec4 labExp(float tau) {
@@ -53,14 +63,7 @@ vec4 labExp(float tau) {
   else { c = 1.0 + 0.5 * d; s = 1.0 + d / 6.0; }
   s *= tau;
   return vec4(c, s * uLabGen.x, s * uLabGen.y, s * uLabGen.z);
-}
-vec2 labApply(vec4 g, vec2 w) {
-  float nr = g.x * w.x - g.y * w.y + g.z;
-  float ni = g.x * w.y + g.y * w.x + g.w;
-  float dr = g.z * w.x + g.w * w.y + g.x;
-  float di = g.z * w.y - g.w * w.x - g.y;
-  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
-}`;
+}${LAB_APPLY_GLSL}`;
 
 /**
  * Light for the average of a shutter, and back to the values a picture keeps. The way in is a cubic, cheap enough for

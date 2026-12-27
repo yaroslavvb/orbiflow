@@ -1041,6 +1041,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         tmpH: sharpSlot.h,
         tmpLinear: sharpSlot.tmpSrgb ? 1 : 0,
         travelPx: effTravel,
+        pictureKey: opts.pictureKey,
         activate: true,
         drsScale,
         pxPerCss: fboDpr,

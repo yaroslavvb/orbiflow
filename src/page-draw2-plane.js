@@ -111,7 +111,7 @@ export function createPageDraw2Plane(deps, {
     const chartNow = chartOnDisc();
     const marks = marksOn();
     const omitGen = omitGenOf(marks);
-    // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane)
+    // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane, and the shutter of a flick, chain-gl-kept.js)
     const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
     // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
     const view = {
@@ -276,7 +276,7 @@ export function createPageDraw2Plane(deps, {
   }
 
   /** All that the painters are told of the frame. */
-  function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, built, sc, drawPlan) {
+  function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
     const { m, feats, print, active, motion, fluidyPrint, base } = f;
     const commas = figuresOf(f, extraCorners, built, drawPlan);
     let bandGroups = null;
@@ -311,7 +311,7 @@ export function createPageDraw2Plane(deps, {
       // Only a moving print whose own camera shutter ran needs a second,
       // transparent pass for the marks on top.
       exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
-      captureSharp: drawPlan.captureSharp,
+      captureSharp: drawPlan.captureSharp, pictureKey: anchorKey,
       model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
       useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
     };

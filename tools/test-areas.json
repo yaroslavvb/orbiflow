@@ -74,6 +74,7 @@
     "src/centre-pop.js": "ui",
     "src/chain-gl-geom.js": "pane",
     "src/chain-gl-insts.js": "pane",
+    "src/chain-gl-kept.js": "pane",
     "src/chain-gl-layers.js": "pane",
     "src/chain-gl-lines.js": "pane",
     "src/chain-gl-probe.js": "pane",

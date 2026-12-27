@@ -18,7 +18,9 @@
 //                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114). And since 25 Dec 2026
 //                   with the marks laid over the folded picture on the disc and on Klein's chart too, wherever the painter
 //                   says so (marksLaid, marksOverUhp: domain-gl.js, marksOf; Hub #570), and with its picture of the cell
-//                   with them and the one without, and their list, made ahead at rest (both).
+//                   with them and the one without, and their list, made ahead at rest (both). And since 27 Dec 2026
+//                   with the painters told by what a sharp picture of the view is told apart (pictureKey): in a flick
+//                   they read the two before it too (chain-gl-kept.js; QUEUE.md, item 52).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -1046,7 +1048,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     drsTier: fullOverlay ? 0 : lodGov.drsTier, fluid: fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: patZoom, sceneR,
     onGeneratorDraw: fluidy() && marksOn() ? onGeneratorDraw : null,
     exposeGenerators: fluidy() && marksOn() && fstate.fluidShutNow,
-    captureSharp,
+    captureSharp, pictureKey: anchorKey,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
     useDomainGL: useDomainGLNow, sliding,
   };
@@ -1410,7 +1412,7 @@ function lookOf(f, t1) {
   const chartNow = chartOnDisc();
   const marks = marksOn();
   const omitGen = omitGenOf(marks);
-  // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane)
+  // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane, and the shutter of a flick, chain-gl-kept.js)
   const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
   // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
   const view = {
@@ -1570,7 +1572,7 @@ function makeMarkUnits({ m, feats, encKey }, extraCorners, sc) {
   markUnitsFor = encKey;
 }
 
-function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, built, sc, drawPlan) {
+function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
   const { m, feats, print, active, motion, fluidyPrint, base } = f;
   const commas = figuresOf(f, extraCorners, built, drawPlan);
   let bandGroups = null;
@@ -1606,7 +1608,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     // Only a moving print whose own camera shutter ran needs a second,
     // transparent pass for the marks on top.
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
-    captureSharp: drawPlan.captureSharp,
+    captureSharp: drawPlan.captureSharp, pictureKey: anchorKey,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
     useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
   };
@@ -2050,8 +2052,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '10b2c25befb7a0ce2b0c2c854ab8dcbdcf298135', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), '0ecf1302f0a0286a59f87b0fdd8a452730751211', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), 'f648a8225ab041fddec05e6793d0cb1d71c655dd', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), 'b5bcfff104bc1242498e2aedfbf00f758233604e', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

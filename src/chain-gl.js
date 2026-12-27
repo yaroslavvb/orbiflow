@@ -29,6 +29,8 @@ import {
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
 import { besideZoom } from './exposure.js';
+import { TAP_PITCH_PX } from './exposure-spacing.js';
+import { parseHexRgb, rgbToLin } from './gl-math.js';
 import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartWay, chartSlides, zoomGrowth } from './e-chart-motion.js';
 import { fromAnchor, placeAt, setBall } from './ball-near.js';
 import {
@@ -40,6 +42,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, createKeptPictures } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
@@ -79,8 +82,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // A picture is warmed once, at its first rest (page-draw2.js), and that may come before the programs. What was asked of
   // a ball then is done as they come, this painter's own and after them the globe's. It was lost: the first press on
   // Peirce's square, or on another of the ball's sheets, showed the canvas's picture, of wider bands, until its programs came.
-  let warmAsked = null;
-  const onShadersReady = () => { if (warmAsked) warmSpherePass(warmAsked); if (tellReady) tellReady(); };
+  // (And what the flick of a hyperbolic picture is read from: prepareFlick.)
+  let warmAsked = null, flickAsked = false;
+  const onShadersReady = () => { if (warmAsked) warmSpherePass(warmAsked); prepareFlick(); if (tellReady) tellReady(); };
   // Opening the context waits for whatever the card is at, 5 to 380 ms. An owner that is told when a picture wants it opens
   // it between two (open): the picture is painted on the canvas until then, as it is while the programs compile.
   const tellWanted = opts && typeof opts.onWanted === 'function' ? opts.onWanted : null;
@@ -89,7 +93,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const cancelAsyncJobs = () => {
     if (compileJob) { compileJob.cancel(); compileJob = null; }
     laterDraws.length = 0; underNext = null;
-    chartShutter.forget(); fieldPrograms.forget();
+    chartShutter.forget(); fieldPrograms.forget(); kept.lost();
   };
   const glCanvas = document.createElement('canvas');
   glCanvas.className = 'chain-gl';
@@ -161,7 +165,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // frame drawn sharp, a pane hidden or drawn by another shutter, or no frame for longer than the pacer itself takes
   // for a new start (motion-60hz.js, FRESH_GAP_FRAMES).
   let stepBeforePx = 0, stepBeforeAt = -Infinity;
-  const noteRest = () => { stepBeforePx = 0; };
+  const noteRest = () => { stepBeforePx = 0; kept.forget(); };
   const stepBefore = (motion) => {
     const frameMs = 1000 * (motion && motion.frameT > 0 ? motion.frameT : 1 / 60);
     return nowMs() - stepBeforeAt <= 6.5 * frameMs ? stepBeforePx : 0;
@@ -560,6 +564,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return [];
   });
 
+  // The pictures before the one in hand, for the exposure of a flick (runPlannedBlur).
+  const kept = createKeptPictures({
+    gl: () => gl, begin: beginBlurPass, fit: (T, w, h) => sizeTarget(T, w, h, true),
+    programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => [() => drawFirst(gl, emptyVao, program, { into: kindOf('light') })]),
+  });
+  const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH); };
+
   // `echart`: e-chart-motion.js, echartOf; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
@@ -606,13 +617,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   // (`spanPx`: the picture's shorter side, CSS px, by which the soft end's two sizes go: exposure.js)
   const blurPlanFor = (motion, travelPx, spanPx) => {
+    const prevStepPx = stepBefore(motion);
+    if (!prevStepPx) kept.forget();
     const plan = resolveBlurPlan(motion, travelPx, {
       kTaps: knob('chain.blurTaps') || 12,
       kPasses: knob('chain.blurPasses') || 2,
       adaptive: travelPx > 0,
       allowTent: true,
       isTouch: isTouchDevice,
-      prevStepPx: stepBefore(motion),
+      prevStepPx,
       spanPx,
     });
     stepBeforePx = plan.stepPx > 0 ? plan.stepPx : 0;
@@ -633,16 +646,34 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // A fast frame's soft end (`plan.soft` parts more, chain-gl-geom.js): the second pass lies across 1 + soft parts,
   // further back along the same map. The step's box is averaged once more over soft / taps1 of a step: a trapezoid,
   // a tent of two steps when soft is taps1, and still nothing ahead of the pose.
+  //
+  // A flick over the hyperbolic plane is read from the two pictures before it too (chain-gl-kept.js; `seen`: what the picture shows): there the first
+  // pass lays its moments over the whole way, and the second fills the part of each, half of it to either side.
   function runPlannedBlur(runPass, srcTex, dstFbo, dstW, dstH, tmp, baseArgs, plan) {
-    const { srcFlipY, srcLinear, dstLinear, reprojPsu, srcRect, motion } = baseArgs;
+    const { G, gW, gH, srcFlipY, srcLinear, dstLinear, reprojPsu, srcRect, motion, seen } = baseArgs;
     const T = plan.span;
     const stepPart = motion && motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
+    const flick = seen && plan.passes === 2 && plan.stepPx >= FLICK_PX && motion.step > 1e-6 && !zLog && !reprojPsu && srcLinear && tmp.srgb;
+    if (!flick) kept.forget();
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {
         ...baseArgs, tau0: 0, tau1: T, z0: 0, z1: zLog, zAll: zLog, taps: plan.taps1, jit: plan.jitter, phase: 0.5,
       });
       return { passes: 1, taps: plan.taps1, effective: plan.taps1, jitter: plan.jitter, span: T, moments: plan.taps1, steps: 1 };
+    }
+    if (flick) {
+      const picture = { ...seen, G, W: gW, H: gH }, way = kept.expose(tmp, srcTex, srcFlipY, picture, motion, plan);
+      kept.keep(srcTex, srcFlipY, picture, motion, plan, dstW, dstH);
+      if (way) {
+        const steps = way / T, part = way / KEPT_MOMENTS, most = isTouchDevice ? 24 : FLOW_MAX_TAPS;
+        const taps = Math.max(4, Math.min(most, Math.ceil(plan.stepPx * steps / KEPT_MOMENTS / TAP_PITCH_PX))), moments = KEPT_MOMENTS * taps;
+        runPass(tmp.tex, dstFbo, dstW, dstH, {
+          ...baseArgs, tau0: -part / 2, tau1: part / 2, z0: 0, z1: 0, zAll: 0, taps, phase: 0.5,
+          srcFlipY: 0, srcLinear: 1, dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+        });
+        return { passes: 2, taps: Math.max(KEPT_MOMENTS, taps), effective: Math.floor(moments / steps), jitter: false, span: T, moments, steps };
+      }
     }
     const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0), zAll = zLog * parts;
     runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
@@ -661,7 +692,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   // The planned blur (runPlannedBlur) of the sharp picture in the active slot onto the screen, by the pass runPass:
   // the chart's, the fast disc's or the plane's. The picture is made linear first when it is not.
-  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null }) {
+  function applyPlannedBlur(runPass, { G, gW, gH, scalePx, dstW, dstH, dpr = poolDpr, motion, travelPx = 0, reprojPsu = null, srcRect = null, baseTheta = 0, echart = null, seen = null }) {
     const s = activeChartSlot || chartSlots[0];
     if (!s || !s.sharpTex || !s.tmpTex || !motion || !(motion.open > 0)) return false;
     const plan = blurPlanFor(motion, travelPx, Math.min(gW, gH));
@@ -670,7 +701,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const res = runPlannedBlur(
       runPass, srcTex, null, dstW, dstH,
       { fbo: s.tmpFbo, tex: s.tmpTex, w: s.w, h: s.h, srgb: s.tmpSrgb },
-      { G, gW, gH, scalePx, motion, echart, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta },
+      { G, gW, gH, scalePx, motion, echart, srcFlipY: chartSrcFlipped ? 1 : 0, srcLinear, dstLinear: 0, dpr, reprojPsu, srcRect, baseTheta, seen },
       plan,
     );
     gl.bindVertexArray(null);
@@ -678,6 +709,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return res;
   }
 
+  /** What a picture shows, as chain-gl-kept.js asks: null where nobody named it, and then the pictures before it are not read. */
+  const shown = (key, more = null) => (key ? { key, ...more } : null);
   /** The pass that blurs a picture of the plane, of the disc, or of a chart of its own. */
   const blurPassOf = (isEuclid, G) => (isEuclid ? runFastPlaneBlurPass : G.chartId === DISC_ID ? runFastDiscBlurPass : runChartBlurPass);
 
@@ -994,6 +1027,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
    */
   function prepareShutter(kind, chart) {
     const name = strandsShutter(kind, chart);
+    flickAsked = kind === 'H';
+    prepareFlick();
     if (ready && laterDraws.some((one) => one.name === name)) soon('chain-gl.shutter', () => firstDraw(name));
   }
   /** A picture begins, whole, on the canvas. */
@@ -1371,7 +1406,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       // (the gated blur, asked for in the address alone, is the vendor's own two passes over `open`: given the step for it)
       const info = !useSlotBlur
         ? flowBlur.applyBlur({ kind: isEuclid ? 'E' : 'H', gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: chartRpx, dstW: wPx, dstH: hPx, motion: { ...blurMotion, open: exposureSpan(blurMotion) } })
-        : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel });
+        : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel, seen: isEuclid ? null : shown(args.pictureKey, { sceneR, ground: rgbToLin(parseHexRgb(ground)) }) });
       if (useSlotBlur && !isEuclid && (G.chartId === DISC_ID || G.chartId === KLEIN_ID) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
       if (!useSlotBlur) noteRest();
       setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
@@ -1527,6 +1562,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         dpr,
         reprojPsu: opts.reprojPsu || null,
         srcRect: opts.srcRect || null,
+        seen: isEuclid ? null : shown(opts.pictureKey),
       },
       plan,
     );
@@ -1732,7 +1768,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
     if (useChartBlur || useFastBlur) {
       if (!native && !hasRingSlot && !(isRingE && ringAnchorKey) && !uploadChartCanvas(sourceCanvas)) return failBlur2D(true);
-      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart });
+      info = applyFastBlur({ isEuclid: kind === 'E', G, gW: W, gH: H, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, dpr, motion: motion2d, travelPx: effTravel2d, baseTheta, echart, seen: kind === 'H' ? shown(args.pictureKey) : null });
     } else {
       if (!flowBlur.uploadCanvas(sourceCanvas)) return failBlur2D(true);
       info = flowBlur.applyBlur({ kind, gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: kind === 'E' ? scaleE : G.Rpx, dstW: wPx, dstH: hPx, motion: { ...motion2d, open: exposureSpan(motion2d) } });
