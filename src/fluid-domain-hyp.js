@@ -59,6 +59,7 @@ export function hyperbolicDomain(model, key, frame) {
   const domain = {
     kind: 'H',
     key,
+    geo,
     domPants,
     p0,
     C0,

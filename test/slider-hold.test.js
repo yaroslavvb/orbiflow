@@ -16,6 +16,7 @@ import { EUCLID_WALLPAPER_CHARTS, euclidScaleAt, projectEuclid, unprojectEuclid 
 import { modelOf } from '../src/flat.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { levelLineIs } from '../src/band-line.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { ORIGIN, apply, dist, matDiff, mul, toOrigin } from '../src/hyp.js';
 
 /** The catalogue's, and typed ones: every kind of end that has a slider beside every other. */
@@ -178,4 +179,24 @@ test('on the page: a flat surface keeps the place in the middle of the pane itse
     }
   }
   assert.ok(n > 80, `${n} sliders`);
+});
+
+test('the ink in the middle of the picture stays there while the fluid\'s piece is of the shape of a moment ago, and as a new one is made', () => {
+  // (a hyperbolic piece is made anew once in nine or ten pictures, a flat one after each: slider-pace.js. The ink went with the frame of a pair of pants, 11 px in ten pictures of a quick Length and up to 56, and was brought
+  // back with each new piece; on a flat surface that was so of a Twist alone, by the plane's own middle)
+  const R = rng(9); let n = 0;
+  for (const sig of ['oo', 'o33', 'x*23', 'of', '22xx', '***', 'o3i', ...FLAT]) for (const at of [[0, 0], [0.7, -0.4]]) {
+    const E = FLAT.includes(sig), m = E ? flat(sig) : makeModel(parseSignature(sig)), place = E ? [...at, 1] : [...at, Math.hypot(1, ...at)];
+    for (let i = 0; i < 3; i++) if (E) pan(m, [0, 0], [2 * R() - 1, 2 * R() - 1]); else slideBy(m, R);
+    for (const [set, id, v, step] of slidersOf(m)) {
+      set(m, id, v + step, false, place);
+      const piece = buildFluidDomain(m), says = `${sig}, ${set === setLen ? 'the Length' : 'the Twist'} of ${id}`, stands = (d) => { const P = picToDomMatrix(m, d); return apply(P.M ?? P.Vi, place); }, was = stands(piece), apart = E ? (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) : dist;
+      for (const u of [2, 4, 7]) { set(m, id, v + u * step, false, place); const now = stands(piece); assert.ok(apart(was, now) < 1e-6, `${says}: the ink went by ${apart(was, now).toFixed(4)} in ${u} hundredths`); }
+      // (a hand moves the picture, and the piece goes with it as any does)
+      if (!E) { pan(m, [0, 0], [0.1, 0]); const own = stands(buildFluidDomain(m)); assert.ok(own.every(Number.isFinite) && apart(was, stands(piece)) > 0.01, says); }
+      set(m, id, v, false, place);
+      n++;
+    }
+  }
+  assert.ok(n > 40, `${n} sliders`);
 });

@@ -1,7 +1,8 @@
 // fluid-domain-frame.js — the motion that takes the picture to the fluid's piece, now and a frame ago, and how far the picture
 // went between the two.
 
-import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
+import { I3, ORIGIN, mul, mulAll, apply, inv, det, matDiff, toDisc, fromDisc, tidy } from './hyp.js';
+import { heldView } from './slider-hold.js';
 import { shiftOf } from './flat.js';
 import { invE } from './euclid-model.js';
 import { geometry, applyColorSwap } from './tree.js';
@@ -32,7 +33,7 @@ export function picToDomMatrix(model, domain) {
     return { kind: 'E', Vi };
   }
   const geo = model.geo || geometry(model.st);
-  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(geo.M[domain.domPants]));
+  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(pantsIn(model.st, geo, domain)));
   // (a colouring or a timing is on, tc-kernel.js: the fluid's piece is several copies of the surface's own, and the
   // view keeps to the copy it stands on while the page moves it from tile to tile. `mid`: that piece may have a middle
   // of its own, fluid-domain-kernel.js, openDomainH)
@@ -47,6 +48,16 @@ export function picToDomMatrix(model, domain) {
   }
   T = tidy(T);
   return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };
+}
+
+/**
+ * Where the pair of pants that the piece stands on is in the picture. Under a slider the piece may be of the shape of a moment ago, for up to ten pictures (slider-pace.js). It lies as that shape would then, by the slider's own
+ * hold: so the ink in the middle stays there with all the rest, and need not be brought back each time that a new piece is made. (Until Sun 27 Dec 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.)
+ */
+function pantsIn(st, geo, { geo: its, domPants }) {
+  const held = st._held, isHeld = !!held && held.root === st.root && matDiff(held.view, st.view) < 1e-9 * st.view[8];
+  if (!isHeld || !its || its.st !== st || its._cutsVer === geo._cutsVer) return geo.M[domPants];
+  return mulAll(heldView(held, its.hex[held.root]), inv(its.M[held.root]), its.M[domPants]);
 }
 
 /** Points of the picture by which a travel is measured: its middle and four round it. */
