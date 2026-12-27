@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/model.js';
-import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
+import { createFluidGL } from '../src/fluid-gl.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { buildJets } from '../src/jets.js';
+import { buildJets, JET_LOOKS } from '../src/jets.js';
 import { jetVelocityGrid, jetVelocityRes, needsFineProjection } from '../src/jet-velocity-grid.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
-import { createMockGl } from './_gl-mock.js';
+import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { swapGlobals } from './_dom.js';
 
 const desktop = { gpuClass: 'desktop_high', isPhone: false, isTouch: false };
 const full = { tier: 0, displayFilter: 'catmull', stepRate: 1 };
@@ -95,6 +97,7 @@ test('one-scale projection feeds both dye passes and refreshes local flow when s
     const anchor = draws.find(d => d.tag === 'HYP_ZOOM_SHIFT_INIT_FS' && !d.u.uIsVel);
     assert.equal(flow.size, float ? 512 : 192);
     assert.equal(child.simRes, flow.size);
+    assert.deepEqual([child.winInfo().simW, child.winInfo().simH], [flow.size, flow.size], 'and the meter is told of the grid that the ink goes by');
     assert.notEqual(flow.src, flow.out);
     assert.notEqual(flow.out, anchor.out);
     if (float) assert.equal(flow.u.uVelBox, 0);
@@ -115,4 +118,34 @@ test('one-scale projection feeds both dye passes and refreshes local flow when s
     }
     child.dispose();
   }
+});
+
+test('a drawn frame tells the meter whether the flow fits its cells, and how fine the flow is that a window goes by', () => {
+  const page = swapGlobals({ screen: { width: 1705, height: 1082 }, window: { innerWidth: 1705, innerHeight: 1082, devicePixelRatio: 2, matchMedia: () => ({ matches: false }) } });
+  const { gl } = createMockGl(), env = mountCanvas(gl);
+  try {
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' });
+    f.setVisible(true);
+    const draw = (picToDom, zoom, n) => { for (let i = 0; i < n; i++) { f.step(1 / 60, { tier: 0 }); f.render({ W: 1705, H: 1082, dpr: 2, chart: 'disc', zoom, picToDom, before: null, open: 0, taps: 0, tier: 0 }); } };
+    for (const [link, fits] of [['k=*773&c=&print=jets', false], ['k=733&print=jets', true], ['k=333*&print=jets', true], ['k=iii&print=jets', true]]) {
+      const m = decode(link), d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d), jetGrid = jetVelocityGrid(d, buildJets(m, d));
+      f.setTuning({ ...JET_LOOKS.glow, multiscale: false });
+      f.setDomain(d, { preserve: false, burst: false, chart: 'disc', jetGrid });
+      draw(picToDom, 1, 2);
+      assert.equal(f.getFidelityMetrics().flowFits, fits, link);
+      f.setTuning({ ...JET_LOOKS.glow, curl: 12, multiscale: false });
+      draw(picToDom, 1, 1);
+      assert.equal(f.getFidelityMetrics().flowFits, false, `${link}: a swirl is finer than any jet`);
+    }
+    // (under a zoom the window is open. Its flow is laid on 512 squared for ∗773, and until Sun 27 Dec 2026 the meter was told of the 224 of any other: 16 px to a cell for 7)
+    for (const [link, least, most] of [['k=*773&c=&print=jets', 5, 8], ['k=733&print=jets', 13, 18]]) {
+      const m = decode(link), d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d), jetGrid = jetVelocityGrid(d, buildJets(m, d));
+      f.setTuning({ ...JET_LOOKS.glow, multiscale: false });
+      f.setDomain(d, { preserve: false, burst: false, chart: 'disc', jetGrid });
+      draw(picToDom, 1.8, 60);
+      const told = f.getFidelityMetrics();
+      assert.ok(f.stats().hypZoomActive && told.childBlend > 0.9, `${link}: the window is open`);
+      assert.ok(told.centerSimPpt > least && told.centerSimPpt < most, `${link}: ${told.centerSimPpt} px to a cell of the window's flow`);
+    }
+  } finally { env.restore(); page.restore(); }
 });
