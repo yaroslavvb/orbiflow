@@ -1132,6 +1132,7 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   same way, is what is new and nothing else.
 - **What was added hides what is wrong under it.** The added swirl of the Jets had carried the streams of a pinwheel out of their own whirl, and had broken a ball's plumes into eddies that hid the teeth of its ink. Taken away,
   the pinwheels of four streams and more shut into rings and black discs (`5•`, `442`, `532`, `732`). Orbiflow Mini had met the same two days before, and its entry of Hub #565 names it: read what the other version met first.
+  And a pinwheel is judged over a whole beat: at one moment `237` had petals, and at its brightest a closed ring, the heads of seven plumes run together.
 - **What is asked twice at one moment is asked in a test.** The ball's step may be taken in two parts, and each part keeps the flow for the film: the second time the newest picture forgot that
   it was to stay, and the film never filled. The same fault had stood since 22 Dec for a stroke on a stopped print, written down and not mended.
 - **What is shown may be a picture made of the one you mended.** Over a cut of `2222` the ink was carried to its place, by a test to five
