@@ -5,84 +5,23 @@
 // the number that it had been made at, and all the scrolls had another colour at that one number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFluidLoop } from '../src/fluid-loop.js';
-import { createPageCuts } from '../src/page-cuts.js';
-import { createPageState } from '../src/page-state.js';
-import { createPageTimeColor } from '../src/page-time-color.js';
-import { pieceFrames } from '../src/print-canvas.js';
-import { baseFluidDomain, domainShapeKey, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
-import { cutsOf, decode, encode, makeModel, pan, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, setTw, settle, shift, sigOf, viewToken } from '../src/model.js';
+import { baseFluidDomain, domainShapeKey, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { cutsOf, decode, encode, makeModel, pan, piecesOf, setLen, setTw, sigOf, viewToken } from '../src/model.js';
 import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
 import { planeSublatticeVectors } from '../src/plane-sublattice.js';
-import { build } from '../src/figure-layout.js';
 import { createBodyFigure, figureAhead } from '../src/body-figure.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
 import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
-import { tcClear, tcGet, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
+import { tcClear, tcGet, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
-import { apply, mul, rot, tx } from '../src/hyp.js';
-import { resetFlags } from '../src/flags.js';
-import { takesTc } from '../src/print-kinds.js';
-import { I3 } from '../src/gl-math.js';
+import { apply } from '../src/hyp.js';
 import { REMAP_FS } from '../src/fluid-shaders-fold.js';
-import { createProxyMockGl } from './_gl-mock.js';
+import { PLACES, pageOf } from './_tc-page.js';
 import { shader } from './_glsl-card.js';
-import { fakeCanvas, swapGlobals } from './_dom.js';
-import { rng } from './support.js';
 
-const noop = () => {}, quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) });
-const onH = (x, y) => [x, y, Math.hypot(1, x, y)], PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2], [-0.5, -1.4], [2, 1], [-2, 1.5]].map(([x, y]) => onH(x, y));
-
-/** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. (bare: opened in the Clocks, and it has none) */
-function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig), frame = null) {
-  const card = createProxyMockGl(), canvas = fakeCanvas({ gl: card, getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
-  const end = () => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); };
-  t?.after(end);
-  resetFlags(); tcSetRetryMs(0); tcClear();
-  const page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
-  let stopped = false;
-  page.view.m = m; print.kind = 'jets'; print.scrollFrame = frame;
-  // (as page.js has it: under another print the assignment waits, and nobody has a plan)
-  tcSetLiveTest(() => takesTc(print.kind));
-  const fluid = createFluidLoop({
-    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => print.kind, getChartKind: () => 'disc', getUhpAngle: () => 0, isPrintPaused: () => stopped,
-    isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: noop, getDisc: () => quiet({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
-  });
-  const ask = { fluidy: () => print.kind === 'jets', viewOf, isFeat: (e) => e.f !== undefined, onBand: () => false }, parts = { fluid, stage: quiet({ eye: null }), disc: quiet(), pane: quiet(), aim: { aim: {} }, meters: { getSkipLog: () => null } };
-  for (const k of ['body', 'printMenu', 'charts', 'url', 'popups', 'words', 'cards', 'layout', 'print', 'loop', 'scene']) parts[k] = quiet();
-  parts.timeColor = createPageTimeColor({ page, ask, parts, dom: { $: () => null } });
-  const cuts = createPageCuts({ page, ask, parts }), lot = rng(17);
-  const it = {
-    m, page, fluid, lot, end,
-    cutRound(x, y) { page.figure.L = build(viewOf()); page.choice.sel = [x, y]; cuts.cutNow(); },
-    join() { for (const { id } of cutsOf(m)) { page.figure.L = build(viewOf()); cuts.joinNow(id); } },
-    take(kind) { print.kind = kind; if (kind === 'jets') fluid.ensureDomain(true, null, { force: true }); },
-    /** The Jets are stopped, or run on;  card: what draws for them (a stand-in). */
-    stop(on = true) { stopped = on; }, card,
-    /** The value of the copy that each of a few places of the picture lies on, for the print that is up; null where there is no plan. */
-    look() {
-      if (print.kind === 'jets') { const d = fluid.getDomain(), P = picToDomMatrix(m, d), T = d.tc && (P.Vi ?? mul(d.midInv || I3, P.M)); return T && valuesAt(d.tc, T); }
-      const base = parts.timeColor.scrollBase(), tc = parts.timeColor.clocksPlan(m, base)?.tc;
-      return tc ? valuesAt(tc, pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM) : null;
-    },
-    go(d, a = m.st.elementary ? 0 : 6.28 * lot()) { for (let k = 0; k < 16; k++) { shift(m, mul(mul(rot(a), tx(d / 16)), rot(-a))); if (!m.st.elementary && !(rootAt(m)[2] < ROOT_NEAR)) settle(m); it.look(); } },
-    slider(to, steps, each = it.look) { const [{ id, len }] = cutsOf(m); for (let k = 1; k <= steps; k++) { setLen(m, id, len + ((to - len) * k) / steps, true); refresh(m); each(k); } setLen(m, id, to); each(steps); },
-    says: () => tcAddressText(m),
-    /** The piece that the scrolls stand on, and the assignment's plan on a piece. */
-    piece: () => parts.timeColor.scrollBase(), planOn: (base) => parts.timeColor.clocksPlan(m, base),
-    /** Does the view stand on another copy than the first? */
-    isAway: () => tcStanding(m.st).get(tcUid()).vi !== 0,
-  };
-  if (cut) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); it.cutRound(ends[0], ends[1]); }
-  tcSet({ ...tcParse(law), sig: tcSigOf(m) });
-  if (!bare) { it.take('jets'); it.look(); }
-  it.take('clocks');
-  assert.ok(it.look(), `${sig} takes ${law}: ${tcInfo().problem}`);
-  return it;
-}
-const valuesAt = (tc, T) => PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, tc.kind === 'E' ? [x[0], x[1], 1] : x)).vi])).join(' ');
+const noop = () => {};
 
 /** What the address says opens the map that is on now: the values of the walls of the piece, by where they lead. */
 function opensTheSame(it, says) {

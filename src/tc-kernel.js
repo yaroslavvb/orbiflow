@@ -744,6 +744,25 @@ const checked = new WeakMap(), checkedSaid = new Map();
 // first of this assignment
 let last = null;
 
+/**
+ * What each jet has under an assignment (jet-copies.js has it), kept with that from piece to piece: { of, word, plain, had }. Pieces of the same pairs of pants have one. of: by the jet's name, what it has on its feature's own copy; word: that as an address says it, until
+ * the jets are first told; plain: on which shape a page that opens there has it so by itself; had: of the assignment before, what this one has in common with it: { of, color, time }.
+ */
+const eachAnew = (word = '', had = null) => ({ of: new Map(), word, plain: '', had });
+let asked = { uid: -1, word: '' };
+/** An address has said it (page-load.js), for the assignment that is on now. */
+export const tcEachAsked = (word) => { asked = { uid: tcUid(), word }; };
+/** And as it stands now: { each, on }, on: the last plan (null: none was made of the assignment yet, and it is what the address has said). */
+export const tcEachNow = () => (last?.uid === tcUid() ? { each: last.tc.each, on: last.tc } : { each: eachAnew(asked.uid === tcUid() ? asked.word : ''), on: null });
+/** What of an assignment's text (tcText) is of the colours, and what of the time, with the generators that they are said in. */
+const halvesOf = (text) => { const parts = text.split('_'), of = (kinds) => parts.filter((x) => kinds.includes(x[0])).join('_'); return { color: of('gcp'), time: of('gt') }; };
+/** The assignment `tc` is another one than the last, on the same piece: a half of it that is the same, word for word, leaves the jets what they had of it. (After a cut the colours of 9 of 12 jets went with an offset in time that was put on beside them) */
+function sharedWith(tc, before) {
+  if (!before || before.uid === tc.uid || before.sig !== tc.sig || before.kind !== tc.kind || before.pantsKey !== tc.pantsKey || !before.each.of.size) return null;
+  const a = halvesOf(before.text), b = halvesOf(tc.text), color = tc.n > 1 && a.color === b.color, time = tc.m > 1 && a.time === b.time;
+  return color || time ? { of: before.each.of, color, time } : null;
+}
+
 const affInv = (A) => {
   const d = A[0] * A[4] - A[1] * A[3];
   return [A[4] / d, -A[1] / d, (A[1] * A[5] - A[4] * A[2]) / d, -A[3] / d, A[0] / d, (A[3] * A[2] - A[0] * A[5]) / d, 0, 0, 1];
@@ -826,6 +845,8 @@ export const tcPillowMark = (st) => { const [a, b, c, d, x, y] = toldBack(tcTold
 const thenTold = ([a, b, c, d, x, y], [e, f, g, h, z, w]) => [a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h, a * z + b * w + x, c * z + d * w + y];
 const toldAs = ([a, b, c, d, x, y], [u, v]) => [a * u + b * v + x, c * u + d * v + y];
 const toldBack = ([a, b, c, d, x, y]) => { const k = a * d - b * c; return [d / k, -b / k, -c / k, a / k, (b * y - d * x) / k, (c * x - a * y) / k]; };
+/** The place that is u, v in the slides of the square pillow, in those of 2222 as the state `st` has it. */
+export const tcSquareIn = (st, uv) => toldAs(toldBack(tcToldFrom(st).at), uv);
 /** And of two states of 2222, `was` and `now` (tcToldFrom): the place that is u, v in the slides of now, in those of was. */
 export const tcToldSince = (was, now) => thenTold(toldBack(was.at), now.at);
 /** Where a place counted in the slides of the piece `base` was counted in those of the last plan's: there too, but for a Cut of 2222 in between. Null where nobody knows what came between. */
@@ -918,6 +939,7 @@ function expressIn(base, a, stdVals) {
  *   lat (E)        the surface's own lattice, and the values of its two slides
  *   base           the surface's own domain (the jets are laid on it and then copied)
  *   uid, prev      the assignment's number, and where the piece is the last one reshaped: { tc, A, Ai } (see linkOf)
+ *   each           what each jet has, by its name (jet-copies.js): one for all the pieces of the same pairs of pants
  * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { st, geo, frames, pantsKey, shape }).
  */
 export function tcPlan(base, sig, link = null, clocks = false) {
@@ -1160,10 +1182,13 @@ function planOf(base, sig, link, clocks) {
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
-    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null,
+    pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null, each: null,
   };
+  // (what each jet has goes along from piece to piece, to another print's plan on the same piece too, and after a Cut is told anew: jet-copies.js)
+  const goesOn = carry && !cut ? prev : !prev && last?.uid === uid && last.tc.base === base ? last.tc : null;
+  tc.each = goesOn ? goesOn.each : prev ? eachAnew() : asked.uid === uid ? eachAnew(asked.word) : eachAnew('', sharedWith(tc, last?.tc));
   if (carry) {
-    // (the last piece's own account is kept for the jets, which take their colours and times over from it; no farther back)
+    // (the last piece's own account is kept for the jets, which take their colours and times over from it after a Cut; no farther back)
     tc.prev = { tc: prev, A: carry.A, Ai: carry.Ai };
     prev.prev = null;
   }

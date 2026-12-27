@@ -8,8 +8,9 @@ import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { tcLocate } from './tc-kernel.js';
+import { invIso } from './tc-group.js';
 import { TUNE } from './jet-look.js';
-import { anchorsIn } from './jet-anchors.js';
+import { anchorsIn, homesOf } from './jet-anchors.js';
 
 /** One step along a frame's heading, in each geometry (a frame's columns: its heading, its left, its place). */
 const STEP = {
@@ -163,6 +164,8 @@ export function jetFrames(model, domain, sc = null) {
 /**
  * The nozzles of a surface, as frames in the plane the fluid's domain is drawn in (before folding): each
  * { kind, fi, J, sway, tilt, gain } with J the frame (origin where the ink enters, x axis the way it blows).
+ * Under an assignment (`tc`) each has a name besides, `id`, its feature's and its place among that one's nozzles, and `way`: the symmetry that has carried it here from
+ * the copy of its feature that is the feature's own (jet-anchors.js, homesOf; none where that has none).
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
@@ -172,15 +175,17 @@ export function jetNozzles(model, domain, sc = null, tc = null) {
   const all = { K, domain, tc, anchors, P2D, bodiless, ...framesIn(K) };
   const count = anchors.reduce((n, a) => n + (a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(all, a) ? 2 : onLine(all, a)), 0);
   const flare = K !== 'H' ? 0 : anchors.reduce((s, a) => s + (isFunnel(a) && a.len > 0 ? (a.kind === 'halfFunnel' ? 0.5 : 1) * a.len * Math.sinh(TUNE.flare) : 0), 0);
-  const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [];
+  const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [], home = tc ? homesOf(model, domain) : null;
   for (const a of anchors) {
     const D = mul(P2D, a.B);
     if (!D.every(Number.isFinite)) continue;
     const r = K === 'H' ? Math.min(2.2 * r0, Math.max(r0, 1.3 * cellAt(domain, toDisc(foldPoint(domain, [D[2], D[5], D[8]]).q)))) : r0;
     // (`r`: a nozzle's radius at this feature, `r0` anywhere on the surface. `push` lays one nozzle; what it is told in `more` stands over the rest)
     const push = (J, more) => out.push({ kind: a.kind, fi: a.fi, order: a.order, part: (a.kind === 'corner' || a.kind === 'ideal-corner') && a.sub ? a.sub : 0, J, radius: r, base: r0, sway: 0.45, gain: 1, ...more });
-    const lay = LAY[a.kind];
+    const lay = LAY[a.kind], first = out.length;
     if (lay) lay({ ...all, a, D, r, r0, out, push });
+    const F = home?.(a, D), way = F ? mul(D, invIso(K, F)) : null;
+    if (home) for (let i = first; i < out.length; i++) Object.assign(out[i], { id: `${a.fi}.${a.sub || 0}.${i - first}`, way });
   }
   return out;
 }

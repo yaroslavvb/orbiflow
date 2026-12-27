@@ -1,104 +1,132 @@
 // jet-copies.js — the jets under "Time + Color": the nozzles of the surface's own piece laid once in every copy of it that the
 // fluid's piece holds, with the colour and the time each copy says.
+//
+// What a jet has. Each nozzle has a colour, a part of the period and a way that its round runs, { c, t, r }: its own, and the other images of it have what the assignment makes of them. As an assignment is put on every nozzle in the home
+// copy of the surface's piece has the first colour and the first moment. From then on each keeps what it has, whatever becomes of the piece: a slider moves its walls past a nozzle, and a cut lays another one, round another point.
+//
+// So that is told where nothing moves, on the copy of its feature that is the feature's own (jet-anchors.js, homesOf), and goes along with the assignment from piece to piece, whichever print is up (`tc.each`, tc-kernel.js). A cut gives the
+// surface other pairs of pants, and other own copies with them: what each nozzle had is then looked up where it stands (carriedLabel). An address says it where a page that it opens would not have it so by itself (tcEachWord).
+//
+// Until Sun 27 Dec 2026 a nozzle's colour was taken over from the piece before, and that was all there was of it: it lasted while the Jets were up. After a cut in the Jets, the Scrolls and back 3 to 9 of the 12 jets of 3333 had another
+// colour, and so had they by the page's own link.
 
-import { mul } from './hyp.js';
-import { tcColorOf, tcMoves, tcLocate, tcDepth, tcMirrorBeside } from './tc-kernel.js';
-import { gapOf } from './tc-group.js';
+import { det, mul } from './hyp.js';
+import { tcColorOf, tcMoves, tcLocate, tcEachNow, tcMirrorBeside } from './tc-kernel.js';
+import { apply3, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js';
 import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
+import { shapeOfKey } from './fluid-domain-key.js';
 
-/** How far apart two frames stand (a nozzle's place and heading): { pos, dir }, their own points and a point `s` ahead of each. */
-function frameGap(kind, F, G, s) {
-  const ahead = (M) => {
-    if (kind === 'E') { const l = Math.hypot(M[0], M[3]) || 1; return [M[2] + (s * M[0]) / l, M[5] + (s * M[3]) / l, 1]; }
-    const c = kind === 'H' ? Math.cosh(s) : Math.cos(s), sn = kind === 'H' ? Math.sinh(s) : Math.sin(s);
-    return [sn * M[0] + c * M[2], sn * M[3] + c * M[5], sn * M[6] + c * M[8]];
-  };
-  return { pos: gapOf(kind, [F[2], F[5], F[8]], [G[2], G[5], G[8]]), dir: gapOf(kind, ahead(F), ahead(G)) };
+/** How far the nozzle J stands from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. */
+function farFrom(kind, F, J, s) {
+  const c = kind === 'H' ? Math.cosh(s) : kind === 'S' ? Math.cos(s) : 1, sn = kind === 'H' ? Math.sinh(s) : kind === 'S' ? Math.sin(s) : s, ahead = (M) => [sn * M[0] + c * M[2], sn * M[3] + c * M[5], sn * M[6] + c * M[8]];
+  const R = mul3(invIso(kind, F), J), turned = det(F) < 0 ? -1 : 1, side = Math.abs(R[3]) > 1e-3 ? turned * R[3] : Math.abs(R[2]) > 1e-3 ? R[2] : turned * R[5];
+  return gapOf(kind, placeOf(F), placeOf(J)) + gapOf(kind, ahead(F), ahead(J)) + (side < 0 ? 1e-3 * s : 0);
+}
+const placeOf = (F) => [F[2], F[5], F[8]];
+
+/** So far from a nozzle, in the lengths of the surface, its place of before is looked for. */
+const REACH = 4;
+/**
+ * What a nozzle had on the last piece of surface, for the piece that is that one after a Cut (tc.prev, tc-kernel.js): { c, t, r }, or null where that had no such nozzle.
+ *
+ * The nozzle's home frame J0 is laid over the last piece, and of all the images of the old nozzle round it there the nearest is taken, by its place and its heading. For a cut leaves a nozzle where it is on some features alone: its frame
+ * is that of its pair of pants, and round a cone point it is turned by up to half of the way to the next one then, along a mirror or a handle it goes by up to half of its length.
+ */
+function carriedLabel({ kind, scale, prev }, key, J0) {
+  const old = prev?.tc, its = old?.laid?.find((c) => c.key === key);
+  if (!its) return null;
+  const Y = mul3(prev.A, J0), loc = tcLocate(old, placeOf(Y)), F0 = mul3(loc.f, Y), most = gapOf(kind, placeOf(F0), old.p0) + REACH * scale, sig = (F) => [F[2], F[5], F[0], F[3]].map((x) => Math.round(x * 2000)).join(','), seen = new Set([sig(F0)]), todo = [{ F: F0, vi: loc.vi }];
+  let best = 0, least = Infinity;
+  for (const { F, vi } of todo) {
+    const far = farFrom(kind, F, its.J, 0.3 * scale);
+    if (far < least) { least = far; best = vi; }
+    for (const wall of old.walls) {
+      const next = mul3(wall.gInv, F), k = sig(next);
+      if (seen.has(k) || !(gapOf(kind, placeOf(next), old.p0) < most)) continue;
+      seen.add(k);
+      todo.push({ F: next, vi: old.mul[vi * old.N + wall.vi] });
+    }
+  }
+  return had(old, old.vals[best], its.its);
+}
+
+/** What a nozzle has in a copy of the value v, where it has { c, t, r } at home. (The copy's value after the nozzle's own: tc-group.js, valMul) */
+const had = ({ m }, v, { c, t, r }) => ({ c: v.p[c % v.p.length], t: mod(v.t + (v.r ? -t : t), m), r: !!v.r !== !!r ? 1 : 0 });
+/** The value that takes what the nozzle `nz` has on its feature's own copy over to the image of it in the home copy of the piece, which the symmetry f brings there from the copy `vi`. */
+function homeward(tc, nz, vi) {
+  const { vals, m } = tc, back = valInv(vals[vi], m);
+  return nz.way ? valMul(back, vals[tcLocate(tc, apply3(nz.way, tc.p0)).vi], m) : null;
 }
 
 /**
- * The colour and the time a nozzle had on the last piece of surface, for the piece that is that one reshaped
- * (tc.prev, tc-kernel.js): { c, t } or null where the last piece had no such nozzle there. The nozzle's home frame
- * J0 is laid over the last piece; the copy of that piece it comes into is found, and there the last piece's own
- * nozzle of the same feature that stands in the same place with the same heading. A nozzle on a point where copies
- * meet (a cone point, a corner) stands in several copies at once: the walk goes on round the point, from copy to
- * copy, to the one where the headings agree.
+ * What a nozzle has as an assignment is put on, in the home copy of the piece: the first colour and the first moment. But a jet that runs beside a mirror takes a colour that the mirror keeps, where there is one, so that the
+ * jet and its image across the mirror are one plume of one colour.
  */
-function carriedLabel(tc, key, J0, radius) {
-  const pv = tc.prev, old = pv && pv.tc;
-  if (!old || !old.laid || !old.laid.length) return null;
-  const cands = old.laid.filter((c) => c.key === key);
-  if (!cands.length) return null;
-  const kind = tc.kind, s = kind === 'E' ? Math.max(1e-9, 0.5 * radius) : 0.3, tol = 0.7 * tcDepth(old), N = old.N;
-  const Y = mul(pv.A, J0), loc = tcLocate(old, [Y[2], Y[5], Y[8]]);
-  let best = null, frontier = [{ F: mul(loc.f, Y), vi: loc.vi }];
-  const seen = new Set(), sig = (F) => [F[2], F[5], F[0], F[3]].map((x) => Math.round(x * 2000)).join(',');
-  seen.add(sig(frontier[0].F));
-  for (let depth = 0; depth <= 8 && frontier.length; depth++) {
-    const next = [];
-    for (const st of frontier) {
-      for (const c of cands) {
-        const g = frameGap(kind, st.F, c.J, s);
-        if (g.pos <= tol && (!best || g.pos + g.dir < best.score)) best = { score: g.pos + g.dir, c, vi: st.vi };
-      }
-      if (depth === 8) continue;
-      for (const wl of old.walls) {
-        const F2 = mul(wl.gInv, st.F);
-        if (!cands.some((c) => frameGap(kind, F2, c.J, s).pos <= tol)) continue;
-        const k = sig(F2);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        next.push({ F: F2, vi: old.mul[st.vi * N + wl.vi] });
-      }
-    }
-    frontier = next;
+function firstOf(tc, nz, J0) {
+  const mr = tc.n > 1 ? tcMirrorBeside(tc, [J0[2], J0[5], J0[8]]) : null;
+  if (!mr || !(nz.kind === 'corner' || nz.kind === 'mirror' || mr.dist < 2 * nz.radius)) return { c: 0, t: 0, r: 0 };
+  const p = tc.vals[mr.vi].p, kept = p[0] === 0 ? 0 : p.findIndex((x, c) => x === c);
+  return { c: Math.max(0, kept), t: 0, r: 0 };
+}
+const alike = (a, b) => a.c === b.c && a.t === b.t && !a.r === !b.r;
+/** And on its feature's own copy that, `first`; but for the half that the assignment before had as well. */
+function sharing({ had: before }, key, first) {
+  const x = before?.of.get(key);
+  return x ? { c: before.color ? x.c : first.c, ...(before.time ? { t: x.t, r: x.r } : { t: first.t, r: first.r }) } : first;
+}
+
+// In an address what the jets have is a word (`each=`): the colours, a digit for each jet in the order of its feature, and the times, a digit to a part of the period, with an r before one whose round runs backwards: c0211_t0r1.
+// Those that are left out at the end are 0, the first colour and the first moment.
+/** That word, or '': a page that opens on this shape has it so by itself. */
+export function tcEachWord() {
+  const { each, on } = tcEachNow();
+  if (!each.of.size || each.plain === shapeOfKey(on.base.key)) return each.word;
+  const order = ([a], [b]) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : x[i] - y[i]; }, all = [...each.of].sort(order).map(([, its]) => its);
+  return [['c', ({ c }) => c], ['t', ({ t, r }) => (r ? 'r' : '') + t.toString(12)]].map(([kind, of]) => kind + all.map(of).join('').replace(/(?<!r)0+$/, '')).filter((x) => x.length > 1).join('_') || 'c0';
+}
+/** And read back, for an assignment of n colours and m parts of the period: what the i-th jet has. */
+function eachIn(word, { n, m }) {
+  const [c, t] = ['c', 't'].map((kind) => word.split('_').find((x) => x[0] === kind)?.slice(1).match(/r?[0-9ab]/g) ?? []);
+  return (i) => ({ c: Number(c[i] ?? 0) % n, t: parseInt((t[i] ?? '0').replace('r', ''), 12) % m, r: t[i]?.[0] === 'r' ? 1 : 0 });
+}
+
+/**
+ * Each of the nozzles of the surface's own piece in the home copy, `most` of them: [{ nz, moves, its }], its place there the first of `moves`, `its` what it has. It is written down on the piece (`tc.laid`), for the piece after a Cut to look it up, and with
+ * the assignment (`tc.each`), for every other. No jet is laid by this.
+ */
+export function tellNozzles(tc, nozzles, most = Infinity) {
+  const { each } = tc, out = [], laid = [], own = [], said = each.word ? eachIn(each.word, tc) : null;
+  each.word = '';
+  for (const nz of nozzles) {
+    if (out.length >= most) break;
+    const J = nz.J;
+    if (!J.every(Number.isFinite)) continue;
+    const at = [J[2], J[5], J[8]], { vi } = tcLocate(tc, at), moves = tcMoves(tc, at), J0 = mul(moves[0].M, J), way = homeward(tc, nz, vi), to = (x) => (way ? had(tc, way, x) : x), from = (x) => (way ? had(tc, valInv(way, tc.m), x) : x);
+    const key = nz.id, first = firstOf(tc, nz, J0);
+    if (!each.of.has(key)) { const was = carriedLabel(tc, key, J0); each.of.set(key, said ? said(out.length) : was ? from(was) : sharing(each, key, from(first))); }
+    const its = to(each.of.get(key));
+    own.push(alike(its, first)); laid.push({ key, J: J0, its });
+    out.push({ nz, moves, its });
   }
-  if (!best) return null;
-  // (the copy's value after the nozzle's own time there: tc-group.js, valMul)
-  const v = old.vals[best.vi], m = old.m;
-  return { c: v.p[best.c.tcc % v.p.length], t: (((v.t + (v.r ? -1 : 1) * (best.c.tct || 0)) % m) + m) % m, r: !!v.r !== !!best.c.tcr ? 1 : 0 };
+  tc.laid = laid;
+  // (where a page that opens on this shape has them so by itself)
+  if (!tc.clocks) each.plain = own.every(Boolean) ? shapeOfKey(tc.base.key) : '';
+  return out;
 }
 
 /**
  * The nozzles of the surface's own piece, each laid once in every copy of it ("Time + Color"): whole sets of copies
  * only, as many nozzles as the budget has room for. Each copy knows its value (`tcv`), the nozzle it is a copy of
  * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`; `tcr`: its round
- * runs backwards there, which a nozzle taken over from a copy that turned time round does). The home ones
- * are written on the piece's own account (`tc.laid`), for the next piece to take over (carriedLabel). `mid`: from the
+ * runs backwards there, which a nozzle that has stood in a copy that turned time round may do). `mid`: from the
  * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain-kernel.js).
  */
 export function tcNozzles(tc, nozzles, mid, budget) {
-  const N = tc.N, most = Math.max(1, Math.floor(budget / N)), out = [], laid = [];
-  let src = 0;
-  for (const nz of nozzles) {
-    if (src >= most) break;
-    const J = nz.J;
-    if (!J.every(Number.isFinite)) continue;
-    const moves = tcMoves(tc, [J[2], J[5], J[8]]), J0 = mul(moves[0].M, J);
-    // (the colour at home: the first one; but a jet that runs beside a mirror takes one that the mirror keeps, where
-    // there is one, so that the jet and its image across the mirror are one plume of one colour)
-    let tcc = 0, tct = 0, tcr = 0;
-    if (tc.n > 1) {
-      const mr = tcMirrorBeside(tc, [J0[2], J0[5], J0[8]]);
-      if (mr && (nz.kind === 'corner' || nz.kind === 'mirror' || mr.dist < 2 * nz.radius)) {
-        const p = tc.vals[mr.vi].p;
-        if (p[0] !== 0) { const kept = p.findIndex((x, c) => x === c); if (kept >= 0) tcc = kept; }
-      }
-    }
-    // (the piece is the last one reshaped by a slider: the nozzle keeps the colour and the time it had there)
-    const key = `${nz.kind}:${nz.fi}:${nz.part || 0}:${nz.sub || 0}`;
-    const was = tc.prev ? carriedLabel(tc, key, J0, nz.radius) : null;
-    if (was) { tcc = was.c; tct = was.t; tcr = was.r || 0; }
-    laid.push({ key, J: J0, tcc, tct, tcr });
-    for (const mv of moves) {
-      const M = mid ? mul(mid, mv.M) : mv.M;
-      out.push({ ...nz, J: mul(M, J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc, tct, tcr });
-    }
-    src++;
-  }
-  tc.laid = laid;
-  return out;
+  return tellNozzles(tc, nozzles, Math.max(1, Math.floor(budget / tc.N))).flatMap(({ nz, moves, its }, src) => moves.map((mv) => {
+    const M = mid ? mul(mid, mv.M) : mv.M;
+    return { ...nz, J: mul(M, nz.J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc: its.c, tct: its.t, tcr: its.r };
+  }));
 }
 
 /**

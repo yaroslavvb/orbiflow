@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import { createPageState } from '../src/page-state.js';
 import { createPageUrl } from '../src/page-url.js';
 import { decode, piecesOf, cutsOf } from '../src/model.js';
-import { tcStandOn } from '../src/tc-kernel.js';
+import { tcEachAsked, tcStandOn } from '../src/tc-kernel.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { tcSigOf } from '../src/fluid-domain.js';
 
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
@@ -208,6 +210,17 @@ test('the address says how 2222 lies after its cuts where nothing else does, und
   // (until Sat 26 Dec 2026 only beside an assignment: in the page of the link the names on its points stood on their heads, and after a second cut the bands went round it another way)
   const said = (copy) => { page.view.m = decode('k=2222&e=01.32_2_0_1'); if (copy) tcStandOn(page.view.m.st, copy); return /copy=([^&]*)/.exec(url.fullAddress())?.[1] ?? ''; };
   assert.deepEqual(['', '-1_0_0_-1_0_1', '1_0_0_1_1_0', '-1_0_0_-1_1_1'].map(said), ['', '-1_0_0_-1_0_1', '', '-1_0_0_-1_1_1']);
+}));
+
+test('the address says what each jet has, beside the assignment that it has it of, where the surface does not open so by itself; and no print without colours says it', () => pageAt(({ page, url }) => {
+  // (after a cut the page alone knew: test/jets-keep.test.js)
+  page.view.m = decode('k=3333'); tcSet({ ...tcParse('c3.0.1.2'), sig: tcSigOf(page.view.m) });
+  try {
+    const said = (kind, word) => { page.print.kind = kind; tcEachAsked(word); return /tc=[^&]*(?:&each=[^&]*)?/.exec(url.fullAddress())?.[0] ?? ''; };
+    assert.equal(said('jets', 'c012'), 'tc=c3.0.1.2&each=c012');
+    for (const kind of ['scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
+    assert.equal(said('jets', ''), 'tc=c3.0.1.2'); assert.equal(said('weave', 'c012'), '');
+  } finally { tcClear(); }
 }));
 
 test('the page\'s script takes its own element out of the document before it does anything else', () => {

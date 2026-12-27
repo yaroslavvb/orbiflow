@@ -14,7 +14,7 @@ import { gapOf } from './tc-group.js';
 import { JET_INKS } from './ink-palette.js';
 import { cellAt, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
-import { tcNozzles, timedJets } from './jet-copies.js';
+import { tellNozzles, tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';
 export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles } from './jet-nozzles.js';
@@ -46,6 +46,13 @@ export function buildJets(model, domain, sc = null) {
   if (domain.kind === 'H' && domain.colorSym && domain.colorSym.inks) inkBySlots(domain, jets, wells);
   const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
   return tc ? timedJets(domain, set, sources.length) : set;
+}
+
+/** What each jet has is told on the piece of a plan that no jets are laid for, as the Scrolls' or the Clocks' is, right before a cut and right after it: the next piece looks it up there (page-time-color.js, countOn). On the plane it is told by places that no cut moves. */
+export function tellJets(model, tc) {
+  if (tc?.kind !== 'H' || !(tc.each.of.size || tc.each.word || tc.prev?.tc.laid)) return;
+  const sources = jetNozzles(model, tc.base, null, tc);
+  tellNozzles(tc, sources, Math.floor(budgetOf(sources, tc).jets / tc.N));
 }
 
 /** How many jets and wells the piece may have. */

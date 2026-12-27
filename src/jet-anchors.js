@@ -6,10 +6,12 @@ import { clamp, transpose3 } from './gl-math.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
 import { featuresOf } from './model.js';
-import { invE } from './euclid-model.js';
+import { frameE, invE, modelOfEuclid } from './euclid-model.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
+import { CONES, modelOf } from './flat.js';
 import { picToDomMatrix } from './fluid-domain-frame.js';
-import { SCENE_REACH, SELF, handleRoom, hyperbolicAnchors } from './jet-anchors-hyp.js';
+import { SCENE_REACH, SELF, handleRoom, hyperbolicAnchors, treeAnchors } from './jet-anchors-hyp.js';
+import { tcSquareIn } from './tc-kernel.js';
 
 /** The picture's frame of every feature that carries a jet: [{ kind, order, B, fi, len? }]. */
 export function jetAnchors(model, sc) {
@@ -153,4 +155,26 @@ export function anchorsIn(model, domain, sc = null) {
   }
   const P2D = K === 'H' ? picToDomMatrix(model, domain).M : K === 'E' ? invE(model.st.view) : transpose3(model.st.view || I3);
   return { anchors, P2D };
+}
+
+/**
+ * Which copy of a feature is its own one: (a, D) -> the frame that this has on the fluid's ground, for the anchor `a` whose frame there is D. The two are images of one another, and it is the same copy whatever a slider, a hand or another point of view
+ * has made of the picture: on the hyperbolic plane the one in the tree of pants, from the pair that the piece stands on, and on a flat surface the group's own first. What a jet has under "Time + Color" is told from there (jet-copies.js). Null for a
+ * feature that has none: on a ball and on a flat surface with one shape only, where nothing moves, and on a tube, where no offset goes over from one shape to the next.
+ */
+export function homesOf(model, domain) {
+  const { kind, st } = model, none = () => null;
+  if (kind === 'H' && !st.elementary) { const at = treeAnchors(model, domain.domPants); return (a) => { const F = at.get(`${a.fi}.${a.sub || 0}`); return F ? mul(domain.C0, F) : null; }; }
+  if (kind !== 'E' || (model.euclid && !(st.dim > 0))) return none;
+  if (model.euclid) {
+    const { pointSites, bandSites, v2 } = modelOfEuclid(st), first = (list, fi) => list.find((x) => x.f === fi);
+    return ({ fi }, D) => {
+      const point = first(pointSites, fi), s = point || first(bandSites, fi);
+      // (in 22* and 22x every other row of the mirrors, or of the crosscaps, is listed looking the way that the first one does, and an image of that looks the other way: for those rows the own copy is taken from its other end)
+      return s ? frameE(s.x, s.y, s.ang + (!point && v2 && Math.round((2 * (D[5] - s.y)) / v2[1]) % 2 ? Math.PI : 0), s.flip) : null;
+    };
+  }
+  // (2222 is told from other points after a cut: its own copies are those of the square pillow that it opens as. A frame at a cone point is turned as the picture is, and of the two that this can be, half a turn apart, it is the one that looks along that one's side)
+  const { v1, v2 } = modelOf(st), at = (uv) => { const [u, v] = tcSquareIn(st, uv); return [u * v1[0] + v * v2[0], u * v1[1] + v * v2[1]]; }, o = at([0, 0]), e = at([1, 0]);
+  return ({ fi }, D) => { const [x, y] = at(CONES[fi].map((v) => v / 2)), s = D[0] * (e[0] - o[0]) + D[3] * (e[1] - o[1]) < 0 ? -1 : 1; return [s * D[0], s * D[1], x, s * D[3], s * D[4], y, 0, 0, 1]; };
 }
