@@ -1302,8 +1302,8 @@ export function heldSet(kind, gens, images, m) {
  * with its linear part in the plane A (by rows), the parts of the period that g costs, and how g moves the colours
  * (`p`, which the engine does not use: the flow has no colour; the checks of the law read it):
  *   { part (seconds), key, list: [{ M, t, A, parts, p }…] }   (all active generators, or null)
- * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell. `on`: how a motion lies in it; a rosette's
- * square, whose turns are about its middle, takes them in any numbers (onCell).
+ * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell. `on`:
+ * how a motion lies in it. A rosette's square takes a turn about its middle in any numbers, whole or not (onCell).
  */
 export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0, on = onTorus) {
   const list = [];

@@ -362,6 +362,7 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
       const st = f.holdStats(), step = rec.draws, at = step.findIndex(isPull);
       assert.ok(st.on && st.pulls > 0 && at >= 0 && step[at].p.fs === pull, `${sig} ${text}: the hand pulls (${st.pulls} pulls)`);
       if (d.kind === 'E') assert.equal(step[at].u.uDisc, d.rosette ? 1 : 0, `${sig} ${text}: a rosette's turns keep the disc in its square, and nothing is pulled past it`);
+      assert.equal(st.rate, d.kind === 'H' || d.rosette ? HOLD_RATE_H : HOLD_RATE, `${sig} ${text}: as strongly as it opens there`);
       for (const fs of [CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, ADVECT_VEL_FS]) {
         const k = step.findIndex(is(fs));
         assert.ok(k > at, `${sig} ${text}: before the flow is worked on`);
