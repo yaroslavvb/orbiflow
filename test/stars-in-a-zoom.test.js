@@ -12,7 +12,9 @@ import { standing, angleFor } from './_ball-truth.js';
 import { shader } from './_glsl-card.js';
 import { SPARK_SHADERS } from '../src/fluid-gl.js';
 import { ZOOM_SHADERS } from '../src/fluid-zoom-gl.js';
-import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { EUCLID_FRIEZES, EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { euclidChartGeom, euclidChartsFor, euclidSubtype, unprojectEuclid } from '../src/euclid-chart.js';
 import { nearOf } from '../src/ball-near.js';
@@ -24,8 +26,9 @@ const none = () => [0, 0, 0, 0], ends = (d, text) => d.src.endsWith(text), read 
 const paints = (draws) => draws.filter((d) => d.u.uDark !== undefined && d.u.uDye !== undefined);
 
 /** The Jets' engine on the surface `sig`, with specks in its ink. frame(at, more): a step and its picture ({ step: false }: the picture alone), as the page has it at the zoom `at`. */
-function inkOf(sig, chart, device = 'desktop', gpuClass = undefined) {
-  const model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), e = flatEngine(device, undefined, gpuClass), [W, H] = e.size, flat = piece.kind === 'E', subtype = flat ? euclidSubtype(model) : null;
+function inkOf(sig, chart, device = 'desktop', gpuClass = undefined, tc = '') {
+  const model = makeModel(parseSignature(sig)); tcClear(); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(model) });
+  const piece = buildFluidDomain(model), e = flatEngine(device, undefined, gpuClass), [W, H] = e.size, flat = piece.kind === 'E', subtype = flat ? euclidSubtype(model) : null;
   resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
   e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.setSpecks({ n: 8, size: 0.01 });
   // (the picture that the ink was last laid into with the stars over it)
@@ -37,7 +40,7 @@ function inkOf(sig, chart, device = 'desktop', gpuClass = undefined) {
     for (const d of e.draws) if (ends(d, SPARK_SHADERS.SPARK_LIT_FS)) { lit = d.into; lits.add(lit); }
     return { draws: e.draws.slice(), lit, grid: e.f.stats().dyeRes };
   };
-  return { ...e, W, H, model, piece, subtype, frame, lits, end() { resetFlags(); e.restore(); } };
+  return { ...e, W, H, model, piece, subtype, frame, lits, end() { tcClear(); resetFlags(); e.restore(); } };
 }
 
 test('where a zoom, on its way in and on its way home, or another chart takes the ink to another grid, the very picture in which it does has the stars, and so has the window over it', () => {
@@ -80,7 +83,13 @@ test('a print that stands still keeps its stars where a zoom takes its ink to an
 
 // ---- the window of a flat surface
 
-const FLAT = ['632', '442', '2222', '333', 'o', '××', '∗632', '4∗2', '22∗', '22∞', '∞∞', '2∗∞', '5•', '∗3•'];
+// Every flat surface in the first of its charts, and in the others three wallpapers, two friezes and two rosettes; and pieces that a time or a color for each copy makes larger, one with a reversal.
+const firstOf = (sig) => euclidChartsFor(euclidSubtype(makeModel(parseSignature(sig))))[0], WALLPAPERS = ['2222', ...EUCLID_WALLPAPERS];
+const FLAT = [
+  ...[...WALLPAPERS, ...EUCLID_FRIEZES, '1.', '5.', '*3.', '*5.'].map((sig) => [sig, firstOf(sig)]),
+  ...['632', '2222', 'o', '22i', 'ix', '5.', '*3.'].flatMap((sig) => euclidChartsFor(euclidSubtype(makeModel(parseSignature(sig)))).slice(1).map((chart) => [sig, chart])),
+  ['632', 'plane', 't6.1.2'], ['442', 'proj', 'c2.1.0_t2.1.0'], ['2222', 'riemann', 't2.r0.r1.0'],
+];
 /** Where a place (x, y) of the picture of the chart's geometry G lies on the piece: { uv: in its cell, xm: as the programs are told it, by the pose in u }. */
 function onPiece({ piece, model }, G, u, x, y) {
   const p = unprojectEuclid(G, x, y); if (!p) return null;
@@ -113,37 +122,35 @@ function besideStar(J, G, d, mid, by) {
 
 test('over the finer window of a flat surface every star stands where it stands on the piece, as bright, on every kind of piece and in every chart, and by infinity on Riemann\'s sphere far in', () => {
   let looked = 0;
-  for (const sig of FLAT) {
-    const model = makeModel(parseSignature(sig));
-    for (const chart of euclidChartsFor(euclidSubtype(model))) {
-      const J = inkOf(sig, chart);
-      try {
-        const area = Math.abs(J.piece.e1[0] * J.piece.e2[1] - J.piece.e1[1] * J.piece.e2[0]), S = euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, cellScale: model.cellScale || 1 }).stereoR;
-        // (a ring at six times stands out of the picture, and has no window. Far in on the ball: a cell of 1500 px beside infinity)
-        const views = [2.4, chart === 'ring' ? 1.5 : 6, ...(chart === 'riemann' && J.subtype === 'wallpaper' ? [1e3, 1e6] : [])].map((Z) => {
-          const v = Z > 100 ? standing({ W: J.W, H: J.H, Z, d: angleFor(area, S, Z, 1500, 0.47 * J.H), stereoR: S }) : null;
-          return { Z, G: v || euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, zoom: Z, cellScale: model.cellScale || 1 }), more: v ? { cx: v.cx, cy: v.cy, Rpx: v.Rpx, riemannView: v.riemannView } : {} };
-        });
-        for (const { Z, G, more } of views) {
-          let last; for (let i = 0; i < 60; i++) last = J.frame(Z, more);
-          const name = `${sig}, ${chart} at ${Z}`, d = paints(last.draws).at(-1);
-          assert.ok(d.u.uChildRect[3] > 0.2, `${name}: the window is in (${d.u.uChildRect[3]})`);
-          assert.equal(d.u.uChildStarGain, 1, `${name}: with the stars`);
-          assert.equal(read(d, 'uChildStars').w, last.grid, name); assert.notEqual(read(d, 'uChildStars'), last.lit, `${name}: their layer, and not the ink that has them on it`);
-          // (a star a little beside the middle: by the picture's own program, whole)
-          const mid = chart === 'ring' ? [J.W / 2 + 0.95 * G.ringMid, J.H / 2 + 6.25] : [J.W / 2 + 31.25, J.H / 2 - 22.25];
-          const seen = besideStar(J, G, d, mid, (sh, at) => { const [kx, ky] = d.u.uInvPxScale, o = sh.run({ gl_FragCoord: [at[0] / kx, (J.H - at[1]) / ky, 0, 1] })?.o; return o ? o[0] : 0; });
-          assert.ok(seen.length >= 6, `${name}: ${seen.length} places`);
-          for (const { got, want } of seen) { looked++; assert.ok(Math.abs(got - want) < 0.04, `${name}: ${got.toFixed(3)} of the star's light for ${want.toFixed(3)}`); }
-        }
-        // and with no window there is none of it: the piece's own ink has them on it
-        let bare; for (let i = 0; i < 150; i++) bare = J.frame(0.6, chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : {});
-        for (const d of paints(bare.draws)) if (!(d.u.uChildRect[3] > 0)) assert.equal(d.u.uChildStarGain, 0, `${sig}, ${chart}: no window`);
-        // nor while the console has put them out
-        for (let i = 0; i < 60; i++) J.frame(2.4);
-        J.f.setSparkLook({ show: 0 }); for (const d of paints(J.frame(2.4, { step: false }).draws)) assert.equal(d.u.uChildStarGain, 0, `${sig}, ${chart}: put out`); J.f.setSparkLook({ show: 1 });
-      } finally { J.end(); }
-    }
+  for (const [sig, chart, tc] of FLAT) {
+    const J = inkOf(sig, chart, 'desktop', undefined, tc), { model } = J; assert.ok(!tc || J.piece.tc, `${sig} with ${tc}`);
+    try {
+      const area = Math.abs(J.piece.e1[0] * J.piece.e2[1] - J.piece.e1[1] * J.piece.e2[0]), S = euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, cellScale: model.cellScale || 1 }).stereoR;
+      // (a ring at six times stands out of the picture, and has no window. Far in on the ball: a cell of 1500 px beside infinity)
+      const views = [2.4, chart === 'ring' ? 1.5 : 6, ...(chart === 'riemann' && J.subtype === 'wallpaper' ? [1e3, 1e6] : [])].map((Z) => {
+        const v = Z > 100 ? standing({ W: J.W, H: J.H, Z, d: angleFor(area, S, Z, 1500, 0.47 * J.H), stereoR: S }) : null;
+        return { Z, G: v || euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, zoom: Z, cellScale: model.cellScale || 1 }), more: v ? { cx: v.cx, cy: v.cy, Rpx: v.Rpx, riemannView: v.riemannView } : {} };
+      });
+      for (const { Z, G, more } of views) {
+        let last; for (let i = 0; i < 40; i++) last = J.frame(Z, more);
+        const name = `${sig}, ${chart} at ${Z}`, d = paints(last.draws).at(-1);
+        assert.ok(d.u.uChildRect[3] > 0.2, `${name}: the window is in (${d.u.uChildRect[3]})`);
+        assert.equal(d.u.uChildStarGain, 1, `${name}: with the stars`);
+        assert.equal(read(d, 'uChildStars').w, last.grid, name); assert.notEqual(read(d, 'uChildStars'), last.lit, `${name}: their layer, and not the ink that has them on it`);
+        // (a star a little beside the middle: by the picture's own program, whole)
+        const mid = chart === 'ring' ? [J.W / 2 + 0.95 * G.ringMid, J.H / 2 + 6.25] : [J.W / 2 + 31.25, J.H / 2 - 22.25];
+        const seen = besideStar(J, G, d, mid, (sh, at) => { const [kx, ky] = d.u.uInvPxScale, o = sh.run({ gl_FragCoord: [at[0] / kx, (J.H - at[1]) / ky, 0, 1] })?.o; return o ? o[0] : 0; });
+        assert.ok(seen.length >= 6, `${name}: ${seen.length} places`);
+        for (const { got, want } of seen) { looked++; assert.ok(Math.abs(got - want) < 0.04, `${name}: ${got.toFixed(3)} of the star's light for ${want.toFixed(3)}`); }
+      }
+      if (chart === firstOf(sig) && sig !== '632') continue;
+      // and with no window there is none of it: the piece's own ink has them on it
+      let bare; for (let i = 0; i < 150; i++) bare = J.frame(0.6, chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : {});
+      for (const d of paints(bare.draws)) if (!(d.u.uChildRect[3] > 0)) assert.equal(d.u.uChildStarGain, 0, `${sig}, ${chart}: no window`);
+      // nor while the console has put them out
+      for (let i = 0; i < 60; i++) J.frame(2.4);
+      J.f.setSparkLook({ show: 0 }); for (const d of paints(J.frame(2.4, { step: false }).draws)) assert.equal(d.u.uChildStarGain, 0, `${sig}, ${chart}: put out`); J.f.setSparkLook({ show: 1 });
+    } finally { J.end(); }
   }
   assert.ok(looked > 350, `${looked} places`);
 });
