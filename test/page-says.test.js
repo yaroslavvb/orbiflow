@@ -231,6 +231,9 @@ test('while Unfold is open the card behind the ⓘ says what the edges of its ti
       assert.deepEqual(said[2 * i + 1], { said: [], open: false }, `${k}, shut`);
     });
   }));
+  // (and where an address has both of them open, as a page has that is loaded again there: the card was written before the tile lay open, and said nothing of it)
+  const [both] = await walk('k=23f&print=quotient&tab=surface&unf=0.5&info=1', [rest(8), ask((o) => ({ said: [...document.querySelectorAll('#about-body .ab-unfolded')].map((x) => x.textContent), open: o.unfold.state().open, card: o.about.state().open }))]);
+  assert.deepEqual(both, { said: ['Unfolded' + CUT + ENDLESS], open: true, card: true });
 });
 test('Zip it up says on its ground whose proof it is: it comes up with the patch, and stands there as a step plays', async () => {
   // (his note of Mon 14 Dec 2026, 21:22: "on the black background, it should, it should say something ... Maybe in the background it'll stylishly say that it's Conway's zip proof". Where it stands on his screens:
