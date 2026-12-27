@@ -7,8 +7,9 @@
 //
 //   const read = createPrintMeter()
 //   read(sample, W, H) -> { ppt, worstPpt } | null
-//        sample: { vp, corners, stride, frame, size }: the camera; the corners of the figure's mesh as they stand, so many
-//        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels. W, H: the canvas,
+//        sample: { vp, corners, stride, frame, size, fine }: the camera; the corners of the figure's mesh as they stand, so many
+//        numbers to each; the frame the pass draws (torus-print.js, updateRoll); the picture's side, texels; and, at rest, the
+//        sharp pictures that it is read off in the place of that one, each as large (fine-coat.js). W, H: the canvas,
 //        px. ppt: over the figure in sight, by area, across the way a texel is stretched most; worstPpt: 19 parts in 20 of it
 //        are under that (its few most stretched triangles say nothing of what an eye sees)
 //        or, of one that lies open: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels. (Until Fri 25 Dec 2026 only where a hand was on it. What came back soft
@@ -56,8 +57,8 @@ function openPpt({ lies, frame, size, high = size }, W, H) {
 /** How many triangles are looked at, about. */
 const SEEN = 700;
 
-/** Where corner i of the closed mesh is read, in texels; `k`: the first of the three numbers of its place, where it is read off a near copy. */
-function reader({ shape, near, view, cell }, size, uv) {
+/** Where corner i of the closed mesh is read, in texels; `k`: the first of the three numbers of its place, where it is read off a near copy (or, at rest, off one of the sharp pictures, `lens` times nearer). */
+function reader({ shape, near, view, cell }, size, uv, fine) {
   if (!isDiscShape(shape.id)) return (i) => { const p = apply(shape.view, [uv[2 * i], uv[2 * i + 1], 1]); return [size * p[0], size * p[1]]; };
   const { reach = 0, lens = 1 } = cell || {};
   const laid = (q, w) => {
@@ -66,15 +67,18 @@ function reader({ shape, near, view, cell }, size, uv) {
     if (reach > 0 && r > 1e-6) { const k = Math.min(1, (2 * Math.atanh(Math.min(0.99999, r))) / reach) / r; x *= k; y *= k; }
     return [size * (0.5 + 0.47 * lens * x), size * (0.5 - 0.47 * lens * y)];
   };
+  if (fine) return (i, k, M, near) => { const [x, y, z] = apply(M, [fine.places[k], fine.places[k + 1], fine.places[k + 2]]), r = (0.47 * near) / (z + 1); return [size * (0.5 + r * x), size * (0.5 - r * y)]; };
   if (near) return (i, k, M) => { const q = apply(M, [near.places[k], near.places[k + 1], near.places[k + 2]]); return laid(q, q[2] + 1); };
   return (i) => { const x = uv[2 * i], y = uv[2 * i + 1], r = x * x + y * y, q = apply(shape.view, [2 * x, 2 * y, 1 + r]); return laid(q, q[2] + 1 - r); };
 }
 
 /** Some of the triangles, nine numbers to each: its three corners, and the three places they are read at. */
-function take({ frame, size }) {
-  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
-  const add = (list, i, base, M) => { const c = [list[i], list[i + 1], list[i + 2]]; out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M))); };
-  if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M); }
+function take({ frame, size, fine }) {
+  const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
+  const add = (list, i, base, M, lens) => { const c = [list[i], list[i + 1], list[i + 2]]; out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M, lens))); };
+  // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves, and was blurry by the page's count where it was sharp: oo in the Chain 2.7 px to a texel for 1.2)
+  if (fine) for (const p of fine.parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens);
+  else if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M); }
   else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null);
   return Float64Array.from(out);
 }
@@ -88,11 +92,11 @@ export function createPrintMeter() {
   return (sample, W, H) => {
     if (!sample || !(W > 0 && H > 0 && sample.size > 0)) return null;
     if (sample.lies) { const ppt = openPpt(sample, W, H); return ppt > 0 && ppt < Infinity ? { ppt, worstPpt: ppt } : null; }
-    const { vp, corners, stride, frame, size } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size;
+    const { vp, corners, stride, frame, size, fine = null } = sample, same = of.shape === frame.shape && of.near === frame.near && of.view === frame.view && of.cell === frame.cell && of.size === size && of.fine === fine;
     let still = same && W === W0 && H === H0;
     for (let i = 0; still && i < 16; i++) still = eye[i] === vp[i];
     if (still) return reading;
-    if (!same) { taken = take(sample); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size }; }
+    if (!same) { taken = take(sample); of = { shape: frame.shape, near: frame.near, view: frame.view, cell: frame.cell, size, fine }; }
     eye.set(vp); W0 = W; H0 = H;
     // (a figure of the disc is laid the other way round: gl3-shaders.js, front)
     const front = isDiscShape(frame.shape.id) ? -1 : 1;

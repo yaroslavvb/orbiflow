@@ -709,7 +709,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!(tileSide > 0) || wear?.on) return null;
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
     if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
-    return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null;
+    return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
