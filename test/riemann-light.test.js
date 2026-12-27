@@ -13,7 +13,7 @@ import { flatEngine } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
-import { defaultRiemannView, euclidChartGeom } from '../src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, euclidScaleAt, unprojectEuclid } from '../src/euclid-chart.js';
 import { nearOf, placeAt } from '../src/ball-near.js';
 import { axisTurn, mul3 } from '../src/gl-math.js';
 import { resetFlags, setFlags } from '../src/flags.js';
@@ -71,6 +71,51 @@ test('at every level of the quality, and in every program of a ball that is flun
   // (the test's own worth: by the picture's own pixels a good many of these places were off by a tenth and more)
   assert.ok(asked > 3000 && worth > 200, `${asked} places asked, ${worth} of them a tenth off by the picture's own pixels`);
   assert.deepEqual([...seen].sort(), Object.keys(PAINTS).sort());
+});
+
+test('a zoom that comes home leaves the ball as bright by its side towards infinity as it was: the average of the light is there under the window that stays, and wherever more than a texel falls on a pixel', () => {
+  for (const [sig, device] of [['2222', 'desktop'], ['442', 'desktop'], ['2222', 'tablet']]) {
+    const model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), e = flatEngine(device), [W, H] = e.size, P = picToDomMatrix(model, piece), cellScale = model.cellScale || 1, view = defaultRiemannView('wallpaper');
+    resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart: 'riemann' });
+      const at = (zoom, frames) => {
+        const G = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom, cellScale, riemannView: view });
+        for (let i = 0; i < frames; i++) { e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true }); }
+        return { G, d: e.draws.filter((x) => x.u.uDark !== undefined && x.u.uEuclidChart === 2).at(-1) };
+      };
+      const near = at(2.5, 60), home = at(1, 60), { cx, cy, Rpx } = home.G;
+      assert.ok(near.d.u.uChildRect[3] > 0.5 && home.d.u.uChildRect[3] > 0.5, `${sig}, ${device}: a window, and it stays`);
+      assert.ok(home.d.u.uHasLinMip && home.d.u.uUseMip && !near.d.u.uHasLinMip, `${sig}, ${device}: the average is there where it is needed (${[home, near].map((x) => `${x.d.u.uHasLinMip} ${x.d.u.uUseMip}`)}; an ink of ${home.d.u.uDyeRes} on a cell of ${piece.e1})`);
+      // (infinity is behind, and the ball's lower edge is the nearest to it: places by that, off the window)
+      const places = [-40, -25, -10, 0, 10, 25, 40].map((g) => [cx + 0.96 * Rpx * Math.sin((g * Math.PI) / 180), cy + 0.96 * Rpx * Math.cos((g * Math.PI) / 180)]);
+      const is = lightOf(home.d, H, places), was = lightOf(home.d, H, places, { uChildRect: [0, 0, 0, 0] }), none = lightOf(home.d, H, places, { uHasLinMip: 0 });
+      places.forEach((p, i) => assert.ok(Math.abs(is[i] / was[i] - 1) < 1e-6, `${sig}, ${device}: ${is[i]} under the window, and ${was[i]} with none`));
+      assert.ok(places.filter((p, i) => none[i] / was[i] < 0.95).length > 2, `${sig}, ${device}: ${none.map((x, i) => (x / was[i]).toFixed(3))} of it without the average`);
+    } finally { resetFlags(); e.restore(); }
+  }
+});
+
+test('the average of the light is made for a picture of the ball that shows a place with more than a texel to a pixel, at every level, zoomed, turned and with a window or not; and for no other', () => {
+  const model = makeModel(parseSignature('442')), piece = buildFluidDomain(model), e = flatEngine('desktop'), [W, H] = e.size, P = picToDomMatrix(model, piece), cellScale = model.cellScale || 1, had = new Set();
+  resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
+  try {
+    e.f.setDomain(piece, { preserve: false, burst: false, chart: 'riemann' }); for (let i = 0; i < 4; i++) e.f.step(1 / 60);
+    for (const [ax, ay] of [[0, 0], [0.3, 0.2], [-0.4, 0.3], [0.1, -0.68], [0.7, 0], [-1.3, 0.9], [2.4, 0.4]]) for (const zoom of [0.7, 1, 1.4, 2, 3, 6]) for (const tier of [0, 1, 2, 3]) {
+      const view = mul3(axisTurn(1, 0, 0, ax), axisTurn(0, 1, 0, ay)), G = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom, cellScale, riemannView: view }), N = nearOf(G);
+      let d; for (let i = 0; i < 3; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true, tier }); d = e.draws.filter((x) => x.u.uDark !== undefined && x.u.uEuclidChart === 2).at(-1); }
+      // (the most texels to a pixel of the window at level 0, over the picture and by the ball's edge, as the programs count them)
+      let most = 0; const density = Math.sqrt(Math.abs(piece.inv[0] * piece.inv[3] - piece.inv[1] * piece.inv[2]));
+      const ask = (x, y) => { const at = x >= 0 && x <= W && y >= 0 && y <= H && placeAt(N, x, y); if (at) most = Math.max(most, (1024 * density * (0.82 + 0.18 * at.up)) / (2 * Math.sqrt(at.up) * euclidScaleAt(G, unprojectEuclid(G, x, y).p))); };
+      for (let i = 0; i <= 40; i++) for (let j = 0; j <= 24; j++) ask((i / 40) * W, (j / 24) * H);
+      for (let i = 0; i < 180; i++) ask(G.cx + 0.999 * G.Rpx * Math.cos((i * Math.PI) / 90), G.cy + 0.999 * G.Rpx * Math.sin((i * Math.PI) / 90));
+      const where = `turned by ${ax} and ${ay}, ${zoom} times, level ${tier}: ${most.toFixed(2)} texels to a pixel at the most`;
+      if (most > 1.5) assert.ok(d.u.uUseMip && d.u.uHasLinMip, `${where}, and no average`);
+      if (most < 1.3 && view[8] >= 0.75) assert.ok(!d.u.uUseMip, `${where}, and it is made`);
+      had.add(`${most > 1.5} ${view[8] >= 0.75}`);
+    }
+    assert.ok(had.has('true true') && had.has('false true') && had.has('true false'), [...had].join(', '));
+  } finally { resetFlags(); e.restore(); }
 });
 
 test('at the full size of the picture its light is worked out as it was, to the last digit', () => {

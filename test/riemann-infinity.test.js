@@ -68,7 +68,9 @@ test('a visible wallpaper pole gets the full mip chain even in the lean pass and
       check({}, periodic ? 1 : 0);
       check({ zoom: 4.93, taps: 8, open: 2, movingTouch: true,
         before: { Vi: picToDom.Vi, riemannView: faceInfinity(0.04) } }, periodic ? 1 : 0);
-      check({ riemannView: faceInfinity(Math.PI) }, 0);
+      // (with infinity behind, the ball's edge asks for it too: until Sun 27 Dec 2026 the lean pass had none there, and a band by the edge was a tenth darker than at the levels above. Zoomed in past the edge nothing does)
+      check({ riemannView: faceInfinity(Math.PI) }, periodic ? 1 : 0);
+      check({ riemannView: faceInfinity(Math.PI), zoom: 4.93 }, 0);
       if (periodic) check({ chart: 'proj' }, 0);
     }
   } finally {
