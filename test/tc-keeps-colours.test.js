@@ -274,14 +274,14 @@ test('2222: neither the hand that holds the flow to an offset nor the film of a 
   assert.ok(cuts > 30, `${cuts}`);
 });
 
-// (their film is of the piece that goes: at a cut of the stopped Jets half of the picture went dark, and stayed so, on every surface that can be cut)
-test('where time turns round a cut of the stopped Jets has their picture made anew, with what the jets that run backwards have caught; while they run it is carried over', (t) => {
+// (their film is of the piece that goes: at a cut of the stopped Jets half of the picture went dark, and stayed so, on every surface that can be cut. For a day the picture was made anew there. Now what the film shows goes over with the ink, as under a slider: test/fluid-first-draws.test.js)
+test('a cut leaves the picture of the Jets as it is, whether they run or are stopped, where time turns round too', (t) => {
   for (const [sig, law, a, b] of [['2222', 'c2.1.0.0_t2.r0.0.0', 0, 3], ['2222', 't2.r0.1.r0', 1, 2], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0', 0, 3], ['22222', 'c2.1.1.0.0', 0, 3]]) for (const stopped of [true, false]) {
     const it = pageOf(t, sig, law), { gl } = it.fluid, had = gl.setDomain, kept = [], says = `${sig}, ${law}, ${stopped ? 'stopped' : 'running'}`;
     gl.setDomain = (piece, how) => { kept.push(!!how.preserve); return had(piece, how); };
     it.take('jets'); it.stop(stopped); kept.length = 0;
     it.cutRound({ f: a }, { f: b });
-    assert.deepEqual(kept, [!(stopped && law.includes('r'))], says);
+    assert.deepEqual(kept, [true], says);
     // (and a Join, which leaves the piece as it is, takes nothing away)
     it.join(); it.look(); assert.ok(kept.slice(1).every(Boolean), `${says}: and joined`);
   }

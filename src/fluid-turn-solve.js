@@ -17,6 +17,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   let solveLeft = 0, solveTotal = 0, solveFlow = 0, solveInk = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
   let solveDropped = false;                           // (the last solve was given up for a new piece, not run to its end)
   let due = false;                                    // (a stopped print is made anew: its solve is to follow its first picture)
+  let owed = 0;                                       // (the steps that the clock of a stopped print was set back by for a solve that another piece cut short, and that it never took)
   let waits = false;                                  // (the solve is to begin, and the card is still making what the film is drawn with: the bar is there, and stands at nothing)
   let flowed = Infinity;                              // (the steps that the ink has flowed since the field was empty; it was not emptied for this piece: more than any)
   const solveSubs = new Set();
@@ -46,7 +47,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     },
   };
 
-  /** The solve of the piece that is up begins. Gives how many steps it takes. */
+  /** The solve of the piece that is up begins. Gives how many steps the clock of a stopped print is to be set back by, to be at the end of it where it stopped. */
   function begin() {
     const { period } = loop.fluidDomain.tc.turn, steps = turnSolveSteps(period) + Math.max(0, turnFirstSteps(period) - flowed);
     solveLeft = solveTotal = Math.max(1, steps | 0);
@@ -62,7 +63,9 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     // device, and a picture that runs on several steps a frame is no fault of the picture's)
     deps.onTurnSolve?.();
     say(true);
-    return steps;
+    const back = steps - owed;
+    owed = 0;
+    return back;
   }
   function end() {
     due = false;
@@ -85,6 +88,8 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     return !awaited;
   }
 
+  /** The piece has stood a while (not under a slider, which makes another at every step). */
+  const hasStood = () => solveArmedAt < 0 || readRealNow() - solveArmedAt >= TURN_SOLVE.standMs;
   /** Whether the step that comes is of the flow alone. */
   const flowOnly = () => solveLeft > solveInk && solveLeft <= solveFlow;
 
@@ -113,12 +118,22 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     flowOnly,
     /** A frame's steps are taken: said, and at the solve's end the page is told once more (the film then comes into the copies that run backwards over a little while). */
     told() { say(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); },
-    /** A piece has come (`empty`: with no ink on it): if it wants a solve, that begins once the piece has stood a while, and till then all of its jets blow. */
-    arm(empty) { end(); loop.turnCatches = false; flowed = empty ? 0 : Infinity; if (turnWanted()) solveArmedAt = readRealNow(); },
+    /**
+     * A piece has come (`empty`: with no ink on it): if it wants a solve, that begins once the piece has stood a while, and till then all of its jets blow. A print that is `stopped` keeps the picture that it has, and where that was still being made
+     * the rest of it is made on this piece.
+     */
+    arm(empty, stopped = false) {
+      const goesOn = stopped && !empty && (due || solveLeft > 0) && turnWanted();
+      owed = goesOn ? owed + solveLeft : 0;
+      if (!goesOn) flowed = empty ? 0 : Infinity;
+      end();
+      loop.turnCatches = false; due = goesOn;
+      if (turnWanted()) solveArmedAt = readRealNow();
+    },
     /** The piece has stood that while (`still`: nothing changes it, and the print runs), and there can be a film. */
     ripe(still) {
       if (solveArmedAt < 0 || solveLeft > 0) return false;
-      if (still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs) return canFilm();
+      if (still && turnWanted() && hasStood()) return canFilm();
       giveUp();
       return false;
     },
@@ -126,7 +141,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     follow() { due = turnWanted(); },
     isDue: () => due,
     /** That one can begin (`atOnce`: a shot does not wait for the card). */
-    canBegin: (atOnce) => due && (atOnce || canFilm()),
+    canBegin: (atOnce) => due && (atOnce || (hasStood() && canFilm())),
     /** The time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js. */
     setDue(pace) { solveDueMs = pace && pace.hz > 0 ? (1000 * (pace.div > 0 ? pace.div : 1)) / pace.hz : 1000 / 60; },
     /** The steps this frame of the solve takes: as many as its frames have borne, tc-turn.js; more where they are of the flow alone, and none of another part in the same frame. */
