@@ -50,9 +50,10 @@ function stoodAlike(then, now, allowZoom, pivotZoom, deep, frameMotion) {
     && (deep && allowZoom
       ? Math.abs(then.baseRadius - now.baseRadius) < 1e-6
       : pivotZoom && allowZoom
+        // (to a millionth of a px; and deep in on Riemann's sphere, whose middle is a million million px away then, to the last digits that it has)
         ? Math.abs(then.baseRadius - now.baseRadius) < 1e-6
-          && Math.abs(now.cx - then.cx - (frameMotion.zoomDx ?? 0)) < 1e-6
-          && Math.abs(now.cy - then.cy - (frameMotion.zoomDy ?? 0)) < 1e-6
+          && Math.abs(now.cx - then.cx - (frameMotion.zoomDx ?? 0)) < 1e-6 + 2e-15 * Math.abs(now.cx)
+          && Math.abs(now.cy - then.cy - (frameMotion.zoomDy ?? 0)) < 1e-6 + 2e-15 * Math.abs(now.cy)
         : Math.abs(then.cx - now.cx) < 0.25 && Math.abs(then.cy - now.cy) < 0.25)
     && (then.zoom === now.zoom || allowZoom);
 }

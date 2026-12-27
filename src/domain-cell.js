@@ -185,7 +185,7 @@ const THIN_FROM = 0.5;
 export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin, steps = [0, 0] }) {
   const dash = euclidDashSpec(cssScale).periodE, arrows = euclidArrowSpec(cssScale, 85).periodE, from = new Float32Array(2 * MARK_FAMS), of = (l, step) => { const t = (l.to[0] * steps[0] + l.to[1] * steps[1]) / step; return (t - Math.round(t)) * step; };
   const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(20);
-  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
+  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE, !over)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
   marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); from.set([of(l, dash), of(l, arrows)], 2 * i); });
   marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (MARK_MAX * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
   const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, markFill(over)], over ? parseCssColor(markRimInk(dark)) : [0, 0, 0, 0]];

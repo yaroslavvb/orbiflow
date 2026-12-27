@@ -12,6 +12,7 @@
 import { encode, sigOf, COLORS } from './model.js';
 import { I3 } from './hyp.js';
 import { scene } from './pattern.js';
+import { listedRound } from './euclid-chart.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
 import { funnelled } from './tree.js';
@@ -114,10 +115,12 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     };
   }
 
+  /** The place that a flat weave's lines are listed round; undefined for the plane's own middle. */
+  const listedAt = (m) => (m.kind === 'E' && listedRound(getDisc()?.euclidGeom?.())) || undefined;
   /** The weave W as it lies in the scene `raw`, out to R: its lines, the points that its bands part, and the cuts' own (wit). */
   function strandsIn(m, W, raw, R) {
     const hyp = m.kind === 'H', lim = Math.cosh(R - 0.05);
-    const lines = linesOf(m, W, hyp ? raw.tiles || [] : null, R);
+    const lines = linesOf(m, W, hyp ? raw.tiles || [] : null, R, listedAt(m));
     const pts = [], wit = [];
     for (const c of raw.cones) { const j = wv.pointAt.get(c.f); if (j !== undefined && (!hyp || c.p[2] < lim)) pts.push({ f: j, p: c.p }); }
     for (const c of raw.cusps || []) { const j = wv.pointAt.get(c.f); if (j !== undefined && c.p[2] < lim) pts.push({ f: j, p: c.p }); }
@@ -138,7 +141,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
 
   function kagomeIn(m, W, { lines, pts }, R, memo, kinds) {
     const k0 = kagomeWidth(W);
-    const draw = m.kind === 'E' ? linesBetween(m, W, R) : null;
+    const draw = m.kind === 'E' ? linesBetween(m, W, R, listedAt(m)) : null;
     return kagomeOf(W, lines, pts, wv.nF, memo, { ...kinds, draw, width: () => k0, rate: rateOf(m, W) });
   }
 
@@ -166,7 +169,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
       const byWeave = kagomeStaticStatus(m, W);
       if (byWeave) return byWeave;
     }
-    const R = 4.6, strands = strandsIn(m, W, scene(m, R), R), memo = new Map(), kinds = kindsOf(strands.wit);
+    const R = 4.6, at = listedAt(m), strands = strandsIn(m, W, scene(m, R, at ? { at } : null), R), memo = new Map(), kinds = kindsOf(strands.wit);
     if (m.kind === 'H') tellAll(m, W, strands, memo, kinds);
     return kagomeStatus(m, W, kagomeIn(m, W, strands, R, memo, kinds));
   }
@@ -185,7 +188,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     // (the flat surfaces of euclidean.js, and the hyperbolic ones with a single closed line: laid whole, and no Kagome)
     const flat = m.kind === 'E' && m.euclid;
     if (flat || (m.kind === 'H' && m.st.elementary)) {
-      const lines = linesOf(m, W, flat ? null : [], disc.radius());
+      const lines = linesOf(m, W, flat ? null : [], disc.radius(), listedAt(m));
       emptyKagome(print, key, kagomeStaticStatus(m, W));
       times.bands = lines.length;
       return flat ? euclidGroupsOf(W, lines, litBy(lit)) : oneBand(W, lines, lit);

@@ -12,11 +12,17 @@ import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/moti
 import { modelOf } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { sphereDeltaOmega } from './sphere-shutter.js';
+import { turnFrom } from './ball-near.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { psuToSO21 } from './vendor/psu.js';
 import { mul3, transpose3 } from './gl-math.js';
 import { I3 } from './hyp.js';
 
+/** Riemann's sphere turned from the view `was` to `now`, a second (as sphereDeltaOmega says it of a round surface); null where its edge, Rpx px from its middle, went no ten-thousandth of a px. (A drag of a px turns a ball that is zoomed in on by less than a thousand-millionth.) */
+function ballOmega(was, now, stepSec, Rpx) {
+  const w = was && now && was !== now && stepSec > 1e-6 ? turnFrom(was, now) : null, angle = w ? Math.hypot(...w) : 0;
+  return angle * Rpx > 1e-4 ? { wx: w[0] / stepSec, wy: w[1] / stepSec, wz: w[2] / stepSec, radPerSec: angle / stepSec } : null;
+}
 /** A vector of the pattern's lattice as the pane shows it: turned by the view V, in the scale of the plane. */
 const onPane = (V, scE, lv) => [scE * (V[0] * lv[0] + V[1] * lv[1]), scE * (V[3] * lv[0] + V[4] * lv[1])];
 
@@ -72,7 +78,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     if (m.kind === 'E') {
       // (on Riemann's sphere Play's slide and the hand turn the sphere's view and leave the plane where it was: that
       // turn is the frame's motion there, e-chart-motion.js; until Mon 14 Dec 2026 such a frame had none, n-1214-204840)
-      const omega = activeEuclidChart() === 'riemann' && fr.prevRiemannView ? sphereDeltaOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec) : null;
+      const omega = activeEuclidChart() === 'riemann' ? ballOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec, disc.euclidGeom().Rpx) : null;
       const still = eIsId(fr.E) || (Math.abs(fr.E[1]) < 1e-9 && Math.hypot(fr.E[2], fr.E[3]) < 1e-9);
       if (still && !omega) return null;
       const fm = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st);

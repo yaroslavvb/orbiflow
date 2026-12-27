@@ -14,7 +14,7 @@ import { rosetteMiddle } from './euclid-rosette.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
 export function riemannAxisStep(axis, by) {
-  if (!axis || !Number.isFinite(by) || Math.abs(by) < 1e-12) return null;
+  if (!axis || !Number.isFinite(by) || by === 0) return null;
   const al = Math.hypot(axis[0], axis[1], axis[2]);
   if (!(al > 1e-9)) return null;
   const ux = axis[0] / al, uy = axis[1] / al, uz = axis[2] / al;

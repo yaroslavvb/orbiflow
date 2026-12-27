@@ -77,7 +77,7 @@ export const OVER = Object.freeze({
     in: ['drawEuclidProjected'],
     openChart: PICTURE, paintOpenTint: PICTURE, paintWeave: PICTURE, paintCollarsEuclid: PICTURE, paintCommasEuclid: PICTURE, shadeLimb: PICTURE,
     paintLines: open('euclid-draw.js', HIS), paintCones: open('euclid-draw.js', HIS), paintPreview: open('euclid-draw.js', HIS), paintNames: open('euclid-draw.js', HIS),
-    strokeRim: open('paint-2d.js', 'Thu 24 Dec 2026, under a zoom (QUEUE.md, 17)'),
+    strokeDisc: open('paint-2d.js', 'Thu 24 Dec 2026, under a zoom (QUEUE.md, 17)'),
   },
   'disc-paint-sphere.js': {
     in: ['paintSphereGLOverlay'],

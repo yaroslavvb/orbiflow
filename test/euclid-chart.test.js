@@ -252,11 +252,10 @@ test('riemann SO(3) orthogonality, defaultRiemannView tilts, stepRiemannView, sp
   const atSouth = unprojectEuclid(Gpole, Gpole.cx, Gpole.cy);
   assert.ok(atSouth !== null);
   assert.ok(Number.isFinite(atSouth.z[0]) && Number.isFinite(atSouth.z[1]));
-  assert.equal(atSouth.z[0], 0);
-  assert.equal(atSouth.z[1], 0);
+  // (infinity itself is taken for the place a millionth of a px beside it: far out on the plane, where no feature is, and not in its middle)
+  assert.ok(Math.hypot(...atSouth.z) > 1e6 * Gpole.stereoR);
   const nearSouth = unprojectEuclid(Gpole, Gpole.cx + 1e-4 * Gpole.Rpx, Gpole.cy);
-  assert.ok(nearSouth !== null && Number.isFinite(nearSouth.z[0]));
-  assert.ok(Math.abs(nearSouth.z[0]) <= Gpole.stereoR * 1e4 + 1);
+  assert.ok(Math.abs(nearSouth.z[0] * Math.tan(0.5 * Math.asin(1e-4)) / Gpole.stereoR - 1) < 1e-9, 'and beside it the place is the true one');
 });
 
 test('euclidMarkAngle matches finite differences and euclidViewRadius returns expected bounds', () => {

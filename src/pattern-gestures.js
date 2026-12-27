@@ -1235,7 +1235,7 @@ export function attachPatternGestures(
     }
     let vx = -dx / px, vy = dy / px;
     const pxMag = Math.hypot(dx, dy), vMag = Math.hypot(vx, vy);
-    if (vMag > 1e-12 && pxMag > 0) wPxPerUnit = pxMag / vMag;
+    if (vMag > 0 && pxMag > 0) wPxPerUnit = pxMag / vMag;
     if (vCap > 0 && vMag > vCap) { vx *= vCap / vMag; vy *= vCap / vMag; }
     wBurst.push(vx * bridge, vy * bridge, vx * (1 - bridge), vy * (1 - bridge), when, recvNow);
     // (there each swipe takes home anew, as each finger that comes down does)

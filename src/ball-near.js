@@ -34,7 +34,7 @@ const UNITS_MOST = 1e12;
 const BALL_MOST = 1e14, EDGE_MOST = 1e7;
 /** A corner of the picture is the anchor where infinity comes nearer to its middle than this part of its diagonal: there the plane has no place to be told from. */
 const FAR_ENOUGH = 0.35;
-/** How near to the anchor infinity is told to be at the least, px: at the point itself nothing may divide by nothing, and a millionth of a px beside it nobody sees. */
+/** How near to the anchor, and to a pixel that is asked for (placeAt), infinity is told to be at the least, px: at the point itself nothing may divide by nothing, and a millionth of a px beside it nobody sees. */
 const FAR_LEAST = 1e-6;
 
 /** The place that all others are told from, CSS px from the left and from the top, on a 16th of a px (which a float has to the last digit). far: where infinity stands, or null where the ball hides it. */
@@ -90,13 +90,15 @@ export function placeAt(N, x, y) {
   const { k, p, c } = N, d = fromAnchor(N, x, y), beyond = d[0] * (2 * p[0] + k * d[0]) + d[1] * (2 * p[1] + k * d[1]), room = N.room - beyond;
   if (!(room > 0)) return null;
   const up = Math.sqrt(k * room), z = -beyond / Math.max(1e-300, up + c), m = 1 - 0.25 * k * k * (d[0] * d[0] + d[1] * d[1] + z * z), lean = (d[0] * p[0] + d[1] * p[1]) / (1 + c) + z;
-  const s = [(d[0] - p[0] * lean) / m, (d[1] - p[1] * lean) / m], bs = cmul(N.b, s), den = [1 - bs[0], -bs[1]], l = den[0] * den[0] + den[1] * den[1];
+  const s = [(d[0] - p[0] * lean) / m, (d[1] - p[1] * lean) / m], bs = cmul(N.b, s), den = heldOff([1 - bs[0], -bs[1]], FAR_LEAST * Math.hypot(...N.b)), l = den[0] * den[0] + den[1] * den[1];
   return { w: cdiv(cmul(N.a, s), den), px: (m * l) / Math.hypot(...N.a), up, e: [d[0], d[1], z] };
 }
 
 /** Where on the screen the plane's place w, told from the anchor's, is: x and y, how high over the ball's edge (less than 0: behind the ball), and px, as above. Written into `out`, for the lists of marks ask it thousands of times a picture. */
 export function screenAt(N, w, out = { x: 0, y: 0, up: 0, px: 0 }) {
-  const { a, b, p, c, k } = N, dx = a[0] + b[0] * w[0] - b[1] * w[1], dy = a[1] + b[0] * w[1] + b[1] * w[0], l = dx * dx + dy * dy, x = (w[0] * dx + w[1] * dy) / l, y = (w[1] * dx - w[0] * dy) / l;
+  // (1e-290: the place that lies through the ball from the anchor, which is behind it)
+  const { a, b, p, c, k } = N, dx = a[0] + b[0] * w[0] - b[1] * w[1], dy = a[1] + b[0] * w[1] + b[1] * w[0], l = Math.max(1e-290, dx * dx + dy * dy); if (l === 1e-290) { out.x = N.at[0] - (2 * p[0]) / k; out.y = N.at[1] + (2 * p[1]) / k; out.up = -c; out.px = 0; return out; }
+  const x = (w[0] * dx + w[1] * dy) / l, y = (w[1] * dx - w[0] * dy) / l;
   const s2 = x * x + y * y, lean = x * p[0] + y * p[1], m = 1 + 0.25 * k * k * s2, h = 0.5 * k * s2, g = lean / (1 + c) + h;
   out.x = N.at[0] + (x - p[0] * g) / m; out.y = N.at[1] - (y - p[1] * g) / m; out.up = c - (k * (lean + h * c)) / m; out.px = Math.hypot(a[0], a[1]) / l / m;
   return out;
@@ -120,8 +122,8 @@ export function edgeAt(N, W, H) {
   // (n: the way out to it from the anchor, far: how far that is; and at the distance t along it its bend has drawn it in by k t² / (1 + √(1 - k² t²)))
   const r = Math.hypot(...N.p), far = N.room / (1 + Math.sqrt(Math.max(0, 1 - N.k * N.room))), wide = Math.hypot(W, H), out = [];
   if (!(r > 0) || far > wide) return null;
-  const n = [N.p[0] / r, N.p[1] / r], most = Math.min(wide, 0.999 / N.k), step = Math.min(wide, Math.sqrt(0.4 / N.k));
-  for (let t = -most; t <= most; t += step) { const o = far - (N.k * t * t) / (1 + Math.sqrt(1 - (N.k * t) ** 2)); out.push([N.at[0] + n[0] * o - n[1] * t, N.at[1] - (n[1] * o + n[0] * t)]); }
+  const n = [N.p[0] / r, N.p[1] / r], most = Math.min(wide, 0.999 / N.k), parts = Math.ceil((2 * most) / Math.min(wide, Math.sqrt(0.4 / N.k)));
+  for (let i = 0; i <= parts; i++) { const t = most * ((2 * i) / parts - 1), o = far - (N.k * t * t) / (1 + Math.sqrt(1 - (N.k * t) ** 2)); out.push([N.at[0] + n[0] * o - n[1] * t, N.at[1] - (n[1] * o + n[0] * t)]); }
   return out;
 }
 

@@ -42,7 +42,7 @@ import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
-import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './paint-2d.js';
+import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
@@ -1440,7 +1440,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
           if (c2RimKey !== rimKey) {
             resetBaseCtx();
-            if (needRim) strokeRim(baseCtx, cx, cy, Rpx, 1.3, dark);
+            if (needRim) strokeDisc(baseCtx, f.Ge, 1.3, dark);
             c2RimKey = rimKey;
           }
           countRoundCommas(o);

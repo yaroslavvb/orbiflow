@@ -6,8 +6,8 @@ import { sized } from './print-canvas.js';
 import { poleCopies } from './draw-tile.js';
 import { pixelsOf, blank } from './draw-tiles.js';
 import { ballOf, poseAt } from './ball-near.js';
+import { layDisc } from './paint-2d.js';
 
-const TAU = 2 * Math.PI;
 
 function computePremulMean(cv, step = 1) {
   const w = cv.width, h = cv.height, g = cv.getContext('2d', { willReadFrequently: true });
@@ -121,8 +121,8 @@ export function createDrawPole(state, painter, tiles, canvas) {
     const grad = g.createRadialGradient(px, py, 0, px, py, rHi);
     grad.addColorStop(0, col(1)); grad.addColorStop(Math.min(0.95, p.opts.pxLo / p.opts.pxHi), col(1)); grad.addColorStop(1, col(0));
     g.save();
-    g.beginPath(); g.arc(cx, cy, Rpx, 0, TAU); g.clip();
-    g.fillStyle = grad; g.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
+    g.beginPath(); layDisc(g, pr.pole.eg); g.clip();
+    g.fillStyle = grad; g.fillRect(0, 0, pr.W, pr.H);
     g.restore();
   }
   return { prepare, paintInto, forget: () => { stillKey = ''; dynKey = ''; texKeyUp = ''; } };

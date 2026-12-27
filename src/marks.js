@@ -1,7 +1,7 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { projectEuclidInto } from './euclid-chart.js';
+import { projectEuclidInto, seenScale } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
@@ -38,8 +38,10 @@ export const markRadius = (k, unit = MARK_UNIT) => Math.max(0.7, Math.min(MARK_M
 /**
  * Reference pattern scale (CSS px per surface unit) for chart geometry `G` of surface kind `'H' | 'E' | 'S'`.
  * Smooth in chart parameters so marks scale proportionally with the local pattern scale `k / kRef` without pops.
+ * On Riemann's sphere it is the largest that the ball has anywhere; and as one zooms in from 8 times to 32, by and by the largest that
+ * the picture has (`whole`: not so). By the plane's infinity a cell is thousands of times smaller than there, and at 1,000 times a mark was a thirtieth of a px.
  */
-export function markRefScale(kind, G, scaleE = 0) {
+export function markRefScale(kind, G, scaleE = 0, whole = false) {
   if (kind === 'E') {
     if (!G || G.chartId === PLANE_ID) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
     if (G.chartId === PROJ_ID) return G.Rpx / Math.max(1e-6, G.projR || 2.6);
@@ -47,7 +49,8 @@ export function markRefScale(kind, G, scaleE = 0) {
       const vz = G.riemannView ? G.riemannView[8] : 1;
       const maxInv = vz >= 0 ? 1 : 0.5 * (1 + Math.sqrt(Math.max(0, 1 - vz * vz)));
       const fore = vz >= 0 ? 0.82 + 0.18 * vz : 0.82;
-      return ((2 * G.Rpx) / Math.max(1e-6, G.stereoR || 2.1)) * maxInv * fore;
+      const all = ((2 * G.Rpx) / Math.max(1e-6, G.stereoR || 2.1)) * maxInv * fore;
+      return whole || !(G.zoom > 8) || G.subtype !== 'wallpaper' ? all : all * (seenScale(G) / all) ** Math.min(1, Math.log2(G.zoom / 8) / 2);
     }
     if (G.chartId === RING_ID) return Math.max(scaleE > 0 ? scaleE : (G.scaleE || 0), G.ringMid / Math.max(1e-6, G.ringKappa || 1));
     return scaleE > 0 ? scaleE : (G.scaleE || 0);
