@@ -248,8 +248,9 @@ export function uhpProbes(dev, s) {
 
 /**
  * The sharpness at which the hyperbolic fine window opens (enterPptH) and the one at which it closes (stayPptH), by
- * device, level, chart, zoom and the surface (its walls, its cusps, the grid's size) (syncHyperbolicChild); and the two
- * facts the rule after it reads (isUhpH, highCuspTabletUhp). Two runs of the old text: the two counts between them
+ * device, level, chart, zoom and the surface (its walls, its cusps, the grid's size) (syncHyperbolicChild); the two
+ * facts the rule after it reads (isUhpH, highCuspTabletUhp); and the two that say how far the window is to reach: a strong
+ * desk at the full level (fineDesk), and that with a piece of twelve walls or more (centerDetail). Two runs of the old text: the two counts between them
  * (`cuspCount`, which asks the cusps' GL object, and `wallCountH`) stay in the engine and come in through s. `args` is
  * render's args.
  */
@@ -260,26 +261,27 @@ export function hypChildEnterPpt(dev, s, out) {
   const isDyeOnlyH = !!(args && args.dyeOnly);
   const highCuspTabletUhp = isTouch && !isPhone && isUhpH && cuspCount >= 1 && zoom <= 1.1;
   const deferDyeOnlyDiscH = isDyeOnlyH && chart !== 'uhp' && zoom <= 1.25;
-  // A large color cover can leave the disc center coarse even at 1×.
+  // A large color cover can leave the middle of the picture coarse even at 1×.
   // Use the ordinary entry threshold on fast desktops and concentrate
-  // the capped 1280² fine grid on the middle of the disc.
+  // the capped 1280² fine grid on that middle.
   const highWall = wallCountH >= 12 && !isDyeOnlyH && DYE_RES >= 1024;
-  const centerDetail = highWall && chart === 'disc' && gpuClassNow === 'desktop_high' && tierR === 0;
+  const fineDesk = gpuClassNow === 'desktop_high' && tierR === 0 && !isDyeOnlyH && !isUhpH;
+  const centerDetail = highWall && fineDesk;
   const highWall1xH = highWall && !isUhpH && !centerDetail && zoom <= 1.38;
   const phoneKleinTier2 = isPhone && tierR >= 2 && chart === 'klein' && zoom <= 1.25;
-  // On a native desktop disc the parent can already be soft at 1.65 px/texel
+  // On a native desktop the parent can already be soft at 1.65 px/texel
   // (3333 in a wide laptop frame at 512², ∗488 and the pieces as wide as the disc at 1024²).
   // (not of BASE: the page calls a picture soft from 1.65, fidelity.js SHARP_MAX, and the window opened at 2.15 unless
   //  the parent was 512² and the piece had under twelve walls: between the two a resting disc stayed soft for good, 18
-  //  of the catalogue's 88 hyperbolic surfaces in the laptop's window, Sat 19 Dec 2026. Now by the chart, the class and
-  //  the level alone. Keep the extra headroom on costlier paths.)
-  const refineDisc = chart === 'disc' && !isDyeOnlyH
-    && gpuClassNow === 'desktop_high' && tierR === 0;
+  //  of the catalogue's 88 hyperbolic surfaces in the laptop's window, Sat 19 Dec 2026. By the class and the level alone,
+  //  and since Sun 27 Dec in every chart but the half-plane, whose window goes by a pair of its own (hypChildEnter): the
+  //  log-radial disc and the band kept 2.15. Keep the extra headroom on costlier paths.)
   const enterPptH = phoneKleinTier2 ? 4.0 : deferDyeOnlyDiscH ? 3.5 : highWall1xH ? 4.50
-    : highCuspTabletUhp ? 1.95 : isPhone ? (zoom <= 1.2 ? 2.75 : 2.50) : isTouch ? 2.05 : refineDisc ? 1.65 : 2.15;
+    : highCuspTabletUhp ? 1.95 : isPhone ? (zoom <= 1.2 ? 2.75 : 2.50) : isTouch ? 2.05 : fineDesk ? 1.65 : 2.15;
   const stayPptH = phoneKleinTier2 ? 3.5 : (deferDyeOnlyDiscH ? 3.0 : (highWall1xH ? 3.60 : (highCuspTabletUhp ? 1.65 : (enterPptH - 0.30))));
   out.isUhpH = isUhpH;
   out.highCuspTabletUhp = highCuspTabletUhp;
+  out.fineDesk = fineDesk;
   out.centerDetail = centerDetail;
   out.enterPptH = enterPptH;
   out.stayPptH = stayPptH;
@@ -581,7 +583,7 @@ export const LEVERS = Object.freeze({
       DYE_RES: [511, 512, 513, 1023, 1024, 1025],
       tierR: [0, 1, 2, 3],
     },
-    odd: 'in the chain of enterPptH isTouch is asked before refineDisc, so a desktop_high machine with a touch screen gets 2.05 and never 1.65. A tablet here is touch without a phone, by its flags alone. The ink-only mode is read from render\'s args here (ctx.dyeOnly everywhere else in the file) and is false at every caller in src/, so deferDyeOnlyDiscH never holds on the page. The half-plane is asked twice in two spellings: isUhpH, and chart !== \'uhp\' beside it',
+    odd: 'in the chain of enterPptH isTouch is asked before fineDesk, so a desktop_high machine with a touch screen gets 2.05 and never 1.65. A tablet here is touch without a phone, by its flags alone. The ink-only mode is read from render\'s args here (ctx.dyeOnly everywhere else in the file) and is false at every caller in src/, so deferDyeOnlyDiscH never holds on the page. The half-plane is asked twice in two spellings: isUhpH, and chart !== \'uhp\' beside it',
   },
   hypChildEnter: {
     from: 'src/fluid-gl-render.js:1463-1469',

@@ -319,6 +319,7 @@ vec2 hypToLocalUhpH(vec3 q) {
   den = max(1e-6, den);
   return vec2(q.x / den, 1.0 / den);
 }
+vec2 hypToLocalBandH(vec3 q) { return vec2(asinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
@@ -326,8 +327,8 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     if (keep <= 0.002) return baseDye;
     vec2 cUv;
     vec3 qChild = screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
-    if (uHypChildMode == 1) {
-      cUv = (hypToLocalUhpH(qChild) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+    if (uHypChildMode != 0) {
+      cUv = ((uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild)) - uHypChildCenter) * uHypChildInv2Half + 0.5;
     } else {
       vec2 zChild = qChild.xy / max(1.0, 1.0 + qChild.z);
       vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);

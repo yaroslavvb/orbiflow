@@ -409,6 +409,7 @@ export function createFidelityGL({
     const own = {
       capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: goes.shuttering || goes.wayPx >= 0.5 ? Math.max(curSpeed, goes.heldPx) : 0, inkLaid: goes.inkLaid,
       causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
+      evenSides: opts.evenSides || null, magnified: opts.magnified || 1,
       looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
     };
     // Refreshing a stale baseline must not erase a short gesture made

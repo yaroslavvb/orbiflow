@@ -54,7 +54,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
     if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.shownTex().attach(6));
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, hr > 0 ? 0.5 / hr : 0, bw);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, hypZoomGL.dyeRes);
-    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode === 1 ? 1 : 0);
+    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode || 0);
     if (u.uHypChildCenter != null) gl.uniform2f(u.uHypChildCenter, wi?.center?.[0] || 0, wi?.center?.[1] || 0);
     if (u.uHypChildInv2Half != null) gl.uniform2f(u.uHypChildInv2Half, hx > 0 ? 0.5 / hx : 0, hy > 0 ? 0.5 / hy : 0);
     if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, wi?.feather > 0 ? wi.feather : 0.085);

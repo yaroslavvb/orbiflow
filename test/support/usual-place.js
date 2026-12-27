@@ -23,7 +23,9 @@ export function word({ math, card, glsl }) {
   for (const { shiftUv, turnPx, rotRad, discMask, zoomRatio, warpZoom, zoomPx, speedPx, flowPx } of cameras(math)) {
     all.push([shiftUv, turnPx, rotRad, discMask, zoomRatio, warpZoom, zoomPx, speedPx, flowPx]);
     if (seen.has(String(discMask))) continue;
-    seen.add(String(discMask)); all.push(math.analyzePixelGrid(px, 32, 32, { discMask }));
+    // (`beside`, the middle beside the sides that it is held against, is a reading more since the same day, and moves none of the others)
+    const { beside, ...read } = math.analyzePixelGrid(px, 32, 32, { discMask });
+    seen.add(String(discMask)); all.push(read);
   }
   // (the three programs by their own text, on two pictures of a flow)
   const texture = (f) => Object.assign((uv, lod, whole) => (whole ? f((uv[0] + 0.5) / 64, (uv[1] + 0.5) / 64) : f(uv[0], uv[1])), { size: [64, 64] }), picture = (a) => (u, v) => { const l = light(u + a, v - a); return [l, 0.5 * light(v, u), 0.3 * l * l, 0.5]; };

@@ -2099,19 +2099,25 @@ test('createFluidLoop emits brush sparkles when drawing in both Fluid and Jets m
   }
 });
 
-test('adaptive 1024x1024 dye grid activates on magnified views and large cusped Klein while preserving 512x512 baseline', () => {
+test('adaptive 1024x1024 dye grid activates on magnified views, where 512 would be soft, and on large cusped Klein while preserving 512x512 baseline', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     const f = createFluidGL(env.overlayCanvas);
     f.setVisible(true);
 
-    // 1. 3333 on Poincare disc at 1x stays at 512x512; compact *237 stays 512x512 even in Klein;
+    // 1. On the Poincare disc at 1x compact *642 stays at 512x512 (0.9 px to a texel), and 3333, which would be soft on it
+    //    (2.2 px), has 1024x1024 since Sun 27 Dec 2026; compact *237 stays 512x512 even in Klein;
     //    broader domains (3333, 222i, o2 with maxH >= 0.36) upgrade to 1024x1024 dye / 224x224 sim in Klein!
+    const m642 = makeModel(parseSignature('*642'));
+    const d642 = buildFluidDomain(m642);
+    f.setDomain(d642, { preserve: false });
+    f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(m642, d642), dark: true });
+    assert.equal(f.stats().dyeRes, 512);
     const m3333 = makeModel(parseSignature('3333'));
     const d3333 = buildFluidDomain(m3333);
     f.setDomain(d3333, { preserve: false });
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(m3333, d3333), dark: true });
-    assert.equal(f.stats().dyeRes, 512);
+    assert.equal(f.stats().dyeRes, 1024, 'where a texel of 512 would take over 1.65 px the grid is 1024');
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'klein', zoom: 1, picToDom: picToDomMatrix(m3333, d3333), dark: true });
     assert.equal(f.stats().dyeRes, 1024, '3333 Klein upgrades to 1024x1024 dye grid');
     assert.equal(f.stats().simRes, 224, '3333 Klein upgrades to 224x224 sim grid');
@@ -2145,11 +2151,11 @@ test('adaptive 1024x1024 dye grid activates on magnified views and large cusped 
     f.render({ W: 1280, H: 800, dpr: 2, zoom: 1.0, picToDom: picToDomMatrix(m3s3, d3s3), dark: true });
     assert.equal(f.stats().dyeRes, 512, 'zoom back to 1.0 restores 512');
 
-    // 3. *iii in Klein chart upgrades to 1024x1024 even at 1x, while Disc stays at 512x512
+    // 3. *iii in Klein chart upgrades to 1024x1024 even at 1x, and in the Disc of a small picture stays at 512x512
     const mIii = makeModel(parseSignature('*iii'));
     const dIii = buildFluidDomain(mIii);
     f.setDomain(dIii, { preserve: false });
-    f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
+    f.render({ W: 1000, H: 700, dpr: 1, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
     assert.equal(f.stats().dyeRes, 512);
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'klein', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
     assert.equal(f.stats().dyeRes, 1024, '*iii Klein upgrades to 1024x1024 dye grid');
@@ -2164,9 +2170,9 @@ test('adaptive 1024x1024 dye grid activates on magnified views and large cusped 
 
     // 5. Fast hyperbolic scrolling uses precompiled 2-pass FLOW_FLUID_H_FS in every chart with 0 new compiles
     setFlags({ 'fluid.hypZoom': false });
-    f.setDomain(d3333, { preserve: false });
+    f.setDomain(d642, { preserve: false });
     const compiledBefore = env.events.programsCompiled;
-    const M0 = picToDomMatrix(m3333, d3333);
+    const M0 = picToDomMatrix(m642, d642);
     const M1 = {
       kind: 'H',
       M: [1.12, 0.08, 0.51, 0.08, 1.02, 0.14, 0.51, 0.14, 1.13],
@@ -3471,7 +3477,7 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     const { viewport, dpr } = pick('laptop-frame-wide')[0];
-    const covered = [];
+    const covered = [], finer = [];
     for (const sig of precoded()) {
       const model = makeModel(parseSignature(sig));
       if (model.kind !== 'H') continue;
@@ -3481,13 +3487,15 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
       f.setVisible(true);
       f.setDomain(domain, { preserve: false, burst: false });
       // The mock has no page chrome. At 0.8x the full viewport puts 3333 in the same
-      // 1.65–2.15 px/texel gap as the page's default disc inside the wide frame.
+      // 1.65–2.15 px/texel gap as the page's default disc inside the wide frame: on 512.
+      // (Since Sun 27 Dec 2026 its own grid is 1024 there, and it needs no window.)
       const view = { W: viewport.width, H: viewport.height, dpr, chart: 'disc', zoom: 0.8,
         picToDom: picToDomMatrix(model, domain), tier: 0 };
       f.render(view);
       const { parentWorstPpt, dyeRes } = f.getFidelityMetrics();
-      if (dyeRes !== 512 || parentWorstPpt > 2.15) continue;
+      if (parentWorstPpt > 2.15) continue;
       const refine = parentWorstPpt > 1.65;
+      if (dyeRes === 1024) finer.push(sig);
       if (refine) covered.push(sig);
       for (let i = 0; i < 90; i++) {
         f.step(1 / 60);
@@ -3499,7 +3507,7 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
         assert.ok(frame.worstPpt <= 1.65, sig + ' px/texel ' + frame.worstPpt);
       }
     }
-    assert.ok(covered.includes('3333') && covered.length > 1, covered.join(', '));
+    assert.ok(finer.includes('3333') && !covered.includes('3333') && covered.length > 1, `a window: ${covered.join(', ')}; a finer grid: ${finer.join(', ')}`);
   } finally {
     env.restore();
   }
@@ -4400,7 +4408,7 @@ test('phone and tablet_high trim pressureIters, single-mip bloom keeps bloomLeve
   }
 });
 
-test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dyeRes while preserving 512 on 23i/uhp, 22*i/disc, and 1x 2222', () => {
+test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dyeRes while preserving 512 on 22*i/disc and 1x 2222', () => {
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
   const env = createMockWebGL2Env();
@@ -4445,8 +4453,9 @@ test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dye
       assert.equal(fDesk.stats().dyeRes, 512, '1x 800x600 2222 plane keeps 512 dyeRes');
     }
 
-    // Non-colorSym hyperbolic 23i/uhp & 22*i/disc keep 512 default grid at check.mjs 1x viewport
-    for (const [sig, chart] of [['23i', 'uhp'], ['22*i', 'disc']]) {
+    // Non-colorSym hyperbolic 22*i/disc keeps 512 default grid at check.mjs 1x viewport, where a texel takes 1.1 px;
+    // 23i/uhp, where it would take 2.6, has 1024 since Sun 27 Dec 2026
+    for (const [sig, chart, res] of [['23i', 'uhp', 1024], ['22*i', 'disc', 512]]) {
       const m = makeModel(parseSignature(sig));
       const d = buildFluidDomain(m);
       fDesk.setDomain(d, { preserve: false, burst: false, chart });
@@ -4455,7 +4464,7 @@ test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dye
         W: 1100, H: 800, dpr: 1, chart, zoom: 1,
         picToDom: picToDomMatrix(m, d), tier: 0, gpuClass: 'desktop_high',
       });
-      assert.equal(fDesk.stats().dyeRes, 512, `${sig}/${chart} preserves 512 parent dyeRes`);
+      assert.equal(fDesk.stats().dyeRes, res, `${sig}/${chart}: ${res} parent dyeRes`);
     }
 
     // *238c (colorSym, hypZoom disabled) upgrades to 1024 on both desktop_high and tablet_high Tier 0

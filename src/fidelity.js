@@ -1,6 +1,6 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
-import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr } from './fidelity-math.js';
+import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr, besideMiddle } from './fidelity-math.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
@@ -604,12 +604,21 @@ export function createFidelityTracker({
     // (how fine the picture's finest steps are beside its coarse ones is read one device pixel apart, so the same picture
     // drawn larger reads softer by as much. The limit was set where the laptop's picture was 1596 px high. Over the whole
     // of its window, 2164 px since his notes of Fri 11 Dec 2026, 16:38 and 18:24, every globe of the Jets fell under it
-    // and was called blurry, at 1.3 px to a texel of its ink)
-    const larger = Math.max(1, Math.min(canvasW, canvasH) / FINE_AT_PX);
+    // and was called blurry, at 1.3 px to a texel of its ink. And a zoom draws it larger too: 22× at 4.3 times, Sun 27 Dec)
+    const larger = Math.max(1, Math.min(canvasW, canvasH) / FINE_AT_PX), closer = larger * Math.max(1, meta?.magnified || 1);
+    // The middle beside the sides that it can be held against (besideMiddle).
+    const { sides, ratio } = st.beside ?? { sides: st.edgeSharpness, ratio: st.centerBlurRatio };
+    // A flow on a coarse grid is a smooth flow, and what it carries may have a side as sharp as any. Alone it is no fault of the picture:
+    // the picture has to show one, a middle softer than its sides, as Poincaré's disc has had to since Tue 15 Dec 2026 (softDisc). In every other
+    // view that word was enough: with 9.6 to 17 px to a cell of the flow the resting Jets were "blurry" in the log-radial disc, on the band and on
+    // the friezes at 1.0 to 1.6 px to a texel of ink, and an ink a hair over the sharp ones' was, never soft (115 of his visits of 20 to 26 Dec 2026).
+    const isDisc = Boolean(meta?.isHyperbolicDisc);
+    const coarseFlow = simPpt !== null && simPpt > COARSE_FLOW_PX && (isDisc || (!childActive && simPpt > 3 * COARSE_FLOW_PX)
+      || (ratio < 2 / 3 && sides >= 0.05 && st.centerSharpness * larger < 0.05));
     const catmullDyeSharp = displayFilter === 'catmull'
-      && physPpt !== null && physPpt <= SHARP_MAX
-      && (simPpt === null || simPpt <= COARSE_FLOW_PX)
-      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * larger < 0.11);
+      && physPpt !== null && physPpt <= (isDisc || isSphereSrcNow ? SHARP_MAX : SOFT_MAX)
+      && !coarseFlow
+      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * closer < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
     const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';
@@ -636,18 +645,19 @@ export function createFidelityTracker({
       && !(meta.flowPx > 0.25) && !motionSoft
       && st.centerSharpness > 0 && st.centerSharpness * larger < 0.05
       && st.edgeSharpness >= 0.05 && st.centerBlurRatio < 2 / 3 && st.imgSharpness * larger < 0.34;
-    const centerPixelated = softDisc || (st.edgeSharpness >= 0.05 && st.centerBlurRatio > 0 && st.centerBlurRatio < centerRatioLimit);
+    // (the sides of the pane that the middle can be held against have fewer steps on the band than its head and its foot, .05 to .09 there and .04 here)
+    const centerPixelated = softDisc || (sides >= (st.beside ? 0.03 : 0.05) && ratio > 0 && ratio < centerRatioLimit);
     const nativeFluidSharp = isFluidSrc && physPpt !== null && physPpt <= SHARP_MAX && !physMismatch && !simMismatch;
     const globalSharpnessThreshold = nativeFluidSharp ? 0.34 : ((simMismatch || physMismatch) ? 0.55 : 0.45);
-    const lowLap = Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.28 && !(nativeFluidSharp && st.centerBlurRatio >= 0.75);
+    const lowLap = Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.28 && !(nativeFluidSharp && ratio >= 0.75);
     const minMeanEdge = (physMismatch || (isSphereSrcNow && simMismatch)) ? 0.022 : 0.05;
     const globalBlurry = st.meanEdge >= minMeanEdge && (st.imgSharpness < globalSharpnessThreshold || lowLap);
     const effUnrefinedPpt = Math.max(
       physPpt !== null ? physPpt : 0,
       (!simRefined && simPpt !== null) ? simPpt : 0,
     );
-    const crispSmallPpt = isNative || (physPpt !== null && physPpt <= SHARP_MAX && st.centerBlurRatio >= 0.85 && !simMismatch && !physMismatch);
-    const degradedCenterRatio = centerPixelated || (st.centerBlurRatio > 0 && st.centerBlurRatio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
+    const crispSmallPpt = isNative || (physPpt !== null && physPpt <= SHARP_MAX && ratio >= 0.85 && !simMismatch && !physMismatch);
+    const degradedCenterRatio = centerPixelated || (ratio > 0 && ratio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
     const unrefinedPixelation = effUnrefinedPpt > 2.2 && globalBlurry;
     const canEmitCenterPixelated = !crispSmallPpt && (degradedCenterRatio || unrefinedPixelation);
 
@@ -655,12 +665,12 @@ export function createFidelityTracker({
       centerBlurStreak += 1;
       const fastBlur = (isSphereSrcNow && simMismatch && st.imgSharpness < 0.35) || (physMismatch && st.imgSharpness < 0.30);
       const childBlurMismatch = childActive && (centerPixelated || physMismatch || simMismatch);
-      const fluidEmpiricalBlur = isFluidSrc && !meta?.isHyperbolicDisc && ((!simRefined && (physPpt === null || physPpt > SHARP_MAX) && ((centerPixelated && st.centerBlurRatio < 0.40) || st.imgSharpness < 0.34)) || (centerPixelated && st.centerBlurRatio < 0.35 && st.edgeSharpness >= 0.08));
+      const fluidEmpiricalBlur = isFluidSrc && !meta?.isHyperbolicDisc && ((!simRefined && (physPpt === null || physPpt > SHARP_MAX) && ((centerPixelated && ratio < 0.40) || st.imgSharpness < 0.34)) || (centerPixelated && ratio < 0.35));
       if (centerBlurStreak >= (fastBlur ? 2 : 3)) {
         if (simMismatch || physMismatch || childBlurMismatch) {
-          empiricalBlurGrade = ((centerPixelated && st.centerBlurRatio < 0.35) || (Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.18) || st.imgSharpness < 0.32) ? 'blurry' : 'soft';
+          empiricalBlurGrade = ((centerPixelated && ratio < 0.35) || (Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.18) || st.imgSharpness < 0.32) ? 'blurry' : 'soft';
         } else if (fluidEmpiricalBlur) {
-          empiricalBlurGrade = (st.imgSharpness < 0.26 || st.centerBlurRatio < 0.32) ? 'blurry' : 'soft';
+          empiricalBlurGrade = (st.imgSharpness < 0.26 || ratio < 0.32) ? 'blurry' : 'soft';
         } else if (uhpTopBlurStreak < 3) empiricalBlurGrade = null;
         if (canEmitCenterPixelated) {
           recordAnomaly('center-pixelated', {
@@ -672,7 +682,7 @@ export function createFidelityTracker({
       } else if (!(simMismatch || physMismatch || childBlurMismatch || fluidEmpiricalBlur) && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
     } else if (!shutterActive) {
       centerBlurStreak = 0;
-      if ((meta?.isHyperbolicDisc || crispSmallPpt || (!centerPixelated && !globalBlurry)) && st.lumaStd >= 0.04 && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
+      if ((meta?.isHyperbolicDisc || crispSmallPpt || (!centerPixelated && (simRefined || !globalBlurry))) && st.lumaStd >= 0.04 && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
     }
 
     if (uhpTopBlurStreak >= 3 && (GRADE_RANK[empiricalBlurGrade] || 0) < GRADE_RANK.soft) empiricalBlurGrade = 'soft';
@@ -1032,6 +1042,7 @@ export function createFidelityTracker({
     const isHeart = (bx, by) => Math.abs((bx + 0.5) / 4 - left) < 0.25 && Math.abs((by + 0.5) / 4 - foot) < 0.25;
     const calc = (useMask) => {
       let sumW = 0, sumL = 0, sumL2 = 0, sumE = 0, sumF = 0, sumFlat = 0, blackW = 0, whiteW = 0, innerFine = 0, innerW = 0, outerFine = 0, outerW = 0;
+      const fine = new Float32Array(16), coarse = new Float32Array(16), weight = new Float32Array(16);
       for (let i = 0; i < 16; i++) {
         const bx = i & 3, by = i >> 2;
         let w = own ? own.counts[i] : 1;
@@ -1043,12 +1054,13 @@ export function createFidelityTracker({
         if (!w) continue;
         const o = i * 4, l = buf[o] / 255, e = buf[o + 1] / 255, f = buf[o + 2] / 255, fl = buf[o + 3] / 255;
         sumW += w; sumL += l * w; sumL2 += l * l * w; sumE += e * w; sumF += f * w; sumFlat += fl * w;
+        fine[i] = f; coarse[i] = e; weight[i] = w;
         if (l < 0.03 && e < 0.015) blackW += w;
         if (l > 0.88 && f < 0.03) whiteW += w;
         if (isAside(meta) ? isHeart(bx, by) : (bx === 1 || bx === 2) && (by === 1 || by === 2)) { innerFine += f * w; innerW += w; }
         else { outerFine += f * w; outerW += w; }
       }
-      return { sumW, sumL, sumL2, sumE, sumF, sumFlat, blackW, whiteW, innerFine, innerW, outerFine, outerW };
+      return { sumW, sumL, sumL2, sumE, sumF, sumFlat, blackW, whiteW, innerFine, innerW, outerFine, outerW, fine, coarse, weight };
     };
     let s = calc(true);
     const whole = own ? !own.disc : !!dm && s.sumW < 0.5;            // (its disc is so small that the canvas is looked at)
@@ -1059,6 +1071,8 @@ export function createFidelityTracker({
     // (a picture that was moved, and is hardly larger than its middle, has no outside: as in its usual place, where the four in the middle have all of it. Told by the canvas's sixteenths alone, a small one that lay across
     // more of them had one now and then, of its rim: five turns of the Jets on Riemann's sphere at 0.6 of its size were called blurred in their middle four times in eight slow drags with Alt, Sun 27 Dec 2026)
     const small = isAside(meta) && (s.outerW < 0.1 * s.sumW || (!!own?.disc && own.outside < 0.1)), cSharp = small ? meanF : meanOr(s.innerFine, s.innerW, meanF), eSharp = small ? meanF : meanOr(s.outerFine, s.outerW, meanF);
+    // (evenSides counts from the top. A picture that ends at a disc has most of its sides outside of that, and one that was moved in its pane its middle elsewhere: they are told by all that there is)
+    const even = meta?.evenSides && meta.evenSides.map((_, i) => meta.evenSides[i ^ 12]), beside = dm || isAside(meta) ? null : besideMiddle(s.fine, s.coarse, s.weight, even);
     let rimLumaSum = 0, rimEdgeSum = 0, rimFineSum = 0, rimCnt = 0, coreLumaSum = 0, coreCnt = 0, topFineSum = 0, topCnt = 0, botFineSum = 0, botCnt = 0;
     const blkLumas = [];
     for (let i = 0; i < 16; i++) {
@@ -1081,7 +1095,7 @@ export function createFidelityTracker({
       lumaMean: meanL, lumaStd: Math.sqrt(Math.max(0, s.sumL2 / denom - meanL * meanL) + 0.25 * meanE * meanE),
       blackFrac: s.blackW / denom, whiteFrac: s.whiteW / denom, flatFrac: s.sumFlat / denom,
       meanEdge: meanE, meanFine: meanF, imgSharpness: meanF / Math.max(0.015, meanE),
-      centerSharpness: cSharp, edgeSharpness: eSharp, centerBlurRatio: cSharp / Math.max(0.015, eSharp), seamScore: 0,
+      centerSharpness: cSharp, edgeSharpness: eSharp, centerBlurRatio: cSharp / Math.max(0.015, eSharp), beside, seamScore: 0,
       bgLuma: bgLumaVal, rimLuma: rimLumaVal, rimEdge: meanOr(rimEdgeSum, rimCnt, meanE), rimFine: meanOr(rimFineSum, rimCnt, meanF),
       rimContrast: Math.abs(rimLumaVal - bgLumaVal), coreLuma: meanOr(coreLumaSum, coreCnt, meanL),
       topSharpness: topSharpVal, botSharpness: botSharpVal, topBlurRatio: topSharpVal / Math.max(0.015, botSharpVal), whole,
@@ -1166,7 +1180,7 @@ export function createFidelityTracker({
 
   function sampleCanvasPixels(rgbaBytes, w, h, opts = {}) {
     if (isSliver(partOf(opts.discMask))) { dropLooks(); return null; }
-    const parsed = analyzePixelGrid(rgbaBytes, w, h, { discMask: opts.discMask || null, flipY: Boolean(opts.flipY) });
+    const parsed = analyzePixelGrid(rgbaBytes, w, h, { discMask: opts.discMask || null, flipY: Boolean(opts.flipY), evenSides: opts.evenSides || null });
     if (!parsed) return null;
     readbacks += 1;
     const nowT = Number.isFinite(opts.t) ? opts.t : nowFn();

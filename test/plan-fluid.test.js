@@ -66,7 +66,7 @@ const dyeGridUpdated = (cell) => legacy.dyeGrid(cell.opts.isPhone ? { ...cell, d
 // upgrades hyperbolic charts to >= 1024 dyeRes regardless of domHalf so *2223 tc (maxH=0.44) and peers match desktop sharpness;
 // test/legacy/plan-fluid.mjs stays untouched at df5c945 while proveLevers verifies the updated rule here.
 function dyeResUpdated(args) {
-  const { wantAdaptiveDyeResCfg, domain, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD } = args;
+  const { wantAdaptiveDyeResCfg, domain, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD, inkPitch } = args;
   const full = wantAdaptiveDyeResCfg(domain, chart, zoom, {
     dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
   });
@@ -83,8 +83,10 @@ function dyeResUpdated(args) {
     && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
     && fullGrids(tier)
   ) return Math.max(1024, base);
+  // (Sun 27 Dec 2026: on a desk at the full level the hyperbolic plane has 1024 wherever the base's ink would be soft, 1.65 px to a
+  //  texel, whatever the chart's name; the half-plane, and the disc in a large window, had it before)
   if (
-    ((domain.kind === 'H' && ((chart === 'uhp' && lastCanvasW >= 1200 && lastCanvasH >= 1000) || (chart === 'disc' && ((dyeOnlyNow && Math.min(lastCanvasW, lastCanvasH) >= 1000) || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))))
+    ((domain.kind === 'H' && (inkPitch > 1.65 || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))
       || (domain.kind === 'E' && domain.frieze && chart === 'ring' && lastCanvasW >= 1200 && lastCanvasH >= 1000))
     && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
   ) return Math.max(1024, base);

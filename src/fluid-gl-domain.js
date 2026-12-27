@@ -3,6 +3,7 @@
 
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
+import { inkPitchH } from './fluid-ppt.js';
 import { jetVelocityRes } from './jet-velocity-grid.js';
 import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
@@ -63,7 +64,7 @@ export function installDomain(ctx) {
   // as reading it does nothing; the record is kept)
   const dyeS = {
     domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
-    displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false,
+    displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false, inkPitch: 0,
   };
   const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, knobs = true) => {
     const { isPhone, isTouch } = ctx.dev, { lastCanvasW, lastCanvasH, domHx, domHy } = ctx;
@@ -72,6 +73,7 @@ export function installDomain(ctx) {
     dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
     dyeS.DYE_RES = ctx.DYE_RES; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
     dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
+    dyeS.inkPitch = domain?.kind === 'H' ? inkPitchH(chart, lastCanvasW, lastCanvasH, zoom, Math.max(domHx, domHy), ctx.DYE_RES_FLAT) : 0;
     const res = fluidPlan.dyeRes(ctx.dev, dyeS);
     if (domain && domain.kind === 'H' && !dyeOnlyNow && displayFilter !== 'bilinear' && stepRate !== 2 && tier <= 1) {
       if (chart === 'uhp') {
