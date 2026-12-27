@@ -3,7 +3,7 @@
 // What the painter sends the card, worked out by the bands' own shaders (_weave-card.js), is held to the plane's own measure of a place: how far it lies from each line. (The outlines of the canvas painter: disc-paint-2d.test.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartGeom, projectInto, scalesAt, sightOf, unproject, viewRadius } from '../src/chart.js';
+import { chartGeom, projectInto, radialLineEnd, radialRunEnd, scalesAt, sightOf, unproject, viewRadius } from '../src/chart.js';
 import { WEAVE } from '../src/flat-weave.js';
 import { featuresOf, makeModel } from '../src/model.js';
 import { looseWeave } from '../src/page-weave.js';
@@ -42,7 +42,7 @@ const LOOKS = [[LAPTOP, 1], [PHONE, 1], [TABLET, 2.5, [0.5, -0.3]], [PHONE, 8, [
 const SIGS = ['*642', '3333', 'oooooo', '238', '*23∞', '4*3', '22f', 'o×'];
 
 test('in a radial view every place of the picture that lies on a band of the Weave is under its strip and has its ink, near the middle and by the rim, at every zoom', () => {
-  const R = rnd(8), stats = {};
+  const R = rnd(8), stats = {}; let outs = 0;
   SIGS.forEach((sig, i) => RADIAL_CHARTS.forEach((chart, j) => {
     for (const [size, zoom, over] of [LOOKS[(i + j) % 5], LOOKS[(i + j + 2) % 5]]) {
       const { G, lines, at } = bandsOf(sig, { chart, size, zoom, over }), { passes: [rim, band] } = sent([{ color: '#0072B2', lines }], G), t = (stats[chart] ||= { on: 0, n: 0 });
@@ -58,8 +58,11 @@ test('in a radial view every place of the picture that lies on a band of the Wea
           assert.ok(under(stripOf(pass.u, b, G), x, y), `${at}: no strip over ${x.toFixed(0)}, ${y.toFixed(0)}, which lies on a band`);
         }
       }
+      // (a band is laid until the edge nearer the middle is out of the round too, and no farther: its last px by the rim are 16 of them zoomed five times)
+      for (const b of rim.bands.slice(0, 40)) { const n = unit([...b.subarray(0, 3)]), a = b[3] * BAND_RIM, T = radialRunEnd(G, n, a), near = placeBy(n, T, n[2] > 0 ? -a : a); outs++; assert.ok(Math.abs(Math.acosh(near[2]) - radialLineEnd(G)) < 1e-6 && Math.abs(Math.sinh(b[5]) - T) < 1e-4 * (1 + T), `${at}: a band is laid for ${Math.sinh(b[5])} of its line, and its nearer edge goes out at ${T}`); }
     }
   }));
+  assert.ok(outs > 600, `${outs} bands`);
   for (const chart of RADIAL_CHARTS) assert.ok(stats[chart].on > 60, `${chart}: ${stats[chart].on} places on bands of ${stats[chart].n}`);
 });
 
@@ -92,7 +95,7 @@ function kagomeIn(sig, how) {
 }
 
 test('the Kagome in a radial view: where two of its bands cross the one that is over is seen, on every side of the crossing, and where a band lies alone it is that', () => {
-  const R = rnd(3), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); let cross = 0, alone = 0;
+  const R = rnd(3), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); let cross = 0, alone = 0, seams = 0;
   for (const sig of ['3333', '2345']) for (const chart of RADIAL_CHARTS) for (const [size, zoom, over] of [LOOKS[0], LOOKS[2]]) {
     const { G, groups, at } = kagomeIn(sig, { chart, size, zoom, over }), { passes, polys } = sent(groups, G, { isWoven: true }), lines = groups.flatMap((g, i) => g.lines.map((l) => ({ ...l, i })));
     assert.ok(groups.length > 1 && polys.length > 2, `${at}: ${groups.length} colours, ${polys.length} layers of cells`);
@@ -120,6 +123,17 @@ test('the Kagome in a radial view: where two of its bands cross the one that is 
       if (b) cross++; else alone++;
       assert.ok(got.every((v, i) => Math.abs(v - want[i]) < 0.05), `${at}, at ${x.toFixed(0)}, ${y.toFixed(0)}: ${got.map((v) => v.toFixed(2))} is seen, and not ${want.map((v) => v.toFixed(2))}, ${b ? 'the band over the other' : 'the band that lies there'}`);
     }
+    // (the piece of a band that is laid again over another begins where the gap round that one does, and there is no seam: the middle of the band has its colour on either side of that place)
+    for (const a of lines) for (const b of lines) {
+      if (!(groups[a.i].over || []).includes(b.i)) continue;
+      const n = unit(a.n), v = unit(b.n), g = n[0] * v[0] + n[1] * v[1] - n[2] * v[2]; if (!(Math.abs(g) < 0.9)) continue;
+      const h = Math.hypot(n[0], n[1]), p0 = placeBy(n, 0, 0), foot = p0[0] * v[0] + p0[1] * v[1] - p0[2] * v[2], slope = (-n[1] * v[0] + n[0] * v[1]) / h, gap = b.half * (BAND_RIM + 0.5);
+      // (along the line the product with the other's normal is foot cosh t + slope sinh t: where that is the sine of the gap's own width, by halves)
+      if (!(Math.abs(slope) > Math.abs(foot) + 1e-3)) continue;
+      const t0 = Math.atanh(-foot / slope), at2 = (t) => foot * Math.cosh(t) + slope * Math.sinh(t); let lo = t0, hi = t0 + 3; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Math.abs(at2(m)) < Math.sinh(gap)) lo = m; else hi = m; }
+      const q = placeBy(n, lo, 0), [x, y] = projectInto(G, q, [0, 0, 0]), two = scalesAt(G, q), px = 1 / Math.min(...two); if (!(x > 9 && y > 9 && x < G.W - 9 && y < G.H - 9 && Math.hypot(x - G.cx, y - G.cy) < G.Rpx - 9 && a.half / px > 1.2) || lines.some((l) => l !== a && l !== b && beside(l, q) < l.half * 2 + 3 * px)) continue;
+      seams++; for (const d of [-0.6, 0, 0.6]) { const [x1, y1] = projectInto(G, placeBy(n, lo + d * px, 0), [0, 0, 0]), got = seen(x1, y1), want = hex(groups[a.i].color); assert.ok(got.every((c, i) => Math.abs(c - want[i]) < 0.03), `${at}, at ${x1.toFixed(1)}, ${y1.toFixed(1)}: a seam of ${got.map((c) => c.toFixed(2))} in a band of ${want.map((c) => c.toFixed(2))}`); }
+    }
   }
-  assert.ok(cross > 40 && alone > 400, `${cross} places where two bands cross and ${alone} on one`);
+  assert.ok(cross > 40 && alone > 400 && seams > 40, `${cross} places where two bands cross and ${alone} on one, and ${seams} seams`);
 });
