@@ -1,7 +1,7 @@
 // fluid-pass-gl.js — what the passes over a finished picture (fluid-bloom-gl.js, fluid-shock-gl.js) have in common: their programs, which the
 // card makes side by side while the pictures go on without them, and the vertex array they draw with.
 
-import { stageProgramSpecs, finalizeReadyBatch, cleanupStagedPrograms, deletePrograms } from './gl-utils.js';
+import { stageProgramSpecs, finalizeReadyBatch, cleanupStagedPrograms, deletePrograms, isLinked } from './gl-utils.js';
 
 /**
  * The programs of a pass, begun at once (none with `off`), or handed over `made`, in their order. `poll()` takes them when all
@@ -44,7 +44,7 @@ export function createPassPrograms(gl, specs, { off = false, made = null } = {})
     why: () => error,
     list: () => programs,
     /** Whether another program that was begun can be taken without waiting for it. */
-    linked: (st) => !ext || !!gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR),
+    linked: (st) => !ext || isLinked(gl, st),
     dispose() {
       cleanupStagedPrograms(gl, pending);
       pending = null;

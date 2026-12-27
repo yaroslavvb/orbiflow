@@ -25,6 +25,7 @@ import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
@@ -174,15 +175,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function glSoon() {
     if (glTask) return;
     glTask = shaderCompile.beginTask('Compiling pattern shaders', 1, { quiet: true });   // (from now on, for whoever waits for the programs)
-    const asked = nowMs();
-    soon('pane-gl', () => {
+    const asked = nowMs(), begin = () => soon('pane-gl', () => {
       if (!glTask) return false;
-      // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them)
-      if (cardIsBusy() && nowMs() - asked < 400) return true;
+      // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them;
+      //  and for longer behind those that a card links in its line, where the page stood for 1.1 s as the Fluid opened on a phone)
+      if (cardIsBusy() && nowMs() - asked < (theLinks.isInLine() ? 4000 : 400)) { setTimeout(begin, 16); return false; }
       D.prepareGL();
       glTask.finish(); glTask = null;
       return false;
     });
+    begin();
   }
   /**
    * While chain-gl's programs are being made it is told what this picture would be drawn with: those have their first draws first, and
@@ -2028,10 +2030,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
-  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js), and then one more name as a motion has it (copy-labels.js). True while there may be more. */
-  D.firstDraw = () => (!!chainGL && chainGL.firstDraw()) || nameAhead();
+  /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
+  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
-  D.hasFirstDraws = () => (!!chainGL && chainGL.hasFirstDraws()) || hasNamesToCome();
+  D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
+  /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */
+  D.nameAhead = nameAhead; D.hasNamesToCome = hasNamesToCome;
   D.prepareGLTargets = () => {
     if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     D.prepareGL();

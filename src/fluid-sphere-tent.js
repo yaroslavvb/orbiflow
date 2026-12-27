@@ -4,7 +4,7 @@
 
 import { warmShutterMapSide } from './plan-fluid-sphere.js';
 import {
-  QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, createFbo, createLruPool, deleteFbo, deletePrograms,
+  QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, createFbo, createLruPool, deleteFbo, deletePrograms, isLinked,
 } from './gl-utils.js';
 import { SPHERE_DISPLAY_VS, TENT_PASS1_FS, TENT_PASS2_FS } from './fluid-sphere-shaders.js';
 import { shownFmt } from './fluid-sphere-programs.js';
@@ -65,7 +65,7 @@ export function createSphereTent(gl, { dev, fmt, parallelExt, linkMade }) {
       if (pending) {
         const limit = Math.max(1, budget | 0);
         for (let linked = 0; pending.length > 0 && linked < limit; linked++) {
-          if (parallelExt && !gl.getProgramParameter(pending[0].prog, parallelExt.COMPLETION_STATUS_KHR)) return false;
+          if (parallelExt && !isLinked(gl, pending[0])) return false;
           take(pending.shift());
         }
         if (pending.length === 0) pending = null;

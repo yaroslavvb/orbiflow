@@ -25,11 +25,13 @@
 //   S.aside()                 where a hand has put the figure in its pane: { at: how far from its usual place, middle: that place, r: its radius, size: the pane's }, CSS px; null: nowhere else
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
-//   S.warm(torus)             a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more
+//   S.warm(torus, free)       a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more. free: also what would hold a card that links in its line longer
+//                             than a picture;  S.isHeld(torus)  some of that is left;  S.near()  a hand is about to press the tab: all of it is begun
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
 //   S.parting()               the pieces of a shape that is cut go apart, or together, in the picture that is shown
 //   S.canOpen()               is the program there that a surface opens with (it is asked for where it is not)
-//   S.firstDraw(torus)        once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more
+//   S.firstDraw(torus, free)  once all of it is there: the first draw with one of its programs, with nothing to see; true while there may be more. free: with any, or else with one that this card has made on an
+//                             earlier visit;  S.hasFirstDraws()  some are left
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
 // round hole at every size), and the end's own surface (a spike, a neck: surfaces of revolution about the end's axis)
@@ -71,7 +73,7 @@ import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
 import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
-import { cardIsBusy, turnsOf } from './first-draw.js';
+import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
 import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
@@ -85,6 +87,14 @@ defineFlag('gl3.fastSliderMesh', true, {
   desc: 'Use coarse 3D surface tessellation while scrubbing sliders and snap back to full mesh at rest',
 });
 defineKnob('gl3.meshLod', ['full', 'coarse'], 'full');
+
+/** The stage's programs, by their texts: those of every figure, its shutter and its signs; those of a figure that wears the print of its own shape; and the one of a torus that wears a rule. */
+const PLAIN = [[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS, SIGN_PROGRAM];
+const PRINT = [
+  [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT],
+  [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT],
+];
+const RULE = [[VS_PATCH, patchFragment(false, true)]];
 
 export { MAXE, labelCovered, nudgeIn };
 
@@ -243,7 +253,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = S.firstDraw = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
@@ -306,15 +316,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
       uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); });   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
-      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS, SIGN_PROGRAM], (made, errors) => {
+      plainProgs = programs(PLAIN, (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
         if (err) { S.ok = false; S.error = String(err.message || err); glFailed = true; return; }
         [ball, patch, bead] = made;
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3)); signs.give(made.at(-1));
       });
-      printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT]], ([made, edge, plain, over, shut]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
-      skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
+      printProg = programs(PRINT, ([made, edge, plain, over, shut]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
+      skinProg = programs(RULE, ([made]) => { skinPatch = made; });
     },
     () => { signs = createSigns(gl); blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
@@ -341,29 +351,33 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // builds what it draws with at its first draw, once for each layout of the corners and each way it is laid over what is there, on
   // the thread that puts the pictures of every page on the screen: 150 ms for the print's, on a card that never saw it, in the first
   // press of the Surface's tab. Nothing is seen of them. They let nothing through (NEVER); and the figure is painted first, as it
-  // stands, for a canvas in sight is empty again once its picture is on the screen.
-  const first = (draw) => () => {
-    // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor
-    //  where the figure does not stand as it was drawn last)
-    if (!ball || (S.pose && !settled())) return;
-    paint(cam);
-    gl.depthFunc(gl.NEVER); draw(); gl.depthFunc(gl.LESS);
-    gl.disable(gl.BLEND); gl.bindVertexArray(null);
-  };
+  // stands, for a canvas in sight is empty again once its picture is on the screen. (key: the program's texts and the way it draws, by which the next visit knows it.)
+  const first = ([vs, fs], way, draw) => ({
+    key: nameOfTexts(vs, fs) + way,
+    make() {
+      paint(cam);
+      gl.depthFunc(gl.NEVER); draw(); gl.depthFunc(gl.LESS);
+      gl.disable(gl.BLEND); gl.bindVertexArray(null);
+    },
+  });
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
+  const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); };
   const toDraw = () => [                         // (those of a torus last: it takes them from the end)
-    ...[0, 1, 2, 3, 4, 5, 6].map((n) => first(() => printPass?.first(wearing(false).wear, n))),
-    first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }),   // (the lines on a print)
-    first(() => firstWith(ball, ballMesh.vao)),
-    first(() => firstWith(bead, beadMesh.vao)),
-    first(() => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
-    first(() => lastPicture?.draw(-1, -1, 1, 1, 0)),
-    ...[1, 2].map((n) => first(() => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(() => edgeShutter?.first(n))),
-    first(() => firstWith(patch, pvao)),
-    first(() => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
+    // (what the first picture of a print is drawn with, and the lines on it; and the same as it is smeared, which the second picture tries: openShutter, warming)
+    first(PRINT[0], 'print0', print(0)), first(PLAIN[1], 'laid', laid),
+    first(PRINT[0], 'smeared', () => blur.first(print(0))), first(PLAIN[1], 'laid smeared', () => blur.first(laid)),
+    ...[[1, 1], [1, 2], [2, 3], [2, 4], [0, 5], [0, 6]].map(([of, n]) => first(PRINT[of], 'print' + n, print(n))),
+    first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
+    first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
+    first(PLAIN[2], 'pale', () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
+    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)),
+    ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),
+    first(PLAIN[1], '3d', () => firstWith(patch, pvao)),
+    first(RULE[0], '3d', () => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
   ];
   let asks = toAsk(), meshes = toMesh(), firsts = toDraw();
-  const step = (list, fromEnd = false) => list.length > 0 && ((fromEnd ? list.pop() : list.shift())(), true);
+  const ways = new Set();                        // (in which ways a picture has been drawn on this context)
+  const step = (list) => list.length > 0 && (list.shift()(), true);
   /** All of it is there, but for the programs, which are asked for. false where they cannot be made, and while the context is lost. */
   const ensureGl = () => {
     if (!life) return false;
@@ -601,11 +615,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     otherSize = !!held;
     canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
   }
+  // (the size of a canvas is a question to the card: nobody asks it while a figure waits for programs that the card is linking in its line, for nothing is drawn until they are there)
   function syncRect() {
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect(), isPutOff = awaited && cardIsBusy();
     rectLeft = rect.left; rectTop = rect.top;
-    rectDirty = false;
-    if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
+    rectDirty = isPutOff;
+    if (isPutOff) { if (rectW <= 2) { rectW = rect.width; rectH = rect.height; sizeDirty = true; } }
+    else if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
       const dpr = screenDensity();
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       sizeCanvas(canvas, w, h);
@@ -1584,6 +1600,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     before = null;
     dirty = unseen = false;
     lastRenderedAt = at;
+    if (!cardIsBusy()) ensureSize();                          // (before any program is begun: syncRect)
+    awaited = !veiled && (!ensureGl() || !dressed());
     ensureSize();
     const wasMoving = isAnim();
     stepRun(now, dtOverrideMs); madeX = madeY = 0;
@@ -1606,7 +1624,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       else idleSurface();
       return;
     }
-    awaited = !ensureGl() || !dressed();
     if (awaited) { noFigure(); idleSurface(); return; }
     if (!S.pose) { paintSharp(); noFigure(); idleSurface(); return; }
     if (cuff !== cuffTo) {
@@ -1657,6 +1674,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       expose(shut);
     } else if (slides) exposeSlide(slides); else if (edged) exposeEdges(); else paintSharp();
     if (kept) layLast();
+    // (what had no first draw ahead has it in the first picture that is drawn so, and the page's line to its card is told: what the meter asks as it looks at that picture the card would answer after it. A press
+    // of the tab stood for 0.2 s so on his M5, and for 0.5 s on a visitor's card: 25 Dec 2026)
+    const way = [open || slides ? 'smeared' : edged ? 'edges' : 'sharp', warming, printed(), ruled(), !!torusUnfold?.lines, kept ? 'over' : ''].join();
+    if (firsts.length && !ways.has(way)) turnsOf(gl).sent();
+    ways.add(way);
     gpuFence.push();
     gpuFrameSeq += 1;
     smeared = open || !!slides;
@@ -2125,19 +2147,30 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
   // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
   // another than the figure's.)
+  // (free: nobody would see that the card is held for longer than a picture, or a hand is about to ask for it. Else a card that links in its line is given only what is short, and what it has made before: on
+  // his Pixel 10 the print's program stood there for 0.40 to 0.67 s, a third of a second after the Jets' first picture, at the first visit after each release of 24 to 26 Dec 2026; and of the first draws, which hold
+  // every card, only those are made that this one has made on an earlier visit, in the turns between the pictures of a print that never rests)
   const inTurn = (work) => {
     if (glFailed) return false;
     // (nor while the context is lost: what is drawn then is made of nothing, and was taken for made when it came back)
     if (!life || cardIsBusy()) return true;
-    const more = work();
-    if (more) turnsOf(gl).sent();
-    return more;
+    return work();
   };
-  S.warm = (torus = false) => inTurn(() => {
-    const progs = torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs];
-    return step(asks) || progs.some((p) => p.begin()) || step(meshes) || progs.some((p) => p.linking()) || progs.some((p) => p.finish());
+  const behindIt = (more) => { if (more) turnsOf(gl).sent(); return more; }, progsOf = (torus) => (torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs]);
+  S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
+    || progsOf(torus).some((p) => p.linking()) || progsOf(torus).some((p) => p.finish())));
+  S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
+  // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
+  S.firstDraw = (torus = false, free = true) => inTurn(() => {
+    if (!ball || (S.pose && !settled())) return false;
+    const turns = turnsOf(gl), isMet = ({ key }) => turns.isMet(key), i = !free ? firsts.findIndex(isMet) : torus ? firsts.length - 1 : 0, [one] = i < 0 ? [] : firsts.splice(i, 1);
+    if (!one) return false;
+    one.make();
+    if (isMet(one)) gl.flush?.(); else turns.sent(one.key);
+    return true;
   });
-  S.firstDraw = (torus = false) => inTurn(() => step(firsts, torus));
+  S.hasFirstDraws = () => !!ball && firsts.length > 0;
+  S.near = (torus = false) => { if (ensureGl()) for (const p of progsOf(torus).slice(0, 2)) p.want(); };
   // The browser takes a page's context away when the card is reset or short of memory, an iPad's also while the page is put away. It gives one back only
   // where it is asked to (preventDefault), and empty: all of the above is made again, and the figure drawn as soon as its programs are there. Until Thu 24 Dec
   // 2026 nobody asked, and the Surface stayed blank until the page was loaded anew.
@@ -2151,7 +2184,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
     ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = edged = kept = moves = null;
-    asks = toAsk(); meshes = toMesh(); firsts = toDraw();
+    asks = toAsk(); meshes = toMesh(); firsts = toDraw(); ways.clear();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;
     for (const fn of anew) fn();

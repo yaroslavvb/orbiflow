@@ -6,7 +6,7 @@ import {
   QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, compileProgramWithUniforms, deletePrograms,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst } from './first-draw.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import {
   SPHERE_DISPLAY_VS, buildFaceShader,
   BAKE_FOLD_SPEC, BAKE_FOLD_DYE_SPEC, SPLAT_VEL_SPEC, SPLAT_DYE_SPEC, SYNC_VEL_SPEC, SYNC_DYE_SPEC,
@@ -105,7 +105,8 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, v
         firstDraws(i, made) {
           const { draws } = beside[i - specs.length] || {};
           if (draws) return draws(made);
-          return into[i] ? [{ weight: all[i][0].length + all[i][1].length, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : [];
+          const [vs, fs] = all[i], n = into[i]?.length ?? 1;
+          return into[i] ? [{ weight: vs.length + fs.length, key: `${nameOfTexts(vs, fs)}faces${n}`, draw: () => drawFirst(gl, vao, made, { into: into[i] }) }] : [];
         },
         onDone(compiled) {
           job = null;

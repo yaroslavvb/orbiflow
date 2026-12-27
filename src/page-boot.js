@@ -56,24 +56,38 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
   /**
    * The Surface is made ready while nothing moves under a hand: a little of it right after a picture (loop.js, afterPicture), one
    * whole picture between two of them, and none while anything else is being compiled. It was all made in one turn until Wed 23 Dec
-   * 2026, and most openings lost pictures to it (gl3.js, "what the stage is made of, and when"). The first draws with it can hold the
-   * card for longer than a picture's time: they wait until the page has rested for half a second, so a hand that strokes again sooner meets none.
-   * (Under the Clocks and the Jets, which never rest, that is until the Surface is asked for, and the first draws are made in its first picture.)
+   * 2026, and most openings lost pictures to it (gl3.js, "what the stage is made of, and when"). What can hold the card for longer than a
+   * picture's time, the first draws on every card and the links on one that has them in its line (card-programs.js), waits until the page has
+   * rested for half a second, so a hand that strokes again sooner meets none. Under the Clocks and the Jets, which never rest, that is until a
+   * hand comes to the Surface's tab; but for what this card has made on an earlier visit, which takes next to nothing.
    */
   function warmStageLater() {
+    let isAtKey = false, dwells = 0, timer = 0;
+    /** Is a hand about to ask for it? */
+    const isNear = () => isAtKey && !parts.layout.shown3();
     // (the pause between two strokes of a scroll is no rest)
     const handRests = () => !activeAllPtrs.size && performance.now() - page.hand.lastInputAt > 250 && !disc.holding() && !disc.moving() && !page.hand.glide && !stage.wheeling();
-    const quiet = () => page.view.m && handRests() && !parts.play.getPlay() && !shaderCompile.getState().active;
-    const soon = (ms) => setTimeout(() => loop.afterPicture('stage3.warm', step, 2), ms);
+    const quiet = () => page.view.m && (isNear() || (handRests() && !parts.play.getPlay())) && !shaderCompile.getState().active;
+    const isTorus = () => page.view.m?.st?.key === 'o';
+    const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => loop.afterPicture('stage3.warm', step, 2), ms); };
     const step = () => {
-      const torus = page.view.m?.st?.key === 'o';
+      const torus = isTorus(), isFree = isNear() || restedFor() >= 500;
       if (loop.isPaused()) requestBeat(() => soon(200));                        // (asleep there are no frames: this waits for the first one after it, with no timer)
-      else if (!quiet()) soon(200);
-      else if (stage.warm(torus)) soon(24);
-      else if (restedFor() < 500) soon(350);
-      else if (stage.firstDraw(torus)) soon(24);
+      else if (!quiet()) soon(isNear() ? 24 : 200);
+      else if (stage.warm(torus, isFree)) soon(24);
+      else if (stage.isHeld(torus)) soon(350);
+      else if (stage.firstDraw(torus, isFree)) soon(24);
+      else if (stage.hasFirstDraws()) soon(350);
     };
     soon(650);
+    // (a mouse rests on the key a moment before it presses it, and one that only passes over it asks for nothing; a finger is down on it for
+    //  some 80 ms. The scissors bring it too, where there is room for both pictures)
+    const comes = () => { clearTimeout(dwells); isAtKey = true; if (isNear()) soon(0); };
+    for (const [key, isIts] of [[$('tab-surface'), () => true], [$('dec'), () => parts.layout.roomy()]]) {
+      key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch' && isIts()) dwells = setTimeout(comes, 80); });
+      key?.addEventListener('pointerleave', () => { clearTimeout(dwells); isAtKey = false; });
+      key?.addEventListener('pointerdown', () => { if (!isIts()) return; comes(); if (isNear()) stage.near(isTorus()); });
+    }
   }
 
   let pageBooted = false;
