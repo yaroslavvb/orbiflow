@@ -24,6 +24,7 @@ import { setFramesAhead } from '../src/ahead.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel } from '../src/model.js';
 import { I3, apply, mul } from '../src/hyp.js';
+import { isInSight } from '../src/open-wall.js';
 
 /** Every chart whose picture has a place of its own in the pane, and those whose picture fills it from rim to rim. */
 const ROUND = [['*642', 'disc'], ['3333', 'klein'], ['3333', 'soft'], ['*642', 'equi'], ['*642', 'area'], ['3333', 'log'], ['442', 'proj'], ['2222', 'riemann'], ['*22i', 'ring'], ['5•', 'plane'], ['*6•', 'plane'],
@@ -341,6 +342,19 @@ test('it has the same hand on what Unfold has laid open, and there too the surfa
     const S = openSheet(sig, { tile: 0.8, chart }), { mid } = S.picture(), view = S.m.st.view.slice();
     takes(S, how, [mid[0] + 20, mid[1] - 10], [mid[0] + 90, mid[1] - 60])(); S.frames(60); const now = S.picture().mid;
     assert.ok(apart(now, [mid[0] + 70, mid[1] - 50]) < 0.5 && S.m.st.view.every((v, i) => Math.abs(v - view[i]) < 1e-9), `${sig}, ${how}: its middle went ${[now[0] - mid[0], now[1] - mid[1]]}`);
+  }
+});
+
+// (48 px of the disc stayed in the pane, and there was nothing in them: on 3333 the pane was bare after one long stroke, with the tile alone and with its first copies)
+test('nor can that be lost: of the disc and the globe there is the tile alone as yet, and the few copies that have come, so its middle stays in the pane; and a wheel over the bare ground takes it no farther out than it has grown', () => {
+  // (is there so much of it in any sixteenth part of the pane as a square of 53 px?)
+  const PARTS = Array.from({ length: 16 }, (_, i) => [((i % 4) - 1.5) / 2, ((i >> 2) - 1.5) / 2]), isSeen = (S) => { const { f } = S.picture(); return PARTS.some(([x, y]) => isInSight(S.told.shape, S.told.tile || 1e-9, { ...f, x: 4 * f.x, y: 4 * f.y, shift: [4 * (f.shift[0] - x), 4 * (f.shift[1] - y)] })); };
+  for (const [sig, tile] of [['3333', 0], ['3333', 0.3], ['*642', 0], ['oo', 0.2], ['*532', 0], ['532', 0.2]]) for (const [how, by] of [['a mouse', [-3000, 0]], ['three fingers', [3000, 3000]], ['a pencil', [300, -3000]]]) {
+    const S = openSheet(sig, { tile }), { mid } = S.picture(), out = () => { const [x, y] = S.picture().mid; return Math.hypot(Math.max(0, 40 - x, x - 1240), Math.max(0, 60 - y, y - 860)); }, says = `${sig}, ${tile} of the copies' way, ${how}`;
+    takes(S, how, mid, [mid[0] + by[0], mid[1] + by[1]])(); S.frames(120);
+    assert.ok(out() < 0.5 && isSeen(S), `${says}: its middle stands ${out().toFixed(0)} px beside the pane, and ${isSeen(S) ? 'some' : 'none'} of it is seen`);
+    const { r } = S.picture(); notches(S, 5, [640 - 300 * Math.sign(by[0]), 460 - 200 * Math.sign(by[1])]);
+    assert.ok(S.picture().r > 1.2 * r && out() < S.picture().r - r + 0.5 && isSeen(S), `${says}, and then a wheel: ${out().toFixed(0)} px beside it, where it has grown by ${(S.picture().r - r).toFixed(0)}, and ${isSeen(S) ? 'some' : 'none'} of it is seen`);
   }
 });
 
