@@ -2,9 +2,9 @@
 // circumference. Pack two opposite 32 x 16 CSS-pixel strips into an
 // additional 32-square look. Rows run from the outside in, at both ends.
 // No image leaves the page. Distances below are in CSS pixels.
-import { middleOf } from './fidelity-math.js';
-
 const SIDE = 32, HEIGHT = 16, OUT = 3;
+/** Where the middle of a round chart's mask stands (fidelity-math.js, discMaskOf), in parts of the canvas: from the left and from the top. (It is here because the card's own look at the rim, chain-gl-probe.js, reads this file, and no painter is to load the meter.) */
+export const middleOf = (mask) => [(mask?.[3] ?? 0.5) + (mask?.[4] || 0), 0.5 + (mask?.[5] || 0)];
 export function rimRegion(mask, radius, generation, source) {
   if (!(radius >= 140 && radius <= 8192 && mask?.[0] > 0 && mask[1] > 0)) return null;
   // Do not inspect cropped edges or the limb of a sphere.

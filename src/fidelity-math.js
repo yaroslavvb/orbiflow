@@ -2,6 +2,7 @@
 
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
+import { middleOf } from './disc-rim-gap.js';
 import { chartGeom, projectInto, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
@@ -315,8 +316,7 @@ export function discMaskOf(o) {
 
 /** How far aside of its usual place a picture stands by its mask, across and down. (One that ends at no disc says it in the same two places, with no radius, and after them how far it reaches from its middle, if it does not go on for ever.) */
 export const asideOf = (mask) => [mask?.[4] || 0, mask?.[5] || 0];
-/** Where its middle stands: from the left and from the top. */
-export const middleOf = (mask) => [(mask?.[3] ?? 0.5) + (mask?.[4] || 0), 0.5 + (mask?.[5] || 0)];
+export { middleOf };
 
 /** The mask of a picture whose middle is seen so far behind where its camera has it, [across, up] in canvas UV: an exposed one is seen in the middle of the way that its shutter was open for. */
 export function seenBehind(mask, [across, up]) {
