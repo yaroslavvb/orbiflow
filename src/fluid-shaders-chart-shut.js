@@ -85,12 +85,12 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
       dye += wJ * dJ;
       if (lit) {
         vec3 tapLin = srgbToLin(clamp(euclidInkBase(dJ, groundS), vec3(0.0), vec3(1.0)));
-        if (useLinMipS && lodJ > 0.0) {
+        float mipWJ = useLinMipS ? riemannLight(scaleJ / denomJ) : 0.0;
+        if (mipWJ > 0.0) {
           vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
           float sfJ = 1.0;
           vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
           vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
-          float mipWJ = smoothstep(0.4, 1.4, lodJ);
           if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
             vec2 cUvJ = (xmJ - uChildRect.xy) * uChildRect.z;
             if (cUvJ.x > 0.004 && cUvJ.x < 0.996 && cUvJ.y > 0.004 && cUvJ.y < 0.996) {
@@ -160,7 +160,7 @@ uniform vec2 uSheetOff;
 vec4 sheetLight(vec3 s, float zPix) {
   float denom;
   vec2 wp = ballPlane(s, denom);
-  float lod = uUseMip > 0.5 ? riemannLod(riemannDyeScale(zPix) / denom) : 0.0;
+  float tpp = uUseMip > 0.5 ? riemannDyeScale(zPix) / denom : 0.0, lod = riemannLod(tpp);
   vec2 xm = xmOf(uVi0, uVi1, wp);
   float fade = 1.0;
   if (uFrieze != 0) {
@@ -171,12 +171,12 @@ vec4 sheetLight(vec3 s, float zPix) {
   vec4 d = evalTapEShut(xm, uFrieze, lod) * fade;
   vec3 ground = ${fluidGroundGLSL()};
   vec3 linCol = srgbToLin(clamp(euclidInkBase(d, ground), vec3(0.0), vec3(1.0)));
-  if (uHasLinMip > 0.5 && uUseMip > 0.5 && lod > 0.4 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5) {
+  float mipWS = uHasLinMip > 0.5 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5 ? riemannLight(tpp) : 0.0;
+  if (mipWS > 0.0) {
     vec2 uvRawS = fract(vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y));
     float sfS = 1.0;
     vec2 bUvS = uSkipSymFold != 0 ? uvRawS : foldSymEWithSeam(uvRawS, 0, sfS);
     vec4 mS = textureLod(uLinMip, bUvS, max(0.0, lod - uLinMipShift));
-    float mipWS = smoothstep(0.4, 1.4, lod);
     if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
       vec2 cUvS = (xm - uChildRect.xy) * uChildRect.z;
       if (cUvS.x > 0.004 && cUvS.x < 0.996 && cUvS.y > 0.004 && cUvS.y < 0.996) {

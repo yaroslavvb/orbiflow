@@ -149,6 +149,7 @@ export function bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit) {
   if (su.uLinearLight != null) gl.uniform1f(su.uLinearLight, frame.overlay ? 0.0 : 1.0);
   if (su.uNoJit != null) gl.uniform1f(su.uNoJit, noJit ? 1.0 : 0.0);
   if (su.uUseMip != null) gl.uniform1f(su.uUseMip, didMipE ? 1.0 : 0.0);
+  if (su.uFinePx != null) gl.uniform1f(su.uFinePx, outW / frame.fullW);
   bindFlatChild(ctx, su, zoomChildOn, pose);
   ctx.sparks.bindOver(su, zoomChildOn);
   gl.bindVertexArray(ctx.emptyVao);

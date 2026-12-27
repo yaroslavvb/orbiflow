@@ -173,6 +173,7 @@ export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);
   gl.uniform1i(u.uFilter, frame.shutFilter);
   if (u.uUseMip != null) gl.uniform1f(u.uUseMip, didMipE ? 1.0 : 0.0);
+  if (u.uFinePx != null) gl.uniform1f(u.uFinePx, wPx / frame.fullW);
   if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, dstLin ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
