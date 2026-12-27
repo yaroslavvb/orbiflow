@@ -7,12 +7,12 @@ import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPanDrift } from '../src/pan-drift.js';
-import { featuresOf, isCorner, makeModel, refreshView, settle } from '../src/model.js';
+import { featuresOf, isCorner, makeModel, refreshView, settle, shift } from '../src/model.js';
 import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
 import { cornerRadius, defaultUhpAngle, unproject, viewRadius } from '../src/chart.js';
-import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
+import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tidyHigh, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createSceneHelper } from '../src/page-scene.js';
 import { createPageWeave } from '../src/page-weave.js';
@@ -848,7 +848,7 @@ test('past 16 times a zoom with no pointer is about the middle of what the panel
     try {
       zoomedTo(pic, z, [300, 350]); const p = pic.disc.toPoint(...mid).p; pic.mark(); zoomedTo(pic, to, []); const [x, y] = pic.disc.toScreen(pic.carried(p));
       assert.ok(Math.hypot(x - mid[0], y - mid[1]) < 0.05, `${at}: what stood there stands ${(x - mid[0]).toFixed(1)}, ${(y - mid[1]).toFixed(1)} px beside it`);
-      // (a link says nothing of the panel: page-load.js, openDeep)
+      // (a link from before Sun 27 Dec 2026 says nothing of the panel: page-load.js, openDeep)
       const { mid: was, ...told } = pic.disc.deep(); pic.disc.setDeep(told); const q = pic.disc.toPoint(...mid).p; pic.mark(); pic.camera.standInPane();
       assert.ok(pic.disc.deep().mid === was && pic.view.moves > 0 && pic.carried(q) === q, `${at}: nothing moves as the page has its first picture`);
       const by = pic.disc.RpxBase(); pic.resize(1180, 640, 700); const [u, v] = pic.disc.toScreen(pic.carried(q)); assert.ok(Math.hypot(u - 350, v - 320) < 0.4, `${at}: and then it goes with its pane (${by} to ${pic.disc.RpxBase()}): ${u}, ${v}`);
@@ -917,6 +917,42 @@ test('in the half-plane past 16 times Play sets out as calmly as at 10, however 
       assert.ok(px < 60, `${sig}, ${z} times: ${px.toFixed(0)} px in a frame`); assert.ok(z < 60 || (degApart(deg, 90) < 1 && Math.abs(way - 1) < 0.05), `${sig}, ${z} times: at ${deg.toFixed(0)} degrees, ${way.toFixed(2)} times its pace`);
     } finally { pic.end(); }
   }
+});
+
+// (The page that a link opened knew no middle but that of its first pane. A page that was loaded again with the Surface in front, and then had its pane turned or the scissors pressed, had the Pattern 124 to 160 px beside where it stands without
+// the reload. Found by a reader of the links, Sun 27 Dec 2026, Hub #570)
+test('a link says where the picture\'s own middle stands in its pane: read there nothing moves, and in a pane of another shape what stood in that middle stands in the middle, as without the link', () => {
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [z, size, next] of [[20, [1180, 820, 862], [783, 640]], [60, [783, 640], [1180, 820, 862]], [900, [1180, 820, 862], [1180, 820]]]) for (const front of [true, false]) {
+    const [W0, H0, open0 = W0] = size, [W, H, open = W] = next, free = chart === 'disc' || chart === 'klein', pic = picture('3333', chart, W0, H0, 0, quiet(), open0), at = `${chart}, ${z} times in ${size}, then ${next}${front ? '' : ', with the Surface in front'}`;
+    try {
+      zoomedTo(pic, z, [300, 350]); const d = pic.disc.deep(), words = encodeDeepUrlParams(d, pic.m.st.view, null, d.unitPx); assert.ok(words.includes(`dx=${Math.round((1e6 * (free ? (open0 - W0) / 2 : 0)) / d.unitPx) / 1e6}`), `${at}: ${words}`);
+      const read = parseDeepUrlParams(new URLSearchParams(words.join('&'))), unit = chart === 'band' ? pic.disc.SBase() : pic.disc.RpxBase();
+      pic.disc.setDeep(deepStood(deepOfLink(read, d.chartId, pic.disc.RpxBase(), unit))); const { moves } = pic.view; pic.camera.standInPane(); assert.equal(pic.view.moves, moves, `${at}: nothing moves in the pane that it was told in`);
+      if (!free) continue;
+      const p = pic.disc.toPoint(open0 / 2, H0 / 2).p; pic.mark(); pic.inFront(front); pic.resize(W, H, open); pic.inFront(true); pic.camera.standInPane();
+      const [x, y] = pic.disc.toScreen(pic.carried(p)); assert.ok(Math.hypot(x - open / 2, y - H / 2) < 0.15, `${at}: what stood in the middle stands ${(x - open / 2).toFixed(1)}, ${(y - H / 2).toFixed(1)} px beside it`);
+    } finally { pic.end(); }
+  }
+  for (const no of ['', '&dx=', '&dx=x', '&dx=-1e9']) assert.equal(deepOfLink(parseDeepUrlParams(new URLSearchParams(`lz=3&dr=2&da=0${no}`)), 0, 400, 400).mid ?? null, no === '&dx=' ? 0 : null, `${no}: no such place`);
+});
+
+// (Deep in a cusp the tile that the view is told by may lie three units and more from the picture. The page makes a true motion of what it reads, and that turns the picture about the tile by what the digits leave out: 3 to 12 px at a reload, while
+// the digits were counted by the tile's distance and not by its square. Found by a reader of the links, Sun 27 Dec 2026, Hub #570)
+test('a page that is loaded again and again from its own address stands still, deep in a cusp too', () => {
+  const [W, H] = [1180, 820]; let far = 0, seen = 0, seed = 5; const lot = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (const sig of ['iii', 'iif', '23i', '3333']) for (const chart of ['disc', 'klein', 'band', 'uhp']) for (let i = 0; i < 12; i++) {
+    const pic = picture(sig, chart, W, H), z = 17 + 30 * lot();
+    try {
+      shift(pic.m, mul(mul(rot(6.28 * lot()), tx(4 * lot())), rot(6.28 * lot()))); settle(pic.m); zoomedTo(pic, z, [W * lot(), H * lot()]);
+      const d = pic.disc.deep(), V = pic.m.st.view, told = { ...d, vRefPx: d.unitPx }; if (d.mode === 2) continue; seen++; far += Math.max(...V.map(Math.abs)) > 8;
+      let now = V; for (let k = 0; k < 6; k++) now = tidyHigh(mul(deepRise(d, told), parseDeepUrlParams(new URLSearchParams(encodeDeepUrlParams(d, now, null, d.unitPx).join('&'))).dm));
+      const gone = mul(now, inv(V)); for (const [x, y] of [[0.5, 0.5], [0.15, 0.2], [0.85, 0.8]]) {
+        const q = deepUnproject(d, W, H, x * W, y * H); if (!q) continue; const s = [0, 0, 0]; deepProjectInto(d, W, H, apply(gone, q.p), s);
+        assert.ok(Math.hypot(s[0] - x * W, s[1] - y * H) < 1, `${sig}, ${chart}, ${z.toFixed(0)} times (camera ${d.mode}): six times loaded again it stands ${Math.hypot(s[0] - x * W, s[1] - y * H).toFixed(1)} px beside itself`);
+      }
+    } finally { pic.end(); }
+  }
+  assert.ok(seen > 100 && far > 8, `${seen} pictures by the rim, ${far} of them far from their tile`);
 });
 
 test('past 16 times a pane that has changed is taken up as the Pattern comes to the front, and by a zoom that comes before the next picture; and Klein\'s disc keeps its middle where the rim is eight to sixteen windows off', () => {

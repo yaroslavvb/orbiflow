@@ -1108,9 +1108,6 @@ line and no edge of a stone has a spike.
 
 Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them are older than it.
 
-- **A link past 16 times tells the picture from the middle of all of the pane.** Made on a laptop with the panel open, it opens on a phone up to half
-  a panel aside of what stood in the middle there: some 160 px of the laptop's. A word in the address could say it (`mid` of the camera,
-  `src/hyp-deep-zoom.js`), and the daily tracker refuses an address with a word that it does not know, so that change needs his approval.
 - **At a cusp's very tip past 16 times the picture falls behind a finger that goes along the rim**: 20 to 106 px over a way of 160, on `23∞`, `∞∞f` and `∞∞∞`. At 12 times it holds, and so does a drag to the rim and back. The cause was not looked for.
 - **In the half-plane, once a phone has been turned past 16 times, the way out through 15.5 makes the picture 14 % larger or smaller in one step**: the zoom that it leaves with is told by where the rim stands in the new pane (`exitDeepToChart`).
 - **The strands lose their smear in the one picture in which a zoom passes 16 times** under Play and under a pinch: past it their painter has no shutter (`blurCapable`, `src/chain-gl.js`).

@@ -1071,11 +1071,13 @@ export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400,
   const parts = ['lz=' + told(d.logZ)];
   parts.push('dr=' + told(d.h0Px / unit));
   parts.push('da=' + told(Math.atan2(d.nx, d.ny)));
+  if (Number.isFinite(d.mid)) parts.push('dx=' + told(d.mid / unit));   // (where the picture's own middle stands from the pane's: in a pane of another shape it is that one which stays, standInPane)
   if (d.mode === 2) parts.push('ls=' + told(d.logScalePx - Math.log(unit)));
   if (told9) {
-    // (by how much the picture magnifies a digit of the view: far inside as the zoom does. By the rim the view is told from a place there: by the square of how far that is away, and along the rim of Klein's disc by the root of the zoom too)
+    // (by how much the picture magnifies a digit of the view: far inside as the zoom does. By the rim the view is told from a place there: by the square of how far that is away, and along the rim of Klein's disc by the root of the zoom too.
+    // And by the square of how far its tile is from the picture, for the page makes a true motion of what it has read, and that turns it about the tile: deep in a cusp the picture stood 3 to 12 px beside itself after a reload)
     const away = Math.log(Math.max(1, d.h0Px / unit)), size = d.mode === 2 ? d.logScalePx - Math.log(unit) : d.mode === 3 ? away + 0.5 * (Math.LN2 + d.logZ) : 2 * away;
-    const places = Math.min(15, Math.max(least, 3 + Math.ceil((size + Math.log(most)) / Math.LN10)));
+    const places = Math.min(15, Math.max(least, 3 + Math.ceil((size + 2 * Math.log(most)) / Math.LN10)));
     parts.push('dm=' + stView.map((x) => tell(x, places)).join('_'));
   }
   if (colorPerm && colorPerm.length === 3 && (colorPerm[0] !== 0 || colorPerm[1] !== 1 || colorPerm[2] !== 2)) {
@@ -1099,10 +1101,10 @@ export function deepOfLink(ld, chartId, radius, unit) {
   const h0Px = ld.dr * radius, inside = ld.ls !== null, logScalePx = inside ? ld.ls + Math.log(radius) : Math.log(Math.max(1, h0Px));
   return {
     mode: inside ? 2 : chartId === KLEIN_ID ? 3 : chartId === BAND_ID ? 4 : 1, chartId, nx: Math.sin(ld.da), ny: Math.cos(ld.da), h0Px, kap: chartId === UHP_ID ? 0 : Math.exp(-ld.logZ) / Math.max(1, unit),
-    unitPx: radius, vRefPx: radius, logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)),
+    unitPx: radius, vRefPx: radius, logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)), ...(Number.isFinite(ld.dx) ? { mid: ld.dx * radius } : null),
   };
 }
-/** Parse deep zoom URL parameters (`lz`, `dr`, `da`, `ls`, `dm`, `dp`) from URLSearchParams. */
+/** Parse deep zoom URL parameters (`lz`, `dr`, `da`, `dx`, `ls`, `dm`, `dp`) from URLSearchParams. */
 export function parseDeepUrlParams(q) {
   if (!q || !q.has('lz')) return null;
   const lz = Number(q.get('lz'));
@@ -1110,6 +1112,7 @@ export function parseDeepUrlParams(q) {
   const dr = q.has('dr') ? Number(q.get('dr')) : 0.9;
   const da = q.has('da') ? Number(q.get('da')) : 0;
   const ls = q.has('ls') ? Number(q.get('ls')) : null;
+  const dx = q.has('dx') ? Number(q.get('dx')) : NaN;
   const dmRaw = q.has('dm') ? q.get('dm').split('_').map(Number) : null;
   const dm = dmRaw && dmRaw.length === 9 && dmRaw.every(Number.isFinite) ? dmRaw : null;
   const dpStr = q.get('dp') || '';
@@ -1119,6 +1122,7 @@ export function parseDeepUrlParams(q) {
     dr: Number.isFinite(dr) ? dr : 0.9,
     da: Number.isFinite(da) ? da : 0,
     ls: ls !== null && Number.isFinite(ls) ? ls : null,
+    dx: Math.abs(dx) < 9 ? dx : null,
     dm,
     dp,
   };
