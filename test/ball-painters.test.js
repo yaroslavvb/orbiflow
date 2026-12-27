@@ -61,6 +61,15 @@ for (const [name, of] of Object.entries(PAINTERS)) test(`${name}: every pixel sh
   }
 });
 
+test('where infinity itself is zoomed into the Ripples are one even tone: a square of sixteen pixels has the same mean anywhere, so that nothing larger than that is to be seen', () => {
+  const p = shader(FS_E), v = standing({ Z: 1e6, d: 150 / (0.47 * 1082 * 1e6), stereoR: S.stereoR }), many = (n, of) => Array.from({ length: n }, (_, i) => of(i));
+  // (three drops of the cell, each with its rings on the way out)
+  p.set({ ...told(v).u, uDark: 1, uCount: 3, uRing: [0.24, 0.02, 3, 0.7], uLook: [6.4, 0.12, 1, 0], uInk: many(16, (i) => [0.2 + 0.05 * i, 0.7, 1 - 0.05 * i]), uSrcA: many(256, (i) => [0.3 + 0.9 * i, 0.4 - 0.5 * i, 1, 0.8 + 0.2 * i]), uSrcB: many(256, (i) => [-1, 4, 1, i % 4]), uSrcC: many(256, () => [1, 0, 0, 0]), uSrcD: many(256, () => [0, 1, 0, 0]) });
+  const tone = (i, j) => { let sum = 0, lo = 1, hi = 0; for (let a = 0; a < 16; a++) { const c = p.run({ gl_FragCoord: [4 * i + (a & 3) + 0.5, 4 * j + (a >> 2) + 0.5, 0, 1] }).o[1]; sum += c / 16; lo = Math.min(lo, c); hi = Math.max(hi, c); } return { mean: 255 * sum, apart: 255 * (hi - lo) }; };
+  const squares = many(12, (k) => tone(17 + 61 * k, 23 + 37 * k)), means = squares.map((t) => t.mean);
+  assert.ok(Math.max(...means) - Math.min(...means) < 0.05 && squares[0].apart > 1, `twelve squares are ${means.map((m) => m.toFixed(2))} of 255, and the pixels of one lie ${squares[0].apart.toFixed(1)} apart`);
+});
+
 /** What the marks alone are told, laid over another canvas: one point of the cell, and the shutter open. */
 const MARKS = { uBakeTex: none, uFarTex: none, uMarkP: 1, uMarkPt: Array.from({ length: 16 }, () => [0, 0, 2, 0.1]), uMarkTo: Array.from({ length: 16 }, () => [1, 0]), uMarkInk: Array.from({ length: 5 }, () => [1, 1, 1, 1]), uMarkPen: [0.02, 1.5, 0.1, 0.5], uOpen: 1, uBallTurn: [0, 0, 0], uSlid: [0, 0, 0, 0], uGrown: 0, uPivot: [0, 0] };
 const turnOf = (v, px) => [0.55 * px, 0.8 * px, 0.2 * px].map((c) => c / v.Rpx);

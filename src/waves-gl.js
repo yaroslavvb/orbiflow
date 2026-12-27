@@ -382,13 +382,17 @@ ${LIMB_ENDS_GLSL}    globe = ${GLOBE_SHADE_GLSL};
   // Fixed strata avoid scintillation as the pole crosses a pixel.
   // (The mean is one of light, as at the rim of the hyperbolic disc above:
   // the mean of the strata's inks is a darker water. And eight places of
-  // a cell with many pebbles are far from its mean, so each pixel sets
-  // them off by a step of its own, and a few pixels together have it.)
+  // a cell with many pebbles are far from its mean, so the sixteen pixels
+  // of a square have 128 of them between them, eight each, neighbors far
+  // from each other: every such square has the same mean. Set off by a noise,
+  // as they were until Sun 27 Dec 2026, they had its own stripes, over all of
+  // the picture where infinity is zoomed into.)
   if (wallpaperUpp > 0.0) {
     float cells = upp * sqrt(abs(uInv.x * uInv.w - uInv.y * uInv.z));
     if (cells > 0.25) {
-      const vec2 grain = vec2(0.06711056, 0.00583715);
-      vec2 off = fract(52.9829189 * fract(vec2(dot(gl_FragCoord.xy, grain), dot(gl_FragCoord.yx + 47.0, grain))));
+      ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+      int r = (((q.x ^ q.y) & 1) << 3) | ((q.y & 1) << 2) | (((q.x ^ q.y) >> 1) << 1) | (q.y >> 1);
+      vec2 off = vec2(float(r), float((r * 51) & 127)) / 128.0;
       vec3 mean = vec3(0.0);
       for (int i = 0; i < 8; i++) {
         vec2 site = fract((vec2(float(i), float((i * 3) & 7)) + 0.5) / 8.0 + off);
