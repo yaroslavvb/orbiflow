@@ -20,7 +20,8 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 //
 // The class is swept (principle 0): the view he spoke of on his laptop, his iPad and his phone; other surfaces with turns,
 // with a cusp and with mirrors (over which a star's other half is its own image, so there it never was cut); the half-plane
-// and the band; and for the nozzles the flat window as well, whose picture has no stars.
+// and the band; and for the nozzles the flat window as well, whose stars have a section of their own
+// (the-stars-of-the-jets-stay-through-a-zoom.mjs).
 const HIS = 'k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-1.0450454249_0.4451259573_-1.1456373479&z=2.238&pan=0.366425_0.3338614';
 const VIEWS = [
   ['his 3333, the laptop', 'laptop', HIS],
