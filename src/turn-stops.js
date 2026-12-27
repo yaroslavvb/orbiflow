@@ -11,7 +11,7 @@
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
-//   onTheBall(sc, S, R)                      the scene of a flat surface as Riemann's sphere has it, for the first of these
+//   onTheBall(sc, c, S, R)                   the scene of a flat surface as Riemann's sphere has it, for the first of these
 //   signOf(pic, of, a)                       where what stands upright is in the picture, to be shown (turn-sign.js)
 
 import { apply, footOn, mcross, mdot, toOrigin, turnAbout } from './hyp.js';
@@ -26,9 +26,11 @@ export const STOPS_APART = TAU / 24;
  * STANDS: to the right of the middle, above it, to the left and below, of which straight above is said the loudest; LIES: a line by its normal, upright more loudly than level, and either way round alike. Of two points as far from the middle, one of which comes to stand above it as the other is about to stand beside
  * it, neither would be heard else (ofEquals); and of the many mirrors across a ring the one at its head is named.
  */
-const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.35;
+const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.5;
 /** One begins to see which way a point lies from the middle at so many px from it, and sees it well at so many: the middle has no mark. */
 const LEAST_PX = 20, CLEAR_PX = 100;
+/** A row whose two points are so many px apart is seen half as well as a long one. */
+const SHORT_PX = 40;
 /** So many points about the middle are asked for the rows; and where 8 px are less than this of the model's own units, its numbers no longer say which way a thing lies. */
 const ROWS_OF = 12, LEAST_STEP = 1e-12;
 /** Two things ask for one turn where theirs part by no more, radians; and are as loud as one another where that parts by no more than this share. */
@@ -112,16 +114,19 @@ function lyingAt(kind, at, x, y) {
   return step > LEAST_STEP ? { c, T, px: step / S, screen: { right: way(r, l), up: way(t, b) } } : null;
 }
 /** What the scene has about its middle, each { a, d, of }, its bearing there and how far it is: { points, ideal, lines }, the nearest points and cusps first; a line has also how loud it is, w. */
-function thingsAbout(kind, sc, { T }) {
-  const { line, far, off, long } = GEOMETRY[kind], nearer = (a, b) => a.d - b.d;
+function thingsAbout(kind, sc, { T, px }) {
+  const { bring, line, far, off, long } = GEOMETRY[kind], nearer = (a, b) => a.d - b.d;
   const points = pointsOf(kind, sc).map((p) => { const q = apply(T, p); return { a: bearing(q), d: far(q), of: { p } }; }).filter(({ d }) => !(kind === 'S' && d > QUARTER)).sort(nearer);
   // (a point at infinity is as far as its horocycle, and a funnel as its cuff)
   const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = apply(T, X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort(nearer);
   const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort(nearer);
-  const lines = [...linesOf(kind, sc), ...[points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)))].map(([m, w, d, ends]) => {
-    const size = long(m), n = m.map((v) => v / size), q = line(T, n);
-    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two)
-    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? d : off(q), w, of: ends ? { ends } : { n } };
+  // (Riemann's sphere brings the plane's rows, which are none of the ball's own: onTheBall)
+  const rows = sc.lined?.map(([n, two]) => [n, ROW, Math.max(...two.map(({ p }) => far(apply(T, p)))), two]) ?? [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)));
+  const seenBy = ([a, b]) => { const l = a.p ? far(apply(bring(a.p), b.p)) / px : 0; return a.p ? l / (l + SHORT_PX) : 1; };
+  const lines = [...linesOf(kind, sc), ...rows].map(([m, loud, d, ends]) => {
+    const size = long(m), n = m.map((v) => v / size), q = line(T, n), w = ends ? loud * seenBy(ends) : loud;
+    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two for the most part, and a third of it as its place that is nearest to the middle)
+    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, of: ends ? { ends } : { n } };
   }).filter(Boolean);
   return { points, ideal, lines };
 }
@@ -141,8 +146,8 @@ export function uprightTurns(kind, sc, at, x, y, seen = null) {
   const lies = lyingAt(kind, at, x, y);
   if (!lies) return [];
   const { points, ideal, lines } = thingsAbout(kind, sc, lies), { c, T, px, screen } = lies, least = LEAST_PX * px, clear = (d) => smoothstep(least, CLEAR_PX * px, d);
-  // (how large the pattern is there: how far the second nearest point is, for the nearest may stand almost in the middle, or, with none, the nearest line beside the middle)
-  const away = [...points.filter(({ d }) => d > least), ...ideal].map(({ d }) => d).sort((a, b) => a - b), unit = away[Math.min(1, away.length - 1)] || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
+  // (how large the pattern is there: how far the four nearest points are, by their mean, but for one that stands in the middle itself; or, with none, the nearest cusps, or the nearest line beside that)
+  const beside = points.filter(({ d }) => d > least), four = (beside.length ? beside : ideal).slice(0, 4), unit = four.reduce((sum, { d }) => sum + d, 0) / four.length || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
   const told = lines.flatMap(({ a, d, w, of }) => fourOf(a, w * near(d), true, screen, of));
   if (kind !== 'E') told.push(...points.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d) * clear(d), false, screen, of)), ...ideal.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d), false, screen, of)));
   const asks = seen ? told.filter(({ by, of }) => { const M = GEOMETRY[kind].turn(c, by); return placesOf(kind, of, c).every((p) => seen(apply(M, p))); }) : told;
@@ -158,13 +163,15 @@ export function ringTurns(sc, kappa) {
   return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, false, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, false, screen, { p }))]);
 }
 
-/** The scene of a flat surface as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines as circles, and for its pole the plane's infinity, where all of them meet. */
-export function onTheBall(sc, S, R) {
+/** The scene of a flat surface about the place c of the plane as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines and its rows (`lined`) as circles, and for its
+ *  pole the plane's infinity, where all of them meet. */
+export function onTheBall(sc, c, S, R) {
   const ball = ([x, y]) => { const l = x * x + y * y + S * S; return apply(R, [(2 * S * x) / l, (2 * S * y) / l, (2 * S * S - l) / l]); };
   // (the line n·x = h is the circle that the plane (n, -h / S)·X = h / S cuts out of the ball)
   const circle = ([n]) => { const l = Math.hypot(n[0], n[1]), h = -n[2] / l / S, k = Math.hypot(1, h); return [...apply(R, [n[0] / l / k, n[1] / l / k, -h / k]), h / k]; };
-  const lines = linesOf('E', sc).filter(([n]) => Math.hypot(n[0], n[1]) > 1e-9), of = (w) => lines.filter((l) => l[1] === w).map((l) => ({ n: circle(l) }));
-  return { key: 'ball', cones: pointsOf('E', sc).map((p) => ({ p: ball(p), order: 2 })), mirrors: of(MIRROR), glides: of(LINE), pole: apply(R, [0, 0, -1]) };
+  const lines = linesOf('E', sc).filter(([n]) => Math.hypot(n[0], n[1]) > 1e-9), of = (w) => lines.filter((l) => l[1] === w).map((l) => ({ n: circle(l) })), points = pointsOf('E', sc);
+  const near = points.map((p) => ({ d: Math.hypot(p[0] - c[0], p[1] - c[1]), of: { p } })).sort((a, b) => a.d - b.d).slice(0, ROWS_OF), lined = rowsOf('E', near).map(([n, , , two]) => [circle([n]), two.map(({ p }) => ({ p: ball(p) }))]);
+  return { key: 'ball', lined, cones: points.map((p) => ({ p: ball(p), order: 2 })), mirrors: of(MIRROR), glides: of(LINE), pole: apply(R, [0, 0, -1]) };
 }
 
 /** A line is laid out by steps of so many px at the middle of the picture, and so many of them each way at the most; and it ends where it goes on by less than so much, px, at the rim of a disc. */

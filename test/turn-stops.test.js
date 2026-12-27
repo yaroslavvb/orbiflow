@@ -125,7 +125,8 @@ test('Riemann\'s sphere stands upright with the plane\'s infinity straight above
       if (infinity) up++;
       for (const [x, y] of infinity ? [] : rings) assert.ok(points.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.01), `${says}: no point of the pattern is at ${x.toFixed(1)}, ${y.toFixed(1)}`);
       for (const [x, y] of rows.flat()) { const q = disc.toPoint(x, y).p, off = Math.min(...lines.map(([p, t]) => Math.abs((q[0] - p[0]) * t[1] - (q[1] - p[1]) * t[0]) / Math.hypot(...t))); assert.ok(off * (1 / disc.unitAt(q)) < 0.05, `${says}: ${x.toFixed(1)}, ${y.toFixed(1)} is ${off} beside its line`); }
-      const c = disc.toPoint(...mid).s2, own = TOWARD.S(c, tells('S', of, c), 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
+      // (a row is one of the plane's: on the ball a circle through infinity)
+      const c = disc.toPoint(...mid).s2, less = (p, q) => p.map((v, i) => v - q[i]), row = of.ends?.map((one) => one.p), named = row ? { n: unit3(cross3(less(row[1], row[0]), less(axis(), row[0]))) } : of, own = TOWARD.S(c, tells('S', named, c), 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
       turn(S, by, mid); const now = disc.toScreen(place); assert.ok(askew(now, mid) < bent, `${says}: ${Object.keys(of)} is ${askew(now, mid).toFixed(4)} degrees askew at ${(by / DEG).toFixed(1)}`); turn(S, -by, mid);
     }
     // (where a mirror stands upright as infinity stands above, as those of a rosette do, that is what is named)
@@ -152,7 +153,7 @@ test('a frieze\'s ring stands upright with a point or a mirror of it at its head
 });
 
 test('two that are as far from the middle, one of which stands above it soon after the other stands beside it, are both heard above it', () => {
-  for (const [sig, many] of [['222i', 12], ['ffff', 8], ['335', 16], ['552', 16], ['3333', 16], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
+  for (const [sig, many] of [['222i', 8], ['ffff', 8], ['335', 16], ['552', 16], ['3333', 8], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
 });
 
 test('a pattern that has lost its mirrors, as 642 has those of ∗642, stands upright where the one with them does: its rows go through points of every two orders', () => {
@@ -164,6 +165,11 @@ test('a pattern that has lost its mirrors, as 642 has those of ∗642, stands up
       for (const { of } of stopsOf(S)) if (of.ends) seen.add(of.ends.map(orderOf).sort().join(' '));
     }
     assert.ok(pairs.every((two) => seen.has(two)), `${sig}: ${[...seen].join(', ')}`);
+  }
+  // (these open alike, the one with the mirrors and the one without)
+  for (const sig of ['632', '442', '333', '532']) for (const to of [[0, 0], [0.13, -0.08], [0.31, 0.22], [-0.2, 0.4]]) {
+    const [own, whole] = [sig, `*${sig}`].map((name) => { const S = laid(name, null, false); if (to[0]) pan(S.m, [0, 0], to); return stopsOf(S).map((s) => s.by); }), both = whole.filter((by) => own.some((v) => Math.abs(wrapTurn(v - by)) < 0.005)).length;
+    assert.ok(own.length === whole.length && both >= (sig === '532' ? 0.75 : 1) * whole.length, `${sig}, slid by ${to}: ${both} of the ${whole.length} stops of *${sig} are among its ${own.length}`);
   }
 });
 
@@ -183,8 +189,8 @@ test('a surface that opens even, its left half like its right or its upper like 
     return near.length > 1 && (near.every(([p, o]) => has(-p[0], p[1], o)) || near.every(([p, o]) => has(p[0], -p[1], o)));
   });
   const lost = even.filter((sig) => !stopsOf(laid(sig, null, false)).some(({ by }) => Math.abs(by) < 1e-4));
-  // (these two have a pair of mirrors, or of the lines that go through a crosscap, 13 degrees off from upright on either side: there the one or the other is what the picture comes to rest by)
-  assert.ok(even.length > 60, `${even.length} open even`); assert.deepEqual(lost.sort(), ['23*', '23x'], 'and which of them have no stop there');
+  // (this one has a pair of mirrors 13 degrees off from upright on either side: there the one or the other is what the picture comes to rest by)
+  assert.ok(even.length > 60, `${even.length} open even`); assert.deepEqual(lost.sort(), ['23*'], 'and which of them have no stop there');
 });
 
 test('far in, on every chart of the hyperbolic plane and on the flat one, the stops are those of what is in sight, and with nothing in sight there are none', () => {

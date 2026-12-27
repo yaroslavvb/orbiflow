@@ -126,7 +126,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     if (pic.kind === 'ring') return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
     const sees = disc.isElsewhere() ? undefined : (p) => inPane(pic.on(p));
     if (pic.kind === m.kind) return uprightTurns(m.kind, layRound(m, pic.c), pic.at, x, y, sees);
-    const ball = onTheBall(layRound(m, disc.toPoint(x, y).p), G.stereoR, G.riemannView);
+    const mid = disc.toPoint(x, y).p, ball = onTheBall(layRound(m, mid), mid, G.stereoR, G.riemannView);
     // (the plane's infinity is nothing to go by where it is out of sight)
     return uprightTurns('S', sees(ball.pole) ? ball : { ...ball, pole: null }, pic.at, x, y, sees);
   }
