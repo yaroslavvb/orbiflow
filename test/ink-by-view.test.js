@@ -103,7 +103,7 @@ function desk(W, H, dpr = 2) {
     f, W, H, dpr,
     /** The surface as the page opens it in that chart. */
     open(sig, chart) {
-      const m = makeModel(parseSignature(sig)); startRadialParams(areaOfState(m.st), true); if (chart === 'band') standOnBand(m);
+      const m = makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (chart === 'band') standOnBand(m);
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
       f.setDomain(d, { preserve: false, burst: false, chart });
       return (zoom = 1, more = {}) => { f.step(1 / 60, { tier: 0, ...more }); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom, tier: 0, ...more }); return f.getFidelityMetrics(); };
@@ -154,6 +154,18 @@ test('the finer grid is given where the smaller one would be soft and nowhere el
   assert.deepEqual(idle, []);
   // (what it misses has the window of finer ink, as the disc had it)
   assert.ok(missed.length <= 0.08 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
+});
+
+// (his note n-1207-142805, on ∗532 in Peirce's square: "it's actually quite blurry". The three flat maps of the ball had a cube of 512 a face on every
+// device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture)
+test('on a desk the three flat maps of the ball are drawn from the cube that the globe has, half as fine again as they were', () => {
+  const on = desk(1705, 1082);
+  try {
+    for (const sig of ['532', '432', '×']) for (const [chart, was] of [['peirce', 5.53], ['lee', 3.84], ['mercator', 3.75]]) {
+      const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 8; i++) got = frame();
+      assert.ok(on.f.stats().sphereDyeFaceRes === 768 && Math.abs(got.worstPpt - was / 1.5) < 0.02, `${sig} on ${chart}: ${on.f.stats().sphereDyeFaceRes} a face, ${got.worstPpt.toFixed(2)} px to a texel`);
+    }
+  } finally { on.close(); }
 });
 
 test('in a zoom in and out again the grid of the window is made anew where its budget and its shape change, three times each way at the most, and not all the way', () => {

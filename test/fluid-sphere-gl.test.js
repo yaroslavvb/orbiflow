@@ -939,7 +939,7 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
   const m222 = makeModel(parseSignature('222'));
   const d222 = buildFluidDomain(m222);
 
-  // Desktop high gets 208 (*432) and 160 (222), upgrades Globe DYE_RES to 768 for sharpness, and keeps Peirce at 512
+  // Desktop high gets 208 (*432) and 160 (222), and upgrades DYE_RES to 768 for sharpness, on the globe and, since Sun 27 Dec 2026, on Peirce's square
   {
     const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
     const sDesk = createSphereFluidGL(gl, { isPhone: false, isTouch: false, gpuClass: 'desktop_high' });
@@ -951,8 +951,8 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
     assert.equal(sDesk.dyeFaceRes, 768);
     assert.equal(sDesk.dyeRes, 1536);
     assert.equal(sDesk.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'peirce' }), true);
-    assert.equal(sDesk.dyeFaceRes, 512);
-    assert.equal(sDesk.dyeRes, 1024);
+    assert.equal(sDesk.dyeFaceRes, 768);
+    assert.equal(sDesk.dyeRes, 1536);
     sDesk.setDomain(d222, { preserve: false });
     assert.equal(sDesk.simFaceRes, 160);
     assert.equal(sDesk.hwMrtWidth, 6);

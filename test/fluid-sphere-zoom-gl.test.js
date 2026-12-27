@@ -657,8 +657,8 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
   const m = makeModel(parseSignature(sig));
   tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const d = buildFluidDomain(m), jets = buildJets(m, d), back = jets.jets.map((j) => d.tc.vals[j.tcv].r), turn = turnFor(d), period = turn.period;
-  const at = { chart, zoom, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };
-  const draw = () => { fluid.render({ W, H, dpr, chart: at.chart, zoom: at.zoom, picToDom: at.view, dark: true, jets: true, tier: 0 }); return card.take(); };
+  const at = { chart, zoom, tier: 0, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };
+  const draw = () => { fluid.render({ W, H, dpr, chart: at.chart, zoom: at.zoom, picToDom: at.view, dark: true, jets: true, tier: at.tier }); return card.take(); };
   fluid.setDomain(d, { preserve: false, burst: false, chart }); draw(); fluid.setDomain(d, { preserve: false, burst: false, chart });
   return {
     at, fluid, period, draw,
@@ -690,7 +690,7 @@ test('432 under his note\'s assignment, through the page\'s engine: ball and win
       const stepped = p.step(), frame = p.draw(), at = `${what}, frame ${i}: `, shows = frame.filter((x) => SHOWS.test(x.tag)), window = shows.some((x) => /COMPOSITE/.test(x.tag));
       assert.deepEqual(shows.map((x) => [x.tag, x.film]), [['DISPLAY_FS', ['uDyeCube']], ...(window ? [['SPHERE_ZOOM_COMPOSITE_FS', ['uChildDye']]] : [])], at + 'ball and window show the film');
       assert.deepEqual([...stepped, ...frame].filter((x) => x.film.length && !SHOWS.test(x.tag)).map((x) => `${x.tag} reads ${x.film}`), [], at + 'and nothing else reads it');
-      // (the side of the ink's faces is another on some charts and under a window: the picture with the film has it in the same frame)
+      // (the side of the ink's faces is another two levels down: the picture with the film has it in the same frame)
       const side = p.fluid.stats().sphereDyeFaceRes;
       assert.deepEqual([...new Set(frame.filter((x) => x.tag === 'film:ballShow3').map((x) => x.side))], [side], at + 'the cube with the film is as fine as the ink');
       assert.equal(shows[0].set.uDyeFaceRes, side, at + 'and the picture is told so');
@@ -706,6 +706,7 @@ test('432 under his note\'s assignment, through the page\'s engine: ball and win
     p.at.zoom = 1; run(60, 'and back');
     assert.ok(seen.shut >= 20, `and goes (${seen.shut} frames)`);
     for (const chart of ['stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator', 'globe']) { p.at.chart = chart; run(30, chart); }
+    p.at.tier = 2; run(20, 'two levels down'); p.at.tier = 0; run(20, 'and up again');
     assert.deepEqual([...sides].sort(), [512, 768]);
     assert.equal(p.fluid.turnStats().misses, 0);
     assert.ok(p.fluid.turnStats().ready, 'and none of it ended the film');
