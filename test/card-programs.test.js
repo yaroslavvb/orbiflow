@@ -204,6 +204,17 @@ test('in its line: whoever is told that all of his are there finds it free, and 
   it.run(300); assert.deepEqual([done >= 170 && done <= 190, it.card.asked], [true, []], `told after ${done} ms, of 170`);
 });
 
+// (a link that opens on the Surface under the Jets: the figure's programs, begun behind the fluid's, were through with them, and waited for forty first draws of the fluid's, 3.3 s after the load and not 1.6)
+test('in its line: what is linked for a picture that waits is taken before the card is given the next first draws of another', () => {
+  const it = pageOn({ inLine: true }), done = {}, draws = (n) => Array.from({ length: n }, () => ({ weight: 1000, draw() {} }));
+  it.queue.compileBatchAsync(it.gl, [program(100), program(100)], { firstDraws: () => draws(5), onDone() { done.jets = it.card.at; } });
+  it.queue.compileBatchAsync(it.gl, [program(50)], { onDone() { done.figure = it.card.at; } });
+  it.run(2000);
+  assert.ok(done.figure >= 250 && done.figure <= 290, `the figure's are there after ${done.figure} ms, of 250`);
+  assert.ok(done.jets > done.figure, `and the others, with ten first draws of 30 ms, after ${done.jets}`);
+  assert.deepEqual(it.card.asked, []);
+});
+
 test('in its line: of the programs that are made aside a long one waits until it is wanted, or nobody would see it', () => {
   const it = pageOn({ inLine: true }), told = [], aside = it.queue.compileAside(it.gl, [program(30, true), program(5), program(40, true)], { onReady: (made, errors) => told.push([made.map((m) => !!m?.prog), errors]) });
   assert.deepEqual([aside.begin(false), aside.begin(false), aside.isBegun()], [true, false, false]);

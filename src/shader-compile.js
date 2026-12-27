@@ -287,7 +287,11 @@ export function createShaderCompileManager({
      * pictures. (Of those that are held the progress bar says no more, and nobody waits for them: a Surface may play for an hour.)
      */
     function drawing() {
-      if (!turns || !turns.busy()) return false;
+      if (!turns) return false;
+      // (what the card has linked for another picture that waits is taken before it is given more first draws. They follow one another without a gap: beside the Jets' the figure of a link that opens on the Surface
+      //  came 1.7 s later than it could, on a card that links in its line)
+      if (!isAtFirstDraw() && [...activeJobs.values()].some((job) => job.id !== task.id && job.hasLinked?.())) { scheduleNext(2); return true; }
+      if (!turns.busy()) return false;
       const held = turns.isHeld();
       if (held) task.finish();
       scheduleNext(held ? 50 : 4);
@@ -297,7 +301,7 @@ export function createShaderCompileManager({
     /** Every program is there, and the card is through with the first draws of them all. (Those that nobody waits for may still be to come.) */
     const allDrawn = () => !staged.length && stageIdx >= list.length && !owed && (!turns || turns.isThrough());
     // (what the card has linked for a picture that waits, and what is done and nobody was told of yet, comes before the next that nobody waits for: hasRoom)
-    activeJobs.get(task.id).isDue = () => (!patient && staged.length > 0) || allDrawn();
+    Object.assign(activeJobs.get(task.id), { isDue: () => (!patient && staged.length > 0) || allDrawn(), hasLinked: () => !patient && staged.some(({ st }) => isLinked(gl, st)) });
 
     /** The card is at a first draw, whichever context's: a question would wait there with the page. (As it would behind a link: isLinked.) */
     function cardAway() {
