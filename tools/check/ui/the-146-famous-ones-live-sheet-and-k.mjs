@@ -38,7 +38,7 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
     if (km) hashPairs.push([e.id, km[1], e.text]);
     else hashWrong.push(`${e.id}:no-k(${as.address})`);
   }
-  ok(tree.n === 148 && tree.live === 148 && live.length === 148 && notYet.length === 0 && wrong.length === 0 && errors.length === before, 'the 146 famous ones live (sheet): every one of the 148 has a key in the bag of its kind, and the key, pressed, opens it here (0 "not yet"), painted on 2D & 3D with zero errors', wrong.length ? `(${wrong.slice(0, 6).join('; ')})` : '(148/148)');
+  ok(tree.n === 149 && tree.live === 149 && live.length === 149 && notYet.length === 0 && wrong.length === 0 && errors.length === before, 'the 146 famous ones live (sheet): every one of the 149 has a key in the bag of its kind, and the key, pressed, opens it here (0 "not yet"), painted on 2D & 3D with zero errors', wrong.length ? `(${wrong.slice(0, 6).join('; ')})` : '(149/149)');
 
   const errHash0 = errors.length;
   for (const [id, tok, wantSig] of hashPairs) {
@@ -48,13 +48,13 @@ section('the 146 famous ones live: sheet & #k=...', async () => {
     const as = await state(A);
     let c2Ink = await inked(A, 'c2');
     for (let i = 0; i < 12 && c2Ink <= 4; i++) { await A.waitForTimeout(120); c2Ink = await inked(A, 'c2'); }
-    // (its shape is asked for where it is in sight. Until Thu 24 Dec 2026 it was asked with the Pattern alone on the page, and the stage, which draws nothing there, had one figure for all 148)
+    // (its shape is asked for where it is in sight. Until Thu 24 Dec 2026 it was asked with the Pattern alone on the page, and the stage, which draws nothing there, had one figure for all of them)
     await A.evaluate((h) => { location.hash = h; }, `k=${tok}&tab=surface`);
     await A.waitForFunction((w) => window.orbiflow.state().sig === w && window.orbiflow.state().main === 'surface', wantSig, { timeout: 10000 });
     await rest(A);
     const c3Ok = await c3Painted();
     if (as.sig !== wantSig || c2Ink <= 4 || !c3Ok) hashWrong.push(`${id}(#k=${tok}) -> ${as.sig} c2=${c2Ink} c3=${c3Ok}`);
   }
-  ok(hashPairs.length === 148 && hashWrong.length === 0 && errors.length === errHash0, 'the 146 famous ones live (#k=...): all 148 load directly from URL hash with non-blank 2D & 3D and zero errors', hashWrong.length ? `(${hashWrong.slice(0, 6).join('; ')})` : '(148/148)');
+  ok(hashPairs.length === 149 && hashWrong.length === 0 && errors.length === errHash0, 'the 146 famous ones live (#k=...): all 149 load directly from URL hash with non-blank 2D & 3D and zero errors', hashWrong.length ? `(${hashWrong.slice(0, 6).join('; ')})` : '(149/149)');
   await ac.close();
 }, 18);

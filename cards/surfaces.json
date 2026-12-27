@@ -1485,6 +1485,10 @@
         {
           "id": "star-22-star",
           "why": "the annular mirror band beside it"
+        },
+        {
+          "id": "star-star-xx",
+          "why": "the same with one side"
         }
       ],
       "sources": [
@@ -1495,6 +1499,57 @@
         {
           "t": "Euler characteristic (Wikipedia)",
           "u": "https://en.wikipedia.org/wiki/Euler_characteristic"
+        }
+      ]
+    },
+    "star-star-xx": {
+      "name": "Twice-punched Klein bottle",
+      "hook": "No one’s name is on it. A Klein bottle with two holes in it and a mirror round each: the twice-punched torus, but with one side.",
+      "family": "kind-crosscap",
+      "events": [],
+      "links": [
+        {
+          "field": "topology",
+          "head": "One side and two mirror rims",
+          "text": "The torus and the Klein bottle are the two ways to close a tube on itself, end to end. Punched twice, with a mirror for each rim, the torus keeps its two sides; here a walk the length of the tube comes home with left and right exchanged."
+        },
+        {
+          "field": "craft",
+          "head": "Two Möbius bands, each with a hole",
+          "text": "A Klein bottle is two Möbius bands sewn together edge to edge. Cut a hole in each band first and put a mirror round it, and the two halves of this surface lie side by side."
+        },
+        {
+          "field": "algebra",
+          "head": "Three handles fold onto it",
+          "text": "A surface with three handles covers it two to one, as a torus covers the Klein bottle. Two copies of it sewn along both rims close into a one-sided surface with six crosscaps."
+        }
+      ],
+      "kin": [
+        {
+          "id": "o-star-star",
+          "why": "the same with two sides"
+        },
+        {
+          "id": "wp-xx",
+          "why": "the bottle whole: it lies flat"
+        },
+        {
+          "id": "xxx",
+          "why": "three crosscaps and no rim"
+        },
+        {
+          "id": "ooo",
+          "why": "folds onto it, two to one"
+        }
+      ],
+      "sources": [
+        {
+          "t": "Klein bottle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Klein_bottle"
+        },
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
         }
       ]
     }

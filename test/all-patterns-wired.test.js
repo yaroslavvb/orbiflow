@@ -28,7 +28,7 @@ import { pageSrc, uiSrc } from './support/page-src.js';
 const showcase = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
 
 const ALL_PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'fluid', 'jets', 'waves'];
-const PURE_BOUNDARY = ['fff', 'ffff', '***', 'xxx', 'f*', 'fx', 'ff', '*|*|*', 'ff*', 'f*x', '**x', '****', 'xxxx'];
+const PURE_BOUNDARY = ['fff', 'ffff', '***', 'xxx', 'f*', 'fx', 'ff', '*|*|*', 'ff*', 'f*x', '**x', '**xx', '****', 'xxxx'];
 
 const finiteAll = (arr) => Array.isArray(arr) && arr.every((x) => Number.isFinite(x));
 

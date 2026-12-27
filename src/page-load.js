@@ -57,7 +57,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The chart that the surface is shown in, and the pane told of both. */
   function standInChart(look, surfaceWas, saved) {
     const m = page.view.m;
-    if (look && m.kind === 'H' && look.chart) page.view.chartKind = look.chart;
+    if (m.kind === 'H') parts.charts.openIn(look, surfaceWas !== sigText(m));
     // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
     //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
     //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the

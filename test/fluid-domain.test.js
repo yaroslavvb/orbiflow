@@ -801,8 +801,8 @@ test('buildFluidDomain produces discrete exact walls across modified lengths and
   verifyCase('fff', [5.0, 5.0, 5.0], undefined);
 });
 
-test('FAMOUS 148 geometric orbifolds: 146 build fluid domains (rosettes with >12 symmetries return null) and the 4 bad orbifolds return null', () => {
-  assert.equal(FAMOUS.entries.length, 148);
+test('FAMOUS 149 geometric orbifolds: 147 build fluid domains (rosettes with >12 symmetries return null) and the 4 bad orbifolds return null', () => {
+  assert.equal(FAMOUS.entries.length, 149);
   let geomCount = 0, flowCount = 0;
   for (const entry of FAMOUS.entries) {
     const m = makeModel(parseSignature(entry.sig));
@@ -842,8 +842,8 @@ test('FAMOUS 148 geometric orbifolds: 146 build fluid domains (rosettes with >12
       : strokeSplats(m, dom, { p: [0.02, 0.03, 1] }, { p: [0.14, 0.09, 1] }, [0.2, 0.7, 0.9], { scale: 200 });
     assert.ok(Array.isArray(stPkt) && stPkt.length >= 1 && stPkt[0].kind === m.kind, `${entry.sig}: strokeSplats failed`);
   }
-  assert.equal(geomCount, 148);
-  assert.equal(flowCount, 146);
+  assert.equal(geomCount, 149);
+  assert.equal(flowCount, 147);
   let badCount = 0;
   for (const sig of ['3', '23', '*3', '*23']) {
     const m = makeModel(parseSignature(sig));
