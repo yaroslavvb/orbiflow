@@ -7,7 +7,7 @@
 //   surface.render  30   the Surface (page-draw3.js)
 //   fluid.step      40   the painted fluid (page-fluid-step.js)
 //   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again)
-//   pattern.lit     52   the generator that is lit, over the Pattern just drawn (tc-over.js)
+//   pattern.lit     52   the generator that is lit, over the Pattern just drawn (tc-over.js), or what stands upright under a hand that turns it (turn-sign.js)
 //   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
 import { loop, request } from './loop.js';

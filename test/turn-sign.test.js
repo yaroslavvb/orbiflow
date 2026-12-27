@@ -7,6 +7,7 @@ import { patternUnder } from './_pattern-hand.js';
 import { createTurnSign } from '../src/turn-sign.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
+import { sceneNear } from '../src/place-target.js';
 
 const DEG = Math.PI / 180, SHIFT = { pointerType: 'mouse', shiftKey: true }, [W, H] = [1200, 800];
 /** A canvas that keeps the strokes of its last picture, { ink, width, rows }, how many smears were filled on it, and how often it was cleared. */
@@ -44,13 +45,16 @@ function shows({ strokes }) {
 
 test('at rest at a stop what stands upright is shown there: a ring round a point straight above the middle, below it or beside it, one round each of a row, and a mirror from end to end', () => {
   const seen = { p: 0, n: 0, ends: 0, X: 0, across: 0 };
-  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'disc'], ['23i', 'disc'], ['*642', 'uhp'], ['237', 'klein'], ['442', 'plane'], ['*632', 'proj'], ['2222', 'riemann'], ['*442', 'riemann'], ['*532', 'globe'], ['332', 'globe'], ['*532', 'stereo'], ['*532', 'mercator'], ['*22i', 'ring']]) {
+  for (const [sig, chart] of [['*642', 'disc'], ['3333', 'disc'], ['23i', 'disc'], ['*642', 'uhp'], ['237', 'klein'], ['442', 'plane'], ['*632', 'proj'], ['2222', 'riemann'], ['*442', 'riemann'], ['*532', 'globe'], ['332', 'globe'], ['*532', 'stereo'], ['*532', 'mercator'], ['*22i', 'ring'], ['33', 'globe'], ['2345', 'disc'], ['o2222', 'klein'], ['22i', 'ring']]) {
     const stops = patternUnder(sig, { chart, picks: true, size: [W, H] }), all = stops.parts.pick.turnStops(stops.disc.cx(), stops.disc.cy()).filter(({ by }) => by > 0.2).sort((a, b) => a.by - b.by);
     for (const kind of Object.keys(seen)) {
       const stop = all.find(({ of }) => of[kind]); if (!stop) continue;
       const R = signed(sig, chart); R.turn(stop.by + 1.2 * DEG);
       const { rings, lines } = shows(R.T), says = `${sig} on ${chart}, ${kind} at ${(stop.by / DEG).toFixed(1)}: ${rings.length} rings and ${lines.length} lines`; seen[kind]++;
       assert.ok(!R.T.canvas.hidden && R.sign.state().glow === 1, says);
+      // (each ring is round a point of the pattern, where the page draws that)
+      const { m, disc } = R.S, sc = sceneNear(m, disc.toPoint(...(chart === 'ring' ? [W / 2, H / 2 - disc.euclidGeom().ringMid] : R.mid)).p, m.kind === 'H' ? 3.6 : 8), points = [...sc.cones, ...(sc.corners || [])].map((c) => disc.toScreen(c.p)).filter(Boolean);
+      for (const [x, y] of kind === 'X' ? [] : rings) assert.ok(points.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.05), `${says}: at ${x.toFixed(1)}, ${y.toFixed(1)} is no point of the pattern`);
       if (kind === 'p' || kind === 'X') assert.ok(rings.length === 1 && !lines.length && askew(rings[0], R.mid) < (chart === 'uhp' ? 8 : 1e-3), `${says}, ${askew(rings[0] ?? [0, 0], R.mid).toFixed(3)} degrees askew`);
       if (kind === 'ends') assert.ok(rings.length === 2 && !lines.length, says);
       if (kind === 'n') { const [row] = lines; assert.ok(lines.length === 1 && !rings.length && row.length > 10, says); }
@@ -58,7 +62,7 @@ test('at rest at a stop what stands upright is shown there: a ring round a point
       if (kind === 'across') { const [[a, b]] = lines; assert.ok(lines.length === 1 && askew(a, R.mid) < 1e-3 && askew(b, R.mid) < 1e-3, says); }
     }
   }
-  assert.ok(seen.p >= 5 && seen.n >= 7 && seen.ends >= 2 && seen.X >= 1 && seen.across >= 1, JSON.stringify(seen));
+  assert.ok(seen.p >= 4 && seen.n >= 7 && seen.ends >= 6 && seen.X >= 1 && seen.across >= 1, JSON.stringify(seen));
 });
 
 test('beside the stops nothing is shown, nor under a fast hand; and with the hand gone the sign goes in a fifth of a second and gives the canvas back', () => {

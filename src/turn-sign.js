@@ -22,7 +22,7 @@ export function createTurnSign({ page, parts, dom: { $ } }) {
   }
   /** The page has drawn a picture of the pattern, of the time t, that came by `motion` (page-motion.js; null: it stood, or has no shutter). → did anything of the sign go through the shutter? Then a sharp picture has to follow. */
   function frame(t, motion = null) {
-    const { disc } = parts, { m } = page.view, sign = ctx && m && disc.turnSign?.(), isLit = !!parts.timeColor?.tcOverlay?.isOn();
+    const { disc } = parts, m = page.view.m, sign = ctx && m && disc.turnSign?.(), isLit = !!parts.timeColor?.tcOverlay?.isOn();
     if (!sign || isLit) { put(!isLit); return false; }
     on = true; canvas.hidden = false;
     const W = canvas.clientWidth, H = canvas.clientHeight, dpr = density(), G = disc[GEOM[m.kind]](), key = [sign.by, sign.glow, W, H, dpr].join(' ');
