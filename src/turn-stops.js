@@ -29,6 +29,8 @@ export const STOPS_APART = TAU / 24;
 const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.5;
 /** One begins to see which way a point lies from the middle at so many px from it, and sees it well at so many: the middle has no mark. */
 const LEAST_PX = 20, CLEAR_PX = 100;
+/** A row whose two points are so many px apart is seen half as well as a long one. */
+const SHORT_PX = 40;
 /** So many points about the middle are asked for the rows; and where 8 px are less than this of the model's own units, its numbers no longer say which way a thing lies. */
 const ROWS_OF = 12, LEAST_STEP = 1e-12;
 /** Two things ask for one turn where theirs part by no more, radians; and are as loud as one another where that parts by no more than this share. */
@@ -112,16 +114,17 @@ function lyingAt(kind, at, x, y) {
   return step > LEAST_STEP ? { c, T, px: step / S, screen: { right: way(r, l), up: way(t, b) } } : null;
 }
 /** What the scene has about its middle, each { a, d, of }, its bearing there and how far it is: { points, ideal, lines }, the nearest points and cusps first; a line has also how loud it is, w. */
-function thingsAbout(kind, sc, { T }) {
-  const { line, far, off, long } = GEOMETRY[kind], nearer = (a, b) => a.d - b.d;
+function thingsAbout(kind, sc, { T, px }) {
+  const { bring, line, far, off, long } = GEOMETRY[kind], nearer = (a, b) => a.d - b.d;
   const points = pointsOf(kind, sc).map((p) => { const q = apply(T, p); return { a: bearing(q), d: far(q), of: { p } }; }).filter(({ d }) => !(kind === 'S' && d > QUARTER)).sort(nearer);
   // (a point at infinity is as far as its horocycle, and a funnel as its cuff)
   const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = apply(T, X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort(nearer);
   const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort(nearer);
   // (Riemann's sphere brings the plane's rows, which are none of the ball's own: onTheBall)
   const rows = sc.lined?.map(([n, two]) => [n, ROW, Math.max(...two.map(({ p }) => far(apply(T, p)))), two]) ?? [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)));
-  const lines = [...linesOf(kind, sc), ...rows].map(([m, w, d, ends]) => {
-    const size = long(m), n = m.map((v) => v / size), q = line(T, n);
+  const seenBy = ([a, b]) => { const l = a.p ? far(apply(bring(a.p), b.p)) / px : 0; return a.p ? l / (l + SHORT_PX) : 1; };
+  const lines = [...linesOf(kind, sc), ...rows].map(([m, loud, d, ends]) => {
+    const size = long(m), n = m.map((v) => v / size), q = line(T, n), w = ends ? loud * seenBy(ends) : loud;
     // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two for the most part, and a third of it as its place that is nearest to the middle)
     return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, of: ends ? { ends } : { n } };
   }).filter(Boolean);

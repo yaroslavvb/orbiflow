@@ -153,7 +153,7 @@ test('a frieze\'s ring stands upright with a point or a mirror of it at its head
 });
 
 test('two that are as far from the middle, one of which stands above it soon after the other stands beside it, are both heard above it', () => {
-  for (const [sig, many] of [['222i', 8], ['ffff', 8], ['335', 16], ['552', 8], ['3333', 8], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
+  for (const [sig, many] of [['222i', 8], ['ffff', 8], ['335', 16], ['552', 16], ['3333', 8], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
 });
 
 test('a pattern that has lost its mirrors, as 642 has those of ∗642, stands upright where the one with them does: its rows go through points of every two orders', () => {
@@ -165,6 +165,11 @@ test('a pattern that has lost its mirrors, as 642 has those of ∗642, stands up
       for (const { of } of stopsOf(S)) if (of.ends) seen.add(of.ends.map(orderOf).sort().join(' '));
     }
     assert.ok(pairs.every((two) => seen.has(two)), `${sig}: ${[...seen].join(', ')}`);
+  }
+  // (these open alike, the one with the mirrors and the one without)
+  for (const sig of ['632', '442', '333', '532']) for (const to of [[0, 0], [0.13, -0.08], [0.31, 0.22], [-0.2, 0.4]]) {
+    const [own, whole] = [sig, `*${sig}`].map((name) => { const S = laid(name, null, false); if (to[0]) pan(S.m, [0, 0], to); return stopsOf(S).map((s) => s.by); }), both = whole.filter((by) => own.some((v) => Math.abs(wrapTurn(v - by)) < 0.005)).length;
+    assert.ok(own.length === whole.length && both >= (sig === '532' ? 0.75 : 1) * whole.length, `${sig}, slid by ${to}: ${both} of the ${whole.length} stops of *${sig} are among its ${own.length}`);
   }
 });
 
