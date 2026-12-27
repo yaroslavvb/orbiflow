@@ -269,11 +269,11 @@ function snapHighHz(estHz, capHz = Infinity) {
  * second under a hand that moves over the page. It waits its turn now, which after any rest is at once.)
  *
  * A FINGER'S BEAT is the one exception. On a screen of 120 Hz Chrome on Android gives a page a frame no sooner than 15 ms after
- * its last one, and at the very next refresh only where a finger comes down, moves or lifts. So the last of a finger's frames is
- * the last for two refreshes. Where it came one refresh after a picture it was let go as too soon, and the old picture stood for
- * three or four: from 14 to 26 Dec 2026 his Pixel 10 lost a picture at 943 of 2,031 lifts. Now the first beat after the page has
- * heard of a finger (fingerTurned) is a picture's, however soon it comes: one beat for one word, and only where a finger turns
- * the clock.
+ * its last one, and at the very next refresh only for a finger's move, and for what is asked or changed as a finger comes down
+ * or lifts. So the last of a finger's frames is the last for two refreshes. Where it came one refresh after a picture it was let
+ * go as too soon, and the old picture stood for three or four: from 14 to 26 Dec 2026 his Pixel 10 lost a picture at 943 of 2,031
+ * lifts. Now the first beat after the page has heard of a finger (fingerTurned) is a picture's, however soon it comes: one beat
+ * for one word, and only where a finger turns the clock.
  */
 export function createMotionPacer(initialCfg = {}) {
   let rate = initialCfg.rate === 'native' ? 'native' : (initialCfg.rate === 'auto120' ? 'auto120' : '60hz');
@@ -297,7 +297,7 @@ export function createMotionPacer(initialCfg = {}) {
   let drawnAt = 0, drawnGone = 0;          // the last picture: the time of its frame, and how far the rhythm had gone on by then
   let asked = null;                        // the beat last asked about, and what it was told
   const byFinger = initialCfg.byFinger ?? turnsWithFinger();      // (a test says which)
-  let turned = false;                      // the page has heard of a finger since the last beat
+  let turned = '';                         // the page has heard of a finger since the last beat ('now'), or one is down on a key ('down')
   // the quicker witness (stepUp): off until the page's loop puts it on (loop.js, attachFastStepUpPacer)
   let heeded = null, capHz = Infinity;     // once on: whether it is heeded now (the flag 'pacer.fastStepUp'), and the clock's highest rate
   let prev = 0;                            // the place of the beat before
@@ -399,9 +399,9 @@ export function createMotionPacer(initialCfg = {}) {
     if (valid) placeOf(ts, P);
     const gone = placeOf.gone, since = gone - drawnGone, least = (subFrameBurst ? SOONEST_IN_A_RUN : SOONEST) * Math.min(div * P, SIXTIETH);
     const first = !valid || !(drawnAt > 0) || ts < drawnAt;
-    const soon = turned && !subFrameBurst && since > 0 && since < least;      // (a finger's beat)
+    const soon = !!turned && !subFrameBurst && since > 0 && since < least;      // (a finger's beat)
     const due = first || (native() && !subFrameBurst && since > 0) || since >= least || soon;
-    turned = false;
+    if (soon || turned === 'now') turned = '';
     let gap = 0, fresh = false;
     if (due) {
       // (less than one, while the rate is still being learnt: a beat that comes much sooner than a refresh as the pacer has it,
@@ -522,8 +522,11 @@ export function createMotionPacer(initialCfg = {}) {
     resetCadence();
   }
 
-  /** The page hears of a finger that comes down or lifts: the next beat is a picture's. False where no finger turns the clock. */
-  function fingerTurned() { return (turned = byFinger); }
+  /**
+   * The page hears of a finger: the next beat is a picture's. `isDown`: it has come down on a key, which the browser shows pressed a while
+   * later without a word to the page: the first beat that is too soon is a picture's then. False where no finger turns the clock.
+   */
+  function fingerTurned(isDown = false) { if (byFinger) turned = isDown ? 'down' : 'now'; return byFinger; }
 
   /** The clock turns out to run at another rate than the ring has: it is learnt anew from these beats, and the cadence goes on. */
   function relearn(beats) {

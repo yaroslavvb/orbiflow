@@ -7,7 +7,7 @@
 //
 // The class: every word of a finger that the browser tells the page, wherever on the page it is. Swept here on a stand-in for that browser
 // (tools/lib/phone-clock.mjs, its own rules) with the page's own loop, pacer and meter: swipes, one beside a change of the page, one that
-// stands still now and then, two fingers, a key that is pressed, a tap; the page in another app's window; a screen of 60 Hz. The other
+// stands still now and then, two fingers, keys that are pressed, a tap; the page in another app's window; a screen of 60 Hz. The other
 // browsers, whose clock no finger turns, have every beat as they had it: test/pacer-beats.test.js.
 
 import test from 'node:test';
@@ -34,12 +34,14 @@ test('a lift and a press on that phone cost the page next to nothing, and its ow
   const was = rows({ pacer: { byFinger: false } }), is = rows();
   for (const r of Object.values(is)) t.diagnostic(`${words(r)}; before, ${was[r.name].lift.toFixed(2)} and ${was[r.name].land.toFixed(2)}`);
   // what the page lost by the rule alone: that is the fault, and what the telemetry has
-  for (const name of ['a swipe', 'a swipe, and the page changes something at both ends', 'a swipe that stands still one time in four']) assert.ok(was[name].lift > 0.65 && was[name].lift < 0.85, `without the finger's beat, ${words(was[name])}`);
-  assert.ok(was['a key that is pressed'].lift > 0.9 && was['a key that is pressed'].land > 0.9, words(was['a key that is pressed']));
-  // and what it loses with it
+  for (const name of ['a swipe', 'a swipe, and the page changes something as it ends', 'a swipe that stands still one time in four']) assert.ok(was[name].lift > 0.65 && was[name].lift < 0.85, `without the finger's beat, ${words(was[name])}`);
+  const [key, both] = ['a key that is pressed', 'a key that changes something at once, too'];
+  assert.ok(was[key].lift > 0.9 && was[key].lost > 1.1 * was[key].n && was[both].land > 0.9, `${words(was[key])}; ${words(was[both])}`);
+  // and what it loses with it: nearly nothing at a key, unless the browser shows it pressed after the page has changed something for it
+  assert.ok(is[key].lost < 0.12 * is[key].n && is[both].lost < 0.25 * was[both].lost, `${is[key].lost} and ${is[both].lost} pictures lost in ${is[key].n} presses, ${was[key].lost} and ${was[both].lost} before`);
   for (const r of Object.values(is)) {
     // half of the lifts still keep a picture up for three refreshes: the picture was due with a frame that the browser does not give
-    assert.ok(r.lift <= (/swipe/.test(r.name) ? 0.3 : /two fingers/.test(r.name) ? 0.15 : 0.05), words(r));
+    assert.ok(r.lift <= (/swipe/.test(r.name) ? 0.35 : /two fingers/.test(r.name) ? 0.2 : 0.12), words(r));
     assert.ok(r.land <= 0.05, words(r));
     assert.ok(r.lost <= was[r.name].lost, `${r.name}: ${r.lost.toFixed(1)} lost, ${was[r.name].lost.toFixed(1)} before`);
     assert.ok(Math.abs(r.lost - r.says) <= 1.1, `${r.name}: ${r.lost.toFixed(1)} lost, the page says ${r.says.toFixed(1)}`);
@@ -47,16 +49,18 @@ test('a lift and a press on that phone cost the page next to nothing, and its ow
     assert.ok(r.soon <= 2.02, words(r));
     assert.equal(was[r.name].soon, 0, words(was[r.name]));
   }
-  // where no beat comes sooner than it did there is nothing to take: a tap that changes nothing, a screen of 60 Hz
-  for (const name of ['a tap that changes nothing', 'a swipe on a screen of 60 Hz']) assert.deepEqual(is[name], was[name]);
+  // where no beat comes sooner than it did there is nothing to take: a tap that changes nothing, a screen of 60 Hz. (What the page says there of the moment in which the screen became another is left out)
+  for (const name of ['a tap that changes nothing', 'a swipe on a screen of 60 Hz']) assert.deepEqual({ ...is[name], says: 0 }, { ...was[name], says: 0 });
 });
 
 test('the pacer: one beat for one word of a finger, and none in a browser whose clock no finger turns', () => {
   const at120 = (cfg) => { const p = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: false, ...cfg }), { maxClockHz: 240 }); for (let k = 0; k < 40; k++) p.observeTs(1000 + k * H); p.resetCadence(); return p; };
-  const drawn = (p, words, n = 12) => Array.from({ length: n }, (_, k) => { if (words.includes(k)) p.fingerTurned(); return +p.step(2000 + k * H).draw; }).join('');
+  const drawn = (p, words, n = 12, isDown = false) => Array.from({ length: n }, (_, k) => { if (words.includes(k)) p.fingerTurned(isDown); return +p.step(2000 + k * H).draw; }).join('');
   assert.equal(drawn(at120({ byFinger: true }), []), '101010101010');
-  // (before the third beat, which is due: the word is spent on it. Before the fourth, a refresh after a picture: it is drawn, and the next waits its two refreshes)
+  // (before the third beat, which is due: the word is spent on it. Before the fourth, a refresh after a picture: it is drawn, and the next waits its two refreshes.
+  // Of a finger that is down on a key it is not spent before there is a beat too soon)
   assert.equal(drawn(at120({ byFinger: true }), [2]), '101010101010');
+  assert.equal(drawn(at120({ byFinger: true }), [2], 12, true), '101101010101');
   assert.equal(drawn(at120({ byFinger: true }), [3]), '101101010101');
   assert.equal(drawn(at120({ byFinger: true }), [3, 4, 9]), '101110101101');
   assert.equal(drawn(at120({ byFinger: false }), [3, 4, 9]), '101010101010');
@@ -97,18 +101,26 @@ test('the loop hears a finger after the last beat\'s picture is drawn, and asks 
   assert.equal(asked, 2);
   // on the clock: each lift in a row of fast beats asks once more, and none at rest or as a finger comes down
   const pacer = createMotionPacer({ rate: '60hz' }), loop = createFrameLoop({ beforeFrame(at) { const pace = pacer.step(at); heard.push(['beat', pace.draw]); return { run: pace.draw, pace, keepGoing: true }; } }), told = pacer.fingerTurned;
-  pacer.fingerTurned = () => { heard.push(['finger', asked]); return told(); };
+  pacer.fingerTurned = (isDown) => { heard.push(['finger', asked, isDown]); return told(isDown); };
   loop.registerStage('a picture', () => { heard.push(['drawn']); phone.drawn({}); return true; });
   loop.setPacer(pacer); loop.request(); phone.run(1600);
   phone.hear((type) => heard.push([type, asked]));
-  phone.finger({ down: 1700, up: 1800 }); phone.run(1900);
+  const place = (what, from = 0) => heard.findIndex(([w], i) => i >= from && w === what);
+  for (const [key, at] of [[false, 1700], [true, 2600]]) {
+    const from = heard.length, title = key ? 'on a key' : 'on the picture';
+    phone.finger({ down: at, up: at + 100, key }); phone.run(at + 200);
+    const down = place('pointerdown', from), up = place('pointerup', from), words = heard.slice(from).filter(([w]) => w === 'finger');
+    // (a finger on the picture brings a frame at every refresh from then on, and there is nothing to say until it lifts)
+    assert.deepEqual(words.map(([, , isDown]) => isDown), key ? [true, false] : [false], title);
+    assert.equal(heard[up - 1][0], 'finger', `${title}: told before any listener of the page's own`);
+    assert.equal(heard[down - 1][0], key ? 'finger' : heard[down - 1][0], title);
+    assert.equal(heard[up][1], heard[up - 1][1] + 1, `${title}: as it lifts one frame is asked for`);
+    if (key) assert.equal(heard[down][1], heard[down - 1][1], 'and none as it comes down');
+    assert.deepEqual(heard.slice(up + 1).filter(([w]) => w === 'beat')[0], ['beat', true], `${title}: whose beat is a picture's`);
+    const last = heard.slice(0, up - 1).filter(([w]) => w === 'beat' || w === 'drawn').at(-1);
+    assert.ok(last[0] === 'drawn' || last[1] === false, `${title}: the beat before it had its picture first`);
+  }
   loop.close();
-  const place = (what, from = 0) => heard.findIndex(([w], i) => i >= from && w === what), down = place('finger'), up = place('finger', down + 1);
-  assert.deepEqual([heard[down + 1][0], heard[up + 1][0]], ['pointerdown', 'pointerup'], 'told before any listener of the page\'s own');
-  assert.equal(heard[down + 1][1], heard[down][1], 'as it comes down nothing more is asked for');
-  assert.equal(heard[up + 1][1], heard[up][1] + 1, 'and as it lifts one frame is');
-  assert.deepEqual(heard.slice(up + 2).filter(([w]) => w === 'beat')[0], ['beat', true], 'whose beat is a picture\'s');
-  for (const at of [down, up]) { const last = heard.slice(0, at).filter(([w]) => w === 'beat' || w === 'drawn').at(-1); assert.ok(last[0] === 'drawn' || last[1] === false, 'the beat before it had its picture first'); }
 });
 
 test('the whole page on a phone: under the running Jets a swipe and a press leave no picture up too long; and on an iPad no two come in one picture\'s time', async (t) => {

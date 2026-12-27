@@ -562,11 +562,14 @@ export function createFrameLoop(initialOpts = {}) {
   }
 
   /**
-   * A finger comes down or lifts, and on Android the browser's clock turns with it (motion-60hz.js, A FINGER'S BEAT). A lift ends a row
-   * of fast beats, and the picture just drawn goes on its way with the next one: it is asked for now, or it comes a refresh late.
+   * A press or a lift, and on Android the browser's clock turns with it (motion-60hz.js, A FINGER'S BEAT). A finger that comes down on a
+   * picture brings a frame at every refresh from then on, and there is nothing to say yet. As it lifts that row ends, and the picture just
+   * drawn goes on its way with the next frame: that is asked for now, or it comes a refresh late.
    */
   function fingerTurned(ev) {
-    if (pacer?.fingerTurned?.() && /^pointer(?:up|cancel)$/.test(ev.type) && isMultiBeatPacing()) askAtOnce();
+    const comes = ev.type === 'pointerdown', lifts = /^pointer(?:up|cancel)$/.test(ev.type);
+    if (comes && ev.target?.localName === 'canvas') return;
+    if (pacer?.fingerTurned?.(comes) && lifts && isMultiBeatPacing()) askAtOnce();
   }
 
   function getPacer() {

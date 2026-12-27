@@ -43,20 +43,20 @@ export function createPhone({ hz = 120, webView = false, on = 40 } = {}) {
 
   // ---- the page's thread
   const own = [], beats = [], pictures = [];
-  let frames = new Map(), id = 0, telling = false, isAsked = false, isAskedAtOnce = false, moves = 0, waiting = null;
+  let frames = new Map(), id = 0, telling = false, isAsked = false, isAskedAtOnce = false, moves = 0, waiting = null, under = null;
   /** The page asks for a frame, or needs one: at once, if it is just being told of a finger. */
   function need(atOnce = telling) {
     if (isAsked && (!atOnce || isAskedAtOnce)) return;
     isAsked = true; isAskedAtOnce ||= atOnce;
     at(now, () => { asked = true; if (atOnce) last = -Infinity; give(now); });
   }
-  function tell(type) {
-    const ev = { type, isTrusted: true, pointerType: 'touch', timeStamp: now };
+  function tell(type, target) {
+    const ev = { type, target, isTrusted: true, pointerType: 'touch', timeStamp: now };
     telling = true;
     for (const l of [...onWindow, ...own]) if (l.type === type) l.fn(ev);
     telling = false;
   }
-  const tellMoves = () => { if (moves) { moves = 0; tell('pointermove'); } };
+  const tellMoves = () => { if (moves) { moves = 0; tell('pointermove', under); } };
   function frameOf(t) {
     isAsked = isAskedAtOnce = false;
     tellMoves();
@@ -94,19 +94,21 @@ export function createPhone({ hz = 120, webView = false, on = 40 } = {}) {
     /** The page's own listeners hear of a finger, after those on the window: fn(type). */
     hear(fn) { for (const type of ['pointerdown', 'pointermove', 'pointerup']) own.push({ type, fn: () => fn(type) }); },
     /**
-     * A finger on the glass from `down` to `up`, each put on the next time that the glass is read; `moves(ms)`: does it move, so long after it came down? -> when the page hears of
-     * the two. Its moves are handed over with the refreshes; what of them waits as it lifts comes with the lift.
+     * A finger on the glass from `down` to `up`, each put on the next time that the glass is read; `moves(ms)`: does it move, so long after it came down? `key`: it is on a key, and
+     * not on a picture, and where it stays there for 100 ms the browser shows that pressed, with no word to the page. -> when the page hears of the two. Its moves are handed over
+     * with the refreshes; what of them waits as it lifts comes with the lift.
      */
-    finger({ down, up, moves: goes = () => true, phase = 0 }) {
-      const read = (t) => phase + S * Math.ceil((t - phase) / S), a = read(down), b = read(up), steps = [];
+    finger({ down, up, moves: goes = () => true, key = false, phase = 0 }) {
+      const read = (t) => phase + S * Math.ceil((t - phase) / S), a = read(down), b = read(up), steps = [], target = { localName: key ? 'button' : 'canvas' };
       for (let t = a + S; t < b - 1e-6; t += S) if (goes(t - a)) steps.push(t);
       const hand = (upTo) => {
         const n = steps.length;
         while (steps[0] <= upTo + 1e-6) steps.shift();
         if (steps.length < n && !moves++) task(upTo + TOLD, () => { if (moves) need(true); });      // (the first that waits asks for a frame, the others wait with it)
       };
-      at(a + TOLD, () => { glass.add(hand); task(a + TOLD, () => tell('pointerdown')); });
-      at(b + TOLD, () => { glass.delete(hand); hand(b); task(b + TOLD, () => { tellMoves(); tell('pointerup'); }); });
+      at(a + TOLD, () => { glass.add(hand); under = target; task(a + TOLD, () => tell('pointerdown', target)); });
+      if (key && b > a + 100) at(a + 100, () => task(a + 100, () => need(true)));
+      at(b + TOLD, () => { glass.delete(hand); hand(b); task(b + TOLD, () => { tellMoves(); tell('pointerup', target); }); });
       return [a + TOLD, b + TOLD];
     },
     /** Until `until`: what happens beside the page's thread in its time, and what waits for the thread when that is free. */
@@ -123,12 +125,13 @@ export function createPhone({ hz = 120, webView = false, on = 40 } = {}) {
 }
 
 const T = 1000 / 60;
-/** What a finger does: how it moves; `changes`: the page changes something as it hears of it, as a key that is pressed looks it; and the phone it is on. */
+/** What a finger does: how it moves; `changes`: when the page changes something as it hears of it; `key`: it is on a key and on no picture; and the phone. */
 export const FINGERS = {
   'a swipe': {},
-  'a swipe, and the page changes something at both ends': { changes: true },
+  'a swipe, and the page changes something as it ends': { changes: ['pointerup'] },
   'a swipe that stands still one time in four': { moves: (ms) => (0.9301 * ms) % 1 > 0.25 },
-  'a key that is pressed': { moves: () => false, changes: true },
+  'a key that is pressed': { moves: () => false, key: true, changes: ['pointerup'] },
+  'a key that changes something at once, too': { moves: () => false, key: true, changes: ['pointerdown', 'pointerup'] },
   'a tap that changes nothing': { moves: () => false },
   'two fingers, one after the other': { second: true },
   'a swipe in another app\'s window': { webView: true },
@@ -143,7 +146,7 @@ export const FINGERS = {
  */
 export function underFingers({ createFrameLoop, createMotionPacer, createSyncMonitor }, { n = 200, kinds = Object.keys(FINGERS), draw = 3, pacer: cfg = {} } = {}) {
   const phone = createPhone(), back = phone.install(), rows = [];
-  let seed = 7, clock = 1700, changes = false;
+  let seed = 7, clock = 1700, changing = [];
   const lot = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const pacer = createMotionPacer({ rate: '60hz', ...cfg }), mon = createSyncMonitor({ trust: true, absSlowShare: 0.45, targetHz: 60, maxClockHz: 240 });
   const loop = createFrameLoop({
@@ -156,16 +159,16 @@ export function underFingers({ createFrameLoop, createMotionPacer, createSyncMon
     phone.drawn({ t, tell: (seen) => mon.presented(s, seen) });
     return true;
   });
-  phone.hear((type) => { phone.spend(0.4); if (changes && type !== 'pointermove') phone.need(); });
+  phone.hear((type) => { phone.spend(0.4); if (changing.includes(type)) phone.need(); });
   loop.setPacer(pacer); loop.request();
   phone.run(clock);
   for (const name of kinds) {
-    const { hz = 120, webView = false, moves, second, ...more } = FINGERS[name], had = mon.stats().lostPictures, beats = phone.beats.length, heard = [];
-    changes = !!more.changes; phone.set({ hz, webView }); phone.run(clock += 1200);
+    const { hz = 120, webView = false, moves, second, key, changes = [] } = FINGERS[name], had = mon.stats().lostPictures, beats = phone.beats.length, heard = [];
+    changing = changes; phone.set({ hz, webView }); phone.run(clock += 1200);
     const first = phone.pictures.length;
     for (let k = 0; k < n; k++) {
       const down = clock + 100 * lot(), up = down + 40 + 160 * lot() ** 2, phase = S * lot();
-      heard.push(phone.finger({ down, up, phase, moves }));
+      heard.push(phone.finger({ down, up, phase, moves, key }));
       if (second) heard.push(phone.finger({ down: down + 30 * lot(), up: up + 30 * lot(), phase, moves }));
       phone.run(clock += 550);
     }
