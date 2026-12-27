@@ -17,15 +17,12 @@ export const PLACE_SAYS = 'With Alt held, or with three fingers, a drag moves th
 const MOUSE_TAU = 22, TOUCH_TAU = 24;
 /** What is left of a step when it is less than this is made at once, px. */
 const REST_PX = 0.05;
-/** So much of a picture stays in its pane, px: no hand takes it out of sight. */
+/** So much of a disc or a ball stays in its pane, px: no hand takes it out of sight. What has no such side keeps its middle there: a figure in space, a patch, a strip, a rosette. */
 export const IN_SIGHT = 48;
 
-/**
- * Where the middle c of a round picture of the radius r may stand in a pane that ends at `ends`, [width, height]: there, or, where less than
- * IN_SIGHT px of it would be seen, as near to that as leaves so much.
- */
-export function keptInSight(c, r, ends) {
-  const near = c.map((v, i) => Math.min(ends[i], Math.max(0, v))), off = Math.hypot(c[0] - near[0], c[1] - near[1]), most = Math.max(0, r - IN_SIGHT);
+/** Where a picture's middle c may stand in a pane that ends at `ends`, [width, height]: there, or, where that is more than `out` px beside the pane, as near to it as is just so far out. */
+export function keptInSight(c, out, ends) {
+  const near = c.map((v, i) => Math.min(ends[i], Math.max(0, v))), off = Math.hypot(c[0] - near[0], c[1] - near[1]), most = Math.max(0, out);
   return off > most ? c.map((v, i) => near[i] + ((v - near[i]) * most) / off) : c;
 }
 
@@ -45,11 +42,14 @@ export const asksForPlace = (ev) => holdsAlt(ev) && !(ev.pointerType === 'mouse'
  * has at zoom 1 in a pane `wide` by `high` (disc.js, RpxBase). A link has it so in a window of another size too.
  */
 export const placeUnit = (wide, high) => 0.47 * Math.min(wide, high);
-/** The same in px, for a figure of the radius r whose middle would stand at `mid`: as much of it as leaves some of the figure in sight. */
-export const placePx = (place, share, r, mid, [wide, high]) => {
+/**
+ * The same in px, for a figure whose middle would stand at `mid` in what is clear of the pane, `wide` by `high`. The pane itself goes on to `ends`, beneath the panel, and the middle stays in it: how far a figure
+ * reaches within the round frame that it is fitted into is not known here, and with some of that frame in the pane most of them can be wholly out of it.
+ */
+export const placePx = (place, share, mid, [wide, high], ends = [wide, high]) => {
   if (!(share > 0) || !(place[0] || place[1])) return [0, 0];
   const unit = placeUnit(wide, high) * share;
-  return keptInSight(mid.map((v, i) => v + place[i] * unit), r, [wide, high]).map((v, i) => v - mid[i]);
+  return keptInSight(mid.map((v, i) => v + place[i] * unit), 0, ends).map((v, i) => v - mid[i]);
 };
 
 /** The hand of one pane. Its places are px of the window. */

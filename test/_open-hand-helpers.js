@@ -38,7 +38,8 @@ const quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noo
 /** The page's clock, ms; and whether the reader asks for less motion. (Each test file has a process of its own, and the page's globals stay in it) */
 export const clock = { now: 5000 }, reader = { calm: false };
 /** The Pattern's stage off the screen, CSS px. panel: where the panel begins that lies over the pane's right (open-space.js), null: there is none. */
-const SMALL = 580, panel = { left: null };
+const SMALL = 580;
+export const panel = { left: null };
 const flat2d = () => new Proxy({ measureText: () => ({ width: 14 }) }, { get: (o, k) => o[k] ?? noop, set: () => true });
 const canvasOf = (rect, own = {}) => fakeCanvas({ ctx2d: flat2d, width: 2 * rect().width, height: 2 * rect().height, id: 'chain', className: 'chain-gl', classList: { contains: no }, getBoundingClientRect: rect, ...own });
 const smallRect = () => ({ left: -2400, top: 0, width: SMALL, height: SMALL });

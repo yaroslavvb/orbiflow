@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { along, apart, line, patternUnder } from './_pattern-hand.js';
-import { clock, notches, openSheet } from './_open-hand-helpers.js';
+import { along, apart, line, opens, patternUnder } from './_pattern-hand.js';
+import { clock, notches, openSheet, panel } from './_open-hand-helpers.js';
 import { swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { FRAME, turned } from './_figure-hand.js';
@@ -18,6 +18,7 @@ import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { createPatchHand } from '../src/zipview-hand.js';
 import { createCameraMotion, restingCamera } from '../src/vendor/zipper/render3d-motion.js';
 import { cameraBetween } from '../src/vendor/zipper/render3d-shutter.js';
+import { installHand } from '../src/vendor/zipper/render3d-hand.js';
 import { makeCamera } from '../src/vendor/zipper/render3d-camera.js';
 import { setFramesAhead } from '../src/ahead.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
@@ -90,19 +91,53 @@ test('and past 16 times, whose camera knows zooms alone, all of the picture goes
   }
 });
 
-test('it cannot be lost: some of it stays in the pane, however far the hand goes, and it comes back with the hand', () => {
-  for (const [sig, chart] of ROUND.filter(([, c]) => c !== 'plane')) for (const [dx, dy] of [[5000, 0], [-5000, 300], [900, -4000], [2600, 2600]]) {
-    const S = patternUnder(sig, { chart }), { disc } = S; disc.setZoomAbout(0.6); S.page.view.patZoom = 0.6;
-    const more = { pointerType: 'mouse', altKey: true }, seen = () => { const [x, y] = [disc.cx(), disc.cy()], near = [Math.min(1200, Math.max(0, x)), Math.min(800, Math.max(0, y))]; return disc.Rpx() - apart([x, y], near); };
+/** How far the picture's middle stands beside the pane, px. */
+const beside = ({ disc, size }) => { const at = [disc.cx(), disc.cy()]; return apart(at, at.map((v, i) => Math.min(size[i], Math.max(0, v)))); };
+test('it cannot be lost: 48 px of a disc or a ball stay in the pane, however far the hand goes, and the middle of what has no rim there, a frieze\'s ring and a rosette; and it comes back with the hand', () => {
+  // (what is printed in a ring and on a rosette's plane does not reach the rim of the disc that they are fitted into, and with 48 px of that in the pane there was nothing to be seen)
+  for (const [sig, chart] of ROUND) for (const [dx, dy] of [[5000, 0], [-5000, 300], [900, -4000], [2600, 2600]]) for (const zoom of [0.6, 1]) {
+    const S = patternUnder(sig, { chart }), { disc } = S; disc.setZoomAbout(zoom); S.page.view.patZoom = zoom;
+    const more = { pointerType: 'mouse', altKey: true }, most = /plane|ring/.test(chart) ? 0 : disc.Rpx() - IN_SIGHT;
     S.say('pointerdown', 1, [600, 400], more); S.frames();
     for (let i = 1; i <= 10; i++) { S.say('pointermove', 1, [600 + (dx * i) / 10, 400 + (dy * i) / 10], more); S.frames(); } S.frames(60);
-    assert.ok(seen() > IN_SIGHT - 1e-6 && seen() < disc.Rpx() + 1, `${sig} on ${chart} by ${dx},${dy}: ${seen().toFixed(1)} px of it reach into the pane`);
+    assert.ok(Math.abs(beside(S) - most) < 1e-6, `${sig} on ${chart} at ${zoom} by ${dx},${dy}: its middle stands ${beside(S).toFixed(1)} px beside the pane, of ${most.toFixed(1)}`);
     S.say('pointermove', 1, [640, 430], more); S.frames(60);
     assert.ok(apart([disc.cx(), disc.cy()], [640, 430]) < 1e-6, `and it is under the hand again as that comes back: ${[disc.cx(), disc.cy()]}`);
   }
+  // (a ring that is zoomed in goes out as far as a zoom about a place of it takes it, and there no wheel is held back: with its middle kept in the pane the place under the pointer slipped by 150 px)
+  for (const at of [[600, 100], [870, 400], [330, 640]]) { const S = patternUnder('*22i', { chart: 'ring' }), place = S.hold(at); notches(S, 8, at); assert.ok(S.page.view.patZoom > 2.5 && apart(place(), at) < 0.01, `a ring under a wheel at ${at}: the place there slips by ${apart(place(), at).toFixed(1)} px`); }
   // (nor by a link, or a pane of another shape: it is seen there, and its place is kept)
   const S = patternUnder('*642', { chart: 'disc' }); S.disc.setViewOffset(9, 0); assert.ok(S.disc.cx() - S.disc.Rpx() <= 1200 - IN_SIGHT + 1e-6); assert.deepEqual(S.disc.viewOffset(), [9, 0]);
-  assert.deepEqual(keptInSight([100, 100], 60, [400, 300]), [100, 100]); assert.deepEqual(keptInSight([500, 100], 60, [400, 300]), [412, 100]); assert.deepEqual(placePx([0, 0], 1, 50, [200, 150], [400, 300]), [0, 0]);
+  assert.deepEqual(keptInSight([100, 100], 12, [400, 300]), [100, 100]); assert.deepEqual(keptInSight([500, 100], 12, [400, 300]), [412, 100]); assert.deepEqual(keptInSight([500, 100], -30, [400, 300]), [400, 100]);
+  assert.deepEqual(placePx([0, 0], 1, [200, 150], [400, 300]), [0, 0]); assert.deepEqual(placePx([9, -9], 1, [200, 150], [400, 300]), [200, -150]); assert.deepEqual(placePx([9, 0], 1, [200, 150], [400, 300], [500, 300]), [300, 0]);
+});
+
+test('beside the panel it goes on to the end of the window, for beneath the panel the ground is free; and where nothing has moved it it stands in the middle of what is clear', () => {
+  panel.left = 900;
+  try {
+    for (const [sig, chart] of [['2222', 'riemann'], ['*642', 'disc'], ['*532', 'globe'], ['5•', 'plane'], ['*22i', 'ring']]) {
+      const S = patternUnder(sig, { chart }), { disc } = S; notches(S, -5, [450, 400]); assert.deepEqual([disc.cx(), disc.cy()], [450, 400], `${sig} on ${chart}`);
+      takes(S, 'a mouse', [450, 400], [1190, 560])(); S.frames(30); assert.ok(apart([disc.cx(), disc.cy()], [1190, 560]) < 1e-6, `${sig} on ${chart}: a hand takes it to ${[disc.cx(), disc.cy()].map(Math.round)}`);
+    }
+  } finally { panel.left = null; }
+});
+
+test('in a pane that has become narrower the hand moves it from the first picture on, and it does not leap', () => {
+  for (const [sig, chart] of [['2222', 'riemann'], ['*642', 'disc'], ['*532', 'globe'], ['5•', 'plane']]) {
+    const S = patternUnder(sig, { chart, size: [1400, 900] }), { disc } = S, more = { pointerType: 'mouse', altKey: true }; notches(S, -6, [700, 450]); takes(S, 'a mouse', [700, 450], [1380, 450])(); S.frames(30);
+    // (an iPad that is turned: its place is kept, and what is seen of it stands at the new edge)
+    disc.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 900 }); disc.resize(); S.frames(3); const from = disc.cx(), way = [];
+    S.say('pointerdown', 1, [700, 450], more); S.frames(); for (let i = 1; i <= 20; i++) { S.say('pointermove', 1, [700 - 10 * i, 450], more); S.frames(); way.push(disc.cx()); } S.frames(40); S.say('pointerup', 1, [500, 450], more);
+    const steps = way.map((x, i) => (i ? way[i - 1] : from) - x); assert.ok(steps[0] > 3 && Math.max(...steps) < 10.5 && Math.abs(from - disc.cx() - 200) < 1e-6, `${sig} on ${chart}: ${steps.map((v) => v.toFixed(1)).join(' ')}, in all ${(from - disc.cx()).toFixed(1)}`);
+  }
+});
+
+test('a bad surface\'s diagram is none of it: Alt and a drag there does what a drag does, and three fingers do nothing', () => {
+  for (const how of HANDS) {
+    const S = patternUnder('23'), { disc } = S, was = [disc.cx(), disc.cy()], heard = disc.pointer({ type: 'pointerdown', pointerId: 9, pointerType: how === 'three fingers' ? 'touch' : 'mouse', altKey: true, button: 0, clientX: 600, clientY: 400, timeStamp: clock.now });
+    disc.pointer({ type: 'pointerup', pointerId: 9, clientX: 600, clientY: 400 }); takes(S, how, [600, 400], [700, 330])(); S.frames(30);
+    assert.ok(heard === (how === 'three fingers') && apart([disc.cx(), disc.cy()], was) === 0 && !disc.hasHand() && !disc.moving(), `${how}: ${[disc.cx(), disc.cy()]}`);
+  }
 });
 
 test('what a hand has put somewhere stays there: a zoom goes by the pointer alone, and from the keys it grows where it stands', () => {
@@ -213,7 +248,8 @@ test('the Surface has the same hand: the figure goes along in its pane, the eye 
       const { S } = F, q = S.camera().q.slice(), frame = () => F.frames();
       takes(F, how, [400, 300], [490, 240], { frame })(); F.frames(60); const { x, y } = S.view;
       assert.ok(Math.abs(x * R - 90) < 1e-6 && Math.abs(y * R + 60) < 1e-6 && turned(q, S.camera().q) === 0 && S.camera().zoom === 1, `${how}: ${x * R}, ${y * R}`);
-      takes(F, how, [400, 300], [9400, 300], { frame })(); F.frames(60); assert.ok(S.view.x * R > 300 && S.view.x * R < 400 + (S.figurePx() - IN_SIGHT) + 1, `${how}: some of it stays in sight, ${S.view.x * R}`);
+      // (its middle stays in the pane: how far a figure reaches from there within its frame no one knows, and with 48 px of the frame in the pane most of them were wholly out of it)
+      for (const [dx, dy] of [[9000, 0], [-9000, 200], [0, 9000], [-100, -9000]]) { takes(F, how, [400, 300], [400 + dx, 300 + dy], { frame })(); F.frames(60); const at = [400 + S.view.x * R, 300 + S.view.y * R], far = Math.abs(dx) > 5000 ? 0 : 1; assert.ok(Math.abs(at[far] - (dx + dy > 0 ? [800, 600][far] : 0)) < 1e-6 && at[1 - far] >= 0 && at[1 - far] <= [600, 800][far], `${how} by ${dx}, ${dy}: ${at}`); }
       takes(F, 'a mouse', [400, 300], [400, 300], { frame })(); F.say('pointerdown', 1, [400, 300], { pointerType: 'mouse' }); for (let i = 1; i < 9; i++) { F.say('pointermove', 1, [400 + 9 * i, 300], { pointerType: 'mouse' }); F.frames(); } const kept = S.view.x;
       assert.ok(turned(q, S.camera().q) > 20 && S.view.x === kept, `${how}: an ordinary drag turns it where it stands`); S.resetView(); assert.deepEqual([S.view.x, S.view.y, S.view.zoom], [0, 0, 1]);
       const eye = S.camera().q.slice(); onAnIpad(F, [400, 300], frame); F.frames(60);
@@ -236,10 +272,11 @@ test('a figure that opens under that hand goes along by what is seen of its plac
 });
 
 test('and so has the patch of Zip it up, whose place is the figure\'s; its frames are exposed along the way', () => {
-  let now = 5000, asked = [], put = [0, 0]; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {} };
+  let now = 5000, asked = [], put = [0, 0]; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {}, releasePointerCapture() {}, style: {}, hasAttribute: () => true };
   const own = performance.now, was = swapGlobals({ requestAnimationFrame: (cb) => { asked.push({ cb }); return asked.length; }, cancelAnimationFrame: (id) => { if (asked[id - 1]) asked[id - 1].cb = null; } });
   performance.now = () => now; setFramesAhead(false);
-  const pane = { canvas, surf: {}, cam: restingCamera(), M: makeCamera(), expo: {}, input: {}, cssW: 800, cssH: 600, openW: 800, shiftX: 0, camVersion: 0 }, R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() {}, reducedMotion: false };
+  const pane = { canvas, surf: {}, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [] }, cssW: 800, cssH: 600, openW: 800, shiftX: 0, camVersion: 0 }, R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() {}, reducedMotion: false };
+  installHand(pane, { ...R, schedule() {}, invalidate() {} });
   try {
     const hand = createPatchHand({ canvas, root: listener('root') }, { stageNow: () => ({ R }), isOpen: () => true, isBusy: () => false, figurePlace: { now: () => put, put: (v) => { put = v; } } }, { onFrame() {}, onStill() {}, onIdle() {} }); hand.listen();
     const Z = { say(type, pointerId, [clientX, clientY], more = {}) { let on = true; const ev = { type, pointerId, pointerType: 'touch', target: canvas, clientX, clientY, button: 0, timeStamp: now, stopPropagation() { on = false; }, preventDefault() {}, ...more }; for (const where of ['root', 'canvas', 'stage']) if (on) for (const fn of heard[`${where} ${type}`] || []) fn(ev); } };
@@ -253,6 +290,12 @@ test('and so has the patch of Zip it up, whose place is the figure\'s; its frame
     let heardOfIt = 0; canvas.addEventListener('gesturechange', () => { heardOfIt++; }); hand.firstView(true); onAnIpad(Z, [400, 300], frame);
     assert.equal(heardOfIt, 0, 'and on an iPad the renderer\'s own hand hears of no pinch while the patch is held so');
     const half = cameraBetween({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.2, 0] }, { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.4, 0.1] }, 0.5, { q: [0, 0, 0, 1], center: [0, 0, 0] }); assert.ok(apart(half.put, [0.3, 0.05]) < 1e-12);
+    // (nor is it taken out of the pane, as the figure is not)
+    hand.firstView(true); for (const [dx, dy, i, end] of [[9000, 0, 0, 400], [-9000, 0, 0, -400], [0, -9000, 1, -300], [0, 9000, 1, 300]]) { takes(Z, 'a mouse', [400, 300], [400 + dx, 300 + dy], { frame })(); for (let k = 0; k < 60; k++) frame(); assert.ok(Math.abs(put[i] * unit - end) < 1e-6 && Math.abs(put[1 - i] * unit) <= 400, `by ${dx}, ${dy}: ${put.map((v) => v * unit)}`); }
+    // (two taps bring it home, which glides, and with it the figure's place and the address, which goes by that. A patch that had only been put aside, and neither turned nor zoomed, came home alone: closed, the figure stood where the patch had been)
+    hand.firstView(true); takes(Z, 'a mouse', [400, 300], [460, 270], { frame })(); for (let i = 0; i < 60; i++) frame(); assert.ok(apart(put, [0, 0]) > 0.2);
+    for (let i = 0; i < 2; i++) { Z.say('pointerdown', 1, [430, 300], { pointerType: 'mouse' }); frame(); Z.say('pointerup', 1, [430, 300], { pointerType: 'mouse' }); frame(); frame(); }
+    for (let i = 0; i < 60; i++) { frame(); R.advance(now); } assert.ok([...put, ...R.getView().put].every((v) => v === 0), `two taps: the patch is at ${R.getView().put}, and the figure is told ${put}`);
   } finally { performance.now = own; setFramesAhead(true); was.restore(); }
 });
 

@@ -26,7 +26,7 @@ function patch(ahead = false, plays = false) {
   return {
     land() { last = true; },
     q: () => view.q.slice(), wait(ms) { now += ms; }, end() { performance.now = own; setFramesAhead(true); was.restore(); },
-    say(type, pointerId, [clientX, clientY], more = {}) { const ev = { type, pointerId, pointerType: 'touch', target: canvas, clientX, clientY, button: 0, timeStamp: now, preventDefault() {}, stopPropagation() {}, ...more }; for (const where of ['canvas', 'stage', 'root']) for (const fn of heard[`${where} ${type}`] || []) fn(ev); },
+    say(type, pointerId, [clientX, clientY], more = {}) { const ev = { type, pointerId, pointerType: 'touch', target: canvas, clientX, clientY, button: 0, timeStamp: now, preventDefault() {}, stopPropagation() { on = false; }, ...more }; let on = true; for (const where of ['root', 'canvas', 'stage']) if (on) for (const fn of heard[`${where} ${type}`] || []) fn(ev); },
     frame() { now = beat = Math.max(beat + FRAME, now); const list = asked; asked = []; for (const { cb } of list) cb?.(now); },
     shown, hows, async wholeFrame() {
       const n = shown.length;

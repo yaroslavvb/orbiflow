@@ -464,9 +464,10 @@ export function attachPatternGestures(
   const capture = (ev) => { try { (ev.target && ev.target.setPointerCapture ? ev.target : canvas).setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the hand works without */ } };
   /**
    * A press with Alt, or a third finger beside two, takes the whole picture along in its pane (place-hand.js), and nothing else comes of it: no stroke of paint, no choice, no turn. What the picture was doing under
-   * a hand ends as it is; and while it is held so, every pointer more is one more of that hand, till the last is up. → was it one?
+   * a hand ends as it is; and while it is held so, every pointer more is one more of that hand, till the last is up. → was it one? (Never over a bad surface's diagram, which no hand moves.)
    */
   const takesPlace = (ev) => {
+    if (D.kind === 'B') return false;
     const theirs = [...pts].filter(([, q]) => !q.painting);
     if (!place.held()) {
       if (!asksForPlace(ev) && !(ev.pointerType === 'touch' && theirs.filter(([, q]) => q.touch).length === 2)) return false;
@@ -878,7 +879,7 @@ export function attachPatternGestures(
    * its own): taken here instead, as this canvas's own. True if it was taken (the page then keeps it from the pane).
    */
   D.pointer = (ev) => {
-    if (ev.type === 'pointerdown') { if (D.kind === 'B' && ev.pointerType !== 'touch' && !asksForPlace(ev)) return false; if (ev.pointerType === 'mouse' && ev.button !== 0) return false; down(ev); return true; }
+    if (ev.type === 'pointerdown') { if (D.kind === 'B' && ev.pointerType !== 'touch') return false; if (ev.pointerType === 'mouse' && ev.button !== 0) return false; down(ev); return true; }
     if (!pts.has(ev.pointerId) && !place.has(ev)) return false;
     if (ev.type === 'pointermove') move(ev); else up(ev);
     return true;
