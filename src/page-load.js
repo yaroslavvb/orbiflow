@@ -132,7 +132,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The band opens on its line, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
     const m = page.view.m;
-    page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
+    page.view.bandDepth = 0; page.view.bandLost = false;
     if (onBand()) {
       if (look && look.viewed) {
         // (how the picture has come from its opening place: another chart asks it, to stand the picture its own way, leaveBand)

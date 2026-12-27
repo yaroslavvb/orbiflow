@@ -13,11 +13,13 @@
 // Everything is told in the coordinates of the picture as it stands: { kind, n (the line, its normal to the side that is to
 // be up), len (the repeat along it; 0: none), off (how far from the middle) }.
 
-import { ORIGIN, apply, dist, footOn, frameAt, frameToward, inv, mcross, mdot, mul, neg, rot, tx, unitPt } from './hyp.js';
-import { closedLines, funnelAt, funnelled, isFunnel, isHalfFunnel } from './tree.js';
+import { ORIGIN, apply, dist, footOn, frameAt, frameToward, inv, mcross, mdot, mul, neg, rot, toOrigin, turnAbout, tx, unitPt } from './hyp.js';
+import { closedLines, funnelAt, funnelled, isFunnel, isHalfFunnel, stepOf } from './tree.js';
+import { stepsTo } from './tile-locate.js';
+import { rootTile } from './tile-walk.js';
 import { scene } from './pattern.js';
 import { settle, shift } from './model.js';
-import { combine3 } from './gl-math.js';
+import { combine3, wrapTurn } from './gl-math.js';
 
 /** Two lines this near are one (the larger of the differences of their normals, for lines near the middle). */
 const SAME = 1e-4;
@@ -188,40 +190,37 @@ export function bandPlayLine(model) {
   return { F, Fi: inv(F), len: best ? best.len : 0 };
 }
 
-/** The copies near the middle of the waist of the surface's cut `id`. */
-const waistsOf = (model, id, depth) => scene(model, Math.min(5, 3.6 + Math.abs(depth)), { cache: false }).lines.filter((l) => !l.mirror && String(l.c) === id);
-/**
- * Which line of the surface it is that the picture stands by, level and `depth` under the middle: { cut } the waist of that
- * cut, { first } one of the kind the band is opened on (a funnel's waist), or null. Asked before a slider changes the
- * surface, so that heldLevel can find the line again wherever the change has put it.
- */
-export function levelLineIs(model, depth) {
-  const want = [0, Math.cosh(depth), -Math.sinh(depth)], level = (l) => Math.max(...want.map((v, i) => Math.abs(Math.abs(l.n[i]) - Math.abs(v)))) < 1e-3 * want[1] && (Math.abs(depth) < 1e-3 || l.n[1] * l.n[2] * want[2] > 0);
-  for (const l of scene(model, Math.min(5, 3.6 + Math.abs(depth)), { cache: false }).lines) if (!l.mirror && l.c !== undefined && level(l)) return { cut: String(l.c) };
-  return bandLines(model).some(level) ? { first: true } : null;
-}
+// The line as it is seen from the place in the middle of the pane, `at`: `way`, the direction in which its nearest point lies, radians, and `far`, how far off that is (less than 0: the other way). A line is level where its way is
+// across the strip.
 
 /**
- * The surface has changed under the picture (a slider): the motion that lays its line where it lay, level and `depth` under
- * the middle, or null where there is none. So the waist stays on the middle line while its length grows. `is` (levelLineIs)
- * says which line: the copy of it nearest the place is taken, however far the slider went at once (until Sun 13 Dec 2026
- * any closed line near the place was: on oo the waist grew longer than the other handle's, and a line of no name was laid
- * level for it). Without it, the line that lies within `near` of the place.
+ * Which line of the surface the picture stands by: the one that is seen so from `at`, as the side of a tile: { steps, those to that tile from the one that the picture is told from (tree.js, stepOf); end, which of its three ends
+ * the line is; sign, 1 or -1, by which its normal shows away from `at`; cut, whose line it is }. null: no cut's, no mirror's and no funnel's line lies so. It is asked before a slider changes the surface, for by those steps the
+ * line is known whatever the slider makes of it, and however far it goes at once.
  */
-export function heldLevel(model, depth, is = null, near = 0.6) {
-  const want = [0, Math.cosh(depth), -Math.sinh(depth)], take = (list, most) => {
-    let best = null, bestAt = Infinity;
-    for (const l of list) {
-      for (const n of l.kind === 'funnel' && !l.both && !model.st.elementary ? [l.n] : [l.n, neg(l.n)]) {
-        const c = mdot(n, want);            // (1: the same line, the same way up)
-        if (!(c > 0) && most < Infinity) continue;
-        const turn = Math.abs(Math.atan2(n[0], n[1])), d = Math.abs(-Math.asinh(n[2]) - depth), at = turn + d;
-        if (turn < most && d < most && at < bestAt) { best = n; bestAt = at; }
-      }
+export function levelLineIs({ geo }, at, way, far) {
+  const A = toOrigin(at), c = Math.cos(way), s = Math.sin(way), goal = apply(inv(A), [Math.sinh(far) * c, Math.sinh(far) * s, Math.cosh(far)]);
+  let line = null;
+  const steps = stepsTo(geo, rootTile(geo), goal, ({ y, M }) => {
+    for (const [end, { kind, n }] of geo.hex[y].end.entries()) {
+      if (kind !== 'cuff') continue;
+      const [a, b, d] = apply(A, apply(M, n)), along = a * c + b * s, sign = along < 0 ? -1 : 1;
+      if (Math.abs(b * c - a * s) > 1e-3 * Math.abs(along) || Math.abs(Math.asinh(sign * d) - far) > 1e-3) continue;
+      line = { end, sign, cut: String(geo.st.pants[y][end].c) };
+      return [];
     }
-    return best && { n: best, at: bestAt };
-  };
-  let got = is && is.cut !== undefined ? take(waistsOf(model, is.cut, depth), Infinity) : null;
-  if (!got) { const found = bandLines(model); got = is && is.first ? take(found, Infinity) : take(found.concat(found.loops || []), near); }
-  return !got || got.at < 1e-12 ? null : layLevel(got.n, depth);
+    return null;
+  }, 200);
+  return steps && { steps, ...line };
+}
+/**
+ * The surface has changed under the picture (a slider), and what stood in the middle stands there still (slider-hold.js): { S, the turn about `at` that has that line lie the same way again, or null where it does; far, how far off
+ * it is now }. So the line stays level. One that runs through the middle stays there while its length grows, and one that lies off it comes nearer or goes away. (Until Sun 27 Dec 2026 the line was held as far off as it was, and what
+ * stood in the middle went up or down for it.)
+ */
+export function heldLevel({ geo }, { steps, end, sign }, at, way) {
+  let t = rootTile(geo);
+  for (const via of steps) { const { y, par, M } = stepOf(geo, t.y, t.par, via); t = { y, par, M: mul(t.M, M) }; }
+  const [a, b, d] = apply(toOrigin(at), apply(t.M, geo.hex[t.y].end[end].n)), turn = wrapTurn(way - Math.atan2(sign * b, sign * a));
+  return { S: Math.abs(turn) > 1e-12 ? turnAbout(at, turn) : null, far: Math.asinh(sign * d) };
 }

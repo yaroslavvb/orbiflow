@@ -239,8 +239,7 @@ function wallpaperDomain(st, em, key) {
     area,
     splatRadius: frieze ? 0.14 : Math.max(0.09, Math.min(0.16, 0.14 * Math.sqrt(AREA / Math.max(0.5, area)))),
     syms, uv0: pickGenericEuclidUV(syms, e1, e2, frieze),
-    ...(em.key === 'o' ? { tw: st.tw, len: st.len } : null),
-    ...(st.dim > 0 ? { pieceUV: wallpaperPoint(em.key, syms) } : {}),
+    ...(st.dim > 0 ? { tw: st.tw, len: st.len, pieceUV: wallpaperPoint(em.key, syms) } : {}),
   };
 }
 

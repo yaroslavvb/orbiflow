@@ -63,7 +63,7 @@ function hearLength(deps, c, len, out) {
   let shown = out.textContent;
   len.addEventListener('input', () => {
     const asked = Number(len.value), m = deps.page.view.m;
-    deps.slide(() => setLen(m, c.id, asked, true), c.id);
+    deps.slide((at) => setLen(m, c.id, asked, true, at), c.id);
     const now = (cutsOf(m).find((q) => q.id === c.id) || c).len, stands = String(now), text = now.toFixed(2);
     if (Math.abs(now - asked) > 0.006 && len.value !== stands) len.value = stands;
     if (text !== shown) { shown = text; out.textContent = text; }
@@ -74,7 +74,7 @@ function hearTwist(deps, c, tw, out) {
   tw.addEventListener('input', () => {
     deps.onTwistInput(c.id);
     const asked = Number(tw.value), m = deps.page.view.m, text = fmtTw(asked);
-    deps.slide(() => setTw(m, c.id, asked, true), c.id);
+    deps.slide((at) => setTw(m, c.id, asked, true, at), c.id);
     if (text !== shown) { shown = text; out.textContent = text; }
   });
   tw.addEventListener('change', () => deps.onTwistChange());

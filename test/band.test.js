@@ -7,7 +7,7 @@ import { bandBeyond, bandCurve, bandLineScale, bandMotion, bandPoint, bandReachS
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { computeHypSampleAndJacobian } from './support/domain-gl-reference.js';
 import { bandDepthOf, bandLineOf, bandLines, bandPlayLine, heldLevel, layLevel, layPart, levelLineIs, nearerWayUp, standOnBand } from '../src/band-line.js';
-import { cutsOf, featuresOf, fence, makeModel, parseSignature, recentre, refresh, restand, setLen, setTw, shift } from '../src/model.js';
+import { cutsOf, featuresOf, fence, holdStill, makeModel, parseSignature, recentre, refresh, restand, setLen, setTw, shift, turnHeld } from '../src/model.js';
 import { funnelAt, funnelled } from '../src/tree.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { usesScrollLayout } from '../src/print-kinds.js';
@@ -119,33 +119,47 @@ test('Reload pressed again on the band: the same motion from home, and the tiles
   }
 });
 
-test('a cut lays the band on its waist, the shortest of them; a slider moves the surface and the line stays level where it was', () => {
+/** From the middle a level line lies straight up, or down (band-line.js). */
+const UP = Math.PI / 2;
+/** A slider's step on the band, as the page has it (page-charts.js, noteLine and holdBand): the line that the picture stands by, `depth` under the middle, is known again after the change, and laid level. → { line, depth: how far under it lies now } */
+function slidOnBand(m, depth, change) {
+  holdStill(m, ORIGIN);
+  const line = levelLineIs(m, ORIGIN, UP, -depth);
+  change();
+  const to = heldLevel(m, line, ORIGIN, UP);
+  if (to.S) { shift(m, to.S); turnHeld(m, to.S); }
+  return { line, depth: -to.far };
+}
+test('a cut lays the band on its waist, the shortest of them; a slider moves the surface and the line stays level, and in the middle where it lay there', () => {
   for (const sig of ['oo', '3333', 'of', '2345', 'o33']) {
     const m = makeModel(sig), waists = cutsOf(m).filter((c) => !c.open && c.len > 0).map((c) => c.len), l = bandLineOf(m);
     if (l.kind === 'cut') assert.ok(waists.some((w) => Math.abs(w - l.len) < 1e-6), `${sig}: its line repeats after ${l.len}, its cuts are ${waists}`);
     else assert.ok(l.kind === 'funnel' || waists.length === 0, `${sig}: ${l.kind}, with cuts of ${waists}`);
   }
-  for (const depth of [0, 0.6, -0.8]) {
-    const m = makeModel('of'); standOnBand(m); shift(m, ty(-depth)); fence(m);
-    assert.ok(Math.abs(bandDepthOf(m) - depth) < 1e-6, `of, moved by ${depth}, is told to stand ${bandDepthOf(m)} over its line`);
+  for (const from of [0, 0.6, -0.8]) {
+    const m = makeModel('of'); standOnBand(m); shift(m, ty(-from)); fence(m);
+    assert.ok(Math.abs(bandDepthOf(m) - from) < 1e-6, `of, moved by ${from}, is told to stand ${bandDepthOf(m)} over its line`);
     const cut = cutsOf(m).find((c) => c.open) || cutsOf(m)[cutsOf(m).length - 1], len0 = bandLineOf(m).len;
-    for (const len of [len0 * 1.2, len0 * 1.5, len0 * 0.8]) {
-      setLen(m, cut.id, len);
-      const S = heldLevel(m, depth); if (S) shift(m, S);
+    let depth = from;
+    for (const len of [len0 * 1.2, len0 * 1.5, len0 * 0.8, len0]) {
+      ({ depth } = slidOnBand(m, depth, () => setLen(m, cut.id, len)));
       const l = bandLines(m).reduce((a, b) => (Math.abs(-Math.asinh(b.n[2]) * Math.sign(b.n[1]) - depth) + Math.abs(b.n[0]) < Math.abs(-Math.asinh(a.n[2]) * Math.sign(a.n[1]) - depth) + Math.abs(a.n[0]) ? b : a));
-      assert.ok(Math.abs(l.n[0]) < 1e-7 && Math.abs(-Math.asinh(l.n[2]) * Math.sign(l.n[1]) - depth) < 1e-7, `of at depth ${depth}, its funnel ${len.toFixed(2)} round: the waist is at ${l.n}`);
+      assert.ok(Math.abs(l.n[0]) < 1e-7 && Math.abs(-Math.asinh(l.n[2]) * Math.sign(l.n[1]) - depth) < 1e-7 && Math.abs(l.len - len) < 1e-6, `of, its funnel ${len.toFixed(2)} round: the waist is at ${l.n}, ${l.len} round`);
+      // (it is what stands nearest to the middle where it runs through that. Elsewhere it comes nearer or goes: slider-hold.js)
+      assert.ok(from || Math.abs(depth) < 1e-7, `of, its waist in the middle, its funnel ${len.toFixed(2)} round: ${depth} off it`);
     }
+    assert.ok(Math.abs(depth - from) < 1e-7, `of, taken back: ${depth} under the middle, and was ${from}`);
   }
-  // (however far a slider goes at once: the line that was level is found again by its cut, and is as long as that cut)
-  for (const sig of ['oo', 'ooo', 'xxx', 'o33', 'oof']) for (const depth of [0, 0.5]) {
-    const m = makeModel(sig); standOnBand(m); shift(m, ty(-depth)); fence(m);
-    const is = levelLineIs(m, depth), mine = is && is.cut !== undefined ? cutsOf(m).find((c) => String(c.id) === is.cut) : null;
-    assert.ok(sig === 'oof' ? is && is.first : !!mine, `${sig} at ${depth}: it stands by ${JSON.stringify(is)}`);
+  // (however far a slider goes at once: the line that was level is the same line of the surface, by its steps from the tile in the middle)
+  for (const sig of ['oo', 'ooo', 'xxx', 'o33', 'oof', '***', '*2223']) for (const from of [0, 0.5]) {
+    const m = makeModel(sig); standOnBand(m); shift(m, ty(-from)); fence(m);
+    let depth = from;
     for (const c of cutsOf(m)) for (const [what, v] of [['len', 3.2], ['len', 1.1], ['len', 2.6], ['tw', 0.45], ['tw', -0.4], ['tw', 0]]) {
       if (what === 'tw' && c.open) continue;
-      if (what === 'len') setLen(m, c.id, v); else setTw(m, c.id, v);
-      const S = heldLevel(m, depth, is); if (S) shift(m, S); if (!m.st.elementary) fence(m);
-      const now = levelLineIs(m, depth); assert.deepEqual(now, is, `${sig} at depth ${depth}, the ${what} of cut ${c.id} set to ${v}: it stands by ${JSON.stringify(now)}, not by ${JSON.stringify(is)}`);
+      const was = slidOnBand(m, depth, () => (what === 'len' ? setLen(m, c.id, v) : setTw(m, c.id, v))), says = `${sig} from ${from}, the ${what} of cut ${c.id} set to ${v}`;
+      assert.ok(cutsOf(m).some((q) => String(q.id) === was.line.cut), `${says}: it stands by ${JSON.stringify(was.line)}`);
+      assert.equal(levelLineIs(m, ORIGIN, UP, -was.depth)?.cut, was.line.cut, says);
+      ({ depth } = was);
     }
   }
   // Play goes along that line, to the left as everywhere, and comes round after its repeat

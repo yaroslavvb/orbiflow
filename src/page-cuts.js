@@ -17,7 +17,6 @@ import { FN_PRINT, usesScrollLayout } from './print-kinds.js';
 import { canUseFnPrint } from './print-on.js';
 import { planCut, planJoin } from './figure-cut.js';
 import { retarget } from './figure-layout.js';
-import { levelLineIs } from './band-line.js';
 import { keyOf } from './tree.js';
 import { scrollFrameAfter } from './scroll-frame.js';
 import { tcPillowAnew } from './tc-kernel.js';
@@ -168,8 +167,11 @@ export function createPageCuts({ page, ask, parts }) {
     if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
     const had = page.hand.pendingSlide, { was, before } = had || sightBefore(id);
     const cut = id !== null ? cutOf(id) : null, len = cut ? cut.len : 0, tw = cut ? cut.tw : 0;
-    if (onBand() && !had && !page.view.geoStale) { const depth = parts.charts.bandNow(); if (page.view.bandIs === undefined) page.view.bandIs = levelLineIs(page.view.m, depth); }
-    change();
+    // (what stands in the middle of the picture is to stay there: slider-hold.js)
+    const at = parts.charts.placeInMiddle();
+    parts.pane.holdStill(at);
+    parts.charts.noteLine();
+    change(at);
     const cutNext = cut ? cutOf(id) : null;
     if (cutNext) parts.loop.camAcc.addSlide(Math.abs(cutNext.len - len) + Math.abs(cutNext.tw - tw) * Math.max(1, cutNext.len));
     page.view.zoomAxis = null; aim.loose = true;
@@ -211,7 +213,6 @@ export function createPageCuts({ page, ask, parts }) {
   /** A cut is about to be made or healed: the figure's animation ends, and the view is held to no cut. */
   function letGo() { finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true; }
   function finishTopologyEdit() {
-    page.view.bandIs = undefined;
     wear();
     parts.cards.buildCards(); parts.words.say(''); parts.words.say(); pane.paneBuild(false); parts.url.address(); parts.layout.redrawAll();
   }

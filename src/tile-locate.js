@@ -104,8 +104,31 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
 }
 
 /**
- * The names of the steps (tree.js, stepOf) from the pair of pants y, as it stands in its own frame, to where the motion G of the
- * pattern carries it, in that frame: by these the motion is known when a slider has given the surface another shape. The walk
+ * The names of the steps (tree.js, stepOf) from the tile `from` to the first one that `is` lets pass, of those that lie the nearest to `goal` first, and whatever steps `is` gives after them: a list. Null where none of the
+ * first `max` tiles is it. By its steps a tile is known when a slider has given the surface another shape.
+ */
+export function stepsTo(geo, from, goal, is, max = 300) {
+  const { hex } = geo, middle = (y, M) => apply(M, hex[y].centre), at = middle(from.y, from.M), seen = new TileSet(256), open = [{ y: from.y, par: from.par, M: from.M, d: -mdot(at, goal), up: null, via: null }];
+  seen.add(from.y, from.par, at);
+  for (let n = 0; open.length && n < max; n++) {
+    let k = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].d < open[k].d) k = i;
+    const t = open[k], last = open.pop(), more = is(t);
+    if (last !== t) open[k] = last;
+    if (more) {
+      const way = more.slice();
+      for (let s = t; s.up; s = s.up) way.push(s.via);
+      return way.reverse();
+    }
+    for (const r of geo.nb[t.y][t.par]) {
+      const M = mul(t.M, r.M), c = middle(r.y, M);
+      if (seen.add(r.y, r.par, c)) open.push({ y: r.y, par: r.par, M, d: -mdot(c, goal), up: t, via: r.via });
+    }
+  }
+  return null;
+}
+/**
+ * The steps from the pair of pants y, as it stands in its own frame, to where the motion G of the pattern carries it, in that frame. The walk
  * takes the tile nearest to there first, and a generator's is found among the first ten. Null where it is not come to.
  *
  * More than one motion may lay the tile on one spot. A pair of pants with two cone points of order 2 is a segment, and there lies
@@ -114,28 +137,10 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
  * 3∗33, and after one long step of a slider the two half turns of 22∗3 had changed places)
  */
 export function wayTo(geo, y, G, max = 300) {
-  const { hex } = geo, goal = apply(G, hex[y].centre), hand = flipOf(G), isTop = geo.st.pants[y].some((e) => e.twin), seen = new TileSet(256), open = [{ y, par: 0, M: I3, d: -mdot(hex[y].centre, goal), up: null, via: null }];
-  seen.add(y, 0, hex[y].centre);
-  for (let n = 0; open.length && n < max; n++) {
-    let k = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].d < open[k].d) k = i;
-    const t = open[k], last = open.pop();
-    if (last !== t) open[k] = last;
-    if (t.y === y) {
-      // (a motion that leads far is known to four places: it may put the tile beside its spot)
-      const is = (M) => flipOf(M) === hand && matDiff(M, G) <= 1e-2 * G[8], turned = isTop && !is(t.M) && is(mul(t.M, FLIP_X));
-      if (turned || is(t.M)) {
-        const way = turned ? [{ flip: 1 }] : [];
-        for (let s = t; s.up; s = s.up) way.push(s.via);
-        return way.reverse();
-      }
-    }
-    for (const r of geo.nb[t.y][t.par]) {
-      const M = mul(t.M, r.M), c = apply(M, hex[r.y].centre);
-      if (seen.add(r.y, r.par, c)) open.push({ y: r.y, par: r.par, M, d: -mdot(c, goal), up: t, via: r.via });
-    }
-  }
-  return null;
+  const hand = flipOf(G), isTop = geo.st.pants[y].some((e) => e.twin);
+  // (a motion that leads far is known to four places: it may put the tile beside its spot)
+  const is = (M) => flipOf(M) === hand && matDiff(M, G) <= 1e-2 * G[8];
+  return stepsTo(geo, { y, par: 0, M: I3 }, apply(G, geo.hex[y].centre), (t) => (t.y !== y ? null : isTop && !is(t.M) && is(mul(t.M, FLIP_X)) ? [{ flip: 1 }] : is(t.M) ? [] : null), max);
 }
 
 /** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it), or null (in an open funnel there is none: funnelAt). */

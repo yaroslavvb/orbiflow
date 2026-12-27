@@ -2,7 +2,7 @@
 // went between the two.
 
 import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
-import { twistAnchorShift } from './flat.js';
+import { shiftOf } from './flat.js';
 import { invE } from './euclid-model.js';
 import { geometry, applyColorSwap } from './tree.js';
 import { sheetStep } from './sphere-chart.js';
@@ -23,11 +23,11 @@ export function picToDomMatrix(model, domain) {
     };
   }
   if (domain.kind === 'E') {
-    const V = model.st.view, Vi = invE(V);
-    // Keep deferred fluid domains aligned with their own twist while st.view tracks model.st.tw.
-    if (domain.tw !== undefined && model.st && Number.isFinite(model.st.tw) && model.st.tw !== domain.tw) {
-      const dx = twistAnchorShift(V, model.st.len || domain.len, model.st.tw - domain.tw);
-      if (dx) Vi[2] += dx;
+    const { st } = model, Vi = invE(st.view);
+    // (under a slider the piece may be of the shape of a moment ago, and lies in the picture as that shape would: what the slider leaves where it is stands in both. flat.js, reshapeFlat)
+    if (domain.len !== undefined && st.len > 0 && (st.len !== domain.len || st.tw !== domain.tw)) {
+      const [x, y] = shiftOf(st.view, st.heldAt || [0, 0], st, domain);
+      Vi[2] -= x; Vi[5] -= y;
     }
     return { kind: 'E', Vi };
   }

@@ -31,7 +31,6 @@ export function createPageState() {
       patLogZoom: 0,                        // its logarithm, which goes on where the number itself is held back (hyp-deep-zoom.js)
       bandDepth: 0,                         // on the band (page-charts.js, THE BAND): how far its line lies under the middle
       bandLost: false,                      // that has to be looked up again
-      bandIs: undefined,                    // which line of the surface it is; undefined until a slider asks
       home: [0, 0, 1],                      // the point that a hand's slide is kept straight about (hyp.js, straightStep)
       gone: [1, 0, 0, 0, 1, 0, 0, 0, 1],    // the picture's whole motion since it last stood at home
       trip: 0,                              // how far it has gone since, in all

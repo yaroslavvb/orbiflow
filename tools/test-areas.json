@@ -649,6 +649,7 @@
     "src/skip-log.js": "meters",
     "src/skip-meter-audit.js": "meters",
     "src/slide.js": "motion",
+    "src/slider-hold.js": "model",
     "src/slider-pace.js": "fluid",
     "src/smear.js": "model",
     "src/smooth.js": "motion",
