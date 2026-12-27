@@ -14,7 +14,7 @@
 //   node tools/sharp-layers.mjs --part 3/18                             a part of the grid (lib/sharp-layers.mjs, gridOf): some thirty cells, about a minute
 //   node tools/sharp-layers.mjs --only 'unfold-end|scissors' --list     which cells of it have such a name (without --list they are run)
 //     --out <dir>    where cells.json and a picture of every cell with a place go: the moving picture with the boxes, and the truth beside it
-//     --html <file>  another build than docs/index.html;   --device <id>  one of his screens (lib/devices.mjs) in place of 1000 by 720;   --jobs 3   cells at a time
+//     --html <file>  another build than docs/index.html;   --device <id>  one of his screens (lib/devices.mjs) in place of 1000 by 720;   --jobs 3   cells at a time;   --px 40   how far a frame moves the picture
 //
 // What is no fault and stays quiet: what is fixed on the screen, which is as sharp in the truth, and an edge along the way that the picture goes. What it does not see: a layer fainter than some eight
 // steps of lightness; one that stands inside a sharp thing of its own kind (the box says how much of what would be there is); how a print moves by itself, for that is held still; and his devices.
@@ -28,11 +28,11 @@ import { servePage } from './lib/serve.mjs';
 import { gridOf, partOf, takeView } from './lib/sharp-layers.mjs';
 import { listsOf } from './lib/sharp-layers-lists.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url)), opt = { html: path.join(here, '..', 'docs', 'index.html'), out: '', jobs: 3, views: [], part: '', only: '', list: false, device: '' };
+const here = path.dirname(fileURLToPath(import.meta.url)), opt = { html: path.join(here, '..', 'docs', 'index.html'), out: '', jobs: 3, views: [], part: '', only: '', list: false, device: '', px: 40 };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i], key = a.replace(/^--/, '');
-  if (a === '--view') opt.views.push(argv[++i]); else if (a === '--list') opt.list = true; else if (a === '--jobs') opt.jobs = Number(argv[++i]); else if (['--html', '--out', '--part', '--only', '--device'].includes(a)) opt[key] = argv[++i];
+  if (a === '--view') opt.views.push(argv[++i]); else if (a === '--list') opt.list = true; else if (a === '--jobs' || a === '--px') opt[key] = Number(argv[++i]); else if (['--html', '--out', '--part', '--only', '--device'].includes(a)) opt[key] = argv[++i];
   else { console.error(`what is ${a}? (the head of this file has the options)`); process.exit(2); }
 }
 // (a view on the command line: <motion>[,<motion>…]:<address>[|<act>])
@@ -46,7 +46,7 @@ const site = await servePage(fs.readFileSync(opt.html)), bin = resolveChromeBin(
 const browser = await (await loadPlaywright()).chromium.launch({ headless: true, ...(bin ? { executablePath: bin } : {}), args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 if (opt.out) fs.mkdirSync(opt.out, { recursive: true });
 const n1 = (v) => Math.round(v * 10) / 10, all = [], queue = views.slice(), began = performance.now();
-const fileOf = (name) => `${name.replace(/[^\w.=-]+/g, '-').slice(-90)}.png`;
+const fileOf = (name) => `${name.replace(/[^\w.=-]+/g, '-').slice(-90).replace(/^\W+/, '')}.png`;
 const inside = (r) => r.places.filter((p) => !p.edge);
 const say = (r) => { const p = inside(r)[0]; console.log(r.stands ? `    - ${r.name}: ${r.note}` : r.note ? `    ? ${r.name}: ${r.note}` : `${String(p ? r.score : 0).padStart(5)} ${r.name}${p ? `: ${inside(r).length} place${inside(r).length > 1 ? 's' : ''}, the worst ${p.w} by ${p.h} px at ${p.x}, ${p.y} on ${p.by || 'no one layer'}, ${p.strong} strong, ${p.kept < 2 ? `${Math.round(100 * p.kept)} % of it there` : 'where a sharp picture has none'}` : ''}${r.errors.length ? `   ERRORS ${r.errors.join(' | ')}` : ''}`); };
 
@@ -62,7 +62,7 @@ await Promise.all(Array.from({ length: Math.max(1, Math.min(opt.jobs, queue.leng
   while (queue.length) {
     const view = queue.shift(), reads = [];
     // (the browser goes on while the thread reads: one cell waits for the one before it)
-    await takeView(browser, `${site.origin}/`, view, { context, each: async (motion, got) => { await reads.at(-1); reads.push(read(view, motion, got, worker)); } }).catch((e) => { for (const motion of view.motions) { const row = { name: `${view.name}/${motion}`, motion, hash: view.hash, note: `could not be opened: ${String(e.message).slice(0, 160)}`, score: 0, places: [], errors: [] }; all.push(row); say(row); } });
+    await takeView(browser, `${site.origin}/`, view, { context, px: opt.px, each: async (motion, got) => { await reads.at(-1); reads.push(read(view, motion, got, worker)); } }).catch((e) => { for (const motion of view.motions) { const row = { name: `${view.name}/${motion}`, motion, hash: view.hash, note: `could not be opened: ${String(e.message).slice(0, 160)}`, score: 0, places: [], errors: [] }; all.push(row); say(row); } });
     await Promise.all(reads);
   }
   await worker.terminate();
