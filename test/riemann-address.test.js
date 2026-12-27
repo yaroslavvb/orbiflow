@@ -133,7 +133,7 @@ test('the picture\'s middle may be beside the ball, or be infinity itself or the
   assert.equal(deep.zoom, euclidZoomMax('riemann'));
   assert.ok(Math.abs(Math.hypot(...recordOf(pictureOf(deep)).w0) / Math.hypot(...recordOf(pictureOf(here)).w0) - 1) < 1e-6);
   const none = (hash) => { const { zoom, viewOffset, ball } = lookOf(hash, decode(hash), OPTS); return [zoom, viewOffset, ball]; };
-  for (const bad of [words.replace(/&bp=.*/, ''), words.replace(/bm=[^&]*/, 'bm=1'), words.replace(/bz=[^&]*/, 'bz=x'), words.replace('chart=riemann', 'chart=proj')]) assert.deepEqual(none('#' + bad), [1, [0, 0], null], bad);
+  for (const bad of [words.replace(/&bp=.*/, ''), words.replace(/bm=[^&]*/, 'bm=1'), words.replace(/bz=[^&]*/, 'bz=x'), words.replace('chart=riemann', 'chart=proj'), words.replace(/bz=[^&]*/, 'bz=800'), words.replace(/bz=[^&]*/, 'bz=-800'), words.replace(/bm=[^&]*/, 'bm=1e12_0'), words.replace(/bf=[^&]*/, 'bf=-900_1')]) assert.deepEqual(none('#' + bad), [1, [0, 0], null], bad);
   assert.deepEqual(none('#k=5.&chart=riemann&' + words.match(/bz=.*/)[0]), [1, [0, 0], null], 'a rosette has no such zoom');
   // and a link that was made before Sun 27 Dec 2026 opens as ever
   assert.deepEqual(none('#k=442&chart=riemann&print=jets&ball=0.6_0_0.8_0&z=600&pan=-245.3116848_177.3612557'), [600, [-245.3116848, 177.3612557], quatToMat3([0.6, 0, 0.8, 0])]);

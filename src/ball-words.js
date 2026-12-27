@@ -47,7 +47,7 @@ export function ballWords(m, { zoom, off, ball }) {
   ];
 }
 
-/** And back, { zoom, off, ball }; null where the address q (its words, URLSearchParams) has them not all. The plane lies as the model m has it already. */
+/** And back, { zoom, off, ball }; null where the address q (its words, URLSearchParams) has them not all, or they are no picture's. The plane lies as the model m has it already. */
 export function ballFrom(q, m) {
   const said = ['bz', 'bf', 'bt', 'bm', 'bp'].map((word) => (q.get(word) || '').split('_').map((v) => (v ? Number(v) : NaN))), [[near], [far, farWay], [lies], [rim, rimWay], place] = said;
   if (!said.every((v, i) => v.length === [1, 2, 1, 2, 2][i] && v.every(Number.isFinite))) return null;
@@ -55,8 +55,7 @@ export function ballFrom(q, m) {
   const steps = stepsOf(m), rest = steps.way(steps.of(w0).map((v, i) => { const more = place[i] - v; return more - STEPS * Math.round(more / STEPS); }));
   // (one that says it is nearer than the chart goes: the same place, as near as that)
   const over = Math.max(1, Math.exp(near) / euclidZoomMax('riemann')), zoom = Math.exp(near) / over, edge = rim / over, way = [Math.cos(rimWay), Math.sin(rimWay)], inside = Math.max(edge, INSIDE) / zoom;
-  return {
-    zoom, off: [(edge - zoom) * way[0], (zoom - edge) * way[1]],
-    ball: viewFrom({ p: way.map((v) => v * (1 - inside)), c: Math.sqrt(inside * (2 - inside)) }, w0.map((v, i) => v + rest[i]), [Math.cos(lies), Math.sin(lies)], S),
-  };
+  const off = [(edge - zoom) * way[0], (zoom - edge) * way[1]], ball = viewFrom({ p: way.map((v) => v * (1 - inside)), c: Math.sqrt(inside * (2 - inside)) }, w0.map((v, i) => v + rest[i]), [Math.cos(lies), Math.sin(lies)], S);
+  // (a zoom of a thousand digits, an edge farther off than the ball is wide)
+  return [zoom, ...off, ...ball].every(Number.isFinite) ? { zoom, off, ball } : null;
 }

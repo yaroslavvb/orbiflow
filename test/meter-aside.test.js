@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as math from '../src/fidelity-math.js';
-import { createFidelityTracker, computeCameraFidelityMotion } from '../src/fidelity.js';
+import { createFidelityTracker, computeCameraFidelityMotion, isVastBall } from '../src/fidelity.js';
 import { createFidelityGL } from '../src/fidelity-gl.js';
 import { createFrameTravel } from '../src/frame-travel.js';
 import { createPausedStars } from '../src/paused-stars.js';
@@ -13,7 +13,7 @@ import { roundRim } from '../src/chart-kinds.js';
 import { rimRects, rimRegion } from '../src/disc-rim-gap.js';
 import { softEnd } from '../src/exposure.js';
 import { createSceneSample } from '../src/scene-sample.js';
-import { euclidChartGeom, riemannTurnPx } from '../src/euclid-chart.js';
+import { euclidChartGeom, riemannTurnPx, stepRiemannView } from '../src/euclid-chart.js';
 import * as glsl from './_glsl-card.js';
 import * as card from './support/meter-card.js';
 import { word } from './support/usual-place.js';
@@ -165,6 +165,38 @@ test('a picture that a hand takes along whole, or that is zoomed about a pointer
     isQuiet(flowing({ ...size, at: zoomed }), `${says}, zoomed out and in`);
     assert.deepEqual(flowing({ ...size, at: zoomed, leapt: 56 }).pops, [['visual-jump', 56]], `${says}, and leaps in the zoom`);
   }
+});
+
+/**
+ * What the meter counts of a flow on Riemann's sphere Z times in, which a hand zooms by e^`by` about a place in the pane, or drags, or takes along whole, evenly begun and ended, exposed over each step; its middle is half a radius away. (`flowing` draws all of the ball. Here
+ * the flow is as large in the window at any depth) → how many pops, and in which pictures
+ */
+function farIn(Z, how, { by = 1.1, leapt = Infinity } = {}) {
+  const [W, H] = SIZES.laptop, fitW = 906, base = 0.47 * fitW, usual = [fitW / 2, H / 2], hand = [700, 380], gl = meterCard(); let now = 1000; const m = createFidelityTracker({ nowFn: () => now, spatialStats: true, log: 99 }); m.attachGL(gl, {});
+  const goes = (i) => smooth((i - 8) / 50), grown = (i) => (how === 'zoom' ? by * goes(i) : 0), slid = (i) => (how === 'zoom' ? [0, 0] : [500 * goes(i), -160 * goes(i)]), flow = (x, y, t) => 0.3 + 0.22 * Math.sin(7 * x + 3 * y - 0.05 * t) * Math.cos(5 * y - 2 * x + 0.03 * t) + 0.12 * Math.sin(13 * (x + 0.6 * y) + 0.07 * t);
+  const first = [0.5 * base * Z, -0.3 * base * Z], at = (i) => first.map((v, k) => hand[k] + v * Math.exp(grown(i)) + (how === 'alt' ? slid(i)[k] : 0) - usual[k]);
+  let view = I3, was = { c: at(0), z: Z, view, d: slid(0) }, most = 0;
+  for (let i = 0; i < 70; i++, now += MS) {
+    const c = at(i), z = Z * Math.exp(grown(i)), d = slid(i), moves = z !== was.z || d[0] !== was.d[0], K = moves ? 4 : 1, on = (x, y) => { const p = [(x - usual[0] - c[0]) / (base * z), (usual[1] + c[1] - y) / (base * z)]; return [...p, Math.sqrt(1 - p[0] ** 2 - p[1] ** 2)]; };
+    if (how === 'drag' && moves) view = stepRiemannView(view, on(...hand), on(hand[0] + d[0] - was.d[0], hand[1] + d[1] - was.d[1]));
+    const picture = smallPicture((u, v) => { let sum = 0; for (let k = 0; k < K; k++) { const t = moves ? i - (k + 0.5) / K : i, f = Math.exp(grown(t)), s = slid(t); sum += flow((u * W - hand[0] - s[0]) / f / 420, ((1 - v) * H - hand[1] - s[1]) / f / 420, i + (i >= leapt ? 34 : 0)); } return sum / K; });
+    const cam = computeCameraFidelityMotion({ kind: 'E', chart: 'riemann', W, H, fitW, Rpx: base * z, zoom: z, prevZoom: was.z, riemannView: view, prevRiemannView: was.view, ballAt: usual.map((v, k) => v + c[k]), aside: c, prevAside: was.c });
+    m.sampleMetrics({ ppt: 1, simPpt: 1, source: 'fluid-e' });
+    m.sampleFrame({ picture }, 2 * W, 2 * H, { ...cam, shiftUv: cam.ownShiftUv ?? cam.shiftUv, aspect: W / H, t: now, dtMs: MS, deferReadback: true, maxBatchFrames: 8, lookEach: true, moving: true, isDeep: isVastBall('E', 'riemann', base * z, W, H), zooming: how === 'zoom', speedPx: Math.max(4, cam.speedPx), wayPx: cam.speedPx, shuttering: moves, exposed: moves ? 1 : 0 });
+    m.pollReadback(now, {}); m.pops(); if (Z > 5000) most = Math.max(most, ...cam.wentUv.map(Math.abs), ...cam.discMask.map(Math.abs)); was = { c, z, view, d };
+  }
+  now += 1000; m.pollReadback(now, { flush: true }); m.pollReadback(now); return { pops: m.get().events.map((e) => Math.round((e.t - 1000) / MS)), most };
+}
+test('however far in Riemann\'s sphere is zoomed, a zoom, a drag and a slide of the whole picture are no pops, and a leap in the middle of one is; and nothing is told to the card by the ball\'s middle, a thousand million windows away', () => {
+  // (until Sun 27 Dec 2026 a smooth zoom a million times in was two pops, and from a hundred million times on nothing was one)
+  for (const Z of [8, 1e3, 1e5, 1e6, 1e8, 1e10]) for (const how of ['zoom', 'drag', 'alt']) {
+    const seen = farIn(Z, how), leaps = farIn(Z, how, { leapt: 34 }); assert.deepEqual([seen.pops, leaps.pops], [[], [34]], `${how} at ${Z}`);
+    assert.ok(seen.most < 1, `${how} at ${Z}: the card is told of ${seen.most} windows`);
+  }
+  // (the page says so of its own pictures: one so far in ends at no circle, as one past 16 times on the hyperbolic plane)
+  const S = under('442', 'riemann', SIZES.laptop), frame = frames(S), told = [8, 1000, 1e6].map((z) => { S.disc.setZoom(z); frame(); const { isDeep, discMask } = frame(); return [isDeep, discMask[0] > 0]; }); assert.deepEqual(told, [[false, true], [false, true], [true, false]]);
+  // (and so where it goes over from the one way of telling to the other, in a slow zoom and a quick one, in and out)
+  for (const [Z, by] of [[1200, 0.3], [1380, 0.08], [1420, 0.03], [1000, 0.7], [600, 2.2]]) for (const [from, to] of [[Z, by], [Z * Math.exp(by), -by]]) assert.deepEqual(farIn(from, 'zoom', { by: to }).pops, [], `from ${from} by e^${to}`);
 });
 
 test('a small picture of a flow is no blurred middle beside its rim wherever it stands, as it is none in its usual place; and of a large one that is told aside too', () => {

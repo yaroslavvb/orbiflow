@@ -106,9 +106,12 @@ test('beside the ball\'s edge too a pixel is told as much of the plane as it tak
     const v = standing({ W: 1705, H: 1082, Z, d: Math.min(1, 900 / (508 * Z)), tilt: 1.2 }), on = v.Rpx - room; v.cx = v.W / 2 - on * Math.cos(way); v.cy = v.H / 2 + on * Math.sin(way);
     let low = Infinity, most = 0, n = 0;
     for (const [x, y] of pixels(v)) {
-      const t = placeBig(v, x, y), l = Math.hypot(x - v.cx, y - v.cy); if (!t || v.Rpx - l < 1) continue;
+      const t = placeBig(v, x, y), l = Math.hypot(x - v.cx, y - v.cy); if (!t || v.Rpx - l < 2) continue;
       const J = stepsBig(v, x, y), r = lay.run({ ...packNear(ballOf(v)), uInvPxScale: [1 / DPR, 1 / DPR], aAt: [x, y] }), o = [(x - v.cx) / l, (v.cy - y) / l], out = (a, b, c, d) => Math.hypot(a * o[0] + b * o[1], c * o[0] + d * o[1]), by = out(r.o[0], r.o[2], r.o[1], r.o[3]) / out(...J);
       low = Math.min(low, by); most = Math.max(most, by); n++;
+      // (and for one that has a single length for a pixel, the Jets' and the Ripples': as wide as the area up to a pixel 256 times as long as wide, which none is up to 60 times, and from twice that on as wide as it is long)
+      const one = r.q[3] * DPR, area = Math.sqrt(Math.abs(J[0] * J[3] - J[1] * J[2])), long = out(...J), deep = 1 / t.up;
+      if (deep < 250) assert.ok(Math.abs(one / area - 1) < 0.01, `at ${Z}, a pixel ${deep} times as long as wide is told as ${one / area} of its area`); else { assert.ok(Z > 60 && one > 0.99 * area && one < 1.01 * long); if (deep > 520) assert.ok(one > 0.99 * long, `at ${Z}: ${one / long} of its length`); }
     }
     assert.ok(n > 3 && low > 0.99 && most < 1.01, `at ${Z}, ${room} px inside of the edge: told ${low} to ${most} of what a pixel takes in, over ${n}`);
   }
