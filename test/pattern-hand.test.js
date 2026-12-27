@@ -284,6 +284,21 @@ test('the keys + and − zoom about the middle of the pane, wherever a wheel has
   assert.ok(past16 > 10);
 });
 
+test('and so they do while Play goes, and a wheel with them: the disc keeps to the pane as it grows and shrinks', () => {
+  // (Play has the picture by its middle, wherever the hand is. A hyperbolic disc that had been zoomed into beside that went by its own middle then, and out of the pane: until Sat 26 Dec 2026, with the keys above)
+  for (const [sig, chart] of [['3333', 'disc'], ['*642', 'klein'], ['*642', 'soft'], ['2222', 'riemann'], ['2222', 'proj']]) for (const how of ['the keys', 'a wheel']) {
+    const S = patternUnder(sig, { chart, plays: true }), zoom = () => S.page.view.patZoom, { play } = S.parts;
+    while (zoom() < 4) notches(S, 1, [744, 330]);
+    play.goOn(true); S.frames(50); assert.ok(play.getPlay(), `${sig} on ${chart} plays`);
+    /** How far the disc's own middle stands from the pane's, for its size: a zoom about the pane's middle leaves that as it is. */
+    const aside = () => [(S.disc.cx() - 600) / zoom(), (S.disc.cy() - 400) / zoom()], was = aside(), z = zoom(); assert.ok(Math.hypot(...was) > 40);
+    for (const by of [1, -1]) {
+      for (let i = 0; i < (by > 0 ? 3 : 7); i++) { if (how === 'the keys') S.disc.zoomBy(by * Math.log(1.2)); else notches(S, by, [744, 330]); S.frames(20); }
+      const now = aside(); assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < 0.2 && zoom() !== z, `${sig} on ${chart}, ${how} from ${z.toFixed(1)} to ${zoom().toFixed(1)}: its middle was ${was.map(Math.round)} px aside for its size, and is ${now.map(Math.round)}`);
+    }
+  }
+});
+
 test('and what stands farther aside than that, out of the deep camera or by an old link, comes in with the zoom, and does not leap', () => {
   // (the deep camera has no such bound: zoomed in at the rim to 16 times and more, and out again elsewhere, the picture went up to 291 px aside in the frame in which it came out of it. An old link went 765 at its first notch)
   const rimOf = (disc) => { const d = disc.deep(), [w, h] = [disc.rect().width, disc.rect().height]; if (d) return w / 2 + d.h0Px / d.nx; const dy = h / 2 - disc.cy(); return disc.cx() + Math.sqrt(Math.max(0, disc.Rpx() ** 2 - dy * dy)); };
