@@ -1,9 +1,12 @@
 // A pane is timed when it has its picture, and as the picture that it is (tools/lib/pane-ready.mjs). From the night of Fri 25 Dec 2026 on the ruler of a frame's cost read 0.1 ms of the card for a print that takes 8 to
-// 10: the page makes its programs ahead since two days before, in the card's own time, and the ruler's clock was through before they were there. The class: every tool that turns the page's clock and times its frames, or times
-// a trace in Safari; every trace's address against what the trace says of it.
+// 10: the page makes its programs ahead since two days before, in the card's own time, and the ruler's clock was through before they were there. The class: every tool that turns the page's clock and times its frames, sets
+// them side by side or counts what the page says of them, or times a trace in Safari; every trace's address against what the trace says of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEAST_PAINTED, paintedShare, paneLacks, paneReadyScript, pictureFault, untilPictured } from '../tools/lib/pane-ready.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { LEAST_PAINTED, cardAtOnce, paintedShare, paneLacks, paneReadyScript, pictureFault, untilPictured } from '../tools/lib/pane-ready.mjs';
 import { installSteppedClock } from '../tools/perf/stepped-cost.mjs';
 import { buildSafariInitScript } from '../tools/perf/bench-safari.mjs';
 import { LAPTOP_WEBKIT_CASES, evaluateGateCase } from '../tools/webkit-fps-gate.mjs';
@@ -87,6 +90,22 @@ test('a frame of the ruler\'s lasts until the card is through and the programs b
   assert.equal(wall, was, 'and a frame that begins none waits for none');
   W.restore();
   assert.equal(Card.prototype.linkProgram, link);
+});
+
+test('every tool that turns the page\'s clock waits for the picture, or has a card that answers at once', () => {
+  const root = path.join(import.meta.dirname, '..'), all = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []));
+  const clock = /performance\.now = |virtualClockInitScript|import \{[^}]*\b(clockInit|ownScreen|steppedInit)\b[^}]*\} from/, asks = /pane-ready\.mjs|\b[sS]\.made\(|S\.made = |shaders\(\)\.active|parallel_shader/;
+  // (neither has a page: the meters' record and the loop, fed in Node)
+  const none = ['tools/lib/meter-tape.mjs', 'tools/lib/page-tape.mjs'], text = (f) => fs.readFileSync(path.join(root, f), 'utf8'), ours = all('tools').filter((f) => !/^tools\/check\/(?!helpers\/(own-screen|stepped)\.mjs)/.test(f) && clock.test(text(f)));
+  assert.ok(ours.length >= 14, `the search finds them: ${ours.length}`);
+  assert.deepEqual(ours.filter((f) => !none.includes(f) && !asks.test(text(f))), []);
+  assert.deepEqual(none.filter((f) => !ours.includes(f)), []);
+  // that card says of one thing alone that it has it not
+  class Card { getExtension(name) { return { name }; } }
+  const page = { WebGL2RenderingContext: Card }; page.window = page;
+  vm.runInNewContext(`(${cardAtOnce})()`, page);
+  assert.equal(new Card().getExtension('KHR_parallel_shader_compile'), null);
+  assert.deepEqual(new Card().getExtension('EXT_color_buffer_float'), { name: 'EXT_color_buffer_float' });
 });
 
 test('next to nothing in a pane is no picture: the marks and the edge of a disc on its ground', () => {

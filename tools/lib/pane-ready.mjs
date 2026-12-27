@@ -5,9 +5,9 @@
 // with its frames before they are there: from the night of Fri 25 Dec on the ruler (tools/perf/stepped-cost.mjs) timed a pane with
 // no Jets in it, 0.1 ms of the card for 8 to 10, and his morning page called that a gain of 9.6 ms. And nine traces named no print
 // in their address, and had timed another than they said for two weeks. So whoever times frames, or counts them, asks here first, and gives no
-// number for a pane that has no picture, or another one.
+// number for a pane that has no picture, or another one. (test/pane-ready.test.js has the list of all that turn the page's clock.)
 //
-// The first two run in the page, and go there as text (`paneReadyScript`): they use nothing from outside themselves.
+// The first two run in the page, and go there as text (`paneReadyScript`): they use nothing from outside themselves. So does cardAtOnce.
 
 /** What the pane's picture still waits for, in words. None: it is there, with all that it is drawn with. */
 export function paneLacks() {
@@ -38,6 +38,19 @@ export async function untilPictured({ frame, breathe, real, limitMs = 30000, sti
 
 /** Both of them for a page: window.__paneLacks and window.__untilPictured. */
 export const paneReadyScript = `window.__paneLacks = ${paneLacks};\nwindow.__untilPictured = ${untilPictured};\n`;
+
+/**
+ * A card that answers at once, for a tool that sets pictures side by side and times none of them: it does not say that it makes programs beside the page,
+ * so each is there when it is asked for, after as many frames in every pass and on every machine (golden.mjs and stepped-page.mjs have the same in their
+ * clocks). Given to a page before its own scripts.
+ */
+export function cardAtOnce() {
+  for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+    if (!G) continue;
+    const ext = G.prototype.getExtension;
+    G.prototype.getExtension = function (name) { return /parallel_shader_compile/.test(String(name)) ? null : ext.call(this, name); };
+  }
+}
 
 const sameName = (sig) => String(sig).replace(/i/g, '∞').replace(/x/g, '×').replace(/∗/g, '*').replace(/\.$/, '•');
 /**

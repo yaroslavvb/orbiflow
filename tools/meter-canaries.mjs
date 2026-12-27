@@ -30,6 +30,8 @@ async function start(cell) {
   const o = window.orbiflow;
   if (!o?.state?.().sig) throw new Error('No surface after 900 refreshes');
   if (o.skipLog.getEndpoint() !== '') throw new Error('Telemetry transport enabled');
+  // (a print's programs come in the card's time and not by this clock: its Jets are there before anything of them is counted)
+  await s.made(P);
   const { sig, print, chart, main } = o.state();
   if (sig !== cell.displaySig || print !== cell.print || chart !== cell.chart || main !== cell.pane) {
     throw new Error('Unexpected view ' + JSON.stringify({ sig, print, chart, main }));

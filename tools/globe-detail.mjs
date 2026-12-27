@@ -7,6 +7,7 @@ import { mulSO3, rodriguesSO3, sphereDeltaOmega } from '../src/sphere-shutter.js
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { contextOf, pick } from './lib/devices.mjs';
 import { clockInit } from './perf/motion-naturalness.mjs';
+import { cardAtOnce } from './lib/pane-ready.mjs';
 
 const args = process.argv.slice(2);
 const url = pathToFileURL(args.find(s => !s.startsWith('--')) || 'docs/index.html');
@@ -149,6 +150,7 @@ try {
     const pass = async open => {
       const page = await browser.newPage(contextOf(dev, { colorScheme: args.includes('--light') ? 'light' : 'dark' }));
       try {
+        await page.addInitScript(cardAtOnce);
         await page.addInitScript(clockInit);
         await page.goto(url + '#' + hash + '&play=1');
         const result = await page.evaluate(measure, open);
