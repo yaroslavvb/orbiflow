@@ -82,6 +82,21 @@ test('the Jets on the plane: the pose before says the size the picture had, and 
   }
 });
 
+test('the Jets in a frieze\'s ring have a zoom about the hand, and beside it the strip\'s own slide: one motion, and the hand\'s own place stands', () => {
+  const W = 1376, H = 894, V = [1, 0, 0.4, 0, 1, 0, 0, 0, 1], ctx = { currentDomain: { frieze: true, stripHalf: 1.5 }, ensureFlowPlaneFastP: () => true, ensureShutFbos: () => true };
+  for (const ratio of [1.03, 0.95, 1.12]) for (const turned of [0, 0.05]) {
+    const Ge = euclidChartGeom('ring', W, H, { subtype: 'frieze', zoom: 1.4 }), x = 700, y = 150, cx = 660, cy = 480, scaleE = 233;
+    // (the ring's middle went away from the hand with the zoom: before it stood at x - (x - cx) / ratio. The place that stands is told from the middle of now, x to the right and y down, the other way round)
+    const grown = Math.log(ratio), before = { kind: 'E', Vi: [1, 0, V[2] + turned * Ge.ringKappa, 0, 1, 0, 0, 0, 1], zoomLogDelta: grown, zoomOffsetX: cx - x, zoomOffsetY: cy - y, zoomPx: Math.abs(1 - 1 / ratio) * 700 };
+    const f = measureFlatFlow(ctx, { W, H, wPx: W, hPx: H, cx, cy, scaleE, euclidChartId: RING_ID, before, picToDom: { kind: 'E', Vi: V }, shut: true, shutOpen: 1, useFastShutter: true, Ge }, V);
+    near(f.grownE, grown, 0, 'what it grew by'); assert.ok(f.canFlowBlurE && f.flowTravelE >= before.zoomPx, 'and it is exposed');
+    if (turned) { near(f.flowXE.k, -0.5 * turned, 1e-12, 'the ring\'s turn'); continue; }
+    const out = new Float64Array(4 * 7); fillPlaneTapMats(out, new Float64Array(4), f.flowXE, 0, 2, 7, 0.5, scaleE, 0, 2 * grown, 0, 1);
+    const u = (x - cx) / scaleE, v = (cy - y) / scaleE;
+    for (let j = 0; j < 7; j++) near(Math.hypot(out[4 * j] * u - out[4 * j + 1] * v + out[4 * j + 2] - u, out[4 * j + 1] * u + out[4 * j] * v + out[4 * j + 3] - v) * scaleE, 0, 1e-6, `${ratio}: px that the held place goes by moment ${j}`);
+  }
+});
+
 test('the Jets in the half-plane have a zoom exposed as on every chart; two fingers that slid and stop fade as one does; and a zoom of a millionth beside a slide adds nothing to its way', () => {
   let zoom = 1.4, M = [1, 0, 0, 0, 1, 0, 0, 0, 1], clock = 5000;
   const disc = { get zoom() { return zoom; }, cx: () => 400, cy: () => 300, Rpx: () => 280 * zoom, deep: () => null }, now = performance.now; performance.now = () => clock;
@@ -182,6 +197,23 @@ test('a rosette in the plane is kept by its point, and a zoom about the hand car
     assert.ok(p.draw().blurActive, `${by}: exposed`); near(p.readsAside(620, 220), 0, 1e-3, `${by} about 620,220, px`);
     assert.ok(p.readsAside(100, 500) > 200 * Math.abs(1 - 1 / by), `${by}: and the far side goes`);
   }
+});
+
+// (his question of Sat 26 Dec 2026, 13:41, "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?": under a zoom every print in a frieze's ring stood sharp, for the exposure knew only its turn)
+test('a zoom in a frieze\'s ring is exposed about the hand, with the ring\'s own turn beside it', (t) => {
+  const p = paneOf(t, '22i', 'ring', 'frieze'), turn = (angle) => ({ ...slide(0, 0), X: { k: -0.5 * angle / STEP, br: 0, bi: 0 } });
+  assert.ok(p.disc.exposesZoom('E'), 'it has a shutter for one');
+  p.draw();
+  for (const by of [1.03, 0.95, 1.1]) {
+    p.disc.setZoomAbout(p.disc.zoom * by, 420, 150);
+    assert.ok(p.draw().blurActive, `${by}: exposed`); near(p.readsAside(420, 150), 0, 1e-3, `${by}: the hand\'s place, px`);
+    assert.ok(p.readsAside(400, 560) > 300 * Math.abs(1 - 1 / by), `${by}: and the far side of the ring goes`);
+    p.disc.setZoomAbout(p.disc.zoom / by, 420, 150);
+    assert.ok(p.draw(turn(0.04)).blurActive, 'with a turn beside it');
+    const [a, b] = p.told.uTapsMat.slice(4 * (p.told.uTaps[0] - 1)), u = (p.told.uTaps[0] - 1) / p.told.uTaps[0];
+    near(Math.hypot(a, b), by ** -u, 2e-3, 'it grew'); near(Math.atan2(b, a), -0.04 * u, 2e-3, 'and turned');
+  }
+  p.draw(null, 500); assert.ok(!p.draw().blurActive, 'and at rest it is sharp');
 });
 
 test('the first picture of a zoom from rest has the zoom and the slide beside it, however long the picture had stood', (t) => {

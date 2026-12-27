@@ -810,8 +810,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** For the checks: the names as last drawn. */
   D.names = () => tags.list.map((t) => ({ kind: t.kind, f: t.f, x: t.x, y: t.y, a: t.a, goal: t.goal, seen: t.seen }));
 
-  /** Has a zoom a shutter as the picture stands? It has none past 16 times, whose camera goes by another centre, and none in the ring. */
-  D.exposesZoom = (kind = D.kind) => !deepState && (kind === 'H' || kind === 'S' || (kind === 'E' && D.euclidChart !== 'ring'));
+  /** Has a zoom a shutter as the picture stands? It has none past 16 times, whose camera goes by another centre. */
+  D.exposesZoom = (kind = D.kind) => !deepState && (kind === 'H' || kind === 'S' || kind === 'E');
 
   /**
    * A frame's motion with the zoom made since the frame drawn before it (`zoomLog`, and its way on the screen), where
@@ -881,7 +881,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
     world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
     blur: null, ringBase: '', hasRingBase: false, patScale: 1,
-    p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null,
+    p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null, onTop: false, ringGoes: false,
   };
   /** What the pane's plan is told of a frame (src/plan-pane.js planPane): plain facts, filled by each draw. */
   const view = {
@@ -919,8 +919,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** What chain-gl's shutter for a finished picture (blurCanvas2D, opens2D) is told of the frame in hand: on the plane, and in the ring. */
   const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion });
+  // (the ring's turn, how far its middle went, and a zoom are one motion of the plane that it lies in: chain-gl-geom.js, fillPlaneTapMats)
   const ringShutter = (o, motion = f.effMotion) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
-    motion, travelPx: ringTravelPx(motion.X, motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) + Math.hypot(motion.X.br || 0, motion.X.bi || 0) * motion.open * D.scaleE });
+    motion, travelPx: Math.hypot(ringTravelPx(motion.X, motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) + Math.hypot(motion.X.br || 0, motion.X.bi || 0) * motion.open * D.scaleE, motion.zoomTravelPx || 0) });
+  /** … and on the projective chart and Riemann's sphere, whose way that shutter works out by the chart's own geometry. */
+  const roundShutter = () => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: D.euclidChart, euclidGeom: f.Ge, uhpAngle: 0, motion: f.effMotion });
   /** The pane's painters, one row each (src/pane-painters.js; their rows are added at the end of createDisc). */
   const P = createPainters();
   D.painters = P;
@@ -963,7 +966,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const activeChartKey = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : chart;
     // (at every zoom: until Thu 24 Dec 2026 not up to 1.05 on the disc and on Klein's, where the last picture is shown again, moved, in
     // turn with a drawn one, and moved had the blur that the drawn one lacked)
-    // (and one that a hand takes along whole has a shutter in the ring too, where a zoom has none)
+    // (and one that a hand takes along whole has a shutter past 16 times too, where a zoom has none)
     const zoomShuts = !o.over && (D.exposesZoom(o.kind) || D.zoom === drawn.zoom);
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
@@ -1281,6 +1284,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if ((plan.folding || plan.marks) && P.get('folding').draw(o, f)) return;
     forgetDomain();
     drew.renderPath = ROWS['flat-2d'].path;
+    // (zoomed, or taken along whole, the ring goes with all that is about it, and the ground's tint through the shutter too)
+    f.ringGoes = !!(f.effMotion && f.effMotion.zoomLog);
     // (what #c2 has over a ring that turns in the shutter: the tint of the ground beyond the strip, if the strip is open, and nothing else. layRingBase)
     f.ringBase = `ring|${dark ? 1 : 0}|${(linesShown || NONE).filter((l) => l && l.open).length}`;
     f.hasRingBase = c2RimKey === f.ringBase;
@@ -1323,7 +1328,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
-        onGeneratorDraw: o.onGeneratorDraw,
+        onGeneratorDraw: o.onGeneratorDraw, openTint: f.ringGoes,
       };
       if (plan.mesh && P.get('mesh').draw(o, f)) return;
       if (underPaint && o.underMesh && canMeshMarksRing && !hasRingPreview && meshRing(o, f)) return;
@@ -1335,12 +1340,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         const blur = ringShutter(o);
         if (chainGL.opens2D(blur)) {
           const patScaleFluid = prep2DPool(lod, drsTier);
-          const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, tint: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
+          const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, tint: f.ringGoes, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
           if (genRes.genDrawn && chainGL.blurCanvas2D({ ...blur, drsTier, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
             ctx = baseCtx;
             if (hasOverlayExtras) {
               resetBaseCtx();
-              drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, tint: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true, onGeneratorDraw: null });
+              drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, tint: !f.ringGoes, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true, onGeneratorDraw: null });
             } else layRingBase(f);
             drew.renderPath = ROWS['2d-blur'].path;
             drew.patScale = patScaleFluid;
@@ -1454,6 +1459,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * the picture stands as large where it does (syncCenter lets go of c2RimKey) and in one theme. (Until Fri 25 Dec 2026 it went out in every moving picture of the Clocks, the Scrolls and Draw, and by half in the Jets')
    */
   function layRingBase(f) {
+    if (f.ringGoes) { clearRingBaseOnce(); return; }                      // (it has gone through the shutter with the picture)
     if (!f.hasRingBase) {
       resetBaseCtx();
       drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
@@ -1475,7 +1481,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (hasRingNames) {
       c2RimKey = '';
       resetBaseCtx();
-      drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, tint: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
+      drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, tint: !f.ringGoes, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
     } else layRingBase(f);
     chainGL.setVisible?.(true);
     drewInFull();
@@ -1491,7 +1497,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { blur, underPaint, lod, drsTier, euclidBaseOpts, ringAnchorable, ringAnchorKey, ringTx } = f;
     let usedScale = 0;
     let ok = false;
-    if (ringAnchorable && chainGL.hasRingAnchor) {
+    // (a ring that turns is one picture, kept on the card and turned there. Zoomed or taken along it is painted anew each time, as every picture is that moves so)
+    if (ringAnchorable && !blur.motion.zoomLog && chainGL.hasRingAnchor) {
       if (!chainGL.hasRingAnchor(ringAnchorKey) && lastRingRest && lastRingRest.key === ringAnchorKey && chainGL.captureRingAnchor) {
         chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);
       }
@@ -1523,7 +1530,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!ok) {
       const patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
       if (underPaint) underPaint(pat2dCtx);
-      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false, tint: !underPaint });
+      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false, tint: !underPaint || f.ringGoes });
       f.patScale = patScale;
       if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: pat2d, patScale })) {
         usedScale = patScale;

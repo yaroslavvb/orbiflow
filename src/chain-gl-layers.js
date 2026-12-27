@@ -420,6 +420,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   if (fluidMarks) {
     // Only transparent ink above a separately rendered picture. Match the
     // Canvas order and count work actually submitted, even for empty scenes.
+    if (params.openTint) drawEuclidOpenTintLayer(ctx, frame);
     drawConesLayer(ctx, frame);
     drawLinesAndIdealLayer(ctx, frame);
     return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: !isEuclid, submitted: frame.submitted, generatorLine: frame.generatorLine };

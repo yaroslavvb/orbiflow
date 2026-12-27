@@ -1648,7 +1648,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         weave: null, woven: false, gap: 0.5, levelGap: 0, commas: null,
         scaleE, zoom, scene: marks.scene || null, model: marks.model || null, view: marks.view || null, lod: marks.lod || 0,
         useBlur: true, travel: effTravel2d,
-        drawGround: false, drawCones: true, drawLines: true, useCull: true,
+        drawGround: false, drawCones: true, drawLines: true, useCull: true, openTint: !!marks.openTint,
       });
     }
     if (paintMesh) {
