@@ -9,7 +9,7 @@ import { byColour } from './draw-prims-gl.js';
 
 const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
-const SUB_PX = 14;                      // a stretch longer than this on the screen is laid as two, where the chart bends
+const SUB_PX = 14, SUB_RADIAL_PX = 5;   // a stretch longer than this on the screen is laid as two, where the chart bends; and in a radial view, which bends a line far out within a few px
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
@@ -35,7 +35,7 @@ export function createDrawInk() {
   const grow = () => { const k = 2 * X.length, x = new Float32Array(k), y = new Float32Array(k), s = new Float32Array(k), o = new Uint8Array(k); x.set(X); y.set(Y); s.set(S); o.set(OK); X = x; Y = y; S = s; OK = o; };
   const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
   // (the frame, as begin sets it: what it is drawn from, its carrier, whether that bends a stretch, Peirce's square, how far the drawing reaches)
-  let P = null, C = null, bend = true, peirceG = null, sheet = null, reach = 0;
+  let P = null, C = null, bend = true, subPx = SUB_PX, peirceG = null, sheet = null, reach = 0;
   // (the picture's width and height where a run's places are the picture's own and a stretch is an arc of half a
   // circle at most, or straight: see refine. 0: not known to be so.)
   let offW = 0, offH = 0;
@@ -80,7 +80,8 @@ export function createDrawInk() {
    *   widest ink there, nothing of it is in the picture.
    * - one that is flat: its middle, as the chart shows it, within FLAT_PX of the middle of its chord (no place of an
    *   arc is nearer the chord's middle than the arc's own middle, so the arc stands no farther from the chord than
-   *   that), and the line no wider or narrower there than half way between its ends by more than FLAT_PX.
+   *   that), and the line no wider or narrower there than half way between its ends by more than FLAT_PX. (In a radial
+   *   view a line bends to one side and then to the other, and its middle may lie on the chord: there a short stretch.)
    *
    * In the half-plane the copies at the top are many times as large as the picture, and their stretches, a seventh
    * of a pixel from their chords at most, were cut in sixteen each, off the picture as on it: 62,000 stretches a
@@ -96,7 +97,7 @@ export function createDrawInk() {
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    if (!(d > SUB_PX && (peirceG || wholeNow || d < 4000))) return;
+    if (!(d > subPx && (peirceG || wholeNow || d < 4000))) return;
     if (offW > 0) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
@@ -105,7 +106,7 @@ export function createDrawInk() {
     // (the middle goes where b stood, and b after what lies between a and the middle)
     nRun--;
     place(PM, mid);
-    if (offW > 0 && OK[i1] === 1 && Math.abs(X[i1] - 0.5 * (ax + bx)) + Math.abs(Y[i1] - 0.5 * (ay + by)) < FLAT_PX && 0.25 * wideNow * Math.abs(S[i1] - 0.5 * (as + bs)) < FLAT_PX) {
+    if (offW > 0 && (!C.both || d < 4 * subPx) && OK[i1] === 1 && Math.abs(X[i1] - 0.5 * (ax + bx)) + Math.abs(Y[i1] - 0.5 * (ay + by)) < FLAT_PX && 0.25 * wideNow * Math.abs(S[i1] - 0.5 * (as + bs)) < FLAT_PX) {
       X[i1] = bx; Y[i1] = by; S[i1] = bs; OK[i1] = 1;
       return;
     }
@@ -370,7 +371,7 @@ export function createDrawInk() {
   }
 
   function begin(pr, wide, far, into) {
-    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
+    P = pr; C = pr.C; bend = !C.rigid; subPx = C.both ? SUB_RADIAL_PX : SUB_PX; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
     offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
     wideNow = wide; reach = far; sink = into; prims = 0; balls = 0;
   }
@@ -381,10 +382,23 @@ export function createDrawInk() {
     const per = (px / Math.max(1e-9, reachHere)) * 0.02;        // (pixels to a fiftieth of a length: a guess of a stretch's size)
     return Math.max(1, Math.min(Math.floor(n / 3), Math.floor(2 / Math.max(per, 1e-6))));
   };
+  /**
+   * In a radial view a unit has two lengths at a place, and a line is as wide there as the view has it straight across that line (chart-carrier.js). `put` tells the lesser.
+   * (Which way it goes at a place: as the stretch before and the one after say, the shorter of them the more)
+   */
+  function lean() {
+    for (let i = 0; i < nRun; i++) {
+      if (OK[i] !== 1) continue;
+      const a = i > 0 && OK[i - 1] === 1, b = i + 1 < nRun && OK[i + 1] === 1, ax = a ? X[i] - X[i - 1] : 0, ay = a ? Y[i] - Y[i - 1] : 0, bx = b ? X[i + 1] - X[i] : 0, by = b ? Y[i + 1] - Y[i] : 0;
+      const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), ka = la > 1e-6 ? (lb > 1e-6 ? lb / la : 1) : 0, kb = lb > 1e-6 ? (la > 1e-6 ? la / lb : 1) : 0;
+      if (ka + kb > 0) S[i] = C.across(X[i], Y[i], ka * ax + kb * bx, ka * ay + kb * by);
+    }
+  }
   /** A run of points of the piece through the copy PM, `px` large there, as a line `w` wide (a length of the surface; `fixedPx`: so many pixels, in every copy). */
   const line = (PM, px, pts, w, col, alpha, fade = 1, closed = false, stride = 0, fixedPx = 0) => {
     wholeNow = offW > 0 && !!C.whole && !(fixedPx > 0);
     layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
+    if (C.across) lean();
     everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
     wholeNow = false;
     prims++;

@@ -7,7 +7,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 //    radial pullback ... Give me an option to select some of those."
 // The class: each of the four views, on surfaces with small tiles and with large ones, for what the Jets, the marks,
 // the strands painter's prints, the Scrolls, the Clocks and the Weave draw, the number each view opens with on each
-// surface, what a hand does, what the address keeps, and what the one print that is not drawn in them yet does instead.
+// surface, what a hand does, what the address keeps, and that no print chosen in one brings another view.
 const RADIAL = ['equi', 'log', 'area', 'soft'];
 const NAMES = { equi: 'Equidistant disc', log: 'Log-radial disc', area: 'Equal-area disc', soft: 'Soft disc' };
 /** r = f(rho) of each view, with its number a, as radial-chart.js has it: the check's own copy, from his words. */
@@ -252,39 +252,27 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       JSON.stringify({ worst, n, address: s.address.slice(-70), param: c.param, anew: [s2.chart, worst2], pull: c3.param }));
   }
 
-  // 5. The one print a radial view does not draw yet, Draw: a link opens Poincare's disc; the card's four are gray and say
-  //    why; and chosen in a radial view it brings the disc. The others keep the view, by a link and by the list. (His Clocks
-  //    of 20 Dec 2026 and his Scrolls of 22 Dec, each taken in the log-radial disc, brought the disc too, until Sun 27 Dec)
+  // 5. Every print is drawn in them: a link opens one there, and one that is chosen in such a view keeps it. (Draw on 19 Dec 2026, the Clocks on the 20th and the Scrolls on the 22nd, each taken in the
+  //    log-radial disc, threw him back into Poincaré's, until Sun 27 Dec. A print that comes without them has the four gray, "Not with this print": page-charts.js, whyNotView, and test/plan-views.test.js.)
   {
-    const bad = [];
-    const A = await openBare(desk, 'k=*642&print=draw&chart=equi');
-    await rest(A.page).catch(() => {});
-    const sa = await state(A.page);
-    const keyA = await A.page.evaluate(() => document.getElementById('chart-btn').dataset.chart);
-    if (sa.chart !== 'disc' || /chart=/.test(sa.address) || keyA !== 'disc') bad.push('a link to Draw in the equidistant disc: ' + JSON.stringify({ chart: sa.chart, key: keyA, address: sa.address.slice(-60) }));
-    await A.page.click('#views-key', { button: 'right' });
-    await waitFrames(A.page, 6);
-    const ca = await card(A.page);
-    if (!RADIAL.every((id) => (ca.views.find((v) => v.id === id) || {}).why === 'Not with this print') || ca.views.filter((v) => v.why).length !== 4) bad.push('the card under Draw: ' + JSON.stringify(ca.views));
-    const b = await A.page.locator('#view-views .view-opt[data-view="log"]').boundingBox();
-    await A.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await A.page.waitForTimeout(250);
-    const said = await A.page.evaluate(() => [...document.querySelectorAll('body *')].some((e) => e.children.length === 0 && (e.textContent || '').trim() === 'Not with this print' && e.getBoundingClientRect().width > 0));
-    if ((await state(A.page)).chart !== 'disc' || !said) bad.push('a press on a gray view: ' + JSON.stringify({ chart: (await state(A.page)).chart, said }));
-    await A.ctx.close();
-    const B = await openBare(desk, 'k=*642&print=scrolls&chart=log');
-    await rest(B.page).catch(() => {});
-    const s0 = await state(B.page);
-    for (const print of ['jets', 'clocks', 'weave', 'waves', 'scrolls', 'draw']) {
-      await B.page.evaluate((p) => window.orbiflow.setPrint(p), print);
-      await rest(B.page).catch(() => {});
-      const s1 = await state(B.page), want = print === 'draw' ? 'disc' : 'log';
-      if (s1.print !== print || s1.chart !== want || /chart=log/.test(s1.address) !== (want === 'log')) bad.push('the ' + print + ' chosen in the log-radial disc: ' + JSON.stringify({ print: s1.print, chart: s1.chart }));
+    const bad = [], KEEP = ['jets', 'clocks', 'weave', 'quotient', 'pebbles', 'draw', 'waves', 'kagome', 'scrolls'];
+    const { ctx, page: P } = await openBare(desk, 'k=3333&print=scrolls&chart=log');
+    await rest(P).catch(() => {});
+    const s0 = await state(P);
+    for (const print of KEEP) {
+      await P.evaluate((p) => window.orbiflow.setPrint(p), print);
+      await rest(P).catch(() => {});
+      const s1 = await state(P), lit = await P.evaluate(() => { const sh = window.orbiflow.shot(); let n = 0; for (let i = 0; i < sh.data.length; i += 4 * 97) if (sh.data[i] + sh.data[i + 1] + sh.data[i + 2] > 150) n++; return n / (sh.data.length / (4 * 97)); });
+      if (s1.print !== print || s1.chart !== 'log' || !/chart=log/.test(s1.address)) bad.push('the ' + print + ' chosen in the log-radial disc: ' + JSON.stringify({ print: s1.print, chart: s1.chart }));
+      if (!(lit > 0.004)) bad.push(`the ${print}: ${(100 * lit).toFixed(1)} % of the picture is lit`);
     }
-    await B.ctx.close();
-    ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls',
-      'the Scrolls open in the log-radial disc by a link, and the Jets, the Clocks, the Weave and the Ripples chosen there keep it. Draw, which a radial view does not draw yet: a link that names both opens Poincaré\'s disc, the card\'s four radial views are gray and a press on one says "Not with this print" and changes nothing, and Draw chosen in a radial view brings the disc',
-      bad.length ? bad.join('; ') : JSON.stringify({ chart: s0.chart, print: s0.print }));
+    await P.click('#views-key', { button: 'right' });
+    await waitFrames(P, 6);
+    const c = await card(P);
+    await ctx.close();
+    ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls' && c.views.every((v) => !v.why),
+      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw and the Ripples among them, and no view on the card is gray',
+      bad.length ? bad.join('; ') : `(${KEEP.join(', ')})`);
   }
 
   // 6. A surface with large tiles, the case he named: the tile at the middle is drawn back from the rim.

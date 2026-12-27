@@ -6,7 +6,7 @@ import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
-import { radialAcross, radialDr, radialMost } from './radial-chart.js';
+import { radialAcross, radialDr, radialEnds, radialMost, radialRho } from './radial-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
@@ -20,7 +20,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
- *   whole            the chart tears nothing, however long a stretch is in it: the disc, Klein's, the half-plane and the band, and past 16 times the camera there (draw-ink.js)
+ *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
  *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
  *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
  *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
@@ -28,6 +28,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    Fri 11 Dec 2026, 22:04: it "just appears and disappears").
  *   both(P, x, out)  a radial view alone (radial-chart.js), null elsewhere: it has two scales at a place, and presses a far copy to a
  *                    thin one along the radius. How many px a unit has there [along the radius, across it]; `put` tells the lesser
+ *   across(x, y, dx, dy)   that view's too: how many px a unit has straight across a line that goes through the place (x, y) of the screen the way (dx, dy)
  * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
  * pane has none of them.
  */
@@ -36,7 +37,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, across: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -112,7 +113,11 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
       const both = (P, x, out) => { const rho = wayOf(P, x); out[0] = Rpx * radialDr(rk, ra, rho); out[1] = Rpx * radialAcross(rk, ra, rho); return out; };
-      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G }, reach: (P, x, r) => r * Rpx * radialMost(rk, ra, wayOf(P, x), r), both, put, whole: false };
+      const across = (x, y, dx, dy) => {
+        const ex = x - cx, ey = y - cy, r = Math.hypot(ex, ey), rho = radialRho(rk, ra, radialEnds(rk) ? r / Rpx : Math.min(r / Rpx, 0.99995)), u = (ex * dy - ey * dx) / Math.max(1e-9, r * Math.hypot(dx, dy));
+        return Rpx * Math.hypot(radialDr(rk, ra, rho) * u, radialAcross(rk, ra, rho) * Math.sqrt(Math.max(0, 1 - u * u)));
+      };
+      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G }, reach: (P, x, r) => r * Rpx * radialMost(rk, ra, wayOf(P, x), r), both, across, put, whole: true };
     } else {
       const { cx, cy, Rpx } = G;
       put = (P, x, out) => {

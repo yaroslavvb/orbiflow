@@ -27,17 +27,15 @@ const DRAWN = {
   chain: 'strands', commas: 'strands', pinwheels: 'strands', drops: 'strands',
   pebbles: 'strands', rings: 'strands', ripples: 'strands', quotient: 'strands', pants: 'strands',
   // (since Sun 27 Dec 2026: these prints and the log-radial disc are of his short lists, and one threw him out of the other)
-  scrolls: 'scrolls', clocks: 'scrolls', weave: 'woven', kagome: 'woven', waves: 'waves',
+  scrolls: 'scrolls', clocks: 'scrolls', weave: 'woven', kagome: 'woven', waves: 'waves', draw: 'strokes',
 };
-/** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. */
-const NOT_DRAWN = {
-  draw: 'Draw\'s strokes are as wide as the chart has one length at a place, and a radial view has two there; and nothing cuts its copies at the rim',
-};
+/** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. None since that day. */
+const NOT_DRAWN = {};
 
 test('the table is the prints a radial view draws, each with its painter, and nothing else', () => {
   assert.ok(Object.isFrozen(RADIAL_PAINTER), 'the table is frozen');
   assert.deepEqual({ ...RADIAL_PAINTER }, DRAWN);
-  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls', 'woven', 'waves'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
+  for (const [print, painter] of Object.entries(RADIAL_PAINTER)) assert.ok(['fluid', 'strands', 'scrolls', 'woven', 'waves', 'strokes'].includes(painter), `${print}: ${painter} is one of the painters that have a radial pass`);
 });
 
 test('every print the page offers is on one side: drawn, or not drawn with its reason', () => {
@@ -60,9 +58,9 @@ test('the Surface wears from an equidistant disc the fluid\'s ink and the strand
   assert.match(read('torus-print.js'), /&& radialWorn\(printKind\) \? radialParam\('equi'\) : 0;/);
 });
 
-test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders, the scrolls\' own, the bands\' and the Ripples\'', async () => {
+test('each painter the table names has the radial projection: the fluid\'s display pass, the strands painter\'s shaders, the scrolls\' own, the bands\' and the Ripples\', and Draw its carrier', async () => {
   const painters = new Set(Object.values(RADIAL_PAINTER));
-  assert.deepEqual([...painters].sort(), ['fluid', 'scrolls', 'strands', 'waves', 'woven']);
+  assert.deepEqual([...painters].sort(), ['fluid', 'scrolls', 'strands', 'strokes', 'waves', 'woven']);
   // the fluid: a pixel becomes its point through the view's own map
   const { SCREEN_TO_QPIC_GLSL } = await import('../src/fluid-shaders-display.js');
   assert.match(SCREEN_TO_QPIC_GLSL, /if \(chart == 5\) \{\n(?:\s*\/\/[^\n]*\n)*\s*return radialToQ\(/, 'fluid-shaders-display.js: screenToQPic has the radial view');
@@ -86,6 +84,8 @@ test('each painter the table names has the radial projection: the fluid\'s displ
   const { FS_H, BLUR_H } = await import('../src/waves-gl.js');
   for (const text of [FS_H, BLUR_H]) assert.match(text, /if \(uChart == 5\) return radialToQ\(z\);/, 'waves-gl.js: a pixel of a radial view');
   assert.match(BLUR_H, /uChart == 5 \? radialFromQ\(qt\)/, 'waves-gl.js: and where its point stood');
+  // Draw: a stroke is as wide as the view has it straight across it, and what lies past the rim is cut, on the canvas and by the chip (test/draw-radial.test.js has what they draw)
+  assert.match(read('draw-ink.js'), /if \(C\.across\) lean\(\);/); assert.match(read('draw-view.js'), /ctx\.save\(\); cutAtRim\(ctx, pr\);/); assert.match(read('draw-chip.js'), /if \(pr\.C\.both\) pastRim\(/);
   // the folding painter stands aside, so that the strands painter is the one that draws
   assert.match(read('disc.js'), /D\.canUseDomainGL = \(opts\) => \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(D\.kind === 'H' && isRadialChart\(D\.chart\)\) return false;/, 'disc.js: the folding painter is refused in a radial view');
   assert.equal(RADIAL_CHARTS.length, 4, 'the four radial views');
