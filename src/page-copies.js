@@ -132,7 +132,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     // (where a pointer's event is on the picture: a pencil reports several places between two frames)
     placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
     redraw: () => redraw('draw'),
-    onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); },
+    onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); }, retell: () => parts.url.touch(),
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
   // What one press can bring is made before it, once nothing has been drawn for a second: the programs of a print's first

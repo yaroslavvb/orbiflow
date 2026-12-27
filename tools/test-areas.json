@@ -146,6 +146,7 @@
     "src/draw-tiles.js": "draw",
     "src/draw-ui.js": "draw",
     "src/draw-view.js": "draw",
+    "src/draw-word.js": "draw",
     "src/e-chart-motion.js": "pane",
     "src/edge-color-band.js": "meters",
     "src/edge-shutter.js": "unfold",
