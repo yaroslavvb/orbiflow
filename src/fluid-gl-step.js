@@ -292,6 +292,7 @@ function solveFlow(ctx, stepOpts, tuning) {
   if (far) ctx.setPassState();
   u = prep2D(ctx, ctx.gradSubP, SIM_RES);
   gl.uniform1f(u.uFarGain, far ? far.gain : 0);
+  if (far) gl.uniform4f(u.uFarSteps, ...far.steps);
   gl.uniform1i(u.uFar, far ? far.fbo.attach(3) : 0);
   gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
   gl.uniform1i(u.uVelocity, velFbo.read.attach(1));

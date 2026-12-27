@@ -56,12 +56,15 @@ export function installFilm(ctx) {
     return t;
   }
 
+  /** No room for the film: all of it is given back, and the wind with it. */
+  const givenBack = (t) => { if (turnGL.isStuck(ctx, t, ctx.currentDomain)) ctx.windFbo = null; };
+
   Object.assign(ctx, {
     holdStep,
     /** In a step, once the flow has its pressure: the wind, or null (the flow is the wind). `keeps`: the film keeps the flow of this step; `far`: the pressure had its far part. */
     turnWind(keeps, far) { const t = turnNow(); return t ? turnGL.wind(ctx, t, ctx.currentDomain, keeps, far) : null; },
     /** At a step's end. (A step is another fluid: the picture with the film in it is made again before the next frame is drawn.) `keeps`: the ink has moved in this step, and the film keeps it. */
-    turnInk(keeps = true) { turnPicture = null; const t = turnNow(); if (t) turnGL.ink(ctx, t, ctx.currentDomain, keeps); },
+    turnInk(keeps = true) { turnPicture = null; const t = turnNow(); if (t) { turnGL.ink(ctx, t, ctx.currentDomain, keeps); givenBack(t); } },
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // The film's ink is a picture of its own, never laid into the fluid's (fluid-turn-gl.js). Before a frame is drawn,
@@ -73,8 +76,7 @@ export function installFilm(ctx) {
       turnPicture = null;
       const t = turnGain > 0 ? turnNow() : null;
       if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
-      // (no room for the picture: all of the film is given back, and the wind with it)
-      if (t && !turnPicture && turnGL.isStuck(ctx, t, ctx.currentDomain)) ctx.windFbo = null;
+      if (t && !turnPicture) givenBack(t);
       return turnPicture;
     },
     /** The two for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */

@@ -93,6 +93,9 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     const paused = isPrintPaused(), atOnce = !!(stepOpts && stepOpts.syncSeed);
     if (!paused && loop.seedRemaining > 0) loop.seedRemaining = 0;
     if (paused && loop.needsSeed && isJetsOn()) beginStopped();
+    // (a picture that is grown to stand has the far part of the pressure from its first step on, and waits some frames for the programs where they are not made yet.
+    //  One that runs begins without it, and it comes in by degrees; so does the picture of a shot, which nobody can wait for)
+    if (paused && !atOnce && loop.seedRemaining > 0 && isJetsOn() && fluidGL.isFarAwaited?.()) return;
     if (paused && loop.seedRemaining <= 0 && solve.canBegin(atOnce)) goBack(solve.begin());
     const solving = solve.left() > 0 && isJetsOn();
     // (a shot waits for all of the solve's steps)

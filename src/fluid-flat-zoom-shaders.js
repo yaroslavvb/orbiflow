@@ -198,16 +198,16 @@ uniform float uParentRes;
 uniform int uDomainType;
 uniform vec2 uRosette;
 uniform float uGain;
-uniform float uWide;                     // (how many of the window's pixels a cell of the layer is wide)
+uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
   vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
   vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
-  float by = steepBy(uWide);
-  vec4 film = by < 1.0 ? sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5) : vec4(0.0);
-  if (by > 0.0) film = mix(film, steepen(uLayer, pUv, vec2(1.0 / uParentRes), uWide, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.0)), by);
+  float by;
+  vec4 film = steepen(uLayer, pUv, vec2(1.0 / uParentRes), uGrid, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.0), by);
+  if (by < 1.0) film = mix(sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), film, by);
   vec4 shown = meet(ink, film, textureLod(uStrong, pUv, 0.0).xy, uGain);
   o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;

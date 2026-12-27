@@ -800,8 +800,8 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   The picture says that the sources alone follow the offsets. The hand that holds a wallpaper's fluid
   (`holdOf`, `src/fluid-gl-film.js`) would do for a strip as it is, by its maps (not tried); a rosette's need not be whole numbers.
 - **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
-  which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): from pixel to
-  pixel it changes %SHARE% as much as the ink that is blown, where it changed 0.58 as much. Still no thread of it is finer than a cell of the
+  which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
+  three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
   film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
   screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
 - **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is

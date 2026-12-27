@@ -101,13 +101,13 @@ test('where the flow presses fine threads together the film has their mean, and 
 const steep = glsl(GLSL_HDR + `
 uniform sampler2D uSheet;
 uniform vec2 uCell;
-uniform float uWide;
+uniform vec4 uGrid;
 out vec4 o;` + STEEPEN_GLSL + `
-void main() { vec2 u = gl_FragCoord.xy; float by = steepBy(uWide); vec4 c = textureLod(uSheet, u, 0.0); o = by > 0.0 ? mix(c, steepen(uSheet, u, uCell, uWide, c), by) : c; }`);
+void main() { vec2 u = gl_FragCoord.xy; vec4 c = textureLod(uSheet, u, 0.0); float by; vec4 s = steepen(uSheet, u, uCell, uGrid, c, by); o = mix(c, s, by); }`);
 
 test('under a zoom an edge of the film\'s ink is made as short as a pixel or two, the colours on both sides stay, and what goes on evenly is left as it is', () => {
   const n = 32, A = [0.1, 0.6, 0.9, 1], B = [0.02, 0.05, 0.02, 0.1], between = (a) => A.map((x, k) => x + (B[k] - x) * a);
-  const edge = picture(n, ([x, y]) => between(0.5 + 0.5 * Math.tanh((x + 0.3 * y - 0.65) * n / 1.3))), told = (uWide) => ({ uSheet: edge, uCell: [1 / n, 1 / n], uWide });
+  const edge = picture(n, ([x, y]) => between(0.5 + 0.5 * Math.tanh((x + 0.3 * y - 0.65) * n / 1.3))), told = (wide) => ({ uSheet: edge, uCell: [1 / n, 1 / n], uGrid: [1 / wide, 0, 0, 1 / wide] });
   const partOf = (c) => (A[1] - c[1]) / (A[1] - B[1]);
   /** How many pixels it takes from a tenth of the way to nine tenths, `wide` pixels to a cell. */
   const width = (wide) => { let k = 0; for (let x = 0.3; x < 0.7; x += 1 / n / wide) { const p = partOf(steep(told(wide), [x, 0.5]).o); if (p > 0.1 && p < 0.9) k++; } return k; };
@@ -123,4 +123,22 @@ test('under a zoom an edge of the film\'s ink is made as short as a pixel or two
   // (a slope that goes on and on, over twenty cells: no step is made of it)
   const slope = { size: [n, n], at: ([x]) => between(Math.max(0, Math.min(1, (x - 0.2) / 0.62))) };
   for (let x = 0.3; x < 0.7; x += 0.01) assert.ok(apart(steep({ ...told(5), uSheet: slope }, [x, 0.5]).o, slope.at([x, 0.5])) < 0.004);
+});
+
+test('where the cells of the piece are not as high as they are long, an edge is as short whichever way it runs, and one across cells that are hardly a pixel high is read as it is', () => {
+  // (read in the code on Sat 26 Dec 2026: one number was told, the longer side's, and an edge across the short side was made half a pixel wide, a stair)
+  const n = 48, across = (way) => picture(n, ([x, y]) => { const a = 0.5 + 0.5 * Math.tanh(((way ? y : x) - 0.502) * n / 1.1); return [a, a, a, a]; }), edges = [across(0), across(1)];
+  /** How many pixels an edge takes that runs up the picture (way 0) or along it (1), on cells of `wide` pixels, turned by `turn` against the window. */
+  const width = (way, wide, turn) => {
+    const c = Math.cos(turn), s = Math.sin(turn), grid = [c / wide[0], s / wide[0], -s / wide[1], c / wide[1]];
+    let lo = null, hi = null;
+    for (let t = 0.35; t < 0.65; t += 0.02 / n) { const at = way ? [0.51, t] : [t, 0.51], p = steep({ uSheet: edges[way], uCell: [1 / n, 1 / n], uGrid: grid }, at).o[0]; if (p > 0.1 && lo === null) lo = t; if (p > 0.9 && hi === null) hi = t; }
+    return (hi - lo) * n * wide[way];
+  };
+  for (const turn of [0, 0.4, 2]) for (const [long, high] of [[5, 5], [5, 2.5], [2.5, 5], [12, 3]]) {
+    const w = [width(0, [long, high], turn), width(1, [long, high], turn)];
+    assert.ok(w.every((x) => x > 1.1 && x < 4.6), `cells of ${long} by ${high} pixels: ${w.map((x) => x.toFixed(1))} pixels wide`);
+  }
+  const flat = { uSheet: edges[1], uCell: [1 / n, 1 / n], uGrid: [1 / 6, 0, 0, 1] };
+  for (let t = 0.45; t < 0.55; t += 0.005) assert.ok(Math.abs(steep(flat, [0.51, t]).o[0] - edges[1].at([0.51, t])[0]) < 1e-9, 'a cell of one pixel');
 });

@@ -24,9 +24,9 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 // slider, another assignment, another print. A zoom's window, flat, hyperbolic and round. His laptop's size, his phone's
 // and his iPad's.
 // What the film may hold of the card's memory, with its marks and tables: where a mouse is, and under a finger. (∗642 at his iPad's size holds
-// 72.15 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer. The limit was 72 until Thu 24 Dec 2026, and
-// only a machine too busy for that level came under it.)
-const ROOM = 160e6, ROOM_TOUCH = 73e6;
+// 83.7 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer, and since Sat 26 Dec 2026 12 of the four pictures and
+// the two winds by which the film keeps an ink of its own. A machine too busy for that level holds less.)
+const ROOM = 180e6, ROOM_TOUCH = 85e6;
 const bar = (pg) => pg.evaluate(() => {
   const e = document.getElementById('shader-progress');
   if (!e || e.hidden) return { hidden: true, label: '', meta: '' };
@@ -210,7 +210,7 @@ section('his ask of Sat 26 Dec 2026 ("see if you can make the backwards jets als
   for (const [what, id, hash, reach, least] of [
     ['quarter turns, 442', 'laptop', 'k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478', 1.4, 0.75],
     ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t4.r1.0.r2&z=3', 1.4, 0.7],
-    ['a hyperbolic mirror, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.1.1.r0&z=3', 0.9, 0.7],
+    ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t4.r1.0.r2&z=3', 0.9, 0.7],
     ['a ball, 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0&z=2.5', 0.9, 0.7],
   ]) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);

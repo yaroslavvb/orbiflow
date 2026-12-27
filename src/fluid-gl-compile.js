@@ -433,7 +433,9 @@ export function installPrograms(ctx) {
     if (compilingCoreJobs.has(kind)) return false;
     const needed = corePending.filter((it) => it.kind === kind);
     if (needed.length === 0) return true;
-    for (const key of alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
+    // (the far part's only where a film waits for it. Else the steps ask for it, one program in a frame: with these the change of surface under Play
+    //  began four or five in its own, where two is the most that a running picture may)
+    for (const key of alsoFor(piece, ctx.lastRenderChart, ctx.farOn && !!turnFor(piece)).filter(lacks)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
     for (const list of [corePending, lazyPending]) for (const it of needed) if (list.includes(it)) list.splice(list.indexOf(it), 1);
     const keys = needed.map((it) => it.key), specs = keys.map((key) => SPECS[key]), ended = () => { compilingCoreJobs.delete(kind); };
     compilingCoreJobs.set(kind, beginBatch(kind, specs, {

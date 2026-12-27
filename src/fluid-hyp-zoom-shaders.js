@@ -309,15 +309,16 @@ uniform sampler2D uLayer;
 uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform float uGain;
-uniform vec2 uCell;                      // (how large a cell of the piece's layer is on the window, and how many of its pixels wide, at the window's middle)
-uniform float uWide;
+uniform vec2 uCell;                      // (how large a cell of the piece's layer is on the window, at the window's middle)
+uniform vec4 uGrid;                      // (how many of those a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
 ` + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(uSize);
   vec4 film = max(textureLod(uLayer, uv, 0.0), vec4(0.0));
-  float by = steepBy(uWide);
-  if (by > 0.0) film = mix(film, steepen(uLayer, uv, uCell, uWide, film), by);
+  float by;
+  vec4 sharp = steepen(uLayer, uv, uCell, uGrid, film, by);
+  film = mix(film, sharp, by);
   o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, textureLod(uStrong, uv, 0.0).xy, uGain);
 }`;
 const {

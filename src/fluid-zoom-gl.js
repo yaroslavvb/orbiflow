@@ -70,8 +70,6 @@ function createFlatCell(gl) {
       gl.uniform2f(u.uE1, e1[0], e1[1]);
       gl.uniform2f(u.uE2, e2[0], e2[1]);
     },
-    /** The longer side of the cell. */
-    longest: () => Math.max(Math.hypot(e1[0], e1[1]), Math.hypot(e2[0], e2[1])),
     /** What asks for every image of a place in the cell is told its symmetries too. */
     bindWithSyms(u) {
       this.bind(u);
@@ -88,6 +86,8 @@ function createFlatCell(gl) {
       gl.uniform1i(u.uDomainType, kind);
       gl.uniform2f(u.uRosette, rosette[0], rosette[1]);
     },
+    /** How many of its cells a pixel of the window goes, `per` as many as a step of one in the plane is long on a side of one. */
+    bindGrid(u, per) { gl.uniform4f(u.uGrid, per * inv[0], per * inv[1], per * inv[2], per * inv[3]); },
   };
 }
 
@@ -257,7 +257,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         bindWindow(u);
         cell.bindForInk(u, layer.res);
         gl.uniform1f(u.uGain, layer.gain);
-        gl.uniform1f(u.uWide, cell.longest() / layer.res * DYE_RES / span);
+        cell.bindGrid(u, layer.res * span / DYE_RES);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

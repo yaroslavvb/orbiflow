@@ -233,6 +233,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     isReady: onCard,
     isShadersReady: (kind) => ctx.isKindShadersReady(kind),
     isCompiling: ctx.isCompilingNow,
+    /** Whether the pressure is to have its far part here and the card is still making the programs; each is asked for by this. */
+    isFarAwaited: () => ctx.farOn && ctx.farAwaited(),
     isActive: () => ctx.active && onCard(),
     setPerf: ctx.bindPerf,
     setPaintShine(pts) { ctx.paintShine = Array.isArray(pts) ? pts : []; },

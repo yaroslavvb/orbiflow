@@ -51,9 +51,10 @@ const GLSL_UNIFORM_TYPES = Object.freeze({
   sampler2D: GL_ENUMS.SAMPLER_2D, samplerCube: GL_ENUMS.SAMPLER_CUBE, sampler2DArray: GL_ENUMS.SAMPLER_2D_ARRAY,
 });
 
-// The names and types of the uniforms a shader declares, as getActiveUniform lists them.
-export const uniformNamesOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => m[2]);
-export const uniformDeclsOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => ({ name: m[2], type: GLSL_UNIFORM_TYPES[m[1]] || 0 }));
+// The names and types of the uniforms a shader declares, as getActiveUniform lists them; one line may declare several.
+export const uniformDeclsOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+(?:\[\d+\])?(?:\s*,\s*\w+(?:\[\d+\])?)*)\s*;/g)]
+  .flatMap((m) => m[2].split(',').map((one) => ({ name: one.trim().replace(/\[.*/, ''), type: GLSL_UNIFORM_TYPES[m[1]] || 0 })));
+export const uniformNamesOf = (src) => uniformDeclsOf(src).map(({ name }) => name);
 
 /** Assert balanced (), {}, and [] in GLSL source text. */
 export function checkBalanced(src, label, assert) {

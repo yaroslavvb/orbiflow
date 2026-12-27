@@ -30,10 +30,10 @@ vec2 placeOnCircle(float i, float ring) { float a = 0.5235987756 * (i + 0.5 * ri
 // step, where these take 0.12. Fri 25 Dec 2026)
 
 const FLAT_GLSL = `
-uniform int uRes;
-uniform vec4 uInv;                       // (from the plane to the piece's own coordinates)`;
+uniform vec2 uRes;
+uniform vec4 uInv;                       // (from the plane to the piece's own coordinates; to the sheet's where its pressure is found)`;
 const DISC_GLSL = HYP_MINKOWSKI_GLSL + `
-uniform int uRes;
+uniform vec2 uRes;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
 uniform vec2 uEnds;                      // (from where to where the far pressure ends, by the square of the way from the disc's middle)
@@ -41,30 +41,32 @@ uniform float uReach;                    // (how far the circle is)
 float farShare(vec2 z) { return uEnds.y > 0.0 ? 1.0 - smoothstep(uEnds.x, uEnds.y, dot(z, z)) : 1.0; }
 float circleAt(vec2 uv) { return min(0.5 * uReach * lamH(uv, uDomCenter, uDomHalf), 0.5); }`;
 
-/** How much the flow still parts once the pressure's slope is off it, in the mean over a square of two coarse texels: from what crosses the four sides. (The texel alone would take short waves for long ones.) */
-const surplusFS = (own, across, mean = '') => GLSL_HDR + own + `
+/** How much the flow still parts once the pressure's slope is off it, in the mean over a square of two coarse texels: from what crosses the four sides. (The texel alone would take short waves for long ones.) `place`: where a place of the sheet is on the piece. */
+const surplusFS = (own, place, across, mean = '') => GLSL_HDR + own + `
 uniform sampler2D uVelocity;
 uniform sampler2D uPressure;
 uniform float uTexel;                    // (one of the flow's)
 out vec4 o;
-vec2 across(vec2 uv) {
-  vec2 v = textureLod(uVelocity, uv, 0.0).xy, x = vec2(uTexel, 0.0), y = vec2(0.0, uTexel);
+vec2 across(vec2 at) {
+  vec2 uv = ${place}, v = textureLod(uVelocity, uv, 0.0).xy, x = vec2(uTexel, 0.0), y = vec2(0.0, uTexel);
   vec2 g = 0.5 * vec2(textureLod(uPressure, uv + x, 0.0).x - textureLod(uPressure, uv - x, 0.0).x, textureLod(uPressure, uv + y, 0.0).x - textureLod(uPressure, uv - y, 0.0).x);
 ${across}
 }
 void main() {
-  vec2 uv = gl_FragCoord.xy / float(uRes);
-  float h = 1.0 / float(uRes), sum = 0.0;
+  vec2 h = 1.0 / uRes, uv = h * gl_FragCoord.xy;
+  float sum = 0.0;
   for (int i = 0; i < 6; i++) {
-    float s = (float(i) - 2.5) / 3.0 * h;
-    sum += across(uv + vec2(h, s)).x - across(uv + vec2(-h, s)).x + across(uv + vec2(s, h)).y - across(uv + vec2(s, -h)).y;
+    vec2 s = (float(i) - 2.5) / 3.0 * h;
+    sum += (across(uv + vec2(h.x, s.y)).x - across(uv + vec2(-h.x, s.y)).x) / h.x + (across(uv + vec2(s.x, h.y)).y - across(uv + vec2(s.x, -h.y)).y) / h.y;
   }
-  sum /= 12.0 * h;
+  sum /= 12.0;
 ${mean}  o = vec4(sum, 0.0, 0.0, 1.0);
 }`;
-const SURPLUS_E_FS = surplusFS(FLAT_GLSL, `  v -= vec2(uInv.x * g.x + uInv.z * g.y, uInv.y * g.x + uInv.w * g.y);
-  return vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y);`);
-const SURPLUS_H_FS = surplusFS(DISC_GLSL, `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
+const SURPLUS_E_FS = surplusFS(FLAT_GLSL + `
+uniform vec4 uSteps;                     // (the sheet's two steps in the piece's: the first's two numbers, and the second's. Their determinant is 1 or -1)`, 'uSteps.xy * at.x + uSteps.zw * at.y', `  v -= vec2(uInv.x * g.x + uInv.z * g.y, uInv.y * g.x + uInv.w * g.y);
+  v = vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y);
+  return (uSteps.x * uSteps.w - uSteps.y * uSteps.z) * vec2(uSteps.w * v.x - uSteps.z * v.y, uSteps.x * v.y - uSteps.y * v.x);`);
+const SURPLUS_H_FS = surplusFS(DISC_GLSL, 'at', `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
   return (v * l - g * (0.5 * (uDomHalf.x + uDomHalf.y) / uDomHalf)) / (2.0 * uDomHalf);`, `  float l = lamH(uv, uDomCenter, uDomHalf);
   sum *= farShare(uvToZ(uv, uDomCenter, uDomHalf)) / (l * l);
 `);
@@ -75,7 +77,7 @@ uniform sampler2D uSurplus;
 uniform float uReach;                    // (how far the circle is)
 out vec4 o;` + CIRCLE_GLSL + `
 void main() {
-  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec2 uv = gl_FragCoord.xy / uRes;
   float R = uReach;` + circleGLSL('1.0', `    for (int i = 0; i < 12; i++) {
       vec2 w = R * placeOnCircle(float(i), float(k));
       parts += textureLod(uSurplus, uv + vec2(uInv.x * w.x + uInv.y * w.y, uInv.z * w.x + uInv.w * w.y), 0.0).x;
@@ -106,7 +108,7 @@ vec2 homeOf(vec2 z, vec2 w) {
   return vec2(-1.0);
 }
 void main() {
-  vec2 block = vec2(${FAR_PLACES.map((n) => n.toFixed(1)).join(', ')}), cell = floor(gl_FragCoord.xy / block), place = floor(gl_FragCoord.xy) - cell * block, uv = (cell + 0.5) / float(uRes);
+  vec2 block = vec2(${FAR_PLACES.map((n) => n.toFixed(1)).join(', ')}), cell = floor(gl_FragCoord.xy / block), place = floor(gl_FragCoord.xy) - cell * block, uv = (cell + 0.5) / uRes;
   o = vec4(homeOf(uvToZ(uv, uDomCenter, uDomHalf), circleAt(uv) * placeOnCircle(place.x, place.y)), 0.0, 1.0);
 }`;
 /** And the pressure there: the places of a ring all at once, and then what the sheet has at them. */
@@ -115,7 +117,7 @@ uniform sampler2D uSurplus;
 uniform sampler2D uPlaces;
 out vec4 o;
 void main() {
-  vec2 uv = gl_FragCoord.xy / float(uRes), z = uvToZ(uv, uDomCenter, uDomHalf);
+  vec2 uv = gl_FragCoord.xy / uRes, z = uvToZ(uv, uDomCenter, uDomHalf);
   if (dot(z, z) >= 0.94 || farShare(z) <= 0.0) { o = vec4(0.0); return; }
   float R = circleAt(uv);
   ivec2 block = ivec2(gl_FragCoord.xy) * ivec2(${FAR_PLACES.join(', ')});` + circleGLSL('2.0 / (1.0 - R * R * r * r)', `    vec2 at[12];

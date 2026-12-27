@@ -128,7 +128,7 @@ export const inkStrength = ([r, g, b, a]) => Math.min(a, 4 * Math.max(r, g, b));
  * when the two change places.
  */
 export function turnMeet(y, f, about = [0, 0], g = 1, soft = 0.08) {
-  const film = f.map((x) => g * x), a = inkStrength(y), b = inkStrength(film), lead = a - b + 2 * (about[0] - g * about[1]), k = smooth(clamp01(0.5 + 0.5 * lead / (soft + 0.5 * Math.min(a, b))));
+  const film = f.map((x) => g * x), a = inkStrength(y), b = inkStrength(film), [p, q] = [about[0], g * about[1]], alike = Math.min(p, q) / Math.max(1e-4, p, q), lead = a - b + (2 + 6 * alike * alike) * (p - q), k = smooth(clamp01(0.5 + 0.5 * lead / (soft + 0.5 * Math.min(a, b))));
   return y.map((x, i) => film[i] + (x - film[i]) * k);
 }
 

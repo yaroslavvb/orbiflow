@@ -48,7 +48,8 @@ layout(std140) uniform WallBlock {
  * film's, which is going to be caught (both: colour times amount, and the amount). They never share a place. Ink fades with its age, so the
  * stronger of the two is nearer in time to its own jet, and has the place; a black one has no claim to it. The kind that is stronger round
  * about (`about`: of the two, from a small picture of their squares) has a start, or old threads of the two would cross like those of a cloth: the
- * one lies along the ways that the wind has blown, the other along those that it is going to. Where there is much of both the one goes over into the
+ * one lies along the ways that the wind has blown, the other along those that it is going to. The more alike the two are round about, the larger it is: there the
+ * threads won by turns, once they were sharp, and beside a strong plume a large one would leave a dark rim. Where there is much of both the one goes over into the
  * other by degrees, or a thread would end as if it were cut with scissors; at a plume's own side, where one of them ends, the line is sharp. `g`: how
  * much of the film there is (it comes in by degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the
  * law. (tc-turn.js, turnMeet, says the same.)
@@ -57,28 +58,32 @@ export const TURN_MEET_GLSL = `
 float inkStrength(vec4 c) { return min(c.a, 4.0 * max(c.r, max(c.g, c.b))); }
 vec4 meet(vec4 ink, vec4 film, vec2 squares, float g) {
   film *= g;
-  vec2 about = sqrt(max(squares, vec2(0.0)));
-  float a = inkStrength(ink), b = inkStrength(film), lead = a - b + 2.0 * (about.x - g * about.y), soft = clamp(fwidth(lead), 0.08, 0.2) + 0.5 * min(a, b);
+  vec2 about = vec2(1.0, g) * sqrt(max(squares, vec2(0.0)));
+  float alike = min(about.x, about.y) / max(1e-4, max(about.x, about.y));
+  float a = inkStrength(ink), b = inkStrength(film), lead = a - b + (2.0 + 6.0 * alike * alike) * (about.x - about.y), soft = clamp(fwidth(lead), 0.08, 0.2) + 0.5 * min(a, b);
   return mix(film, ink, smoothstep(-soft, soft, lead));
 }
 `;
 
 /**
- * The film's ink where a zoom window magnifies it: `c`, read softly, at the place u of a picture whose cells are `cell` wide in its own coordinates and `wide`
- * pixels of the window. Its edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
+ * The film's ink where a zoom window magnifies it: `c`, read softly, at the place u of a picture whose cells are `cell` wide in its own coordinates. `grid`: how many
+ * cells a pixel of the window goes, across the picture and up it: along the window's one side and its other. A cell need not be as high as it is long, so how many pixels wide it is
+ * is counted across the edge. The film's edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
  * slope are asked for, and the way from the one to the other is made as short as a pixel or two. A place where the colour goes on evenly stays as it
- * is, for it lies in the middle between its two; and so does one where there is no slope.
+ * is, for it lies in the middle between its two; and so does one where there is no slope. `by`: how much of this there is to be, for a picture that is hardly magnified is
+ * read crisply as it is.
  */
 export const STEEPEN_GLSL = `
-// (by how much a picture is read so, whose cells are so many pixels wide: one that is hardly magnified is read crisply as it is)
-float steepBy(float wide) { return smoothstep(1.2, 2.0, wide); }
-vec4 steepen(sampler2D t, vec2 u, vec2 cell, float wide, vec4 c) {
+vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
   vec2 x = vec2(1.5 * cell.x, 0.0), y = vec2(0.0, 1.5 * cell.y);
   vec4 gx = textureLod(t, u + x, 0.0) - textureLod(t, u - x, 0.0), gy = textureLod(t, u + y, 0.0) - textureLod(t, u - y, 0.0);
   // (the way in which the four numbers change most: the first axis of their slopes' squares)
   float a = dot(gx, gx), b = dot(gx, gy), d = dot(gy, gy), l = 0.5 * (a + d) + sqrt(0.25 * (a - d) * (a - d) + b * b);
   vec2 n = a > d ? vec2(l - d, b) : vec2(b, l - a);
-  n *= 1.75 / max(1e-9, length(n));
+  n /= max(1e-9, length(n));
+  float wide = 1.0 / max(1e-6, length(n.x * grid.xy + n.y * grid.zw));
+  by = smoothstep(1.2, 2.0, wide);
+  n *= 1.75;
   vec4 low = textureLod(t, u - n * cell, 0.0), way = textureLod(t, u + n * cell, 0.0) - low;
   float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(1.4 * wide, 1.0, 6.0), 0.0, 1.0);
   return clamp(c + (mix(to, to * to * (3.0 - 2.0 * to), 0.5) - at) * way * smoothstep(1e-4, 4e-3, far), vec4(0.0), vec4(1.0));

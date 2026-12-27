@@ -286,7 +286,7 @@ export function createFluidHypZoomGL(
         gl.uniform1f(u.uGain, layer.gain);
         const cell = walls.texelOf(layer.res) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
         gl.uniform2f(u.uCell, x, y);
-        gl.uniform1f(u.uWide, Math.min(x * dyeW, y * dyeH));
+        gl.uniform4f(u.uGrid, 1 / (x * dyeW), 0, 0, 1 / (y * dyeH));
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

@@ -286,7 +286,8 @@ export function createFluidSphereZoomGL(
         bindView(u);
         gl.uniform1f(u.uGain, layer.gain);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
-        gl.uniform1f(u.uWide, Math.SQRT2 * (layer.page.half[0] + layer.page.half[1]) / layer.res / (4 * curHalfR / DYE_RES));
+        const [along, up] = layer.page.half.map((half) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layer.res));
+        gl.uniform4f(u.uGrid, along, 0, 0, up);
       });
     },
     pressureIters: PRESSURE_ITERS,

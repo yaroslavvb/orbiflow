@@ -81,8 +81,13 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const link = gl.linkProgram;
   gl.linkProgram = (p) => { p.isSlow = at.slow; return link(p); };
+  // (how much of the pressure's far part each step of the flow is given)
+  const far = [], use = gl.useProgram;
+  let prog = null, gain = 0;
+  gl.useProgram = (p) => { prog = p; use(p); };
+  gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; };
   const draw = gl.drawArrays;
-  gl.drawArrays = (...a) => { if (!onto) painted++; draw(...a); };
+  gl.drawArrays = (...a) => { if (!onto) painted++; if (/GRAD_SUB/.test(prog?.tag)) far.push(gain); draw(...a); };
   const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
   // (two engines listen for the card's context, the fluid's and the Ripples', and here their canvases are one)
@@ -106,7 +111,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   };
   const pace = { openSec: 1 / 60, stepSec: 1 / 60 };
   return {
-    at, loop, events, stage: stage2.dataset,
+    at, loop, events, gl, far, stage: stage2.dataset,
     /** The surface, in its chart, with a law of colours where `tc` names one; and the pictures that are drawn before it, until the page says that it is ready. */
     async open(sig, chart, { tc = '', load = false } = {}) {
       stand(sig, chart);
@@ -213,6 +218,49 @@ test('the first step of the Jets has the far part of the pressure: its programs 
       const draws = (which) => [...v.events.drawsByTag].reduce((n, [tag, k]) => n + (which.test(tag) ? k : 0), 0), far = draws(/^far (farE|farH|ballFar)/), steps = draws(/GRAD_SUB/);
       assert.ok(steps > 3, `${sig}: ${steps} steps`);
       assert.equal(far, steps, `${sig} in ${chart}: the far part was laid in ${far} of ${steps} steps`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a print that is stopped, put on after the Fluid, waits for the far part of the pressure: each step of its first picture has all of it', async () => {
+  // Read in the code on Sat 26 Dec 2026: such a print runs its 72 steps and then stands for good. The programs were begun by the first of them, so 8 to 64 of
+  // the 72 had a far part, and the same view opened by its address was another picture.
+  for (const slow of [0, 12]) for (const [sig, chart] of [['*442', 'plane'], ['*642', 'disc'], ['432', 'globe']]) {
+    const v = visit(), name = `${sig}, on a card that takes ${slow} pictures to make them`;
+    try {
+      v.at.print = 'fluid'; v.at.stopped = true;
+      await v.open(sig, chart, { load: true });
+      v.frames(8);
+      v.far.length = 0;
+      v.at.slow = slow > 0;
+      v.put({ print: 'jets' });
+      if (slow) { v.frames(slow); assert.equal(v.far.length, 0, `${name}: it waits`); v.at.slow = false; }
+      v.frames(120);
+      const steps = v.far.length, all = Math.max(...v.far);
+      assert.ok(steps >= 72 && all > 0, `${name}: ${steps} steps`);
+      assert.equal(v.far.filter((x) => x === all).length, steps, `${name}: so many of its steps have all of it`);
+      assert.equal(v.loop.isRunning(), false, `${name} is done`);
+      // (one that runs waits for nothing: the far part comes in by degrees)
+    } finally { v.restore(); }
+  }
+});
+
+test('a change between the plane and the hyperbolic plane under Play begins two programs in its own frame at most, and the far part of the pressure comes after it', async () => {
+  for (const [[a, inA], [b, inB]] of [[['632', 'plane'], ['3333', 'disc']], [['3333', 'disc'], ['632', 'plane']]]) {
+    const v = visit(), name = `${a} to ${b}`;
+    try {
+      await v.open(a, inA, { load: true });
+      v.frames(150, { move: true, playing: true });
+      const was = v.events.programsCompiled;
+      v.put({ sig: b, chart: inB });
+      const begun = v.events.programsCompiled - was;
+      assert.ok(begun <= 2, `${name}: ${begun} programs`);
+      await shaderCompile.whenIdle();
+      v.far.length = 0;
+      for (const { begun: more } of v.frames(80, { move: true, playing: true })) assert.ok(more <= 1, `${name}: ${more} programs in a frame of the running picture`);
+      const all = Math.max(...v.far);
+      assert.ok(all > 0 && v.far.slice(-20).every((x) => x === all), `${name}: at the end each step has all of the far part`);
+      assert.ok(v.far.every((x, i) => !i || x >= v.far[i - 1]), `${name}: it comes in by degrees`);
     } finally { v.restore(); }
   }
 });
@@ -517,6 +565,32 @@ test('where the card refuses one of the film\'s programs, a print that stands ha
       const { solve, stuck, clock } = v.loop.jetsTurn();
       assert.deepEqual([solve.total, stuck, +clock.toFixed(3)], [0, true, 1.2], name + ': its 72 steps, and no more');
       assert.equal(v.loop.isRunning(), false, name + ' is done');
+    } finally { v.restore(); }
+  }
+});
+
+test('where the card has no room for the film\'s own ink, the film is given back and nothing of it is drawn with again', async () => {
+  // Read in the code on Sat 26 Dec 2026: the ink is grown at the end of a step, and the sparks, the cusps and the zoom's window of that step were
+  // carried by the film's wind, which had just been given back.
+  for (const [sig, chart, tc] of [['*442', 'plane', 't4.r1.0.r2'], ['*642', 'disc', 't2.r0.r0.r0'], ['432', 'globe', 'c2.1.0_t2.r0.0']]) {
+    const v = visit(), { gl } = v, astray = [], make = gl.createTexture, drop = gl.deleteTexture, bind = gl.bindTexture;
+    let room = true;
+    gl.createTexture = () => { if (!room) throw new Error('no room'); return make(); };
+    gl.deleteTexture = (t) => { if (t) t.gone = true; drop(t); };
+    gl.bindTexture = (target, t) => { if (t?.gone) astray.push(t.id); bind(target, t); };
+    try {
+      await v.open(sig, chart, { tc, load: true });
+      v.frames(1);
+      await new Promise((done) => setTimeout(done, 400));
+      // (until the solve's last part, in which the ink moves again and the film begins to have one of its own)
+      let i = 0;
+      for (; i < 3000; i++) { v.frames(1, { playing: true }); const { solve, kept, slots } = v.loop.jetsTurn(); if (solve.total && kept === slots && solve.left < solve.total / 2) break; }
+      assert.ok(i < 3000, `${sig}: the solve is at its last part`);
+      room = false;
+      v.frames(12, { playing: true });
+      const { stuck, bytes } = v.loop.jetsTurn();
+      assert.deepEqual([stuck, bytes], [true, 0], `${sig}: the film is given back`);
+      assert.deepEqual(astray, [], `${sig}: nothing that is gone is bound`);
     } finally { v.restore(); }
   }
 });
