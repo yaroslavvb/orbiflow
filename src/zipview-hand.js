@@ -116,7 +116,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     placeLast = t;
     const more = placeHand.play(dt, stage.R.putBy);
     figurePlace.put(stage.R.getView().put);
-    stage.R.render();
+    // (while a step plays that draws every picture, with the hand's way in it, as startSpin has it: drawn here as well, the second of the two had gone no way, and all of the hand's stroke was seen sharp)
+    if (!isBusy()) stage.R.render();
     watchKey = viewKey();
     if (onFrame && !isBusy() && Number.isFinite(t)) onFrame(t);
     if (more) placeRaf = requestFrame(placeTick);
