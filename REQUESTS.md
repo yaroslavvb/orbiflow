@@ -29637,6 +29637,10 @@ They were joined on one tree, and five new readers went over it beside the live 
 - **Two exposed pictures were held against each other in the wrong place.** Each stands behind its camera, by half of the way that its shutter was open for. A hand that brakes before it turns, at 26 px after 38, had the two 12 px off. Once each picture was compared by itself, a mouse that rubbed the picture to and fro counted ten times as many pops as before. A second reader found that, with a real mouse.
 - **A tap of the pencil was a pop.** The page told whether a pointer was down, and a tap's splash comes when it is up again.
 - **At 16 times, where the page changes its camera, half of the steps of the light went uncounted**, on the live page too. A pinch was told by the disc's rim up to there, four times as long as it is.
+- **This part's own two faults, found as its sections ran and mended before it went out.** A finger that stops a quick picture and stays down keeps
+  the exposure of its last step for two pictures more. They stand, and so the end of the smear was judged as if nothing had moved: 66 pops in 80 dead
+  stops of bright lines on black. And where the page is held up for a tenth of a second it is not the late picture that shows the lost time, but the
+  next one, a few ms after it: five and six pops in the twelve seconds in which the check of 22 December looks at `432`.
 - **The leap on `3333` at 62 times had been counted all along.** The meter tells a pop some 25 pictures after it happened, and the readers had looked at that later picture.
 
 **Built.**
@@ -29646,7 +29650,9 @@ They were joined on one tree, and five new readers went over it beside the live 
 3. The pencil's ink is counted where every piece of it goes in ([`src/fluid-gl.js`](src/fluid-gl.js)): strokes, splashes, and what comes of them later under "Time + Color". A picture that ink came into is judged only by whether it went black.
 4. A pinch is told by what is in the window at every zoom, and a disc that is larger than the window is as good as none ([`src/fidelity-math.js`](src/fidelity-math.js)).
 5. A computer looks at every picture of a flow. A phone looks at both of two pictures where a finger comes down, sets out or stops, or where the quality changes: one in six, in as many transfers as before.
-6. An episode keeps its form and has no new kind. It says `popRule: 4`, so that counts from before and after are not set side by side ([`collector/README.md`](collector/README.md)).
+6. A picture that a stopped hand still holds is told by the step that it is smeared over, and a picture has the time that the page says it shows (`dtMs`),
+   whenever the meter is told of it.
+7. An episode keeps its form and has no new kind. It says `popRule: 4`, so that counts from before and after are not set side by side ([`collector/README.md`](collector/README.md)).
 
 | The same recorded pictures told to both meters in Node | before | now |
 | --- | ---: | ---: |
@@ -29655,7 +29661,7 @@ They were joined on one tree, and five new readers went over it beside the live 
 | 1,695 steps put in on purpose, plain to the eye: found | 762 | 1,459 |
 | the same in a phone's rhythm | 503 | 1,343 |
 
-**How it was checked.** With a real mouse in real time, builds by turns, 15 rounds of rubs and clicks: 18 pops before, none now. In this Mac's WebKit six rounds each: 7 and none. Through 16 times and back in eight views: the leap of the Commas there, 186 of 255, is counted now and was not. Each of the 66 parts of the rule was taken out by itself, and a test fails for each. The 205 unit files that the change reaches: eight tests fail as on the live main, and one by the machine's time. 34 browser sections: five fail as on the live main. A third reader, who had built none of it, told 41,639 pictures of hands, wheels, Play and changes to both pages by the page's own clock: 88 pops on the page before and 34 here; 20 of the 34 came at ×16 far in a zoom, where a figure crosses the window in two pictures. A step is believed less there now, and in real time 2 of 15 are left. On a phone's size the looks take the card about as long as before, and the script a thousandth of a millisecond more a picture.
+**How it was checked.** With a real mouse in real time, builds by turns, 15 rounds of rubs and clicks: 18 pops before, none now. In this Mac's WebKit six rounds each: 7 and none. Through 16 times and back in eight views: the leap of the Commas there, 186 of 255, is counted now and was not. Each of the 66 parts of the rule was taken out by itself, and a test fails for each. The 205 unit files that the change reaches: eight tests fail as on the live main, and one by the machine's time. 34 browser sections: five fail as on the live main. A third reader, who had built none of it, told 41,639 pictures of hands, wheels, Play and changes to both pages by the page's own clock: 88 pops on the page before and 34 here; 20 of the 34 came at ×16 far in a zoom, where a figure crosses the window in two pictures. A step is believed less there now, and in real time 2 of 15 are left. With the plain Jets that came to main meanwhile the hands were recorded anew: 21,768 pictures by a clock of the page's own, near and far, thrown, caught, stopped and played at every pace, 36 pops on the page before and 10 here; 2,784 with pictures that come up to eight refreshes late, 9 and 2. On a phone's size the looks take the card about as long as before, and the script a thousandth of a millisecond more a picture.
 
 **Left.** One step in seven that was put in on purpose is still missed, and one in five in a phone's rhythm. While ink comes in only a black picture is a pop, and on a phone none is. Two true steps that the meter met wait (`QUEUE.md`, item 62): the Jets are 9 to 12 percent darker in one picture at the end of a zoom home, and `22222` at 121 times falls to half its light for one.
 

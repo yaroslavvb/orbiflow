@@ -696,6 +696,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
 - **A script's hand is even, and a real one brakes before it turns.** A form of that rule that was quiet under forty such hands counted ten times
   as many pops as the page before as Playwright's own mouse rubbed the picture to and fro in real time (48 and 5 in eleven rounds each). Rub the
   picture, by turns with the page before, tap it and stroke it with the pencil, and record that too: the count was the rule's and not the machine's.
+- **Let a finger stop a quick picture dead and stay down, and hold the page up for a tenth of a second.** None of three readers' hands did either.
+  Two old sections of the browser suite did, and the new rule counted a pop at each. A picture that a stopped finger holds stands and is smeared
+  over a whole step; and after a hold-up it is not the late picture that has the lost time in it but the next one, a few ms later: the page's own
+  step (`dtMs`) says so, and the wall clock does not (Sat 26 Dec 2026).
 - **An exposed picture stands behind its camera, by half of the way that its shutter was open for.** Whoever holds two of them against each other
   carries the older one over by the step, less half of the newer one's exposure, and half of the older one's more. For a hand that brakes the step
   alone was 12 px off. The painter says how many steps long it exposed (`flowTaps.coveredSteps`). The place where two pictures were the least
