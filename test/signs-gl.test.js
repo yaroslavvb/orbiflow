@@ -25,7 +25,7 @@ function onCard(run) {
   gl.drawArrays = () => { drawn.push({ ...now }); };
   gl.texSubImage2D = () => { counts.pictures++; };
   const g = new Proxy({ canvas: { width: 0, height: 0 }, measureText: (s) => ({ width: 8 * s.length }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-  const page = swapGlobals({ document: { createElement: () => ({ getContext: () => g }), documentElement: {}, body: {} }, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#131317' }), Path2D: class {} });
+  const page = swapGlobals({ document: { createElement: () => ({ getContext: () => g, style: {}, append() {}, remove() {}, getBoundingClientRect: () => ({ top: 0, bottom: 14 }) }), documentElement: {}, body: { append() {} } }, getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => '#131317' }), Path2D: class {} });
   const u = (...names) => Object.fromEntries(names.map((name) => [name, { name }])), program = { p: 'signs', u: u('uAt', 'uCell', 'uLeft', 'uSigns') };
   const hull = { p: 'hull', u: u('uVP', 'uVPs', 'uBall', 'uPrevBall', 'uBack', 'uRight', 'uUp', 'uHalf', 'uStepScale', 'uOut') };
   try { const signs = createSigns(gl); signs.give(program); run({ signs, drawn, counts, hull }); } finally { page.restore(); }

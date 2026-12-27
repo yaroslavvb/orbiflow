@@ -45,12 +45,28 @@ export function signLook({ sym = 0, box = 13, r = 6, text = '', font = '700 13.5
   return { sym, box, r, text, font, ink, glow, blurs, plate, key: [sym, box, text, font, ink, glow, plate].join('|') };
 }
 
+const feet = new Map();
+/**
+ * How far under the middle of its line the browser sets the foot of what is written in a font, css px: asked of a line of it, once. (By what the font says of
+ * itself, and by a canvas's own middle, the letters lay up to 0.7 px off those of the page, and stepped by that as a turn began)
+ */
+function footOf(font) {
+  if (feet.has(font)) return feet.get(font);
+  const line = document.createElement('span'), foot = document.createElement('i');
+  line.style.cssText = `position:absolute;visibility:hidden;font:${font};line-height:1`; foot.style.display = 'inline-block';
+  line.append('0', foot); document.body.append(line);
+  const { top, bottom } = line.getBoundingClientRect(), under = foot.getBoundingClientRect().bottom - (top + bottom) / 2;
+  line.remove();
+  feet.set(font, under);
+  return under;
+}
+
 /** Draws a look about (0, 0) of the 2D context `g`, in css px. -> how wide and how high it is */
 function drawLook(g, { sym, box, r, text, font, ink, glow, blurs, plate }) {
   const page = getComputedStyle(document.documentElement), tone = (name) => page.getPropertyValue(name).trim(), ground = glow || tone('--ground');
   const cut = /is-cut/.test(plate), on = /is-on/.test(plate), colour = on ? '#1a1a1f' : cut ? tone('--ground') : ink || tone('--ink');
-  g.font = `${cut ? '700 12px' : font} ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  const wide = text ? g.measureText(text).width : 0, across = (sym ? box : 0) + (sym && text ? 3 : 0) + wide, left = -across / 2;
+  g.font = `${cut ? '700 12px' : font} ${getComputedStyle(document.body).fontFamily}`; g.lineJoin = 'round';
+  const wide = text ? g.measureText(text).width : 0, foot = text ? footOf(g.font) : 0, across = (sym ? box : 0) + (sym && text ? 3 : 0) + wide, left = -across / 2;
   const size = cut ? [Math.max(19, wide + 10), 19] : on ? [across + 12, Math.max(box, 13.5) + 6] : [across, Math.max(sym ? box : 0, text ? 13.5 : 0)];
   if (plate) { g.fillStyle = on ? tone('--hi') : tone('--ink'); g.beginPath(); g.roundRect(-size[0] / 2, -size[1] / 2, ...size, cut ? size[1] / 2 : 6); g.fill(); }
   if (sym) {
@@ -62,8 +78,8 @@ function drawLook(g, { sym, box, r, text, font, ink, glow, blurs, plate }) {
   if (text) {
     const x = left + (sym ? box + 3 : 0);
     // (each shadow alone, of letters that stand far outside, and then the letters over them all)
-    if (!plate) for (const blur of blurs) { g.shadowColor = ground; g.shadowBlur = FINE * blur; g.shadowOffsetX = FINE * 999; g.fillText(text, x - 999, 0); }
-    g.shadowColor = 'transparent'; g.fillStyle = colour; g.fillText(text, x, 0);
+    if (!plate) for (const blur of blurs) { g.shadowColor = ground; g.shadowBlur = FINE * blur; g.shadowOffsetX = FINE * 999; g.fillText(text, x - 999, foot); }
+    g.shadowColor = 'transparent'; g.fillStyle = colour; g.fillText(text, x, foot);
   }
   return size;
 }
