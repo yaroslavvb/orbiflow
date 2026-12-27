@@ -145,18 +145,18 @@ for (const { width, height } of [pick('laptop')[0].viewport, { width: 1230, heig
   });
 }
 
-test('the finer grid is given where the smaller one would be soft and nowhere else, whatever the chart is called', () => {
+test('the finer grid is given where the smaller one would be soft, or within a tenth of it, and nowhere else, whatever the chart is called', () => {
   let all = 0; const missed = [], idle = [];
   for (const chart of ['disc', 'log', 'band', 'klein']) for (const sig of HYPERBOLIC.filter((_, i) => i % 3 === 0)) for (const [W, H, dpr] of [[1100, 800, 1], [1280, 800, 2], [1582, 885, 2]]) {
     const m = makeModel(parseSignature(sig)); startRadialParams(areaOfState(m.st), true); if (chart === 'band') standOnBand(m);
     const d = buildFluidDomain(m), { worstPpt } = computeViewportPptGrid(d, chart, { W, H, zoom: 1, uhpAngle: 0, dpr, dyeRes: 512, maxFoldSteps: 48, ...picToDomMatrix(m, d) });
-    const given = inkPitchH(chart, W * dpr, H * dpr, 1, Math.max(...d.domHalf), 512) > 1.65, what = `${sig} in ${chart}, ${W} x ${H} at ${dpr}: ${worstPpt.toFixed(2)}`;
-    all++; if (given && worstPpt <= 1.65) idle.push(what); if (!given && worstPpt > 1.65) missed.push(what);
+    const given = inkPitchH(chart, W * dpr, H * dpr, 1, Math.max(...d.domHalf), 512) > 1.5, what = `${sig} in ${chart}, ${W} x ${H} at ${dpr}: ${worstPpt.toFixed(2)}`;
+    all++; if (given && worstPpt <= 1.48) idle.push(what); if (!given && worstPpt > 1.65) missed.push(what);
   }
   resetRadialParams();
   assert.deepEqual(idle, []);
   // (what it misses has the window of finer ink, as the disc had it)
-  assert.ok(missed.length <= 0.08 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
+  assert.ok(missed.length <= 0.04 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
 });
 
 // (from a zoom of 1.38 on a window was opened whichever was the finer, it or the piece's own ink, which on an iPad has 1,024 texels since 18 Dec 2026. In all of the 20 zoomed visits there of 20 to 26 Dec that could be told the
