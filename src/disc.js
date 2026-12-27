@@ -1609,12 +1609,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
     const glDrewSegs = !!(glInfo && (glInfo.drewSegs || glInfo.drewOverlay));
-    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay));
+    // (over a print on a canvas of its own the cusps' dots are the pane's, in motion too: the card's shutter ends at the rim, and of a dot that stands on it half was gone, or all of it)
+    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay)) && !o.fluid;
     if (usedGL && glInfo && glInfo.blurActive && !marksOff) {
       if ((!glDrewCones && conesShown?.length > 0)
         || (!glDrewLines && !over && (linesShown?.length > 0 || glidesShown?.length > 0))
-        || (!glDrewSegs && !over && segsShown?.length > 0)
-        || (!glDrewIdeal && !over && idealShown?.length > 0)) {
+        || (!glDrewSegs && !over && segsShown?.length > 0)) {
         drew.unblurredMarks = true;
       }
     }
@@ -1671,7 +1671,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function meshPlane(o, f) {
     const { lod, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
-    const { segsShown, glidesShown, idealShown, RIB } = f;
+    const { segsShown, glidesShown, RIB } = f;
     const marksOnly = !o.underMesh && !!o.exposeGenerators;
     const marksOpts = marksOff ? null : {
       marksOnly, onGeneratorDraw: o.onGeneratorDraw,
@@ -1679,7 +1679,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
+      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ ...planeShutter(o), paintMesh: o.underMesh, marks: marksOpts });
     if (usedGL) drew.renderPath = ROWS.mesh.path;

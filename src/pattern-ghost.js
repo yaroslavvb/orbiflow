@@ -32,7 +32,7 @@ export function createPatternGhost({
   const { fidelity, syncMon } = meter;
 
   /** What a frame drew of the generators, where its painter reports it ('sharp', 'exposed', 'empty', 'hidden' under a canvas of the print's, 'unknown'; else null), and whether marks ride sharp over the picture. */
-  function marksOf(f, bInfo) {
+  function marksOf(f, bInfo, exposed) {
     const { t, m, print, disc, fstate, blurNow, isFluidNow } = f;
     const uiSnap = getUiFlags(), marksShown = disc.marksShown?.() || null;
     const marksVisible = marksShown ? anyMark(marksShown) : Boolean(uiSnap?.marksOn), renderPath = activeRenderPath(disc, print.kind);
@@ -50,8 +50,8 @@ export function createPatternGhost({
       fidelity.recordAnomaly('generator-undersampling', { t, source: print.kind, severity: 'high', pxPerCss: bInfo.pxPerCss });
     }
     // The generators' marks (cones, mirrors, axes) that ride sharp over a smeared picture are ghosts he sees (his
-    // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners ride
-    // sharp too, to be read, and are a few letters: they say nothing of the picture. Until Sun 13 Dec one name in
+    // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners say
+    // nothing of the picture (they are exposed with it since Sat 26 Dec, below). Until Sun 13 Dec one name in
     // sight had all of it graded so: the Pebbles of *237 with Decompose on read 0.90 on every moving frame ("it
     // looks super smooth. even though the ghosting thing is going up, it's actually looking very nice", 10:11).
     const sharp = drew ? drew === 'sharp' : Boolean(hasUnblurredPatternMarks({
@@ -62,6 +62,9 @@ export function createPatternGhost({
     // 0 ghosts (17:29, "I can see clear ghosting as it's moving"). It goes less far than the picture's rim, and is graded by its own way.
     const lit = getLit(), litPx = lit && lit.sharpPx > GAP_SEEN_PX ? lit.sharpPx : 0;
     if (litPx) return { drew: 'sharp', sharp: true, stepPx: sharp ? null : litPx };
+    // And so does what the pane lays on its own 2D canvas: the names, what is chosen, the cut to come (pane-shutter.js). Until Sat 26 Dec 2026 they all rode sharp over
+    // every blur, and nobody was asked (13:41: "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?").
+    if (exposed && disc.laidOver?.().sharp) return { drew: 'sharp', sharp: true, stepPx: null };
     return { drew: lit && lit.exposed && !sharp && drew !== 'hidden' ? 'exposed' : drew, sharp, stepPx: null };
   }
 
@@ -79,7 +82,7 @@ export function createPatternGhost({
     // Use travel in the displayed frame only if its shutter actually
     // ran. Never reuse the previous moving frame's ghost measurement.
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;
-    const marks = marksOf(f, bInfo);
+    const marks = marksOf(f, bInfo, shutter.active);
     tell.ghost({ stepPx: marks.stepPx ?? stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
       blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
       blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter,

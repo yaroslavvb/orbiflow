@@ -94,6 +94,8 @@ export function createPageLoop(deps) {
   const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteOwnFrame, noteStill } = createPageLod({
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
+  // (was the picture exposed that lies under the pane on a canvas of its own: the Commas' pane's, or a fluid's. What the pane lays over it goes by that: pane-shutter.js)
+  disc.underShut = () => (paneBridge.on ? !!pane?.state().glInfo?.blurActive : fstate.fluidShutNow);
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
   const { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
@@ -315,7 +317,7 @@ export function createPageLoop(deps) {
   function renderOverFluid() {
     if (isFluidBare()) {
       page.pane.dirty2 = false;
-      if (shown2() && (fluid.getOverlayDirty() || fstate.zoomChanged)) {
+      if (shown2() && (fluid.getOverlayDirty() || fstate.zoomChanged || fstate.restSnap)) {
         fluid.setOverlayDirty(false);
         if (!isBareFluidRimCurrent()) { draw2BareFluid(); fstate.drewPattern2 = true; }
         else getTimes().paint = 0;

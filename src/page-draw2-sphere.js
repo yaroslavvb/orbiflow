@@ -62,7 +62,7 @@ export function createPageDraw2Sphere(deps, {
       sel: { cones, cuts: new Set() },
       names: feats.map((x) => (!spherePlan.named ? null : x.name)),
       dark: isDark(), motion, rest,
-      fluid: base.fluidOn, underShut: f.fluidyPrint && base.fluidOn ? fstate.fluidShutNow : undefined, marks: marksOn(), zoom: patZoom,
+      fluid: base.fluidOn, marks: marksOn(), zoom: patZoom,
       ...(omitGen ? { omitGen } : null),
       onGeneratorDraw: (f.fluidyPrint || f.scrollLayout) && marksOn() ? onGeneratorDraw : null,
     };
