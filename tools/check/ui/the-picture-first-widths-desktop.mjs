@@ -1,4 +1,5 @@
-import { section, ok, waitFrames, aboutRest, open, state, scissors, rest, discAt } from '../harness.mjs';
+import { section, ok, waitFrames, aboutRest, open, state, scissors, rest } from '../harness.mjs';
+import { markAt } from '../helpers/mark-at.mjs';
 
 section('the picture first: widths, desktop', async () => {
   const seenOn = (pg, sel) => pg.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }, sel);
@@ -34,7 +35,8 @@ section('the picture first: widths, desktop', async () => {
   const d0 = await lay();
   ok(d0.all && d0.c2 && !d0.c3 && !d0.cards && !d0.feats && !d0.cut && !d0.lede && d0.corner && d0.low <= d0.vh, 'a wide screen, as the page opens: one picture, over the whole window, with the field and the bar of keys over its top right corner; no paragraph, no second picture, nothing of the cutting', `(the picture ${Math.round(d0.mw)} by ${Math.round(d0.mh)} px; the keys from ${Math.round(d0.col)} px, to ${Math.round(d0.low)} of ${d0.vh})`);
   {
-    const pt = await discAt(P, 0);
+    // (where P stands the page says: a round picture has its middle in the room beside the panel since Wed 16 Dec 2026, his note of Sun 13 Dec, 09:03, and not in the window's)
+    const pt = await markAt(P, 0);
     // (the page opens in the Jets, whose marks are hidden: since his notes of Mon 7 Dec 2026, 16:59 and 17:00, a
     // hidden point is no place to press, and the pointer is no hand over it)
     await P.mouse.move(pt[0], pt[1]); await waitFrames(P, 2);
@@ -52,7 +54,7 @@ section('the picture first: widths, desktop', async () => {
     await rest(P);
     await P.evaluate(() => window.orbiflow.setMarks(false)); await rest(P);      // (as the page opened: what follows reads it so)
     await scissors(P); await P.waitForFunction(() => window.orbiflow.state().dec === true); await waitFrames(P, 2);
-    const pt2 = await discAt(P, 0);
+    const pt2 = await markAt(P, 0);
     await P.mouse.move(pt2[0] + 1, pt2[1] + 1); await P.mouse.move(pt2[0], pt2[1]); await waitFrames(P, 2);
     const cur1 = await P.evaluate(() => document.getElementById('c2').style.cursor);
     ok(hid && curH !== 'pointer' && noneH && !playsH && cur0 === 'pointer' && none && plays && cur1 === 'pointer', 'there too a feature is not to be chosen until Decompose is pressed: a click on it chooses nothing. As the page opens, the marks hidden, it plays nothing either and the pointer is no hand over it; with the marks shown it plays that point\'s turn, and the pointer is a hand for that', `(the pointer over P: "${curH}" with the marks hidden, "${cur0}" with them shown, then "${cur1}" with the scissors; a click with the marks hidden played ${playsH ? 'a turn' : 'nothing'})`);
