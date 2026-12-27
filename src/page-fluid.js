@@ -8,6 +8,13 @@ import { enginePrint } from './print-kinds.js';
 
 export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, stage2 } }) {
   const print = page.print;
+  let listedAt = 0;
+  /** May another surface be about to be chosen: is the catalogue open, or the field being typed in, for a second at least? (First it comes up: a program that a phone links holds that too.) */
+  function isChoosing() {
+    const isOpen = !!parts.catalog?.famous?.isOpen() || document.activeElement === $('custom-in');
+    listedAt = isOpen ? listedAt || performance.now() : 0;
+    return isOpen && performance.now() - listedAt > 1000;
+  }
   return createFluidLoop({
     asyncCompile: true,
     getTorusCell: () => parts.loop?.torusPrint?.fluidCell,
@@ -41,7 +48,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : !!parts.catalog?.famous?.isOpen() || document.activeElement === $('custom-in')),
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),
