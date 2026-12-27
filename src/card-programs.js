@@ -66,7 +66,8 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     const by = names.get(fs) || names.set(fs, new Map()).get(fs);
     return by.get(vs) || by.set(vs, nameOfTexts(vs, fs)).get(vs);
   }
-  const isAtIt = ({ gl, prog, status }) => !gl.getProgramParameter(prog, status);
+  /** What the card says of one: true, it is through with it; false, it is at it. null: it knows of none such, for the program was let go of, or its context was taken away and given back since. */
+  const saysOf = ({ gl, prog, status }) => gl.getProgramParameter(prog, status) ?? null;
   function through(i) {
     const [one] = begun.splice(i, 1);
     changedAt = now();
@@ -80,14 +81,17 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
   const isQuick = (vs, fs) => (vs.length + fs.length) * perSign < PICTURE_MS || met.has(nameOf(vs, fs));
   /** Where the card has said nothing for so long nobody waits for them any more, but who began them. */
   function giveUp() {
-    if (begun.length && now() - changedAt > GIVEN_UP_MS) for (const one of begun.splice(0)) silent.set(one.prog, one);
+    if (begun.length && now() - changedAt > GIVEN_UP_MS) begun.splice(0).forEach(leave);
   }
+  /** Nobody waits for that one any more but who began it. */
+  const leave = (one) => { silent.set(one.prog, one); };
   /** Is the card at one of them, and all else behind it? In a line the last is through last. */
   function isInLine() {
     giveUp();
     for (let after = null; begun.length && !isBeside();) {
-      const last = begun.at(-1);
-      if (!isAtIt(last)) after = through(begun.length - 1);
+      const last = begun.at(-1), says = saysOf(last);
+      if (says === null) leave(begun.pop());     // (it is no word on the others: a context that came back was taken for one whose card links side by side, and that for good)
+      else if (says) after = through(begun.length - 1);
       else if (after?.gl === last.gl) noteBeside();
       else return true;
     }
@@ -109,17 +113,20 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) { if (isMade) through(i); else begun.splice(i, 1); }
     },
-    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. */
+    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. null: it knows of none such any more. */
     isLinked(gl, { prog }) {
       giveUp();
       const i = begun.findIndex((one) => one.prog === prog);
       if (i >= 0) {
-        if (isAtIt(begun[i])) return false;
+        const says = saysOf(begun[i]);
+        if (says === null) leave(...begun.splice(i, 1));
+        if (!says) return says;
         through(i);
         const before = isBeside() ? -1 : begun.findIndex((one) => one.gl === gl);
-        if (before >= 0 && before < i && isAtIt(begun[before])) noteBeside();
+        if (before >= 0 && before < i && saysOf(begun[before]) === false) noteBeside();
       } else if (silent.has(prog)) {
-        if (isAtIt(silent.get(prog))) return false;
+        const says = saysOf(silent.get(prog));
+        if (!says) return says;
         silent.delete(prog);
       }
       return !isInLine();

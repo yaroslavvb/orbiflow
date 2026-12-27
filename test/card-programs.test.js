@@ -103,6 +103,26 @@ test('nobody waits for a program that was let go of, of a context that is lost, 
   it.card.at += 1e10; assert.deepEqual([links.isLinked(it.gl, slow), links.isInLine()], [true, false]);
 });
 
+// (what a painter had begun as its context was taken away nobody asks for again: gl3.js and waves-gl.js begin anew on the same context. To every question about such a one a browser answers null)
+test('a program that the card knows nothing of any more holds up nobody, and is no sign of a card that links side by side', () => {
+  const it = createCard(), box = drawer(), links = visit(box, it), { getProgramParameter } = it.gl, gone = new Set();
+  it.gl.getProgramParameter = (prog, what) => (gone.has(prog) ? null : getProgramParameter(prog, what));
+  const old = [it.link(links, 50), it.link(links, 60)];
+  assert.equal(links.isInLine(), true);
+  // the context is taken away and given back, and nobody has asked meanwhile
+  for (const { prog } of old) gone.add(prog);
+  it.card.until = it.card.at;
+  const anew = it.link(links, 30);
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew)], [true, false]);
+  it.card.at = 31;
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew), links.isBeside(), visit(box, it).isBeside()], [false, true, false, false]);
+  assert.equal(links.isLinked(it.gl, old[0]), null, 'whoever still asks for it is told that there is none');
+  // let go of behind another that the card is at
+  const at = it.link(links, 40), let_ = it.link(links, 1);
+  gone.add(let_.prog);
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, at), links.isBeside()], [true, false, false]);
+});
+
 test('of a card that does not say when a program is linked nothing is kept, and it is asked nothing', () => {
   const it = createCard({ says: false }), links = visit(drawer(), it), st = it.link(links, 1000);
   assert.deepEqual([links.isInLine(), links.isLinked(it.gl, st), it.card.polls], [false, true, 0]);
@@ -182,6 +202,31 @@ test('in its line: whoever is told that all of his are there finds it free, and 
   it.run(70); assert.equal(aside.begin(true), true);
   it.run(140); assert.equal(done, 0, 'its own are through, and another is at the card');
   it.run(300); assert.deepEqual([done >= 170 && done <= 190, it.card.asked], [true, []], `told after ${done} ms, of 170`);
+});
+
+// (a link that opens on the Surface under the Jets: the figure's programs, begun behind the fluid's, were through with them, and waited for forty first draws of the fluid's, 3.3 s after the load and not 1.6)
+test('in its line: what is linked for a picture that waits is taken before the card is given the next first draws of another', () => {
+  const it = pageOn({ inLine: true }), done = {}, draws = (n) => Array.from({ length: n }, () => ({ weight: 1000, draw() {} }));
+  it.queue.compileBatchAsync(it.gl, [program(100), program(100)], { firstDraws: () => draws(5), onDone() { done.jets = it.card.at; } });
+  it.queue.compileBatchAsync(it.gl, [program(50)], { onDone() { done.figure = it.card.at; } });
+  it.run(2000);
+  assert.ok(done.figure >= 250 && done.figure <= 290, `the figure's are there after ${done.figure} ms, of 250`);
+  assert.ok(done.jets > done.figure, `and the others, with ten first draws of 30 ms, after ${done.jets}`);
+  assert.deepEqual(it.card.asked, []);
+});
+
+// (the Surface's, as its canvas was lost and given back within 10 ms: they were in the making for as long as the page was open, and nothing was made ahead beside them)
+test('a batch whose context went and came back between two looks is over, and holds up no other', () => {
+  const it = pageOn({ inLine: true }), gone = new Set(), ask = it.gl.getProgramParameter; let made = 0, told = 0, let_ = 0;
+  it.gl.getProgramParameter = (p, what) => (gone.has(p) ? null : ask(p, what));
+  it.queue.compileBatchAsync(it.gl, [program(100), program(100)], { onDone() { told++; }, onCancel() { let_++; } });
+  it.run(50);
+  for (const p of it.card.begun) gone.add(p);
+  it.card.until = it.card.at;
+  it.queue.compileBatchAsync(it.gl, [program(30, true)], { patient: true, onDone() { made = it.card.at; } });
+  it.run(9000);
+  assert.deepEqual([told, let_, it.queue.isActive()], [0, 1, false]);
+  assert.ok(made > 50 && made < 140, `the other is made after ${made} ms, of 80`);
 });
 
 test('in its line: of the programs that are made aside a long one waits until it is wanted, or nobody would see it', () => {
