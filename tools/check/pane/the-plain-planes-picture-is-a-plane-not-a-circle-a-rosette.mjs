@@ -1,3 +1,4 @@
+import { pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, open, rest, inked } from '../harness.mjs';
 
 // ---- his note of Sat 5 Dec 2026, 17:03: "For the rosette view, the dot should just be an infinite Euclidean plane,
@@ -13,12 +14,12 @@ section('his note of Sat 5 Dec 2026, 17:03: the plain plane\'s picture is a plan
   const VIEW = 2.88;
   const desk = { viewport: { width: 1100, height: 800 }, colorScheme: 'dark' }, phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
   const jetsUp = (pg) => pg.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'jets' && fl.ready && fl.active && !s.moving && !!window.orbiflow.jets(); }, null, { timeout: 20000 }).then(() => true, () => false);
-  // (the picture's frame: its half-width and half-height in the plane's measure, how far its corners are from its
+  // (the picture's frame: its half-width and half-height in the plane's measure, how far the farthest of its corners is from its
   // middle, where the kept point stands in it, and the measure every other flat pattern is fitted by)
   const frame = (pg) => pg.evaluate(() => {
-    const h = window.orbiflow.disc.halfE(), s = window.orbiflow.state(), r = document.getElementById('c2').getBoundingClientRect(), m = window.orbiflow.model(), V = m.st.view, c = 3.2;
+    const h = window.orbiflow.disc.halfE(), s = window.orbiflow.state(), r = document.getElementById('c2').getBoundingClientRect(), m = window.orbiflow.model(), V = m.st.view, c = 3.2, pv = window.orbiflow.paintView();
     const at = m.st.rosette ? [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5]] : [0, 0];
-    return { sig: s.sig, print: s.print, zoom: s.zoom, address: s.address, half: h, corner: Math.hypot(h[0], h[1]), at, far: Math.hypot(h[0] + Math.abs(at[0]), h[1] + Math.abs(at[1])), flat: window.orbiflow.disc.Rpx() / window.orbiflow.disc.scaleE, box: [r.width, r.height] };
+    return { sig: s.sig, print: s.print, zoom: s.zoom, address: s.address, half: h, corner: Math.hypot(Math.max(pv.cx, pv.W - pv.cx), Math.max(pv.cy, pv.H - pv.cy)) / pv.scaleE, over: document.querySelector('main.app').getBoundingClientRect().left < r.right - 100, at, far: Math.hypot(h[0] + Math.abs(at[0]), h[1] + Math.abs(at[1])), flat: window.orbiflow.disc.Rpx() / window.orbiflow.disc.scaleE, box: [r.width, r.height] };
   });
   // (how much of the picture is lit, in parts of a hundred: in each of its four corners, a square 0.18 of its side;
   // in each of nine equal parts; and in all)
@@ -45,6 +46,17 @@ section('his note of Sat 5 Dec 2026, 17:03: the plain plane\'s picture is a plan
   const g0 = await frame(P);
   ok(up && g0.sig === '•' && Math.abs(g0.corner - VIEW) < 1e-6 && Math.abs(g0.box[0] - g0.box[1]) > 40 && Math.hypot(g0.at[0], g0.at[1]) < 1e-9 && g0.half[0] < VIEW && g0.half[1] < VIEW,
     'the plain plane\'s picture is fitted by its corners: they stand 2.88 from its middle, which is as far as the ink of its fluid is whole, on a picture that is not square', `(${r0(g0.box[0])} by ${r0(g0.box[1])} px: ${g0.half.map((v) => v.toFixed(3)).join(' by ')} to its sides, ${f4(g0.corner)} to its corners)`);
+
+  // -- and at his wide screens, where the card of controls lies over the picture: the window is all plane there too. (From Wed 16 to Sun 27 Dec 2026 the
+  // plain plane stood in the room beside the card, as the round pictures do since then, and was fitted to that: the end of its pool came into the picture,
+  // the right corners at 3.8 to 4.2 from its middle, and the last quarter of his laptop's window, and of the iPad's, stood bare: src/open-space.js)
+  {
+    const at = [];
+    for (const { id, viewport } of pickDevices('all').filter((d) => d.viewport.width > 1000)) { await P.setViewportSize(viewport); await P.waitForTimeout(300); await rest(P); at.push({ id, ...(await frame(P)) }); }
+    await P.setViewportSize(desk.viewport); await P.waitForTimeout(300); await rest(P);
+    ok(at.length >= 5 && at.every((g) => g.over && Math.abs(g.corner - VIEW) < 1e-6),
+      'and so it is at each of his wide screens, the laptop and the iPad, in their own windows and in Spacesheep\'s frame, with the card of controls over it: no corner of the window is farther from its middle', `(${at.map((g) => `${g.id}: ${f4(g.corner)}${g.over ? '' : ', and no card over it'}`).join('; ')})`);
+  }
 
   // -- the plain plane: its three jets ink it across
   {
