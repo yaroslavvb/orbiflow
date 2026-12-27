@@ -114,6 +114,15 @@ export function chartWay(id, X, omega, param, R, tau0, tau1, out = new Float32Ar
 /** By what share a zoom has made the picture larger since each of those moments, from z0 to z1 (logarithms) over the exposure. */
 export const zoomGrowth = (z0, z1, out = new Float32Array(WAY_PARTS)) => { WAY_AT.forEach((s, i) => { out[i] = Math.expm1(z0 + s * (z1 - z0)); }); return out; };
 
+/**
+ * What the plane's own motion X (Play that turns it about a point, a slide on the projective chart) adds over tau seconds to a place w: [x, y, z, t], that is (x + i y) w + (z + i t). at: the place that w is told from
+ * (ball-near.js, w0), or the plane's own middle. (cos - 1 as twice the square of a sine, for a small turn's cosine has no digits left)
+ */
+export function planeWay(X, tau, at = [0, 0]) {
+  const angle = 2 * (X?.k || 0) * tau, x = -2 * Math.sin(angle / 2) ** 2, y = Math.sin(angle), [z, t] = eApply(eExp({ k: X?.k || 0, br: X?.br || 0, bi: X?.bi || 0 }, tau), [0, 0]);
+  return [x, y, x * at[0] - y * at[1] + z, x * at[1] + y * at[0] + t];
+}
+
 /** Whether the frame's motion moves the picture on chart `id`: the plane's step, or on Riemann's sphere its turn. */
 export function chartMotionMoves(id, X, omega) {
   return moves(X) || (id === E_CHART_RIEMANN && !!omega && omega.radPerSec > 0);

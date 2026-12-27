@@ -9,9 +9,10 @@ import { geometry, isGeoStale, seamsMirror } from './tree.js';
 import { chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
+import { ballOf, fromAnchor, poseAt, setBall, turnPx } from './ball-near.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
-import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
+import { isDiscChart, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { setFadeZUniform } from './chain-gl-insts.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
@@ -57,15 +58,17 @@ defineFlag('domain.gl.bakeSize', 2048, { type: 'number', min: 256, max: 2048, de
 const FAR_SIZE = 256;
 const NO_GROUND = [0, 0, 0];
 /**
- * What the flat shader is told of a frame's exposure, where it exposes by itself (exposedFrom): the ball's turn over the open time, its
- * axis and its angle; the plane's own turn, its slide and the zoom's logarithm; and the point that the zoom goes about. As chain-gl's shutter reads a motion
- * (runEChartBlurPass, runPlannedBlur). null where nothing is open.
+ * What the flat shader is told of a frame's exposure, where it exposes by itself (exposedWay): the ball's turn over the open time (near: the ball's record, ball-near.js; null on the projective disc), what the plane's own
+ * motion adds to a place, by how much larger a zoom has made the picture, less one, and the place that the zoom goes about. As chain-gl's shutter reads a motion (runEChartBlurPass, runPlannedBlur). null where nothing is open.
  */
-function exposureOf(motion, onBall) {
+function exposureOf(motion, Ge, near) {
   const T = exposureSpan(motion);
   if (!(T > 0)) return null;
-  const X = motion.X || {}, om = onBall ? motion.omega : null, rate = om && om.radPerSec > 0 ? om.radPerSec : 0, part = motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
-  return { turn: rate ? [om.wx / rate, om.wy / rate, om.wz / rate, rate * T] : [0, 0, 1, 0], slide: [2 * (X.k || 0) * T, (X.br || 0) * T, (X.bi || 0) * T, Number.isFinite(motion.zoomLog) ? motion.zoomLog * part : 0], about: motion.zoomAbout || [0, 0] };
+  const om = near && motion.omega, part = motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1, [ax, ay] = motion.zoomAbout || [0, 0];
+  return {
+    turn: om ? turnPx([om.wx, om.wy, om.wz], T, Ge.Rpx) : [0, 0, 0], slid: planeWay(motion.X, T, near ? near.w0 : undefined),
+    grown: Number.isFinite(motion.zoomLog) ? Math.expm1(motion.zoomLog * part) : 0, about: near ? fromAnchor(near, Ge.cx + ax, Ge.cy + ay) : [ax / Ge.Rpx, -ay / Ge.Rpx],
+  };
 }
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
@@ -730,17 +733,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform2f(u.uCenter, p.cx, p.cy);
     gl.uniform1f(u.uScaleE, p.scaleE);
     if (u.uEuclidChart !== undefined && u.uEuclidChart !== null) gl.uniform1i(u.uEuclidChart, p.chartId);
-    if (u.uEuclidParam !== undefined && u.uEuclidParam !== null) {
-      if (p.chartId === PROJ_ID) gl.uniform4f(u.uEuclidParam, p.projR, 0, 0, 0);
-      else if (p.chartId === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, p.stereoR, 0, 0, 0);
-      else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
-    }
+    if (u.uEuclidParam !== undefined && u.uEuclidParam !== null) gl.uniform4f(u.uEuclidParam, p.chartId === PROJ_ID ? p.projR : 0, 0, 0, 0);
     if (u.uRpx !== undefined && u.uRpx !== null) gl.uniform1f(u.uRpx, p.Rpx);
     if (u.uDpr !== undefined && u.uDpr !== null) gl.uniform1f(u.uDpr, p.fboDpr);
-    if (u.uRiemannT !== undefined && u.uRiemannT !== null) {
-      mat3Buf.set(p.riemannView || defaultRiemannView('wallpaper'));
-      gl.uniformMatrix3fv(u.uRiemannT, false, mat3Buf);
-    }
+    if (p.near) setBall(gl, u, p.near);
     gl.uniform2f(u.uSize, p.W, p.H);
     gl.uniform2f(u.uInvPxScale, p.invPxScaleX, p.invPxScaleY);
     gl.uniform3f(u.uVi0, p.Vi[0], p.Vi[1], p.Vi[2]);
@@ -777,7 +773,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1f(u.uOver, p.over ? 1 : 0);
     gl.uniform1f(u.uShade, p.shadeLater ? 0 : 1);
     gl.uniform1f(u.uOpen, p.opened ? 1 : 0);
-    if (p.opened) { gl.uniform4f(u.uTurn, ...p.opened.turn); gl.uniform4f(u.uSlide, ...p.opened.slide); gl.uniform2f(u.uPivot, p.opened.about[0] / p.Rpx, -p.opened.about[1] / p.Rpx); }
+    if (p.opened) { gl.uniform3f(u.uBallTurn, ...p.opened.turn); gl.uniform4f(u.uSlid, ...p.opened.slid); gl.uniform1f(u.uGrown, p.opened.grown); gl.uniform2f(u.uPivot, ...p.opened.about); }
     gl.uniform1f(u.uFar, far ? 1 : 0);
     // (a sampler with nothing of its own to read looks at the atlas, which is bound)
     gl.uniform1i(u.uFarTex, far ? 1 : 0);
@@ -936,7 +932,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let drsScale = 1;
 
     // (the marks alone take their exposure in the pass that draws them, and go straight to the screen)
-    const opened = alone && echart && motion && motion.open > 0 ? exposureOf(motion, echart.id === RIEMANN_ID) : null;
+    const near = Ge && Ge.chartId === RIEMANN_ID ? ballOf(Ge) : null, opened = alone && echart && motion && motion.open > 0 ? exposureOf(motion, Ge, near) : null;
     if (useBlur && !alone) {
       if (typeof chainGL.getBlurTarget === 'function') {
         sharpSlot = chainGL.getBlurTarget(wPx, hPx, opts.drsTier || 0, dpr, travel);
@@ -979,15 +975,16 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.bindVertexArray(emptyVao);
 
       if (domain.kind === 'E') {
-        const Vi = picToDom.Vi && (whole ? homeVi(picToDom.Vi, domain) : picToDom.Vi);
+        // (the pattern's place is told at home, less whole steps of the cell that it repeats by: its colours', where they go by turns)
+        const cell = whole ? printCell(opts, domain) : domain, Vi = picToDom.Vi && (near ? poseAt(picToDom.Vi, near, cell) : whole ? homeVi(picToDom.Vi, cell) : picToDom.Vi);
         if (!Vi) {
           gl.bindVertexArray(null);
           gl.bindTexture(gl.TEXTURE_2D, null);
           return fail('missing-vi');
         }
-        submitDomainEPass(whole ? printCell(opts, domain) : domain, entry, {
-          cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, stereoR: Ge.stereoR,
-          Rpx: Ge.Rpx, fboDpr, riemannView: Ge.riemannView, W, H, invPxScaleX, invPxScaleY,
+        submitDomainEPass(cell, entry, {
+          cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, near,
+          Rpx: Ge.Rpx, fboDpr, W, H, invPxScaleX, invPxScaleY,
           Vi, dstLinear, groundLin, groundSrgb, over: alone, shadeLater, opened, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
           marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin }),
         });
@@ -1139,8 +1136,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         });
       } else {
         submitDomainEPass(domain, entry, {
-          cx: 1, cy: 1, scaleE: 1, chartId: PLANE_ID, projR: 0, stereoR: 0, Rpx: 1, fboDpr: 1,
-          riemannView: I3, W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, Vi: WARM_VI,
+          cx: 1, cy: 1, scaleE: 1, chartId: PLANE_ID, projR: 0, Rpx: 1, fboDpr: 1, W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, Vi: WARM_VI,
           dstLinear, groundLin: WARM_GLIN, groundSrgb: WARM_GSRGB,
         });
       }

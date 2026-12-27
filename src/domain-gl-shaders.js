@@ -1,7 +1,8 @@
 // domain-gl-shaders.js — the GLSL that folds each pixel home into the piece of a hyperbolic or a flat surface, and
 // reads there the picture baked once (domain-gl.js).
 
-import { WALL_UBO_GLSL, RIEMANN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
+import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
+import { BALL_GLSL, BALL_STEPS_GLSL, BALL_MOVED_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { MAX_FLUID_WALLS } from './fluid-domain.js';
 import { SWOLLEN } from './domain-bake.js';
@@ -613,31 +614,34 @@ uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
 uniform float uRpx;
 uniform float uDpr;
-uniform mat3 uRiemannT;
 uniform sampler2D uFarTex;     // the same cell once more, small, and edge to edge in the lattice's own two steps
 uniform float uFar;            // 1: there is one
 uniform float uOver;           // 1: the picture is laid over another canvas, and has no ground
 uniform float uShade;          // 1: the ball's shade is laid here; 0: by the shutter, on what it has exposed (FLOW_ECHART_FS)
 uniform float uOpen;           // 1: the shutter is open in this pass (the marks alone), and over that time
-uniform vec4 uTurn;            // the ball turns: about this way, by this angle
-uniform vec4 uSlide;           // and the plane: it turns by x, slides by yz, and the picture grows by the power w of e
-uniform vec2 uPivot;           // about this point, in the rim's radii from the middle
+uniform vec4 uSlid;            // the plane goes by itself: that adds uSlid.xy times a place to it, and uSlid.zw
+uniform float uGrown;          // and by how much larger a zoom has made the picture since the shutter opened, less one
+uniform vec2 uPivot;           // about this place: px from the anchor on the ball, and of the disc in its radii from the middle, y up
 out vec4 o;
-` + SRGB_GLSL + RIEMANN_GLSL + LINES_GLSL + FLAT_LAW_GLSL + FLAT_MARKS_GLSL + `
-// The place of the plane that stood at the point u of the ball or the disc as the shutter opened (e-chart-motion.js, chartTapPoint).
-vec2 exposedFrom(vec2 u) {
-  u = mix(uPivot, u, exp(uSlide.w));
-  float r2 = dot(u, u);
-  if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
-  vec3 p = vec3(u, sqrt(1.0 - r2));
-  vec2 wp = uEuclidParam.x * u / p.z;
+` + SRGB_GLSL + BALL_GLSL + BALL_STEPS_GLSL + BALL_MOVED_GLSL + LINES_GLSL + FLAT_LAW_GLSL + FLAT_MARKS_GLSL + `
+// How far the plane's place under the pixel (wp) goes over the plane while the shutter is open: from where it stood as that opened (e-chart-motion.js, chartTapPoint).
+vec2 exposedWay(vec2 pos, vec2 wp) {
+  vec2 was;
   if (uEuclidChart == 2) {
-    p = p * cos(uTurn.w) + cross(uTurn.xyz, p) * sin(uTurn.w) + uTurn.xyz * (dot(uTurn.xyz, p) * (1.0 - cos(uTurn.w)));
-    vec3 q = uRiemannT * p;
-    wp = uEuclidParam.x * q.xy / riemannDenom(q);
+    vec2 d = ballD(pos);
+    float room, up, px;
+    vec3 e = ballAt(d + uGrown * (d - uPivot), room, up);
+    // (a place that the zoom had not yet brought onto the ball: as it is now)
+    if (room < 0.0) e = ballAt(d, room, up);
+    was = ballPlane(ballMoved(e, ballUnit(e, up), 1.0), px);
+  } else {
+    vec2 u = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / max(1e-4, uRpx);
+    u += uGrown * (u - uPivot);
+    float r2 = dot(u, u);
+    if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
+    was = uEuclidParam.x * u * inversesqrt(1.0 - r2);
   }
-  float th = uSlide.x, c = cos(th), s = sin(th), A = abs(th) > 1e-4 ? s / th : 1.0 - th * th / 6.0, B = abs(th) > 1e-4 ? (1.0 - c) / th : 0.5 * th;
-  return vec2(c * wp.x - s * wp.y, s * wp.x + c * wp.y) + vec2(uSlide.y * A - uSlide.z * B, uSlide.y * B + uSlide.z * A);
+  return was - wp + ballMul(uSlid.xy, was) + uSlid.zw;
 }
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
@@ -652,6 +656,15 @@ void main() {
     wp = vec2((pos.x - uCenter.x) * invS, -(pos.y - uCenter.y) * invS);
     dwpDx = vec2(invS, 0.0);
     dwpDy = vec2(0.0, invS);
+  } else if (uEuclidChart == 2) {
+    // (the ball: wp is told from its anchor's place, and so are the pose's rows)
+    float room, up, px;
+    vec3 e = ballAt(ballD(pos), room, up), pScreen = ballUnit(e, up);
+    rimCov = clamp(0.5 - ballRim(room) * uDpr, 0.0, 1.0);
+    if (rimCov <= 0.002) discard;
+    globeShade = ${GLOBE_SHADE_GLSL};
+    wp = ballPlane(e, px);
+    ballSteps(e, up, dwpDx, dwpDy);
   } else {
     float distRim = length(pos - uCenter) - uRpx;
     rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
@@ -659,37 +672,17 @@ void main() {
     float invR = 1.0 / max(1e-4, uRpx);
     vec2 u = vec2((pos.x - uCenter.x) * invR, -(pos.y - uCenter.y) * invR);
     float r2 = dot(u, u);
-    if (uEuclidChart == 1) {
-      if (r2 > 0.9994) {
-        u *= inversesqrt(r2) * sqrt(0.9994);
-        r2 = 0.9994;
-      }
-      float oneMinusR2 = max(6e-4, 1.0 - r2);
-      float s = inversesqrt(oneMinusR2);
-      wp = uEuclidParam.x * u * s;
-      float k = uEuclidParam.x * s * s * s * invR;
-      dwpDx = k * vec2(1.0 - u.y * u.y, u.x * u.y);
-      dwpDy = k * vec2(u.x * u.y, 1.0 - u.x * u.x);
-      if (oneMinusR2 < 0.03) edgeFade = smoothstep(0.002, 0.030, oneMinusR2);
-    } else {
-      if (r2 >= 1.0) {
-        u *= inversesqrt(r2) * 0.9999;
-        r2 = dot(u, u);
-      }
-      float pz = sqrt(max(1e-5, 1.0 - r2));
-      vec3 pScreen = vec3(u, pz);
-      globeShade = ${GLOBE_SHADE_GLSL};
-      vec3 q = uRiemannT * pScreen;
-      float denom = riemannDenom(q);
-      float invD = 1.0 / denom;
-      wp = uEuclidParam.x * q.xy * invD;
-      vec3 dqDux = uRiemannT * vec3(1.0, 0.0, -u.x / pz);
-      vec3 dqDuy = uRiemannT * vec3(0.0, 1.0, -u.y / pz);
-      vec2 qxyD = q.xy * invD;
-      float jScale = uEuclidParam.x * invD * invR;
-      dwpDx = jScale * (dqDux.xy - qxyD * dqDux.z);
-      dwpDy = jScale * (dqDuy.xy - qxyD * dqDuy.z);
+    if (r2 > 0.9994) {
+      u *= inversesqrt(r2) * sqrt(0.9994);
+      r2 = 0.9994;
     }
+    float oneMinusR2 = max(6e-4, 1.0 - r2);
+    float s = inversesqrt(oneMinusR2);
+    wp = uEuclidParam.x * u * s;
+    float k = uEuclidParam.x * s * s * s * invR;
+    dwpDx = k * vec2(1.0 - u.y * u.y, u.x * u.y);
+    dwpDy = k * vec2(u.x * u.y, 1.0 - u.x * u.x);
+    if (oneMinusR2 < 0.03) edgeFade = smoothstep(0.002, 0.030, oneMinusR2);
   }
   vec2 w = vec2(uVi0.x * wp.x + uVi0.y * wp.y + uVi0.z, uVi1.x * wp.x + uVi1.y * wp.y + uVi1.z);
   vec2 lat = vec2(uInvLat.x * w.x + uInvLat.y * w.y, uInvLat.z * w.x + uInvLat.w * w.y);
@@ -721,7 +714,7 @@ void main() {
   }
   if (uMarkN + uMarkP > 0) {
     vec2 way = vec2(0.0);
-    if (uOpen > 0.5) { vec2 was = exposedFrom(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / max(1e-4, uRpx)); way = vec2(dot(uVi0.xy, was), dot(uVi1.xy, was)) + vec2(uVi0.z, uVi1.z) - w; }
+    if (uOpen > 0.5) { vec2 gone = exposedWay(pos, wp); way = vec2(dot(uVi0.xy, gone), dot(uVi1.xy, gone)); }
     vec4 ink = marksAt(w, lat, dx, dy, uInvPxScale, way);
     if (uBakeLinear < 0.5 && ink.a > 0.0) ink.rgb = linToSrgb(ink.rgb / ink.a) * ink.a;
     c = ink + c * (1.0 - ink.a);

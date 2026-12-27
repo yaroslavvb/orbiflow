@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ballOf, packNear, poseAt } from '../src/ball-near.js';
+import { planeWay } from '../src/e-chart-motion.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import {
@@ -204,7 +206,7 @@ test('DISPLAY_E_FS and DOMAIN_E_FS declare Euclidean chart uniforms and paths', 
     'uniform vec4 uEuclidParam;',
     'uniform float uRpx;',
     'uniform float uDpr;',
-    'uniform mat3 uRiemannT;',
+    'uniform vec4 uBall0;',
     'textureGrad(uBakeTex, uv, ddx, ddy)',
     'globeShade',
   ]) {
@@ -234,7 +236,7 @@ test('canRenderDomainGL accepts wallpapers in plane, proj, riemann (including 22
 
 // (until Mon 14 Dec 2026 the domain painter had no shutter on these two charts, and this test held that; since then
 // the frame's motion is carried through the chart, e-chart-motion.js, n-1214-204840)
-test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT as R^T, and blurs through the chart', () => {
+test('createDomainGLPass renders wallpapers on proj and riemann, tells the shader the ball\'s record, and blurs through the chart', () => {
   resetFlags();
   const gl = createTrackingGL();
   let blurCalls = 0;
@@ -300,14 +302,10 @@ test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT 
   assert.equal(blurCalls, 3);
   assert.equal(handed[2].motion.omega.radPerSec, 3);
 
-  // Verify column-major uRiemannT applied to pScreen = [0, 0, 1] gives q = R^T * [0, 0, 1] = [R[6], R[7], R[8]]
-  const mat = gl._lastUniform('uRiemannT');
-  assert.equal(mat.length, 9);
-  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv });
-  const unp = unprojectEuclid(GeRiem, GeRiem.cx, GeRiem.cy);
-  const denom = Math.max(1e-4, 1 + mat[8]);
-  assert.ok(Math.abs(GeRiem.stereoR * mat[6] / denom - unp.z[0]) < 1e-6);
-  assert.ok(Math.abs(GeRiem.stereoR * mat[7] / denom - unp.z[1]) < 1e-6);
+  // the ball as the shader is told it is the chart's own record (src/ball-near.js), and the piece's frame is the anchor's, less whole steps of the piece
+  const GeRiem = euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', riemannView: rv }), near = packNear(ballOf(GeRiem)), dom = buildFluidDomain(m), { Vi } = picToDomMatrix(m, dom), pose = poseAt(Vi, ballOf(GeRiem), dom);
+  for (const n of ['uBall0', 'uBall1', 'uBall2']) near[n].forEach((v, i) => assert.ok(Math.abs(gl._lastUniform(n)[i] - v) <= 1e-9 * Math.max(1, Math.abs(v)), `${n}[${i}]`));
+  [gl._lastUniform('uVi0'), gl._lastUniform('uVi1')].flat().forEach((v, i) => assert.ok(Math.abs(v - pose[i]) < 1e-9, `the pose's ${i}`));
 
   pass.destroy();
 });
@@ -343,11 +341,14 @@ test('the marks over another canvas are exposed in the pass that draws them: ove
   const motion = { open: 2 / 60, step: 1 / 60, X: { k: 0.3, br: 6, bi: -3 }, omega: { wx: 0, wy: 3, wz: 4, radPerSec: 5 }, zoomLog: 0.02 };
   const ball = pass.render({ ...ask, chart: 'riemann', motion });
   assert.deepEqual([ball.blurActive, ball.blurPasses, gl._lastUniform('uOpen')[0]], [true, 1, 1]);
-  near(gl._lastUniform('uTurn'), [0, 0.6, 0.8, 5 / 60], 'the ball\'s turn');
-  near(gl._lastUniform('uSlide'), [0.6 / 60, 6 / 60, -3 / 60, 0.02], 'the plane\'s');
+  const Rpx = 0.47 * 800, { w0 } = ballOf(euclidChartGeom('riemann', 800, 800, { subtype: 'wallpaper', scaleE: 140 }));
+  near(gl._lastUniform('uBallTurn'), [0, (3 / 60) * Rpx, (4 / 60) * Rpx], 'the ball\'s turn, px at its edge');
+  near(gl._lastUniform('uSlid'), planeWay(motion.X, 1 / 60, w0), 'the plane\'s, told at the anchor');
+  near(gl._lastUniform('uGrown'), [Math.expm1(0.02)], 'the zoom\'s');
   const disc = pass.render({ ...ask, chart: 'proj', motion });
   assert.equal(disc.blurActive, true);
-  near(gl._lastUniform('uTurn'), [0, 0, 1, 0], 'the projective disc has no ball to turn');
+  near(gl._lastUniform('uBallTurn'), [0, 0, 0], 'the projective disc has no ball to turn');
+  near(gl._lastUniform('uSlid'), planeWay(motion.X, 1 / 60), 'and its plane is told from its own middle');
   assert.deepEqual(noted, ['sharp', 'sharp', 'exposed', 'sharp', 'exposed']);
   pass.destroy();
 });

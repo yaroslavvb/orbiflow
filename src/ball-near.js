@@ -80,11 +80,14 @@ export function ballOf(G) {
   return (G.near = Object.assign(nearOf(G), { cx: G.cx, cy: G.cy, Rpx: G.Rpx, view: G.riemannView, S: G.stereoR, W: G.W, H: G.H }));
 }
 
+/** The place (x, y) of the picture as all are told from the anchor: px to the right and up. */
+export const fromAnchor = (N, x, y) => [x - N.at[0], N.at[1] - y];
+
 // ---- what the page asks of the chart (euclid-chart.js)
 
 /** The plane's place under the pixel (x, y): { w: told from the anchor's (N.w0), px: how many px of the ball its unit has there, up: how high it stands over the ball's edge, in radii, e: the place on the ball, px from the anchor }, or null beside the ball. */
 export function placeAt(N, x, y) {
-  const { k, p, c } = N, d = [x - N.at[0], N.at[1] - y], beyond = d[0] * (2 * p[0] + k * d[0]) + d[1] * (2 * p[1] + k * d[1]), room = N.room - beyond;
+  const { k, p, c } = N, d = fromAnchor(N, x, y), beyond = d[0] * (2 * p[0] + k * d[0]) + d[1] * (2 * p[1] + k * d[1]), room = N.room - beyond;
   if (!(room > 0)) return null;
   const up = Math.sqrt(k * room), z = -beyond / Math.max(1e-300, up + c), m = 1 - 0.25 * k * k * (d[0] * d[0] + d[1] * d[1] + z * z), lean = (d[0] * p[0] + d[1] * p[1]) / (1 + c) + z;
   const s = [(d[0] - p[0] * lean) / m, (d[1] - p[1] * lean) / m], bs = cmul(N.b, s), den = [1 - bs[0], -bs[1]], l = den[0] * den[0] + den[1] * den[1];
@@ -143,8 +146,6 @@ export function turnWay(turn, part, Rpx) {
   const angle = Math.hypot(...turn), [x, y, z] = angle > 0 ? turn.map((v) => v / angle) : [0, 0, 1], s = Math.sin(angle * part) * Rpx, h = Math.sin(0.5 * angle * part), o = 2 * h * h * Rpx;
   return [o * (x * x - 1), o * x * y + s * z, o * x * z - s * y, o * x * y - s * z, o * (y * y - 1), o * y * z + s * x, o * x * z + s * y, o * y * z - s * x, o * (z * z - 1)];
 }
-/** The plane's own turn by `angle` about its place P (told from the anchor's) as a shutter takes it: what it adds to a place w is (x + i y) w + (z + i t). */
-export function slidOf(P, angle) { const x = -2 * Math.sin(angle / 2) ** 2, y = Math.sin(angle); return [x, y, -(x * P[0] - y * P[1]), -(x * P[1] + y * P[0])]; }
 
 // ---- what a painter is told
 
