@@ -81,13 +81,13 @@ export function litCanvas({ pictures = false } = {}) {
     ctx, get ops() { return ops; }, clear() { ops = []; },
     at(p, ground) {
       let c = ground;
-      for (const { rows: rs, line, dash: d, rgb, a, picture, from, box } of ops) {
+      for (const { rows: rs, line, cap, dash: d, rgb, a, picture, from, box } of ops) {
         if (picture) {
           const i = Math.floor(from[0] + ((p[0] - box[0]) * from[2]) / box[2]), j = Math.floor(from[1] + ((p[1] - box[1]) * from[3]) / box[3]), q = 4 * (j * picture.width + i);
           if (p[0] >= box[0] && p[0] < box[0] + box[2] && p[1] >= box[1] && p[1] < box[1] + box[3]) c = c.map((x, n) => x + ((a * picture.data[q + 3]) / 255) * (picture.data[q + n] / 255 - x));
           continue;
         }
-        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0; return far < line / 2 && (!lap || u < d[0] + line / 2 || u > lap - line / 2); }) : inside(p, rs);
+        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0, more = cap === 'round' ? line / 2 : 0; return far < line / 2 && (!lap || u < d[0] + more || u > lap - more); }) : inside(p, rs);
         if (on) c = c.map((x, i) => x + a * (rgb[i] - x));
       }
       return c;

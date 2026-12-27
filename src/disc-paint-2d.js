@@ -19,7 +19,7 @@ import { calmMotion, density } from './browser.js';
 import { clamp01, mod, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
-import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt } from './pane-shutter.js';
+import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
@@ -945,7 +945,8 @@ export function createDiscPaint2D() {
     };
     const hiCol = markGlowInk(dark);
     // (the marks are listed, [{ c, x, y, r, alpha }…], and then laid: all of one look as one path, or, over a picture in motion, each through its shutter. pane-shutter.js: smearMarks gives back those that stand)
-    const standing = (list, look) => smearMarks(ctx, list, look, ({ c, r }) => { const n = ords ? ords[c.f] : 0; return !marked(n) || r < MARK_SHAPE_MIN || !c.T ? null : { n, turn: markTurn(c, markFrames, hypK, chart, uhpAngle, G) }; });
+    const shapeOf = ({ c, r }) => { const n = ords ? ords[c.f] : 0; return !marked(n) || r < MARK_SHAPE_MIN || !c.T ? null : { n, turn: markTurn(c, markFrames, hypK, chart, uhpAngle, G) }; };
+    const standing = (list, look) => smearMarks(ctx, list, look, shapeOf), glow = { width: 4.6, core: hiCol };
     const pathOf = (list) => { const path = new Path2D(); for (const m of list) putMark(path, m.c, m.r, m.x, m.y); return path; };
     const paintSelectedCones = (fillInk) => {
       const ports = [], cones = [];
@@ -966,12 +967,9 @@ export function createDiscPaint2D() {
         for (const { x, y, r } of rings) { selPorts.moveTo(x + r, y); selPorts.arc(x, y, r, 0, TAU); }
         ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts);
       }
-      const marks = standing(cones, { edge: 4.6, halo: hiCol, core: fillInk ? inkAt(ink, MARK_FADE) : hiCol });
-      if (marks.length) {
-        const selPath = pathOf(marks);
-        ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
-        if (fillInk) { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(selPath); ctx.globalAlpha = 1; }
-      }
+      const lit = smearRings(ctx, cones, glow, shapeOf), filled = fillInk ? standing(cones, { core: inkAt(ink, MARK_FADE), ground: GLOW_LIGHT }) : [];
+      if (lit.length) { ctx.strokeStyle = hiCol; ctx.lineWidth = glow.width; ctx.stroke(pathOf(lit)); }
+      if (filled.length) { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(pathOf(filled)); ctx.globalAlpha = 1; }
     };
     /** The rings with their numbers, of high orders, `ink` theirs. */
     const paintBadges = (badges, ink) => {
@@ -989,11 +987,11 @@ export function createDiscPaint2D() {
       const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
       const lit = showHi && selC.has(c.f), one = [{ c, n: ord, r: R2, x: px, y: py, alpha: rRes.alpha }];
       if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) { paintBadges(one, o.colors[c.f]); return; }
-      if (lit && shutterOn(ctx)) standing(one, { edge: 4.6, halo: hiCol, core: hiCol });
+      if (lit && shutterOn(ctx)) smearRings(ctx, one, glow, shapeOf);
       if (!standing(one, { pen: markPen(R2), halo: ink, core: o.colors[c.f] }).length) return;
       const bp = pathOf(one);
       if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
-      if (lit) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
+      if (lit) { ctx.strokeStyle = hiCol; ctx.lineWidth = glow.width; ctx.stroke(bp); }
       ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
       ctx.lineWidth = markPen(R2); ctx.strokeStyle = ink; ctx.stroke(bp);
       ctx.globalAlpha = 1;
@@ -1446,7 +1444,7 @@ export function createDiscPaint2D() {
         if (o.kind === 'H') traceHypLine(pen, line.n, p);
         else { const big = Math.hypot(W, H) / scaleE; pen.moveTo(cx + scaleE * (line.p[0] - line.t[0] * big), cy - scaleE * (line.p[1] - line.t[1] * big)); pen.lineTo(cx + scaleE * (line.p[0] + line.t[0] * big), cy - scaleE * (line.p[1] + line.t[1] * big)); }
       };
-      strokeBy(ctx, [layCut], { width: 2.6, dash: [7, 5], core: own || arcInk, ...(own && { edge: 2.4, halo: underCutInk(dark) }) });
+      strokeBy(ctx, [layCut], { width: 2.6, dash: [7, 5], from: o.kind === 'H' ? null : [cx + scaleE * line.p[0], cy - scaleE * line.p[1]], core: own || arcInk, ...(own && { edge: 2.4, halo: underCutInk(dark) }) });
     }
   }
 

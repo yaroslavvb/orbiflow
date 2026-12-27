@@ -192,6 +192,28 @@ test('the dashes of the cut to come stand where they stood when a motion begins,
   assert.deepEqual(c.ops.map((o) => o.line), [1.3]);
 });
 
+// (a line that goes along itself stood sharp, its dashes with it: the cut to come of 3333, straight through the middle, under a zoom. tools/sharp-layers.mjs found it in the night of Sun 27 Dec 2026)
+test('dashes are smeared the way they go, along their line, across it and between the two, and where a zoom draws the line out through them', () => {
+  const far = [], seen = [], look = { width: 2.6, dash: [7, 5], core: '#ffffff' }, t0 = [0.8, -0.6], c = [430, 340];
+  for (const cap of ['butt', 'round']) for (const [name, move, turn] of [['along', { slide: 0.12 }, 0], ['across', { slide: 0.12 }, 90], ['between', { slide: 0.12 }, 35], ['along, slowly', { slide: 0.03 }, 0], ['a zoom', { zoom: 0.04 }, 0], ['a zoom, slowly', { zoom: 0.012 }, 60]]) {
+    const A = posed('442', 'plane', move), S = shownBy(A), a = (turn * Math.PI) / 180, t = [t0[0] * Math.cos(a) - t0[1] * Math.sin(a), t0[0] * Math.sin(a) + t0[1] * Math.cos(a)], G = A.pane.euclidGeom(), mid = name.startsWith('a zoom') ? [G.cx, G.cy] : c;
+    const ends = [-300, 300].map((l) => [mid[0] + l * t[0], mid[1] + l * t[1]]), lay = (ctx, [p, q]) => { ctx.lineCap = cap; strokeBy(ctx, [(pen) => { pen.moveTo(...p); pen.lineTo(...q); }], look); };
+    S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
+    lay(S.ctx, ends);
+    const shut = shutterOn(S.ctx), back = ends.map((p) => shut.oneBack(p)), N = 28, w = exposureWeights(N, Math.max(0, shut.steps - 1)), at = (s) => { const c = litCanvas(); lay(c.ctx, ends.map((p, i) => [p[0] + s * back[i][0], p[1] + s * back[i][1]])); return c; };
+    const all = Array.from({ length: N }, (_, j) => at(((j + 0.5) / N) * shut.steps)), stands = at(0), half = back[0].map((x, i) => (shut.steps * (x + back[1][i])) / 4);
+    let off = 0, was = 0, got = 0, light = 0;
+    for (let l = -110; l < 110; l += 1.7) for (const o of [-6, -3, -1, 0, 1, 3, 6]) {
+      const p = [mid[0] + half[0] + l * t[0] - o * t[1], mid[1] + half[1] + l * t[1] + o * t[0]], L = (c) => lightness(c) - lightness(BLACK), m = L(average(all.map((c, j) => [c.at(p, BLACK), w[j]]))), s = L(S.canvas.at(p, BLACK));
+      off += (m - s) ** 2; was += (m - L(stands.at(p, BLACK))) ** 2; got += s; light += m;
+    }
+    const line = `${name}, ${cap}: ${Math.hypot(...back[0]).toFixed(1)} and ${Math.hypot(...back[1]).toFixed(1)} px a picture, ${Math.sqrt(off / 910).toFixed(1)} L* off, a sharp one ${Math.sqrt(was / 910).toFixed(1)}, light ${(got / light).toFixed(2)}`;
+    seen.push(line);
+    if (!(off < 0.12 * was && got / light > 0.85 && got / light < 1.15)) far.push(line);
+  }
+  assert.deepEqual(far, [], seen.join('\n'));
+});
+
 // (such a one had a place at the corner of the canvas, from the row before its first or after its last, where there is nothing of it: a needle of no width from each of the cusps' dots over the Jets of 23∞, found in a still of Sat 26 Dec 2026)
 test('a small thing with no edge has every place of its smear near by, whichever way it goes', () => {
   let n = 0;

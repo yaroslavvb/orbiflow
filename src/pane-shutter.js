@@ -15,7 +15,7 @@
 
 import { openShutter } from './lit-exposure.js';
 import { sphereMarkPieces, rotatedAxes } from './sphere-marks.js';
-import { badgeOf } from './marks.js';
+import { badgeOf, isRingOrder } from './marks.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { exposedUnder, groundUnder } from './plan-pane.js';
 import { UHP_ID } from './chart-ids.js';
@@ -80,12 +80,13 @@ export function rowsBy(trace, fine = 0.05) {
 /** Rows of places as rows of vertices that go with no point of the picture: how each came over the step is `back` of it, or `back` itself for all of them. */
 export const cameBy = (rows, back) => rows.map((row) => row.map((at) => Object.assign(at, { back: typeof back === 'function' ? back(at) : back })));
 /**
- * Strokes, `traces` = [(pen) => …, …], each a path. The look: `width` px wide in the ink `core`, in dashes where there is a `dash`, and under it a line `edge` px wider in the ink `halo`.
+ * Strokes, `traces` = [(pen) => …, …], each a path. The look: `width` px wide in the ink `core`, in dashes where there is a `dash`, and under it a line `edge` px wider in the ink `halo`. `from`: the place [x, y] that a straight one is laid out from, its
+ * ends always as far from it.
  * At rest one after another; over a picture in motion all of them through its shutter.
  */
-export function strokeBy(ctx, traces, { width, edge = 0, dash = [], core, halo = core }) {
+export function strokeBy(ctx, traces, { width, edge = 0, dash = [], from = null, core, halo = core }) {
   const shut = shutterOn(ctx);
-  if (shut) { shut.stroke(ctx, traces.flatMap((trace) => rowsBy(trace)), { width, edge, dash: dash.length ? dash : null, core, halo }); return; }
+  if (shut) { shut.stroke(ctx, traces.flatMap((trace) => rowsBy(trace)), { width, edge, dash: dash.length ? dash : null, from, core, halo }); return; }
   for (const trace of traces) {
     ctx.beginPath(); trace(ctx);
     if (edge > 0) { ctx.lineWidth = width + edge; ctx.strokeStyle = halo; ctx.stroke(); }
@@ -109,39 +110,61 @@ export function strokeWithChart(ctx, trace, width, ink) {
 
 // ---- marks
 
-/** So many marks or rings of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. And one that reaches no further than SPECK_PX from its
- *  middle is a speck in any case, or, in a picture that goes less than SLOW_PX, no further than half of that. */
-const MOST_MARKS = 24, SPECK_PX = 5, SLOW_PX = 6;
+/** So many marks or rings of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. One that reaches no further than SPECK_PX from its middle is
+ *  a speck too, unless it is of the FEW largest or the picture goes less than SLOW_PX, where one sees its shape: then one of half that size is. */
+const MOST_MARKS = 24, FEW = 6, SPECK_PX = 5, SLOW_PX = 6;
 /** Those of the list that keep their shape; `more`: how much further each reaches than its r tells. */
 function inShape(list, more, { stepPx, steps }) {
-  const least = (stepPx * steps < SLOW_PX ? 0.5 : 1) * SPECK_PX - more, all = list.filter((m) => m.r > least);
-  return new Set(all.length > MOST_MARKS ? all.sort((a, b) => b.r - a.r).slice(0, MOST_MARKS) : all);
+  const all = list.filter((m) => m.r > SPECK_PX / 2 - more).sort((a, b) => b.r - a.r), seen = stepPx * steps < SLOW_PX ? all.length : all.filter((m) => m.r > SPECK_PX - more).length;
+  return new Set(all.slice(0, Math.min(MOST_MARKS, Math.max(FEW, seen))));
 }
+/** How light the glow of what is chosen is. */
+export const GLOW_LIGHT = 0.7;
 /** An ink at a part `k` of its strength. */
 export function inkAt(css, k) { const [r, g, b, a] = parseCssColor(css, [0.5, 0.5, 0.5, 1]); return `rgba(${Math.round(255 * r)},${Math.round(255 * g)},${Math.round(255 * b)},${a * k})`; }
 /** The vertex (lit-exposure.js) that a mark goes with: `v`, its own, or the copy's that it is of. */
 const vertexOf = (m) => m.v || [m.x, m.y, [m.c.p[0], m.c.p[1], m.c.p[2] ?? 1]];
+/** A dot that has as much in it as the mark of the order 2, 3 or 4 has a radius so many times that mark's (marks.js, markShape); the others are as large as a dot. */
+const AS_DOT = { 2: 0.71, 3: 0.8, 4: 0.86 }, asDot = (is) => (is && AS_DOT[is.n]) || 1;
 /**
  * Marks of one look, [{ c, x, y, r, alpha }…], `c` the copy that a mark is of (its point is c.p), each as its smear. The look: `core`, its ink; round it an `edge` px wide of the ink `halo`, both sides together, or a line of that ink
- * `pen` px wide on its outline. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, null for a dot. → those that stand, to be laid as at rest.
+ * `pen` px wide on its outline; `ground`: how light it is under them, where they lie on something else than the print's own ground. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, null for a dot. → those that stand, to be laid as at rest.
  */
-export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core }, shapeOf = () => null) {
+export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, ground }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   const most = inShape(list, (edge + pen) / 2, shut), things = [...most].map((m) => {
     const is = shapeOf(m), { x, y } = m, r = m.r - pen / 2;
     return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
   });
-  const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: m.r - pen / 2, alpha: m.alpha })), { edge: wide, core, halo });
-  return [...few, ...shut.shapes(ctx, things, { edge: wide, core, halo })].map((t) => t.m);
+  const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: (m.r - pen / 2) * asDot(shapeOf(m)), alpha: m.alpha })), { edge: wide, core, halo, ground });
+  return [...few, ...shut.shapes(ctx, things, { edge: wide, core, halo, ground })].map((t) => t.m);
 }
-/** Rings round marks as smearMarks has them, their line `width` px wide. */
-export function smearRings(ctx, list, { width, core }) {
+/** A middle that reaches no further than this to its sides, px, is not seen through a glow in motion. */
+const LEAST_FREE = 1.8;
+/** The band `width` px wide along the outline of the mark of an order, round at its corners as a stroke is: a convex piece to each side, or one for all of it where next to nothing is left free in its middle. */
+function bandOf({ n, turn }, { x, y, r }, width) {
+  const [poly] = sphereMarkPieces(n, x, y, r, rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
+  // (each side: its own way, a unit vector, the one out of the mark, and how far it is from the middle)
+  const sides = poly.map(([a, b], i) => {
+    const [c, d] = poly[next(i)], l = Math.hypot(c - a, d - b) || 1, ux = (c - a) / l, uy = (d - b) / l, deep = (a - x) * uy - (b - y) * ux;
+    return { ux, uy, ox: Math.sign(deep) * uy, oy: -Math.sign(deep) * ux, deep: Math.abs(deep) };
+  }), deep = Math.min(...sides.map((s) => s.deep)), free = 1 - half / deep;
+  const corner = (i) => { const [a, b] = poly[next(i)], s = sides[i], t = sides[next(i)], k = half / (Math.hypot(s.ox + t.ox, s.oy + t.oy) || 1); return [[a + half * s.ox, b + half * s.oy], [a + k * (s.ox + t.ox), b + k * (s.oy + t.oy)], [a + half * t.ox, b + half * t.oy]]; };
+  if (!(free * deep > LEAST_FREE)) return [poly.flatMap((_, i) => corner(i))];
+  // (a piece reaches a little over the one after it: side by side there would be a line between them)
+  const inner = ([a, b]) => [x + free * (a - x), y + free * (b - y)], over = ([a, b], { ux, uy }) => [a + 0.4 * ux, b + 0.4 * uy];
+  return poly.map(([a, b], i) => { const all = corner(i), s = sides[i]; return [[a + half * s.ox, b + half * s.oy], all[0], all[1], over(all[2], sides[next(i)]), over(inner(poly[next(i)]), sides[next(i)]), inner([a, b])]; });
+}
+/** Lines round marks as smearMarks has them, `width` px wide and along their outlines: the glow of what is chosen, through whose middle one sees what is under it. */
+export function smearRings(ctx, list, { width, core }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   // (one that goes further than it is large covers a place beside its way for as long as there is of it there: smear.js, smearOfDot. A slower one is a line that goes round)
   const most = inShape(list, width / 2, shut), went = new Set(), sets = [], things = [];
   for (const m of most) {
+    const is = shapeOf(m);
+    if (is) { went.add(m); things.push({ m, v: vertexOf(m), alpha: m.alpha, ...(isRingOrder(is.n) ? { dot: { x: m.x, y: m.y, r: m.r + width / 2 } } : { polys: () => bandOf(is, m, width) }) }); continue; }
     const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2;
     if (!back) continue;
     went.add(m);
@@ -150,7 +173,7 @@ export function smearRings(ctx, list, { width, core }) {
   }
   for (const { m } of [...shut.shapes(ctx, things, { edge: 0, core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core })]) went.delete(m);
   // (a smaller one has next to nothing in it: a speck, as much of one as it is filled)
-  const specks = list.filter((m) => !most.has(m)).map((m) => { const r = m.r + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * m.r * width) / (r * r)) }; });
+  const specks = list.filter((m) => !most.has(m)).map((m) => { const own = m.r * asDot(shapeOf(m)), r = own + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * own * width) / (r * r)) }; });
   return [...list.filter((m) => most.has(m) && !went.has(m)), ...shut.specks(ctx, specks, { core }).map((t) => t.m)];
 }
 /** The rings with a number in them, `n`, of the orders from ten on (marks.js, markBadge), in the ink `ink` on the ground's: a plate with a word, and the ring on its edge. */
