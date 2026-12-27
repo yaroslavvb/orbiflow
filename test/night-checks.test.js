@@ -75,6 +75,12 @@ test('main\'s health is each section\'s last word: a failure whose section had n
   const three = turn('2026-12-30', night([logged({ [b]: { 'it slides': 'ok', 'it rests': 'ok' } }), 0]), two.kept, { baseline: taken, sections: sections.filter((s) => s.name !== c) });
   assert.deepEqual([three.ratchet.freshCount, three.checks.failing, three.checks.total], [0, 2, 5]);
   assert.deepEqual(Object.keys(three.kept.sections).sort(), sections.filter((s) => s.name !== c).map((s) => s.id).sort());
+
+  // the fourth: what had held breaks, and it is said when and where it held; so it is the night after, and once it is looked at again
+  const broke = 'it rests (it held on the night of 2026-12-30, at feed30)', rest = { baseline: taken, sections: sections.filter((s) => s.name !== c) };
+  const four = turn('2026-12-31', night([logged({ [b]: { 'it slides': 'ok', 'it rests': 'FAIL' } }), 1]), three.kept, rest), five = turn('2027-01-01', night([logged({ [a]: { 'it stands': 'ok' } }), 0]), four.kept, rest);
+  const six = turn('2027-01-02', night([logged({ [b]: { 'it slides': 'ok', 'it rests': 'FAIL' } }), 1]), five.kept, rest);
+  assert.deepEqual([four, five, six].map((n) => n.ratchet.fresh), [[{ section: b, what: broke }], [{ section: b, what: `${broke} (as of the night of 2026-12-31)` }], [{ section: b, what: broke }]]);
 });
 
 test('a night that is cut, or whose batch cannot be judged, keeps what its other batches said, and says which was lost', () => {

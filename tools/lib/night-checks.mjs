@@ -52,7 +52,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  *   batches    batchesOf the night's log;   sections   the checks as main has them now;   was   what was kept;   lib, baseline   main's own tools/lib/ratchet.mjs and test/check-baseline.json
  *   night, sha   tonight's key and main's commit
  * → { kept, ratchet, checks }: what is kept for the next night, and the two parts of the lab's result (tools/jerk-daily/CONTRACT.md). `ratchet` is the night's own part, `whole: false`, and `fresh` has every new failure
- * that stands: tonight's, and with its night one that a section had when it was last looked at. `checks` is all of main: null counts until each section has had a turn, and `why` says so and what is new meanwhile.
+ * that stands: tonight's, and with its night one that a section had when it was last looked at; and with each the night and the commit at which it was seen to hold. `checks` is all of main: null counts until each section has had a turn, and `why` says so and what is new meanwhile.
  */
 export function healthOf({ batches, sections, was = null, lib, baseline, night, sha = null }) {
   const listed = new Map(sections.map((s) => [s.id, s.name])), kept = {}, named = lib.baselineKeys(baseline), astray = [], reasons = [], sum = { total: 0, failed: 0, known: 0, quiet: 0 }, mended = [], gone = [], flaky = [];
@@ -71,8 +71,10 @@ export function healthOf({ batches, sections, was = null, lib, baseline, night, 
     }
     const once = new Set(v.flaky.map((c) => c.key)), fails = run.checks.filter((c) => c.status === 'FAIL' && !once.has(c.key));
     for (const r of run.sectionRecords) {
-      const mine = (c) => c.section === r.section;
-      kept[r.sectionId] = { night, sha, ms: r.ms, total: r.count, failing: fails.filter(mine).map((c) => cut(c.what, 400)), fresh: v.fresh.filter(mine).map(brief) };
+      const mine = (c) => c.section === r.section, last = kept[r.sectionId];
+      // (when it was seen to hold: the commits since then are the ones to ask)
+      const held = (f) => last?.fresh.find((o) => o.key === f.key)?.held ?? (last?.night && !last.failing.includes(f.what) ? { night: last.night, sha: last.sha } : null);
+      kept[r.sectionId] = { night, sha, ms: r.ms, total: r.count, failing: fails.filter(mine).map((c) => cut(c.what, 400)), fresh: v.fresh.filter(mine).map(brief).map((f) => ({ ...f, held: held(f) })) };
       ran++;
     }
     astray.push(...v.fresh.filter((c) => !run.sectionRecords.some((r) => r.section === c.section)).map(brief));      // (an error that no section owns)
@@ -80,7 +82,8 @@ export function healthOf({ batches, sections, was = null, lib, baseline, night, 
     mended.push(...v.mended.map(brief)); gone.push(...v.gone.map(brief)); flaky.push(...v.flaky.map(brief));
     build ??= v.build ?? null;
   }
-  const at = Object.entries(kept).filter(([, s]) => s.night), standing = at.flatMap(([id, s]) => s.fresh.map((f) => ({ ...f, section: cut(listed.get(id), 300), ...(s.night === night ? {} : { what: `${f.what} (as of the night of ${s.night})` }) })));
+  const words = (f, s) => `${f.what}${f.held ? ` (it held on the night of ${f.held.night}${f.held.sha ? `, at ${f.held.sha.slice(0, 7)}` : ''})` : ''}${s.night === night ? '' : ` (as of the night of ${s.night})`}`;
+  const at = Object.entries(kept).filter(([, s]) => s.night), standing = at.flatMap(([id, s]) => s.fresh.map(({ held, ...f }) => ({ ...f, section: cut(listed.get(id), 300), what: words({ ...f, held }, s) })));
   const fresh = [...astray, ...standing].map(({ key, ...f }) => f), never = sections.length - at.length, judged = ran > 0;
   const ratchet = {
     ran: true, complete: judged, valid: judged, invalidReasons: reasons, via: 'lib', whole: judged && ran >= sections.length, sectionsRan: ran, sectionsListed: sections.length, ...sum,

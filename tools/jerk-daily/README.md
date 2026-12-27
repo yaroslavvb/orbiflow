@@ -172,7 +172,8 @@ and runs the lab there over ssh.
      `test/check-baseline.json` does not. All of them take an hour and more, so a night takes those whose turn is the
      longest ago, as many as its 25 minutes are for, in batches that are judged one by one
      (`tools/lib/night-checks.mjs`). All have had a turn after about three nights. What each section said at its last turn
-     is kept in `~/work/orbiflow-jerk-daily/health.json` on the mini. A batch that does not end is stopped, and its
+     is kept in `~/work/orbiflow-jerk-daily/health.json` on the mini, and with a new failure stand the night and the commit
+     at which it was last seen to hold. A batch that does not end is stopped, and its
      sections come first the next night and in smaller ones, until the one that never ends is alone and named. It does
      not start with the load over 8. (On the 13 nights from 15 to 27 Dec 2026 one run of them all was stopped before its
      end, and nothing was judged.)
