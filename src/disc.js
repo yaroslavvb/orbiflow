@@ -42,6 +42,7 @@ import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
+import { createPaneShutter, chartWent } from './pane-shutter.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
@@ -295,6 +296,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const spherePainter = createSpherePainter(labelTracker);
   const painter2D = createDiscPaint2D();
   const drawEuclidProjected = createEuclidDrawer(labelTracker);
+  const shutterOver = createPaneShutter(D);
   let W = 2, H = 2, openW = 2, dpr = 1, cx = 1, cy = 1, RpxBase = 1, Rpx = 1;
   let viewOffX = 0, viewOffY = 0; // screen-space chart center offset in units of RpxBase for pure Euclidean zoom
   let byHand = false;             // did a hand put the picture there (D.shiftBy)? Then no zoom draws it in again
@@ -976,6 +978,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const zoomShuts = !o.over && (D.exposesZoom(o.kind) || D.zoom === drawn.zoom);
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
+    // (what is laid over the picture on #c2 goes through a shutter of its own: pane-shutter.js. A rim that was laid so is laid anew)
+    if (shutterOver(apart ? null : o, effMotion)) c2RimKey = '';
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
     f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isRadial = isRadial; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
@@ -1449,7 +1453,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         }
         drew.patScale = 1.0;
         openBase();
-        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, glDrewLines: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
+        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, conesUnder: glCones, glDrewLines: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
         return drewProjGL;
       }
     }
@@ -1686,12 +1690,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
     const glDrewSegs = !!(glInfo && (glInfo.drewSegs || glInfo.drewOverlay));
-    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay));
+    // (over a print on a canvas of its own the cusps' dots are the pane's, in motion too: the card's shutter ends at the rim, and of a dot that stands on it half was gone, or all of it)
+    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay)) && !o.fluid;
     if (usedGL && glInfo && glInfo.blurActive && !marksOff) {
       if ((!glDrewCones && conesShown?.length > 0)
         || (!glDrewLines && !over && (linesShown?.length > 0 || glidesShown?.length > 0))
-        || (!glDrewSegs && !over && segsShown?.length > 0)
-        || (!glDrewIdeal && !over && idealShown?.length > 0)) {
+        || (!glDrewSegs && !over && segsShown?.length > 0)) {
         drew.unblurredMarks = true;
       }
     }
@@ -1748,7 +1752,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function meshPlane(o, f) {
     const { lod, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
-    const { segsShown, glidesShown, idealShown, RIB } = f;
+    const { segsShown, glidesShown, RIB } = f;
     const marksOnly = !o.underMesh && !!o.exposeGenerators;
     const marksOpts = marksOff ? null : {
       marksOnly, onGeneratorDraw: o.onGeneratorDraw,
@@ -1756,7 +1760,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
+      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ ...planeShutter(o), paintMesh: o.underMesh, marks: marksOpts });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
@@ -1811,7 +1815,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
-        if (o.kind === 'H' && !over && !deepState) {
+        const hasRim = o.kind === 'H' && !over && !deepState;
+        if (hasRim && chartWent(baseCtx)) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
+        else if (hasRim) {
           // (strokeRim's stroke, paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
           baseCtx.beginPath();
           if (isBand) { if (G.upright) { baseCtx.moveTo(G.xLeft, 0); baseCtx.lineTo(G.xLeft, H); baseCtx.moveTo(G.xRight, 0); baseCtx.lineTo(G.xRight, H); } else { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); baseCtx.moveTo(0, G.yTop); baseCtx.lineTo(W, G.yTop); } }
@@ -2092,6 +2098,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const ok = chainGL.reproject({ W, H, dpr, cx, cy, Rpx, chart, uhpAngle, zoom: D.zoom, motion: stepped, reprojPsu });
     if (!ok) { [drawn, zoomed] = was; return false; }
     drew.renderPath = ROWS.reproject.path;
+    if (shutterOver({ kind: 'H', dark, motion }, stepped)) c2RimKey = '';
     const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + (deepState ? `d${deepState.mode}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
     if (c2RimKey !== rimKey) {
       resetBaseCtx();

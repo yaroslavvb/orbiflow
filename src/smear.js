@@ -16,8 +16,8 @@ import { lightIn, lightOut, lerp, clamp } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 /** A colour is filled at so many heights as make about CORNERS corners of outlines in all, and between these numbers of heights. What goes no
- *  further than SLOW_PX has its heights within that, and needs few; and where there are many things those no larger than SMALL_PX have the least. */
-const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5;
+ *  further than SLOW_PX has its heights within that, and needs few; and so does an edge, unless its ink stands out from the ground by more than SEEN_EDGE; and where there are many things those no larger than SMALL_PX have the least: more than MANY of them no more than MOST_OF_MANY, and three times as many, as the dashes of a line are, no more than MOST_OF_DASHES. */
+const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, SEEN_EDGE = 0.4, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5, MANY = 12, MOST_OF_MANY = 9, MOST_OF_DASHES = 6;
 export const SLOW_PX = 5, SMALL_PX = 60;
 
 /** For how much of the exposure the middle of a smear is covered by a thing `o` times as wide as its way is long. */
@@ -51,42 +51,94 @@ function heightAt(soft, e) {
 //   x, y, nx, ny   where the place is, px, and the way across the thing there, a unit vector
 //   go, d          how far it went that way back while the shutter was open, px; and its ways back, [dx, dy] at so many times evenly spaced
 //   h, q; H, Q     how far the yellow reaches to either side of the place, px, and partOf that; the same of the dark edge round it
-/** The place a part `t` of the way between two. */
+/** How far a thing went by its ways back, px. */
+function farOf(d) {
+  let far = 0;
+  for (let i = 0; i < d.length; i += 2) far += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
+  return far;
+}
+/** The place a part `t` of the way between two. (Name by name: this is asked some thousand times a picture.) */
 export function between(a, b, t) {
-  const c = {}, d = new Float64Array(a.d.length);
-  for (const k in a) if (k !== 'd') c[k] = a[k] + t * (b[k] - a[k]);
+  const d = new Float64Array(a.d.length);
   for (let i = 0; i < d.length; i++) d[i] = a.d[i] + t * (b.d[i] - a.d[i]);
-  c.d = d;
-  return c;
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), nx: a.nx + t * (b.nx - a.nx), ny: a.ny + t * (b.ny - a.ny), go: a.go + t * (b.go - a.go), h: a.h + t * (b.h - a.h), q: a.q + t * (b.q - a.q), H: a.H + t * (b.H - a.H), Q: a.Q + t * (b.Q - a.Q), d };
 }
 
+// (one outline at a time, some thousand of them a picture: what one is made of is kept here, and nothing is made for it)
 const rear = [];
+let begun = false;
+/** One place of an outline at the height `at`: its front goes into the path, its rear is kept for the way back. `h`, `q`: how far it reaches to either side, and partOf that; `out`: how far beyond the place, along the thing. */
+function putPlace(ctx, { x, y, nx, ny, go, d }, h, q, out, at, dpr) {
+  // (many outlines, one hard on another, make an edge harder than one does: where the thing stands it is drawn in by a hair)
+  const P = d.length / 2, stands = 1 - 0.5 * dpr * Math.abs(go), half = stands > 0 ? Math.max(0, h - (0.2 / dpr) * stands) : h;
+  const i = Math.min(STEPS - 1, Math.floor(q)), g = at[i] + (q - i) * (at[i + 1] - at[i]), mx = x + out * ny, my = y - out * nx, first = go < 0 ? 0.5 - g : 0.5 + g;
+  for (let side = -1; side < 2; side += 2) {
+    const u = P * (side > 0 ? first : 1 - first), j = Math.min(P - 1, Math.floor(u)), f = u - j, o = 2 * j;
+    const px = mx + side * half * nx + (j ? (1 - f) * d[o - 2] : 0) + f * d[o], py = my + side * half * ny + (j ? (1 - f) * d[o - 1] : 0) + f * d[o + 1];
+    if (side > 0) rear.push(px, py); else if (begun) ctx.lineTo(px, py); else { ctx.moveTo(px, py); begun = true; }
+  }
+}
+function closeOutline(ctx) {
+  for (let i = rear.length - 2; i >= 0; i -= 2) ctx.lineTo(rear[i], rear[i + 1]);
+  if (begun) ctx.closePath();
+  rear.length = 0; begun = false;
+}
 /** The outline of a thing at one height of its smear, into the path. False: it is nowhere there for so long. `cap`: how far its ends reach beyond its last places. */
 function outline(ctx, { places, cap }, dark, { from, at }, dpr) {
-  const last = places.length - 1, P = places[0].d.length / 2, A = 2 * (1 - from * from), B = from * from;
-  let begun = false, any = false, was = 0;
-  const put = (c, q, out) => {
-    // (many outlines, one hard on another, make an edge harder than one does: where the thing stands it is drawn in by a hair)
-    const { go, nx, ny, d } = c, stands = 1 - 0.5 * dpr * Math.abs(go), all = dark ? c.H : c.h, h = stands > 0 ? Math.max(0, all - (0.2 / dpr) * stands) : all;
-    const i = Math.min(STEPS - 1, Math.floor(q)), g = at[i] + (q - i) * (at[i + 1] - at[i]), mx = c.x + out * ny, my = c.y - out * nx;
-    for (let side = -1; side < 2; side += 2) {
-      const u = P * (side * (go || 1) < 0 ? 0.5 - g : 0.5 + g), j = Math.min(P - 1, Math.floor(u)), f = u - j, o = 2 * j;
-      const x = mx + side * h * nx + (j ? (1 - f) * d[o - 2] : 0) + f * d[o], y = my + side * h * ny + (j ? (1 - f) * d[o - 1] : 0) + f * d[o + 1];
-      if (side > 0) rear.push(x, y); else if (begun) ctx.lineTo(x, y); else { ctx.moveTo(x, y); begun = any = true; }
-    }
-  };
-  const end = () => { for (let i = rear.length - 2; i >= 0; i -= 2) ctx.lineTo(rear[i], rear[i + 1]); if (begun) ctx.closePath(); rear.length = 0; begun = false; };
+  const last = places.length - 1, A = 2 * (1 - from * from), B = from * from;
+  let any = false, was = 0;
   for (let k = 0; k <= last; k++) {
     // (how much wider it is there than one that covers a place for just so long)
-    const c = places[k], is = A * (dark ? c.H : c.h) - B * Math.abs(c.go);
-    if (k && was < 0 !== is < 0) { put(between(places[k - 1], c, was / (was - is)), STEPS * from, 0); if (is < 0) end(); }
-    if (is >= 0) put(c, dark ? c.Q : c.q, k === 0 ? -cap : k === last ? cap : 0);
+    const c = places[k], h = dark ? c.H : c.h, is = A * h - B * Math.abs(c.go);
+    if (k && was < 0 !== is < 0) { const m = between(places[k - 1], c, was / (was - is)); putPlace(ctx, m, dark ? m.H : m.h, STEPS * from, 0, at, dpr); any = true; if (is < 0) closeOutline(ctx); }
+    if (is >= 0) { putPlace(ctx, c, h, dark ? c.Q : c.q, k === 0 ? -cap : k === last ? cap : 0, at, dpr); any = true; }
     was = is;
   }
-  end();
+  closeOutline(ctx);
   return any;
 }
 
+/**
+ * What is laid for a colour that was there for a share of the exposure, over a ground so light: red, green, blue and how strong it is, the first three times the last. It is what the average of light shows, each channel for itself, and as
+ * strong as the one that shows the most of it.
+ */
+function laidFor(rgb, own, ground, share) {
+  const G = lightIn(ground), out = rgb.map((c) => lightOut(G + share * (lightIn(ground + own * (c - ground)) - G)));
+  const a = own * Math.max(...out.map((x, j) => (Math.abs(rgb[j] - ground) > 0.05 ? (x - ground) / (own * (rgb[j] - ground)) : 0)));
+  return [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a];
+}
+/** An ink as a style: that of `is` (laidFor) where `over` is laid already, once a part `f` of it is laid over that. */
+const styleOver = (is, over, f) => `rgb(${[0, 1, 2].map((j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})`;
+
+const looks = new Map();
+/**
+ * The heights of a colour, `n` of them up to `top`, the longest that any place is covered: [{ e, f, style }…], each a share of the exposure and how that is filled over the ones below it. They stand so that each shows about as much more
+ * than the one before. (What is laid at the same speeds has the same ones picture after picture: they are kept.)
+ */
+function heightsOf(rgb, own, ground, n, top) {
+  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}`;
+  let all = looks.get(key);
+  if (all) return all;
+  const most = Math.exp(near / 60);
+  let over = [0, 0, 0, 0];                                         // (what is laid already)
+  all = [];
+  for (let m = 0; m < n; m++) {
+    const share = most * (m + 1 < n || most < 0.99 ? ((m + 0.85) / n) ** 1.6 : 1);
+    const is = laidFor(rgb, own, ground, share), f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
+    all.push({ e: most * ((m + 0.35) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
+    over = is;
+  }
+  if (looks.size > 600) looks.clear();
+  looks.set(key, all);
+  return all;
+}
+/** The channel of a colour that is furthest from the ground: by that one it is told how much a paler thing shows. */
+const mainOf = (rgb, ground) => rgb.reduce((m, c) => (Math.abs(c - ground) > Math.abs(m - ground) ? c : m), ground);
+/** How strong a thing is laid, a part of its ink's own strength, that is there for a `share` of the time and is so strong, `alpha`, as it stands. */
+export function forShare({ rgb, own }, ground, alpha, share) {
+  const all = own * (mainOf(rgb, ground) - ground), G = lightIn(ground);
+  return all ? (lightOut(G + share * (lightIn(ground + alpha * all) - G)) - ground) / all : alpha * share;
+}
 /**
  * Things of one colour, [{ places, cap, alpha, far, size }…], at every height of their smears, one height over another. (`far`: how far each went at
  * the most, `size`: how large it is, px.) → was anything laid?
@@ -98,22 +150,27 @@ function outline(ctx, { places, cap }, dark, { from, at }, dpr) {
  * A thing that is paler is one that was there for a shorter time: the same heights do for all of them.
  */
 export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
-  const G = lightIn(ground), light = (c, a) => lightIn(ground + a * (c - ground)) - G, main = rgb.reduce((m, c) => (Math.abs(c - ground) > Math.abs(m - ground) ? c : m), ground);
-  const most = dark ? MOST_OF_EDGES : MOST_HEIGHTS, few = (n, least = LEAST_HEIGHTS) => Math.max(least, Math.min(most, Math.floor(n))), sets = [[], [], []];
+  const main = mainOf(rgb, ground), G = lightIn(ground), light = (a) => lightIn(ground + a * (main - ground)) - G;
+  const most = dark && own * Math.abs(main - ground) < SEEN_EDGE ? MOST_OF_EDGES : MOST_HEIGHTS, few = (n, least = LEAST_HEIGHTS) => Math.max(least, Math.min(most, Math.floor(n))), sets = [[], [], []];
   for (const t of things) sets[t.far < SLOW_PX ? 0 : t.size < SMALL_PX ? 1 : 2].push(t);
   const corners = sets.map((list) => 1.4 * list.reduce((n, t) => n + t.places.length, 0)), large = few(CORNERS / corners[2]);
   const many = [Math.min(SLOW_HEIGHTS, few(CORNERS / corners[0], 3)), few((CORNERS - corners[2] * large) / corners[1]), large];
   let any = false;
-  sets.forEach((list, i) => {
-    // (by strength: k, how much longer a thing so pale has to be there to show as much)
-    const n = many[i], by = new Map();
-    for (const t of list) { if (!by.has(t.alpha)) by.set(t.alpha, { k: light(main, own) / light(main, own * t.alpha), all: [] }); by.get(t.alpha).all.push(t); }
-    // (the heights go up to the longest that any place is covered, and stand so that each shows about as much more than the one below it)
-    let top = 0;
-    for (const { k, all } of by.values()) for (const t of all) for (const c of t.places) top = Math.max(top, covered(soft, (2 * (dark ? c.H : c.h)) / Math.max(1e-9, Math.abs(c.go))) / k);
-    let over = [0, 0, 0, 0];                                       // (what is laid already: its colour times its strength, and that)
-    for (let m = 0; m < n && top > 0; m++) {
-      const e = top * ((m + 0.35) / n) ** 1.6, share = top * (m + 1 < n || top < 0.99 ? ((m + 0.85) / n) ** 1.6 : 1);
+  for (let i = 0; i < 3; i++) if (sets[i].length) {
+    // (by strength: k, how much longer a thing so pale has to be there to show as much. `top`: the longest that any place is covered; `px`: how far it is, at the most, from where a thing begins to show to where it shows most)
+    const by = new Map();
+    let top = 0, px = 0;
+    for (const t of sets[i]) {
+      let g = by.get(t.alpha), wide = 0;
+      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha), all: [] }));
+      g.all.push(t);
+      for (const c of t.places) { const h = dark ? c.H : c.h; wide = Math.max(wide, 2 * h); top = Math.max(top, covered(soft, (2 * h) / Math.max(1e-9, Math.abs(c.go))) / g.k); }
+      px = Math.max(px, Math.min(wide, t.far) + (soft / (1 + soft)) * t.far);
+    }
+    if (!(top > 0)) continue;
+    // (no more heights than that has px, nor steps of light that an eye tells apart)
+    const count = i === 1 ? sets[i].length : 0, n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
+    for (const { e, f, style } of heightsOf(rgb, own, ground, n, top)) {
       let here = false;
       ctx.beginPath();
       for (const { k, all } of by.values()) {
@@ -121,16 +178,9 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
         const height = heightAt(soft, e * k);
         for (const t of all) here = outline(ctx, t, dark, height, dpr) || here;
       }
-      // (each channel for itself; as strong as the one that shows the most of it)
-      const out = rgb.map((c) => lightOut(G + share * light(c, own))), a = own * Math.max(...out.map((x, j) => (Math.abs(rgb[j] - ground) > 0.05 ? (x - ground) / (own * (rgb[j] - ground)) : 0)));
-      const is = [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a], f = Math.min(1, (a - over[3]) / (1 - over[3]));
-      if (here && f > 0) {
-        ctx.fillStyle = `rgb(${rgb.map((_, j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})`;
-        ctx.globalAlpha = f; ctx.fill(); any = true;
-      }
-      over = is;
+      if (here && f > 0) { ctx.fillStyle = style; ctx.globalAlpha = f; ctx.fill(); any = true; }
     }
-  });
+  }
   ctx.globalAlpha = 1;
   return any;
 }
@@ -178,19 +228,17 @@ function about(polys, row, step, from, to) {
   for (let i = 0; i < lines; i++) {
     const at = row + ((i + 0.5) / lines - 0.5) * step;
     if (at < from - 1e-6 || at > to + 1e-6) continue;
-    const [here, mid] = inRow(polys, at);
+    const [here, mid] = inRow(polys, clamp(at, from + SIDE, to - SIDE));
     long += here; sum += here * mid; n++;
   }
   return [long / n, long > 0 ? sum / long : 0];
 }
 /**
  * A small thing that keeps its shape, as things to lay: { cores, edges }. `polys`: the convex pieces of it as it stands, each a row of points; `edge`:
- * how wide its dark edge is, both sides together; `d`: its ways back; `most`: in how many rows beside its way it is looked at, at the most.
+ * how wide its dark edge is, both sides together; `d`: its ways back; `most`: in how many rows beside its way it is looked at, at the most, and `each`: every piece of it, where it goes less far than it is large.
  */
-export function smearOf(polys, edge, d, alpha, most = 11) {
-  let far = 0;
-  for (let i = 0; i < d.length; i += 2) far += Math.hypot(d[i] - (i ? d[i - 2] : 0), d[i + 1] - (i ? d[i - 1] : 0));
-  const l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l;
+export function smearOf(polys, edge, d, alpha, most = 11, each = 8) {
+  const far = farOf(d), l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l;
   const own = polys.map((p) => p.map(([x, y]) => [x * my - y * mx, x * mx + y * my])), round = own.map((p) => widened(p, edge / 2));
   const [from, to] = rowsOf(round, 2).rows, along = round.flatMap((p) => p.map((v) => v[1])), size = Math.max(to - from, Math.max(...along) - Math.min(...along));
   const place = (row, mid, h, H) => ({ x: row * my + mid * mx, y: -row * mx + mid * my, nx: mx, ny: my, go: far, h, q: partOf(h, far), H, Q: partOf(H, far), d });
@@ -198,7 +246,8 @@ export function smearOf(polys, edge, d, alpha, most = 11) {
   // (it goes further than it is large: a place beside its way is covered for as long as there is of it there, whatever its shape)
   if (far > size) {
     const { rows, step } = rowsOf(own, most), first = rows[0], last = rows[rows.length - 1], places = [], none = [0, 0];
-    const lay = (row, [core, mid], [all, middle]) => places.push(place(row, core > 0 ? mid : middle, core / 2, Math.max(0, all - core) / 2));
+    // (just before its first row and just after its last one there is nothing of a thing with no edge, and the place would be nowhere: until Sat 26 Dec 2026 such a one had a needle to the canvas's own corner)
+    const lay = (row, [core, mid], [all, middle]) => { if (core > 0 || all > 0) places.push(place(row, core > 0 ? mid : middle, core / 2, Math.max(0, all - core) / 2)); };
     lay(from, none, inRow(round, from + SIDE));
     for (const row of rows) {
       // (before the row and after it)
@@ -209,9 +258,176 @@ export function smearOf(polys, edge, d, alpha, most = 11) {
     const one = thing(places);
     return { cores: [one], edges: [one] };
   }
-  const each = (list) => list.map((p) => {
-    const { rows } = rowsOf([p], 8), last = rows.length - 1;
+  const pieces = (list) => list.map((p) => {
+    const { rows } = rowsOf([p], each), last = rows.length - 1;
     return thing(rows.map((row, i) => { const [long, mid] = inRow([p], row + (i === 0 ? SIDE : i === last ? -SIDE : 0)); return place(row, mid, long / 2, long / 2); }));
   });
-  return { cores: each(own), edges: each(round) };
+  return { cores: pieces(own), edges: pieces(round) };
+}
+
+const inks = new Map();
+/** laidFor at every 255th of the exposure, four numbers each. (A picture has the same few inks as the one before: they are kept.) */
+function inkOver({ rgb, own = 1, ground }) {
+  const key = `${rgb}|${own}|${ground}`;
+  let all = inks.get(key);
+  if (!all) {
+    if (inks.size > 100) inks.clear();
+    inks.set(key, (all = new Float32Array(1024)));
+    for (let i = 0; i < 256; i++) all.set(laidFor(rgb, own, ground, i / 255), 4 * i);
+  }
+  return all;
+}
+
+/** A speck is laid as three strokes, one over another: of the places that it covered for more than these parts of the longest that it covered any. */
+const SPECK_PARTS = [1 / 6, 1 / 2, 5 / 6];
+const strokes = new Map();
+/** The strokes of a dot 2^(q/2) times as large as its way is long: [{ wide, from, shows }…], how wide each is, in parts of the dot; how far along the way it begins, in parts of that, and ends as far before its end; and for how much of the exposure it shows the dot. */
+function strokesOf(soft, q) {
+  const key = 100 * Math.round(16 * soft) + q;
+  let all = strokes.get(key);
+  if (!all) {
+    const o = 2 ** (q / 2), most = covered(soft, o), v = STEPS * Math.sqrt(o / (1 + o)), i = Math.min(STEPS - 1, Math.floor(v));
+    strokes.set(key, (all = SPECK_PARTS.map((part, k) => {
+      const { from, at } = heightAt(soft, part * most), wide = Math.sqrt(Math.max(0, 1 - ((from * from) / (1 - from * from) / o) ** 2));
+      return { wide, from: Math.min(0.49, 0.5 - lerp(at[i], at[i + 1], v - i) - ((1 - wide) * o) / 2), shows: (most * (k + 1)) / 3 };
+    })));
+  }
+  return all;
+}
+/**
+ * Specks, by the hundred and side by side: [{ x, y, r, dx, dy, alpha }…], dots of the radius r with their way back, (dx, dy), px; `more`: how much larger each is than its r tells, and `rim`: that is all that is seen of it, for
+ * the dot itself is laid over it in another ink. They are as soft at their sides and their ends as a smear is,
+ * and none takes an outline of its own. (One stroke of one strength for each, as it was on the first evening, was a pill with a hard edge.)
+ */
+export function laySpecks(ctx, list, more, soft, ink, rim = false) {
+  const table = inkOver(ink), by = new Map();
+  for (const { x, y, r, dx, dy, alpha } of list) {
+    const R = Math.max(1, Math.round(2 * (r + more))) / 2, q = clamp(Math.round(2 * Math.log2((2 * R) / Math.hypot(dx, dy))), -12, 6), key = `${R}|${q}|${Math.round(10 * alpha)}`;
+    // (where the dot goes further than it is large, its rim was there for as much less of the time as it is less than all of it)
+    if (!by.has(key)) by.set(key, { R, alpha, all: strokesOf(soft, q).map((t) => ({ ...t, shows: t.shows * (rim ? 1 - Math.min(1, 2 ** (-q / 2)) * (r / (r + more)) ** 2 : 1), path: new Path2D() })) });
+    for (const { from: t, path } of by.get(key).all) { path.moveTo(x + t * dx, y + t * dy); path.lineTo(x + (1 - t) * dx, y + (1 - t) * dy); }
+  }
+  const cap = ctx.lineCap;
+  ctx.lineCap = 'round';
+  for (const { R, alpha, all } of by.values()) {
+    let over = [0, 0, 0, 0];
+    for (const { wide, shows, path } of all) {
+      const i = 4 * Math.max(1, Math.round(255 * shows)), is = [0, 1, 2, 3].map((j) => alpha * table[i + j]), f = (is[3] - over[3]) / (1 - over[3]);
+      if (!(f > 0)) continue;
+      ctx.strokeStyle = styleOver(is, over, f); ctx.globalAlpha = Math.min(1, f); ctx.lineWidth = 2 * R * wide; ctx.stroke(path);
+      over = is;
+    }
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = cap;
+}
+
+/** A bar, a dash of a line, as smearOf has a small thing of any shape: `long` px to either side of (x, y) along the unit vector (tx, ty), and `half` px to either side of that. */
+export function smearOfBar(x, y, tx, ty, long, half, d, alpha) {
+  const far = farOf(d), l = Math.hypot(d[d.length - 2], d[d.length - 1]), mx = l > 1e-9 ? d[d.length - 2] / l : tx, my = l > 1e-9 ? d[d.length - 1] / l : ty;
+  // (how the bar lies to its way: along it and across it. It is as long there from its second row to its third, and has nothing before its first and after its last)
+  const u = tx * mx + ty * my, v = tx * my - ty * mx, a = long * Math.abs(v), b = half * Math.abs(u), slope = a > b ? u / v : -v / (u || 1), end = long * u * Math.sign(v || 1) - half * v * Math.sign(u || 1);
+  const most = Math.min(long / Math.max(1e-9, Math.abs(u)), half / Math.max(1e-9, Math.abs(v))), place = (row, mid, h) => ({ x: x + row * my + mid * mx, y: y - row * mx + mid * my, nx: mx, ny: my, go: far, h, q: partOf(h, far), H: h, Q: partOf(h, far), d });
+  const row = Math.abs(a - b);
+  return { places: [place(-a - b, -end, 0), place(-row, -row * slope, most), place(row, row * slope, most), place(a + b, end, 0)], cap: 0, alpha, far, size: 8 * long };
+}
+
+/** A dot of the radius r about (x, y) as smearOf has a small thing of any shape. `hole`: it is a ring, with nothing within so many px of its middle, and goes further than it is large. */
+export function smearOfDot(x, y, r, edge, d, alpha, hole = 0) {
+  const far = farOf(d), l = Math.hypot(d[d.length - 2], d[d.length - 1]) || 1, mx = d[d.length - 2] / l, my = d[d.length - 1] / l, R = r + edge / 2, n = hole ? 13 : R > 3 ? 9 : 7;
+  const half = (r, row) => Math.sqrt(Math.max(0, r * r - row * row)), place = (row, h, H) => ({ x: x + row * my, y: y - row * mx, nx: mx, ny: my, go: far, h, q: partOf(h, far), H, Q: partOf(H, far), d });
+  const thing = (all, of) => ({ places: Array.from({ length: n }, (_, i) => { const row = -all * Math.cos((Math.PI * i) / (n - 1)); return place(row, ...of(row)); }), cap: 0, alpha, far, size: 8 * R });
+  // (where it goes further than it is large the dark is seen of its edge alone, beside the dot)
+  if (far > 2 * R) { const one = thing(R, (row) => { const h = half(r, row); return [h - (hole ? half(hole, row) : 0), half(R, row) - h]; }); return { cores: [one], edges: [one] }; }
+  const own = (all) => [thing(all, (row) => [half(all, row), half(all, row)])];
+  return { cores: own(r), edges: edge > 0 ? own(R) : [] };
+}
+
+// ---- a word
+// Its letters are read once, how much of each pixel they cover, and spread along the way by running sums: the average over the step, and once more over the soft end behind it (exposure.js). The word
+// laid at moments of its way, one over another, was tried first (Sat 26 Dec 2026): a hair apart they are a comb of its strokes on a screen of two pixels to the px, and there have to be sixteen of them at 12 px a picture.
+
+/** A word that goes further than this, px, nobody reads: it is spread at one pixel to the px. */
+const WORD_FAR = 24;
+/** So much of the canvas is read for a word, up and down, px; and so many words are kept. */
+const WORD_ROOM = 18, MOST_WORDS = 300;
+const words = new Map();
+let read = null, sheet = null;
+const canvasOf = (w, h) => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); g.canvas.width = w; g.canvas.height = h; return g; };
+/** The word as a canvas of `k` pixels to the px draws it: { w, h, a (how much of each pixel is covered), x, y (where the middle of it is) }. */
+function lettersOf(text, font, wide, k) {
+  const key = `${k}|${font}|${text}`, kept = words.get(key);
+  if (kept) return kept;
+  const w = Math.ceil(wide * k) + 4, room = Math.ceil(WORD_ROOM * k), g = (read ||= canvasOf(1, 1));
+  g.canvas.width = w; g.canvas.height = room;
+  g.setTransform(k, 0, 0, k, w / 2, room / 2);
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 0, 0);
+  const px = g.getImageData(0, 0, w, room).data, any = (j) => { for (let i = 0; i < w; i++) if (px[4 * (j * w + i) + 3]) return true; return false; };
+  let top = 0, end = room;
+  while (top < end - 1 && !any(top)) top++;
+  while (end > top + 1 && !any(end - 1)) end--;
+  const word = { w, h: end - top, a: Float32Array.from({ length: w * (end - top) }, (_, i) => px[4 * (i + top * w) + 3] / 255), x: w / 2, y: room / 2 - top };
+  if (words.size >= MOST_WORDS) words.clear();
+  words.set(key, word);
+  return word;
+}
+/**
+ * The word spread over the way (dx, dy), pixels, whose last part is a soft end `soft`, from where its own corner stands at (x, y): { left, top, w, h, a }, a picture of whole pixels.
+ * It is told along lines that go the way it goes, `m` pixels aside for each one on, and read off the two lines that a pixel lies between.
+ */
+function spread(word, x, y, dx, dy, soft) {
+  const flat = Math.abs(dx) >= Math.abs(dy), go = flat ? dx : dy, m = (flat ? dy : dx) / go, far = Math.abs(go), [n, rows, on, beside] = flat ? [word.w, word.h, 1, word.w] : [word.h, word.w, word.w, 1];
+  // (`tail`: the soft end. Both in whole pixels, one at the least: what is summed up to one pixel is asked for at three others as well)
+  const step = Math.max(1, Math.round(far / (1 + soft))), tail = Math.max(1, Math.round((far * soft) / (1 + soft))), both = step + tail, [ax, ay] = flat ? [x, y] : [y, x], ahead = (go < 0 ? far : 0) + (tail - far + step) / 2;
+  const i0 = Math.floor(ax + Math.min(0, go)) - 1, ni = Math.ceil(ax + n + Math.max(0, go)) + 1 - i0, j0 = Math.floor(ay + Math.min(0, m * go)) - 1, nj = Math.ceil(ay + rows + Math.max(0, m * go)) + 1 - j0;
+  const first = -Math.max(0, m * n) - 1, lines = Math.ceil(rows + Math.abs(m) * n) + 4, along = new Float32Array(lines * ni), sums = new Float32Array(ni + both), once = new Float32Array(n + 1), twice = new Float32Array(n + 1);
+  // (the sum of the sum up to u)
+  const upTo = (u) => { if (u <= 0) return 0; if (u >= n) return twice[n] + once[n] * (u - n); const i = Math.floor(u), t = u - i; return twice[i] + t * (once[i] + 0.5 * t * (once[i + 1] - once[i])); };
+  for (let k = 0; k < lines; k++) {
+    for (let u = 0; u < n; u++) {
+      const v = first + k + m * (u + 0.5) - 0.5, j = Math.floor(v), f = v - j, at = u * on;
+      const c = (j >= 0 && j < rows ? (1 - f) * word.a[at + j * beside] : 0) + (j >= -1 && j < rows - 1 ? f * word.a[at + (j + 1) * beside] : 0);
+      twice[u + 1] = twice[u] + once[u] + c / 2; once[u + 1] = once[u] + c;
+    }
+    if (!(once[n] > 0)) continue;
+    for (let i = 0, u = i0 + 0.5 - ax + ahead - both; i < ni + both; i++, u++) sums[i] = upTo(u);
+    for (let i = 0; i < ni; i++) along[k * ni + i] = (sums[i + both] - sums[i + step] - sums[i + tail] + sums[i]) / (step * tail);
+  }
+  const [w, h] = flat ? [ni, nj] : [nj, ni], a = new Float32Array(w * h);
+  for (let i = 0; i < ni; i++) {
+    const r = j0 + 0.5 - ay - m * (i0 + i + 0.5 - ax) - first;
+    for (let j = Math.max(0, Math.ceil(-r)); j < nj && r + j < lines - 1; j++) { const k = Math.floor(r + j), f = r + j - k, q = k * ni + i; a[flat ? j * w + i : i * w + j] = (1 - f) * along[q] + f * along[q + ni]; }
+  }
+  return { left: flat ? i0 : j0, top: flat ? j0 : i0, w, h, a };
+}
+/** So wide is the canvas that the words of a picture are laid from, pixels. It is as high as they need, and stays so: to make it anew for each word took longer than all the rest. `shades`: what a pixel is that a word covered for so many 255ths of the exposure. */
+const SHEET_WIDE = 512, shades = new Uint32Array(256);
+/**
+ * Words that go with the plates they stand on, [{ word: { text, x, y, wide, font }, rgb, d, alpha }…]: about the place (x, y) and `wide` px wide, in their colour, back along the ways `d`. `ground`: how light the plates are.
+ * All of them are written on one small canvas at once, and laid from there.
+ */
+export function laySmearedWords(ctx, list, { ground, soft, dpr }) {
+  const laid = [];
+  let x0 = 0, y0 = 0, high = 0;
+  for (const { word: { text, x, y, wide, font }, rgb, d, alpha } of list) {
+    const k = farOf(d) > WORD_FAR ? 1 : dpr, word = lettersOf(text, font, wide, k), is = spread(word, k * x - word.x, k * y - word.y, k * d[d.length - 2], k * d[d.length - 1], soft);
+    if (is.w >= SHEET_WIDE) continue;
+    if (x0 + is.w >= SHEET_WIDE) { x0 = 0; y0 += high; high = 0; }
+    laid.push({ ...is, k, rgb, alpha, at: [x0, y0] });
+    // (an empty row and an empty column part them: a canvas that lays one larger than it is looks a pixel beyond it, and there was a line of the next one under a fast name)
+    x0 += is.w + 1; high = Math.max(high, is.h + 1);
+  }
+  const tall = y0 + high;
+  if (!tall) return;
+  if (!sheet || sheet.g.canvas.height < tall) { const g = canvasOf(SHEET_WIDE, 64 * Math.ceil(tall / 64)); const image = g.createImageData(SHEET_WIDE, g.canvas.height); sheet = { g, image, pixels: new Uint32Array(image.data.buffer) }; }
+  const { g, image, pixels } = sheet;
+  pixels.fill(0, 0, SHEET_WIDE * tall);
+  for (const { w, h, a, rgb, alpha, at: [ax, ay] } of laid) {
+    // (a pixel is its four bytes, red first: as one number the strength comes first)
+    const table = inkOver({ rgb, ground }), byte = (x) => Math.min(255, (255 * x + 0.5) | 0);
+    for (let i = 1; i < 256; i++) { const own = table[4 * i + 3] || 1; shades[i] = (byte(alpha * own) << 24) | (byte(table[4 * i + 2] / own) << 16) | (byte(table[4 * i + 1] / own) << 8) | byte(table[4 * i] / own); }
+    for (let j = 0, i = 0; j < h; j++) for (let q = (ay + j) * SHEET_WIDE + ax, e = q + w; q < e; q++, i++) pixels[q] = shades[byte(a[i])];
+  }
+  g.putImageData(image, 0, 0, 0, 0, SHEET_WIDE, tall);
+  for (const { left, top, w, h, k, at: [ax, ay] } of laid) ctx.drawImage(g.canvas, ax, ay, w, h, left / k, top / k, w / k, h / k);
 }

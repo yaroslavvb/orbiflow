@@ -6,6 +6,7 @@ import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { strokeWithChart } from './pane-shutter.js';
 
 export const TAU = 2 * Math.PI;
 
@@ -29,15 +30,16 @@ export function openChart(ctx, { W, H, cx, cy, Rpx }, disc, ground) {
  * sphere-gl.js lays the globe's rim with the same ink in GL.)
  */
 export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0, bandUpright = false, xLeft = 0, xRight = 0, H = 0) {
-  ctx.beginPath();
-  if (isUhp) { ctx.moveTo(0, y0); ctx.lineTo(W, y0); }
-  else if (isBand) {
-    if (bandUpright) { ctx.moveTo(xLeft, 0); ctx.lineTo(xLeft, H); ctx.moveTo(xRight, 0); ctx.lineTo(xRight, H); }
-    else { ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, yTop); ctx.lineTo(W, yTop); }
-  }
-  else if (Rpx > 1e6) return;
-  else ctx.arc(cx, cy, Rpx, 0, TAU);
-  ctx.lineWidth = width; ctx.strokeStyle = rimInk(dark); ctx.stroke();
+  if (!isUhp && !isBand && Rpx > 1e6) return;
+  // (it goes nowhere but where a hand zooms: then it goes through the shutter as the picture in it does, pane-shutter.js)
+  strokeWithChart(ctx, (pen) => {
+    if (isUhp) { pen.moveTo(0, y0); pen.lineTo(W, y0); }
+    else if (isBand) {
+      if (bandUpright) { pen.moveTo(xLeft, 0); pen.lineTo(xLeft, H); pen.moveTo(xRight, 0); pen.lineTo(xRight, H); }
+      else { pen.moveTo(0, y0); pen.lineTo(W, y0); pen.moveTo(0, yTop); pen.lineTo(W, yTop); }
+    }
+    else pen.arc(cx, cy, Rpx, 0, TAU);
+  }, width, rimInk(dark));
 }
 
 /** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. */
@@ -60,6 +62,8 @@ export function strokeChosen(ctx, path, width, ink, dark) {
   ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
   ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
 }
+/** The same as a look for strokeBy (pane-shutter.js). */
+export const chosenLook = (width, ink, dark) => ({ width, edge: 6 - width, core: ink, halo: glowInk(dark) });
 
 // A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows
 // six of them (his note, Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make
@@ -219,10 +223,12 @@ export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 
 /** A step along a strand: `want` points, brought down to 8, 4, 2 or 1. */
 export const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
 
+/** How wide the line round a mark of that strength is, px. */
+export const fadedRim = (mult) => (mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4);
 /** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them (`rim`), finer the fainter. */
 export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid, rim = isFluid) {
   if (rim) {
-    ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
+    ctx.lineWidth = fadedRim(mult);
     ctx.strokeStyle = markRimInk(dark);
     ctx.globalAlpha = mult;
     ctx.stroke(path);

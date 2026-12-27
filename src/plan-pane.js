@@ -237,3 +237,18 @@ export function planOverlay(world, d) {
   }
   throw new Error(`plan-pane: no overlay is planned for the world ${world}`);
 }
+
+/**
+ * Is the picture under #c2 exposed, as far as the chart and the print say it? null: as the pane's own painters do (disc.js, blurInfo). What is laid over it goes through a shutter just where it is (pane-shutter.js).
+ * Facts (v): kind, euclidChart; underShut (what the page says of a print whose canvas lies under the pane's: the fluid, the Commas' own pane); underPaint (one that the page draws after the pane, on a canvas of its own:
+ * the Clocks, the Scrolls, Draw), and underSharp (it has no shutter on a round picture: Draw).
+ */
+export function exposedUnder({ kind, euclidChart, underShut, underPaint, underSharp }) {
+  if (underShut !== undefined) return underShut;
+  if (!underPaint) return null;
+  // (a ball's: the view takes #c2 itself through its own shutter)
+  if (kind === 'S') return false;
+  return kind === 'E' && euclidChart !== 'plane' && euclidChart !== 'ring' ? !underSharp : null;
+}
+/** How light the picture is under what is laid over it, a stored value: the Quotient and the Pants fill it with colours, every other print stands on black, by day on near white. */
+export const groundUnder = (print, dark) => (print === 'quotient' || print === 'pants' ? 0.4 : dark ? 0.04 : 0.96);

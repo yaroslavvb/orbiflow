@@ -1,0 +1,277 @@
+// What the Pattern's pane lays on its own 2D canvas over a picture in motion goes through that picture's shutter (src/pane-shutter.js): the names on their plates, marks, rings, numbers, strokes, the rim.
+// His note of Sat 26 Dec 2026, 13:41: "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?" Until that day all of it rode sharp over the blur.
+// Here in every chart that a surface lists, under a drag, a turn and a zoom, beside the average, as light, of the sharp pictures along the way. The canvas draws nothing and can be asked what it would
+// show (support/lit-canvas.js). The painters themselves, in the page: tools/check/pane/what-is-laid-over-a-moving-picture-goes-through-its-shutter.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createPaneShutter, shutterOn, strokeBy, strokeWithChart, smearMarks, smearRings, smearBadges, inkAt } from '../src/pane-shutter.js';
+import { drawNames } from '../src/copy-labels.js';
+import { strokeRim } from '../src/paint-2d.js';
+import { arrowHeadHalves, markBadge } from '../src/marks.js';
+import { exposureWeights } from '../src/exposure.js';
+import { smearOf, smearOfDot, laySpecks } from '../src/smear.js';
+import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
+import { createFidelityTracker } from '../src/fidelity.js';
+import { createPatternGhost } from '../src/pattern-ghost.js';
+import { makeModel, shift } from '../src/model.js';
+import { apply3, invIso, mul3, onH } from '../src/tc-group.js';
+import { slide } from '../src/hyp.js';
+import { stepSphere, panPeirce } from '../src/sphere.js';
+import { stepRiemannView } from '../src/euclid-chart.js';
+import { isSheetChart, onKnot } from '../src/sphere-chart.js';
+import { createPageMotion } from '../src/page-motion.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
+import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { chartPane, chartsOf } from './support/chart-pane.js';
+import { litCanvas, litDocument, LitPath, lightness, average } from './support/lit-canvas.js';
+
+const W = 900, H = 700, turnOf = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
+globalThis.document ??= litDocument(); globalThis.Path2D ??= LitPath; globalThis.window ??= { devicePixelRatio: 2 };
+/** What stands under it: the black of most prints and a blob of the Pebbles on it, each a stored colour. */
+const BLACK = [0.02, 0.02, 0.03], BLUE = [0.0, 0.45, 0.7];
+
+/** The surface `sig` in `chart` after a part `u` of the moves `move` { turn, slide, zoom, pan, roll }, each of so much a picture; and its page's own word of the motion of the last picture (page-motion.js). */
+function posed(sig, chart, move, zoom = 1) {
+  const m = makeModel(sig), pane = chartPane(m, chart, { W, H, zoom }), { kind } = m, acc = createCameraAccumulator();
+  const page = { view: { m, get riemannView() { return pane.euclidGeom().riemannView; } }, print: { kind: 'quotient' } };
+  const { snapshotCamera, buildFrameMotion, zoomFrameMotion } = createPageMotion({ page, activeEuclidChart: () => pane.euclidChart, getSphereChart: () => pane.sphereChart, motionPacer: { getConfig: () => ({ shutter: 2, gate: 0 }) },
+    disc: { euclidGeom: pane.euclidGeom, get scaleE() { return pane.euclidGeom().scaleE; } }, camAcc: acc });
+  const byH = (S) => { shift(m, S); acc.addH(so21StepToPSU(S), true); }, byE = (c, s, x, y) => { m.st.view = mul3([c, -s, x, s, c, y, 0, 0, 1], m.st.view); acc.addE([c, s, x, y], true); };
+  const go = (u) => {
+    const { turn = 0, slide: d = 0, zoom: f = 0, pan = 0, roll = 0 } = move, a = turn * u, s = d * u;
+    if (a) { if (kind === 'H') byH(turnOf(a)); else if (kind === 'E') byE(Math.cos(a), Math.sin(a), 0, 0); else stepSphere(m.st, 0, 0, a); }
+    if (s) { if (kind === 'H') byH(slide([0, 0, 1], onH([Math.sinh(s) * 0.8, Math.sinh(s) * 0.6, 1]))); else if (kind === 'E') byE(1, 0, 0.8 * s, pane.euclidChart === 'ring' ? 0 : 0.6 * s); else stepSphere(m.st, -0.6 * s, 0.8 * s, 0); }
+    if (pan) { panPeirce(m.st, 0.8 * pan * u, 0.6 * pan * u); pane.pan = m.st.peircePan; }
+    if (roll) pane.riemannView = stepRiemannView(pane.euclidGeom().riemannView, [0, 0], [0.8 * roll * u, 0.6 * roll * u]);
+    if (f) pane.zoom *= Math.exp(f * u);
+  };
+  const step = () => {
+    acc.beginFrame(snapshotCamera()); go(1);
+    const p = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60, taps: 12 }, own = buildFrameMotion(p), motion = own || zoomFrameMotion(p);
+    // (disc.js, withZoomStep, puts the zoom into it)
+    return { own, motion: motion && { ...motion, ...(move.zoom && { zoomLog: move.zoom }) } };
+  };
+  return { m, pane, kind, go, step, view: () => (kind === 'H' ? m.geo.M[0] : m.st.view) };
+}
+/** The pane as pane-shutter.js asks it, with a canvas that says what it would show. */
+function shownBy(A, { exposed = true, pictures = true } = {}) {
+  const canvas = litCanvas({ pictures }), el = { width: 2 * W, height: 2 * H }, { pane } = A, D = { canvas: el, shutter: 2, says: exposed, hypGeom: pane.hypGeom, sphereGeom: pane.sphereGeom, euclidGeom: pane.euclidGeom, toPoint: pane.toPoint, euclidChart: pane.euclidChart, blurInfo: () => ({ blurActive: D.says }) };
+  canvas.ctx.canvas = el;
+  const tell = createPaneShutter(D);
+  return { D, canvas, ctx: canvas.ctx, frame: (motion, own = motion, o = {}) => tell({ kind: A.kind, print: 'pebbles', dark: true, motion: own, ...o }, motion), apart: () => tell(null, null) };
+}
+
+const PLATE = 'rgba(23,34,32,0.86)', INK = '#e6e8f0', GLOW = 'rgba(255,214,64,0.95)', TEAL = '#2fb8a6';
+/** What is laid at the places `at` = [{ x, y, v }…], v a vertex or null: a name over each, and a dot, a triangle, a ring and a number by turns; and strokes, `rows`. */
+function layAll(ctx, at, rows) {
+  drawNames(ctx, at.map(({ x, y, v }, i) => ({ f: i, text: ['P3', 'Q', 'R12'][i % 3], x, y: y - 16, color: INK, alpha: 1, v })), PLATE, new Map());
+  const mark = (i, r) => ({ c: { f: i }, x: at[i].x, y: at[i].y, r, alpha: 1, v: at[i].v }), by = (k) => at.map((_, i) => i).filter((i) => i % 4 === k);
+  const path = (list, sides) => { ctx.beginPath(); for (const { x, y, r } of list) { if (sides) { for (let j = 0; j < sides; j++) { const a = (2 * Math.PI * j) / sides; if (j) ctx.lineTo(x + r * Math.cos(a), y - r * Math.sin(a)); else ctx.moveTo(x + r * Math.cos(a), y - r * Math.sin(a)); } } else ctx.arc(x, y, r); } };
+  const dots = smearMarks(ctx, by(0).map((i) => mark(i, 5)), { core: GLOW });
+  if (dots.length) { path(dots); ctx.fillStyle = GLOW; ctx.fill(); }
+  const three = smearMarks(ctx, by(1).map((i) => mark(i, 7)), { core: inkAt(INK, 0.8) }, () => ({ n: 3, turn: 0 }));
+  if (three.length) { path(three, 3); ctx.fillStyle = inkAt(INK, 0.8); ctx.fill(); }
+  for (const { x, y, r } of smearRings(ctx, by(2).map((i) => mark(i, 6)), { width: 3.5, core: GLOW })) { ctx.beginPath(); for (let j = 0; j <= 24; j++) { const a = (Math.PI * j) / 12; if (j) ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); else ctx.moveTo(x + r * Math.cos(a), y + r * Math.sin(a)); } ctx.lineWidth = 3.5; ctx.strokeStyle = GLOW; ctx.stroke(); }
+  for (const m of smearBadges(ctx, by(3).map((i) => ({ ...mark(i, 6), n: 13 })), INK, '#000000')) markBadge(ctx, 13, m.x, m.y, m.r, INK, '#000000');
+  strokeBy(ctx, rows.map((row) => (pen) => row.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)))), { width: 2.6, edge: 2.4, core: TEAL, halo: 'rgba(12,18,17,0.5)' });
+}
+
+/**
+ * The picture in the midst of the motion beside the average, as light, of sharp ones along the last of its way, at places on and about what is laid: how strong it is beside that, how alike the two are where that is left out of account, and
+ * the same of the picture as it was until that day, everything as it stands.
+ */
+function beside(sig, chart, move, zoom = 1) {
+  const A = posed(sig, chart, move, zoom), S = shownBy(A), sheet = A.kind === 'S' && isSheetChart(A.pane.sphereGeom().chartId);
+  S.frame(null);
+  // (two pictures of it: the soft end of the second one's shutter goes by the first)
+  let last = null;
+  for (let i = 0; i < 2; i++) { last = A.step(); S.canvas.clear(); S.frame(last.motion, last.own); if (i === 0) shutterOn(S.ctx); }
+  const shut = shutterOn(S.ctx);
+  assert.ok(shut, `${sig} ${chart}: a shutter is open`);
+  // things at even places of the window, each at a point of the surface
+  const B = (u) => { const P = posed(sig, chart, move, zoom); P.go(u); return P; }, now = B(2), things = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { const x = 0.12 * W + (0.76 * W * (i + 0.5 * (j % 2))) / 4.5, y = 0.16 * H + (0.7 * H * j) / 3, p = now.pane.toPoint(x, y)?.p; if (p && now.pane.toScreen(p, [x, y]) && !(sheet && onKnot(chart, p, 0.2))) things.push({ x, y, own: apply3(invIso(A.kind, now.view()), p) }); }
+  const N = 14, w = exposureWeights(N, Math.max(0, shut.steps - 1)), poses = Array.from({ length: N }, (_, j) => B(2 - ((j + 0.5) / N) * shut.steps));
+  // (where a thing was; nowhere: it came over the edge of a ball or a round picture, and is left out)
+  const ways = things.map((t) => { const way = []; let near = [t.x, t.y]; for (const P of poses) { const q = P.pane.toScreen(apply3(P.view(), t.own), near); if (!q || Math.hypot(q[0] - near[0], q[1] - near[1]) > 60) return null; way.push((near = q)); } return way; });
+  const seen = things.map((_, i) => i).filter((i) => ways[i]);
+  // a short way of the surface from every third of them, 34 px of the canvas as it stands: its points, and where they were
+  const lines = seen.filter((_, k) => k % 3 === 0).map((i) => { const { x, y } = things[i], a = 0.7 * i, pts = Array.from({ length: 5 }, (_, k) => now.pane.toPoint(x + (20 + 8.5 * k) * Math.cos(a), y + (20 + 8.5 * k) * Math.sin(a))?.p); return pts.every(Boolean) ? pts.map((p) => apply3(invIso(A.kind, now.view()), p)) : null; }).filter(Boolean);
+  const rowsOf = (P, nears) => lines.map((l, k) => l.map((own, j) => P.pane.toScreen(apply3(P.view(), own), nears ? nears[k][j] : null))), rows = rowsOf(now), was = [];
+  for (const P of poses) was.push(rowsOf(P, was.at(-1) || rows));
+  const at = seen.map((i) => ({ x: things[i].x, y: things[i].y, v: sheet ? [things[i].x, things[i].y] : [things[i].x, things[i].y, apply3(now.view(), things[i].own)] }));
+  layAll(S.ctx, at, rows);
+  const sharp = (of, rows) => { const c = litCanvas({ pictures: true }); layAll(c.ctx, seen.map((i) => ({ x: of(i)[0], y: of(i)[1], v: null })), rows); return c; };
+  const stands = sharp((i) => [things[i].x, things[i].y], rows), all = poses.map((_, j) => sharp((i) => ways[i][j], was[j]));
+  const places = [];
+  for (const i of seen) for (let k = 0; k < 40; k++) { const [x, y] = ways[i][(7 * k) % N], u = (k * 0.618) % 1, v = (k * 0.414) % 1; places.push([x + 44 * (u - 0.5), y - 8 + 40 * (v - 0.5)]); }
+  for (let l = 0; l < lines.length; l++) for (let k = 0; k < 20; k++) { const [x, y] = was[(7 * k) % N][l][k % 5]; places.push([x + 8 * (((k * 0.618) % 1) - 0.5), y + 8 * (((k * 0.414) % 1) - 0.5)]); }
+  let ab = 0, aa = 0, bb = 0, sb = 0, ss = 0, off = 0, offSharp = 0, n = 0;
+  for (const p of places) for (const G of [BLACK, BLUE]) {
+    const L = (c) => c.map((x, i) => lightness([x, x, x]) - lightness([G[i], G[i], G[i]])), mean = L(average(all.map((c, j) => [c.at(p, G), w[j]]))), got = L(S.canvas.at(p, G)), old = L(stands.at(p, G)), dot = (a, b) => a.reduce((m, x, i) => m + x * b[i], 0);
+    if (Math.max(Math.hypot(...mean), Math.hypot(...got), Math.hypot(...old)) < 1.5) continue;
+    n++; ab += dot(mean, got); aa += dot(mean, mean); bb += dot(got, got); sb += dot(mean, old); ss += dot(old, old);
+    off += dot(mean.map((x, i) => x - got[i]), mean.map((x, i) => x - got[i])); offSharp += dot(mean.map((x, i) => x - old[i]), mean.map((x, i) => x - old[i]));
+  }
+  const far = seen.map((i) => Math.hypot(ways[i][N - 1][0] - things[i].x, ways[i][N - 1][1] - things[i].y));
+  return { places: n, things: seen.length, far: Math.max(...far), strength: ab / aa, alike: ab / Math.sqrt(aa * bb), off: Math.sqrt(off / n / 3), sharp: Math.sqrt(offSharp / n / 3), wasAlike: sb / Math.sqrt(aa * ss) };
+}
+
+const said = (r) => Object.entries(r).map(([k, x]) => `${k} ${Number(x).toFixed(2)}`).join(', ');
+for (const sig of ['3333', '442', '22*', '5•', '532']) test(`${sig}: what is laid over a moving picture is the average of the sharp ones, in every chart it lists, under a drag, a turn and a zoom`, () => {
+  const { kind } = makeModel(sig), far = [], seen = [];
+  for (const chart of chartsOf(makeModel(sig))) for (const [name, move] of Object.entries({ 'a drag': { slide: kind === 'E' ? 0.12 : 0.05 }, 'a turn': { turn: 0.045 }, 'a zoom': { zoom: 0.035 }, 'the sheet slid': { pan: 0.05 }, 'the sphere turned': { roll: 0.04 } })) {
+    const sheet = kind === 'S' && isSheetChart(chartPane(makeModel(sig), chart).sphereGeom().chartId);
+    if ((name === 'the sheet slid' && !sheet) || (name === 'the sphere turned' && chart !== 'riemann') || (chart === 'ring' && name !== 'a drag')) continue;
+    const r = beside(sig, chart, move), line = `${chart}, ${name}: ${said(r)}`;
+    seen.push(line);
+    if (!(r.things >= 4 && r.places > 60 && r.far > 3)) far.push(`too little to look at: ${line}`);
+    else if (!(r.alike > 0.9 && r.strength > 0.75 && r.strength < 1.25 && r.off < 0.6 * r.sharp)) far.push(line);
+  }
+  assert.deepEqual(far, [], `of ${seen.length}:\n${seen.join('\n')}`);
+});
+
+/** What a painter would do in a picture of `A`: what was drawn, as text. */
+const told = (ops) => ops.map((o) => (o.picture ? 'a small picture' : [o.line, o.cap, o.dash, o.rgb.map((x) => x.toFixed(3)), o.a.toFixed(4), o.corners].join(' ')));
+
+test('a picture that stands, a hand that goes less than a hair, and what is painted for another shutter to take: all is drawn as at rest', () => {
+  const move = { slide: 0.05 }, look = { width: 2.6, edge: 2.4, dash: [7, 5], core: TEAL, halo: 'rgba(12,18,17,0.5)' }, at = [[300, 300], [500, 420], [620, 260]];
+  const lay = (S, points) => { layAll(S.ctx, at.map(([x, y]) => ({ x, y, v: points ? [x, y, points(x, y)] : null })), []); strokeBy(S.ctx, [(pen) => { pen.moveTo(120, 200); pen.lineTo(700, 380); }], look); return told(S.canvas.ops); };
+  const own = litCanvas({ pictures: true }), plain = lay({ ctx: own.ctx, canvas: own });
+  /** Pictures of a surface: the first two of a motion, and what the third is told. → what it draws */
+  const third = (sig, chart, how, { exposed = true, o = {}, by = move } = {}) => {
+    const A = posed(sig, chart, by), S = shownBy(A, { exposed }), points = (x, y) => A.pane.toPoint(x, y).p;
+    S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.frame(motion, own, o); }
+    how(A, S); S.canvas.clear();
+    return { drew: lay(S, points), S };
+  };
+  const step = (o = {}) => (A, S) => { const { motion, own } = A.step(); S.frame(motion, own, o); };
+  assert.notDeepEqual(third('3333', 'disc', step()).drew, plain, 'over an exposed picture it is not');
+  assert.deepEqual(third('3333', 'disc', (A, S) => S.frame(null)).drew, plain, 'the picture stands');
+  assert.deepEqual(third('3333', 'disc', step(), { exposed: false }).drew, plain, 'its painter had no shutter yet');
+  assert.deepEqual(third('3333', 'disc', step({ underShut: false })).drew, plain, 'a fluid whose shutter did not run');
+  assert.deepEqual(third('532', 'globe', step({ underPaint: () => {} })).drew, plain, 'a ball under the Clocks: they take this canvas through their own');
+  assert.deepEqual(third('442', 'proj', step({ underPaint: () => {}, underSharp: true })).drew, plain, 'Draw on the projective disc, which stands sharp');
+  assert.deepEqual(third('3333', 'disc', (A, S) => S.apart()).drew, plain, 'a picture that is none of the pane\'s own');
+  assert.deepEqual(third('3333', 'disc', step(), { by: { slide: 0.0008 } }).drew, plain, 'and a hair is no way');
+  const { S } = third('3333', 'disc', step()), pool = litCanvas({ pictures: true });
+  pool.ctx.canvas = { width: 2 * W, height: 2 * H };
+  assert.equal(shutterOn(pool.ctx), null, 'the pool\'s canvas has none'); assert.ok(shutterOn(S.ctx), 'the pane\'s own has one');
+});
+
+test('the rim stands under a drag and goes with a zoom, and what was laid so is not kept', () => {
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'band'], ['442', 'proj'], ['442', 'riemann'], ['532', 'globe'], ['532', 'lambert']]) {
+    const rim = (S, G) => { S.canvas.clear(); strokeRim(S.ctx, G.cx, G.cy, G.Rpx, 1.3, true, false, G.y0, W, chart === 'band', G.yTop, !!G.upright, G.xLeft, G.xRight, H); return S.canvas.ops; };
+    const D0 = posed(sig, chart, { slide: 0.05 }, 0.7), S = shownBy(D0);
+    S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = D0.step(); S.frame(motion, own); }
+    assert.equal(rim(S, D0.pane.hypGeom()).every((o) => o.line === 1.3), true, `${sig} ${chart}: under a drag it is a line, as at rest`);
+    const Z = posed(sig, chart, { zoom: 0.03 }, 0.7), T = shownBy(Z);
+    T.frame(null); const one = Z.step(); T.frame(one.motion, one.own); shutterOn(T.ctx);
+    const G1 = Z.pane.hypGeom(), two = Z.step(), kept = T.frame(two.motion, two.own), G2 = Z.pane.hypGeom(), ops = rim(T, G2), { steps } = shutterOn(T.ctx);
+    assert.equal(kept, false, `${sig} ${chart}: nothing had been laid yet`);
+    assert.ok(ops.length > 3 && ops.every((o) => !o.line), `${sig} ${chart}: under a zoom it is a smear`);
+    // (across the way from where it was to where it is, its light is there and nowhere else)
+    const along = chart === 'band' ? (k) => [W / 2, G2.yTop + k * (G1.yTop - G2.yTop)] : (k) => [G2.cx + 0.6 * (G2.Rpx + k * (G1.Rpx - G2.Rpx)), G2.cy + 0.8 * (G2.Rpx + k * (G1.Rpx - G2.Rpx))], light = (k) => lightness(T.canvas.at(along(k), BLACK)) - lightness(BLACK);
+    assert.ok(light(0.5) > 3 && light(-0.6) < 0.5 && light(steps + 0.6) < 0.5, `${sig} ${chart}: ${[-0.6, 0.5, steps + 0.6].map((k) => light(k).toFixed(1))}`);
+    assert.equal(T.frame(null), true, `${sig} ${chart}: the picture after it lays the canvas anew`);
+    assert.equal(rim(T, G2).every((o) => o.line === 1.3), true, `${sig} ${chart}: and the rim is a line again`);
+  }
+});
+
+test('the dashes of the cut to come stand where they stood when a motion begins, and what goes with no chart is stroked as it is', () => {
+  const A = posed('442', 'plane', { slide: 0.01 }), S = shownBy(A), row = [[60, 240], [840, 420]], look = { width: 2.6, edge: 2.4, dash: [7, 5], core: '#ffffff', halo: 'rgba(12,18,17,0.5)' }, lay = (ctx) => strokeBy(ctx, [(pen) => { pen.moveTo(...row[0]); pen.lineTo(...row[1]); }], look);
+  S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
+  lay(S.ctx);
+  const rest = litCanvas(); lay(rest.ctx);
+  assert.ok(S.canvas.ops.length > 4 && S.canvas.ops.every((o) => !o.line), 'it goes through the shutter');
+  let same = 0, n = 0;
+  for (let s = 20; s < 760; s += 1.5) { const p = [row[0][0] + (780 * s) / 800, row[0][1] + (180 * s) / 800]; n++; if (lightness(S.canvas.at(p, BLACK)) > 40 === lightness(rest.at(p, BLACK)) > 40) same++; }
+  assert.ok(same / n > 0.8, `${same} of ${n} places along it`);
+  const c = litCanvas(); strokeWithChart(c.ctx, (pen) => pen.arc(300, 300, 200, 0, 2 * Math.PI), 1.3, '#5d6b68');
+  assert.deepEqual(c.ops.map((o) => o.line), [1.3]);
+});
+
+// (a line that goes along itself stood sharp, its dashes with it: the cut to come of 3333, straight through the middle, under a zoom. tools/sharp-layers.mjs found it in the night of Sun 27 Dec 2026)
+test('dashes are smeared the way they go, along their line, across it and between the two, and where a zoom draws the line out through them', () => {
+  const far = [], seen = [], look = { width: 2.6, dash: [7, 5], core: '#ffffff' }, t0 = [0.8, -0.6], c = [430, 340];
+  for (const cap of ['butt', 'round']) for (const [name, move, turn] of [['along', { slide: 0.12 }, 0], ['across', { slide: 0.12 }, 90], ['between', { slide: 0.12 }, 35], ['along, slowly', { slide: 0.03 }, 0], ['a zoom', { zoom: 0.04 }, 0], ['a zoom, slowly', { zoom: 0.012 }, 60]]) {
+    const A = posed('442', 'plane', move), S = shownBy(A), a = (turn * Math.PI) / 180, t = [t0[0] * Math.cos(a) - t0[1] * Math.sin(a), t0[0] * Math.sin(a) + t0[1] * Math.cos(a)], G = A.pane.euclidGeom(), mid = name.startsWith('a zoom') ? [G.cx, G.cy] : c;
+    const ends = [-300, 300].map((l) => [mid[0] + l * t[0], mid[1] + l * t[1]]), lay = (ctx, [p, q]) => { ctx.lineCap = cap; strokeBy(ctx, [(pen) => { pen.moveTo(...p); pen.lineTo(...q); }], look); };
+    S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
+    lay(S.ctx, ends);
+    const shut = shutterOn(S.ctx), back = ends.map((p) => shut.oneBack(p)), N = 28, w = exposureWeights(N, Math.max(0, shut.steps - 1)), at = (s) => { const c = litCanvas(); lay(c.ctx, ends.map((p, i) => [p[0] + s * back[i][0], p[1] + s * back[i][1]])); return c; };
+    const all = Array.from({ length: N }, (_, j) => at(((j + 0.5) / N) * shut.steps)), stands = at(0), half = back[0].map((x, i) => (shut.steps * (x + back[1][i])) / 4);
+    let off = 0, was = 0, got = 0, light = 0;
+    for (let l = -110; l < 110; l += 1.7) for (const o of [-6, -3, -1, 0, 1, 3, 6]) {
+      const p = [mid[0] + half[0] + l * t[0] - o * t[1], mid[1] + half[1] + l * t[1] + o * t[0]], L = (c) => lightness(c) - lightness(BLACK), m = L(average(all.map((c, j) => [c.at(p, BLACK), w[j]]))), s = L(S.canvas.at(p, BLACK));
+      off += (m - s) ** 2; was += (m - L(stands.at(p, BLACK))) ** 2; got += s; light += m;
+    }
+    const line = `${name}, ${cap}: ${Math.hypot(...back[0]).toFixed(1)} and ${Math.hypot(...back[1]).toFixed(1)} px a picture, ${Math.sqrt(off / 910).toFixed(1)} L* off, a sharp one ${Math.sqrt(was / 910).toFixed(1)}, light ${(got / light).toFixed(2)}`;
+    seen.push(line);
+    if (!(off < 0.12 * was && got / light > 0.85 && got / light < 1.15)) far.push(line);
+  }
+  assert.deepEqual(far, [], seen.join('\n'));
+});
+
+// (such a one had a place at the corner of the canvas, from the row before its first or after its last, where there is nothing of it: a needle of no width from each of the cusps' dots over the Jets of 23∞, found in a still of Sat 26 Dec 2026)
+test('a small thing with no edge has every place of its smear near by, whichever way it goes', () => {
+  let n = 0;
+  for (let i = 0; i < 4000; i++) {
+    const a = 0.7 * i, x = 400 + 300 * Math.cos(a), y = 300 + 200 * Math.sin(1.3 * a), r = 1 + (i % 7), far = [2, 5, 12, 30][i % 4], d = [0.25, 0.5, 0.75, 1].flatMap((t) => [far * t * Math.cos(0.37 * i), far * t * Math.sin(0.37 * i)]);
+    const polys = i % 9 === 8 ? arrowHeadHalves(x, y, Math.cos(a), Math.sin(a), 5.2) : sphereMarkPieces([0, 2, 3, 5, 14][i % 5], x, y, r, rotatedAxes(a));
+    for (const one of [smearOf(polys, [0, 3][i & 1], d, 1), smearOfDot(x, y, r, [0, 3][i & 1], d, 1)]) for (const t of [...one.cores, ...one.edges]) { n++; const lost = t.places.find((c) => !(Math.hypot(c.x - x, c.y - y) < r + 12)); assert.equal(lost, undefined, `the ${i}th, ${r} px, gone ${far} px`); }
+  }
+  assert.ok(n > 9000, `${n} things`);
+});
+test('a dot is as large in its smear as it stands, and as a round of many corners has it', () => {
+  for (const [r, far] of [[3, 4], [3, 20], [6, 5], [6, 40]]) for (const edge of [0, 4]) {
+    const d = [0.25, 0.5, 0.75, 1].flatMap((t) => [far * t * 0.8, far * t * 0.6]), area = (list, side) => list.reduce((n, { places }) => n + places.slice(1).reduce((m, q, i) => { const p = places[i]; return m + (p[side] + q[side]) * Math.abs((q.x - p.x) * 0.6 - (q.y - p.y) * 0.8); }, 0), 0);
+    const dot = smearOfDot(100, 100, r, edge, d, 1), round = smearOf([Array.from({ length: 48 }, (_, i) => [100 + r * Math.cos((i * Math.PI) / 24), 100 + r * Math.sin((i * Math.PI) / 24)])], edge, d, 1);
+    assert.ok(Math.abs(area(dot.cores, 'h') / (Math.PI * r * r) - 1) < 0.08, `${r} px, gone ${far}: ${area(dot.cores, 'h').toFixed(1)}`);
+    if (edge) assert.ok(Math.abs(area(dot.edges, 'H') / area(round.edges, 'H') - 1) < 0.15, `its edge, ${r} px, gone ${far}: ${area(dot.edges, 'H').toFixed(1)} and ${area(round.edges, 'H').toFixed(1)}`);
+  }
+});
+
+// (until the night after they were one stroke each, of one strength: beside the copies of a chosen point towards the rim of 3333 they were pills with a hard edge)
+test('a speck, three strokes, is as soft as the average of a dot along its way, in the light it has', () => {
+  const G = [0.04, 0.04, 0.04], ink = { rgb: [1, 0.84, 0.25], own: 0.95, ground: 0.04 }, far = [], seen = [];
+  for (const R of [1.5, 3, 4.5]) for (const long of [1.5, 5, 12, 40]) for (const soft of [0, 1]) {
+    const dx = 0.8 * long, dy = 0.6 * long, N = 48, w = exposureWeights(N, soft), c = litCanvas(), one = litCanvas(), dot = (x, y) => { one.clear(); one.ctx.fillStyle = 'rgba(255,214,64,0.95)'; one.ctx.beginPath(); one.ctx.arc(x, y, R, 0, 2 * Math.PI); one.ctx.fill(); };
+    laySpecks(c.ctx, [{ x: 100, y: 100, r: R - 1, dx, dy, alpha: 1 }], 1, soft, ink);
+    let e = 0, e0 = 0, got = 0, mean = 0, n = 0; const L = (q) => lightness(q) - lightness(G), places = [];
+    for (let u = -R - 1; u <= long + R + 1; u += 0.5) for (let v = -R - 1; v <= R + 1; v += 0.5) places.push([100 + 0.8 * u - 0.6 * v, 100 + 0.6 * u + 0.8 * v]);
+    const sums = places.map(() => [0, 0, 0]), lin = (q) => q.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)), out = (q) => q.map((x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
+    for (let i = 0; i < N; i++) { dot(100 + ((i + 0.5) / N) * dx, 100 + ((i + 0.5) / N) * dy); places.forEach((p, k) => lin(one.at(p, G)).forEach((x, j) => { sums[k][j] += w[i] * x; })); }
+    dot(100, 100);
+    places.forEach((p, k) => { const a = L(out(sums[k])), b = L(c.at(p, G)), s = L(one.at(p, G)); e += (a - b) ** 2; e0 += (a - s) ** 2; got += b; mean += a; n++; });
+    const line = `${R} px, gone ${long}, soft ${soft}: ${Math.sqrt(e / n).toFixed(1)} L* off, a sharp one ${Math.sqrt(e0 / n).toFixed(1)}, light ${(got / mean).toFixed(2)}`;
+    seen.push(line);
+    if (!(Math.sqrt(e / n) < Math.max(4, 0.35 * Math.sqrt(e0 / n)) && got / mean > 0.85 && got / mean < 1.15)) far.push(line);
+  }
+  assert.deepEqual(far, [], seen.join('\n'));
+});
+
+test('the meter: what the pane laid sharp over a picture that turns out to be exposed is a ghost; what went through the shutter is none', () => {
+  const A = posed('3333', 'disc', { slide: 0.05 }), S = shownBy(A), at = [{ x: 420, y: 330, v: [420, 330, A.pane.toPoint(420, 330).p] }];
+  let t = 1000;
+  const count = (says, o = {}) => {
+    const fidelity = createFidelityTracker({ nowFn: () => t }), ghost = createPatternGhost({
+      meter: { fidelity, syncMon: { drawHz: () => 60 } }, tell: { ghost: (step, exposed) => fidelity.sampleGhosting({ ...step, screenHz: 60, ...exposed }) },
+      getPaneBridge: () => ({ on: false }), getPane: () => null, activeChart: () => 'disc', fluidMotion: () => null, activeRenderPath: () => 'chain-gl', getUiFlags: () => ({ marksOn: false }),
+    });
+    S.frame(null);
+    for (let i = 0; i < 8; i++) {
+      t += 1000 / 60;
+      const { motion, own } = A.step();
+      S.D.says = says; S.frame(motion, own, o); layAll(S.ctx, at, []);
+      // (and what its painter says when the picture is done)
+      S.D.says = true;
+      ghost.frame({ t, dtMs: 1000 / 60, m: { kind: 'H' }, print: { kind: 'pebbles' }, disc: { marksShown: () => ({ off: true }), laidOver: S.D.laidOver, blurInfo: () => ({ blurActive: true, effectiveTaps: 400, blurPasses: 2, blurSteps: 2, drewCones: true }) }, fluid: null, fstate: { didMove: true }, box: { width: W, height: H }, camMotion: { zoomPx: 0 }, stepPx: 20, blurNow: true, isFluidNow: false });
+    }
+    return fidelity.get().ghost.ghostFrames;
+  };
+  assert.equal(count(true), 0, 'through the shutter');
+  assert.ok(count(false) >= 7, 'its painter said that it had none, and had one');
+  assert.equal(count(false, { underShut: false }), 0, 'the page knows of the print under it that it has none');
+});

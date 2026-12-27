@@ -1,7 +1,8 @@
 // copy-labels.js — which copy of a feature bears its name: the one nearest the middle, kept while the picture moves and
-// handed on with a fade; and the pill a name is written in.
+// handed on with a fade; and the pill a name is written in, exposed as the picture under it is.
 
 import { nowMs } from './browser.js';
+import { shutterOn } from './pane-shutter.js';
 
 export const TAG_IN = 200, TAG_OUT = 140, TAG_NEAR_H = Math.cosh(0.3), TAG_NEAR_E = 0.3;
 const COPY_TAG_IN = 180, COPY_TAG_OUT = 90;
@@ -147,19 +148,42 @@ export function createCopyLabelChooser() {
   return { clear, beginFrame, pick };
 }
 
-export function drawNamePill(ctx, text, px, py, plate, color, widthCache, labelTracker, f, alpha = 1) {
-  if (!(alpha > 0.004)) return;
-  const prevAlpha = Number.isFinite(ctx.globalAlpha) ? ctx.globalAlpha : 1;
-  if (alpha < 1) ctx.globalAlpha = prevAlpha * alpha;
+/** A pill: how high it is and how round, px, and how much wider than its word. */
+const PILL_HIGH = 18, PILL_ROUND = 5, PILL_PAD = 8;
+/** Its outline about (x, y), `wide` px wide, as a row of points: four to a corner, a sixth of a px inside of the round at the most. */
+function pillAt(x, y, wide) {
+  const w = wide / 2 - PILL_ROUND, h = PILL_HIGH / 2 - PILL_ROUND, out = [];
+  for (let i = 0; i < 16; i++) { const k = i >> 2, a = ((i - k) * Math.PI) / 6; out.push([x + (k === 0 || k === 3 ? w : -w) + PILL_ROUND * Math.cos(a), y + (k < 2 ? h : -h) + PILL_ROUND * Math.sin(a)]); }
+  return out;
+}
+function wideOf(ctx, text, widthCache) {
   let w = widthCache ? widthCache.get(text) : undefined;
   if (w === undefined) {
     w = ctx.measureText(text).width;
     if (widthCache) widthCache.set(text, w);
   }
-  const bw = w + 8;
+  return w;
+}
+/**
+ * The names of a picture, in the font that is set: [{ f, text, x, y, color, alpha, v }…], x and y the middle of the pill, `v` the vertex (lit-exposure.js) that it goes with, its feature's.
+ * Over a picture that went through a shutter they go through it too: until Sat 26 Dec 2026 they stood sharp over a blurred one.
+ */
+export function drawNames(ctx, names, plate, widthCache, tracker = null) {
+  const seen = names.filter((t) => t.alpha > 0.004), shut = seen.length ? shutterOn(ctx) : null, things = shut ? seen.map((t) => {
+    const wide = wideOf(ctx, t.text, widthCache);
+    return { t, v: t.v, alpha: t.alpha, polys: () => [pillAt(t.x, t.y, wide + PILL_PAD)], word: { text: t.text, x: t.x, y: t.y + 0.5, wide, color: t.color, font: ctx.font } };
+  }) : null, still = things ? new Set(shut.shapes(ctx, things, { edge: 0, core: plate, halo: plate, ground: 0.4 }).map((k) => k.t)) : null;
+  for (const t of seen) if (!still || still.has(t)) drawNamePill(ctx, t.text, t.x, t.y, plate, t.color, widthCache, tracker, t.f, t.alpha); else tracker?.place(t.f, t.text, t.x, t.y);
+}
+
+export function drawNamePill(ctx, text, px, py, plate, color, widthCache, labelTracker, f, alpha = 1) {
+  if (!(alpha > 0.004)) return;
+  const prevAlpha = Number.isFinite(ctx.globalAlpha) ? ctx.globalAlpha : 1;
+  if (alpha < 1) ctx.globalAlpha = prevAlpha * alpha;
+  const bw = wideOf(ctx, text, widthCache) + PILL_PAD;
   ctx.fillStyle = plate;
   ctx.beginPath();
-  ctx.roundRect(px - bw / 2, py - 9, bw, 18, 5);
+  ctx.roundRect(px - bw / 2, py - PILL_HIGH / 2, bw, PILL_HIGH, PILL_ROUND);
   ctx.fill();
   ctx.fillStyle = color;
   ctx.fillText(text, px, py + 0.5);

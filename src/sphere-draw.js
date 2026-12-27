@@ -12,7 +12,8 @@ import {
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './paint-2d.js';
-import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
+import { drawNames, createCopyLabelChooser } from './copy-labels.js';
+import { strokeWithChart } from './pane-shutter.js';
 import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
@@ -85,7 +86,7 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
         const viewHealth = hasBox ? clamp01(viewMargin / 24) : 1;
         const zHealth = clamp01((p[2] - 0.15) / 0.15);
         const obj = useViewOnRef ? c.p : apply3(invV, c.p);
-        candsByF[f].push({ px, py, score: p[2] * (0.2 + 0.8 * viewHealth), health: Math.min(zHealth, viewHealth), obj });
+        candsByF[f].push({ px, py, score: p[2] * (0.2 + 0.8 * viewHealth), health: Math.min(zHealth, viewHealth), obj, v: [px, py + 14, p] });
       }
     }
   } else if (sheetOf(chart)) {
@@ -96,10 +97,10 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
       const c = list[ci];
       const f = c.f;
       if (f < 0 || f >= nS || !names[f]) continue;
-      let u0 = c.u, v0 = c.v, obj = c.obj;
+      let u0 = c.u, v0 = c.v, obj = c.obj, p = c.p;
       if (u0 === undefined || v0 === undefined) {
         if (!c.p) continue;
-        const p = useViewOnRef ? apply3(viewS, c.p) : c.p;
+        p = useViewOnRef ? apply3(viewS, c.p) : c.p;
         if (!sheet.half && onKnot(chart, p, 1e-5)) continue;   // (an end of Mercator's strip is nowhere on it)
         sheet.fromBall(p, _peircePq);
         u0 = _peircePq[0]; v0 = _peircePq[1];
@@ -115,7 +116,7 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
         const viewMargin = Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py);
         const health = clamp01(viewMargin / 32);
         const score = 1 / (1 + Math.hypot(px - cx, py - cy) / refR);
-        candsByF[f].push({ px, py: pillY, score, health, obj });
+        candsByF[f].push({ px, py: pillY, score, health, obj, v: [px, py, p, s] });
       }
     }
   } else {
@@ -141,18 +142,19 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
         const zHealth = clamp01((p[2] - zLim) / 0.15);
         const obj = useViewOnRef ? c.p : apply3(invV, c.p);
         const score = 1 / (1 + Math.hypot(px - cx, py - cy) / refR);
-        candsByF[f].push({ px, py: pillY, score, health: Math.min(viewHealth, discHealth, zHealth), obj });
+        candsByF[f].push({ px, py: pillY, score, health: Math.min(viewHealth, discHealth, zHealth), obj, v: [px, py, p] });
       }
     }
   }
 
+  const shown = [];
   for (let f = 0; f < nS; f++) {
     const text = names[f];
     if (!text) continue;
     const picked = chooser.pick(f, candsByF[f], { maxMatchPx, rest, calm });
-    if (!picked) continue;
-    drawNamePill(ctx, text, picked.cand.px, picked.cand.py, plateS, selCS.has(f) ? ink : (o.colors[f] || ink), null, labelTracker, f, picked.alpha);
+    if (picked) shown.push({ f, text, x: picked.cand.px, y: picked.cand.py, color: selCS.has(f) ? ink : (o.colors[f] || ink), alpha: picked.alpha, v: picked.cand.v });
   }
+  drawNames(ctx, shown, plateS, null, labelTracker);
 }
 
 /**
@@ -168,18 +170,16 @@ export function drawSphereDiscRim(ctx, cx, cy, Rpx, dark, antipodalArrows = fals
     const tip = 3.0;
     const back = 2.0;
     const wing = 3.2;
-    ctx.beginPath();
-    // Top (12 o'clock) pointing right (+x)
-    ctx.moveTo(cx - back, cy - Rpx - wing);
-    ctx.lineTo(cx + tip, cy - Rpx);
-    ctx.lineTo(cx - back, cy - Rpx + wing);
-    // Bottom (6 o'clock) pointing left (-x) — same sense around boundary circle
-    ctx.moveTo(cx + back, cy + Rpx - wing);
-    ctx.lineTo(cx - tip, cy + Rpx);
-    ctx.lineTo(cx + back, cy + Rpx + wing);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = dark ? '#8ca09b' : '#566460';
-    ctx.stroke();
+    strokeWithChart(ctx, (pen) => {
+      // Top (12 o'clock) pointing right (+x)
+      pen.moveTo(cx - back, cy - Rpx - wing);
+      pen.lineTo(cx + tip, cy - Rpx);
+      pen.lineTo(cx - back, cy - Rpx + wing);
+      // Bottom (6 o'clock) pointing left (-x) — same sense around boundary circle
+      pen.moveTo(cx + back, cy + Rpx - wing);
+      pen.lineTo(cx - tip, cy + Rpx);
+      pen.lineTo(cx + back, cy + Rpx + wing);
+    }, 1.4, dark ? '#8ca09b' : '#566460');
   }
   ctx.restore();
 }

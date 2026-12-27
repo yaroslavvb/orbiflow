@@ -508,6 +508,7 @@
     "src/pane.js": "pane",
     "src/pane-painters.js": "pane",
     "src/pane-report.js": "pane",
+    "src/pane-shutter.js": "pane",
     "src/pan-drift.js": "meters",
     "src/pants.js": "unfold",
     "src/path-dial.js": "pane",

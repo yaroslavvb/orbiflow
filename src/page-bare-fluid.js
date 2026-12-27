@@ -132,7 +132,8 @@ export function createPageBareFluid({
     } finally {
       perf.endSpan(spanDiscDraw, finishChainGl);
     }
-    bareFluidRimKey = rimKey;
+    // (a rim that went through the shutter of a zoom, as the fluid in it did, is laid once more when that is over: pane-shutter.js)
+    bareFluidRimKey = disc.laidOver?.().exposed ? '' : rimKey;
     times.paint = performance.now() - t2;
   }
 

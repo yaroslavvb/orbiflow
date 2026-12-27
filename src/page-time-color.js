@@ -21,6 +21,7 @@ import { tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
 import { tcApplies, tcGroup, tcTakeUp } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
+import { groundUnder } from './plan-pane.js';
 
 export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc } = parts;
@@ -61,15 +62,13 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   //  generators of that piece. Until Fri 25 Dec 2026 the card listed the surface's new piece there: on 3333 with a third on P3, the second
   //  and the third point cut round, its first row was Q3 with a third)
   const tcListed = () => (usesScrollLayout(print.kind) ? scrollBase() : tcBase());
-  /** How light the picture is under what is lit over it, a stored value: the Quotient and the Pants fill it with colours, every other print stands on black, by day on near white. */
-  const groundUnder = () => (print.kind === 'quotient' || print.kind === 'pants' ? 0.4 : parts.theme.isDark() ? 0.04 : 0.96);
   const tcOverlay = createTcOverlay({
     // (under the Clocks and the Scrolls, which have no fluid, a generator is drawn on the surface's own piece)
     // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
     //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
     //  mouse on my computer it does nothing", was the Weave, not the mouse)
     // (`row`: for one that a row of the card tells of)
-    canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: groundUnder, picToDom: picToDomMatrix,
+    canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: () => groundUnder(print.kind, parts.theme.isDark()), picToDom: picToDomMatrix,
     getDomain: (row) => { const b = row ? tcListed() : null; return b && b !== tcCardBase() ? b : tcFluidDomain() || (fluidy() ? null : tcCardBase()); },
     getGroup: (row) => { const b = row ? tcListed() : tcCardBase(); return b ? tcGroup(b) : null; },
     getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; }, still: () => !runsOn(print.kind),
