@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { coatGround, coatPixels, momentSize } from '../src/plan-surface.js';
+import { coatGround, coatPixels, edgesSwift, momentSize } from '../src/plan-surface.js';
 import { GPU_CLASSES } from '../src/device-profile.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -43,4 +43,13 @@ test('a figure without a picture yet wears the ground that its print begins on: 
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
   assert.match(css, /\[data-theme="dark"\] \.stage-disc\[data-print="jets"\]\[data-programme="jets"\] \{ background-color: #000; \}/);
   assert.deepEqual(['jets', 'waves', 'weave'].map((print) => [coatGround(print, true), coatGround(print, false)]), [['#000000', '#ffffff'], ['#141418', '#ffffff'], ['#141418', '#ffffff']]);
+});
+
+test('the edges over the Pattern are drawn as fine as the canvas in a slow slide, on every card, and once they are not they stay so until the slide is well under that', () => {
+  for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) {
+    assert.ok([0.4, 1, 3].every((px) => !edgesSwift(gpu, px, false) && !edgesSwift(gpu, px, true)), `${gpu}: a hand that sets out, or comes to rest`);
+    assert.ok([44, 150, 800].every((px) => edgesSwift(gpu, px, false) && edgesSwift(gpu, px, true)), `${gpu}: a swipe`);
+    // (a pace that goes up and down by a tenth about where it changes has it change once)
+    for (const at of [8, 40]) { let was = edgesSwift(gpu, at, false), turns = 0; for (let i = 0; i < 20; i++) { const now = edgesSwift(gpu, at * (1 + 0.1 * (i % 2 ? 1 : -1)), was); if (now !== was) turns++; was = now; } assert.ok(turns <= 1, `${gpu}, about ${at} px: ${turns}`); }
+  }
 });

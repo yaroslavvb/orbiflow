@@ -145,6 +145,7 @@
     "src/draw-view.js": "draw",
     "src/e-chart-motion.js": "pane",
     "src/edge-color-band.js": "meters",
+    "src/edge-shutter.js": "unfold",
     "src/emblem.js": "ripples",
     "src/episode-fields.js": "meters",
     "src/euclid-chart.js": "model",

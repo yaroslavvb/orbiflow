@@ -5,6 +5,7 @@
 //   buildFrameMotion(p)   the picture's motion over the frame p, by the way the camera went in it (camera-accumulator.js):
 //                         a turn of the sphere, a generator of the plane's motions; null where nothing moved
 //   zoomFrameMotion(p)    that motion for what lies over a picture that was zoomed: how long the shutter is open, if nothing else moved
+//   planeMotion()         how the plane of the pattern itself went in the frame, as a motion of it (three-planes.js): for the edges that lie over it at the end of Unfold (torus-print.js)
 
 import { isSheetChart, sheetStep } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
@@ -12,6 +13,9 @@ import { modelOf } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { sphereDeltaOmega } from './sphere-shutter.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
+import { psuToSO21 } from './vendor/psu.js';
+import { mul3, transpose3 } from './gl-math.js';
+import { I3 } from './hyp.js';
 
 /** A vector of the pattern's lattice as the pane shows it: turned by the view V, in the scale of the plane. */
 const onPane = (V, scE, lv) => [scE * (V[0] * lv[0] + V[1] * lv[1]), scE * (V[3] * lv[0] + V[4] * lv[1])];
@@ -93,5 +97,10 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     return buildFrameMotion(p) || (shutter > 0 && p.openSec > 0 && p.stepSec > 1e-6 ? { kind: page.view.m.kind, open: p.openSec, step: p.stepSec, shutter, frameT: p.frameT } : null);
   }
 
-  return { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion };
+  function planeMotion() {
+    const { m } = page.view, { H, E: [c, s, x, y], prevSphereView } = camAcc.frame;
+    return m.kind === 'H' ? psuToSO21(H) : m.kind === 'E' ? [c, -s, x, s, c, y, 0, 0, 1] : prevSphereView ? mul3(m.st.view, transpose3(prevSphereView)) : I3;
+  }
+
+  return { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion, planeMotion };
 }

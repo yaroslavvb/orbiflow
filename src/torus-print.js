@@ -593,16 +593,20 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // way: they were all there at a stroke, and the whole of a Quotient of mirrors changed its colour. told: what the stage was last told to show.
   // The Pattern has the hand there (page-print.js, lend), and where it is slid, or brought nearer, its edges go with it (follow).
   // (edged: the sheet whose edges stand there. Where those of all its copies do, and mirrors are among them, the Pattern draws none of its own under them: omits)
-  let lined = false, going = 0, told = null, met = false, edged = null;
+  // The Pattern is exposed to its motion by its own painter, and they go through a shutter that goes with it (gl3.js, openOnEdges). It is told how the Pattern went under them in this step of the loop, `went`: by which motion of
+  // its plane, and how near and where it stood before. They stay so for as long as its picture does, and are told anew, sharp, when that is (follow).
+  let lined = false, going = 0, told = null, met = false, edged = null, went = null;
   const MIRRORS = { key: everyMirror.key, omit: everyMirror, fromMat: null }, omits = () => (lined && edged?.edges?.mirrors > 0 && !edged.runsOut ? MIRRORS : null);
-  function edgesOver(anew, softly) {
+  function edgesOver(anew, softly, way, rests) {
     const had = omits();
-    layEdges(anew, softly);
+    layEdges(anew, softly, way, rests);
     if (omits() !== had) onLines();
   }
-  function layEdges(anew = false, softly = anew && marked()) {
+  function layEdges(anew = false, softly = anew && marked(), way = null, rests = false) {
     const model = page.view.m, { view } = model.st, end = endOf();
-    if (!anew && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
+    if (!anew && !(rests && went) && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
+    // (a zoom that no hand has made is no way to show, nor another place in the pane that came without one: as disc.js has it, zoomStep)
+    went = way && lined ? { by: way.by, ...(way.zoomLog && Math.abs(Math.log(end.zoom / zoom) - way.zoomLog) < 1e-6 ? { zoom, off } : { zoom: end.zoom, off: end.off }) } : null;
     ({ zoom, off, meets: met } = end);
     if (!met) {
       // (and it stands there until the Pattern has begun to come up round it. Another print at this end has no last picture to come from under: told)
@@ -623,7 +627,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
     const open = shape && (opens ? opening() : shape);
     lined = !!open; edged = open;
-    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, shape: open, lines: true } : null);
+    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, shape: open, lines: true, went } : null);
   }
   /** The stage with nothing on it. */
   function emptied() {
@@ -1044,7 +1048,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get omits() { return omits(); },
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
-    follow() { if (page.print.torusMode === 'tiled') { if (page.view.m.st.view !== seen) hand = lined && isDonut() ? goesOn(mul(page.view.m.st.view, PLANES[0].inv(seen))) : null; if (lined || !going) edgesOver(); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },
+    // (way: how the Pattern went in this step of the loop, { by, zoomLog }, where its painter exposes that; rests: and is its picture sharp again in this one, though it has not moved?)
+    follow(way = null, rests = false) { if (page.print.torusMode === 'tiled') { if (page.view.m.st.view !== seen) hand = lined && isDonut() ? goesOn(mul(page.view.m.st.view, PLANES[0].inv(seen))) : null; if (lined || !going) edgesOver(false, false, way, rests); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },
     /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where none is open. */
     count() {
       const open = !lined && !journey ? null : shape && opensOnStage(shape.id) ? opening() : lined ? shape : donut() ?? shape;

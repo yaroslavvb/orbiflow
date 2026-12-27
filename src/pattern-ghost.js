@@ -64,7 +64,7 @@ export function createPatternGhost({
     const lit = getLit(), litPx = lit && lit.sharpPx > GAP_SEEN_PX ? lit.sharpPx : 0;
     // Nor was the stage asked for the edges of the tiles, which lie over the Pattern at the end of Unfold and go as far as it does. They had no shutter, and of a minute in which he slid them by up to 800 px a picture
     // the line at the top said 0 ghosts (his note of Sat 26 Dec 2026, 13:41: "After unfolding, if I slide, the motion blur is not applied").
-    const edged = getStage()?.edges?.() === 'sharp';
+    const edged = getStage()?.edges?.()?.exposed === false;
     if (litPx) return { drew: 'sharp', sharp: 'generators', stepPx: sharp || edged ? null : litPx };
     return { drew: lit && lit.exposed && !sharp && drew !== 'hidden' ? 'exposed' : drew, sharp: sharp ? 'generators' : edged ? 'edges' : '', stepPx: null };
   }

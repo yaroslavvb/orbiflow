@@ -95,7 +95,7 @@ export function createPageLoop(deps) {
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
-  const { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion } = createPageMotion({
+  const { snapshotCamera, sphereMoved, buildFrameMotion, zoomFrameMotion, planeMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
   const { probeEdgeBand } = createPageEdgeBand({ page, stage2, disc, shown2, pageFidelity, fstate });
@@ -223,7 +223,8 @@ export function createPageLoop(deps) {
       const blurNow = !isPrintRuled() && lastExposed(paneBridge.on, pane, disc);
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
-      last.blurred = blurNow || fstate.fluidShutNow || litNow;
+      const edgesNow = areEdgesShut();
+      last.blurred = blurNow || fstate.fluidShutNow || litNow || edgesNow;
       keepPlayExposure(t, blurNow);
 
       // (is the fluid still running, and was this a frame drawn for motion: src/frame-state.js, drawn)
@@ -240,7 +241,7 @@ export function createPageLoop(deps) {
       movesAtFrameEnd = page.view.moves;
       probeEdgeBand(t, activeDraw, blurNow);
       // (does the loop ask for another frame: src/frame-state.js, keep; the frame's end info copies the answer)
-      keepIn.t = t; keepIn.blurNow = blurNow || litNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
+      keepIn.t = t; keepIn.blurNow = blurNow || litNow || edgesNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
       frameKeep(keepIn, keepAsk, fstate.end);
       _endInfo.keepGoing = fstate.end.keepGoing;
       _endInfo.flags = page.pane.flagsSnap;
@@ -395,9 +396,12 @@ export function createPageLoop(deps) {
   const paintingTorus = () => page.print.torusMode === 'paint';
   loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
   loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
+  // At the end of Unfold the stage lies over the Pattern with the edges of the tiles, and those go through a shutter with it: by the way that the Pattern goes in this frame, and sharp in the one that its picture is
+  // sharp again in. (Until then the last exposed one of both stays, under a hand that holds still: frame-state.js, afterStep)
+  const isOverPattern = () => page.print.torusMode === 'tiled', areEdgesShut = () => isOverPattern() && torusPrint.lined && !!stage.edges?.()?.exposed;
   loop.registerStage('surface.render', (ctx) => {
     if (paintingTorus()) return;
-    torusPrint.follow();
+    torusPrint.follow(litMotion && isOverPattern() ? { by: planeMotion(), zoomLog: fstate.zoomLogDelta } : null, fstate.restSnap);
     renderSurface(ctx);
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => {

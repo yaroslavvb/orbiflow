@@ -359,6 +359,7 @@ export const FILES = [
   'unfold/what-stands-on-the-figure-is-what-opens.mjs',
   'unfold/a-hand-on-the-open-tile-is-the-patterns.mjs',
   'unfold/what-lies-open-is-as-sharp-as-the-screen-once-it-rests.mjs',
+  'unfold/the-edges-over-the-pattern-go-through-its-shutter.mjs',
   'meters/a-hand-that-slides-what-lies-open-is-measured-by-the-picture-in-sight.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

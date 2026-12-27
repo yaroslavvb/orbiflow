@@ -643,7 +643,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   // finer: the texture of the finer parts of what lies open (frame.parts: where each lies in the picture, the finest first;  frame.partsIn: in which one, where that is not the picture that is worn: open-picture.js, sightOf;
   // frame.partsMuch: how much there is of them, 1 where that is not said)
   // over: how much of the bare figure is to stand over this one. runs: the picture is the Jets' own canvas
-  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, finer = null, over = 0, runs = false } = {}) {
+  // through: the edges alone go through a shutter, which has them drawn as they lay in another frame, for a pane so large (edge-shutter.js, expose); null: they are sharp
+  function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null, theme = null, chosen = () => false, sharp = null, finer = null, over = 0, runs = false, through = null } = {}) {
     const { shape, t, tile, plain } = frame, copy = tile > 0, opens = !!shape.opens, shut = shutLeft(frame);
     if (shut) {
       draw({ ...frame, shape: shape.closed, t: 1 }, c, w, h, common, openW, { wear, px, near, theme, chosen, runs });
@@ -667,7 +668,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     const past = comes < 1 && (f.disc ? shape.edges?.goesOn : beside || !!frame.hand);
     // (far out the copies are told from where the picture stands, and with a print each by itself: its mesh of them all is as short of digits)
     const stand = copy ? standOf(f.camera) : null, off = !!stand && meshOff(f.camera, (f.x * w * px) / 2);
-    const edging = (over, share) => { if (told) told.lined = true; edges.onCopies(pen, shape, f.camera, share, over, over ? net ?? whole : shape.copies, late, stand); edges.onSheet(pen, shape, f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
+    const edging = (over, share, by = pen) => { if (told) told.lined = true; edges.onCopies(by, shape, by.f.camera, share, over, over ? net ?? whole : shape.copies, late, stand); edges.onSheet(by, shape, by.f.camera, { depth: depthOf(0, shape.copies.count, over), over }); };
     gl.useProgram(p); common(program);
     // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
     // shrinks with it too. The flat tile before has the page's plain widths)
@@ -716,7 +717,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);
     put(u.uSource, plain ? I3 : f.read);
-    if (frame.lines && !(frame.gone < 1)) { if (pen) edging(true, 1); return; }
+    if (frame.lines && !(frame.gone < 1)) { if (pen && through) through((f, w, h, px) => edging(true, 1, { ...pen, f, w, h, px })); else if (pen) edging(true, 1); return; }
     const bare = plain && f.full && f.disc ? shape.beyond?.(f.mid) : null;
     if (bare) {
       // (Plain has nothing beyond a waist: there the bells go, and what is left of it all is the line round the disc)

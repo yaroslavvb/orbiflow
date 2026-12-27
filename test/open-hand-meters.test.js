@@ -211,7 +211,15 @@ test('at the end of Unfold, where the stage has the edges alone and the Pattern 
     const S = openStage(t, sig, { tile: 1 });
     let zoom = 1;
     assert.equal(S.stage.edges(), null, 'it has its picture there still');
-    for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.deepEqual([x.slid.stepPx, S.stage.edges()], [0, 'sharp'], sig);
+    for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.deepEqual([x.slid.stepPx, S.stage.edges().exposed], [0, false], sig);
+    // (and they go through a shutter where the stage is told how the Pattern went under them. They stay so whatever has it drawn again, till it is told that they stand; and that asks for no other picture by itself: page-loop.js has them sharp
+    // when the Pattern is)
+    const went = { by: slide(S.kappa, 0.06), zoom, off: [0, 0] }, stands = () => S.show(null, { zoom, lines: true });
+    const seen = S.turns(3, () => S.show(null, { zoom, lines: true, went })).map((x) => [x.blurActive, S.stage.edges()]);
+    assert.deepEqual(seen.map(([smeared, e]) => [smeared, e.exposed, e.step > 8, e.steps >= 1]), Array(3).fill([false, true, true, true]), `${sig}: ${JSON.stringify(seen)}`);
+    const { draws } = S.stage.blurInfo(); S.turns(4); assert.deepEqual([S.stage.blurInfo().draws, S.stage.edges().exposed], [draws, true], `${sig}: under a hand that holds still they stay as they are`);
+    S.turns(1, () => S.stage.request()); assert.deepEqual([S.stage.blurInfo().draws, S.stage.edges().exposed], [draws + 1, true]);
+    S.turns(1, stands); assert.deepEqual([S.stage.edges().exposed, S.stage.edges().steps], [false, 0], sig);
   }
 });
 
@@ -328,11 +336,11 @@ test('at the end, and with the closed figure up, the Pattern\'s own way is count
 
 test('and the edges of the tiles, which the stage lays over the Pattern there, are part of the picture: where they ride sharp over it every one is a ghost, and told as theirs', () => {
   // (they had no shutter, the Pattern under them had one, and nobody asked the stage: of a minute of swipes of up to 800 px a picture 0 were counted. His note of Sat 26 Dec 2026, 13:41)
-  const sharp = hand({ end: true, edges: 'sharp' }), exposed = hand({ end: true, edges: 'exposed' });
+  const sharp = hand({ end: true, edges: { exposed: false } }), exposed = hand({ end: true, edges: { exposed: true } });
   assert.ok(sharp.ghost.ghostFrames >= 38 && sharp.ghost.samples === 40, `${sharp.ghost.ghostFrames} of ${sharp.ghost.samples}`);
   assert.deepEqual([[...new Set(sharp.anomalies)], [...new Set(sharp.sources)]], [['severe-ghosting'], ['edges']], 'and not as the generators\'');
   assert.deepEqual([exposed.ghost.samples, exposed.ghost.ghostFrames, exposed.ghost.shutterCoveredFrames, exposed.anomalies], [40, 0, 40, []]);
-  assert.equal(hand({ end: true, edges: 'sharp', px: 0 }).ghost.ghostFrames, 0, 'and a picture that stands has none');
+  assert.equal(hand({ end: true, edges: { exposed: false }, px: 0 }).ghost.ghostFrames, 0, 'and a picture that stands has none');
 });
 
 test('a drag\'s rhythm on what lies open goes by the way of the picture in sight, and by none where the stage drew no picture', () => {

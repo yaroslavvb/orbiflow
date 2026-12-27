@@ -27,10 +27,10 @@ function builtPage() {
 after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 
 // ---- what is asked of the page: written here as functions, and run there
-/** Its stage's word is kept: the frame that it was last told, and where it has drawn three places of the flat picture. */
+/** Its stage's word is kept: the frame that it was last told, the one before that, and where it has drawn three places of the flat picture. */
 const LISTEN = (o) => {
-  const { stage } = o, tell = stage.setTorusUnfold, H = (globalThis.hand = { told: null });
-  stage.setTorusUnfold = (f) => { H.told = f; return tell(f); };
+  const { stage } = o, tell = stage.setTorusUnfold, H = (globalThis.hand = { told: null, before: null });
+  stage.setTorusUnfold = (f) => { H.before = H.told; H.told = f; return tell(f); };
   o.unfold.to(o.unfold.state().j);
   H.says = () => {
     const f = H.told, u = o.unfold.state(), b = stage.canvas.getBoundingClientRect(), kind = o.model().kind, blur = stage.blurInfo(), { shape } = f ?? {};
@@ -168,12 +168,34 @@ test('the page counts a hand on the open tile by the picture that it moves: its 
   assert.deepEqual(clocks.pops, []);
 });
 
-test('at the end of Unfold the page counts the edges of the tiles with the Pattern under them: a picture that has them sharp over a smeared one is a ghost', async () => {
-  // (his view and his note of Sat 26 Dec 2026, 13:41: "If I'm in the shape view and I scroll, I don't get motion blur". For over a minute he slid the wholly unfolded surface by up to 800 px a picture, under edges that had no shutter, and the
-  // line at the top said 0 ghosts)
-  const HIS = 'k=o3x&p=aAc.c0b&c=2_0_1_o0/2.4_0_2_x0/3.6_0_0&print=pebbles&v=0_-0.6934452593_1.4125851653_-1.3645567411&eye=0.173_-0.464_1_0.064&dec=0&unf=1';
-  const swipe = (n, dx) => Array.from({ length: n }, () => ({ act: 'wheel', x: 0.46, y: 0.46, dx, dy: 6 }));
-  const [slid, at] = await walk(HIS, [rest(60), forget, swipe(24, 40), asked(METERS), says]);
-  assert.equal(at.torus, 'tiled'); assert.ok(slid.moved > 20 && slid.step > 30, JSON.stringify(slid));
-  assert.ok(at.exposed ? slid.ghosts === 0 : slid.ghosts > 20, `edges ${at.exposed ? 'exposed' : 'sharp'}: ${JSON.stringify(slid)}`);
+// ---- the end of Unfold: the Pattern itself is slid there, and the stage lies over it with the edges of the tiles (torus-print.js, edgesOver)
+/**
+ * How long the last picture of the Pattern was exposed, and that of the edges over it, in steps (0: it is sharp), how far the edges say that they went, and what the page has counted. stands, stood, went: by which motion the open tile lies in
+ * the pane, and in the picture before, and by which the Pattern is said to have gone under it since.
+ */
+const SHUTS = (o) => {
+  const e = o.stage.edges?.(), p = o.disc.blurInfo(), { ghostFrames, movingFrames } = o.fidelity.get().ghost, { torus } = document.getElementById('work').dataset, { told, before } = globalThis.hand, by = (f) => [[...f.shape.camera(1, 1)], [...(f.hand?.by ?? [1, 0, 0, 0, 1, 0, 0, 0, 1])]], kappa = { H: 1, E: 0, S: -1 }[o.model().kind];
+  return JSON.stringify({ over: torus === 'tiled' && !!told.lines, edges: e?.exposed ? e.steps : 0, step: e?.step ?? 0, pattern: p.blurActive ? p.blurSteps : 0, ghosts: ghostFrames, moved: movingFrames, kappa, stands: by(told), stood: before?.lines ? by(before) : null, went: told.went ? [...told.went.by] : null });
+};
+const HIS = 'k=o3x&p=aAc.c0b&c=2_0_1_o0/2.4_0_2_x0/3.6_0_0&print=pebbles&v=0_-0.6934452593_1.4125851653_-1.3645567411&eye=0.173_-0.464_1_0.064&dec=0';
+
+test('at the end of Unfold the edges of the tiles go through a shutter with the Pattern that they lie over: for as long in every picture, and sharp in the same one; and where they do not each picture is a ghost to the page', async () => {
+  // (his view and his note of Sat 26 Dec 2026, 13:41: "If I'm in the shape view and I scroll, I don't get motion blur". For over a minute he slid the wholly unfolded surface by up to 800 px a picture, under edges that were sharp in each, and the
+  // line at the top said 0 ghosts. The class: the disc, Klein's, the plane, the globe and the donut, whose tile goes by a way of its own; a swipe, a zoom, a mouse that holds still and one that lets go)
+  const swipe = (n, more = {}) => Array.from({ length: n }, () => ({ act: 'wheel', x: 0.46, y: 0.46, dx: 34, dy: 9, ...more })), shuts = asked(SHUTS), each = (steps) => steps.map((s) => [s, shuts]);
+  const mouse = (act, k) => ({ act, x: 0.4 + 0.02 * k, y: 0.45 + 0.004 * k, type: 'mouse' }), hold = [mouse('down', 0), ...each(Array.from({ length: 8 }, (_, k) => mouse('move', k + 1))), ...each(rest(12))];
+  for (const [address, ...hands] of [[HIS, swipe(12), hold], ['k=3333&print=quotient&chart=klein', swipe(8)], ['k=442&print=weave', swipe(8), swipe(8, { dx: 0, dy: -60, pinch: true })], ['k=532&print=pebbles', swipe(8)], ['k=o&print=weave', swipe(8)]]) {
+    const told = await walk(`${address}&unf=1`, [rest(60), forget, ...hands.map((h) => [h === hold ? h : each(h), each(rest(4)), rest(90), shuts])]);
+    assert.ok(told.every((x) => x.over), `${address}: the edges stand over the Pattern`);
+    const went = told.filter((x) => x.edges || x.pattern);
+    assert.ok(went.length >= 6 * hands.length, `${address}: ${went.length} pictures`);
+    for (const x of told) assert.ok(!x.edges === !x.pattern && Math.abs(x.edges - x.pattern) < 0.2, `${address}: ${JSON.stringify(x)}`);
+    // (the way is the Pattern's: by it the tile stood where it did in the picture before. Where another copy of it lies open by now, the one nearer the middle, there is no telling)
+    const at = ([own, by]) => mul(by, own), gone = told.filter((x) => x.went && x.stood), same = gone.filter((x) => mul(mul(x.went, at(x.stood)), PLANES[x.kappa].inv(at(x.stands))).every((v, k) => Math.abs(v - +(k % 4 === 0)) < 1e-6));
+    assert.ok(same.length >= 0.6 * gone.length && same.length >= 4 && gone.some((x) => x.step > 15), `${address}: in ${same.length} of ${gone.length} pictures, by ${gone.map((x) => x.step.toFixed(0)).join(' ')} px`);
+    assert.deepEqual([told.at(-1).edges, told.at(-1).pattern, told.at(-1).ghosts], [0, 0, 0], `${address}: at rest both are sharp`); assert.ok(told.at(-1).moved >= 5 * hands.length, address);
+  }
+  const deaf = run('const { edges } = o.stage; o.stage.edges = () => { const e = edges(); return e && { ...e, exposed: false }; }; return 0;');
+  const [left] = await walk(`${HIS}&unf=1`, [rest(60), deaf, forget, swipe(24), shuts]);
+  assert.ok(left.moved > 20 && left.ghosts > 20, `edges that are left sharp: ${left.ghosts} ghosts in ${left.moved} pictures`);
 });

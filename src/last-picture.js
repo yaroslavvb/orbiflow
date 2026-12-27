@@ -7,7 +7,7 @@
 // On the way from the tile to the pattern the picture moves on under it: it is drawn farther away in each, and slides. Laid there as it was it stood beside the new one, and for a third of a second all of
 // ∗237 was seen twice. So each place of the plane is looked up where it stood then, and the two lie on each other (printed-unfold.js, backTo).
 //
-// And where a hand slides the picture (page-open-hand.js), how far each place of it has gone since is what the shutter smears it along (gl3.js, exposeSlide).
+// And where a hand slides the picture (page-open-hand.js), how far each place of it has gone since is what the shutter smears it along (gl3.js, exposeSlide). At the end the shutter of the tiles' edges asks the same (edge-shutter.js).
 //
 //   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
@@ -17,26 +17,37 @@
 import { POLE_GLSL } from './disc-pole.js';
 import { WAY_GLSL } from './blur3.js';
 
+/**
+ * Where what stands at the place `at` of a picture, -1 to 1 over the whole of it, stood in another one (printed-unfold.js, backTo: back, now, then). z: not over 0 where nothing lies at that place, beside a disc or a globe, or where it was not to
+ * be seen there, on the far side of the globe. kind: the geometry, 1, 0 or -1, and the disc's pole
+ */
+export const STOOD_GLSL = `${POLE_GLSL}
+vec3 stoodAt(vec2 at, mat3 back, vec4 now, vec4 then, vec2 kind) {
+  vec2 p = (at - now.zw)/now.xy;
+  float z = 1.;
+  if (kind.x == 0.) p = (vec3(p, 1.)*back).xy;
+  else {
+    if (kind.x > 0.) p = discOf(p, kind.y);
+    float r = dot(p, p);
+    z = 1. - r;
+    vec3 q = (kind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, sqrt(max(0., z))))*back;
+    if (kind.x < 0. && z > 0.) z = q.z;
+    p = kind.x > 0. ? seenFrom(q, 1. - r, kind.y) : q.xy;
+  }
+  return vec3(p*then.xy + then.zw, z);
+}`;
 export const LAST_VERTEX = `layout(location=0) in vec3 aPos; uniform vec4 uBox; out vec2 vAt;
 void main() { vAt = 0.5 * aPos.xy + 0.5; gl_Position = vec4(mix(uBox.xy, uBox.zw, vAt), 0., 1.); }`;
 export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind, uWay; in vec2 vAt; out vec4 oInk;
-${POLE_GLSL}${WAY_GLSL}
+${STOOD_GLSL}${WAY_GLSL}
 void main() {
   vec2 at = vAt;
   if (uMoved) {
-    // (uKind: the geometry, 1, 0 or -1, and the disc's pole. A place that the last picture did not show has only the new one)
-    vec2 p = (2.*vAt - 1. - uNow.zw)/uNow.xy;
-    if (uKind.x == 0.) p = (vec3(p, 1.)*uBack).xy;
-    else {
-      if (uKind.x > 0.) p = discOf(p, uKind.y);
-      float r = dot(p, p);
-      if (r >= 1.) discard;                 // (nothing lies there, and nothing has gone from there)
-      vec3 q = (uKind.x > 0. ? vec3(2.*p, 1. + r) : vec3(p, sqrt(1. - r)))*uBack;
-      if (uKind.x < 0. && q.z < 0.) discard;
-      p = uKind.x > 0. ? seenFrom(q, 1. - r, uKind.y) : q.xy;
-    }
-    if (uWay.x > 0.) { oInk = wayInk((2.*vAt - 1. - p*uThen.xy - uThen.zw)*uWay); return; }
-    at = 0.5*(p*uThen.xy + uThen.zw) + 0.5;
+    // (a place that the last picture did not show has only the new one)
+    vec3 to = stoodAt(2.*vAt - 1., uBack, uNow, uThen, uKind);
+    if (to.z <= 0.) discard;
+    if (uWay.x > 0.) { oInk = wayInk((2.*vAt - 1. - to.xy)*uWay); return; }
+    at = 0.5*to.xy + 0.5;
     if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
   }
   oInk = texture(uLast, at);
