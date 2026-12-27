@@ -1159,8 +1159,8 @@ function planOf(base, sig, link, clocks) {
     kind, sig, text, uid, clocks, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
-    // (offsets are asked for that the engine holds no fluid to: a strip's and a rosette's, fluid-gl-film.js, holdOf)
-    unheld: !!(base.frieze || base.rosette) && heldSet(kind, gens, images, m).some(heldCosts),
+    // (offsets are asked for that the engine holds no fluid to: a rosette's, fluid-gl-film.js, holdOf)
+    unheld: !!base.rosette && heldSet(kind, gens, images, m).some(heldCosts),
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
     pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null,
   };
@@ -1246,7 +1246,7 @@ function planOf(base, sig, link, clocks) {
   // Keep the source schedule, but never present a partial hold as the full law.
   // (what is asked of the hold: heldSet's symmetries that cost time or move a colour; the generators themselves,
   // where none turns time round)
-  if (!clocks && !frieze && (tc.hold?.list.length || 0) !== heldSet('E', gens, images, m).filter(heldCosts).length) {
+  if (!clocks && (tc.hold?.list.length || 0) !== heldSet('E', gens, images, m).filter(heldCosts).length) {
     tc.hold = null;
     tc.holdProblem = 'No loop found. A generator does not preserve this grid.';
   }

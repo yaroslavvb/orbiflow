@@ -21,7 +21,7 @@ import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
  *
  * A symmetry that turns time round is no law that a flow can be held to, for it loses its motion to friction whichever way its film is run. The flow is
  * held to the symmetries that keep time's direction, and has the others by its jets, of which those in the copies whose value turns time round catch
- * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
+ * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said, but on a rosette, whose fluid is held to no offset.
  */
 export function lawSaid(domain, partial = '') {
   const { tc } = domain;

@@ -21,6 +21,8 @@ import { createFluidLoop } from '../src/fluid-loop.js';
 import { resetFlags } from '../src/flags.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';
 import { tcGens, tcLocate } from '../src/tc-kernel.js';
+import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
+import { wrapOf } from '../src/fluid-kept-gl.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,31 +38,59 @@ function lay(sig, text) {
   return { d, jets: buildJets(m, d).jets };
 }
 
-test('what the fluid\'s piece hands the hand is the law the jets are laid by', () => {
-  for (const [sig, text, entries] of [['*632', 't2.1.0.1', 2], ['o', 't2.1.0', 1], ['*442', 't2.0.0.1', 1], ['333', 't3.1.2', 2], ['2222', 't2.1.0.0', 1], ['**', 't2.1.0.0', 1], ['*632', 'c2.0.1.0_t2.1.0.1', 3], ['*632', 'c2.1.0.1', 2]]) {
-    const { d, jets } = lay(sig, text), h = d.tc.hold, m = d.tc.m;
-    assert.ok(h && h.list.length === entries, `${sig} ${text}: ${entries} generators cost something (${h ? h.list.length : 0})`);
-    assert.ok(Math.abs(h.part - d.tc.period / m) < 1e-12, 'one part of the period');
-    const len = (du, dv) => Math.hypot(du * d.e1[0] + dv * d.e2[0], du * d.e1[1] + dv * d.e2[1]), sc = Math.hypot(d.e1[0], d.e1[1]);
-    for (const g of h.list) {
-      assert.ok(g.M.every(Number.isInteger) && Math.abs(g.M[0] * g.M[3] - g.M[1] * g.M[2]) === 1, 'a shuffle of the torus: whole numbers, one to one');
-      assert.ok(g.parts >= 0 && g.parts < m);
-      for (const j of jets) {
-        // the place that g⁻¹ carries the jet to holds a jet of the same nozzle, `parts` of the period earlier, headed as g⁻¹ heads it
-        const u = [g.M[0] * j.uv[0] + g.M[1] * j.uv[1] + g.t[0], g.M[2] * j.uv[0] + g.M[3] * j.uv[1] + g.t[1]];
-        const head = [g.A[0] * j.ahead[0] + g.A[1] * j.ahead[1], g.A[2] * j.ahead[0] + g.A[3] * j.ahead[1]];
-        const want = (((j.tph || 0) - g.parts / m) % 1 + 1) % 1;
-        // (and in the colour that g carries to this jet's: "ink(g x) = σ(g) ink(x)")
-        const found = jets.some((o) => o.src === j.src && Math.abs(wrapD((o.tph || 0) - want)) < 1e-9 && g.p[(o.tccNow || 0) % g.p.length] === (j.tccNow || 0) && d.syms.some((s) => {
-          const du = wrapD(s.M[0] * u[0] + s.M[1] * u[1] + s.t[0] - o.uv[0]), dv = wrapD(s.M[2] * u[0] + s.M[3] * u[1] + s.t[1] - o.uv[1]);
-          if (len(du, dv) > 1e-6 * sc) return false;
-          const hx = s.A[0] * head[0] + s.A[1] * head[1], hy = s.A[2] * head[0] + s.A[3] * head[1];
-          return Math.hypot(hx - o.ahead[0], hy - o.ahead[1]) < 1e-6;
-        }));
-        assert.ok(found, `${sig} ${text}: the jet ${j.name} has its copy ${g.parts}/${m} of a period earlier under a generator`);
-      }
+/** Holds a flat piece's hand to the jets that are laid on it: `entries` generators that cost something, each of which carries every jet to its copy, so much of the period later. */
+function isTheJetsLaw(sig, text, entries) {
+  const { d, jets } = lay(sig, text), h = d.tc.hold, m = d.tc.m;
+  assert.ok(h && h.list.length === entries, `${sig} ${text}: ${entries} generators cost something (${h ? h.list.length : 0})`);
+  assert.ok(Math.abs(h.part - d.tc.period / m) < 1e-12, 'one part of the period');
+  const len = (du, dv) => Math.hypot(du * d.e1[0] + dv * d.e2[0], du * d.e1[1] + dv * d.e2[1]), sc = Math.hypot(d.e1[0], d.e1[1]);
+  for (const g of h.list) {
+    assert.ok(g.M.every(Number.isInteger) && Math.abs(g.M[0] * g.M[3] - g.M[1] * g.M[2]) === 1, 'a shuffle of the torus: whole numbers, one to one');
+    assert.ok(g.parts >= 0 && g.parts < m);
+    for (const j of jets) {
+      // the place that g⁻¹ carries the jet to holds a jet of the same nozzle, `parts` of the period earlier, headed as g⁻¹ heads it
+      const u = [g.M[0] * j.uv[0] + g.M[1] * j.uv[1] + g.t[0], g.M[2] * j.uv[0] + g.M[3] * j.uv[1] + g.t[1]];
+      const head = [g.A[0] * j.ahead[0] + g.A[1] * j.ahead[1], g.A[2] * j.ahead[0] + g.A[3] * j.ahead[1]];
+      const want = (((j.tph || 0) - g.parts / m) % 1 + 1) % 1;
+      // (and in the colour that g carries to this jet's: "ink(g x) = σ(g) ink(x)")
+      const found = jets.some((o) => o.src === j.src && Math.abs(wrapD((o.tph || 0) - want)) < 1e-9 && g.p[(o.tccNow || 0) % g.p.length] === (j.tccNow || 0) && d.syms.some((s) => {
+        const du = wrapD(s.M[0] * u[0] + s.M[1] * u[1] + s.t[0] - o.uv[0]), dv = wrapD(s.M[2] * u[0] + s.M[3] * u[1] + s.t[1] - o.uv[1]);
+        if (len(du, dv) > 1e-6 * sc) return false;
+        const hx = s.A[0] * head[0] + s.A[1] * head[1], hy = s.A[2] * head[0] + s.A[3] * head[1];
+        return Math.hypot(hx - o.ahead[0], hy - o.ahead[1]) < 1e-6;
+      }));
+      assert.ok(found, `${sig} ${text}: the jet ${j.name} has its copy ${g.parts}/${m} of a period earlier under a generator`);
     }
   }
+  return d;
+}
+
+test('what the fluid\'s piece hands the hand is the law the jets are laid by', () => {
+  for (const [sig, text, entries] of [['*632', 't2.1.0.1', 2], ['o', 't2.1.0', 1], ['*442', 't2.0.0.1', 1], ['333', 't3.1.2', 2], ['2222', 't2.1.0.0', 1], ['**', 't2.1.0.0', 1], ['*632', 'c2.0.1.0_t2.1.0.1', 3], ['*632', 'c2.1.0.1', 2]]) isTheJetsLaw(sig, text, entries);
+  tcClear();
+});
+
+// "Only the sources follow the offsets" stood on the picture of every strip until Sun 27 Dec 2026, whose fluid was held to none. ∞∞ with two colours and half a
+// period on its translation was his longest view of the day before.
+test('all seven strips: every half, third, quarter and colouring that they take is handed to the hand whole, as a shuffle of the strip that leaves its ends where they are', () => {
+  let taken = 0, long = 0;
+  for (const sig of EUCLID_FRIEZES) {
+    const m = makeModel(sig), k = tcGens(baseFluidDomain(m), 0).length;
+    let own = 0;
+    for (const head of ['t2', 't3', 't4', 'c2', 'c3']) for (let bits = 1; bits < (1 << k); bits++) {
+      const parts = Array.from({ length: k }, (_, i) => (bits >> i) & 1), text = `${head}.${parts.join('.')}`;
+      tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+      if (!buildFluidDomain(m)?.tc) continue;                                     // (an offset that does not fit the group)
+      const d = isTheJetsLaw(sig, text, parts.filter(Boolean).length);
+      assert.ok(d.frieze && !d.tc.unheld && !d.tc.holdProblem, `${sig} ${text}: nothing is left out`);
+      // (a strip goes round along itself alone: what a generator does across it is to keep it or to turn it over, about its middle line)
+      for (const g of d.tc.hold.list) assert.ok(g.M[1] === 0 && g.M[2] === 0 && Math.abs(g.M[3]) === 1 && Math.abs(wrapD(g.t[1])) < 1e-12, `${sig} ${text}: the ends stay ends (${g.M} | ${g.t})`);
+      own++; if (d.tcCells > 1) long++;
+    }
+    assert.ok(own >= 5, `${sig}: ${own} assignments`);
+    taken += own;
+  }
+  assert.ok(taken >= 50 && long >= 25, `${taken} assignments, ${long} of them on a piece of several strips`);
   tcClear();
 });
 
@@ -268,8 +298,8 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
       return null;
     };
 
-    // Which pieces ask for the hand: a flat piece and a hyperbolic one, with cusps too (his note of Fri 11 Dec 2026,
-    // 22:46); not a frieze, nor (were it handed one) a rosette, nor a flat piece handed a curved hand, nor a hyperbolic
+    // Which pieces ask for the hand: a flat piece, a frieze too, and a hyperbolic one, with cusps too (his note of Fri 11 Dec 2026,
+    // 22:46); not (were it handed one) a rosette, nor a flat piece handed a curved hand, nor a hyperbolic
     // piece handed a flat one or with no walls.
     const flatHold = piece('*632', 't2.1.0.1').tc.hold, hypHold = piece('*2223', 't2.1.0.1.0').tc.hold;
     const asks = (d) => engine(d).holdStats().on;
@@ -278,7 +308,7 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
     for (const [sig, text] of [['*22i', 't2.1.0'], ['ii', 't2.1'], ['2*i', 't2.1.1']]) {
       const d = piece(sig, text);
       assert.ok(d.frieze && d.tc.hold, `${sig} ${text}: a frieze whose piece carries a hand`);
-      assert.equal(asks(d), false, `${sig} ${text}: a frieze does not ask for it`);
+      assert.equal(asks(d), true, `${sig} ${text}: a frieze asks for it`);
     }
     const ros = piece('*5.', 't2.1.1');
     assert.ok(ros.rosette && ros.tc, '*5. is a rosette with an assignment');
@@ -293,15 +323,9 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
     assert.equal(asks({ ...hyp, walls: undefined }), false, 'nor one whose walls are not a list');
     assert.equal(asks(piece('*632', '')), false, 'no assignment, no hand');
 
-    // A frieze's step draws nothing of the hand.
-    const fr = engine(piece('*22i', 't2.1.0'));
-    rec.draws.length = 0;
-    run(fr, 45);
-    assert.equal(rec.draws.filter((e) => e.p && [HOLD_VEL_FS, HOLD_VEL_H_FS, HOLD_LUT_H_FS].includes(e.p.fs)).length, 0, 'a frieze: the hand draws nothing');
-
     // On a flat and a hyperbolic piece: in a step, the hand pulls before the flow is worked on (curl, vorticity,
     // pressure, advection), by the time this step advances, and then the piece's own symmetries are given again.
-    for (const [sig, text, pull] of [['*632', 't2.1.0.1', HOLD_VEL_FS], ['*2223', 't2.1.0.1.0', HOLD_VEL_H_FS], ['*23i', 't2.1.0.0', HOLD_VEL_H_FS]]) {
+    for (const [sig, text, pull] of [['*632', 't2.1.0.1', HOLD_VEL_FS], ['ii', 't2.1', HOLD_VEL_FS], ['*22i', 't2.1.0.0', HOLD_VEL_FS], ['2*i', 't2.1.1', HOLD_VEL_FS], ['*2223', 't2.1.0.1.0', HOLD_VEL_H_FS], ['*23i', 't2.1.0.0', HOLD_VEL_H_FS]]) {
       const d = piece(sig, text), f = engine(d);
       run(f, 45);
       rec.draws.length = 0;
@@ -604,6 +628,31 @@ test('on the plane, the sphere, the hyperbolic plane and a rosette, under every 
     const sorts = new Set(got.corners.map((c) => (c.lo && c.hi ? 'both' : c.lo || c.hi ? 'one' : 'none')));
     assert.ok(sorts.has(want), `${sig} ${text}: a corner where ${want} of its mirrors cost (${[...sorts].join(', ')})`);
   }
+});
+
+test('the flow that the hand keeps is read past a piece\'s sides as the fluid\'s own is: round a torus, round a strip along itself and no farther than its ends across', () => {
+  const made = [], noop = () => {}, u = new Proxy({}, { get: (_, k) => k }), both = (wrap) => (Array.isArray(wrap) ? wrap : [wrap, wrap]);
+  const gl = new Proxy({ NEAREST: 'nearest', LINEAR: 'linear', REPEAT: 'round', CLAMP_TO_EDGE: 'end' }, { get: (t, k) => (k in t ? t[k] : noop) });
+  const hand = createHoldGL({ gl, program: (name) => ({ prog: name, u }), createFbo(w, h, _internal, _format, _type, _filter, wrap) { made.push({ w, wrap }); return { tex: {}, fbo: {}, attach: (unit) => unit }; } });
+  const fmt = { internal: 1, format: 2, type: 3 }, source = { attach: (unit) => unit };
+  const ctx = { SIM_RES: 448, velFmt: fmt, lutFmt: fmt, foldSimFbo: source, velFbo: { read: source, write: {}, swap: noop }, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1, blit: noop };
+  let clock = 0;
+  /** The pictures that a step on the piece makes for the ring. */
+  const ringOf = (sig, text) => {
+    const { d } = lay(sig, text);
+    made.length = 0;
+    hand.setClock(clock += 10);
+    hand.step(ctx, 1 / 60, d.tc.hold, d);
+    return { d, ring: made.filter(({ w }) => w === 224) };
+  };
+  try {
+    for (const [sig, text, wrap, more = 1] of [['o', 't2.1.0', ['round', 'round']], ['ii', 't2.1', ['round', 'end']], ['*632', 't2.1.0.1', ['round', 'round'], 0], ['*22i', 'c2.0.0.1_t2.0.0.1', ['round', 'end'], 0], ['*2223', 't2.1.0.1.0', ['end', 'end']]]) {
+      const { d, ring } = ringOf(sig, text);
+      assert.deepEqual(both(wrapOf(gl, d)), wrap, `${sig} ${text}: how the fluid's own pictures are read`);
+      // (one picture is made, for the first step keeps one; none where the last piece but one was read alike and left its own)
+      assert.deepEqual(ring.map((x) => both(x.wrap)), Array(more).fill(wrap), `${sig} ${text}: and those the hand keeps`);
+    }
+  } finally { hand.dispose(); tcClear(); }
 });
 
 test('hyperbolic holds bake only the assigned generators and reuse the grid after a shorter list', () => {

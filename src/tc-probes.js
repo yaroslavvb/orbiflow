@@ -43,7 +43,7 @@ export function makeTcProbes(domain, box) {
     if (hold.kind !== 'H' || !box || ![box.cx, box.cy, box.hx, box.hy].every(Number.isFinite) ||
         box.hx <= 0 || box.hy <= 0 || !Array.isArray(domain.walls) || !domain.walls.length ||
         !domain.walls.every(w => finite(w?.w, 3) && finite(w?.gInv, 9))) return null;
-  } else if (domain.kind !== 'E' || domain.frieze || domain.rosette || hold.kind) return null;
+  } else if (domain.kind !== 'E' || domain.rosette || hold.kind) return null;
 
   // Each row holds x and three transformed points. Interleave rows for
   // larger plans so every generator is checked in the same 512-byte read.

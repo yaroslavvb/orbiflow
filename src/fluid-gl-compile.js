@@ -103,7 +103,7 @@ function alsoFor(d, chart, far) {
   ];
 }
 
-const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
+const canHold = (d) => !!d && (d.kind === 'E' ? !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026, a strip since Sun 27 Dec)
 const canHoldH = (d) => canHold(d) && d.kind === 'H';
 const hasTurn = (d) => d?.kind !== 'S' && !!turnFor(d);        // (the ball's are made with its own, or asked for by its steps: ballPrograms, below)
 

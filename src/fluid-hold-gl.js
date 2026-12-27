@@ -14,8 +14,8 @@
 // unstable periodic orbits; here with the symmetry in it). The model fluid said: a strength of 0.1 to 1 a second
 // finds the film where the film is not left too fast; a much stronger hand does not settle.
 //
-// On a flat surface (the fluid's torus) a generator is a shuffle of the torus's own coordinates. On the hyperbolic
-// plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for every
+// On a flat surface (the fluid's torus, or a strip, which goes round along itself alone) a generator is a shuffle of the
+// piece's own coordinates. On the hyperbolic plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for every
 // place of the fluid's grid where g⁻¹ takes it, brought back into the fluid's piece by a symmetry that costs
 // nothing, and how the flow there is turned on the way back (the form of the engine's own fold table). The flow
 // alone is held: the ink follows a flow that has the law. The sphere's fluid is another engine (a cube of six
@@ -30,7 +30,7 @@ import { createLruPool } from './gl-utils.js';
 import { toColMajor3, det3 } from './gl-math.js';
 import { buildFaceShader } from './fluid-sphere-shaders.js';
 import { HOLD_VEL_S_SPEC } from './fluid-hold-shaders.js';
-import { bankOf, freeTargets, waitedPrograms } from './fluid-kept-gl.js';
+import { bankOf, freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
 
 export { HOLD_VEL_FS, HOLD_LUT_H_FS, HOLD_VEL_H_FS, HOLD_VEL_S_SPEC, HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 
@@ -221,9 +221,9 @@ export function setTableMotion(gl, u, G, scratch) {
  */
 export function createHoldGL({ gl, program, createFbo }) {
   const free = (list) => freeTargets(gl, list), programs = waitedPrograms(program);
-  let kind = '', ringRes = 0;
+  let kind = '', ringRes = 0, ringWrap = gl.REPEAT;
   const hand = createHand({ free, opensAt: () => (kind === 'H' ? HOLD_RATE_H : HOLD_RATE) });
-  const makePicture = (fmt) => createFbo(ringRes, ringRes, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, gl.REPEAT);
+  const makePicture = (fmt) => createFbo(ringRes, ringRes, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, ringWrap);
   let pastBound = false;                                   // (the flat program's samplers name the pictures of a pull)
 
   // The tables of a hyperbolic piece's generators, in the order of the assignment's list.
@@ -334,10 +334,11 @@ export function createHoldGL({ gl, program, createFbo }) {
     // (a program the card is still making is no problem yet, and nothing is said of it: the line under the picture
     // would show for a moment at every opening; one that the card could not make is)
     if (!flatP || (isH && (!domain || !planeP || !tableP))) return hand.fail(programs.failed() || (isH && !domain) ? NO_HAND : '');
-    // (half the fluid's grid each way, at least 64 on a side)
+    // (half the fluid's grid each way, at least 64 on a side. What is read past the ends of a strip is its end, and not its other side)
     const fmt = ctx.velFmt;
     ringRes = Math.max(64, ctx.SIM_RES >> 1);
-    hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}`);
+    ringWrap = domain ? wrapOf(gl, domain) : gl.REPEAT;
+    hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}|${ringWrap}`);
     if (hand.due() && !keepFlow(ctx, flatP)) return false;
     if (hand.isOff()) return hand.fail(IS_OFF);
     if (!hand.choose(hold)) return false;

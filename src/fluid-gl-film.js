@@ -22,7 +22,7 @@ export const filmStub = () => ({
 export function holdOf(d) {
   const h = d && d.tc && d.tc.hold && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null;
   if (!h) return null;
-  if (d.kind === 'E') return !d.frieze && !d.rosette && !h.kind ? h : null;
+  if (d.kind === 'E') return !d.rosette && !h.kind ? h : null;
   if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length ? h : null;
   return null;
 }
