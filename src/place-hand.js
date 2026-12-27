@@ -8,7 +8,7 @@
 //
 // It has no run: what is put down stays where it was put.
 
-import { wheelModHeld } from './wheel-route.js';
+import { pressHolds } from './wheel-route.js';
 
 /** What a reader of the screen hears of it, in the words for each pane. */
 export const PLACE_SAYS = 'With Alt held, or with three fingers, a drag moves the whole picture in its pane.';
@@ -26,13 +26,8 @@ export function keptInSight(c, out, ends) {
   return off > most ? c.map((v, i) => near[i] + ((v - near[i]) * most) / off) : c;
 }
 
-/**
- * Is Alt held at this event of a pointer? The event says so itself; but a system shortcut can leave the key stuck in what the system
- * tells (wheel-route.js), and an ordinary drag would move the picture then. So the page has to have seen the key go down, or to have had no
- * keyboard as the event came: a page in another page's frame, and a window behind another, have none until they are pressed.
- */
-export const holdsAlt = (ev) => !!ev && !!ev.altKey && !ev.ctrlKey && !ev.metaKey
-  && (wheelModHeld(ev, 'alt') || (typeof document !== 'undefined' && !!document.hasFocus && !document.hasFocus()));
+/** Is Alt held at this event of a pointer, and neither Control nor Cmd? */
+export const holdsAlt = (ev) => pressHolds(ev, 'alt') && !ev.ctrlKey && !ev.metaKey;
 
 /** Does this press ask for the whole picture: a finger, a pencil or the main button, with Alt held? */
 export const asksForPlace = (ev) => holdsAlt(ev) && !(ev.pointerType === 'mouse' && ev.button !== 0);

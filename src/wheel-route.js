@@ -67,6 +67,12 @@ const ctrlHeld = () => mods.held('ctrl');
  * Untrusted synthetic events honor their modifier bit directly; trusted browser events require an observed keydown.
  */
 export const wheelModHeld = (ev, mod, override) => mods.wheelMod(ev, mod, override);
+/**
+ * Is that key held at this event of a pointer? The event says so itself; but a system shortcut can leave a key stuck in what the system tells,
+ * and an ordinary drag would take the whole picture along then, or turn it. So the page has to have seen the key go down, or to have had no
+ * keyboard as the event came: a page in another page's frame, and a window behind another, have none until they are pressed.
+ */
+export const pressHolds = (ev, mod) => !!ev && !!ev[MOD_FLAG[mod]] && (wheelModHeld(ev, mod) || (typeof document !== 'undefined' && !!document.hasFocus && !document.hasFocus()));
 
 /**
  * Is this wheel event the browser's own pinch (ctrl that no key gave), and so no part of a slide?

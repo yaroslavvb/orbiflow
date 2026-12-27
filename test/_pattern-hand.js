@@ -8,6 +8,7 @@ import { createPageCamera } from '../src/page-camera.js';
 import { createPageCharts } from '../src/page-charts.js';
 import { createPageDisc } from '../src/page-disc.js';
 import { createPageLoad } from '../src/page-load.js';
+import { createPagePick } from '../src/page-pick.js';
 import { lookOf } from '../src/page-address.js';
 import { createPagePlay } from '../src/page-play.js';
 import { createPaneBridge } from '../src/page-pane.js';
@@ -28,8 +29,8 @@ const quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noo
 const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ rosette: 'rosetteChart', frieze: 'friezeChart' }[euclidSubtype(m)] ?? 'wallpaperChart') };
 const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
 
-/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. */
-export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false } = {}) {
+/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. */
+export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, picks = false } = {}) {
   const m = makeModel(parseSignature(sig)), page = createPageState(), rect = () => ({ left: 0, top: 0, width, height });
   Object.assign(page.view, { m, chartKind: 'disc', sphereChart: 'globe', wallpaperChart: 'plane', friezeChart: 'plane', rosetteChart: 'plane' });
   if (chart) page.view[CHART_OF[m.kind](m)] = chart;
@@ -62,6 +63,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
     Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, bookOver: no }), pick: quiet({ orderAt: () => 0, playable: no }), scene: quiet({ wv: null }) });
     parts.play = createPagePlay({ page, ask, parts, dom: { $: () => null, still: false } });
   }
+  if (picks) parts.pick = createPagePick({ page, ask, parts, dom: { still: false } });
   const S = {
     page, disc, parts, m, size: [width, height],
     /** An event of a pointer, a wheel or a trackpad at a place of the pane. */

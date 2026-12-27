@@ -5,6 +5,7 @@
 //   placeAt(p, unit)     the named place of the surface that stands at p, as near as a press that plays has to be, or null
 //   mirrorAt(p, unit)    the mirror whose line runs there, as the reflection in it, or null
 //   orderAt(f)           the order of the feature numbered f, or of the corner past them; 0 where it has none
+//   turnStops(x, y)      the turns about the picture's middle that have the pattern stand upright there, for the hand that turns it
 
 import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
@@ -12,8 +13,14 @@ import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { marked } from './marks.js';
 import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
-import { mirrorUnder, placeUnder } from './place-target.js';
+import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
 import { specialPointsOf } from './centre-pop.js';
+import { areaOfState } from './tree.js';
+import { RIEMANN_ID, RING_ID } from './chart-ids.js';
+import { onTheBall, ringTurns, uprightTurns } from './turn-stops.js';
+
+/** So much of the hyperbolic plane is looked at round the middle, in pieces of the surface, and no farther than so many units; and of the flat one, whose pieces are all about as large, as far as that. */
+const PIECES = 30, FAR = 3.6, FLAT_FAR = 4;
 
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
@@ -86,5 +93,35 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     return bestRound || best;
   }
 
-  return { hitAt, orderAt, playable, placeAt, mirrorAt };
+  /** How the pattern lies round the middle c of the picture, on the hyperbolic plane, the flat one or the ball: turn-stops.js reads it. */
+  function layRound(m, c) {
+    if (m.kind === 'H') return sceneNear(m, c, Math.min(FAR, Math.acosh(1 + (PIECES * Math.max(0.05, areaOfState(m.st))) / (2 * Math.PI))));
+    const sc = sceneNear(m, c, FLAT_FAR), V = m.st.view;
+    // (a ball of one axis stands by that: its nearer pole. The seven kinds of them have no piece with sides to it: sphere.js)
+    if (m.kind === 'S' && !m.st.domain) { const s = V[2] * c[0] + V[5] * c[1] + V[8] * c[2] < 0 ? -1 : 1; sc.pole = [s * V[2], s * V[5], s * V[8]]; }
+    // (and a rosette that has no mirror by nothing but how it opened)
+    if (sc.rosette && !sc.rosette.mirror) sc.turned = Math.atan2(V[3], V[0]);
+    return sc;
+  }
+  /** The turns about (x, y) of the pane, the picture's middle, from how it stands now, that have the pattern stand upright there: [{ by, of }] (turn-stops.js). null: Play has it slide, and nothing stands. */
+  function turnStops(x, y) {
+    const { disc } = parts, m = page.view.m;
+    if (!m || m.kind === 'B' || parts.play.getPlay()) return null;
+    parts.cuts.ensureGeoFresh();
+    const G = m.kind === 'E' ? disc.euclidGeom() : null, { width, height } = disc.rect(), inPane = (s) => !!s && s[0] > 0 && s[0] < width && s[1] > 0 && s[1] < height;
+    if (G?.chartId === RING_ID) return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
+    const mid = disc.toPoint(x, y);
+    if (!mid) return null;
+    // (Riemann's sphere is turned as a ball, and shows the plane's places on it. Its infinity is nothing to go by where it is out of sight)
+    if (G?.chartId === RIEMANN_ID) {
+      const sees = (p) => p[2] > 0 && inPane([G.cx + G.Rpx * p[0], G.cy - G.Rpx * p[1]]), sc = onTheBall(layRound(m, mid.p), G.stereoR, G.riemannView);
+      return uprightTurns('S', sees(sc.pole) ? sc : { ...sc, pole: null }, (u, v) => disc.toPoint(u, v)?.s2, x, y, sees);
+    }
+    // (what Unfold has laid open lies as yet a little beside the Pattern: page-camera.js, inPattern)
+    const open = disc.isElsewhere(), own = open && m.kind === 'H' ? parts.loop.torusPrint.inPattern : (p) => p;
+    const at = (u, v) => { const q = disc.toPoint(u, v); return q && own(q.p); };
+    return uprightTurns(m.kind, layRound(m, own(mid.p)), at, x, y, open ? undefined : (p) => inPane(disc.toScreen(p)));
+  }
+
+  return { hitAt, orderAt, playable, placeAt, mirrorAt, turnStops };
 }

@@ -79,7 +79,7 @@ const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
@@ -1959,7 +1959,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scaleAt,
       isElsewhere: D.isElsewhere,
     },
-    { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
+    { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, onPlace: onPlace ?? D.shiftBy, turnStops, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );
   D.canUseDomainGL = (opts) => {
     // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the

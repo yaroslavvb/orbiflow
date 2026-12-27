@@ -5,6 +5,7 @@ import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
+import { asksForTurn, createTurnHand } from './turn-hand.js';
 import { fromDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import {
@@ -18,32 +19,10 @@ import { straightRim, isSheetChart } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
+/** The place that the turn of a frieze's ring is told by: any will do (page-camera.js, turnFlat). */
+const RING_MIDDLE = Object.freeze({ p: Object.freeze([0, 0, 1]) });
 /** A run comes to a stop before a wall in about so long, ms. */
 const BRAKES = 120;
-/** Shift-drag rotation: magnetic snap radius (radians), minimum pointer distance from centre (px), and canonical symmetry angles (radians). */
-export const SHIFT_SNAP_RAD = (4.5 * Math.PI) / 180;
-const SHIFT_SNAP_MIN_R = 8;
-export const SHIFT_SNAP_ANGLES = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => (d * Math.PI) / 180));
-
-/**
- * Snap a cumulative rotation angle (radians) to the nearest target in `targets` (modulo 2π)
- * when within `snapRad`, preserving winding so deltas never jump across ±π.
- */
-export function snapTurnAngle(raw, targets = SHIFT_SNAP_ANGLES, snapRad = SHIFT_SNAP_RAD) {
-  if (!Number.isFinite(raw) || !targets || !targets.length || !(snapRad > 0)) {
-    return { angle: raw, snapped: false, target: NaN };
-  }
-  let best = NaN, bestAbs = Infinity, bestDiff = 0;
-  for (let i = 0; i < targets.length; i++) {
-    const t = targets[i];
-    if (!Number.isFinite(t)) continue;
-    const diff = wrapPi(raw - t);
-    const ad = Math.abs(diff);
-    if (ad < bestAbs) { bestAbs = ad; bestDiff = diff; best = t; }
-  }
-  if (bestAbs <= snapRad) return { angle: raw - bestDiff, snapped: true, target: best };
-  return { angle: raw, snapped: false, target: NaN };
-}
 
 const maxSoftStep = previous => Math.max(4, previous * 1.5);
 const softLeadMs = (lag, vx, vy) => {
@@ -308,7 +287,7 @@ export function attachPatternGestures(
     onTurn = () => {},
     onZoom = () => {},
     onPlace = () => null,
-    getSnapAngles = () => null,
+    turnStops = () => null,
     isWheelZoomKey = () => false,
     isPainting = () => false,
     onPaintStart = () => {},
@@ -331,13 +310,7 @@ export function attachPatternGestures(
   let contactSeq = 0, wheelInput = 0;
   let moved = 0, last = null, pend = null, trail = [], run = null, caught = false;
   let mouseSeenInside = false, mouseOutPt = null;
-  let twin = null, many = false, shiftDrag = null;
-  const canShiftRotate = (ev) => !!(
-    ev && ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey
-    && ev.pointerType === 'mouse' && ev.button === 0
-    && D.kind !== 'B' && !D.lockY && !onBand()
-    && !(D.kind === 'E' && getEuclidGeom().chartId === RING_ID)
-  );
+  let twin = null, many = false;
   const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50;
   const twinPend = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x0: 0, y0: 0, mx: 0, my: 0, has: false };
   const twinCarry = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x: 0, y: 0, left: 0 };
@@ -361,7 +334,7 @@ export function attachPatternGestures(
   let twinGo = null, justMade = null;                                      // (justMade: what two fingers did since the last frame, made as one of them let go)
   let handWas = null;
   const handOf = (q) => { const r = getRect(); return { x: q.x - r.left, y: q.y - r.top, r: 0, soft: !!q.soft }; };
-  const place = createPlaceHand();
+  const place = createPlaceHand(), round = createTurnHand();
   const handNow = () => {
     if (place.held()) { const [x, y] = place.at(); return handOf({ x, y }); }
     if (twin) {
@@ -475,7 +448,7 @@ export function attachPatternGestures(
       invalidateRect();
       if (twin) stepTwin(performance.now(), NaN, true);
       flush(); flushSoftDrag(); flushSoftPos();
-      run = null; twin = null; twinGo = null; shiftDrag = null; last = null; trail = [];
+      run = null; twin = null; twinGo = null; round.drop(); last = null; trail = [];
       clearPan(); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack();
       if (turning) clearTurn();
       for (const [pointerId, q] of theirs) { place.take({ pointerId, clientX: q.x, clientY: q.y, pointerType: 'touch' }); pts.delete(pointerId); }
@@ -541,25 +514,13 @@ export function attachPatternGestures(
     contactSeq++;
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, touch: ev.pointerType === 'touch', pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
     if (pts.size === 1) {
-      moved = 0; pend = null; resetHardDrag(); resetSoftDrag(); resetTwinCadence(); invalidateRect(); caught = busy && fast; many = false; twin = null; twinGo = null; shiftDrag = null;
+      moved = 0; pend = null; resetHardDrag(); resetSoftDrag(); resetTwinCadence(); invalidateRect(); caught = busy && fast; many = false; twin = null; twinGo = null; round.drop();
       clearSwipeTrack();
       const [x, y] = local(ev), t = performance.now(), at = D.toPoint(x, y);
-      if (canShiftRotate(ev)) {
-        const [cx, cy] = turnMiddle();
-        const dx = x - cx, dy = y - cy;
-        const hasAng = Math.hypot(dx, dy) >= SHIFT_SNAP_MIN_R;
-        const custom = typeof getSnapAngles === 'function' ? getSnapAngles() : null;
-        shiftDrag = {
-          active: true,
-          pointerId: ev.pointerId,
-          cx, cy,
-          hasAng,
-          prevAng: hasAng ? Math.atan2(dy, dx) : 0,
-          rawTurn: 0,
-          appliedTurn: 0,
-          snapped: false,
-          targets: Array.isArray(custom) && custom.length ? custom : SHIFT_SNAP_ANGLES,
-        };
+      // (a strip and the band lie level, whoever turns them. A frieze's ring goes round under any drag, and by this hand it has the stops)
+      if (asksForTurn(ev) && !D.lockY && !onBand()) {
+        const mid = turnMiddle();
+        round.take(ev, [x, y], mid, () => turnStops(...mid));
         last = null; mouseSeenInside = false; mouseOutPt = null; trail = [];
         heldAt = t; onMotion();
         return;
@@ -579,7 +540,7 @@ export function attachPatternGestures(
     } else {
       // (a second finger: the two hold the picture between them, twin above. A third takes the whole of it along, takesPlace.
       // A mouse or a pencil with a finger: nothing moves until one alone is left.)
-      shiftDrag = null;
+      round.drop();
       flush(); flushSoftDrag(); flushSoftPos(); last = null; trail = []; many = true;
       if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { resetTwinCadence(); twin = makeTwin([...pts.keys()]); twinGo = null; twinMark(); const { x, y } = handNow(); initSoftPos(x, y); heldAt = performance.now(); onMotion(); }
     }
@@ -621,33 +582,7 @@ export function attachPatternGestures(
     }
     if (D.kind === 'B') return;
     if (moved <= 5) return;
-    if (shiftDrag && shiftDrag.active && shiftDrag.pointerId === ev.pointerId) {
-      const [x, y] = local(ev), dx = x - shiftDrag.cx, dy = y - shiftDrag.cy, t = performance.now();
-      if (Math.hypot(dx, dy) < SHIFT_SNAP_MIN_R) return;
-      const ang = Math.atan2(dy, dx);
-      if (!shiftDrag.hasAng) {
-        shiftDrag.prevAng = ang;
-        shiftDrag.hasAng = true;
-        heldAt = t;
-        return;
-      }
-      const dPtr = wrapPi(ang - shiftDrag.prevAng);
-      shiftDrag.prevAng = ang;
-      shiftDrag.rawTurn += -dPtr;
-      const snapped = snapTurnAngle(shiftDrag.rawTurn, shiftDrag.targets, SHIFT_SNAP_RAD);
-      shiftDrag.snapped = snapped.snapped;
-      const delta = snapped.angle - shiftDrag.appliedTurn;
-      heldAt = t;
-      if (Math.abs(delta) > 1e-7) {
-        const mid = D.toPoint(shiftDrag.cx, shiftDrag.cy);
-        if (mid) {
-          handTurns(x, y, mid, delta);
-          shiftDrag.appliedTurn = snapped.angle;
-          onMotion();
-        }
-      }
-      return;
-    }
+    if (round.has(ev)) { round.goes(local(ev)); heldAt = performance.now(); onMotion(); return; }
     if (p.soft) {
       const [x, y] = local(ev), at = D.toPoint(x, y), t = performance.now();
       heldAt = t;
@@ -822,9 +757,9 @@ export function attachPatternGestures(
       return;
     }
     const pair = twinGo; twinGo = null;
-    if (shiftDrag && shiftDrag.pointerId === ev.pointerId) {
-      shiftDrag = null;
-      if (moved <= 5 && lifted) { if (!caught) tap(ev); } else onPanEnd();
+    if (round.has(ev)) {
+      round.lifts();
+      if (moved <= 5 && lifted) { if (!caught) tap(ev); } else if (!round.moving()) onPanEnd();
       return;
     }
     const softLag = softPos.active ? { x: softPos.rx + softPos.lx, y: softPos.ry + softPos.ly } : null;
@@ -1188,7 +1123,21 @@ export function attachPatternGestures(
    */
   const turnMiddle = () => {
     const own = [getCx(), getCy()], { width, height } = getRect(), mid = D.middle();
-    return (own[0] > 0 && own[0] < width && own[1] > 0 && own[1] < height) || !D.toPoint(...mid) ? own : mid;
+    return onRing() || (own[0] > 0 && own[0] < width && own[1] > 0 && own[1] < height) || !D.toPoint(...mid) ? own : mid;
+  };
+  /** The place that a turn about (x, y) of the pane is told by. (A frieze's ring goes round and no other way, and in its middle there is no place of the strip) */
+  const turnsAt = (x, y) => (onRing() ? RING_MIDDLE : D.toPoint(x, y));
+  /** One frame of a turn about the middle (turn-hand.js). */
+  let roundPrev = 0;
+  const stepRound = (now, dtOverrideMs = NaN) => {
+    if (!round.moving()) { roundPrev = 0; return false; }
+    const dt = clock.step(now, roundPrev, dtOverrideMs), [cx, cy] = round.middle(), at = turnsAt(cx, cy);
+    roundPrev = now;
+    if (!at) { round.drop(); onPanEnd(); return false; }
+    const by = round.play(dt), more = round.moving();
+    if (by) handTurns(...round.at(), at, by);
+    if (!more && !round.held()) onPanEnd();
+    return more;
   };
   /** A turn asked for by a control (the view's card): played out as the wheel's turn is. A positive one takes the picture anticlockwise on the screen. */
   D.turnBy = (dTurn) => queueTurn(dTurn, ...turnMiddle());
@@ -1722,7 +1671,7 @@ export function attachPatternGestures(
     return applyTwinSlice(ex, ey, et, ez, px0, py0, nx, ny);
   };
   /** Does a move that the hand has asked for wait for a frame that makes it? */
-  const waiting = () => place.moving() || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
+  const waiting = () => place.moving() || round.moving() || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
   // (carried: does the page take the picture somewhere by itself, frame by frame? page-open-hand.js, the way back)
   D.carried = () => false;
@@ -1834,7 +1783,7 @@ export function attachPatternGestures(
     if (step) {
       const ax = tAnchor ? tAnchor[0] : getCx();
       const ay = tAnchor ? tAnchor[1] : getCy();
-      const at = D.kind !== 'B' && !D.lockY ? (D.toPoint(ax, ay) || D.toPoint(getCx(), getCy())) : null;
+      const at = D.kind !== 'B' && !D.lockY ? (turnsAt(ax, ay) || D.toPoint(getCx(), getCy())) : null;
       if (at) {
         handTurns(ax, ay, at, step);
       } else {
@@ -1912,18 +1861,20 @@ export function attachPatternGestures(
    * without the finger, or a hand is down and at work (HOLD_MS).
    */
   D.step = (now, dtOverrideMs = NaN) => {
-    const hd = stepHardDrag(now, dtOverrideMs), pl = stepPlace(now, dtOverrideMs);
+    const hd = stepHardDrag(now, dtOverrideMs), pl = stepPlace(now, dtOverrideMs), rd = stepRound(now, dtOverrideMs);
     stepSoftDrag(now, dtOverrideMs);
     const sp = stepSoftPos(now, dtOverrideMs);
     const tw = stepTwin(now, dtOverrideMs), gs = stepGesture(now, dtOverrideMs);
     const g = stepRun(now, dtOverrideMs); justMade = null;
     const w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
-    return g || w || z || tr || tw || gs || hd || sp || pl || waiting() || D.holding();
+    // (a wheel under a hand that turns the picture: the pattern stands upright at other turns then)
+    if (g || w || z || tr) round.anew();
+    return g || w || z || tr || tw || gs || hd || sp || pl || rd || waiting() || D.holding();
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
   D.stop = () => {
     pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null;
-    run = null; twinGo = null; shiftDrag = null; place.drop();
+    run = null; twinGo = null; round.drop(); place.drop();
     wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0;
     dropZoom(); zBurst.hardReset(); zoomWall = 0;
     clearTurn(); clearTimeout(shiftRest);
@@ -1942,8 +1893,8 @@ export function attachPatternGestures(
   };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;
-  /** For the checks: current Shift-drag rotation state, or null. */
-  D.shiftDrag = () => (shiftDrag ? { active: true, rawTurn: shiftDrag.rawTurn, appliedTurn: shiftDrag.appliedTurn, snapped: shiftDrag.snapped } : null);
+  /** For the checks: what the hand that turns the picture about its middle has done (turn-hand.js, state), or null. */
+  D.turnHand = () => round.state();
   canvas.addEventListener('wheel', D.wheel, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(type, D.gesture, { passive: false });
   // (a run whose end never came here is not waited for: the pointer gone from the picture, or the window from the front, ends it)
