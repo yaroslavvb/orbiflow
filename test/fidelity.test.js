@@ -1706,7 +1706,7 @@ test('spatialStats PBO pipeline, discMask corner exclusion, d2 zoom pops, and gh
   st = t.get();
   assert.ok(st.events.some((e) => e.kind === 'zoom-sharpen-pop'), 'd2 sharpness jump during zoom triggers zoom-sharpen-pop');
 
-  // Blank canvas after textured frames triggers content-vanished (requires >= 2 blank samples)
+  // Blank canvas after textured frames triggers content-vanished (requires >= 2 blank samples; more of one tone below)
   const w = 32, h = 32;
   const blank = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) blank[i * 4 + 3] = 255;
@@ -2808,19 +2808,31 @@ test('evaluateVisualAnomalies detects partial-blank, uhp-top-blur, and empirical
   assert.equal(tf.get().grade, 'blurry', 'fluid with severely pixelated center must downgrade even without simMismatch');
 });
 
+test('a pane is blank where it has one tone and that a ground\'s: not a small picture that is nearly nothing in the look, nor one figure that fills the pane', () => {
+  // (Sun 27 Dec 2026, by the walk over every view, tools/meter-net.mjs: the Jets on a ring at half its size at the pane's side, and a strand of the Weave forty times in)
+  const w = 32, h = 32, picture = (v) => { const p = new Uint8Array(4 * w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.set([v(x, y), v(x, y), v(x, y), 255], 4 * (y * w + x)); return p; };
+  const ring = picture((x, y) => (Math.abs(Math.hypot(x - 21, y - 16) - 3) < 0.6 && (x + y) % 2 ? 26 : 0)), black = picture(() => 0), ground = picture(() => 19), white = picture(() => 249), strand = picture(() => 94);
+  const told = (...pictures) => { let now = 1000; const t = createFidelityTracker({ nowFn: () => now }); for (const p of pictures) { now += 480; t.sampleCanvasPixels(p, w, h, { t: now, source: 'jets' }); } return t.get().anomalies.map((a) => a.kind); };
+  const s = analyzePixelGrid(ring, w, h, {});
+  assert.ok(s.lumaStd > 0.008 && s.lumaStd < 0.015 && s.flatFrac > 0.9, `the ring in the look: ${s.lumaStd}, ${s.flatFrac}`);
+  assert.deepEqual(told(ring, ring, ring, ring, ring, ring, ring), []);
+  for (const gone of [black, ground, white]) assert.deepEqual(told(ring, ring, gone, gone), ['blank-screen'], 'and as it goes, that is told');
+  assert.deepEqual(told(ring, strand, strand, strand, strand, strand, strand, strand).filter((k) => /blank|vanish/.test(k)), []);
+});
+
 test('a print with a texel to a pixel is not called blurred where its figures are large, in the middle of a disc or at the top of the half-plane; one that is stretched is, and a flow', () => {
   // (Sun 27 Dec 2026, by the walk over every view, tools/meter-net.mjs: the Quotient on the soft disc under a zoom, the Clocks in the half-plane under a slide. His own Clocks of ∗442 far in on Riemann's sphere were told so the evening before)
   const w = 32, h = 32, fine = (x, y) => (((x >> 1) + (y >> 1)) & 1 ? 230 : 25), picture = (v) => { const p = new Uint8Array(4 * w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.set([v(x, y), v(x, y), v(x, y), 255], 4 * (y * w + x)); return p; };
   const middle = picture((x, y) => (x >= 8 && x < 24 && y >= 8 && y < 24 ? (x >> 3 & 1 ? 150 : 140) : fine(x, y))), top = picture((x, y) => (y < h / 3 ? (x >> 3 & 1 ? 132 : 128) : fine(x, y)));
   const told = (pixels, source, ppt, meta = {}) => {
     let now = 1000; const t = createFidelityTracker({ nowFn: () => now });
-    t.sampleMetrics({ ppt, simPpt: ppt, source });
+    if (ppt) t.sampleMetrics({ ppt, simPpt: ppt, source });
     for (let i = 0; i < 4; i++) { now += 1200; t.sampleCanvasPixels(pixels, w, h, { t: now, source, ...meta }); }
     return t.get().anomalies.map((a) => a.kind);
   };
   for (const source of ['quotient', 'clocks', 'chain', 'weave']) {
     assert.deepEqual(told(middle, source, 1), [], source);
-    assert.deepEqual(told(top, source, 1, { isUhPlane: true }), [], source);
+    for (const ppt of [1, null]) assert.deepEqual(told(top, source, ppt, { isUhPlane: true }), [], `${source}, ${ppt}`);
     assert.ok(told(middle, source, 1.4).includes('center-pixelated'), `${source}, 1.4 pixels to a texel`);
     assert.ok(told(top, source, 1.4, { isUhPlane: true }).includes('uhp-top-blur'), `${source}, 1.4 pixels to a texel`);
   }

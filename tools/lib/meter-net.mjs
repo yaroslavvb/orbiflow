@@ -26,7 +26,8 @@ const ASIDE = [
   ['near the rim of the disc', 'k=*642&chart=disc&print=jets&z=3&pan=2.4_1.2', 'scroll'],
   ['three times in on Riemann\'s sphere', 'k=2222&chart=riemann&print=pebbles&z=3&pan=-2_2', 'place'],
   ['twelve times in at the rim', 'k=2224&chart=disc&print=jets&z=12&pan=11.6_0.5', 'zoom'],
-  ['forty times in', 'k=3333&chart=disc&print=pebbles&z=40', 'scroll'],
+  ['far in', 'k=2223&chart=disc&print=chain&z=28', 'scroll'],
+  ['one strand fills the pane', 'k=3333&chart=disc&print=weave&z=40', 'scroll'],
 ];
 
 /** The views, { name, hash, act, motions }: the net's, each with one of its motions first (they take turns, so that every stage meets every hand), and those above. */
@@ -84,7 +85,7 @@ export function meterPage() {
     return got;
   }
 
-  // ---- the hand: to and fro, as one rubs, slow where it turns back
+  // ---- the hand: to and fro, as one rubs, slow where it turns back. (Always so many whole ways that it ends where it began: a tile that lies open is soon out of sight)
   const WAY = 36, far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))), part = (i) => { const s = Math.sin((2 * Math.PI * (i + 1)) / WAY); return Math.abs(s) < 1e-9 ? 0 : s; };
   /** n pictures of a motion, and what is done at some of them ({ <picture>: () => … }). How far the pane went from where it stood, in its own numbers (netPage's pose); Play goes by itself. */
   async function moves(motion, n, at = {}) {
@@ -117,7 +118,7 @@ export function meterPage() {
     // (two of them at once, for each has a count of its own: the shutter shut, and a picture that stays so many refreshes longer than its time)
     page().motion.set({ shutter: 0 }); await moves(motion, WAY, { 27: () => { held = STAYS; } }); page().motion.set({ shutter }); out.shut = { asked: STAYS, ...(await told()) };
     // (four pictures, each alone. Play and the figure in space are looked at in runs, three pictures in every eleven (meter-probes.js, RUN and RUN_MS): wherever these begin, one of the four is in one)
-    await moves(motion, 48, Object.fromEntries(MISSING.flatMap((i) => [[i, () => { empty = true; }], [i + 1, () => { empty = false; }]]))); out.missing = await told();
+    await moves(motion, 2 * WAY, Object.fromEntries(MISSING.flatMap((i) => [[i, () => { empty = true; }], [i + 1, () => { empty = false; }]]))); out.missing = await told();
     await moves(motion, WAY, { 3: () => { empty = true; }, 33: () => { empty = false; } }); out.empty = await told();
     await stops(motion);
     return out;
@@ -174,5 +175,17 @@ export function judgeView({ alone, clean, spoilt, motion }) {
   return { found, unseen };
 }
 
-/** What the meters get wrong and is left so for now: { view, what: patterns of a view's name and of `<at>: <what>`, why }. A line leaves when its cause is mended. */
-export const KNOWN = [];
+/**
+ * What is told and left so for now: { view, what: patterns of a view's name and of `<at>: <what>`, why }. Some of it is a wrong word of the meters, some a true one about the page, and some is what they cannot see. A line leaves when its cause is
+ * mended. (All of Sun 27 Dec 2026, from the first 59 views of the walk)
+ */
+export const KNOWN = [
+  { view: /./, what: /^turn: motion-cadence-jerk( ×\d+)?$/, why: 'a turn by two fingers on a trackpad, which Safari alone tells a page of, is no hand to the rhythm\'s judge (frame-travel.js, holdingNow), and where it turns back a picture that runs by itself has reversed' },
+  { view: /^pattern\/\*532\/peirce\/chain$/, what: /^play: 1 pop \(luma-pop\)$/, why: 'wrong: Play at ×16 stops, and the smear that ends takes 1.4 in a hundred of the light with it' },
+  { view: /^scissors\/3333\/uhp\/clocks$/, what: /^zoom: uhp-top-blur( ×\d+)?(, drs-flicker)?$/, why: 'true: with the scissors on, in the half-plane, which the page offers no more, the Clocks are drawn in fewer pixels as a zoom goes on' },
+  { view: /^aside\/(a drawing on a figure|a small ring at the right)$/, what: /, a picture not drawn: nothing told$/, why: 'out of its sight: the picture is so faint, or so small in its pane, that all of it is less than a pop' },
+  { view: /^aside\/(far in|one strand fills the pane)$/, what: /^scroll: \d+ ghosts$/, why: 'true: past 16 times a slide of the strands\' prints has no shutter (chain-gl.js, blurCapable)' },
+  { view: /^aside\/near the rim of the disc$/, what: /: sampled-scene-(fringe|repeat)(, sampled-scene-repeat)?$/, why: 'true: three times in, by the rim, the arms of the Jets\' six-pointed star of ∗642 have teeth' },
+  { view: /^aside\/twelve times in at the rim$/, what: /^(left alone|zoom): .*sampled-scene-fringe/, why: 'true: the Jets\' sides have teeth there, and as a zoom turns in again under 16 times the disc\'s edge leaves a grey comb beside it, which is a pop' },
+  { view: /^aside\/a small log view below$/, what: /^left alone: center-pixelated/, why: 'true: the Jets of the log view are drawn from 512 texels, 1.9 pixels each' },
+];

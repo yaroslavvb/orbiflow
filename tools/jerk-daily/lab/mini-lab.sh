@@ -298,7 +298,7 @@ if want meters; then
   if [ "$T" -ge 180 ]; then
     S0=$(date +%s)
     # (it begins no view in its last minute, and writes its answer at its end)
-    ( cd "$CLONE" && "$TO" -k 15 "$T" node "$CLONE/tools/meter-net.mjs" --night "$DATE" --minutes $(( (T - 60) / 60 )) --out "$RUN/meters.json" ) > "$RUN/meters.out" 2> "$RUN/meters.err"
+    ( cd "$CLONE" && "$TO" -k 15 "$T" node "$CLONE/tools/meter-net.mjs" --night "$DATE" --jobs "$JOBS" --minutes $(( (T - 60) / 60 )) --out "$RUN/meters.json" ) > "$RUN/meters.out" 2> "$RUN/meters.err"
     echo $? > "$RUN/meters.code"
     echo $(( $(date +%s) - S0 )) > "$RUN/meters.sec"
     case "$(cat "$RUN/meters.code")" in 124|137) reap ;; esac
