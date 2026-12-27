@@ -1,5 +1,5 @@
 import {
-  section, ok, waitFrames, openBare, open, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked,
+  section, ok, waitFrames, openBare, open, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked, viewsKeyOf,
 } from '../harness.mjs';
 import { famousStill } from '../helpers/famous-still.mjs';
 
@@ -13,12 +13,11 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
   const desk = { viewport: { width: 1280, height: 860 } };
   const phone = { viewport: { width: 448, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const shown = (pg, sel) => pg.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }, sel);
-  /** A group picked from the book as a visitor picks it: the book, then its symbol in a bag, or its bag's sign and its key. */
-  const fromBook = async (pg, id, cat = null, how = 'click') => {
-    await pg.evaluate(() => window.orbiflow.famous.go(null));
+  /** A group picked from the book: the book opened by its key, on the bag of its kind, and its symbol there. (The book opens on its three tabs, where there is no sign of a bag to press; until Sun 27 Dec 2026 this waited for one, and the section ended here.) */
+  const fromBook = async (pg, id, cat = 'friezes', how = 'click') => {
     await pg[how]('#famous-key'); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg);
-    if (cat) { await pg[how](`.famous-sign[data-open="${cat}"]`); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg); await pg[how](`.famous-tile[data-id="${id}"]`); }
-    else await pg[how](`.famous-mini[data-id="${id}"]`);
+    await pg.evaluate((c) => window.orbiflow.famous.go(c), cat); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg);
+    await pg[how](`.famous-tile[data-id="${id}"]`);
     await pg.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(pg);
   };
   const c3Painted = (pg) => pg.evaluate(() => {
@@ -118,6 +117,28 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     ok(tries.length === 0, 'a page opened on an address that names no print is in the Jets, a frieze\'s too (∞∞, 22∞, ∗22∞: the Jets stream on a strip), and 3333 and ∗632; an address that names a print is in that print, a frieze\'s in the chainmail too; and every address the page writes names its print', tries.join('; '));
   }
 
+  // -- a tube opens on the band: his note of Mon 14 Dec 2026, 15:51, at ×f, "a best view would be a conformal bend, the point-caress strip ... wire it up where it's default for
+  // appropriate OrbiFolds, like the XF". (Which surfaces those are: test/chart.test.js. A link of before, and a view that was chosen: test/address-page.test.js)
+  {
+    const bad = [], told = [];
+    /** In how many of eight upright strips, side by side, the picture has something in it. */
+    const strips = (pg) => pg.evaluate(() => { const { w, data: d } = window.orbiflow.shot(), h = d.length / 4 / w; let n = 0; for (let k = 0; k < 8; k++) { const seen = new Set(); for (let y = 0; y < h; y += 3) for (let x = Math.floor((k * w) / 8); x < ((k + 1) * w) / 8; x += 5) { const i = 4 * (y * w + x); seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); } if (seen.size > 4) n++; } return n; });
+    for (const [where, how, go] of [['a wide page', desk, pick], ['a phone', phone, (pg, sig) => pg.evaluate((h) => { location.hash = h; }, 'k=' + sig)]]) {
+      const { ctx, page: T } = await openBare(how, 'k=xf');
+      for (const [sig, wants, shown = sig] of [['xf', 'band', 'f×'], ['f*', 'band'], ['oo', 'disc'], ['ff', 'band'], ['22f', 'band'], ['23f', 'disc']]) {
+        // (in the chainmail from the second on: the Jets have ink in a few places of a phone's strip, and nothing can be counted on them)
+        if (sig === 'f*') await T.evaluate(() => window.orbiflow.setPrint('chain'));
+        if (sig !== 'xf') await go(T, sig);
+        await T.waitForFunction((w) => window.orbiflow.state().sig === w, shown, { timeout: 15000 }).catch(() => null); await rest(T);
+        const s = await state(T), on = wants === 'band', key = await viewsKeyOf(T), b = await T.evaluate(() => window.orbiflow.band()), n = await strips(T);
+        told.push(`${s.sig} on ${where}: ${s.chart}, ${n} of 8 strips`);
+        if (!(s.sig === shown && s.chart === wants && /&chart=band(&|$)/.test(s.address) === on && key.shown === `ic-${wants}` && !!b === on && (!on || (b.kind === 'funnel' && Math.abs(b.depth) < 1e-6 && b.off < 1e-6 && n === 8)))) bad.push(`${sig} on ${where}: ${s.sig} in the ${s.chart}, the key shows ${key.shown}, ${JSON.stringify(b)}, ${n} of 8 strips, ${s.address.slice(0, 60)}`);
+      }
+      await ctx.close();
+    }
+    ok(bad.length === 0 && told.length === 12, 'a surface whose pattern goes round one closed line opens on the band: ×f by its bare address, and f∗, ff and 22f after it; that line lies level across the middle, the picture is drawn from side to side, the key of the views shows the band, and the address names it; oo and 23f, between them, open in the disc', bad.length ? bad.join('; ') : `(${told.join('; ')})`);
+  }
+
   // -- Zip it up has a button only where it has a step
   {
     const { ctx, page: Z } = await open(desk, 'k=3333&tab=surface', true, true);
@@ -167,21 +188,21 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     ok(d.w >= 36 && d.h >= 36 && d.same && d.under && d.clear, 'the key that changes the view (the question mark) is 36 px or more for a mouse, at the one size of the keys beside it and clear of them, in the column over the picture\'s right side (under the picture until his notes of Fri 11 Dec 2026, 16:38 and 18:24)', `(${Math.round(d.w)} by ${Math.round(d.h)} px; its neighbours ${Math.round(d.other)} px)`);
     const c0 = (await state(C)).chart;
     await C.mouse.click(d.x + d.w - 3, d.y + d.h - 3); await up(C); await waitFrames(C, 3);
-    const n = await sizeOf(C), r1 = n.rows.find((q) => q.id === 'klein'), r2 = n.rows.find((q) => q.id === 'band');
+    const n = await sizeOf(C), r1 = n.rows.find((q) => q.id === 'log'), r2 = n.rows.find((q) => q.id === 'band');
     if (r1) { await C.mouse.click(r1.x + r1.w - 3, r1.y + r1.h - 3); await rest(C); }
     const c1 = (await state(C)).chart;
     if (r2) { await C.mouse.click(r2.x + 3, r2.y + 3); await rest(C); }
     const c2 = (await state(C)).chart;
-    ok(n.open && n.rows.length === 3 && n.rows.every((q) => q.h >= 44 && q.w >= 200) && c0 === 'disc' && c1 === 'klein' && c2 === 'band', 'a click 3 px inside its far corner opens the note; each view\'s row there is 44 px tall or more and 200 px wide or more, a click 3 px inside the far corner of one changes the chart, and one 3 px inside the near corner of another changes it again', `(${c0} → ${c1} → ${c2}; rows ${n.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px)`);
+    ok(n.open && n.rows.length === 3 && n.rows.every((q) => q.h >= 44 && q.w >= 200) && c0 === 'disc' && c1 === 'log' && c2 === 'band', 'a click 3 px inside its far corner opens the note; each view\'s row there is 44 px tall or more and 200 px wide or more, a click 3 px inside the far corner of one changes the chart, and one 3 px inside the near corner of another changes it again', `(${c0} → ${c1} → ${c2}; rows ${n.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px)`);
     await ctx.close();
     const { ctx: pc, page: P } = await open(phone, 'k=3333', true, true);
     await rest(P);
     const p = await sizeOf(P);
     await P.touchscreen.tap(p.x + p.w - 4, p.y + p.h - 4); await up(P); await waitFrames(P, 6);
-    const pn = await sizeOf(P), pr = pn.rows.find((q) => q.id === 'klein');
+    const pn = await sizeOf(P), pr = pn.rows.find((q) => q.id === 'log');
     if (pr) { await P.touchscreen.tap(pr.x + pr.w - 4, pr.y + pr.h - 4); await rest(P); }
     const pcChart = (await state(P)).chart;
-    ok(p.w >= 38 && p.h >= 38 && p.same && p.under && p.clear && pn.open && pn.rows.length === 3 && pn.rows.every((q) => q.w >= 44 && q.h >= 44) && pcChart === 'klein', 'a phone: the key is 38 px, as the bar\'s other keys are (the key at the top was 46), clear of them; a finger at its corner opens the views, each a key of 44 px or more, and a finger at the corner of one changes the chart', `(${Math.round(p.w)} by ${Math.round(p.h)} px; the views' keys ${pn.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px; ${pcChart})`);
+    ok(p.w >= 38 && p.h >= 38 && p.same && p.under && p.clear && pn.open && pn.rows.length === 3 && pn.rows.every((q) => q.w >= 44 && q.h >= 44) && pcChart === 'log', 'a phone: the key is 38 px, as the bar\'s other keys are (the key at the top was 46), clear of them; a finger at its corner opens the views, each a key of 44 px or more, and a finger at the corner of one changes the chart', `(${Math.round(p.w)} by ${Math.round(p.h)} px; the views' keys ${pn.rows.map((q) => Math.round(q.w) + ' by ' + Math.round(q.h)).join(', ')} px; ${pcChart})`);
     await pc.close();
   }
-}, 12);
+}, 16);
