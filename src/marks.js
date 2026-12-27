@@ -285,6 +285,11 @@ export function turnTails(n, x, y, r, ang, sense) {
   return out;
 }
 
+/** The badge of the order n at a mark's radius r: { label, r (its ring's radius, px), pen (how wide that is), font }. */
+export function badgeOf(n, r) {
+  const label = String(Math.round(n)), br = Math.max(r * 1.85, label.length >= 2 ? 7.8 : 6.4), fontPx = Math.max(7.2, Math.min(10.5, br * (label.length >= 2 ? 0.92 : 1.15)));
+  return { label, r: br, pen: Math.max(1.15, Math.min(1.55, r * 0.28)), font: `600 ${fontPx.toFixed(1)}px system-ui, -apple-system, sans-serif` };
+}
 /**
  * Draw a clean ring + crisp integer badge ('13', '30', ...) for orders n >= MARK_RING_MIN at readable radius
  * (r >= MARK_BADGE_R). Returns true if the badge was drawn, or false when n < 10 or r < MARK_BADGE_R (the caller
@@ -292,18 +297,16 @@ export function turnTails(n, x, y, r, ang, sense) {
  */
 export function markBadge(ctx, n, x, y, r, ink, bg = null) {
   if (!isRingOrder(n) || !(r >= MARK_BADGE_R)) return false;
-  const label = String(Math.round(n));
-  const br = Math.max(r * 1.85, label.length >= 2 ? 7.8 : 6.4);
+  const { label, r: br, pen, font } = badgeOf(n, r);
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, br, 0, TAU);
   if (bg) { ctx.fillStyle = bg; ctx.fill(); }
   ctx.strokeStyle = ink;
-  ctx.lineWidth = Math.max(1.15, Math.min(1.55, r * 0.28));
+  ctx.lineWidth = pen;
   ctx.stroke();
   ctx.fillStyle = ink;
-  const fontPx = Math.max(7.2, Math.min(10.5, br * (label.length >= 2 ? 0.92 : 1.15)));
-  ctx.font = `600 ${fontPx.toFixed(1)}px system-ui, -apple-system, sans-serif`;
+  ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x, y + 0.45);

@@ -310,7 +310,8 @@ export function createPageLoop(deps) {
     }
   }
 
-  // What stands over the fluid: its rim alone where nothing is laid over it, else the marks, drawn when they are due.
+  // What stands over the fluid: its rim alone where nothing is laid over it, else the marks, drawn when they are due: once more as the picture comes to rest, for
+  // all of it went through the shutter while that moved (pane-shutter.js; until Sat 26 Dec 2026 the marks alone did, and with the marks off the last picture stood).
   function renderOverFluid() {
     if (isFluidBare()) {
       page.pane.dirty2 = false;
@@ -322,7 +323,7 @@ export function createPageLoop(deps) {
         page.pane.scStale = true;
       }
     } else if (shown2() && (fluid.getOverlayDirty() || fstate.didMove || fstate.zoomChanged ||
-        (fstate.restSnap && marksOn()) || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
+        fstate.restSnap || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
       drawOverFluid();
     } else {
       page.pane.dirty2 = false;

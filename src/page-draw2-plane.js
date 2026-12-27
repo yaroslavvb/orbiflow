@@ -311,6 +311,8 @@ export function createPageDraw2Plane(deps, {
       // Only a moving print whose own camera shutter ran needs a second,
       // transparent pass for the marks on top.
       exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
+      // (was the picture exposed that has a canvas of its own under the pane's: pane-shutter.js)
+      underShut: fluidyPrint && base.fluidOn ? fstate.fluidShutNow : paneBridge.on ? !!paneBridge.pane?.state().glInfo?.blurActive : undefined,
       captureSharp: drawPlan.captureSharp,
       model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
       useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
