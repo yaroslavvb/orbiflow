@@ -85,6 +85,50 @@ export function measureSideWobble({ width, height, rgba }, box) {
   return { found: seen / n, rms: Math.sqrt(sum / seen) };
 }
 
+/** How whole the side of a nozzle's ink is. The nozzle stands at { x, y } in the picture, `r` device pixels wide from its
+ * middle to its radius. Out from the middle, in every direction three degrees apart, the ink ends where the colour has
+ * parted from the middle's by an eighth of the middle's light: `out`, in the nozzle's radii, 2.4 at the most. `dent` is the
+ * most that it ends nearer in one direction than on both sides of it, within twelve degrees to either hand, and than it
+ * ends in most directions. (So what goes out further is no matter: the stream on its one side, and the ink of another that
+ * passes by.) null where the middle is dark or the nozzle stands half out of the picture. On Sat 26 Dec 2026 a nozzle whose
+ * every texel asked for its own line had dents of a fifth of its radius and more while its jet blew. */
+export function measureNozzleSide({ width, height, rgba }, { x, y, r }) {
+  if (!(x - 2.4 * r > 1 && y - 2.4 * r > 1 && x + 2.4 * r < width - 2 && y + 2.4 * r < height - 2)) return null;
+  const at = (px, py) => {
+    const i = Math.floor(px), j = Math.floor(py), fx = px - i, fy = py - j, k = 4 * (j * width + i), w = 4 * width;
+    return [0, 1, 2].map(c => (1 - fy) * ((1 - fx) * rgba[k + c] + fx * rgba[k + 4 + c]) + fy * ((1 - fx) * rgba[k + w + c] + fx * rgba[k + w + 4 + c]));
+  };
+  const mid = at(x - 0.5, y - 0.5), light = Math.max(...mid);
+  if (light < 90) return null;
+  const out = Array.from({ length: 120 }, (_, i) => {
+    const a = i * Math.PI / 60, u = Math.cos(a), v = Math.sin(a);
+    let s = 0.3 * r;
+    while (s < 2.4 * r && at(x - 0.5 + s * u, y - 0.5 + s * v).every((c, k) => Math.abs(c - mid[k]) < light / 8)) s += 0.5;
+    return s / r;
+  });
+  const beside = (i, way) => Math.max(...[1, 2, 3, 4].map(k => out[(i + way * k + 120) % 120]));
+  const near = out.filter(s => s < 1.9).sort((a, b) => a - b), usual = near.length ? near[near.length >> 1] : 0;
+  return { out, dent: Math.max(0, ...out.map((s, i) => Math.min(beside(i, 1), beside(i, -1), usual) - s)) };
+}
+
+/** Of a layer of light (one level of 255 a pixel, rows from the top) the pairs of pixels, side by side (`down` 0) or one over
+ * the other (1), of which one is lit by 40 levels or more: [x, y, down, at once], the last whether the light goes from the
+ * one to the other at once, by 40 levels or more and three times as much as between the pixels on both sides of the two. A
+ * soft side a few pixels wide has no such step; light that is cut along a line has one in every row that the line crosses. */
+export function lightSteps({ width, height, levels }) {
+  const pairs = [];
+  for (let y = 2; y < height - 2; y++) for (let x = 2; x < width - 2; x++) {
+    const i = y * width + x;
+    for (const down of [0, 1]) {
+      const by = down ? width : 1, a = levels[i], b = levels[i + by];
+      if (a < 40 && b < 40) continue;
+      const step = Math.abs(a - b);
+      pairs.push([x, y, down, step >= 40 && step > 3 * Math.max(Math.abs(levels[i - by] - a), Math.abs(levels[i + 2 * by] - b))]);
+    }
+  }
+  return pairs;
+}
+
 // `ribs`: the profiles (rows, columns and both diagonals) that hold a stream's steps as a train of even ridges.
 // `sides`: how steep the ink's sides are.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

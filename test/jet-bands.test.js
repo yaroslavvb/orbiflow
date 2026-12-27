@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { measureJetBands, measureJetRibs, measureInkSides, measureSideWobble } from '../tools/lib/jet-bands.mjs';
+import { measureJetBands, measureJetRibs, measureInkSides, measureSideWobble, measureNozzleSide, lightSteps } from '../tools/lib/jet-bands.mjs';
 
 import { measureBandSample, bandBytes, ribLength, ribTrain, ribsFlagged, readRibs, RIB, RIB_PROFILES, SCENE_BANDS_GLSL } from '../src/jet-bands.js';
 import { createJetMotion, PICTURE_COUNT, PICTURE_BYTES } from '../src/jet-motion.js';
@@ -430,4 +430,36 @@ test('an episode whose sampler reads his strip says so once, by name, and a ragg
     assert.deepEqual(m.snapshot().ribs, { profiles: 32, ribbed: 4 });
     assert.equal(seen().length, 2);
   }
+});
+
+/** A black picture with `ink(x, y)` of an orange at each pixel (0 to 1), or a colour of its own. */
+function inked(width, height, ink) {
+  const rgba = new Uint8ClampedArray(4 * width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const v = ink(x + 0.5, y + 0.5), i = 4 * (y * width + x); rgba.set(Array.isArray(v) ? [...v, 255] : [255 * v, 105 * v, 40 * v, 255], i); }
+  return { width, height, rgba };
+}
+const within = (from, to, d) => Math.max(0, Math.min(1, (to - d) / (to - from)));   // (all of it up to `from`, none from `to` on)
+
+test('a nozzle whose ink ends at an even line has no dent, with or without a stream on one side; a nick in its side is a dent as deep as it is', () => {
+  const at = { x: 130, y: 120, r: 40 }, disc = (x, y) => within(47, 49, Math.hypot(x - at.x, y - at.y)), stream = (x, y) => (x > at.x ? within(35, 37, Math.abs(y - at.y)) : 0);
+  const nick = (deep) => (x, y) => { const way = Math.atan2(y - at.y, x - at.x) * 180 / Math.PI; return Math.hypot(x - at.x, y - at.y) > 48 - deep && Math.abs(way - 100) < 4 ? 0 : disc(x, y); };
+  const dentOf = (ink, n = at) => measureNozzleSide(inked(260, 240, ink), n)?.dent ?? null;
+  assert.ok(dentOf(disc) < 0.03, String(dentOf(disc)));
+  assert.ok(dentOf((x, y) => Math.max(disc(x, y), stream(x, y))) < 0.03);
+  for (const deep of [6, 12]) assert.ok(Math.abs(dentOf((x, y) => Math.max(nick(deep)(x, y), stream(x, y))) - deep / 40) < 0.05, `${deep} px: ${dentOf(nick(deep))}`);
+  // (another ink that comes up to it on both sides of a dark gap: the gap ends at the nozzle's own side)
+  const other = (x, y) => (disc(x, y) > 0 ? disc(x, y) : x < at.x && Math.abs(y - at.y) > 5 ? [255, 160, 60] : 0);
+  assert.ok(dentOf(other) < 0.05, String(dentOf(other)));
+  assert.equal(dentOf((x, y) => 0.3 * disc(x, y)), null, 'a dark one is not asked');
+  assert.equal(dentOf(disc, { x: 60, y: 120, r: 40 }), null, 'nor one that stands half out of the picture');
+});
+
+test('a star with a soft side has no step at once from one pixel to the next; one that is cut along a line has one in every row of the cut', () => {
+  const width = 40, height = 30, star = (cut) => ({ width, height, levels: Uint8Array.from({ length: width * height }, (_, i) => { const x = (i % width) + 0.5 - 20.3, y = Math.floor(i / width) + 0.5 - 14.8; return cut && y > 0.35 * x ? 0 : 160 * within(4, 6.5, Math.hypot(x, y)); }) });
+  const whole = lightSteps(star(false)), half = lightSteps(star(true));
+  assert.ok(whole.length > 150 && whole.every(([, , , once]) => !once), `${whole.filter((p) => p[3]).length} of ${whole.length}`);
+  assert.ok(half.filter(([, , , once]) => once).length >= 11, String(half.filter((p) => p[3]).length));
+  // (the pairs beside it are named by the first of the two, and by the way that they lie)
+  for (const [x, y, down] of half) assert.ok(x >= 2 && x < width - 2 && y >= 2 && y < height - 2 && (down === 0 || down === 1));
+  assert.deepEqual(lightSteps({ width, height, levels: new Uint8Array(width * height).fill(39) }), []);
 });

@@ -62,8 +62,9 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  *     the line would lie outside what a tile lists, and over the second it would close on the nozzle's middle.
  *   still: a nozzle whose stream is slower than the first of these stands in fluid at rest and lays the window's own soft
  *     spot, whole; from the second on it is a stream's. Ink that gathers in fluid at rest has no side to keep sharp, and
- *     a round spot with a sharp rim there is a coin. (The second was 0.16 while every texel asked for itself. By the
- *     nozzle's own pace that left a ring round the head of a stream as its jet began to blow.)
+ *     a round spot with a sharp rim there is a coin. (The second was 0.16 while every texel asked for itself, by the whole
+ *     pace: at the nozzle's middle that is about where it stands now. 0.16 of a part of the pace left a ring round the head
+ *     of a stream as its jet began to blow.)
  *   fine: a nozzle whose radius is the first of these or less, in texels of the window's coarsest place, has no side
  *     to keep there and lays the window's own soft spot, whole, as every window did; from the second on it is a
  *     stream's. Under the first the fastest stream's line is nearer the nozzle's middle than the side is wide. By

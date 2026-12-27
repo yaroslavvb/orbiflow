@@ -18,12 +18,17 @@ section('his notes of Sat 12 Dec 2026, 08:30, and Fri 11 Dec, 10:23, from the iP
     const shots = [];
     for (const { page } of [a, b]) {
       const most = await page.evaluate(async () => {
-        const S = window.__step;
+        const S = window.__step, tiles = [];
         await S.frames(60);
         S.hand = S.sway();
-        const f = await S.frames(14, () => S.hand());
-        // (a draw over tiles has six corners to each tile of sixteen texels: 1536 of them on the smallest picture of the ink)
-        return { passes: Math.max(...f.map((x) => x.draws)), tiles: Math.max(...f.map((x) => x.sizes.filter((n) => n >= 1536 && n % 6 === 0 && Number.isInteger(Math.sqrt(n / 6))).length)), ink: (window.orbiflow.fluid().ink || {}) };
+        // (a draw over tiles is known by its program, which lays their corners. By the number of its corners, six to each tile of a square, it was until
+        // Sat 26 Dec 2026: the stars are drawn as squares of six since, and now and then as many as such a square has tiles)
+        for (const gl of S.gls) {
+          const draw = gl.drawArrays;
+          gl.drawArrays = function (...a) { if ((S.sources.get(this.getParameter(this.CURRENT_PROGRAM)) || []).some((s) => s.includes('tileTexels('))) tiles[tiles.length - 1]++; return draw.apply(this, a); };
+        }
+        const f = await S.frames(14, () => { tiles.push(0); S.hand(); });
+        return { passes: Math.max(...f.map((x) => x.draws)), tiles: Math.max(...tiles), ink: (window.orbiflow.fluid().ink || {}) };
       });
       const before = await pictureOf(page, { hand: true });
       shots.push({ most, before, now: await pictureOf(page, { hand: true }) });
