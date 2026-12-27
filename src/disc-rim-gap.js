@@ -2,23 +2,26 @@
 // circumference. Pack two opposite 32 x 16 CSS-pixel strips into an
 // additional 32-square look. Rows run from the outside in, at both ends.
 // No image leaves the page. Distances below are in CSS pixels.
+import { middleOf } from './fidelity-math.js';
+
 const SIDE = 32, HEIGHT = 16, OUT = 3;
 export function rimRegion(mask, radius, generation, source) {
   if (!(radius >= 140 && radius <= 8192 && mask?.[0] > 0 && mask[1] > 0)) return null;
   // Do not inspect cropped edges or the limb of a sphere.
-  const cx = mask[3] ?? 0.5, margin = 1 + OUT / radius;
-  if (mask[2] !== 1 || mask[0] * margin >= Math.min(cx, 1 - cx) || mask[1] * margin >= 0.5) return null;
-  return { cx, rx: mask[0], ry: mask[1], radius, generation, source };
+  const [cx, cy] = middleOf(mask), margin = 1 + OUT / radius;
+  if (mask[2] !== 1 || mask[0] * margin >= Math.min(cx, 1 - cx) || mask[1] * margin >= Math.min(cy, 1 - cy)) return null;
+  return { cx, cy, rx: mask[0], ry: mask[1], radius, generation, source };
 }
 
 // Interior of the top or bottom arc in a top-down picture. Round to
 // backing pixels on both paths so that they sample the same band.
+// (foot: where the lower one begins. It is the upper one's mirror image about the picture's middle.)
 export function rimRects(r, w, h) {
-  const cx = r.cx ?? 0.5, halfWidth = 16 * r.rx / r.radius;
+  const cx = r.cx ?? 0.5, cy = r.cy ?? 0.5, halfWidth = 16 * r.rx / r.radius;
   const x = Math.round(w * (cx - halfWidth)), right = Math.round(w * (cx + halfWidth));
-  const y = Math.round(h * (0.5 - r.ry * (1 + OUT / r.radius)));
-  const end = Math.round(h * (0.5 - r.ry * (1 - (HEIGHT - OUT) / r.radius)));
-  return { x, y, w: right - x, h: end - y };
+  const y = Math.round(h * (cy - r.ry * (1 + OUT / r.radius)));
+  const end = Math.round(h * (cy - r.ry * (1 - (HEIGHT - OUT) / r.radius)));
+  return { x, y, w: right - x, h: end - y, foot: Math.round(2 * cy * h) - end };
 }
 
 // Use the same ground and order as the main canvas probe. Exclude the
@@ -30,12 +33,12 @@ export function paintRim(ctx, region, ground, base, marks) {
     ctx.fillRect(0, 0, SIDE, SIDE);
     for (const canvas of [base, marks]) {
       const { width, height } = canvas;
-      const { x, y, w, h } = rimRects(region, width, height);
+      const { x, y, w, h, foot } = rimRects(region, width, height);
       ctx.drawImage(canvas, x, y, w, h, 0, 0, SIDE, HEIGHT);
       ctx.save();
       try {
         ctx.translate(0, SIDE + HEIGHT); ctx.scale(1, -1);
-        ctx.drawImage(canvas, x, height - y - h, w, h, 0, HEIGHT, SIDE, HEIGHT);
+        ctx.drawImage(canvas, x, foot, w, h, 0, HEIGHT, SIDE, HEIGHT);
       } finally { ctx.restore(); }
     }
   } finally { ctx.restore(); }
@@ -81,7 +84,7 @@ function gaps(bytes, ground, radius) {
 export function createDiscRimTracker() {
   let ref = null;
   const same = (a, b) => a && b && a.generation === b.generation && a.source === b.source &&
-    a.cx === b.cx && Math.abs(a.radius - b.radius) < 0.01 && Math.abs(a.rx - b.rx) < 1e-6 && Math.abs(a.ry - b.ry) < 1e-6;
+    a.cx === b.cx && a.cy === b.cy && Math.abs(a.radius - b.radius) < 0.01 && Math.abs(a.rx - b.rx) < 1e-6 && Math.abs(a.ry - b.ry) < 1e-6;
   function reference(bytes, r, t) {
     if (!r || !full(bytes) || !Number.isFinite(t) || (ref && t < ref.t)) return;
     const ground = groundOf(bytes);

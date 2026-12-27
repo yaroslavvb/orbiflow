@@ -62,6 +62,7 @@ uniform sampler2D uPrev;
 uniform vec2 uShiftUv;
 uniform float uZoomRatio;
 uniform vec4 uDiscMask; // radii, flow exponent, horizontal centre in canvas UV
+uniform vec4 uAside; // how far aside of that the picture stands, across and up: this one, and the one before
 uniform float uRotRad;
 uniform float uAspect;
 uniform float uRow; // where in the strip this picture's rows begin (fidelity-gl.js)
@@ -95,15 +96,23 @@ void main() {
     return;
   }
   vec2 centre = vec2(uDiscMask.w, 0.5);
+  // The outermost sixteenth of the radius is left out: its ink hardly goes, and the rim is in its texels. Of a disc that is zoomed about
+  // a place near its rim that may be all that the window shows: there it is no more than the rim's own two texels and a half.
+  float most = 0.88;
+  if (dot(uAside.xy, uAside.xy) > 0.0 && uDiscMask.x > 0.0 && uDiscMask.y > 0.0) {
+    float q = 1.0 - 2.5 / (64.0 * min(uDiscMask.x, uDiscMask.y));
+    if (q > 0.0) most = max(most, q * q);
+  }
   float sumL2 = 0.0, sumHF2 = 0.0, sumFine2 = 0.0, count = 0.0;
   for (int iy = 0; iy < 16; iy++) {
     for (int ix = 0; ix < 16; ix++) {
-      vec2 uv = (vec2(base) + vec2(float(ix), float(iy)) + 0.5) / 64.0;
+      // (the place that it would have in the picture's usual place)
+      vec2 uv = (vec2(base) + vec2(float(ix), float(iy)) + 0.5) / 64.0 - uAside.xy;
       vec2 shift = uShiftUv;
       if (uDiscMask.x > 0.0 && uDiscMask.y > 0.0) {
         vec2 q = (uv - centre) / uDiscMask.xy;
         float q2 = dot(q, q);
-        if (q2 > 0.88) continue;
+        if (q2 > most) continue;
         float wFlow = max(0.0, 1.0 - q2);
         shift *= (uDiscMask.z < 0.75 ? sqrt(wFlow) : wFlow);
       }
@@ -113,7 +122,7 @@ void main() {
         dp = vec2(cRot * dp.x + sRot * dp.y, -sRot * dp.x + cRot * dp.y);
         dp.x /= asp;
       }
-      vec2 prevUv = centre + (dp - shift) * invZoom;
+      vec2 prevUv = centre + (dp - shift) * invZoom + uAside.zw;
       if (prevUv.x < 0.015 || prevUv.x > 0.985 || prevUv.y < 0.015 || prevUv.y > 0.985) continue;
       vec4 c = texelFetch(uCurr, base + ivec2(ix, iy), 0);
       vec4 p = textureLod(uPrev, prevUv, 0.0);
@@ -152,6 +161,9 @@ precision highp int;
 uniform sampler2D uCurr;
 uniform vec4 uDyeScale;
 uniform float uRow;
+uniform vec4 uDisc; // of a picture that stands aside: the radii of its disc and its middle, canvas UV (none: each texel counts alike)
+uniform vec2 uGrid; // … and how many texels its sixteenths are off the canvas's (sixteenthsOf)
+uniform vec2 uStand; // how far aside it stands, canvas UV: the patches and the pictures of the scene are taken round its middle
 out vec4 o;
 ${SCENE_FRINGE_GLSL}
 ${SCENE_BANDS_GLSL}
@@ -170,11 +182,11 @@ void main() {
       }
       vec2 grid = (vec2(k % 16, k / 16) - 7.5) / 16.0;
       float ridge = uDyeScale.x < -1.0 ? fringeTile(k, int(-uDyeScale.x)) : 0.0;
-      o = vec4(textureLod(uCurr, 0.5 + grid * uDyeScale.zw, 0.0).rgb, ridge);
+      o = vec4(textureLod(uCurr, 0.5 + uStand + grid * uDyeScale.zw, 0.0).rgb, ridge);
       return;
     }
     int y = int(gl_FragCoord.y) - 4, patchId = y / 16;
-    vec2 center = 0.5 + (vec2(patchId % 4, patchId / 4) - 1.5) * uDyeScale.zw;
+    vec2 center = 0.5 + uStand + (vec2(patchId % 4, patchId / 4) - 1.5) * uDyeScale.zw;
     vec4 luma;
     for (int i = 0; i < 4; i++) {
       vec2 local = vec2(int(gl_FragCoord.x) * 4 + i, y % 16) - 7.5;
@@ -185,15 +197,21 @@ void main() {
     return;
   }
   ivec2 base = ivec2(floor(gl_FragCoord.xy - vec2(0.0, uRow))) * 16;
-  float sumL = 0.0, sumE = 0.0, sumF = 0.0, flatSum = 0.0;
+  float sumL = 0.0, sumE = 0.0, sumF = 0.0, flatSum = 0.0, all = 0.0;
   for (int iy = 0; iy < 16; iy++) {
     for (int ix = 0; ix < 16; ix++) {
-      vec4 c = texelFetch(uCurr, base + ivec2(ix, iy), 0);
-      sumL += c.r; sumE += c.g; sumF += c.b;
-      if (c.b < 0.015 || (c.r > 0.90 && c.b < 0.025)) flatSum += 1.0;
+      ivec2 at = base + ivec2(ix, iy);
+      vec4 c = texelFetch(uCurr, at, 0);
+      float w = 1.0;
+      if (uDisc.x > 0.0) {
+        vec2 mid = (floor((vec2(at) + 0.5 - uGrid) / 16.0) + 0.5) * 16.0 + uGrid;
+        w = 1.0 - smoothstep(0.72, 1.04, length((mid / 64.0 - uDisc.zw) / uDisc.xy));
+      }
+      sumL += w * c.r; sumE += w * c.g; sumF += w * c.b; all += w;
+      if (c.b < 0.015 || (c.r > 0.90 && c.b < 0.025)) flatSum += w;
     }
   }
-  o = vec4(clamp(vec4(sumL, sumE, sumF, flatSum) / 256.0, 0.0, 1.0));
+  o = vec4(clamp(vec4(sumL, sumE, sumF, flatSum) / max(all, 0.001), 0.0, 1.0));
 }`;
 
 export const FIDELITY_SHADERS = Object.freeze({ QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS });
@@ -284,10 +302,74 @@ export function computePerceptualGhosting({
   };
 }
 
-/** A round chart's mask, [half width, half height, exponent, centre] in parts of the canvas, where `o` has a sound one. */
+/**
+ * A round chart's mask, in parts of the canvas: [half width, half height, exponent, centre, and how far aside of that the picture stands: across, down],
+ * where `o` has a sound one. A zoom about a pointer leaves a picture aside of its usual place, and a hand puts it there (place-hand.js). Until Sun 27 Dec
+ * 2026 the mask did not know: his 2222 on Riemann's sphere, nearly a radius aside at 0.4 of its size, was told for a picture that had vanished, three
+ * times in a minute, because the meter looked at the empty ground in the middle of the pane (his visit of Sat 26 Dec 2026, 21:34).
+ */
 export function discMaskOf(o) {
   const m = o?.discMask;
   return Array.isArray(m) && Number.isFinite(m[0]) && Number.isFinite(m[1]) && m[0] > 0 && m[1] > 0 ? m : null;
+}
+
+/** How far aside of its usual place a picture stands by its mask, across and down. (One that ends at no disc says it in the same two places, with no radius, and after them how far it reaches from its middle, if it does not go on for ever.) */
+export const asideOf = (mask) => [mask?.[4] || 0, mask?.[5] || 0];
+/** Where its middle stands: from the left and from the top. */
+export const middleOf = (mask) => [(mask?.[3] ?? 0.5) + (mask?.[4] || 0), 0.5 + (mask?.[5] || 0)];
+
+/** The mask of a picture whose middle is seen so far behind where its camera has it, [across, up] in canvas UV: an exposed one is seen in the middle of the way that its shutter was open for. */
+export function seenBehind(mask, [across, up]) {
+  if (!mask || !(across || up)) return mask;
+  const [x, y] = asideOf(mask);
+  return [mask[0], mask[1], mask[2], mask[3] ?? 0.5, x - across, y + up, ...mask.slice(6)];
+}
+/**
+ * What of a picture that stands aside is in its canvas: `seen`, that part of the picture (1: all of it), and `covers`, that part of the canvas. null: it stands in its
+ * usual place, or goes on for ever.
+ */
+export function partOf(mask) {
+  const [rx, ry] = !mask ? [] : mask[0] > 0 && mask[1] > 0 ? mask : mask.slice(6), [x, y] = middleOf(mask);
+  if (!(rx > 0 && ry > 0) || !asideOf(mask).some(Boolean)) return null;
+  const all = Math.PI * rx * ry; let covers = 0;
+  if (Math.abs(x - 0.5) + rx <= 0.5 && Math.abs(y - 0.5) + ry <= 0.5) return { seen: 1, covers: all };
+  for (let i = 0; i < 64; i++) {
+    const v = ((i + 0.5) / 64 - y) / ry, half = Math.abs(v) < 1 ? rx * Math.sqrt(1 - v * v) : 0;
+    covers += Math.max(0, Math.min(1, x + half) - Math.max(0, x - half)) / 64;
+  }
+  return { seen: Math.min(0.9999, covers / all), covers };
+}
+/**
+ * Has a hand, or a zoom about a pointer, taken a picture so far out of its pane that there is hardly anything of it to look at? The page keeps 48 px of it there
+ * (place-hand.js): a hundredth of the window, and a few jets that come and go in that are no measure of the picture.
+ */
+export const isSliver = (part) => part !== null && part.seen < 0.5 && part.covers < 1 / 16;
+/** … or so far that what is left of it may well have nothing in it. (Zoomed in, the pane cuts every picture, and is full of it) */
+export const isScrap = (part) => part !== null && part.seen < 1 && part.covers < 1 / 4;
+
+const outBy = (q) => { const t = Math.max(0, Math.min(1, (1.04 - q) / 0.32)); return t * t * (3 - 2 * t); };
+let sixteenths = null;
+/**
+ * How a look at a picture that stands aside takes its light (STATS_FS). In its usual place each sixteenth of the canvas counts by how far out in the disc its
+ * middle lies, or all of them where the disc is so small that hardly one does (ingestSpatialStatsBytes). A picture that is taken along over those sixteenths
+ * would be now lighter and now darker by them: so its own go along with it, and each texel counts as the one of them does that it is in.
+ *   → { disc, grid: what the program is told, counts: what each sixteenth of the canvas counts, 0 to 1 }; disc null: the whole canvas is looked at. null: it stands in its usual place, or ends at no disc
+ */
+export function sixteenthsOf(mask) {
+  const [across, down] = asideOf(mask);
+  if (!(across || down) || !discMaskOf({ discMask: mask })) return null;
+  if (sixteenths?.mask.every((v, i) => v === mask[i])) return sixteenths;
+  const [rx, ry, , usual] = mask, [left, top] = middleOf(mask), foot = 1 - top, grid = [64 * across, -64 * down].map((v) => v - 16 * Math.floor(v / 16));
+  let inPlace = 0;
+  for (let i = 0; i < 16; i++) inPlace += outBy(Math.hypot((((i & 3) + 0.5) / 4 - usual) / rx, (((i >> 2) + 0.5) / 4 - 0.5) / ry));
+  const counts = new Float64Array(16).fill(inPlace < 0.5 ? 1 : 0);
+  if (inPlace >= 0.5) {
+    // (of the four that a sixteenth of the canvas has parts of: how many texels across, and up)
+    const parts = (b, off) => { const n = new Map(); for (let t = 16 * b; t < 16 * b + 16; t++) { const at = Math.floor((t + 0.5 - off) / 16); n.set(at, (n.get(at) || 0) + 1 / 16); } return [...n]; };
+    const cols = [0, 1, 2, 3].map((b) => parts(b, grid[0])), rows = [0, 1, 2, 3].map((b) => parts(b, grid[1])), mid = (at, off) => ((at + 0.5) * 16 + off) / 64;
+    for (let i = 0; i < 16; i++) for (const [x, wide] of cols[i & 3]) for (const [y, high] of rows[i >> 2]) counts[i] += wide * high * outBy(Math.hypot((mid(x, grid[0]) - left) / rx, (mid(y, grid[1]) - foot) / ry));
+  }
+  return (sixteenths = { mask: mask.slice(), disc: inPlace < 0.5 ? null : [rx, ry, left, foot], grid, counts });
 }
 
 /** The mean of `n` things that come to `sum`, or `other` where there were none. */
@@ -378,31 +460,36 @@ export function outOfMotion(looks, i, spare, kx, ky = null) {
 // Where a pixel of a look lies.
 const IN = 1, CORE = 2, RIM = 4, OUTER = 8, BORDER = 16, TOP = 32, FOOT = 64, HEART = 128;
 let plan = null;
-/** Of each pixel, where it lies and which of the 16 blocks it is in: the same for every look at one view, so the last is kept. */
-function planOf(width, height, dm) {
-  const centreX = dm?.[3] ?? 0.5;
-  if (plan && plan.width === width && plan.height === height && plan.rx === dm?.[0] && plan.ry === dm?.[1] && plan.centreX === centreX) return plan;
+/**
+ * Of each pixel, where it lies and which of the 16 blocks it is in: the same for every look at one view, so the last is kept. Where it lies is told
+ * of the picture and not of the pane: `aside`, how far that stands from its usual place.
+ */
+function planOf(width, height, dm, aside) {
+  const centreX = dm?.[3] ?? 0.5, [left, down] = aside;
+  if (plan && plan.width === width && plan.height === height && plan.rx === dm?.[0] && plan.ry === dm?.[1] && plan.centreX === centreX && plan.left === left && plan.down === down) return plan;
   const n = width * height, at = new Uint8Array(n), block = new Uint8Array(n);
   const topBandEnd = height / 3, botBandStart = (2 * height) / 3;
   const cxMin = width * 0.25, cxMax = width * 0.75, cyMin = height * 0.25, cyMax = height * 0.75;
+  // (the middle of a picture that stands aside is its own, and not that of the canvas gone along with it: where the controls take a part of the canvas the two are not one)
+  const own = left || down ? (centreX - 0.5) * width : 0;
   let inside = 0;
   for (let y = 0; y < height; y++) {
-    const v = (y + 0.5) / height, by = Math.min(3, Math.floor((y * 4) / height)), band = (y < topBandEnd ? TOP : 0) | (y >= botBandStart ? FOOT : 0);
+    const up = y - down * height, v = (y + 0.5) / height - down, by = Math.min(3, Math.floor((y * 4) / height)), band = (up >= 0 && up < topBandEnd ? TOP : 0) | (up >= botBandStart && up < height ? FOOT : 0);
     for (let x = 0; x < width; x++) {
-      const u = (x + 0.5) / width, idx = y * width + x;
+      const across = x - left * width, u = (x + 0.5) / width - left, idx = y * width + x;
       const q = dm ? Math.hypot((u - centreX) / dm[0], (v - 0.5) / dm[1]) : Math.hypot((u - 0.5) * 2, (v - 0.5) * 2);
       let k = band;
       if (!dm || q <= 0.98) { k |= IN; inside++; }
       if (q < 0.65) k |= CORE;
       else if (q >= 0.70 && q <= (dm ? 0.98 : 0.96)) k |= q >= 0.82 ? RIM | OUTER : RIM;
       if ((y === 0 || y === height - 1 || x === 0 || x === width - 1) && (!dm || q > 1.02)) k |= BORDER;
-      if (x >= cxMin && x < cxMax && y >= cyMin && y < cyMax) k |= HEART;
+      if (across - own >= cxMin && across - own < cxMax && up >= cyMin && up < cyMax) k |= HEART;
       at[idx] = k; block[idx] = by * 4 + Math.min(3, Math.floor((x * 4) / width));
     }
   }
   // (a disc smaller than a pixel: the whole picture is looked at)
   if (!inside) for (let i = 0; i < n; i++) at[i] |= IN;
-  plan = { width, height, rx: dm?.[0], ry: dm?.[1], centreX, at, block, lumas: new Float32Array(n), sats: new Float32Array(n), some: new Float32Array(n), rim: new Float32Array(n), outer: new Float32Array(n) };
+  plan = { width, height, rx: dm?.[0], ry: dm?.[1], centreX, left, down, at, block, lumas: new Float32Array(n), sats: new Float32Array(n), some: new Float32Array(n), rim: new Float32Array(n), outer: new Float32Array(n) };
   return plan;
 }
 
@@ -429,7 +516,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   if (!rgbaBytes || rgbaBytes.length < width * height * 4) return null;
   const dm = discMaskOf(opts);
   const flipY = Boolean(opts?.flipY), n = width * height;
-  const { at, block, lumas, sats, some, rim, outer } = planOf(width, height, dm);
+  const aside = asideOf(opts?.discMask), { at, block, lumas, sats, some, rim, outer } = planOf(width, height, dm, aside);
   const blkSumRgb = new Float32Array(48), blkCnt = new Uint16Array(16), blkAllRgb = new Float32Array(48), blkAllCnt = new Uint16Array(16);
   let validCnt = 0, sumL = 0, sumSat = 0, sumRg = 0, sumYb = 0, blackCnt = 0, whiteCnt = 0;
 
@@ -579,10 +666,11 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     return hitFrac >= 0.5 ? (exSum / valid) * hitFrac : 0;
   };
   const centerSeam = (vertical) => {
-    const dim = vertical ? width : height;
-    let seam = axisSeamAt(vertical, Math.max(2, Math.floor(dim / 2) - 1), Math.min(dim - 3, Math.floor(dim / 2)));
+    // (the middle of the picture, where that stands aside)
+    const dim = vertical ? width : height, off = Math.round(dim * aside[vertical ? 0 : 1]);
+    let seam = off ? axisSeamAt(vertical, Math.floor(dim / 2) - 1 + off, Math.floor(dim / 2) + off) : axisSeamAt(vertical, Math.max(2, Math.floor(dim / 2) - 1), Math.min(dim - 3, Math.floor(dim / 2)));
     if (seam > 0 && dim >= 16) {
-      const q1 = Math.floor(dim / 4), q3 = Math.floor((3 * dim) / 4);
+      const q1 = Math.floor(dim / 4) + off, q3 = Math.floor((3 * dim) / 4) + off;
       const qMax = Math.max(axisSeamAt(vertical, q1 - 1, q1), axisSeamAt(vertical, q1, q1 + 1), axisSeamAt(vertical, q3 - 1, q3), axisSeamAt(vertical, q3, q3 + 1));
       if (qMax >= 0.5 * seam && qMax >= 0.08) seam = 0;
     }
@@ -643,19 +731,34 @@ function so3StepCenter(A, B, p = [0, 0, 1]) {
 
 // The canvas continues behind the controls. Circular charts are centred
 // in the available width, while the samples span the full canvas.
-export function discMaskFor(radius, width, height, exponent, fitW = width) {
-  return [radius / width, radius / height, exponent, fitW > 0 ? fitW / (2 * width) : 0.5];
+// `aside`: how far from there the picture stands, px across and down.
+export function discMaskFor(radius, width, height, exponent, fitW = width, aside = MIDDLE) {
+  return [radius / width, radius / height, exponent, fitW > 0 ? fitW / (2 * width) : 0.5, ...asideFor(width, height, aside)];
 }
+const MIDDLE = Object.freeze([0, 0]);
+/** Its two numbers in a mask: none, where the picture stands in its usual place. */
+const asideFor = (width, height, aside) => (aside?.[0] || aside?.[1] ? [aside[0] / width, aside[1] / height] : []);
 /** That disc on this chart, or null where the picture ends at none. Its edge is softer where the picture is a sphere's. */
-export const chartDiscMask = (kind, chart, radius, width, height, fitW) => (roundRim(kind, chart)
-  ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW) : null);
+export const chartDiscMask = (kind, chart, radius, width, height, fitW, aside) => (roundRim(kind, chart)
+  ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW, aside) : null);
+/** … and of a picture that ends at none: where it stands, and how far it reaches from there (0: it goes on for ever). */
+const placeMask = (width, height, aside, reach) => (aside?.[0] || aside?.[1] ? [0, 0, 0, 0.5, ...asideFor(width, height, aside), reach / width, reach / height] : [0, 0, 0]);
+/** How far aside of its usual place the picture of the pane `disc` stands, px across and down (disc.js, viewOffset). */
+export function asideIn(disc) {
+  const middle = disc?.cx && (disc.paneMiddle?.() ?? null);
+  return middle ? [disc.cx() - middle[0], disc.cy() - middle[1]] : null;
+}
 
-/** Compute screen-space UV shift and visual flow speedPx across H, E, S charts. */
+/**
+ * Compute screen-space UV shift and visual flow speedPx across H, E, S charts.
+ *   aside, prevAside   how far aside of its usual place the picture stands, and stood in the one before (asideIn): px across and down. A hand took it along, whole, or
+ *                      a zoom about a pointer did
+ */
 export function computeCameraFidelityMotion({
   kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, Rpx = 0, scaleE = 1, zoom = 1, prevZoom = 1, deep = null, dtSec = 1 / 60,
   uhpAngle = 0, frameAccH = null, frameAccE = null, sphereView = null, prevSphereView = null,
   peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null, ballAt = null,
-  ringY = 0, euclidSubtype = 'wallpaper', cellScale = 1, hadSlide = false, slideDelta = 0,
+  ringY = 0, euclidSubtype = 'wallpaper', cellScale = 1, hadSlide = false, slideDelta = 0, aside = null, prevAside = null,
 } = {}) {
   const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1, safeDt = dtSec > 1e-6 ? dtSec : 1 / 60;
   const safeZoom = zoom > 0 ? zoom : 1, safePrevZoom = prevZoom > 0 ? prevZoom : safeZoom;
@@ -665,6 +768,9 @@ export function computeCameraFidelityMotion({
   // (a zoom takes what is in the window as far as the window is large, however large the disc is. Until Sat 26 Dec 2026 a pinch was told by the disc's rim: at 15 times as four times as long as it is, and at 16, where
   // the page takes the camera of the depth, as long as it is. So its pace broke off there within one picture, and a step of the light in that picture went for its blur's)
   let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
+  const isAside = !deep && !!(aside?.[0] || aside?.[1]), went = !deep && aside && prevAside ? [aside[0] - prevAside[0], aside[1] - prevAside[1]] : MIDDLE;
+  let own = null;                 // the step of the picture's own middle, where the one that is told is that of the window's
+  let reach = kind === 'E' && euclidSubtype === 'rosette' ? effRpx : 0;     // of a picture that ends at no disc: a rosette's, and the ring's
 
   if (kind === 'H' && deep) {
     // (past 16 times: by what is in the window. Until Fri 25 Dec 2026 it was by the camera's own middle, thousands of px outside of it: a drag of 12 px a picture was told as steps of 4,000 to
@@ -707,6 +813,7 @@ export function computeCameraFidelityMotion({
         const ball = ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge;
         const step = so3StepCenter(riemannView, prevRiemannView, onBall((0.5 * safeW - ball.cx) / Ge.Rpx, (ball.cy - 0.5 * safeH) / Ge.Rpx));
         dx = step.px * Ge.Rpx; dy = -step.py * Ge.Rpx; rotRad = step.rotRad;
+        if (isAside) { const mid = so3StepCenter(riemannView, prevRiemannView); own = [mid.px * Ge.Rpx, -mid.py * Ge.Rpx]; }
         flowPx = Math.max(Math.hypot(dx, dy), riemannTurnPx(ball, prevRiemannView, safeW, safeH));
         // In Play a rosette can turn *under* a stationary Riemann
         // sphere. Measure its signed equatorial arc for cadence only.
@@ -726,7 +833,7 @@ export function computeCameraFidelityMotion({
         cy: Ge.cy,
         ringY,
       });
-      rotRad = spin.rotRad; flowPx = spin.flowPx;
+      rotRad = spin.rotRad; flowPx = spin.flowPx; reach = effRpx;
     } else if (frameAccE) {
       const aSigned = Math.atan2(frameAccE[1] || 0, frameAccE[0] || 1);
       rotRad = aSigned;
@@ -758,18 +865,24 @@ export function computeCameraFidelityMotion({
 
   const zoomPx = Math.abs(Math.log(Math.max(0.25, zoomRatio))) * Math.max(400, zoomReach);
   const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, effRpx)) : 0;
-  const speedPx = flowPx + zoomPx + slidePx;
-  const rawWarpZoom = zoomRatio * warpScale;
-  const warpZoom = Number.isFinite(rawWarpZoom) && rawWarpZoom > 0.05 && rawWarpZoom < 20 ? rawWarpZoom : zoomRatio;
   // A centred spin has no heading at the centre. Retain the sign of
   // travel along the rim. Do not infer a spin from a mixed pan.
   if (!turnPx && rotRad && dx * dx + dy * dy < 1e-4) turnPx = Math.sign(rotRad) * flowPx;
+  // (of a zoom about a pointer the way of the middle is a part. The whole picture that a hand takes along goes as far as a slide would)
+  if (zoomRatio === 1) flowPx += Math.hypot(...went);
+  const speedPx = flowPx + zoomPx + slidePx;
+  const rawWarpZoom = zoomRatio * warpScale;
+  const warpZoom = Number.isFinite(rawWarpZoom) && rawWarpZoom > 0.05 && rawWarpZoom < 20 ? rawWarpZoom : zoomRatio;
   return {
     shiftUv: [Number.isFinite(dx) ? dx / safeW : 0, Number.isFinite(dy) ? -dy / safeH : 0],
+    // (what a mask goes by, whose way runs out from the picture's middle to its rim)
+    ...(own && { ownShiftUv: [own[0] / safeW, -own[1] / safeH] }),
+    // (how far that middle went in its pane, across and up)
+    wentUv: [went[0] / safeW, -went[1] / safeH],
     turnPx: Number.isFinite(turnPx) ? turnPx : 0,
     rotRad: Number.isFinite(rotRad) ? rotRad : 0,
     // (such a view ends at no circle. Until Sat 26 Dec 2026 the pictures of one by the rim were compared within the disc unzoomed alone, and as if the hand's way ran out towards its edge)
-    discMask: (deep ? null : chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW)) || [0, 0, 0],
+    discMask: deep ? [0, 0, 0] : chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW, aside) || placeMask(safeW, safeH, aside, reach),
     zoomRatio, warpZoom,
     zoomPx: Number.isFinite(zoomPx) ? zoomPx : 0,
     speedPx: Number.isFinite(speedPx) ? speedPx : 0,
@@ -794,16 +907,18 @@ export function transportChartPoints({
   points = [], kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, scaleE = 1, zoom = 1, prevZoom = 1,
   uhpAngle = 0, frameAccH = null, frameAccE = null, sphereView = null, prevSphereView = null,
   peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null,
-  euclidSubtype = 'wallpaper', cellScale = 1,
+  euclidSubtype = 'wallpaper', cellScale = 1, aside = null, prevAside = null,
 } = {}) {
   if (!Array.isArray(points) || !points.length) return [];
+  // (where the picture stands in its pane, and stood)
+  const [panX, panY] = aside ?? MIDDLE, [wasX, wasY] = prevAside ?? aside ?? MIDDLE;
   const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1;
   const safeZoom = zoom > 0 ? zoom : 1, safePrevZoom = prevZoom > 0 ? prevZoom : safeZoom;
   const outBuf = [0, 0, 0];
 
   if (kind === 'H') {
-    const Gprev = chartGeom(chart, safeW, safeH, uhpAngle, safePrevZoom, fitW);
-    const Gcurr = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW);
+    const Gprev = chartGeom(chart, safeW, safeH, uhpAngle, safePrevZoom, fitW, wasX, wasY);
+    const Gcurr = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW, panX, panY);
     const hasH = Boolean(frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12));
     const S = hasH ? psuToSO21Mat(frameAccH) : null;
     return points.map((pt) => {
@@ -817,8 +932,8 @@ export function transportChartPoints({
   }
 
   if (kind === 'S') {
-    const GsPrev = sphereChartGeom(chart, safeW, safeH, prevPeircePan || peircePan, safePrevZoom, fitW);
-    const GsCurr = sphereChartGeom(chart, safeW, safeH, peircePan, safeZoom, fitW);
+    const GsPrev = sphereChartGeom(chart, safeW, safeH, prevPeircePan || peircePan, safePrevZoom, fitW, wasX, wasY);
+    const GsCurr = sphereChartGeom(chart, safeW, safeH, peircePan, safeZoom, fitW, panX, panY);
     const hasRot = Boolean(sphereView && prevSphereView);
     const A = sphereView, B = prevSphereView;
     return points.map((pt) => {
@@ -845,10 +960,10 @@ export function transportChartPoints({
   if (kind === 'E') {
     const GePrev = euclidChartGeom(chart, safeW, safeH, {
       subtype: euclidSubtype, zoom: safePrevZoom, scaleE, cellScale,
-      riemannView: prevRiemannView || riemannView, fitW,
+      riemannView: prevRiemannView || riemannView, fitW, panX: wasX, panY: wasY,
     });
     const GeCurr = euclidChartGeom(chart, safeW, safeH, {
-      subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW,
+      subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW, panX, panY,
     });
     return points.map((pt) => {
       if (!hasUv(pt)) return null;
@@ -947,6 +1062,7 @@ uniform sampler2D uPrev;
 uniform vec2 uShiftUv;
 uniform float uZoomRatio;
 uniform vec4 uDiscMask;
+uniform vec4 uAside;
 uniform float uRotRad;
 uniform float uAspect;
 out vec4 o;
@@ -959,7 +1075,8 @@ void main() {
   float sumOuter = 0.0, cntOuter = 0.0;
   for (int iy = 0; iy < 16; iy++) {
     for (int ix = 0; ix < 16; ix++) {
-      vec2 uv = (vec2(float(ix), float(iy)) + 0.5) / 16.0;
+      vec2 at = (vec2(float(ix), float(iy)) + 0.5) / 16.0;
+      vec2 uv = at - uAside.xy;
       vec2 shift = uShiftUv;
       bool inCenter = false;
       if (uDiscMask.x > 0.0 && uDiscMask.y > 0.0) {
@@ -979,9 +1096,9 @@ void main() {
         dp = vec2(cRot * dp.x + sRot * dp.y, -sRot * dp.x + cRot * dp.y);
         dp.x /= asp;
       }
-      vec2 prevUv = centre + (dp - shift) * invZoom;
+      vec2 prevUv = centre + (dp - shift) * invZoom + uAside.zw;
       if (prevUv.x < 0.015 || prevUv.x > 0.985 || prevUv.y < 0.015 || prevUv.y > 0.985) continue;
-      vec4 c = textureLod(uCurr, uv, 0.0);
+      vec4 c = textureLod(uCurr, at, 0.0);
       vec4 p = textureLod(uPrev, prevUv, 0.0);
       vec4 d = abs(c - p);
       float diff = (d.r + d.g + d.b + 0.5 * d.a) / 3.5;

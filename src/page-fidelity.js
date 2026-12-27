@@ -180,8 +180,8 @@ export function createPageFidelity(deps) {
     isFluidNow: false, box: null, slidingNow: false, slid: null, walled: false,
     // measureCamera: the view before and now, how far that took the picture (fidelity-math.js; null: not measured), and the step in px, its zoom or its flow
     cameraStep: null, camMotion: null, stepPx: 0,
-    // patternGhost: how much of that way its shutter was open for
-    exposurePx: 0,
+    // patternGhost: how much of that way its shutter was open for, and in steps (0: it was not)
+    exposurePx: 0, exposedSteps: 0,
     // readChart: the chart, whether its picture ends at a circle or is a rosette's, the disc that it ends at (null: none), and whether it is a view of the hyperbolic plane from past 16 times
     chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null, isDeep: false,
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel

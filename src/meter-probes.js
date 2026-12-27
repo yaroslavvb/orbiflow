@@ -8,7 +8,7 @@ import { createLooker, createShrinker } from './canvas-probe.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
-import { chartDiscMask } from './fidelity.js';
+import { chartDiscMask, asideIn } from './fidelity.js';
 import { looksInARow } from './plan-pattern.js';
 import { detectDevice } from './device-profile.js';
 
@@ -434,7 +434,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const disc = deps.getDisc(), m = deps.getModel(), radius = disc.Rpx?.(), box = disc.rect?.();
     // (a deep view of the hyperbolic plane has no rim)
     if (!(radius > 0 && box?.width > 0 && box.height > 0) || (m?.kind === 'H' && disc.deep?.())) return null;
-    return chartDiscMask(m?.kind, deps.activeChart(), radius, box.width, box.height, disc.fitW?.());
+    return chartDiscMask(m?.kind, deps.activeChart(), radius, box.width, box.height, disc.fitW?.(), asideIn(disc));
   }
 
   function triggerImmediateProbe() {

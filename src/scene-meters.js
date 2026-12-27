@@ -9,6 +9,7 @@ import { createUnfoldSeamMeter } from './unfold-seam-meter.js';
 import { createJetMotion } from './jet-motion.js';
 import { createTcDiscrepancy } from './tc-discrepancy.js';
 import { isWoven } from './print-kinds.js';
+import { partOf } from './fidelity.js';
 
 export function createSceneMeters({
   meter, c2El, isShown3, isDark, activeChart, paintMode, isPageHiddenNow, getSkipLog, getViewportWatch,
@@ -154,14 +155,14 @@ export function createSceneMeters({
     const solver = m.kind === 'S' ? 'sphere' : m.kind === 'H' ? 'hyperbolic' : 'flat';
     const dye = jets.frame(t, solver, fixed, box?.width, box?.height,
       !!fm?.childActive && fm.childBlend > 0, f.stepClock);
-    if (dye && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, dye)) scheduleFidelityReadback();
+    if (dye && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, { ...dye, mask: discMask })) scheduleFidelityReadback();
     const moving = !!(fstate.didMove || f.slidingNow || f.fidZoomingNow || disc.moving() || f.wheelActiveNow || f.stepPxCombined >= 0.01);
     const ground = f.shown2Now && f.isHyperbolicDisc && discMask?.[2] === 1 &&
-      Math.max(discMask[0], discMask[1]) >= 0.36 && !f.dimensionsChanged && !f.hadQualityTransition &&
+      Math.max(discMask[0], discMask[1]) >= 0.36 && (partOf(discMask)?.seen ?? 1) === 1 && !f.dimensionsChanged && !f.hadQualityTransition &&
       fluid.isJetsOn?.() && fluid.getJetsLook?.() === 'glow' && isDark() && !paintMode() &&
       (moving ? 'moving' : fixed ? 'still' : null);
     const picture = jets.picture(t, fixed, sceneTex && fm.wPx, sceneTex && fm.hPx, f.patZoom >= 1.25, ground);
-    if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, picture)) scheduleFidelityReadback(picture.index === 8);
+    if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, { ...picture, mask: discMask })) scheduleFidelityReadback(picture.index === 8);
     if (tcDye && fm?.wPx > 0 && fm?.hPx > 0) {
       const ink = jets.tc.request(t, tcDye, moving);
       if (ink) {

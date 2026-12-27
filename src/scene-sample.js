@@ -67,7 +67,7 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice, fl
     // (a phone or a tablet under a hand is read as seldom as can be)
     const sparing = mobile && busy && !hadQualityTransition, hasStats = fidelity.hasValidSpatial(), kick = fidelity.pboKicks();
     fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
-      shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
+      shiftUv: camMotion.ownShiftUv ?? camMotion.shiftUv, rotRad: camMotion.rotRad, wentUv: camMotion.wentUv, aspect: curW / Math.max(1, curH),
       discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isDeep: f.isDeep,
       speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, f.lodGov.velEma * 400 * f.dtSec) : 0),
       wayPx: camMotion.speedPx, flowPx, zoomRatio, warpZoom: camMotion.warpZoom,

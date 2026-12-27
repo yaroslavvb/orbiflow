@@ -83,6 +83,7 @@ export function createPatternGhost({
     // Use travel in the displayed frame only if its shutter actually
     // ran. Never reuse the previous moving frame's ghost measurement.
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;
+    f.exposedSteps = shutter.active ? shutter.steps : 0;
     const marks = marksOf(f, bInfo);
     tell.ghost({ stepPx: marks.stepPx ?? stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
       blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: !!marks.sharp, ...(marks.sharp ? { ghostSource: marks.sharp } : {}),
