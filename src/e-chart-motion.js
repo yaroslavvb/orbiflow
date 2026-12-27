@@ -28,6 +28,11 @@ export const E_CHART_RIEMANN = 2;
 /** Whether the flat pattern's chart `id` is one of the two that show the plane on a disc. */
 export const isDiscChart = (id) => id === E_CHART_PROJ || id === E_CHART_RIEMANN;
 
+/** What the shutter for a finished picture on one of them is told of the chart (chain-gl.js, runEChartBlurPass), from its geometry (euclid-chart.js, euclidChartGeom), and how far ink stands over its edge, px; null on any other. */
+export const echartOf = (Ge, scaleE, past = 0) => (Ge && isDiscChart(Ge.chartId)
+  ? { id: Ge.chartId, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE, param: Ge.chartId === E_CHART_PROJ ? Ge.projR : Ge.stereoR, riemannView: Ge.riemannView, past }
+  : null);
+
 const ID_R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** The plane point the chart shows at the hemisphere point p, or null where it shows none (the plane's infinity). */

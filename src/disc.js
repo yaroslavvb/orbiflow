@@ -21,6 +21,7 @@ import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
+import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
@@ -886,7 +887,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane's plan is told of a frame (src/plan-pane.js planPane): plain facts, filled by each draw. */
   const view = {
     kind: '', euclidChart: '', isFluid: false, sphereCanonScene: false, chainReady: false, rendersSphere: false,
-    over: false, hasAnyWeaveE: false, hasAnyCollarE: false, useDomainGL: undefined, wallpaper: false, marksShown: false, underPaint: false, underMesh: false,
+    over: false, hasAnyWeaveE: false, hasAnyCollarE: false, useDomainGL: undefined, wallpaper: false, marksShown: false, underPaint: false, underLent: false, underMesh: false,
     motion: null, marksOff: false, chosen: false, preview: false, hasNames: false,
     hasAnyWeave: false, hasAnyCommas: false, commasGl: false, hasAnyCollar: false, tags: 0, hasRingOrder: false,
     showRungs: false, hasSelOverlay: false, funnels: false, motionOpen: false, woven: undefined, weaveGl: false,
@@ -911,6 +912,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     'folding.pass': () => { ensureDomainGLPass(); },
     'folding.asks': () => !!(domainGLPass && domainGLPass.canRender && domainGLPass.render),
     ringOpens: () => chainGL.opens2D(ringShutter(f.o)),
+    roundOpens: () => chainGL.opens2D(roundShutter()),
     'folding.ready': () => P.get('folding').caps(),
     outlineOnly: () => isOutlineOnlyCollar(f.o.collar),
     effTravelE: () => eMaxTravelPx(f.effMotion.X, f.effMotion.open, W, H, cx, cy, D.scaleE),
@@ -1276,12 +1278,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.hasAnyWeaveE = hasAnyWeaveE; f.hasAnyCollarE = hasAnyCollarE; f.euclidBaseOpts = euclidBaseOpts;
     f.Ge = Ge; f.viewE = viewE;
     view.over = over; view.hasAnyWeaveE = hasAnyWeaveE; view.hasAnyCollarE = hasAnyCollarE; view.useDomainGL = o.useDomainGL;
-    view.underPaint = !!underPaint; view.underMesh = !!o.underMesh; view.motion = f.effMotion; view.marksOff = marksOff;
+    view.underPaint = !!underPaint; view.underLent = !!o.underLent; view.underMesh = !!o.underMesh; view.motion = f.effMotion; view.marksOff = marksOff;
     view.wallpaper = D.euclidSubtype === 'wallpaper'; view.marksShown = !marksOff && !o.fluidOverlaySkip;
     view.chosen = f.chosen; view.preview = !!o.preview; view.hasNames = hasNames(o);
     const plan = ask(planFlat(view), questions);
-    f.marksAlone = plan.marks;
-    if ((plan.folding || plan.marks) && P.get('folding').draw(o, f)) return;
+    f.marksAlone = plan.marks; f.onTop = false;
+    if (plan.round ? blurRound(o, f, plan) : (plan.folding || plan.marks) && P.get('folding').draw(o, f)) return;
     forgetDomain();
     drew.renderPath = ROWS['flat-2d'].path;
     // (zoomed, or taken along whole, the ring goes with all that is about it, and the ground's tint through the shutter too)
@@ -1334,7 +1336,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       if (underPaint && o.underMesh && canMeshMarksRing && !hasRingPreview && meshRing(o, f)) return;
       if (P.get('2d-blur').draw(o, f)) return;
     }
-    if (isFluid && !underPaint && !over && !marksOff && !o.fluidOverlaySkip && o.exposeGenerators !== false && !o.captureSharp && f.effMotion && f.effMotion.open > 0 && chainGL && chainGL.isReady()) {
+    // (over the Clocks and the Scrolls the ring has laid them with the print; on Riemann's sphere, where a rosette's are painted, those two expose themselves alone, clocks-ball-gl.js, and say nothing of the marks)
+    if (isFluid && (underPaint ? !o.underLent && !isRingChart : o.exposeGenerators !== false) && !over && !marksOff && !o.fluidOverlaySkip && !o.captureSharp && f.effMotion && f.effMotion.open > 0 && chainGL && chainGL.isReady()) {
       const hasOverlayExtras = hasRingNames || hasRingSel || hasRingPreview;
       if (D.euclidChart === 'ring') {
         const blur = ringShutter(o);
@@ -1360,15 +1363,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
           const srcTex = genRes.genDrawn ? uploadEuclidCanvas(gl, pat2d) : null;
           if (srcTex) {
-            const echart = {
-              id: D.euclidChart === 'proj' ? 1 : 2,
-              cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE: D.scaleE,
-              param: D.euclidChart === 'proj' ? Ge.projR : Ge.stereoR,
-              riemannView: Ge.riemannView || D.riemannView,
-            };
             const blurRes = chainGL.applyBlurToFbo(srcTex, null, screenPx(W), screenPx(H), {
               W, H, dpr, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE: D.scaleE, zoom: D.zoom,
-              kind: 'E', chart: 'plane', echart, motion: f.effMotion,
+              kind: 'E', chart: 'plane', echart: echartOf(Ge, D.scaleE), motion: f.effMotion,
               srcFlipY: 1, srcLinear: 0, srcTransparent: true, srcW: pat2d.width, srcH: pat2d.height,
               activate: true, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true,
               drsScale: patScaleFluid, pxPerCss: dpr * patScaleFluid,
@@ -1376,6 +1373,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
             if (blurRes && blurRes.blurred && chainGL.blurInfo()?.blurActive) {
               drew.renderPath = ROWS['2d-blur'].path;
               drew.patScale = patScaleFluid;
+              marksOnly = !!underPaint;
               resetBaseCtx();
               ctx = baseCtx;
               drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: true, overlayOnly: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true, onGeneratorDraw: null });
@@ -1399,11 +1397,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { conesShown, linesShown, segsShown, glidesShown, RIB, euclidBaseOpts, marksAlone } = f;
     let drewProjGL = false;
     // (over a fluid the marks go through a shutter where the ink's own ran, o.exposeGenerators; the Clocks, whose picture
-    // is exposed in every motion, say nothing of it. Over a drawing that stands sharp, o.underSharp, they stand sharp)
-    const motion = marksAlone && (o.captureSharp || o.underSharp || (o.exposeGenerators === false && !f.underPaint)) ? null : f.effMotion;
+    // is exposed in every motion, say nothing of it. A drawing has its exposure from chain-gl's shutter, f.onTop, and where that stays shut they stand sharp with it)
+    const motion = marksAlone && (o.captureSharp || (o.underLent && !f.onTop) || (o.exposeGenerators === false && !f.underPaint)) ? null : f.effMotion;
     const domProbe = buildDomOpts(o, {
       W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: 'E', ground, edge, dark, ribbon: RIB,
-      byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone,
+      byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone, onTop: f.onTop,
       motion, cones: conesShown, mark: null, ink, mirrorInk: o.mirrorInk || null,
       funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
@@ -1421,8 +1419,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         // shutter is what it was told while they were painted on #c2, and through chain-gl's shutter in motion)
         if (marksAlone) {
           forgetDomain();
-          marksOver = domProbe;
-          drew.renderPath = ROWS[domRes.blurActive ? '2d-blur' : '2d'].path;
+          marksOver = f.onTop ? null : domProbe;
+          drew.renderPath = ROWS[f.onTop || domRes.blurActive ? '2d-blur' : '2d'].path;
           o.onGeneratorDraw?.(true, !!domRes.blurActive, null);
         } else keepDomain(domProbe, domRes);
         if (domRes.marks) drew.shownRef = { off: false, cell: domRes.marks };
@@ -1452,6 +1450,38 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
     }
     return drewProjGL;
+  }
+
+  /**
+   * The rows 'mesh' and '2d-blur' on the projective chart and Riemann's sphere: a picture that nobody else exposes there, through chain-gl's shutter. What he drew, by its own mesh, or on the pool; and what is
+   * painted, the Kagome and a rosette's figures, with its marks. The marks of a whole plane are laid on a drawing by the folding pass, which exposes them itself. True where it was drawn.
+   * Until Sat 26 Dec 2026 these stood as sharp in every motion as at rest: his question of that day, 13:41, "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?"
+   */
+  function blurRound(o, f, { mesh }) {
+    const { underPaint, lod, drsTier, euclidBaseOpts, marksAlone } = f, blur = { ...roundShutter(), past: o.underPast || 0 };
+    let patScale = 1, told = null;
+    if (!mesh || !chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh })) {
+      patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
+      if (underPaint) underPaint(pat2dCtx);
+      if (!marksAlone) told = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, preview: null, isFluid: !!underPaint, overlayOnly: false, skipShade: true, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
+      if (!chainGL.blurCanvas2D({ ...blur, sourceCanvas: pat2d, patScale })) return false;
+    }
+    drew.patScale = patScale;
+    f.onTop = marksAlone;
+    if (marksAlone && P.get('folding').draw(o, f)) return true;
+    forgetDomain();
+    drew.renderPath = ROWS['2d-blur'].path;
+    drew.unblurredMarks = marksAlone;
+    openBase();
+    layOverRound(ctx, o, f);
+    if (told) o.onGeneratorDraw?.(!!told.genDrawn, true, told.generatorLine);
+    return true;
+  }
+
+  /** Over such a picture, on g: the ball's shade, its edge, the names and a cut in hand, none of which goes with it; and its marks, if the folding pass was to lay them and could not. */
+  function layOverRound(g, o, f) {
+    const laid = !f.marksAlone;
+    drawEuclidProjected(g, { ...f.euclidBaseOpts, isFluid: !!f.underPaint, overlayOnly: true, shade: !f.underPaint, glDrewCones: laid, glDrewLines: laid, glDrewSegs: laid, onGeneratorDraw: laid ? null : o.onGeneratorDraw });
   }
 
   /**
@@ -1556,8 +1586,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.patScale = 1.0;
     resetBaseCtx();
     baseCtx.drawImage(pat2d, 0, 0, W, H);
-    // (and the tint of the ground beyond an open strip, which was left out of what was to turn)
-    drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
+    // (and what was left out of what was to go through the shutter: the tint of the ground beyond an open strip, or all that lies over a round chart)
+    if (!f.isRingChart) layOverRound(baseCtx, o, f);
+    else if (!f.ringGoes) drawEuclidProjected(baseCtx, { ...f.euclidBaseOpts, isFluid: true, overlayOnly: true, tint: 'only' });
     return true;
   }
 

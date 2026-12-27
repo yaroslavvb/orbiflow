@@ -626,16 +626,17 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return !!dom && farTexels(dom, resolvedBakeSize(opts), (opts.Rpx / z) * dpr) < FAR_TEXELS;
   }
 
-  function beginDomainDrawState(fbo, w, h, clearTarget, tex) {
+  function beginDomainDrawState(fbo, w, h, clearTarget, tex, onTop = false) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, w, h);
-    if (clearTarget) {
+    if (clearTarget || onTop) {
       gl.disable(gl.SCISSOR_TEST);
     } else {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, 0, 1, 1);
     }
-    gl.disable(gl.BLEND);
+    // (over what the canvas has already)
+    if (onTop) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     if (clearTarget) {
@@ -892,7 +893,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const domain = resolveDomain(opts);
     if (!canDraw(opts, domain)) return fail('cannot-render');
 
-    const picToDom = resolvePicToDom(opts, domain), alone = !!opts.marksAlone;
+    // (`onTop`: the marks alone, laid on a print that chain-gl's shutter has just put on the canvas in this same frame, and has told of: disc.js, blurRound)
+    const picToDom = resolvePicToDom(opts, domain), alone = !!opts.marksAlone, onTop = alone && !!opts.onTop;
     if (!picToDom) return fail('no-pic-to-dom');
 
     const { W, H } = opts;
@@ -973,7 +975,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       chainGL.beginGpuFrame(Boolean(motion && motion.open > 0));
     }
     try {
-      beginDomainDrawState(targetFbo, targetW, targetH, true, entry.tex);
+      beginDomainDrawState(targetFbo, targetW, targetH, !onTop, entry.tex, onTop);
       gl.bindVertexArray(emptyVao);
 
       if (domain.kind === 'E') {
@@ -1072,9 +1074,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         noteSharp();
       }
     } else {
-      noteSharp();
+      if (onTop) gl.disable(gl.BLEND); else noteSharp();
       if (useBlur && opened) {
-        if (chainGL && chainGL.noteExposedFrame) chainGL.noteExposedFrame();
+        if (!onTop && chainGL && chainGL.noteExposedFrame) chainGL.noteExposedFrame();
         blurActive = true; blurPasses = 1; blurSteps = 1;
       }
     }

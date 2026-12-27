@@ -162,22 +162,22 @@ const { fakeCanvas, swapGlobals } = await import('./_dom.js'), { createMockGl } 
 const W = 800, H = 600, collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
 
 function paneOf(t, sig, chart, subtype) {
-  const none = () => {}, quiet = () => new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 14 }) : none), set: () => true }), told = {}, box = () => ({ left: 0, top: 0, width: W, height: H });
+  const none = () => {}, quiet = () => new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 14 }) : /Gradient/.test(k) ? () => ({ addColorStop: none }) : none), set: () => true }), told = {}, box = () => ({ left: 0, top: 0, width: W, height: H });
   const { gl } = createMockGl({ uniforms: 'program', tagOf: (src) => (/uniform vec2 uZoomSpan|uJitStep/.test(src) ? 'shutter' : 'other'), own: () => ({
     ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88e4, LINEAR_MIPMAP_LINEAR: 0x2703, SRGB8_ALPHA8: 0x8c43, TRIANGLE_STRIP: 5, isContextLost: () => false, getExtension: () => null, getParameter: () => 4096, pixelStorei: none, generateMipmap: none,
-    deleteBuffer: none, scissor: none, enableVertexAttribArray: none, vertexAttribPointer: none, vertexAttribDivisor: none, drawArraysInstanced: none, drawElements: none, drawElementsInstanced: none }) });
+    deleteBuffer: none, scissor: none, enableVertexAttribArray: none, vertexAttribPointer: none, vertexAttribDivisor: none, drawArraysInstanced: none, drawElements: none, drawElementsInstanced: none, uniformMatrix4fv: none }) });
   // (the first pass of a picture is the one that goes over the whole exposure)
-  for (const k of ['uniform1i', 'uniform2f', 'uniform4f', 'uniform4fv']) { const was = gl[k]; gl[k] = (loc, ...v) => { if (loc?.p?.tag === 'shutter' && !(loc.name in told)) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v; return was(loc, ...v); }; }
+  for (const k of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform4f', 'uniform4fv']) { const was = gl[k]; gl[k] = (loc, ...v) => { if (loc?.p?.tag === 'shutter' && !(loc.name in told)) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v; return was(loc, ...v); }; }
   const canvas = fakeCanvas({ gl, ctx2d: quiet, width: W, height: H, className: 'chain-gl', getBoundingClientRect: box }), overlay = fakeCanvas({ ctx2d: quiet, width: W, height: H, parentElement: canvas.parentElement, without: ['style', 'remove'], getBoundingClientRect: box });
   const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 1, addEventListener: none, matchMedia: () => ({ matches: false }) }, Path2D: class { moveTo() {} lineTo() {} closePath() {} arc() {} quadraticCurveTo() {} rect() {} } });
   t.after(page.restore);
   let clock = 2000; t.mock.method(globalThis.performance, 'now', () => clock);
   const disc = createDisc(overlay), model = makeModel(sig), kind = model.kind;
   disc.kind = kind; if (subtype) disc.setEuclidSubtype(subtype); if (subtype === 'rosette') disc.setWhole(3.2); disc.setChart(chart); disc.cx();
-  /** A picture `ms` after the last one, with the frame's motion beside a zoom, or none. */
-  const draw = (motion = null, ms = 1000 / 60) => {
+  /** A picture `ms` after the last one, with the frame's motion beside a zoom, or none. (`more`: what the page says otherwise of the draw) */
+  const draw = (motion = null, ms = 1000 / 60, more = {}) => {
     clock += ms; for (const k of Object.keys(told)) delete told[k];
-    disc.setChart(chart); disc.draw({ kind, chart, print: 'chain', model, colors: ['#18a'], names: [null], collar, scene: { cones: [], lines: [], rims: [], funnels: [] }, motion, useDomainGL: false, zoom: disc.zoom });
+    disc.setChart(chart); disc.draw({ kind, chart, print: 'chain', model, colors: ['#18a'], names: [null], collar, scene: { cones: [], lines: [], rims: [], funnels: [] }, motion, useDomainGL: false, zoom: disc.zoom, ...more });
     return disc.blurInfo();
   };
   /** On the plane: how far the first pass's last moment reads the pixel (x, y) from itself, px. */
@@ -214,6 +214,34 @@ test('a zoom in a frieze\'s ring is exposed about the hand, with the ring\'s own
     near(Math.hypot(a, b), by ** -u, 2e-3, 'it grew'); near(Math.atan2(b, a), -0.04 * u, 2e-3, 'and turned');
   }
   p.draw(null, 500); assert.ok(!p.draw().blurActive, 'and at rest it is sharp');
+});
+
+test('on Riemann\'s sphere and the projective disc a painted picture goes through the shutter of those charts, under a drag, a turn and a zoom', (t) => {
+  for (const chart of ['riemann', 'proj']) {
+    const p = paneOf(t, '632', chart, 'wallpaper'), ways = { drag: slide(0.05, 0.02), ball: { ...slide(0, 0), omega: { wx: 0, wy: 3, wz: 0.5, radPerSec: Math.hypot(3, 0.5) } } };
+    p.draw(); assert.ok(!p.draw().blurActive, `${chart}: sharp at rest`);
+    // (its program is made by the first who asks)
+    for (const [name, motion] of Object.entries(ways)) {
+      const goes = chart === 'riemann' || name === 'drag', got = p.draw(motion);
+      assert.equal(got.blurActive, goes, `${chart}, ${name}`); if (goes) { assert.equal(p.told.uRect[3], chart === 'proj' ? 1 : 2, 'by its own geometry'); assert.equal(p.disc.renderPath(), '2d-blur'); }
+    }
+    p.disc.setZoomAbout(1.04, 620, 220); assert.ok(p.draw().blurActive, `${chart}: a zoom`);
+    near(p.told.uZoomPivot[0] * p.disc.Rpx() + p.disc.cx(), 620, 1e-6, 'about the hand'); near(p.disc.cy() - p.told.uZoomPivot[1] * p.disc.Rpx(), 220, 1e-6, 'about the hand');
+    p.draw(); assert.ok(!p.draw().blurActive && p.disc.renderPath() === '2d', 'and sharp once it rests');
+  }
+});
+
+// (the Clocks and the Scrolls have a shutter of their own on Riemann's sphere, and the page says of a fluid alone that its marks are to be exposed: exposeGenerators is false for these two)
+test('a rosette\'s marks go through that shutter as well, over the Clocks, which expose themselves there, and over what he drew, with the drawing', (t) => {
+  const p = paneOf(t, '5.', 'riemann', 'rosette'), ball = { ...slide(0, 0), omega: { wx: 0, wy: 3, wz: 0.5, radPerSec: Math.hypot(3, 0.5) } };
+  const over = { fluid: true, collar: null, marks: true, exposeGenerators: false, scene: { cones: [{ f: 0, p: [0.6, 0.2, 1], order: 5, T: [1, 0, 0.6, 0, 1, 0.2, 0, 0, 1] }], lines: [], rims: [], funnels: [] }, orders: [5] };
+  for (const [name, under] of [['the Clocks', { underPaint: () => {} }], ['a drawing', { underPaint: () => {}, underLent: true, underPast: 3 }]]) {
+    const heard = [], more = { ...over, ...under, onGeneratorDraw: (drawn, exposed) => heard.push(drawn && exposed) };
+    p.draw(null, 500, more); assert.ok(!p.draw(null, 16, more).blurActive && p.disc.renderPath() === '2d', `${name}: sharp at rest`);
+    heard.length = 0;
+    assert.ok(p.draw(ball, 16, more).blurActive, `${name}: exposed as the ball turns`); assert.equal(p.disc.renderPath(), '2d-blur'); assert.equal(p.told.uRect[3], 2, 'by the ball\'s own geometry');
+    assert.deepEqual(heard, [true], `${name}: and the page is told so`); assert.equal(p.told.uPast[0], under.underPast || 0, 'with how far ink stands over the edge');
+  }
 });
 
 test('the first picture of a zoom from rest has the zoom and the slide beside it, however long the picture had stood', (t) => {

@@ -23,8 +23,8 @@ import { blurInfoUnder } from './pane-report.js';
 /**
  * Lay a view of copies round the pane. While the view is on, the pane paints its copies under the marks, through its own
  * shutter when the picture moves (disc.js, underPaint); and whenever the pane has drawn, the view is told in that very
- * frame, after `between`: marks and copies are one picture. (underSharp: a view that has no shutter on a flat surface's whole
- * plane, so that the marks over it stand sharp there too.)
+ * frame, after `between`: marks and copies are one picture. (underLent: a view that has no shutter of its own on a flat surface's whole
+ * plane either, and lends itself to the pane's there too; underPast: how far its ink stands over the edge of that round picture, px.)
  */
 function layRound(disc, view, between = () => {}) {
   const paneDraw = disc.draw, paneBlur = disc.blurInfo, panePath = disc.renderPath, under = (g) => view.paintInto(g);
@@ -33,7 +33,8 @@ function layRound(disc, view, between = () => {}) {
     if (o && view.isOn()) {
       o.underPaint = under;
       o.underMesh = view.paintMesh;
-      o.underSharp = !!view.sharpOnBall;
+      o.underLent = !!view.lentOnBall;
+      o.underPast = view.overEdge?.() || 0;
     }
     const r = paneDraw.call(disc, o);
     between(o);
