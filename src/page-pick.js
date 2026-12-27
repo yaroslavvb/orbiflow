@@ -17,6 +17,7 @@ import { mirrorUnder, placeUnder, sceneNear } from './place-target.js';
 import { specialPointsOf } from './centre-pop.js';
 import { areaOfState } from './tree.js';
 import { RIEMANN_ID, RING_ID } from './chart-ids.js';
+import { isHalfPlane } from './plan-pattern.js';
 import { onTheBall, ringTurns, signOf, uprightTurns } from './turn-stops.js';
 
 /** So much of the hyperbolic plane is looked at round the middle, in pieces of the surface, and no farther than so many units; and of the flat one, whose pieces are all about as large, as far as that. */
@@ -95,7 +96,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
 
   /** How the pattern lies round the middle c of the picture, on the hyperbolic plane, the flat one or the ball: turn-stops.js reads it. */
   function layRound(m, c) {
-    if (m.kind === 'H') return sceneNear(m, c, Math.min(FAR, Math.acosh(1 + (PIECES * Math.max(0.05, areaOfState(m.st))) / (2 * Math.PI))));
+    if (m.kind === 'H') return Object.assign(sceneNear(m, c, Math.min(FAR, Math.acosh(1 + (PIECES * Math.max(0.05, areaOfState(m.st))) / (2 * Math.PI)))), { isHalfPlane: isHalfPlane(parts.disc.chart) });
     const sc = sceneNear(m, c, FLAT_FAR), V = m.st.view;
     // (a ball of one axis stands by that: its nearer pole. The seven kinds of them have no piece with sides to it: sphere.js)
     if (m.kind === 'S' && !m.st.domain) { const s = V[2] * c[0] + V[5] * c[1] + V[8] * c[2] < 0 ? -1 : 1; sc.pole = [s * V[2], s * V[5], s * V[8]]; }

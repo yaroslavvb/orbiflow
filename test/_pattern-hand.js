@@ -27,7 +27,8 @@ export { clock };
 const noop = () => {}, no = () => false, FRAME = 1000 / 60;
 const quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) });
 const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ rosette: 'rosetteChart', frieze: 'friezeChart' }[euclidSubtype(m)] ?? 'wallpaperChart') };
-const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
+/** What takes a motion of the pattern back, by the geometry. */
+export const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
 
 /** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. */
 export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, picks = false } = {}) {

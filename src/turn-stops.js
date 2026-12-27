@@ -5,9 +5,9 @@
 // stops stood at fixed angles from where the hand began, which mean nothing to the pattern.
 //
 // A pattern stands upright by what is in sight round the middle: a point of symmetry, or a cusp, straight above the middle, below it or beside it; a
-// mirror that is upright or level where it comes nearest to the middle, or another line of the group's, a glide's, a funnel's cuff; or a row, the line
+// mirror that is upright or level on the screen (squareOf), or another line of the group's, a glide's, a funnel's cuff; or a row, the line
 // through two neighbouring points, cusps or funnels. In the plane, where a line goes the same way everywhere and nothing shows the middle, it is the
-// lines alone.
+// lines alone. In the half-plane, which has one place above all others, its infinity at the top, a cusp there says it before the rest (atTop).
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring
@@ -23,14 +23,16 @@ const TAU = 2 * Math.PI, QUARTER = Math.PI / 2;
 export const STOPS_APART = TAU / 24;
 /**
  * How loudly a thing at the middle says how the pattern stands: a mirror, a row, another line or a point, for it takes the middle, which has no mark, to see how a point stands; and what is said less loudly than this part of the loudest is not heard.
- * STANDS: to the right of the middle, above it, to the left and below, of which straight above is said the loudest; LIES: a line by its normal, upright more loudly than level, and either way round alike. Of two points as far from the middle, one of which comes to stand above it as the other is about to stand beside
+ * STANDS: to the right of the middle, above it, to the left and below, of which straight above is said the loudest; LIES: a line, upright more loudly than level, and either way round alike. Of two points as far from the middle, one of which comes to stand above it as the other is about to stand beside
  * it, neither would be heard else (ofEquals); and of the many mirrors across a ring the one at its head is named.
  */
-const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.5;
+const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95], HEARD = 0.5;
 /** One begins to see which way a point lies from the middle at so many px from it, and sees it well at so many: the middle has no mark. */
 const LEAST_PX = 20, CLEAR_PX = 100;
 /** A row whose two points are so many px apart is seen half as well as a long one. */
 const SHORT_PX = 40;
+/** By chords so many px long to either side of the middle it is told which lines stand upright on the screen, where they are no shorter than this, of the model's own units: a shorter one is as good as in the plane. */
+const CHORD_PX = 40, LEAST_CHORD = 1e-4;
 /** So many points about the middle are asked for the rows; and where 8 px are less than this of the model's own units, its numbers no longer say which way a thing lies. */
 const ROWS_OF = 12, LEAST_STEP = 1e-12;
 /** Two things ask for one turn where theirs part by no more, radians; and are as loud as one another where that parts by no more than this share. */
@@ -102,16 +104,45 @@ function stopsOf(asks) {
   }
   return stops.map(({ by, of }) => ({ by, of }));
 }
-/** The four turns at which a thing of the bearing a stands straight above the middle, below it or beside it, and how loud each is; or a line upright or level, by its normal (which lies beside the middle where the line is upright). */
-const fourOf = (a, w, isLine, { right, up }, of) => [0, 1, 2, 3].map((k) => ({ by: wrapTurn((k & 1 ? up : right) + (k & 2 ? Math.PI : 0) - a), w: w * (isLine ? LIES : STANDS)[k], of }));
+/** The four turns at which a thing of the bearing a stands straight above the middle, below it or beside it, and how loud each is. */
+const fourOf = (a, w, { right, up }, of) => [0, 1, 2, 3].map((k) => ({ by: wrapTurn((k & 1 ? up : right) + (k & 2 ? Math.PI : 0) - a), w: w * STANDS[k], of }));
+/** The four at which a line of that normal is upright on the screen or level there, by what tells such lines (squareOf): it goes through that place, or square to that line, one way round or the other. (`z`: its normal's third number, by the length of the other two) */
+const fourOfLine = ({ a, z, of }, w, { square }) => square.flatMap((v, i) => [1, -1].map((s) => ({ by: wrapTurn(bearing(v) - a + s * Math.acos(clamp((z * v[2]) / Math.hypot(v[0], v[1]), -1, 1))), w: w * LIES[i], of })));
+/**
+ * And in the half-plane, for what is no line: a point above the middle or below it, for one that is beside it lies lower there; and a cusp at the top, from which on all lines that go to it are straight and upright. It says so as loudly as a row, and the one that is at
+ * the top as the hand comes down as loudly as anything does: so this chart opens, and so every slide leaves it. (Until Sun 27 Dec 2026 a line was told by its normal at the middle. The mirrors leaned then where the picture came to rest, by 27 degrees half a unit from
+ * the middle, and of thirty pictures that had been slid it could be turned back to its cusp at the top in ten.)
+ */
+const atTop = {
+  point: ({ a, of }, w, screen) => fourOf(a, w, screen, of).filter((_, k) => k & 1),
+  cusp: ({ a, of }, near, { up }) => [[up - a, ROW], [up - a + Math.PI, POINT]].map(([by, w]) => ({ by: wrapTurn(by), w: w * near, of })),
+};
 
-/** How the picture lies about (x, y) of the pane: { c, T, px, screen }, the place c that stands there, the motion that brings it to the middle of the model's own frame, how much of the model's length a px has there, and which way the pane's right and up go in that frame.
+/**
+ * Which lines stand upright on the screen about (x, y), and which level, as two vectors of the middle's own frame: a line does whose normal is square to that vector. They are what two such lines beside one another have in common: a place, where all of them meet, at the top of
+ * the half-plane or out beyond a disc's rim; or a line that all of them are square to. A line is laid from one place to another that is straight above it on the screen, as far below the middle as that is above: so where a chart bends a line, it is upright as it passes the middle.
+ * Where the chart's own middle is that of the turn the vectors lie level, and this says no more than the normal's bearing does. But a picture that was brought nearer about another place is turned about the middle of the pane, and there Klein's disc and the plane's disc had mirrors come
+ * to rest that leaned by ten to forty degrees.
+ */
+function squareOf(kind, at, T, x, y, { right, up }) {
+  const flat = [up, right].map((a) => [Math.cos(a), Math.sin(a), 0]);
+  // (a ball is turned about its own middle, and Riemann's has circles for lines)
+  if (kind === 'S') return flat;
+  const { cross } = GEOMETRY[kind], S = CHORD_PX, place = (dx, dy) => { const p = at(x + dx, y + dy); return p && apply(T, p); }, chord = (a, b) => { const [p, q] = [place(...a), place(...b)]; return p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) > LEAST_CHORD ? cross(p, q) : null; };
+  return [[[[0, S], [0, -S]], [[S, S], [S, -S]]], [[[-S, 0], [S, 0]], [[-S, -S], [S, -S]]]].map(([one, two], i) => {
+    const [n, m] = [chord(...one), chord(...two)], v = n && m && cross(n, m);
+    // (square by the plane's own measure, in which the third number counts the other way)
+    return v && Math.hypot(v[0], v[1]) > 0 ? (kind === 'E' ? [v[0], v[1], -v[2]] : v) : flat[i];
+  });
+}
+
+/** How the picture lies about (x, y) of the pane: { c, T, px, screen }, the place c that stands there, the motion that brings it to the middle of the model's own frame, how much of the model's length a px has there, and which way the pane's right and up go in that frame, with what tells its upright and level lines (squareOf).
  *  null: no place stands there, or its numbers no longer tell one px from the next. */
 function lyingAt(kind, at, x, y) {
   const { bring, far } = GEOMETRY[kind], c = at(x, y), S = 8, sides = [[S, 0], [-S, 0], [0, -S], [0, S]].map(([dx, dy]) => at(x + dx, y + dy));
   if (!c || !sides.every(Boolean)) return null;
-  const T = bring(c), [r, l, t, b] = sides.map((p) => apply(T, p)), step = far(r), way = (p, q) => Math.atan2(p[1] - q[1], p[0] - q[0]);
-  return step > LEAST_STEP ? { c, T, px: step / S, screen: { right: way(r, l), up: way(t, b) } } : null;
+  const T = bring(c), [r, l, t, b] = sides.map((p) => apply(T, p)), step = far(r), way = (p, q) => Math.atan2(p[1] - q[1], p[0] - q[0]), screen = { right: way(r, l), up: way(t, b) };
+  return step > LEAST_STEP ? { c, T, px: step / S, screen: { ...screen, square: squareOf(kind, at, T, x, y, screen) } } : null;
 }
 /** What the scene has about its middle, each { a, d, of }, its bearing there and how far it is: { points, ideal, lines }, the nearest points and cusps first; a line has also how loud it is, w. */
 function thingsAbout(kind, sc, { T, px }) {
@@ -126,7 +157,7 @@ function thingsAbout(kind, sc, { T, px }) {
   const lines = [...linesOf(kind, sc), ...rows].map(([m, loud, d, ends]) => {
     const size = long(m), n = m.map((v) => v / size), q = line(T, n), w = ends ? loud * seenBy(ends) : loud;
     // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two for the most part, and a third of it as its place that is nearest to the middle)
-    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, of: ends ? { ends } : { n } };
+    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, z: q[2] / Math.hypot(q[0], q[1]), of: ends ? { ends } : { n } };
   }).filter(Boolean);
   return { points, ideal, lines };
 }
@@ -136,7 +167,7 @@ const placesOf = (kind, of, c) => (of.p ? [of.p] : of.n ? [GEOMETRY[kind].foot(c
 /**
  *   kind       the geometry in which the picture turns: 'H', 'E' or 'S'
  *   sc         the scene round its middle (place-target.js, sceneNear); of a ball with one axis, and of Riemann's sphere, its `pole` too, a place that all of the picture goes by; and of a rosette with no mirror how far it is
- *              `turned` since it opened: it stands upright as it did then, and at every turn of its own
+ *              `turned` since it opened: it stands upright as it did then, and at every turn of its own;  isHalfPlane: it is seen in the half-plane
  *   at(x, y)   the place of the model that stands at a place of the pane, null where none does;  x, y: the picture's middle, px
  *   seen(p)    is that place of the model in sight?  Only what is, as it stands upright, asks for a turn; without it all of it does
  * → [{ by, of }]: the turns, radians, anticlockwise on the screen, from a half turn back to a half turn on; and what stands upright then: `p`, a point; `X`, one at infinity; `n`, a line, by its normal; or `ends`, a row, by the two of
@@ -148,19 +179,24 @@ export function uprightTurns(kind, sc, at, x, y, seen = null) {
   const { points, ideal, lines } = thingsAbout(kind, sc, lies), { c, T, px, screen } = lies, least = LEAST_PX * px, clear = (d) => smoothstep(least, CLEAR_PX * px, d);
   // (how large the pattern is there: how far the four nearest points are, by their mean, but for one that stands in the middle itself; or, with none, the nearest cusps, or the nearest line beside that)
   const beside = points.filter(({ d }) => d > least), four = (beside.length ? beside : ideal).slice(0, 4), unit = four.reduce((sum, { d }) => sum + d, 0) / four.length || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
-  const told = lines.flatMap(({ a, d, w, of }) => fourOf(a, w * near(d), true, screen, of));
-  if (kind !== 'E') told.push(...points.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d) * clear(d), false, screen, of)), ...ideal.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d), false, screen, of)));
+  const told = lines.flatMap((l) => fourOfLine(l, l.w * near(l.d), screen));
+  if (sc.isHalfPlane) {
+    told.push(...points.flatMap((p) => atTop.point(p, POINT * near(p.d) * clear(p.d), screen)), ...ideal.flatMap((p) => atTop.cusp(p, near(p.d), screen)));
+    const loudest = Math.max(...told.map(({ w }) => w)); for (const t of told) if (t.of.X && Math.abs(t.by) < SAME) t.w = loudest;
+  } else if (kind !== 'E') told.push(...points.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d) * clear(d), screen, of)), ...ideal.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d), screen, of)));
   const asks = seen ? told.filter(({ by, of }) => { const M = GEOMETRY[kind].turn(c, by); return placesOf(kind, of, c).every((p) => seen(apply(M, p))); }) : told;
   // (the ball's pole counts where the chart does not reach it too)
-  if (sc.pole) { const q = apply(T, sc.pole); asks.push(...fourOf(bearing(q), MIRROR * clear(GEOMETRY.S.far(q)), false, screen, { p: sc.pole })); }
+  if (sc.pole) { const q = apply(T, sc.pole); asks.push(...fourOf(bearing(q), MIRROR * clear(GEOMETRY.S.far(q)), screen, { p: sc.pole })); }
   if (sc.turned !== undefined) for (let k = 0; k < sc.rosette.n; k++) asks.push({ by: wrapTurn((TAU * k) / sc.rosette.n - sc.turned), w: MIRROR, of: { p: sc.rosette.at } });
-  return stopsOf(asks);
+  // (a cusp at the top of the half-plane is out of the picture: what is named, and shown, is the loudest line that stands upright with it, if there is one)
+  const withCusp = (by) => asks.reduce((best, t) => (!t.of.X && Math.abs(wrapTurn(t.by - by)) < 1e-6 && !(best?.w >= t.w) ? t : best), null);
+  return stopsOf(asks).map(({ by, of }) => ({ by, of: (sc.isHalfPlane && of.X && withCusp(by)?.of) || of }));
 }
 
 /** A frieze that is bent into a ring: its points and the mirrors across it, `across`, by their two ends, stand round the ring, `kappa` of the strip's units to a radian, and all of them as far from its middle. */
 export function ringTurns(sc, kappa) {
   const screen = { right: 0, up: QUARTER }, round = (p) => QUARTER - p[0] / kappa;
-  return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, false, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, false, screen, { p }))]);
+  return stopsOf([...(sc.segs || []).flatMap(([a, b]) => fourOf(round(a), MIRROR, screen, { across: [a, b] })), ...pointsOf('E', sc).flatMap((p) => fourOf(round(p), POINT, screen, { p }))]);
 }
 
 /** The scene of a flat surface about the place c of the plane as it lies on Riemann's sphere, S the plane's measure there and R the ball's turn (euclid-chart.js; ball-near.js, nearOf): its points on the ball, its lines and its rows (`lined`) as circles, and for its

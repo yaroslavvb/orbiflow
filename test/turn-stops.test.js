@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { patternUnder } from './_pattern-hand.js';
+import { patternUnder, undoing } from './_pattern-hand.js';
 import { openSheet } from './_open-hand-helpers.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPagePick } from '../src/page-pick.js';
@@ -11,7 +11,7 @@ import { STOPS_APART } from '../src/turn-stops.js';
 import { CHARTS, CHARTS_MORE, CHARTS_OFFERED } from '../src/chart.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { precoded } from '../tools/jets-list.mjs';
-import { mul3, rodrigues, wrapTurn } from '../src/gl-math.js';
+import { mul3, rodrigues, transpose3, wrapTurn } from '../src/gl-math.js';
 import { apply, dist, footOn, frameToward, mcross, mdot, pointOn, ORIGIN } from '../src/hyp.js';
 import { cross3, dot3, unit3 } from '../src/tc-group.js';
 import { pan } from '../src/model.js';
@@ -84,11 +84,25 @@ function tells(kind, of, c) {
   const [a, b] = of.ends?.[0].p ? two : onLine(kind, c, kind === 'H' ? n.map((v) => v / Math.sqrt(mdot(n, n))) : n), foot = footOf(kind, c, a, b);
   return FAR[kind](foot, c) > 1e-6 ? foot : FAR[kind](a, c) > 1e-6 ? a : b;
 }
+/** The line or the row that a stop names: its place that is s of the model's units along it from the one nearest to c. (On Riemann's sphere a line of the plane is a circle, whose plane passes n[3] beside the ball's middle) */
+function lineOf(kind, of, c) {
+  const two = of.ends?.map((one) => one.p || one.X || one.n), m = of.n || (kind === 'H' ? mcross : cross3)(...two), l = kind === 'H' ? Math.sqrt(mdot(m, m)) : kind === 'E' ? Math.hypot(m[0], m[1]) : 1, n = kind === 'S' && !of.n ? unit3(m) : m.map((v) => v / l);
+  if (kind === 'E') { const h = n[0] * c[0] + n[1] * c[1] + n[2]; return (s) => [c[0] - h * n[0] - s * n[1], c[1] - h * n[1] + s * n[0], 1]; }
+  if (kind === 'S') { const h = n[3] || 0, k = dot3(c, n), u = unit3(c.map((v, i) => v - k * n[i])), w = cross3(n, u), r = Math.sqrt(1 - h * h); return (s) => u.map((v, i) => h * n[i] + r * (Math.cos(s / r) * v + Math.sin(s / r) * w[i])); }
+  const f = footOn(c, n), t = mcross(f, n), k = Math.sqrt(mdot(t, t)); return (s) => f.map((v, i) => Math.cosh(s) * v + (Math.sinh(s) * t[i]) / k);
+}
+/** Where a place of the model is on the screen after a turn: asked for before that. */
+const follows = (S) => { const back = undoing[S.m.kind](S.gone()); return (p) => S.disc.toScreen(apply(S.gone(), apply(back, p))); };
+/** By how many degrees a line of the screen is askew as it goes by the middle [x, y]: off from upright where it passes the level of that, or off from level where it passes straight above it or below. on(s): its place about s px along it, or null. */
+function leans(on, mid) {
+  const off = (s, k) => (on(s)?.[k] ?? NaN) - mid[k], at = (k) => { for (let s = 0; s < 900; s += 6) for (let [a, b] of [[s, s + 6], [-s, -s - 6]]) if (off(a, k) * off(b, k) <= 0) { for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (off(a, k) * off(m, k) <= 0) b = m; else a = m; } return a; } return null; };
+  return Math.min(...[1, 0].map((k) => { const s = at(k), [p, q] = s === null ? [] : [on(s - 0.5), on(s + 0.5)]; return p && q ? Math.atan2(Math.abs(p[1 - k] - q[1 - k]), Math.abs(p[k] - q[k])) / DEG : Infinity; }));
+}
 
 test('at each stop what it names stands straight above the picture\'s middle, below it or beside it, on every chart that a hand turns, as a surface opens and slid aside', () => {
   const CASES = [...HYP.flatMap((c) => ['*642', '3333', '237', '4*3', '22f'].map((s) => [s, c])), ...SPHERE_CHARTS.flatMap((c) => ['*532', '332', '*33', '2x'].map((s) => [s, c])), ...['plane', 'proj'].flatMap((c) => ['2222', '442', '*632', '22x', 'o'].map((s) => [s, c]))];
-  // (away from their own middle these charts bend a straight way: there it is the way that it sets out in)
-  const bent = ['uhp', 'peirce', 'lee', 'mercator'];
+  // (away from their own middle these charts of the ball bend a straight way: there it is the way that it sets out in)
+  const bent = ['peirce', 'lee', 'mercator'];
   let seen = 0, said = 0;
   for (const [sig, chart] of CASES) for (const aside of [false, true]) {
     const S = laid(sig, chart, aside); if (!S) continue;
@@ -97,15 +111,49 @@ test('at each stop what it names stands straight above the picture\'s middle, be
     if (sig === '2x') { const V = S.m.st.view, c = S.disc.toPoint(...middleOf(S)).p; if (Math.abs(dot3(c, [V[2], V[5], V[8]])) < 0.9) assert.ok(stopsOf(S).some(({ of }) => of.p && Math.abs(Math.abs(dot3(of.p, [V[2], V[5], V[8]])) - 1) < 1e-9), `${sig} on ${chart}${aside ? ', aside' : ''}: its axis is a stop`); }
     for (const { by, of } of stopsOf(S)) {
       if (of.X) continue;
-      const mid = middleOf(S), { kind } = S.m, c = S.disc.toPoint(...mid).p, near = TOWARD[kind](c, tells(kind, of, c), 0.02), says = `${sig} on ${chart}${aside ? ', aside' : ''}, the stop at ${(by / DEG).toFixed(1)}`;
-      const place = S.hold(S.disc.toScreen(near)), whole = of.p && !bent.includes(chart) ? S.hold(S.disc.toScreen(of.p)) : null;
+      const mid = middleOf(S), { kind } = S.m, c = S.disc.toPoint(...mid).p, says = `${sig} on ${chart}${aside ? ', aside' : ''}, the stop at ${(by / DEG).toFixed(1)}`, now = follows(S), line = of.p || bent.includes(chart) ? null : lineOf(kind, of, c), unit = S.disc.unitAt(c);
+      const place = !line && S.hold(S.disc.toScreen(TOWARD[kind](c, tells(kind, of, c), 0.02))), whole = of.p && !bent.includes(chart) ? S.hold(S.disc.toScreen(of.p)) : null;
       turn(S, by); S.frames();
-      assert.ok(askew(place(), mid) < (bent.includes(chart) ? 0.6 : 1e-4), `${says}: ${JSON.stringify(Object.keys(of))} sets out ${askew(place(), mid).toFixed(3)} degrees askew`);
+      if (line) { const lean = leans((s) => now(line(s * unit)), mid); assert.ok(lean < 0.01, `${says}: ${JSON.stringify(Object.keys(of))} leans by ${lean.toFixed(3)} degrees`); }
+      else assert.ok(askew(place(), mid) < (bent.includes(chart) ? 0.6 : 1e-3), `${says}: ${JSON.stringify(Object.keys(of))} sets out ${askew(place(), mid).toFixed(4)} degrees askew`);
       if (whole) assert.ok(askew(whole(), mid) < 1e-4, `${says}: the point is ${askew(whole(), mid).toFixed(3)} degrees askew`);
       turn(S, -by); S.frames(); said++;
     }
   }
   assert.ok(seen > 90 && said > 900, `${seen} pictures, ${said} stops`);
+});
+
+test('in the half-plane a turn comes to rest with the cusp at the top, as it opens and as every slide leaves it, and with each mirror that it names a straight one from the top to the bottom', () => {
+  // (told by its normal at the middle a mirror leaned there, by up to 45 degrees, and in 20 of the 30 pictures that had been slid the way that they stood was no stop: Sun 27 Dec 2026)
+  let upright = 0;
+  for (const sig of ['*23i', '23i', '*24i', 'iii', '*iii', '2ii', 'oi', '*2i3', 'i33', '*22i2']) for (const way of [null, [60, 0], [110, 40], [-90, -70]]) {
+    const S = patternUnder(sig, { chart: 'uhp', picks: true }), mid = middleOf(S), quick = { pointerType: 'mouse' }, says = `${sig}, slid by ${way}`;
+    if (way) { S.say('pointerdown', 1, [600, 400], quick); S.frames(); for (let i = 1; i <= 10; i++) { S.say('pointermove', 1, [600 + (way[0] * i) / 10, 400 + (way[1] * i) / 10], quick); S.frames(); } S.frames(30); S.say('pointercancel', 1, [600 + way[0], 400 + way[1]], quick); S.frames(30); }
+    const stops = stopsOf(S), least = (all) => Math.min(...all.map(({ by }) => Math.abs(wrapTurn(by)))) / DEG;
+    assert.ok(stops.length >= 4 && least(stops) < 0.01, `${says}: ${stops.length} stops, and as it stands it is ${least(stops).toFixed(2)} degrees from the nearest`);
+    for (const { by, of } of stops) if (!of.p && !of.X) {
+      const c = S.disc.toPoint(...mid).p, line = lineOf('H', of, c), now = follows(S), unit = S.disc.unitAt(c); turn(S, by);
+      const row = [-90, -45, 0, 45, 90].map((s) => now(line(s * unit))), xs = row.map((p) => p[0]), isUp = Math.max(...row.map((p) => p[1])) - Math.min(...row.map((p) => p[1])) > 2 * (Math.max(...xs) - Math.min(...xs));
+      if (isUp) { upright++; assert.ok(Math.max(...xs) - Math.min(...xs) < 0.01, `${says}, the stop at ${(by / DEG).toFixed(1)}: the line leans over by ${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} px`); }
+      turn(S, -by);
+    }
+    // (turned away by a hand's 40 degrees, and the next one finds it again)
+    turn(S, 40 * DEG); const back = stopsOf(S).map(({ by }) => Math.abs(wrapTurn(by + 40 * DEG)) / DEG); assert.ok(sig === '2ii' || sig === 'oi' || Math.min(...back) < 0.01, `${says}: turned by 40 degrees, the way back is ${Math.min(...back).toFixed(2)} degrees from a stop`);
+  }
+  assert.ok(upright > 40, `${upright} lines upright`);
+});
+
+test('a picture that was brought nearer about another place, whose own middle is out of the pane, stands upright by the screen too: a mirror does not lean where it goes by the middle of the pane', () => {
+  // (in Klein's disc they leaned by 11 to 28 degrees, in the plane's disc by up to 42, in Poincare's by up to 10)
+  for (const [chart, most] of [['klein', 0.01], ['disc', 0.01], ['equi', 3.5], ['proj', 1]]) for (const [at, to] of [[[880, 250], 4], [[880, 250], 10], [[760, 180], 10]]) {
+    const S = patternUnder(chart === 'proj' ? '*442' : '*642', { chart, picks: true }), mid = [600, 400]; nearer(S, at, to);
+    const own = middleOf(S), says = `${chart} at ${S.page.view.patZoom.toFixed(1)} times about ${at}`; assert.ok(own[0] < 0 || own[0] > 1200 || own[1] < 0 || own[1] > 800, `${says}: its middle is at ${own.map(Math.round)}`);
+    const c = S.disc.toPoint(...mid).p, stops = S.parts.pick.turnStops(...mid).filter(({ of }) => !of.p && !of.X); assert.ok(stops.length >= 6, `${says}: ${stops.length} lines`);
+    for (const { by, of } of stops) {
+      const line = lineOf(S.m.kind, of, c), now = follows(S), unit = S.disc.unitAt(c), foot = S.disc.toScreen(line(0)); if (Math.hypot(foot[0] - 600, foot[1] - 400) > 300) continue;
+      turn(S, by, mid); const lean = leans((s) => now(line(s * unit)), mid); assert.ok(lean < most, `${says}, the stop at ${(by / DEG).toFixed(1)}: ${Object.keys(of)} leans by ${lean.toFixed(2)} degrees`); turn(S, -by, mid);
+    }
+  }
 });
 
 test('Riemann\'s sphere stands upright with the plane\'s infinity straight above its middle, and by the points and mirrors near it; far in, where the ball\'s own middle is out of sight, by what stands about the middle of the picture', () => {
@@ -126,8 +174,18 @@ test('Riemann\'s sphere stands upright with the plane\'s infinity straight above
       for (const [x, y] of infinity ? [] : rings) assert.ok(points.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.01), `${says}: no point of the pattern is at ${x.toFixed(1)}, ${y.toFixed(1)}`);
       for (const [x, y] of rows.flat()) { const q = disc.toPoint(x, y).p, off = Math.min(...lines.map(([p, t]) => Math.abs((q[0] - p[0]) * t[1] - (q[1] - p[1]) * t[0]) / Math.hypot(...t))); assert.ok(off * (1 / disc.unitAt(q)) < 0.05, `${says}: ${x.toFixed(1)}, ${y.toFixed(1)} is ${off} beside its line`); }
       // (a row is one of the plane's: on the ball a circle through infinity)
-      const c = disc.toPoint(...mid).s2, less = (p, q) => p.map((v, i) => v - q[i]), row = of.ends?.map((one) => one.p), named = row ? { n: unit3(cross3(less(row[1], row[0]), less(axis(), row[0]))) } : of, own = TOWARD.S(c, tells('S', named, c), 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
-      turn(S, by, mid); const now = disc.toScreen(place); assert.ok(askew(now, mid) < bent, `${says}: ${Object.keys(of)} is ${askew(now, mid).toFixed(4)} degrees askew at ${(by / DEG).toFixed(1)}`); turn(S, -by, mid);
+      const c = disc.toPoint(...mid).s2, less = (p, q) => p.map((v, i) => v - q[i]), row = of.ends?.map((one) => one.p), was = disc.riemannView.slice(), names = `${says}: ${Object.keys(of)} at ${(by / DEG).toFixed(1)}`;
+      if (of.p) {
+        const own = TOWARD.S(c, of.p, 0.02), place = disc.toPoint(disc.cx() + disc.Rpx() * own[0], disc.cy() - disc.Rpx() * own[1]).p;
+        turn(S, by, mid); const now = disc.toScreen(place); assert.ok(askew(now, mid) < bent, `${names} is ${askew(now, mid).toFixed(4)} degrees askew`);
+      } else {
+        // (beside the ball's own middle one that is near the middle of the picture is upright there to four degrees; it leaned by up to 21)
+        const n = row && unit3(cross3(less(row[1], row[0]), less(axis(), row[0]))), circle = lineOf('S', { n: row ? [...n, dot3(n, row[0])] : of.n }, c);
+        turn(S, by, mid); const M = mul3(disc.riemannView, transpose3(was)), on = (s) => { const q = apply(M, circle(s / disc.Rpx())); return q[2] > 0 ? [disc.cx() + disc.Rpx() * q[0], disc.cy() - disc.Rpx() * q[1]] : null; }, foot = on(0);
+        if (how !== 'far in, beside it') assert.ok(leans(on, mid) < 0.01, `${names} leans by ${leans(on, mid).toFixed(3)} degrees`);
+        else if (foot && Math.hypot(foot[0] - mid[0], foot[1] - mid[1]) < 250) assert.ok(leans(on, mid) < 4, `${names} leans by ${leans(on, mid).toFixed(2)} degrees`);
+      }
+      turn(S, -by, mid);
     }
     // (where a mirror stands upright as infinity stands above, as those of a rosette do, that is what is named)
     const [fx, fy] = far(), above = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2 - Math.atan2(mid[1] - fy, fx - mid[0]));
@@ -200,9 +258,9 @@ test('far in, on every chart of the hyperbolic plane and on the flat one, the st
     const mid = [600, 400], c = S.disc.toPoint(...mid), stops = S.parts.pick.turnStops(...mid) ?? [], says = `${chart} at ${S.page.view.patZoom.toFixed(0)} times about ${from}`;
     if (stops.length) some++; else none++;
     for (const { by, of } of stops) {
-      const it = tells(S.m.kind, of, c.p), near = TOWARD[S.m.kind](c.p, it, 4 * S.disc.unitAt(c.p)), place = S.hold(S.disc.toScreen(near)), whole = S.hold(S.disc.toScreen(it)); turn(S, by, mid); S.frames();
+      const line = of.p ? null : lineOf(S.m.kind, of, c.p), now = follows(S), unit = S.disc.unitAt(c.p), it = tells(S.m.kind, of, c.p), near = TOWARD[S.m.kind](c.p, it, 4 * S.disc.unitAt(c.p)), place = S.hold(S.disc.toScreen(near)), whole = S.hold(S.disc.toScreen(it)); turn(S, by, mid); S.frames();
       const [u, v] = whole(); assert.ok(FAR[S.m.kind](it, c.p) < 1e-3 || (u > 0 && u < 1200 && v > 0 && v < 800), `${says}: what stands upright is in sight, at ${u.toFixed()}, ${v.toFixed()}`);
-      assert.ok(askew(place(), mid) < 0.6, `${says}: ${askew(place(), mid).toFixed(3)} degrees askew`); turn(S, -by, mid); S.frames();
+      const lean = line ? leans((s) => now(line(s * unit)), mid) : askew(place(), mid); assert.ok(lean < 0.6, `${says}: ${Object.keys(of)} at ${(by / DEG).toFixed(1)} is ${lean.toFixed(3)} degrees askew`); turn(S, -by, mid); S.frames();
     }
   }
   assert.ok(some >= 6 && none >= 6, `${some} pictures with something to go by, and ${none} without`);
