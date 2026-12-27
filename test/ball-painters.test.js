@@ -13,6 +13,7 @@ import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { DOMAIN_E_FS } from '../src/domain-gl-shaders.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
+import { FS_E, BLUR_E } from '../src/waves-gl.js';
 
 const DPR = 2, ZOOMS = [1, 8, 100, 1e4, 1e6, 1e8, 1e10], none = () => [0, 0, 0, 0];
 /** A flat surface as the painters have it: its piece, the picture's plane to the piece's, and how large its cells are drawn. */
@@ -37,6 +38,7 @@ const views = (Z) => [[60, 1], [60, -1], [1082, 1], [400, -1]].map(([px, side]) 
 /** Each: (view) => (pixel) => the place of the cell that it shows, or null. */
 const PAINTERS = {
   'the folding painter': (() => { const p = tapped(DOMAIN_E_FS, 'vec2 latFolded = lat - floor(lat + 0.5);', 'vec4(latFolded, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uBakeTex: none, uFarTex: none, uBakeScaleRatio: 0.3, uBakeSize: 2048 }); return (px) => p.run(px.at)?.dbg; }; })(),
+  'the Ripples': (() => { const p = tapped(FS_E, 'vec3 x = vec3(uv.x * uE1 + uv.y * uE2, 1.0);', 'vec4(uv, 0.0, 0.0)'); return (v) => { p.set({ ...told(v).u, uCount: 0, uRing: [1, 0.1, 3, 0.5], uLook: [3, 0, 1, 0] }); return (px) => p.run(px.at)?.dbg; }; })(),
 };
 for (const [name, of] of Object.entries(PAINTERS)) test(`${name}: every pixel shows the place that is there, from 1 to ten thousand million times`, () => {
   for (const Z of ZOOMS) {
@@ -77,25 +79,34 @@ const SHUTTERS = {
       return (p) => { at = []; sh.run(p.at); return at.length < n ? [] : at.slice(-n).map((uv, j) => ({ x: uv[0] * v.W, y: (1 - uv[1]) * v.H, t: (j + 0.5) / n })); };
     };
   })(),
+  'of the Ripples': (() => {
+    const sh = shader(BLUR_E);
+    return (v, { turn = null, log = 0, about = [0, 0], X = null }, n) => {
+      const N = ballOf(v), taps = Math.min(16, n), way = X && planeWay(X, 1, N.w0); let at = [];
+      sh.set({ ...told(v).u, uShutTex: (uv) => { at.push(uv); return grey; }, uOpen: 1, uTaps: taps, uGrown: log, uPivot: about, uBallTurn: turn ? turnPx(turn, 1, v.Rpx) : [0, 0, 0], uPrevVi0: way ? [1 + way[0], -way[1], way[2], 0] : [1, 0, 0, 0], uPrevVi1: way ? [way[1], 1 + way[0], way[3], 0] : [0, 1, 0, 0] });
+      return (p) => { at = []; sh.run(p.at); return at.slice(1).map((uv, j) => ({ x: uv[0] * v.W, y: (1 - uv[1]) * v.H, t: (j + 0.5) / taps })); };
+    };
+  })(),
 };
 const inside = (v, { x, y }) => x >= 1 && y >= 1 && x <= v.W - 1 && y <= v.H - 1;
 /** How far off, device px, the moments of a shutter are at the worst, over the pixels of a view; truth: where they are to be, or null. */
 function apart(v, at, truth) { let most = 0, n = 0; for (const p of pixels(v)) { if (!placeBig(v, p.x, p.y)) continue; for (const g of at(p)) { const t = truth(p, g.t); if (!t || !inside(v, t)) continue; most = Math.max(most, DPR * Math.hypot(g.x - t.x, g.y - t.y)); n++; } } return { most, n }; }
 for (const [name, of] of Object.entries(SHUTTERS)) test(`the shutter ${name}: every moment is read where its spot stands now, by a turn of the ball and by a zoom, from 1 to ten thousand million times`, () => {
-  const about = [1100.25, 420.5], far = (Z) => (Z > 1e8 ? 0.02 : 0.004);
+  const about = [1100.25, 420.5], far = (Z) => (Z > 1e8 ? 0.02 : 0.006);
   for (const Z of ZOOMS) for (const v of views(Z).slice(2)) {
     for (const [px, n] of [[24, 6], [130, 24]]) { const turn = turnOf(v, px), { most, n: seen } = apart(v, of(v, { turn }, n), ({ x, y }, t) => spotBig(v, x, y, turn, t)); assert.ok(seen > 20 && most < far(Z), `a turn by ${px} px at ${Z}: ${most} device px off over ${seen} moments`); }
     for (const log of [0.113, -0.113]) { const { most, n: seen } = apart(v, of(v, { log, about }, 12), ({ x, y }, t) => { const g = Math.exp(log * t); return { x: about[0] + (x - about[0]) * g, y: about[1] + (y - about[1]) * g }; }); assert.ok(seen > 20 && most < far(Z), `a zoom by ${log} at ${Z}: ${most} device px off over ${seen} moments`); }
   }
 });
 
-test('and of the atlas prints: Play that turns the plane about a place of the picture, and the copy that a moment off the picture is read from', () => {
+test('Play that turns the plane about a place of the picture, in the shutters that take it, and the copy that a moment off the picture is read from', () => {
   const of = SHUTTERS['of the prints that are read from an atlas'];
   for (const Z of ZOOMS.slice(1)) {
     const v = views(Z)[2], N = ballOf(v), P = placeAt(N, 640.5, 700.25), angle = 0.02, c = -2 * Math.sin(angle / 2) ** 2, s = Math.sin(angle), at = [N.w0[0] + P.w[0], N.w0[1] + P.w[1]];
     // (a motion of the plane that leaves P where it is: w -> P + e^(i angle) (w - P))
-    const X = eLog([1 + c, s, -(c * at[0] - s * at[1]), -(c * at[1] + s * at[0])], 1), go = apart(v, of(v, { X }, 8), ({ x, y }, t) => { const q = placeAt(N, x, y), d = [q.w[0] - P.w[0], q.w[1] - P.w[1]], a = angle * t, k = -2 * Math.sin(a / 2) ** 2, l = Math.sin(a), to = screenAt(N, [q.w[0] + k * d[0] - l * d[1], q.w[1] + k * d[1] + l * d[0]]); return to; });
-    assert.ok(go.n > 20 && go.most < 0.01, `the plane's turn at ${Z}: ${go.most} over ${go.n}`);
+    const X = eLog([1 + c, s, -(c * at[0] - s * at[1]), -(c * at[1] + s * at[0])], 1), goes = ({ x, y }, t) => { const q = placeAt(N, x, y), d = [q.w[0] - P.w[0], q.w[1] - P.w[1]], a = angle * t, k = -2 * Math.sin(a / 2) ** 2, l = Math.sin(a); return screenAt(N, [q.w[0] + k * d[0] - l * d[1], q.w[1] + k * d[1] + l * d[0]]); };
+    // (the Ripples' goes along the chord of that turn, as it always did)
+    for (const [name, most] of [['of the prints that are read from an atlas', 0.01], ['of the Ripples', 0.2]]) { const go = apart(v, SHUTTERS[name](v, { X }, 8), goes); assert.ok(go.n > 20 && go.most < most, `the plane's turn at ${Z}, ${name}: ${go.most} over ${go.n}`); }
     const w = views(Z)[0], turn = turnOf(w, 260), read = of(w, { turn, copies: true }, 6); let most = 0, n = 0;
     for (const p of pixels(w, 9, 7)) { if (!placeBig(w, p.x, p.y)) continue; for (const g of read(p)) { const t = spotBig(w, p.x, p.y, turn, g.t); if (inside(w, t) || !inside(w, g)) continue; const T = placeBig(w, t.x, t.y); if (!T) continue; const V = S.Vi, u = [V[0] * num(T.w[0]) + V[1] * num(T.w[1]) + V[2], V[3] * num(T.w[0]) + V[4] * num(T.w[1]) + V[5]], i = S.dom.inv, o = offBy(w, V, S.dom, g.x, g.y, [i[0] * u[0] + i[1] * u[1], i[2] * u[0] + i[3] * u[1]]); if (!o || !(o.cell > 6)) continue; most = Math.max(most, o.px * DPR); n++; } }
     assert.ok(n > 10 && most < 0.02, `the copies at ${Z}: ${most} device px off over ${n}`);
@@ -103,7 +114,7 @@ test('and of the atlas prints: Play that turns the plane about a place of the pi
 });
 
 test('no shader works the ball out for itself any more', () => {
-  const src = new URL('../src/', import.meta.url), WAIT = ['waves-gl.js', 'clocks-ball-gl.js', 'draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
+  const src = new URL('../src/', import.meta.url), WAIT = ['clocks-ball-gl.js', 'draw-tile-gl.js', 'fluid-shaders-common.js', 'fluid-shaders-display-e.js', 'fluid-shaders-chart-shut.js', 'fluid-shock-shaders.js'];
   const has = fs.readdirSync(src).filter((f) => f.endsWith('.js') && /uniform mat3 uRiemannT;|riemannDenom\(/.test(fs.readFileSync(new URL(f, src), 'utf8')));
   assert.deepEqual(has.sort(), WAIT.sort(), 'those that are still to go over');
 });

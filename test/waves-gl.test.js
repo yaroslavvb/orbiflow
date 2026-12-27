@@ -99,6 +99,7 @@ function makeMockGLCanvasEnv() {
     uniform1i() {},
     uniform1f() {},
     uniform2f() {},
+    uniform3f() {},
     uniform3fv() {},
     uniform4f() {},
     uniformMatrix3fv() {},
@@ -339,19 +340,18 @@ test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment wi
   const env = makeMockGLCanvasEnv(), sent = [], shaders = [];
   const turn = (w) => { const [c, s] = [Math.cos(w), Math.sin(w)]; return [c, 0, s, 0, 1, 0, -s, 0, c]; };
   const at = (M, p) => [0, 3, 6].map((i) => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2] * p[2]);   // (by rows, as the page holds a view)
-  const inShader = (M, p) => [0, 1, 2].map((i) => M[i] * p[0] + M[i + 3] * p[1] + M[i + 6] * p[2]); // (by columns, as a shader reads what it is sent)
   Object.assign(env.gl, {
     getProgramParameter: (p, what) => (what === env.gl.ACTIVE_UNIFORMS ? 1 : true),
-    getActiveUniform: () => ({ name: 'uPrevFromNow' }),
+    getActiveUniform: () => ({ name: 'uBallTurn' }),
     getUniformLocation: (p, name) => name,
-    uniformMatrix3fv: (where, flip, M) => { if (where === 'uPrevFromNow') sent.push([...M]); },
+    uniform3f: (where, ...v) => { if (where === 'uBallTurn') sent.push(v); },
     shaderSource: (s, text) => shaders.push(text),
   });
   try {
     const wgl = createWavesGL(env.overlay);
     wgl.setVisible(true);
     const model = makeModel(parseSignature('442')), domain = buildFluidDomain(model), now = turn(0.5), before = turn(0.42);
-    const euclidGeom = { chartId: RIEMANN_ID, cx: 200, cy: 200, Rpx: 180, stereoR: 2, riemannView: now };
+    const euclidGeom = { chartId: RIEMANN_ID, cx: 200, cy: 200, Rpx: 180, stereoR: 2, riemannView: now, W: 400, H: 400 };
     assert.equal(wgl.render({
       W: 400, H: 400, dpr: 2, dark: true, set: buildWaves(model, domain), domain, picToDom: { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] },
       view: { chart: 'riemann', cx: 200, cy: 200, Rpx: 180, scaleE: 80, euclidGeom }, tier: 0,
@@ -359,10 +359,12 @@ test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment wi
     }), true);
     assert.ok(sent.length > 0, 'the step is told');
     for (const q of [[0, 0, 1], [0.6, 0, 0.8], [0, -0.6, 0.8], [0.48, 0.64, 0.6]]) {
-      const found = inShader(sent.at(-1), at(before, q)), stands = at(now, q);
+      // (the shader's own turn, about the axis that it is sent, as long as it goes at the ball's edge, px)
+      const p = at(before, q), t = sent.at(-1).map((v) => v / 180), w = Math.hypot(...t), k = t.map((v) => v / w), dot = k[0] * p[0] + k[1] * p[1] + k[2] * p[2], x = [k[1] * p[2] - k[2] * p[1], k[2] * p[0] - k[0] * p[2], k[0] * p[1] - k[1] * p[0]];
+      const found = p.map((v, i) => v * Math.cos(w) + x[i] * Math.sin(w) + k[i] * dot * (1 - Math.cos(w))), stands = at(now, q);
       for (const i of [0, 1, 2]) assert.ok(Math.abs(found[i] - stands[i]) < 1e-6, 'what stood at a place a frame ago is looked for where it stands now');
     }
-    assert.ok(shaders.some((s) => s.includes('mix(psAt, uPrevFromNow * psAt, tau)')), 'and a moment between, between them');
+    assert.ok(shaders.some((s) => s.includes('ballMoved(eBall, pScreen, tau)')), 'and a moment between, between them');
   } finally { env.restore(); }
 });
 
