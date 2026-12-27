@@ -52,7 +52,7 @@ export function createPaneShutter(D) {
       const shut = openShutter({
         kind, G, was: before, motion: moving ? { ...motion, X: o.motion ? o.motion.X : null } : { open: D.shutter / 60, step: 1 / 60, shutter: D.shutter },
         pointAt: (x, y) => { const q = D.toPoint(x, y); return q && q.p; },
-        before: last ? last.stepPx : 0, ground: groundUnder(o.print, !!o.dark), dpr: D.canvas.width / G.W,
+        before: last ? last.stepPx : 0, held: !!last && last.laid(), ground: groundUnder(o.print, !!o.dark), dpr: D.canvas.width / G.W,
       });
       return shut && Object.assign(shut, { beside: groundBeside(!!o.dark) });
     };
@@ -145,19 +145,23 @@ export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, gr
 }
 /** A middle that reaches no further than this to its sides, px, is not seen through a glow in motion. */
 const LEAST_FREE = 1.8;
-/** The band `width` px wide along the outline of the mark of an order, round at its corners as a stroke is: a convex piece to each side, or one for all of it where next to nothing is left free in its middle. */
-function bandOf({ n, turn }, { x, y, r }, width) {
+/** The band `width` px wide along the outline of the mark of an order, round at its corners as a stroke is: a convex piece to each side, or one for all of it where next to nothing is left free in its middle. `fine`: with a point to every 30 degrees of the round, and not to 60. */
+function bandOf({ n, turn }, { x, y, r }, width, fine) {
   const [poly] = sphereMarkPieces(n, x, y, r, rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
   // (each side: its own way, a unit vector, the one out of the mark, and how far it is from the middle)
   const sides = poly.map(([a, b], i) => {
     const [c, d] = poly[next(i)], l = Math.hypot(c - a, d - b) || 1, ux = (c - a) / l, uy = (d - b) / l, deep = (a - x) * uy - (b - y) * ux;
     return { ux, uy, ox: Math.sign(deep) * uy, oy: -Math.sign(deep) * ux, deep: Math.abs(deep) };
   }), deep = Math.min(...sides.map((s) => s.deep)), free = 1 - half / deep;
-  const corner = (i) => { const [a, b] = poly[next(i)], s = sides[i], t = sides[next(i)], k = half / (Math.hypot(s.ox + t.ox, s.oy + t.oy) || 1); return [[a + half * s.ox, b + half * s.oy], [a + k * (s.ox + t.ox), b + k * (s.oy + t.oy)], [a + half * t.ox, b + half * t.oy]]; };
+  /** The round of a corner, from the one side to the next. */
+  const corner = (i) => {
+    const [a, b] = poly[next(i)], s = sides[i], t = sides[next(i)], turn = Math.atan2(s.ox * t.oy - s.oy * t.ox, s.ox * t.ox + s.oy * t.oy), n = Math.max(1, Math.ceil(Math.abs(turn) / (fine ? 0.53 : 1.06)));
+    return Array.from({ length: n + 1 }, (_, j) => { const c = half * Math.cos((turn * j) / n), d = half * Math.sin((turn * j) / n); return [a + c * s.ox - d * s.oy, b + c * s.oy + d * s.ox]; });
+  };
   if (!(free * deep > LEAST_FREE)) return [poly.flatMap((_, i) => corner(i))];
   // (a piece reaches a little over the one after it: side by side there would be a line between them)
   const inner = ([a, b]) => [x + free * (a - x), y + free * (b - y)], over = ([a, b], { ux, uy }) => [a + 0.4 * ux, b + 0.4 * uy];
-  return poly.map(([a, b], i) => { const all = corner(i), s = sides[i]; return [[a + half * s.ox, b + half * s.oy], all[0], all[1], over(all[2], sides[next(i)]), over(inner(poly[next(i)]), sides[next(i)]), inner([a, b])]; });
+  return poly.map(([a, b], i) => { const all = corner(i), s = sides[i]; return [[a + half * s.ox, b + half * s.oy], ...all.slice(0, -1), over(all[all.length - 1], sides[next(i)]), over(inner(poly[next(i)]), sides[next(i)]), inner([a, b])]; });
 }
 /** Lines round marks as smearMarks has them, `width` px wide and along their outlines: the glow of what is chosen, through whose middle one sees what is under it. */
 export function smearRings(ctx, list, { width, core }, shapeOf = () => null) {
@@ -167,14 +171,15 @@ export function smearRings(ctx, list, { width, core }, shapeOf = () => null) {
   const most = inShape(list, width / 2, shut), went = new Set(), sets = [], things = [];
   for (const m of most) {
     const is = shapeOf(m);
-    if (is) { went.add(m); things.push({ m, v: vertexOf(m), alpha: m.alpha, ...(isRingOrder(is.n) ? { dot: { x: m.x, y: m.y, r: m.r + width / 2 } } : { polys: () => bandOf(is, m, width) }) }); continue; }
-    const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2;
-    if (!back) continue;
+    if (is) { went.add(m); things.push({ m, v: vertexOf(m), alpha: m.alpha, ...(isRingOrder(is.n) ? { dot: { x: m.x, y: m.y, r: m.r + width / 2 } } : { polys: () => bandOf(is, m, width, most.size <= 8) }) }); continue; }
+    const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2, far = back ? Math.hypot(...back) * shut.steps : 0;
+    // (as `shapes` has it: the ring and the mark in it are laid by one drawing, or both stand)
+    if (far < shut.goes) continue;
     went.add(m);
-    if (Math.hypot(...back) * shut.steps > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
+    if (far > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
     else sets.push({ m, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
   }
-  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core })]) went.delete(m);
+  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core, stands: 0 })]) went.delete(m);
   // (a smaller one has next to nothing in it: a speck, as much of one as it is filled)
   const specks = list.filter((m) => !most.has(m)).map((m) => { const own = m.r * asDot(shapeOf(m)), r = own + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * own * width) / (r * r)) }; });
   return [...list.filter((m) => most.has(m) && !went.has(m)), ...shut.specks(ctx, specks, { core }).map((t) => t.m)];

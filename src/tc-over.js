@@ -747,7 +747,7 @@ export function createTcOverlay(deps) {
     // (the shutter that the pattern under it went through: lit-exposure.js)
     const shutter = motion ? openShutter({
       kind, G: geomOf(disc, GEOM[kind]), was: seat.G, motion, pointAt: (x, y) => { const q = disc.toPoint(x, y); return q && q.p; },
-      before: now - seat.t <= 60 ? seat.stepPx : 0, ground: deps.ground ? deps.ground() : 0.4, dpr,
+      before: now - seat.t <= 60 ? seat.stepPx : 0, held: now - seat.t <= 60 && !!last && last.exposed, ground: deps.ground ? deps.ground() : 0.4, dpr,
     }) : null;
     // (what has just gone out of the window still has the end of its way in it)
     const pad = 20 + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);

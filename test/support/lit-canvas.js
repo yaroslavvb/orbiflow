@@ -49,7 +49,7 @@ export const litDocument = () => ({ createElement: () => {
   let bars = [], k = 1, e = 0, f = 0;
   const over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
   const g = {
-    canvas, setTransform(a, _b, _c, _d, x, y) { k = a; e = x; f = y; bars = []; }, fillText(text, x, y) { bars.push(...barsOf(text, x, y).map(([x0, y0, x1, y1]) => [k * x0 + e, k * y0 + f, k * x1 + e, k * y1 + f])); },
+    canvas, setTransform(a, _b, _c, _d, x, y) { k = a; e = x; f = y; bars = []; }, measureText: (text) => ({ width: LETTER * String(text).length }), fillText(text, x, y) { bars.push(...barsOf(text, x, y).map(([x0, y0, x1, y1]) => [k * x0 + e, k * y0 + f, k * x1 + e, k * y1 + f])); },
     getImageData(x, y, w, h) { const data = new Uint8ClampedArray(4 * w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[4 * (j * w + i) + 3] = 255 * Math.min(1, bars.reduce((n, [x0, y0, x1, y1]) => n + over(x0, x1, x + i, x + i + 1) * over(y0, y1, y + j, y + j + 1), 0)); return { data, width: w, height: h }; },
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }), putImageData(image) { canvas.shows = { data: image.data.slice(), width: image.width }; },
   };
@@ -87,7 +87,7 @@ export function litCanvas({ pictures = false } = {}) {
           if (p[0] >= box[0] && p[0] < box[0] + box[2] && p[1] >= box[1] && p[1] < box[1] + box[3]) c = c.map((x, n) => x + ((a * picture.data[q + 3]) / 255) * (picture.data[q + n] / 255 - x));
           continue;
         }
-        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0, more = cap === 'round' ? line / 2 : 0; return far < line / 2 && (!lap || u < d[0] + more || u > lap - more); }) : inside(p, rs);
+        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0, past = lap && u > d[0] ? Math.min(u - d[0], lap - u) : 0; return (cap === 'round' ? Math.hypot(far, past) : past ? Infinity : far) < line / 2; }) : inside(p, rs);
         if (on) c = c.map((x, i) => x + a * (rgb[i] - x));
       }
       return c;

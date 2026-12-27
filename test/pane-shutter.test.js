@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { createPaneShutter, shutterOn, strokeBy, strokeWithChart, smearMarks, smearRings, smearBadges, inkAt } from '../src/pane-shutter.js';
 import { drawNames } from '../src/copy-labels.js';
 import { strokeRim } from '../src/paint-2d.js';
-import { arrowHeadHalves, markBadge } from '../src/marks.js';
+import { arrowHeadHalves, markBadge, markShape } from '../src/marks.js';
 import { exposureWeights } from '../src/exposure.js';
+import { partExposed } from '../src/lit-exposure.js';
 import { smearOf, smearOfDot, laySpecks } from '../src/smear.js';
 import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
 import { createFidelityTracker } from '../src/fidelity.js';
@@ -224,6 +225,42 @@ test('by day the white under the line of a cut to come is there in motion over t
   }
 });
 
+/** Things laid at (x, y), each as its painter has it: what the shutter gives back is drawn as at rest. */
+const LAID = {
+  'a name': (ctx, x, y, v) => drawNames(ctx, [{ f: 0, text: 'P3', x, y, color: INK, alpha: 1, v }], PLATE, new Map()),
+  'the glow of a chosen point': (ctx, x, y, v) => {
+    for (const q of smearRings(ctx, [{ c: { f: 0 }, x, y, r: 7, alpha: 1, v }], { width: 4.6, core: GLOW }, () => ({ n: 3, turn: 0.3 }))) { const p = new LitPath(); markShape(p, 3, q.x, q.y, q.r, 0.3); ctx.beginPath(); [...p.rows[0], p.rows[0][0]].forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.lineWidth = 4.6; ctx.strokeStyle = GLOW; ctx.stroke(); }
+  },
+  'a ring': (ctx, x, y, v) => { for (const q of smearRings(ctx, [{ c: { f: 0 }, x, y, r: 6, alpha: 1, v }], { width: 3.5, core: GLOW })) { ctx.beginPath(); for (let j = 0; j <= 48; j++) { const a = (Math.PI * j) / 24; if (j) ctx.lineTo(q.x + q.r * Math.cos(a), q.y + q.r * Math.sin(a)); else ctx.moveTo(q.x + q.r, q.y); } ctx.lineWidth = 3.5; ctx.strokeStyle = GLOW; ctx.stroke(); } },
+  'a number': (ctx, x, y, v) => { for (const q of smearBadges(ctx, [{ c: { f: 0 }, n: 13, x, y, r: 6, alpha: 1, v }], INK, '#000000')) markBadge(ctx, 13, q.x, q.y, q.r, INK, '#000000'); },
+  'dashes': (ctx, x, y) => { ctx.lineCap = 'round'; strokeBy(ctx, [(pen) => { pen.moveTo(x - 20, y - 8); pen.lineTo(x + 20, y + 8); }], { width: 2.6, dash: [7, 5], edge: 2.4, core: TEAL, halo: 'rgba(12,18,17,0.5)' }); },
+};
+// (found before the release of Sun 27 Dec 2026: the names of 3333 went from a sharp drawing to a smeared one and back 15 to 34 times in a drag of two seconds, for a mouse that goes 60 to 90 px a second goes 1, 1.4 or 2 px in a picture. And the
+//  smeared one was softer and bolder, and the glow of a chosen point another shape)
+test('a slow hand goes a px in the one picture and two in the next: what is laid changes its drawing once, as the hand sets out, and at a px a picture it looks as at rest', (t) => {
+  let now = 1000; t.mock.method(performance, 'now', () => now);              // (a picture that comes late is another motion's first: pane-shutter.js, RECENT_MS)
+  const m = makeModel('442'), pane = chartPane(m, 'plane', { W, H }), { scaleE } = pane.euclidGeom(), told = (ops) => ops.map((o) => (o.picture ? 'p' : o.line ? 'l' : 'f')).join('') + ops.reduce((n, o) => n + o.corners, 0);
+  for (const [name, lay] of Object.entries(LAID)) for (const hand of [[[1, 0], [1, 1], [2, 0], [1, 0], [2, 1], [1, 1], [1, 0], [1, 1], [2, 0]], [[1, 1], [1, 0], [1, 1], [2, 1], [1, 0]]]) {
+    const S = shownBy({ m, pane, kind: 'E' }), drawings = [], apart = [], light = [];
+    S.frame(null);
+    for (let i = 0, x = 300.3, y = 300.4; i < 27; i++) {
+      const [dx, dy] = hand[i % hand.length], rest = litCanvas({ pictures: true }); x += dx; y += dy; now += 1000 / 60;
+      S.canvas.clear(); S.frame({ kind: 'E', X: { k: 0, br: (60 * dx) / scaleE, bi: (-60 * dy) / scaleE }, open: 2 / 60, step: 1 / 60, shutter: 2, frameT: 1 / 60 });
+      const v = [x, y, pane.toPoint(x, y).p]; lay(S.ctx, x, y, v); lay(rest.ctx, x, y, v);
+      drawings.push(told(S.canvas.ops) === told(rest.ops) ? 'S' : 'm');
+      if (Math.hypot(dx, dy) > 1.5) continue;
+      let n = 0, off = 0, a = 0, b = 0;
+      for (let u = -26; u <= 26; u += 0.7) for (let w = -16; w <= 16; w += 0.7) { const q = [x + u, y + w], is = lightness(S.canvas.at(q, BLUE)) - lightness(BLUE), was = lightness(rest.at(q, BLUE)) - lightness(BLUE); if (Math.abs(is) < 1 && Math.abs(was) < 1) continue; n++; a += is; b += was; if (Math.abs(is - was) > 15) off++; }
+      apart.push(off / n); light.push(a / b);
+    }
+    const changes = drawings.filter((d, i) => i && d !== drawings[i - 1]).length, said = `${name}, ${JSON.stringify(hand)}: ${drawings.join('')}, at a px a picture ${(100 * Math.max(...apart)).toFixed(0)} % of it is otherwise than at rest, with ${Math.min(...light).toFixed(2)} to ${Math.max(...light).toFixed(2)} of its light`;
+    // (a dashed line stands to the hair where its way is less than that, and is the pen's: it may be so in one picture and not in the next, and looks the same)
+    if (name !== 'dashes') assert.ok(changes <= 1, said);
+    // (of letters more is edge than of the rest, and this canvas has no soft ones)
+    assert.ok(Math.max(...apart) < (/name|number/.test(name) ? 0.16 : 0.07) && Math.min(...light) > 0.86 && Math.max(...light) < 1.12, said);
+  }
+});
+
 // (until Sat 26 Dec 2026 nothing took a ball along in its pane, and its middle stood. Alt and a drag do, and three fingers, and what lay over the ball had no way then, for its way was told by the turn, the slide of a sheet and the zoom)
 test('what lies over a ball goes through the shutter while a hand takes all of it along, on every chart of it: the names, what is chosen, the outline', () => {
   for (const chart of chartsOf(makeModel('532'))) {
@@ -244,8 +281,38 @@ test('what lies over a ball goes through the shutter while a hand takes all of i
   }
 });
 
+// (a pen mixes the numbers of the screen, by which an edge half covered has a third of a light letter's light. Spread by how much of a pixel is covered the names had a twelfth more light in motion than at rest)
+test('the letters of a name that has gone no way yet are as the pen draws them, the half covered pixels of their edges too', async (t) => {
+  const was = globalThis.document; t.after(() => { globalThis.document = was; });
+  // (a canvas on which a word covers half of every pixel of a block)
+  globalThis.document = { createElement: () => {
+    const c = { width: 1, height: 1, getContext: () => g }, g = {
+      canvas: c, setTransform() {}, fillText() {}, measureText: () => ({ width: 14, fontBoundingBoxAscent: 0 }), createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }), putImageData(image) { c.shows = image; },
+      getImageData(_x, _y, w, h) { const data = new Uint8ClampedArray(4 * w * h); for (let j = 12; j < 24; j++) for (let i = 8; i < 22; i++) data[4 * (j * w + i) + 3] = 128; return { data }; },
+    };
+    return c;
+  } };
+  const { laySmearedWords } = await import('../src/smear.js?alone'), plate = 0.13;
+  for (const [color, rgb] of [['#0072b2', [0, 0.447, 0.698]], ['#e6e8f0', [0.902, 0.91, 0.941]]]) {
+    const laid = []; laySmearedWords({ drawImage: (c, x, y, w, h) => laid.push([c.shows, x, y, w, h]) }, [{ word: { text: color, x: 50, y: 50, wide: 14, color, font: 'x' }, rgb, d: new Float64Array(8), alpha: 1 }], { ground: plate, soft: 0, dpr: 2 });
+    const [[{ data, width }, x, y]] = laid, at = 4 * ((y + 6) * width + x + 14), is = plate + (data[at + 3] / 255) * (data[at + 2] / 255 - plate), pen = plate + (128 / 255) * (rgb[2] - plate);
+    assert.ok(Math.abs(is - pen) < 0.012, `${color}: ${is.toFixed(3)}, and by the pen ${pen.toFixed(3)}`);
+  }
+});
+test('no more of a slow thing\'s way is left open between two pictures than an eye sees two of a thing by, and from seven px on none', () => {
+  let was = 0;
+  for (let far = 0; far < 30; far += 0.05) {
+    const goes = far * partExposed(far);
+    assert.ok(goes >= was - 1e-9 && goes <= far && far - goes <= 1.35 + 1e-9, `${far.toFixed(2)} px: exposed over ${goes.toFixed(2)}`);
+    // (and nowhere a step from sharp to smeared: half a px more or less of the hand is no more than three quarters of one of the smear)
+    assert.ok(far < 0.5 || goes - Math.max(0, far - 0.5) * partExposed(far - 0.5) < 0.75, `${far.toFixed(2)} px`);
+    was = goes;
+  }
+  assert.equal(partExposed(7), 1);
+});
+
 test('the dashes of the cut to come stand where they stood when a motion begins, and what goes with no chart is stroked as it is', () => {
-  const A = posed('442', 'plane', { slide: 0.01 }), S = shownBy(A), row = [[60, 240], [840, 420]], look = { width: 2.6, edge: 2.4, dash: [7, 5], core: '#ffffff', halo: 'rgba(12,18,17,0.5)' }, lay = (ctx) => strokeBy(ctx, [(pen) => { pen.moveTo(...row[0]); pen.lineTo(...row[1]); }], look);
+  const A = posed('442', 'plane', { slide: 0.016 }), S = shownBy(A), row = [[60, 240], [840, 420]], look = { width: 2.6, edge: 2.4, dash: [7, 5], core: '#ffffff', halo: 'rgba(12,18,17,0.5)' }, lay = (ctx) => strokeBy(ctx, [(pen) => { pen.moveTo(...row[0]); pen.lineTo(...row[1]); }], look);
   S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
   lay(S.ctx);
   const rest = litCanvas(); lay(rest.ctx);
@@ -266,7 +333,8 @@ test('dashes are smeared the way they go, along their line, across it and betwee
     S.frame(null); for (let i = 0; i < 2; i++) { const { motion, own } = A.step(); S.canvas.clear(); S.frame(motion, own); shutterOn(S.ctx); }
     lay(S.ctx, ends);
     const shut = shutterOn(S.ctx), back = ends.map((p) => shut.oneBack(p)), N = 28, w = exposureWeights(N, Math.max(0, shut.steps - 1)), at = (s) => { const c = litCanvas(); lay(c.ctx, ends.map((p, i) => [p[0] + s * back[i][0], p[1] + s * back[i][1]])); return c; };
-    const all = Array.from({ length: N }, (_, j) => at(((j + 0.5) / N) * shut.steps)), stands = at(0), half = back[0].map((x, i) => (shut.steps * (x + back[1][i])) / 4);
+    // (a slow one is exposed over a part of its way)
+    const all = Array.from({ length: N }, (_, j) => at(((j + 0.5) / N) * shut.steps * partExposed(Math.hypot(...back[0]) * shut.steps))), stands = at(0), half = back[0].map((x, i) => (shut.steps * (x + back[1][i])) / 4);
     let off = 0, was = 0, got = 0, light = 0;
     for (let l = -110; l < 110; l += 1.7) for (const o of [-6, -3, -1, 0, 1, 3, 6]) {
       const p = [mid[0] + half[0] + l * t[0] - o * t[1], mid[1] + half[1] + l * t[1] + o * t[0]], L = (c) => lightness(c) - lightness(BLACK), m = L(average(all.map((c, j) => [c.at(p, BLACK), w[j]]))), s = L(S.canvas.at(p, BLACK));
