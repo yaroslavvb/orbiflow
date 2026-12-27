@@ -509,8 +509,10 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.ok(src.includes('gl.uniform1f(at.uSoft, 0);\n      gl.uniform1f(at.uAngle, reach / split.groups);'), 'a short exposure is even, one part of the whole length');
   assert.ok(fs.includes('float weight = wt * (gathers ? sampleLight.a : 1.0);') && fs.includes('acc += weight * sampleLight;') && fs.includes('n += weight;'));
   // every sample of every chart is weighed, and the average is over the light that was there
-  assert.equal(fs.split('acc += wt * read(').length - 1, 3, 'the slide, the projective disc, and the ground that a zoom brings in past the rim');
-  assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 4, 'the globe, stereographic, Lambert discs, and conformal ring');
+  assert.equal(fs.split('acc += wt * read(').length - 1, 2, 'the slide, and the ground that a zoom brings in past the rim');
+  assert.equal(fs.split('acc += wt * ended(read(').length - 1, 1, 'the projective disc');
+  assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 2, 'the stereographic chart and the conformal ring');
+  assert.equal(fs.split('acc += weight * ended(sampleLight, o, far);').length - 1, 2, 'and the globe and Lambert\'s disc, whose edge a line that he drew may stand over');
   assert.equal(fs.split('n += wt;').length - 1, 3);
   assert.equal(fs.split('n += weight;').length - 1, 4);
   assert.ok(!/acc \+= (?:light|read)\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');

@@ -573,6 +573,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.uniform2f(u.uZoomSpan, z0, (z1 - z0) / taps);
     setZoomPivot(u, motion, echart.Rpx);
     gl.uniform1fv(u.uGrown, zoomGrowth(z0, z1, echartGrown));
+    gl.uniform1f(u.uGrownAll, Math.expm1(opts.zAll || 0));
+    gl.uniform1f(u.uPast, echart.past || 0);
     gl.uniformMatrix4fv(u.uWay, false, chartWay(echart.id, motion.X, echart.id === RIEMANN_ID ? motion.omega : null, echart.param, R, tau0, tau1, echartWay));
     echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
     gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
@@ -626,17 +628,17 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {
-        ...baseArgs, tau0: 0, tau1: T, z0: 0, z1: zLog, taps: plan.taps1, jit: plan.jitter, phase: 0.5,
+        ...baseArgs, tau0: 0, tau1: T, z0: 0, z1: zLog, zAll: zLog, taps: plan.taps1, jit: plan.jitter, phase: 0.5,
       });
       return { passes: 1, taps: plan.taps1, effective: plan.taps1, jitter: plan.jitter, span: T, moments: plan.taps1, steps: 1 };
     }
-    const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0);
+    const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0), zAll = zLog * parts;
     runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
-      ...baseArgs, tau0: 0, tau1: T, z0: 0, z1: zLog, taps: n1, phase: 0,
+      ...baseArgs, tau0: 0, tau1: T, z0: 0, z1: zLog, zAll, taps: n1, phase: 0,
       srcFlipY, srcLinear, dstLinear: tmp.srgb ? 1 : 0, jit: false, reprojPsu, srcRect,
     });
     runPass(tmp.tex, dstFbo, dstW, dstH, {
-      ...baseArgs, tau0: 0, tau1: parts * T / n1, z0: 0, z1: parts * zLog / n1, taps: n2, phase: 0.5,
+      ...baseArgs, tau0: 0, tau1: parts * T / n1, z0: 0, z1: parts * zLog / n1, zAll, taps: n2, phase: 0.5,
       srcFlipY: 0, srcLinear: tmp.srgb ? 1 : 0, dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
     });
     return {

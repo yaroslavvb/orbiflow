@@ -48,6 +48,8 @@ uniform vec3 uAxis;      // the turn's axis
 uniform float uAngle;    // the turn over this pass's whole exposure (radians): the step and its soft end, or one short exposure
 uniform vec2 uSlide;     // the slide over that time (css pixels)
 uniform float uGrown;    // the logarithm of what a zoom made the picture larger by over that time, about the chart's middle
+uniform float uGrownAll; // the same over the whole exposure, in the pass of a short one too
+uniform float uPast;     // how far the ink of what was drawn stands over the edge of a round chart, css pixels
 uniform sampler2D uSharp; // the picture itself, for the pass that collects a zoom's short exposures
 uniform float uTaps;
 uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short exposures
@@ -75,6 +77,15 @@ vec2 laid(vec3 w) { return uGeom.xy + uGeom.z * vec2(w.x, -w.y) / (uMode == 0 ? 
 bool gathers;
 vec4 read(vec2 uv) { return light(uPass == 2 && !gathers ? texture2D(uSharp, uv) : texture2D(uTex, uv)); }
 void gather(float way) { gathers = uPass == 2 && (uGrown == 0.0 || way > 6.0); }
+// Past the edge of a round chart there is ink where a line ends by the edge: its round end. A line is laid up to its last point before the edge (draw-ink.js), so that most
+// stop a little short of it, and a third of them reaches it, the less the farther out. What stood at the edge then may have gone in since and is whole there: it counts for as
+// much as its end did, and the ground for the rest. (far: how far out the place was, in the ball's radii)
+vec4 ground;
+vec4 ended(vec4 c, vec2 o, float far) {
+  if (far <= 1.0 || length(o - uGeom.xy) >= uGeom.z) return c;
+  float left = max(0.0, 1.0 - (far - 1.0) * uGeom.z / max(uPast, 1e-3));
+  return mix(ground, c, left * left / 3.0);
+}
 void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
@@ -152,10 +163,17 @@ void main() {
   }
   vec2 q = (s - uGeom.xy) / uGeom.z;
   q.y = -q.y;
-  float r2 = dot(q, q);
+  float r2 = dot(q, q), over = 1.0;
   vec3 p;
-  if (uMode == 0 || uMode == 3 || uMode == 4) {
-    if (r2 >= 1.0) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
+  if ((uMode == 0 || uMode == 3 || uMode == 4) && r2 >= 1.0) {
+    // (past the edge there is the ground, and near it what a line that he drew goes over it by, half of its width: that goes round with the edge, and is told
+    // from the edge's own place. Until Sat 26 Dec 2026 it stood there sharp, as beads round a ball that turned. And where a zoom has drawn the edge in, the ball had the place before.
+    // The equal-area disc's edge is all one point of the ball, and a turn carries what is there far off at once: under a turn alone its ink is left as it is)
+    over = sqrt(r2);
+    if ((over * exp(min(0.0, uGrownAll)) - 1.0) * uGeom.z > (uMode == 4 && uGrownAll == 0.0 ? 0.0 : uPast)) { gl_FragColor = stored(light(texture2D(uTex, uv))); return; }
+    q /= 1.0001 * over;
+    r2 = dot(q, q);
+    ground = light(texture2D(uTex, clamp(step(2.0 * uGeom.xy, uSize), 1.0 / uSize, 1.0 - 1.0 / uSize)));   // (of the picture's corners the one farthest from the ball)
   }
   p = lifted(q, r2);
   // (as many moments as leave under a pixel between one and the next at this place: the picture moves the faster
@@ -185,13 +203,14 @@ void main() {
   for (int j = 0; j < 96; j++) {
     if (float(j) >= taps) break;
     vec2 o;
-    float wt = shutW((float(j) + 0.5) * du), gain = uGeom.z;
+    float wt = shutW((float(j) + 0.5) * du), gain = uGeom.z * over, far = over;
     // (a hand zooms first and turns the ball then, so back in time a place is made larger and then turned. Past the rim there was the ground)
     if (uGrown != 0.0) {
-      float part = (float(j) + (gathers ? 0.0 : 0.5)) / taps;
-      vec2 g = q * exp(uGrown * part);
+      float part = (float(j) + (gathers ? 0.0 : 0.5)) / taps, grew = exp(uGrown * part);
+      vec2 g = q * grew;
+      if (over > 1.0) far = over * grew;
       float g2 = dot(g, g);
-      if (uMode != 1 && g2 >= 1.0) { acc += wt * read((uGeom.xy + uGeom.z * vec2(g.x, -g.y)) / uSize); n += wt; continue; }
+      if (uMode != 1 && g2 >= 1.0) { acc += wt * read((uGeom.xy + gain * vec2(g.x, -g.y)) / uSize); n += wt; continue; }
       w = turned(lifted(g, g2), uAngle * part);
     }
     if (uMode == 0) {
@@ -209,13 +228,13 @@ void main() {
           sampleLight = light(texture2D(uTex, at / uPixels));
         }
         float weight = wt * (gathers ? sampleLight.a : 1.0);
-        acc += weight * sampleLight;
+        acc += weight * ended(sampleLight, o, far);
         n += weight;
       }
     } else if (uMode == 3) {
       vec3 wa = w.z < 0.0 ? -w : w;
       o = uGeom.xy + (gain / (1.0 + wa.z)) * vec2(wa.x, -wa.y);
-      acc += wt * read(o / uSize);
+      acc += wt * ended(read(o / uSize), o, far);
       n += wt;
     } else if (uMode == 4) {
       if (w.z >= -0.995) {
@@ -223,7 +242,7 @@ void main() {
         o = uGeom.xy + (gain / den) * vec2(w.x, -w.y);
         vec4 sampleLight = read(o / uSize);
         float weight = wt * (gathers ? sampleLight.a : 1.0);
-        acc += weight * sampleLight;
+        acc += weight * ended(sampleLight, o, far);
         n += weight;
       }
     } else if (w.z >= -0.98) {
@@ -582,6 +601,7 @@ export function createClocksShutter(under, ready = null) {
     // (the moments stand over the whole exposure: the step and, behind it, its soft end)
     // (a zoom of next to nothing is none: the shader divides by exp(uGrown) - 1, which is 0 on a card for a millionth)
     const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft), zoomed = Math.abs(o.grown) > 1e-4 ? o.grown : 0, grown = zoomed * (1 + soft);
+    if (!o.sheet) { gl.uniform1f(at.uGrownAll, grown); gl.uniform1f(at.uPast, o.past || 0); }
     // (the slide's share in a pass that is `part` steps long)
     const share = (part) => (zoomed ? Math.expm1(zoomed * part) / Math.expm1(zoomed) : part);
     const [sw, sh] = shortSize(w, h, o.W, o.H);
