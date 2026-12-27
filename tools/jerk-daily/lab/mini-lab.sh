@@ -8,8 +8,8 @@
 #
 # 1. Gates: one run at a time (<work>/lock; a lock older than an hour is a run that died); at least --min-free-mb
 #    (5120) free where <work> is, or nothing runs; a load average above --load-max (8) is waited out for up to
-#    --load-wait-min (15) minutes, then the lab runs and says so, but the whole run of the checks does not start while
-#    the load is still over (four workers for 13 minutes would weigh on the other sessions this machine serves).
+#    --load-wait-min (15) minutes, then the lab runs and says so, but the browser checks do not start while the load is
+#    still over (four workers for 25 minutes would weigh on the other sessions this machine serves).
 # 2. A clone of its own, <work>/orbiflow, from --remote (https://github.com/yaroslavvb/orbiflow.git), made the first
 #    time; each night fetched and checked out, forced and detached, at origin/main. Never another session's clone (the
 #    ones in ~/git on the mini belong to other sessions): a --work in a git folder is refused, and so is a clone whose
@@ -21,9 +21,12 @@
 #      the browser, and each post is counted;
 #    - tools/perf/stepped-cost.mjs on the traces, --repeats 3 --json, at --profile's size (tools/lib/devices.mjs), with
 #      the same guard;
-#    - main's health: tools/ratchet.mjs --jobs 4, the whole run (about 13 minutes on the mini), which names the
-#      failures test/check-baseline.json does not. Its verdict comes only at its end (a run cut short judges nothing
-#      new), so it starts only with at least --ratchet-need-min (16) minutes left, and not while the load is over.
+#    - main's health: the browser checks through tools/ratchet.mjs --jobs 4, which names the failures that
+#      test/check-baseline.json does not. All of them take an hour and more, so a night takes those whose turn is the
+#      longest ago, as many as its minutes are for (--ratchet-min, 25), in batches that are judged one by one
+#      (tools/lib/night-checks.mjs in the clone; some four hundred sections are through in about three nights). What each
+#      section said at its last turn is kept in <work>/health.json. On the 13 nights from 15 to 27 Dec 2026 one run of
+#      them all was begun, stopped before its end, and nothing was judged.
 #    --steps names a subset (clocks,play4x,stepped,ratchet); --clocks-only and --play-only pass --only to the two
 #    browser tools (a smoke run, or a session re-running the cases it fixes).
 # 4. mini-result.mjs turns the run's files into one JSON result.
@@ -113,7 +116,7 @@ if [ -n "$DRY" ]; then
   echo "clone: $CLONE (from $REMOTE: made if missing, then fetched and checked out detached at origin/main; no build)"
   echo "run:   $RUN (result $OUT)"
   echo "gates: one run at a time; $MIN_FREE_MB MB free; a load average over $LOAD_MAX waited out for up to $LOAD_WAIT_MIN min"
-  echo "steps: $STEPS, in that order, within $DEADLINE_MIN min (play4x at $PROFILE, $FRAMES frames a case; the whole run of the checks with $JOBS workers if $RATCHET_NEED_MIN min are left)"
+  echo "steps: $STEPS, in that order, within $DEADLINE_MIN min (play4x at $PROFILE, $FRAMES frames a case; a night's part of the browser checks with $JOBS workers, up to $RATCHET_MIN min)"
   printf '{"reached":false,"dry":true,"why":"dry run: nothing was touched"}\n'
   exit 0
 fi
@@ -140,7 +143,7 @@ for f in notes.txt problems.txt head.txt cases.json load-first.txt load-waited.t
          clocks.out clocks.err clocks.code clocks.sec clocks.cap clocks-posts.txt \
          play4x.json play4x.out play4x.err play4x.code play4x.sec play4x.cap \
          traces.txt stepped.json stepped.err stepped.code stepped.sec stepped.size stepped-posts.txt \
-         ratchet.out ratchet.err ratchet.code ratchet.sec ratchet.cap ratchet.skip result.log; do
+         ratchet.out ratchet.err ratchet.code ratchet.sec ratchet.cap ratchet.skip sections.json batches.txt result.log; do
   rm -f "${RUN:?}/$f"
 done
 exec 3>&1
@@ -157,7 +160,7 @@ load1() { local l; l=$(sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}'); [ -
 over() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 finish() {
   reaptmp TERM
-  node "$HERE/mini-result.mjs" --run "$RUN" --out "$OUT" --repo "$CLONE" --date "$DATE" --started "$START" \
+  node "$HERE/mini-result.mjs" --run "$RUN" --out "$OUT" --repo "$CLONE" --work "$WORK" --date "$DATE" --started "$START" \
     --load-max "$LOAD_MAX" --load-wait-min "$LOAD_WAIT_MIN" --deadline-min "$DEADLINE_MIN" --steps "$STEPS" --profile "$PROFILE" > "$RUN/result.log" 2>&1 \
     || printf '{"reached":false,"why":"mini-result.mjs failed on the mini"}\n' > "$OUT"
   tr -d '\n' < "$OUT" >&3
@@ -287,22 +290,38 @@ fi
 
 # ---------------------------------------------------------------------------------------------- main's health
 if want ratchet; then
-  # (a load that is still over is waited out while the whole run could still fit)
+  # (a batch takes some four minutes: with five there is something to begin. The knob is from the time of the one run, which needed 16)
+  [ "$RATCHET_NEED_MIN" -gt 5 ] && RATCHET_NEED_MIN=5
+  # (a load that is still over is waited out while there is time for a batch)
   while over "$(load1)" "$LOAD_MAX" && [ "$(cap $((RATCHET_MIN * 60)))" -ge $((RATCHET_NEED_MIN * 60 + 30)) ]; do sleep 30; done
   LB=$(load1)
   echo "$LB" > "$RUN/load-ratchet.txt"
   T=$(cap $((RATCHET_MIN * 60)))
   if over "$LB" "$LOAD_MAX"; then
-    echo "the load average was $LB, over $LOAD_MAX: the whole run of the checks was not started" > "$RUN/ratchet.skip"
+    echo "the load average was $LB, over $LOAD_MAX: the browser checks were not started" > "$RUN/ratchet.skip"
   elif [ "$T" -lt $((RATCHET_NEED_MIN * 60)) ]; then
-    echo "only $((T / 60)) min were left of the lab's $DEADLINE_MIN: the whole run of the checks takes about 13 with $JOBS workers and judges only at its end, so it was not started" > "$RUN/ratchet.skip"
+    echo "only $((T / 60)) min were left of the lab's $DEADLINE_MIN: no batch of the browser checks was started" > "$RUN/ratchet.skip"
   else
     echo "$T" > "$RUN/ratchet.cap"
     S0=$(date +%s)
-    ( cd "$CLONE" && "$TO" -k 20 "$T" node "$CLONE/tools/ratchet.mjs" --jobs "$JOBS" ) > "$RUN/ratchet.out" 2> "$RUN/ratchet.err"
-    echo $? > "$RUN/ratchet.code"
+    ENDS=$((S0 + T))
+    CODE=0
+    : > "$RUN/ratchet.out"
+    node "$HERE/mini-result.mjs" --plan-checks --run "$RUN" --repo "$CLONE" --work "$WORK" --seconds "$T" --jobs "$JOBS" > "$RUN/batches.txt" 2> "$RUN/ratchet.err"
+    [ -s "$RUN/batches.txt" ] || note 'no batch of the browser checks could be made: see ratchet.err'
+    while read -r LIMIT IDS; do
+      T=$((ENDS - $(date +%s)))
+      [ "$T" -ge 60 ] || break
+      [ "$LIMIT" -lt "$T" ] && T=$LIMIT
+      set --
+      for id in $IDS; do set -- "$@" --section-id "$id"; done
+      ( cd "$CLONE" && "$TO" -k 20 "$T" node "$CLONE/tools/ratchet.mjs" --jobs "$JOBS" "$@" < /dev/null ) >> "$RUN/ratchet.out" 2>> "$RUN/ratchet.err"
+      CODE=$?
+      printf '\n@@batch %s\n' "$CODE" >> "$RUN/ratchet.out"
+      case "$CODE" in 124|137) reap ;; esac
+    done < "$RUN/batches.txt"
+    echo "$CODE" > "$RUN/ratchet.code"
     echo $(( $(date +%s) - S0 )) > "$RUN/ratchet.sec"
-    case "$(cat "$RUN/ratchet.code")" in 124|137) reap ;; esac
   fi
 fi
 load1 > "$RUN/load-after.txt"
