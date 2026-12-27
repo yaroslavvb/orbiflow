@@ -14,7 +14,7 @@ import { mul, inv, tidy } from './hyp.js';
 import { standSphere } from './sphere.js';
 import { areaOfState } from './tree.js';
 import { cellScaleOf } from './euclid-model.js';
-import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclid-rosette.js';
+import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './euclid-rosette.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
@@ -79,6 +79,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const opensWhole = isRosette(m) && rosetteWhole(m.st.rosette);
     disc.setWhole(opensWhole ? ROSETTE_WHOLE : 0);
     disc.setCover(isRosette(m) && !opensWhole ? ROSETTE_VIEW : 0);
+    disc.setKept(isRosette(m) && rosetteLocked(m.st.rosette));
     disc.setCellScale(cellScaleOf(m));
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);

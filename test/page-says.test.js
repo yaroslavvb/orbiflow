@@ -133,13 +133,21 @@ test('on the whole screen what has faded away comes back into sight with a step 
   const seen = ask(() => document.documentElement.dataset.fullSeen);
   assert.deepEqual(await walk('k=3333&print=quotient', [click('#full-btn'), seen, rest(6, 600), seen, key('Tab'), rest(2), seen]), ['1', '0', '1']);
 });
+/** Nothing is laid out in Node: the controls are given the box that they have in a laptop's window. */
+const beside = run(`document.documentElement.classList.add('bleed'); document.querySelector('main.app').getBoundingClientRect = () => ({ left: 1346, right: 1705, top: 0, bottom: 1082, x: 1346, y: 0, width: 359, height: 1082 });`, 1);
 test('the Commas, which a pane of their own draws, go with the middle of the picture: alone on the whole screen, and back beside the controls', async () => {
-  // (nothing is laid out in Node: the controls are given the box that they have in a laptop's window. The other prints with a canvas of their own: test/picture-middle.test.js)
-  const beside = run(`document.documentElement.classList.add('bleed'); document.querySelector('main.app').getBoundingClientRect = () => ({ left: 1346, right: 1705, top: 0, bottom: 1082, x: 1346, y: 0, width: 359, height: 1082 });`, 1);
+  // (the other prints with a canvas of their own: test/picture-middle.test.js)
   const where = ask((o) => { const { left, width } = document.querySelector('canvas.pat-gl').style; return [o.paintView().cx, parseFloat(left) + parseFloat(width) / 2]; });
   const said = await walk('k=3333&print=commas', [beside, ['#full-btn', '#full-exit', '#full-btn', '#full-exit'].map((key) => [click(key, 12), where])]);
   assert.deepEqual(said.map(([middle]) => Math.round(middle)), [853, 673, 853, 673]);
   for (const [middle, commas] of said) assert.ok(Math.abs(commas - middle) <= 1, `the middle is at ${middle}, and that of the Commas at ${commas}`);
+});
+test('the plain plane has the middle of the window, the controls over it, and is plane to its four corners; a rosette stands about its point in the room beside them; by whatever surface the page comes to one', async () => {
+  // (his note of Sat 5 Dec 2026, 17:03: "the dot should just be an infinite Euclidean plane, not a circle". The ink of its fluid is whole as far as 2.88 from its middle: src/open-space.js, src/page-load.js)
+  const where = ask((o) => { const { cx, W, H, scaleE } = o.paintView(); return [Math.round(cx), +(Math.hypot(Math.max(cx, W - cx), H / 2) / scaleE).toFixed(3)]; });
+  const said = await walk('k=3333&print=draw', [beside, run(`window.dispatchEvent(new Event('resize'));`, 4), ['.', '5.', '.', '*7.', '2222', '.'].map((k) => [go(`k=${k}&print=draw`, 14), where])]);
+  assert.deepEqual(said.map(([cx]) => cx), [853, 673, 853, 673, 853, 853]);
+  assert.deepEqual([0, 2, 5].map((i) => said[i][1]), [2.88, 2.88, 2.88], 'the farthest corner of the window');
 });
 test('the figure reads the canvas of the Commas in the very frame in which their pane has drawn: from the Pattern, each time, and after another theme, also on a phone, whose picture stands as large and in the same place under both tabs', async () => {
   // (a card's canvas is empty once it has been seen. In WebKit that is so for every canvas, in Chrome for one that is in sight. In Node the picture would have another box under each tab: this is the Pixel 10's,

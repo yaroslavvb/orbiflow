@@ -449,7 +449,7 @@ test('the ground beyond an open strip has one tint in every picture of the ring,
         kind: 'E', chart: 'ring', euclidSubtype: 'frieze', scene: sceneEuclid(m.st, 12), collar: own ? [] : collarsEuclid(m.st), colors, names, orders: [0, 0, 0], dark, marks: true, fluid: !!own,
         ...Object.fromEntries((own || []).map((k) => [k, from[k]])), rest: !motion, motion, lod: 0, drsTier: 0, zoom, model: m, st: m.st, print,
       });
-      return { on: tints(c2), beside: canvases.filter((cv) => cv !== c2).flatMap(tints), clears: c2._ctx2d.clears, path: disc.renderPath() };
+      return { on: tints(c2), beside: canvases.filter((cv) => cv !== c2).flatMap(tints), clears: c2._ctx2d.clears, path: disc.renderPath(), told: disc.ringTint() };
     };
     const still = frame(null), at = (what) => `${key} ${print}, ${what}`;
     assert.equal(still.on.length, 1, at('at rest'));
@@ -459,6 +459,8 @@ test('the ground beyond an open strip has one tint in every picture of the ring,
         assert.equal(f.path, '2d-blur', at(what));
         if (own) assert.deepEqual([f.on, f.beside], [rest.on, []], at(`${what}: the tint of the rest, and none in the shutter`));
         else assert.deepEqual(f.on, [], at(`${what}: it turns with its ground, which has it`));
+        // (the meter reads what turns, and is told of the tint that lies over it: meter-probes.js)
+        assert.equal(f.told?.ink, own ? rest.on[0] : undefined, at(`${what}: what the meter is told`));
       }
       if (own && !more.names) assert.equal(next.clears, 0, at(`${what}: laid once`));
     }

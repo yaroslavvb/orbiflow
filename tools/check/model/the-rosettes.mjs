@@ -1,6 +1,7 @@
 import {
   section, errors, ok, waitFrames, aboutRest, open, state, inkTo, mainTab, rest, pick, snap, inked,
 } from '../harness.mjs';
+import { MENU_IDS } from '../helpers/print-menu.mjs';
 
 // ---- the rosettes
 // His ask, Sat 5 Dec 2026: "Also, add the rosette groups (https://en.wikipedia.org/wiki/List_of_planar_symmetry_groups)
@@ -15,14 +16,15 @@ section('the rosettes', async () => {
   // (where the kept point stands in the picture, how far the picture is turned, and a pixel's worth of the plane)
   const whereOf = (pg) => pg.evaluate(() => { const m = window.orbiflow.model(), V = m.st.view, c = 3.2, half = window.orbiflow.disc.halfE(), at = [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5]]; return { at, ang: Math.atan2(V[3], V[0]), scale: window.orbiflow.disc.scaleE, R: window.orbiflow.disc.Rpx(), half, corner: Math.hypot(half[0], half[1]), far: Math.hypot(half[0] + Math.abs(at[0]), half[1] + Math.abs(at[1])), zoom: window.orbiflow.state().zoom }; });
   // (the picture under a motion about its middle: how far a pixel is from its image, on average, over a disc; and how
-  // much of the picture is coloured, in cool inks and in warm)
+  // much of the picture is coloured, in cool inks and in warm. Its middle is where the point stands, in the middle of the room
+  // beside the controls and not of the window, since Wed 16 Dec 2026: his notes of 13 to 15 Dec on the round pictures)
   const symOf = (pg, list) => pg.evaluate((list) => {
-    const sh = window.orbiflow.shot(), d = sh.data, w = sh.w, h = d.length / 4 / w, cx = (w - 1) / 2, cy = (h - 1) / 2, R = 0.36 * Math.min(w, h);
+    const sh = window.orbiflow.shot(), d = sh.data, w = sh.w, h = d.length / 4 / w, pv = window.orbiflow.paintView(), k = w / pv.W, cx = k * pv.cx - 0.5, cy = k * pv.cy - 0.5, R = 0.36 * Math.min(w, h);
     const at = (x, y) => { const i = 4 * (Math.round(y) * w + Math.round(x)); return [d[i], d[i + 1], d[i + 2]]; };
     const out = {};
     let col = 0, n0 = 0, cool = 0, warm = 0;
-    // (in the middle square of the picture, which is as wide as the window since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
-    const x0 = Math.max(0, Math.round((w - h) / 2)), x1 = w - x0;
+    // (in the square about that middle: the picture is as wide as the window since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
+    const x0 = Math.max(0, Math.round(cx - h / 2)), x1 = Math.min(w, Math.round(cx + h / 2));
     for (let y = 0; y < h; y += 3) for (let x = x0; x < x1; x += 3) { const [r, g, b] = at(x, y); n0++; if (Math.max(r, g, b) - Math.min(r, g, b) > 24) col++; if (b > r + 40) cool++; if (r > b + 50) warm++; }
     out.col = (100 * col) / n0; out.cool = (100 * cool) / n0; out.warm = (100 * warm) / n0;
     for (const [name, a, flip] of list) {
@@ -79,7 +81,9 @@ section('the rosettes', async () => {
     const f = await state(R);
     await R.evaluate(() => window.orbiflow.setPrint('jets')); await jetsUp(R);
     const j = await state(R);
-    ok(listed === 'jets chain:no scrolls clocks weave:no pebbles:no draw' && afterWeave === 'jets' && c.print === 'commas' && c.address === 'k=5.&print=commas&marks=0' && cInk > 4 && f.print === 'fluid' && f.address === 'k=5.&print=fluid&marks=0' && j.print === 'jets' && j.address === 'k=5.&print=jets',
+    // (the page's own long list, of which a rosette shows these four: the Quotient and the Pants, which came to it on 19 and 20 Dec 2026, have nothing to show of one)
+    const four = ['jets', 'scrolls', 'clocks', 'draw'], want = MENU_IDS.map((id) => (four.includes(id) ? id : id + ':no')).join(' ');
+    ok(listed === want && afterWeave === 'jets' && c.print === 'commas' && c.address === 'k=5.&print=commas&marks=0' && cInk > 4 && f.print === 'fluid' && f.address === 'k=5.&print=fluid&marks=0' && j.print === 'jets' && j.address === 'k=5.&print=jets',
       'the rosette offers Jets, Scrolls, Clocks and Draw. Weave leaves it unchanged. Commas and Fluid remain available by name, with their addresses and marks preserved.', `(${listed}; the Weave asked for: ${afterWeave}; ${c.address}; ${f.address}; ${j.address})`);
   }
 
@@ -238,7 +242,9 @@ section('the rosettes', async () => {
   {
     const { ctx: cc, page: C } = await open(desk(1100, 800), 'k=*5.', true, true);
     await rest(C);
-    await C.click('#famous-key');
+    // (the long book, with every kind in it, is behind a hold or the right button since Sun 20 Dec 2026, his note of 11:43: "the single
+    // press should just give me these three, three tabs"; and Mon 21 Dec: "the intention is to hide away rarely used groups away on long-click")
+    await C.click('#famous-key', { button: 'right' });
     await C.waitForFunction(() => document.getElementById('famous').open);
     await C.evaluate(() => { const d = document.getElementById('famous'); return Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))); });
     const bags = await C.evaluate(() => [...document.querySelectorAll('#famous-list .famous-bag')].map((b) => { const r = b.getBoundingClientRect(); return { cat: b.dataset.cat, here: b.dataset.here || '', peek: [...b.querySelectorAll('.famous-mini')].map((s) => s.textContent.trim()).join(' '), lit: [...b.querySelectorAll('.famous-mini[aria-current="true"]')].map((s) => s.textContent.trim()).join(' '), sign: !!b.querySelector('.famous-sign svg'), x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height }; }));
@@ -261,8 +267,11 @@ section('the rosettes', async () => {
     // (on a phone: the eight bags two a row, nothing cut off; the open bag's keys large enough for a finger)
     const { ctx: pc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=5.', true, true);
     await rest(P);
-    await P.tap('#famous-key');
-    await P.waitForFunction(() => document.getElementById('famous').open);
+    // (a finger that holds the key until the long book is up)
+    const key = await P.locator('#famous-key').boundingBox(), cdp = await pc.newCDPSession(P);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: key.x + key.width / 2, y: key.y + key.height / 2, id: 1 }] });
+    await P.waitForFunction(() => document.getElementById('famous').open, null, { timeout: 8000 }).catch(() => null);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await P.evaluate(() => { const d = document.getElementById('famous'); return Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))); });
     const pb = await P.evaluate(() => { const body = document.getElementById('famous-body').getBoundingClientRect(); return [...document.querySelectorAll('#famous-list .famous-bag')].map((b) => { const r = b.getBoundingClientRect(); return { cat: b.dataset.cat, y: Math.round(r.top), w: r.width, h: r.height, inside: r.left >= body.left - 0.5 && r.right <= body.right + 0.5 && r.right <= innerWidth + 0.5 }; }); });
     await P.tap('.famous-bag[data-cat="rosettes"] .famous-sign');

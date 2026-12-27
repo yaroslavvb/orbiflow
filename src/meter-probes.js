@@ -73,6 +73,15 @@ function layOn(pixels, ground) {
   }
 }
 
+/** Those of a picture that turns in a ring, its lowest row first, with the tint that lies beyond the ring's two circles on the canvas over it (disc.js, ringTint). */
+function layRingTint(pixels, n, { inner, outer, cx, cy, W, H, ink }) {
+  const [r, g, b, a] = ink.match(/[\d.]+/g).map(Number), rgb = [r, g, b], cell = Math.max(W, H) / n, share = (past) => Math.min(1, Math.max(0, past / cell + 0.5));
+  for (let i = 0; i < n * n; i++) {
+    const d = Math.hypot((((i % n) + 0.5) * W) / n - cx, H - ((Math.floor(i / n) + 0.5) * H) / n - cy), part = a * (share(inner - d) + share(d - outer));
+    if (part > 0) for (let k = 0; k < 3; k++) pixels[4 * i + k] = Math.round(pixels[4 * i + k] + part * (rgb[k] - pixels[4 * i + k]));
+  }
+}
+
 /**
  * The looks of one page. `sample(pixels, w, h, opts)` hands one on; `readBack()` asks for the fluid's own measurements,
  * which stand in for a look where the fluid is what the pane shows.
@@ -264,9 +273,10 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       if (gap) fidelity.recordAnomaly('disc-rim-gap', { ...gap, t: item.meta.t,
         source, drsScale: item.meta.drsScale, cooldownMs: 2000 });
     }
-    // (the pane's shutter leaves their ground clear. Beside a look at the page as it stands it was black, look2d)
+    // (the pane's shutter leaves their ground clear. Beside a look at the page as it stands it was black, look2d. And a frieze's ring with its marks was darker by its tint, a pop at every start of Play and at some of a drag, from 25 to 27 Dec 2026)
     const under = usesScrollLayout(item.meta?.source) && stageGround(deps.getC2El()?.parentElement).rgb;
     if (under) layOn(item.buf, under);
+    if (under && item.meta.ringTint) layRingTint(item.buf, item.w, item.meta.ringTint);
     sample(item.buf, item.w, item.h, {
       source, isHyperbolicDisc: isHypDisc, flipY: true, ...(item.meta || {}),
     });
@@ -360,7 +370,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
       stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
       zooming: !!ctx.zooming, sliding: !!ctx.sliding,
       flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-      picture: patternRuns.picture, last: patternRuns.last,
+      picture: patternRuns.picture, last: patternRuns.last, ringTint: disc.ringTint?.() ?? null,
       generation: fidelity.canvasGeneration(), marksOnly: !!disc.marksOnly?.(),
     };
     wantNonFluidProbe = false;

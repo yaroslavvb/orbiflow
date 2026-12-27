@@ -1,4 +1,6 @@
 import { section, errors, ok, openBare, rest, pick, snap, diff, inked } from '../harness.mjs';
+import { CHART } from '../helpers/chart.mjs';
+import { SPHERE_CHART } from '../helpers/sphere-chart.mjs';
 
 // ---- his ask of Sun 6 Dec 2026, 17:09, and his note of 19:38 ----
 // 17:09: "Another session is adding views to Rosette, and Euclidean plane. But as Gemini, so Icons probably suck. Once
@@ -42,8 +44,9 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
     const { ctx, page: P } = await openBare({ viewport: { width: 1280, height: 860 } }, 'k=3333');
     await rest(P);
     const want = [
-      // (the half-plane is off the list and out of the steps since Thu 17 Dec 2026, his note of 16:34; its drawing is tried where a link puts it up: the section 'hyperbolic chart switcher')
-      ['3333', ['disc:ic-disc', 'klein:ic-klein', 'band:ic-band']],
+      // (the half-plane is off the list and out of the steps since Thu 17 Dec 2026, his note of 16:34; and Klein's disc since Sun 20 Dec, his note of 11:24:
+      // "the log radial disc should replace the Klein disc, and the Klein disc should go into the advanced menu". Their drawings are tried below, where a link has them in front)
+      ['3333', ['disc:ic-disc', 'log:ic-log', 'band:ic-band']],
       ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator']],
       ['*532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'projdisc:ic-projdisc']],
       ['333', ['plane:ic-plane', 'proj:ic-proj', 'riemann:ic-riemann']],
@@ -51,25 +54,33 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
       ['5.', ['plane:ic-plane', 'riemann:ic-riemann']],
     ];
     const seen = [], frames = new Set(), bad = [];
+    /** The key of the view in front, as `view:its drawing`; how that is drawn goes to the sums below. */
+    const lookAt = async (sig) => {
+      const k = await keyOf(P);
+      frames.add(JSON.stringify(k.stroke) + ' ' + JSON.stringify(k.px));
+      // (in its box of 20, clear of the edge, as large as the others: 13 to 16 of the 20 across or up; and drawn
+      // about the middle of the box, within 1 of it: the key's own middle says nothing of where the drawing is)
+      const b = k.box, fits = !!b && b[0] >= 1.9 && b[1] >= 1.9 && b[2] <= 18.1 && b[3] <= 18.1 && Math.max(b[2] - b[0], b[3] - b[1]) >= 13 && Math.max(b[2] - b[0], b[3] - b[1]) <= 16.1
+        && Math.abs((b[0] + b[2]) / 2 - 10) <= 1 && Math.abs((b[1] + b[3]) / 2 - 10) <= 1;
+      if (k.n !== 1 || !fits || Math.abs(k.off[0]) > 0.6 || Math.abs(k.off[1]) > 0.6) bad.push(`${sig} ${k.chart}: ${k.n} shown, box ${b ? b.map((v) => v.toFixed(1)).join(' ') : 'none'}, off ${k.off ? k.off.map((v) => v.toFixed(1)).join(' ') : ''}`);
+      seen.push(k);
+      return `${k.chart}:${k.icon}`;
+    };
     for (const [sig, cycle] of want) {
       await pick(P, sig);
       await rest(P);
       const got = [];
-      for (let i = 0; i < cycle.length; i++) {
-        const k = await keyOf(P);
-        got.push(`${k.chart}:${k.icon}`);
-        frames.add(JSON.stringify(k.stroke) + ' ' + JSON.stringify(k.px));
-        // (in its box of 20, clear of the edge, as large as the others: 13 to 16 of the 20 across or up; and drawn
-        // about the middle of the box, within 1 of it: the key's own middle says nothing of where the drawing is)
-        const b = k.box, fits = !!b && b[0] >= 1.9 && b[1] >= 1.9 && b[2] <= 18.1 && b[3] <= 18.1 && Math.max(b[2] - b[0], b[3] - b[1]) >= 13 && Math.max(b[2] - b[0], b[3] - b[1]) <= 16.1
-          && Math.abs((b[0] + b[2]) / 2 - 10) <= 1 && Math.abs((b[1] + b[3]) / 2 - 10) <= 1;
-        if (k.n !== 1 || !fits || Math.abs(k.off[0]) > 0.6 || Math.abs(k.off[1]) > 0.6) bad.push(`${sig} ${k.chart}: ${k.n} shown, box ${b ? b.map((v) => v.toFixed(1)).join(' ') : 'none'}, off ${k.off ? k.off.map((v) => v.toFixed(1)).join(' ') : ''}`);
-        seen.push(k);
-        await press(P);
-      }
+      for (let i = 0; i < cycle.length; i++) { got.push(await lookAt(sig)); await press(P); }
       const back = await keyOf(P);
       ok(got.join(' ') === cycle.join(' ') && `${back.chart}:${back.icon}` === cycle[0], `${sig}: the views go round through ${cycle.map((c) => c.split(':')[0]).join(', ')} and back, and each has its own drawing`, `(${got.join(' -> ')} -> ${back.chart}:${back.icon})`);
     }
+    // (and the views that no press reaches: the view's card or a link puts one up, and while it is in front the list has it)
+    const more = [];
+    for (const [sig, ids] of [['3333', ['uhp', ...CHART.CHARTS_MORE]], ['532', SPHERE_CHART.SPHERE_CHARTS_MORE]]) {
+      await pick(P, sig); await rest(P);
+      for (const id of ids) { await P.evaluate((c) => window.orbiflow.setChart(c), id); await rest(P); more.push([`${sig} ${id}:ic-${id}`, `${sig} ${await lookAt(sig)}`]); }
+    }
+    ok(more.length >= 7 && more.every(([asked, got]) => asked === got), 'a view that is not on the list (the half-plane, Klein\'s disc, the three radial discs beside the logarithmic one, a ball\'s equal-area disc and Lee\'s triangle) has its own drawing too, in its row of the list while it is in front', `(${more.map((m) => m[1]).join(', ')})`);
     ok(bad.length === 0, 'every view has one drawing, shown in its row of the note in the middle of its place, drawn about the middle of its box of 20, inside it, and 13 to 16 of it across or up, as the hyperbolic three are', `(${bad.join('; ') || seen.length + ' keys'})`);
     ok(frames.size === 1, 'all of them in one frame: the same box, size, stroke, round ends and no fill', `(${[...frames].join(' | ')})`);
     await ctx.close();
@@ -134,26 +145,34 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
     ok(line && Math.abs(line.len - 2) < 1e-9 && Math.abs(a.went - 1) < 1e-6 && Math.abs(b.went - 1) < 1e-6 && dHalf > 0.02 && dWhole < 0.002,
       '22∞ in its ring, played: after half of its line\'s length the picture is another, and after the whole length it is the one it began as',
       `(length ${line ? line.len : '-'}; it went ${a.went.toFixed(4)} and ${b.went.toFixed(4)}; ${(100 * dHalf).toFixed(2)} % of the picture differs half-way, ${(100 * dWhole).toFixed(3)} % at the end)`);
-    // (the hand, across the top of the ring: 80 px in ten moves, let go as it moves)
-    await G.keyboard.press('Home'); await rest(G);
-    const h = await G.evaluate(async () => {
-      const box = document.getElementById('c2').getBoundingClientRect(), up = 0.22 * Math.min(box.width, box.height), cx = box.left + box.width / 2 - 40, cy = box.top + box.height / 2 - up;
-      const el = document.elementFromPoint(cx, cy), wait = (ms) => new Promise((res) => setTimeout(res, ms)), fr = () => new Promise((res) => requestAnimationFrame(() => res(0))), t0 = performance.now();
-      const ev = (type, x, at) => { const e = new PointerEvent(type, { pointerId: 78, pointerType: 'mouse', isPrimary: true, clientX: cx + x, clientY: cy, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }); Object.defineProperty(e, 'timeStamp', { value: t0 + at }); el.dispatchEvent(e); };
-      const m0 = window.orbiflow.trip();
-      ev('pointerdown', 0, 0);
-      for (let i = 1; i <= 10; i++) { await wait(10); ev('pointermove', 8 * i, 10 * i); }
-      ev('pointerup', 80, 100);
-      const m1 = window.orbiflow.trip();
-      await fr(); await fr();
-      const going = window.orbiflow.state().moving;
-      for (let i = 0; i < 1500 && (window.orbiflow.state().moving || i < 8); i++) await fr();
-      return { under: m1 - m0, after: window.orbiflow.trip() - m1, going, up, on: el && el.id };
-    });
-    const swept = (8 / Math.PI) * 2 * Math.atan(40 / h.up);
-    ok(h.on === 'c2' && Math.abs(h.under / swept - 1) < 0.02 && h.going && h.after > 2 * h.under,
+    // (the hand, across the top of the ring about the ring's own middle, 80 px in ten moves: once held where it ends until the ring stands
+    // still under it, and once let go as it moves. The middle is the picture's, which is in the middle of the room beside the controls since
+    // Wed 16 Dec 2026, his notes of 13 to 15 Dec. And it is read once the ring stands: a picture is played a little behind a mouse, and
+    // since Fri 25 Dec 2026 what a mouse that lets go still has to go is made in the pictures after that, src/pattern-gestures.js, fling)
+    const stroke = async (held) => {
+      await G.keyboard.press('Home'); await rest(G);
+      return G.evaluate(async (held) => {
+        const box = document.getElementById('c2').getBoundingClientRect(), pv = window.orbiflow.paintView(), up = 0.22 * Math.min(pv.fitW, pv.H), cx = box.left + pv.cx - 40, cy = box.top + pv.cy - up;
+        const el = document.elementFromPoint(cx, cy), wait = (ms) => new Promise((res) => setTimeout(res, ms)), fr = () => new Promise((res) => requestAnimationFrame(() => res(0))), t0 = performance.now(), trip = () => window.orbiflow.trip();
+        const ev = (type, x, at) => { const e = new PointerEvent(type, { pointerId: 78, pointerType: 'mouse', isPrimary: true, clientX: cx + x, clientY: cy, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }); Object.defineProperty(e, 'timeStamp', { value: t0 + at }); el.dispatchEvent(e); };
+        /** Until the ring has stood for eight pictures. */
+        const stands = async () => { for (let still = 0, was = trip(), i = 0; still < 8 && i < 1500; i++) { await fr(); still = trip() === was && (held || !window.orbiflow.state().moving) ? still + 1 : 0; was = trip(); } };
+        const m0 = trip();
+        ev('pointerdown', 0, 0);
+        for (let i = 1; i <= 10; i++) { await wait(10); ev('pointermove', 8 * i, 10 * i); }
+        if (held) await stands();
+        const under = trip() - m0;
+        ev('pointerup', 80, held ? 1000 : 100);
+        await fr(); await fr();
+        const going = window.orbiflow.state().moving;
+        await stands();
+        return { under, all: trip() - m0, going, up, on: el && el.id };
+      }, held);
+    };
+    const h = await stroke(true), thrown = await stroke(false), swept = (8 / Math.PI) * 2 * Math.atan(40 / h.up);
+    ok(h.on === 'c2' && Math.abs(h.under / swept - 1) < 0.02 && Math.abs(h.all - h.under) < 1e-6 && thrown.going && thrown.all > 3 * swept,
       'under a hand that goes 80 px across the top of the ring, the ring turns by the angle the hand goes round its middle; let go as it moves, it runs on',
-      `(${h.under.toFixed(3)} of the strip under the hand, where that angle is ${swept.toFixed(3)}; ${h.after.toFixed(3)} after it)`);
+      `(${h.under.toFixed(3)} of the strip under the hand, where that angle is ${swept.toFixed(3)}; let go as it moved ${thrown.all.toFixed(3)} in all)`);
     await G.keyboard.press('Home'); await rest(G);
     // The pace. On Sun 6 Dec 2026 (22:19), at 2∗∞ in its ring, he asked to make it rotate twice as slow (0.45 rad/s
     // in Jets, down from 0.9). On Mon 14 Dec 2026 (20:44, n-1214-204449, Principle 4), Play's starting pace was

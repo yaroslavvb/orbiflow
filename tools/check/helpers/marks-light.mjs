@@ -16,10 +16,16 @@ export const steppedForMarks = (hash, device) => stepped(hash, device, [() => { 
  *   with the marks; hidden: the frames in which it says that the marks were covered }
  * (Read at every pixel of the screen: two by two brought down to one, a thin line on a dark ground is told with less light than it
  * has, and the same line in a blur is not.)
+ * `strip`: on the ring of a frieze, what lies on its strip alone. The marks bring a tint of the ground beyond the strip with them, which
+ * has a hundred times the light of the marks themselves: with the marks gone from the picture the whole of it still had 0.99 of theirs.
  */
-export const marksLight = (page, hash, hand) => page.evaluate(async ([hash, hand]) => {
+export const marksLight = (page, hash, hand, { strip = false } = {}) => page.evaluate(async ([hash, hand, strip]) => {
   const f = window.orbiflow, S = window.__step, D = window.__drive, c2 = document.getElementById('c2');
-  const light = () => { const { o } = window.__ink.grab(devicePixelRatio); let sum = 0; for (let i = 0; i < o.length; i += 3) sum += 0.2126 * o[i] + 0.7152 * o[i + 1] + 0.0722 * o[i + 2]; return (3e4 * sum) / o.length; };
+  const onStrip = (w) => {
+    const { euclidGeom: G } = f.paintView(), k = devicePixelRatio, edge = Math.exp(1 / G.ringKappa);
+    return (i) => { const r = Math.hypot((i % w) + 0.5 - k * G.cx, Math.floor(i / w) + 0.5 - k * G.cy); return r > (k * G.ringMid) / edge && r < k * G.ringMid * edge; };
+  };
+  const light = () => { const { w, o } = window.__ink.grab(devicePixelRatio), counts = strip ? onStrip(w) : () => true; let sum = 0; for (let i = 0; i < o.length; i += 3) if (counts(i / 3)) sum += 0.2126 * o[i] + 0.7152 * o[i + 1] + 0.0722 * o[i + 2]; return (3e4 * sum) / o.length; };
   const at = () => { const { view, peircePan } = f.model().st; return [...view, ...(peircePan || [])].map((x) => x.toFixed(6)).join(); };
   const wheel = () => { const r = c2.getBoundingClientRect(); c2.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, deltaX: 28, deltaY: 12, deltaMode: 0 })); };
   const frame = { turn: (i) => D.turn(i), wheel: (i) => S.frame(i < 24 ? wheel : null), play: (i) => S.frame(i === 0 || i === 36 ? () => f.goOn(i === 0) : null) }[hand];
@@ -43,7 +49,7 @@ export const marksLight = (page, hash, hand) => page.evaluate(async ([hash, hand
     rest: +rest.toFixed(2), low: +Math.min(...share).toFixed(2), high: +Math.max(...share).toFixed(2), moving: withThem.filter((p, i) => i > 0 && p.at !== withThem[i - 1].at).length, apart: withThem.filter((p, i) => p.at !== without[i].at).length,
     pops: fid.events.map((e) => `${e.kind}${e.channel ? ' of ' + e.channel : ''}`), vanished: fid.anomalies.filter((a) => /vanished|blank/.test(a.kind)).length, hidden: fid.ghost.generatorMarks?.hidden || 0,
   };
-}, [hash, hand]);
+}, [hash, hand, strip]);
 
 /**
  * Whether the marks stay as the picture moves: about as much light as at rest in every frame that was read, and nothing counted.

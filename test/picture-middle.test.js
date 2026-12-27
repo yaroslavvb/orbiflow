@@ -52,7 +52,7 @@ const both = (m, chart) => [BESIDE, SIZE[0]].map((openW) => patternOf(m, { size:
 const each = (charts, ...sigs) => charts.flatMap((chart) => sigs.map((sig) => [sig, chart]));
 /** Every chart that stands in the middle of the room it has, and those that fill the pane. */
 const STAND = [...each(['disc', 'klein', 'log', 'equi', 'area', 'soft'], '3333', '*237', '23i', 'oo'), ...each(['globe', 'projdisc', 'lambert'], '532', '*532', '33'), ...each(['riemann', 'proj'], '632', '2222'), ...each(['plane'], '5.', '*6.'), ...each(['ring'], 'ii')];
-const FILL = [...each(['band', 'uhp'], '3333', '*237'), ...each(['stereo', 'mercator'], '532'), ...each(['plane'], '442', 'ii')];
+const FILL = [...each(['band', 'uhp'], '3333', '*237'), ...each(['stereo', 'mercator'], '532'), ...each(['plane'], '442', 'ii', '.')];
 
 for (const print of Object.keys(VIEWS)) test(`${print} comes along when only the middle of the picture moves, and back again, in every chart`, () => {
   for (const [sig, chart] of STAND) {

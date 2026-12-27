@@ -1,6 +1,7 @@
 import { readPace } from '../helpers/play-pace.mjs';
 import { section, errors, ok, waitFrames, openBare, open, pickPrint, rest } from '../harness.mjs';
 import { MENU_IDS, MENU_LABELS, menuIdsOn, menuLabelsOn } from '../helpers/print-menu.mjs';
+import { middleOf } from '../helpers/middle-of.mjs';
 
 // ---- his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print he chose stays, a rosette's centre is tied to the middle, the top line goes at Command+D, the half-plane's slide is slower
 section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the next surface, a rosette\'s centre is tied to the middle, Command+D puts the top line away, the half-plane slides slower', async () => {
@@ -120,7 +121,9 @@ section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the n
     });
     const { ctx, page: P } = await open(desk, 'k=5.&print=jets', true, true);
     await jetsUp(P);
-    const box = await P.locator('#c2').boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    // (the centre stands in the middle of the room beside the controls, and not of the window, since Wed 16 Dec 2026: his
+    // note of Mon 14 Dec, 10:00, on "the circular things and shapes", "keep the original positioning where it's positioned")
+    const [cx, cy] = await middleOf(P);
     const drag = async (dx, dy) => {
       await P.mouse.move(cx + 30, cy + 20); await P.mouse.down();
       for (let k = 1; k <= 20; k++) { await P.mouse.move(cx + 30 + (dx * k) / 20, cy + 20 + (dy * k) / 20); await P.waitForTimeout(12); }
