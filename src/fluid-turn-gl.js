@@ -32,12 +32,13 @@
 //
 // Between two kept pictures the ink is carried along the film's own flow from each of them (two short steps each), and
 // the two are faded into one another: a plain fade of pictures a sixth of a second apart would show every thread of
-// ink twice. At a nozzle, where ink comes out on the spot, they are faded as they stand (fluid-turn-shaders.js, film).
+// ink twice. At a nozzle, where ink comes out on the spot, they are faded as they stand (fluid-turn-shaders.js, film), by the jets' own clock (fluid-turn-mouths.js).
 
 import { toColMajor3, clamp01 } from './gl-math.js';
 import { TURN_SOLVE, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket } from './tc-turn.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
+import { mouthsOf, mouthInk } from './fluid-turn-mouths.js';
 import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
 
 /** The ink's pictures together may take this much of the card's memory (bytes): on a touch device, and elsewhere. */
@@ -235,6 +236,7 @@ function createRing({ gl, createFbo, forgotten }) {
  *   setClock(t)               the jets' clock at the end of the step (a clock that goes back starts the film again)
  *   setGain(k)                how much of the film's ink is shown, 0 to 1
  *   setNozzle(r)              the nozzles' radius, by which the ball's page has its margin
+ *   setJets(set)              the jets (jets.js), by whose clock the mouths of those that run backwards are shown
  *   setBand({ ink, flow })    for a look at what each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`): so much of the film's
  *                             ink is shown, and so much of its flow is in the wind. Nothing in the page sets them.
  *   made()                    its programs are all there
@@ -476,9 +478,31 @@ export function createTurnGL({ gl, program, createFbo }) {
       for (let i = 0; i < hn; i++) { hueBuf[2 * i] = hues[i][0]; hueBuf[2 * i + 1] = hues[i][1]; }
       gl.uniform2fv(u.uHue, hueBuf);
     }
+    gl.uniform4f(u.uMouthInk, -1, 0, 0, 0); gl.uniform4f(u.uMouthInk2, -1, 0, 0, 0);
     ctx.blit(layerFbo.fbo, res, res);
+    drawMouths(ctx, u, domain, ball, b1, b2);
     shownOk = true;
     shown++;
+  }
+
+  let jets = null, mouths = [], mouthsFor = null, mouthsKey = '';
+  /** The layer once more in the mouth of each nozzle that runs backwards, over what is there, while its ink goes over from one colour to another: fluid-turn-mouths.js. The program, its target and all else that it is told are set. */
+  function drawMouths(ctx, u, domain, ball, b1, b2) {
+    const res = layerFbo.w;
+    if (mouthsFor !== jets?.jets || mouthsKey !== filmKey) { mouths = mouthsOf(jets, domain, ball ? ball.page : domain.kind === 'H' ? ctx.domainBox(domain) : domain); mouthsFor = jets?.jets; mouthsKey = filmKey; }
+    gl.enable(gl.SCISSOR_TEST);
+    for (const { jet, places } of mouths) {
+      const now = mouthInk(jets, jet, clock, b1), was = mouthInk(jets, jet, clock, b2);
+      if (!now && !was) continue;
+      gl.uniform4f(u.uMouthInk, ...(now || [clamp01(b1.mix), 0, 0, 0]));
+      gl.uniform4f(u.uMouthInk2, ...(was || [clamp01(b2?.mix ?? 0), 0, 0, 0]));
+      for (const { at, x, y, square: [l, f, w, h] } of places) {
+        gl.uniform2f(u.uMouthAt, ...at); gl.uniform3f(u.uMouthX, ...x); gl.uniform3f(u.uMouthY, ...y);
+        gl.scissor(Math.floor(l * res), Math.floor(f * res), Math.ceil(w * res) + 1, Math.ceil(h * res) + 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
+    gl.disable(gl.SCISSOR_TEST);
   }
   /** The layer made for this frame, where the one there is is of an earlier moment. Gives whether there is one. */
   function freshLayer(ctx, turn, domain, ball) {
@@ -596,6 +620,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     setClock(t) { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); clock = t; } },
     setGain(k) { gain = clamp01(Number(k) || 0); },
     setNozzle(r) { nozzle = r > 0 ? r : 0; },
+    setJets(set) { jets = set; },
     setBand({ ink, flow } = {}) { if (Number.isFinite(ink)) band.ink = ink; if (Number.isFinite(flow)) band.flow = flow; shownOk = false; return { ...band }; },
     made: () => made,
     /** Whether the card is still making what the film is drawn with, all of which is asked for by this. (Not where it has refused one: there is nothing to wait for.) */

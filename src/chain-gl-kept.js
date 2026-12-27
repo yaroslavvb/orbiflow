@@ -122,7 +122,8 @@ void main() {
     }
     if (from < 0) continue;
     vec4 seen = from == 0 ? texture(uSrc, ownWay(at)) : from == 1 ? texture(uOne, at) : texture(uTwo, at);
-    light += uLight[i] * (seen - gone * ground);       // (the print's own light, and no more of it than was there)
+    // (the print's own light, by as much of it as was there. What goes to the rim whole, a stone at infinity, comes to no more than white)
+    light += uLight[i] * clamp(seen - gone * ground, vec4(0.0), vec4(1.0 - gone));
     sum += uLight[i] * (1.0 - gone);
   }
   if (sum > 1e-4) o = mix(light / sum, ground, goneAt(w));

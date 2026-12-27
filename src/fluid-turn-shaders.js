@@ -210,6 +210,9 @@ uniform sampler2D uSrc;
 out vec4 o;
 void main() { o = pow(max(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0), vec4(0.0)), vec4(1.0 / 3.0)); }`;
 
+/** Up to how far from the middle of a nozzle that runs backwards, in its radii, its ink goes by its own clock alone (fluid-turn-mouths.js), and from where on not at all. (A stream's ink, laid once, has a quarter of its strength at 1.2 radii.) */
+export const MOUTH = Object.freeze({ whole: 1.2, end: 2.2 });
+
 /**
  * The layer: the film's ink at every place of the grid, each kept picture carried along the film's wind to the
  * film's time (at a nozzle as it stands: film), carried over by ρ and its inks turned. It is a picture of its own;
@@ -222,6 +225,11 @@ uniform vec3 uT2;                        // (the same of the film a period befor
 uniform float uW2;
 uniform int uHueN;
 uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
+uniform vec2 uMouthAt;                   // (a nozzle that runs backwards, where it stands in this picture)
+uniform vec3 uMouthX;                    // (how far one goes there for the picture's width, in the nozzle's radii, and for its height)
+uniform vec3 uMouthY;
+uniform vec4 uMouthInk;                  // (how far its ink has gone over from A to B, and what it has beside that, in its own colours; under 0: there is none here)
+uniform vec4 uMouthInk2;                 // (and in the film a period before)
 out vec4 o;` + HYP_MINKOWSKI_GLSL + TURN_PLACE_GLSL + TURN_PAGE_GLSL + CARRY_UNIFORMS_GLSL + `
 vec4 dec(vec4 c) { return c * c * c; }
 ` + CARRIED_GLSL + CUBIC_GLSL + `
@@ -235,7 +243,8 @@ float apart(vec4 a, vec4 b) { vec4 d = a - b; float s = dot(d, d); return s * s;
 // But ink comes out of a nozzle on the spot, and not from behind it. There the two pictures are far apart once they are
 // carried and alike as they stand, so there they are shown as they stand, or the nozzle fades between any two of them.
 // A thin thread that goes by between the two is on neither as it stands: more ink in the carried ones speaks for them.
-vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t) {
+// And a nozzle goes dark, or lights up, sooner than from one picture to the next: where one is (mouth) they are faded as far as its own clock says (gone; fluid-turn-mouths.js).
+vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t, float mouth, float gone) {
   float ka = 0.5 * t.x, kb = 0.5 + 0.5 * t.x;
   vec2 fa = texture(va, x).xy, fb = texture(vb, x).xy;
   vec2 xm = carried(x, -0.5 * t.y, x, mix(fa, fb, ka)), xa = carried(x, -t.y, xm, flowAt(va, vb, xm, ka));
@@ -243,7 +252,7 @@ vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t
   vec4 a = dec(max(cubicAt(ia, xa), vec4(0.0))), b = dec(max(cubicAt(ib, xb), vec4(0.0))), a0 = dec(texture(ia, x)), b0 = dec(texture(ib, x));
   float k = clamp(t.x, 0.0, 1.0), moved = apart(a, b);
   float still = moved / (moved + apart(a0, b0) + 0.03 * apart(max(a + b, a0 + b0), a0 + b0) + 1e-4);
-  return mix(mix(a, b, k), mix(a0, b0, k), still);
+  return mix(mix(mix(a, b, k), mix(a0, b0, k), still), mix(a0, b0, gone), mouth);
 }
 // (jets.js, tcRecolour: the ink takes the turn of the colour it is nearest to in hue; how light and how strong it is stay)
 vec3 recolour(vec3 c) {
@@ -270,10 +279,14 @@ void main() {
   vec4 f;
   vec2 src = turnPartner(uv, ij, f);
   if (f.x < -1.5) { o = vec4(0.0); return; }
-  vec4 c = film(uIA, uIB, uVA, uVB, src, uT1);
-  if (uW2 > 0.0) c = mix(c, film(uIA2, uIB2, uVA2, uVB2, src, uT2), uW2);
+  vec2 off = uv - uMouthAt;
+  float mouth = uMouthInk.x < 0.0 ? 0.0 : 1.0 - smoothstep(${MOUTH.whole}, ${MOUTH.end}, length(off.x * uMouthX + off.y * uMouthY));
+  if (uMouthInk.x >= 0.0 && mouth <= 0.0) discard;                    // (a pass for a mouth is over what is there, and leaves the rest of it)
+  vec4 c = film(uIA, uIB, uVA, uVB, src, uT1, mouth, uMouthInk.x);
+  if (uW2 > 0.0) c = mix(c, film(uIA2, uIB2, uVA2, uVB2, src, uT2, mouth, uMouthInk2.x), uW2);
   c = clamp(c, vec4(0.0), vec4(1.0));
   c.rgb = recolour(c.rgb);
+  if (mouth > 0.0) c.rgb = clamp(c.rgb + mouth * c.a * mix(uMouthInk.yzw, uMouthInk2.yzw, uW2), vec3(0.0), vec3(1.0));
   o = c;
 }`;
 
