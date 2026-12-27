@@ -52,6 +52,17 @@ section('the print is chosen from a list: prints and cuts', async () => {
   // (the black ground of Fri 18 Dec 2026, n-1218-145816: two prints that both leave most of the ground bare now share it; the Jets and the Clocks
   // were 2.0 % apart in one run of three. The limit was 3 %.)
   ok(least > 0.015, 'no two prints draw the same picture', `(the two most alike, ${which}: ${(least * 100).toFixed(1)} % of the pixels differ)`);
+  /** To each copy of the feature f about the middle, the pixels that came to it of the yellow that a chosen point is marked with, between the pictures k0 and k0s. */
+  const litAt = (f) => L.evaluate((f) => {
+    const o = window.orbiflow, D = o.disc, [a, b] = [window.__k0, window.__k0s], w = window.__sw, k = w / document.getElementById('c2').getBoundingClientRect().width;
+    const yellow = (d, i) => d[i] > 150 && d[i + 1] > 0.6 * d[i] && d[i + 2] < 0.6 * d[i + 1];
+    return o.scene().cones.filter((c) => c.f === f && c.p[2] < 12).map(({ p }) => {
+      const X = k * (D.cx() + (D.Rpx() * p[0]) / (1 + p[2])), Y = k * (D.cy() - (D.Rpx() * p[1]) / (1 + p[2]));
+      let n = 0;
+      for (let y = Math.round(Y - 9 * k); y <= Y + 9 * k; y++) for (let x = Math.round(X - 9 * k); x <= X + 9 * k; x++) { const i = 4 * (y * w + x); if (yellow(b, i) && !yellow(a, i)) n++; }
+      return n;
+    });
+  }, f);
   // (the prints that stand still: the Fluid, the Jets, the Ripples and the Clocks are never the same picture twice.
   // Draw's wheels and balls are held at one moment for it: what he drew is to stay where it is under a Cut.)
   for (const k of kinds.filter((x) => x !== 'commas' && x !== 'fluid' && x !== 'jets' && x !== 'waves' && x !== 'clocks')) {
@@ -64,7 +75,9 @@ section('the print is chosen from a list: prints and cuts', async () => {
     await snap(L, 'k0');
     await L.evaluate(() => window.orbiflow.choose({ f: 0 })); await waitFrames(L, 2);
     await snap(L, 'k0s');
-    const marked = await diff(L, 'k0', 'k0s');
+    // (every copy of it, by itself. Until Sun 27 Dec 2026 it was a thousandth of the whole picture, and since the marks are smaller toward the rim it has been .07 of a hundredth: his note of Thu 17 Dec, 12:06,
+    //  "as everything around it shrinks, the generator size should also shrink")
+    const marked = await diff(L, 'k0', 'k0s'), lit = await litAt(0), seen = lit.length >= 6 && lit.every((n) => n >= 3);
     await L.evaluate(() => { window.orbiflow.choose({ f: 3 }); window.orbiflow.cut(); }); await rest(L);
     await L.evaluate(() => window.orbiflow.choose(null)); await waitFrames(L, 2);
     await snap(L, 'k1');
@@ -78,7 +91,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
     // (and so is the Quotient where its pieces are the fan, as on 2345: each pair of pants has its hue and the cut
     // between two is in ink, since his word of Sun 20 Dec 2026, "use hues for different pants")
     else if (k === 'quotient') ok((await state(L)).cuts.length === 1 && moved > 0.05 && twisted > 0.004, 'quotient, the fan on 2345: a Cut is seen in it (a hue for each pair of pants of the cut the surface stands in, the cut in ink), and a Twist moves it', `(after the Cut ${(moved * 100).toFixed(1)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
-    else ok((await state(L)).cuts.length === 1 && moved < 0.003 && marked > 0.001 && twisted > 0.004, `${k}: a Cut does not move it, a Twist does, and a feature that is chosen is marked in it`, `(after the Cut ${(moved * 100).toFixed(3)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
+    else ok((await state(L)).cuts.length === 1 && moved < 0.003 && seen && twisted > 0.004, `${k}: a Cut does not move it, a Twist does, and a feature that is chosen is marked in it`, `(after the Cut ${(moved * 100).toFixed(3)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %, its copies lit by ${lit.join(' ')} px; after the Twist ${(twisted * 100).toFixed(1)} %)`);
     if (k === 'draw') await L.evaluate(() => window.orbiflow.draw(null));
   }
   {
