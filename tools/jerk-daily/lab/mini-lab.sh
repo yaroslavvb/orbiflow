@@ -336,8 +336,9 @@ if want ratchet; then
       for id in $IDS; do set -- "$@" --section-id "$id"; done
       ( cd "$CLONE" && "$TO" -k 20 "$T" node "$CLONE/tools/ratchet.mjs" --jobs "$JOBS" "$@" < /dev/null ) >> "$RUN/ratchet.out" 2>> "$RUN/ratchet.err"
       CODE=$?
+      # (one that is cut by the night's end and not by its own limit has no such line, and is not held against its sections)
+      case "$CODE" in 124|137) reap; [ "$T" -eq "$LIMIT" ] || break ;; esac
       printf '\n@@batch %s\n' "$CODE" >> "$RUN/ratchet.out"
-      case "$CODE" in 124|137) reap ;; esac
     done < "$RUN/batches.txt"
     echo "$CODE" > "$RUN/ratchet.code"
     echo $(( $(date +%s) - S0 )) > "$RUN/ratchet.sec"

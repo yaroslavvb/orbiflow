@@ -1,6 +1,6 @@
 // Main's browser checks over several nights (tools/lib/night-checks.mjs): which sections a night takes, and main's health put together from each one's last turn. On each of the thirteen nights from 15 to 27 Dec 2026 the
 // lab's one run of all of them was stopped before its end, and nothing was judged. The class: a night with all its minutes, one with few, one that is cut in the middle of a batch, one whose batch could not be judged, a
-// section that is slow, runs alone, is new, has left the checks or has not had its turn; a failure that is new, known, passes at its second try, stands from an earlier night, is mended, or has been taken up by the list.
+// section that is slow, never ends, runs alone, is new, has left the checks or has not had its turn; a failure that is new, known, passes at its second try, stands from an earlier night, is mended, or has been taken up by the list.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as LIB from '../tools/lib/ratchet.mjs';
@@ -82,10 +82,32 @@ test('a night that is cut, or whose batch cannot be judged, keeps what its other
   const cut = of(night([logged({ [a]: { 'it stands': 'ok' } }), 0], [logged({ [b]: { 'it slides': 'ok' }, [c]: { 'it turns': 'ok' } }, { cut: true }), 124]));
   assert.deepEqual([cut.ratchet.complete, cut.ratchet.sectionsRan, cut.ratchet.freshCount], [true, 1, 0]);
   assert.deepEqual(cut.ratchet.notes, ['a batch of 2 sections ran past its time']);
-  assert.deepEqual(Object.keys(cut.kept.sections), [sections[0].id], 'the sections of the lost batch come first the next night');
+  assert.deepEqual(sections.map((s) => [cut.kept.sections[s.id].night, cut.kept.sections[s.id].lost]), [['2026-12-28', undefined], ['', 1], ['', 1]], 'the sections of the lost batch have had no turn');
+  assert.match(cut.checks.why, /^1 section of 3 ran tonight, .*: 2 have not/);
+  const ended = of(`${logged({ [a]: { 'it stands': 'ok' } })}\n@@batch 0\n${logged({ [b]: { 'it slides': 'ok' } }, { cut: true })}`);
+  assert.deepEqual([ended.ratchet.notes, Object.keys(ended.kept.sections)], [['the night ended in a batch of 1 section'], [sections[0].id]], 'and one that only the night cut short is not held against its sections');
   const spoilt = of(night([logged({ [a]: { 'it stands': 'ok' } }, { spoilt: 'worker worker-2 exited abnormally during "section 1"' }), 2]), { sections: { [sections[1].id]: { night: '2026-12-27', ms: 5000, total: 1, failing: [], fresh: [] } } });
   assert.deepEqual([spoilt.ratchet.complete, spoilt.ratchet.freshCount, spoilt.checks.failing], [false, null, null]);
   assert.match(spoilt.ratchet.why, /a batch was not judged: worker worker-2 exited abnormally during "section 1"/);
   assert.equal(spoilt.kept.sections[sections[1].id].night, '2026-12-27');
   assert.match(of('').ratchet.why, /no batch of the checks ran/);
+});
+
+test('a section that never ends takes no other with it for long: what was lost with it comes first and in fewer, and alone it is a failure with a name', () => {
+  const sections = sectionsOf(60), stuck = sections[4], names = new Map(sections.map((s) => [s.id, s.name])), sizes = [];
+  let r = null;
+  const go = (n, isStuck) => {
+    const batches = planChecks({ sections, was: r?.kept, seconds: 900, jobs: 4 });
+    assert.ok(batches.every((b, i) => !i || !b.ids.includes(stuck.id) || !isStuck || batches.slice(0, i).every((c) => c.ids.length <= 32)));
+    const of = (ids) => Object.fromEntries(ids.map((id) => [names.get(id), { 'it stands': 'ok' }])), hangs = (ids) => isStuck && ids.includes(stuck.id);
+    sizes.push(batches.find((b) => b.ids.includes(stuck.id)).ids.length);
+    r = healthOf({ batches: batchesOf(night(...batches.map(({ ids }) => (hangs(ids) ? [logged(of(ids), { cut: true }), 124] : [logged(of(ids)), 0])))), sections, was: r?.kept, lib: LIB, baseline: { failing: [] }, night: `2026-12-2${n}` });
+  };
+  for (let n = 1; n <= 4; n++) go(n, true);
+  assert.ok(sizes[0] > 8 && sizes[1] === 8 && sizes[2] === 2 && sizes[3] === 1, `it is in batches of ${sizes}`);
+  assert.equal(Object.values(r.kept.sections).filter((s) => s.night).length, 60, 'all the others have had their turn meanwhile');
+  assert.deepEqual(r.ratchet.fresh, [{ section: stuck.name, what: 'the section never ends, alone too' }]);
+  assert.deepEqual([r.checks.failing, r.checks.total], [1, 60]);
+  go(5, false);
+  assert.deepEqual([r.ratchet.freshCount, r.checks.failing, sizes.at(-1), r.kept.sections[stuck.id].lost], [0, 0, 1, undefined], 'and once it ends it is one of them again');
 });

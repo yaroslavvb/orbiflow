@@ -677,7 +677,7 @@ async function main(argv) {
     if (sections && log !== null && lib && baseline) {
       const N = await nights();
       health = N.healthOf({ batches: N.batchesOf(log), sections, was: readJson(kept), lib, baseline, night: arg('--date'), sha: read(path.join(run, 'head.txt'))?.slice(0, 40) ?? null });
-      if (kept && health.ratchet.complete) { fs.writeFileSync(`${kept}.tmp`, `${JSON.stringify(health.kept)}\n`); fs.renameSync(`${kept}.tmp`, kept); }
+      if (kept) { fs.writeFileSync(`${kept}.tmp`, `${JSON.stringify(health.kept)}\n`); fs.renameSync(`${kept}.tmp`, kept); }
     }
   }
   const result = assemble(readRun(run), {

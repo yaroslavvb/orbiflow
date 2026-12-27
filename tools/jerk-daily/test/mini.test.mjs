@@ -283,11 +283,11 @@ test('end to end on a fake orbiflow: its own clone at origin/main, each step in 
   assert.equal(j2.ratchet, null, 'a step not asked for is not run');
 
   // a night whose batch is stopped at the end of its time: what was kept stays, and the failure of the night before stands
-  const r3 = bash(['--work', work, '--remote', `file://${remote}`, '--date', '2026-12-14', '--steps', 'ratchet', ...LIGHT], { HOME: join(dir, 'home'), JD_TEST_CUT: '1' });
+  const r3 = bash(['--work', work, '--remote', `file://${remote}`, '--date', '2026-12-14', '--steps', 'ratchet', ...LIGHT, '--ratchet-min', '6'], { HOME: join(dir, 'home'), JD_TEST_CUT: '1' });
   const j3 = lastLine(r3.stdout);
   assert.equal(j3.ratchet.complete, false);
   assert.match(j3.ratchet.why, /a batch of 2 sections ran past its time/);
-  assert.equal(kept()[FAKE_SECTIONS[1].id].night, NIGHT);
+  assert.deepEqual([kept()[FAKE_SECTIONS[1].id].night, kept()[FAKE_SECTIONS[1].id].lost], [NIGHT, 1]);
 });
 
 test('the gates and the clone\'s guards: too little disk, a folder that is not a clone, a clone of another address, a held lock', (t) => {

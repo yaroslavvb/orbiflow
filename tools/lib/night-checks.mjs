@@ -7,6 +7,8 @@
 // What is kept from night to night (health.json in the lab's folder): for each section the night of its last turn, main's commit then, how long it took, how many checks it has and which failed. One that had no turn
 // tonight keeps its word: what failed in it still fails, and is not mended because nobody looked.
 //
+// A section that never ends takes its batch with it. So what was lost with a batch comes first the next night and in smaller ones, of eight, of two and then alone; and what does not end alone is a failure like any other.
+//
 // Used by tools/jerk-daily/lab/mini-lab.sh (by way of mini-result.mjs --plan-checks) and mini-result.mjs. Pure functions; tried in test/night-checks.test.js.
 
 /** A section that was never timed takes so long, s; a batch goes on for so long at the least; and so much of the time is for the sections: the rest goes to the build, the browsers' starts and the new failures, which run once more alone. */
@@ -17,23 +19,27 @@ const UNTIMED = 30, BATCH = 240, FOR_SECTIONS = 0.8;
  *   sections   [{ id, name, solo }], as tools/check.mjs --list-json has them;   was   what is kept (health.json);   seconds, jobs   how long there is, and how many run at a time (one that is `solo` runs alone)
  */
 export function planChecks({ sections, was = null, seconds, jobs = 4 }) {
-  const kept = was?.sections ?? {}, all = sections.map((s, i) => ({ id: s.id, night: kept[s.id]?.night ?? '', at: i, takes: (kept[s.id]?.ms ? kept[s.id].ms / 1000 : UNTIMED) * (s.solo ? jobs : 1) }));
+  const kept = was?.sections ?? {}, all = sections.map((s, i) => ({ id: s.id, night: kept[s.id]?.night ?? '', lost: kept[s.id]?.lost ?? 0, at: i, takes: (kept[s.id]?.ms ? kept[s.id].ms / 1000 : UNTIMED) * (s.solo ? jobs : 1) }));
   // (those that never had a turn come first, every third of them: a night has some of each part of the page)
   all.sort((a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : a.night ? a.at - b.at : (a.at % 3) - (b.at % 3) || a.at - b.at));
   let room = FOR_SECTIONS * seconds * jobs;
   const mine = all.filter((s) => { if (s.takes > room) return false; room -= s.takes; return true; });
   const batches = [];
-  let ids = [], sum = 0, longest = 0;
+  let ids = [], sum = 0, longest = 0, lost = 0;
   const close = () => { if (ids.length) batches.push({ limit: Math.round(2 * Math.max(longest, sum / jobs) + BATCH), ids }); ids = []; sum = longest = 0; };
-  for (const s of mine.sort((a, b) => b.takes - a.takes)) { ids.push(s.id); sum += s.takes; longest = Math.max(longest, s.takes); if (sum / jobs >= Math.max(BATCH, longest)) close(); }
+  for (const s of mine.sort((a, b) => b.lost - a.lost || b.takes - a.takes)) {
+    if (s.lost !== lost) close();
+    lost = s.lost; ids.push(s.id); sum += s.takes; longest = Math.max(longest, s.takes);
+    if (sum / jobs >= Math.max(BATCH, longest) || (lost && ids.length >= 32 >> (2 * lost))) close();
+  }
   close();
   return batches;
 }
 
-/** The batches of a night's log: each ends with a line of the lab's, `@@batch <its exit code>`; one that has none was cut with the night. */
+/** The batches of a night's log, { text, code }: each ends with a line of the lab's, `@@batch <its exit code>`; one that has none was cut with the night (`night`). */
 export function batchesOf(text) {
   const parts = String(text ?? '').split(/^@@batch (\d+)$/m), out = [];
-  for (let i = 0; i < parts.length; i += 2) if (parts[i].trim()) out.push({ text: parts[i], code: parts[i + 1] === undefined ? 124 : Number(parts[i + 1]) });
+  for (let i = 0; i < parts.length; i += 2) if (parts[i].trim()) out.push({ text: parts[i], ...(parts[i + 1] === undefined ? { code: 124, night: true } : { code: Number(parts[i + 1]) }) });
   return out;
 }
 
@@ -55,7 +61,14 @@ export function healthOf({ batches, sections, was = null, lib, baseline, night, 
   let ran = 0, build = null;
   for (const b of batches) {
     const v = lib.evaluateRatchetTranscript(b.text, baseline, { whole: false, exitCode: b.code }), run = v.parsedPass1;
-    if (!v.valid) { reasons.push(b.code === 124 || b.code === 137 ? `a batch of ${plural(run?.plan?.selectedSections?.length ?? 0, 'section')} ran past its time` : `a batch was not judged: ${cut(v.invalidReasons[0], 200)}`); continue; }
+    if (!v.valid) {
+      const its = (run?.plan?.selectedSections ?? []).filter((s) => listed.has(s.id)), late = b.code === 124 || b.code === 137, down = /exited abnormally/.test(v.invalidReasons.join(' '));
+      reasons.push(b.night ? `the night ended in a batch of ${plural(its.length, 'section')}` : late ? `a batch of ${plural(its.length, 'section')} ran past its time` : `a batch was not judged: ${cut(v.invalidReasons[0], 200)}`);
+      if (b.night || !(late || down)) continue;
+      const alone = its.length === 1 && kept[its[0].id]?.lost >= 2 && { what: late ? 'the section never ends, alone too' : 'the section takes its browser down, alone too' };
+      for (const { id, name } of its) kept[id] = alone ? { night, sha, ms: null, total: 1, failing: [alone.what], fresh: [{ section: cut(name, 300), ...alone, key: lib.keyOf(name, alone.what) }], lost: 3 } : { night: '', total: 0, failing: [], fresh: [], ...kept[id], lost: (kept[id]?.lost ?? 0) + 1 };
+      continue;
+    }
     const once = new Set(v.flaky.map((c) => c.key)), fails = run.checks.filter((c) => c.status === 'FAIL' && !once.has(c.key));
     for (const r of run.sectionRecords) {
       const mine = (c) => c.section === r.section;
@@ -67,7 +80,7 @@ export function healthOf({ batches, sections, was = null, lib, baseline, night, 
     mended.push(...v.mended.map(brief)); gone.push(...v.gone.map(brief)); flaky.push(...v.flaky.map(brief));
     build ??= v.build ?? null;
   }
-  const at = Object.entries(kept), standing = at.flatMap(([id, s]) => s.fresh.map((f) => ({ ...f, section: cut(listed.get(id), 300), ...(s.night === night ? {} : { what: `${f.what} (as of the night of ${s.night})` }) })));
+  const at = Object.entries(kept).filter(([, s]) => s.night), standing = at.flatMap(([id, s]) => s.fresh.map((f) => ({ ...f, section: cut(listed.get(id), 300), ...(s.night === night ? {} : { what: `${f.what} (as of the night of ${s.night})` }) })));
   const fresh = [...astray, ...standing].map(({ key, ...f }) => f), never = sections.length - at.length, judged = ran > 0;
   const ratchet = {
     ran: true, complete: judged, valid: judged, invalidReasons: reasons, via: 'lib', whole: judged && ran >= sections.length, sectionsRan: ran, sectionsListed: sections.length, ...sum,

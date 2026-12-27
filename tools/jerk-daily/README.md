@@ -172,8 +172,10 @@ and runs the lab there over ssh.
      `test/check-baseline.json` does not. All of them take an hour and more, so a night takes those whose turn is the
      longest ago, as many as its 25 minutes are for, in batches that are judged one by one
      (`tools/lib/night-checks.mjs`). All have had a turn after about three nights. What each section said at its last turn
-     is kept in `~/work/orbiflow-jerk-daily/health.json` on the mini. It does not start with the load over 8. (On the 13
-     nights from 15 to 27 Dec 2026 one run of them all was stopped before its end, and nothing was judged.)
+     is kept in `~/work/orbiflow-jerk-daily/health.json` on the mini. A batch that does not end is stopped, and its
+     sections come first the next night and in smaller ones, until the one that never ends is alone and named. It does
+     not start with the load over 8. (On the 13 nights from 15 to 27 Dec 2026 one run of them all was stopped before its
+     end, and nothing was judged.)
 - **The rotation** covers every print of `orbiflow.state().prints` within a week, in every chart of its kind. The prints
   come from the running page. The charts come from the page's own lists (`src/chart.js`, `src/sphere-chart.js`,
   `src/euclid-chart.js`). One surface of each kind a night comes from `data/famous-orbifolds.json`, turned by the night.
