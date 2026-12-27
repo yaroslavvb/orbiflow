@@ -652,6 +652,7 @@
     "src/slider-pace.js": "fluid",
     "src/smear.js": "model",
     "src/smooth.js": "motion",
+    "src/sphere-bands.js": "sphere3d",
     "src/sphere-chart.js": "sphere3d",
     "src/sphere-cube-faces.js": "sphere3d",
     "src/sphere-dashes.js": "sphere3d",

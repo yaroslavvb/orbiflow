@@ -1254,7 +1254,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     if (isFluid && o.fluidOverlaySkip) return true;
     setSphereShown(f, scSMarks);
-    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
     c2RimKey = rimKey;
     return true;
   }

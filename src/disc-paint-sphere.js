@@ -2,11 +2,12 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { sheetOf, sheetCopies, onKnot } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, isFlipT3, strokeSphereDashes, chordAtLimb, cutAtLimb } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb } from './sphere-draw.js';
+import { GLOBE_ID } from './chart-ids.js';
 import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk, globeLightInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, EDGE_MIN, strokeRim, shadeLimb } from './paint-2d.js';
+import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim, shadeLimb } from './paint-2d.js';
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
@@ -16,25 +17,6 @@ const rpxBaseOf = (W, H, Rpx, zoom) => {
   const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   return Rpx > 0 ? Rpx / z : Math.max(10, (0.94 * Math.min(W, H)) / 2);
 };
-
-function traceS2ClippedZ0(path, w, closed, cx, cy, Rpx) {
-  const m = w.length, total = closed ? m : m - 1;
-  let penDown = false, drew = false;
-  for (let i = 0; i < total; i++) {
-    const a = w[i], b = w[(i + 1) % m];
-    if (a[2] < 0 && b[2] < 0) { penDown = false; continue; }
-    let p0 = a, p1 = b, broke = false;
-    if (a[2] < 0 && b[2] >= 0) { p0 = chordAtLimb(a, b); penDown = false; }
-    else if (a[2] >= 0 && b[2] < 0) { p1 = chordAtLimb(a, b); broke = true; }
-    const x0 = cx + Rpx * p0[0], y0 = cy - Rpx * p0[1];
-    const x1 = cx + Rpx * p1[0], y1 = cy - Rpx * p1[1];
-    if (!penDown) { path.moveTo(x0, y0); penDown = true; }
-    path.lineTo(x1, y1);
-    drew = true;
-    if (broke) penDown = false;
-  }
-  return drew;
-}
 
 /** Which way round its own middle a piece of the globe goes, seen from outside: 1 against the clock, −1 with it. */
 function turnOf(w) {
@@ -336,13 +318,13 @@ export function createSpherePainter(labelTracker) {
   /**
    * Paint the 2D canvas 3D orthographic globe (weave, commas, collars, mirrors, glides, marks, name pills, shading, rim).
    */
-  function paintSphereGlobe(ctx, { o, scS, viewS, nS, W = 0, H = 0, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim = true, commaStats, markStats }) {
+  function paintSphereGlobe(ctx, { o, scS, viewS, nS, W = 0, H = 0, cx, cy, Rpx, dark, ground, edge, ink, isFluid, marksOff, rim = true, commaStats, markStats }) {
     const minDim = Math.max(1, Math.min(W > 0 ? W : 2 * cx, H > 0 ? H : 2 * cy));
     const byFS = conesByFeature(scS, nS);
     const selCS = (o.sel && o.sel.cones) || new Set();
-    const RIB_S = o.ribbon || 0.075;
-    // Trace a 3D unit-sphere polyline onto path, clipping segments accurately at the limb z = 0
-    const traceS2 = (path, pts, M, closed, fillMode = false, trackCommaSpan = false) => {
+    // An outline of the ball as it is filled: cut where it goes behind the globe (Sutherland-Hodgman against z >= 0), and round by the rim's own arc there.
+    // (counted: how much of the window it takes is told)
+    const traceS2 = (path, pts, M, counted = false) => {
       if (!pts || pts.length < 2) return false;
       const m = pts.length;
       const w = new Array(m);
@@ -353,38 +335,34 @@ export function createSpherePainter(labelTracker) {
         if (p[2] >= 0) anyFront = true;
       }
       if (!anyFront) return false;
-      if (fillMode) {
-        // Sutherland-Hodgman clip against z >= 0, preserving exact circular limb arcs when crossing z = 0
-        const clipped = [];
-        for (let i = 0; i < m; i++) {
-          const a = w[i], b = w[(i + 1) % m];
-          const inA = a[2] >= 0, inB = b[2] >= 0;
-          if (inA) clipped.push({ p: a, idx: i, limbEnter: false });
-          if (inA !== inB) clipped.push({ p: cutAtLimb(a, b), idx: i, limbEnter: !inA && inB });
-        }
-        if (clipped.length < 3) return false;
-        const sense = clipped.filter((c) => c.limbEnter).length === 1 ? turnOf(w) : 0;
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (let i = 0; i < clipped.length; i++) {
-          const cur = clipped[i], prev = clipped[(i + clipped.length - 1) % clipped.length];
-          const px = cx + Rpx * cur.p[0], py = cy - Rpx * cur.p[1];
-          if (trackCommaSpan && Number.isFinite(px) && Number.isFinite(py)) {
-            if (px < minX) minX = px;
-            if (px > maxX) maxX = px;
-            if (py < minY) minY = py;
-            if (py > maxY) maxY = py;
-          }
-          if (i === 0) path.moveTo(px, py);
-          else if (cur.limbEnter && Math.abs(prev.p[2]) < 1e-6 && Math.abs(cur.p[2]) < 1e-6) addLimbArc(path, prev, cur, w, m, cx, cy, Rpx, sense);
-          else path.lineTo(px, py);
-        }
-        const first = clipped[0], last = clipped[clipped.length - 1];
-        if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx, sense);
-        if (trackCommaSpan && commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
-        path.closePath();
-        return true;
+      const clipped = [];
+      for (let i = 0; i < m; i++) {
+        const a = w[i], b = w[(i + 1) % m];
+        const inA = a[2] >= 0, inB = b[2] >= 0;
+        if (inA) clipped.push({ p: a, idx: i, limbEnter: false });
+        if (inA !== inB) clipped.push({ p: cutAtLimb(a, b), idx: i, limbEnter: !inA && inB });
       }
-      return traceS2ClippedZ0(path, w, closed, cx, cy, Rpx);
+      if (clipped.length < 3) return false;
+      const sense = clipped.filter((c) => c.limbEnter).length === 1 ? turnOf(w) : 0;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < clipped.length; i++) {
+        const cur = clipped[i], prev = clipped[(i + clipped.length - 1) % clipped.length];
+        const px = cx + Rpx * cur.p[0], py = cy - Rpx * cur.p[1];
+        if (counted && Number.isFinite(px) && Number.isFinite(py)) {
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+        if (i === 0) path.moveTo(px, py);
+        else if (cur.limbEnter && Math.abs(prev.p[2]) < 1e-6 && Math.abs(cur.p[2]) < 1e-6) addLimbArc(path, prev, cur, w, m, cx, cy, Rpx, sense);
+        else path.lineTo(px, py);
+      }
+      const first = clipped[0], last = clipped[clipped.length - 1];
+      if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx, sense);
+      if (counted && commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
+      path.closePath();
+      return true;
     };
 
     ctx.save();
@@ -399,48 +377,8 @@ export function createSpherePainter(labelTracker) {
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
-    // 1. Spherical weave (great-circle bands) — plain or Kagome interlaced over/under
-    if (!isFluid && o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
-      const bands = o.sphereWeave.bands;
-      if (o.woven) {
-        for (let bi = 0; bi < bands.length; bi++) {
-          const b = bands[bi], path = new Path2D();
-          if (!traceS2(path, b.pts, viewS, true, false)) continue;
-          const w = kagomeBandW(b, Rpx);
-          if (bi > 0 && globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = kagomeBandHalo(w); ctx.stroke(path); }
-          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = kagomeBandEdge(w); ctx.stroke(path);
-          ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
-        }
-        forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
-          bothHemispheres: false,
-          acceptQ: (q) => q[2] >= 0.02,
-        }, (band, q, tVec, near, bUnder, sinCross) => {
-          const angHalf = globePatchReach(bands, near, bUnder, sinCross, Rpx), w = kagomeBandW(band, Rpx);
-          const haloP = new Path2D(), rimP = new Path2D(), bodyP = new Path2D();
-          if (!traceS2(haloP, sampleArcS2(q, tVec, angHalf, 8), null, false, false)) return;
-          traceS2(rimP, sampleArcS2(q, tVec, angHalf * 1.04, 8), null, false, false);
-          traceS2(bodyP, sampleArcS2(q, tVec, angHalf * 1.08, 8), null, false, false);
-          ctx.save();
-          ctx.lineCap = 'butt';
-          if (globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = kagomeBandHalo(w); ctx.stroke(haloP); }
-          ctx.strokeStyle = edgeInk(band.color, edge); ctx.lineWidth = kagomeBandEdge(w); ctx.stroke(rimP);
-          ctx.strokeStyle = band.color; ctx.lineWidth = w; ctx.stroke(bodyP);
-          ctx.restore();
-        });
-      } else {
-        for (const b of bands) {
-          const path = new Path2D();
-          if (!traceS2(path, b.pts, viewS, true, false)) continue;
-          const w = plainBandW(b, Rpx);
-          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = plainBandEdge(w); ctx.stroke(path);
-          ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
-        }
-      }
-    }
-
-    // 2 & 3. Spherical commas and collars (outline-only collars paint underneath commas)
     const paintSphereCommas2D = () => {
-    if (!isFluid && o.sphereCommas && o.sphereCommas.polys && o.sphereCommas.polys.length) {
+    if (o.sphereCommas && o.sphereCommas.polys && o.sphereCommas.polys.length) {
       const byCol = new Map();
       const roundS2 = (path, pts, M) => {
         const m = pts.length;
@@ -468,85 +406,18 @@ export function createSpherePainter(labelTracker) {
         let path = byCol.get(col);
         if (!path) byCol.set(col, (path = new Path2D()));
         // (one that faces the eye whole: the curve through its points; one the limb cuts: its straight sides, cut)
-        if (roundS2(path, p.pts, viewS)) commaStats.round++; else { traceS2(path, p.pts, viewS, true, true, true); commaStats.plain++; }
+        if (roundS2(path, p.pts, viewS)) commaStats.round++; else { traceS2(path, p.pts, viewS, true); commaStats.plain++; }
       }
       for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
     }
     };
 
-    // 3. Spherical collars / pebbles / rings / ripples
-    const paintSphereCollars2D = () => {
-    if (!isFluid && o.collar && o.collar.length) {
-      for (let f = nS - 1; f >= 0; f--) {
-        const got = o.collar[f];
-        if (!got) continue;
-        const strands = got.strands ? got : [got];
-        const at = collarPlaces(scS, byFS, f);
-        if (!at.length) continue;
-        const col = o.colors[f] || '#0072B2';
-        const flipCol = got.flipColor || null;
-        const hasStrandCols = strands.some((s) => s && (s.color || s.flipColor));
-        const detFlip = (flipCol || hasStrandCols) ? at.map((c) => isFlipT3(c.T)) : null;
-        const buckets = new Map();
-        const getBucket = (hex) => {
-          let b = buckets.get(hex);
-          if (!b) buckets.set(hex, (b = { fillP: null, edgeP: null, plainP: null, mailP: null, mailW: 3, edgeW: 1.1, plainW: 1.6 }));
-          return b;
-        };
-        const hiMailP = selCS.has(f) ? new Path2D() : null, hiPlainP = selCS.has(f) ? new Path2D() : null;
-        let hasHiMail = false, hasHiPlain = false, hiMailW = 3, hiPlainW = 1.6;
-        for (const poly of strands) {
-          if (!poly || poly.length < 2) continue;
-          const open = !!poly.open, look = poly.look || 'mail';
-          const rib = poly.rib || RIB_S, wmax = collarWmax(poly);
-          const wPx = Math.max(0.9, Math.min(wmax, rib * 2 * Rpx));
-          const uCol = poly.color || col;
-          const fCol = poly.flipColor || flipCol || uCol;
-          for (let ci = 0; ci < at.length; ci++) {
-            const c = at[ci];
-            const b = getBucket(detFlip && detFlip[ci] ? fCol : uCol);
-            if (look === 'fill') {
-              if (!b.fillP) b.fillP = new Path2D();
-              if (!traceS2(b.fillP, poly, c.T, !open, true)) { /* no-op */ }
-              else b.hasFill = true;
-            } else if (look === 'edge') {
-              b.edgeW = Math.max(EDGE_MIN, Math.min(wmax, wPx));
-              if (!b.edgeP) b.edgeP = new Path2D();
-              if (traceS2(b.edgeP, poly, c.T, !open, false)) b.hasEdge = true;
-            } else if (look === 'plain') {
-              b.plainW = Math.max(0.8, Math.min(wmax, wPx));
-              if (!b.plainP) b.plainP = new Path2D();
-              if (traceS2(b.plainP, poly, c.T, !open, false)) b.hasPlain = true;
-              if (hiPlainP && traceS2(hiPlainP, poly, c.T, !open, false)) { hasHiPlain = true; hiPlainW = b.plainW; }
-            } else {
-              b.mailW = Math.max(1.0, Math.min(wmax, wPx));
-              if (!b.mailP) b.mailP = new Path2D();
-              if (traceS2(b.mailP, poly, c.T, !open, false)) b.hasMail = true;
-              if (hiMailP && traceS2(hiMailP, poly, c.T, !open, false)) { hasHiMail = true; hiMailW = b.mailW; }
-            }
-          }
-        }
-        if (selCS.has(f)) {
-          ctx.strokeStyle = glowInk(dark);
-          if (hasHiMail) { ctx.lineWidth = hiMailW + Math.max(4, hiMailW * 0.9); ctx.stroke(hiMailP); }
-          if (hasHiPlain) { ctx.lineWidth = hiPlainW + 4; ctx.stroke(hiPlainP); }
-        }
-        for (const [bCol, b] of buckets) if (b.hasFill) { ctx.fillStyle = bCol; ctx.fill(b.fillP); }
-        for (const [bCol, b] of buckets) if (b.hasMail) {
-          ctx.strokeStyle = edgeInk(bCol, edge);
-          ctx.lineWidth = b.mailW + Math.max(1.1, b.mailW * 0.34);
-          ctx.stroke(b.mailP);
-          ctx.strokeStyle = bCol;
-          ctx.lineWidth = b.mailW;
-          ctx.stroke(b.mailP);
-        }
-        for (const [bCol, b] of buckets) if (b.hasEdge) { ctx.strokeStyle = edgeInk(bCol, edge); ctx.lineWidth = b.edgeW; ctx.stroke(b.edgeP); }
-        for (const [bCol, b] of buckets) if (b.hasPlain) { ctx.strokeStyle = bCol; ctx.lineWidth = b.plainW; ctx.stroke(b.plainP); }
-      }
+    // (the bands of the weave and of the features' strands as the flat charts lay them: this one has all of the ball in front, up to its rim, and the ground of a globe)
+    if (!isFluid) {
+      const p = { G: { chartId: GLOBE_ID, W, H, cx, cy, Rpx, RpxBase: rpxBaseOf(W, H, Rpx, o.zoom) }, o, ground: globeGrad, edge, dark, viewS, isDisc: true, zCut: -0.02, scS, nS, selCS, fillOf: (path, poly, c) => traceS2(path, poly, c.T) };
+      paintStereoWeave(ctx, p);
+      inOrder(o, paintSphereCommas2D, () => paintStereoCollars(ctx, p, byFS));
     }
-    };
-    if (outlinesFirst(o.collar)) { paintSphereCollars2D(); paintSphereCommas2D(); }
-    else { paintSphereCommas2D(); paintSphereCollars2D(); }
 
     // 4. Spherical mirror arcs & antipodal glides
     const markScS = (!marksOff && scS && o.omitGen && o.omitGen.omit)
