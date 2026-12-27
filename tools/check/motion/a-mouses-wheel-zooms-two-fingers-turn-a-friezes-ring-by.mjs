@@ -46,7 +46,8 @@ section('his notes of Mon 7 Dec 2026, 10:14 and 10:12: a mouse\'s wheel zooms; t
   }
   { // (a frieze on its ring: the fingers turn it as a finger that drags there would)
     const { ctx: xc, page: P } = await mouseCtx('k=22i&chart=ring');
-    const b = await P.locator('.stage-disc').boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, R = 0.3 * Math.min(b.width, b.height);
+    // (about the ring's own middle, which on a wide window stands beside the controls and not in the middle of the pane, since his notes of Sun 13 to Tue 15 Dec 2026)
+    const { cx, cy, R } = await P.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), v = window.orbiflow.paintView(); return { cx: r.left + v.cx, cy: r.top + v.cy, R: 0.64 * v.Rpx }; });
     const at = () => P.evaluate(() => window.orbiflow.model().st.view[2]);
     const pad = (x, y, dx, dy, n) => P.evaluate(async ({ x, y, dx, dy, n }) => {
       const el = document.elementFromPoint(x, y);

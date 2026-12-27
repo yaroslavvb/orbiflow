@@ -8,7 +8,7 @@ export async function inertialHelpers(W) {
   const play = async (moves) => {
     const got = await W.evaluate(async ([x, y, moves]) => {
       const el = document.elementFromPoint(x, y), fr = () => new Promise((r) => requestAnimationFrame(() => r(0)));
-      const rec = [], homes = [];
+      const rec = [], homes = [], began = performance.now();
       const snap = () => { const sc = window.orbiflow.scene(), out = []; if (sc) for (const c of sc.cones) if (!c.port && c.p[2] < 9) out.push(c.f, c.p[0], c.p[1], c.p[2]); rec.push(out); };
       const probe = () => { window.orbiflow.shot(); homes.push({ mid: window.orbiflow.home(), cones: window.orbiflow.scene().cones.filter((c) => !c.port && c.p[2] < Math.cosh(9)).map((c) => [c.f, c.p[0], c.p[1], c.p[2]]) }); };
       snap();
@@ -16,7 +16,8 @@ export async function inertialHelpers(W) {
         if (mv.probe) { probe(); continue; }
         if (mv.wait) { const t0 = performance.now(); while (performance.now() - t0 < mv.wait) { await fr(); snap(); } continue; }
         if (mv.w) el.dispatchEvent(new WheelEvent('wheel', { deltaX: mv.w[0], deltaY: mv.w[1], clientX: x, clientY: y, bubbles: true, cancelable: true }));
-        else if (mv.t) el.dispatchEvent(new PointerEvent(mv.t[0], { pointerId: 91, pointerType: 'touch', isPrimary: true, clientX: x + mv.t[1], clientY: y + mv.t[2], bubbles: true, cancelable: true, button: 0, buttons: mv.t[0] === 'pointerup' ? 0 : 1 }));
+        // (a finger at that place, and when: its speed is reckoned by its events' own times. By the machine's it was let go as fast as frames came, and a run of thirty lengths of the picture has no digits left below)
+        else if (mv.t) el.dispatchEvent(Object.defineProperty(new PointerEvent(mv.t[0], { pointerId: 91, pointerType: 'touch', isPrimary: true, clientX: x + mv.t[1], clientY: y + mv.t[2], bubbles: true, cancelable: true, button: 0, buttons: mv.t[0] === 'pointerup' ? 0 : 1 }), 'timeStamp', { value: began + mv.t[3] }));
         await fr(); snap();
       }
       for (let i = 0; i < 900 && (window.orbiflow.state().moving || i < 12); i++) { await fr(); snap(); }
