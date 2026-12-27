@@ -103,6 +103,26 @@ test('nobody waits for a program that was let go of, of a context that is lost, 
   it.card.at += 1e10; assert.deepEqual([links.isLinked(it.gl, slow), links.isInLine()], [true, false]);
 });
 
+// (what a painter had begun as its context was taken away nobody asks for again: gl3.js and waves-gl.js begin anew on the same context. To every question about such a one a browser answers null)
+test('a program that the card knows nothing of any more holds up nobody, and is no sign of a card that links side by side', () => {
+  const it = createCard(), box = drawer(), links = visit(box, it), { getProgramParameter } = it.gl, gone = new Set();
+  it.gl.getProgramParameter = (prog, what) => (gone.has(prog) ? null : getProgramParameter(prog, what));
+  const old = [it.link(links, 50), it.link(links, 60)];
+  assert.equal(links.isInLine(), true);
+  // the context is taken away and given back, and nobody has asked meanwhile
+  for (const { prog } of old) gone.add(prog);
+  it.card.until = it.card.at;
+  const anew = it.link(links, 30);
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew)], [true, false]);
+  it.card.at = 31;
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, anew), links.isBeside(), visit(box, it).isBeside()], [false, true, false, false]);
+  assert.equal(links.isLinked(it.gl, old[0]), false, 'whoever still asks for it is told that it is not there');
+  // let go of behind another that the card is at
+  const at = it.link(links, 40), let_ = it.link(links, 1);
+  gone.add(let_.prog);
+  assert.deepEqual([links.isInLine(), links.isLinked(it.gl, at), links.isBeside()], [true, false, false]);
+});
+
 test('of a card that does not say when a program is linked nothing is kept, and it is asked nothing', () => {
   const it = createCard({ says: false }), links = visit(drawer(), it), st = it.link(links, 1000);
   assert.deepEqual([links.isInLine(), links.isLinked(it.gl, st), it.card.polls], [false, true, 0]);

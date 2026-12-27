@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { askAhead, bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, limitsOf, setAnisotropy, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
+import { askAhead, bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, limitsOf, probeFormat, setAnisotropy, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
 import { createMockGl } from './_gl-mock.js';
 
 function createRecorderGl() {
@@ -197,4 +197,13 @@ test('what a painter wants to know of its card is asked as its context opens, an
     }
   }
   assert.deepEqual(left, []);
+});
+
+// (a card that goes down as the page opens takes the context with it, and says of a lost one that it can draw into nothing. The fluid asks again as it comes back, and went without its half floats for that whole visit)
+test('what the card can draw into is asked once of a context, and again of one that was lost as it was asked', () => {
+  let lost = true, asked = 0;
+  const { gl } = createMockGl({ own: () => ({ isContextLost: () => lost, FRAMEBUFFER_COMPLETE: 0x8cd5, checkFramebufferStatus: () => { asked++; return lost ? 0x8cdd : 0x8cd5; } }) }), can = () => probeFormat(gl, 1, 2, 3, 4);
+  assert.equal(can(), false);
+  lost = false;
+  assert.deepEqual([can(), can(), asked], [true, true, 2]);
 });

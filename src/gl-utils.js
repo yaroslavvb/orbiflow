@@ -515,8 +515,10 @@ const formats = new WeakMap();                 // (of each context, what its car
  */
 export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR) {
   const known = formats.get(gl) || formats.set(gl, new Map()).get(gl), key = [internalFormat, format, type, filter].join();
-  if (!known.has(key)) known.set(key, askFormat(gl, internalFormat, format, type, filter));
-  return known.get(key);
+  if (known.has(key)) return known.get(key);
+  const can = askFormat(gl, internalFormat, format, type, filter);
+  if (!gl.isContextLost?.()) known.set(key, can);     // (one that was lost meanwhile says no to all of it, and is asked again as it comes back)
+  return can;
 }
 function askFormat(gl, internalFormat, format, type, filter) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
