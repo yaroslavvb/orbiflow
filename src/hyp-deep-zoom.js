@@ -699,9 +699,11 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
  * The camera for a pane in which the chart has a unit of `unit` px at a zoom of 1 (the disc's radius; the band's own), and in which a strip stands `upright`: its lengths go with the pane, about the middle of it, as the whole
  * picture's do below 16 times. The same camera where nothing has changed. (Its radius, 1 / kap, stayed that of the size before, until the next step of a zoom took the new one: there the picture leapt, by 850 px as a laptop at 22
  * times had gone to the whole screen. The half-plane has no such length.)
+ * By its rim the camera's frame is told from the strip's edge, and the picture turns with the strip. Far inside (mode 2) it stands upright on the screen, and only the way to the edge would turn: zoomed out again the picture lay across
+ * its strip, off its own line for good. There the strip is turned as the edge comes near again.
  */
 export function deepInPane(d, unit, upright) {
-  const by = d.kap * unit * Math.exp(d.logZ), turned = d.chartId === BAND_ID && upright !== Math.abs(d.nx) > 0.5;
+  const by = d.kap * unit * Math.exp(d.logZ), turned = d.chartId === BAND_ID && d.mode !== 2 && upright !== Math.abs(d.nx) > 0.5;
   if (!(by > 0 && by < Infinity) || (Math.abs(by - 1) < 1e-9 && !turned)) return d;
   const { logH0 } = d, log = Math.log(by);
   return { ...d, h0Px: by * d.h0Px, kap: d.kap / by, vRefPx: by * d.vRefPx, scalePx: by * d.scalePx, logScalePx: d.logScalePx + log, ...(Number.isFinite(logH0) ? { logH0: logH0 + log } : null), ...(turned ? { nx: d.ny, ny: d.nx } : null) };

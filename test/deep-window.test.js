@@ -13,7 +13,7 @@ import { fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
 import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
-import { deepAsChart, deepInPane, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
+import { DEEP_EXIT_LOG_Z, deepAsChart, deepInPane, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, exitDeepToChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { apply, fromOrigin, inv, mul, tx } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { shader } from './_glsl-card.js';
@@ -231,6 +231,21 @@ test('past 16 times the camera goes with the pane: what stood in the middle stan
       deepProjectInto(d, W, H, apply(S, q.p), old); const off = Math.hypot(old[0] - (W / 2 + (x - W / 2) / f), old[1] - (H / 2 + (y - H / 2) / f)); assert.ok(off < 0.05, `${at}: ${x.toFixed(0)}, ${y.toFixed(0)} comes from ${off.toFixed(1)} px beside its place`);
     }
   }
+});
+
+// Far inside a strip the camera stands upright on the screen, and the way to the strip's edge is kept for the way out alone. As that was turned with the pane and the picture was not, a phone that had gone to the whole window at 40 times, and an iPad
+// turned round at 60, came out again with the pattern across the strip, a quarter round from the line that it repeats along. (Found as the last of the pass was read, Sat 26 Dec 2026, Hub #570.)
+test('a pane that turns while the picture is past 16 times in a strip: on the way out the pattern lies along its strip again, however far in it was', () => {
+  const geom = (W, H) => chartGeom('band', W, H, 0, 1), fit = (d, W, H) => deepInPane(d, geom(W, H).SBase, !!geom(W, H).upright), inside = new Set();
+  for (const [[W0, H0], [W, H]] of [[[421, 421], [443, 771]], [[443, 771], [421, 421]], [[1376, 894], [894, 1376]], [[894, 1376], [1376, 894]], [[443, 771], [771, 443]], [[1705, 850], [1705, 1080]]]) for (const z of [17, 22, 40, 60, 300]) for (const [x, y] of [[0.5, 0.5], [0.3, 0.6]]) {
+    const { deep, T_enter } = enterDeepFromChart(chartGeom('band', W0, H0, 0, 16), W0, H0, Math.log(16)); let d = fit(deep, W0, H0), way = inv(T_enter);
+    const to = (log, w, h) => { const n = Math.ceil(Math.abs(log - d.logZ) / 0.05), by = (log - d.logZ) / n; for (let i = 0; i < n; i++) { const s = stepDeepZoom(d, w, h, by, x * w, y * h, geom(w, h).RpxBase, geom(w, h).SBase); way = mul(inv(s.S_picToOld), way); d = fit(s.deep, w, h); } };
+    to(Math.log(z), W0, H0); inside.add(d.mode); d = fit(d, W, H); to(DEEP_EXIT_LOG_Z - 1e-9, W, H);
+    // (the strip's own line, by its unit normal: it lies level where that points straight up)
+    const n = apply(mul(inv(exitDeepToChart(d, W, H, geom(W, H).RpxBase, geom(W, H).SBase).T_exit), way), [0, 1, 0]), turn = (Math.atan2(n[0], n[1]) * 180) / Math.PI;
+    assert.ok(Math.abs(turn) < 0.01 && Math.abs(n[2]) < 1e-3, `${z} times in ${W0} x ${H0}, out in ${W} x ${H}: the line lies ${turn.toFixed(1)} degrees round and ${n[2].toFixed(3)} aside`);
+  }
+  assert.deepEqual([...inside].sort(), [2, 4], 'both of the strip\'s cameras were turned');
 });
 
 // A step of the flow is as long as a part of the picture a few hundred times in. What it brought from beyond the window's border was read from the border's last texel, one level band to a step, and a stream's front went through the picture
