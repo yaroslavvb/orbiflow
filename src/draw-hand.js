@@ -34,7 +34,7 @@ const sameTol = (set) => (set && set.room > 0 ? 0.1 * set.room : 1e-6);
  */
 export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   const { chosen } = ui, { frame, folded } = parts.keep, { pick, pickedItem, mine, addMade, putInPlace, changed, showPicked } = parts.acts;
-  let stroke = null;                    // the line under the pen: { id (the pointer's), line, px, style, most (the most px that a length has had on its way), step (how far the hand's last move went, px) }, and for a radial view { pen, two, gone, wide } (widen)
+  let stroke = null;                    // the line under the pen: { id (the pointer's), line, px, style, most (the most px that a length has where it began, and in a radial view all along its way), step (how far the hand's last move went, px) }, and for a radial view { pen, two, gone, wide } (widen)
   let stand = null;                     // the thing being stood: { id, type, P, scale, at, hit, item, moved }; or
                                         // the chosen thing in the hand: the same with { grip, of } (see start)
   let penId = null, penUpAt = -Infinity;   // the pencil that is down, and when the last one lifted
@@ -184,8 +184,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const [dx, dy] = [xy[0] - stroke.px[0], xy[1] - stroke.px[1]], d = Math.hypot(dx, dy);
     // (how far the hand went, as a length of the surface: by the smaller of the chart's sizes at the two ends)
     const grew = extendLine(stroke.line, u.P, stroke.step / Math.min(u.least, stroke.least));
-    if (stroke.two && fr.radial && d > 0) widen(fr.radial.middle, dx, dy, d);
-    stroke.px = xy; stroke.least = u.least; stroke.most = Math.max(stroke.most, u.most); stroke.far += d;
+    if (stroke.two && fr.radial && d > 0) { widen(fr.radial.middle, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
+    stroke.px = xy; stroke.least = u.least; stroke.far += d;
     return grew;
   }
   /**
