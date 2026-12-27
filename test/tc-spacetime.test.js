@@ -734,15 +734,15 @@ test('what the fluid is held to: the half of the group that keeps time\'s direct
   // The page says on the picture what its fluid does not keep. Where the engine shows the fluid of the forward copies as a film run
   // backwards in the others nothing need be said (fluid-turn-gl.js, test/tc-turn.test.js): on a ball, a strip and a rosette
   // too since Thu 24 Dec 2026, his note of Tue 22 Dec, 20:23. Offsets beside the reversal, and offsets and colours alone, are held
-  // there on a ball, since Sun 27 Dec on a strip (∞∞ with two colours had that sentence on it all through his longest view of the
-  // day before), and on no rosette.
+  // there on a ball, and since Sun 27 Dec on a strip and a rosette: "Only the sources follow the offsets. Flow feedback is
+  // unavailable here." had stood on ∞∞ with two colours all through his longest view of the day before.
   const REVERSAL = 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
-  const OFFSETS = 'Only the sources follow the offsets. Flow feedback is unavailable here.', FEW = 'Some jet copies could not be placed.';
+  const FEW = 'Some jet copies could not be placed.';
   for (const [sig, text, want] of [
     ['*333', 't2.r0.r0.r0', ''], ['*442', 't4.r1.r0.r0', ''], ['*642', 't4.r1.0.r2', ''], ['432', 'c2.1.0_t2.r0.0', ''], ['*532', 't2.r0.r0.r0', ''], ['*', 't2.r0', ''], ['2*3', 't2.r0.1', ''],
-    ['*∞∞', 't2.r0', ''], ['22∞', 't2.r0.0', ''], ['*4.', 't2.r0.r0', ''], ['6.', 't2.r1', ''], ['22∞', 't2.r0.1', ''], ['*4.', 't2.r0.1', OFFSETS],
+    ['*∞∞', 't2.r0', ''], ['22∞', 't2.r0.0', ''], ['*4.', 't2.r0.r0', ''], ['6.', 't2.r1', ''], ['22∞', 't2.r0.1', ''], ['*4.', 't2.r0.1', ''],
     ['∞∞', 'c2.1_t2.1', ''], ['∞×', 't3.1', ''], ['∞*', 't2.0.1', ''], ['*∞∞', 't2.0.1', ''], ['22∞', 'c2.1.0', ''], ['2*∞', 't2.1.1', ''], ['*22∞', 'c2.0.0.1_t2.0.0.1', ''],
-    ['*4.', 't2.0.1', OFFSETS], ['4.', 'c2.1', OFFSETS], ['*442', 't2.0.1.0', ''], ['332', 't3.1.2', ''],
+    ['*4.', 't2.0.1', ''], ['4.', 'c2.1', ''], ['6.', 't3.1', ''], ['*442', 't2.0.1.0', ''], ['332', 't3.1.2', ''],
   ]) {
     const { d } = layJets(sig, text);
     assert.equal(lawSaid(d), want, `${sig} ${text}`);

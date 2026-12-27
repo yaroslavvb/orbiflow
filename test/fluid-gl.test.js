@@ -2900,8 +2900,8 @@ test('Time + Color keeps each 2D solver tick through a fast swipe only for delay
       ['444', 'c4.1.2_t2.0.1', true], ['444', 'c4.1.2', false], ['444', '', false],
       ['333', 't3.1.2', true], ['*632', 'c2.0.1.0_t2.1.0.1', true], ['*632', 'c2.0.1.0', false],
       ['o', 't2.1.0', true], ['o', '', false],
-      // (a strip as a torus, since its fluid is held to its offsets: Sun 27 Dec 2026)
-      ['*22i', 't2.1.0', true], ['ii', 'c2.1_t2.1', true], ['*22i', 'c2.1.0', false], ['ii', '', false],
+      // (a strip and a rosette as a torus, since their fluid is held to its offsets: Sun 27 Dec 2026)
+      ['*22i', 't2.1.0', true], ['ii', 'c2.1_t2.1', true], ['*22i', 'c2.1.0', false], ['ii', '', false], ['4.', 't4.1', true], ['4.', 'c2.1', false],
     ]) {
       tcClear();
       const m = makeModel(parseSignature(sig)), name = sig + '/' + law;

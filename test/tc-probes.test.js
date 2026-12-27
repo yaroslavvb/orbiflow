@@ -68,6 +68,8 @@ test('flat turns, slides and mirrors wrap through the solver lattice, including 
     ['*632', 'c2.0.1.0_t2.1.0.1', [{ lag: 3, perm: same }, { lag: 0, perm: swap }, { lag: 3, perm: same }]],
     // (strips, whose fluid is held to their law since Sun 27 Dec 2026: ∞∞ as he had it the day before, a glide, and two turns)
     ['ii', 'c2.1_t2.1', [{ lag: 3, perm: swap }]], ['ix', 't3.1', [{ lag: 2, perm: id }]], ['22i', 'c2.1.0_t2.0.1', [{ lag: 0, perm: swap }, { lag: 3, perm: same }]],
+    // (and rosettes, by turns that are no shuffle of a grid)
+    ['4.', 't4.1', [{ lag: 1.5, perm: id }]], ['6.', 't3.1', [{ lag: 2, perm: id }]], ['*5.', 'c2.1.1_t2.1.1', [{ lag: 3, perm: swap }, { lag: 3, perm: swap }]],
   ]) {
     const d = domainFor(sig, text), probes = makeTcProbes(d);
     checkLayout(probes, slots);
@@ -78,9 +80,9 @@ test('flat turns, slides and mirrors wrap through the solver lattice, including 
         const mid = d.frieze ? 0.5 : 0, k = 8 * j + 2 * (i + 1), u = uv[k], v = uv[k + 1] - mid;
         const y = [u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1];
         const [x0, x1] = apply(d.tc.gens[i].M, y);
-        assert.ok(Math.abs(wrap(x0 * d.inv[0] + x1 * d.inv[1] - uv[8 * j])) < 1e-6);
-        const across = x0 * d.inv[2] + x1 * d.inv[3] + mid - uv[8 * j + 1];
-        assert.ok(Math.abs(d.frieze ? across : wrap(across)) < 1e-6, `${sig} ${text}: a strip does not go round across itself`);
+        const along = x0 * d.inv[0] + x1 * d.inv[1] - uv[8 * j], across = x0 * d.inv[2] + x1 * d.inv[3] + mid - uv[8 * j + 1];
+        assert.ok(Math.abs(d.rosette ? along : wrap(along)) < 1e-6, `${sig} ${text}: a rosette goes round neither way`);
+        assert.ok(Math.abs(d.frieze || d.rosette ? across : wrap(across)) < 1e-6, `${sig} ${text}: nor a strip across itself`);
       }
     }
     assert.notEqual(probes.slots[0].perm, d.tc.hold.list[0].p);

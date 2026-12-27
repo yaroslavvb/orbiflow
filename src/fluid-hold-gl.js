@@ -15,7 +15,7 @@
 // finds the film where the film is not left too fast; a much stronger hand does not settle.
 //
 // On a flat surface (the fluid's torus, or a strip, which goes round along itself alone) a generator is a shuffle of the
-// piece's own coordinates. On the hyperbolic plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for every
+// piece's own coordinates, and on a rosette's square a turn about its middle. On the hyperbolic plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for every
 // place of the fluid's grid where g⁻¹ takes it, brought back into the fluid's piece by a symmetry that costs
 // nothing, and how the flow there is turned on the way back (the form of the engine's own fold table). The flow
 // alone is held: the ink follows a flow that has the law. The sphere's fluid is another engine (a cube of six
@@ -294,7 +294,7 @@ export function createHoldGL({ gl, program, createFbo }) {
   }
 
   /** The pull. (The units: the flat one has the flow at 0 and the pasts from 1; the hyperbolic one the flow at 0, the piece's own fold at 1, the generators' tables at 2 to 4 and the pasts from 5.) */
-  function pull(ctx, { prog, u }, dt, isH) {
+  function pull(ctx, { prog, u }, dt, isH, isDisc) {
     const { SIM_RES, velFbo } = ctx;
     gl.useProgram(prog);
     if (isH) {
@@ -305,6 +305,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     } else {
       gl.uniform1i(u.uRes, SIM_RES);
       gl.uniform1i(u.uCopy, 0);
+      gl.uniform1i(u.uDisc, isDisc ? 1 : 0);
       pastBound = true;
     }
     gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
@@ -345,7 +346,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     // (the hyperbolic plane: the generators' tables, baked now that there is something to pull with, so that a
     // slider, under which the flow's past starts again with every shape, bakes none for a generator that costs time)
     if (isH && !ensureTables(ctx, hold.list, domain)) return hand.fail('No loop found. The symmetry map is unavailable.');
-    return pull(ctx, isH ? planeP : flatP, dt, isH);
+    return pull(ctx, isH ? planeP : flatP, dt, isH, !!domain?.rosette);
   }
 
   const { reset, setClock, setRate, getRate } = hand;

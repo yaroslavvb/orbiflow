@@ -1159,8 +1159,6 @@ function planOf(base, sig, link, clocks) {
     kind, sig, text, uid, clocks, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
-    // (offsets are asked for that the engine holds no fluid to: a rosette's, fluid-gl-film.js, holdOf)
-    unheld: !!base.rosette && heldSet(kind, gens, images, m).some(heldCosts),
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
     pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null,
   };
@@ -1207,8 +1205,8 @@ function planOf(base, sig, link, clocks) {
     // the fluid lives on the same square with those alone.
     const syms = base.syms.filter((s) => valOf(symPlane(base, s)) === 0);
     if (syms.length * N !== base.syms.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
-    // (the engine holds no rosette's fluid to its offsets yet, fluid-gl-film.js: the jets alone lay them down)
-    tc.hold = null;
+    // (a turn about the square's middle is a map of the square whatever its angle: no shuffle in whole numbers, as on a torus)
+    tc.hold = tcHoldOf(gens, images, tc.period / m, base.inv, base.e1, base.e2, uid, m, onCell);
     tc.turn = tcTurnOf(tc, { inv: base.inv, E1: base.e1, E2: base.e2 });
     const turns = syms.filter((s) => s.det > 0).length;
     return { kind, index: N, tc, domain: { ...base, syms, rosette: { ...base.rosette, n: turns, mirror: syms.length > turns }, tc } };
@@ -1304,15 +1302,16 @@ export function heldSet(kind, gens, images, m) {
  * with its linear part in the plane A (by rows), the parts of the period that g costs, and how g moves the colours
  * (`p`, which the engine does not use: the flow has no colour; the checks of the law read it):
  *   { part (seconds), key, list: [{ M, t, A, parts, p }…] }   (all active generators, or null)
- * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell.
+ * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell. `on`: how a motion lies in it; a rosette's
+ * square, whose turns are about its middle, takes them in any numbers (onCell).
  */
-export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0) {
+export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0, on = onTorus) {
   const list = [];
   heldSet('E', gens, images, m).forEach((g) => {
     const v = g.v;
     if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
-    const on = onTorus(invIso('E', g.M), inv, E1, E2);
-    if (on) list.push({ ...on, parts: v.t, p: v.p.slice() });            // (one that does not keep the torus is not held)
+    const laid = on(invIso('E', g.M), inv, E1, E2);
+    if (laid) list.push({ ...laid, parts: v.t, p: v.p.slice() });        // (one that does not keep the torus is not held)
   });
   if (!list.length) return null;
   return { part, list, key: uid + '|' + list.map((g) => g.M.join(',') + '/' + g.t.map((x) => x.toFixed(6)).join(',') + '/' + g.parts).join(';') };

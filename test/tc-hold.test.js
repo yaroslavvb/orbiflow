@@ -17,11 +17,12 @@ import { createHoldGL, holdBracket, HOLD_PROGRAMS, HOLD_VEL_FS, HOLD_VEL_H_FS, H
 import { buildFaceShader, SYNC_VEL_SPEC, CURL_SPEC, VORTICITY_SPEC } from '../src/fluid-sphere-shaders.js';
 import { MAX_FLUID_WALLS, SYNC_VEL_FS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, ADVECT_VEL_FS } from '../src/fluid-shaders-sim.js';
 import { createFluidGL } from '../src/fluid-gl.js';
+import { holdOf } from '../src/fluid-gl-film.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { resetFlags } from '../src/flags.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';
 import { tcGens, tcLocate } from '../src/tc-kernel.js';
-import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
+import { EUCLID_FRIEZES, rosetteKey, rosetteStreams } from '../src/euclid-rosette.js';
 import { wrapOf } from '../src/fluid-kept-gl.js';
 
 tcSetRetryMs(0);
@@ -42,14 +43,16 @@ function lay(sig, text) {
 function isTheJetsLaw(sig, text, entries) {
   const { d, jets } = lay(sig, text), h = d.tc.hold, m = d.tc.m;
   assert.ok(h && h.list.length === entries, `${sig} ${text}: ${entries} generators cost something (${h ? h.list.length : 0})`);
+  assert.equal(holdOf(d), h, `${sig} ${text}: and the engine takes it`);
   assert.ok(Math.abs(h.part - d.tc.period / m) < 1e-12, 'one part of the period');
   const len = (du, dv) => Math.hypot(du * d.e1[0] + dv * d.e2[0], du * d.e1[1] + dv * d.e2[1]), sc = Math.hypot(d.e1[0], d.e1[1]);
   for (const g of h.list) {
-    assert.ok(g.M.every(Number.isInteger) && Math.abs(g.M[0] * g.M[3] - g.M[1] * g.M[2]) === 1, 'a shuffle of the torus: whole numbers, one to one');
+    assert.ok((d.rosette || g.M.every(Number.isInteger)) && Math.abs(Math.abs(g.M[0] * g.M[3] - g.M[1] * g.M[2]) - 1) < 1e-9, 'a shuffle of the torus: whole numbers, one to one (a rosette\'s turns: any)');
     assert.ok(g.parts >= 0 && g.parts < m);
     for (const j of jets) {
       // the place that g⁻¹ carries the jet to holds a jet of the same nozzle, `parts` of the period earlier, headed as g⁻¹ heads it
-      const u = [g.M[0] * j.uv[0] + g.M[1] * j.uv[1] + g.t[0], g.M[2] * j.uv[0] + g.M[3] * j.uv[1] + g.t[1]];
+      // (in a rosette's square, whose own turns are no shuffles either, that place itself and none a whole side off)
+      const u = [g.M[0] * j.uv[0] + g.M[1] * j.uv[1] + g.t[0], g.M[2] * j.uv[0] + g.M[3] * j.uv[1] + g.t[1]].map((x) => (d.rosette ? x - Math.floor(x) : x));
       const head = [g.A[0] * j.ahead[0] + g.A[1] * j.ahead[1], g.A[2] * j.ahead[0] + g.A[3] * j.ahead[1]];
       const want = (((j.tph || 0) - g.parts / m) % 1 + 1) % 1;
       // (and in the colour that g carries to this jet's: "ink(g x) = σ(g) ink(x)")
@@ -82,7 +85,7 @@ test('all seven strips: every half, third, quarter and colouring that they take 
       tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
       if (!buildFluidDomain(m)?.tc) continue;                                     // (an offset that does not fit the group)
       const d = isTheJetsLaw(sig, text, parts.filter(Boolean).length);
-      assert.ok(d.frieze && !d.tc.unheld && !d.tc.holdProblem, `${sig} ${text}: nothing is left out`);
+      assert.ok(d.frieze && !d.tc.holdProblem, `${sig} ${text}: nothing is left out`);
       // (a strip goes round along itself alone: what a generator does across it is to keep it or to turn it over, about its middle line)
       for (const g of d.tc.hold.list) assert.ok(g.M[1] === 0 && g.M[2] === 0 && Math.abs(g.M[3]) === 1 && Math.abs(wrapD(g.t[1])) < 1e-12, `${sig} ${text}: the ends stay ends (${g.M} | ${g.t})`);
       own++; if (d.tcCells > 1) long++;
@@ -91,6 +94,33 @@ test('all seven strips: every half, third, quarter and colouring that they take 
     taken += own;
   }
   assert.ok(taken >= 50 && long >= 25, `${taken} assignments, ${long} of them on a piece of several strips`);
+  tcClear();
+});
+
+// (the rosettes the same day: until then theirs was held to none either, and with no hand the flow of 6• in thirds stood 88 % of its strength from its law)
+test('every rosette that has a fluid: every half, third, quarter, fifth and colouring that it takes is handed to the hand whole, as a turn or a mirror about the middle of its square', () => {
+  let taken = 0, oblique = 0;
+  for (const mirror of [false, true]) for (let n = mirror ? 1 : 2; rosetteStreams(rosetteKey(n, mirror)); n++) {
+    const sig = rosetteKey(n, mirror).replace(/\d\d/, '($&)'), m = makeModel(sig), k = tcGens(baseFluidDomain(m), 0).length;
+    let own = 0;
+    for (const head of ['t2', 't3', 't4', 't5', 'c2', 'c3']) for (let bits = 1; bits < (1 << k); bits++) {
+      const parts = Array.from({ length: k }, (_, i) => (bits >> i) & 1), text = `${head}.${parts.join('.')}`;
+      tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+      if (!buildFluidDomain(m)?.tc) continue;                                     // (an offset that does not fit the group)
+      const d = isTheJetsLaw(sig, text, parts.filter(Boolean).length);
+      assert.ok(d.rosette && !d.tc.holdProblem, `${sig} ${text}: nothing is left out`);
+      for (const { M, t } of d.tc.hold.list) {
+        assert.ok(Math.abs(M[0] * M[2] + M[1] * M[3]) < 1e-9 && Math.abs(M[0] ** 2 + M[1] ** 2 - 1) < 1e-9, `${sig} ${text}: it keeps lengths (${M})`);
+        assert.ok([0, 1].every((i) => Math.abs(wrapD(0.5 * (M[2 * i] + M[2 * i + 1]) + t[i] - 0.5)) < 1e-9), `${sig} ${text}: and the middle of the square (${t})`);
+        if (!M.every((x) => Math.abs(x - Math.round(x)) < 1e-6)) oblique++;
+      }
+      own++;
+    }
+    // (no half fits 3•, no third 4•: of an odd order the parts are few. 7•, 11• take none of these)
+    assert.ok(own >= 1 || [7, 11].includes(n), `${sig}: ${own} assignments`);
+    taken += own;
+  }
+  assert.ok(taken >= 30 && oblique >= 15, `${taken} assignments, ${oblique} generators of them no shuffle of a grid`);
   tcClear();
 });
 
@@ -298,9 +328,8 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
       return null;
     };
 
-    // Which pieces ask for the hand: a flat piece, a frieze too, and a hyperbolic one, with cusps too (his note of Fri 11 Dec 2026,
-    // 22:46); not (were it handed one) a rosette, nor a flat piece handed a curved hand, nor a hyperbolic
-    // piece handed a flat one or with no walls.
+    // Which pieces ask for the hand: a flat piece, a frieze and a rosette too, and a hyperbolic one, with cusps too (his note of Fri 11 Dec 2026,
+    // 22:46); not a flat piece handed a curved hand, nor a hyperbolic piece handed a flat one or with no walls.
     const flatHold = piece('*632', 't2.1.0.1').tc.hold, hypHold = piece('*2223', 't2.1.0.1.0').tc.hold;
     const asks = (d) => engine(d).holdStats().on;
     assert.equal(asks(piece('*632', 't2.1.0.1')), true, 'a flat piece with an assignment that costs something');
@@ -311,8 +340,8 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
       assert.equal(asks(d), true, `${sig} ${text}: a frieze asks for it`);
     }
     const ros = piece('*5.', 't2.1.1');
-    assert.ok(ros.rosette && ros.tc, '*5. is a rosette with an assignment');
-    assert.equal(asks({ ...ros, tc: { ...ros.tc, hold: flatHold } }), false, 'a rosette does not ask for it, handed one');
+    assert.ok(ros.rosette && ros.tc.hold, '*5. is a rosette whose piece carries a hand');
+    assert.equal(asks(ros), true, 'a rosette asks for it');
     const flat = piece('*632', 't2.1.0.1');
     assert.equal(asks({ ...flat, tc: { ...flat.tc, hold: { ...flatHold, kind: 'H' } } }), false, 'nor a flat piece handed a curved hand');
     assert.equal(asks(piece('*2223', 't2.1.0.1.0')), true, 'a hyperbolic piece');
@@ -325,13 +354,14 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
 
     // On a flat and a hyperbolic piece: in a step, the hand pulls before the flow is worked on (curl, vorticity,
     // pressure, advection), by the time this step advances, and then the piece's own symmetries are given again.
-    for (const [sig, text, pull] of [['*632', 't2.1.0.1', HOLD_VEL_FS], ['ii', 't2.1', HOLD_VEL_FS], ['*22i', 't2.1.0.0', HOLD_VEL_FS], ['2*i', 't2.1.1', HOLD_VEL_FS], ['*2223', 't2.1.0.1.0', HOLD_VEL_H_FS], ['*23i', 't2.1.0.0', HOLD_VEL_H_FS]]) {
+    for (const [sig, text, pull] of [['*632', 't2.1.0.1', HOLD_VEL_FS], ['ii', 't2.1', HOLD_VEL_FS], ['*22i', 't2.1.0.0', HOLD_VEL_FS], ['2*i', 't2.1.1', HOLD_VEL_FS], ['*5.', 't2.1.1', HOLD_VEL_FS], ['4.', 't4.1', HOLD_VEL_FS], ['*2223', 't2.1.0.1.0', HOLD_VEL_H_FS], ['*23i', 't2.1.0.0', HOLD_VEL_H_FS]]) {
       const d = piece(sig, text), f = engine(d);
       run(f, 45);
       rec.draws.length = 0;
       f.setHoldClock(4.6); f.step(1 / 60);
       const st = f.holdStats(), step = rec.draws, at = step.findIndex(isPull);
       assert.ok(st.on && st.pulls > 0 && at >= 0 && step[at].p.fs === pull, `${sig} ${text}: the hand pulls (${st.pulls} pulls)`);
+      if (d.kind === 'E') assert.equal(step[at].u.uDisc, d.rosette ? 1 : 0, `${sig} ${text}: a rosette's turns keep the disc in its square, and nothing is pulled past it`);
       for (const fs of [CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, ADVECT_VEL_FS]) {
         const k = step.findIndex(is(fs));
         assert.ok(k > at, `${sig} ${text}: before the flow is worked on`);
