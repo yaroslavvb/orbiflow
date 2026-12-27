@@ -28,7 +28,7 @@ section('opening 777, 999 and the other names of cone points (Hub #507): each is
   // 2. typed, one sign at a time: 9 and 99 are spheres, and 999 is the triangle of the hyperbolic plane
   {
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=237&print=jets');
-    await P.click('#custom-in');
+    await P.click('#custom-in', { clickCount: 3 });
     const said = [];
     for (const [text, key] of [['9', '9'], ['99', '9'], ['999', '9']]) {
       await P.keyboard.press(key);

@@ -140,11 +140,11 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     const head = await F.evaluate(() => { const seg = document.querySelector('.ctrl-bar .seg'), f = document.getElementById('custom-in'); return { chips: document.querySelectorAll('.chip').length, presets: document.querySelectorAll('[data-sig]').length, kids: [...seg.children].filter((el) => el.getClientRects().length).map((el) => el.className).join(), lit: getComputedStyle(f).boxShadow !== 'none', hint: f.placeholder }; });
     const f0 = await fieldOf(F);
     ok(head.chips === 0 && head.presets === 0 && head.kids === 'custom-field,bar-keys,btn-icon bar-key' && f0.value === '∗642' && f0.on === '1' && head.lit && f0.pop === '' && !/type one/.test(head.hint), 'the row of preset surfaces is gone: under the title stands the field, with the book at its end, and it says the surface that is up, ∗642, lit; after it in that row, the keys of the pattern and the key for the whole screen (his note of Sat 5 Dec 2026, 10:52), and nothing else', `(in the row: ${head.kids}; the field "${f0.value}")`);
-    await F.click('#custom-in'); await waitFrames(F, 2);
+    await F.click('#custom-in', { clickCount: 3 }); await waitFrames(F, 2);
     const f1 = await fieldOf(F);
     await F.keyboard.type('237'); await rest(F);
     const f2 = await fieldOf(F), s2 = await state(F);
-    ok(f1.focus && f1.sel.join() === '0,4' && f2.value === '237' && s2.sig === '237' && f2.on === '1' && (await inked(F, 'c2')) > 12, 'a click in the field offers its whole text, so what is typed next takes its place: 237 typed over ∗642 is on the page', `(selected ${f1.sel.join('–')}; then "${f2.value}")`);
+    ok(f1.focus && f1.sel.join() === '0,4' && f2.value === '237' && s2.sig === '237' && f2.on === '1' && (await inked(F, 'c2')) > 12, 'three clicks in the field select its whole text, as in any field, and what is typed next takes its place: 237 typed over ∗642 is on the page', `(selected ${f1.sel.join('–')}; then "${f2.value}")`);
     await F.keyboard.type('q'); await waitFrames(F, 2);
     const f3 = await fieldOf(F), s3 = await state(F);
     await F.keyboard.press('Backspace'); await rest(F);
