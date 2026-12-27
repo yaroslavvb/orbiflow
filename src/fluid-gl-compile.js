@@ -4,7 +4,8 @@
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns } from './first-draw.js';
-import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch } from './gl-utils.js';
+import { theLinks } from './card-programs.js';
+import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, isLinked } from './gl-utils.js';
 import {
   BAKE_FOLD_LUT_FS, REMAP_FS, SPLAT_VEL_FS, SPLAT_DYE_FS, BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS,
   SYNC_VEL_FS, SYNC_DYE_FS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, CLEAR_PRESSURE_FS,
@@ -145,26 +146,36 @@ export function installPrograms(ctx) {
   const stage = (key) => stageProgramSpec(ctx.gl, SPECS[key]);
   const compileBatch = (specs) => compileProgramBatch(ctx.gl, specs);
   const compile = (key) => compileBatch([SPECS[key]])[0];
-  const linked = (st) => ctx.gl.getProgramParameter(st.prog, ctx.parallelExt.COMPLETION_STATUS_KHR);
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
   /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
   const lacks = (key) => !programs[key] && !refused.has(key);
   /**
-   * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two. A frame is counted as its picture
-   * is begun: `ahead`, 1 where a step asks, whose picture is still to come.
+   * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two, and none while the card links another in
+   * its line, where they would add up to one long stand. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is
+   * still to come.
    */
   function mayBegin(ahead = 0) {
-    const frame = ctx.renderCount + ahead, may = frame > begunAt;
+    const frame = ctx.renderCount + ahead, may = frame > begunAt && !theLinks.isInLine();
     if (may) begunAt = frame;
     return may;
   }
 
+  /**
+   * May a program, by its texts, be begun before a picture needs it? On a card that links in its line a long one holds every picture meanwhile
+   * (card-programs.js): there it comes with the picture that asks for it, or while a list of surfaces is open, one of which may be about to be chosen.
+   */
+  const mayComeAhead = ([vs, fs]) => theLinks.mayBeAhead(vs, fs) || ctx.handNear('surfaces');
+
   /** A program is there: what only a slider or a cut draws with it is put off. */
   const putOffOf = (spec, made) => { putOff.push(...firstDrawsOf(ctx, [spec], { ways: 'moved', running: true })(0, made)); };
-  /** One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. */
+  /**
+   * One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. (On a card that
+   * links in its line only what it made before, until the scissors are on, with which the sliders come.)
+   */
   function drawPutOff() {
-    const turns = turnsOf(ctx.gl);
-    if (putOff.length && ctx.renderCount % 30 === 0 && !turns.busy()) { turns.add(putOff.shift()); turns.busy(); }
+    if (!putOff.length || ctx.renderCount % 30) return;
+    const turns = turnsOf(ctx.gl), i = theLinks.isBeside() || ctx.handNear('sliders') ? 0 : putOff.findIndex((one) => turns.isMet(one.key));
+    if (i >= 0 && !turns.busy()) { turns.add(...putOff.splice(i, 1)); turns.busy(); }
   }
 
   /** Take a program the card has begun; one that does not link is null, or thrown. */
@@ -211,7 +222,7 @@ export function installPrograms(ctx) {
         lazyPending.push(it = { key, st: stage(key), made: null });
         if (ctx.hasParallelCompile) return null;
       }
-      if (ctx.hasParallelCompile && !linked(it.st)) return null;
+      if (ctx.hasParallelCompile && !isLinked(ctx.gl, it.st)) return null;
       it.made = finalizeStagedProgram(ctx.gl, it.st);
     } catch {
       refused.add(key);
@@ -239,7 +250,7 @@ export function installPrograms(ctx) {
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
-      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key));
+      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key) && mayComeAhead(SPECS[entry.key]));
       if (next && mayBegin()) { lazyBegun.add(next.key); lazyPending.push({ key: next.key, st: stage(next.key), made: null }); }
       if (!next) drawPutOff();
       return;
@@ -274,13 +285,13 @@ export function installPrograms(ctx) {
   }
 
   /**
-   * The same, one program a frame, for a picture that moves from its first frame on. They are begun and no more: to take
-   * them, and to draw with them for the first time, waits for a piece of their kind (ensureKindProgramsAsync). Until Wed
-   * 23 Dec 2026 a flat picture stood for that, 0.8 to 1.2 s in all on a card that had not seen them.
+   * The same, one program a frame, for a picture that moves from its first frame on: of those that may come ahead. They are begun
+   * and no more: to take them, and to draw with them for the first time, waits for a piece of their kind (ensureKindProgramsAsync). Until
+   * Wed 23 Dec 2026 a flat picture stood for that, 0.8 to 1.2 s in all on a card that had not seen them.
    */
   function stageOnePending() {
     if (gone() || !ctx.hasParallelCompile) return false;
-    const it = corePending.find((x) => !x.st);
+    const it = corePending.find((x) => !x.st && mayComeAhead(SPECS[x.key]));
     if (it && mayBegin()) it.st = stage(it.key);
     return !!it;
   }
@@ -382,6 +393,7 @@ export function installPrograms(ctx) {
     return shaderCompile.compileBatchAsync(ctx.gl, items, {
       label: kind === 'E' ? 'Compiling flat fluid shaders' : 'Compiling fluid shaders',
       priority: 3,
+      patient: running,
       allowItemError: true,
       isCancelled: gone,
       firstDraws: firstDrawsOf(ctx, specs, { piece, running }),
@@ -553,7 +565,7 @@ export function installPrograms(ctx) {
     },
     ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
     ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
-    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms,
+    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms, mayComeAhead,
   });
   // (how the step and the display ask for a program: by its name on the record. One that was put off is taken when it is
   // asked for, and `peek…` tells whether it is there without that)

@@ -24,6 +24,7 @@ import { setKnobs } from '../src/knobs.js';
 import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
+import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
 const W = 1180, H = 860;

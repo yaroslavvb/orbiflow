@@ -804,6 +804,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       cmap[kind] = shaderCompile.compileBatchAsync(gl, [spec], {
         label: isMain ? 'Compiling ripples shader' : 'Compiling ripples motion shader',
         priority: isMain ? 2 : 0,
+        patient: !isMain,
         isCancelled: () => lost || !gl || !ready,
         firstDraws: (i, made) => firstDrawsOf(kind, made, isMain),
         onDone([p]) {

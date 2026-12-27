@@ -41,6 +41,7 @@ import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl, watchPasses } from './_gl-mock.js';
+import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 

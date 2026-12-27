@@ -10,6 +10,7 @@ import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
 import { createFluidShockPass } from './fluid-shock-gl.js';
 import { firstDrawsOf } from './fluid-gl-warm.js';
+import { theLinks } from './card-programs.js';
 
 export function installChildren(ctx) {
   const gone = () => !ctx.gl || !ctx.ready || ctx.lost;
@@ -21,7 +22,8 @@ export function installChildren(ctx) {
   // the others devHead, the detector's two flags and no class. None of their levers reads the touch flag. In the page it is made
   // beside the frames, a step a frame, by whoever asks: fluid-display-child.js)
   const besideFrames = {
-    staggered: true, mayBegin: () => ctx.mayBegin(), firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
+    staggered: true, mayBegin: () => ctx.mayBegin(), mayComeAhead: (spec) => theLinks.mayBeAhead(spec[0], spec[1]),
+    firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
   };
   const makeWindow = (factory, dyeRes, extraOpts, dev) => attempt(() => {
     const z = factory(ctx.gl, {

@@ -143,8 +143,8 @@ test('bindTex2D, finalizeReadyBatch, and deletePrograms work cleanly', () => {
     ['bindTexture', gl.TEXTURE_2D, 'TEX'],
   ]);
 
-  const { gl: pGl, finishCompile } = createMockGl({ parallel: true, completion: true });
-  const ext = { COMPLETION_STATUS_KHR: 0x91b1 };
+  const { gl: pGl, finishCompile } = createMockGl({ ext: 'parallel', parallel: true, completion: true });
+  const ext = pGl.getExtension('KHR_parallel_shader_compile');
   const batch = [stageProgramSpec(pGl, ['void main(){}', 'uniform highp vec2 uA; void main(){}'])];
   assert.equal(finalizeReadyBatch(pGl, batch, ext), null);
   finishCompile();

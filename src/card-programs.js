@@ -1,0 +1,128 @@
+// card-programs.js — the programs that the card is linking now, whether all else waits for them, and those that it made on earlier visits.
+//
+// Whether it is through with one the card says at once (COMPLETION_STATUS_KHR). Any other question about a program, has it linked, where
+// are its uniforms, takes its place in the card's line behind all that was begun there, and the page stands until the card has come to
+// it. What that costs is not the same on every card:
+//
+//   beside its line   a Mac's links run side by side while the line goes on: one is finished as soon as the card says that it is through
+//   in its line       a phone's stand in the line, one after another, and nothing else of any page has a turn until the last is through
+//
+// On his Pixel 10, at the first visit after each release from 24 to 26 Dec 2026, the page stood for 0.3 to 1.6 s over its first question
+// while the thirty programs of an opening were being linked; and a third of a second after their first picture the Jets stood for 0.40 to
+// 0.67 s, for the program by which the Surface wears a print, begun there ahead of a press that had not come. No card says which of the two
+// it is. It shows: side by side a short one is through before a long one that was begun before it, and in a line none ever is.
+
+import { nowMs } from './browser.js';
+
+const KEPT = 'orbiflow.card', MOST_MET = 1500;
+/** A short name for the texts of a program. */
+export function nameOfTexts(...texts) {
+  let h = 0x811c9dc5;
+  for (const text of texts) for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+/**
+ * What the card of this browser made on earlier visits: programs by the names of their texts, and first draws by theirs (first-draw.js, add's
+ * `key`). The system keeps what was built at them, so they take next to nothing now: they are given to the card in one go, and nobody waits.
+ * By the clock alone the page cannot tell: under a hand it looks at its card once in 30 to 50 ms, and with a few at a time between two looks
+ * 3333's Quotient came to its card 380 ms later than before on every visit after the first (Chrome on an M5, Thu 24 Dec 2026). After a build
+ * that changes some of the texts those alone are new to the card, and have their turns. (Where the system has let go of what it kept they
+ * come in one long go, as they all did before.) Those that were met last are kept, some ten visits of them.
+ */
+export function createMet({ storage = () => localStorage, browser = globalThis.navigator?.userAgent || '' } = {}) {
+  let before = null;                           // (as the page opened: what is made on this visit is for the next)
+  const kept = () => { try { const it = JSON.parse(storage().getItem(KEPT)); return it.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
+  return {
+    has: (key) => !!key && (before ??= new Set(kept())).has(key),
+    add(keys) {
+      const now = new Set(keys), met = [...kept().filter((key) => !now.has(key)), ...now].slice(-MOST_MET);
+      try { storage().setItem(KEPT, JSON.stringify({ browser, met })); } catch { /* a page that may keep nothing has them a few at a time each time */ }
+    },
+  };
+}
+export const metBefore = createMet();
+
+/** That the card links beside its line, among those keys: seen once, it is known on the next visit, when all may be linked too quickly to show it. */
+const BESIDE = 'beside';
+/** So much source takes no card longer than a picture, whatever is in it. */
+const SHORT = 3000;
+/** One that the card goes on saying nothing of is waited for no longer than this after the last word of any, ms (as for a fence: first-draw.js). */
+const GIVEN_UP_MS = 8000;
+/** So many that nobody waits for are begun at once on a card that has not shown yet how it links: such a row shows it. */
+const TRIAL = 4;
+
+export function createLinks({ now = nowMs, met = metBefore } = {}) {
+  // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs }; and, for the next visit, the names of those that it is through with in its line
+  const begun = [], linked = [], names = new Map();
+  let sawBeside = false, sawLine = false, row = 0, changedAt = 0;            // (row: so many were begun since it was last through with them all)
+  const isBeside = () => sawBeside || met.has(BESIDE);
+  function noteBeside() {
+    if (!isBeside()) met.add([BESIDE]);
+    sawBeside = true;
+  }
+  /** (A program that waits for its turn is asked for in every picture: its name is worked out once.) */
+  function nameOf(vs, fs) {
+    const by = names.get(fs) || names.set(fs, new Map()).get(fs);
+    return by.get(vs) || by.set(vs, nameOfTexts(vs, fs)).get(vs);
+  }
+  const isAtIt = ({ gl, prog, status }) => !gl.getProgramParameter(prog, status);
+  function through(i) {
+    const [one] = begun.splice(i, 1);
+    changedAt = now();
+    if (!isBeside()) linked.push(nameOf(one.vs, one.fs));
+    if (!begun.length && linked.length) met.add(linked.splice(0));
+    if (!begun.length && row >= TRIAL && !isBeside()) sawLine = true;
+    return one;
+  }
+  /** Those of a context that is lost are nobody's to wait for, nor is any where the card has said nothing for so long. */
+  function forgetLost() {
+    const isLate = now() - changedAt > GIVEN_UP_MS;
+    for (let i = begun.length - 1; i >= 0; i--) if (isLate || begun[i].gl.isContextLost?.()) begun.splice(i, 1);
+  }
+  /** Is the card at one of them, and all else behind it? In a line the last is through last. */
+  function isInLine() {
+    if (begun.length) forgetLost();
+    for (let after = null; begun.length && !isBeside();) {
+      const last = begun.at(-1);
+      if (!isAtIt(last)) after = through(begun.length - 1);
+      else if (after?.gl === last.gl) noteBeside();
+      else return true;
+    }
+    return false;
+  }
+  return {
+    isInLine,
+    /** One is begun on `gl` (gl-utils.js, stageProgramSpec). Of a card that never says when one is through nothing is kept. */
+    begin(gl, prog, vs, fs) {
+      const status = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR : null;
+      if (typeof status !== 'number' || typeof gl.getProgramParameter !== 'function') return;
+      row = begun.length ? row + 1 : 1;
+      begun.push({ gl, prog, status, vs, fs });
+      changedAt = now();
+    },
+    /** Nobody asks any more whether it is through: it was finished (`isMade`), or let go of. */
+    end(prog, isMade = false) {
+      const i = begun.findIndex((one) => one.prog === prog);
+      if (i >= 0) { if (isMade) through(i); else begun.splice(i, 1); }
+    },
+    /** Is the card through with that program of `gl`, and can it be finished without a wait? In its line, once it is through with them all. */
+    isLinked(gl, { prog }) {
+      if (begun.length) forgetLost();
+      const i = begun.findIndex((one) => one.prog === prog);
+      if (i >= 0) {
+        if (isAtIt(begun[i])) return false;
+        through(i);
+        const before = begun.findIndex((one) => one.gl === gl);
+        if (before >= 0 && before < i && isAtIt(begun[before])) noteBeside();
+      }
+      return !isInLine();
+    },
+    isBeside,
+    /** May another be begun that nobody waits for, beside those that are being linked? In a line they would add up to one long stand: there one at a time, with the pictures between them. */
+    hasRoom: () => !isInLine() || (!sawLine && row < TRIAL),
+    /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short, and what this card has made before. */
+    mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || met.has(nameOf(vs, fs)),
+  };
+}
+/** The card's, whichever context of the page they are for. */
+export const theLinks = createLinks();

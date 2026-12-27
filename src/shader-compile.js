@@ -5,8 +5,9 @@
 // Falls back to time-sliced macrotask yielding when the extension is absent so the main thread never locks.
 
 import { nowMs } from './browser.js';
-import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
-import { cardIsBusy, turnsOf } from './first-draw.js';
+import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, isLinked } from './gl-utils.js';
+import { isAtFirstDraw, turnsOf } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;
@@ -201,12 +202,14 @@ export function createShaderCompileManager({
    * without blocking the browser UI thread.
    * `firstDraws(idx, program)`: the draws by which the driver builds what the idx-th program draws with, as first-draw.js
    * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all of
-   * its own.
+   * its own. `patient`: no picture waits for them, or another painter draws it meanwhile: a card that links in its line is given them one at
+   * a time (card-programs.js, hasRoom).
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
     priority = 1,
     quiet = false,
+    patient = quiet,
     stageSliceMs = 4,
     finalizeSliceMs = 6,
     pollIntervalMs = 16,
@@ -234,6 +237,7 @@ export function createShaderCompileManager({
     const results = new Array(list.length).fill(null);
     const errors = new Array(list.length).fill(null);
     const staged = [];
+    if (!patient) activeJobs.get(task.id).awaited = staged;
     let stageIdx = 0;
     let timerId = 0;
     let finished = false;
@@ -282,9 +286,9 @@ export function createShaderCompileManager({
     /** Every program is there, and the card is through with the first draws of them all. (Those that nobody waits for may still be to come.) */
     const allDrawn = () => !staged.length && stageIdx >= list.length && !owed && (!turns || turns.isThrough());
 
-    /** The card is at a first draw, whichever context's: a question would wait there with the page. */
+    /** The card is at a first draw, whichever context's: a question would wait there with the page. (As it would behind a link: isLinked.) */
     function cardAway() {
-      if (!cardIsBusy()) return false;
+      if (!isAtFirstDraw()) return false;
       scheduleNext(4);
       return true;
     }
@@ -364,9 +368,12 @@ export function createShaderCompileManager({
       return false;
     }
 
+    // (nor while a picture waits for programs that the card has linked in its line: with another begun there they would wait for that one too)
+    const hasRoom = () => !patient || theLinks.isBeside() || (theLinks.hasRoom() && ![...activeJobs.values()].some((job) => job.awaited?.length));
+
     function stageSlice() {
       const t0 = now();
-      while (stageIdx < list.length) {
+      while (stageIdx < list.length && hasRoom()) {
         if (checkAborted()) return false;
         const idx = stageIdx++;
         try {
@@ -389,7 +396,7 @@ export function createShaderCompileManager({
         // Phase 1: submit shader compiles/links to the driver's parallel worker pool in short slices.
         if (stageIdx < list.length) {
           if (!stageSlice()) return;
-          if (stageIdx < list.length) {
+          if (stageIdx < list.length && hasRoom()) {
             scheduleNext(0);
             return;
           }
@@ -398,7 +405,7 @@ export function createShaderCompileManager({
         if (allDrawn()) { completeAll(); return; }
         if (cardAway()) return;
 
-        // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking). All that are complete, and then the
+        // Phase 2: finalize only the programs that the card is through with (isLinked: zero blocking). All of those, and then the
         // card's next first draws: a card that knows the programs has them all linked at once, and where it was given a few first draws
         // between every few questions the second visit's picture came 270 ms later than before (Thu 24 Dec 2026).
         const tFin = now();
@@ -409,7 +416,7 @@ export function createShaderCompileManager({
           const entry = staged[i];
           let readyNow;
           try {
-            readyNow = Boolean(gl.getProgramParameter(entry.st.prog, parallelExt.COMPLETION_STATUS_KHR));
+            readyNow = isLinked(gl, entry.st);
           } catch (err) {
             staged.splice(i, 1);
             if (!handleItemFailure(entry.idx, entry.st, err)) return;
@@ -434,7 +441,7 @@ export function createShaderCompileManager({
 
         if (allDrawn()) { completeAll(); return; }
         if (drawing()) return;
-        if (staged.length) scheduleNext(anyReady ? 0 : pollIntervalMs);
+        if (staged.length || stageIdx < list.length) scheduleNext(anyReady ? 0 : pollIntervalMs);
         else completeAll();
         return;
       }
@@ -484,50 +491,56 @@ export function createShaderCompileManager({
 
   /**
    * Programs that are made before anybody waits for them, a little in each turn of the page's spare time (loop.js, afterPicture).
-   *   begin()     one more of them is begun; false once all of them are.
+   *   begin(free)  one more of them is begun; false once all of them are. A card that links in its line holds every picture meanwhile, and
+   *               is given there only what takes it no longer than one (card-programs.js, mayBeAhead). `free`: nobody would see that, or
+   *               somebody is about to need them: any.
    *   linking()   is one of them still being linked?
    *   finish()    one more is finished, which is to wait until none is being linked; false when there is nothing left to do.
    *   want()      somebody waits: what is left is made as fast as it can be beside the page's own work, and told of in the bar
    *               (compileBatchAsync). true once they are made.
+   *   isBegun()   all of them are, or were.
    * onReady(programs, errors) is told once, when they are. Of a program that is being linked the driver is asked only whether it
    * is through: any other question waits in the browser's card process behind all that has been begun there, and the page's
    * pictures wait behind it. Where the browser cannot say that one is linked (Firefox), none is finished before it is wanted.
    */
   function compileAside(gl, specs, { onReady, ...opts } = {}) {
-    const ext = getParallelExt(gl), staged = [], made = [], errors = new Array(specs.length).fill(null);
+    const ext = getParallelExt(gl), items = specs.map((spec) => ({ spec, st: null, isBegun: false, isMade: false, made: null, error: null }));
     let asked = false, over = false;
-    const end = () => { over = true; onReady(made, errors); };
+    const end = () => { over = true; onReady(items.map((it) => it.made), items.map((it) => it.error)); };
     const rests = () => over || asked || isGlLost(gl);
-    function begin() {
-      const i = staged.length;
-      if (rests() || i === specs.length) return false;
-      try { staged.push(stageProgramSpec(gl, specs[i])); } catch (err) { staged.push(null); errors[i] = err; }
+    const put = (it, made, error) => { Object.assign(it, { isMade: true, made, error }); };
+    function begin(free = true) {
+      const it = rests() ? null : items.find(({ isBegun, spec }) => !isBegun && (free || !ext || theLinks.mayBeAhead(spec[0], spec[1])));
+      if (!it) return false;
+      it.isBegun = true;
+      try { it.st = stageProgramSpec(gl, it.spec); } catch (err) { it.error = err; }
       gl.flush?.();                            // (the card's process has it now, and not all of them at the next question)
       return true;
     }
-    const linking = () => !rests() && !!ext && staged.slice(made.length).some((st) => st && !gl.getProgramParameter(st.prog, ext.COMPLETION_STATUS_KHR));
+    const isUnmade = (it) => it.isBegun && !it.isMade;
+    const linking = () => !rests() && !!ext && items.some((it) => isUnmade(it) && it.st && !isLinked(gl, it.st));
     function finish() {
-      const k = made.length;
-      if (rests() || !ext || k === staged.length) return false;
-      try { made.push(staged[k] && finalizeStagedProgram(gl, staged[k])); } catch (err) {
-        cleanupStagedPrograms(gl, [staged[k]]);
-        made.push(null); errors[k] = err;
+      const it = rests() || !ext ? null : items.find(isUnmade);
+      if (!it) return false;
+      try { put(it, it.st && finalizeStagedProgram(gl, it.st), it.error); } catch (err) {
+        cleanupStagedPrograms(gl, [it.st]);
+        put(it, null, err);
       }
-      if (made.length === specs.length) end();
+      if (items.every(({ isMade }) => isMade)) end();
       return true;
     }
     function want() {
       if (over || asked) return over;
       asked = true;
-      const k = made.length;
-      compileBatchAsync(gl, specs.slice(k).map((spec, i) => (staged[k + i] ? { st: staged[k + i] } : spec)), {
+      const left = items.filter((it) => !it.isMade);
+      compileBatchAsync(gl, left.map(({ spec, st }) => (st ? { st } : spec)), {
         ...opts,
         allowItemError: true,
-        onDone(list, errs) { made.push(...list); errs.forEach((err, i) => { errors[k + i] = err; }); end(); },
+        onDone(list, errs) { left.forEach((it, i) => put(it, list[i], errs[i])); end(); },
       });
       return over;
     }
-    return { begin, linking, finish, want };
+    return { begin, linking, finish, want, isBegun: () => rests() || items.every((it) => it.isBegun) };
   }
 
   /**

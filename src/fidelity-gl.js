@@ -1,11 +1,11 @@
 // fidelity-gl.js — WebGL2 downsample/reduce with ordered, asynchronous readback.
 
 import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS, CADENCE_FS, asideOf, seenBehind, sixteenthsOf } from './fidelity-math.js';
-import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, finalizeReadyBatch, cleanupStagedPrograms } from './gl-utils.js';
+import { compileProgramBatch, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, finalizeReadyBatch, cleanupStagedPrograms, isLinked } from './gl-utils.js';
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
 import { programsAhead } from './programs-ahead.js';
-import { drawFirst } from './first-draw.js';
+import { drawFirst, isAtFirstDraw } from './first-draw.js';
 
 export const CADENCE_BURST_LEN = 12;
 
@@ -483,7 +483,7 @@ export function createFidelityGL({
         // Let the driver work between samples before asking about the link.
         return undefined;
       }
-      if (tcPending.parallel && !g.getProgramParameter(tcPending.prog, tcPending.parallel.COMPLETION_STATUS_KHR)) return undefined;
+      if (tcPending.parallel && (isAtFirstDraw() || !isLinked(g, tcPending))) return undefined;
       const { prog: program } = finalizeStagedProgram(g, tcPending);
       const points = g.getUniformLocation(program, 'uPoints[0]');
       const curr = g.getUniformLocation(program, 'uCurr');
@@ -647,7 +647,7 @@ export function createFidelityGL({
         // once, the running picture stood until it was, 16 to 260 ms, a second after the page's first (his ask of Wed 23
         // Dec 2026: "drops in frames, hitches").
         cadencePrograms ??= stageProgramSpecs(g, [[QUAD_VS, CADENCE_FS, { label: 'fidelity-cadence' }]]);
-        const made = finalizeReadyBatch(g, cadencePrograms, g.getExtension?.('KHR_parallel_shader_compile'));
+        const made = isAtFirstDraw() ? null : finalizeReadyBatch(g, cadencePrograms, g.getExtension?.('KHR_parallel_shader_compile'));
         if (!made) return false;
         cadencePrograms = null;
         cadenceProg = made[0].prog;

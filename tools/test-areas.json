@@ -67,6 +67,7 @@
     "src/canvas-bytes.js": "sphere3d",
     "src/canvas-probe.js": "meters",
     "src/card-pace.js": "meters",
+    "src/card-programs.js": "fluid",
     "src/cards-data.js": "ui",
     "src/cards.js": "ui",
     "src/carve.js": "unfold",

@@ -854,6 +854,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       compileJob = shaderCompile.compileBatchAsync(gl, [...CORE_PROGRAM_SPECS, ...LIGHT_PROGRAM_SPECS], {
         label: 'Compiling pattern shaders',
         priority: 1,
+        patient: true,                                       // (the canvas has the picture until they are there)
         allowItemError: true,
         isCancelled: () => lost || !gl,
         firstDraws: (idx, made) => dueNow(firstDrawsOf(idx, made)),
