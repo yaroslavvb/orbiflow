@@ -236,12 +236,14 @@ test('past 16 times the pane hands the shutter the deep camera, with a print\'s 
   };
   assert.equal(draw(), ROWS.mesh.path);
   assert.deepEqual(asked, [['mesh', null]]);
-  D.setDeep(deep);
+  // (as it goes with this pane, whose disc is smaller: hyp-deep-zoom.js, deepInPane)
+  D.setDeep(deep); const held = D.deep(), smaller = D.RpxBase() * Math.exp(deep.logZ) * deep.kap;
+  assert.ok(smaller < 1 && Math.abs(held.h0Px / deep.h0Px / smaller - 1) < 1e-9 && held.logZ === deep.logZ, `${smaller}: ${held.h0Px} px`);
   // (the picture on the way there has a part of the hand's step in each of two cameras: no shutter is asked for it)
   assert.equal(draw(), ROWS['2d'].path);
   assert.deepEqual(asked, []);
   assert.equal(draw(), ROWS['2d'].path);
-  assert.deepEqual(asked, [['mesh', deep], ['opens', deep]]);
+  assert.deepEqual(asked, [['mesh', held], ['opens', held]]);
   assert.equal(painted, 0, 'nothing is painted for a shutter that stays shut');
 });
 
