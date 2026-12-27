@@ -37,10 +37,10 @@ export function createDrawPole(state, painter, tiles, canvas) {
   const { paint, widest } = painter, { hideKey } = tiles, tileGl = tiles.gl;
   let stillCv = null, dynCv = null, stillKey = '', dynKey = '', stillMean = [0, 0, 0, 0], dynMean = [0, 0, 0, 0], texKeyUp = '', cellCopies = null;
   function prepare(pr, t, dt) {
-    const { set, live, reach } = state, pole = pr.pole;
+    const { set, live, flight } = state, pole = pr.pole;
     if (!pole || typeof document === 'undefined') return null;
     const cell = pole.cell, side = cell.reps.length > 24 ? 512 : 256, scale = side / Math.max(cell.la, cell.lb);
-    const pad = reach + 0.5 * widest(pr);
+    const pad = flight + 0.5 * widest(pr);
     const stillK = [set ? set.N : 1, cell.la.toFixed(4), cell.lb.toFixed(4), side, pr.rev, pr.dark ? 1 : 0, pr.tc ? 1 : 0, hideKey(), pad.toFixed(3)].join('|');
     const poleCarrier = {
       rigid: true, whole: true, peirce: null,

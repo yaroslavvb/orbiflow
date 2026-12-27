@@ -81,6 +81,7 @@ export function createDrawView(deps) {
     // or moved, folded; { ways } cannons whose way is shown; { hide } ids of the drawing's things not to draw meanwhile
     live: null,
     reach: 0,                              // how far the drawing reaches from the place a copy is known by, a length of the surface
+    flight: 0,                             // and how far from there the balls of its cannons fly, where that is farther
     half: 0, past: 0,                      // half of its widest line, the same; and in px where a round picture ends: so far the ink of a line there stands over the edge
     sink: null,                            // the chip's frame while the painter lays into it (draw-prims-gl.js); null while it paints a canvas
     tilesWant: 'auto', meshWant: true,     // which way the strokes are laid: 'auto', or 'on' and 'off' for a check; whether a moving frame is asked of the chip
@@ -175,11 +176,13 @@ export function createDrawView(deps) {
     if (live && live.items) far = Math.max(far, reachFrom(live.items, kind, set.q));
     // (a copy's size is asked for as the walk goes, and the walk is kept: it is made anew when the reach grows,
     // or falls to under three quarters of what the walk was made for)
-    if (far > state.reach || far < 0.75 * state.reach) { state.reach = far; copiesKey = ''; }
+    const kept = (was, now) => (now > was || now < 0.75 * was ? now : was);
+    const wide = kept(state.reach, far), flight = kept(state.flight, Math.max(wide, painter.flightOf(live && live.items ? [...items, ...live.items] : items, set.q)));
+    if (wide !== state.reach || flight !== state.flight) { state.reach = wide; state.flight = flight; copiesKey = ''; }
   }
   /** The copies of this picture, into `copies`: walked anew where it has moved, or the drawing reaches farther than the last walk went. */
   function walk({ disc, F }, C, W, H) {
-    const { set, reach } = state, { kind } = set;
+    const { set, reach, flight } = state, { kind } = set;
     // (what moves this chart's picture without moving the view, by the plan: src/plan-draw.js)
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
@@ -199,7 +202,7 @@ export function createDrawView(deps) {
       if (!(px >= LEAST_PX)) return 0;
       if (st === 2 && limb && !(w3[3] > -(1.2 * px) / limb.R - 0.02)) return 0;
       // (a radial view that ends at its rim shows nothing of what lies past it whole; and where it tells the lesser of its two scales, the next copy may stand the longer way off)
-      if (C.both && Math.hypot(sx - C.rim.cx, sy - C.rim.cy) - C.reach(T, centre, 1.05 * reach) > C.rim.Rpx) return 0;
+      if (C.both && Math.hypot(sx - C.rim.cx, sy - C.rim.cy) - C.reach(T, centre, 1.05 * flight) > C.rim.Rpx) return 0;
       const pad = px + WALK_PAD + Math.min(1.5 * Math.max(W, H), 2 * (C.both ? C.reach(T, centre, set.span || 0) : (set.span || 0) * w3[2]));
       if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
       const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
@@ -228,9 +231,10 @@ export function createDrawView(deps) {
         const st = C.put(T, c.p, w3);
         px = span * w3[2]; k = w3[2];
         // (a copy the walk went through to reach the picture, all of whose ink lies outside it: the chart's own
-        // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn)
+        // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn. By how far
+        // its balls fly: until Sun 27 Dec 2026 one went out, or came, inside the picture while its cannon stood outside)
         if (st === 1 && once) {
-          const rad = C.reach(T, c.p, 1.05 * reach, w3[2]) + 12;
+          const rad = C.reach(T, c.p, 1.05 * flight, w3[2]) + 12;
           off = w3[0] + rad < 0 || w3[0] - rad > W || w3[1] + rad < 0 || w3[1] - rad > H;
         }
       }

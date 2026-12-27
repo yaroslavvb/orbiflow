@@ -315,10 +315,12 @@ export function createDrawInk() {
     // (no closePath: a fill closes each figure by itself, and in Chrome closePath on a path that already holds
     // thousands of figures costs by the whole path's length: LESSONS.md, section 5)
   }
-  /** A round dot at the run's first place, `r` (a length of the surface) in radius; with a second place in the run, the stretch between as the frame saw it. */
-  function emitDot(col, r, alpha, ax, bx, ay, by, far) {
+  /** How large, px in radius, a ball is drawn that is `rp` at the place `put` told last: no larger than it stands in front of a globe's edge, so that it gets small as it goes over it and does not go out in one frame. */
+  const beforeEdge = (rp) => (C.limb ? Math.min(rp, C.limb.R * Math.max(0, o4[3])) : rp);
+  /** A round dot at the run's first place, `rp` px in radius; with a second place in the run, the stretch between as the frame saw it. */
+  function emitDot(col, rp, alpha, ax, bx, ay, by, far) {
     if (!OK[0]) return;
-    const x = ax * X[0] + bx, y = ay * Y[0] + by, rp = Math.max(DOT_LEAST_PX, r * S[0]);
+    const x = ax * X[0] + bx, y = ay * Y[0] + by;
     if (nRun > 1 && OK[1]) {
       const px = ax * X[1] + bx, py = ay * Y[1] + by, d = Math.hypot(x - px, y - py);
       if (d > 0.75 && d < far) {
@@ -406,8 +408,10 @@ export function createDrawInk() {
   /** The point x of the piece through the copy PM as a dot, or as the stretch it covered from xPrev; `spot`: not counted among the balls. */
   const dot = (PM, x, xPrev, r, col, alpha) => { spot(PM, x, xPrev, r, col, alpha); balls++; };
   const spot = (PM, x, xPrev, r, col, alpha) => {
-    nRun = 0; place(PM, x); if (xPrev) place(PM, xPrev);
-    everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, r, alpha, ax, bx, ay, by, far); });
+    nRun = 0; place(PM, x);
+    const rp = beforeEdge(Math.max(DOT_LEAST_PX, r * S[0]));
+    if (xPrev) place(PM, xPrev);
+    everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, rp, alpha, ax, bx, ay, by, far); });
   };
   /** The shape between four points of the piece through the copy PM: what a spoke swept. */
   const wedge = (PM, a, b, c, d, col, alpha) => {

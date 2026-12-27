@@ -36,7 +36,7 @@ function page(t, items) {
     now: (its) => { drawn = its; rev++; view.touch(); }, rests: () => view.sync({ kind: 'E', rest: true }), moves: () => { const gl = canvasOf().gl; return () => view.paintMesh(gl, 'pane', 1600, 1200); },
   };
 }
-const line = (x) => makeStroke('E', [x, 0.1, 1, x + 0.3, 0.3, 1], { ink: 'c1', w: 0.03 }), cannon = (x) => makeElement('E', 'cannon', [x, 0.2, 1], [1, 0.3, 0], { r: 0.03, n: 12, speed: 0.6, life: 3 });
+const line = (x) => makeStroke('E', [x, 0.1, 1, x + 0.3, 0.3, 1], { ink: 'c1', w: 0.03 }), cannon = (x, n = 12) => makeElement('E', 'cannon', [x, 0.2, 1], [1, 0.3, 0], { r: 0.03, n, speed: 0.6, life: 3 });
 const count = (calls, name) => calls.filter(([k]) => k === name).length;
 
 test('many things that move are laid by the card while the pattern stands: the lines under them once, and nothing on the canvas', async (t) => {
@@ -75,7 +75,7 @@ test('a few things are the canvas\'s, and no context is opened for them; from ma
   const few = [line(0.1), cannon(0.1)], P = page(t, few);
   for (let i = 0; i < 4; i++) { P.beat(); await shaderCompile.whenIdle(); }
   assert.ok(P.ink() > 0); assert.deepEqual([P.view.state().mesh.atRest, count(P.told(), 'linkProgram')], [false, 0]);
-  const many = [...few, ...Array.from({ length: 14 }, (_, i) => cannon(0.05 * i))];
+  const many = [...few, ...Array.from({ length: 40 }, (_, i) => cannon(0.02 * i, 4))];
   P.now(many); for (let i = 0; i < 4; i++) { P.beat(); await shaderCompile.whenIdle(); }
   assert.equal(P.view.state().mesh.atRest, true); P.ink();
   // (as many as lie between the two marks stay where they are)
