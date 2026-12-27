@@ -605,8 +605,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function layEdges(anew = false, softly = anew && marked(), way = null, rests = false) {
     const model = page.view.m, { view } = model.st, end = endOf();
     if (!anew && !(rests && went) && view === seen && end.meets === met && end.zoom === zoom && end.off.every((v, i) => v === off[i])) return;
-    // (a zoom that no hand has made is no way to show, nor another place in the pane that came without one: as disc.js has it, zoomStep)
-    went = way && lined ? { by: way.by, ...(way.zoomLog && Math.abs(Math.log(end.zoom / zoom) - way.zoomLog) < 1e-6 ? { zoom, off } : { zoom: end.zoom, off: end.off }) } : null;
+    // (another size that no hand has given it is no way to show, nor another place in the pane, as when that is laid out anew: as disc.js has it, zoomStep)
+    went = way && lined ? { by: way.by, ...(way.placed && Math.abs(Math.log(end.zoom / zoom) - way.zoomLog) < 1e-6 ? { zoom, off } : { zoom: end.zoom, off: end.off }) } : null;
     ({ zoom, off, meets: met } = end);
     if (!met) {
       // (and it stands there until the Pattern has begun to come up round it. Another print at this end has no last picture to come from under: told)
@@ -1048,7 +1048,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     get omits() { return omits(); },
     /** Does its last picture stand over a Pattern in another chart, and go? */
     get goes() { return !!going && !lined; },
-    // (way: how the Pattern went in this step of the loop, { by, zoomLog }, where its painter exposes that; rests: and is its picture sharp again in this one, though it has not moved?)
+    // (way: how the Pattern went in this step of the loop, where its painter exposes that: by which motion of its plane (by), whether a hand gave it another place or size in the pane (placed), and by how much larger, in logarithm (zoomLog);
+    // rests: and is its picture sharp again in this one, though it has not moved?)
     follow(way = null, rests = false) { if (page.print.torusMode === 'tiled') { if (page.view.m.st.view !== seen) hand = lined && isDonut() ? goesOn(mul(page.view.m.st.view, PLANES[0].inv(seen))) : null; if (lined || !going) edgesOver(false, false, way, rests); } else if (plain() && journey) { ({ zoom, off } = endOf()); standShape(); } },
     /** What there is of the open tile and of its copies now (open-count.js), for the page to say of itself; null where none is open. */
     count() {

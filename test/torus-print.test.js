@@ -183,6 +183,22 @@ test('the edges of the tiles go with the Pattern where a hand moves it at the en
   assert.equal(m, page.view.m);
 });
 
+test('and they are told by which way it went, for their shutter: from the place and the size that it had before where a hand gave it others, and not where something else did', () => {
+  // (a hand slides the Pattern, zooms it about a place, or takes the whole picture along in its pane, as he asked on Sat 26 Dec 2026, 21:34. A pane that is laid out anew, and a zoom that Reload takes back, are no way to show: disc.js, zoomStep)
+  const { page, print, placed, goTo, last, said } = atTheEnd('*642', { chart: 'disc' }), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], by = [Math.cosh(0.1), 0, Math.sinh(0.1), 0, 1, 0, Math.sinh(0.1), 0, Math.cosh(0.1)];
+  goTo();
+  const went = (zoom, off, way) => { page.view.patZoom = zoom; placed.off = off; print.follow(way); return last().went; };
+  assert.deepEqual(went(1.1, [0.1, 0], { by: I, placed: true, zoomLog: Math.log(1.1) }), { by: I, zoom: 1, off: [0, 0] }, 'a zoom about a place');
+  assert.deepEqual(went(1.1, [0.4, -0.2], { by: I, placed: true, zoomLog: 0 }), { by: I, zoom: 1.1, off: [0.1, 0] }, 'the whole picture, taken along');
+  assert.deepEqual(went(1.1, [0.5, -0.2], { by, placed: false, zoomLog: 0 }), { by, zoom: 1.1, off: [0.5, -0.2] }, 'a slide, in a pane that is laid out anew');
+  assert.deepEqual(went(1, [0, 0], { by: I, placed: true, zoomLog: Math.log(1.1) }), { by: I, zoom: 1, off: [0, 0] }, 'a hand has zoomed in, and home it goes at once');
+  // (sharp again when the Pattern's picture is, though nothing has moved; and once)
+  const n = said.stage.length;
+  print.follow(null, false); assert.equal(said.stage.length, n, 'a hand that holds still keeps the last exposed picture of both');
+  print.follow(null, true); assert.deepEqual([said.stage.length, last().lines, last().went], [n + 1, true, null]);
+  print.follow(null, true); assert.equal(said.stage.length, n + 1);
+});
+
 test('the stage\'s last picture goes from the end of Unfold once, and is not told again bare; and edges that were made late come', () => {
   // (another print, or Klein's disc, at the end: the whole pane had the figure's plain colour at once, and it faded off the Pattern in a third of a second)
   const { page, print, goTo, last } = atTheEnd('*642', { chart: 'disc', marked: true });

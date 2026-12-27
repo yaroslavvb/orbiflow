@@ -401,7 +401,7 @@ export function createPageLoop(deps) {
   const isOverPattern = () => page.print.torusMode === 'tiled', areEdgesShut = () => isOverPattern() && torusPrint.lined && !!stage.edges?.()?.exposed;
   loop.registerStage('surface.render', (ctx) => {
     if (paintingTorus()) return;
-    torusPrint.follow(litMotion && isOverPattern() ? { by: planeMotion(), zoomLog: fstate.zoomLogDelta } : null, fstate.restSnap);
+    torusPrint.follow(litMotion && isOverPattern() ? { by: planeMotion(), placed: fstate.zoomChanged, zoomLog: fstate.zoomLogDelta } : null, fstate.restSnap);
     renderSurface(ctx);
   }, { order: 30, perfSpan: false });
   loop.registerStage('fluid.step', (ctx) => {
