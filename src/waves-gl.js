@@ -1055,8 +1055,10 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     // (a zoom of the same step is one of the screen, about the chart's middle or the point under the hand: fluid-shutter.js, zoomTravelPx)
     const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.cx ?? view.cx ?? 0.5 * args.W, cy = G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
     // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
-    gl.uniform1f(bu.uGrown, Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0);
-    gl.uniform2f(bu.uPivot, cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0));
+    const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
+    gl.uniform1f(bu.uGrown, grown);
+    // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
+    gl.uniform2f(bu.uPivot, grown ? cx - (bef.zoomOffsetX || 0) : 0, grown ? cy - (bef.zoomOffsetY || 0) : 0);
     return setSurfaceStep(bu, args, bef) + (bef.zoomPx || 0);
   }
   function setSurfaceStep(bu, { W, H, domain, picToDom, view }, bef) {

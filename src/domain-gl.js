@@ -67,7 +67,7 @@ function exposureOf(motion, Ge, near) {
   const om = near && motion.omega, part = motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1, [ax, ay] = motion.zoomAbout || [0, 0];
   return {
     turn: om ? turnPx([om.wx, om.wy, om.wz], T, Ge.Rpx) : [0, 0, 0], slid: planeWay(motion.X, T, near ? near.w0 : undefined),
-    grown: Number.isFinite(motion.zoomLog) ? Math.expm1(motion.zoomLog * part) : 0, about: near ? fromAnchor(near, Ge.cx + ax, Ge.cy + ay) : [ax / Ge.Rpx, -ay / Ge.Rpx],
+    grown: Number.isFinite(motion.zoomLog) ? Math.expm1(motion.zoomLog * part) : 0, about: !near ? [ax / Ge.Rpx, -ay / Ge.Rpx] : motion.zoomAbout ? fromAnchor(near, Ge.cx + ax, Ge.cy + ay) : [0, 0],
   };
 }
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */

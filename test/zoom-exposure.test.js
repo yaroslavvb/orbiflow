@@ -229,6 +229,11 @@ test('on Riemann\'s sphere and the projective disc a painted picture goes throug
     // (the place is told in the shutter's own unit from its own place: uRect, px from the left and from the foot, and the px of the unit)
     const { uRect: at, uZoomPivot: by } = p.told; near(at[0] + by[0] * at[2], 620, 1e-3, 'about the hand'); near(p.disc.rect().height - at[1] - by[1] * at[2], 220, 1e-3, 'about the hand');
     p.draw(); assert.ok(!p.draw().blurActive && p.disc.renderPath() === '2d', 'and sharp once it rests');
+    // (zoomed in on, the ball's own middle is thirty thousand million px off, and a card has no digits for a place of the picture beside it: until it was told a near one a drag took all that lay outside the pane from one spot)
+    if (chart === 'riemann') for (const zoom of [1e4, 1e8]) {
+      p.disc.setZoomAbout(zoom, 420, 300); p.draw(null, 500); assert.ok(p.draw({ ...slide(0, 0), omega: { wx: 0, wy: 12 / p.disc.Rpx() / STEP, wz: 0, radPerSec: 12 / p.disc.Rpx() / STEP } }).blurActive, `${zoom} times: a drag`);
+      assert.ok(Math.hypot(...p.told.uZoomPivot) < 1e4, `${zoom} times: what the zoom, of which there is none, goes about is ${p.told.uZoomPivot}`);
+    }
   }
 });
 

@@ -145,7 +145,7 @@ export function bindEuclidChartUniforms(ctx, frame, u) {
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, zoomR);
   if (u.uZoomAbout != null) {
     const ox = zoomR ? before.zoomOffsetX || 0 : 0, oy = zoomR ? before.zoomOffsetY || 0 : 0;
-    gl.uniform2f(u.uZoomAbout, ...(near ? fromAnchor(near, Ge.cx - ox, Ge.cy - oy) : [-ox / Math.max(1e-6, rpxE), oy / Math.max(1e-6, rpxE)]));
+    gl.uniform2f(u.uZoomAbout, ...(near ? (zoomR ? fromAnchor(near, Ge.cx - ox, Ge.cy - oy) : [0, 0]) : [-ox / Math.max(1e-6, rpxE), oy / Math.max(1e-6, rpxE)]));
   }
   if (u.uRpx != null) gl.uniform1f(u.uRpx, Ge ? Ge.Rpx : Rpx);
   if (u.uDpr != null) gl.uniform1f(u.uDpr, curDpr);

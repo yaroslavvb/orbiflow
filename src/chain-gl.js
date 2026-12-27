@@ -570,10 +570,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const z0 = opts.z0 || 0, z1 = opts.z1 || 0;
     // (a place is told from the disc's middle, in its radii, and on the ball from its record's anchor, in px)
     if (near) {
-      const [ax, ay] = motion.zoomAbout || [0, 0];
+      const about = motion.zoomAbout;
       setBall(gl, u, near);
       gl.uniform4f(u.uRect, near.at[0], gH - near.at[1], 1, echart.id);
-      gl.uniform2f(u.uZoomPivot, ...fromAnchor(near, cx + ax, cy + ay));
+      // (with no zoom any place does, and it is the anchor. Beside the ball's own middle, thirty thousand million px off a hundred million times in, a place of the picture has no digits left, and every moment from outside of it was taken from one spot)
+      gl.uniform2f(u.uZoomPivot, ...(about ? fromAnchor(near, cx + about[0], cy + about[1]) : [0, 0]));
     } else {
       gl.uniform4f(u.uRect, cx, gH - cy, Rpx, echart.id);
       gl.uniform1f(u.uParam, echart.param);
