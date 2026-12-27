@@ -82,6 +82,7 @@ const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, heldPx: 0, shuttering: false, i
  */
 const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.behind[i]);
 
+const ENGINE_MOST_MS = 50;
 /**
  * How two pictures went that are held against each other: as the newer one, or as the one before where that went more than twice as far,
  * for then its blur is what they differ by. A finger that catches a flick stops the picture within one of its steps: by the pace of the
@@ -92,12 +93,13 @@ const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.b
  * And the last picture that such a finger holds stands, as the sharp one after it does, but is smeared over a whole step: the two are told by the pace of that step.)
  * `ms`: how much time the newer one shows, as the page tells it (`dtMs`), or else how long after the one before it came. Where the page was held up the late picture shows
  * a step like any other, for the browser had begun it in time, and the next one, a few ms after it, shows all that was lost: under load each of those was a pop, until late on Sat 26 Dec 2026.
+ * (The fluid goes on by a twentieth of a second at most, however much is asked of it: fluid-gl-step.js, stepFluidFrame.)
  */
 function pairOf(was, now) {
   const apart = Math.max(...['way', 'smear'].map((k) => Math.hypot(...now[k].map((x, i) => x - was[k][i])))), least = Math.min(...[was, now].map((x) => Math.max(x.wayPx, Math.hypot(...x.smear))));
   const inked = now.inkLaid !== was.inkLaid, uneven = inked || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
   const by = uneven && (was.wayPx > now.wayPx || was.heldPx > Math.max(now.wayPx, now.heldPx)) ? was : now;
-  return { ...by, ...(uneven && { speedPx: Math.max(by.speedPx, by.heldPx) }), uneven, inked, ms: now.dtMs > 0 ? now.dtMs : now.t - was.t };
+  return { ...by, ...(uneven && { speedPx: Math.max(by.speedPx, by.heldPx) }), uneven, inked, ms: now.dtMs > 0 ? Math.min(ENGINE_MOST_MS, now.dtMs) : now.t - was.t };
 }
 
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */

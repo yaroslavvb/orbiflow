@@ -348,8 +348,9 @@ export function explainedByMotion(looks, i, kx, ky = null) {
 export function outOfMotion(looks, i, spare, kx, ky = null) {
   const now = looks[i], beside = (j) => { const l = looks[j]; return j > 0 && l?.moved && l.pictures <= 2 && Math.abs(l.t - now.t) <= NEAR_MS; };
   const way = (j) => [looks[j][kx] - looks[j - 1][kx], ky ? looks[j][ky] - looks[j - 1][ky] : 0];
-  // (stretched to this pair's own travel, where both say how far they went, or else to its pictures)
-  const like = (j) => { const [x, y] = way(j), l = looks[j], k = l.px >= 1 && now.px >= 1 ? now.px / l.px : now.pictures / l.pictures; return [x * k, y * k]; };
+  // (stretched to this pair's own travel, where both say how far they went, or else to its pictures; and to the time that it shows, where a flow says that of both. A picture that a stopped finger holds goes nowhere, and the one
+  // before it may have gone a thousand px)
+  const like = (j) => { const [x, y] = way(j), l = looks[j], k = Math.max(l.px >= 1 && now.px >= 1 ? now.px / l.px : now.pictures / l.pictures, now.shown > 0 && l.shown > 0 ? now.shown / l.shown : 0); return [x * k, y * k]; };
   const undoes = (j, k) => { const [x, y] = way(j), [u, v] = way(k); return x * u + y * v < -0.5 * (u * u + v * v); };
   const d = way(i), size = Math.hypot(d[0], d[1]);
   if (!beside(i) || !(size > 0)) return null;

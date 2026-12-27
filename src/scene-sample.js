@@ -60,7 +60,8 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice, fl
     const startsBurst = inRhythm && burstPos < 0 && t - lastBurstAt >= 1000;
     if (mobile && !busy && burstPos < 0 && !startsBurst && !(t - lastReadAt >= 1200)) { leftOut = true; return; }
     lastReadAt = t;
-    const skipCompare = (leftOut || !hasBaseline) && !hadQualityTransition;
+    // (one that comes after others that were not read has nothing beside it, whatever the page changes in it: at rest a phone reads twelve a second, and its quality changing then was a pop in five of six)
+    const skipCompare = leftOut || (!hasBaseline && !hadQualityTransition);
     leftOut = false; hasBaseline = true;
     const cadenceSlot = takeBurstSlot(t, startsBurst, skipCompare), cadenceDone = cadenceSlot === CADENCE_BURST_LEN - 1;
     // (a phone or a tablet under a hand is read as seldom as can be)

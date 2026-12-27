@@ -79,6 +79,13 @@ test('where the page was held up the picture after the late one has the lost tim
   const pictures = film(90, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - at[i])), when = (i) => ({ t: times[i], dtMs: held.includes(i - 1) ? 6 * PICTURE_MS : PICTURE_MS });
   counts(pictures, [], 'the lost time is told', { told: when, now: (i) => times[i] });
   for (const together of [8, 24]) assert.equal(counted(pictures, { together, told: (i) => ({ ...when(i), dtMs: PICTURE_MS }), now: (i) => times[i] }).length, 2, `the same of themselves, ${together} together`);
+  // (nor its light, which goes on evenly by a seventieth of white in each picture, up and down again, and by three times that there)
+  const gone = [0]; for (let i = 1; i < 90; i++) gone.push(gone[i - 1] + (held.includes(i - 1) ? 3 : 1));
+  const breathes = film(90, (i, u, v) => 0.3 + 0.15 * Math.abs(((gone[i] / 10) % 2) - 1) + 0.12 * Math.sin(5 * u + 3 * v)), three = (i) => ({ ...when(i), dtMs: held.includes(i - 1) ? 3 * PICTURE_MS : PICTURE_MS });
+  counts(breathes, [], 'the light goes on evenly', { told: three, now: (i) => times[i] });
+  // (but a leap in that very picture is one: the page tells it a tenth of a second, and the fluid goes on by a twentieth at the most)
+  const leapt = film(90, (i, u, v) => 0.4 + 0.25 * Math.sin(5 * u + 3 * v - 0.3 * gone[i] - (i > 63 ? 1.25 : 0)));
+  assert.deepEqual(counted(leapt, { told: when, now: (i) => times[i] }).map(([kind]) => kind), ['visual-jump'], 'a leap with the lost time');
 });
 
 /**
@@ -140,6 +147,13 @@ test('a finger that stops a quick picture and holds it is no pop: it is exposed 
     const gone = quick.pictures.map((p, i) => (i < 47 ? p : p.map((v, k) => (k % 4 ? v : (3 * v) >> 2))));
     assert.deepEqual(counted(gone, { told: quick.told }).map(([, i]) => i), [47], `lines of ${lit} that go out by a quarter soon after a stop from ${px} px a picture`);
   }
+  // (nor as a stroke over 3333's Jets runs to the rim of the disc, where one picture goes 6,000 px, and stops there: by its own way, which is none, the held picture could tell nothing by the one before it. The light and the ways as recorded)
+  const far = [106, 110, 121, 143, 225, 455, 729, 6089], lights = [0.1106, 0.1103, 0.11, 0.1102, 0.1116, 0.1172, 0.1309, 0.1598, 0.1718, 0.1622], from = 30;
+  const rim = film(70, (i, u, v) => (i < from ? 0.1106 : lights[i - from] ?? 0.0756) * (1 + 0.5 * Math.sin(5 * u + 3 * v))), over = (i) => {
+    const px = i < from ? 106 : far[i - from] ?? 0, held = { [from + far.length]: 1.7, [from + far.length + 1]: 1.2 }[i] ?? 0;
+    return { speedPx: held ? 10 : Math.max(4, px), wayPx: px, flowPx: px, shiftUv: [Math.min(0.3, px / 1200), 0], shuttering: px > 0 || held > 0, exposed: held || (px ? 1.8 : 0) };
+  };
+  counts(rim, [], 'over the rim', { told: over });
 });
 
 test('a zoom that goes by steps, with pictures between them that stand, has no pop in it, and one step alone is one', () => {
@@ -249,5 +263,9 @@ test('what the page tells of a picture: how far the camera went by itself, how l
     // (and without a shutter the painter's last word of one counts for nothing)
     picture(1000); picture(1016.7, { isDeep: false, fluid: { motion: { shut: { taps: 5 } } } }); picture(1033.4, { fluid: { motion: { flowTaps: { n2: 4, steps: 2 } } }, fstate: { didMove: true, fluidRunning: true } });
     assert.deepEqual(said.map((o) => [o.lookEach, o.wayPx, o.speedPx > o.wayPx, o.exposed, o.inkLaid, o.isDeep]), [[!phone, 3, true, 1.5, 7, true], [!phone, 3, true, 1, 0, false], [!phone, 3, true, 0, 0, true]], phone ? 'a phone' : 'a computer');
+    // (at rest a phone reads a picture now and then, and those between are not read. One that changes its quality comes up to a second after the last that was, and is held against none; under a hand it is, against the one before it)
+    said.length = 0; const rests = { disc: { moving: () => false, holding: () => false }, fstate: { didMove: false, fluidRunning: true, fluidShutNow: false } };
+    picture(1050, rests); picture(1066.7, rests); picture(1083.4, { ...rests, hadQualityTransition: true }); picture(1100, {}); picture(1116.7, { hadQualityTransition: true });
+    assert.deepEqual(said.slice(-3).map((o) => Boolean(o.skipCompare)), [phone, false, false], phone ? 'a phone at rest, and under a hand' : 'a computer at rest, and under a hand');
   }
 });

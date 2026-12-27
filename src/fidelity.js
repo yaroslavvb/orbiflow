@@ -699,7 +699,7 @@ export function createFidelityTracker({
     const between = meta?.gonePx - was?.meta?.gonePx, px = between >= 0 ? between : pictures > 1 ? 0.5 * (stepPx + was.speedPx) * pictures : stepPx;
     looks.push({
       ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
-      ms, pictures, px, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
+      ms, pictures, px, shown: meta?.pair?.ms, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
       nearZoom: nowT - lastZoomAt <= 450, inked: was?.meta?.inkLaid !== meta?.inkLaid,
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
       // which stand and still go on, are looked at every half second, and what they do in that time their looks tell. Of a flow that is
