@@ -11,7 +11,7 @@ import { STOPS_APART } from '../src/turn-stops.js';
 import { CHARTS, CHARTS_MORE, CHARTS_OFFERED } from '../src/chart.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { precoded } from '../tools/jets-list.mjs';
-import { wrapTurn } from '../src/gl-math.js';
+import { mul3, rodrigues, wrapTurn } from '../src/gl-math.js';
 import { apply, dist, footOn, frameToward, mcross, mdot, pointOn, ORIGIN } from '../src/hyp.js';
 import { cross3, dot3, unit3 } from '../src/tc-group.js';
 import { scene } from '../src/pattern.js';
@@ -117,6 +117,10 @@ test('Riemann\'s sphere stands upright with the plane\'s infinity straight above
       turn(S, by, mid); const now = disc.toScreen(place); assert.ok(askew(now, mid) < 1e-3, `${says}: a point is ${askew(now, mid).toFixed(3)} degrees askew at ${(by / DEG).toFixed(1)}`); turn(S, -by, mid);
     }
   }
+  // (infinity behind the ball is nothing to go by)
+  const S = laid('*442', 'riemann'), { view } = S.page; view.riemannView = mul3(rodrigues(3, 0, 0), view.riemannView);
+  S.disc.setRiemannView(view.riemannView); const R = S.disc.riemannView, stops = stopsOf(S);
+  assert.ok(R[8] < -0.2 && stops.length >= 4 && stops.every(({ of }) => !of.p || Math.hypot(of.p[0] - R[2], of.p[1] - R[5], of.p[2] - R[8]) > 1e-6), `infinity at ${[R[2], R[5], R[8]].map((v) => v.toFixed(2))}, ${stops.length} stops`);
 });
 
 test('a frieze\'s ring stands upright with a point or a mirror of it at its head, and a rosette as it opened, by its mirrors or, with none, once for each turn of its own', () => {
@@ -133,6 +137,10 @@ test('a frieze\'s ring stands upright with a point or a mirror of it at its head
     assert.equal(stops.length, Math.round(360 / by), `${sig}: ${stops.length} stops`);
     assert.ok(stops.every((v) => Math.abs((v / by + 0.4) - Math.round(v / by + 0.4)) < 1e-6), `${sig}, turned by ${(0.4 * by).toFixed(1)}: ${stops.map((v) => v.toFixed(1))}`);
   }
+});
+
+test('two that are as far from the middle, one of which stands above it soon after the other stands beside it, are both heard above it', () => {
+  for (const [sig, many] of [['222i', 8], ['ffff', 8], ['335', 16], ['552', 16], ['3333', 8], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
 });
 
 test('round a point of an order in the middle the stops come round with it, and none of a set of equals is left out; round one of a high order they are every so many of its mirrors', () => {

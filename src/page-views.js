@@ -36,7 +36,7 @@ export const nextSphereChart = (kind, subtype = 'noncentro') => {
   return list[(list.indexOf(cur) + 1) % list.length];
 };
 
-const PATTERN_HANDS = 'two fingers on a touch screen pinch to zoom and turn it; a mouse wheel zooms it too, and so do Alt, Ctrl, or Z with two fingers sliding on a trackpad, and + and \u2212; Shift with two fingers sliding, or with a mouse wheel, turns it. '
+const PATTERN_HANDS = 'two fingers on a touch screen pinch to zoom and turn it; a mouse wheel zooms it too, and so do Alt, Ctrl, or Z with two fingers sliding on a trackpad, and + and \u2212; Shift with two fingers sliding, or with a mouse wheel, turns it, and so does a drag with Shift or Cmd held. '
   + PLACE_SAYS + ' Tap a mark to play its turn; G shows and hides the marks. With the scissors on, tap a collar or a belt to choose that feature.';
 /** What a reader of the screen hears of the picture. now: the view in front; flat: the flat surface's subtype, '' for any other. */
 const patternLabel = (now, flat) => (flat

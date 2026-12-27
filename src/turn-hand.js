@@ -11,8 +11,8 @@ import { smoothstep, wrapTurn } from './gl-math.js';
 import { pressHolds } from './wheel-route.js';
 
 const DEG = Math.PI / 180;
-/** So near to a stop, radians, the picture is drawn to it, and so near it stands there. */
-export const PULLS = 5 * DEG, HOLDS = 2 * DEG;
+/** So near to a stop, radians, the picture is drawn to it, and so near it stands there: 13 px of the hand's own way on either side, 250 px from the middle. (No two stops are nearer than 15 degrees to one another: turn-stops.js) */
+export const PULLS = 7 * DEG, HOLDS = 3 * DEG;
 /** The stops of a pattern that has nothing to go by, from where the hand began. */
 export const FIXED_STOPS = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => Object.freeze({ by: wrapTurn(d * DEG), of: null })));
 /** A hand that turns no faster than this feels all of a stop, and one that turns faster than that nothing, radians in an ms; and over how long its pace is taken, ms. */

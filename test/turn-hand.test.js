@@ -42,7 +42,7 @@ test('a press asks for a turn with Shift or with Cmd, whatever the pointer; not 
   assert.ok(!asksForTurn({ button: 0, pointerType: 'mouse' }) && !asksForTurn(null));
 });
 
-test('how far the picture stands from a stop goes by where the hand is, evenly: nothing within two degrees of it, the hand\'s own way from five on, never back, and nowhere more than two and a half times as fast', () => {
+test('how far the picture stands from a stop goes by where the hand is, evenly: nothing within three degrees of it, the hand\'s own way from seven on, never back, and nowhere more than two and a half times as fast', () => {
   assert.equal(drawnTo(0), 0); assert.equal(drawnTo(HOLDS), 0); assert.equal(drawnTo(-PULLS), -PULLS); assert.equal(drawnTo(PULLS + 0.3), PULLS + 0.3);
   const step = 1e-4;
   let fast = 0;
@@ -78,7 +78,7 @@ test('it never leaps: a slow hand that goes by a stop has the picture stand and 
     turns(S, by + 9 * DEG, { frames: Math.round((by + 9 * DEG) / (0.25 * DEG)), seen: () => way.push(S.turned) })();
     const steps = way.map((v, i) => v - (i ? way[i - 1] : 0)).slice(20), stood = way.filter((v) => Math.abs(v - by) < 1e-9).length;
     assert.ok(Math.max(...steps) < 0.62 * DEG && Math.min(...steps) > -1e-9, `${sig} on ${chart}: steps of ${deg(Math.min(...steps))} to ${deg(Math.max(...steps))} degrees where the hand goes 0.25`);
-    assert.ok(stood >= 14, `${sig} on ${chart}: it stands at the stop for ${stood} pictures of the 16 in which the hand goes by it`);
+    assert.ok(stood >= 22, `${sig} on ${chart}: it stands at the stop for ${stood} pictures of the 24 in which the hand goes by it`);
   }
   // (the picture of 2*32 opens with a stop a degree beside it)
   const S = turnable('2*32', 'klein'), near = stopsOf(S).map(wrapTurn).sort((a, b) => Math.abs(a) - Math.abs(b))[0], way = [];

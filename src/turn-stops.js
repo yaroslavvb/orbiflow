@@ -23,7 +23,7 @@ const TAU = 2 * Math.PI, QUARTER = Math.PI / 2;
 export const STOPS_APART = TAU / 24;
 /**
  * How loudly a thing at the middle says how the pattern stands: a mirror, a point, another line or a row; and what is said less loudly than this part of the loudest is not heard. Straight above and upright are said a little more loudly than beside and
- * level, or round a point of the order 7, where the one comes between the other, neither would be heard (stopsOf).
+ * level: of two points as far from the middle, one of which comes to stand above it as the other is about to stand beside it, neither would be heard else (ofEquals).
  */
 const MIRROR = 1, POINT = 0.8, LINE = 0.5, ROW = 0.45, BESIDE = 0.95, HEARD = 0.35;
 /** One begins to see which way a point lies from the middle at so many px from it, and sees it well at so many. */
