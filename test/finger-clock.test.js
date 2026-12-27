@@ -12,12 +12,18 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as ahead from '../src/ahead.js';
 import { attachFastStepUpPacer, createFrameLoop } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { createSyncMonitor } from '../src/vsync.js';
 import * as rhythm from '../src/rhythm.js';
 import { createPhone, underFingers } from '../tools/lib/phone-clock.mjs';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
 
 const { askAtOnce, onPress, requestFrame, cancelFrame } = ahead, { turnsWithFinger } = rhythm;      // (by name of the whole module: on a page without them the first test says what that loses)
 const H = 1000 / 120, page = { createFrameLoop, createMotionPacer, createSyncMonitor };
@@ -103,4 +109,30 @@ test('the loop hears a finger after the last beat\'s picture is drawn, and asks 
   assert.equal(heard[up + 1][1], heard[up][1] + 1, 'and as it lifts one frame is');
   assert.deepEqual(heard.slice(up + 2).filter(([w]) => w === 'beat')[0], ['beat', true], 'whose beat is a picture\'s');
   for (const at of [down, up]) { const last = heard.slice(0, at).filter(([w]) => w === 'beat' || w === 'drawn').at(-1); assert.ok(last[0] === 'drawn' || last[1] === false, 'the beat before it had its picture first'); }
+});
+
+test('the whole page on a phone: under the running Jets a swipe and a press leave no picture up too long; and on an iPad no two come in one picture\'s time', async (t) => {
+  // (this tree's page in plain Node, tools/lib/page-twin/: the clock goes from 60 to 120 Hz with the finger and back, and of the two swipes one is a refresh longer, so
+  // that one lifts after a picture and one after a beat let go. FINGER_PAGE=<a built page> tries another page)
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'finger-clock-')), env = { ...process.env };
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  if (!env.FINGER_PAGE) assert.equal(spawnSync(process.execPath, [path.join(repo, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: repo, encoding: 'utf8', env }).status, 0);
+  const file = env.FINGER_PAGE || path.join(dir, 'index.html'), T = 2 * H, KEY = '#views-key';
+  const apart = async (device, slow) => {
+    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest', ms: slow })), at = (x) => ({ x: 0.45 + x, y: 0.5, type: 'touch', ms: H });
+    const swipe = (n) => [{ act: 'down', ...at(0) }, ...Array.from({ length: n }, (_, i) => ({ act: 'move', ...at((0.12 * (i + 1)) / n) })), { act: 'up', ...at(0.12) }, ...rest(30)];
+    const press = [{ act: 'pointerdown', on: KEY, type: 'touch', ms: H }, ...rest(5), { act: 'pointerup', type: 'touch', ms: H }, ...rest(12)];
+    const steps = [...rest(90), { act: 'run', js: 'self.had = o.sync.get().frames - 1', ms: slow }, ...swipe(6), ...swipe(7), ...press, ...press, { act: 'run', js: 'return o.sync.frames(self.had).map((f) => f[1])', ms: slow }];
+    const { lines, fell } = await playApart({ file, walk: { id: 'a finger on the running Jets', device, address: '#k=*642&print=jets', theme: 'dark', brief: true, steps } });
+    assert.equal(fell, undefined);
+    assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.error|  threw |  none: )/.test(l)), [], device);
+    const times = JSON.parse(lines.find((l) => l.startsWith('  gives ')).slice(8));
+    return times.slice(1).map((x, i) => +(x - times[i]).toFixed(1));
+  };
+  const phone = await apart('pixel-10', T), ipad = await apart('ipad-chrome', H);
+  t.diagnostic(`on the phone ${phone.filter((d) => d < 13).length} pictures under 13 ms after the last and ${phone.filter((d) => d > 17).length} over 17, of ${phone.length}; on the iPad ${ipad.filter((d) => d < 13).length} and ${ipad.filter((d) => d > 17).length}, of ${ipad.length}`);
+  assert.deepEqual(phone.filter((d) => d > 17), [], 'the times between the pictures on the phone, ms');
+  assert.ok(phone.filter((d) => d < 13).length <= 8 && phone.length > 90 && ipad.length > 50, 'a picture sooner for each word of a finger, and no more');
+  assert.deepEqual(ipad.filter((d) => d < 13 || d > 17), [], 'and on the iPad, whose clock no finger turns');
 });
