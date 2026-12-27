@@ -4800,12 +4800,12 @@ test('R2 fixes: continuous drag advection, 333333 child cap, *432 iPad sphere zo
     const d642 = buildFluidDomain(m642);
     fTab.setDomain(d642, { preserve: false, burst: false });
     const M642 = picToDomMatrix(m642, d642);
-    // Warm up zoomed hypZoomGL, then drag rapidly with movingTouch=true
+    // Warm up zoomed hypZoomGL, then drag rapidly with movingTouch=true (at 3 times, until Sun 27 Dec 2026: there the piece's own ink is the finer)
     for (let i = 0; i < 30; i++) {
-      fTab.render({ W: 1180, H: 740, dpr: 2, chart: 'disc', zoom: 3.0, picToDom: M642, playing: true, tier: 0, gpuClass: 'tablet_high' });
+      fTab.render({ W: 1180, H: 740, dpr: 2, chart: 'disc', zoom: 7.0, picToDom: M642, playing: true, tier: 0, gpuClass: 'tablet_high' });
       fTab.step(1 / 60, { playing: true, tier: 0, gpuClass: 'tablet_high' });
     }
-    assert.equal(fTab.stats().hypZoomActive, true, '*642 tablet_high activates hypZoomGL at zoom=3');
+    assert.equal(fTab.stats().hypZoomActive, true, '*642 tablet_high activates hypZoomGL at zoom=7');
     drawsByTag.clear();
     const beforeSurr = fTab.stats().swipeSurrogateFrames;
     for (let i = 0; i < 6; i++) {
@@ -5235,7 +5235,8 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     }
     assert.ok(maxScrollPasses <= 26, `3333 UHP tablet_high scroll passes <= 26 (got ${maxScrollPasses})`);
 
-    // High-FBO hyperbolic hotspots on tablet_high: 22*i uhp, iff klein, *|*|* klein
+    // High-FBO hyperbolic hotspots on tablet_high: 22*i uhp, iff klein, *|*|* klein (4 times in, where each has its window: at 1.6, as this stood until Sun 27 Dec 2026, the piece's own ink is the finer)
+    const zoom = 4;
     for (const [sig, chart, capMax, capAvg] of [['22*i', 'uhp', 38, 30], ['iff', 'klein', 38, 30], ['*|*|*', 'klein', 27, 27]]) {
       const fHyp = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
       fHyp.setVisible(true);
@@ -5244,7 +5245,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       fHyp.setDomain(dh, { preserve: false, burst: false });
       const matH = picToDomMatrix(mh, dh);
       for (let i = 0; i < 24; i++) {
-        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom: 1.6, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
+        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
         fHyp.step(1 / 60, { tier: 0, gpuClass: 'tablet_high', playing: true });
       }
       assert.equal(fHyp.stats().hypZoomActive, true, `${sig} ${chart} activates hypZoomGL for high-FBO check`);
@@ -5253,7 +5254,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       for (let i = 0; i < 8; i++) {
         const b0 = env.events.drawArraysCalls;
         fHyp.step(1 / 60, { tier: 0, gpuClass: 'tablet_high', playing: true });
-        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom: 1.6, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
+        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
         const d = env.events.drawArraysCalls - b0;
         if (d > hi) hi = d;
         sum += d;
@@ -6126,10 +6127,10 @@ test('n-1205-164909: tablet_high narrow-jet substeps respect pressure caps, avoi
 
     // 3. When hypZoomGL is active on tablet_high, narrow *642 skips redundant velocity-only child substep
     for (let i = 0; i < 30; i++) {
-      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 3.0, picToDom, playing: true, gpuClass: 'tablet_high' });
+      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 7.0, picToDom, playing: true, gpuClass: 'tablet_high' });
       f.step(1 / 60, { playing: true, gpuClass: 'tablet_high' });
     }
-    assert.equal(f.stats().hypZoomActive, true, 'tablet_high *642 zoom=3 activates hypZoomGL');
+    assert.equal(f.stats().hypZoomActive, true, 'tablet_high *642 zoom=7 activates hypZoomGL');
     const zClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
     f.queueSplat(narrowPush);
     f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high', stepClock: zClock });

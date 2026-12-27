@@ -2,6 +2,7 @@
 // windows of finer ink that follow a zoom, the bloom and the shock filter.
 
 import * as fluidPlan from './plan-fluid.js';
+import { hypZoomBase } from './plan-fluid-parts.js';
 import { createSphereFluidGL } from './fluid-sphere-gl.js';
 import { createFluidCuspGL } from './fluid-cusp-gl.js';
 import { createFluidZoomGL } from './fluid-zoom-gl.js';
@@ -47,19 +48,29 @@ export function installChildren(ctx) {
     return (ctx.zoomGL = makeWindow(createFluidZoomGL, dyeRes, null, ctx.devHead));
   }
 
-  function ensureHypZoomGL() {
-    // (its size and the options its engine is made with: src/plan-fluid.js, `hypZoomChild`, of the GL context's class)
+  /** What the hyperbolic plane's window is made with: the side of its ink, the options of its engine, and whether that is a phone's half-plane (src/plan-fluid.js, `hypZoomChild`, of the GL context's class). */
+  function hypMaking() {
     const { wantDeskHypRes, extraOpts } = fluidPlan.hypZoomChild(ctx.devGl, { glMaxTextureSize: ctx.glMaxTextureSize }, {});
     const phoneUhp = !!(ctx.devGl.isPhone && ctx.lastRenderChart === 'uhp');
+    const dyeRes = phoneUhp
+      ? Math.min(ctx.isPowerVrD ? 1536 : 1792, ctx.glMaxTextureSize >= 256 ? ctx.glMaxTextureSize : 1792)
+      : fluidPlan.zoomChildDyeRes(ctx.devGl, { desktopRes: wantDeskHypRes });
+    return { dyeRes, extraOpts, phoneUhp };
+  }
+  /** The sizes that the window has by that, whether it is there or not: what it would show is asked before it is made (fluid-display-hyp-child.js). */
+  const hypWindowSizes = () => {
+    const { dyeRes, extraOpts: { tabletHigh = false, simRes = null } } = hypMaking();
+    return hypZoomBase(ctx.devGl, { tabletHigh, simRes, dyeRes }, {});
+  };
+
+  function ensureHypZoomGL() {
+    const { dyeRes, extraOpts, phoneUhp } = hypMaking();
     if (ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== phoneUhp) {
       ctx.hypZoomGL.dispose();
       ctx.hypZoomGL = null;
       ctx.lastViewH = null;
     }
     if (ctx.hypZoomGL || gone()) return ctx.hypZoomGL;
-    const dyeRes = phoneUhp
-      ? Math.min(ctx.isPowerVrD ? 1536 : 1792, ctx.glMaxTextureSize >= 256 ? ctx.glMaxTextureSize : 1792)
-      : fluidPlan.zoomChildDyeRes(ctx.devGl, { desktopRes: wantDeskHypRes });
     return (ctx.hypZoomGL = makeWindow(createFluidHypZoomGL, dyeRes, extraOpts, ctx.devGl));
   }
 
@@ -162,7 +173,7 @@ export function installChildren(ctx) {
   }
 
   Object.assign(ctx, {
-    ensureZoomGL, ensureHypZoomGL, ensureSphereZoomGL, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
+    ensureZoomGL, ensureHypZoomGL, hypWindowSizes, ensureSphereZoomGL, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
     invalidateZooms, dropZooms, forgetChildren,
   });
 }

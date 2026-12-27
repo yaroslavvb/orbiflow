@@ -78,6 +78,17 @@ export function toWin(mode, q0, q1, q2, w) {
 /** What a length of the plane takes of such a chart, at the place (x, y) there: 1 over the plane's unit. */
 export const shrinkAt = (mode, x, y) => Math.max(1e-4, mode === WIN_UHP ? y : mode === WIN_BAND ? Math.cos(y) : (1 - x * x - y * y) / 2);
 
+/**
+ * A window as it is laid anew: the halves of its sides on the chart `mode` and its texels, for the halves asked for (`half`; `custom`: each of its own, where the window is no square of the disc), as many texels as a square of `texels` a side
+ * has, and at most `most` to a side.
+ */
+export function freshWindow(mode, half, custom, texels, most) {
+  const [dyeW, dyeH] = custom ? rectGridSize(texels, half[0] / Math.max(1e-5, half[1]), most, 256, 64) : [texels, texels];
+  const pitch = custom ? snapPitch(Math.max((2 * half[0]) / dyeW, (2 * half[1]) / dyeH), 0) : (2 * snapHypSpan(half[0], 0)) / dyeW;
+  const k = 0.5 * pitch * (mode === WIN_DISC ? Math.min(1, 1.84 / (pitch * Math.max(dyeW, dyeH))) : 1);
+  return { dyeW, dyeH, half: [k * dyeW, k * dyeH] };
+}
+
 /** Compute aspect-matched grid dimensions [w, h] keeping area near `baseSide * baseSide`. */
 export function rectGridSize(baseSide, wantAr, maxSide = 4096, minSide = 256, mult = 64) {
   const ar = Math.max(0.25, Math.min(4, Number.isFinite(wantAr) && wantAr > 0 ? wantAr : 1));

@@ -295,14 +295,16 @@ export function hypChildEnterPpt(dev, s, out) {
  * page's step for a run whose edges would pass two million cells). CHILD_PPT_THRESHOLD is fluid-quality.js's.
  */
 export function hypChildEnter(dev, s, out) {
-  const { hypWasActive, shut, activePlayOrPaintH, zoom, highCuspTabletUhp, CHILD_PPT_THRESHOLD, isUhpH, enterPptH, stayPptH, lowTierH, hypFlagOn, parentGridH } = s;
+  const { hypWasActive, shut, activePlayOrPaintH, zoom, highCuspTabletUhp, CHILD_PPT_THRESHOLD, isUhpH, enterPptH, stayPptH, lowTierH, hypFlagOn, parentGridH, winGain } = s;
   const deferSwipeEnterH = !hypWasActive && shut && !activePlayOrPaintH && zoom <= 1.25;
   const hypCuspMinPpt = highCuspTabletUhp ? 1.95 : CHILD_PPT_THRESHOLD;
   const hypCuspStayPpt = highCuspTabletUhp ? 1.65 : 1.22;
   const syncEnterPptH = isUhpH ? Math.min(enterPptH, hypCuspMinPpt) : enterPptH;
   const syncExitPptH = isUhpH ? Math.min(stayPptH, hypCuspStayPpt) : stayPptH;
-  const wantHypEnter = !lowTierH && hypFlagOn && !deferSwipeEnterH && (zoom > 1.38 || (isUhpH && parentGridH.worstPpt > hypCuspMinPpt) || parentGridH.worstPpt > enterPptH);
-  const wantHypStay = !lowTierH && hypFlagOn && (zoom > 1.18 || (isUhpH && parentGridH.worstPpt > hypCuspStayPpt) || parentGridH.worstPpt > stayPptH);
+  // (and only where its ink is finer than the piece's own, winGain times as fine: until Sun 27 Dec 2026 a zoom of 1.38 opened it whatever the two were, and on
+  //  an iPad the Jets of a surface with small tiles went soft under a pinch, 1.9 px to a texel for 0.7 on 2∗32)
+  const wantHypEnter = !lowTierH && hypFlagOn && !deferSwipeEnterH && winGain > 1.03 && (zoom > 1.38 || (isUhpH && parentGridH.worstPpt > hypCuspMinPpt) || parentGridH.worstPpt > enterPptH);
+  const wantHypStay = !lowTierH && hypFlagOn && winGain > 1 && (zoom > 1.18 || (isUhpH && parentGridH.worstPpt > hypCuspStayPpt) || parentGridH.worstPpt > stayPptH);
   out.syncEnterPptH = syncEnterPptH;
   out.syncExitPptH = syncExitPptH;
   out.wantHypEnter = wantHypEnter;
@@ -589,7 +591,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-render.js:1463-1469',
     dev: 'none',
     when: 'frame',
-    reads: ['hypWasActive', 'shut', 'activePlayOrPaintH', 'zoom', 'highCuspTabletUhp', 'CHILD_PPT_THRESHOLD', 'isUhpH', 'enterPptH', 'stayPptH', 'lowTierH', 'hypFlagOn', 'parentGridH', 'parentGridH.worstPpt'],
+    reads: ['hypWasActive', 'shut', 'activePlayOrPaintH', 'zoom', 'highCuspTabletUhp', 'CHILD_PPT_THRESHOLD', 'isUhpH', 'enterPptH', 'stayPptH', 'lowTierH', 'hypFlagOn', 'parentGridH', 'parentGridH.worstPpt', 'winGain'],
     edges: {
       hypWasActive: [false, true],
       shut: [false, true],
@@ -603,6 +605,7 @@ export const LEVERS = Object.freeze({
       lowTierH: [false, true],
       hypFlagOn: [false, true],
       parentGridH: [0.99, 1, 1.01, 1.21, 1.22, 1.23, 1.34, 1.35, 1.36, 1.44, 1.45, 1.46, 1.64, 1.65, 1.66, 1.84, 1.85, 1.86, 1.94, 1.95, 1.96, 2.14, 2.15, 2.16, 3.59, 3.6, 3.61, 4.49, 4.5, 4.51].map((worstPpt) => ({ worstPpt })),
+      winGain: [1, 1.01, 1.03, 1.04],
     },
     odd: 'the line after this run (BASE 1473) hands stepChildLifecycle wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay): left in the engine, see the report',
   },
