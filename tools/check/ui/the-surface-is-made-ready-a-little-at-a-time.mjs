@@ -17,11 +17,12 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 //      first draw), and none is tried ahead while a print runs, whose own pictures would wait.
 // (and in how many ways the canvas is drawn on ahead. The print's program in three: as it stands, laid over what is there, and as a depth alone; the edges of a figure
 // that opens in two, and the copies that wear no print in two; the stage's last picture in one; the figure's own programs in five; a torus's rule in one. Until Thu 24 Dec
-// 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest)
+// 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest. Since Sun 27 Dec 2026 the shutter of
+// the edges at the end of Unfold is one more; its other passes go into pictures of its own, and the canvas sees nothing new in their turns)
 const VIEWS = [
-  ['3333 in the Quotient', 'k=3333&print=quotient', 13],
-  ['the torus o in the Quotient', 'k=o&print=quotient', 14],
-  ['the ball 223 in the Quotient', 'k=223&print=quotient', 13],
+  ['3333 in the Quotient', 'k=3333&print=quotient', 14],
+  ['the torus o in the Quotient', 'k=o&print=quotient', 15],
+  ['the ball 223 in the Quotient', 'k=223&print=quotient', 14],
   ['*642 in the Jets', 'k=*642&print=jets', 0],
 ];
 
@@ -143,7 +144,7 @@ section('the Surface is made ready a little at a time: nothing is asked of the c
         await drawn(page);
         const up = await account(page), ahead = ready.looks.map((l) => l.anew), first = up.looks[ready.looks.length].anew;
         if (!ways) ok(!ahead.length, `${name}: while the print runs no draw is tried ahead`, `(${ahead.length})`);
-        else ok(ahead.length === ways && ahead.every((n) => n === 1) && first === 0, `${name}: at rest each way of drawing it is tried ahead, one in a turn, and the first picture has no new one`, `(${ahead.join(' ') || 'none'}, then ${first})`);
+        else ok(ahead.filter(Boolean).length === ways && ahead.every((n) => n <= 1) && first === 0, `${name}: at rest each way of drawing it is tried ahead, one in a turn, and the first picture has no new one`, `(${ahead.join(' ') || 'none'}, then ${first})`);
         ok(up.begun === ready.begun && !up.early.length && dressed(up.looks), `${name}: the tab finds them made, and its pictures wear the print from the first`, `(${up.begun - ready.begun} more begun; too early ${few(up.early)}; bare: ${looksOf(up.looks)})`);
       } finally { await ctx.close(); }
     }

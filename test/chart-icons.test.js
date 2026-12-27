@@ -125,7 +125,7 @@ test('proj: the triangle\'s sides are the projective disc\'s own picture of stra
 });
 
 test('riemann: three lines through one point are the sphere\'s own great circles through its pole, as the page first shows it', () => {
-  const view = defaultRiemannView('wallpaper'), G = { chartId: EUCLID_CHART_IDS.riemann, cx: C, cy: C, Rpx: R, stereoR: 1, riemannView: view };
+  const view = defaultRiemannView('wallpaper'), G = { chartId: EUCLID_CHART_IDS.riemann, cx: C, cy: C, Rpx: R, stereoR: 1, riemannView: view, W: 2 * C, H: 2 * C };   // (the ball is told from a place of its picture, so it knows how large that is: ball-near.js)
   const B = ball(), out = [0, 0, 0];
   projectEuclidInto(G, [0, 0], out);
   near(out[0], B.pole[0], 1e-9, 'the pole, across'); near(out[1], B.pole[1], 1e-9, 'the pole, up');
