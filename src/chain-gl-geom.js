@@ -990,6 +990,22 @@ export function buildLightFillMeshData(poly) {
 
 /** How many pieces of curve a ladder's point leads (the other figures': 8, of half as many points). */
 const LADDER_SUB = 4;
+/** ... and into how many times as many it is cut, at the most, for a picture that has been brought nearer (smooth.js, HALVINGS). */
+const FIGURE_FINER = 16;
+/**
+ * How far the straight pieces of a figure's curve stand off it, in the plane's unit, where each of the points X, Y that lead it (in the disc about the figure's middle, or in the flat plane) has `sub` of them. The curve goes from the middle
+ * of one side of the outline to the middle of the next, bent towards the point between the two; and a chart that bends its lines adds what it does in smooth.js, offH2.
+ */
+function piecesOff(X, Y, isHyp, sub) {
+  const m = X.length;
+  let off = 0;
+  for (let i = 0; i < m; i++) {
+    const a = i ? i - 1 : m - 1, b = i + 1 < m ? i + 1 : 0, unit = isHyp ? 2 / Math.max(2e-3, 1 - X[i] * X[i] - Y[i] * Y[i]) : 1;
+    const bend = Math.hypot(X[a] + X[b] - 2 * X[i], Y[a] + Y[b] - 2 * Y[i]) / 2, long = Math.hypot(X[b] - X[a], Y[b] - Y[a]) / (2 * sub);
+    off = Math.max(off, (unit * bend) / (4 * sub * sub) + (isHyp ? (unit * long) ** 2 / 8 : 0));
+  }
+  return off;
+}
 /**
  * The triangles of a ladder of N points round its outline, rung by rung: [indices], each triangle run the way the
  * outline runs. `curved`: the points are those of the curve drawn through the ladder's own (buildCommaMeshData:
@@ -1014,8 +1030,13 @@ export function ladderTris(N, curved, turned) {
   return tris;
 }
 
-export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
+/**
+ * The triangles of a print's figures (commas and their like) and the edge round each that fades out: { data, vertCount, off }, off: how far the pieces of their curves stand off them (piecesOff). With `within` in pieces that stand off by no
+ * more than that. A finer curve has every point of a coarser one, so nothing leaps as a zoom goes from the one to the other.
+ */
+export function buildCommaMeshData(polys, C, isHyp, smooth = true, within = 0) {
   const verts = [];
+  let off = 0;
   const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5], C6 = C[6], C7 = C[7], C8 = C[8];
   const pushV = (p, o, ext, alp) => {
     verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
@@ -1059,7 +1080,10 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
     }
     const rawX = [], rawY = [];
     if (smooth && m >= 3) {
-      const SUB = ladder ? LADDER_SUB : 8;
+      const least = ladder ? LADDER_SUB : 8;
+      let SUB = least, stands = piecesOff(bx, by, isHyp, SUB);
+      while (within > 0 && stands > within && SUB < FIGURE_FINER * least) stands = piecesOff(bx, by, isHyp, (SUB *= 2));
+      off = Math.max(off, stands);
       for (let i = 0; i < m; i++) {
         const prev = i === 0 ? m - 1 : i - 1, next = i + 1 === m ? 0 : i + 1;
         const ax = 0.5 * (bx[prev] + bx[i]), ay = 0.5 * (by[prev] + by[i]);
@@ -1124,7 +1148,7 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
       pushV(pts3[i], out3[i], 1, 0);
     }
   }
-  return figureMesh(verts);
+  return { ...figureMesh(verts), off };
 }
 
 export function parseCssColor(col, fallback) {
