@@ -11,7 +11,7 @@ const STRIDE = 5; // x, y, reach, index in walk, previous entry in bucket
 // Screen positions in 16px cells. Even a dense wallpaper with a new
 // drawing order need only look in the cells touching the expected centre.
 const bucket = (x, y) => (x + 79 * y) & 1023;
-const buffer = () => ({ bodies: new Float32Array(STRIDE * 64), heads: new Int16Array(1024).fill(-1), count: 0, walk: null });
+const buffer = () => ({ bodies: new Float32Array(STRIDE * 64), heads: new Int16Array(1024).fill(-1), count: 0, walk: null, C: null });
 
 function matches(b, x, y) {
   const a = b.bodies;
@@ -65,7 +65,7 @@ export function createFigureAudit(onCompare) {
   function finish(walk, T, C, W, H, travel, afterMark, reported) {
     let lost = 0, gained = 0;
     most = checked = 0;
-    cur.walk = walk; cur.T = T; cur.travel = afterMark;
+    cur.walk = walk; cur.T = T; cur.C = C; cur.travel = afterMark;
     const old = prev.walk;
     if (!reported && old && old.set === walk.set && old.stand === walk.stand && old.serial === walk.serial) {
       // The plane keeps one model frame. In H the two walks may use
@@ -73,7 +73,9 @@ export function createFigureAudit(onCompare) {
       // removing the travel already accounted for in the last layout.
       if (travel) mulInto(step, travel, invInto(map, prev.travel));
       lost = missing(prev, cur, travel ? mulInto(map, step, prev.T) : T, C, W, H);
-      gained = missing(cur, prev, travel ? mulInto(map, invInto(step, step), T) : prev.T, C, W, H);
+      // (where each of them would have stood then the chart of then says. By the chart of now, until Sat 26 Dec 2026, whatever stood off
+      // the middle of a disc that is zoomed was looked for in the wrong place, and each picture of a quick zoom had come up with figures)
+      gained = missing(cur, prev, travel ? mulInto(map, invInto(step, step), T) : prev.T, prev.C, W, H);
       // Both directions count. This can be zero even with two layouts
       // when every centre was small, near the edge or moving too fast.
       onCompare?.(checked);

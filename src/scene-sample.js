@@ -1,10 +1,11 @@
 // scene-sample.js — The flow's own picture, read frame against frame: on which frames it is read, and the rhythm of the solver's steps in it.
 
 import { CADENCE_BURST_LEN } from './fidelity.js';
+import { dyeExposure } from './pattern-ghost.js';
 
 const childBlendOf = (fm) => (Number.isFinite(fm?.childBlend) ? fm.childBlend : 0);
 
-export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) {
+export function createSceneSample({ meter, paintMode, isMobileFidelityDevice, fluidMotion }) {
   const { fidelity, scheduleFidelityReadback } = meter;
 
   /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
@@ -66,13 +67,16 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) 
     const sparing = mobile && busy && !hadQualityTransition, hasStats = fidelity.hasValidSpatial(), kick = fidelity.pboKicks();
     fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
       shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
-      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane,
+      discMask: camMotion.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isDeep: f.isDeep,
       speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, f.lodGov.velEma * 400 * f.dtSec) : 0),
-      flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
+      wayPx: camMotion.speedPx, flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
       moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || flowPx > 0.25),
       paused: pausedNow, zooming: f.fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || f.blurNow),
+      // (how many of its steps its shutter was open for: by half of that it stands behind its camera. And how much ink the pencil has laid)
+      exposed: fstate.fluidShutNow ? dyeExposure(fluidMotion(f.fluid)).steps : 0, inkLaid: f.fluid?.inkLaid?.() ?? 0,
       dtMs: f.dtMs, deferReadback: true, deferKick: mobile && !busy, flushPbo: !sparing, flushReadback: hadQualityTransition,
-      skipStats: sparing && !pausedNow && hasStats && kick % 3 !== 0,
+      // (a computer looks at each picture, as at those that a hand moves of the other prints: meter-probes.js)
+      lookEach: !mobile, skipStats: sparing && !pausedNow && hasStats && kick % 3 !== 0,
       maxBatchFrames: hadQualityTransition ? 1 : pausedNow ? (mobile ? 6 : 4) : mobile ? (busy ? 24 : 16) : 8, skipCompare,
       ...(cadenceSlot !== undefined ? {
         cadenceSlot, cadenceFlush: cadenceDone && !(mobile && busy),

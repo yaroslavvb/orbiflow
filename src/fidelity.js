@@ -48,8 +48,10 @@ const ONE_PLACE_PX = 4;
 const SHUTTER = 0.4, SHUTTER_FROM_PX = 6, SHUTTER_MOST = 0.5, OF_SURFACE = 0.25;
 // By how much the mean light of the picture steps to be seen: this part of it, and so much of white at least.
 const LIGHT_STEP = 0.05, LEAST_LIGHT = 0.01;
-// What a batch of the fluid's pictures must show beyond the batches beside it: a step of the light by a twenty-seventh of white.
-const BATCH_STEP = 0.08;
+// What a picture of the fluid must change beyond the ones beside it: a step of the light by a twenty-seventh of white.
+const CHANGE_STEP = 0.08;
+// So many pictures at most lie between two steps of a picture that goes by steps.
+const STEPS_APART = 8;
 const NEAR_MISS_CAP = 16;
 const ANOMALY_CAP = 24;
 const ANOMALY_COOLDOWN_MS = 1500;
@@ -71,9 +73,14 @@ function makeDefaultSpatial() {
   return s;
 }
 
-/** Is the picture a disc on its canvas; and does that disc stand clear of the canvas's edges (or is there none)? */
-const onDisc = (meta) => Boolean(meta?.isHyperbolicDisc || (Array.isArray(meta?.discMask) && meta.discMask[0] > 0 && meta.discMask[1] > 0));
+/**
+ * Is the picture a disc on its canvas; and does that disc stand clear of the canvas's edges (or is there none)? Past 16 times (isDeep) it is
+ * none: the window has no rim that could brighten and no corners outside of it, and may well be black in a third, between two figures.
+ */
+const onDisc = (meta) => !meta?.isDeep && Boolean(meta?.isHyperbolicDisc || (Array.isArray(meta?.discMask) && meta.discMask[0] > 0 && meta.discMask[1] > 0));
 const discInside = (meta) => !(Array.isArray(meta?.discMask) && (meta.discMask[0] + Math.abs((meta.discMask[3] ?? 0.5) - 0.5) >= 0.49 || meta.discMask[1] >= 0.49));
+/** Does the picture end at a disc that leaves a corner of the canvas free? One that is larger than the canvas is as good as none. */
+const endsWithin = (meta) => { const m = discMaskOf(meta); return m !== null && ((0.5 + Math.abs((m[3] ?? 0.5) - 0.5)) / m[0]) ** 2 + (0.5 / m[1]) ** 2 > 1; };
 
 const positiveOr = (v, other) => (Number.isFinite(v) && v > 0 ? v : other);
 
@@ -92,10 +99,11 @@ export function createFidelityTracker({
   const onPopCb = typeof onPop === 'function' ? onPop : null;
   const onAnomalyCb = typeof onAnomaly === 'function' ? onAnomaly : null;
 
-  // What `pops` counts: 3, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
-  // than it had been some pictures before, and uneven steps of the camera with them; and that day 2, with the fingers that caught a
-  // flick of a fluid's print among them (fidelity-gl.js). An episode carries the number, as it does the skips'.
-  const popRule = 3;
+  // What `pops` counts: 4, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
+  // than it had been some pictures before, and uneven steps of the camera with them; that day 2, with the fingers that caught a
+  // flick of a fluid's print among them; and until Sat 26 Dec 2026 it was 3, with a flow's pictures compared eight or twenty-four at a
+  // time (fidelity-gl.js). An episode carries the number, as it does the skips'.
+  const popRule = 4;
   let generation = 0, pops = 0, popSeq = 0, nearSeq = 0, anomalySeq = 0, lastPopAt = -Infinity;
   const events = [], nearMisses = [], anomalies = [], lastAnomalyAt = new Map();
   let reportedPop = 0, reportedAnomaly = 0, reportWorstPpt = null;
@@ -182,7 +190,7 @@ export function createFidelityTracker({
   let blankStreak = 0, partialBlankStreak = 0, uhpTopBlurStreak = 0, blankFrames = 0, blankProbes = 0;
   let whiteSwathStreak = 0, centerBlurStreak = 0, seamStreak = 0, anomalyCount = 0, lastZoomAt = -Infinity;
   let lastAppPop = null;
-  const looks = [], batches = [];
+  const looks = [], changes = [];
   let lastLookedThrough = -Infinity;
 
   const ghosts = createGhostWindows({
@@ -419,7 +427,7 @@ export function createFidelityTracker({
   }
 
   function onRedBytes(bytes, meta, nowT) {
-    readbacks += 1;
+    if (!meta.index) readbacks += 1;                      // (those that came together were one)
     let sumL2 = 0, sumHF2 = 0, sumFine2 = 0, sumW = 0;
     for (let i = 0; i < 16; i++) {
       const off = i * 4, w = bytes[off + 3] / 255;
@@ -432,7 +440,8 @@ export function createFidelityTracker({
     const dFine = sumW > 0 ? Math.sqrt(sumFine2 / sumW) : 0;
     const { speedPx: speed, flowPx, shuttering, uneven } = meta.pair;
     const compSpeed = meta.zooming ? flowPx + 0.12 * Math.max(0, speed - flowPx) : speed;
-    const isQualityHint = QUALITY_HINT_RE.test(meta.causeHint || '');
+    // (a switch that the page knows of has a stricter limit, but not in the picture in which a hand sets out or a finger stops one)
+    const isQualityHint = QUALITY_HINT_RE.test(meta.causeHint || '') && !uneven;
     const shutterMix = shuttering ? (isQualityHint ? 1 : (0.65 + 0.35 * clampVal((speed - 5) / 10, 0, 1))) : 0;
     const usual = (meta.sliding ? 1.85 : 1.0) + 0.028 * compSpeed + 0.24 * shutterMix;
     const denom = isQualityHint ? (meta.sliding ? 1.4 : 1.0) + 0.012 * Math.min(compSpeed, 25) + 0.12 * shutterMix : usual;
@@ -443,10 +452,10 @@ export function createFidelityTracker({
     lastScore = score;
     raiseMaxima(score, dL, dHF, dFine);
 
-    // (the pictures go together, up to 24 of them on a phone: the step lies somewhere in these ms before nowT)
-    const fields = { dL, dHF, dFine, dtMs: (meta.count || 1) * PICTURE_MS, speedPx: speed, ppt: meta.ppt };
+    const fields = { dL, dHF, dFine, dtMs: PICTURE_MS, speedPx: speed, ppt: meta.ppt };
     const kind = meta.causeHint || 'visual-jump';
-    if (meta.isUhPlane) {
+    // (where a hand sets out or a finger stops the picture its blur comes or goes at once, at the edges too)
+    if (meta.isUhPlane && !uneven) {
       // A single bright jet entering a strip can change one block. Two adjacent blocks must change
       // in the same direction. These contrasts already compare matching places under the camera motion.
       let edge = 0, channel = 0;
@@ -461,31 +470,35 @@ export function createFidelityTracker({
         return;
       }
     }
-    batches.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, known: isQualityHint, moving: Boolean(meta.moving), uneven, judged: false });
-    if (batches.length > LOOKS_KEPT) batches.shift();
-    judgeBatches(nowT);
+    changes.push({ t: nowT, change, denom, usual, score, thresh, kind, fields, waitMs: Math.max(LOOK_WAITS_MS, 2.2 * (meta.count || 1) * PICTURE_MS), known: isQualityHint, moving: Boolean(meta.moving), uneven, ms: meta.pair.ms, ownPx: meta.speedPx, judged: Boolean(meta.pair.inked) });
+    if (changes.length > 2 * STEPS_APART + 1) changes.shift();
+    judgeChanges(nowT);
   }
 
-  /** How long two batches after this one may take: on a phone each is 24 pictures. */
-  const waitOf = (b) => Math.max(LOOK_WAITS_MS, 2.2 * b.fields.dtMs);
-  const nearBy = (a, b) => Math.abs(a.t - b.t) < Math.max(waitOf(a), waitOf(b));
+  const nearBy = (a, b) => Math.abs(a.t - b.t) < LOOK_WAITS_MS;
+  /** A picture that came late shows the time of two or three, and their way: what the one beside it changed is stretched to that. */
+  const stretch = (x, b) => (b.ms > 0 && x.ms > 0 ? Math.max(1, b.ms / x.ms) : 1);
+  /** Are two paces, in px a picture, about the same? */
+  const alike = (a, b) => Math.max(10, a, b) <= 2 * Math.max(10, Math.min(a, b));
 
   /**
-   * The fluid's own pictures are compared each with the one before it, where the camera has taken that, and four or more go together
-   * (fidelity-gl.js). What such a batch shows beyond the two before it, or the two after it, is no motion. A picture that stands waits
-   * for nobody.
+   * The fluid's own pictures are compared each with the one before it, where the camera has taken that (fidelity-gl.js). What such a change
+   * shows beyond the two before it, or the two after it, is no motion. Those two may come with the next transfer (waitMs: on a phone
+   * twenty-four pictures go together), and a picture that stands waits for nobody.
    */
-  function judgeBatches(now) {
-    for (let i = 0; i < batches.length; i++) {
-      const b = batches[i], after = batches.slice(i + 1, i + 3), before = batches.slice(Math.max(0, i - 2), i);
+  function judgeChanges(now) {
+    for (let i = 0; i < changes.length; i++) {
+      const b = changes[i], reach = b.uneven ? STEPS_APART : 3, after = changes.slice(i + 1, i + 1 + reach), before = changes.slice(Math.max(0, i - reach), i).reverse();
       if (b.judged) continue;
-      if (b.moving && after.length < 2 && !after.some((x) => !x.moving) && now - b.t < waitOf(b)) return;
+      if (b.moving && after.length < reach && !after.some((x) => !x.moving) && now - b.t < b.waitMs) return;
       b.judged = true;
       // (a switch that the page knows of has a stricter measure: the motion beside it is taken by the same one)
-      const least = (near) => (near.length ? Math.min(...near.map((x) => (nearBy(x, b) ? x.change / x.usual : 0))) : 0);
-      const { t, kind, fields } = b, beyond = b.moving && !b.uneven ? beyondItsLike(b, before.reverse(), after) : 0;
-      let { thresh } = b, score = b.score - (b.moving ? MOTION_SPARE * Math.max(least(before), least(after)) * b.usual / b.denom : 0);
-      if (beyond / BATCH_STEP > score / thresh) { score = beyond; thresh = BATCH_STEP; }
+      const least = (near) => (near.length ? Math.min(...near.map((x) => (nearBy(x, b) ? stretch(x, b) * x.change / x.usual : 0))) : 0);
+      // (a picture that goes by steps stands between them, as in a zoom by a button that is held: then the other steps are its motion)
+      const steps = b.uneven ? [...before, ...after].filter((x) => x.moving && nearBy(x, b) && alike(x.ownPx, b.ownPx)) : [];
+      const { t, kind, fields } = b, beyond = b.moving && !b.uneven ? beyondItsLike(b, before.slice(0, 2), after) : 0;
+      let { thresh } = b, score = b.score - (b.moving ? MOTION_SPARE * Math.max(least(before.slice(0, 2)), least(after.slice(0, 2)), least(steps)) * b.usual / b.denom : 0);
+      if (beyond / CHANGE_STEP > score / thresh) { score = beyond; thresh = CHANGE_STEP; }
       if (score > thresh) emitOrNearMiss(t, kind, score, thresh, fields);
       else if (score >= thresh * 0.55 || b.known) {
         const refractory = Math.abs(t - lastPopAt) < REFRACTORY_MS;
@@ -495,18 +508,25 @@ export function createFidelityTracker({
     }
   }
 
-  /** How far a batch goes beyond the ones next to it that went at about its pace, and beyond how even they are among themselves. */
-  function beyondItsLike(b, before, after) {
-    const pace = (x) => Math.max(10, x.fields.speedPx), like = (x) => x.moving && !x.uneven && nearBy(x, b) && Math.max(pace(x), pace(b)) <= 2 * Math.min(pace(x), pace(b));
-    const sides = [before, after].map((l) => l.filter(like).map((x) => x.change)).filter((l) => l.length);
-    if (!sides.length) return 0;
-    const uneven = Math.max(...sides.map((l) => (l.length > 1 ? Math.abs(l[0] - l[1]) : 0)));
-    return sides.some((l) => l.length > 1) ? b.change - Math.max(...sides.map((l) => l[0])) - MOTION_SPARE * uneven : 0;
+  /**
+   * How far a change goes beyond the ones next to it that went at about its pace, and beyond how even they are among themselves. (None
+   * before it did, where a hand has just set out: then nothing is said, for its first smears are shorter than the next.) A picture that
+   * is another one for itself alone, or is shown twice, changes as much again in the next: so two that are alike are held against the
+   * ones outside of both as well.
+   */
+  function beyondItsLike(b, before, [next, ...later]) {
+    const pace = (x) => Math.max(10, x.fields.speedPx), like = (x) => x.moving && !x.uneven && nearBy(x, b) && alike(x.fields.speedPx, b.fields.speedPx);
+    const over = (change, ...sides) => {
+      const [was, will] = sides.map((l) => l.filter(like).map((x) => x.change * Math.max(stretch(x, b), pace(b) / pace(x)))), near = will.length ? [was, will] : [was];
+      if (!was.length || !near.some((l) => l.length > 1)) return 0;
+      return change - Math.max(...near.map((l) => l[0])) - MOTION_SPARE * Math.max(...near.map((l) => (l.length > 1 ? Math.abs(l[0] - l[1]) : 0)));
+    };
+    const pair = next && like(next) ? Math.min(b.change, next.change) : 0;
+    return Math.max(over(b.change, before, next ? [next, ...later.slice(0, 1)] : []), over(pair, before, later));
   }
 
   const glPipe = createFidelityGL({
     useSpatialStats: Boolean(spatialStats),
-    isQualityHint: (hint) => QUALITY_HINT_RE.test(hint || ''),
     getEpoch: () => suppressEpoch,
     getPpt: () => ppt,
     onRedBytes,
@@ -546,7 +566,7 @@ export function createFidelityTracker({
       if (st.lumaStd >= 0.03) { prevValidLumaStd = st.lumaStd; hadValidFrame = true; }
     }
 
-    if (!onDisc(meta) && !opts.skipBlank && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
+    if (!onDisc(meta) && !meta?.isDeep && !opts.skipBlank && st.lumaStd >= 0.04 && ((Number.isFinite(st.botBlackFrac) && st.botBlackFrac >= 0.90) || (Number.isFinite(st.topBlackFrac) && st.topBlackFrac >= 0.90))) {
       if (++partialBlankStreak >= 3 && nowT >= suppressUntil) {
         recordAnomaly('partial-blank', { t: nowT, topBlackFrac: Number.isFinite(st.topBlackFrac) ? +st.topBlackFrac.toFixed(3) : 0, botBlackFrac: Number.isFinite(st.botBlackFrac) ? +st.botBlackFrac.toFixed(3) : 0, lumaStd: +st.lumaStd.toFixed(4), source: srcOut });
       }
@@ -637,7 +657,7 @@ export function createFidelityTracker({
     if (!isLightSparseGround && srcOut !== 'surface' && st.seamScore >= 0.15) { if (++seamStreak >= 2) recordAnomaly('center-seam', { t: nowT, seamScore: +st.seamScore.toFixed(3), source: srcOut }); }
     else seamStreak = 0;
 
-    if ((meta?.isCircularOrRosette || onDisc(meta)) && discInside(meta) && nowT >= suppressUntil && Number.isFinite(st.borderFgFrac) && st.borderFgFrac > 0.08 && st.flatFrac > 0.65) {
+    if ((meta?.isCircularOrRosette || onDisc(meta)) && !meta?.isDeep && discInside(meta) && nowT >= suppressUntil && Number.isFinite(st.borderFgFrac) && st.borderFgFrac > 0.08 && st.flatFrac > 0.65) {
       recordAnomaly('border-stray-ink', { t: nowT, borderFgFrac: +st.borderFgFrac.toFixed(3), flatFrac: +st.flatFrac.toFixed(3), source: srcOut });
     }
   }
@@ -657,7 +677,8 @@ export function createFidelityTracker({
   // it are there.
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
     // (a look at the whole pane and one at the disc in it measure two things)
-    if (looks.length && !discMaskOf(looks[looks.length - 1].meta) !== !discMaskOf(meta)) looks.length = 0;
+    const before = looks[looks.length - 1]?.meta;
+    if (looks.length && !discMaskOf(before) !== !discMaskOf(meta) && (endsWithin(before) || endsWithin(meta))) looks.length = 0;
     const was = looks[looks.length - 1], srcName = String(opts?.source || source || ''), isFluid = srcName.startsWith('fluid');
     const stepPx = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
     const renderPath = String(meta?.renderPath || ''), hint = String(meta?.causeHint || '');
@@ -678,11 +699,12 @@ export function createFidelityTracker({
     looks.push({
       ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
       ms, pictures, px, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
-      nearZoom: nowT - lastZoomAt <= 450,
+      nearZoom: nowT - lastZoomAt <= 450, inked: was?.meta?.inkLaid !== meta?.inkLaid,
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
-      // which stand and still go on, are looked at every half second, and what they do in that time their looks tell)
+      // which stand and still go on, are looked at every half second, and what they do in that time their looks tell. Of a flow that is
+      // looked at in every picture only those next to each other do: far in a zoom its light goes by a tenth of white in eight)
       judged: !(ms > 0) || nowT < suppressUntil || (was.unsettled && n > was.meta?.picture + 1)
-        || (srcName === 'clocks' ? ms > 600 : ms > 250 && (isFluid || srcName === 'draw' || Boolean(meta?.alive))),
+        || (srcName === 'clocks' ? ms > 600 : isFluid && n > 0 ? pictures > 2 : ms > 250 && (isFluid || srcName === 'draw' || Boolean(meta?.alive))),
     });
     if (looks.length > LOOKS_KEPT) looks.shift();
     judgeLooks(nowT);
@@ -690,14 +712,14 @@ export function createFidelityTracker({
 
   /** Judge every pair of looks that has what it waits for, in the order of the pictures. */
   function judgeLooks(now) {
-    judgeBatches(now);
+    judgeChanges(now);
     for (let i = 1; i < looks.length; i++) {
       const l = looks[i];
       if (l.judged) continue;
       if (l.moved && (l.going || l.self) && looks.length - 1 - i < LOOKS_AFTER && now - l.t < LOOK_WAITS_MS
         && !looks.some((x, j) => j > i && !x.going && !x.self)) return;
       l.judged = true;
-      fineStep(i);
+      if (!l.inked) fineStep(i);
       compareLooks(i);
     }
   }
@@ -824,7 +846,7 @@ export function createFidelityTracker({
     const ranOut = (st.pictures > 2 && st.going && MOTION_SPARE * (explainedByMotion(looks, i, 'lumaStd') ?? 0) >= was.lumaStd - st.lumaStd) || meta?.onePiece || elsewhere;
     const abruptBlankPop = was.lumaStd >= 0.05 && st.lumaStd < 0.015 && !ranOut && !(was.inkMass < MIN_INK_STEP) && (!isFluid || !meta?.zooming)
       && (st.blackFrac >= 0.88 || (st.flatFrac >= 0.96 && (st.lumaMean < 0.04 || st.lumaMean > 0.96)) || (st.lumaMean < 0.02 && was.lumaMean >= 0.08));
-    const partialBlankPop = !onDisc(meta) && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
+    const partialBlankPop = !onDisc(meta) && !meta?.isDeep && !meta?.onePiece && !elsewhere && both('botBlackFrac') && was.botBlackFrac < 0.45 && st.botBlackFrac >= 0.88;
 
     // (the Clocks and the Scrolls stand on the stage's own ground, which must hold the same black or white while the pane's
     // shutter is on and as it comes on and goes off: n-1212-194952, "*532's black areas get blacker while moving")
@@ -834,7 +856,8 @@ export function createFidelityTracker({
 
     if (abruptBlankPop) best = { kind: 'blank-pop', score: 1.0, thresh: 0.5, ratio: 2.0, sign: -1 };
     else if (partialBlankPop) best = { kind: 'partial-blank-pop', score: st.botBlackFrac, thresh: 0.88, ratio: st.botBlackFrac / 0.88, sign: -1 };
-    else if (was.lumaStd < 0.015 && st.lumaStd < 0.015 && was.lumaMean < 0.05 && st.lumaMean < 0.05) return;
+    // (where the pencil's ink came in between the two it explains whatever changed, but a picture that is gone)
+    else if (st.inked || (was.lumaStd < 0.015 && st.lumaStd < 0.015 && was.lumaMean < 0.05 && st.lumaMean < 0.05)) return;
     else if (groundStep >= 0.012) {
       raiseMaxima(groundStep, groundStep);
       emitOrNearMiss(t, 'luma-pop', groundStep, 0.012, { ...fields, dBgL }, {
@@ -934,6 +957,8 @@ export function createFidelityTracker({
   }
 
   function applySpatialSnapshot(st, nowT, meta = null, opts = {}) {
+    // (a phone's look at a pair of pictures is for a step of the light alone: how sharp the picture is it says by the looks that it makes now and then)
+    if (meta?.beside) return evaluateAppearancePop(st, nowT, meta, opts);
     spatial.valid = true;
     for (const k of SPATIAL_NUMERIC_KEYS) {
       if (k === 'seamScore') { if (Number.isFinite(st.seamScore)) spatial.seamScore = st.seamScore; }
@@ -1107,7 +1132,7 @@ export function createFidelityTracker({
     if (opts.zooming || zoomSettled) lastZoomAt = nowT;
     const enableZoomPop = Boolean(opts.zooming || zoomSettled || lodChanged || QUALITY_HINT_RE.test(activeHint));
     const meta = {
-      isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
+      isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette), isDeep: Boolean(opts.isDeep),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
       zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat), gonePx: opts.gonePx, openPx: opts.openPx, onePiece: Boolean(opts.skipBlank),
@@ -1143,7 +1168,7 @@ export function createFidelityTracker({
     lastAppPop = null;
     clearPausedStars();
   }
-  function dropLooks() { looks.length = batches.length = 0; lastAppPop = null; lastLookedThrough = -Infinity; }
+  function dropLooks() { looks.length = changes.length = 0; lastAppPop = null; lastLookedThrough = -Infinity; }
 
   function suppress(ms = 350, opts = null) {
     if (!opts?.keepGeneratorLine) previousMarks = null;
@@ -1182,7 +1207,7 @@ export function createFidelityTracker({
     dropPendingLooks();
     hadValidFrame = keepBlankWatchActive = false;
     looks.splice(0, spatial.valid ? looks.length - 1 : looks.length);
-    batches.length = 0;
+    changes.length = 0;
     ghosts.reset();
     lastScore = maxScore = maxDL = maxDHF = maxDFine = 0;
     cameraCadence.reset();

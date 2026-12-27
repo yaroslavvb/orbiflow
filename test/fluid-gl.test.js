@@ -5532,6 +5532,25 @@ test('the step from tier 0 to tier 1 and back leaves the grids of the fluid as t
   }
 });
 
+test('how much of the pencil\'s ink has been laid: a tap\'s splash comes when the pencil is up again, and what waits for a step is not laid yet', async () => {
+  const { createFluidLoop } = await import('../src/fluid-loop.js');
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    const m = makeModel(parseSignature('3333')), at = (x, y) => { const u = (x - 250) / 235, v = (250 - y) / 235, r2 = u * u + v * v; return { z: [u, v], p: [2 * u / (1 - r2), 2 * v / (1 - r2), (1 + r2) / (1 - r2)] }; };
+    const disc = { rect: () => ({ width: 500, height: 500 }), Rpx: () => 235, scaleE: 100, zoom: 1, stop() {}, paintView: () => ({ W: 500, H: 500, Rpx: 235, chart: 'disc', scale: 100 }), toPoint: at };
+    const fl = createFluidLoop({ canvas: env.overlayCanvas, getModel: () => m, getDisc: () => disc, getPrintKind: () => 'fluid', getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => true, isShown2: () => true, isDecomposing: () => false, getTier: () => 0, request() {} });
+    fl.applyOnLoad(); fl.stepAndRender(1 / 60);
+    const picture = () => { fl.stepAndRender(1 / 60); return [fl.inkLaid(), fl.hasActiveBrush()]; }, was = fl.inkLaid();
+    // the pencil comes down, and lies there for a picture: nothing is laid. It is lifted: the splash comes in the picture in which it is up
+    fl.onPaintStart(at(250, 250), 1, [250, 250]); assert.deepEqual(picture(), [was, true]);
+    fl.onPaintEnd(1, true, at(250, 250), 0.01, [250, 250]); assert.equal(fl.inkLaid(), was, 'it waits for a step');
+    const [now, down] = picture(); assert.ok(now > was && !down, `${now} pieces, and no pencil down`); assert.deepEqual(picture(), [now, false]);
+    // a stroke lays more with each picture that it goes on in, and none while it rests
+    fl.onPaintStart(at(250, 250), 2, [250, 250]); fl.onPaintMove(at(250, 250), at(290, 240), 2, [290, 240]); const [more] = picture(); assert.ok(more > now); assert.deepEqual(picture(), [more, true]);
+    fl.onPaintEnd(2, false, at(290, 240), 0.01, [290, 240]); assert.deepEqual(picture(), [more, false]);
+  } finally { resetFlags(); env.restore(); }
+});
+
 test('only a timed drawing keeps its first splat when the jets fill the input queue', () => {
   const env = createMockWebGL2Env();
   try {

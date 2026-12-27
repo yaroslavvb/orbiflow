@@ -160,7 +160,7 @@ export function createPageFidelity(deps) {
   const surfaceQuality = createSurfaceQuality({
     page, meter, guests, c3El, getStage, getCutSelection: deps.getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
   });
-  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
+  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice, fluidMotion });
   const patternGhost = createPatternGhost({
     meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
   });
@@ -182,8 +182,8 @@ export function createPageFidelity(deps) {
     cameraStep: null, camMotion: null, stepPx: 0,
     // patternGhost: how much of that way its shutter was open for
     exposurePx: 0,
-    // readChart: the chart, whether its picture ends at a circle or is a rosette's, and the disc that it ends at (null: none)
-    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null,
+    // readChart: the chart, whether its picture ends at a circle or is a rosette's, the disc that it ends at (null: none), and whether it is a view of the hyperbolic plane from past 16 times
+    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null, isDeep: false,
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size

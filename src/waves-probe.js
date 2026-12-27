@@ -43,7 +43,7 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
     const view = {
       source: kind, renderPath: 'waves-gl', moving,
       blurActive: !!(fstate.fluidShutNow || f.blurNow || wBlur?.blurActive || wStats?.blurActive),
-      drsScale, ppt, discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
+      drsScale, ppt, discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette, isDeep: f.isDeep,
       stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, picture: runs.picture, t, flipY: false,
     };
     const take = (pixels) => here(() => {

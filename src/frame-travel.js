@@ -40,15 +40,15 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const isHyperbolicDisc = Boolean(m?.kind === 'H' && chartNow === 'disc');
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
     const isRound = roundRim(m?.kind, chartNow);
+    const isDeep = Boolean(m?.kind === 'H' && disc.deep?.());                  // (such a view ends at no circle)
     let discMask = camMotion ? camMotion.discMask : null;
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
-      // (a deep view of the hyperbolic plane has no rim)
-      discMask = !(m?.kind === 'H' && disc.deep?.()) && effRpx > 0
+      discMask = !isDeep && effRpx > 0
         ? chartDiscMask(m?.kind, chartNow, effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600, disc.fitW?.())
         : null;
     }
-    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask;
+    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask; f.isDeep = isDeep;
     f.isCircularOrRosette = isRound || (shown2Now && isRosette(m));
   }
 

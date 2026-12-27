@@ -93,6 +93,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     // ---- the splats that wait, and the step (fluid-gl-step.js)
     splatQueue: [],
     pendingParentSphereSplats: [],
+    brushQueued: 0,                                      // (how many splats of the pencil's there have been)
     simTime: 0, awakeUntilSim: 0, energy: 0,
     stepCount: 0,
     lastStepDt: 1 / 60,

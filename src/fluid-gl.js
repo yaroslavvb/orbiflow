@@ -134,6 +134,7 @@ function queueSplat(ctx, packet) {
     if (splatQueue.length >= limit) splatQueue.shift();
   }
   splatQueue.push(packet);
+  if (packet.isBrush) ctx.brushQueued++;
   ctx.wake(18);
 }
 
@@ -244,6 +245,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     readSpecks: () => sparks.readSpecks(),
 
     queueSplat: (packet) => queueSplat(ctx, packet),
+    /** How many splats of the pencil's a step has laid: the strokes, a tap's splash, and what comes of them later under "Time + Color". */
+    inkLaid: () => ctx.brushQueued - ctx.splatQueue.filter((s) => s.isBrush).length,
     burst: ctx.burst,
     clear: () => clear(ctx),
 

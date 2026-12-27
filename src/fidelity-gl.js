@@ -11,7 +11,11 @@ export const CADENCE_BURST_LEN = 12;
 
 const DS_SIZE = 64;
 const BLK_SIZE = 4;
-const PBO_BYTES = BLK_SIZE * (BLK_SIZE + 1) * 4; // UHP uses one extra row for changes at the two edges
+// So many pictures at most go to the page in one transfer, and each has rows of its own there: of what it changed (one more row for the
+// half-plane, for changes at its two edges) and of how it looks. Until Sat 26 Dec 2026 the changes of all of them were laid over one another
+// and the greatest was read. Far in a zoom the ink itself goes across the window in half a dozen pictures: eight that had this in them were
+// a step beside the eight before and after, where nothing had leapt, and a picture that did leap among quick ones was none.
+const TOGETHER = 32, CHANGE_ROWS = BLK_SIZE + 1, CHANGE_BYTES = BLK_SIZE * CHANGE_ROWS * 4, LOOK_AT_BYTES = BLK_SIZE * BLK_SIZE * 4;
 const NORMAL_SLOTS = 2;
 const DYE_ROWS = LOOK_BYTES / (4 * BLK_SIZE);
 const TC_ROWS = 32;
@@ -46,23 +50,56 @@ function parseShiftUv(shiftUv) {
   return [0, 0];
 }
 
+/** The step of a picture in four numbers of which a part can be taken: along the window and up it, its turn, and the logarithm of its zoom. */
+function stepOf({ shiftUv, rotRad, warpZoom, zoomRatio }) {
+  const zoom = [warpZoom, zoomRatio].find((z) => Number.isFinite(z) && z > 0.05 && z < 20) ?? 1;
+  return [...parseShiftUv(shiftUv), Number.isFinite(rotRad) ? rotRad : 0, Math.log(zoom)];
+}
+
+/** The `px` that a picture went, as one way: along the window and up it, round its middle, and in or out. */
+function wayOf({ shiftUv, rotRad, zoomRatio, aspect }, px) {
+  const [sx, sy] = parseShiftUv(shiftUv), asp = aspect > 0 ? aspect : 1, half = 0.5 * Math.hypot(asp, 1);
+  const way = [sx * asp, sy, half * (rotRad || 0), half * Math.log(zoomRatio > 0 ? zoomRatio : 1)], size = Math.hypot(...way);
+  return size > 0 ? way.map((x) => (px * x) / size) : [px, 0, 0, 0];
+}
+
+/**
+ * How a picture went, which came after `was`, and where it stands: an exposed one in the middle of the way that its shutter was open for, `exposed`
+ * steps long (exposure.js), so `behind` its camera by half of that, and smeared by all of it (`smear`, px). A hand that has stopped holds on to
+ * the exposure of its last step for two pictures (fluid-shutter.js).
+ */
+function goingOf(was, opts, now) {
+  const step = stepOf(opts), way = wayOf(opts, now.wayPx), exposed = now.shuttering ? opts.exposed ?? 1 : 0, held = exposed > 0 && now.wayPx < 0.5;
+  const over = held ? was.over : step, overPx = held ? was.overPx : way;
+  return { ...now, step, way, over, overPx, behind: over.map((x) => 0.5 * exposed * x), smear: overPx.map((x) => exposed * x) };
+}
+const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, shuttering: false, inkLaid: 0, t: 0, ...Object.fromEntries(['way', 'over', 'overPx', 'behind', 'smear'].map((k) => [k, [0, 0, 0, 0]])) };
+
+/**
+ * By how much the picture before has to be taken on to stand where this one does (as stepOf). Until Sat 26 Dec 2026 it was by this one's step, as
+ * if both stood where their cameras do. A hand that rubs a picture to and fro brakes before each turn: at 26 px after 38 the two were held
+ * against each other 12 px off, and each turn or two was a pop.
+ */
+const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.behind[i]);
+
 /**
  * How two pictures went that are held against each other: as the newer one, or as the one before where that went more than twice as far,
  * for then its blur is what they differ by. A finger that catches a flick stops the picture within one of its steps: by the pace of the
- * picture that stands, 16 of the 22 pops of an evening on his phone were such catches (Thu 24 Dec 2026). `uneven`: their paces are so far
- * apart that no pair beside them is their like.
+ * picture that stands, 16 of the 22 pops of an evening on his phone were such catches (Thu 24 Dec 2026). `uneven`: no pair beside them is
+ * their like, for one of them alone was exposed, or their ways or their smears are so far apart, as when a hand stops, or brakes by a third
+ * within one picture. `inked`: ink of the pencil's came in between. (How far each went is `wayPx`. The pace that a flow is told with,
+ * speedPx, runs out by and by: by that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.)
+ * `ms`: how long after the one before the newer one came.
  */
 function pairOf(was, now) {
-  const uneven = Math.max(was.speedPx, now.speedPx) > 2 * Math.max(10, Math.min(was.speedPx, now.speedPx));
-  return { ...(uneven && was.speedPx > now.speedPx ? was : now), uneven };
+  const apart = Math.max(...['way', 'smear'].map((k) => Math.hypot(...now[k].map((x, i) => x - was[k][i])))), least = Math.min(...[was, now].map((x) => Math.max(x.wayPx, Math.hypot(...x.smear))));
+  const inked = now.inkLaid !== was.inkLaid, uneven = inked || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
+  return { ...(uneven && was.wayPx > now.wayPx ? was : now), uneven, inked, ms: now.t - was.t };
 }
-/** Some pairs that go together, by the fastest of them. */
-const alsoPair = (a, b) => ({ speedPx: Math.max(a.speedPx, b.speedPx), flowPx: Math.max(a.flowPx, b.flowPx), shuttering: a.shuttering || b.shuttering, uneven: a.uneven || b.uneven });
 
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */
 export function createFidelityGL({
   useSpatialStats = false,
-  isQualityHint = () => false,
   getEpoch = () => 0,
   getPpt = () => null,
   onRedBytes = () => {},
@@ -76,8 +113,8 @@ export function createFidelityGL({
    * The programs: null while they are made, then once, for they are the meter's from then on. In the page, and where the browser says
    * when one is done, they are made between the pictures, and the meter, which is asked for at every picture of a flow, is attached when
    * they are there: linked in the Jets' first picture they held it up to 180 ms (his ask of Wed 23 Dec 2026, 12:40: "drops in frames,
-   * hitches"). Each has its first draw then too, in a turn of its own: they came in two pictures one after the other, the comparison's
-   * twice, for it is laid over the last as well. Of a card that refuses one: it throws.
+   * hitches"). Each has its first draw then too, in a turn of its own: they came in two pictures one after the other. Of a card that
+   * refuses one: it throws.
    */
   function programsOf(gl, corners) {
     const specs = [[QUAD_VS, DOWNSAMPLE_FS, { label: 'fidelity-ds' }], [QUAD_VS, REDUCE_FS, { label: 'fidelity-red' }]];
@@ -85,9 +122,8 @@ export function createFidelityGL({
     if (!asyncCompile && !gl.getExtension?.('KHR_parallel_shader_compile')) return compileProgramBatch(gl, specs);
     if (ahead?.gl !== gl) {
       ahead?.made.forget();
-      const into = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }, over = { into, blend: ['ONE', 'ONE'], max: true };
-      ahead = { gl, made: programsAhead({ context: () => gl, specs,
-        furnish: ([small, change, stats]) => [[small], [change], [change, over], [stats]].filter(([made]) => made).map(([made, how = { into }]) => () => drawFirst(gl, corners, made, how)) }) };
+      const into = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
+      ahead = { gl, made: programsAhead({ context: () => gl, specs, furnish: (made) => made.map((one) => () => drawFirst(gl, corners, one, { into })) }) };
     }
     const programs = ahead.made.ask();
     if (programs === false) throw new Error('refused');
@@ -95,8 +131,8 @@ export function createFidelityGL({
     return programs;
   }
   let dsProg = null, dsLocSrc = null, dsLocTexel = null;
-  let redProg = null, redLocCurr = null, redLocPrev = null, redLocShift = null, redLocZoom = null, redLocDiscMask = null, redLocRot = null, redLocAspect = null;
-  let statsProg = null, statsLocCurr = null;
+  let redProg = null, redLocCurr = null, redLocPrev = null, redLocShift = null, redLocZoom = null, redLocDiscMask = null, redLocRot = null, redLocAspect = null, redLocRow = null;
+  let statsProg = null, statsLocCurr = null, statsLocRow = null;
   let cadenceProg = null, cadencePrograms = null, cadenceFailed = false;
   let cadLocCurr = null, cadLocPrev = null, cadLocShift = null, cadLocZoom = null, cadLocDiscMask = null, cadLocRot = null, cadLocAspect = null;
   let cadenceTarget = null;
@@ -108,35 +144,23 @@ export function createFidelityGL({
   const dyeSlots = [], dyePending = [];
   let strip = null;
   const dsSlots = [null, null];
-  let redTarget = null, statsTarget = null, bbTarget = null;
+  let redTarget = null, lookTarget = null, statsTarget = null, bbTarget = null;
   // One fence covers a comparison and its optional stats. Reserve a third
   // slot for a change that would otherwise overwrite the reduced texture.
   const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
   let head = 0, queued = 0, droppedComparisons = 0;
-  let redKickCount = 0, dsWriteSlot = 0, prevValid = false, hasMaxBlend = false;
-  let went = { speedPx: 0, flowPx: 0, shuttering: false };   // how the picture before this one went
-  // One CPU transfer per fence. Always reserve the fifth reduction row so
-  // stats start at the same offset for every chart, including the half-plane.
-  const combined = new Uint8Array(useSpatialStats ? 2 * PBO_BYTES : PBO_BYTES);
-  const readBuf = combined.subarray(0, PBO_BYTES), statsReadBuf = combined.subarray(PBO_BYTES);
+  let redKickCount = 0, dsWriteSlot = 0, prevValid = false;
+  let taken = 0, went = STOOD;   // how the picture before this one went, and where it stands
+  // One CPU transfer per fence. The looks start at the same offset however
+  // many pictures go together, and for every chart.
+  const LOOKS_AT = CHANGE_BYTES * TOGETHER;
+  const combined = new Uint8Array(LOOKS_AT + (useSpatialStats ? LOOK_AT_BYTES * TOGETHER : 0));
+  const readBuf = combined.subarray(0, LOOKS_AT), statsReadBuf = combined.subarray(LOOKS_AT);
 
-  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, paused: false, sliding: false, shuttering: false, pair: null, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
+  // (each: what is known of every picture in it. It carries the time that it was taken at, never the time a poll happened)
+  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, each: [] };
 
-  function resetBatch(epoch = getEpoch()) {
-    batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.speedPx = 0; batch.flowPx = 0;
-    batch.zooming = false; batch.moving = false; batch.paused = false; batch.sliding = false; batch.shuttering = false; batch.pair = null;
-    batch.hint = ''; batch.ppt = null; batch.discMask = null; batch.aspect = 1; batch.isHyperbolicDisc = false; batch.isUhPlane = false;
-  }
-
-  // A MAX reduction only locates a change within its batch. Use the last
-  // contributing sample as its timestamp, never the time a poll happened.
-  const snapshotBatchMeta = () => ({
-    capturedAt: batch.capturedAt, count: batch.count, skipStats: batch.skipStats,
-    epoch: batch.epoch, speedPx: batch.speedPx, flowPx: batch.flowPx,
-    zooming: batch.zooming, moving: batch.moving, paused: batch.paused, sliding: batch.sliding, shuttering: batch.shuttering, pair: batch.pair,
-    causeHint: batch.hint || 'visual-jump', ppt: batch.ppt, discMask: batch.discMask,
-    aspect: batch.aspect, isHyperbolicDisc: batch.isHyperbolicDisc, isUhPlane: batch.isUhPlane,
-  });
+  function resetBatch(epoch = getEpoch()) { batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.each = []; }
 
   function deleteTarget(g, t) {
     if (!t) return null;
@@ -169,6 +193,7 @@ export function createFidelityGL({
       dsSlots[0] = deleteTarget(g, dsSlots[0]);
       dsSlots[1] = deleteTarget(g, dsSlots[1]);
       redTarget = deleteTarget(g, redTarget);
+      lookTarget = deleteTarget(g, lookTarget);
       statsTarget = deleteTarget(g, statsTarget);
       bbTarget = deleteTarget(g, bbTarget);
       cadenceTarget = deleteTarget(g, cadenceTarget);
@@ -185,10 +210,10 @@ export function createFidelityGL({
     tcInk = undefined;
     cadencePrograms = null;
     cadenceFailed = false;
-    glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false; hasMaxBlend = false;
+    glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false;
     resetBatch();
     dsWriteSlot = 0;
-    dsLocSrc = dsLocTexel = redLocCurr = redLocPrev = redLocShift = redLocZoom = redLocDiscMask = redLocRot = redLocAspect = statsLocCurr = null;
+    dsLocSrc = dsLocTexel = redLocCurr = redLocPrev = redLocShift = redLocZoom = redLocDiscMask = redLocRot = redLocAspect = redLocRow = statsLocCurr = statsLocRow = null;
     cadLocCurr = cadLocPrev = cadLocShift = cadLocZoom = cadLocDiscMask = cadLocRot = cadLocAspect = null;
   }
 
@@ -233,17 +258,18 @@ export function createFidelityGL({
     redLocCurr = gl.getUniformLocation(redProg, 'uCurr'); redLocPrev = gl.getUniformLocation(redProg, 'uPrev');
     redLocShift = gl.getUniformLocation(redProg, 'uShiftUv'); redLocZoom = gl.getUniformLocation(redProg, 'uZoomRatio');
     redLocDiscMask = gl.getUniformLocation(redProg, 'uDiscMask'); redLocRot = gl.getUniformLocation(redProg, 'uRotRad');
-    redLocAspect = gl.getUniformLocation(redProg, 'uAspect');
+    redLocAspect = gl.getUniformLocation(redProg, 'uAspect'); redLocRow = gl.getUniformLocation(redProg, 'uRow');
     if (statsProg) {
-      statsLocCurr = gl.getUniformLocation(statsProg, 'uCurr');
+      statsLocCurr = gl.getUniformLocation(statsProg, 'uCurr'); statsLocRow = gl.getUniformLocation(statsProg, 'uRow');
       dyeScale = gl.getUniformLocation(statsProg, 'uDyeScale');
     }
 
     dsSlots[0] = makeTexFbo(gl, DS_SIZE); dsSlots[1] = makeTexFbo(gl, DS_SIZE);
-    redTarget = makeTexFbo(gl, BLK_SIZE, BLK_SIZE + 1);
+    redTarget = makeTexFbo(gl, BLK_SIZE, CHANGE_ROWS * TOGETHER);
+    if (statsProg) lookTarget = makeTexFbo(gl, BLK_SIZE, BLK_SIZE * TOGETHER);
     if (statsProg) statsTarget = makeTexFbo(gl, PICTURE_WIDTH, BLK_SIZE + DYE_ROWS + PICTURE_COUNT * PICTURE_ROWS + bandRows(BAND_MAX));
     for (const slot of slots) slot.pbo = allocPbo(gl, combined.byteLength);
-    if (!dsSlots[0] || !dsSlots[1] || !redTarget || (statsProg && !statsTarget)
+    if (!dsSlots[0] || !dsSlots[1] || !redTarget || (statsProg && !(lookTarget && statsTarget))
       || slots.some(slot => !slot.pbo)) {
       disposeGL();
       return false;
@@ -253,28 +279,36 @@ export function createFidelityGL({
     gl.bindFramebuffer(gl.FRAMEBUFFER, prevFbo !== undefined ? prevFbo : null);
     if (prevTex !== undefined) gl.bindTexture(gl.TEXTURE_2D, prevTex);
     gpuReady = true; prevValid = false; redKickCount = 0;
-    hasMaxBlend = typeof gl.blendEquation === 'function' && typeof gl.blendFunc === 'function' && !!gl.MAX && !!gl.ONE;
     batch.count = 0; batch.epoch = getEpoch();
     return true;
   }
 
   const gBufferTarget = (gl) => gl.PIXEL_PACK_BUFFER;
 
+  /** How the picture in the small texture `idx` looks goes into the rows of the k-th of its batch. */
+  function lookAt(g, idx, k) {
+    g.bindFramebuffer(g.FRAMEBUFFER, lookTarget.fbo);
+    g.viewport(0, BLK_SIZE * k, BLK_SIZE, BLK_SIZE);
+    g.useProgram(statsProg);
+    g.activeTexture(g.TEXTURE0);
+    g.bindTexture(g.TEXTURE_2D, dsSlots[idx].tex);
+    if (statsLocCurr !== null) g.uniform1i(statsLocCurr, 0);
+    if (statsLocRow !== null) g.uniform1f(statsLocRow, BLK_SIZE * k);
+    g.bindVertexArray(vao);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+  }
+
   function submitRedToPbo(g, meta, currIdx, flush = true) {
-    const slot = slots[(head + queued) % slots.length];
+    const slot = slots[(head + queued) % slots.length], last = meta.count - 1;
+    // (where not each of them was looked at it is the last one that is)
+    if (statsProg && !meta.skipStats) { if (!meta.each[last].looked) lookAt(g, currIdx, last); Object.assign(meta.each[last], { looked: true, beside: false }); }
     g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
-    g.readPixels(0, 0, BLK_SIZE, meta.isUhPlane ? BLK_SIZE + 1 : BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, 0);
-    if (statsProg && !meta.skipStats) {
-      g.bindFramebuffer(g.FRAMEBUFFER, statsTarget.fbo);
-      g.viewport(0, 0, BLK_SIZE, BLK_SIZE);
-      g.useProgram(statsProg);
-      g.activeTexture(g.TEXTURE0);
-      g.bindTexture(g.TEXTURE_2D, dsSlots[currIdx].tex);
-      if (statsLocCurr !== null) g.uniform1i(statsLocCurr, 0);
-      g.bindVertexArray(vao);
-      g.drawArrays(g.TRIANGLES, 0, 3);
-      g.readPixels(0, 0, BLK_SIZE, BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, PBO_BYTES);
+    g.readPixels(0, 0, BLK_SIZE, CHANGE_ROWS * last + (meta.each[last].isUhPlane ? CHANGE_ROWS : BLK_SIZE), g.RGBA, g.UNSIGNED_BYTE, 0);
+    const first = meta.each.findIndex((x) => x.looked);
+    if (first >= 0) {
+      g.bindFramebuffer(g.FRAMEBUFFER, lookTarget.fbo);
+      g.readPixels(0, BLK_SIZE * first, BLK_SIZE, BLK_SIZE * (last + 1 - first), g.RGBA, g.UNSIGNED_BYTE, LOOKS_AT + LOOK_AT_BYTES * first);
     }
     g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
     slot.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -287,7 +321,7 @@ export function createFidelityGL({
 
   function finishBatch(g, currIdx, flush = batch.flush) {
     if (batch.count > 0 && batch.epoch === getEpoch()) {
-      if (queued < slots.length) submitRedToPbo(g, snapshotBatchMeta(), currIdx, flush);
+      if (queued < slots.length) submitRedToPbo(g, { count: batch.count, each: batch.each, skipStats: batch.skipStats, epoch: batch.epoch }, currIdx, flush);
       else droppedComparisons += batch.count;
     }
     resetBatch();
@@ -310,10 +344,13 @@ export function createFidelityGL({
         continue;
       }
       g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
-      g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, statsProg && !meta.skipStats ? combined : readBuf);
+      g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, meta.each.some((x) => x.looked) ? combined : readBuf);
       g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
-      if (meta.epoch === getEpoch()) onRedBytes(readBuf, meta, meta.capturedAt);
-      if (statsProg && !meta.skipStats && meta.epoch === getEpoch()) onStatsBytes(statsReadBuf, meta.capturedAt, meta);
+      for (let k = 0; k < meta.count && meta.epoch === getEpoch(); k++) {
+        const own = { ...meta.each[k], count: meta.count, index: k };
+        onRedBytes(readBuf.subarray(CHANGE_BYTES * k, CHANGE_BYTES * (k + 1)), own, own.capturedAt);
+        if (own.looked && meta.epoch === getEpoch()) onStatsBytes(statsReadBuf.subarray(LOOK_AT_BYTES * k, LOOK_AT_BYTES * (k + 1)), own.capturedAt, own);
+      }
     }
   }
 
@@ -339,60 +376,55 @@ export function createFidelityGL({
     g.drawArrays(g.TRIANGLES, 0, 3);
 
     const curEpoch = getEpoch(), curPpt = getPpt();
-    let didMaxBlend = false;
     const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0, curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
-    const goes = { speedPx: curSpeed, flowPx: curFlowPx, shuttering: Boolean(opts.shuttering) }, pair = pairOf(went, goes);
+    const goes = goingOf(went, opts, { speedPx: curSpeed, flowPx: curFlowPx, wayPx: Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed, shuttering: Boolean(opts.shuttering), inkLaid: opts.inkLaid ?? 0, t: nowT });
+    const pair = pairOf(went, goes), [sx, sy, rotRad, zoomLog] = carriedBy(went, goes), warpZoom = Math.exp(zoomLog);
     went = goes;
+    const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curDiscMask = Array.isArray(opts.discMask) ? opts.discMask : null;
+    taken++;
+    // (picture: its number, where each is looked at)
+    const own = {
+      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, inkLaid: goes.inkLaid,
+      causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
+      looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
+    };
     // Refreshing a stale baseline must not erase a short gesture made
     // before the idle gap, or measure a new change across the gap.
     if (batch.count && (opts.skipCompare || !deferReadback)) finishBatch(g, prevIdx);
-    if (prevValid && !opts.skipCompare && !deferReadback && queued >= NORMAL_SLOTS) {
+    if (prevValid && !opts.skipCompare && (deferReadback ? batch.count >= TOGETHER : queued >= NORMAL_SLOTS)) {
       droppedComparisons++;
     } else if (prevValid && !opts.skipCompare) {
-      const [sx, sy] = parseShiftUv(opts.shiftUv);
-      const zoomRatio = Number.isFinite(opts.zoomRatio) && opts.zoomRatio > 0.05 && opts.zoomRatio < 20 ? opts.zoomRatio : 1.0;
-      const warpZoom = Number.isFinite(opts.warpZoom) && opts.warpZoom > 0.05 && opts.warpZoom < 20 ? opts.warpZoom : zoomRatio;
-      const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curSliding = Boolean(opts.sliding), curShuttering = goes.shuttering;
-      const isUhPlane = !!opts.isUhPlane;
-      const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(32, Math.round(opts.maxBatchFrames))) : 4;
+      const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(TOGETHER, Math.round(opts.maxBatchFrames))) : 4;
 
-      if (deferReadback && batch.count > 0 && (
-        !hasMaxBlend || isUhPlane !== batch.isUhPlane || curMoving !== batch.moving || curPaused !== batch.paused || curSliding !== batch.sliding || curShuttering !== batch.shuttering || curZooming !== batch.zooming
-        || (Math.abs(curSpeed - batch.speedPx) > 64 && batch.count >= 4) || Boolean(activeHint) || batch.epoch !== curEpoch
-      )) {
-        finishBatch(g, prevIdx);
+      // (a phone looks at one picture in some seventy. But where no pair beside two of them is their like, as when a finger comes down, sets out or stops, and where
+      // the page changes the quality, it looks at both: what a sharp picture and a blurred one differ in says little of a step of the light, and their light tells it.
+      // `beside`: a look for that alone)
+      if (statsProg && !opts.lookEach && (pair.uneven || activeHint)) {
+        const last = batch.each[batch.count - 1];
+        if (last && !last.looked) { lookAt(g, prevIdx, batch.count - 1); last.looked = last.beside = true; }
+        own.looked = own.beside = true;
       }
+      if (deferReadback && batch.count > 0 && (activeHint || batch.epoch !== curEpoch)) finishBatch(g, prevIdx);
 
-      const curDiscMask = Array.isArray(opts.discMask) ? opts.discMask : null;
       const curAspect = Number.isFinite(opts.aspect) && opts.aspect > 0 ? opts.aspect : wPx / Math.max(1, hPx);
-      const curIsHypDisc = Boolean(opts.isHyperbolicDisc);
       if (deferReadback) {
-        if (hasMaxBlend && batch.count > 0) {
-          didMaxBlend = true;
-          g.enable(g.BLEND); g.blendEquation(g.MAX); g.blendFunc(g.ONE, g.ONE);
-          batch.count += 1;
-          batch.speedPx = Math.max(batch.speedPx, curSpeed); batch.flowPx = Math.max(batch.flowPx, curFlowPx);
-          batch.zooming ||= curZooming; batch.moving ||= curMoving; batch.sliding ||= curSliding; batch.shuttering ||= curShuttering; batch.pair = alsoPair(batch.pair, pair);
-          if (activeHint && (!batch.hint || isQualityHint(activeHint))) batch.hint = activeHint;
-        } else {
-          batch.count = 1; batch.epoch = curEpoch;
-          batch.speedPx = curSpeed; batch.flowPx = curFlowPx;
-          batch.zooming = curZooming; batch.moving = curMoving; batch.paused = curPaused; batch.sliding = curSliding; batch.shuttering = curShuttering; batch.pair = pair;
-          batch.hint = activeHint;
-        }
+        if (!batch.count) batch.epoch = curEpoch;
+        batch.count = batch.each.push(own);
         batch.capturedAt = nowT;
         batch.skipStats = Boolean(opts.skipStats);
         batch.flush = Boolean(opts.flushReadback) || opts.flushPbo !== false;
-        batch.ppt = curPpt; batch.discMask = curDiscMask; batch.aspect = curAspect; batch.isHyperbolicDisc = curIsHypDisc; batch.isUhPlane = isUhPlane;
       }
 
+      const place = deferReadback ? batch.count - 1 : 0;
+      if (own.looked) lookAt(g, currIdx, place);
       g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
-      g.viewport(0, 0, BLK_SIZE, isUhPlane ? BLK_SIZE + 1 : BLK_SIZE);
+      g.viewport(0, CHANGE_ROWS * place, BLK_SIZE, own.isUhPlane ? CHANGE_ROWS : BLK_SIZE);
       g.useProgram(redProg);
+      if (redLocRow !== null) g.uniform1f(redLocRow, CHANGE_ROWS * place);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, currTarget.tex); g.uniform1i(redLocCurr, 0);
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, prevTarget.tex); g.uniform1i(redLocPrev, 1);
       g.uniform2f(redLocShift, sx, sy); g.uniform1f(redLocZoom, warpZoom);
-      if (redLocRot !== null) g.uniform1f(redLocRot, Number.isFinite(opts.rotRad) ? opts.rotRad : 0);
+      if (redLocRot !== null) g.uniform1f(redLocRot, rotRad);
       if (redLocAspect !== null) g.uniform1f(redLocAspect, curAspect);
       if (redLocDiscMask !== null && typeof g.uniform4f === 'function') {
         g.uniform4f(redLocDiscMask,
@@ -403,28 +435,18 @@ export function createFidelityGL({
       }
       g.drawArrays(g.TRIANGLES, 0, 3);
 
-      if (didMaxBlend) {
-        g.disable(g.BLEND);
-        if (g.FUNC_ADD) g.blendEquation(g.FUNC_ADD);
-        if (g.ZERO !== undefined) g.blendFunc(g.ONE, g.ZERO);
-      }
-
       if (!deferReadback) {
-        submitRedToPbo(g, {
-          capturedAt: nowT, count: 1, skipStats: Boolean(opts.skipStats),
-          epoch: curEpoch, speedPx: curSpeed, flowPx: curFlowPx, zooming: curZooming, moving: curMoving, paused: curPaused,
-          sliding: curSliding, shuttering: curShuttering, pair, causeHint: activeHint || 'visual-jump',
-          ppt: curPpt, discMask: curDiscMask, aspect: curAspect, isHyperbolicDisc: curIsHypDisc, isUhPlane,
-        }, currIdx);
+        submitRedToPbo(g, { count: 1, each: [own], skipStats: Boolean(opts.skipStats), epoch: curEpoch }, currIdx);
       } else {
-        batch.ready ||= !hasMaxBlend || (!opts.deferKick && (batch.count >= maxBatchFrames || Boolean(activeHint))) || Boolean(opts.flushReadback);
+        batch.ready ||= (!opts.deferKick && (batch.count >= maxBatchFrames || Boolean(activeHint))) || Boolean(opts.flushReadback);
         if (batch.ready && queued < NORMAL_SLOTS) finishBatch(g, currIdx);
       }
 
       const cadSlot = opts.cadenceSlot;
       if (Number.isInteger(cadSlot) && cadSlot >= 0 && cadSlot < CADENCE_BURST_LEN) {
         recordCadenceSample(g, currTarget.tex, prevTarget.tex, cadSlot, {
-          sx, sy, warpZoom, rotRad: Number.isFinite(opts.rotRad) ? opts.rotRad : 0, curAspect, curDiscMask,
+          // (by the step alone, as the limits of the rhythm were set)
+          sx: goes.step[0], sy: goes.step[1], rotRad: goes.step[2], warpZoom: Math.exp(goes.step[3]), curAspect, curDiscMask,
           epoch: curEpoch, capturedAt: nowT, dtMs: opts.dtMs, moving: curMoving, zooming: curZooming,
           paused: curPaused, speedPx: curSpeed, childActive: Boolean(opts.childActive), childBlend: opts.childBlend,
           steps: opts.steps, childSteps: opts.childSteps, source: opts.source || '', flush: Boolean(opts.cadenceFlush),
@@ -516,6 +538,7 @@ export function createFidelityGL({
     g.useProgram(sparse ? tcInk.program : statsProg);
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tex);
     g.uniform1i(sparse ? tcInk.curr : statsLocCurr, 0);
+    if (!sparse && statsLocRow !== null) g.uniform1f(statsLocRow, 0);
     if (sparse) {
       g.uniform4fv(tcInk.points, tcPoints);
     } else if (sequence) {
