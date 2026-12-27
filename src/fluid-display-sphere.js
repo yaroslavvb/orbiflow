@@ -239,7 +239,6 @@ export function renderSphericalBranch(ctx, frame) {
   const { args, W, H, wPx, hPx, curDpr, chart, zoom, picToDom, zooming, shut } = frame;
   const activeMovingTouch = ctx.activeMovingTouch, renderCount = ctx.renderCount, F = sphereFrame;
 
-  ctx.lastSceneTex = null;
   ctx.shockActive = false;
   ctx.shockStrength = 0;
   const sg = F.sg = ctx.ensureSphereGL();
