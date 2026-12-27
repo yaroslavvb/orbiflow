@@ -152,7 +152,7 @@ test('a frieze\'s ring stands upright with a point or a mirror of it at its head
 });
 
 test('two that are as far from the middle, one of which stands above it soon after the other stands beside it, are both heard above it', () => {
-  for (const [sig, many] of [['222i', 12], ['ffff', 8], ['335', 16], ['552', 16], ['3333', 16], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
+  for (const [sig, many] of [['222i', 8], ['ffff', 8], ['335', 16], ['552', 8], ['3333', 8], ['2222', 8]]) { const by = stopsOf(laid(sig, null, false)).map((s) => s.by / DEG); assert.equal(by.length, many, `${sig}: ${by.map((v) => v.toFixed(0)).sort((a, b) => a - b)}`); }
 });
 
 test('a pattern that has lost its mirrors, as 642 has those of ∗642, stands upright where the one with them does: its rows go through points of every two orders', () => {
@@ -183,8 +183,8 @@ test('a surface that opens even, its left half like its right or its upper like 
     return near.length > 1 && (near.every(([p, o]) => has(-p[0], p[1], o)) || near.every(([p, o]) => has(p[0], -p[1], o)));
   });
   const lost = even.filter((sig) => !stopsOf(laid(sig, null, false)).some(({ by }) => Math.abs(by) < 1e-4));
-  // (these two have a pair of mirrors, or of the lines that go through a crosscap, 13 degrees off from upright on either side: there the one or the other is what the picture comes to rest by)
-  assert.ok(even.length > 60, `${even.length} open even`); assert.deepEqual(lost.sort(), ['23*', '23x'], 'and which of them have no stop there');
+  // (this one has a pair of mirrors 13 degrees off from upright on either side: there the one or the other is what the picture comes to rest by)
+  assert.ok(even.length > 60, `${even.length} open even`); assert.deepEqual(lost.sort(), ['23*'], 'and which of them have no stop there');
 });
 
 test('far in, on every chart of the hyperbolic plane and on the flat one, the stops are those of what is in sight, and with nothing in sight there are none', () => {

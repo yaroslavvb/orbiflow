@@ -26,7 +26,7 @@ export const STOPS_APART = TAU / 24;
  * STANDS: to the right of the middle, above it, to the left and below, of which straight above is said the loudest; LIES: a line by its normal, upright more loudly than level, and either way round alike. Of two points as far from the middle, one of which comes to stand above it as the other is about to stand beside
  * it, neither would be heard else (ofEquals); and of the many mirrors across a ring the one at its head is named.
  */
-const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.35;
+const MIRROR = 1, ROW = 0.8, LINE = 0.6, POINT = 0.55, STANDS = [0.95, 1, 0.94, 0.99], LIES = [1, 0.95, 1, 0.95], HEARD = 0.5;
 /** One begins to see which way a point lies from the middle at so many px from it, and sees it well at so many: the middle has no mark. */
 const LEAST_PX = 20, CLEAR_PX = 100;
 /** So many points about the middle are asked for the rows; and where 8 px are less than this of the model's own units, its numbers no longer say which way a thing lies. */
@@ -120,8 +120,8 @@ function thingsAbout(kind, sc, { T }) {
   const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort(nearer);
   const lines = [...linesOf(kind, sc), ...[points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)))].map(([m, w, d, ends]) => {
     const size = long(m), n = m.map((v) => v / size), q = line(T, n);
-    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two)
-    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? d : off(q), w, of: ends ? { ends } : { n } };
+    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two for the most part, and a third of it as its place that is nearest to the middle)
+    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && { a: bearing(q), d: ends ? (2 * d + off(q)) / 3 : off(q), w, of: ends ? { ends } : { n } };
   }).filter(Boolean);
   return { points, ideal, lines };
 }
@@ -141,8 +141,8 @@ export function uprightTurns(kind, sc, at, x, y, seen = null) {
   const lies = lyingAt(kind, at, x, y);
   if (!lies) return [];
   const { points, ideal, lines } = thingsAbout(kind, sc, lies), { c, T, px, screen } = lies, least = LEAST_PX * px, clear = (d) => smoothstep(least, CLEAR_PX * px, d);
-  // (how large the pattern is there: how far the second nearest point is, for the nearest may stand almost in the middle, or, with none, the nearest line beside the middle)
-  const away = [...points.filter(({ d }) => d > least), ...ideal].map(({ d }) => d).sort((a, b) => a - b), unit = away[Math.min(1, away.length - 1)] || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
+  // (how large the pattern is there: how far the four nearest points are, by their mean, but for one that stands in the middle itself; or, with none, the nearest cusps, or the nearest line beside that)
+  const beside = points.filter(({ d }) => d > least), four = (beside.length ? beside : ideal).slice(0, 4), unit = four.reduce((sum, { d }) => sum + d, 0) / four.length || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
   const told = lines.flatMap(({ a, d, w, of }) => fourOf(a, w * near(d), true, screen, of));
   if (kind !== 'E') told.push(...points.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d) * clear(d), false, screen, of)), ...ideal.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d), false, screen, of)));
   const asks = seen ? told.filter(({ by, of }) => { const M = GEOMETRY[kind].turn(c, by); return placesOf(kind, of, c).every((p) => seen(apply(M, p))); }) : told;
