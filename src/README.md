@@ -123,6 +123,9 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
   until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`), and
   on Android never one that opens a WebGL context of its own: Chrome keeps eight there.
+- **Anything that lies on a picture that moves** (a canvas, a label, a line over a print) goes through the picture's own
+  exposure, and has its row in `moving-layers.js`, which says through which (`test/moving-layers.test.js`).
+  `tools/sharp-layers.mjs` reads the picture itself, and shows what rides sharp over it.
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.
