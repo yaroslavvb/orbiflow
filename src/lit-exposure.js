@@ -173,16 +173,16 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, ground 
   /**
    * Small things that keep their shape, [{ v, alpha, polys(), dot, word }…]. `v`: the vertex that a thing stands at; polys(): the convex pieces of it as it
    * stands, each a row of points, or `dot`: it is one, { x, y, r }, or a ring that goes further than it is large, with nothing within { …, hole } px; `word`: what is written on it, if anything, { text, x, y, wide, color, font } (smear.js, laySmearedWords). `edge`: how wide its edge is, both sides together. Those that did not
-   * move are given back. (`ground`: how light it is under them, where they lie over something else than the print's own ground.)
+   * move are given back. (`ground`: how light it is under them, where they lie over something else than the print's own ground; `rows`: in how many beside its way each is looked at, at the most.)
    */
-  function shapes(ctx, list, { edge, ...look }) {
+  function shapes(ctx, list, { edge, rows = list.length > MANY ? 5 : 11, ...look }) {
     const still = [], edges = [], cores = [], words = [], end = 2 * MARK_PLACES - 2;
     for (const t of list) {
       const d = new Float64Array(2 * MARK_PLACES), far = wayBack(t.v, ofMarks, d) ? Math.hypot(d[end], d[end + 1]) : 0;
       if (far < TAP_PITCH_PX) { still.push(t); continue; }
       // (one that goes slowly still has its shape: it is looked at in twice as many rows, those of all its pieces together)
-      const polys = t.dot ? null : t.polys(), each = polys && Math.max(5, (far < SLOW_PX ? 16 : 8) / polys.length);
-      const one = t.dot ? smearOfDot(t.dot.x, t.dot.y, t.dot.r, edge, d, t.alpha, t.dot.hole) : smearOf(polys, edge, d, t.alpha, list.length > MANY ? 5 : 11, Math.round(each));
+      const polys = t.dot ? null : t.polys(), each = polys && Math.max(5, ((far < SLOW_PX ? 16 : 8) * rows) / 11 / polys.length);
+      const one = t.dot ? smearOfDot(t.dot.x, t.dot.y, t.dot.r, edge, d, t.alpha, t.dot.hole) : smearOf(polys, edge, d, t.alpha, rows, Math.round(each));
       if (edge > 0) edges.push(...one.edges);
       cores.push(...one.cores);
       if (t.word) words.push({ word: t.word, rgb: inkOf(t.word.color).rgb, d, alpha: t.alpha });

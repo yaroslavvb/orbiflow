@@ -16,8 +16,8 @@ import { lightIn, lightOut, lerp, clamp } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 /** A colour is filled at so many heights as make about CORNERS corners of outlines in all, and between these numbers of heights. What goes no
- *  further than SLOW_PX has its heights within that, and needs few; and so does an edge, unless its ink stands out from the ground by more than SEEN_EDGE; and where there are many things those no larger than SMALL_PX have the least: more than MANY of them, as the dashes of a line are, no more than MOST_OF_MANY. */
-const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, SEEN_EDGE = 0.4, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5, MANY = 12, MOST_OF_MANY = 9;
+ *  further than SLOW_PX has its heights within that, and needs few; and so does an edge, unless its ink stands out from the ground by more than SEEN_EDGE; and where there are many things those no larger than SMALL_PX have the least: more than MANY of them no more than MOST_OF_MANY, and three times as many, as the dashes of a line are, no more than MOST_OF_DASHES. */
+const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, SEEN_EDGE = 0.4, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5, MANY = 12, MOST_OF_MANY = 9, MOST_OF_DASHES = 6;
 export const SLOW_PX = 5, SMALL_PX = 60;
 
 /** For how much of the exposure the middle of a smear is covered by a thing `o` times as wide as its way is long. */
@@ -169,7 +169,7 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
     }
     if (!(top > 0)) continue;
     // (no more heights than that has px, nor steps of light that an eye tells apart)
-    const n = Math.min(many[i], i === 1 && sets[i].length > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
+    const count = i === 1 ? sets[i].length : 0, n = Math.min(many[i], count > 3 * MANY ? MOST_OF_DASHES : count > MANY ? MOST_OF_MANY : MOST_HEIGHTS, 3 + Math.ceil(px), 3 + Math.ceil(40 * own * Math.abs(main - ground)));
     for (const { e, f, style } of heightsOf(rgb, own, ground, n, top)) {
       let here = false;
       ctx.beginPath();

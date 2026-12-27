@@ -118,6 +118,8 @@ function inShape(list, more, { stepPx, steps }) {
   const all = list.filter((m) => m.r > SPECK_PX / 2 - more).sort((a, b) => b.r - a.r), seen = stepPx * steps < SLOW_PX ? all.length : all.filter((m) => m.r > SPECK_PX - more).length;
   return new Set(all.slice(0, Math.min(MOST_MARKS, Math.max(FEW, seen))));
 }
+/** So many rows are enough of each where they are many (lit-exposure.js, shapes). */
+const rowsOf = (n) => (n > 8 ? 6 : 11);
 /** How light the glow of what is chosen is. */
 export const GLOW_LIGHT = 0.7;
 /** An ink at a part `k` of its strength. */
@@ -138,7 +140,7 @@ export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, gr
     return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
   });
   const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: (m.r - pen / 2) * asDot(shapeOf(m)), alpha: m.alpha })), { edge: wide, core, halo, ground });
-  return [...few, ...shut.shapes(ctx, things, { edge: wide, core, halo, ground })].map((t) => t.m);
+  return [...few, ...shut.shapes(ctx, things, { edge: wide, rows: rowsOf(things.length), core, halo, ground })].map((t) => t.m);
 }
 /** A middle that reaches no further than this to its sides, px, is not seen through a glow in motion. */
 const LEAST_FREE = 1.8;
@@ -171,7 +173,7 @@ export function smearRings(ctx, list, { width, core }, shapeOf = () => null) {
     if (Math.hypot(...back) * shut.steps > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
     else sets.push({ m, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
   }
-  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core })]) went.delete(m);
+  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core })]) went.delete(m);
   // (a smaller one has next to nothing in it: a speck, as much of one as it is filled)
   const specks = list.filter((m) => !most.has(m)).map((m) => { const own = m.r * asDot(shapeOf(m)), r = own + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * own * width) / (r * r)) }; });
   return [...list.filter((m) => most.has(m) && !went.has(m)), ...shut.specks(ctx, specks, { core }).map((t) => t.m)];
