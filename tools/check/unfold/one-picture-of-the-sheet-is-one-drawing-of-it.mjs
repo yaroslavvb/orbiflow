@@ -74,6 +74,9 @@ const figure = (page) => page.evaluate(() => {
 const apart = (a, b) => { let of = 0, far = 0; for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 200 && b[i + 3] < 200) continue; of++; if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 24) far++; } return of ? far / of : 1; };
 const tally = (l) => Object.entries(l.reduce((m, v) => ({ ...m, [v]: (m[v] || 0) + 1 }), {})).map(([k, n]) => `${n} x ${k}`).join(', ');
 const once = (l, n = l.length) => l.length === n && l.every((v) => v === 1);
+/** How many arrays of its geometry each picture was handed, the same number for every one: what is over is the border of the sheet, once for each picture that is exposed (gl3-printed.js, sweep: by it the tips are smeared), and for the first after a hand
+ *  has come one of its layout. */
+const perPicture = (g) => { const n = g.figure.length, each = Math.floor(g.geometry / n), over = g.geometry - each * n; return over === 0 || (over >= g.exposed && over <= g.exposed + 1) || (g.exposed >= n - 4 && over <= 1) ? each : Infinity; };
 
 const tellOf = (g) => `drawings a frame ${tally(g.figure)}; in ${g.figure.length} frames ${g.print} prints, ${g.geometry} arrays (${g.mesh} of them a mesh), ${g.looks} looks at the picture, ${g.exposed} exposed`;
 
@@ -104,7 +107,7 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
     // (from near its beginning, and under the fingers first: a plate lies face to the eye from a third of the way on, and a turn moves nothing of it then. Once it lies flat a hand slides the picture, and turns nothing)
     await unfold(page, 'to', 0.1); await frames(page, 80); await unfold(page, 'play', 'pattern'); await frames(page, 3);
     const both = await go(page, 40, 'wheel'), play = await go(page, 40), going = await page.evaluate(() => window.orbiflow.unfold.state().playing);
-    ok(going && once(play.figure) && once(both.figure) && play.print === 40 && play.geometry % 40 === 0 && play.geometry <= 6 * 40 && both.exposed >= 36 && play.guest + both.guest === 0, `${sig}, the Jets in a play, and in a play under two fingers: one drawing for the step, the print and the turn, its geometry sent once; the turn is exposed`,
+    ok(going && once(play.figure) && once(both.figure) && play.print === 40 && perPicture(play) <= 6 && perPicture(both) <= 6 && both.exposed >= 36 && play.guest + both.guest === 0, `${sig}, the Jets in a play, and in a play under two fingers: one drawing for the step, the print and the turn, its geometry sent once; the turn is exposed`,
       `(${tellOf(play)}; and under two fingers ${tellOf(both)})`);
     await unfold(page, 'to', 0); await frames(page, 60);
     const start = await go(page, 24), spun = await go(page, 24, 'wheel');
