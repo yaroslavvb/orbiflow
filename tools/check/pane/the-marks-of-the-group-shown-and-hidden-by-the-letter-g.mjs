@@ -1,4 +1,5 @@
 import { section, ok, waitFrames, open, state, rest, snap, diff } from '../harness.mjs';
+import { marksAt, markedIn } from '../helpers/mark-at.mjs';
 
 // ---- the marks of the group, shown and hidden (his notes of Fri 4 Dec 2026, 14:45, and of Tue 8 Dec 2026, 14:36).
 // On 4 Dec: "I think I should have an icon next to the patterns icon that allow me to turn, generators and mirrors
@@ -23,7 +24,8 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
       inside: kids.every((el) => { const q = el.getBoundingClientRect(); return q.left >= 0 && q.right <= window.innerWidth + 0.5; }), word: ((s.address.match(/[#&]marks=[01]/) || [''])[0]).slice(1), address: s.address,
       print: s.print, pane: s.pane, sig: s.sig, main: s.main, dec: s.dec, focus: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : '' };
   });
-  /** What the picture marked: the shapes and dots it drew at points, and what of the group it was handed to draw. */
+  /** What the picture marked: the shapes and dots it drew at points, and what of the group it was handed to draw. (The painter that folds
+   *  the disc, which has the chainmail at rest, lays its marks itself and lists none: there they are looked for in the picture, markedIn.) */
   const drawn = (pg) => pg.evaluate(() => { window.orbiflow.shot(); const m = window.orbiflow.marks(), sh = window.orbiflow.marksShown(); return { shapes: Object.values(m.n).reduce((a, b) => a + b, 0), dots: m.dots, folds: window.orbiflow.disc.renderPath() === 'domain-gl', ...sh }; });
   const none = (d) => d.off && d.shapes === 0 && d.dots === 0 && d.cones === 0 && d.mirrors === 0 && d.crosses === 0 && d.segs === 0 && d.glides === 0 && d.ideal === 0;
   /** The pane's own inks in the picture: the blue of its gyration points' marks and the red of its mirrors' lines. */
@@ -44,14 +46,14 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
     await press(D);
     const k1 = await key(D), d1 = await drawn(D);
     await snap(D, 'mk1');
-    const f01 = await diff(D, 'mk0', 'mk1');
-    ok(d0.shapes >= 4 && d0.cones >= d0.shapes && !d0.off && !k1.on && none(d1) && f01 > 0 && f01 < 0.01 && k1.word === 'marks=0',
-      'the letter G hides the marks of 3333 ("I can press G to ... turn it on and G to turn it off again"): no triangle is drawn at its points, the rest of the picture is as it was, and the address says marks=0', `(${d0.shapes} shapes and ${d0.dots} dots, then ${d1.shapes} and ${d1.dots}; ${pct(f01)} of the picture changed; ${k1.word})`);
+    const f01 = await diff(D, 'mk0', 'mk1'), m01 = await markedIn(D, 'mk0', 'mk1');
+    ok(m01.points >= 12 && m01.other === 0 && !d0.off && !k1.on && none(d1) && f01 > 0 && f01 < 0.01 && k1.word === 'marks=0',
+      'the letter G hides the marks of 3333 ("I can press G to ... turn it on and G to turn it off again"): no triangle is drawn at its points, the rest of the picture is as it was, and the address says marks=0', `(at ${m01.points} of the ${m01.of} points in sight something goes, and ${m01.other} px anywhere else; ${d1.shapes} shapes and ${d1.dots} dots are left; ${pct(f01)} of the picture changed; ${k1.word})`);
     await press(D);
     const k2 = await key(D), d2 = await drawn(D);
     await snap(D, 'mk2');
     const f02 = await diff(D, 'mk0', 'mk2');
-    ok(k2.on && d2.shapes === d0.shapes && d2.cones === d0.cones && f02 === 0 && !k2.word, 'G again brings them back: the picture is the first one to the pixel, and the address says nothing again', `(${d2.shapes} shapes; ${pct(f02)} differ)`);
+    ok(k2.on && d2.shapes === d0.shapes && d2.cones === d0.cones && f02 === 0 && !k2.word, 'G again brings them back: the picture is the first one to the pixel, and the address says nothing again', `(${pct(f02)} differ)`);
     // ---- the letter as a keyboard sends it: a capital, a key held down, a key with Control or Command
     {
       await press(D, 'Shift+G');
@@ -71,13 +73,22 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
     // the overlay, uh, I don't need to have the image rotate when I click on the generators". Until then a point whose
     // mark was hidden was the same place to press: a choice of Fri 4 Dec that he had not judged)
     {
-      const at = await D.evaluate(() => { window.orbiflow.shot(); const b = window.orbiflow.marks().big[3]; return b ? [b.x, b.y] : null; });
-      const can0 = at ? await D.evaluate(([x, y]) => window.orbiflow.playable(x, y), at) : null;
+      // (the point is pressed, and the pointer looked at over it: a hand is a promise of the turn)
+      const at = (await marksAt(D))[0], can = () => D.evaluate(({ x, y }) => { const r = document.getElementById('c2').getBoundingClientRect(); return window.orbiflow.playable(x - r.left, y - r.top); }, at);
+      const pressed = async () => {
+        await D.mouse.move(at.x + 3, at.y + 3); await D.mouse.move(at.x, at.y); await waitFrames(D, 3);
+        const hand = await D.evaluate(() => document.getElementById('c2').style.cursor);
+        await D.mouse.click(at.x, at.y); await waitFrames(D, 2);
+        const turned = await D.evaluate(() => window.orbiflow.play()?.kind === 'turn');
+        await rest(D); await D.mouse.move(4, 4); await waitFrames(D, 2);
+        return { hand: hand === 'pointer', turned };
+      };
+      const can0 = await can(), on0 = await pressed();
       await press(D);
-      const can1 = at ? await D.evaluate(([x, y]) => window.orbiflow.playable(x, y), at) : null;
+      const can1 = await can(), off1 = await pressed();
       await press(D);
-      const can2 = at ? await D.evaluate(([x, y]) => window.orbiflow.playable(x, y), at) : null;
-      ok(!!at && !!can0 && !can1 && !!can2 && can2.kind === can0.kind && can2.total === can0.total, 'a point whose mark is hidden is no place to press: a tap there would turn nothing; with the marks back it turns the pattern as it did', `(${can0 ? can0.kind : 'nothing'} with the marks, ${can1 ? can1.kind : 'nothing'} without, ${can2 ? can2.kind : 'nothing'} with them again)`);
+      const can2 = await can(), on2 = await pressed();
+      ok(!!can0 && !can1 && !!can2 && can2.kind === can0.kind && can2.total === can0.total && on0.turned && on0.hand && !off1.turned && !off1.hand && on2.turned && on2.hand, 'a point whose mark is hidden is no place to press: a tap there would turn nothing, and does not; with the marks back it turns the pattern as it did, and the pointer over it is a hand', `(${can0 ? can0.kind : 'nothing'} with the marks, ${can1 ? can1.kind : 'nothing'} without, ${can2 ? can2.kind : 'nothing'} with them again; pressed: ${[on0, off1, on2].map((x) => (x.turned ? 'turned' : 'nothing') + (x.hand ? ' under a hand' : '')).join(', ')})`);
     }
     // ---- mirrors, glides, a crown's stretches, points at infinity, the sphere
     {
@@ -220,9 +231,12 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
   {
     const { ctx, page: P } = await open(phone, 'k=3333&print=chain', true, true);
     await rest(P);
-    const a = await key(P), da = await drawn(P);
+    const a = await key(P);
+    await snap(P, 'pa');
     await press(P);
     const b = await key(P), db = await drawn(P);
+    await snap(P, 'pb');
+    const mp = await markedIn(P, 'pa', 'pb');
     await P.tap('#tab-surface'); await rest(P);
     const s = await key(P);
     await press(P);
@@ -232,9 +246,9 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
     await go(P, 'k=*2223', '*2223');
     const d = await key(P);
     // (the scissors stood before the ⓘ until his note of Thu 24 Dec 2026, 11:03, "I need a better location for the cut button": they are the first of the icons since)
-    ok(a.order === 'tabs print-pick views-key info-btn' && a.line && a.inside && !a.there && a.on && da.shapes >= 4 && !b.on && none(db) && s.main === 'surface' && !s.on && !s1.on && !c.on && d.order === 'tabs dec print-pick views-key info-btn' && d.line && d.inside && d.on,
+    ok(a.order === 'tabs print-pick views-key info-btn' && a.line && a.inside && !a.there && a.on && mp.points >= 12 && mp.other === 0 && !b.on && none(db) && s.main === 'surface' && !s.on && !s1.on && !c.on && d.order === 'tabs dec print-pick views-key info-btn' && d.line && d.inside && d.on,
       'on a phone the bar has no key for the marks either: one line, the print, the views\' key and the ⓘ. With a keyboard attached the letter hides them there too; under the Surface\'s tab, where the pattern is out of sight, it does nothing; with the scissors on the bar is still one line',
-      `(${a.order}; G: ${b.on ? 'ON' : 'off'}; G under the Surface's tab: ${s1.on ? 'ON' : 'off'}; with the scissors: ${d.order})`);
+      `(${a.order}; G: ${b.on ? 'ON' : 'off'}, and something goes at ${mp.points} of the ${mp.of} points in sight and ${mp.other} px elsewhere; G under the Surface's tab: ${s1.on ? 'ON' : 'off'}; with the scissors: ${d.order})`);
     await ctx.close();
   }
 }, 12);

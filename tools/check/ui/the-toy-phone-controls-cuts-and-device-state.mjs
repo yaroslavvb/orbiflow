@@ -14,10 +14,12 @@ section('the toy: phone controls, cuts, and device state', async () => {
   const full = await lie(P); let st = await state(P);
   ok(!g.word && !g.said && g.oneLine, 'the main screen has no word "toy" any more (his note of Fri 4 Dec 2026, 20:13: "toy does nothing, so you can remove that"): nothing on the page leads to the toy, and the title keeps to one line', `(the row ${Math.round(g.rowH)} px tall)`);
   ok(!st.toy && !full.cls && !/toy/.test(st.address) && (await kept(P)) === null && (await rowOf(P)).says === '234567', 'the page is the full one: no word of the toy in the address, nothing kept on the device');
+  let opensWith = '';                                                        // (the surface of a bare address, on a device that has never had the toy)
   {
     const { ctx: nc, page: N } = await open({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, '', true, true);
     const n = await N.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), h = r('.title-row h1'); return { oneLine: h.height < 34, rowH: r('.title-row').height, inScreen: h.left >= 0 && h.right <= window.innerWidth, sw: document.documentElement.scrollWidth, vw: window.innerWidth }; });
     ok(n.oneLine && n.rowH <= 37 && n.inScreen && n.sw <= n.vw, 'a phone 360 px wide: the title stands on one line, inside the screen (it took two lines there once)', `(the row ${Math.round(n.rowH)} px tall)`);
+    opensWith = (await state(N)).sig;
     await nc.close();
   }
   await P.evaluate(() => window.orbiflow.setToy(true)); await rest(P);
@@ -143,7 +145,8 @@ section('the toy: phone controls, cuts, and device state', async () => {
     const go = async (tail) => { await P2.goto('about:blank'); await P2.goto(base + tail, { waitUntil: 'load' }); await P2.waitForFunction(() => window.orbiflow && window.orbiflow.state); await waitFrames(P2, 2); };
     await go('');
     let s2 = await state(P2); const l2 = await lie(P2);
-    ok(!s2.toy && !l2.cls && s2.sig === '3333' && !/toy/.test(s2.address), 'the page opened afresh on this device, at its bare address, is the full page: no device remembers the toy any more', `(${s2.address})`);
+    // (which surface that is another section asks: ∗642 since Tue 15 Dec 2026, when he asked for that view, and 3333 until then)
+    ok(!s2.toy && !l2.cls && opensWith !== '' && s2.sig === opensWith && !/toy/.test(s2.address), 'the page opened afresh on this device, at its bare address, is the full page, on the surface it opens with anywhere: no device remembers the toy any more', `(${s2.address})`);
     await go('#k=o33&toy=1');
     await go('');
     s2 = await state(P2);

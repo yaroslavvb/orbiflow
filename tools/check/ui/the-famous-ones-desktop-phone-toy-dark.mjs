@@ -1,5 +1,5 @@
 import { section, ok, waitFrames, open, state, rest, pick, inked } from '../harness.mjs';
-import { famousStill } from '../helpers/famous-still.mjs';
+import { famousStill, holdBook } from '../helpers/famous-still.mjs';
 
 // ---- the famous ones (his ask, Thu 3 Dec 2026: a book at the field's end that opens the list of famous groups to
 // browse; his ask of Fri 4 Dec 2026: "redo the catalog button to get rid of words. The "categories" should be
@@ -15,6 +15,8 @@ import { famousStill } from '../helpers/famous-still.mjs';
 // maybe look up more about the properties of those groups and then visually arrange them separately ... I want a
 // better selector for the second stage of the orbifolds.") The sheet is two boards: the kinds, each a bag whose
 // symbols are keys and whose sign opens it; then the groups of one bag, on trays sorted by what the groups are.
+// This whole book opens at a hold on the key, or at its right button, since Sun 20 Dec 2026 (his note of 11:43: "the single
+// press should just give me these three, three tabs"): a press opens the short book, whose trays have no sign.
 const famousSheet = (pg) => pg.evaluate(() => {
   const d = document.getElementById('famous'), s = window.orbiflow.famous.state(), r = (el) => el.getBoundingClientRect();
   const box = d.open ? r(d.querySelector('.famous-sheet')) : null, body = document.getElementById('famous-body'), back = document.getElementById('famous-back'), head = d.querySelector('.famous-head');
@@ -33,7 +35,9 @@ const famousSheet = (pg) => pg.evaluate(() => {
   // (an open bag's trays: each one's keys inside it and under its sign, the sign a disc on the middle of the tray's
   // upper edge; no tray over another, none out of the board's room)
   const trays = [...d.querySelectorAll('.famous-tray')].map((x) => {
-    const o = r(x), mk = x.querySelector('.famous-mark'), m = r(mk), tiles = [...x.querySelectorAll('.famous-tile')].map(r);
+    const o = r(x), mk = x.querySelector('.famous-mark'), tiles = [...x.querySelectorAll('.famous-tile')].map(r);
+    if (!mk) return { id: x.dataset.tray, sign: '', at: x.dataset.at, box: o, n: tiles.length, mark: 0, good: false };      // (the short book's: none of these checks reads one)
+    const m = r(mk);
     return {
       id: x.dataset.tray, sign: x.dataset.sign, at: x.dataset.at, box: o, n: tiles.length, mark: Math.round(Math.min(m.width, m.height) * 10) / 10,
       good: tiles.length > 0 && tiles.every((q) => q.left >= o.left + 8 && q.right <= o.right - 8 && q.top >= m.bottom - 0.5 && q.bottom <= o.bottom - 8)
@@ -59,20 +63,20 @@ const famousSheet = (pg) => pg.evaluate(() => {
     fits: body.scrollHeight <= body.clientHeight + 1, more: body.scrollHeight - body.clientHeight, at: body.scrollTop,
     wide: Math.max(body.scrollWidth - body.clientWidth, document.documentElement.scrollWidth - window.innerWidth),
     backUp: !back.hidden,
-    // (the sheet's head. headSigns: the pictures in it beside the two keys' own; there is none since his notes of
+    // (the sheet's head. headSigns: the pictures in sight in it beside the two keys' own; there is none since his notes of
     // Fri 4 Dec 2026, till when an open bag's sign stood in its middle. back: the key back. What is drawn of it is its
     // face, a disc in the head's middle since his note of Sun 6 Dec 2026, 12:14 (till then at its left end); its
     // place to press is the head between the two arrows. So: the face's size, whether it is filled, the chevron's
     // colour, whether it stands on the face and points up, how far the face is from the head's middle (mid), how
     // far the place to press is from the arrow at the right (reach) and from the one at the left (reach0), how near
     // the nearest tray or tray's sign comes to the face, and what else stands in the head)
-    headSigns: head.querySelectorAll('svg, [data-sign]').length - head.querySelectorAll('#famous-back svg, #famous-steps svg, #famous-down svg').length,
+    headSigns: [...head.querySelectorAll('svg, [data-sign]')].filter((el) => el.getClientRects().length && !el.closest('#famous-back, #famous-steps, #famous-down')).length,
     back: back.hidden ? null : (() => {
       const q = r(back), hd = r(head), face = getComputedStyle(back, '::before'), near = [...d.querySelectorAll('.famous-tray, .famous-mark')].map(r), x = r(document.getElementById('famous-next')), x0 = r(document.getElementById('famous-prev'));
       const fw = parseFloat(face.width), k = { left: q.left + parseFloat(face.left), top: q.top + parseFloat(face.top) }; k.right = k.left + fw; k.bottom = k.top + parseFloat(face.height);
       const gap = (t) => Math.max(t.left - k.right, k.left - t.right, t.top - k.bottom, k.top - t.bottom);
-      const between = [...head.children].filter((el) => el !== back && el.id !== 'famous-steps').map(r), chev = r(back.querySelector('svg'));
-      return { size: Math.min(q.width, q.height), left: Math.round((k.left - hd.left) * 10) / 10, mid: Math.round(Math.abs((k.left + k.right) / 2 - (hd.left + hd.right) / 2) * 10) / 10, reach0: Math.round(q.left - x0.right), up: (() => { const c = back.querySelector('svg path').getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number); return c[1] > c[3]; })(), name: back.getAttribute('aria-label') || '', face: Math.round(fw), filled: /gradient/.test(face.backgroundImage), ink: getComputedStyle(back).color, onFace: chev.left >= k.left && chev.right <= k.right && chev.top >= k.top && chev.bottom <= k.bottom, reach: Math.round(x.left - q.right), clear: near.length ? Math.round(Math.min(...near.map(gap)) * 10) / 10 : null, between: between.length, tall: between.length ? Math.max(...between.map((b) => b.height)) : 0 };
+      const between = [...head.children].filter((el) => el !== back && el.id !== 'famous-steps' && el.getClientRects().length), chev = r(back.querySelector('svg'));
+      return { size: Math.min(q.width, q.height), left: Math.round((k.left - hd.left) * 10) / 10, mid: Math.round(Math.abs((k.left + k.right) / 2 - (hd.left + hd.right) / 2) * 10) / 10, reach0: Math.round(q.left - x0.right), up: (() => { const c = back.querySelector('svg path').getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number); return c[1] > c[3]; })(), name: back.getAttribute('aria-label') || '', face: Math.round(fw), filled: /gradient/.test(face.backgroundImage), ink: getComputedStyle(back).color, onFace: chev.left >= k.left && chev.right <= k.right && chev.top >= k.top && chev.bottom <= k.bottom, reach: Math.round(x.left - q.right), clear: near.length ? Math.round(Math.min(...near.map(gap)) * 10) / 10 : null, between: between.map((el) => el.id || el.className).join(' ') };
     })(),
     // (the focus: a symbol or a key by its group's id, a bag's sign as "sign:" and its kind)
     focus: a && d.contains(a) ? (a.dataset.open ? 'sign:' + a.dataset.open : a.dataset.id || a.id || '?') : (a && a.id) || '', ring: !!a && d.contains(a) && a.matches(':focus-visible'),
@@ -98,6 +102,8 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
   const toBags = async (pg, how = 'click') => { await pg[how]('#famous-back'); await pg.waitForFunction(() => window.orbiflow.famous.state().level === 0); await famousStill(pg); };
   /** The sheet, up at a bag's trays (a kind's id) or at the bags (null), by the page's own interface. */
   const sheetAt = async (pg, cat) => { await pg.evaluate((c) => { window.orbiflow.famous.go(c); window.orbiflow.famous.open(); }, cat); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg); };
+  /** What the page's list has of a kind: { id, sig } each. */
+  const ofKind = (pg, cat) => pg.evaluate((c) => window.orbiflow.famous.tree().entries.filter((e) => e.cat === c).map((e) => ({ id: e.id, sig: e.sig })), cat);
   const focusOf = (pg) => pg.evaluate(() => { const x = document.activeElement; return x ? (x.dataset.open ? 'sign:' + x.dataset.open : x.dataset.id || x.id || '') : ''; });
   const bagsOf = (pg) => pg.evaluate(() => [...document.querySelectorAll('.famous-bag')].map((b) => {
     const r = (el) => el.getBoundingClientRect(), o = r(b), sg = b.querySelector('.famous-sign'), q = r(sg), minis = [...b.querySelectorAll('.famous-mini')], cs = getComputedStyle(b), ss = getComputedStyle(sg), boxes = [q, ...minis.map(r)];
@@ -201,13 +207,16 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
   await toBag(F, 'modular-cusped');
   s = await famousSheet(F);
   let keys = await keysOf(F);
-  ok(gray.level === 1 && gray.cat === 'friezes' && gray.keys.length === 7 && gray.up && gray2.level === 0 && s.level === 1 && s.cat === 'modular-cusped' && s.keys.length === 18 && s.n === 18 && s.backUp && s.trays.map((t) => t.id + ':' + t.sign + ':' + t.n).join(' ') === 'hecke:modular:5 cusps:ideal:3 congruence:triangle:3 roomy:horn:7' && s.cut === '2/2 2/2' && s.focus === 'star-23i', 'the friezes\' sign opens their seven; a kind the list does not have opens nothing; the sign of a bag with more opens it: its eighteen groups, each a key, on four trays, each tray under a sign of its own', `(${s.trays.map((t) => t.id + ' ' + t.n).join(', ')}; rows of trays/lines: ${s.cut})`);
+  // (how many a kind has is the list's to say, and how many trays they take: eighteen on four until Wed 16 Dec 2026, when o∞∞∞ came in at his note of Mon 14 Dec, 09:13, "Costa's minimal surface ... included in the orbifold list", and the handles took a tray of their own)
+  const cusped = await ofKind(F, 'modular-cusped'), sorted = (a) => a.slice().sort().join();
+  ok(gray.level === 1 && gray.cat === 'friezes' && gray.keys.length === 7 && gray.up && gray2.level === 0 && s.level === 1 && s.cat === 'modular-cusped' && cusped.length >= 19 && sorted(s.keys.map((k) => k.id)) === sorted(cusped.map((e) => e.id)) && s.n === cusped.length && s.backUp
+    && s.trays.length >= 5 && s.trays.every((t) => t.n > 0 && t.sign && t.sign !== 'dots') && new Set(s.trays.map((t) => t.sign)).size === s.trays.length && s.cut.split(' ').reduce((a, row) => a + parseInt(row, 10), 0) === s.trays.length && s.focus === 'star-23i', 'the friezes\' sign opens their seven; a kind the list does not have opens nothing; the sign of a bag with more opens it: all the groups the list has of that kind, each a key, once, on trays each of which stands under a sign of its own', `(${s.trays.map((t) => t.id + ' ' + t.n).join(', ')}; rows of trays/lines: ${s.cut})`);
   // (his notes of Fri 4 Dec 2026. 14:08: "there's an icon at the top signifying the class. clicking on the icon should
   // take me back to the higher level of the catalog." About 14:30: "there's an icon of the group category at the top, but
   // the icon is sort of crowding the rest of the group. Maybe get rid of the icon and just have something that indicates
   // that clicking there takes you back." The bag's sign is gone from the head; the arrow back is a key that is plain to
   // see; and a press anywhere on the head but on the cross leads back)
-  ok(s.headSigns === 0 && s.back && s.back.size >= 44 && s.back.face === 38 && s.back.filled && s.back.onFace && s.back.up && /^Up/.test(s.back.name) && lumOf(s.back.ink) < 0.2 && s.back.mid <= 1 && s.back.between === 1 && s.back.tall === 0 && s.back.clear >= 24, 'the head of an open bag carries no sign of the bag: in its middle a round key Up, filled light in the bag\'s hue with a dark chevron that points up (his note of Sun 6 Dec 2026, 12:14: "a left and right button and up in the middle"), and the kinds\' down arrow is not shown there; no tray and no tray\'s sign comes near the key', s.back ? `(the key drawn ${s.back.face} px, ${s.back.mid} px off the head's middle, named "${s.back.name}"; the nearest tray or tray's sign ${s.back.clear} px from it)` : '(no key Up)');
+  ok(s.headSigns === 0 && s.back && s.back.size >= 44 && s.back.face === 38 && s.back.filled && s.back.onFace && s.back.up && /^Up/.test(s.back.name) && lumOf(s.back.ink) < 0.2 && s.back.mid <= 1 && s.back.between === '' && s.back.clear >= 24, 'the head of an open bag carries no sign of the bag: in its middle a round key Up, filled light in the bag\'s hue with a dark chevron that points up (his note of Sun 6 Dec 2026, 12:14: "a left and right button and up in the middle"), and the kinds\' down arrow is not shown there; no tray and no tray\'s sign comes near the key', s.back ? `(the key drawn ${s.back.face} px, ${s.back.mid} px off the head's middle, named "${s.back.name}"; the nearest tray or tray's sign ${s.back.clear} px from it; beside it in the head: ${s.back.between || 'nothing but the two arrows'})` : '(no key Up)');
   {
     const press = async (where) => {
       const q = await F.evaluate(() => { const o = document.getElementById('famous-back').getBoundingClientRect(); return [o.left, o.top, o.width, o.height]; });
@@ -221,16 +230,16 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     const byKey = await press('key'), bySide = await press('side'), again = await famousSheet(F);
     ok(s.back && s.back.reach === 0 && s.back.reach0 === 0 && byKey && bySide && again.level === 1 && again.cat === 'modular-cusped', 'a press on the key leads up to the bags, and so does a press beside it: the whole head between the two arrows is the key\'s place to press', `(the key: ${byKey}; beside it: ${bySide}; its place ends ${s.back ? s.back.reach0 : '?'} px from the left arrow and ${s.back ? s.back.reach : '?'} px from the right one)`);
   }
-  ok(s.words.length === 0 && s.tips === 0 && s.texts.join(' ') === '∗23∞ 23∞ 24∞ 25∞ 26∞ ∗∞∞∞ ∞∞∞ ∞∞∞∞ 33∞ 2∞∞ 3∞∞ 22∗∞ 333∗∞ o∗∞ 222∞ 22∞∞ o∞ o∞∞' && s.texts.join(' ') === s.keys.map((k) => k.text).join(' ') && keys.every((k, i) => k.tag === 'BUTTON' && k.label.startsWith(s.keys[i].text + ', ') && k.label.length > s.keys[i].text.length + 6), 'what is written there is the eighteen orbifold symbols and nothing else; each key has its group\'s name for a screen reader', s.words.length ? `(words: ${s.words.slice(0, 6).join(' | ')})` : `("${keys[0].label}")`);
+  ok(s.words.length === 0 && s.tips === 0 && sorted(s.texts) === sorted(cusped.map((e) => e.sig)) && s.texts.join(' ') === s.keys.map((k) => k.text).join(' ') && keys.every((k, i) => k.tag === 'BUTTON' && k.label.startsWith(s.keys[i].text + ', ') && k.label.length > s.keys[i].text.length + 6), 'what is written there is those groups\' orbifold symbols and nothing else; each key has its group\'s name for a screen reader', s.words.length ? `(words: ${s.words.slice(0, 6).join(' | ')})` : `(${s.texts.join(' ')}; "${keys[0].label}")`);
   ok(s.fits && s.wide <= 0 && s.overlap === 0 && s.inside && s.mid <= 1 && s.least === s.most && s.least >= 44 && s.least <= 68 && s.least === s.key && s.tight >= 0 && s.trayOk && s.trayMark >= 36 && keys.every((k) => k.opacity === '1' && k.transform === 'none') && new Set(keys.map((k) => k.font)).size >= 3, 'the keys are squares of one size, each inside its tray and under the tray\'s sign, a disc on the middle of its upper edge; no tray lies over another, each row of trays is in the middle of the sheet, all in sight; a longer symbol has smaller letters, and none is cut', `(keys of ${s.least} px; signs of ${s.trayMark} px; the tightest symbol has ${s.tight} px to spare; letters of ${[...new Set(keys.map((k) => k.font))].sort((x, y) => y - x).join(', ')} px)`);
   {
     // (the rule of a tray, as it stands on the screen: mirrors in the upper line, and ∗S straight over S)
     const by = new Map(keys.map((k, i) => [s.keys[i].text, { ...k, ...s.keys[i] }]));
     const upper = s.keys.filter((k) => k.line === 1), lower = s.keys.filter((k) => k.line === 2);
     const over = (a, b) => by.get(a).tray === by.get(b).tray && Math.abs(by.get(a).x - by.get(b).x) < 1 && by.get(a).y < by.get(b).y - 20;
-    ok(upper.length === 5 && lower.length === 13 && upper.every((k) => /∗/.test(k.text)) && lower.every((k) => !/∗/.test(k.text)) && over('∗23∞', '23∞') && over('∗∞∞∞', '∞∞∞') && over('22∗∞', '222∞') && over('o∗∞', 'o∞')
+    ok(upper.length >= 5 && lower.length >= 14 && upper.length + lower.length === s.keys.length && upper.every((k) => /∗/.test(k.text)) && lower.every((k) => !/∗/.test(k.text)) && over('∗23∞', '23∞') && over('∗∞∞∞', '∞∞∞') && over('22∗∞', '222∞') && over('o∗∞', 'o∞')
       && ['23∞', '24∞', '25∞', '26∞'].every((t, i, all) => i === 0 || (by.get(all[i - 1]).y === by.get(t).y && by.get(all[i - 1]).x < by.get(t).x)),
-    'a tray sorts its groups: those with a mirror in its upper line, those without in its lower one, a group straight over its own rotations (∗23∞ over 23∞, ∗∞∞∞ over ∞∞∞); and the Hecke groups 23∞, 24∞, 25∞, 26∞ stand in one line, in order', `(upper: ${upper.map((k) => k.text).join(' ')})`);
+    'a tray sorts its groups: those with a mirror in its upper line, those without in its lower one, a group straight over its own rotations (∗23∞ over 23∞, ∗∞∞∞ over ∞∞∞); and the Hecke groups 23∞, 24∞, 25∞, 26∞ stand in one line, in order', `(upper: ${upper.map((k) => k.text).join(' ')}; lower: ${lower.map((k) => k.text).join(' ')})`);
   }
   await F.click('.famous-tile[data-id="star-23i"]'); await rest(F);
   s = await famousSheet(F);
@@ -341,11 +350,13 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     const kb = await P.evaluate(() => { const b = document.getElementById('famous-key').getBoundingClientRect(), f = document.getElementById('custom-in').getBoundingClientRect(); return { x: b.left + b.width / 2, top: b.top, w: b.width, h: b.height, inField: b.left > f.left && b.right <= f.right + 1, wide: document.documentElement.scrollWidth - window.innerWidth }; });
     await P.touchscreen.tap(kb.x, kb.top - 4); await P.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(P);
     let p = await famousSheet(P);
-    ok(kb.inField && kb.w >= 36 && kb.h >= 30 && kb.wide <= 0 && p.up && p.modal && p.level === 0, 'a phone: the book stands in the field, and a tap that lands 4 px over it still opens the sheet', `(the book ${Math.round(kb.w)} by ${Math.round(kb.h)} px)`);
-    ok(p.box[0] === 0 && p.box[2] === p.W && Math.abs(p.box[3] - p.H) <= 0.5 && p.box[1] >= 28 && p.box[1] <= p.H * 0.45, 'there it comes up from the foot of the screen, as wide as the screen, with the page still in sight over it', `(from ${p.box[1]} to ${p.box[3]} of ${p.H} px)`);
-    await P.evaluate(() => window.orbiflow.famous.open()); await famousStill(P); p = await famousSheet(P);
+    ok(kb.inField && kb.w >= 36 && kb.h >= 30 && kb.wide <= 0 && p.up && p.modal && p.level === 0 && p.mode === 'tabs' && p.tabs.map((t) => t.id).join() === 'wallpapers,spherical,hyperbolic', 'a phone: the book stands in the field, and a tap that lands 4 px over it still opens the sheet: the short book, with its three tabs', `(the book ${Math.round(kb.w)} by ${Math.round(kb.h)} px; the sheet's tabs ${p.tabs.map((t) => t.id).join(' ') || 'none'})`);
+    const low = (q) => q.box[0] === 0 && q.box[2] === q.W && Math.abs(q.box[3] - q.H) <= 0.5 && q.box[1] >= 28 && q.box[1] <= q.H * 0.45, short = p;
+    await P.keyboard.press('Escape'); await waitFamousClosed(P);
+    await holdBook(P); p = await famousSheet(P);
+    ok(low(short) && low(p), 'there it comes up from the foot of the screen, as wide as the screen, with the page still in sight over it, and so does the whole book', `(the short book from ${short.box[1]} to ${short.box[3]} of ${short.H} px, the whole one from ${p.box ? p.box[1] : '?'} to ${p.box ? p.box[3] : '?'})`);
     const pb = await bagsOf(P);
-    ok(p.bags.length === 8 && p.cols === 2 && p.rows.join() === '2,2,2,2' && p.fits && p.wide <= 0 && p.overlap === 0 && p.inside && p.mid <= 1 && p.words.length === 0 && p.tight >= 0 && pb.every((b) => b.h >= 118 && b.w >= 150 && b.over === 0 && b.inside && b.signMid < 1.5), 'the eight bags stand two a row and fill the sheet with nothing to scroll; nothing in one is cut or sticks out', `(bags of ${Math.round(pb[0].w)} by ${Math.round(pb[0].h)} px; the tightest symbol has ${p.tight} px to spare)`);
+    ok(p.up && p.mode === 'all' && p.bags.length === 8 && p.cols === 2 && p.rows.join() === '2,2,2,2' && p.fits && p.wide <= 0 && p.overlap === 0 && p.inside && p.mid <= 1 && p.words.length === 0 && p.tight >= 0 && pb.every((b) => b.h >= 118 && b.w >= 150 && b.over === 0 && b.inside && b.signMid < 1.5), 'the book held under a finger opens the whole of it, and it stays as the finger leaves: the eight bags stand two a row and fill the sheet with nothing to scroll; nothing in one is cut or sticks out', `(bags of ${Math.round(pb[0].w)} by ${Math.round(pb[0].h)} px; the tightest symbol has ${p.tight} px to spare)`);
     ok(pb.every((b) => b.miniW >= 44 && b.miniH >= 40 && b.signSize >= 40), 'a symbol in a bag is pressed by itself, and so is the bag\'s sign: each is as large as a finger needs', `(symbols of ${Math.round(Math.min(...pb.map((b) => b.miniW)))} by ${Math.round(Math.min(...pb.map((b) => b.miniH)))} px, signs of ${Math.round(Math.min(...pb.map((b) => b.signSize)))} px, at their smallest)`);
     const hit = await P.evaluate(() => { const st = document.getElementById('famous-steps'), bk = document.getElementById('famous-back'), was = [st.hidden, bk.hidden]; st.hidden = false; bk.hidden = false; const out = ['famous-back', 'famous-prev', 'famous-next'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return Math.min(r.width, r.height); }); st.hidden = was[0]; bk.hidden = was[1]; return out; });
     ok(hit.every((d) => d >= 44), 'the key back and the two arrows at its head are 44 px across', `(${hit.join(', ')} px)`);
@@ -357,7 +368,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     await toBag(P, 'funnels-schottky', 'tap');
     p = await famousSheet(P);
     const lv1 = [p.level, p.keys.length, p.cut, p.trays.map((t) => t.sign).join(' '), p.least >= 48 && p.least === p.most, p.wide <= 0, p.backUp, p.fits, p.overlap === 0 && p.inside && p.tight >= 0 && p.trayOk && p.mid <= 1, p.words.length], keyPx = p.least;
-    ok(p.headSigns === 0 && p.back && p.back.size >= 44 && p.back.face === 38 && p.back.filled && p.back.onFace && p.back.up && p.back.mid <= 1 && p.back.reach === 0 && p.back.reach0 === 0 && p.back.between === 1 && p.back.tall === 0 && p.back.clear >= 24, 'on a phone too the head of an open bag has the key Up in its middle, between the two arrows, and no sign of the bag; no tray and no tray\'s sign comes near the key', p.back ? `(the nearest tray or tray's sign ${p.back.clear} px from the key)` : '(no key Up)');
+    ok(p.headSigns === 0 && p.back && p.back.size >= 44 && p.back.face === 38 && p.back.filled && p.back.onFace && p.back.up && p.back.mid <= 1 && p.back.reach === 0 && p.back.reach0 === 0 && p.back.between === '' && p.back.clear >= 24, 'on a phone too the head of an open bag has the key Up in its middle, between the two arrows, and no sign of the bag; no tray and no tray\'s sign comes near the key', p.back ? `(the nearest tray or tray's sign ${p.back.clear} px from the key)` : '(no key Up)');
     await P.tap('.famous-tile[data-id="oof"]'); await rest(P);
     const pst = await state(P);
     p = await famousSheet(P);
@@ -386,10 +397,10 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     for (const cat of ['wallpapers', 'hyperbolic-triangles', 'surfaces-moduli', 'modular-cusped']) {
       await S.evaluate((c) => window.orbiflow.famous.go(c), cat); await famousStill(S);
       q = await famousSheet(S);
-      sizes.push({ cat, n: q.keys.length, cut: q.cut, ok: q.fits && q.wide <= 0 && q.overlap === 0 && q.inside && q.mid <= 1 && q.tight >= 0 && q.trayOk && q.least >= 44 && q.least === q.most && q.words.length === 0, key: q.least, tight: q.tight });
+      sizes.push({ cat, n: q.keys.length, of: (await ofKind(S, cat)).length, cut: q.cut, ok: q.fits && q.wide <= 0 && q.overlap === 0 && q.inside && q.mid <= 1 && q.tight >= 0 && q.trayOk && q.least >= 44 && q.least === q.most && q.words.length === 0, key: q.least, tight: q.tight });
     }
     ok(y0 === 0 && small0.join() === '2,2,2,2,2,true,true,true,true,true,true,true', 'a phone 360 by 640: the eight bags, two a row, fit the sheet with nothing to scroll and no symbol cut; a symbol in one is 30 px tall or more', `(the page ${y0} px down; ${small0.join()}; bags ${bagPx} px at their narrowest; symbols of ${Math.round(Math.min(...sb.map((b) => b.miniW)))} by ${Math.round(Math.min(...sb.map((b) => b.miniH)))} px; the tightest has ${bagTight} px to spare)`);
-    ok(sizes.every((x) => x.ok) && sizes.map((x) => x.n + ':' + x.cut).join(' | ') === '17:2/2 1/2 2/2 | 25:2/2 2/2 2/2 | 22:2/1 2/2 2/2 | 18:1/2 2/2 1/2', 'and so do the trays of its largest bags: every key 44 px or more, every symbol whole (∗3333 and ∗2223 among them), nothing to scroll', `(${sizes.map((x) => `${x.cat} ${x.key} px in rows ${x.cut}, ${x.tight} to spare${x.ok ? '' : ' (not right)'}`).join('; ')})`);
+    ok(sizes.every((x) => x.ok && x.n === x.of && x.n >= 17), 'and so do the trays of its largest bags: every group of theirs a key of 44 px or more, every symbol whole (∗3333 and ∗2223 among them), nothing to scroll', `(${sizes.map((x) => `${x.cat} ${x.n} keys of ${x.key} px in rows ${x.cut}, ${x.tight} to spare${x.ok ? '' : ' (not right)'}`).join('; ')})`);
     await S.evaluate(() => window.orbiflow.famous.go('surfaces-moduli')); await famousStill(S);
     // (a dot at the foot of the key marked the entries with a history until Fri 11 Dec 2026. His note of Thu 10 Dec,
     //  17:31: "Instead of using a dot, maybe make it a little bit highlighted or make the other ones a little bit

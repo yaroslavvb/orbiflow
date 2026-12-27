@@ -1200,9 +1200,11 @@ html.toy .feat-bar { display: block; min-height: 0; padding: 0; }
 html.toy .feat-bar .feat-row { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; min-height: 38px; padding: 3px 26px 3px 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
 html.toy .feat-row::-webkit-scrollbar { display: none; }
 html.toy .feat-row > .feat { flex: none; }
-/* (the toy's features are one line that slides: its Cut key stays at the line's end, over them) */
-html.toy .feat-bar .feat-row { padding-right: 8px; -webkit-mask-image: none; mask-image: none; }
-html.toy .feat-row > #cut2 { position: sticky; right: 0; }
+/* (the toy's features are one line that slides: its Cut key stays at the line's end, over them, and the line ends with it. Until Sun 27 Dec
+   2026 it went on for 8 px, and a feature that had gone under the key came out again past it; and one the keyboard went to could stay under it) */
+html.toy .feat-bar .feat-row { margin-right: 5px; padding-right: 3px; scroll-padding-right: 60px; -webkit-mask-image: none; mask-image: none; }
+html.toy .feat-row > #cut2 { position: sticky; right: 0; box-shadow: 0 0 0 3px var(--hi), 8px 0 0 3px var(--ground); }
+html.toy .feat-row > #cut2:disabled { box-shadow: 0 0 0 3px var(--ground), 8px 0 0 3px var(--ground); }
 html.toy .feat-bar .pane-sub { display: block; height: 20px; padding: 0 10px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.toy .win .status-row { align-items: flex-start; min-height: 0; padding: 2px 8px 5px 10px; }
 html.toy .status { height: calc(2 * 1.3em); overflow-y: auto; font-size: 13.5px; line-height: 1.3; touch-action: pan-y; }

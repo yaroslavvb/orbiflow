@@ -42,6 +42,9 @@ export function standHelpers() {
       const b = box(k), hit = document.elementFromPoint((b.l + b.r) / 2, (b.t + b.b) / 2);
       if (!hit || hit === k || k.contains(hit) || (hit.contains(k) && !hit.matches('html, body, main.app, .slot-main, .stage'))) continue;
       if (hit.closest('label, .custom-field') && hit.closest('label, .custom-field').contains(k)) continue;
+      // (in a row that slides, with a key that stays at its end over the others, what is under that key is out of sight like what is past the row's edge)
+      const end = hit.closest('button');
+      if (end && end.parentElement === k.parentElement && getComputedStyle(end).position === 'sticky') continue;
       under.push(`${name(k)} under ${name(hit)}`);
     }
     const line = q('body > [data-ss-colophon]'), c = getComputedStyle(q('.app'), '::after'), a = box(q('.app')), n = (v) => parseFloat(v) || 0;
