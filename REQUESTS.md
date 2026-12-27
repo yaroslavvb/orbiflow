@@ -29626,6 +29626,59 @@ They were joined on one tree, and five new readers went over it beside the live 
 
 **Not tried.** His iPads, his phones and his laptop; Safari itself.
 
+### The third part: the page's own count of pops
+
+**Class.** What the top line, the telemetry and the daily report count as a pop: every print with a meter, near and up to 1,000 times in, in every chart, under a wheel, a drag, a hand that rubs, flicks, Play and the pencil, in the rhythm of a computer and of a phone, and where pictures come late.
+
+**What was wrong.**
+
+- **A quick zoom out of the Scrolls or the Clocks counted one to three pops**, up to seven at the laptop's own size. Each figure was looked for in the picture before by the chart of now, which is at another zoom. No crowd of small figures comes in at the rim, as `QUEUE.md`, 62, had it.
+- **The Jets and the Fluid counted pops where nothing leaps, and missed leaps.** Their pictures were compared eight together on a computer and twenty-four on a phone. So a wave of ink that crosses the window in half a dozen pictures was a step, and a leap among quick pictures was none.
+- **Two exposed pictures were held against each other in the wrong place.** Each stands behind its camera, by half of the way that its shutter was open for. A hand that brakes before it turns, at 26 px after 38, had the two 12 px off. Once each picture was compared by itself, a mouse that rubbed the picture to and fro counted ten times as many pops as before. A second reader found that, with a real mouse.
+- **A tap of the pencil was a pop.** The page told whether a pointer was down, and a tap's splash comes when it is up again.
+- **At 16 times, where the page changes its camera, half of the steps of the light went uncounted**, on the live page too. A pinch was told by the disc's rim up to there, four times as long as it is.
+- **The leap on `3333` at 62 times had been counted all along.** The meter tells a pop some 25 pictures after it happened, and the readers had looked at that later picture.
+
+**Built.**
+
+1. A figure is looked for by the chart of its own picture ([`src/figure-pop.js`](src/figure-pop.js)).
+2. Each picture of a flow is compared by itself, from where the one before stands to where it stands, and a pop is told of the very picture that leapt ([`src/fidelity-gl.js`](src/fidelity-gl.js), [`src/fidelity.js`](src/fidelity.js)).
+3. The pencil's ink is counted where every piece of it goes in ([`src/fluid-gl.js`](src/fluid-gl.js)): strokes, splashes, and what comes of them later under "Time + Color". A picture that ink came into is judged only by whether it went black.
+4. A pinch is told by what is in the window at every zoom, and a disc that is larger than the window is as good as none ([`src/fidelity-math.js`](src/fidelity-math.js)).
+5. A computer looks at every picture of a flow. A phone looks at both of two pictures where a finger comes down, sets out or stops, or where the quality changes: one in six, in as many transfers as before.
+6. An episode keeps its form and has no new kind. It says `popRule: 4`, so that counts from before and after are not set side by side ([`collector/README.md`](collector/README.md)).
+
+| The same recorded pictures told to both meters in Node | before | now |
+| --- | ---: | ---: |
+| 29,036 pictures of the Jets and the Fluid in which nothing leaps: counted | 80 | 0 |
+| the same in a phone's rhythm | 40 | 0 |
+| 1,695 steps put in on purpose, plain to the eye: found | 762 | 1,459 |
+| the same in a phone's rhythm | 503 | 1,343 |
+
+**How it was checked.** With a real mouse in real time, builds by turns, 15 rounds of rubs and clicks: 18 pops before, none now. In this Mac's WebKit six rounds each: 7 and none. Through 16 times and back in eight views: the leap of the Commas there, 186 of 255, is counted now and was not. Each of the 66 parts of the rule was taken out by itself, and a test fails for each. The 205 unit files that the change reaches: eight tests fail as on the live main, and one by the machine's time. 34 browser sections: five fail as on the live main. A third reader, who had built none of it, told 41,639 pictures of hands, wheels, Play and changes to both pages by the page's own clock: 88 pops on the page before and 34 here; 20 of the 34 came at ×16 far in a zoom, where a figure crosses the window in two pictures. A step is believed less there now, and in real time 2 of 15 are left. On a phone's size the looks take the card about as long as before, and the script a thousandth of a millisecond more a picture.
+
+**Left.** One step in seven that was put in on purpose is still missed, and one in five in a phone's rhythm. While ink comes in only a black picture is a pop, and on a phone none is. Two true steps that the meter met wait (`QUEUE.md`, item 62): the Jets are 9 to 12 percent darker in one picture at the end of a zoom home, and `22222` at 121 times falls to half its light for one.
+
+**Not tried.** His devices, Safari itself, a real phone.
+
+**Waiting for his look** · the laptop and the Pixel: the top line while [the Jets of `2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets) are rubbed to and fro.
+
+### Past 16 times the picture goes with its window
+
+**Class.** Every way in which the pane of the Pattern gets another size while the picture is past 16 times: a window's edge that is dragged, an iPad turned round or with another app beside it, a phone that goes to the whole screen; in every print and chart.
+
+**What was wrong.** The camera that the picture has there kept the size of its last zoom, and the first step of the next one took the new one. There the picture was thrown aside: by 4,879 px where an iPad is turned round at 22 times, by 673 on a laptop whose window is made 42 px lower, by 168 on a phone that goes to the whole screen. It is older than this pass, whose last reader met it.
+
+**Built.** The camera's lengths go with the pane, about the middle of it, as the whole picture's do below 16 times ([`src/hyp-deep-zoom.js`](src/hyp-deep-zoom.js), `deepInPane`; [`src/disc.js`](src/disc.js), `fitDeep`). On the band the strip turns with a pane that is turned where its edge is near; far inside it is turned as the edge comes near again.
+
+**How it was checked.** A page whose pane was changed, held against one that its own link opens in a window of that size: 522 pictures of nine prints at 22 and 60 times, at rest, zoomed, dragged and out again, are 0.73 of 255 apart at the most, where the page before is 10 to 108. In the middle of a drag, a run and Play, with the Surface in front, and with no size for a moment: 76 ways more, at most 1.19. By the camera's own functions 2,376 ways from 17 to a million times: a place goes aside in 69, in 1,140 on the page before. A second reader found the band's strip left across its line, which is mended; with real fingers it is 0.0 beside the right picture now.
+
+**Left** (`QUEUE.md`, item 62). On the band the picture makes its quarter turn in one step on the way out, as before. In the half-plane a link that is made after such a change opens another picture, as before.
+
+**Not tried.** An iPad, a phone, Safari.
+
+**Waiting for his look** · the iPad: [`3333` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=3333&print=chain), zoomed to about 25 times, the iPad turned round, and zoomed on.
+
 ## Fri 25 Dec 2026, 08:31, typed · The Jets: one fluid for both directions of time, as in Orbiflow Mini · Hub #573
 
 *"Gemini had a change where the Navier-Stokes equations were used for both forward and backward port. Back port: the changes for Gemini into the full Orbiflow"*, and a moment later: *"mini not gemini"*
