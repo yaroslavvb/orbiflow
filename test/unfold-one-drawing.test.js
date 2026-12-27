@@ -22,6 +22,7 @@ import { LINE_STRIDE } from '../src/vendor/zipper/render3d-lines.js';
 import { createStage3 } from '../src/gl3.js';
 import { createUnfoldSeamMeter } from '../src/unfold-seam-meter.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
+import { exposureSteps } from '../src/exposure.js';
 import { requestFrame, isFrameHandoverPending } from '../src/ahead.js';
 import { makeModel, parseSignature, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
@@ -217,6 +218,22 @@ onEach(WORN, 'the strip\'s thumb: each step is drawn once, with the print where 
   }
 });
 
+onEach(['*642', '22x'], 'a hand that had stood still, and turns the figure and lets go between two pictures: that turn is exposed too, and one that no hand made is not', { at: 1 }, async (u, sig) => {
+  u.run();
+  for (const print of [false, true]) {
+    u.figure.fire('pointerdown', { pointerId: 1 });
+    await u.beats(20, { print });
+    u.figure.fire('pointermove', { pointerId: 1 }); u.figure.fire('pointerup', { pointerId: 1 });
+    const thrown = await u.beat({ print, turn: true });
+    assert.ok(thrown.moments > 1, `${sig}: ${thrown.why}`);
+    // (a pointer that passes over it with nothing pressed leads nothing)
+    await u.beats(20, { print });
+    u.figure.fire('pointermove', { pointerId: 2 });
+    assert.equal((await u.beat({ print, turn: true })).moments, 0, sig);
+    await u.beats(20, { print });
+  }
+});
+
 onEach(SURFACES, 'a view that is set, by a key or an address, is drawn sharp also as the figure goes on from a hand, and the next turn is exposed again', { at: 1 }, async (u, sig) => {
   u.run();
   for (const play of [false, true]) {
@@ -299,7 +316,7 @@ onEach(['*642', '22x'], 'the card is asked how the lines look once as the sheet 
   assert.equal(await looks(30), 1, `${sig}: under a still print the picture after a turn is looked at, as before`);
 });
 
-test('the shutter takes a turn that is said to be one over a step of the same surface, and no other surface, marker or print for a step', () => {
+test('the shutter takes a turn that is said to be one over a step of the same surface, and no other surface or print for a step', () => {
   const { clock, restore } = pageClock();
   try {
     const { canvas } = countingCanvas(), R = createRenderer(canvas, {}), square = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0), indices = [0, 1, 2, 0, 2, 3];
@@ -308,17 +325,45 @@ test('the shutter takes a turn that is said to be one over a step of the same su
     /** The next frame, after `change`, with the view turned and `said` of it: what became of the turn. */
     const turned = (change, said) => { clock.tick(200); R.render(); clock.tick(16); change?.(); angle += 0.1; R.setView({ q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)], zoom: 1 }, said); R.render(); const { why, moments } = R.blurInfo(); return why || moments > 1; };
     surface();
-    const step = () => R.updatePositions(square), lines = () => R.setLines([line]), colours = () => R.setStyle({ front: '#112233' });
-    for (const [title, change] of [['nothing else', null], ['its points', step], ['its lines', lines], ['its colours', colours], ['all three', () => { step(); lines(); colours(); }]]) {
+    const step = () => R.updatePositions(square), lines = () => R.setLines([line]), colours = () => R.setStyle({ front: '#112233' }), marks = () => R.setMarkers([{ p: [0, 0, 0], color: [1, 0, 0] }]);
+    for (const [title, change] of [['nothing else', null], ['its points', step], ['its lines', lines], ['its colours', colours], ['its markers, as a zip that plays has them', marks], ['all four', () => { step(); lines(); marks(); colours(); }]]) {
       assert.equal(turned(change, 'move'), true, `${title}: exposed`);
       assert.equal(turned(change), change ? 'content' : 'cut', `${title}, and nothing said of the turn: sharp`);
       assert.equal(turned(change, 'cut'), change ? 'content' : 'cut', `${title}, and a jump: sharp`);
     }
-    for (const [title, change] of [['another surface', surface], ['markers', () => R.setMarkers([])], ['another print', () => R.setStyle({ print: { mode: 4, tex: {}, box: [0, 0, 1, 1] } })], ['no print', () => R.setStyle({ print: null })]])
+    for (const [title, change] of [['another surface', surface], ['another print', () => R.setStyle({ print: { mode: 4, tex: {}, box: [0, 0, 1, 1] } })], ['no print', () => R.setStyle({ print: null })]])
       assert.equal(turned(change, 'move'), 'content', `${title}: sharp`);
     // (what was said holds for one frame, and is not kept for the next)
     turned(null, 'move');
     assert.equal(turned(step), 'content');
+  } finally { restore(); }
+});
+
+test('a turn is exposed by the page\'s one rule: the first step after a rest over itself, the next with a soft end no longer than the one before it, and a slow one evenly', () => {
+  const { clock, restore } = pageClock();
+  try {
+    const { canvas } = countingCanvas(), R = createRenderer(canvas, {}), square = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0);
+    R.setSurface({ positions: square, indices: [0, 1, 2, 0, 2, 3] });
+    let angle = 0;
+    /** The next frame, the picture turned by so much about its middle: what the shutter says of it. */
+    const turn = (by, how = 'move') => { clock.tick(1000 / 60); angle += by; R.setView({ q: [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)], zoom: 1 }, how); R.render(); return R.blurInfo(); };
+    /** So many steps the rule asks for. */
+    const asked = (now, before) => exposureSteps(now.travel, 2, before, 600);
+    turn(0); clock.tick(400); R.render();
+    const first = turn(0.09), next = turn(0.09), slower = turn(0.03), faster = turn(0.09);
+    assert.ok(first.blurActive && first.travel > 24 && first.steps === 1, `the first, ${first.travel} px: ${first.steps}`);
+    assert.equal(next.steps, asked(next, first.travel), `the next, ${next.travel} px`);
+    assert.ok(next.steps > 1.9, `a soft end as long as the step: ${next.steps}`);
+    assert.equal(slower.steps, asked(slower, next.travel));
+    assert.equal(faster.steps, asked(faster, slower.travel), 'no further back than the picture came');
+    assert.ok(faster.steps < 1.5, `${faster.steps}`);
+    // a jump is no step to reach back along, nor is a rest
+    turn(1, 'cut');
+    assert.equal(turn(0.09).steps, 1);
+    clock.tick(400); R.render();
+    assert.equal(turn(0.09).steps, 1);
+    // (and by the page's own shutter: off, less than a frame, a frame, two)
+    for (const [frames, most] of [[0, 0], [0.5, 0.5], [1, 1], [2, 2]]) { R.setShutter(frames); turn(0.09); const { steps } = turn(0.09); assert.ok(steps <= most && steps > 0.9 * most - 1e-9, `${frames}: ${steps}`); }
   } finally { restore(); }
 });
 

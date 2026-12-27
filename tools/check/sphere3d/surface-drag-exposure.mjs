@@ -77,9 +77,9 @@ section('Surface drag follows the full camera arc on printed and ordinary figure
         }
         return { model: S.pose.model, j: window.orbiflow.unfold.state().j, n, diff: diff/n, error: error/n, info };
       });
-      const { moments, taps, samples, steps } = result.info;
+      const { moments, taps, samples, steps, travel } = result.info;
       ok((!model || result.model === model) && (!at || Math.abs(at - result.j) < 1e-5) &&
-          result.n > 5000 && moments >= 4 && steps === 1 &&
+          result.n > 5000 && moments >= (travel > 100 ? 4 : 1) && steps === 1 &&       // (one that is nearly flat hardly goes, and one picture will do)
           taps >= 8 && samples === moments * taps && result.diff < 0.5 && result.error < 2.4,
         sig + ' follows the same path under a drag and explicit exposure',
         JSON.stringify(result));

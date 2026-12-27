@@ -101,9 +101,9 @@ section('one picture of Unfold\'s sheet is one drawing of it, whatever moves it:
     await unfold(page, 'to', 0.7); await frames(page, 60);
     const slides = [await go(page, 24, 'wheel'), await go(page, 24, 'finger')]; await frames(page, 40);
     ok(slides.every((g) => once(g.figure) && g.print === 24 && g.mesh === 0 && g.guest === 0 && g.exposed >= 18), `${sig}, the Jets among its copies as two fingers slide them, and one: each step is one drawing with the new print, exposed, and no geometry goes to the card`, `(${slides.map(tellOf).join('; and under one finger ')})`);
-    // (from near its beginning: once it lies flat a hand slides the picture, and turns nothing)
+    // (from near its beginning, and under the fingers first: a plate lies face to the eye from a third of the way on, and a turn moves nothing of it then. Once it lies flat a hand slides the picture, and turns nothing)
     await unfold(page, 'to', 0.1); await frames(page, 80); await unfold(page, 'play', 'pattern'); await frames(page, 3);
-    const play = await go(page, 40), both = await go(page, 40, 'wheel'), going = await page.evaluate(() => window.orbiflow.unfold.state().playing);
+    const both = await go(page, 40, 'wheel'), play = await go(page, 40), going = await page.evaluate(() => window.orbiflow.unfold.state().playing);
     ok(going && once(play.figure) && once(both.figure) && play.print === 40 && play.geometry % 40 === 0 && play.geometry <= 6 * 40 && both.exposed >= 36 && play.guest + both.guest === 0, `${sig}, the Jets in a play, and in a play under two fingers: one drawing for the step, the print and the turn, its geometry sent once; the turn is exposed`,
       `(${tellOf(play)}; and under two fingers ${tellOf(both)})`);
     await unfold(page, 'to', 0); await frames(page, 60);

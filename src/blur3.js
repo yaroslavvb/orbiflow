@@ -4,10 +4,22 @@
 
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
 import { momentSize } from './plan-surface.js';
+import { exposureWeights } from './exposure.js';
+import { TAP_PITCH_PX } from './exposure-spacing.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
 export const MOST = 6;  // max moments per exposure
-export const MAX_TAPS = 32; // max gather taps per exposure
+export const MAX_TAPS = 32; // max gather taps per moment, of several
+export const FINE_TAPS = 64; // and of one moment that is drawn as fine as the canvas
+
+/**
+ * How many reads one picture as fine as the canvas is smeared with along `far` canvas px of its way, on a screen with `dense` of them to a CSS pixel: 0.8 CSS px apart, and where the way is
+ * long as far apart as the moments of every shutter of the page (exposure-spacing.js). 0: it is longer than that, and takes several moments.
+ */
+export function fineTaps(far, dense) {
+  const px = far / dense;
+  return px > TAP_PITCH_PX * FINE_TAPS ? 0 : Math.max(12, Math.min(FINE_TAPS, Math.ceil(px / 0.8)));
+}
 
 /** How many half-steps cover one K-th moment's hull without chord sagitta leaving its silhouette outside waySmall. */
 export function momentHullParts(K, angleRad) {
@@ -33,15 +45,17 @@ export function gatherTapCount(baseTaps, travelPx, K, small, srcW, dstW) {
 export const tooSwift = (travelPx, K, srcW, dstW) => (travelPx / Math.max(1, K)) * (srcW / Math.max(1, dstW)) * 1.25 > MAX_TAPS;
 
 const HULL_VS = `${GLSL_HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=4) in vec3 aPrevPos;
-uniform mat4 uVP; uniform mat4 uVPs; uniform vec4 uBall; uniform vec4 uPrevBall; uniform int uUsePrev; uniform vec3 uRight; uniform vec3 uUp; uniform vec2 uHalf; uniform float uStepScale;
+uniform mat4 uVP; uniform mat4 uVPs; uniform vec4 uBall; uniform vec4 uPrevBall; uniform float uBack; uniform vec3 uRight; uniform vec3 uUp; uniform vec2 uHalf; uniform float uStepScale; uniform float uOut;
 out vec2 vD;
 void main() {
   vec3 n = uBall.w > 0.0 ? aPos : aNrm, world = uBall.w > 0.0 ? uBall.xyz + uBall.w * aPos : aPos;
-  vec3 prevWorld = uUsePrev == 0 ? world : (uBall.w > 0.0 ? uPrevBall.xyz + uPrevBall.w * aPos : aPrevPos);
+  // (uBack: so many of the way that it came by itself since the picture before; 0: the eye alone has moved)
+  vec3 prevWorld = uBack > 0.0 ? mix(world, uBall.w > 0.0 ? uPrevBall.xyz + uPrevBall.w * aPos : aPrevPos, uBack) : world;
   vec4 a = uVP * vec4(world, 1.0), b = uVPs * vec4(prevWorld, 1.0);
   vD = (a.xy / a.w - b.xy / b.w) * uHalf * uStepScale;
   // Trailing surface side stretches back to prevWorld so the gather covers swept ground
-  gl_Position = dot(vec2(dot(n, uRight), dot(n, uUp)), vD) < 0.0 ? b : a;
+  // (uOut: the normal points out of the figure, 1, or into it, -1)
+  gl_Position = uOut * dot(vec2(dot(n, uRight), dot(n, uUp)), vD) < 0.0 ? b : a;
 }`;
 /** A way of so many px, as the ink that the gather reads it from. */
 export const WAY_GLSL = `
@@ -51,6 +65,28 @@ vec4 wayInk(vec2 d) {
 }`;
 const HULL_FS = `${GLSL_HEAD}in vec2 vD; out vec4 o;${WAY_GLSL}
 void main() { o = wayInk(vD); }`;
+/** The program that draws the ways of a figure's meshes, each point's from where the eye uVPs saw it to where uVP does. */
+export const WAYS_PROGRAM = [HULL_VS, HULL_FS];
+/** No way gone, as that ink: 32768 in each pair of bytes. */
+export const NO_WAY = [128 / 255, 0, 128 / 255, 0];
+/** The way at a pixel of the picture, from the small drawing of the ways (uSmall: so much smaller it is). */
+export const WAY_ROUND_GLSL = `uniform highp sampler2D uWay; uniform vec2 uSmall;
+vec2 wayAt(ivec2 p) {
+  vec4 t = texelFetch(uWay, p, 0);
+  vec2 u = floor(t.xz * 255.0 + 0.5) * 256.0 + floor(t.yw * 255.0 + 0.5);
+  return (u - 32768.0) * (${DMAX}.0 / 32767.0);
+}
+// The longest way among the four points of the small drawing round this pixel: so the figure's own soft edge, a
+// pixel beyond where its small drawing ends, is smeared with it.
+vec2 wayRound(vec2 px) {
+  ivec2 top = textureSize(uWay, 0) - 1, p0 = ivec2(floor(px * uSmall - 0.5));
+  vec2 d = vec2(0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 di = wayAt(clamp(p0 + ivec2(k & 1, k >> 1), ivec2(0), top));
+    if (dot(di, di) > dot(d, d)) d = di;
+  }
+  return d;
+}`;
 const FULL_VS = QUAD_VS;
 /**
  * What is added up is the light that is seen: that of a moment's picture as it lies over the page's ground. Behind the canvas is that ground, and the browser lays the canvas over it in the screen's own
@@ -66,53 +102,38 @@ vec4 asCanvas(vec4 s) {
   if (a <= 1e-4) return vec4(0.0);
   return vec4(clamp(linToSrgb(s.rgb) - (1.0 - a) * uGround, 0.0, 1.0), a);
 }`;
-const ADD_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; out vec4 o;
+const ADD_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform float uMuch; out vec4 o;
 ${SRGB_GLSL}
 ${SEEN}
-void main() { o = seen(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0)); }`;
-const PRESENT_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform vec2 uInv; uniform float uScale; out vec4 o;
+void main() { o = uMuch * seen(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0)); }`;
+const PRESENT_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform vec2 uInv; out vec4 o;
 ${SRGB_GLSL}
 ${SEEN}
-void main() { o = asCanvas(texture(uSrc, gl_FragCoord.xy * uInv) * uScale); }`;
-const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform highp sampler2D uWay;
-uniform vec2 uInv; uniform vec2 uSmall; uniform vec2 uSpan; uniform int uTaps; uniform float uScale; uniform int uLinear; uniform int uEncode;
+void main() { o = asCanvas(texture(uSrc, gl_FragCoord.xy * uInv)); }`;
+// uTap: what each read weighs, the latest first; uMuch: what they all weigh together.
+const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc;
+uniform vec2 uInv; uniform vec2 uSpan; uniform int uTaps; uniform float uTap[${FINE_TAPS}]; uniform float uMuch; uniform int uLinear; uniform int uEncode;
 out vec4 o;
 ${SRGB_GLSL}
 ${SEEN}
-vec2 wayAt(ivec2 p) {
-  vec4 t = texelFetch(uWay, p, 0);
-  vec2 u = floor(t.xz * 255.0 + 0.5) * 256.0 + floor(t.yw * 255.0 + 0.5);
-  return (u - 32768.0) * (${DMAX}.0 / 32767.0);
-}
+${WAY_ROUND_GLSL}
 void main() {
-  vec2 px = gl_FragCoord.xy;
-  // the longest way among the four points of the small drawing round this pixel: so the figure's own soft edge, a
-  // pixel beyond where its small drawing ends, is smeared with it
-  ivec2 top = textureSize(uWay, 0) - 1, p0 = ivec2(floor(px * uSmall - 0.5));
-  vec2 d = vec2(0.0); float best = 0.0;
-  for (int k = 0; k < 4; k++) {
-    vec2 di = wayAt(clamp(p0 + ivec2(k & 1, k >> 1), ivec2(0), top));
-    float l = dot(di, di);
-    if (l > best) { best = l; d = di; }
-  }
-  if (best < 0.0025) {
+  vec2 px = gl_FragCoord.xy, d = wayRound(px);
+  if (dot(d, d) < 0.0025) {
     vec4 t = texture(uSrc, px * uInv);
-    if (uEncode == 1) {
-      vec4 s = t * uScale;
-      o = uLinear == 1 ? asCanvas(s) : s;
-    } else {
-      o = (uLinear == 1 ? t : seen(t)) * uScale;
-    }
+    // (what did not move in a picture of one moment is that picture, and goes through no light)
+    if (uLinear == 0 && uEncode == 1) { o = t; return; }
+    vec4 s = uMuch * (uLinear == 1 ? t : seen(t));
+    o = uEncode == 1 ? asCanvas(s) : s;
     return;
   }
-  vec4 acc = vec4(0.0);
+  vec4 lin = vec4(0.0);
   float n = float(uTaps);
-  for (int i = 0; i < ${MAX_TAPS}; i++) {
+  for (int i = 0; i < ${FINE_TAPS}; i++) {
     if (i >= uTaps) break;
     vec4 t = texture(uSrc, (px + mix(uSpan.x, uSpan.y, (float(i) + 0.5) / n) * d) * uInv);
-    acc += uLinear == 1 ? t : seen(t);
+    lin += uTap[i] * (uLinear == 1 ? t : seen(t));
   }
-  vec4 lin = acc * (uScale / n);
   o = uEncode == 1 ? asCanvas(lin) : lin;
 }`;
 
@@ -235,15 +256,19 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  *   B.pick(large)           the picture that a moment is drawn small in: as large as the card is given (plan-surface.js), or
  *                           the one that every card has. Both are there. B.mw, B.mh: its size; B.large: is it the larger;
  *                           B.widest: how wide that one is
+ *   B.shape(K, taps, soft)  an exposure is begun: K moments, so many reads of each along its way, and how much of a step its
+ *                           soft end is (exposure.js). What each read weighs is reckoned here
  *   one moment, as fine as the canvas:   the caller draws the frame to the canvas, then B.take()
  *   moments drawn small:                 for each of the K: B.begin(), the caller draws the frame, B.end(k, K)
- *   B.hull(cam, VPs)        the small drawing of the ways is begun (cam: the eye now, VPs: the eye when the shutter
- *                           opened); after it the caller draws every surface with B.prog (uBall, then its mesh)
- *   B.gather(taps, K, small)  the smear is made, onto the canvas, of the K moments (small: were they drawn small?)
+ *   B.hull(cam, VPs, back)  the small drawing of the ways is begun (cam: the eye now, VPs: the eye when the shutter
+ *                           opened; back: so many of its own last steps a figure that moves by itself is taken back meanwhile); after it the
+ *                           caller draws every surface with B.prog (uBall, then its mesh)
+ *   B.gather(K, small, spanDiv, behind)  the smear is made, onto the canvas, of the K moments (small: were they drawn small? behind: the one
+ *                           moment is the picture of now, and not that of the exposure's middle)
  *   B.ground                the colour of what is behind the canvas on the page, three numbers of 0 to 1: the caller says it
  */
 export const BLUR3_PROGRAM_SPECS = [
-  [HULL_VS, HULL_FS],
+  WAYS_PROGRAM,
   [FULL_VS, GATHER_FS],
   [FULL_VS, ADD_FS],
   [FULL_VS, PRESENT_FS],
@@ -401,6 +426,17 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.disable(gl.DEPTH_TEST);
     if (k > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
   };
+  // What every read of an exposure weighs: the page's own shape for it (exposure.js), for K moments of so many reads each, the latest first.
+  const weights = new Float32Array(MOST * MAX_TAPS), alike = new Float32Array(MAX_TAPS);
+  let reads = 1, moments = 1;
+  /** So many moments and reads an exposure is made with, and how long its soft end is, in steps. */
+  B.shape = (K, taps, soft) => {
+    moments = K; reads = Math.max(4, Math.min(K > 1 ? MAX_TAPS : FINE_TAPS, taps | 0));
+    exposureWeights(K * reads, soft, 1, weights);
+  };
+  /** Of the k-th moment, the earliest first. */
+  const ofMoment = (k) => weights.subarray((moments - 1 - k) * reads, (moments - k) * reads);
+  const total = (list) => { let s = 0; for (const w of list) s += w; return s; };
   B.end = (k, K) => {
     // (the samples of each pixel made one)
     B.resolve();
@@ -409,19 +445,19 @@ export function createBlur3(gl, compile, opts = {}) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
       blendMoment(k);
       gl.bindTexture(gl.TEXTURE_2D, little);
-      gl.useProgram(adder.p); gl.bindVertexArray(tri); gl.uniform3fv(adder.u.uGround, B.ground);
+      gl.useProgram(adder.p); gl.bindVertexArray(tri); gl.uniform3fv(adder.u.uGround, B.ground); gl.uniform1f(adder.u.uMuch, total(ofMoment(k)));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       count('fboPasses');
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
   };
-  /** The ways are drawn there next, and nothing is as yet: no way gone. (32768 in each pair of bytes) */
+  /** The ways are drawn there next, and nothing is as yet. */
   const noWays = (fbo, w, h) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, w, h);
-    gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(...NO_WAY); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   };
-  const hullInto = (fbo, w, h, halfX, halfY, cam, VPs, usePrev, clear, stepScale) => {
+  const hullInto = (fbo, w, h, halfX, halfY, cam, VPs, back, clear, stepScale) => {
     const u = B.prog.u;
     if (clear) {
       noWays(fbo, w, h);
@@ -431,13 +467,13 @@ export function createBlur3(gl, compile, opts = {}) {
       count('fboPasses');
     }
     gl.uniformMatrix4fv(u.uVP, false, cam.VP); gl.uniformMatrix4fv(u.uVPs, false, VPs);
-    gl.uniform1i(u.uUsePrev, usePrev ? 1 : 0);
+    gl.uniform1f(u.uBack, back);
     gl.uniform4f(u.uPrevBall, 0, 0, 0, 0);
-    gl.uniform3fv(u.uRight, cam.r); gl.uniform3fv(u.uUp, cam.u);
+    gl.uniform3fv(u.uRight, cam.r); gl.uniform3fv(u.uUp, cam.u); gl.uniform1f(u.uOut, 1);
     if (u.uStepScale) gl.uniform1f(u.uStepScale, stepScale);
   };
-  B.hull = (cam, VPs, usePrev = false, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, usePrev, clear, stepScale);
-  B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, false, clear, stepScale);
+  B.hull = (cam, VPs, back = 0, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, back, clear, stepScale);
+  B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, 0, clear, stepScale);
   /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. */
   B.flat = (ways) => {
     noWays(wayFbo, sw, sh);
@@ -453,46 +489,49 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
     bindTex2D(gl, null, 1); gl.activeTexture(gl.TEXTURE0);
   };
-  B.gatherMoment = (taps, k) => {
-    const n = Math.max(4, Math.min(MAX_TAPS, taps | 0)), u = gather.u;
+  const tapsBy = (u, list, linear, encode) => {
+    gl.uniform1i(u.uTaps, reads); gl.uniform1fv(u.uTap, list); gl.uniform1f(u.uMuch, total(list));
+    gl.uniform1i(u.uLinear, +linear); gl.uniform1i(u.uEncode, +encode); gl.uniform3fv(u.uGround, B.ground);
+  };
+  B.gatherMoment = (k) => {
+    const u = gather.u;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
     gl.viewport(0, 0, B.mw, B.mh);
     blendMoment(k);
     gl.useProgram(gather.p); gl.bindVertexArray(tri);
-    gl.uniform1i(u.uTaps, n);
     gl.uniform2f(u.uInv, 1 / B.mw, 1 / B.mh); gl.uniform2f(u.uSmall, 1, 1);
-    gl.uniform2f(u.uSpan, -0.5, 0.5); gl.uniform1f(u.uScale, 1);
-    gl.uniform1i(u.uLinear, 0); gl.uniform1i(u.uEncode, 0); gl.uniform3fv(u.uGround, B.ground);
+    gl.uniform2f(u.uSpan, -0.5, 0.5);
+    tapsBy(u, ofMoment(k), false, false);
     drawGather(waySmall, little, 'fboPasses');
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
   };
-  B.present = (K) => {
+  B.present = () => {
     const u = present.u;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, B.w, B.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(present.p); gl.bindVertexArray(tri);
-    gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform1f(u.uScale, 1 / K); gl.uniform3fv(u.uGround, B.ground);
+    gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform3fv(u.uGround, B.ground);
     bindTex2D(gl, sum, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     count('blurPasses');
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.enable(gl.DEPTH_TEST);
   };
-  B.gather = (taps, K, small, spanDiv = K) => {
-    const n = Math.max(4, Math.min(MAX_TAPS, taps | 0)), u = gather.u;
+  B.gather = (K, small, spanDiv = K, behind = false) => {
+    const u = gather.u;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, B.w, B.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(gather.p); gl.bindVertexArray(tri);
-    gl.uniform1i(u.uTaps, n);
     gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform2f(u.uSmall, sw / B.w, sh / B.h);
     // (each of the K moments stands in the middle of its own K-th of the exposure: half a gap to either side;
-    // when segmented hulls already encode one K-th step per segment, spanDiv is 1)
-    gl.uniform2f(u.uSpan, -0.5 / spanDiv, 0.5 / spanDiv); gl.uniform1f(u.uScale, 1 / K);
-    gl.uniform1i(u.uLinear, small && K >= 2 ? 1 : 0); gl.uniform1i(u.uEncode, 1);
-    gl.uniform3fv(u.uGround, B.ground);
+    // when segmented hulls already encode one K-th step per segment, spanDiv is 1. behind: the one moment is that of now,
+    // and all that is smeared lies behind it)
+    if (behind) gl.uniform2f(u.uSpan, 0, 1); else gl.uniform2f(u.uSpan, -0.5 / spanDiv, 0.5 / spanDiv);
+    // (several moments went into the sum by what each weighs: B.end. Between two of them the reads are alike)
+    tapsBy(u, K >= 2 ? alike.subarray(0, reads).fill(1 / reads) : ofMoment(0), small && K >= 2, true);
     drawGather(way, !small ? shot : K < 2 ? little : sum, 'blurPasses');
     gl.enable(gl.DEPTH_TEST);
   };

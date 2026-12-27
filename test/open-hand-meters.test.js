@@ -313,7 +313,7 @@ test('of an even slide of what lies open no picture is a ghost, and every one is
   assert.equal(still.ghost.samples, 0, 'a hand that holds still');
   // (its exposure is told as the turned figure's is: by how many samples lie along a step)
   const snap = { blurActive: true, blurTaps: 32, blurSamples: 192, blurSteps: 2 }, flat = ghostExposureFields({ ...snap, paneKey: 'flat' }, 120);
-  assert.deepEqual([flat.blurTaps, flat.blurSteps, flat.blurBox], [96, 2, true]); assert.deepEqual(flat, ghostExposureFields({ ...snap, paneKey: 'gl3' }, 120));
+  assert.deepEqual([flat.blurTaps, flat.blurSteps, flat.blurBox], [96, 2, false]); assert.deepEqual(flat, ghostExposureFields({ ...snap, paneKey: 'gl3' }, 120));
 });
 
 test('the eye of the closed figure may stand elsewhere once what lay open folds up, and that is no turn that anybody saw', () => {

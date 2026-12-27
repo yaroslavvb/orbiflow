@@ -5,7 +5,6 @@ import { buildScene, nextLooks, polyLook, ballLook, fits, ballOf, slots, rimKeys
 import { arrived, cornerOf } from './vendor/zipper/zipper/lie.js';
 import { phasesOf } from './vendor/zipper/zipper/moves.js';
 import { createStage } from './vendor/zipper/stage.js';
-import { smearOf } from './vendor/zipper/render3d-shutter.js';
 import { THEME, setDark } from './vendor/zipper/theme.js';
 import { Scene } from './vendor/zipper/geo/scene.js';
 import { angleOf, flatSite } from './vendor/zipper/geo/sites.js';
@@ -218,7 +217,6 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     if (!markLayer) return;
     placeGuestMarks(markLayer, markEls, activeMarks ? activeMarks() : [], {
       R: stage ? stage.R : null,
-      smearOf,
       cls: 'zip-mark',
       checkHidden: true,
       hideBehind: false,

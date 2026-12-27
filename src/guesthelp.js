@@ -1,11 +1,11 @@
 // guesthelp.js — Accessible help-popover toggle, rAF opacity cross-fade, a guest's making in turns, and cone-point mark overlay for Surface guest views (Zip/Unfold).
 
 import { markPath, marked } from './marks.js';
+import { signLook } from './signs-gl.js';
 import { requestFrame, cancelFrame } from './ahead.js';
 
 const GUEST_MARK_PX = 20;
 const GUEST_MARK_R = 6.2;
-const GUEST_MARK_GLYPH = (2 * GUEST_MARK_R * GUEST_MARK_PX) / 18;
 
 /** Wire button `key` to toggle popover `note` with focus handoff, Escape handling, and outside click dismissal. */
 export function createHelp(key, note, { onToggle = null } = {}) {
@@ -85,18 +85,26 @@ export function inTurns(work) {
 
 /**
  * Project and update a pool of crystallographic cone-point (or cusp) SVG markers inside `container` over a render3d stage.
- * Returns how many marks were smeared by the shutter.
+ * They are signs of the stage's too (signs-gl.js), which draws them itself in a frame that it exposes: then these are put away.
+ * Returns how many it drew.
  */
-export function placeGuestMarks(container, markEls, items, { R, smearOf, cls = 'unf-mark', colorOf, checkHidden = true, hideBehind = false } = {}) {
+export function placeGuestMarks(container, markEls, items, { R, cls = 'unf-mark', colorOf, checkHidden = true, hideBehind = false } = {}) {
   if (!container) return 0;
   const list = items || [];
   const okR = !!(R && R.ok !== false);
   const behind = okR && checkHidden && list.length && typeof R.hidden === 'function' ? R.hidden(list.map((m) => m.p)) : null;
-  let i = 0, smeared = 0;
+  const signs = [], away = okR && !!R.exposed;
+  let i = 0;
+  if (container.style.visibility !== (away ? 'hidden' : '')) container.style.visibility = away ? 'hidden' : '';
   for (const m of list) {
     const isBehind = !!(behind && behind[i]);
     const s = okR && !(hideBehind && isBehind) ? R.project(m.p) : null;
-    const s0 = s && typeof R.projectStart === 'function' ? R.projectStart(m.p) : null;
+    const isCone = marked(m.order), col = colorOf ? colorOf(m) : String(m.color || '');
+    const occ = isBehind ? (m.xray != null ? m.xray : 0.3) : 1;
+    const alpha = (m.alpha == null ? 1 : m.alpha) * occ;
+    const on = !!s && (s[2] || s[0] !== 0 || s[1] !== 0) && Number.isFinite(s[0] + s[1]) && alpha > 0.02;
+    if (on) signs.push({ p: m.p, dx: 0, dy: 0, left: alpha, look: signLook({ sym: isCone ? m.order : 'cusp', box: GUEST_MARK_PX, r: GUEST_MARK_R, ink: col }) });
+    if (away) { i++; continue; }
     let el = markEls[i];
     if (!el) {
       el = document.createElement('span');
@@ -107,9 +115,7 @@ export function placeGuestMarks(container, markEls, items, { R, smearOf, cls = '
     }
     i++;
     const c = el._c;
-    const isCone = marked(m.order);
     const shapeKey = isCone ? String(m.order) : 'cusp';
-    const col = colorOf ? colorOf(m) : String(m.color || '');
     if (c.shape !== shapeKey) {
       c.shape = shapeKey;
       const body = isCone ? `<path d="${markPath(m.order, GUEST_MARK_R)}"/>` : '<circle cx="0" cy="0" r="3.8"/>';
@@ -122,24 +128,17 @@ export function placeGuestMarks(container, markEls, items, { R, smearOf, cls = '
     if (m.cls !== undefined) el.dataset.cls = String(m.cls);
     if (m.id !== undefined) el.dataset.id = String(m.id);
     if (m.kind !== undefined) el.dataset.kind = String(m.kind);
-    const occ = isBehind ? (m.xray != null ? m.xray : 0.3) : 1;
-    const alpha = (m.alpha == null ? 1 : m.alpha) * occ;
-    const on = !!s && (s[2] || s[0] !== 0 || s[1] !== 0) && Number.isFinite(s[0] + s[1]) && alpha > 0.02;
     if (c.vis !== on) { c.vis = on; el.style.visibility = on ? '' : 'hidden'; }
     if (!on) continue;
-    const sm = s0 && s0[2] && smearOf ? smearOf(s[0] - s0[0], s[1] - s0[1], GUEST_MARK_GLYPH) : null;
-    const tf = sm
-      ? `translate(${Math.round((s[0] + s0[0]) * 2) / 4}px, ${Math.round((s[1] + s0[1]) * 2) / 4}px) translate(-50%, -50%)` + sm.tf
-      : `translate(${Math.round(s[0] * 4) / 4}px, ${Math.round(s[1] * 4) / 4}px) translate(-50%, -50%)`;
+    const tf = `translate(${Math.round(s[0] * 4) / 4}px, ${Math.round(s[1] * 4) / 4}px) translate(-50%, -50%)`;
     if (c.tf !== tf) { c.tf = tf; el.style.transform = tf; }
-    if (sm) smeared++;
-    const a = sm ? alpha * sm.opacity : alpha;
-    const op = a >= 0.999 ? '' : String(Math.round(a * 1000) / 1000);
+    const op = alpha >= 0.999 ? '' : String(Math.round(alpha * 1000) / 1000);
     if (c.op !== op) { c.op = op; el.style.opacity = op; }
   }
   for (; i < markEls.length; i++) {
     const el = markEls[i];
     if (el._c.vis) { el._c.vis = false; el.style.visibility = 'hidden'; }
   }
-  return smeared;
+  R?.setSigns?.(signs);
+  return away ? signs.length : 0;
 }

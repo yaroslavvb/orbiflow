@@ -193,7 +193,7 @@ test('cw-04: createStage3 with DOM HTMLCanvasElement defers WebGL2 creation unti
     assert.equal(canvas._gl._counts().progs, 0, 'and none of them in its first step');
     for (let turn = 0; stage.warm(); turn++) assert.ok(turn < 60, 'stage.warm() comes to an end');
     assert.equal(canvas.getContextCalls, 1, 'reuses bare WebGL2 context without creating another');
-    assert.equal(canvas._gl._counts().progs, 12, 'the figure, its shutter and the print it may wear, with the edges of its open tile, the shutter of these, the copies of it that wear none and the last picture that goes over the next');
+    assert.equal(canvas._gl._counts().progs, 13, 'the figure, its shutter, the signs on it and the print it may wear, with the edges of its open tile, the shutter of these, the copies of it that wear none and the last picture that goes over the next');
 
     const blockedCanvas = new MockHtmlCanvas();
     blockedCanvas.getContext = () => null;

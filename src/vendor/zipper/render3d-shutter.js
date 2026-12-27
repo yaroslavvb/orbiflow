@@ -1,17 +1,19 @@
 // render3d-shutter.js — the shutter of the 3D pane as numbers (why and how: "The shutter", at the top of render3d.js): with
-// how many moments a step of the camera is exposed, where each of them stands, how they add up, and what is given up
-// when the frames come late. Pure: no DOM, no GL.
+// how many moments a frame is exposed, where each of them stands, how they add up, and what is given up
+// when the frames come late. (How long it is exposed is the page's to say: exposure.js.) Pure: no DOM, no GL.
 
 import { qSlerp } from './render3d-camera.js';
 
 export const EXPOSE_GAP = 1;              // css px: the most two neighbouring moments are apart where the picture goes fastest
+export const EXPOSE_JOIN = 24;            // css px: or this much, where each is smeared into the next along the way between them (render3d-exposure.js, drawWays)
+export const EXPOSE_READS = 32;           // with so many reads of the picture at the most
 export const EXPOSE_MOST = 48;            // the most moments one frame is drawn with (the cap) ...
-export const EXPOSE_BUDGET = 40e6;        // ... and the starting budget in pixels: a canvas of 2.4 million pixels gets 16.
+export const EXPOSE_BUDGET = 40e6;        // ... and the budget in pixels: a canvas of 2.4 million pixels gets 16.
                                           // (An Apple M4 draws a million pixels of one moment in 0.21 ms: the 532 globe of 19 515
                                           // triangles with its print, 4, 8, 16, 31 and 46 moments in 5.3, 8.5, 11.3, 19.5 and 26.7 ms
                                           // a frame of the whole page against 3.9 ms sharp; headless Chrome on Metal, Sat 12 Dec 2026.
                                           // 16 leaves a third of a frame of 60 Hz for all else: frames first.)
-export const EXPOSE_LEAST = 4;            // the fewest: an exposed frame is never one sharp picture (and its edges are smoothed by its moments)
+export const EXPOSE_LEAST = 4;            // the fewest that late frames leave: an exposed frame is never one sharp picture (and its edges are smoothed by its moments)
 export const EXPOSE_LAYERS = 8;           // so many moments are drawn, each into a layer of its own, before one pass adds them up
 export const EXPOSE_MIN = 0.35;           // css px: a step in which nothing goes further is drawn sharp (as the Surface's, gl3.js SMEAR_MIN)
 export const EXPOSE_SAMPLES = 128;        // so many of the surface's vertices are followed across a step
@@ -26,47 +28,21 @@ export function linToSrgb(v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.
 
 /** The most moments a frame of so many pixels is drawn with: the cap, and no more than the budget of pixels pays for. */
 export function capFor(pixels) { return Math.max(EXPOSE_LEAST, Math.min(EXPOSE_MOST, Math.floor(EXPOSE_BUDGET / Math.max(1, pixels)))); }
-// The fixed pixel budget left visible copies on large canvases even
-// when the GPU had time to spare. Try four more full-resolution poses
-// after three distinct, cheap GPU timings at the cap. Never increase
-// the work by more than half, or by more than one group of layers.
-// Repeated pressure, a queue or stale samples withdraw the extra work.
-// The independent frame-clock guard can always lower the cap further.
-export function createMotionBudget() {
-  let cheap = 0, hot = 0, extra = 0, since = 0, last = 0;
-  const reset = () => { cheap = hot = extra = since = last = 0; };
-  function record(n, base, metrics) {
-    const { gpuFrameSeq: frame, gpuSampleFrame: sample, gpuMs: ms } = metrics;
-    if (n < base || !metrics.timerSupported) { reset(); return; }
-    if (!since) since = frame;
-    if (metrics.gpuInFlight >= 2 || frame - (last || since) > 8) { reset(); return; }
-    if (!(sample >= since && sample > last && sample <= frame && ms > 0)) return;
-    last = sample;
-    // Leave 4.7 ms of a 60 Hz frame for compositing and other work.
-    // Estimate the price of the next four poses from the current limit.
-    const at = base + extra;
-    cheap = n >= at && ms * (at + 4) <= 12 * at ? cheap + 1 : 0;
-    hot = ms > 12 ? hot + 1 : 0;
-    if (hot >= 2 || ms > 16) { reset(); return; }
-    if (cheap >= 3) {
-      extra = Math.min(extra + 4, Math.floor(base / 2), EXPOSE_LAYERS);
-      cheap = 0;
-      since = frame + 1;
-    }
-  }
-  return { get extra() { return extra; }, record, reset };
-}
 
 /**
- * With how many moments a step is exposed in which the fastest point goes `travel` css px: so many that neighbours
- * are no more than `gap` apart, `most` at the most and EXPOSE_LEAST at the least. -> { n, gap, capped }: n = 0 for a
- * step too short to expose; gap: how far apart the moments are there; capped: `most` allowed fewer than were wanted.
+ * With how many moments a frame is exposed whose fastest point goes `way` css px while the shutter is open: as many as the layers
+ * hold, for they are what smooths the edges too, and more of them where neighbours would be more than EXPOSE_GAP apart, or, where this
+ * card can smear each into the next (joins), more than EXPOSE_JOIN; `most` at the most, and EXPOSE_LEAST at the least.
+ * -> { n, reads, gap, capped }: n = 0 for a way too short to expose; reads: how many reads of the picture fill the way from a
+ * moment to the next (1: none is smeared); gap: how far apart neighbours are there, the reads counted; capped: that is more
+ * than was wanted.
  */
-export function momentsFor(travel, most = EXPOSE_MOST, gap = EXPOSE_GAP) {
-  if (!(travel >= EXPOSE_MIN)) return { n: 0, gap: 0, capped: false };
-  const want = Math.max(EXPOSE_LEAST, Math.ceil(travel / gap - 1e-9));
+export function momentsFor(way, most = EXPOSE_MOST, joins = false) {
+  if (!(way >= EXPOSE_MIN)) return { n: 0, reads: 1, gap: 0, capped: false };
+  const want = Math.max(EXPOSE_LAYERS, Math.ceil(way / (joins ? EXPOSE_JOIN : EXPOSE_GAP) - 1e-9));
   const n = Math.max(EXPOSE_LEAST, Math.min(Math.round(most) || EXPOSE_LEAST, want));
-  return { n, gap: travel / n, capped: n < want };
+  const reads = joins ? Math.max(1, Math.min(EXPOSE_READS, Math.ceil(way / n / EXPOSE_GAP - 1e-9))) : 1, gap = way / (n * reads);
+  return { n, reads, gap, capped: gap > EXPOSE_GAP + 1e-9 };
 }
 /**
  * The camera at the part f (0 .. 1) of the way from the camera a to the camera b ({ q, zl, center, radius }; zl the
@@ -126,28 +102,6 @@ export function shiftCamera(Mc, sx, sy) {
   for (let c = 0; c < 4; c++) { pv[4 * c] += sx * pv[4 * c + 3]; pv[4 * c + 1] += sy * pv[4 * c + 3]; }
   return Mc;
 }
-/**
- * A mark a caller lays over the canvas, in a frame that was exposed. It is an element of the page, set down once a frame, and no
- * shutter takes it: sharp, beside a picture that is smeared, it would be seen as a row of copies. So it is drawn
- * over the way its point went while the shutter was open, as the Surface's marks are (gl3-names.js; his note
- * of Sun 6 Dec 2026, 07:03: "I'm seeing ghosting for the generator symbols ... It's missing motion blur"): stretched
- * along that way by its length, about the way's middle, and fainter by as much as it is longer, as a thing of its
- * size smeared over that way is. (wx, wy): the way, css px, from where the point stood as the shutter opened to
- * where it stands; size: the label's own size along it. null: a way shorter than LABEL_SMEAR_MIN, drawn sharp.
- * (It is the page that blends it, on stored values and not in linear light: a mark of a few px, not the picture.)
- */
-export const LABEL_SMEAR_MIN = 1.5, LABEL_FAINTEST = 0.16;     // (gl3-names.js: MARK_SMEAR_MIN, MARK_FAINTEST)
-export function smearOf(wx, wy, size) {
-  const way = Math.hypot(wx, wy);
-  if (!(way >= LABEL_SMEAR_MIN) || !Number.isFinite(way)) return null;
-  const ang = Math.atan2(wy, wx), k = 1 + way / Math.max(1, size);
-  return {
-    way, ang, k, opacity: Math.max(LABEL_FAINTEST, 1 / k),
-    // (after the translation to the way's middle; about the element's own middle, where its transforms turn)
-    tf: ` rotate(${ang.toFixed(4)}rad) scaleX(${k.toFixed(3)}) rotate(${(-ang).toFixed(4)}rad)`,
-  };
-}
-
 /**
  * What an exposure puts on a transparent canvas, for one channel: the moments' premultiplied values c[i] with their
  * covers a[i] (all sRGB-coded, as a canvas holds them), seen over a ground `back`. -> { x, c, a }: x, what the eye

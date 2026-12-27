@@ -102,12 +102,15 @@ section('the Quotient on the Surface is as sharp as the screen, at rest and in a
       });
       ok(painted.n === 0 && painted.seen === 'pants' && painted.now === 'quotient', `${name}: put into the Pants and back, it is never painted off the screen`, `(${painted.n} pictures of the pattern painted)`);
       const moved = await page.evaluate(() => {
-        const S = window.orbiflow.stage, to = { roll: 0, ...S.view }, from = { ...to, az: to.az - 0.12 };
-        S.setMotion({ moments: 6 }); S.expose(to); S.expose(to, from);
-        const i = S.blurInfo(); S.expose(to);
-        return { moments: i.moments, size: i.size, css: [S.canvas.clientWidth, S.canvas.clientHeight] };
+        const S = window.orbiflow.stage, to = { roll: 0, ...S.view }, by = (az) => { S.expose(to, { ...to, az: to.az - az }); return S.blurInfo(); };
+        S.setMotion({ moments: 6 }); S.expose(to);
+        const calm = by(0.08);
+        let i = calm, az = 0.08;
+        while (i.moments < 2 && az < 1) i = by((az += 0.02));
+        S.expose(to);
+        return { fine: calm.blurActive && !calm.small, moments: i.moments, size: i.size, css: [S.canvas.clientWidth, S.canvas.clientHeight] };
       });
-      ok(moved.moments > 1 && moved.size[0] >= moved.css[0], `${name}: in a turn each moment is drawn with a pixel to a CSS pixel or more on a card like his`, `(${moved.moments} moments of ${moved.size.join(' by ')}, for a picture of ${moved.css.join(' by ')} CSS px)`);
+      ok(moved.fine && moved.moments > 1 && moved.size[0] >= moved.css[0], `${name}: a turn is drawn as fine as the screen, and of the first that takes several moments each with a pixel to a CSS pixel or more on a card like his`, `(${moved.moments} moments of ${moved.size.join(' by ')}, for a picture of ${moved.css.join(' by ')} CSS px)`);
     } finally { await ctx.close(); }
   }
 }, 30);

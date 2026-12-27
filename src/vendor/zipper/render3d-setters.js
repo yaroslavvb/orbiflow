@@ -101,7 +101,7 @@ export function createSetters(pane, { invalidate }) {
         alpha: mk.alpha == null ? 1 : +mk.alpha, xray: mk.xray == null ? MARKER_XRAY : +mk.xray });
     }
     packMarkers(list, markState);
-    markState.list = list; markState.count = list.length; markState.dirty = true; pane.content++; pane.swaps++;
+    markState.list = list; markState.count = list.length; markState.dirty = true; pane.content++;
     if (labelLayer && list.some((mk) => mk.label != null && mk.label !== '')) ensureLabelStyle();
     invalidate();
   }

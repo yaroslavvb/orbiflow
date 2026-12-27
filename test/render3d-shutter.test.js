@@ -10,31 +10,40 @@ import { packLines } from '../src/vendor/zipper/render3d-lines.js';
 const R3 = { ...camera, ...shutter, packLines };
 const {
   srgbToLin, linToSrgb, momentsFor, capFor, cameraBetween, screenTravel, exposureJitter, shiftCamera, exposedValue,
-  createExposureGuard, smearOf, cameraMatrices, makeCamera, qAxisAngle,
-  EXPOSE_GAP, EXPOSE_MOST, EXPOSE_BUDGET, EXPOSE_BLAME, EXPOSE_LEAST, EXPOSE_LAYERS, EXPOSE_MIN, LABEL_SMEAR_MIN, LABEL_FAINTEST,
+  createExposureGuard, cameraMatrices, makeCamera, qAxisAngle,
+  EXPOSE_GAP, EXPOSE_JOIN, EXPOSE_READS, EXPOSE_MOST, EXPOSE_BUDGET, EXPOSE_BLAME, EXPOSE_LEAST, EXPOSE_LAYERS, EXPOSE_MIN,
 } = R3;
 
-test('how many moments: 1 css px apart, never one sharp picture, and a cap that binds says so without shortening the step', () => {
-  assert.deepEqual(momentsFor(0), { n: 0, gap: 0, capped: false });
-  assert.equal(momentsFor(EXPOSE_MIN * 0.99).n, 0, 'a step in which nothing goes far is a still');
-  for (const travel of [EXPOSE_MIN, 1, 3.8, 7.6, 15.2, 30.3, 45.5, 48, 90, 400]) {
-    const m = momentsFor(travel);
-    assert.ok(m.n >= EXPOSE_LEAST && m.n <= EXPOSE_MOST, `${travel} px: ${m.n} moments`);
-    assert.ok(Math.abs(m.n * m.gap - travel) < 1e-9, 'the moments span the whole step, whatever the cap');
-    assert.equal(m.capped, travel > EXPOSE_MOST * EXPOSE_GAP + 1e-9);
-    if (!m.capped) assert.ok(m.gap <= EXPOSE_GAP + 1e-9, `${travel} px: ${m.gap} px apart`);
-  }
-  // his spin on his pane: 45.5 css px a frame, a canvas of 1588 x 1511
+test('how many moments: a group of them at any speed, smeared into one another where they stand apart, and never one sharp picture', () => {
+  assert.deepEqual(momentsFor(0), { n: 0, reads: 1, gap: 0, capped: false });
+  assert.equal(momentsFor(EXPOSE_MIN * 0.99).n, 0, 'a way in which nothing goes far is a still');
+  // his spin on his pane: 45.5 css px a frame, twice that with its soft end, a canvas of 1588 x 1511
   const most = capFor(1588 * 1511);
   assert.equal(most, 16);
-  const his = momentsFor(45.5, most);
-  assert.equal(his.n, 16); assert.equal(his.capped, true); assert.ok(Math.abs(his.gap - 45.5 / 16) < 1e-9);
-  assert.equal(momentsFor(15.2, most).capped, false);
+  for (const way of [EXPOSE_MIN, 1, 3.8, 7.6, 15.2, 30.3, 45.5, 48, 91, 190, 400]) {
+    const m = momentsFor(way, most, true);
+    assert.equal(m.n, Math.min(most, Math.max(EXPOSE_LAYERS, Math.ceil(way / EXPOSE_JOIN))), `${way} px`);
+    assert.ok(Math.abs(m.n * m.reads * m.gap - way) < 1e-9, 'they span the whole way');
+    assert.ok(!m.capped && m.gap <= EXPOSE_GAP + 1e-9, `${way} px: what the eye is shown is ${m.gap} px apart`);
+    assert.equal(m.reads === 1, way <= EXPOSE_LAYERS * EXPOSE_GAP, `${way} px: smeared only where they stand apart`);
+  }
+  // frames that come late take moments away, and the rest are smeared further
+  const few = momentsFor(91, EXPOSE_LEAST, true);
+  assert.deepEqual([few.n, few.reads, few.capped], [EXPOSE_LEAST, Math.ceil(91 / EXPOSE_LEAST), false]);
+  // a way that the reads do not fill says so
+  assert.equal(momentsFor(2 * EXPOSE_LEAST * EXPOSE_READS, EXPOSE_LEAST, true).capped, true);
+  // where a card cannot smear them: 1 css px apart, and a cap that binds says so without shortening the way
+  for (const way of [EXPOSE_MIN, 7.6, 15.2, 45.5, 48, 90, 400]) {
+    const m = momentsFor(way);
+    assert.equal(m.n, Math.min(EXPOSE_MOST, Math.max(EXPOSE_LAYERS, Math.ceil(way))));
+    assert.ok(m.reads === 1 && Math.abs(m.n * m.gap - way) < 1e-9);
+    assert.equal(m.capped, way > EXPOSE_MOST * EXPOSE_GAP + 1e-9);
+  }
+  assert.equal(momentsFor(45.5, EXPOSE_LAYERS).n, EXPOSE_LAYERS, 'a context that cannot add groups up: as many as the layers hold');
   // the cap by the canvas's pixels: all of them for a small canvas, never fewer than the least
   assert.equal(capFor(600 * 600), EXPOSE_MOST);
   assert.equal(capFor(1e9), EXPOSE_LEAST);
   assert.equal(capFor(EXPOSE_BUDGET / 20), 20);
-  assert.equal(momentsFor(45.5, EXPOSE_LAYERS).n, EXPOSE_LAYERS, 'a context that cannot add groups up: as many as the layers hold');
 });
 
 test('the moments stand evenly between the last frame\'s view and this one, none ahead and none before', () => {
@@ -135,52 +144,6 @@ test('frames first: the guard lowers the cap when the frames after exposed ones 
   assert.ok(L.most > low, `${low} -> ${L.most}`);
   L.reset();
   assert.equal(L.most, 16);
-});
-
-test('a label of the page in an exposed frame: over the way its point went, fainter by as much as it is longer', () => {
-  assert.equal(smearOf(0, 0, 14), null);
-  assert.equal(smearOf(LABEL_SMEAR_MIN * 0.9, 0, 14), null, 'a short way is drawn sharp');
-  assert.equal(smearOf(NaN, 0, 14), null);
-  const s = smearOf(42, 0, 14);
-  assert.equal(s.way, 42); assert.equal(s.k, 4); assert.equal(s.opacity, 0.25);
-  assert.ok(Math.abs(s.k * 14 - (14 + 42)) < 1e-9, 'as long as its own size and its way together');
-  assert.ok(Math.abs(s.k * 14 * s.opacity - 14) < 1e-9, 'and no more ink than it has');
-  assert.match(s.tf, /^ rotate\(0\.0000rad\) scaleX\(4\.000\) rotate\(-?0\.0000rad\)$/);
-  const up = smearOf(0, -28, 14);
-  assert.ok(Math.abs(up.ang + Math.PI / 2) < 1e-9);
-  assert.equal(smearOf(1000, 0, 14).opacity, LABEL_FAINTEST, 'not let vanish on the fastest turn');
-});
-
-
-test('large exposures add full-size samples only after timely, distinct GPU results and shed them under pressure', () => {
-  const budget = R3.createMotionBudget(), base = capFor(1945 * 1234);
-  assert.equal(base, 16);
-  let frame = 0;
-  function record(ms, { n = base + budget.extra, lag = 1, inFlight = 0, timed = true } = {}) {
-    frame++;
-    budget.record(n, base, { gpuFrameSeq: frame, gpuSampleFrame: frame - lag, gpuMs: ms,
-      gpuInFlight: inFlight, timerSupported: timed });
-  }
-  for (const opts of [{ timed: false }, { n: 8 }, { inFlight: 2 }, { lag: 20 }]) {
-    for (let i = 0; i < 12; i++) record(4, opts);
-    assert.equal(budget.extra, 0);
-  }
-  budget.reset();
-  for (let i = 0; i < 6; i++) record(5, { lag: i }); // one timer read six times
-  assert.equal(budget.extra, 0);
-  record(6); record(6);
-  assert.equal(budget.extra, 4);
-  for (let i = 0; i < 15; i++) record(7);
-  assert.equal(budget.extra, 8);
-  assert.equal(momentsFor(32, base + budget.extra).gap, 32 / 24);
-  record(14); record(14);
-  assert.equal(budget.extra, 0);
-  for (const opts of [{ inFlight: 2 }, { n: 0 }, { timed: false }, { lag: 20 }]) {
-    for (let i = 0; i < 8; i++) record(7);
-    assert.ok(budget.extra > 0);
-    for (let i = 0; i < 10; i++) record(7, opts);
-    assert.equal(budget.extra, 0);
-  }
 });
 
 test('the hidden line pass follows the current drawable lines, including default x-ray ink', () => {

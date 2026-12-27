@@ -619,6 +619,7 @@
     "src/sig-pad-ui.js": "ui",
     "src/sig-pad.js": "ui",
     "src/signature.js": "model",
+    "src/signs-gl.js": "sphere3d",
     "src/skin-bake.js": "unfold",
     "src/skin-ball.js": "sphere3d",
     "src/skin-caps.js": "sphere3d",

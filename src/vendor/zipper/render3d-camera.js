@@ -42,6 +42,8 @@ export function qSlerp(a, b, t, out = [0, 0, 0, 1]) {
   out[0] = ka * a[0] + kb * bx; out[1] = ka * a[1] + kb * by; out[2] = ka * a[2] + kb * bz; out[3] = ka * a[3] + kb * bw;
   return qNormalize(out);
 }
+/** How far it is from the one unit quaternion to the other, radians. */
+export const qAngle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])));
 /** Rotation matrix of the unit quaternion q, row-major into out[0..8]. */
 function qToMat3(q, out) {
   const x = q[0], y = q[1], z = q[2], w = q[3];

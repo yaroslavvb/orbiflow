@@ -1,8 +1,8 @@
 // zipview-hand.js — the hand on the patch of Zip it up (zipview.js): a drag turns it and lets it spin on, two fingers on a
 // trackpad or a wheel turn it too, and zoom it with Option, Command or Z; and the frames that such a hand draws, told to the page.
 
-import { requestFrame, requestBeat, cancelFrame } from './ahead.js';
-import { pictureDue } from './loop.js';
+import { requestFrame, requestBeat, cancelFrame, framesAhead } from './ahead.js';
+import { loop, pictureDue } from './loop.js';
 import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
 import { stampOf, trimTrail } from './release.js';
 import { wheelUnit } from './wheel-kind.js';
@@ -33,41 +33,64 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   }
   /** The way the stage has the patch turned, read into the trackball. */
   const takeView = () => { turner.set(stageNow().R.getView().q); };
-  /** spent: so many ms of its first picture the drag's own last step has had. (The two of them were 14.6 degrees where the hand went 7.3, until Fri 25 Dec 2026) */
+  /**
+   * spent: so many ms of its first picture the drag's own last step has had. (The two of them were 14.6 degrees where the hand went 7.3, until Fri 25 Dec 2026)
+   * The drag is drawn by the stage inside the browser's frame, and the run after it, for the next one (ahead.js). So at the lift the run
+   * turns the patch on at once by what the drag has left of the picture that comes now, and its own first picture is a refresh later.
+   * Until Sun 27 Dec 2026 nothing did: the picture at the lift stood where the last one had, or nearly, and was a sharp one in the middle of a flick.
+   * While a step plays that draws every picture, the hand's turn and the run's with it: the run turns the patch and draws nothing. (Each was drawn twice over until
+   * then, and the second of the two, seen for itself, had hardly moved, and was sharp or half as long)
+   */
   function startSpin(vx, vy, spent = 0) {
     const stage = stageNow();
     if (!isOpen() || !stage || stage.R.reducedMotion) return;
     stopSpin(false);
     takeView();
     if (!spin.start(vx, vy, SPIN_TURN)) return;
-    unwatch();
+    /** The patch turned on by so many ms of the run. -> does that go on? */
+    const turnOn = (t, dtMs) => {
+      const st = dtMs > 0.5 ? spin.step(t, dtMs) : { dq: [0, 0, 0, 1], more: true }, q = qunit(qmul(st.dq, stage.R.getView().q));
+      turner.set(q);
+      stage.R.setView({ q }, 'move');
+      return st.more;
+    };
+    const left = 16.6667 - Math.max(0, spent), ahead = framesAhead();
+    let played = false;                      // did a step play at the turn before this one
+    if (ahead) turnOn(performance.now(), left);
     const tick = (t) => {
       spinRaf = 0;
       if (!isOpen() || !spin.active()) { stopSpin(true); return; }
       if (!pictureDue(t)) { spinRaf = requestFrame(tick); return; }
-      const dtMs = spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : 16.6667 - Math.max(0, spent);
+      unwatch();                             // (not before: the picture at the lift is the hand's, and is told as those before it)
+      // (the step's last picture has just been drawn, with the turn as the one before left it: the run goes on from that at the next)
+      const landed = played && !isBusy();
+      played = isBusy();
+      if (landed) { spinLastT = t; spinRaf = requestFrame(tick); return; }
+      const more = turnOn(t, spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : ahead ? loop.getPacer()?.nominalMs?.() || 16.6667 : left);
       spinLastT = t;
-      const st = dtMs > 0.5 ? spin.step(t, dtMs) : { dq: [0, 0, 0, 1], more: true };
-      if (!st) { stopSpin(true); return; }
-      const nextQ = qunit(qmul(st.dq, stage.R.getView().q));
-      turner.set(nextQ);
-      stage.R.setView({ q: nextQ }, 'move');
-      stage.R.render();
+      if (!played) stage.R.render();
       watchKey = viewKey();
       if (onFrame && !isBusy() && Number.isFinite(t)) onFrame(t);
-      if (st.more) spinRaf = requestFrame(tick);
+      if (more) spinRaf = requestFrame(tick);
       else stopSpin(true);
     };
     spinRaf = requestFrame(tick);
   }
   /** The eye as the view opens with it. home: and the patch in the middle of its pane. */
   function firstView(home = false) { if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: 0, el: 55, zoom: 1, put: figurePlace.now() }, 'cut'); takeView(); }
-  const showTurn = () => { stageNow().R.setView({ q: turner.q }); watchView(); };
-  /** The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp. */
+  /**
+   * The turn that a hand has made, handed to the stage and said to be a motion: also of a hand that had stood still, and turned the patch and let go
+   * between two pictures (no pointer is down by the time that is drawn, and until Sun 27 Dec 2026 it was a sharp one), and while a step plays.
+   */
+  const showTurn = () => { stageNow().R.setView({ q: turner.q }, 'move'); watchView(); };
+  /**
+   * The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp, at once. A wheel's is a motion, and the
+   * stage draws it as it does a turn, a picture to a frame: a wheel may speak twice in one, and each word had a picture of its own, exposed over half of the step.
+   */
   function zoomPatch(by, how) {
     const { R } = stageNow(), v = R.getView();
     R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0] }, how);
-    R.render();
+    if (how) R.render();
     watchView();
   }
   /** The patch tipped toward the eye or away from it by a key: the whole step at once, drawn sharp. */
@@ -210,7 +233,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   // it has changed is reported as a frame, and one in which it has not as a frame with nothing to draw. (The
   // frames that are pictures, by the page's pacer: the stage draws in no other.)
   let watchId = 0, watchKey = '', watchStill = 0, watchLive = false;
-  const viewKey = () => { try { return JSON.stringify(stageNow().R.getView()); } catch { return ''; } };
+  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit)
+  const viewKey = () => { try { const { q, zoom } = stageNow().R.getView(); return [...q, zoom].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
   function watchTick(t) {
     watchId = 0;
     if (!isOpen() || !stageNow()) { watchLive = false; return; }

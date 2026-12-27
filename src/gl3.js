@@ -40,7 +40,7 @@ import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
 import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
-import { createBlur3, createGuard, MAX_TAPS, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
+import { createBlur3, createGuard, fineTaps, FINE_TAPS, MAX_TAPS, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
 import { perf as defaultPerf } from './perf.js';
@@ -52,11 +52,12 @@ import { SEAM } from './gl3-model.js';
 import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
-import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
+import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
+import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
 import { isInSight, wallOf } from './open-wall.js';
-import { exposureSteps, softEnd } from './exposure.js';
+import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
 import { createEdgeShutter, planOf, SHUT_FRAGMENT, SHUT_VERTEX } from './edge-shutter.js';
@@ -255,7 +256,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
   let prevPverts = null;
   let uploadTorus = null;
-  let blur = null, aliasProbe = null;
+  let blur = null, signs = null, aliasProbe = null;
   const NOOP_GPU = () => {};
   const gl3Finish = () => finishGl(gl);
   const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
@@ -304,17 +305,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
       uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); });   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
-      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
+      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS, SIGN_PROGRAM], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
         if (err) { S.ok = false; S.error = String(err.message || err); glFailed = true; return; }
         [ball, patch, bead] = made;
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
-        blur.attachPrograms(made.slice(3));
+        blur.attachPrograms(made.slice(3)); signs.give(made.at(-1));
       });
       printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT]], ([made, edge, plain, over, shut]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
-    () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
+    () => { signs = createSigns(gl); blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
   // While they are being linked: what asks nothing.
   const toMesh = () => [
@@ -561,16 +562,26 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let cuff = 1, cuffFrom = 1, cuffTo = 1, cuffAt = -1;
   const FOV = 0.5;
   const names = createFigureNames(labelLayer, FOV);
+  // In a frame that is exposed the stage draws the names and marks itself, into every moment of it (signs-gl.js). signed: those of that frame (names.signs), null in a sharp one
+  let signed = null;
+  /** How the sheet that opens lies in the picture that the eye has, for the marks on it (names.look); null where none opens. lay: where not as it is now */
+  const sheetFor = (eye, lay = torusUnfold) => (printed() && lay?.shape.opens && (lay.t < 1 || lay.tile > 0) ? sheetOnScreen(lay, eye, rectW, rectH, openW) : null);
+  /** The signs over what has just been drawn for that eye. */
+  const paintSigns = (eye) => { if (signed) signs.paint(signed.list, signed.at(eye, sheetFor(eye)), rectW, rectH); };
+  /** And the ways that they went, times `much`, among the figure's: from where the one eye saw them to where the other does. small: for the picture of one moment */
+  const signWays = (from, to, small, much, lay) => {
+    if (signed) signs.ways(blur.prog, signed.list, signed.at(from, sheetFor(from, lay)), signed.at(to, sheetFor(to)), rectW, rectH, small ? [blur.mw / 2, blur.mh / 2] : [blur.w / 2, blur.h / 2], much);
+  };
   const mkCamSlot = () => ({
     VP: new Float32Array(16), P: new Float32Array(16),
     eye: new Float32Array(3), r: new Float32Array(3), u: new Float32Array(3), e: new Float32Array(3), f: new Float32Array(3), tg: new Float32Array(3),
     q: null, interpQ: [0, 0, 0, 1], dist: 0, at: [0, 0],     // (at: the place that a hand has given the figure, of half the picture's width and height, up is up)
   });
-  const _camCur = mkCamSlot(), _camStart = mkCamSlot(), _camMoment = mkCamSlot(), _camSeg0 = mkCamSlot(), _camSeg1 = mkCamSlot();
+  const _camCur = mkCamSlot(), _camOne = mkCamSlot(), _camTwo = mkCamSlot(), _camStart = mkCamSlot(), _camMoment = mkCamSlot(), _camSeg0 = mkCamSlot(), _camSeg1 = mkCamSlot();
   const _scratchV = new Float32Array(16), _scratchLight = new Float32Array(3), _lineEye = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3) };
   const _scratchTg = [0, 0, 0];
-  const _lastA = { q: null, dist: 0, tg: new Float32Array(3), at: [0, 0], t: 0, shape: 0, w: 0, h: 0 };
-  const _lastB = { q: null, dist: 0, tg: new Float32Array(3), at: [0, 0], t: 0, shape: 0, w: 0, h: 0 };
+  /** The last pictures: the eye of each, when it was drawn, how far it went from the one before it (step, CSS px; 0: it stood, or was set there), and that one (was). */
+  const pictures = [0, 1, 2].map(() => ({ q: null, dist: 0, tg: new Float32Array(3), at: [0, 0], t: 0, shape: 0, w: 0, h: 0, lay: null, step: 0, was: null }));
   function axesInto(q, r, u, e) {
     const x = q[0], y = q[1], z = q[2], w = q[3];
     const xx = x * x, yy = y * y, zz = z * z;
@@ -811,23 +822,34 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
 
   // ---- the shutter (blur3.js)
-  // A frame in which only the eye has moved is the picture of a shutter held open for two frames: the figure as it
-  // was at several moments of that time, added up, and those copies joined into a smear along the way each point
+  // A frame in which only the eye has moved is exposed by the page's one rule (exposure.js): over the step that the eye
+  // made since the picture before, along the way that it came, with the soft end where the step is long. It is the figure
+  // as it was at several moments of that time, added up as light, and those copies joined into a smear along the way each point
   // went. His note, Thu 3 Dec 2026: "the blurring lessons from the poincare disk animations should be applied to
-  // surface visualizer as well". The frames were on the 60 Hz grid already (the pacer, below); a drag with a mouse
+  // surface visualizer as well". Until Sat 26 Dec 2026 it was open for two steps at any speed, evenly: a slow turn was twice as
+  // soft as the pattern is, a fast one had two hard ends, and the first picture of each motion reached a step behind the place
+  // where the figure had stood. ("I thought there was a shared way of doing motion blur, or why do I keep finding new cases?")
+  // The frames were on the 60 Hz grid already (the pacer, below); a drag with a mouse
   // is kept on it too now, for as long as the hand is down (it used to draw at whatever refresh a move came on).
-  // What is not smeared: a frame in which the figure's own shape changes (a slider, Cut, Join: drawn sharp, as
+  // What is not smeared: a frame in which the figure's own shape changes (Cut, Join, the way of Unfold: drawn sharp, as
   // before), a view that is set and not turned (an address, Reset view, a key), and anything that goes less than
-  // SMEAR_MIN px. The names are not drawn here and stay sharp, as in the pattern.
-  // A slow turn (less than STEP css px in one exposure) is one moment, as fine as the canvas; a faster one is several,
-  // drawn small (blur3.js says why), and stays small until it has slowed to 0.6 of that, so that a turn at about
-  // that speed does not go from the one to the other and back.
+  // SMEAR_MIN px. The names and marks are elements of the page, and in an exposed frame the stage draws them with the figure (signs-gl.js).
+  // A turn is one moment, as fine as the canvas, for as long as its smear can be read off that: as each point goes nearly straight (BENT:
+  // to about 24 CSS px a picture on the laptop and 14 on a phone, whose figure is smaller and turns further for them) and there are reads for the
+  // way (fineTaps). A faster one is several, drawn small (blur3.js says why), and stays small until it has slowed to 0.6 of that, so that a turn at about
+  // that speed does not go from the one to the other and back. Until Sat 26 Dec 2026 it was one up to 4 px alone, and so nearly every turn was drawn with a pixel to a CSS pixel, and
+  // 800 across on an iPad. (Against the light of 48 sharp pictures, in levels of 255 where anything moved: at 6 to 8 px a picture the one is 1.6 to 5.5 off and the small ones 5.7 to 11.8.
+  // At 24 px and more the small ones are as near or nearer, most of all on a ball, whose edge stands while its skin goes round behind it: 6.4 and 3.0 on 532 in one colour.)
   // Frames first: when the frames that follow smeared ones come late too often (five of sixty), less is drawn from
   // then on, and more is tried again a step at a time after a calm while (the guard, blur3.js). All of it comes back
   // at once when the canvas changes its size or the page sets the shutter anew.
   const guard = createGuard();
-  const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
-  const BENDS = 32, APART = 1.6;      // (css px) the same for a slide in the hyperbolic plane; (canvas px) so far apart the gather's taps may lie on a slide's way
+  const SMEAR_MIN = 0.35;       // (canvas px) the least way that is smeared
+  const SLOW = 4, SLOW_READS = 12;    // (css px) the way up to which one small picture will do, and its reads (readsOfOne)
+  // (css px) one picture is smeared along the chord of each point's way, for as long as the arc is no farther from that: on a closed figure, whose edge stands while its skin goes
+  // round behind it; and on one that opens, whose edges are its own and go with it
+  const BENT = 0.6, BENT_OPEN = 1.5;
+  const BENDS = 32;             // (css px) the way to each further moment drawn of a slide in the hyperbolic plane, whose way bends
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
@@ -836,13 +858,26 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let edged = null;             // and how the edges of the tiles went through a shutter of their own, at the end of Unfold (openOnEdges)
   let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
-  /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
+  /**
+   * The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). A figure that opens comes to face the eye as it does, and ever
+   * less of a turn is seen of it: that is told in the figure's own space, as it is drawn there. (Until Sun 27 Dec 2026 it was told as if it stood: at 0.4 of the way of Unfold a figure that
+   * went 3 px was drawn as one that goes 260, small and in several pictures, and was the softer the less it moved)
+   * It comes there by the shorter way round, and where the eye goes past half a turn from where it stood, that is another one: the figure leaps. A leap is no way, and its picture is a sharp one.
+   */
   function travel(a, b) {
+    const opens = printed() && torusUnfold.t < 1 ? printFrame(torusUnfold, rectW, rectH, openW) : null, shut = travelOn(a, b, a.tg, radius);
+    if (!opens) return shut;
+    const far = travelOn(printedHullCamera(opens, a, _openA), printedHullCamera(opens, b, _openB), ORIGIN, radius / sizeOf(opens, a));
+    return far > LEAP * shut ? 0 : far;
+  }
+  const _openA = mkCamSlot(), _openB = mkCamSlot(), ORIGIN = [0, 0, 0], LEAP = 1.25;   // (so many times as far as it would go if it were shut: it never does otherwise)
+  /** Of the sphere about `mid`, as far as `radius` reaches, in the space that the eyes a and b are told in. */
+  function travelOn(a, b, mid, radius) {
     const hw = canvas.width / 2, hh = canvas.height / 2;
-    const aVP = a.VP, bVP = b.VP, tx = a.tg[0], ty = a.tg[1], tz = a.tg[2];
+    const aVP = a.VP, bVP = b.VP, [tx, ty, tz] = mid, f = [a.r[1] * a.u[2] - a.r[2] * a.u[1], a.r[2] * a.u[0] - a.r[0] * a.u[2], a.r[0] * a.u[1] - a.r[1] * a.u[0]];
     let far = 0;
     for (let k = 0; k < 3; k++) {
-      const ax = k === 0 ? a.r : k === 1 ? a.u : a.f;
+      const ax = k === 0 ? a.r : k === 1 ? a.u : f;
       for (let sg = -1; sg <= 1; sg += 2) {
         const px = tx + ax[0] * sg * radius, py = ty + ax[1] * sg * radius, pz = tz + ax[2] * sg * radius;
         const aw = aVP[3] * px + aVP[7] * py + aVP[11] * pz + aVP[15];
@@ -934,12 +969,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (slot.at[0] !== cam.at[0] || slot.at[1] !== cam.at[1]) movedBy(slot.VP, slot.at[0] - cam.at[0], slot.at[1] - cam.at[1]);
     return slot;
   }
-  /** How many steps the shutter covered after limiting a turn to one radian. */
-  function cameraSteps(now, was, rho) {
-    turnBetween(was.q, now.q);
-    const ang = 2 * Math.atan2(Math.hypot(_turn[0], _turn[1], _turn[2]), Math.abs(_turn[3])) * rho;
-    return ang > 1 ? rho / ang : rho;
-  }
+  /**
+   * The way that the eye came to this picture: one, the eye of the picture before; two, that of the one before it, or null where the figure stood there or was set;
+   * pace: how many times longer the last step was than the one before. eyeBack(x): the eye x steps back. The soft end goes back along the step before as that came, and at the last one's pace.
+   */
+  const came = { one: null, two: null, pace: 1 };
+  const eyeBack = (x, slot) => (x > 1 && came.two ? eyeBetween(came.one, came.two, (x - 1) * came.pace, cam.P, slot) : eyeBetween(cam, came.one, x, cam.P, slot));
   /** The figure as the eye c sees it, sharp: onto the canvas, or (small) into the shutter's small drawing. */
   function paint(c, small = false, first = true) {
     if (small) blur.begin(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); }
@@ -1103,7 +1138,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const movedBy = (VP, x, y) => { for (let i = 0; i < 16; i += 4) { VP[i] += x * VP[i + 3]; VP[i + 1] += y * VP[i + 3]; } };
   /** The sheet where it is, and then moved corner-wise by as much as that, each time from where it was before. */
   const ROUND_IT = [[0, 0], [1, 1], [0, -2], [-2, 0], [0, 2]];
-  function drawHullScene(end, start, clear, scale, small, usePosePrev = false) {
+  /**
+   * A mesh that is drawn into the ways as far as it goes out on either side of its normals. The closed figures that wear a print have theirs pointing into them, most of them, and by those alone the ways
+   * ended where the figure began: its outline stood sharp in every turn, a sixth of the way wide in a fast one and all of it in a slow one (found Sat 26 Dec 2026, by the light of 48 sharp pictures: 5.5 levels
+   * of 255 off along the edge of 3333 where it is 1.4 now). And a sheet that opens shows both of its sides.
+   */
+  const bothWays = (u, draw) => { for (const out of [-1, 1]) { gl.uniform1f(u.uOut, out); draw(); } };
+  function drawHullScene(end, start, clear, scale, small, back = 0) {
+    figureWays(end, start, clear, scale, small, back);
+    signWays(start, end, small, scale);
+  }
+  function figureWays(end, start, clear, scale, small, back) {
     const u = blur.prog.u;
     if (printMotion) {
       // The camera-dependent alignment changes within each segment.
@@ -1114,34 +1159,41 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       for (let i = 0; i < (out ? ROUND_IT.length : 1); i++) {
         const [dx, dy] = ROUND_IT[i];
         movedBy(end.VP, dx * x, dy * y); movedBy(start.VP, dx * x, dy * y);
-        if (small) blur.hullSmall(end, start.VP, clear && !i, scale); else blur.hull(end, start.VP, false, clear && !i, scale);
+        if (small) blur.hullSmall(end, start.VP, clear && !i, scale); else blur.hull(end, start.VP, 0, clear && !i, scale);
         gl.uniform4f(u.uBall, 0, 0, 0, 0);
-        printMotion.draw();
+        bothWays(u, printMotion.draw);
       }
       return;
     }
     if (small) blur.hullSmall(end, start.VP, clear, scale);
-    else blur.hull(end, start.VP, usePosePrev, clear, scale);
-    drawHullSpheres(hullMesh, cachedBallDraws, prevBalls, true, usePosePrev, u);
-    if (fig.pi > 0) { gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.bindVertexArray(pvao); gl.drawElements(gl.TRIANGLES, fig.pi, gl.UNSIGNED_INT, 0); }
-    drawHullSpheres(beadMesh, cachedBeads, prevBeads, false, usePosePrev, u);
+    else blur.hull(end, start.VP, back, clear, scale);
+    drawHullSpheres(hullMesh, cachedBallDraws, prevBalls, true, back > 0, u);
+    if (fig.pi > 0) {
+      const ends = () => gl.drawElements(gl.TRIANGLES, fig.pi, gl.UNSIGNED_INT, 0);
+      gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.bindVertexArray(pvao);
+      if (printed()) bothWays(u, ends); else ends();
+    }
+    drawHullSpheres(beadMesh, cachedBeads, prevBeads, false, back > 0, u);
   }
   /** What is behind the canvas: the page's own ground (page.css, --ground). */
   const GROUND = { dark: [19 / 255, 19 / 255, 23 / 255], light: [1, 1, 1] };
-  function expose(start, K, taps, small, usePosePrev = false) {
+  function expose({ K, taps, small, posed, steps, soft }) {
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
-    if (small && K >= 2 && !usePosePrev && blur.perMoment) {
+    blur.shape(K, taps, soft);
+    // (the eye at a part x of the exposure, 0 as it opened and 1 now)
+    const at = (x, slot) => (x >= 1 ? cam : eyeBack(steps * (1 - x), slot)), start = at(0, _camStart), turned = steps * angleBetween(came.one.q, cam.q);
+    if (small && K >= 2 && !posed && blur.perMoment) {
       // Per-moment arc-hull gather in linear RGBA16F: each moment k smears ONLY its own picture along its own
       // local 1/K velocity (no cross-time depth overwriting on turning flanks, no chord sagitta gaps at tips).
-      const parts = momentHullParts(K, angleBetween(start.q, cam.q));
+      const parts = momentHullParts(K, turned);
       if (perfHooks) perfHooks.startSpan(spanDraw);
       try {
         let segA = start;
         for (let k = 0; k < K; k++) {
-          const moment = eyeBetween(start, cam, (k + 0.5) / K, cam.P, _camMoment);
-          const segB = k === K - 1 ? cam : eyeBetween(start, cam, (k + 1) / K, cam.P, (k & 1) ? _camSeg1 : _camSeg0);
+          const moment = at((k + 0.5) / K, _camMoment);
+          const segB = at((k + 1) / K, (k & 1) ? _camSeg1 : _camSeg0);
           if (K >= 4) exposureVP[k].set(moment.VP);
-          paint(moment, true, k === 0);
+          paint(moment, true, k === 0); paintSigns(moment);
           blur.resolve();
           if (parts === 2) {
             drawHullScene(moment, segA, true, 2, true);
@@ -1150,7 +1202,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
             drawHullScene(segB, segA, true, 1, true);
           }
           gl.bindVertexArray(null);
-          blur.gatherMoment(taps, k);
+          blur.gatherMoment(k);
           segA = segB;
         }
       } finally {
@@ -1158,7 +1210,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       }
       if (perfHooks) perfHooks.startSpan(spanBlur);
       try {
-        blur.present(K);
+        blur.present();
       } finally {
         if (perfHooks) perfHooks.endSpan(spanBlur, gl3Finish);
       }
@@ -1167,9 +1219,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (perfHooks) perfHooks.startSpan(spanDraw);
     try {
       for (let k = 0; k < K; k++) {
-        const moment = eyeBetween(start, cam, (k + 0.5) / K, cam.P, _camMoment);
+        // (a figure that has moved by itself is drawn as it is now, and smeared behind that)
+        const moment = posed ? cam : at((k + 0.5) / K, _camMoment);
         if (K >= 4) exposureVP[k].set(moment.VP);
-        paint(moment, small, k === 0);
+        paint(moment, small, k === 0); paintSigns(moment);
         if (small) blur.end(k, K); else blur.take();
       }
     } finally {
@@ -1177,23 +1230,23 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     if (perfHooks) perfHooks.startSpan(spanBlur);
     try {
-      const segs = hullSegmentCount(K, angleBetween(start.q, cam.q), usePosePrev);
+      const segs = hullSegmentCount(K, turned, posed);
       if (segs <= 1) {
-        drawHullScene(cam, start, true, 1, false, usePosePrev);
+        drawHullScene(cam, start, true, 1, false, posed ? steps : 0);
         gl.bindVertexArray(null);
-        blur.gather(taps, K, small, K);
+        blur.gather(K, small, K, posed);
       } else {
         // Segmented arc hull: cover the curved path of each 1/segs step and encode the exact 1/K local tangent
         // displacement so fast-spinning tips stay inside wayFbo with no chord sagitta gap or detached end slivers.
         const stepScale = segs / K;
         let prev = start;
         for (let m = 0; m < segs; m++) {
-          const next = m === segs - 1 ? cam : eyeBetween(start, cam, (m + 1) / segs, cam.P, (m & 1) ? _camSeg1 : _camSeg0);
+          const next = at((m + 1) / segs, (m & 1) ? _camSeg1 : _camSeg0);
           drawHullScene(next, prev, m === 0, stepScale, false);
           prev = next;
         }
         gl.bindVertexArray(null);
-        blur.gather(taps, K, small, 1);
+        blur.gather(K, small, 1);
       }
     } finally {
       if (perfHooks) perfHooks.endSpan(spanBlur, gl3Finish);
@@ -1220,10 +1273,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The pace and the shutter, as the page sets them for the pattern: { rate: '60hz' | 'native', shutter: 0 to 2 (frames) }; and `moments`, the most drawn for one exposure (1 to MOST). Whatever the guard on late frames had taken away is given back. */
   S.setMotion = (cfg) => { pacer.setConfig(cfg); guard.reset(cfg && Number.isFinite(cfg.moments) ? cfg.moments : undefined); request(); return pacer.snapshot(); };
   // For the checks. S.expose(to) draws the view `to` sharp, now; S.expose(to, from) draws it as the shutter shows
-  // it when the eye was at `from` as it opened. S.viewBetween(a, b, s): the view a part s of the way from a to b.
+  // it when the eye was at `from` as it opened, evenly; S.expose(to, from, before) as the page's rule has it, where those are
+  // the views of two pictures one after another. S.viewBetween(a, b, s): the view a part s of the way from a to b.
   /** The marks at the latest frame (for the checks): how many were drawn as a smear, and the longest way, css px. */
   S.markInfo = names.info;
-  S.expose = (to, from = null) => { S.view = to; probe = from; S.render(performance.now()); };
+  S.expose = (to, from = null, before = null) => { S.view = to; probe = from && { from, before }; S.render(performance.now()); };
   /** The corners of the figure's mirrors (for the checks): the order of each, its colour, where it stands, and how large its bead is. */
   S.cornersAt = () => names.corners(S.pose.named || S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
   /** And of the beads on the rims of its open cuts (gl3-figure.js, layTwists): where each stands in the stage's world, and how large it is. */
@@ -1328,55 +1382,70 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     return true;
   }
-  // What the shutter sees of a frame, in one object that each frame fills anew: from which eye (start; null for a sharp
-  // picture), how far anything goes meanwhile (far, canvas px), in how many moments and taps, drawn small or not; posed:
-  // the figure's own shape has moved, not the eye alone; steps: how many of the eye's steps it is open for; warming: the
-  // first frame of all, that goes through every pass; w, h: the canvas.
-  const shut = { start: null, far: 0, K: 1, taps: 12, small: false, posed: false, steps: 1, warming: false, w: 0, h: 0 };
-  /** The shutter: from where the eye was at the frame before, if nothing but the eye has moved since. */
+  // What the shutter sees of a frame, in one object that each frame fills anew: is it open; how far anything went since the picture before (step, CSS px),
+  // how long that is exposed for, in such steps, and how much of one its soft end is (exposure.js); how far anything goes meanwhile (far, canvas px), in how many moments
+  // and taps, drawn small or not; posed: the figure's own shape has moved, not the eye alone; warming: the first frame of all, that goes through every pass; w, h: the canvas.
+  const shut = { open: false, step: 0, steps: 1, soft: 0, far: 0, K: 1, taps: 12, small: false, posed: false, warming: false, w: 0, h: 0 };
+  /** The view v, as a check asks for it, as an eye. */
+  const eyeOf = (v, slot) => matrices(viewOf(v.az, v.el, v.roll || 0), (cam.dist * zoom) / clampZoom(v.zoom), cam.tg, cam.P, slot);
+  const seenFrom = (one, two, before, step) => { came.one = one; came.two = before > 0 ? two : null; came.pace = before > 0 ? step / before : 1; };
+  /** The shutter: from where the eye was at the picture before, if nothing but the eye has moved since. */
   function openShutter(at, pace, hadMesh, moving) {
-    const w = canvas.width, h = canvas.height, cfg = pacer.getConfig();
+    const w = canvas.width, h = canvas.height, cfg = pacer.getConfig(), dense = Math.max(1, w / Math.max(1, rectW)), span = Math.min(rectW, rectH);
     if (blur.w && (blur.w !== w || blur.h !== h)) guard.reset();
     if (last && at - last.t > 2) ref = last;                                // (a frame drawn twice over is measured from the frame before it both times)
     if (viewSet) ref = null;
-    const isThumb = Math.min(rectW, rectH) < 350;
+    const isThumb = span < 350;
     const camMoved = !!(ref && (ref.q !== cam.q || ref.dist !== cam.dist || ref.tg[0] !== cam.tg[0] || ref.tg[1] !== cam.tg[1] || ref.tg[2] !== cam.tg[2] || ref.at[0] !== cam.at[0] || ref.at[1] !== cam.at[1]));
     const poseChangedBlur = !!(hadMesh && ref && topoMatches && ref.shape !== shape);
     const canStartBlur = !!(probe || (cfg.shutter > 0 && ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)));
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
       blur.size(w, h, rectW, rectH);
     }
-    let start = null, taps = 12, far = 0, K = 1, small = false, posed = false, steps = 1;
-    const warming = warm && !probe && !hadMesh && !isThumb && blur.ok;
+    Object.assign(shut, { open: false, step: 0, steps: 1, soft: 0, far: 0, K: 1, taps: 12, small: false, posed: false, w, h });
+    shut.warming = warm && !probe && !hadMesh && !isThumb && blur.ok;
     if (warm && hadMesh && !isThumb && !moving && !isAnim()) {
       setTimeout(() => { if (warm && !dirty && !moving && !isAnim() && S.pose && Math.min(rectW, rectH) >= 350) request(); }, 180);
     }
-    if (!blur.ok || warming || screenFixed()) start = null;
-    else if (probe) { coarse = false; start = matrices(viewOf(probe.az, probe.el, probe.roll || 0), (cam.dist * zoom) / clampZoom(probe.zoom), cam.tg, cam.P, _camStart); far = travel(cam, start); if (far < SMEAR_MIN) start = null; }
-    else if (canStartBlur) {
-      const fT = pacer.frameMs() / 1000;
-      let stepSec, openSec;
-      if (pace) { stepSec = pace.stepSec; openSec = pace.openSec; taps = pace.taps; }
-      else { const n = Math.round((at - ref.t) / 1000 / fT); stepSec = (n >= 1 && n <= 6 ? n : 1) * fT; openSec = Math.max(cfg.shutter * fT, stepSec); taps = openSec > 1.5 * fT ? 12 : 8; }
-      if (stepSec > 1e-6 && openSec > 0) {
-        steps = camMoved ? cameraSteps(cam, ref, openSec / stepSec) : openSec / stepSec;
-        const s0 = camMoved ? eyeBetween(cam, ref, steps, cam.P, _camStart) : cam;
-        const pFar = poseChangedBlur ? poseTravel(cam) * (openSec / stepSec) : 0;
-        far = Math.max(camMoved ? travel(cam, s0) : 0, pFar);
-        if (far >= SMEAR_MIN) { start = s0; posed = poseChangedBlur; }
+    if (!shut.warming && !screenFixed() && blur.ok) {
+      if (probe) {
+        const one = eyeOf(probe.from, _camOne), two = probe.before && eyeOf(probe.before, _camTwo), before = two ? travel(one, two) / dense : 0;
+        coarse = false;
+        shut.step = travel(cam, one) / dense;
+        seenFrom(one, two, before, shut.step);
+        longOpen(1, before, cfg.shutter, span);
+      } else if (canStartBlur) {
+        // (a shutter that is set to less than a frame is open for so much of the step)
+        const { stepSec, openSec } = pace ?? { stepSec: 1, openSec: 1 };
+        if (pace) shut.taps = pace.taps;
+        shut.posed = poseChangedBlur;
+        shut.step = Math.max(camMoved ? travel(cam, eyeBetween(cam, ref, 1, cam.P, _camOne)) : 0, poseChangedBlur ? poseTravel(cam) : 0) / dense;
+        seenFrom(ref, ref.was, ref.step, shut.step);
+        if (stepSec > 1e-6 && openSec > 0) longOpen(Math.min(1, openSec / stepSec), ref.step, cfg.shutter, span);
       }
+      shut.far = shut.step * shut.steps * dense;
+      shut.open = shut.far >= SMEAR_MIN && (!!probe || canStartBlur);
     }
-    if (start) {
-      // (one moment for every STEP css px that anything goes, where moments can be added up at all; and small ones)
-      const step = STEP * Math.max(1, w / Math.max(1, rectW));
-      K = !posed && blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1;
-      small = coarse = !posed && blur.small && (K >= 2 || !guard.fine || (coarse && far >= 0.6 * step));
-      swift = tooSwift(swift ? 1.25 * far : far, K, blur.widest, w);
+    if (shut.open) {
+      const { far, posed } = shut, k = coarse ? 1 / 0.6 : 1, r = S.figurePx();
+      // (how far the arc of a point at the figure's edge bends away from its chord. A figure that opens is turned the less: by no more than it goes)
+      const turned = k * Math.min(shut.steps * angleBetween(came.one.q, cam.q), far / r), bend = (r * turned * turned) / 8 / dense, one = bend <= (printed() && torusUnfold.t < 1 ? BENT_OPEN : BENT) ? readsOfOne(k * far, dense) : 0;
+      coarse = !posed && !one;
+      shut.K = coarse && blur.many ? guard.most : 1;
+      shut.small = !posed && blur.small && (coarse || !guard.fine);
+      swift = tooSwift(swift ? 1.25 * far : far, shut.K, blur.widest, w);
       blur.pick(guard.large && !swift);
-      taps = gatherTapCount(taps, far, K, small, blur.mw, w);
+      shut.taps = shut.small ? gatherTapCount(shut.taps, far, shut.K, true, blur.mw, w) : one || FINE_TAPS;
     } else coarse = false;
-    shut.start = start; shut.far = far; shut.K = K; shut.taps = taps; shut.small = small; shut.posed = posed; shut.steps = steps; shut.warming = warming; shut.w = w; shut.h = h;
     return shut;
+  }
+  /** With how many reads one picture is smeared along `far` canvas px of its way; 0: it takes several. A card that is late with pictures as fine as the canvas (guard.fine) has one small one of a slow turn alone, and several of any other. */
+  const readsOfOne = (far, dense) => (guard.fine ? fineTaps(far, dense) : far <= SLOW * dense ? SLOW_READS : 0);
+  /** How long the shutter is open for, by the page's one rule: `open` of the step, and a soft end behind that. No more than a radian of a turn, in all. */
+  function longOpen(open, before, shutter, span) {
+    const turned = angleBetween(came.one.q, cam.q), most = turned > 0 ? 1 / turned : Infinity, by = Math.min(open, most);
+    shut.soft = Math.min(softEnd(shut.step * by, shutter, before, span), Math.max(0, most / by - 1));
+    shut.steps = by * (1 + shut.soft);
   }
   /**
    * Fifteen units of the hyperbolic plane away and more (their cosh is told here) two motions have no digit left to tell a third by, and the way between two pictures came out ten times too long. What lies so far out is drawn sharp, and the
@@ -1425,38 +1494,40 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js). What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.
-   * → { lying: how it lay x steps ago, steps, step: how far any of it went in one, CSS px, far: and in all of them, canvas px, K, taps, small }; null: it is drawn sharp
+   * → { lying: how it lay x steps ago, steps, soft, step: how far any of it went in one, CSS px, far: and in all of them, canvas px, K, taps, small }; null: it is drawn sharp
    */
   function openOnSlide() {
     const w = canvas.width, h = canvas.height, { shutter } = pacer.getConfig();
     if (!slid || !(shutter > 0) || !lastPicture || !blur.ok) return null;
-    const { lying, gone, step: step1 } = slid, px = Math.max(1, w / Math.max(1, rectW)), steps = exposureSteps(step1, shutter, ref.lay.step, Math.min(rectW, rectH)), far = gone(steps) * (w / rectW);
+    const { lying, gone, step: step1 } = slid, px = Math.max(1, w / Math.max(1, rectW)), soft = softEnd(step1, shutter, ref.step, Math.min(rectW, rectH)), steps = 1 + soft, far = gone(steps) * (w / rectW);
     if (!(far >= SMEAR_MIN)) return null;
     blur.size(w, h, rectW, rectH);
     blur.pick(guard.large);
     // It is one motion of one flat picture, and each pixel's own way through that is known: a second drawing is for what comes in at the pane's edge, and more are for a way that the gather has no taps for,
     // or that bends, in the hyperbolic plane. (Against an average of 24 drawings, at 40 px a picture, in levels of 255: two are 0.8 off on the globe and 1.2 on the plane, three are 2.5 off in the disc. As
     // many as a turn of the figure has, six, took twice the time of that turn)
-    // (few: one drawing as fine as the canvas, while the gather has taps for its way, as the Pattern has it at the end. More of them are small ones, and until Fri 25 Dec 2026 nearly every slide on an iPad was
+    // (one: one drawing as fine as the canvas, while the gather has taps for its way, as the Pattern has it at the end. More of them are small ones, and until Fri 25 Dec 2026 nearly every slide on an iPad was
     // drawn 800 px wide for a canvas of 2752, and was crisp again at the end. Against the light of 64 sharp pictures, at 5 px a step: 2.4 levels of 255 off with the one, 12.8 with the two)
-    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, few = far <= APART * MAX_TAPS && bends <= 1.5, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
-    const K = blur.many && !few ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
-    return { lying, steps, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : Math.max(12, Math.min(MAX_TAPS, Math.ceil(far / APART))) };
+    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, one = bends <= 1.5 ? readsOfOne(far, px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
+    const K = blur.many && !one ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
+    return { open: true, lying, steps, soft, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : one || FINE_TAPS };
   }
-  function exposeSlide({ lying, steps, K, small, taps }) {
+  function exposeSlide({ lying, steps, soft, K, small, taps }) {
     const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW);
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
+    blur.shape(K, taps, soft);
     try {
       for (let k = 0; k < K; k++) {
         torusUnfold = lying(steps * (1 - (k + 0.5) / K));
-        paint(cam, small, k === 0);
+        paint(cam, small, k === 0); paintSigns(cam);
         if (small) blur.end(k, K); else blur.take();
       }
     } finally { torusUnfold = now; }
     // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
     const way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid);
     blur.flat((x, y) => lastPicture.ways(way, 2 * x, 2 * y));
-    blur.gather(taps, K, small, K);
+    signWays(cam, cam, false, 1, lying(steps));
+    blur.gather(K, small, K);
   }
   /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */
   const RECENT_MS = 108;
@@ -1483,14 +1554,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** (Nothing is laid on the canvas before the last of its passes: one that is left for another picture and come back to is fetched again by the card, with every sample of every pixel) */
   const exposeEdges = () => printPass(torusUnfold, cam, rectW, rectH, () => {}, openW, { ...wearing(false), through: (draw) => edgeShutter.expose(edged, draw) });
   /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
-  function keepFrame(at, { far, K, taps, small, steps, w, h, step = 0, lying = null }) {
+  function keepFrame(at, { far, K, taps, small, steps, w, h, step, lying = null }) {
     probe = null; viewSet = false;
-    const nextLast = ref === _lastA ? _lastB : _lastA;
-    nextLast.q = cam.q; nextLast.dist = cam.dist;
-    nextLast.tg[0] = cam.tg[0]; nextLast.tg[1] = cam.tg[1]; nextLast.tg[2] = cam.tg[2]; nextLast.at[0] = cam.at[0]; nextLast.at[1] = cam.at[1];
-    nextLast.lay = screenFixed() ? { frame: torusUnfold, step, lies: liesSeen(), openW } : null;
-    nextLast.t = at; nextLast.shape = shape; nextLast.w = w; nextLast.h = h;
-    last = nextLast;
+    // (over the oldest of the three. The one before this is asked for the way that led to it)
+    last = pictures.find((x) => x !== ref && x !== ref?.was);
+    Object.assign(last, { q: cam.q, dist: cam.dist, t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
+    last.tg.set(cam.tg); for (const i of [0, 1]) last.at[i] = cam.at[i];
     draws++; if (smeared) smears++;
     lastFar = far; lastTaps = smeared ? taps : 0; lastK = smeared ? K : 0; lastSmall = smeared && small;
     // Each picture is sampled over its own fraction of the exposure. With
@@ -1558,24 +1627,32 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const hadMesh = freshMesh(at, pace);
     if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
     openedOn = false;
+    const tTell0 = performance.now();
+    names.look(cam, rectW, rectH, sheetFor(cam));
+    names.tell(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade);
     const tDraw0 = performance.now();
-    const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
+    const { open, warming } = openShutter(at, pace, hadMesh, moving);
     slid = ref && ref.w === canvas.width && ref.h === canvas.height ? slidSince(ref.lay) : null;
-    const slides = start || warming ? null : openOnSlide();
+    const slides = open || warming ? null : openOnSlide();
     edged = warming ? null : openOnEdges(at);
     gpuFence.poll();
+    signs.night = S.theme.ink[0] > 0.5;
+    signed = open || slides || warming ? names.signs() : null;
     if (warming) {
       // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
-      if (blur.small) expose(cam, blur.many ? 2 : 1, 12, true);
-      expose(cam, 1, 12, false);
+      seenFrom(cam);
+      signs.first();
+      if (blur.small) expose({ ...shut, K: blur.many ? 2 : 1, small: true });
+      signed = null;
+      expose(shut);
       warm = false;
-    } else if (start) {
-      expose(start, K, taps, small, posed);
+    } else if (open) {
+      expose(shut);
     } else if (slides) exposeSlide(slides); else if (edged) exposeEdges(); else paintSharp();
     if (kept) layLast();
     gpuFence.push();
     gpuFrameSeq += 1;
-    smeared = !!(start || slides);
+    smeared = open || !!slides;
     if (larger && S.figurePx() > larger.px) { const { fn } = larger; larger = null; fn(); }
     const seen = slides ? { ...shut, ...slides } : shut;
     if (smeared && pace) before = { K: seen.K, small: seen.small, large: seen.small && blur.large };
@@ -1584,11 +1661,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
-      // (a sheet that a hand slides was elsewhere as the shutter opened, and the signs on it with it)
-      const onSheet = printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0), sheetAs = (lay) => (onSheet && lay ? sheetOnScreen(lay, cam, rectW, rectH, openW) : null);
-      names.look(cam, rectW, rectH, start ? start.VP : null, sheetAs(torusUnfold), sheetAs(slides?.lying(slides.steps)));
-      names.place(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade, moving || smeared);
-      S.times.labelMs = performance.now() - tLabel0;
+      // (their pictures for the stage are made while nothing moves)
+      if (smeared && signs.able) names.away(); else { signs.ready(names.signs().list); names.place(moving); }
+      S.times.labelMs = performance.now() - tLabel0 + tDraw0 - tTell0;
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);
     }

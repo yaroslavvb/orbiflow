@@ -3,9 +3,11 @@
 
 import { SURFACE_GHOST, MOTIF_FILL_3D } from '../folding/palette.js';
 import { createPassPrograms } from '../../fluid-pass-gl.js';
+import { WAYS_PROGRAM } from '../../blur3.js';
+import { SIGN_PROGRAM, createSigns } from '../../signs-gl.js';
 import { FOV_Y } from './render3d-camera.js';
 import {
-  SURF_VS, DEPTH_VS, DEPTH_FS, FULL_VS, EXPOSE_ADD_FS, EXPOSE_OUT_FS, SURF_FS, LINE_VS, LINE_FS, MARK_VS, MARK_FS, withCuts,
+  SURF_VS, DEPTH_VS, DEPTH_FS, FULL_VS, EXPOSE_ADD_FS, EXPOSE_OUT_FS, SURF_FS, LINE_VS, LINE_FS, LINE_WAY_VS, MARK_VS, MARK_FS, withCuts,
 } from './render3d-shaders.js';
 import { LINE_STRIDE, MARKER_STRIDE } from './render3d-lines.js';
 import { accumulateNormals, roundNormals, sortTriangles, probeSheets } from './render3d-mesh.js';
@@ -35,7 +37,7 @@ export function createPasses(pane, { fast }) {
     card = {
       stencil, maxTex,
       scene: made([...(pane.cuts ? sheet.map(withCuts) : sheet), [LINE_VS, LINE_FS], [MARK_VS, MARK_FS], ...(stencil ? [[FULL_VS, DEPTH_FS]] : [])]),
-      shutter: made([[FULL_VS, EXPOSE_ADD_FS], [FULL_VS, EXPOSE_OUT_FS]]),
+      shutter: made([[FULL_VS, EXPOSE_ADD_FS], [FULL_VS, EXPOSE_OUT_FS], WAYS_PROGRAM, [LINE_WAY_VS, WAYS_PROGRAM[1]], SIGN_PROGRAM]),
     };
   }
   /** Is there anything left to wait for before a frame can be drawn? The programs that are made are taken up here; `now`: the rest are waited for. */
@@ -53,10 +55,12 @@ export function createPasses(pane, { fast }) {
   function initGL() {
     const [surfP, depthP, lineP, markP, fullP] = card.scene.list();
     const g = { surfP, depthP, lineP, markP, fullP, stencil: card.stencil, maxTex: card.maxTex };
-    // the shutter's two passes, and the one triangle they are drawn with (a context that cannot make them draws sharp)
-    [g.addP, g.outP] = card.shutter.list() || [null, null];
+    // the shutter's two passes, and the one triangle they are drawn with (a context that cannot make them draws sharp); the ways of the sheet and of its lines, and the signs
+    let signP;
+    [g.addP, g.outP, g.wayP, g.lineWayP, signP = null] = card.shutter.list() || [null, null, null, null];
+    g.signs = createSigns(gl); g.signs.give(signP);
     g.triVao = gl.createVertexArray();
-    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = null; expo.w = expo.h = 0; expo.ok = null; expo.warm = false;   // (a new context has none of the old one's)
+    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = expo.ways = expo.waysFbo = expo.waysDepth = null; expo.w = expo.h = 0; expo.ok = null; expo.joins = true; expo.warm = false;   // (a new context has none of the old one's)
     // surface
     g.surfVao = gl.createVertexArray();
     g.posBuf = gl.createBuffer(); g.nrmBuf = gl.createBuffer(); g.tintBuf = gl.createBuffer(); g.uvBuf = gl.createBuffer(); g.fadeBuf = gl.createBuffer(); g.idxBuf = gl.createBuffer();
@@ -336,6 +340,24 @@ export function createPasses(pane, { fast }) {
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
+  /** The ways of the sheet and of its lines, from where the camera `then` saw each point to where `now` does, times `much`, in px of the canvas (blur3.js). The sheet's normals may point either way: it is drawn with both. */
+  function drawHull(now, then, much) {
+    const { wayP, lineWayP, surfVao, lines } = pane.G, r = now.rot;
+    const begin = ({ prog, u }, vao) => {
+      gl.useProgram(prog); gl.bindVertexArray(vao);
+      gl.uniformMatrix4fv(u.uVP, false, now.pv); gl.uniformMatrix4fv(u.uVPs, false, then.pv);
+      gl.uniform2f(u.uHalf, canvas.width / 2, canvas.height / 2); gl.uniform1f(u.uStepScale, much);
+    };
+    if (surf.m) {
+      const { u } = wayP;
+      begin(wayP, surfVao);
+      gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.uniform4f(u.uPrevBall, 0, 0, 0, 0); gl.uniform1f(u.uBack, 0);
+      gl.uniform3f(u.uRight, r[0], r[1], r[2]); gl.uniform3f(u.uUp, r[3], r[4], r[5]);
+      for (const out of [1, -1]) { gl.uniform1f(u.uOut, out); gl.drawElements(gl.TRIANGLES, 3 * surf.m, gl.UNSIGNED_INT, 0); }
+    }
+    if (lineState.count) { begin(lineWayP, lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineState.count); }
+  }
+
   /**
    * The scene as the camera Mc sees it (its frame's sphere of radius `radius`), into the framebuffer that is bound:
    * the passes A to D of the top of render3d.js. ground: null for the canvas itself (cleared to style.background, or to
@@ -364,5 +386,5 @@ export function createPasses(pane, { fast }) {
     gl.depthMask(true); gl.depthFunc(gl.LESS);
   }
 
-  return { begin, ready, toCard, opaqueSheet, drawScene };
+  return { begin, ready, toCard, drawScene, drawHull };
 }
