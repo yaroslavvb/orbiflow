@@ -1,0 +1,633 @@
+/* style.css: the picture takes the window. The keys float on it, and the panel stands beside it. On a phone the keys, the strips and the list come below the picture, and the page scrolls. */
+:root {
+  --ink: #ececf0;
+  --muted: #b4b4be;
+  --line: #2b2b33;
+  --raised: #25252d;
+  --down: #45454f;
+  --ground: #131317;
+  --over: #0b0b0dd9; /* under words that stand on the picture */
+  --forward: #338ced;
+  --backward: #e76624;
+  --row: 32px;
+  --panel: 348px;
+  color-scheme: dark;
+  @media (pointer: coarse) {
+    --row: 44px;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+/* Chrome on an iPad goes back to 60 Hz for good once any transition has run, so there are none. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+}
+body {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--panel);
+  height: 100dvh;
+  padding-top: var(--ss-top, 0px); /* Spacesheep's bar */
+  overflow: hidden;
+  background: #000;
+  color: var(--ink);
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+  &.bare {
+    --panel: 0px;
+    aside {
+      display: none;
+    }
+  }
+}
+body > output {
+  position: fixed;
+  inset: auto auto 76px 12px;
+  z-index: 9;
+  max-width: min(34rem, 100vw - 24px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #3a2024;
+  overflow-wrap: anywhere;
+  &:empty {
+    display: none;
+  }
+}
+noscript {
+  padding: 24px;
+}
+
+/* The stage */
+main {
+  grid-area: 1 / 1;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+main > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  &.held {
+    cursor: grabbing;
+  }
+}
+.waits main::after {
+  content: 'The first way is being made ready';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.blind main > :not(canvas) {
+  display: none;
+}
+
+/* the divider: a line, a grip to take, and room for a finger on both sides of it */
+.cut {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 28px;
+  margin-left: -14px;
+  touch-action: none;
+  cursor: ew-resize;
+  outline: none;
+  @media (pointer: coarse) {
+    width: 44px;
+    margin-left: -22px;
+  }
+  > i {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #0006;
+  }
+  > .grip {
+    position: absolute;
+    inset: auto auto 22% 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 1px #0006;
+    &::before {
+      content: '';
+      width: 22px;
+      height: 14px;
+      background: #111;
+      clip-path: polygon(0 50%, 36% 0, 36% 100%, 0 50%, 64% 0, 100% 50%, 64% 100%, 64% 0);
+    }
+  }
+  &:focus-visible > .grip {
+    outline: 3px solid var(--forward);
+    outline-offset: 2px;
+  }
+}
+
+/* the line that is drawn through time, and the same sign beside the words that tell of it */
+.line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  height: 28px;
+  margin-top: -14px;
+  touch-action: none;
+  cursor: move;
+  outline: none;
+  @media (pointer: coarse) {
+    height: 44px;
+    margin-top: -22px;
+  }
+}
+.line > i,
+.sign {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  margin-top: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0007;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #111;
+    box-shadow: 0 0 0 1px #0007;
+  }
+  &::before {
+    left: -12px;
+  }
+  &::after {
+    right: -12px;
+  }
+}
+.line:is(.held, :focus-visible) > i::before,
+.line:is(.held, :focus-visible) > i::after {
+  background: #fff;
+}
+.sign {
+  position: relative;
+  inset: auto;
+  display: inline-block;
+  width: 26px;
+  margin: 0 15px 0 15px;
+  vertical-align: middle;
+  box-shadow: none;
+  &::before,
+  &::after {
+    top: -4px;
+    width: 10px;
+    height: 10px;
+    box-shadow: none;
+  }
+  &::before {
+    left: -8px;
+  }
+  &::after {
+    right: -8px;
+  }
+}
+
+/* the ring that points at a 4-fold centre, for some seconds */
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  &::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--r));
+    top: calc(-1 * var(--r));
+    width: calc(2 * var(--r));
+    height: calc(2 * var(--r));
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1px #0008,
+      inset 0 0 0 1px #0008;
+  }
+  > span {
+    position: absolute;
+    left: 0;
+    top: calc(var(--r) + 10px);
+    padding: 3px 11px;
+    border-radius: 99px;
+    background: var(--over);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+}
+.fine {
+  position: absolute;
+  inset: 18px 14px auto auto;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+
+/* the names of the two ways, one on each side of the divider */
+.names > .side {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  z-index: 4;
+  &.gone > .name {
+    opacity: 0.55;
+  }
+}
+.name {
+  max-width: min(260px, 45vw);
+  padding: 0 4px 0 13px;
+  border-radius: 99px;
+  background: var(--over);
+  font-weight: 600;
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &[aria-busy='true'] > span::after {
+    content: ' · getting ready';
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+.pick {
+  position: absolute;
+  top: calc(100% + 6px);
+  display: grid;
+  max-height: calc(100dvh - 160px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ground);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  > button {
+    justify-content: start;
+    min-height: max(38px, var(--row));
+    &[aria-selected='true'] {
+      background: var(--down);
+    }
+  }
+}
+
+/* Keys */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  &:is([aria-pressed='true'], [aria-checked='true']) {
+    background: var(--down);
+  }
+  &:disabled {
+    color: #85858f;
+    cursor: default;
+  }
+  @media (hover: hover) {
+    &:not(:disabled, [aria-checked='true'], [aria-pressed='true'], [aria-selected='true'], .name):hover {
+      background: #33333c;
+    }
+  }
+}
+:is(button, a):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.icon {
+  padding: 0 9px;
+  @media (pointer: coarse) {
+    min-width: 44px;
+  }
+}
+svg {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: currentcolor;
+}
+.keys {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--raised);
+  > button {
+    flex: 1 1 auto;
+    min-height: calc(var(--row) - 4px);
+    @media (pointer: coarse) {
+      min-width: min(44px, 11.2vw);
+      min-height: var(--row);
+    }
+  }
+}
+.deck {
+  grid-area: 1 / 1;
+  z-index: 3;
+  place-self: end center;
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  margin-bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #131317f2;
+  .group {
+    display: flex;
+    gap: 8px;
+  }
+  .short {
+    display: none;
+  }
+}
+
+/* The panel */
+aside {
+  grid-area: 1 / 2;
+  min-height: 0;
+  padding: 0 16px 28px;
+  border-left: 1px solid var(--line);
+  background: var(--ground);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--down) transparent;
+}
+.top {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  > h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .told {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+.sheet p {
+  margin: 4px 0 0;
+}
+.lead {
+  color: var(--muted);
+}
+.sheet h2 {
+  margin: 22px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+#strips h2 {
+  margin-top: 14px;
+}
+.heads,
+.strips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.heads {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.strips {
+  position: relative;
+  margin-top: 4px;
+  cursor: ns-resize;
+  touch-action: pan-y;
+  > canvas {
+    display: block;
+    width: 100%;
+    height: 240px;
+    background: #000;
+    image-rendering: pixelated;
+  }
+  > .now {
+    position: absolute;
+    inset: 0 -4px auto;
+    height: 2px;
+    margin-top: -1px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #0007;
+    pointer-events: none;
+  }
+}
+#take {
+  margin-top: 18px;
+  padding: 2px 14px 14px;
+  border: 1px solid var(--down);
+  border-radius: 12px;
+  > h2 {
+    margin-top: 12px;
+  }
+  > .keys {
+    width: fit-content;
+    margin-top: 10px;
+  }
+}
+
+/* the ways, each with its numbers */
+.way {
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    > h3 {
+      flex: 1;
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+  }
+  .see {
+    color: var(--muted);
+  }
+  .facts,
+  .trouble {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+.note {
+  color: var(--muted);
+  font-size: 13px;
+  .way ~ & {
+    margin-top: 14px;
+  }
+}
+.bars {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 6px;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  height: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  > i {
+    grid-area: 1 / 2;
+    width: calc((100% - 34px) * var(--long));
+    height: 10px;
+    border-radius: 0 4px 4px 0;
+    background: var(--forward);
+  }
+  > b {
+    grid-area: 1 / 2;
+    margin-left: calc((100% - 34px) * var(--long) + 7px);
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  &.backward > i {
+    background: var(--backward);
+  }
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding-top: 14px;
+}
+a,
+.plain {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--row);
+  padding: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: #ffffff66;
+  text-underline-offset: 3px;
+}
+.plain:hover {
+  background: none !important;
+}
+
+/* Less room for the keys: they stand in two rows */
+@media (max-width: 1200px) {
+  body:not(.bare) .deck {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* A phone, and a window as narrow as one */
+@media (max-width: 760px) {
+  body,
+  body.bare {
+    --panel: 0px;
+    display: block;
+    height: auto;
+    overflow: visible;
+    aside {
+      display: block;
+      border: 0;
+      overflow: visible;
+    }
+  }
+  main {
+    height: calc(100dvh - var(--ss-top, 0px) - 218px);
+    min-height: 320px;
+  }
+  .deck,
+  body:not(.bare) .deck {
+    place-self: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-width: none;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--ground);
+    .group {
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .keys > button {
+      padding: 0 7px;
+    }
+    .long,
+    .panelkey {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
+  }
+  .fine {
+    inset: auto auto 8px 12px;
+  }
+  body > output {
+    bottom: 12px;
+  }
+  aside {
+    padding: 0 14px max(28px, env(safe-area-inset-bottom));
+  }
+}
