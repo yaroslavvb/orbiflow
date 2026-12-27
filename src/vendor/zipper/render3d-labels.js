@@ -121,12 +121,20 @@ export function createLabels(pane, { schedule, project, inPicture }) {
     lab.lastTime = t0;
     p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; p[3] = q[3];
   }
+  /**
+   * A label as the shutter draws it. Its marker may go on by itself, as the pieces of a patch come in: the letters stand where that is as they are drawn, and not where it was in the frame before. (Another marker may have its number
+   * by then: one with another label is none of theirs)
+   */
+  function letterOf({ _text }, mark) {
+    const { p } = markState.list[mark];
+    return { get p() { const now = markState.list[mark]; return now && String(now.label) === _text ? now.p : p; }, dx: 0, dy: 0, left: 1, look: signLook({ text: _text, font: '600 13px', ink: '#1a1a1f', glow: '#fff', blurs: [5, 3, 2, 2] }) };
+  }
   /** The labels of the frame just drawn, each at its spot. In one that was exposed they are in the picture itself, and the elements are put away. */
   function placeLabels() {
     if (!labelLayer) return;
     const t0 = performance.now(), n = gatherLabels(), away = inPicture() ? 'hidden' : '';
     if (n) { measureLabels(n); chooseSpots(n, t0); }
-    pane.letters = lab.items.slice(0, n).map(({ el, mark }) => (el._sign = { p: markState.list[mark].p, dx: 0, dy: 0, left: 1, look: signLook({ text: el._text, font: '600 13px', ink: '#1a1a1f', glow: '#fff', blurs: [5, 3, 2, 2] }) }));
+    pane.letters = lab.items.slice(0, n).map(({ el, mark }) => (el._sign = letterOf(el, mark)));
     positionLabels(t0);
     if ((n || labelLayer.style.visibility) && labelLayer.style.visibility !== away) labelLayer.style.visibility = away;
   }

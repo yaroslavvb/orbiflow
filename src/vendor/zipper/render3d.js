@@ -198,10 +198,12 @@
 //                         most: the cap as it stands
 //   R.onDraw(cb)          cb() after every frame drawn, the renderer's own too (the still that follows a motion):
 //                         for marks a caller lays over the canvas
+//   R.onExpose(cb)        cb() before a frame that is exposed is drawn: for the signs (below) of what has just moved by itself
 //   R.exposed, R.setSigns(list)      Labels (labelLayer) and a caller's marks are elements of the page, and no shutter takes an
 //                         element. In an exposed frame this renderer draws them itself, into every moment (signs-gl.js), and its labels are
 //                         put away. For a caller's: what they look like and where each stands, { p: a point of the scene, dx, dy: so
-//                         many css px from it, look, left }, told after every frame (onDraw); and was the frame on the canvas such a
+//                         many css px from it, look, left }, told after every frame (onDraw), and before one that is exposed (onExpose), or
+//                         they would stand where the step before had them; and was the frame on the canvas such a
 //                         one, so that the caller puts its elements away?
 //   Moments that are smeared into one another, or more than EXPOSE_LAYERS of them, need a colour buffer of half floats for
 //     their sum (EXT_color_buffer_float or EXT_color_buffer_half_float); without one a frame has EXPOSE_LAYERS at
@@ -236,7 +238,7 @@ function stubRenderer(labelLayer) {
   return {
     ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
-    onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
+    onDraw: nop, onExpose: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
     setView: nop, putBy: () => [0, 0], resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, exposed: false, setSigns: nop,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
@@ -272,7 +274,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const lineState = { data: new Float32Array(0), pts: new Float32Array(0), cum: new Float32Array(1), count: 0, dirty: false };
   const markState = { data: new Float32Array(0), count: 0, dirty: false, list: [] };
   const cam = restingCamera(), M = makeCamera();
-  const drawn = new Set();                 // told after every frame drawn (onDraw)
+  const drawn = new Set(), ahead = new Set();     // told after every frame drawn (onDraw), and before one that is exposed (onExpose)
   const stats = noStats();
   const gpu = createGpuFrameMonitor(gl, {
     source: canvas.id === 'zipc' ? 'gl3-zip' : 'gl3-unf', everyNthMoving: 2, strictDrawCounts: true,
@@ -342,6 +344,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   }
 
   // ---- drawing ----
+  const tell = (list) => { for (const cb of list) { try { cb(); } catch (e) { console.error(e); } } };
   function drawNow() {
     if (pane.lost || pane.inDraw || !ready() || !pane.G) return;     // (still being made: needsDraw stays, and the next tick asks again)
     pane.needsDraw = false;
@@ -354,6 +357,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       const sortMs = toCard();
       const W = canvas.width, H = canvas.height;
       gpu.beginFrame(W, H, performance.now(), plan.n > 0);
+      if (plan.n) tell(ahead);
       drawPlanned(plan, W, H);
       keepShot(t0, plan, W, H);
       placeLabels();
@@ -364,7 +368,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       gpu.endFrame();
     }
     // (after the frame, for what the page sets down beside it: its own marks, which follow the picture into a smear and out of it)
-    for (const cb of drawn) { try { cb(); } catch (e) { console.error(e); } }
+    tell(drawn);
   }
 
   /**
@@ -469,6 +473,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       if (isAnimating()) schedule();
     },
     onDraw(cb) { drawn.add(cb); },
+    onExpose(cb) { ahead.add(cb); },
     project, hidden, getView, setView, putBy, resize,
     // ---- the shutter (see the top of the file) ----
     // Never infer the last submission from blurInfo(), which can describe a pending view.

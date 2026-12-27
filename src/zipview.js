@@ -213,10 +213,11 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     markLayer.setAttribute('aria-hidden', 'true');
     host.appendChild(markLayer);
   }
-  function placeMarks() {
+  /** ahead: for a picture that is exposed, before it is drawn (guesthelp.js, placeGuestMarks). */
+  function placeMarks(ahead = false) {
     if (!markLayer) return;
     placeGuestMarks(markLayer, markEls, activeMarks ? activeMarks() : [], {
-      R: stage ? stage.R : null,
+      R: stage ? stage.R : null, ahead,
       cls: 'zip-mark',
       checkHidden: true,
       hideBehind: false,
@@ -232,6 +233,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
     stage.R.setShutter(pageShutter);
     stage.R.setTurn(pictureDue);
     stage.R.onDraw(() => { if (open || closing) placeMarks(); });
+    stage.R.onExpose(() => { if (open || closing) placeMarks(true); });
     // (the stage follows the device's light or dark setting by itself; the page may be set the other way: say so after it)
     const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     if (mq && mq.addEventListener) mq.addEventListener('change', () => { syncTheme(); if (open && !busy) show(false); });
