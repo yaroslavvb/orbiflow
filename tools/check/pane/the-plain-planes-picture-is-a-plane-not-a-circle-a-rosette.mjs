@@ -58,13 +58,18 @@ section('his note of Sat 5 Dec 2026, 17:03: the plain plane\'s picture is a plan
       'and so it is at each of his wide screens, the laptop and the iPad, in their own windows and in Spacesheep\'s frame, with the card of controls over it: no corner of the window is farther from its middle', `(${at.map((g) => `${g.id}: ${f4(g.corner)}${g.over ? '' : ', and no card over it'}`).join('; ')})`);
   }
 
-  // -- the plain plane: its three jets ink it across
+  // -- the plain plane: its three jets ink it across. (Looked at eight times in thirteen seconds of them, for the streams come in puffs: at 24 moments six to nine of the nine
+  // parts of the picture had ink over a tenth of them, and the whole of it over 23 to 39 in a hundred. Until Sun 27 Dec 2026 this looked once, and asked for seven parts and for
+  // 30 in a hundred, which eight of those moments have. Over eight looks each part has it over 24 in a hundred of it or more at some time, and the whole over 28 to 31 on average,
+  // where the picture is all plane. With the end of the pool in it the three parts at the right had it over 27, 4 and 0 at the most, and the whole over 24 to 25)
   {
     await type(P, '.', '•'); await jetsUp(P);
-    await P.evaluate(() => window.orbiflow.jetsStep(1200)); await waitFrames(P, 3);
-    const a = await lit(P), g = await frame(P);
-    ok(Math.abs(g.corner - VIEW) < 1e-6 && a.all >= 30 && a.nine.filter((v) => v >= 10).length >= 7,
-      'the plain plane (•) is a plane too: after twenty seconds its three jets have inked it across, seven of the nine parts of the picture or more (black is left between the streams)', `(the nine parts: ${a.nine.map(r0).join(' ')} in a hundred; ${r0(a.all)} of all)`);
+    await P.evaluate(() => window.orbiflow.jetsStep(600));
+    const looks = [];
+    for (let k = 0; k < 8; k++) { await P.evaluate(() => window.orbiflow.jetsStep(100)); await waitFrames(P, 3); looks.push(await lit(P)); }
+    const most = looks[0].nine.map((_, i) => Math.max(...looks.map((a) => a.nine[i]))), all = looks.reduce((sum, a) => sum + a.all, 0) / looks.length, g = await frame(P);
+    ok(Math.abs(g.corner - VIEW) < 1e-6 && all >= 25 && most.every((v) => v >= 10),
+      'the plain plane (•) is a plane too: its three jets ink it across, and none of the nine parts of the picture stays bare (black is left between the streams)', `(the most of each of the nine in thirteen seconds: ${most.map(r0).join(' ')} in a hundred; ${r0(all)} of all on average)`);
   }
 
   // -- zoomed out: to half size and no further (his note of Sun 6 Dec 2026, 12:46; until then a rosette was not
