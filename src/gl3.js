@@ -1392,6 +1392,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       },
     };
   };
+  /** And of the edges of the tiles, where the stage has these alone, over the Pattern itself (torus-print.js, edgesOver): did they go through the shutter in the picture that is there ('exposed'), or not ('sharp')? null: it has none there. (For the Pattern's own ghosts: pattern-ghost.js) */
+  S.edges = () => (torusUnfold?.lines ? (smeared ? 'exposed' : 'sharp') : null);
   /**
    * The shutter, where a hand slides what lies open (page-open-hand.js): the picture is flat, and each place of it has a way of its own on the screen, which is known (printed-unfold.js, backTo). It is open as long
    * as the Pattern's is at the end (exposure.js). What the way itself moves meanwhile, the copies that come and the picture that draws back, is sharp as ever.

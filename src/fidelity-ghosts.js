@@ -113,7 +113,7 @@ export function createGhostWindows({ nowFn, spatial, recordAnomaly, severeIsPast
     gVelBuf[gSlot] = seenVel; gFlagsBuf[gSlot] = flags;
 
     if (counted) {
-      const isGenGhost = gen ? !!(gen & GEN_RISK) : Boolean(opts.unblurredMarks || opts.ghostSource === 'generators');
+      const { ghostSource = opts.unblurredMarks ? 'generators' : '' } = opts, isGenGhost = gen ? !!(gen & GEN_RISK) : ghostSource === 'generators';
       const gDetail = {
         t: ghostT, ghostMax: +effScore.toFixed(3), stepPx: +g.stepPx.toFixed(2),
         copies: +copies.toFixed(2), velPxPerSec: Math.round(g.velPxPerSec), drawHz: Math.round(g.drawHz),
@@ -128,7 +128,7 @@ export function createGhostWindows({ nowFn, spatial, recordAnomaly, severeIsPast
           ...(g.exposureSteps > 0 ? { leakScore: +g.leakScore.toFixed(3) } : {}),
           ...(stray > 0 ? { strayLight: +opts.strayLight.toFixed(3) } : {}),
         }),
-        ...(isGenGhost ? { source: 'generators' } : {}),
+        ...(isGenGhost ? { source: 'generators' } : ghostSource === 'edges' ? { source: 'edges' } : {}),
       };
       if (isGenGhost) {
         recordAnomaly('generator-ghosting', { ...gDetail, severity: effScore >= 0.70 ? 'high' : 'medium' });

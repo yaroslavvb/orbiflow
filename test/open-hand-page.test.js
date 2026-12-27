@@ -167,3 +167,13 @@ test('the page counts a hand on the open tile by the picture that it moves: its 
   const [clocks] = await walk('k=333&print=clocks&unf=0.97', [forget, run('o.unfold.to(0.9)'), rest(60), run('o.unfold.to(0.7)'), rest(60), run('o.unfold.to(0.97)'), rest(60), asked(METERS)], 'pixel-9');
   assert.deepEqual(clocks.pops, []);
 });
+
+test('at the end of Unfold the page counts the edges of the tiles with the Pattern under them: a picture that has them sharp over a smeared one is a ghost', async () => {
+  // (his view and his note of Sat 26 Dec 2026, 13:41: "If I'm in the shape view and I scroll, I don't get motion blur". For over a minute he slid the wholly unfolded surface by up to 800 px a picture, under edges that had no shutter, and the
+  // line at the top said 0 ghosts)
+  const HIS = 'k=o3x&p=aAc.c0b&c=2_0_1_o0/2.4_0_2_x0/3.6_0_0&print=pebbles&v=0_-0.6934452593_1.4125851653_-1.3645567411&eye=0.173_-0.464_1_0.064&dec=0&unf=1';
+  const swipe = (n, dx) => Array.from({ length: n }, () => ({ act: 'wheel', x: 0.46, y: 0.46, dx, dy: 6 }));
+  const [slid, at] = await walk(HIS, [rest(60), forget, swipe(24, 40), asked(METERS), says]);
+  assert.equal(at.torus, 'tiled'); assert.ok(slid.moved > 20 && slid.step > 30, JSON.stringify(slid));
+  assert.ok(at.exposed ? slid.ghosts === 0 : slid.ghosts > 20, `edges ${at.exposed ? 'exposed' : 'sharp'}: ${JSON.stringify(slid)}`);
+});

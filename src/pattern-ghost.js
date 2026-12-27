@@ -1,5 +1,6 @@
 // pattern-ghost.js — The ghosts of the pattern in motion: how far a frame took it, how much of that way the shutter of its painter was open
-// for, and whether its marks rode sharp over it, the generator's that is lit over the picture (tc-over.js) among them.
+// for, and whether something rode sharp over it: its marks, the generator's that is lit over the picture (tc-over.js) among them, and at the
+// end of Unfold the edges of the tiles, which the stage lays over the whole of it (gl3.js, edges).
 
 import { GAP_SEEN_PX, hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
 import { usesScrollLayout } from './print-kinds.js';
@@ -27,11 +28,11 @@ const painterExposure = (bInfo, blurNow) => ({
 const anyMark = ({ off, cones, lines, segs, glides, ideal }) => !off && ((cones || 0) + (lines || 0) + (segs || 0) + (glides || 0) + (ideal || 0) > 0);
 
 export function createPatternGhost({
-  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit = () => null,
+  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit = () => null, getStage = () => null,
 }) {
   const { fidelity, syncMon } = meter;
 
-  /** What a frame drew of the generators, where its painter reports it ('sharp', 'exposed', 'empty', 'hidden' under a canvas of the print's, 'unknown'; else null), and whether marks ride sharp over the picture. */
+  /** What a frame drew of the generators, where its painter reports it ('sharp', 'exposed', 'empty', 'hidden' under a canvas of the print's, 'unknown'; else null), whether something rides sharp over the picture, and whose it is ('generators', 'edges'). */
   function marksOf(f, bInfo) {
     const { t, m, print, disc, fstate, blurNow, isFluidNow } = f;
     const uiSnap = getUiFlags(), marksShown = disc.marksShown?.() || null;
@@ -61,11 +62,14 @@ export function createPatternGhost({
     // asked it: his yellow marks of 3333 went 18 px a picture, sharp over a blurred pattern, and the line at the top said
     // 0 ghosts (17:29, "I can see clear ghosting as it's moving"). It goes less far than the picture's rim, and is graded by its own way.
     const lit = getLit(), litPx = lit && lit.sharpPx > GAP_SEEN_PX ? lit.sharpPx : 0;
-    if (litPx) return { drew: 'sharp', sharp: true, stepPx: sharp ? null : litPx };
-    return { drew: lit && lit.exposed && !sharp && drew !== 'hidden' ? 'exposed' : drew, sharp, stepPx: null };
+    // Nor was the stage asked for the edges of the tiles, which lie over the Pattern at the end of Unfold and go as far as it does. They had no shutter, and of a minute in which he slid them by up to 800 px a picture
+    // the line at the top said 0 ghosts (his note of Sat 26 Dec 2026, 13:41: "After unfolding, if I slide, the motion blur is not applied").
+    const edged = getStage()?.edges?.() === 'sharp';
+    if (litPx) return { drew: 'sharp', sharp: 'generators', stepPx: sharp || edged ? null : litPx };
+    return { drew: lit && lit.exposed && !sharp && drew !== 'hidden' ? 'exposed' : drew, sharp: sharp ? 'generators' : edged ? 'edges' : '', stepPx: null };
   }
 
-  /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
+  /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against what rides sharp over it. */
   function frame(f) {
     const { t, dtMs, m, disc, fluid, fstate, box, camMotion, stepPx, blurNow, isFluidNow } = f;
     // (what lies open on the stage is what the hand slides for the eye, and the stage's ghosts are counted by itself: surface-ghost.js. The Pattern stands
@@ -81,7 +85,7 @@ export function createPatternGhost({
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;
     const marks = marksOf(f, bInfo);
     tell.ghost({ stepPx: marks.stepPx ?? stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
-      blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
+      blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: !!marks.sharp, ...(marks.sharp ? { ghostSource: marks.sharp } : {}),
       blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter,
       tentTravel: motion?.flowTaps?.tentTravel, prevTravel: motion?.flowTaps?.prevTravel, blurSteps: shutter.steps,
       strayLight: motion?.flowTaps?.stray,

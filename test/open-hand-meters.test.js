@@ -210,7 +210,8 @@ test('at the end of Unfold, where the stage has the edges alone and the Pattern 
   for (const sig of ['3333', '442', '532']) {
     const S = openStage(t, sig, { tile: 1 });
     let zoom = 1;
-    for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.equal(x.slid.stepPx, 0, sig);
+    assert.equal(S.stage.edges(), null, 'it has its picture there still');
+    for (const x of S.turns(5, () => S.show(null, { zoom: (zoom *= 1.05), lines: true }))) assert.deepEqual([x.slid.stepPx, S.stage.edges()], [0, 'sharp'], sig);
   }
 });
 
@@ -255,10 +256,11 @@ test('on the way home each picture is where it should be, to the last, from as f
 // ---- the page's meters, a whole frame of them, over a stage that says what a real one says
 const EXPOSED = { blurActive: true, moments: 6, taps: 12, samples: 72, steps: 1.6 }, SHARP = { blurActive: false, moments: 0, taps: 0, samples: 0, steps: 0 };
 /**
- * So many pictures under a hand: the Pattern's view goes by `px` of its own pane each, out of sight, and what lies open by `slid` (null: nothing lies open, the closed figure is up). at the end: how the Pattern has it there.
+ * So many pictures under a hand: the Pattern's view goes by `px` of its own pane each, out of sight, and what lies open by `slid` (null: nothing lies open, the closed figure is up). at the end: how the Pattern has it there;
+ * edges: and how the stage has the edges of the tiles over it.
  * -> { ghost, anomalies, steps: what a drag's cadence was told, camera: and what the episode was, of each picture }
  */
-function hand({ frames = 40, both = false, px = 12, slid = { stepPx: 20, zoomPx: 0, wentPx: 20 }, blur = EXPOSED, end = false, drew = true, holding = true } = {}) {
+function hand({ frames = 40, both = false, px = 12, slid = { stepPx: 20, zoomPx: 0, wentPx: 20 }, blur = EXPOSED, end = false, edges = null, drew = true, holding = true } = {}) {
   const camAcc = createCameraAccumulator(), model = { kind: 'E', st: { key: '442', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, steps = [], camera = [];
   const fstate = { didMove: true, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, fluidRunning: false, fluidShutNow: false, drewNonFluid2: false, drewSurface3: false, fastCollar: false, inLodStill: false, hasConsumedInputSeq: false };
   const pf = createPageFidelity(withPage({
@@ -270,7 +272,7 @@ function hand({ frames = 40, both = false, px = 12, slid = { stepPx: 20, zoomPx:
     }),
     getFluid: () => ({ hasDomain: () => false, isActive: () => false, isPainting: () => false, isRunning: () => false, getGlContext: () => null }),
     getChainGl: () => null, getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1, drawHz: 60 }), hz: () => 60, div: () => 1, drawHz: () => 60 }),
-    getStage: () => ({ camera: () => ({ q: [0, 0, 0, 1], zoom: 1, margin: 1.02 }), rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ screenFixed: !!slid, ...blur }), slid: () => slid, loopState: () => ({ animating: holding, shaping: false }) }),
+    getStage: () => ({ camera: () => ({ q: [0, 0, 0, 1], zoom: 1, margin: 1.02 }), rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ screenFixed: !!slid, ...blur }), slid: () => slid, edges: () => edges, loopState: () => ({ animating: holding, shaping: false }) }),
     getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null, getPlayCtrl: () => ({ getPlay: () => null, isPrintPaused: () => false }), getFluidInitStats: () => ({ isMobile: false, isPhone: false }), getFstate: () => fstate,
     getLodGov: () => ({ drsTier: 0, velEma: 0.4, lod: 0, justRestored: false }), getGlide: () => null, getPendingSlide: () => null, getSlideUntil: () => 0, getSlideSettleFrames: () => 0, decSlideSettleFrames: () => {}, getFrameDrawCount: () => 10,
     getLastFrameBlurred: () => true, getLastWheelAt: () => -1e9, isInTick: () => false, isShown2: () => end || both, isShown3: () => !end, fluidy: () => false, activeChart: () => 'plane', isRosette: () => false, getPatZoom: () => 1, getUhpAngle: () => 0,
@@ -287,7 +289,7 @@ function hand({ frames = 40, both = false, px = 12, slid = { stepPx: 20, zoomPx:
     pf.afterFrameFidelity({ t, dtSec: 1 / 60, pace: { hz: 60, div: 1 } }, { blurNow: end, activeDraw: true, camAcc, cameraSnap: {} });
   }
   const g = pf.fidelity.get();
-  return { ghost: g.ghost, anomalies: g.anomalies.map((a) => a.kind), steps, camera };
+  return { ghost: g.ghost, anomalies: g.anomalies.map((a) => a.kind), sources: g.anomalies.map((a) => a.source ?? ''), steps, camera };
 }
 
 test('of an even slide of what lies open no picture is a ghost, and every one is where its shutter is off: the hidden Pattern is asked nothing', () => {
@@ -322,6 +324,15 @@ test('at the end, and with the closed figure up, the Pattern\'s own way is count
   assert.ok(Math.abs(hand({ slid: null }).steps.at(-1) - 12) < 0.01);
   // (and where the scissors have the Pattern in sight beside what lies open the hand's way is told in that, which it is)
   assert.ok(Math.abs(hand({ both: true }).steps.at(-1) - 12) < 0.01);
+});
+
+test('and the edges of the tiles, which the stage lays over the Pattern there, are part of the picture: where they ride sharp over it every one is a ghost, and told as theirs', () => {
+  // (they had no shutter, the Pattern under them had one, and nobody asked the stage: of a minute of swipes of up to 800 px a picture 0 were counted. His note of Sat 26 Dec 2026, 13:41)
+  const sharp = hand({ end: true, edges: 'sharp' }), exposed = hand({ end: true, edges: 'exposed' });
+  assert.ok(sharp.ghost.ghostFrames >= 38 && sharp.ghost.samples === 40, `${sharp.ghost.ghostFrames} of ${sharp.ghost.samples}`);
+  assert.deepEqual([[...new Set(sharp.anomalies)], [...new Set(sharp.sources)]], [['severe-ghosting'], ['edges']], 'and not as the generators\'');
+  assert.deepEqual([exposed.ghost.samples, exposed.ghost.ghostFrames, exposed.ghost.shutterCoveredFrames, exposed.anomalies], [40, 0, 40, []]);
+  assert.equal(hand({ end: true, edges: 'sharp', px: 0 }).ghost.ghostFrames, 0, 'and a picture that stands has none');
 });
 
 test('a drag\'s rhythm on what lies open goes by the way of the picture in sight, and by none where the stage drew no picture', () => {
