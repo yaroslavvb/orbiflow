@@ -30,7 +30,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead, isLinked,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
@@ -38,6 +38,7 @@ import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const INKS = JET_INKS.length;
@@ -747,9 +748,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       }
     }
   }
-  function keepProgram(kind, cache, p, isMain) {
+  function bindRows({ prog }) { bindUbo(gl, prog, 'SrcBlock', 1); bindUbo(gl, prog, 'SrcFrameBlock', 2); }
+  function keepProgram(kind, cache, p) {
     frameCompiles++; log.totalCompiles++;
-    if (isMain) { bindUbo(gl, p.prog, 'SrcBlock', 1); bindUbo(gl, p.prog, 'SrcFrameBlock', 2); }
     cache[kind] = p;
   }
   function tellUnbuilt(kind, err, isMain) {
@@ -782,10 +783,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         drawFirst(gl, vao, p, { into });
       },
     });
-    if (isMain) {
-      bindUbo(gl, made.prog, 'SrcBlock', 1); bindUbo(gl, made.prog, 'SrcFrameBlock', 2);
-      return [first(SOURCES[kind], null, () => made)];
-    }
+    if (isMain) { bindRows(made); return [first(SOURCES[kind], null, () => made)]; }
     const shown = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
     return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
   }
@@ -810,7 +808,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         onDone([p]) {
           delete cmap[kind];
           if (lost || !gl || !ready) return;
-          keepProgram(kind, cache, p, isMain);
+          keepProgram(kind, cache, p);
           if (isMain && onShadersReady) onShadersReady();
         },
         onError(err) {
@@ -828,7 +826,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     if (staged) delete stagedBlur[kind];
     cache[kind] = null;
     try {
-      keepProgram(kind, cache, staged ? finalizeStagedProgram(gl, staged) : compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' }), isMain);
+      const p = staged ? finalizeStagedProgram(gl, staged) : compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' });
+      if (isMain) bindRows(p);
+      keepProgram(kind, cache, p);
     } catch (err) {
       if (staged) cleanupStagedPrograms(gl, [staged]);
       tellUnbuilt(kind, err, isMain);
@@ -882,7 +882,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       if (!active || !ready || lost) return;
       if (stagedBlur[kind] && parallelExt && typeof gl.getProgramParameter === 'function') {
         const st = stagedBlur[kind];
-        if (parallelExt.COMPLETION_STATUS_KHR && !gl.getProgramParameter(st.prog, parallelExt.COMPLETION_STATUS_KHR)) {
+        if (parallelExt.COMPLETION_STATUS_KHR && !isLinked(gl, st)) {
           warmTimer = setTimeout(() => { warmTimer = 0; if (active && ready && !lost) prewarm(kind, wPx, hPx); }, 16);
           return;
         }
@@ -1114,7 +1114,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       active = !!on && init();
       canvas.style.visibility = active ? '' : 'hidden';
       if (!active) cancelWarm();
-      else if (parallelExt) {
+      else if (parallelExt && theLinks.isBeside()) {          // (in its line a card would have them before the rings' own)
         if (last && last.domain) stageBlur(last.domain.kind);
         else { stageBlur('H'); stageBlur('E'); stageBlur('S'); }
       }
@@ -1136,9 +1136,6 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         return false;
       }
       frameCompiles = 0; frameFboAllocs = 0;
-      const p = programFor(K);
-      if (!p) return false;
-      last = args;
       const t0 = nowMs();
       const raw = W * H * dpr * dpr, most = areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
@@ -1146,6 +1143,11 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const shutSlow = tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1;
       const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale);
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
+      // (as long as nothing stands on it the canvas has its size before the program is begun, and not in the first picture: the page stood there until the card was through with what the others had begun)
+      if (!log.frames) sizeCanvas(canvas, wPx, hPx);
+      const p = programFor(K);
+      if (!p) return false;
+      last = args;
       sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;

@@ -9,7 +9,7 @@
 //     --links line       the card links in its line, as a phone's does (default); beside: next to it, as a Mac's
 //     --link <ms>, --draw <ms>   what it takes for a thousand signs of a program's texts, to link and at a first draw (6 and 6)
 //     --seconds <n>      after the first picture (3)
-//     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it)
+//     --press '<selector>@<ms>'   a finger's tap, so long after the first picture (--hover: a mouse that comes to it); each as often as wanted
 //     --visits 2         and once more, by the same browser on the same card
 //     --json             the whole account, for a test or another tool
 //
@@ -21,13 +21,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lostIn, openOnCard } from './lib/page-twin/timed.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'seconds', 'press', 'hover', 'visits'];
-const given = {}, files = [];
+const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'seconds', 'visits'];
+const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over' };
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
   if (argv[i] === '--json') given.json = true;
+  else if (argv[i].startsWith('--') && name in ACTS) { const [, on, after] = /^(.*)@(\d+)$/.exec(argv[++i]); acts.push({ act: ACTS[name], on, after: Number(after) }); }
   else if (argv[i].startsWith('--') && KNOWN.includes(name)) given[name] = argv[++i];
-  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${KNOWN.map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
+  else if (argv[i].startsWith('--')) { console.error(`cold-opening: what is ${argv[i]}? (${[...KNOWN, ...Object.keys(ACTS)].map((k) => `--${k}`).join(', ')}, --json)`); process.exit(2); }
   else files.push(argv[i]);
 }
 /** This tree's page, readable. */
@@ -39,11 +40,9 @@ function build() {
   fs.rmSync(dir, { recursive: true, force: true });
   return html;
 }
-const actOf = (spec, act) => { const [, on, after] = /^(.*)@(\d+)$/.exec(spec); return { act, on, after: Number(after) }; };
 const html = files.length ? fs.readFileSync(files[0], 'utf8') : build();
 const visit = {
-  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), seconds: Number(given.seconds ?? 3),
-  acts: [...(given.hover ? [actOf(given.hover, 'over')] : []), ...(given.press ? [actOf(given.press, 'tap')] : [])],
+  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), seconds: Number(given.seconds ?? 3), acts,
 };
 const visits = [];
 for (let n = 0, before = null; n < Number(given.visits ?? 1); n++) { const got = await openOnCard(html, { ...visit, before }); before = got.left; visits.push(got); }

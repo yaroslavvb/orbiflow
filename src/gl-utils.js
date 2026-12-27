@@ -508,10 +508,17 @@ export function createLruPool(cap, free, held = null) {
   };
 }
 
+const formats = new WeakMap();                 // (of each context, what its card answered)
 /**
- * Probe whether a 2D texture internalFormat/format/type/filter is FBO-complete.
+ * Can a 2D texture internalFormat/format/type/filter be drawn into? Asked once of a context: the answer comes behind all that the card has, and a painter that
+ * shares another's context asks for the same (domain-gl.js).
  */
 export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR) {
+  const known = formats.get(gl) || formats.set(gl, new Map()).get(gl), key = [internalFormat, format, type, filter].join();
+  if (!known.has(key)) known.set(key, askFormat(gl, internalFormat, format, type, filter));
+  return known.get(key);
+}
+function askFormat(gl, internalFormat, format, type, filter) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
   const fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);

@@ -20,7 +20,8 @@ import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst, nameOfTexts } from './first-draw.js';
+import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
+import { soon } from './loop.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -187,6 +188,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         ], {
           label: 'Compiling folding shaders',
           priority: 1,
+          patient: true,                                     // (another painter has the picture until they are there)
           isCancelled: () => lost || disposed,
           firstDraws: (idx, made) => firstDrawsOf(idx ? 'E' : 'H', made),
           onDone([pH, pE]) {
@@ -196,9 +198,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
             progE = pE;
             totalCompiles += 2;
             // (what the card draws into is asked here, and not by the first bake in a frame: it answers only when it is
-            // through with all it was told, and held one up to 150 ms)
+            // through with all it was told, and held one up to 150 ms. Where it is at another painter's programs, once it is through with those)
             canRenderSrgbFbo();
-            canRenderField();
+            const askTheRest = () => { if (cardIsBusy()) return true; if (!lost && !disposed) canRenderField(); return false; };
+            if (askTheRest()) soon('domain-gl.asks', askTheRest);
             ready = true;
             if (onShadersReady) onShadersReady();
           },

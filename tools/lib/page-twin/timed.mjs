@@ -110,6 +110,7 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, size, picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
+ *        address      where the page has come to
  *        errors, left }
  */
 export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200 } = {}) {
@@ -129,7 +130,7 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       if (firstAt <= asked) card.picture++;
       while (due.length && asked - firstAt >= due[0].after) { const { act, ...step } = due.shift(); ACTS[act]({ act, ...step }); await settle(); await runTasks(); }
       await runFrames(); await tellBoxes(); await runTasks(); await runIdle(); await runTasks();
-      for (const l of log.lines) if (/^(?:ERROR|REJECTED|console\.(?:error|warn))/.test(l)) errors.add(l);
+      for (const l of log.lines) if (/^(?:ERROR|REJECTED|console\.(?:error|warn)|  none: )/.test(l)) errors.add(l.trim());   // (none: nothing to press there)
       log.lines.length = log.looked.length = 0;
       shown.push({ asked, until: Math.max(card.until, asked) });
       if (card.first && !Number.isFinite(firstAt)) { firstAt = asked; card.picture = 0; }
@@ -140,7 +141,8 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       const ms = Math.max(shown[i].until - shown[i - 1].until, shown[i].asked - shown[i - 1].asked);
       if (ms > 1.6 * BEAT) stands.push({ at: shown[i - 1].asked - firstAt, ms, picture: i - from });
     }
-    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, errors: [...errors], left: { kept: kept(), known: card.known } };
+    const address = String(world.window.orbiflow?.state().address ?? '');
+    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, address, errors: [...errors], left: { kept: kept(), known: card.known } };
   } finally { card = null; Error.stackTraceLimit = stackTraceLimit; }
 }
 /** How many pictures of 60 a second a stand cost. */

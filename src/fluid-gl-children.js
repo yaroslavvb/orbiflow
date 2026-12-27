@@ -22,7 +22,7 @@ export function installChildren(ctx) {
   // the others devHead, the detector's two flags and no class. None of their levers reads the touch flag. In the page it is made
   // beside the frames, a step a frame, by whoever asks: fluid-display-child.js)
   const besideFrames = {
-    staggered: true, mayBegin: () => ctx.mayBegin(), mayComeAhead: (spec) => theLinks.mayBeAhead(spec[0], spec[1]),
+    staggered: true, mayBegin: () => ctx.mayBegin(), mayComeAhead: (spec) => !ctx.hasParallelCompile || theLinks.mayBeAhead(spec[0], spec[1]),
     firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
   };
   const makeWindow = (factory, dyeRes, extraOpts, dev) => attempt(() => {

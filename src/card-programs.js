@@ -46,15 +46,13 @@ export const metBefore = createMet();
 const BESIDE = 'beside';
 /** So much source takes no card longer than a picture, whatever is in it. */
 const SHORT = 3000;
-/** One that the card goes on saying nothing of is waited for no longer than this after the last word of any, ms (as for a fence: first-draw.js). */
+/** One that the card goes on saying nothing of keeps the others waiting no longer than this after the last word of any, ms (as a fence does: first-draw.js). */
 const GIVEN_UP_MS = 8000;
-/** So many that nobody waits for are begun at once on a card that has not shown yet how it links: such a row shows it. */
-const TRIAL = 4;
 
 export function createLinks({ now = nowMs, met = metBefore } = {}) {
   // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs }; and, for the next visit, the names of those that it is through with in its line
-  const begun = [], linked = [], names = new Map();
-  let sawBeside = false, sawLine = false, row = 0, changedAt = 0;            // (row: so many were begun since it was last through with them all)
+  const begun = [], linked = [], names = new Map(), silent = new WeakMap();     // (silent: one that was given up, by its program. Who began it goes on asking)
+  let sawBeside = false, changedAt = 0;
   const isBeside = () => sawBeside || met.has(BESIDE);
   function noteBeside() {
     if (!isBeside()) met.add([BESIDE]);
@@ -71,13 +69,12 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     changedAt = now();
     if (!isBeside()) linked.push(nameOf(one.vs, one.fs));
     if (!begun.length && linked.length) met.add(linked.splice(0));
-    if (!begun.length && row >= TRIAL && !isBeside()) sawLine = true;
     return one;
   }
   /** Those of a context that is lost are nobody's to wait for, nor is any where the card has said nothing for so long. */
   function forgetLost() {
-    const isLate = now() - changedAt > GIVEN_UP_MS;
-    for (let i = begun.length - 1; i >= 0; i--) if (isLate || begun[i].gl.isContextLost?.()) begun.splice(i, 1);
+    if (now() - changedAt > GIVEN_UP_MS) for (const one of begun.splice(0)) silent.set(one.prog, one);
+    for (let i = begun.length - 1; i >= 0; i--) if (begun[i].gl.isContextLost?.()) begun.splice(i, 1);
   }
   /** Is the card at one of them, and all else behind it? In a line the last is through last. */
   function isInLine() {
@@ -96,7 +93,6 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
     begin(gl, prog, vs, fs) {
       const status = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR : null;
       if (typeof status !== 'number' || typeof gl.getProgramParameter !== 'function') return;
-      row = begun.length ? row + 1 : 1;
       begun.push({ gl, prog, status, vs, fs });
       changedAt = now();
     },
@@ -112,14 +108,20 @@ export function createLinks({ now = nowMs, met = metBefore } = {}) {
       if (i >= 0) {
         if (isAtIt(begun[i])) return false;
         through(i);
-        const before = begun.findIndex((one) => one.gl === gl);
+        const before = isBeside() ? -1 : begun.findIndex((one) => one.gl === gl);
         if (before >= 0 && before < i && isAtIt(begun[before])) noteBeside();
+      } else if (silent.has(prog)) {
+        if (isAtIt(silent.get(prog))) return false;
+        silent.delete(prog);
       }
       return !isInLine();
     },
     isBeside,
-    /** May another be begun that nobody waits for, beside those that are being linked? In a line they would add up to one long stand: there one at a time, with the pictures between them. */
-    hasRoom: () => !isInLine() || (!sawLine && row < TRIAL),
+    /**
+     * May another be begun that nobody waits for, beside those that are being linked? In a line they would add up to one long stand: there one at a time, with the
+     * pictures between them; but for a short one behind another, which costs next to nothing there and shows whether they go side by side.
+     */
+    hasRoom: (vs, fs) => !isInLine() || (begun.length === 1 && vs.length + fs.length < SHORT),
     /** May one be linked before anybody needs it, under a picture that moves? In the line, only what is short, and what this card has made before. */
     mayBeAhead: (vs, fs) => isBeside() || vs.length + fs.length < SHORT || met.has(nameOf(vs, fs)),
   };

@@ -52,6 +52,13 @@ test('on a card that links in its line the page never stands for an answer, and 
   }
 });
 
+// (their first pictures come with the painters of the marks beside them, which open a context each, and ask what the card can draw into. Before, the page stood for 3.3, 2.1 and 1.9 s in these three)
+test('nor does it stand as another print opens there: the Fluid, the Ripples, the Quotient', async () => {
+  const names = ['fluid', 'waves', 'quotient'], runs = await Promise.all(names.map((name) => opened('--seconds', '2.5', '--address', `#k=3333&print=${name}`)));
+  assert.deepEqual(runs.map(([visit], i) => [names[i], visit.errors, asked(visit)]), names.map((name) => [name, [], []]));
+  for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl' && !x.isAhead) || told.filter((x) => x.on === 'chain-gl').length > 20, `${names[i]}: the marks have their painter`);
+});
+
 test('what that card has made is made ahead again on the next visit, and costs nothing; and one that links beside its line has all of it ahead on the first', async () => {
   // (on the first the Surface is pressed, and what it is drawn with is made then)
   const press = ['--press', '#tab-surface@2400'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '4', '--visits', '2', ...press), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);

@@ -9,6 +9,17 @@ import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, isLinke
 import { isAtFirstDraw, turnsOf } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 
+/**
+ * In which order the programs of a list are begun: as they stand there. `asTrial`: the longest first and the shortest behind it, by which a card
+ * shows whether it links them side by side (card-programs.js, hasRoom).
+ */
+function beginOrder(list, asTrial) {
+  const order = list.map((_, i) => i), sizeOf = (i) => (Array.isArray(list[i]) ? list[i][0].length + list[i][1].length : 0);
+  if (!asTrial) return order;
+  const bySize = [...order].sort((a, b) => sizeOf(b) - sizeOf(a)), first = new Set([bySize[0], bySize.at(-1)]);
+  return [...first, ...order.filter((i) => !first.has(i))];
+}
+
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;
   try {
@@ -238,7 +249,8 @@ export function createShaderCompileManager({
     const errors = new Array(list.length).fill(null);
     const staged = [];
     if (!patient) activeJobs.get(task.id).awaited = staged;
-    let stageIdx = 0;
+    const order = beginOrder(list, patient && !theLinks.isBeside());
+    let stageIdx = 0;                          // (so many of them are begun)
     let timerId = 0;
     let finished = false;
     let cancelled = false;
@@ -368,14 +380,18 @@ export function createShaderCompileManager({
       return false;
     }
 
-    // (nor while a picture waits for programs that the card has linked in its line: with another begun there they would wait for that one too)
-    const hasRoom = () => !patient || theLinks.isBeside() || (theLinks.hasRoom() && ![...activeJobs.values()].some((job) => job.awaited?.length));
+    /** May the next be begun now? (Not while a picture waits for programs that the card has linked in its line: with another begun there they would wait for that one too.) */
+    function hasRoom() {
+      if (!patient || theLinks.isBeside()) return true;
+      const [vs = '', fs = ''] = Array.isArray(list[order[stageIdx]]) ? list[order[stageIdx]] : [];
+      return theLinks.hasRoom(vs, fs) && ![...activeJobs.values()].some((job) => job.awaited?.length);
+    }
 
     function stageSlice() {
       const t0 = now();
       while (stageIdx < list.length && hasRoom()) {
         if (checkAborted()) return false;
-        const idx = stageIdx++;
+        const idx = order[stageIdx++];
         try {
           staged.push({ idx, st: stageProgramSpec(gl, list[idx]) });
         } catch (err) {

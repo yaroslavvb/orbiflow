@@ -25,6 +25,7 @@ import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { soon } from './loop.js';
 import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
@@ -177,8 +178,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const asked = nowMs();
     soon('pane-gl', () => {
       if (!glTask) return false;
-      // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them)
-      if (cardIsBusy() && nowMs() - asked < 400) return true;
+      // (a context opens when the card is through with what it has, 270 ms on an iPad with another painter's programs there. For a while only: that painter may have a row of them;
+      //  and for longer behind those that a card links in its line, where the page stood for 1.1 s as the Fluid opened on a phone)
+      if (cardIsBusy() && nowMs() - asked < (theLinks.isInLine() ? 4000 : 400)) return true;
       D.prepareGL();
       glTask.finish(); glTask = null;
       return false;

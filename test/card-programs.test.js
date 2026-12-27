@@ -83,7 +83,9 @@ test('nobody waits for a program that was let go of, of a context that is lost, 
   it.link(links, 1e9); assert.equal(links.isInLine(), true);
   it.card.lost = true; assert.equal(links.isInLine(), false, 'the context is lost');
   it.card.lost = false; it.link(links, 1e9); assert.equal(links.isInLine(), true);
-  it.card.at += 8001; assert.equal(links.isInLine(), false);
+  const slow = it.link(links, 9000);
+  it.card.at += 8001; assert.deepEqual([links.isInLine(), links.isLinked(it.gl, slow)], [false, false], 'given up by the others, and who began it goes on asking');
+  it.card.at += 1e10; assert.deepEqual([links.isLinked(it.gl, slow), links.isInLine()], [true, false]);
 });
 
 test('of a card that does not say when a program is linked nothing is kept, and it is asked nothing', () => {
@@ -99,20 +101,17 @@ test('what is kept from visit to visit is what was met last', () => {
   assert.equal(createMet({ storage: () => box, browser: 'the next version' }).has('used'), false, 'another browser, or its next version, builds them again');
 });
 
-test('a card that has not shown how it links is given a few at once that nobody waits for, and one at a time once they came through in a row', () => {
-  const it = createCard(), links = visit(drawer(), it), taken = [];
-  const take = () => { while (links.hasRoom() && taken.length < 9) taken.push(it.link(links, 100)); return taken.length; };
-  assert.deepEqual([take(), take()], [4, 4]);
-  it.card.at = 350; assert.equal(take(), 4, 'the last of them is at the card still');
-  it.card.at = 400; assert.equal(take(), 5);
-  it.card.at = 450; assert.equal(take(), 5);
-  it.card.at = 500; assert.equal(take(), 6);
-  const mac = createCard({ inLine: false }), its = visit(drawer(), mac), sizes = [90, 60, 40, 20, 50, 50, 50, 50]; let n = 0;
-  while (its.hasRoom() && n < 8) mac.link(its, sizes[n++]);
-  assert.equal(n, 4);
-  mac.card.at = 20;
-  while (its.hasRoom() && n < 8) mac.link(its, sizes[n++]);
-  assert.equal(n, 8, 'side by side: all the others at once');
+test('of those that nobody waits for a card has one long one at a time in its line, and a short one behind it, which shows a card that links side by side: that one has them all', () => {
+  const it = createCard(), links = visit(drawer(), it);
+  const give = (from, sizes) => { let n = 0; for (const [ms, fs] of sizes) { if (!from.links.hasRoom('v', fs)) break; from.card.link(from.links, ms, 'v', fs); n++; } return n; };
+  const list = [[90, LONG], [3, 's'], [40, LONG + 1], [60, LONG + 2]];
+  assert.equal(give({ links, card: it }, list), 2);
+  it.card.at = 91; assert.equal(give({ links, card: it }, list.slice(2)), 0, 'the short one is at the card still');
+  it.card.at = 93; assert.equal(give({ links, card: it }, list.slice(2)), 1);
+  it.card.at = 133; assert.equal(give({ links, card: it }, list.slice(3)), 1);
+  const mac = createCard({ inLine: false }), its = visit(drawer(), mac);
+  assert.equal(give({ links: its, card: mac }, list), 2);
+  mac.card.at = 3; assert.equal(give({ links: its, card: mac }, list.slice(2)), 2, 'side by side');
 });
 
 // ---- the queues of the page on such a card (src/shader-compile.js). The page has one card, so the one that links in its line comes first here: once it was seen to link beside it, it does for good.
@@ -140,14 +139,14 @@ test('in its line: a batch of 200 ms a program asks nothing while one is being l
   it.run(640);
   assert.deepEqual([made?.length, it.card.asked, cardIsBusy()], [3, [], false], 'and all wait for the card who go by the page\'s line to it');
   made = null; it.card.begun.length = it.card.atOnce.length = 0;
-  it.queue.compileBatchAsync(it.gl, Array.from({ length: 7 }, () => program(100)), { quiet: true, onDone(all) { made = all; } });
+  it.queue.compileBatchAsync(it.gl, [100, 100, 3, 100, 100].map((ms) => program(ms, ms > 50)), { quiet: true, onDone(all) { made = all; } });
   it.run(2600);
-  assert.deepEqual([made?.length, it.card.asked, it.card.atOnce], [7, [], [1, 2, 3, 4, 1, 1, 1]], 'after a first row of four, that would have shown it if they went side by side');
+  assert.deepEqual([made?.length, it.card.asked, it.card.atOnce], [5, [], [1, 2, 1, 1, 1]], 'but for a short one behind the longest, that would have shown it if they went side by side');
 });
 
 test('in its line: what a picture waits for is taken before another is begun there that nobody waits for', () => {
   const it = pageOn({ inLine: true }), done = {};
-  it.queue.compileBatchAsync(it.gl, [100, 100, 100].map((ms) => program(ms)), { patient: true, onDone() { done.patient = it.card.at; } });
+  it.queue.compileBatchAsync(it.gl, [100, 100, 100].map((ms) => program(ms, true)), { patient: true, onDone() { done.patient = it.card.at; } });
   it.queue.compileBatchAsync(it.gl, [60, 60].map((ms) => program(ms)), { onDone() { done.awaited = it.card.at; } });
   it.run(1000);
   assert.deepEqual([done.awaited <= 240, done.patient >= 420, it.card.atOnce, it.card.asked], [true, true, [1, 2, 3, 1, 1], []], `they were there after ${done.awaited} ms, of 220, and the others after ${done.patient}`);
@@ -165,10 +164,15 @@ test('in its line: of the programs that are made aside a long one waits until it
   assert.deepEqual([told, it.card.begun.length, it.card.asked, aside.isBegun()], [[[[true, true, true], [null, null, null]]], 3, [], true], 'and the last as it is wanted: each in its place, and none begun twice');
 });
 
-test('beside its line: each is taken as soon as it is through, and all that may be made ahead is begun', () => {
-  const it = pageOn({ inLine: false }), taken = [];
+test('beside its line: a list that nobody waits for shows it by its longest and its shortest; then each is taken as soon as it is through, and all that may be made ahead is begun', () => {
+  const it = pageOn({ inLine: false }), taken = [], ofList = [];
+  it.queue.compileBatchAsync(it.gl, [program(60), program(40), program(300, true), program(5)], { patient: true, onDone(all) { ofList.push(all.length); } });
+  it.run(20);
+  assert.deepEqual([it.card.begun.map((p) => p.ms), it.card.atOnce], [['300', '5', '60', '40'], [1, 2, 2, 3]]);
+  it.run(400); assert.deepEqual(ofList, [4]);
+  it.card.begun.length = 0;
   it.queue.compileBatchAsync(it.gl, [300, 40, 120].map((ms) => program(ms)), { onItem: (i) => taken.push([i, it.card.at]) });
-  it.run(400);
+  it.run(800);
   assert.deepEqual(taken.map(([i]) => i), [1, 2, 0]);
   for (const [i, at] of taken) assert.ok(at - it.card.begun[i].at <= 20, `the ${i}th, ${at - it.card.begun[i].at} ms after it was through`);
   assert.equal(theLinks.isBeside(), true);
