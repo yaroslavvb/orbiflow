@@ -311,16 +311,14 @@ ${EDGE_FLOW_GLSL}
 const E_STREAM_GLSL = `
 // e: from the copy to the texel, on the plane. mid: where the copy that gives most of the level stands in the
 // window's square (uv: where the texel does; span: the window's side).
-void eStreamCopy(inout vec3 acc, inout vec3 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, float back2, float cut, vec4 nz) {
-  if (zStreamCopy(acc, dom, dot(e, e), cut * dot(e, back), cut * cut * back2, nz)) mid = uv - e / span;
+void eStreamCopy(inout vec3 acc, inout vec3 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, float back2, float cut, float inv) {
+  if (zStreamCopy(acc, dom, dot(e, e), cut * dot(e, back), cut * cut * back2, inv)) mid = uv - e / span;
 }
 // The way to where a texel's fluid was when ink was last laid, by the flow at the middle of that way, as the dye's own
-// trace goes (runZoomPdeStep). backUv: the same way in the window's own square.
-vec2 eStreamBack(vec2 uv, float span, out vec2 backUv) {
+// trace goes (runZoomPdeStep).
+vec2 eStreamBack(vec2 uv, float span) {
   vec2 mid = uv - (0.5 * uInkGap / span) * zInkFlow(uInkFlow, uv);
-  vec2 back = -uInkGap * zInkFlow(uInkFlow, clamp(mid, vec2(0.0), vec2(1.0)));
-  backUv = back / span;
-  return back;
+  return -uInkGap * zInkFlow(uInkFlow, clamp(mid, vec2(0.0), vec2(1.0)));
 }
 `;
 
@@ -336,7 +334,7 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
   float cell = uSpan / float(uSize.x), minR = 0.85 * cell;
   float friezeMask = uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0;
   float rosMask = (uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0;
-  vec2 backUv, back = eStreamBack(uv, uSpan, backUv);
+  vec2 back = eStreamBack(uv, uSpan);
   float back2 = dot(back, back);
   vec2 rank = vec2(0.0);
   for (int i = 0; i < 16; i++) {
@@ -345,13 +343,11 @@ void main() {${splatPlaceGLSL('vec4(0.0)')}
     float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;
     if (colH.w < -0.6) {
       vec3 acc = vec3(0.0), dom = vec3(0.0);
-      vec4 nz;
       vec2 mid = vec2(0.5);
       // (the plane's window has one texel's width everywhere: its own is its coarsest)
-      float cut, coarse = zStreamCoarse(rEff, cell);
-      zStreamNozzle(rEff, cell, coarse, back2, uInkGap, uInkLate, nz, cut);` +
-    splatESymLoopGLSL('', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, back2, cut, nz);') + `
-      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, mid, uv, backUv, friezeMask * rosMask, colH.rgb, -1.0 - colH.w);
+      float coarse = zStreamCoarse(rEff, cell), cut = zStreamCut(rEff, back2, uInkGap, uInkLate);` +
+    splatESymLoopGLSL('', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, back2, cut, r2Inv);') + `
+      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, friezeMask * rosMask, colH.rgb, -1.0 - colH.w);
       continue;
     }` +
     splatESymLoopGLSL('', 'if (isHard > 0.5) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); } else if (arg < 14.0) wSum += exp(-arg);') + `
@@ -405,15 +401,15 @@ void main() {
   vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
   float cell = uSpan / float(uRes), minR = 0.85 * cell;
   float mask = (uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0) * ((uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0);
-  vec2 backUv, back = eStreamBack(uvNow, uSpan, backUv);
+  vec2 back = eStreamBack(uvNow, uSpan);
   float back2 = dot(back, back);` + inkLoopGLSL({
   arg: 'far2(uvDom, at.xy) * r2Inv',
   stream: {
-    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0), dom = vec3(0.0);\n    vec4 nz = vec4(0.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, cell); zStreamNozzle(r, cell, coarse, back2, uInkGap, uInkLate, nz, cut);',
-    copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, back2, cut, nz);',
+    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0), dom = vec3(0.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, cell); cut = zStreamCut(r, back2, uInkGap, uInkLate);',
+    copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, back2, cut, r2Inv);',
   },
-  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, mid, uvNow, backUv, mask, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, mid, mask, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = cur;
 }`;

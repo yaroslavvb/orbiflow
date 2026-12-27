@@ -409,9 +409,9 @@ void main() {${TEXEL_ON_CHART_GLSL}
 // places on the hyperboloid loses a rim of three texels where the window is small.
 const HYP_STREAM_GLSL = `
 // domAt: the copy that gives most of the level, where the texel's own element has it.
-void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, float back2, float cut, vec4 nz) {
+void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, float back2, float cut, float inv) {
   vec3 e = q - at;
-  if (zStreamCopy(acc, dom, max(0.0, mdot(e, e)), cut * mdot(e, back), cut * cut * back2, nz)) domAt = at;
+  if (zStreamCopy(acc, dom, max(0.0, mdot(e, e)), cut * mdot(e, back), cut * cut * back2, inv)) domAt = at;
 }
 // Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
 // element of the group is its transpose between two turns of the time axis), and through the window's chart.
@@ -430,13 +430,12 @@ float hStreamWide(vec2 resF) {
   if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);
   return ${TEXEL_SIDE} * lamWin(corner, uWinMode);
 }
-vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2, out vec2 backUv) {
-  // (by the flow at the middle of the way, as the dye's own trace goes; backUv: the same way in the window's square)
+vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2) {
+  // (by the flow at the middle of the way, as the dye's own trace goes)
   vec2 wMid = wNow - (0.5 * uInkGap / lam) * zInkFlow(uInkFlow, uvNow);
   vec2 uvMid = clamp(0.5 * ((wMid - uWinCenter) / uWinHalf + 1.0), vec2(0.0), vec2(1.0));
   vec2 wWas = wNow - (uInkGap / lamWin(wMid, uWinMode)) * zInkFlow(uInkFlow, uvMid);
   vec3 was = home * fromWin(wWas, uWinMode);
-  backUv = 0.5 * (wWas - wNow) / uWinHalf;
   was.z = sqrt(1.0 + dot(was.xy, was.xy));
   vec3 back = was - q;
   back2 = max(0.0, mdot(back, back));
@@ -463,8 +462,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   float lam = lamWin(wNow, uWinMode);
   float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
   mat3 homeWin = home * uMNow;
-  vec2 backUv;
-  vec3 back = hStreamBack(homeWin, q, wNow, uv, lam, back2, backUv);
+  vec3 back = hStreamBack(homeWin, q, wNow, uv, lam, back2);
 ` + buildZoomSplatPktLoopGLSL({
   maxPkt: 12,
   maxCopy: 48,
@@ -472,7 +470,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   argExpr: '2.0 * max(0.0, q.z * uSplatQR[i].z - q.x * uSplatQR[i].x - q.y * uSplatQR[i].y - 1.0) / r2',
   boostScale: '1.05',
   boostCap: '0.50',
-  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, back2, cut, nz);',
+  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, back2, cut, inv);',
   streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
   streamMid: 'hStreamUv(homeWin, domAt)',
   streamWide: 'hStreamWide(resF)',
@@ -563,16 +561,15 @@ void main() {
   }
   float lam = lamWin(wNow, uWinMode);
   float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
-  vec2 backUv;
-  vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2, backUv);` + inkLoopGLSL({
+  vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2);` + inkLoopGLSL({
   hyperbolic: true,
   stream: {
-    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    vec4 nz = vec4(0.0);\n    float cut = 1.0, coarse = 0.0;',
-    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); zStreamNozzle(r, cell, coarse, back2, uInkGap, uInkLate, nz, cut);',
-    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, back2, cut, nz);',
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); cut = zStreamCut(r, back2, uInkGap, uInkLate);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, back2, cut, r2Inv);',
     late: 'uInkLate',
   },
-  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, hStreamUv(home, domAt), uvNow, backUv, 1.0, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, hStreamUv(home, domAt), 1.0, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = cur;
 }`;

@@ -50,7 +50,7 @@ export function buildZoomCurlDiffGLSL(fnCallPrefix, coordVar, epsExpr, argSuffix
 // packSplatPktMeta stores [start, end). Each packet has one dye radius
 // shared by all of its copies. Visit only those copies, in blend order.
 // `stream`: a statement that adds the i-th copy of a stream's ink to `acc` and `dom` (zStreamCopy), where the shader
-// has `cell` and `back2`, and the nozzle's `nz` and `cut`; `streamVars`: what that statement keeps of the copy that
+// has `cell` and `back2`, and the nozzle's `inv` and `cut`; `streamVars`: what that statement keeps of the copy that
 // gives most of the level, declared; `streamMid`: where that copy stands in the flow's square, from it; `streamWide`:
 // the window's coarsest texel, in the length the radius is in (zStreamCoarse).
 export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell' }) {
@@ -65,13 +65,10 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
     float r2 = max(1e-6, radius * radius);${stream ? `
     if (colH.w < ${STREAM_GAIN_CUT}) {
       vec3 acc = vec3(0.0), dom = vec3(0.0);
-      vec4 nz;
-      float cut;
       ${streamVars}
-      float coarse = zStreamCoarse(radius, ${streamWide});
-      zStreamNozzle(radius, cell, coarse, back2, uInkGap, uInkLate, nz, cut);
+      float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}), cut = zStreamCut(radius, back2, uInkGap, uInkLate);
       for (int i = iStart; i < iEnd; i++) { ${stream} }
-      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, ${streamMid}, uv, backUv, 1.0, colH.rgb, ${STREAM_GAIN.toFixed(1)} - colH.w);
+      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, ${streamMid}, 1.0, colH.rgb, ${STREAM_GAIN.toFixed(1)} - colH.w);
       continue;
     }` : ''}
     for (int i = iStart; i < iEnd; i++) {

@@ -32,15 +32,13 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * middle of the stream, less to its sides. Now a window paints the fluid that passes inside a line whole, in the
  * colour the ink had at the moment the fluid left. The line is where a ribbon of whole ink carries the light that the
  * soft spots' ribbon carried: it is no brighter than what it stands for, and as wide as that was at half its ink.
- *   rise, half: the level of that line (exp(-d²/r²) there, for a nozzle by itself) by the pace p of the flow where
- *     the fluid passed the nozzle, in spot radii a sixtieth of a second: rise·p / (p + half). Counted from SOFT_RATE
+ *   rise, half: the level of that line (exp(-d²/r²) there, for a nozzle by itself) by the pace p of the stream's side,
+ *     in spot radii a sixtieth of a second: rise·p / (p + half). Counted from SOFT_RATE
  *     to a hundredth of the ribbon's width; test/stream-ink.test.js counts it again. Slow fluid is inked further out
  *     than fast fluid, as the soft spots inked it: a slow stream is a broad lobe and a fast one a thin ribbon.
- *   far: the pace is asked no further from the nozzle's middle than this, in spot radii. The level falls fastest
- *     where the pace is least (a pace of 0.04 has its line 1.83 radii out, one of 0.16 at 1.43), and the fluid that
- *     passes a jet's flank far out is the slowest there is: asked where it passed, it stood inside a line of its own
- *     and took ink as a second band outside the ribbon, with a tooth to a step at its inner edge. Held to the line
- *     of the fluid at `far`, the flank is outside one outline and takes none.
+ *   beside: that pace, as a part of the pace at the nozzle's own middle. A nozzle has one line at a time, the same for
+ *     all of its fluid and for every copy of it, so its outline is round and nothing in it goes by which way a texel's
+ *     fluid is going. Set so that the picture keeps its light ("One line", below).
  *   rim: half the width of the ribbon's side, in texels.
  *   whole: fluid that the step before covered by this much or more is in the ribbon's middle and is laid again whole;
  *     under it the fluid is at the ribbon's side and takes only what its cover wants (zStreamInk, "once").
@@ -62,9 +60,10 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  *     long frame and breaks the same way.
  *   pace: the stream's pace is read between these for the line, in spot radii a sixtieth of a second: under the first
  *     the line would lie outside what a tile lists, and over the second it would close on the nozzle's middle.
- *   still: fluid slower than the first of these is at rest and takes the window's own soft spot, whole; from the
- *     second on it is a stream. Ink that gathers in fluid at rest has no side to keep sharp, and a round spot with a
- *     sharp rim there is a coin.
+ *   still: a nozzle whose stream is slower than the first of these stands in fluid at rest and lays the window's own soft
+ *     spot, whole; from the second on it is a stream's. Ink that gathers in fluid at rest has no side to keep sharp, and
+ *     a round spot with a sharp rim there is a coin. (The second was 0.16 while every texel asked for itself. By the
+ *     nozzle's own pace that left a ring round the head of a stream as its jet began to blow.)
  *   fine: a nozzle whose radius is the first of these or less, in texels of the window's coarsest place, has no side
  *     to keep there and lays the window's own soft spot, whole, as every window did; from the second on it is a
  *     stream's. Under the first the fastest stream's line is nearer the nozzle's middle than the side is wide. By
@@ -80,6 +79,17 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * copies of one jet less alike (77.8 to 112.6 in a hundred on a phone, where the soft spot gives 89.9 to 104.1) and
  * a step of quality plainer (4.65 in a hundred of the picture's sharpness in one frame on the iPad's globe, where
  * the soft spot loses 3.63). Little to gain there and two checks lost: a zoomed sphere wants a finer window first.
+ * One line. Until Sat 26 Dec 2026 each texel asked for its own line, by the pace where the straight line of its fluid's way
+ * comes nearest to the nozzle's middle (no further from it than 1.1 radii). Beside a nozzle the fluid turns round. There
+ * the line of its way points anywhere, and from one texel to the next the pace was asked at the middle of the jet or in
+ * the dead water beside it: a ragged star in the nozzle's side, some 30 device px wide, for as long as the jet blew, and
+ * a nick with teeth where it closed (his note of Sun 20 Dec 2026, 12:03, on 3333 at 2.2×: "while zoomed in, and there's
+ * still... some things look pixelated"). With the plain fluid of 26 Dec the streams of ∗238 at 9.2× had their tooth to a
+ * step again too. By the nozzle's own middle there is neither: the outline is the line of one level round it. The light
+ * of the picture against that of before, in a hundred, through the first seven seconds: 101 on 3333 at 2.2×, 100 on 2223
+ * and on 23∞ (with no window at all 104, 110 and 108); at two moments 101 and 100 on 632 and 442 at 3×, 100 on 732 at
+ * 7.1×, 103 and 104 on ∗642 and ∗732, and 115 on ∗238 at 9.2×, whose fast streams the plain fluid had thinned (there 150
+ * with no window).
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
  *   - a line by the piece's rate of 1.5 (blendInkIntoCurGLSL): twice as wide as the streak a window drew, with half
  *     as much light again;
@@ -88,32 +98,29 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  *     levels in a hundred high and a step apart, because each step's fluid left at a level of its own;
  *   - the line by the texel's own pace: the ribbon's side had a tooth to a step, 1.3 device pixels high and carried
  *     down the stream (it strayed 0.5 to 0.7 px from an even line; the soft spots' row 1.0). A stream slows as it
- *     leaves the nozzle, and a step finds its fluid anywhere along that. Asked where the fluid passed (zStreamInk),
- *     the side strays 0.14 px;
+ *     leaves the nozzle, and a step finds its fluid anywhere along that. (Tried again on 26 Dec for the fluid that does
+ *     not go the stream's way alone: the comb was back on the nozzle's other flank);
  *   - one line for every pace (that of a radius a step): as even, but a slow stream's broad lobe became a thin tube
  *     inside its own older ink, with a sixth less light on the plane;
  *   - asked where the fluid passed, however far out: even at his view, but in the first seconds of a slow flow on the
  *     plane (∗632 at 7× and 8×, 2 to 4 seconds in) the band outside the ribbon had its tooth to a step, 15 to 35
- *     device pixels apart, where the soft spots drew none (3 to 5 ribbed lines in four of five views). The pace
- *     between the flow of the last lay and the flow of now, by when the fluid passed, left them as they were (4, 3,
- *     4, 5), and so did nothing that touched fluid at rest alone;
- *   - the pace at the nozzle's own middle, for all of its fluid: no teeth, and a ribbon far too thin with a dark
- *     core, because a jet's middle is several times faster than the fluid at its ribbon's side. `far` keeps the
- *     passing place for the fluid within 1.1 radii, which is all of the ribbon's side, and holds only the flank to
- *     one line: no ribbed line in those five views nor in eighteen older ones, and the side at his view as even as
- *     before (0.14 px).
+ *     device pixels apart, where the soft spots drew none (3 to 5 ribbed lines in four of five views); asked no further
+ *     out than 1.1 radii it had none, and that stood for a week (above);
+ *   - the whole pace at the nozzle's own middle, for all of its fluid: no teeth, and a ribbon far too thin with a dark
+ *     core, because a jet's middle is faster than the fluid at its ribbon's side. That wanted a part of it (`beside`)
+ *     and not another place;
  *   - the soft spot of fluid at rest laid for the time the dye was carried since the last lay, in sixtieths: where
  *     a step carries the dye for longer (the sphere's flatter charts carry it 1.85 sixtieths, and its window laid
  *     a stream then) that was 1.85 spots a lay, and a fine window's picture came a twentieth lighter than every
  *     window drew it. It is one spot a lay, as it was.
- * Three more things together took out the teeth that were left once the line stood still (0.31 px to 0.15; they were
- * not tried one by one there, and none of them did it while the line moved): fluid is painted once (zStreamInk), the
- * flow is read as a smooth surface (zInkFlow), and the way back goes by the flow at its middle, as the dye's own
- * trace does (hStreamBack, eStreamBack).
+ * Three more things together took out the teeth that were left once the line went by one place for one way of the fluid
+ * (0.31 px to 0.15; they were not tried one by one there, and none of them did it while the line moved): fluid is
+ * painted once (zStreamInk), the flow is read as a smooth surface (zInkFlow), and the way back goes by the flow at its
+ * middle, as the dye's own trace does (hStreamBack, eStreamBack).
  */
 export const STREAM_INK = Object.freeze({
-  rise: 1.36, half: 1.53, far: 1.1, rim: 1.5, whole: 0.85, reach: 3.5,
-  pace: Object.freeze([0.04, 2.5]), still: Object.freeze([0.04, 0.16]), fine: Object.freeze([3, 6]),
+  rise: 1.36, half: 1.53, beside: 0.55, rim: 1.5, whole: 0.85, reach: 3.5,
+  pace: Object.freeze([0.04, 2.5]), still: Object.freeze([0.04, 0.08]), fine: Object.freeze([3, 6]),
   late: Object.freeze([1, 3]),
 });
 
@@ -152,11 +159,9 @@ vec4 zBlendSplatInk(vec4 cur, float wSum, vec4 colH, float boostScale, float boo
 // is a few texels wide at any zoom. Two nozzles whose soft spots ran together, a jet and its image in a mirror, are
 // one place as they were; where two of different inks run together each has the texels in which it lies deeper,
 // whichever is laid first.
-//   nz: x one over the spot's radius squared; y the level of the nozzle's side (the soft spots' sum there); z how
-//       much of the ink is the soft spot's (0 a stream; 1 fluid at rest, or a nozzle too small in this window to have
-//       a side: the soft spot, whole); w half the side's width, as a level.
+//   inv: one over the spot's radius squared.
 //   acc, of one ink at one texel: x the level, each copy's where the fluid's way since ink was last laid came nearest
-//       to it; y the soft spots' sum at the texel itself (asked for fluid at rest only); z the level as x, by the way
+//       to it; y the soft spots' sum at the texel itself (what fluid at rest takes); z the level as x, by the way
 //       the fluid came in the step before that, were the stream steady: what the last step laid on this fluid.
 //   dom: the copy that gives most of the level: its share, the square of the texel's distance from it, and the
 //       product of the way back with the texel's offset from it.
@@ -165,26 +170,20 @@ vec4 zBlendSplatInk(vec4 cur, float wSum, vec4 colH, float boostScale, float boo
 // One copy of the nozzle. e2: the square of the texel's distance from it. back: the way to where the texel's fluid
 // was when ink was last laid; eb its product with the texel's offset from the nozzle, b2 the square of its length.
 // True where this copy now gives most of the level: the caller keeps where it stands (zStreamInk's \`mid\`).
-bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, vec4 nz) {
+bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv) {
   float at = b2 > 1e-16 ? -eb / b2 : 0.0, t = clamp(at, 0.0, 1.0), u = clamp(at, 1.0, 2.0);
-  float level = exp(-min(40.0, max(0.0, e2 + t * (2.0 * eb + t * b2)) * nz.x));
+  float level = exp(-min(40.0, max(0.0, e2 + t * (2.0 * eb + t * b2)) * inv));
   acc.x += level;
-  if (nz.z > 0.0) acc.y += exp(-min(40.0, e2 * nz.x));
-  acc.z += exp(-min(40.0, max(0.0, e2 + u * (2.0 * eb + u * b2)) * nz.x));
+  acc.y += exp(-min(40.0, e2 * inv));
+  acc.z += exp(-min(40.0, max(0.0, e2 + u * (2.0 * eb + u * b2)) * inv));
   if (level <= dom.x) return false;
   dom = vec3(level, e2, eb);
   return true;
 }
-// A stream's nozzle in a window whose texel is \`cell\` wide, for a spot of radius r, where the fluid went \`b2\`
-// (squared) in the \`gap\` seconds since ink was last laid. cut: how much of the way back is followed, \`late\` times
-// as far as after a sixtieth of a second (streamInkLate).
-// The nozzle's line for fluid that passed it at \`pace\`, in spot radii a sixtieth of a second: its level, and half
-// the width of its side as a level, in a window whose texel is \`cell\` wide.
-void zStreamLine(inout vec4 nz, float cell, float pace) {
+// The level of the nozzle's line where the stream's side goes at \`pace\`, in spot radii a sixtieth of a second.
+float zStreamLevel(float pace) {
   float paced = clamp(pace, ${STREAM_INK.pace[0].toFixed(3)}, ${STREAM_INK.pace[1].toFixed(3)});
-  nz.y = ${STREAM_INK.rise.toFixed(3)} * paced / (paced + ${STREAM_INK.half.toFixed(3)});
-  // (a nozzle by itself has its side sqrt(ln(1 / level)) spot radii out; two that meet have it ln 2 further, squared)
-  nz.w = nz.y * clamp(${(2 * STREAM_INK.rim).toFixed(3)} * sqrt(log(1.0 / nz.y)) * cell * sqrt(nz.x), 0.05, 0.9);
+  return ${STREAM_INK.rise.toFixed(3)} * paced / (paced + ${STREAM_INK.half.toFixed(3)});
 }
 // How far a nozzle of radius r is from having a side to keep, in a window whose coarsest texel is \`wide\` across: 0
 // where the texels are many to its radius, 1 where they are few (STREAM_INK.fine), and there it lays the window's own
@@ -192,14 +191,13 @@ void zStreamLine(inout vec4 nz, float cell, float pace) {
 float zStreamCoarse(float r, float wide) {
   return 1.0 - smoothstep(${STREAM_INK.fine[0].toFixed(3)}, ${STREAM_INK.fine[1].toFixed(3)}, r / max(wide, 1e-24));
 }
-void zStreamNozzle(float r, float cell, float coarse, float b2, float gap, float late, out vec4 nz, out float cut) {
-  float inv = 1.0 / max(r * r, 1e-24);
-  float pace = sqrt(b2 * inv) / max(60.0 * gap, 1e-3);
-  nz = vec4(inv, 0.0, max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace)), 0.0);
-  // (the line by the texel's own pace, for how far its way back is followed; zStreamInk asks the pace again where
-  // the fluid passes the nozzle)
-  zStreamLine(nz, cell, pace);
-  cut = min(1.0, max(0.0, ${STREAM_INK.reach.toFixed(3)} * late - sqrt(log(1.0 / nz.y) + 0.6931472)) * r * inversesqrt(max(b2, 1e-24)));
+// How much of a texel's way back is followed, for a spot of radius r, where the fluid went \`b2\` (squared) in the \`gap\`
+// seconds since ink was last laid: as far as leaves the nozzle's width within reach, and \`late\` times as far as after a
+// sixtieth of a second (streamInkLate). (The width is told by the texel's own pace here, for the nozzle is not found yet. A
+// nozzle by itself has its side sqrt(ln(1 / level)) spot radii out; two that meet have it ln 2 further, squared)
+float zStreamCut(float r, float b2, float gap, float late) {
+  float pace = ${STREAM_INK.beside.toFixed(3)} * sqrt(b2) / max(r * 60.0 * gap, 1e-12);
+  return min(1.0, max(0.0, ${STREAM_INK.reach.toFixed(3)} * late - sqrt(log(1.0 / zStreamLevel(pace)) + 0.6931472)) * r * inversesqrt(max(b2, 1e-24)));
 }
 // The flow that carried the dye, at a texel of the ink. The fluid's grid is several times coarser than the ink's, and
 // a read between its values has a corner at each of its cells, where a ribbon's side stands by what the flow says of
@@ -220,47 +218,37 @@ vec3 zInkWas(float packed) {
   return (vec3(r, g, b) - 64.0) * ${(INK_WAS_SPAN / 63).toFixed(8)};
 }
 // What one ink lays at a texel, of its copies' sum. b2: the square of the way back that was followed, \`cut\` of the
-// whole; flow: the flow that carried the dye; mid, uv, backUv: in that flow's square, where the copy that gives most
-// of the level stands, where the texel does, and the whole way back; coarse: how far the nozzle is from having a
-// side to keep in this window (zStreamCoarse); mask: what a window's own edge leaves of it; was: the ink's change of
-// colour since the step before (packInkWas).
-vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float cut, vec4 nz, float cell, float coarse, sampler2D flow, vec2 mid, vec2 uv, vec2 backUv, float mask, vec3 rgb, float was) {
-  // The line, by the pace of the flow where this fluid passes the nozzle: where the line of its way comes nearest to
-  // the middle of the copy that gives most of the level (behind it, or ahead where it has yet to pass), and no
-  // further from that middle than \`far\` radii. Every piece of fluid that goes one way past the nozzle is then held
-  // to one line, in whichever step it passes and wherever a step finds it; and the fluid that passes further out than
-  // \`far\` is held to the line of the fluid at \`far\` on its side, so the nozzle has one outline there however slow
-  // the fluid beyond is. What each other way of asking left in the picture is listed at STREAM_INK.
-  if (acc.x > 0.003) {
-    float at = b2 > 1e-16 ? -dom.z / b2 : 0.0;
-    float off = sqrt(max(0.0, dom.y - at * at * b2));
-    vec2 place = clamp(mix(mid, uv + at * cut * backUv, min(1.0, ${STREAM_INK.far.toFixed(3)} * inversesqrt(nz.x) / max(off, 1e-9))), vec2(0.0), vec2(1.0));
-    float pace = length(zInkFlow(flow, place)) * sqrt(nz.x) / 60.0;
-    // (fluid at rest takes the window's soft spot only where the fluid that passes the nozzle is at rest too: slow
-    // fluid beside a stream takes no half ink)
-    nz.z = max(coarse, nz.z * (1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace)));
-    zStreamLine(nz, cell, pace);
-  }
-  float brink = nz.y, depth = acc.x / brink;
-  float cover = smoothstep(brink - nz.w, brink + nz.w, acc.x);
-  float soft = max(1e-4, min(0.9, 2.0 * nz.w / brink) * max(depth, rank.x));
+// whole; cell: how wide the window's texel is; coarse: how far the nozzle is from having a side to keep in this window
+// (zStreamCoarse); flow: the flow that carried the dye; mid: in that flow's square, where the copy that gives most of the
+// level stands; mask: what a window's own edge leaves of it; was: the ink's change of colour since the step before (packInkWas).
+vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float cut, float inv, float cell, float coarse, sampler2D flow, vec2 mid, float mask, vec3 rgb, float was) {
+  if (acc.x <= 1e-5) return cur;
+  // One line for the nozzle, by the pace of the flow at its own middle, which is the same for all of its fluid and for every
+  // copy of it. So its outline is one round line, however the fluid beside it turns, and fluid that goes one way past it is
+  // held to one line in whichever step it passes and wherever a step finds it. What each other way of asking left in
+  // the picture is listed at STREAM_INK.
+  float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 : 0.0;
+  float rest = max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace));   // (how much of the ink is the soft spot's)
+  float brink = zStreamLevel(pace), side = brink * clamp(${(2 * STREAM_INK.rim).toFixed(3)} * sqrt(log(1.0 / brink)) * cell * sqrt(inv), 0.05, 0.9), depth = acc.x / brink;
+  float cover = smoothstep(brink - side, brink + side, acc.x);
+  float soft = max(1e-4, min(0.9, 2.0 * side / brink) * max(depth, rank.x));
   float ribbon = cover * (1.0 - rank.y * (1.0 - smoothstep(rank.x - soft, rank.x + soft, depth)));
   // Once. The nozzle is wider than a step is long, so the same fluid is under it for several steps, and a side laid
   // again at each of them hardens until it shows the texels. What the last step laid on this fluid is there already
   // (unless an ink before this one has the texel now): a side takes only what is wanting of its cover, and the sum
   // over the steps is the cover itself, wherever in a step the fluid passed. The middle is laid again whole, in the
   // ink's colour of now.
-  float had = (1.0 - rank.y) * smoothstep(brink - nz.w, brink + nz.w, acc.z);
+  float had = (1.0 - rank.y) * smoothstep(brink - side, brink + side, acc.z);
   float fresh = max(ribbon * smoothstep(${STREAM_INK.whole.toFixed(2)}, 1.0, had), clamp((ribbon - had) / max(1.0 - had, 1e-3), 0.0, 1.0));
   rank = vec2(max(rank.x, depth), 1.0 - (1.0 - rank.y) * (1.0 - cover));
   // (fluid at rest, and a nozzle too small in this window to have a side, take the window's own soft spot at the
   // window's own rate: one spot a lay, however long the dye was carried between two)
   float spot = min(1.2, acc.y);
-  float alpha = clamp(mask * mix(fresh, 1.0 - exp(-spot * zSoftRate(spot)), nz.z), 0.0, 1.0);
+  float alpha = clamp(mask * mix(fresh, 1.0 - exp(-spot * zSoftRate(spot)), rest), 0.0, 1.0);
   // (when the fluid left: by the copy that gives most of the level, the nozzle's side is a circle round that copy)
-  float out2 = log(max(acc.x, 1e-9) / (brink * max(dom.x, 1e-9))) / nz.x;
+  float out2 = log(max(acc.x, 1e-9) / (brink * max(dom.x, 1e-9))) / inv;
   float left = b2 > 1e-16 ? clamp((-dom.z - sqrt(max(0.0, dom.z * dom.z - b2 * (dom.y - out2)))) / b2, 0.0, 1.0) : 0.0;
-  vec3 ink = clamp(rgb + (1.0 - nz.z) * cut * left * zInkWas(was), 0.0, 1.0);
+  vec3 ink = clamp(rgb + (1.0 - rest) * cut * left * zInkWas(was), 0.0, 1.0);
   return vec4(clamp(ink * alpha + cur.rgb * (1.0 - alpha), 0.0, 1.0), clamp(alpha + cur.a * (1.0 - alpha), 0.0, 1.0));
 }
 `;
