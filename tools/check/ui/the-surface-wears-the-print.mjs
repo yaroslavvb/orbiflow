@@ -104,8 +104,8 @@ section('the Quotient on the Surface is as sharp as the screen, at rest and in a
       const moved = await page.evaluate(() => {
         const S = window.orbiflow.stage, to = { roll: 0, ...S.view }, by = (az) => { S.expose(to, { ...to, az: to.az - az }); return S.blurInfo(); };
         S.setMotion({ moments: 6 }); S.expose(to);
-        const calm = by(0.12);
-        let i = calm, az = 0.12;
+        const calm = by(0.08);
+        let i = calm, az = 0.08;
         while (i.moments < 2 && az < 1) i = by((az += 0.02));
         S.expose(to);
         return { fine: calm.blurActive && !calm.small, moments: i.moments, size: i.size, css: [S.canvas.clientWidth, S.canvas.clientHeight] };

@@ -49,7 +49,7 @@ function printAxes(f, q) {
  * (open-unfold.js: f.out, f.centre), and comes on its way to the size and the place its tile has in the picture: half the picture's height is c.dist / c.P[5] of the
  * world, there where the eye looks at. Every other shape opens about the world's middle, as large as its mesh says.
  */
-const sizeOf = (f, c) => (f.out ? f.trim * f.out ** (1 - f.rise) * ((f.half * c.dist) / c.P[5]) ** f.rise : 1);
+export const sizeOf = (f, c) => (f.out ? f.trim * f.out ** (1 - f.rise) * ((f.half * c.dist) / c.P[5]) ** f.rise : 1);
 const placeOf = (f, c) => (f.out ? f.centre.map((v, i) => v + f.rise * (c.tg[i] - v)) : f.centre);
 
 // The motion pass reads local vertices directly from the colour pass.

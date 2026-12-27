@@ -50,7 +50,7 @@ import { SEAM } from './gl3-model.js';
 import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
-import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
+import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
 import { isInSight, wallOf } from './open-wall.js';
@@ -803,16 +803,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // What is not smeared: a frame in which the figure's own shape changes (Cut, Join, the way of Unfold: drawn sharp, as
   // before), a view that is set and not turned (an address, Reset view, a key), and anything that goes less than
   // SMEAR_MIN px. The names are not drawn here, and have the exposure's way from here (gl3-names.js).
-  // A turn is one moment, as fine as the canvas, for as long as its smear can be read off that (fineTaps: to about 30 CSS px a
-  // picture); a faster one is several, drawn small (blur3.js says why), and stays small until it has slowed to 0.6 of that, so that a turn at about
+  // A turn is one moment, as fine as the canvas, for as long as its smear can be read off that: as each point goes nearly straight (BENT:
+  // to about 24 CSS px a picture on the laptop and 14 on a phone, whose figure is smaller and turns further for them) and there are reads for the
+  // way (fineTaps). A faster one is several, drawn small (blur3.js says why), and stays small until it has slowed to 0.6 of that, so that a turn at about
   // that speed does not go from the one to the other and back. Until Sat 26 Dec 2026 it was one up to 4 px alone, and so nearly every turn was drawn with a pixel to a CSS pixel, and
-  // 800 across on an iPad. (Against the light of 64 sharp pictures, on 3333, ooo, ∗642 and o3× half open, in levels of 255 where anything moved: at 6 px a picture the one is 1.6 to 2.9
-  // off and the small ones 5.7 to 11.6, at 30 px 1.2 to 1.7 and 1.1 to 4.3, and at 100 px 2.3 to 3.3 and 0.7 to 2.5. And it takes less of the card.)
+  // 800 across on an iPad. (Against the light of 48 sharp pictures, in levels of 255 where anything moved: at 6 to 8 px a picture the one is 1.6 to 5.5 off and the small ones 5.7 to 11.8.
+  // At 24 px and more the small ones are as near or nearer, most of all on a ball, whose edge stands while its skin goes round behind it: 6.4 and 3.0 on 532 in one colour.)
   // Frames first: when the frames that follow smeared ones come late too often (five of sixty), less is drawn from
   // then on, and more is tried again a step at a time after a calm while (the guard, blur3.js). All of it comes back
   // at once when the canvas changes its size or the page sets the shutter anew.
   const guard = createGuard();
   const SMEAR_MIN = 0.35;       // (canvas px) the least way that is smeared
+  const SLOW = 4, SLOW_READS = 12;    // (css px) the way up to which one small picture will do, and its reads (readsOfOne)
+  // (css px) one picture is smeared along the chord of each point's way, for as long as the arc is no farther from that: on a closed figure, whose edge stands while its skin goes
+  // round behind it; and on one that opens, whose edges are its own and go with it
+  const BENT = 0.6, BENT_OPEN = 1.5;
   const BENDS = 32;             // (css px) the way to each further moment drawn of a slide in the hyperbolic plane, whose way bends
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
@@ -821,13 +826,26 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let slid = null;              // how a hand has taken what lies open since the frame before (slidSince)
   let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
-  /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
+  /**
+   * The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). A figure that opens comes to face the eye as it does, and ever
+   * less of a turn is seen of it: that is told in the figure's own space, as it is drawn there. (Until Sun 27 Dec 2026 it was told as if it stood: at 0.4 of the way of Unfold a figure that
+   * went 3 px was drawn as one that goes 260, small and in several pictures, and was the softer the less it moved)
+   * It comes there by the shorter way round, and where the eye goes past half a turn from where it stood, that is another one: the figure leaps. A leap is no way, and its picture is a sharp one.
+   */
   function travel(a, b) {
+    const opens = printed() && torusUnfold.t < 1 ? printFrame(torusUnfold, rectW, rectH, openW) : null, shut = travelOn(a, b, a.tg, radius);
+    if (!opens) return shut;
+    const far = travelOn(printedHullCamera(opens, a, _openA), printedHullCamera(opens, b, _openB), ORIGIN, radius / sizeOf(opens, a));
+    return far > LEAP * shut ? 0 : far;
+  }
+  const _openA = mkCamSlot(), _openB = mkCamSlot(), ORIGIN = [0, 0, 0], LEAP = 1.25;   // (so many times as far as it would go if it were shut: it never does otherwise)
+  /** Of the sphere about `mid`, as far as `radius` reaches, in the space that the eyes a and b are told in. */
+  function travelOn(a, b, mid, radius) {
     const hw = canvas.width / 2, hh = canvas.height / 2;
-    const aVP = a.VP, bVP = b.VP, tx = a.tg[0], ty = a.tg[1], tz = a.tg[2];
+    const aVP = a.VP, bVP = b.VP, [tx, ty, tz] = mid, f = [a.r[1] * a.u[2] - a.r[2] * a.u[1], a.r[2] * a.u[0] - a.r[0] * a.u[2], a.r[0] * a.u[1] - a.r[1] * a.u[0]];
     let far = 0;
     for (let k = 0; k < 3; k++) {
-      const ax = k === 0 ? a.r : k === 1 ? a.u : a.f;
+      const ax = k === 0 ? a.r : k === 1 ? a.u : f;
       for (let sg = -1; sg <= 1; sg += 2) {
         const px = tx + ax[0] * sg * radius, py = ty + ax[1] * sg * radius, pz = tz + ax[2] * sg * radius;
         const aw = aVP[3] * px + aVP[7] * py + aVP[11] * pz + aVP[15];
@@ -1369,7 +1387,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       shut.open = shut.far >= SMEAR_MIN && (!!probe || canStartBlur);
     }
     if (shut.open) {
-      const { far, posed } = shut, one = fineTaps(coarse ? far / 0.6 : far, dense);
+      const { far, posed } = shut, k = coarse ? 1 / 0.6 : 1, r = S.figurePx();
+      // (how far the arc of a point at the figure's edge bends away from its chord. A figure that opens is turned the less: by no more than it goes)
+      const turned = k * Math.min(shut.steps * angleBetween(came.one.q, cam.q), far / r), bend = (r * turned * turned) / 8 / dense, one = bend <= (printed() && torusUnfold.t < 1 ? BENT_OPEN : BENT) ? readsOfOne(k * far, dense) : 0;
       coarse = !posed && !one;
       shut.K = coarse && blur.many ? guard.most : 1;
       shut.small = !posed && blur.small && (coarse || !guard.fine);
@@ -1379,6 +1399,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } else coarse = false;
     return shut;
   }
+  /** With how many reads one picture is smeared along `far` canvas px of its way; 0: it takes several. A card that is late with pictures as fine as the canvas (guard.fine) has one small one of a slow turn alone, and several of any other. */
+  const readsOfOne = (far, dense) => (guard.fine ? fineTaps(far, dense) : far <= SLOW * dense ? SLOW_READS : 0);
   /** How long the shutter is open for, by the page's one rule: `open` of the step, and a soft end behind that. No more than a radian of a turn, in all. */
   function longOpen(open, before, shutter, span) {
     const turned = angleBetween(came.one.q, cam.q), most = turned > 0 ? 1 / turned : Infinity, by = Math.min(open, most);
@@ -1441,7 +1463,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // many as a turn of the figure has, six, took twice the time of that turn)
     // (one: one drawing as fine as the canvas, while the gather has taps for its way, as the Pattern has it at the end. More of them are small ones, and until Fri 25 Dec 2026 nearly every slide on an iPad was
     // drawn 800 px wide for a canvas of 2752, and was crisp again at the end. Against the light of 64 sharp pictures, at 5 px a step: 2.4 levels of 255 off with the one, 12.8 with the two)
-    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, one = bends <= 1.5 ? fineTaps(far, px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
+    const bends = torusUnfold.shape.kappa > 0 ? far / (BENDS * px) : 0, one = bends <= 1.5 ? readsOfOne(far, px) : 0, swift = (far * blur.mw) / w / (2 * MAX_TAPS);
     const K = blur.many && !one ? Math.max(1, Math.min(guard.most, Math.max(2, Math.ceil(bends), Math.ceil(swift)))) : 1, small = blur.small && (K >= 2 || !guard.fine);
     return { open: true, lying, steps, soft, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : one || FINE_TAPS };
   }
