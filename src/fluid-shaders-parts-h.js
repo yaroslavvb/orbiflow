@@ -446,8 +446,8 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
 // pixels in four. (The relief goes by the ink's slope from a pixel to the next, so none is left out beside one that is seen.)
 //
 // The average is the brighter of the two where the ink is thin: it lays the ink over the ground as light, and the ink itself is laid
-// as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would, and an ink on a coarser grid as
-// much as on the finest one (uCoarser: by how many levels the picture's pixels are larger, less those that the ink's texels are). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
+// as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would, and one whose ink has just gone to
+// another grid as much as before, and goes over by degrees (uCoarser: by how many levels the picture's pixels are larger, less those that the ink's texels are for that second). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
 // up to 13 %.
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 uniform float uCoarser;

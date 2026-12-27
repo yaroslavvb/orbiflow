@@ -45,11 +45,12 @@ function inkOf(sig, chart, device = 'desktop', gpuClass = undefined, tc = '') {
 
 test('where a zoom, on its way in and on its way home, or another chart takes the ink to another grid, the very picture in which it does has the stars, and so has the window over it', () => {
   // (on the first class of desks 3333 in the disc and the band have the finer grid before any zoom, since Sun 27 Dec 2026: they are tried on a middling one)
-  const CASES = [['3333', 'disc', 'desktop', 'desktop_mid'], ['∗237', 'disc'], ['∗237', 'klein'], ['23∞', 'disc'], ['2223', 'band', 'desktop', 'desktop_mid'], ['632', 'plane', 'desktop', 'desktop_igpu'], ['442', 'plane', 'desktop', 'desktop_igpu'], ['22∞', 'plane', 'desktop', 'desktop_igpu'], ['632', 'plane', 'phone']];
-  for (const [sig, chart, device, card] of CASES) {
+  // (and ∗237, whose tiles are small, is zoomed in six times: a window opens only where its ink is the finer, since the same day)
+  const CASES = [['3333', 'disc', 'desktop', 'desktop_mid'], ['∗237', 'disc', 'desktop', undefined, 6], ['∗237', 'klein'], ['23∞', 'disc'], ['2223', 'band', 'desktop', 'desktop_mid'], ['632', 'plane', 'desktop', 'desktop_igpu'], ['442', 'plane', 'desktop', 'desktop_igpu'], ['22∞', 'plane', 'desktop', 'desktop_igpu'], ['632', 'plane', 'phone']];
+  for (const [sig, chart, device, card, near = 2.4] of CASES) {
     const J = inkOf(sig, chart, device, card);
     try {
-      const phone = device === 'phone', name = `${sig}, ${chart}${phone ? ' and Riemann\'s sphere, on a phone' : ''}`, way = phone ? [[1, 4], [1, 4, 'riemann'], [1, 130]] : [[1, 4], [2.4, 40], [1, 130]];
+      const phone = device === 'phone', name = `${sig}, ${chart}${phone ? ' and Riemann\'s sphere, on a phone' : ''}`, way = phone ? [[1, 4], [1, 4, 'riemann'], [1, 130]] : [[1, 4], [near, 40], [1, 130]];
       let was = 0, changes = 0, windows = 0;
       for (const [zoom, frames, other] of way) for (let i = 0; i < frames; i++) {
         const { draws, lit, grid } = J.frame(zoom, other ? { chart: other } : {}), all = paints(draws);

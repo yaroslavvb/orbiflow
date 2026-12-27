@@ -3,7 +3,7 @@
 // Where many texels of the ink fall on a pixel, its light is worked out from the average of the ink's own (uLinMip), more and more of it from one texel and a half to three. That average is much
 // the brighter of the two where the ink is thin, and its share went by the pixels of the picture. A ball that is flung is painted at a half or a third of its size (fluid-display-flat.js, fastRiem),
 // and a lower level of the quality paints a smaller picture as well: so a ring round infinity was up to two fifths brighter there, and dark again as the hand stopped (until Sun 27 Dec 2026).
-// And it went by the texels of the grid that the ink was on, which the lowest level makes smaller.
+// And as the ink went to another grid it went over with it in one picture. Now it has a second for that (fluid-gl-frame.js, weighLight), and between two steps of the print none: at every level here it is weighed as at level 0.
 //
 // The engine runs on a card that draws nothing (_fluid-card.js), and the texts of its programs with the values that they were told (_glsl-card.js), on an ink that is as thin everywhere. What differs
 // from one size of the picture to another is then the share alone.
@@ -131,16 +131,63 @@ test('at the full size of the picture its light is worked out as it was, to the 
   } finally { e.restore(); }
 });
 
-test('on a phone, whose ink has one grid in a chart at every zoom, the light of the hyperbolic plane is weighed as it was; and on a desk by the finest one, in a small window too', () => {
-  for (const [device, charts, finest] of [['phone', ['disc', 'klein', 'uhp', 'band'], null], ['desktop', ['disc', 'klein', 'uhp'], 1024], ['tablet', ['disc'], 1024]]) for (const chart of charts) {
-    const e = flatEngine(device), model = makeModel(parseSignature('3333')), piece = buildFluidDomain(model), [W, H] = e.size;
+// Until Sun 27 Dec 2026 the light went over with the ink in the one picture in which that went to another grid, 6 to 13 % darker as a zoom ended. For some hours of that day it was weighed by the finest grid of the card, whatever grid the ink
+// was on, and a pattern of small tiles, which rests on the coarser one in a window under 2,500 by 1,900 pixels, had a halo of the average round every shape.
+test('a picture that rests has the share of the average that its own ink asks for, and no more, on whichever grid that is; and where the ink goes to another grid the light goes over in a second, by no more than a fiftieth of a level in a picture', () => {
+  let went = 0;
+  for (const [sig, device, chart] of [['3333', 'phone', 'disc'], ['3333', 'phone', 'uhp'], ['3333', 'desktop', 'disc'], ['∗642', 'desktop', 'disc'], ['∗642', 'desktop', 'klein'], ['∗237', 'desktop', 'disc'], ['∗642', 'tablet', 'disc']]) {
+    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size;
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart });
+      let was = null, grid = 0;
+      for (const zoom of [1, 2.4, 1]) for (let i = 0; i < 260; i++) {
+        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(model, piece), dark: true, jets: true });
+        const { u } = e.draws.filter((x) => x.u.uCoarser !== undefined).at(-1), has = e.f.stats().dyeRes, by = u.uCoarser - Math.log2(has), where = `${sig} on a ${device}, ${chart} at ${zoom}, picture ${i}`;
+        if (grid && has !== grid) went++;
+        if (was !== null) assert.ok(Math.abs(by - was) < 0.02, `${where}: the light goes by ${Math.abs(by - was).toFixed(3)} of a level from one picture to the next, the ink from ${grid} texels a side to ${has}`);
+        if (!i && was === null) assert.equal(u.uCoarser, 0, `${where}: as it opens`);
+        if (i > 200) assert.equal(u.uCoarser, 0, `${where}: at rest, on an ink of ${has}`);
+        was = by; grid = has;
+      }
+    } finally { e.restore(); }
+  }
+  assert.ok(went >= 4, `the ink went to another grid ${went} times, or nothing is tried here`);
+});
+
+test('a lower level of the quality, whose ink is on a coarser grid, leaves the light of the picture as it was, and so does the way back', () => {
+  let coarser = 0;
+  for (const [sig, chart, device] of [['3333', 'disc', 'desktop'], ['3333', 'disc', 'tablet'], ['∗642', 'disc', 'desktop'], ['∗237', 'klein', 'phone'], ['2222', 'riemann', 'desktop'], ['2222', 'riemann', 'tablet']]) {
+    const e = flatEngine(device), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
     try {
       e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
-      for (const zoom of [1, 2.4, 1]) {
-        for (let i = 0; i < 130; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(model, piece), dark: true, jets: true }); }
-        const d = e.draws.filter((x) => x.u.uCoarser !== undefined).at(-1), grid = e.f.stats().dyeRes;
-        assert.equal(d.u.uCoarser, Math.log2(grid / (finest || grid)), `${device}, ${chart} at ${zoom}: an ink of ${grid}`);
+      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, of = flat ? { subtype: 'wallpaper', cellScale, scaleE: euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }).scaleE, riemannView: view } : null;
+      let own = null, grid = 0;
+      for (const tier of [0, 1, 2, 3, 0]) for (let i = 0; i < 80; i++) {
+        e.draws.length = 0; e.f.step(1 / 60); e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...of });
+        const u = e.draws.filter((d) => (flat ? d.u.uFinePx : d.u.uCoarser) !== undefined).at(-1)?.u; if (!u) continue;
+        // (how many texels of the ink fall on a pixel, as the average's share goes by them)
+        const has = e.f.stats().dyeRes, texels = Math.log2(has / e.f.getFidelityMetrics().wPx) + (flat ? Math.log2(u.uFinePx) : -u.uCoarser);
+        own ??= texels; grid ||= has; if (has < grid) coarser++;
+        assert.ok(Math.abs(texels - own) < 5e-3, `${sig} on a ${device}, ${chart}, level ${tier}, picture ${i}, an ink of ${has}: weighed as ${(2 ** (texels - own)).toFixed(3)} times as fine`);
       }
+    } finally { e.restore(); }
+  }
+  assert.ok(coarser > 200, `${coarser} pictures on a coarser ink than level 0 has`);
+});
+
+// (the weakest phones read their ink plainly at the level that they are held at, and it has 256 cells a side in every chart: src/plan-fluid.js, gridDisplayFilter. Told for the 384 or 512 of a stronger one, the ring round
+//  infinity and the rims of Klein's disc and of the half-plane were brighter there at rest, for good, than on the page of before)
+test('on the weakest phones too, whose ink is on the smallest grid in every chart, the light is weighed as it was', () => {
+  for (const [sig, chart] of [['3333', 'disc'], ['3333', 'klein'], ['3333', 'uhp'], ['632', 'riemann'], ['2222', 'riemann']]) {
+    const e = flatEngine('phone', (name) => (name === 'fluid.displayFilter' ? 'bilinear' : undefined), 'mobile_low'), model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), [W, H] = e.size, flat = piece.kind === 'E', cellScale = model.cellScale || 1;
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart }); e.f.step(1 / 60);
+      const view = flat ? mul3(axisTurn(1, 0, 0, 2.7), defaultRiemannView('wallpaper')) : null, G = flat ? euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }) : null;
+      const at = (tier) => { for (let i = 0; i < 6; i++) { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, zoom: 1, tier, picToDom: picToDomMatrix(model, piece), dark: true, jets: true, ...(flat ? { subtype: 'wallpaper', cellScale, scaleE: G.scaleE, riemannView: view } : null) }); } return e.f.getFidelityMetrics().wPx; };
+      // (its picture is smaller than the window at that level, and by that alone is it weighed)
+      const window = at(0), picture = at(2), name = flat ? 'uFinePx' : 'uCoarser', told = e.draws.filter((x) => x.u[name] !== undefined).at(-1).u[name], fine = (flat ? told : 2 ** -told) * (window / picture);
+      assert.equal(e.f.stats().dyeRes, 256, `${sig}, ${chart}`);
+      assert.ok(picture < window && Math.abs(fine - 1) < 2e-3, `${sig}, ${chart}: an ink of 256 cells is weighed as one ${fine.toFixed(3)} times as fine`);
     } finally { e.restore(); }
   }
 });

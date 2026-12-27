@@ -14,7 +14,7 @@ export function caretTo(field, from, to = from) {
 }
 
 /** Another text in the field, told as if it had been typed. */
-export function typeInto(field, text, caret) {
+function typeInto(field, text, caret) {
   field.value = text;
   caretTo(field, caret);
   field.dispatchEvent(new Event('input', { bubbles: true }));
