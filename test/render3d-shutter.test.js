@@ -185,3 +185,13 @@ test('a line is smeared as wide as it is drawn: wherever a short one has been be
     assert.ok(drawn > 300 && bare.size === 0, `${dx}, ${dy} at ${dpr} pixels to a css px: ${bare.size} places of the line have no way`);
   }
 });
+
+// (Beside the smear of the patch's own edge there were stripes, one for each moment, in a fast turn: a pixel sees the edge at one moment and the sheet at the others, and the sheet's way at those was longer or shorter by a tenth and more. Sun 27 Dec 2026)
+test('of the sheet and a line that a pixel sees in turn the line has the say how far it is smeared: its way is told as of a place so much nearer to the eye', () => {
+  const near = 0.2, far = 8.2, up = (far + near) / (near - far), by = (2 * far * near) / (near - far), eye = [[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, up, -1], [0, 0, by, 0]], depthAt = (z) => (up * z + by) / -z, sh = shader(LINE_WAY_VS);
+  sh.set({ uVP: eye, uVPs: eye, uHalf: [300, 200], uStepScale: 1, uDpr: 2 });
+  for (const nearer of [0, 0.25]) for (const [x, z] of [[0, -4], [1, -3.6]]) {
+    sh.set({ uNearer: [up, nearer] }); const { gl_Position: g } = sh.run({ aCorner: [x, 1], aA: [0, 0, -4], aB: [0.5, 0.2, -3.6], aParam: [2.6, 0, 0, 0] });
+    assert.ok(Math.abs(g[2] / g[3] - depthAt(z + nearer)) < 1e-5, `${nearer} nearer, end ${x}: ${g[2] / g[3]}, and a place there has ${depthAt(z + nearer)}`);
+  }
+});
