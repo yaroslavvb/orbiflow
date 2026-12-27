@@ -256,13 +256,14 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
     if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
     page.view.m = model;
+    // (how a bare address has it: read before a chart stands it its own way, or a link made on the next chart does not say where the picture is. In the half-plane, which brings the picture to a line of its own, it was read after that until Sun 27 Dec 2026)
+    const tokOpen = viewToken(model);
 
     // the picture
     standInChart(look, surfaceWas, saved);
     parts.camera.standAnew();
     copyStands = false;
     // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
-    const tokOpen = viewToken(page.view.m);
     if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });

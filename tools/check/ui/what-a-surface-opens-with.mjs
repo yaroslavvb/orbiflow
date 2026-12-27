@@ -13,11 +13,16 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
   const desk = { viewport: { width: 1280, height: 860 } };
   const phone = { viewport: { width: 448, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const shown = (pg, sel) => pg.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }, sel);
-  /** A group picked from the book: the book opened by its key, on the bag of its kind, and its symbol there. (The book opens on its three tabs, where there is no sign of a bag to press; until Sun 27 Dec 2026 this waited for one, and the section ended here.) */
-  const fromBook = async (pg, id, cat = 'friezes', how = 'click') => {
-    await pg[how]('#famous-key'); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg);
-    await pg.evaluate((c) => window.orbiflow.famous.go(c), cat); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg);
-    await pg[how](`.famous-tile[data-id="${id}"]`);
+  /**
+   * A group picked from the whole book as a visitor picks it: the book, then its symbol in a bag, or its bag's sign and its key.
+   * (The whole book is what a hold of its key opens, or the right button of a mouse, since Sun 20 Dec 2026, 11:43: "the single
+   * press should just give me these three, three tabs". A press opens the short one, which has no bags and no frieze.)
+   */
+  const fromBook = async (pg, id, cat = null) => {
+    await pg.evaluate(() => window.orbiflow.famous.go(null));
+    await pg.click('#famous-key', { button: 'right' }); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg);
+    if (cat) { await pg.click(`.famous-sign[data-open="${cat}"]`); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg); await pg.click(`.famous-tile[data-id="${id}"]`); }
+    else await pg.click(`.famous-mini[data-id="${id}"]`);
     await pg.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(pg);
   };
   const c3Painted = (pg) => pg.evaluate(() => {
@@ -188,6 +193,7 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     ok(d.w >= 36 && d.h >= 36 && d.same && d.under && d.clear, 'the key that changes the view (the question mark) is 36 px or more for a mouse, at the one size of the keys beside it and clear of them, in the column over the picture\'s right side (under the picture until his notes of Fri 11 Dec 2026, 16:38 and 18:24)', `(${Math.round(d.w)} by ${Math.round(d.h)} px; its neighbours ${Math.round(d.other)} px)`);
     const c0 = (await state(C)).chart;
     await C.mouse.click(d.x + d.w - 3, d.y + d.h - 3); await up(C); await waitFrames(C, 3);
+    // (the three of the list: the log-radial disc has the place that Klein's had there since Sun 20 Dec 2026, his note of 11:24)
     const n = await sizeOf(C), r1 = n.rows.find((q) => q.id === 'log'), r2 = n.rows.find((q) => q.id === 'band');
     if (r1) { await C.mouse.click(r1.x + r1.w - 3, r1.y + r1.h - 3); await rest(C); }
     const c1 = (await state(C)).chart;
