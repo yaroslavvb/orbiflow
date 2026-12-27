@@ -146,14 +146,13 @@ const now = {
 };
 const SPARK_SLOTS = SPARK_EMITTERS - 4;
 
-function openStep(set, t, dt, speed, turned) {
+/** What of a step goes by its moment alone. */
+function openMoment(set, t, dt, speed, turned) {
   now.t = t;
   now.step = clamp(dt, 1 / 240, 1 / 20);
   now.speed = speed;
   now.turned = turned;
   now.kind = set.kind;
-  now.every = Math.max(1, Math.round(TUNE.every));
-  now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
   now.flashing = TUNE.flash > 0;
   now.hot = now.flashing ? clamp(TUNE.hot, 0, 1) : 0;
   now.dark = now.flashing && now.hot > 0 && TUNE.darkPlume > 0 ? clamp(TUNE.darkPlume, 0, 1) : 0;
@@ -166,6 +165,11 @@ function openStep(set, t, dt, speed, turned) {
   now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
   // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
   now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
+}
+function openStep(set, t, dt, speed, turned) {
+  openMoment(set, t, dt, speed, turned);
+  now.every = Math.max(1, Math.round(TUNE.every));
+  now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
 }
 
 // Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part; and the angles of its slow
@@ -203,6 +207,9 @@ function shade(ink) {
 /** How far a jet or a well that has just appeared has come up (0 to 1). */
 const liveOf = (o) => (o.live === undefined ? 1 : smooth(clamp(o.live, 0, 1)));
 
+/** How wide a jet of the radius r lays its ink where its flash and its dark part stand (`beat`); `live`: how far it has come up. */
+const inkRadius = (r, live) => TUNE.ink * r * (0.34 + 0.66 * live) * (!now.flashing ? 1 : now.dark * beat.dark > 0 ? 0.84 + 0.26 * now.dark * beat.dark : 0.8 + 0.45 * beat.fl);
+
 /** How many whole sparks `o` throws in this step, of `rate` a step: what is over is kept for the next. */
 function sparksDue(o, rate) {
   const n = Math.floor((o.sparkAcc = (o.sparkAcc || 0) + rate));
@@ -223,12 +230,12 @@ function jetPacket(j, ji) {
   let colorWas = null;
   if (kind !== 'S') { readBeat(j, now.t - step, j.tback); colorWas = shade(ink); }
   readBeat(j, now.t, j.tback);
-  const color = shade(ink), { fl } = beat, darkMix = now.dark * beat.dark;
+  const color = shade(ink), { fl } = beat;
   const wave = now.flashing ? 0.58 + 1.05 * fl + 0.18 * beat.dark : 0.78 + 0.22 * Math.sin(beat.push);
   const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
   const push = ((u * u) / (2 * r)) * step * wave * live;
   const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
-  const dyeRadius = TUNE.ink * r * (0.34 + 0.66 * live) * (now.flashing ? (darkMix > 0 ? 0.84 + 0.26 * darkMix : 0.8 + 0.45 * fl) : 1);
+  const dyeRadius = inkRadius(r, live);
   let pkt;
   if (kind === 'E') {
     pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, stream: true };
@@ -250,13 +257,14 @@ function jetPacket(j, ji) {
   return pkt;
 }
 
-/** The packet of the well wl, or null where it gives nothing in this step. */
-function wellPacket(wl) {
-  const { t, period, flashing, hot, kind } = now;
-  if ((now.tick + 3 * wl.index) % now.every) return null;
+// What a well gives: its colour and how wide it is, whether that is of its dark part, how far it is through its round, and the arrival it is of.
+const spring = { color: null, R: 0, live: 0, dark: false, wph: 0, pulse: null };
+/** Reads that, for the well wl at this moment. Gives whether it lays anything. */
+function readWell(wl) {
+  const { t, period, flashing, hot } = now;
   let site = wl;
   if (now.turned) {
-    if (wl.fwdOnly !== undefined) { if (!wl.fwdOnly) return null; site = wl.fwdOnly; } else if (wl.tfwd === false) return null;
+    if (wl.fwdOnly !== undefined) { if (!wl.fwdOnly) return false; site = wl.fwdOnly; } else if (wl.tfwd === false) return false;
   }
   const live = liveOf(wl);
   const shared = period > 0 && (site.phases || site.phasesBack) ? sharedWellClock(site, period, t) : null;
@@ -265,17 +273,24 @@ function wellPacket(wl) {
   const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
   const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
   const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
-  if (!(live > 0) || !(brightWell || darkWell)) return null;
-  const R = wl.radius * (0.2 + 0.8 * live);
+  if (!(live > 0) || !(brightWell || darkWell)) return false;
   const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, period) : wellColor(wl, t));
   if (!flashing && shared) mixArrivals(color, shared, period);
   if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
+  spring.color = color; spring.R = wl.radius * (0.2 + 0.8 * live); spring.live = live; spring.dark = darkWell; spring.wph = wph; spring.pulse = pulse;
+  return true;
+}
+
+/** The packet of the well wl, or null where it gives nothing in this step. */
+function wellPacket(wl) {
+  if ((now.tick + 3 * wl.index) % now.every || !readWell(wl)) return null;
+  const { kind } = now, { color, R, live, dark, wph, pulse } = spring;
   const pkt = kind === 'E'
     ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }
     : kind === 'H'
       ? { kind: 'H', copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true, deep: wl.deep || 0 }
       : { kind: 'S', splats: wl.copies, copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true };
-  if (!darkWell && now.sparkWell > 0 && kind !== 'S' && !wl.deep && live > 0.5 && wph < SPARK_WELL_ON * WELL_ON && now.wellSlot0 + wl.index < SPARK_SLOTS) {
+  if (!dark && now.sparkWell > 0 && kind !== 'S' && !wl.deep && live > 0.5 && wph < SPARK_WELL_ON * WELL_ON && now.wellSlot0 + wl.index < SPARK_SLOTS) {
     const n = sparksDue(wl, now.sparkWell * now.step * now.every);
     if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: now.wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse)) });
   }
@@ -310,5 +325,30 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed, turned = fal
   const nj = set.jets.length, out = new Array(nj);
   for (let ji = 0; ji < nj; ji++) out[ji] = jetPacket(set.jets[ji], ji);
   for (const wl of set.wells || []) { const pkt = wellPacket(wl); if (pkt) out.push(pkt); }
+  return out;
+}
+
+// Where time runs backwards the film of the fluid (fluid-turn-gl.js) finds the ink of a place by a walk along the wind, and lays on the way what the mouths have
+// laid there meanwhile. So it asks what they lay at any moment, whatever step is being taken.
+
+/** The mouths that lay ink of the copies whose time runs forwards: the jets first, then the wells, each { o, copies or uv, well }. */
+export function inkMouths(set) {
+  const jets = (set?.jets || []).filter((j) => j.tfwd !== false), wells = (set?.wells || []).filter((w) => (w.fwdOnly !== undefined ? !!w.fwdOnly : w.tfwd !== false));
+  return [...jets.map((o) => ({ o, well: false })), ...wells.map((o) => ({ o, well: true }))];
+}
+/** The widest that any of them ever lays its ink. */
+export const inkReach = (mouths) => mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * TUNE.ink * (o.wide === undefined ? o.radius : o.wide)), 0);
+/**
+ * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour and how wide it is laid; below 0 a well's, which has a rim and fills
+ * slowly, and 0 where nothing is laid.
+ */
+export function inkAt(set, mouths, t, out, at = 0, stride = 4) {
+  openMoment(set, t, 1 / 60, TUNE.speed, true);
+  for (let i = 0; i < mouths.length; i++) {
+    const { o, well } = mouths[i], k = at + i * stride;
+    let color = null, wide = 0;
+    if (!well) { readBeat(o, t, o.tback); color = shade(inkOfJet(o)); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
+    out[k] = color ? color[0] : 0; out[k + 1] = color ? color[1] : 0; out[k + 2] = color ? color[2] : 0; out[k + 3] = wide;
+  }
   return out;
 }
