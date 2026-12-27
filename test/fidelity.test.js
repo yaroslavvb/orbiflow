@@ -390,17 +390,21 @@ const meterMade = async () => (await import('../src/shader-compile.js')).shaderC
 test('where the browser says when a program is done, the picture that attaches the meter links nothing and waits for nothing', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
   const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} }), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
-  let done = false, links = 0, early = 0;
+  // (a card that links in its line: nobody waits for these, and it is given them one after another, src/card-programs.js. done: so many are through)
+  const begun = [], until = async (n) => { for (let i = 0; i < 60 && begun.length < n; i++) await new Promise((r) => setTimeout(r, 5)); return begun.length; };
+  let done = 0, early = 0;
   gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext?.(name) ?? null);
-  gl.linkProgram = () => { links++; };
-  gl.getProgramParameter = (p, key) => { if (key === DONE) return done; if (!done) early++; return param(p, key); };
+  gl.linkProgram = (p) => { begun.push(p); };
+  gl.getProgramParameter = (p, key) => { if (key === DONE) return begun.indexOf(p) < done; if (begun.length > done) early++; return param(p, key); };
   const pipe = createFidelityGL({ useSpatialStats: true });
-  assert.deepEqual([pipe.attachGL(gl, {}), pipe.attachGL(gl, {}), links, early], [false, false, 0, 0], 'two pictures of the flow');
-  for (let i = 0; i < 40 && links < 3; i++) await new Promise((r) => setTimeout(r, 5));
-  assert.deepEqual([links, early, pipe.attachGL(gl, {})], [3, 0, false], 'linked between the pictures, and not asked whether they are done');
-  done = true;
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.attachGL(gl, {}), begun.length, early], [false, false, 0, 0], 'two pictures of the flow');
+  for (const n of [1, 2, 3]) {
+    assert.ok((await until(n)) >= n, `${n} of them linked between the pictures`);
+    assert.deepEqual([early, pipe.attachGL(gl, {})], [0, false], 'and not asked whether they are done');
+    done = n;
+  }
   await shaderCompile.whenIdle();
-  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), links], [true, true, 3]);
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), begun.length], [true, true, 3]);
   pipe.disposeGL();
   assert.equal(gl.stats.programsDeleted, 3);
 });
