@@ -4,9 +4,11 @@
 //                                 takeStep() for the meter's look at that picture
 
 import { nowMs, screenDensity } from './browser.js';
+import { placeUnit } from './place-hand.js';
 
 /**
- * Compute CSS-pixel step & zoom delta between two 3D camera orientations (`q`, `zoom`, viewport `w x h`).
+ * Compute CSS-pixel step & zoom delta between two 3D camera orientations (`q`, `zoom`, viewport `w x h`; `place`: where a
+ * hand has put the picture in its pane, place-hand.js).
  * Uniform across all 3D panes: Surface (`#c3`), Unfold (`#unfc`), and Zip (`#zipc`).
  */
 export function compute3dGhostStep(prev, cur) {
@@ -23,7 +25,8 @@ export function compute3dGhostStep(prev, cur) {
   const visRadiusPx = 0.5 * Math.min(w, h) * (zoom / margin);
   const rotPx = dAngle * visRadiusPx;
   const zoomPx = Math.abs(Math.log(zoom / prevZoom)) * visRadiusPx;
-  return { stepPx: Math.max(rotPx, zoomPx), zoomPx, dAngle };
+  const placedPx = prev.place && cur.place ? Math.hypot(cur.place[0] - prev.place[0], cur.place[1] - prev.place[1]) * placeUnit(w, h) : 0;
+  return { stepPx: Math.max(rotPx, zoomPx, placedPx), zoomPx, dAngle };
 }
 
 /**
@@ -94,13 +97,13 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
   const { syncMon } = meter;
 
   /** A guest's eye. Whichever eye leads, the picture in the pane is the guest's renderer's, and so is the exposure. */
-  const guestEye = (paneKey, { q, zoom, margin }, canvas, rect, view) => ({
-    paneKey, q: q.slice(), zoom: Number(zoom) || 1, margin: margin || 1.02, ...cssSize(canvas, rect), ...guestExposure(view),
+  const guestEye = (paneKey, { q, zoom, margin, place }, canvas, rect, view) => ({
+    paneKey, q: q.slice(), zoom: Number(zoom) || 1, margin: margin || 1.02, place, ...cssSize(canvas, rect), ...guestExposure(view),
   });
 
   function zipEye(canvas, rect) {
     const view = guests.view('zip'), st = view?.state?.();
-    return st?.open && Array.isArray(st.q) ? guestEye('zip', { q: st.q, zoom: st.zoom }, canvas, rect, view) : null;
+    return st?.open && Array.isArray(st.q) ? guestEye('zip', { q: st.q, zoom: st.zoom, place: st.put }, canvas, rect, view) : null;
   }
 
   /** (the Surface's own camera leads while its veil is on, or where the view names it; and where the sheet is clear, before the journey's first step, the picture is the figure's) */
@@ -111,7 +114,7 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     const cam = veiled || (lead && lead !== 'none') ? stage?.camera?.() : null;
     if (Array.isArray(cam?.q)) return guestEye('unf', cam, canvas, rect, view);
     const st = view?.state?.();
-    return st?.open && Array.isArray(st.view?.q) ? guestEye('unf', { q: st.view.q, zoom: st.view.zoom }, canvas, rect, view) : null;
+    return st?.open && Array.isArray(st.view?.q) ? guestEye('unf', { q: st.view.q, zoom: st.view.zoom, place: st.view.put }, canvas, rect, view) : null;
   }
 
   function figureEye(stage, rect) {
@@ -124,7 +127,7 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     const slid = b3?.screenFixed ? stage.slid?.() ?? null : null;
     if (b3?.screenFixed && !slid) return null;
     return {
-      paneKey: slid ? 'flat' : 'gl3', slid, q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
+      paneKey: slid ? 'flat' : 'gl3', slid, q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02, place: cam.place, went: b3?.went ?? null,
       w: rect?.width > 0 ? rect.width : cssSize(c3El, rect).w, h: rect?.height > 0 ? rect.height : cssSize(c3El, rect).h,
       blurActive: !!b3?.blurActive, blurTaps: Number(b3?.taps) || 0, blurSteps: b3?.steps, blurSamples: b3?.samples,
       // gl3 reports a single sample per camera pose when it couldn't
@@ -143,7 +146,15 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
   const reset = () => { last = null; };
   /** How far the picture just told went from the one before it, however long that stood (null: nobody can say); once. For the look at the Surface. */
   const takeStep = () => { const s = step; step = null; return s; };
-  const stepOf = (was, now) => now.slid || compute3dGhostStep(was, now);
+  /**
+   * A figure that opens comes to face the eye as it does, and ever less of a turn is seen of it. How far its picture went the stage says (gl3.js, travel), whose shutter goes by that: of ∗642, two fifths open, 280 of 431
+   * pictures were told as ghosts that hardly moved, until Sun 27 Dec 2026.
+   */
+  const stepOf = (was, now) => {
+    if (now.slid) return now.slid;
+    const step = compute3dGhostStep(was, now), { went = null } = now;
+    return went === null ? step : { ...step, stepPx: Math.min(step.stepPx, went), zoomPx: Math.min(step.zoomPx, went) };
+  };
 
   function frame(t, pace = null) {
     const from = last, eye = eyeNow();

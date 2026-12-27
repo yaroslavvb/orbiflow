@@ -3,6 +3,8 @@
 // His note of Sat 26 Dec 2026, 13:41: "After unfolding, if I slide, the motion blur is not applied … I thought there was a shared way of doing motion blur, or why do I keep finding new cases?" At the end the Pattern is slid on a canvas of its own and
 // exposed, and the edges over it stood sharp: beside the light of 160 sharp pictures they were off by 20 levels of 255 in the mean at 40 px a picture on his view, and by 38 at 12 px.
 //
+// Until Sun 27 Dec 2026 it took four passes over the pane and all of what lies round it, as fine as the canvas up to 40 px a picture: 4 to 8 ms of an M4 on a flat surface, and frames came late. It takes two for a slow slide, and three coarse ones.
+//
 // What is asked: that a place is looked for where it stood, in the disc, in Klein's, in the plane and on the globe, under a slide, a turn, a zoom and two of them at once; that it is so for as long as the page's rule says (exposure.js), and as light;
 // that what stands comes out as it went in, and that where there is nothing there is nothing.
 import { test } from 'node:test';
@@ -46,10 +48,10 @@ const INK = [0.95, 0.42, 0.25], bands = (q) => { const s = Math.sin(5.3 * q[0] +
 
 /**
  * The card, as far as the shutter asks it: a picture is worked out where it is looked at, by the shader's own text, as fine as one likes. `read(uv)` of each: the pixel there, or null where nothing was drawn, which nobody is to ask.
- * out: the canvas, asked by a place of the pane.
+ * out: the canvas, asked by a place of the pane;  passes: how many pixels each of the passes had to do.
  */
 function card() {
-  const names = new Map(), uniforms = {}, canvas = { read: null, w: 0, h: 0 };
+  const names = new Map(), uniforms = {}, canvas = { read: null, w: 0, h: 0 }, passes = [];
   let into = null, bound = null, port = [1, 1];
   const target = () => into?.tex ?? canvas, keep = (n, v) => { uniforms[n] = v; }, rows = (v, n) => Array.from({ length: v.length / n }, (_, i) => Array.from(v.slice(n * i, n * i + n)));
   const own = {
@@ -59,7 +61,9 @@ function card() {
     uniform1i: keep, uniform1f: keep, uniform2f: (n, ...v) => keep(n, v), uniform4f: (n, ...v) => keep(n, v), uniform4fv: (n, v) => keep(n, rows(v, 4)), uniformMatrix3fv: (n, t, v) => keep(n, rows(v, 9).map((m) => rows(m, 3))),
     drawArrays() {
       // (two pictures are looked up in for each other by turns: what was there as this was drawn is what is read)
-      const run = shader(SHUT_FRAGMENT), uFrom = bound.read, t = target(), [w, h] = port, { uBox: b, uInto } = uniforms, before = t.read;
+      // (nor is anything lost between its pixels, where one is asked for by its number: they are taken to be so many times as fine)
+      const run = shader(SHUT_FRAGMENT), { read } = bound, size = [bound.w, bound.h].map((v) => 64 * v), uFrom = Object.assign((at, lod, pixel) => read(pixel ? at.map((v, k) => (v + 0.5) / size[k]) : at), { size }), t = target(), [w, h] = port, { uBox: b, uInto } = uniforms, before = t.read;
+      passes.push(((b[2] - b[0]) * uInto[0] * w * (b[3] - b[1]) * uInto[1] * h) / 4);
       run.set({ ...uniforms, uDrawn: !!uniforms.uDrawn, uShown: !!uniforms.uShown, uFrom });
       t.read = ([u, v]) => {
         const at = [(2 * u * (t.w || w)) / w - 1, (2 * v * (t.h || h)) / h - 1].map((c, i) => c / uInto[i]);
@@ -68,16 +72,16 @@ function card() {
     },
   };
   const gl = new Proxy(own, { get(t, k) { if (k in t) return t[k]; if (!/^[A-Z0-9_]+$/.test(String(k))) return () => null; if (!names.has(k)) names.set(k, names.size + 1); return names.get(k); } });
-  return { gl, program: { p: {}, u: new Proxy({}, { get: (t, k) => String(k) }) }, lay: (read) => { target().read = read; }, out: ([x, y]) => canvas.read([(x + 1) / 2, (y + 1) / 2]) };
+  return { gl, program: { p: {}, u: new Proxy({}, { get: (t, k) => String(k) }) }, lay: (read) => { target().read = read; }, out: ([x, y]) => canvas.read([(x + 1) / 2, (y + 1) / 2]), passes };
 }
 /** The shutter's picture of a motion: at a place of the pane, what lies on the canvas. ink(q): what there is at a place of the plane */
-function exposed(lies, step, { ink = bands, dark = true, swift = false, soft = softEnd(step, 2, step, H), open = 1 } = {}) {
+function exposed(lies, step, { ink = bands, dark = true, coarse = false, soft = softEnd(step, 2, step, H), open = 1 } = {}) {
   const c = card(), S = createEdgeShutter(c.gl, c.program), { kappa } = lies(0), plan = planOf(step, open, soft);
   S.size(W * PX, H * PX, PX);
-  S.expose({ lies, plan, dark, swift }, (f, w, h) => {
+  S.expose({ lies, step, plan, dark, coarse }, (f, w, h, px) => {
     // (f is for a pane that is as much larger as more is drawn round it: a place of the drawing, 0 to 1, is one of that)
-    assert.ok(Math.abs(f.x * w - lies(0).x * W) < 0.2 * W && w >= W && h >= H);
-    c.lay(([u, v]) => { const k = swift ? 1 / PX : 1, q = under(f, [(2 * u) / k - 1, (2 * v) / k - 1]); return q && !(kappa < 0 && q === null) ? ink(q) : [0, 0, 0, 0]; });
+    assert.ok(Math.abs(f.x * w - lies(0).x * W) < 0.2 * W && w >= W && h >= H && px === (coarse ? 1 : PX));
+    c.lay(([u, v]) => { const q = under(f, [2 * u - 1, 2 * v - 1]); return q && !(kappa < 0 && q === null) ? ink(q) : [0, 0, 0, 0]; });
   });
   return { ...c, plan };
 }
@@ -107,7 +111,7 @@ test('a pixel is looked up where what stood there then lies in the drawing, in e
   for (const [where, P] of Object.entries(PLANE)) for (const [what, make] of Object.entries(WAYS)) for (const step of [2, 40, 90]) {
     const lies = make(P, step), was = lies(0.5), of = [0, 0.5, 1].map(lies), ways = of.map((now) => backTo(was, now)), run = shader(SHUT_FRAGMENT);
     const rows = (v) => [v.slice(0, 3), v.slice(3, 6), v.slice(6)];
-    run.set({ uBack: ways.map((w) => rows(w.back)), uNow: ways.map((w) => w.now), uThen: ways[0].then, uKind: P, uRoom: [0.5, 0.5], uPart: [1, 1], uUnder: [0.1, 0.6], uMany: 1, uDrawn: false, uShown: false, uFrom: ([u, v]) => [u, v, 0, 1] });
+    run.set({ uBack: ways.map((w) => rows(w.back)), uNow: ways.map((w) => w.now), uThen: ways[0].then, uKind: P, uRoom: [0.5, 0.5], uUnder: [0.1, 0.6], uMany: 1, uDrawn: false, uShown: false, uFrom: ([u, v]) => [u, v, 0, 1] });
     for (const s of [0, 0.25, 0.5, 0.8, 1]) for (const at of [[0, 0], [0.4, 0.3], [-0.5, 0.45], [0.1, -0.7], [-0.6, -0.2]]) {
       const q = under(lies(s), at), said = run.run({ vAt: at, uFirst: s }).oInk;
       if (!q) continue;
@@ -121,8 +125,8 @@ test('a pixel is looked up where what stood there then lies in the drawing, in e
 });
 
 test('what comes of it is the light of all the pictures on the way, over the dark gray and over the light one', () => {
-  for (const [where, P] of Object.entries(PLANE)) for (const [what, make] of Object.entries(WAYS)) for (const [step, dark, swift] of [[6, true, false], [30, false, true], [70, true, true]]) {
-    const lies = make(P, step), { out, plan } = exposed(lies, step, { dark, swift }), [g0, g1] = graysOf(dark), n = 240, long = plan.steps, soft = plan.soft / plan.taps1;
+  for (const [where, P] of Object.entries(PLANE)) for (const [what, make] of Object.entries(WAYS)) for (const [step, dark, coarse] of [[6, true, false], [30, false, true], [70, true, true]]) {
+    const lies = make(P, step), { out, plan } = exposed(lies, step, { dark, coarse }), [g0, g1] = graysOf(dark), n = 240, long = plan.steps, soft = plan.soft / plan.taps1;
     // (the last of them lies just within the rim, where a zoom that brings the picture nearer had none of it as it began: nothing stood there then, and that is so much of its light. The edges had all of theirs up to the rim, in rings)
     for (const at of [[0.05, 0.1], [0.42, 0.33], [-0.45, 0.4], [0.2, -0.6], [0.02, -0.88]]) {
       const sum = [0, 0, 0, 0];
@@ -150,19 +154,32 @@ test('what stands comes out as it went in, whatever its ink and however much of 
     }
   }
   for (const [where, P] of Object.entries(PLANE)) {
-    const none = exposed(WAYS['a slide'](P, 30), 30, { ink: () => [0, 0, 0, 0], swift: true }).out([0.1, 0.2]);
+    const none = exposed(WAYS['a slide'](P, 30), 30, { ink: () => [0, 0, 0, 0], coarse: true }).out([0.1, 0.2]);
     assert.ok(none.every((v) => 255 * Math.abs(v) < 0.45), `${where}: ${none}`);
     // (one colour all over it stays that, wherever it goes: also hard by the edge of the pane, and of the globe)
-    for (const at of [[0, 0], [0.55, 0.5], [-0.68, 0.02], [0.02, -0.92]]) { const all = exposed(WAYS['a slide'](P, 60), 60, { ink: () => [0.2, 0.4, 0.1, 0.5], swift: true }).out(at); [0.2, 0.4, 0.1, 0.5].forEach((v, k) => assert.ok(255 * Math.abs(all[k] - v) < 1, `${where}, at ${at}: ${all}`)); }
+    for (const at of [[0, 0], [0.55, 0.5], [-0.68, 0.02], [0.02, -0.92]]) { const all = exposed(WAYS['a slide'](P, 60), 60, { ink: () => [0.2, 0.4, 0.1, 0.5], coarse: true }).out(at); [0.2, 0.4, 0.1, 0.5].forEach((v, k) => assert.ok(255 * Math.abs(all[k] - v) < 1, `${where}, at ${at}: ${all}`)); }
   }
 });
 
 test('what it needs is made once for a canvas, given back with the edges, and drawn with ahead with nothing to see', () => {
   const made = [], gone = [], c = card(), { gl } = c, seen = [];
   const S = createEdgeShutter(new Proxy(gl, { get: (t, k) => (k === 'createTexture' ? () => { const x = { read: null }; made.push(x); return x; } : k === 'deleteTexture' ? (x) => { gone.push(x); } : k === 'drawArrays' ? () => { seen.push(k); } : t[k]) }), c.program);
-  S.size(1600, 1400, 2); S.size(1800, 1400, 2); S.size(1800, 1400, 2);
-  assert.deepEqual([made.length, gone.length, made.at(-1).w, made.at(-1).h], [4, 2, 1800 + 256, 1400 + 256], 'for a pane of another size anew, and with so much of what lies beside it');
+  assert.deepEqual([[1600, 1400], [1800, 1400], [1800, 1400]].map(([w, h]) => S.size(w, h, 2)), [true, true, false]);
+  assert.deepEqual([made.length, gone.length, made.slice(4).map(({ w, h }) => [w, h])], [8, 4, [[900 + 128, 700 + 128], [900 + 128, 700 + 128], [1800 + 64, 1400 + 64], [1800 + 64, 1400 + 64]]], 'for a pane of another size anew: a coarse pair and one as fine as the canvas, with so much of what lies beside it');
+  // (the first of them into each of the two pictures, which are not alike to the card: one has a depth)
   let drew = 0; for (const n of [0, 1, 2]) S.first(n, () => { drew++; });
-  assert.deepEqual([made.length, gone.length, drew, seen.length], [10, 8, 1, 2]);
-  S.drop(); S.drop(); assert.equal(gone.length, 10);
+  assert.deepEqual([made.length, gone.length, drew, seen.length], [14, 10, 1, 3]);
+  S.drop(); S.drop(); assert.equal(gone.length, 14);
+  // (come back to, the end of Unfold has the canvas that it had, and what the page has learned of the card since holds: gl3.js, edgeGuard)
+  assert.equal(S.size(1800, 1400, 2), false); S.drop(); made.length = 14;
+  // (a screen of one pixel to a CSS pixel has them all as fine as that)
+  S.size(900, 700, 1); assert.equal(made.length, 16);
+});
+
+test('a slow slide is looked up in two passes as fine as the canvas and a swift one in coarse ones, and neither does more than the pane and what little comes in beside it', () => {
+  const pane = W * H * PX * PX;
+  for (const [step, coarse, most] of [[3, false, 2.06], [9, false, 2.06], [20, true, 1.7], [150, true, 1.8]]) {
+    const { passes } = exposed(WAYS['a slide'](PLANE['the plane'], step), step, { coarse }), all = passes.reduce((s, v) => s + v, 0) / pane;
+    assert.deepEqual([passes.length, all < most], [coarse ? 3 : 2, true], `${step} px: ${passes.map((v) => (v / pane).toFixed(2)).join(' + ')} of the canvas`);
+  }
 });

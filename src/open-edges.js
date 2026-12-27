@@ -10,9 +10,10 @@
 // A line is as wide as so many pixels wherever it stands, and is drawn by the card between two points: of the mesh on its way, or of the flat tile, once for every copy.
 //
 //   edgesOf(border, seams, rim)   of an open sheet: its border (open-sheet.js), the number of the seam that each of its glued sides is one side of, and the few points that draw the
-//                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors, goesOn }. The first two are each { ends: the numbers of two points to
-//                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; how many sides the tile has, and how many of those are mirrors; and whether the surface
-//                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp. (Of a tile with funnels the lists tell which stretches lie past a waist: open-beyond.js, edgesPast.) Pure
+//                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors, goesOn, round }. The first two are each { ends: the numbers of two points to
+//                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; how many sides the tile has, and how many of those are mirrors; whether the surface
+//                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp; and round: the numbers of the two points of every stretch of it, those among them.
+//                                 (Of a tile with funnels the lists tell which stretches lie past a waist: open-beyond.js, edgesPast.) Pure
 //   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
@@ -39,7 +40,7 @@ export function edgesOf(border, seams, rim, near = null) {
   const by = (a, b) => { const out = []; for (let from = a, p = a, n = at.size; near && n-- > 0 && p !== b;) { const q = at.get(p)?.to; if (q === undefined) break; if (q !== b && !near(from, q) && p !== from) { out.push([from, p]); from = p; } p = q; if (p === b) out.push([from, b]); } return out.length ? out : [[a, b]]; };
   // (a side may be told in two stretches, one after the other: where the tile was put together of two)
   const glued = (b) => b.side >= 0 || b.mirror >= 0, own = border.filter((b, i) => { const a = border.at(i - 1); return glued(b) && (border.length < 2 || a.side !== b.side || a.mirror !== b.mirror); }), its = own.length ? own : border.filter(glued).slice(0, 1);
-  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening, sides: its.length, mirrors: its.filter((b) => b.mirror >= 0).length, goesOn: !border.every(glued) };
+  return { opening, round: Uint32Array.from([...at].flatMap(([a, { to }]) => [a, to])), flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening, sides: its.length, mirrors: its.filter((b) => b.mirror >= 0).length, goesOn: !border.every(glued) };
 }
 
 let look = null;

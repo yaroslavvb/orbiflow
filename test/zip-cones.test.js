@@ -5,6 +5,7 @@ import { stepsOf, phasesOf } from '../src/zipview.js';
 import { patchOf } from '../src/zipword.js';
 import { parseSignature, makeModel, featuresOf } from '../src/model.js';
 import { ballOf, slots } from '../src/vendor/zipper/zipper/view.js';
+import { createLabels } from '../src/vendor/zipper/render3d-labels.js';
 import { placeGuestMarks } from '../src/guesthelp.js';
 import { markPath } from '../src/marks.js';
 
@@ -136,10 +137,40 @@ test('placeGuestMarks renders crystallographic order SVG paths, cusp dots, occlu
     assert.equal(container.style.visibility, '');
     assert.equal(markEls[1].style.visibility, 'hidden');
 
+    // of a picture that is about to be exposed the stage is told where they stand as that has them (R.onExpose), and nothing is touched on the page; when it has been drawn they are put away, and nothing is reckoned again
+    let asked = 0;
+    const { hidden } = R; R.hidden = (pts) => { asked++; return hidden(pts); };
+    const on = { R, cls: 'zip-mark', checkHidden: true, hideBehind: false }, further = items.map((m) => ({ ...m, p: m.p.map((v) => v + 0.5) }));
+    assert.equal(placeGuestMarks(container, markEls, further, { ...on, ahead: true }), 5);
+    assert.deepEqual([signs.map((s) => s.p), container.style.visibility, asked], [further.map((m) => m.p), '', 1]);
+    R.exposed = true;
+    assert.deepEqual([placeGuestMarks(container, markEls, further, on), container.style.visibility, asked], [5, 'hidden', 1]);
+    assert.deepEqual([placeGuestMarks(container, markEls, further, on), asked], [5, 2], 'asked once more with no such picture before it, they are looked at anew');
+    // (one that was told ahead, and could not be exposed after all, has its elements)
+    placeGuestMarks(container, markEls, items, { ...on, ahead: true }); R.exposed = false;
+    assert.deepEqual([placeGuestMarks(container, markEls, items, on), container.style.visibility], [0, '']);
+    R.hidden = hidden;
+
     // Clearing items hides all pooled marks
     placeGuestMarks(container, markEls, [], { R, cls: 'zip-mark' });
     assert.ok(markEls.every((el) => el.style.visibility === 'hidden'));
   } finally {
     globalThis.document = origDoc;
   }
+});
+
+// (The letters on the pieces of oo stood where the marker had been in the picture before: they trailed it as the pieces came in under a hand that turned the patch)
+test('a letter in an exposed picture stands where its marker is as that is drawn, and one whose marker has gone where it was', () => {
+  const orig = globalThis.document, el = () => ({ style: {}, offsetWidth: 9, offsetHeight: 13 });
+  globalThis.document = { createElement: el };
+  try {
+    const list = [{ p: [1, 2, 3], label: 'o', size: 1 }, { p: [4, 5, 6], label: '×', size: 1 }], pane = { labelLayer: { appendChild() {}, style: {} }, canvas: {}, lineState: { data: new Float32Array(0), count: 0 }, markState: { list }, M: { pv: new Float32Array(16) }, cam: { q: [0, 0, 0, 1], center: [0, 0, 0] }, cssW: 600, cssH: 400, openW: 0, letters: [] };
+    const L = createLabels(pane, { schedule() {}, project: (p) => [100 * p[0], 50 * p[1], true], inPicture: () => true });
+    L.placeLabels();
+    const at = () => pane.letters.map(({ p }) => p);
+    assert.deepEqual(at(), [[1, 2, 3], [4, 5, 6]]);
+    pane.markState.list = [{ p: [1.5, 2, 3], label: 'o' }, { p: [4, 5.5, 6], label: '×' }]; assert.deepEqual(at(), [[1.5, 2, 3], [4, 5.5, 6]]);
+    // (another step has other markers, by other numbers)
+    pane.markState.list = [{ p: [9, 9, 9], label: '×' }]; assert.deepEqual(at(), [[1, 2, 3], [4, 5, 6]]);
+  } finally { globalThis.document = orig; }
 });

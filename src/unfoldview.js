@@ -291,11 +291,11 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
    * while the shutter was open, as the Surface's marks are (gl3-names.js): sharp beside a smeared sheet, it
    * would be the one thing left that is seen as a row of copies.
    */
-  function placeMarks() {
+  function placeMarks(ahead = false) {
     if (!els.labels) return;
     const look = lookNow();
     marksSmeared = placeGuestMarks(els.labels, markEls, points, {
-      R,
+      R, ahead,
       cls: 'unf-mark',
       checkHidden: sheetIsSolid(scene),
       hideBehind: true,
@@ -584,6 +584,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter });
     if (typeof R.setTurn === 'function') R.setTurn(pictureDue);
     // (a frame the renderer draws of its own accord, the still that follows a motion: the marks go sharp with it)
+    if (typeof R.onExpose === 'function') R.onExpose(() => { if (!making && (open || closing)) placeMarks(true); });
     if (typeof R.onDraw === 'function') R.onDraw(() => {
       if (!rendering && !making && (open || closing)) placeMarks();
       // The paper is deliberately absent through gathering, the lead

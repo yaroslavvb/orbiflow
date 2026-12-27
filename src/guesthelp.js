@@ -86,16 +86,20 @@ export function inTurns(work) {
 /**
  * Project and update a pool of crystallographic cone-point (or cusp) SVG markers inside `container` over a render3d stage.
  * They are signs of the stage's too (signs-gl.js), which draws them itself in a frame that it exposes: then these are put away.
+ * ahead: such a frame is about to be drawn (R.onExpose), and it is told where they stand as that has them; when it has been drawn nothing is left to do but to put
+ * these away. (Told after it alone they stood in the next one where this one had them: each trailed its point by what that had moved, as a step of the zip played under a hand that turned the patch)
  * Returns how many it drew.
  */
-export function placeGuestMarks(container, markEls, items, { R, cls = 'unf-mark', colorOf, checkHidden = true, hideBehind = false } = {}) {
+export function placeGuestMarks(container, markEls, items, { R, cls = 'unf-mark', colorOf, checkHidden = true, hideBehind = false, ahead = false } = {}) {
   if (!container) return 0;
   const list = items || [];
-  const okR = !!(R && R.ok !== false);
+  const okR = !!(R && R.ok !== false), told = markEls.told ?? -1;
+  markEls.told = -1;
+  if (!ahead && told >= 0 && okR && R.exposed) { container.style.visibility = 'hidden'; return told; }
   const behind = okR && checkHidden && list.length && typeof R.hidden === 'function' ? R.hidden(list.map((m) => m.p)) : null;
-  const signs = [], away = okR && !!R.exposed;
+  const signs = [], away = ahead || (okR && !!R.exposed);
   let i = 0;
-  if (container.style.visibility !== (away ? 'hidden' : '')) container.style.visibility = away ? 'hidden' : '';
+  if (!ahead && container.style.visibility !== (away ? 'hidden' : '')) container.style.visibility = away ? 'hidden' : '';
   for (const m of list) {
     const isBehind = !!(behind && behind[i]);
     const s = okR && !(hideBehind && isBehind) ? R.project(m.p) : null;
@@ -140,5 +144,6 @@ export function placeGuestMarks(container, markEls, items, { R, cls = 'unf-mark'
     if (el._c.vis) { el._c.vis = false; el.style.visibility = 'hidden'; }
   }
   R?.setSigns?.(signs);
+  if (ahead) markEls.told = signs.length;
   return away ? signs.length : 0;
 }

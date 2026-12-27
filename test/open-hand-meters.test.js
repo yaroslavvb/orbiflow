@@ -44,9 +44,9 @@ const S0 = { zoom: 1, off: [0, 0] };
 
 /** The page's stage with a surface laid open on it, on a card that keeps nothing. show(hand, more): it lies so from now on; turns(n): so many turns of the loop -> what the stage says after each. */
 function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
-  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), gl = createProxyMockGl(), pacer = createMotionPacer({ rate: '60hz', shutter }), pane = { width: W, height: H };
+  const heard = {}, clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), gl = createProxyMockGl(), pacer = createMotionPacer({ rate: '60hz', shutter }), pane = { width: W, height: H };
   const canvas = {
-    width: 0, height: 0, style: {}, parentElement: null, setAttribute() {}, setPointerCapture() {}, releasePointerCapture() {}, addEventListener() {},
+    width: 0, height: 0, style: {}, parentElement: null, setAttribute() {}, setPointerCapture() {}, releasePointerCapture() {}, addEventListener: (type, f) => { heard[type] = f; },
     getContext: (k) => (k === 'webgl2' ? gl : null), getBoundingClientRect: () => ({ left: 0, top: 0, ...pane }),
   };
   gl.canvas = canvas;
@@ -66,7 +66,9 @@ function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
   const turns = (n, act = () => {}) => Array.from({ length: n }, (_, i) => { clock.tick(FRAME); act(i); stage.tick(clock.now(), pacer.step(clock.now(), { policy: 'catch' })); return { ...stage.blurInfo(), slid: stage.slid(), shaping: stage.loopState(clock.now()).shaping }; });
   // (its first picture makes the figure, and its second goes through every pass with no way to go: gl3.js, warming)
   turns(6); show(); turns(6);
-  return { stage, kappa, shape, stood, show, turns, by: (M) => show(moved(hand, M, stood)), sized: (width, height = H, beside = null) => { Object.assign(pane, { width, height }); panel.left = beside; stage.invalidateRect(); } };
+  /** Two fingers slide over the canvas, so many px. */
+  const wheel = (deltaX, deltaY) => heard.wheel({ deltaX, deltaY, deltaMode: 0, timeStamp: clock.now(), preventDefault() {} });
+  return { stage, kappa, shape, stood, show, turns, wheel, wait: (ms) => clock.tick(ms), by: (M) => show(moved(hand, M, stood)), sized: (width, height = H, beside = null) => { Object.assign(pane, { width, height }); panel.left = beside; stage.invalidateRect(); } };
 }
 /** The longest way that a place of the pane has gone between two pictures, CSS px: by a row of places every ten px. */
 function longest(way) {
@@ -316,6 +318,27 @@ test('of an even slide of what lies open no picture is a ghost, and every one is
   assert.deepEqual([flat.blurTaps, flat.blurSteps, flat.blurBox], [96, 2, false]); assert.deepEqual(flat, ghostExposureFields({ ...snap, paneKey: 'gl3' }, 120));
 });
 
+// A figure that opens comes to face the eye as it does, and ever less of a turn is seen of it. Its shutter goes by the way that its picture really goes, and leaves one that stands sharp; and the meter took the eye's turn, as if the figure stood
+// shut: of a swipe over ∗642, two fifths open, 280 of 431 pictures were told as ghosts, in red, and not one pixel of it had moved by more than a level (Sun 27 Dec 2026, by a reader).
+test('of a figure that stands part of the way open the way that its picture went is counted, which the stage says, its shutter open or not; and of one that is shut its eye\'s', (t) => {
+  for (const [open, shutter] of [[0.5, 2], [0.5, 0], [1, 2]]) {
+    const S = openStage(t, '*642', { shutter }), ghosts = [], says = `${open} shut, ${shutter ? 'the shutter on' : 'and off'}`;
+    const G = createSurfaceGhosts({ c3El: { width: W, height: H }, meter: { syncMon: { drawHz: () => 60 } }, tell: { ghost: (g, x) => ghosts.push({ ...g, on: x.blurActive }) }, guests: { canvas: () => ({}), view: () => null }, getStage: () => S.stage, isShown3: () => true });
+    S.show(null, { t: open, tile: 0 }); S.turns(6);
+    let at = 5000, was = S.stage.camera().q;
+    const eyes = [], look = () => { const { q } = S.stage.camera(), half = Math.min(1, Math.abs(q.reduce((s, v, i) => s + v * was[i], 0))); eyes.push((2 * Math.acos(half) * H) / 2 / 1.02); was = q; G.frame((at += FRAME)); };
+    look();
+    const said = [];
+    for (let i = 0; i < 12; i++) { said.push(...S.turns(1, () => S.wheel(20, 8))); look(); }
+    const went = said.slice(4).map((x) => x.went), eye = eyes.slice(5), told = ghosts.slice(4).map((g) => g.stepPx);
+    assert.ok(eye.every((px) => px > 20), `${says}: the eye turns by ${eye.map((v) => v.toFixed(0))} px`);
+    if (open === 1) { assert.ok(went.every((v) => v === null) && told.every((v, i) => Math.abs(v - eye[i]) < 0.1), `${says}: ${told} for ${eye}`); continue; }
+    assert.ok(went.every((v) => v > 0.1 && v < 0.5 * eye[0]), `${says}: its picture went ${went.map((v) => v.toFixed(2))} px, for ${eye.map((v) => v.toFixed(1))} of its eye`);
+    assert.ok(told.length === went.length && told.every((v, i) => Math.abs(v - went[i]) < 1e-9), `${says}: and that is told, ${told}`);
+    assert.equal(said.at(-1).blurActive, shutter > 0, says);
+  }
+});
+
 test('the eye of the closed figure may stand elsewhere once what lay open folds up, and that is no turn that anybody saw', () => {
   const ghosts = [], eye = { q: [0, 0, 0, 1], slid: null }, stage = { camera: () => ({ q: eye.q, zoom: 1, margin: 1.02 }), rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ screenFixed: !!eye.slid, ...SHARP }), slid: () => eye.slid };
   const G = createSurfaceGhosts({ c3El: { width: 1600, height: 1200 }, meter: { syncMon: { drawHz: () => 60 } }, tell: { ghost: (g) => ghosts.push(g.stepPx) }, guests: { canvas: () => ({}), view: () => null }, getStage: () => stage, isShown3: () => true });
@@ -515,4 +538,19 @@ test('that time goes into the next report where the picture comes after this one
   // (six px, and no frame counted as yet)
   event('pointerdown', 3000); event('pointermove', 3016, 306, 2); camera(6); event('pointerup', 3040, 306);
   const small = log.flush('periodic'); assert.ok(small, 'the report is kept'); assert.ok(small.trace.find((s) => s.op === 'surface-drag').actualMs > 0);
+});
+
+// (The edges at the end of Unfold go through a shutter of their own, and the pictures of a slide with them never came to the guard on late frames: on a card for which they were too much every slide came late, and nothing was given up. Sun 27 Dec 2026)
+test('a card that comes late with the edges of a slow slide is given coarser ones, whatever the pace, and the fine ones again after a calm while; and what a swift slide has is no matter of the card\'s', (t) => {
+  const S = openStage(t, '442'), step = slide(0, 0.01), swift = slide(0, 0.2), fine = [];
+  /** So many pictures of a slide, each `of` of them a refresh late: were the edges of each as fine as the canvas? */
+  const slides = (n, M, of = 0) => { fine.length = 0; S.turns(n, (i) => { if (of && i % of === of - 1) S.wait(FRAME); S.show(null, { tile: 1, lines: true, went: { by: M, zoom: 1, off: [0, 0] } }); if (i) fine.push(S.stage.edges().fine); }); assert.ok(S.stage.edges().exposed); return fine.slice(); };
+  const px = () => S.stage.edges().step;
+  assert.ok(slides(80, step, 20).every(Boolean) && px() > 1 && px() < 8, `one picture in twenty late, at ${px()} px: nothing is given up`);
+  const late = slides(60, step, 6);
+  assert.ok(late[0] && !late.at(-1), 'one in six late: they are drawn coarser');
+  assert.ok(slides(200, step).every((v) => !v), 'and stay so for a while');
+  assert.ok(slides(150, step).at(-1), 'and as nothing is late they are fine again');
+  assert.ok(slides(6, swift).slice(2).every((v) => !v) && slides(6, step).at(-1), `a swift one has coarse ones, at ${px()} px, and the next slow one fine`);
+  slides(60, step, 6); S.stage.setMotion({}); assert.ok(slides(4, step).at(-1), 'what the page sets anew gives all of it back');
 });

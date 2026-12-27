@@ -38,6 +38,8 @@ const MARK_R = 6;
 const MARK_NUDGE = 14;
 /** On a sheet that opens a mark comes to stand so many css px from its point, outward from the sheet's middle, when so much of the way is made; and one that stood behind the figure is seen from here to there. */
 const SHEET_OFF = 12, SHEET_WAY = 0.35, SHEET_SEEN = [0.3, 0.6];
+/** The yellow plate of a chosen name stands so far from the place that its element is set down at, css px: by its margin (page.css, .fig-label.is-on). A cut's number has none, chosen or not. */
+const PLATE_OFF = { 'is-on': [-6, -3] };
 /** How far that is: for a place `x` of a thing `half` to either side of it, in a picture `size` wide. */
 export const nudgeIn = (x, half, size) => Math.max(-MARK_NUDGE, Math.min(MARK_NUDGE, x < half + 1 ? half + 1 - x : x > size - half - 1 ? size - half - 1 - x : 0));
 
@@ -357,7 +359,7 @@ export function createFigureNames(layer, fov) {
     for (const one of told) {
       const { text, cls, rgb, sym } = one, q = seenAt(one, cam, sheet, {}), left = leftOf(one);
       if (!q || left < 0.02) continue;
-      const by = [nudgeIn(q.x, wideOf(sym, text) / 2, width), nudgeIn(q.y, 9, height)];
+      const off = PLATE_OFF[cls] || [0, 0], by = [nudgeIn(q.x, wideOf(sym, text) / 2, width) + off[0], nudgeIn(q.y, 9, height) + off[1]];
       ours.push({ one, by, x: q.x + by[0], y: q.y + by[1] });
       list.push({ left, look: signLook({ sym, box: MARK_SIZE, r: MARK_R, text, plate: cls, ink: rgb && `rgb(${rgb.map((v) => Math.round(255 * v)).join(',')})` }) });
     }

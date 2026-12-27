@@ -54,8 +54,9 @@ void main() {
   vec4 a = uVP * vec4(world, 1.0), b = uVPs * vec4(prevWorld, 1.0);
   vD = (a.xy / a.w - b.xy / b.w) * uHalf * uStepScale;
   // Trailing surface side stretches back to prevWorld so the gather covers swept ground
-  // (uOut: the normal points out of the figure, 1, or into it, -1)
-  gl_Position = uOut * dot(vec2(dot(n, uRight), dot(n, uUp)), vD) < 0.0 ? b : a;
+  // (uOut: the normal points out of the figure, 1, or into it, -1. 0: these are the four corners of what a stretch of a sheet's border sweeps, and the normal's place has at which end of its way each is, 1 where it
+  // was and -1 where it is)
+  gl_Position = (uOut == 0.0 ? aNrm.x > 0.0 : uOut * dot(vec2(dot(n, uRight), dot(n, uUp)), vD) < 0.0) ? b : a;
 }`;
 /** A way of so many px, as the ink that the gather reads it from. */
 export const WAY_GLSL = `

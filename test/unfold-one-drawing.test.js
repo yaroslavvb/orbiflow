@@ -336,6 +336,10 @@ test('the shutter takes a turn that is said to be one over a step of the same su
     // (what was said holds for one frame, and is not kept for the next)
     turned(null, 'move');
     assert.equal(turned(step), 'content');
+    // (and who lays signs over it is told before a picture that is exposed, and not before a sharp one: they go with what has just moved)
+    const told = []; R.onExpose(() => told.push('before')); R.onDraw(() => told.push('after'));
+    turned(step, 'move'); assert.deepEqual(told.splice(0), ['after', 'before', 'after']);
+    turned(step); assert.deepEqual(told, ['after', 'after']);
   } finally { restore(); }
 });
 
