@@ -4,7 +4,7 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
+import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, markFill, markRimInk, MARK_UNIT,
@@ -1270,7 +1270,8 @@ export function createEuclidDrawer(labelTracker) {
     labelChooser.beginFrame(`${chartId}|${sc.key || ''}|${o.names.join('\0')}`, viewNums, calm);
     const refR = Math.max(100, 0.5 * Math.min(W, H));
     const maxMatchPx = Math.max(72, 0.22 * Math.min(W, H));
-    const placed = [], names = [];
+    // (a name stands by the copy nearest the middle: the chart's own, or, far in on Riemann's sphere, whose middle is far outside the pane, the picture's. All of them stood at the pane's side there, and from a hundred thousand times on at its left edge, where they went out one after another under a hand)
+    const [midX, midY] = listedRound(G) ? [0.5 * W, 0.5 * H] : [cx, cy], placed = [], names = [];
     for (let f = 0; f < n; f++) {
       const text = o.names[f];
       if (!text) continue;
@@ -1280,7 +1281,7 @@ export function createEuclidDrawer(labelTracker) {
         const pillY = py - ringOff;
         labelTracker?.candidate(f, px, pillY);
         const overlap = placed.some((q) => Math.abs(q.x - px) < 0.5 * (q.wide + wide) + 2 && Math.abs(q.y - pillY) < 20);
-        const score = 1 / (1 + Math.hypot(px - cx, py - cy) / refR);
+        const score = 1 / (1 + Math.hypot(px - midX, py - midY) / refR);
         cands.push({ px, py: pillY, score, health, p: [at[0], at[1]], v: [px, py, [at[0], at[1], 1]], overlap });
       };
       for (const c of byF[f] || NONE) {

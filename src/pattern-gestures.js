@@ -214,7 +214,8 @@ const createNotchGlide = (tau, eps) => {
 
 const empty4 = (q) => { q.b0 = q.b1 = q.r0 = q.r1 = 0; };
 const size4 = (q) => Math.abs(q.b0) + Math.abs(q.b1) + Math.abs(q.r0) + Math.abs(q.r1);
-const createBurstBuffer = (minStallMs) => {
+// (least(): so little of what was held back is made at once, in the unit of what is pushed)
+const createBurstBuffer = (minStallMs, least = () => 1e-6) => {
   const pend = { b0: 0, b1: 0, r0: 0, r1: 0, count: 0, minT: Infinity, maxT: -Infinity, has: false };
   const carry = { b0: 0, b1: 0, r0: 0, r1: 0, left: 0 };
   let evAt = -1e9, recvAt = -1e9, burstGap = 0, idleFrames = 0;
@@ -241,7 +242,7 @@ const createBurstBuffer = (minStallMs) => {
     if (evT > pend.maxT) pend.maxT = evT;
     pend.has = true;
   };
-  const hasCarry = () => carry.left > 0 || size4(carry) > 1e-9;
+  const hasCarry = () => carry.left > 0 || size4(carry) > 1e-3 * least();
   const take = (nomDt) => {
     const carried = hasCarry();
     if (!pend.has && !carried) { idleFrames += 1; return null; }
@@ -269,12 +270,12 @@ const createBurstBuffer = (minStallMs) => {
     } else {
       // Normal cadence resumed: deliver new input immediately and bleed any prior burst carry smoothly to zero lag.
       const bleed = !carried ? 1
-        : (size4(carry) < 1e-6) ? 1
+        : (size4(carry) < least()) ? 1
         : (carry.b0 * pend.b0 + carry.b1 * pend.b1 + carry.r0 * pend.r0 + carry.r1 * pend.r1 < 0) ? 1
         : 0.15;
       const cb0 = carry.b0 * bleed, cb1 = carry.b1 * bleed, cr0 = carry.r0 * bleed, cr1 = carry.r1 * bleed;
       carry.b0 -= cb0; carry.b1 -= cb1; carry.r0 -= cr0; carry.r1 -= cr1;
-      carry.left = size4(carry) > 1e-6 ? Math.max(1, carry.left - 1) : 0;
+      carry.left = size4(carry) > least() ? Math.max(1, carry.left - 1) : 0;
       if (carry.left === 0) empty4(carry);
       b0 = pend.b0 + cb0; b1 = pend.b1 + cb1; r0 = pend.r0 + cr0; r1 = pend.r1 + cr1;
     }
@@ -904,7 +905,8 @@ export function attachPatternGestures(
   let wPxPerUnit = 0, wPrevPx = 0;
   let zRem = 0, zLead = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
   let tPrev = 0, turning = false, tAnchor = null;
-  const wBurst = createBurstBuffer(36), zBurst = createBurstBuffer(36), gTurnBurst = createBurstBuffer(28);
+  // (a hundred thousand times in on Riemann's sphere all of a swipe is less than that millionth of its radius)
+  const wBurst = createBurstBuffer(36, () => leastStep(1e-6, 5e-4)), zBurst = createBurstBuffer(36), gTurnBurst = createBurstBuffer(28);
   const clearPan = () => {
     rem = [0, 0]; lead = [0, 0];
     wm0x = wm1x = wm2x = wm0y = wm1y = wm2y = 0;

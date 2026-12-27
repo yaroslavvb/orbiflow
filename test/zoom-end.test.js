@@ -281,6 +281,20 @@ test('a thousand times in, a slide of two fingers on a trackpad comes to rest as
   }
 });
 
+test('at any depth a slide on a trackpad whose events come late, four of them at once, goes on as evenly as it does near by', () => {
+  // (what is held back of such a burst is let out by and by: by numbers told in the ball's radius all of it came in one picture from a hundred thousand times on, a step of 18 px after one of 9)
+  const steps = [3, 1e4, 1e6, 1e10].map((zoom) => {
+    const pic = picture('442');
+    try {
+      const { disc, camera } = pic, [x, y] = [852, 541], px = [], swipe = (n) => { for (let k = n; k--;) disc.wheel({ clientX: x, clientY: y, deltaX: -9, deltaY: 5, deltaMode: 0, wheelDeltaX: 27, wheelDeltaY: -15, timeStamp: pic.now - 16 * k, preventDefault: noop }); };
+      camera.setZoom(zoom);
+      for (let i = 0; i < 24; i++) { pic.now += 1000 / 60; swipe(i < 8 || i > 11 ? 1 : i < 11 ? 0 : 4); const was = pic.at(x, y); disc.step(pic.now, 1000 / 60); px.push(pic.apart(was, pic.at(x, y))); }
+      return px;
+    } finally { pic.end(); }
+  });
+  for (const far of steps.slice(1)) assert.ok(far.every((v, i) => Math.abs(v - steps[0][i]) < 0.4), `near by ${steps[0].map((v) => v.toFixed(1)).join(' ')}, and far in ${far.map((v) => v.toFixed(1)).join(' ')}`);
+});
+
 test('at any depth a hand holds what it has: ten thousand times in as ten thousand million, a drag, a trackpad\'s slide and two fingers take the place under them along, and the wheel brings it back out', () => {
   for (const [notches, dx] of [[66, 3], [115, 0.1], [180, 0]]) {
     const pic = picture('442');
