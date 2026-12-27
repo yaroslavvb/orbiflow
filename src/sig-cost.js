@@ -65,7 +65,7 @@ export function createSigCost({ $, field }) {
 
   costEl.addEventListener('click', () => {
     try { field.focus({ preventScroll: true }); } catch { field.focus(); }
-    field.setSelectionRange(field.value.length, field.value.length);
+    field.setSelectionRange(field.value.length, field.value.length);   // (a press on the cost is one beside the name: page-sig-field.js, standsAtEnd)
   });
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver((entries) => {

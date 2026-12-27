@@ -13,28 +13,27 @@ const CARET_MS = 350;
 
 /**
  * Back in the field he goes on with the name that is there. His note of Sun 13 Dec 2026, 09:00: "when I type an OrbiFault spec there, click away, and then click back at it to append, it actually replaces the whole
- * thing. Instead, I should be able to, append to it and press backspace." So the caret stands at the end of the name, and nothing of it is selected, whatever has brought him: a finger, the Pencil, the Tab key, the page.
- * A mouse's caret is where it was pressed, as in any field; and a selection is left to whoever made it, himself or a helper that writes the field anew. (From Sun 6 Dec 2026 to then the whole name was offered to be
- * typed over.)
+ * thing. Instead, I should be able to, append to it and press backspace." So the caret stands at the end of the name, and nothing of it is selected, when a finger, the Pencil or the Tab key has brought him. A mouse's
+ * caret is where it was pressed, as in any field; and a selection is left to whoever made it, himself or a helper that writes the field anew. (From Sun 6 Dec 2026 to then the whole name was offered to be typed over.)
  */
 function standsAtEnd(field, isPassing) {
-  // (how: what is about to bring the focus, 'mouse', 'touch', 'pen' or the Tab 'key'; away: the window went, and not he; coming: he has just come, and by what)
-  let how = '', away = false, coming = '', timer = 0;
+  // (how: what is about to bring the focus, 'mouse', 'touch', 'pen' or the Tab 'key'; coming: he has just come, and by which of the last three; away: the window went with the caret in the field, and not he)
+  let how = '', coming = '', timer = 0, away = false;
   const isIn = () => document.activeElement === field && !away, isRange = () => field.selectionStart !== field.selectionEnd;
   const toEnd = () => { const n = field.value.length; if (field.selectionStart !== n) caretTo(field, n); };
   const came = () => { clearTimeout(timer); coming = ''; };
+  // (a range that a finger has made meanwhile is a long press, and his)
+  const look = () => { if (coming && isIn() && (coming === 'key' || !isRange())) toEnd(); };
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') { how = 'key'; setTimeout(() => { how = ''; }, 0); } }, true);
   field.addEventListener('pointerdown', (ev) => { came(); how = isIn() ? '' : ev.pointerType; });
   field.addEventListener('pointercancel', () => { how = ''; });
   field.addEventListener('focus', () => {
-    const by = how, back = away;
+    came();
+    if (how && how !== 'mouse' && !isPassing()) { coming = how; timer = setTimeout(() => { look(); came(); }, CARET_MS); toEnd(); setTimeout(look, 0); }
     how = ''; away = false;
-    if (isPassing() || by === 'mouse' || (!by && (back || isRange()))) return;
-    toEnd();
-    came(); coming = by || 'page'; timer = setTimeout(came, CARET_MS);
   });
-  // (a range that a finger has made meanwhile is a long press, and his)
-  document.addEventListener('selectionchange', () => { if (coming && isIn() && (coming === 'key' || !isRange())) toEnd(); });
+  // (WebKit does not always tell of it when the Tab key has selected the name: it is looked at in the next turn of the page, too)
+  document.addEventListener('selectionchange', look);
   for (const type of ['keydown', 'input']) field.addEventListener(type, came);
   field.addEventListener('blur', () => { came(); away = document.activeElement === field; });
 }

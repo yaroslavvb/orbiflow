@@ -39,8 +39,10 @@ const BROWSER = `window.hand ||= (() => {
     f, caret, edit, key,
     /** A press of 'mouse', 'touch' or 'pen' on the field: the browser's own caret goes to a, or it selects from a to b. (A finger has gone before the focus comes) */
     press(kind, a, b) { point('pointerdown', kind); if (kind !== 'mouse') point('pointerup', kind); f.focus(); caret(a, b); if (kind === 'mouse') point('pointerup', kind); tell(f, PointerEvent, 'click', { pointerType: kind }); },
-    /** The Tab key, which selects all of a field that it comes to: Chrome before the page hears of it, WebKit after. */
-    tab(chrome) { tell(document.body, KeyboardEvent, 'keydown', { key: 'Tab' }); if (chrome) f.setSelectionRange(0, f.value.length); f.focus(); if (!chrome) f.setSelectionRange(0, f.value.length); tell(document, Event, 'selectionchange'); tell(f, KeyboardEvent, 'keyup', { key: 'Tab' }); },
+    /** The Tab key, which selects all of a field that it comes to: Chrome before the page hears of it, WebKit after, and at times with no word of it (seen in the Mac's own, Sun 27 Dec 2026). */
+    tab(chrome) { tell(document.body, KeyboardEvent, 'keydown', { key: 'Tab' }); if (chrome) caret(0, f.value.length); f.focus(); if (!chrome) f.setSelectionRange(0, f.value.length); tell(f, KeyboardEvent, 'keyup', { key: 'Tab' }); },
+    /** A helper that writes the field anew selects all of it. Chrome's select() brings the focus first, with the caret of the last time; and where the page moves that caret, there is no selection after it. */
+    helper() { caret(2); f.focus(); if (f.selectionStart === 2) f.select(); },
     sign(c) { key(c, () => edit('insertText', c, ...ends())); },
     paste(text) { edit('insertFromPaste', text, ...ends()); },
     back() { const [a, b] = ends(); key('Backspace', () => { if (b) edit('deleteContentBackward', null, a === b ? a - 1 : a, b); }); },
@@ -64,31 +66,33 @@ test('back in the field, by whatever way, the caret stands at the end of the nam
   // (a finger's and a pencil's own caret goes where they came down, on the name's first sign; the cost stands beside the name)
   const WAYS = [
     ['a finger', "hand.press('touch', 1)"], ['the Pencil', "hand.press('pen', 0)"], ['the Tab key in Chrome', 'hand.tab(true)'], ['the Tab key in WebKit', 'hand.tab(false)'],
-    ['a press on the cost', "document.getElementById('sig-cost').click()"], ['the page itself', 'hand.f.focus()'], ['a mouse, beside the name', "hand.press('mouse', 4)"],
+    ['a press on the cost', "document.getElementById('sig-cost').click()"], ['a mouse, beside the name', "hand.press('mouse', 4)"],
   ];
   const said = await walk([
-    WAYS.map(([, enter]) => [anew, run(enter), SAYS, run("hand.sign('2')"), SAYS, run('hand.back()'), SAYS, run('hand.back()'), SAYS]),
-    // (and on from there: a paste, an arrow to another place of the name and a sign there; left, and back in what he has typed)
-    run("hand.paste('2*2')"), SAYS, run("hand.key('ArrowLeft', () => hand.caret(4))"), run("hand.sign('3')"), SAYS, run('hand.f.blur()'), run(WAYS[0][1]), SAYS,
+    WAYS.map(([, enter]) => [run(enter), SAYS, run("hand.sign('2')"), SAYS, run('hand.back()'), SAYS, run('hand.f.blur()')]),
+    // (and on from there: Backspace again, a paste, an arrow to another place of the name and a sign there; left, and back in what he has typed)
+    run(WAYS[0][1]), run('hand.back()'), SAYS, run("hand.paste('32')"), SAYS, run("hand.key('ArrowLeft', () => hand.caret(4))"), run("hand.sign('3')"), SAYS, run('hand.f.blur()'), run(WAYS[0][1]), SAYS,
   ]);
   WAYS.forEach(([way], i) => {
-    const [came, sign, back, again] = said.slice(4 * i, 4 * i + 4);
+    const [came, sign, back] = said.slice(3 * i, 3 * i + 3);
     assert.deepEqual([came.value, came.sel, came.in, came.dimmed], ['3333', [4, 4], true, false], `${way}: as he comes`);
     assert.deepEqual([sign.value, sign.sel, sign.sig], ['33332', [5, 5], '33332'], `${way}: a 2`);
-    assert.deepEqual([back, again].map((s) => [s.value, s.sig]), [['3333', '3333'], ['333', '333']], `${way}: Backspace, twice`);
+    assert.deepEqual([back.value, back.sig], ['3333', '3333'], `${way}: Backspace`);
   });
-  const [paste, arrow, left] = said.slice(4 * WAYS.length);
-  assert.deepEqual([paste.value, paste.sig, paste.sel], ['3332*2', '3332*2', [6, 6]]);
-  assert.deepEqual([arrow.value, arrow.sel], ['33323*2', [5, 5]]);
-  assert.deepEqual([left.value, left.sel, left.in], ['33323*2', [7, 7], true]);
+  const [again, paste, arrow, left] = said.slice(3 * WAYS.length);
+  assert.deepEqual([again.value, again.sig], ['333', '333']);
+  assert.deepEqual([paste.value, paste.sig, paste.sel], ['33332', '33332', [5, 5]]);
+  assert.deepEqual([arrow.value, arrow.sel], ['333332', [5, 5]]);
+  assert.deepEqual([left.value, left.sel, left.in], ['333332', [6, 6], true]);
 });
 
 test('a mouse has its caret where it was pressed, a selection is whoever made it, and what one does in the field is left alone', async () => {
   const TRIES = [
     ['a click on the name', "hand.press('mouse', 1)", [1, 1], '32333'], ['three clicks', "hand.press('mouse', 0, 4)", [0, 4], '2'],
     ['a long press', "hand.press('touch', 0, 4)", [0, 4], '2'],
-    // (a helper that writes the field anew selects all of it and then goes into it: a browser's own fill, a screen reader, a check)
-    ['a helper', 'hand.f.select(); hand.f.focus()', [0, 4], '2'],
+    ['a helper', 'hand.helper()', [0, 4], '2'], ['a helper that selects before it goes in', 'hand.f.select(); hand.f.focus()', [0, 4], '2'],
+    // (left while it was selected: the browser has the selection there again when a press on the cost brings the focus)
+    ['the cost, with the name selected before', "hand.press('mouse', 0, 4); hand.f.blur(); document.getElementById('sig-cost').click()", [4, 4], '33332'],
     ['a second tap', "hand.press('touch', 3); hand.press('touch', 1)", [1, 1], '32333'],
     ['the caret drawn along by its handle, a while after the tap', [run("hand.press('touch', 3)", 40), run('hand.caret(2)')], [2, 2], '33233'],
     ['an arrow right after the Tab key', "hand.tab(false); hand.key('ArrowLeft', () => hand.caret(3))", [3, 3], '33323'],
