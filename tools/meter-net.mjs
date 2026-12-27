@@ -39,18 +39,21 @@ const site = await servePage(fs.readFileSync(opt.html)), bin = resolveChromeBin(
 const browser = await (await loadPlaywright()).chromium.launch({ headless: true, ...(bin ? { executablePath: bin } : {}), args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 
 const context = contextOf(pick(opt.device)[0]), through = (view) => goThrough(browser, `${site.origin}/`, view, { context, rest: opt.rest, faults: !opt.clean });
+// (written after every view: a run that is stopped keeps what it has)
+const seconds = () => Math.round((performance.now() - began) / 1000), keep = () => { if (opt.out) fs.writeFileSync(opt.out, `${JSON.stringify({ schema: 'orbiflow-meter-net/v1', build: rows.find((r) => r.is)?.is.build ?? null, device: opt.device, listed: all.length, seconds: seconds(), rows })}\n`); };
+if (opt.out) fs.mkdirSync(path.dirname(path.resolve(opt.out)), { recursive: true });
 const known = (view, f) => KNOWN.find((k) => k.view.test(view.name) && k.what.test(`${f.at}: ${f.what}`)), queue = views.slice(), until = opt.minutes ? began + 60000 * opt.minutes : Infinity;
 await Promise.all(Array.from({ length: Math.max(1, Math.min(opt.jobs, queue.length)) }, async () => {
   while (queue.length && performance.now() < until) {
     const view = queue.shift(), t0 = performance.now();
     const got = await Promise.race([through(view), new Promise((r) => { setTimeout(() => r({ note: 'not through after two minutes' }), 120000).unref(); })]).catch((e) => ({ note: `could not be gone through: ${String(e.message).slice(0, 160)}` }));
     const row = { name: view.name, hash: view.hash, ...got, found: (got.found ?? []).map((f) => ({ ...f, ...(known(view, f) ? { known: known(view, f).why } : {}) })), ms: Math.round(performance.now() - t0) }, bad = row.found.filter((f) => !f.known);
-    rows.push(row);
+    rows.push(row); keep();
     console.log(`${bad.length || (row.note && !row.stands) || row.errors?.length ? 'FAIL' : row.stands ? '   -' : row.unseen ? 'part' : 'ok  '} ${row.name}${row.motion ? ` (${row.motion})` : ''}${row.note ? `: ${row.note}` : ''}${row.unseen ? ': the pane is not looked at' : ''}${row.found.map((f) => `\n       ${f.at}: ${f.what}${f.known ? `   (known: ${f.known})` : ''}`).join('')}${row.errors?.length ? `\n       ERRORS ${row.errors.join(' | ')}` : ''}   ${(row.ms / 1000).toFixed(0)} s`);
   }
 }));
 await browser.close(); site.server.close();
-const wrong = rows.filter((r) => r.errors?.length || r.found.some((f) => !f.known) || (r.note && !r.stands)), seconds = Math.round((performance.now() - began) / 1000);
-if (opt.out) { fs.mkdirSync(path.dirname(path.resolve(opt.out)), { recursive: true }); fs.writeFileSync(opt.out, `${JSON.stringify({ schema: 'orbiflow-meter-net/v1', build: rows.find((r) => r.is)?.is.build ?? null, device: opt.device, listed: all.length, seconds, rows })}\n`); }
-console.log(`${rows.length} of ${views.length} views in ${seconds} s: wrong in ${wrong.length}; the pane not looked at in ${rows.filter((r) => r.unseen).length}; no such view or motion: ${rows.filter((r) => r.stands).length}`);
+const wrong = rows.filter((r) => r.errors?.length || r.found.some((f) => !f.known) || (r.note && !r.stands));
+keep();
+console.log(`${rows.length} of ${views.length} views in ${seconds()} s: wrong in ${wrong.length}; the pane not looked at in ${rows.filter((r) => r.unseen).length}; no such view or motion: ${rows.filter((r) => r.stands).length}`);
 process.exit(wrong.length ? 1 : 0);

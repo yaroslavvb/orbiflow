@@ -4,7 +4,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 import { LEAST_PAINTED, cardAtOnce, paintedShare, paneLacks, paneReadyScript, pictureFault, untilPictured } from '../tools/lib/pane-ready.mjs';
 import { installSteppedClock } from '../tools/perf/stepped-cost.mjs';
@@ -93,10 +92,10 @@ test('a frame of the ruler\'s lasts until the card is through and the programs b
 });
 
 test('every tool that turns the page\'s clock waits for the picture, or has a card that answers at once', () => {
-  const root = path.join(import.meta.dirname, '..'), all = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []));
+  const dir = new URL('../tools/', import.meta.url), all = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.mjs')), text = (f) => fs.readFileSync(new URL(f, dir), 'utf8');
   const clock = /performance\.now = |virtualClockInitScript|import \{[^}]*\b(clockInit|ownScreen|steppedInit)\b[^}]*\} from/, asks = /pane-ready\.mjs|\b[sS]\.made\(|S\.made = |shaders\(\)\.active|parallel_shader/;
   // (neither has a page: the meters' record and the loop, fed in Node)
-  const none = ['tools/lib/meter-tape.mjs', 'tools/lib/page-tape.mjs'], text = (f) => fs.readFileSync(path.join(root, f), 'utf8'), ours = all('tools').filter((f) => !/^tools\/check\/(?!helpers\/(own-screen|stepped)\.mjs)/.test(f) && clock.test(text(f)));
+  const none = ['lib/meter-tape.mjs', 'lib/page-tape.mjs'], ours = all.filter((f) => !/^check\/(?!helpers\/(own-screen|stepped)\.mjs)/.test(f) && clock.test(text(f)));
   assert.ok(ours.length >= 14, `the search finds them: ${ours.length}`);
   assert.deepEqual(ours.filter((f) => !none.includes(f) && !asks.test(text(f))), []);
   assert.deepEqual(none.filter((f) => !ours.includes(f)), []);

@@ -31,17 +31,18 @@ test('five nights go through the list, and one that ends early leaves other view
 
 const quiet = { skips: 0, pops: [], popped: 0, ghosts: 0, moved: 100, step: 40, alarms: [], looks: 60, drawn: 130, went: 3 };
 const right = { alone: { ...quiet, moved: 0 }, clean: quiet, motion: 'scroll', spoilt: {
-  stays: { ...quiet, asked: 3, skips: 3 }, shut: { ...quiet, ghosts: 20, alarms: ['severe-ghosting'] }, missing: { ...quiet, popped: 1, pops: ['pixels 4.0'] }, empty: { ...quiet, popped: 2, alarms: ['content-vanished'] } } };
+  shut: { ...quiet, asked: 3, skips: 3, ghosts: 20, alarms: ['severe-ghosting'] }, missing: { ...quiet, popped: 1, pops: ['pixels 4.0'] }, empty: { ...quiet, popped: 2, alarms: ['content-vanished'] } } };
 
 test('meters that are right say nothing where nothing is wrong, and tell each of the four faults', () => {
   assert.deepEqual(judgeView(right), { found: [], unseen: false });
   const but = (part, more) => judgeView({ ...right, ...(part in right ? { [part]: { ...right[part], ...more } } : { spoilt: { ...right.spoilt, [part]: { ...right.spoilt[part], ...more } } }) }).found.map((f) => `${f.at}: ${f.what}`);
   assert.deepEqual(but('alone', { popped: 3, pops: ['flat 1.2', 'flat 1.4', 'hf 2.0'], skips: 1 }), ['left alone: 1 skip; 3 pops (flat ×2, hf)']);
   assert.deepEqual(but('clean', { ghosts: 5, alarms: ['center-pixelated', 'center-pixelated', 'slow-boot'] }), ['scroll: 5 ghosts; center-pixelated ×2'], 'an alarm that is not of the picture is none here');
-  assert.deepEqual(but('stays', { skips: 1 }), ['scroll, a picture stays 3 refreshes longer: told as 1 skip']);
+  assert.deepEqual(but('shut', { skips: 1 }), ['scroll, a picture stays 3 refreshes longer: told as 1 skip']);
   assert.deepEqual(but('shut', { ghosts: 0 }), ['scroll, the shutter shut: no ghost told in steps of 40 px']);
-  assert.deepEqual(but('missing', { popped: 0, pops: [] }), ['scroll, one picture not drawn: nothing told']);
-  assert.deepEqual(but('empty', { alarms: [] }), ['scroll, nothing drawn for half a second: no blank pane told, but 2 pops']);
+  assert.deepEqual(but('missing', { popped: 0, pops: [] }), ['scroll, a picture not drawn: nothing told']);
+  assert.deepEqual(but('empty', { alarms: ['center-seam'], popped: 0, pops: [] }), ['scroll, nothing drawn for half a second: nothing told']);
+  assert.deepEqual(but('empty', { alarms: [] }), [], 'a picture so faint that its going is told as a pop, and as no blank pane');
 });
 
 test('a pane that no look is taken of is said to be so, and is not called silent', () => {

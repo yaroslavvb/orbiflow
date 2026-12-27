@@ -5,7 +5,7 @@
 // meters are read over the list of the net of sharp layers (gridOf, sharp-layers.mjs), which is made of the page's own lists, and over some views that are small, aside or far in, where they had gone wrong before.
 //
 // A view is left alone for some seconds with its print running, and then a hand rubs it to and fro in one of its motions. Nothing is wrong with the picture then, and every count has to be nought. Then four faults are put
-// in, each in that same motion, and each has to be told: a picture that stays on the screen, a shutter that stays shut, one picture that is not drawn, and a pane in which nothing is drawn for half a second. Where the meter
+// in, each in that same motion, and each has to be told: a picture that stays on the screen, a shutter that stays shut, a picture that is not drawn, and a pane in which nothing is drawn for half a second. Where the meter
 // has no eye (Zip it up, the sheet of paper) the last two cannot be told, and that is said as such and not as none.
 import { isPictureAlert } from '../../src/skip-log-history.js';
 import { ownScreen } from '../check/helpers/own-screen.mjs';
@@ -44,31 +44,32 @@ export function nightOrder(views, night, n = 5) {
 // ---------------------------------------------------------------------------------------------- in the page
 
 /**
- * Put into a page beside the screen of the tool's own (check/helpers/own-screen.mjs), whose clock stands until it is asked for a picture, before the net's hands (netPage), which go by window.__step. It has no name from outside.
- * Each picture is given some of the machine's own time, as on a screen: the meter's looks come back from the card and from a worker some ms after it.
+ * Given to a page before its own scripts, after the screen of the tool's own (check/helpers/own-screen.mjs), whose clock stands until it is asked for a picture. The net's hands (netPage) go by its window.__step. It has no name from outside.
  */
 export function meterPage() {
-  const S = window.__screen, P = 1000 / 60, M = (window.__meters = {}), page = () => window.orbiflow, STAYS = 3;
-  let held = 0, drawn = 0;
-  const frame = async (hand = null) => { const more = held; held = 0; if (await S.refresh((1 + more) * P, { hand })) drawn++; await S.breathe(4); };
+  const S = window.__screen, P = 1000 / 60, M = (window.__meters = {}), page = () => window.orbiflow, STAYS = 3, MISSING = [1, 15, 29, 43];
+  let held = 0, drawn = 0, idle = 0;
+  // (with some of the machine's own time after a picture, as on a screen: the meter's looks come back from the card and from a worker some ms after it)
+  const frame = async (hand = null) => {
+    const more = held; held = 0;
+    if (await S.refresh((1 + more) * P, { hand })) { drawn++; idle = 0; } else idle++;
+    if (idle % 3 === 0) await S.breathe(4);
+  };
   const rest = async (n) => { for (let i = 0; i < n; i++) await frame(); };
   window.__step = { frame, frames: rest };
 
-  // ---- a picture that is not drawn: while it is on, a pass onto a canvas of the pane empties that, and a 2D canvas there takes no paint
-  const GL = WebGL2RenderingContext.prototype, G2 = CanvasRenderingContext2D.prototype, PASSES = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer'], STROKES = ['fill', 'stroke', 'drawImage', 'putImageData'];
-  const inPane = (c) => c.isConnected && c.width > 300 && document.getElementById('slot-main').contains(c), ownOf = (proto, names) => Object.fromEntries(names.map((m) => [m, proto[m]]));
-  let own = null;
-  function hide(on) {
-    if (on === !!own) return;
-    if (!on) { Object.assign(GL, own.gl); Object.assign(G2, own.g2); own = null; return; }
-    own = { gl: ownOf(GL, PASSES), g2: ownOf(G2, STROKES) };
-    for (const m of PASSES) GL[m] = function (...a) {
-      if (!inPane(this.canvas) || this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return own.gl[m].apply(this, a);
-      const cut = this.isEnabled(this.SCISSOR_TEST), was = this.getParameter(this.COLOR_CLEAR_VALUE);
-      this.disable(this.SCISSOR_TEST); this.clearColor(0, 0, 0, 0); this.clear(this.COLOR_BUFFER_BIT); this.clearColor(...was); if (cut) this.enable(this.SCISSOR_TEST);
-    };
-    for (const m of STROKES) G2[m] = function (...a) { return inPane(this.canvas) ? undefined : own.g2[m].apply(this, a); };
-  }
+  // ---- a picture that is not drawn: while `empty`, a pass that has the pane's form empties what it was to fill, the canvas or a texture before it (the meter looks at the one with some painters, at the other with the rest), and a
+  // 2D canvas of the pane takes no paint. What a print keeps from one picture to the next is square, and stays. (From the start, for the page keeps some of these functions as it finds them)
+  let empty = false;
+  const inPane = (c) => c.isConnected && c.width > 300 && document.getElementById('slot-main').contains(c), over = (proto, names, f) => { for (const m of names) { const was = proto[m]; proto[m] = function (...a) { return empty && f(this, m, a) ? undefined : was.apply(this, a); }; } };
+  over(WebGL2RenderingContext.prototype, ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer'], (gl, m, a) => {
+    const c = gl.canvas, [, , w, h] = m === 'blitFramebuffer' ? [0, 0, a[6] - a[4], a[7] - a[5]] : gl.getParameter(gl.VIEWPORT);
+    if (!inPane(c) || w < 300 || Math.abs((w * c.height) / (h * c.width) - 1) > 0.02) return false;
+    const cut = gl.isEnabled(gl.SCISSOR_TEST), was = gl.getParameter(gl.COLOR_CLEAR_VALUE);
+    gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(...was); if (cut) gl.enable(gl.SCISSOR_TEST);
+    return true;
+  });
+  over(CanvasRenderingContext2D.prototype, ['fill', 'stroke', 'drawImage', 'putImageData'], (g) => inPane(g.canvas));
 
   // ---- what the meters say
   let was = { skips: 0, looks: 0 };
@@ -77,7 +78,7 @@ export function meterPage() {
     await rest(36);
     const o = page(), f = o.fidelity.get(), skips = o.sync.get().skips, looks = f.readbacks, got = {
       skips: skips - was.skips, pops: f.events.map((e) => `${e.channel || e.kind} ${(e.score / (e.thresh || 1)).toFixed(1)}`), popped: f.pops, ghosts: f.ghost.ghostFrames, moved: f.ghost.movingFrames, step: Math.round(f.ghost.stepPx),
-      alarms: f.anomalies.map((a) => a.kind), looks: looks - was.looks + f.blankProbes, drawn,
+      alarms: f.anomalies.map((a) => a.kind), numbers: Object.fromEntries(f.anomalies.map((a) => [a.kind, a])), looks: looks - was.looks + f.blankProbes, drawn,
     };
     was = { skips, looks }; drawn = 0; o.fidelity.reset();
     return got;
@@ -109,15 +110,15 @@ export function meterPage() {
     const went = await moves(motion, 3 * WAY); await stops(motion); await rest(30);
     return { went, ...(await told()) };
   };
-  /** The four faults, each in the middle of the same motion, with what the meters say of each. */
+  /** The four faults, each in the same motion, with what the meters say of them. */
   M.spoilt = async (motion) => {
-    const out = {}, again = async () => { if (motion === 'play') { window.__net.play(16); await rest(40); } await moves(motion, 18); await told(); };
-    // (a picture that stays so many refreshes longer than its time)
-    await again(); await moves(motion, 36, { 27: () => { held = STAYS; } }); out.stays = { asked: STAYS, ...(await told()) };
-    const { shutter } = page().motion.get();
-    await again(); page().motion.set({ shutter: 0 }); await moves(motion, 36); page().motion.set({ shutter }); out.shut = await told();
-    await again(); await moves(motion, 36, { 9: () => hide(true), 10: () => hide(false) }); hide(false); out.missing = await told();
-    await again(); await moves(motion, 36, { 3: () => hide(true), 33: () => hide(false) }); hide(false); out.empty = await told();
+    const out = {}, { shutter } = page().motion.get();
+    if (motion === 'play') { window.__net.play(16); await rest(40); await told(); }
+    // (two of them at once, for each has a count of its own: the shutter shut, and a picture that stays so many refreshes longer than its time)
+    page().motion.set({ shutter: 0 }); await moves(motion, WAY, { 27: () => { held = STAYS; } }); page().motion.set({ shutter }); out.shut = { asked: STAYS, ...(await told()) };
+    // (four pictures, each alone. Play and the figure in space are looked at in runs, three pictures in every eleven (meter-probes.js, RUN and RUN_MS): wherever these begin, one of the four is in one)
+    await moves(motion, 48, Object.fromEntries(MISSING.flatMap((i) => [[i, () => { empty = true; }], [i + 1, () => { empty = false; }]]))); out.missing = await told();
+    await moves(motion, WAY, { 3: () => { empty = true; }, 33: () => { empty = false; } }); out.empty = await told();
     await stops(motion);
     return out;
   };
@@ -131,11 +132,11 @@ export function meterPage() {
 export async function goThrough(browser, url, view, { context, rest = 5, faults = true }) {
   const ctx = await browser.newContext(context), errors = [];
   try {
-    await ctx.addInitScript(ownScreen); await ctx.addInitScript({ content: paneReadyScript });
+    for (const script of [ownScreen, meterPage, { content: paneReadyScript }]) await ctx.addInitScript(script);
     const page = await ctx.newPage(), ask = (what, arg) => page.evaluate(([what, arg]) => window.__meters[what](arg), [what, arg]);
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text()); });
     await page.goto(`${url}#${view.hash}`, { waitUntil: 'load' });
-    await page.evaluate(meterPage); await page.evaluate(netPage, { px: 40 });
+    await page.evaluate(netPage, { px: 40 });
     const is = await ask('ready', view.act), asked = new URLSearchParams(view.hash).get('print');
     if (is.lacks.length) return { is, note: `no picture: it still waits for ${is.lacks.join(' and ')}` };
     if (asked && is.print !== asked) return { is, note: `shows the ${is.print} in place of the ${asked}`, stands: true };
@@ -164,14 +165,14 @@ export function judgeView({ alone, clean, spoilt, motion }) {
   const found = [], say = (at, what) => { if (what) found.push({ at, what }); }, unseen = clean.drawn > 30 && !clean.looks;
   say('left alone', falseWords(alone)); say(motion, falseWords(clean));
   if (spoilt) {
-    if (spoilt.stays.skips !== spoilt.stays.asked) say(`${motion}, a picture stays ${spoilt.stays.asked} refreshes longer`, `told as ${many(spoilt.stays.skips, 'skip')}`);
+    if (spoilt.shut.skips !== spoilt.shut.asked) say(`${motion}, a picture stays ${spoilt.shut.asked} refreshes longer`, `told as ${many(spoilt.shut.skips, 'skip')}`);
     if (!spoilt.shut.ghosts) say(`${motion}, the shutter shut`, `no ghost told in steps of ${spoilt.shut.step} px`);
-    if (!unseen && !spoilt.missing.popped && !spoilt.missing.alarms.some((k) => BLANK.test(k))) say(`${motion}, one picture not drawn`, 'nothing told');
-    if (!unseen && !spoilt.empty.alarms.some((k) => BLANK.test(k))) say(`${motion}, nothing drawn for half a second`, `no blank pane told${spoilt.empty.popped ? `, but ${many(spoilt.empty.popped, 'pop')}` : ''}`);
+    const silent = (t) => !unseen && !t.popped && !t.alarms.some((k) => /blank|vanish/.test(k));
+    if (silent(spoilt.missing)) say(`${motion}, a picture not drawn`, 'nothing told');
+    if (silent(spoilt.empty)) say(`${motion}, nothing drawn for half a second`, 'nothing told');
   }
   return { found, unseen };
 }
-const BLANK = /blank|vanish|white-swath/;
 
 /** What the meters get wrong and is left so for now: { view, what: patterns of a view's name and of `<at>: <what>`, why }. A line leaves when its cause is mended. */
 export const KNOWN = [];

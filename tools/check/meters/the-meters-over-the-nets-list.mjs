@@ -13,7 +13,7 @@ const VIEWS = [
   ['a tile that lies open in the Quotient', 'k=o3x&print=quotient&tab=surface&dec=0&unf=0.5', 'scroll'],
 ];
 
-section('the page\'s meters over a few of the net\'s views: a view that is left alone or rubbed has no skip, no pop, no ghost and no alarm, and a picture that stays, a shutter that stays shut, one picture that is not drawn and an empty pane are each told', async () => {
+section('the page\'s meters over a few of the net\'s views: a view that is left alone or rubbed has no skip, no pop, no ghost and no alarm, and a picture that stays, a shutter that stays shut, a picture that is not drawn and an empty pane are each told', async () => {
   const context = { ...contextOf(pick('laptop')[0]), deviceScaleFactor: 1, serviceWorkers: 'block' };
   for (const [what, hash, motion] of VIEWS) {
     const got = await goThrough(browser, baseFor({ shipped: true }), { hash, act: '', motions: [motion] }, { context, rest: 6 }), found = got.found ?? [], isFault = (f) => f.at.includes(','), said = (l) => l.map((f) => `${f.at}: ${f.what}`).join('; ');

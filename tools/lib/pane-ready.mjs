@@ -64,8 +64,8 @@ export function pictureFault(asked, is) {
   return off.length ? `the page shows ${off.join(' and ')}` : '';
 }
 
-/** So much of a pane is painted at the least, where there is a picture in it: its marks and the edge of its disc are less. */
-export const LEAST_PAINTED = 0.05;
+/** So much of a pane is painted at the least, where there is a picture in it. (Sun 27 Dec 2026, at the laptop's size: 53 traces 9.5 % and more, half of them over 20; a pane of the Jets with its marks and its disc's edge alone, 4.3 %.) */
+export const LEAST_PAINTED = 0.065;
 /** How much of a picture ({ rgba }, as lib/png.mjs decodes it) is another colour than most of it: more than 12 of 255 away from the ground in one of the three. */
 export function paintedShare({ rgba }) {
   const seen = new Map(), step = 4 * Math.max(1, Math.floor(rgba.length / 4 / 200000));   // (some 200,000 of its points)
