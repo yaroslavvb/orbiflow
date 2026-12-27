@@ -357,7 +357,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function toTell() {
     // (a closed figure whose opening is not to be had stands closed)
     const way = shown && !shown.opens && !shown.copies ? null : journey;
-    const frame = { t: 1, tile: 0, ...way, cell, zoom, off, hand: way?.t === 0 ? hand : null, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || !flowsOrCopies(page.print.kind)) };
+    const frame = { t: 1, tile: 0, ...way, cell, zoom, off, hand: way?.t === 0 ? hand : null, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, kept: disc.kept, plain: plain(), bare: plain() && isPainted(shape?.id) && !shape.figure, lit: +(plain() || !flowsOrCopies(page.print.kind)) };
     // (the tile alone is drawn as its copies are, from the hand's first touch on: the mesh that folds is only turned in the picture)
     if (frame.hand && !frame.tile) frame.tile = FIRST;
     if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
@@ -627,7 +627,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (∗∗ and o roll out as they are, and have their edges with them: mirror-cylinder.js, torus-unfold.js)
     const open = shape && (opens ? opening() : shape);
     lined = !!open; edged = open;
-    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, shape: open, lines: true, went } : null);
+    stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, kept: disc.kept, shape: open, lines: true, went } : null);
   }
   /** The stage with nothing on it. */
   function emptied() {

@@ -291,7 +291,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return patScale;
   };
   const uhpCollarInfoCache = new WeakMap();
-  const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1, ringCopies: EUCLID_RING_COPIES, shutter: 2 };   // (shutter: how long a moving picture is exposed, in frames of a sixtieth: the page's setting, by which a zoom's exposure goes too)
+  const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, kept: false, cellScale: 1, ringCopies: EUCLID_RING_COPIES, shutter: 2 };   // (shutter: how long a moving picture is exposed, in frames of a sixtieth: the page's setting, by which a zoom's exposure goes too)
   const labelTracker = createFeatureLabelTracker();
   D.takeLabelJump = labelTracker.take;
   const spherePainter = createSpherePainter(labelTracker);
@@ -312,9 +312,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     chart: D.chart,
     sphereChart: D.sphereChart,
     euclidChart: D.euclidChart,
-    euclidSubtype: D.euclidSubtype,
-    whole: D.whole,
-    cover: D.cover,
+    kept: D.kept,
   }) ? openW : W);
   /**
    * A flat pattern's pixels to the plane's unit: 2.35 units in the disc's radius (so 2.5 to the nearer edge of the
@@ -380,6 +378,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.setCover = setFit('cover');
   /** Fit the plane by the picture's nearer side (r units from the middle to it at zoom 1): it goes before the corners' fit. 0: not so. */
   D.setWhole = setFit('whole');
+  /** Is the pattern kept by a point that stays in the picture's middle, a rosette? Then that stands in the middle of the room beside the controls (open-space.js). */
+  D.setKept = (is) => { if (is !== D.kept) { D.kept = is; bumpLayout(); } };
   /** Normalize Euclidean wallpaper display scale relative to 2222 (1 = unscaled, < 1 = zoomed out for wider tori like *632). */
   D.setCellScale = (s) => {
     const v = Number.isFinite(s) && s > 0 ? Math.min(1, Math.max(0.25, s)) : 1;

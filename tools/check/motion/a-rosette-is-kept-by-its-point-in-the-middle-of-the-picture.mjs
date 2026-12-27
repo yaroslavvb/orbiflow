@@ -1,4 +1,5 @@
 import { section, ok, waitFrames, open, rest } from '../harness.mjs';
+import { middleOf } from '../helpers/middle-of.mjs';
 
 // ---- his notes on a rosette under the hand. Sat 5 Dec 2026, 17:19: "The rosette views, except for the dot, the center
 // should stay in the center, so it shouldn't allow me to move the center". 22:39: "Feedback for Fenchel Nielsen and the
@@ -55,11 +56,7 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
     await jetsUp(P); await count(P);
     const cdp = await ctx.newCDPSession(P);
     const send = (kind, pts) => cdp.send('Input.dispatchTouchEvent', { type: kind, touchPoints: pts });
-    const box = await P.locator('#c2').boundingBox();
-    const { cx, cy } = await P.evaluate(() => {
-      const r = document.getElementById('c2').getBoundingClientRect(), pv = window.orbiflow.paintView && window.orbiflow.paintView();
-      return { cx: r.left + (pv && Number.isFinite(pv.cx) ? pv.cx : r.width / 2), cy: r.top + (pv && Number.isFinite(pv.cy) ? pv.cy : r.height / 2) };
-    });
+    const [cx, cy] = await middleOf(P);
     // (what the picture does on the way is looked at too: `seen` is every look taken while a hand was at work)
     let seen = [];
     const look = async () => { const f = await frame(P); seen.push(f); return f; };
@@ -170,10 +167,7 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
     const { ctx, page: P } = await open({ viewport: { width: 1100, height: 800 }, colorScheme: 'dark' }, 'k=2.&print=jets', true, true);
     await jetsUp(P);
     const box = await P.locator('#c2').boundingBox();
-    const { cx, cy } = await P.evaluate(() => {
-      const r = document.getElementById('c2').getBoundingClientRect(), pv = window.orbiflow.paintView && window.orbiflow.paintView();
-      return { cx: r.left + (pv && Number.isFinite(pv.cx) ? pv.cx : r.width / 2), cy: r.top + (pv && Number.isFinite(pv.cy) ? pv.cy : r.height / 2) };
-    });
+    let [cx, cy] = await middleOf(P);
     // (a drag from a place so far from the middle of the picture, by so much)
     const drag = async (x0, y0, dx, dy, n, hold) => {
       await P.mouse.move(cx + x0, cy + y0); await P.mouse.down();
@@ -233,8 +227,10 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
       'the address tells the zoom and the turn, and the page opens zoomed and turned as it was left; an address that names a place off the middle opens with the point in the middle all the same', `(${left.address}: opened at zoom ${q0.zoom.toFixed(4)} for ${left.zoom.toFixed(4)}, turned ${turned(left, q0).toExponential(1)} from where it was, the point ${q0.off.toExponential(1)} from the middle; the other: the point ${q1.off.toExponential(1)} from the middle, address ${q1.address})`);
     await c2x.close();
 
-    // ---- the plain plane has no point of its own, and is slid about on its leash as before
+    // ---- the plain plane has no point of its own, and is slid about on its leash as before. (Its middle is the window's, where a rosette's is the
+    // middle of the room beside the controls: src/open-space.js)
     await type(P, '.', '•'); await jetsUp(P);
+    [cx, cy] = await middleOf(P);
     const p0 = await frame(P);
     const pOut = await wheel(cx, cy, 40, 30);
     await drag(30, 20, -150, 90, 20, 200);
@@ -252,6 +248,7 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
     // that are not the ground's colour and lie inside the fluid's square but further from the point than the pool
     // goes (3.12; the fluid ends at 3.07), and those outside the square)
     await type(P, '5.', '5•'); await jetsUp(P);
+    [cx, cy] = await middleOf(P);
     await P.evaluate((z) => window.orbiflow.setZoom(z), LEAST); await still(P);
     const f5 = await frame(P);
     const looks = [];
@@ -262,6 +259,8 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
         // and 18:24: it, and the shadow round it, are not the picture's)
         const pic = document.getElementById('c2').getBoundingClientRect(), col = document.querySelector('main.app').getBoundingClientRect(), pv = window.orbiflow.paintView && window.orbiflow.paintView();
         const card = getComputedStyle(document.getElementById('slot-main')).position === 'fixed' ? { l: col.left - pic.left - 40, b: col.bottom - pic.top + 40 } : null;
+        // (nor are the keys in its lower right corner: the pencil's, and beside it since Wed 16 Dec 2026 the one that stops the print)
+        const keys = document.getElementById('stage-tools').getBoundingClientRect(), tools = { l: keys.left - pic.left - 4, t: keys.top - pic.top - 4 };
         const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
         const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
         const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
@@ -273,13 +272,13 @@ section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its 
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
           // (the picture's own border, and its rounded corners, are not of the picture)
           if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3 || ((x < 16 || x >= W - 16) && (y < 16 || y >= H - 16))) continue;
-          if (card && x > card.l && y < card.b) continue;
+          if ((card && x > card.l && y < card.b) || (x > tools.l && y > tools.t)) continue;
           const i = at(x, y);
           if (Math.max(Math.abs(d[i] - ground[0]), Math.abs(d[i + 1] - ground[1]), Math.abs(d[i + 2] - ground[2])) < 14) continue;
           const ux = (x + 0.5 - midX) * k, uy = (midY - y - 0.5) * k, r = Math.hypot(ux, uy);
           if (r < 3.12) pool++;
           else if (Math.abs(ux) < 3.2 && Math.abs(uy) < 3.2) corner++;
-          else if (r > 3.3 && !(x > W - 80 && y > H - 80)) beyond++;       // (the pencil's key stands in the lower right corner)
+          else if (r > 3.3) beyond++;
         }
         return { corner, pool, beyond, share: pool / (Math.PI * (3.12 / k) ** 2) };
       }, [b64, f5.half[0]]));
