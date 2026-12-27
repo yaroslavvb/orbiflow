@@ -98,7 +98,7 @@ test('a fast hand feels nothing of the stops, and one that comes to rest near on
     const from = S.turned, rest = [];
     for (let i = 0; i < 40; i++) { S.frames(); rest.push(S.turned); }
     const long = rest.findIndex((v) => Math.abs(v - by) < 1e-6), glide = rest.map((v, i) => Math.abs(v - (i ? rest[i - 1] : from)));
-    assert.ok(long > 5 && long < 25 && Math.max(...glide.slice(1)) < 2 * DEG, `${sig} on ${chart}: it is at the stop after ${long} pictures, by ${deg(Math.max(...glide.slice(1)))} degrees a picture at the most`);
+    assert.ok(long > 5 && long < 25 && Math.max(...glide.slice(2)) < 0.8 * DEG, `${sig} on ${chart}: it is at the stop after ${long} pictures, by ${deg(Math.max(...glide.slice(2)))} degrees a picture at the most`);
     lift(); S.frames(10); assert.ok(Math.abs(S.turned - by) < 1e-6);
   }
 });

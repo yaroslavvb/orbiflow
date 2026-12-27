@@ -98,9 +98,32 @@ function stopsOf(asks) {
 /** The four turns at which a thing of the bearing a stands straight above the middle, below it or beside it, and how loud each is; or a line upright or level, by its normal. */
 const fourOf = (a, w, isLine, { right, up }, of) => [0, 1, 2, 3].map((k) => ({ by: wrapTurn((k & 1 ? up : right) + (k & 2 ? Math.PI : 0) - a), w: !(k & 1) === isLine ? w : BESIDE * w, of }));
 
+/** How the picture lies about (x, y) of the pane: { c, T, px, screen }, the place c that stands there, the motion that brings it to the middle of the model's own frame, how much of the model's length a px has there, and which way the pane's right and up go in that frame.
+ *  null: no place stands there, or its numbers no longer tell one px from the next. */
+function lyingAt(kind, at, x, y) {
+  const { bring, far } = GEOMETRY[kind], c = at(x, y), S = 8, sides = [[S, 0], [-S, 0], [0, -S], [0, S]].map(([dx, dy]) => at(x + dx, y + dy));
+  if (!c || !sides.every(Boolean)) return null;
+  const T = bring(c), [r, l, t, b] = sides.map((p) => apply(T, p)), step = far(r), way = (p, q) => Math.atan2(p[1] - q[1], p[0] - q[0]);
+  return step > LEAST_STEP ? { c, T, px: step / S, screen: { right: way(r, l), up: way(t, b) } } : null;
+}
+/** What the scene has in sight about c, each { a, d, of }, its bearing there and how far it is: { points, ideal, lines }, the nearest points and cusps first; a line has also how loud it is, w. */
+function thingsAbout(kind, sc, { c, T }, seen) {
+  const { line, far, off, foot, long } = GEOMETRY[kind], nearer = (a, b) => a.d - b.d;
+  const points = pointsOf(kind, sc).filter(seen).map((p) => { const q = apply(T, p); return { a: bearing(q), d: far(q), of: { p } }; }).filter(({ d }) => !(kind === 'S' && d > QUARTER)).sort(nearer);
+  // (a point at infinity is as far as its horocycle, and a funnel as its cuff)
+  const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = apply(T, X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort(nearer);
+  const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort(nearer);
+  const lines = [...linesOf(kind, sc), ...[points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)))].map(([m, w, d, ends]) => {
+    const size = long(m), n = m.map((v) => v / size), q = line(T, n);
+    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two)
+    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && seen(foot(c, n)) && { a: bearing(q), d: ends ? d : off(q), w, of: ends ? { ends } : { n } };
+  }).filter(Boolean);
+  return { points, ideal, lines };
+}
+
 /**
  *   kind       the geometry in which the picture turns: 'H', 'E' or 'S'
- *   sc         the scene round its middle (page-scene.js, sceneRound); of a ball with one axis, and of Riemann's sphere, its `pole` too, a place that all of the picture goes by; and of a rosette with no mirror how far it is
+ *   sc         the scene round its middle (place-target.js, sceneNear); of a ball with one axis, and of Riemann's sphere, its `pole` too, a place that all of the picture goes by; and of a rosette with no mirror how far it is
  *              `turned` since it opened: it stands upright as it did then, and at every turn of its own
  *   at(x, y)   the place of the model that stands at a place of the pane, null where none does;  x, y: the picture's middle, px
  *   seen(p)    is that place of the model in sight?
@@ -108,25 +131,14 @@ const fourOf = (a, w, isLine, { right, up }, of) => [0, 1, 2, 3].map((k) => ({ b
  * them that it goes through. None where there is nothing in sight.
  */
 export function uprightTurns(kind, sc, at, x, y, seen = () => true) {
-  const { bring, line, far, off, foot, long } = GEOMETRY[kind], c = at(x, y), S = 8, sides = [[S, 0], [-S, 0], [0, -S], [0, S]].map(([dx, dy]) => at(x + dx, y + dy));
-  if (!c || !sides.every(Boolean) || !(far(apply(bring(c), sides[0])) > LEAST_STEP)) return [];
-  const T = bring(c), to = (p) => apply(T, p), [r, l, t, b] = sides.map(to), screen = { right: Math.atan2(r[1] - l[1], r[0] - l[0]), up: Math.atan2(t[1] - b[1], t[0] - b[0]) }, px = far(r) / S;
-  const place = (p) => { const q = to(p); return { a: bearing(q), d: far(q), of: { p } }; }, clear = (d) => smoothstep(LEAST_PX * px, CLEAR_PX * px, d);
-  const points = pointsOf(kind, sc).filter(seen).map(place).filter(({ d }) => !(kind === 'S' && d > QUARTER)).sort((a, b) => a.d - b.d);
-  // (a point at infinity is as far as its horocycle)
-  const ideal = [...(sc.ideal || []), ...(sc.tips || [])].map(({ X }) => { const q = to(X); return { a: bearing(q), d: Math.max(0, Math.log(q[2])), of: { X } }; }).sort((a, b) => a.d - b.d);
-  const cuffs = (sc.funnels || []).map(({ n }) => ({ d: off(line(T, n)), of: { n } })).sort((a, b) => a.d - b.d);
-  const rows = [points, ideal, cuffs].flatMap((all) => rowsOf(kind, all.slice(0, ROWS_OF)));
-  const lines = [...linesOf(kind, sc), ...rows].map(([m, w, d, ends]) => {
-    const size = long(m), n = m.map((v) => v / size), q = line(T, n);
-    // (a line of the ball that goes round the middle like an equator goes no way there. A row is as far as the farther of its two)
-    return size > 1e-9 && Math.hypot(q[0], q[1]) > 1e-6 && seen(foot(c, n)) && { a: bearing(q), d: ends ? d : off(q), w, of: ends ? { ends } : { n } };
-  }).filter(Boolean);
+  const lies = lyingAt(kind, at, x, y);
+  if (!lies) return [];
+  const { points, ideal, lines } = thingsAbout(kind, sc, lies, seen), { T, px, screen } = lies, least = LEAST_PX * px, clear = (d) => smoothstep(least, CLEAR_PX * px, d);
   // (how large the pattern is there: how far the second nearest point is, for the nearest may stand almost in the middle, or, with none, the nearest line beside the middle)
-  const away = [...points.filter(({ d }) => d > LEAST_PX * px), ...ideal].map(({ d }) => d).sort((a, b) => a - b), unit = away[Math.min(1, away.length - 1)] || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > LEAST_PX * px)), near = (d) => 1 / (1 + (d / unit) ** 2);
+  const away = [...points.filter(({ d }) => d > least), ...ideal].map(({ d }) => d).sort((a, b) => a - b), unit = away[Math.min(1, away.length - 1)] || Math.min(1, ...lines.map(({ d }) => d).filter((d) => d > least)), near = (d) => 1 / (1 + (d / unit) ** 2);
   const asks = lines.flatMap(({ a, d, w, of }) => fourOf(a, w * near(d), true, screen, of));
   if (kind !== 'E') asks.push(...points.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d) * clear(d), false, screen, of)), ...ideal.flatMap(({ a, d, of }) => fourOf(a, POINT * near(d), false, screen, of)));
-  if (sc.pole) { const { a, d, of } = place(sc.pole); asks.push(...fourOf(a, MIRROR * clear(d), false, screen, of)); }
+  if (sc.pole) { const q = apply(T, sc.pole); asks.push(...fourOf(bearing(q), MIRROR * clear(GEOMETRY.S.far(q)), false, screen, { p: sc.pole })); }
   if (sc.turned !== undefined) for (let k = 0; k < sc.rosette.n; k++) asks.push({ by: wrapTurn((TAU * k) / sc.rosette.n - sc.turned), w: MIRROR, of: { p: sc.rosette.at } });
   return stopsOf(asks);
 }

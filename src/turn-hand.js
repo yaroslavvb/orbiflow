@@ -7,7 +7,7 @@
 // it never leaps. (Until Sun 27 Dec 2026 it did, by as much as 4.5 degrees: 31 px at 400 px from the middle.) A hand that goes by the stops fast feels nothing of them, and one that comes to rest near a stop has the picture glide into it.
 // There is no run: as the hand lets go the picture stays where that has it.
 
-import { smoothstep, wrapTurn } from './gl-math.js';
+import { clamp, smoothstep, wrapTurn } from './gl-math.js';
 import { pressHolds } from './wheel-route.js';
 
 const DEG = Math.PI / 180;
@@ -15,8 +15,8 @@ const DEG = Math.PI / 180;
 export const PULLS = 7 * DEG, HOLDS = 3 * DEG;
 /** The stops of a pattern that has nothing to go by, from where the hand began. */
 export const FIXED_STOPS = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => Object.freeze({ by: wrapTurn(d * DEG), of: null })));
-/** A hand that turns no faster than this feels all of a stop, and one that turns faster than that nothing, radians in an ms; and over how long its pace is taken, ms. */
-const SLOW = 40 * DEG / 1000, FAST = 120 * DEG / 1000, PACE_TAU = 60;
+/** A hand that turns no faster than this feels all of a stop, and one that turns faster than that nothing, radians in an ms; over how long its pace is taken, and how long a stop takes to get hold of a picture or to let go of it, ms. */
+const SLOW = 40 * DEG / 1000, FAST = 120 * DEG / 1000, PACE_TAU = 60, GRIP_MS = 120;
 /** How long a step of the hand takes to come through, ms: as in a drag that slides the picture (pattern-gestures.js, DRAG_TAU); and the sign of a stop to come and to go (turn-sign.js). */
 const HAND_TAU = 22, GLOW_TAU = 50;
 /** What is left of it when it is less than this is made at once, radians; and so near to the middle, px, a pointer has no bearing. */
@@ -42,12 +42,12 @@ function nearestStop(turn, stops) {
 export function createTurnHand() {
   let id = null, mid = [0, 0], spot = [0, 0], bearing = NaN;
   let hand = 0, seen = 0, shown = 0;          // how far round the hand is; how much of that has come through; and how far round the picture is
-  let want = 0, pace = 0;                     // how much further a stop would have the picture; and how fast the hand goes
+  let want = 0, pace = 0, grip = 0;           // how much further a stop would have the picture; how fast the hand goes; and how much of the stop is felt
   let ask = () => null, stops = null, from = 0;   // whom the stops are asked of, what they are, and how far round the picture was when they were asked for
   let near = null, glow = 0, lit = 0;             // the stop that the picture is at or near, how strongly that is shown, and how strongly it is to be
-  const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = from = glow = lit = 0; stops = near = null; };
+  const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = grip = from = glow = lit = 0; stops = near = null; };
   // (a hand begins, and goes on by other stops, as one that is too fast to feel them: a picture that stands a degree beside one glides there with the next steps, and does not leap)
-  const asks = () => { hand += shown - seen; seen = from = shown; want = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
+  const asks = () => { hand += shown - seen; seen = from = shown; want = grip = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
   const H = {
     held: () => id !== null,
     has: (ev) => id !== null && ev.pointerId === id,
@@ -78,10 +78,10 @@ export function createTurnHand() {
       if (Math.abs(hand - seen) < REST) seen = hand;
       pace += (Math.abs(seen - was) / dt - pace) * (1 - Math.exp(-dt / PACE_TAU));
       const { stop, d } = nearestStop(seen - from, stops), feels = 1 - smoothstep(SLOW, FAST, pace), stood = shown;
-      want = drawnTo(d) - d;
-      shown = seen + feels * want;
+      want = drawnTo(d) - d; grip += clamp(feels - grip, -dt / GRIP_MS, dt / GRIP_MS);
+      shown = seen + grip * want;
       // (what stands upright is shown while the hand is down, as strongly as the stop has hold of the picture)
-      near = stop; lit = id !== null && stop.of ? feels * (1 - smoothstep(HOLDS, PULLS, Math.abs(d))) : 0;
+      near = stop; lit = id !== null && stop.of ? grip * (1 - smoothstep(HOLDS, PULLS, Math.abs(d))) : 0;
       glow += (lit - glow) * (1 - Math.exp(-dt / GLOW_TAU));
       if (Math.abs(lit - glow) < 0.01) glow = lit;
       return shown - stood;
