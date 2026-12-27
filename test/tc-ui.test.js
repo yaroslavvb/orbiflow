@@ -414,7 +414,7 @@ test('a press on a chip writes the card once, whatever it changes, and what the 
   } finally { card.close(); tcClear(); tcSetInfo({ sig: '', problem: '', index: 1 }); }
 });
 
-test('a press on what is on already puts nothing on: neither an offset, nor a count, nor a set of generators', async (t) => {
+test('a press on what is on already puts nothing on, neither an offset, nor a count, nor a set of generators, and is told as one that changed nothing', async (t) => {
   // (an assignment put on is another one to the fluid, by its number. Until Sat 26 Dec 2026 a press on the lit ½ of ∞∞ under a
   //  time reversal had the Jets solved again, 1,764 steps and 4 s behind their bar, and one on the lit count of colours took
   //  the permutations off)
@@ -427,11 +427,15 @@ test('a press on what is on already puts nothing on: neither an offset, nor a co
     try {
       card.open('color'); writes();
       assert.equal(tcText(), text, 'an assignment that the group takes');
-      const uid = tcUid(), { n, m: parts, set, gens, generic } = card.state();
+      const uid = tcUid(), { n, m: parts, set, gens, generic } = card.state(), told = [];
+      window.dispatchEvent = (ev) => told.push(`${ev.detail.control} ${ev.detail.reason}`);
       for (const key of [{ act: 'n', val: n }, { act: 'm', val: parts }, { act: 'set', val: set }, ...gens.flatMap((g, gen) => [{ act: 'time', gen, val: g.time }, ...(generic ? [] : [{ act: 'col', gen, val: g.col }])])]) {
-        press(Object.fromEntries(Object.entries(key).map(([k, v]) => [k, String(v)])));
-        assert.deepEqual([tcText(), tcUid(), writes()], [text, uid, 1], `${sig} ${text}: ${JSON.stringify(key)}`);
+        press(Object.fromEntries(Object.entries(key).map(([k, v]) => [k, String(v)])), true);
+        assert.deepEqual([tcText(), tcUid(), writes(), told.splice(0)], [text, uid, 1, [`tc-${key.act} on`]], `${sig} ${text}: ${JSON.stringify(key)}`);
       }
+      // (another value is no such press)
+      press({ act: 'n', val: String(n === 4 ? 2 : 4) });
+      assert.deepEqual(told, []);
     } finally { card.close(); tcClear(); }
   }
 });

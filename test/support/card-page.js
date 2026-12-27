@@ -3,8 +3,8 @@
 
 /**
  * The stand-ins, which are put back after the test `t`: `pop`, the card's element; `key`, the key that opens it, which is shown; `writes()`,
- * how often the card was written since it was last asked; `press(data)`, a click on a control of the card that has that
- * data; `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown'); and `over(i)`, a mouse that
+ * how often the card was written since it was last asked; `press(data, lit)`, a click on a control of the card that has that
+ * data, one that is on already where `lit`; `come(type)`, a pointer that comes to the key ('pointerenter') or goes down on it ('pointerdown'); and `over(i)`, a mouse that
  * comes over the row of the generator i.
  */
 export function cardPage(t) {
@@ -25,7 +25,7 @@ export function cardPage(t) {
   pop.ownerDocument = doc; key.hidden = false;
   return {
     pop, key, writes: () => { const w = n; n = 0; return w; },
-    press: (dataset) => { const chip = Object.assign(new Element(), { dataset, closest: () => chip, getAttribute: () => null }); tellPop('click', { target: chip }); },
+    press: (dataset, lit = false) => { const chip = Object.assign(new Element(), { dataset, closest: () => chip, getAttribute: (k) => (k === 'aria-checked' ? String(lit) : null) }); tellPop('click', { target: chip }); },
     come: (type) => tellKey(type, { type }),
     over: (i) => { const row = Object.assign(new Element(), { dataset: { gen: String(i) }, closest: (sel) => (sel === '.tc-gen' ? row : null) }); pop.contains = (x) => x === row; tellWin('pointermove', { target: row, pointerType: 'mouse', buttons: 0 }); },
   };

@@ -110,6 +110,7 @@ section('his note of Sat 26 Dec 2026, 11:08 ("The \'infinity infinity\' is not a
     };
   });
   const press = async (way) => { await P.mouse.move(way.x, way.y); await P.mouse.down(); await P.mouse.up(); await waitFrames(P, 6); return say(); };
+  await P.evaluate(() => { window.__noops = []; window.addEventListener('orbiflow:ui-noop', (e) => window.__noops.push(e.detail.control + ' ' + e.detail.reason)); });
   await P.click('#print-tc'); await P.click('#tc-tab-time'); await waitFrames(P, 6);
   const a = await say(), [on, back] = a.ways;
   ok(a.ways.length === 2 && a.ways.every((w) => w.seen && w.role === 'radio' && w.title === w.name) && on.lit && !back.lit && /time runs forwards$/.test(on.name) && /time runs backwards$/.test(back.name) && back.x > on.x && a.text === 'c2.1_t2.1',
@@ -122,8 +123,8 @@ section('his note of Sat 26 Dec 2026, 11:08 ("The \'infinity infinity\' is not a
     // (what is on already, pressed again: the solve that runs goes on, and none begins anew)
     const c = await press(back), d = await press(await P.evaluate(() => { const r = document.querySelector('#tc-pop [data-act="time"][aria-checked="true"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
     await waitFrames(P, 20);
-    const e = await say();
-    ok(was.left > 0 && [c, d, e].every((q) => q.text === b.text && !q.armed && q.left <= was.left), 'a press on what is on already, the lit ◀ or the lit ½, changes nothing: the solve goes on, and is not begun again', JSON.stringify([was, c, d, e].map((q) => [q.text, q.left, q.armed])));
+    const e = await say(), noops = await P.evaluate(() => window.__noops.join(', '));
+    ok(was.left > 0 && [c, d, e].every((q) => q.text === b.text && !q.armed && q.left <= was.left) && noops === 'tc-dir on, tc-time on', 'a press on what is on already, the lit ◀ or the lit ½, changes nothing: the solve goes on, and is not begun again; and the page\'s record has the two as presses that changed nothing', JSON.stringify([was, c, d, e].map((q) => [q.text, q.left, q.armed])) + ' ' + noops);
     const f = await press(on);
     ok(f.text === 'c2.1_t2.1' && f.ways[0].lit && !f.ways[1].lit && !f.wanted, 'and a press on ▶ turns it back', JSON.stringify([f.text, f.wanted]));
     // ---- the keyboard: the two are one stop of the Tab key, between the period and the offsets, and the arrows choose
@@ -149,8 +150,11 @@ section('his note of Sat 26 Dec 2026, 11:08 ("The \'infinity infinity\' is not a
 // (∗∞∞∞ has the widest names, ∗23∞ the longest word beside a wide name, 2∗22 a rotation beside the names of two mirrors, o∗∞∞ a
 //  translation beside the names of three, ooooooo the most rows)
 const WIDE = ['ii', '22i', '3*4', '*642', '*iii', '*23i', '2*22', '3333', 'o*ii', 'ooooooo'];
-/** The ways back that are pressed: the surface, the period's parts, the generator. A press brings the last three rows of four offsets where they had two. */
-const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*632', 2, 2], ['2222', 4, 0], ['*642', 4, 2], ['*442', 4, 1]];
+/**
+ * The ways back that are pressed: the surface, the period's parts, the generator. With the period in four a press gives its row
+ * four offsets where it had two; in six, on ∗333, all three rows get six, and none has any beside its keys then.
+ */
+const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*632', 2, 2], ['2222', 4, 0], ['*642', 4, 2], ['*442', 4, 1], ['*333', 6, 0]];
 section('n-1226-110858: at each of his screens both ways of time stand in the card with nothing cut and no key under a finger\'s size, beside two offsets, three and four and with twelve under them, and a way that is pressed stays under the hand', async () => {
   const err0 = errors.length;
   for (const device of pickDevices('all')) {
@@ -159,8 +163,9 @@ section('n-1226-110858: at each of his screens both ways of time stand in the ca
     await P.evaluate(TIMES);
     const s = await swept(P, WIDE, [2, 3, 4, 12]), moved = [];
     for (const at of PRESSED) {
-      const by = await P.evaluate((at) => window.__times.moves(...at), at).catch(() => null);
-      if (!by || by.some((x) => Math.abs(x) > 1)) moved.push(`${at[0]} ÷${at[1]}: ${by ? by.join(', ') + ' px' : 'no such key'}`);
+      // (a phone's card stands on the screen's foot, and goes up as its rows get a second line: there the key keeps its column alone)
+      const by = await P.evaluate((at) => window.__times.moves(...at), at).catch(() => null), up = device.viewport.width < 700 && at[1] > 4;
+      if (!by || Math.abs(by[0]) > 1 || (!up && Math.abs(by[1]) > 1)) moved.push(`${at[0]} ÷${at[1]}: ${by ? by.join(', ') + ' px' : 'no such key'}`);
     }
     ok(s.bad.length === 0 && s.surfaces === WIDE.length && s.rows > 200 && !moved.length, `${device.name}: both ways in each row, nothing cut, every key a finger's size where a finger presses it; and the key that is pressed stands where it stood`, `${told(s)}${moved.length ? '; moved: ' + moved.join('; ') : ''}`);
     await ctx.close();

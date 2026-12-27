@@ -23,7 +23,7 @@
 
 import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
-import { tcListen, tcInfo } from './tc-store.js';
+import { tcListen, tcInfo, tcUid } from './tc-store.js';
 import { permCycles, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
@@ -244,6 +244,7 @@ export function createTcDialog(deps) {
       }
       return;
     }
+    const uid = tcUid();
     if (actName === 'set') press(() => edit.setSet(val));
     else if (actName === 'dir') press(() => edit.setTurn(gen, val));
     else if (actName === 'n') press(() => edit.setColors(val));
@@ -252,6 +253,9 @@ export function createTcDialog(deps) {
     else if (actName === 'time') press(() => edit.setDelay(gen, val));
     else if (actName === 'perm') press(() => edit.setPerm(gen, t.dataset.val.split('.').map(Number)));
     else if (actName === 'none') press(() => edit.clearHalf(tab));
+    // (what was on already: nothing is put on, and the press goes into the record of those that changed nothing. One on the
+    //  lit ▶ is a hand that took it for Play)
+    if (t.getAttribute('aria-checked') === 'true' && tcUid() === uid) tellNoop('tc-' + actName, 'on');
     // (a press on the box of "Any permutation" is its own: the box is ticked after this, and the card must not be written anew under it)
   });
   pop.addEventListener('change', (ev) => {

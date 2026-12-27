@@ -73,7 +73,7 @@ function atTime(t, sig, text, then) {
   if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
   card.open('time'); writes();
-  const at = (gen, back) => { press({ act: 'dir', gen: String(gen), val: String(back) }); return tcText(); };
+  const at = (gen, back) => { const lit = card.state().gens[gen].back === !!back; press({ act: 'dir', gen: String(gen), val: String(back) }, lit); return tcText(); };
   try { then(card, at, writes, pop); } finally { card.close(); tcClear(); }
 }
 const backs = (card) => card.state().gens.map((g) => (g.back ? 'B' : 'F')).join('');
@@ -102,19 +102,26 @@ test('n-1226-110858: a press on ◀ turns a generator\'s time round and a press 
   });
 });
 
-test('n-1226-110858: a press on the way that is on changes nothing, and none of it is put on anew', (t) => {
+test('n-1226-110858: a press on the way that is on changes nothing, none of it is put on anew, and the page\'s record has it: a lit ▶ that is pressed was taken for Play', (t) => {
   for (const [sig, text] of [['ii', ''], ['ii', 'c2.1_t2.1'], ['ii', 't2.r1'], ['*642', 't4.r1.0.r2'], ['*333', 'c2.1.1.1_t3.r1.r2.r0'], ['22i', 't2.r0.0'], ['*2223', 'g1_t2.1.1.r0']]) {
     atTime(t, sig, text, (card, press, writes) => {
       assert.equal(tcText(), text, 'an assignment that the group takes');
-      const uid = tcUid();
+      const uid = tcUid(), told = [];
+      window.dispatchEvent = (ev) => told.push(`${ev.detail.control} ${ev.detail.reason}`);
       card.state().gens.forEach((g, i) => {
         assert.equal(press(i, g.back ? 1 : 0), text);
-        assert.deepEqual([tcUid(), writes()], [uid, 1], `${sig} ${text}, generator ${i}: the same assignment, by its number, and the card is written once for the press`);
+        assert.deepEqual([tcUid(), writes(), told.splice(0)], [uid, 1, ['tc-dir on']], `${sig} ${text}, generator ${i}: the same assignment, by its number, and the card is written once for the press`);
       });
     });
   }
   // (an address whose turnings are no map of the group, the first mirror of ∗632 alone: there the press puts on what fits)
-  atTime(t, '*632', 't2.r0.0.0', (card, press) => { assert.equal(backs(card), 'BFF'); assert.equal(press(0, 1), 't2.r0.0.r0'); });
+  atTime(t, '*632', 't2.r0.0.0', (card, press) => {
+    const told = [];
+    window.dispatchEvent = (ev) => told.push(ev.detail.control);
+    assert.equal(backs(card), 'BFF');
+    assert.equal(press(0, 1), 't2.r0.0.r0');
+    assert.deepEqual(told, []);
+  });
 });
 
 test('n-1226-110858: where no map of the group turns a generator, a press that asks for it puts nothing on, and the card says so', (t) => {
