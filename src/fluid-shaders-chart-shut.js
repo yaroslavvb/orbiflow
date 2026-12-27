@@ -38,7 +38,6 @@ vec4 childDyeAtE(vec2 cUv, float mag) {
   float eps = 0.5 / max(1.0, uChildDyeRes);
   return clamp(textureLod(uChildDye, clamp(cUv, vec2(eps), vec2(1.0 - eps)), 0.0), vec4(0.0), vec4(1.0));
 }
-vec4 starsAtE(vec2 uv) { return clamp(textureLod(uChildStars, uv, 0.0), vec4(0.0), vec4(1.0)) * uChildStarGain; }
 ` + E_CHILD_DYE_GLSL + `
 vec4 evalTapEShut(vec2 xmPos, int frieze, float lod) {
   vec2 uvRaw = vec2(uInv.x * xmPos.x + uInv.y * xmPos.y, uInv.z * xmPos.x + uInv.w * xmPos.y + (frieze != 0 ? 0.5 : 0.0));

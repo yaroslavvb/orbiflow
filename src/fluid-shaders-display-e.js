@@ -133,8 +133,10 @@ uniform float uChildStarGain;
 //
 // The window steps ink alone. The stars are the piece's: they are laid over the window's ink here, read at the pixel's place on the piece, as on the hyperbolic
 // plane since Tue 15 Dec 2026 (fluid-shaders-parts-h.js, applyHypChild). Until Sun 27 Dec 2026 those of a flat surface went out as the window came in, from 1.25
-// times on, and were gone for as long as it stood. (childDyeAtE and starsAtE, the two readings, are each shader's own: sharp or soft at rest, and plain for a moment of an exposure.)
-export const E_CHILD_DYE_GLSL = `
+// times on, and were gone for as long as it stood. (childDyeAtE, the reading of the window's ink, is each shader's own: sharp or soft at rest, and plain for a moment of an exposure.)
+export const E_CHILD_DYE_GLSL = starsAtGLSL('softStarsE', 'uChildStars', 'uChildStarGain') + `
+// (one reading first: nearly all of a picture has none of them, and an exposure asks at each of its moments)
+vec4 starsAtE(vec2 uv) { return textureLod(uChildStars, uv, 0.0).a > 0.002 ? softStarsE(uv) : vec4(0.0); }
 vec4 withStarsE(vec4 ink, vec2 xm) {
   vec2 uv = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y + (uFrieze != 0 ? 0.5 : 0.0));
   if (uChildStarGain <= 0.0 || (uRosette.x > 0.0 && length(uv - 0.5) >= uRosette.x)) return ink;
@@ -343,7 +345,7 @@ vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float m
 vec4 childDyeAtE(vec2 cUv, float mag) {
   return sampleDyeChild(uChildDye, cUv, uChildDyeRes, uFilter, mag);
 }
-` + starsAtGLSL('starsAtE', 'uChildStars', 'uChildStarGain') + E_CHILD_DYE_GLSL + `
+` + E_CHILD_DYE_GLSL + `
 vec4 sampleUvAndChildE(vec2 uvRaw, vec2 xmPos, int frieze, int filt, float mag, float ppt, float simTime, bool applyChild) {
   if (frieze == 0 && beyondRosette(uvRaw)) return vec4(0.0);
   vec2 uvl = frieze == 0 ? fract(uvRaw) : vec2(fract(uvRaw.x), clamp(uvRaw.y, 0.001, 0.999));
