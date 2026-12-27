@@ -233,8 +233,10 @@ vec2 ballStep(vec3 e, vec3 de) {
   vec2 g = ballMul(uBall2.xy, vec2(den.x * den.x - den.y * den.y, -2.0 * den.x * den.y)) / (l * max(l, 1e-9 / uBallPx) * m);
   return ballMul(g, de.xy - p * (uBall1.y * dot(de.xy, p) + de.z) + (0.5 * uBall1.x * uBall1.x * dot(e, de)) * s);
 }
-vec3 ballRight(vec3 p) { return vec3(1.0, 0.0, -p.x / max(3e-3, p.z)); }   // (that small way, for a px to the right and for one up; p: the place on the unit ball)
-vec3 ballUpward(vec3 p) { return vec3(0.0, 1.0, -p.y / max(3e-3, p.z)); }
+// (that small way, for a px to the right and for one up; p: the place on the unit ball, of ballAt, which has a height of its own for the edge itself. No height of the ball is too small beside a large one: a million times in all of the picture may stand
+// lower than a thousandth, and with a least one of 0.003 here a pixel by the edge was told a seventeenth of what it takes in, and stood as noise)
+vec3 ballRight(vec3 p) { return vec3(1.0, 0.0, -p.x / p.z); }
+vec3 ballUpward(vec3 p) { return vec3(0.0, 1.0, -p.y / p.z); }
 void ballSteps(vec3 e, float up, out vec2 dx, out vec2 dy) { vec3 p = ballUnit(e, up); dx = ballStep(e, ballRight(p)); dy = ballStep(e, ballUpward(p)); }
 `;
 /** For a painter that averages over a pixel of its own: how long that is on the plane, as wide as the area it takes in, and by the depth it spans at the ball's edge. (px: ballPlane's; a px of the canvas: uInvPxScale) */
