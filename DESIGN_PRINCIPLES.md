@@ -950,8 +950,10 @@ stands and say so.
   as far as ten thousand million: the end is where a piece of the surface under the pointer is as high as the picture, and
   8 where that is sooner (`QUEUE.md`, item 39; what infinity itself is to show stands below). The round surfaces keep their 8, and a flat one's projective disc, whose rim
   is infinity too, but presses every piece there into a needle.
-- **The wheel.** 7 Dec 10:14: *"the mouse … should zoom in and out."* 7 Dec 21:28: it sometimes zooms and
-  sometimes turns. 9 Dec 11:32: *"the mouse wheel should only do the turn."*
+- **The wheel: answered.** 7 Dec 10:14: *"the mouse … should zoom in and out."* 7 Dec 21:28: it sometimes zooms and
+  sometimes turns. 9 Dec 11:32: *"the mouse wheel should only do the turn."* 24 Dec 12:10, of Mini: *"The scroll wheel on
+  the mouse … Should zoom in instead of the current behavior."* A mouse's wheel zooms, in both, and with Shift it turns. (In
+  Safari on a Mac a mouse still slides the picture: `QUEUE.md`, item 23.)
 - **Play across surfaces.** 4 Dec 18:04 says *"maybe even"* a switch of surface should leave Play on.
 - **Quality in motion.** 7 Dec 21:55: *"soft while scrolling is still fine"*; every note on the switch says the
   way back must not be seen. Whether a soft picture may show at all on a simple print is open (8 Dec 13:47 says
