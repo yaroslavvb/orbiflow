@@ -110,20 +110,31 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
   //  pane's, another painter with its own ground, so that this comparison has nothing to set them beside)
   // (the Quotient's tiles on 3333, where the tiles round the middle differ in colour: on ∗642 they are all of one)
   const SHOWN = [['jets', '*642'], ['jets', '3333'], ['pebbles', '*642'], ['pebbles', '3333'], ['quotient', '3333'], ['chain', '*642'],
-    ['scrolls', '*642'], ['scrolls', '3333'], ['scrolls', 'oooooo'], ['clocks', '3333'], ['weave', '3333'], ['weave', 'oooooo']];
+    ['scrolls', '*642'], ['scrolls', '3333'], ['scrolls', 'oooooo'], ['clocks', '3333'], ['weave', '*642'], ['weave', '3333']];
   for (const [print, sig] of SHOWN) {
     const { ctx, page: P } = await openBare(desk, 'k=' + encodeURIComponent(sig) + '&print=' + print + '&marks=' + (print === 'jets' ? 1 : 0));
     await rest(P).catch(() => {});
     if (print === 'jets') await P.waitForTimeout(2500);             // (the ink spreads)
     if (print === 'jets' || print === 'clocks') await P.evaluate(() => window.orbiflow.setPrintPaused(true));
     await waitFrames(P, 8);
-    // (points of the plane where the disc's picture is lit: from a grid near the middle)
+    // (points of the plane where the disc's picture is lit: from a grid near the middle. The page's own copy of the scrolls, which leave the ground bare, lies on white: there, where it is inked)
     const cand = [];
     for (let i = 0; i < 13; i++) for (let j = 0; j < 18; j++) cand.push(at(0.12 + 0.07 * i, 0.31 + (j * 2 * Math.PI) / 18));
     const inDisc = await inkAt(P, cand);
-    const lit = cand.map((q, i) => [q, inDisc[i]]).filter(([, c]) => c && c[0] + c[1] + c[2] > 150);
+    const lit = cand.map((q, i) => [q, inDisc[i]]).filter(([, c]) => c && c[0] + c[1] + c[2] > 150 && Math.min(...c) < 245);
     if (lit.length < 12) { drawnBad.push(`${print} ${sig}: only ${lit.length} lit points in the disc`); await ctx.close(); continue; }
     const qs = lit.map(([q]) => q), want = lit.map(([, c]) => c);
+    const off = (a, b) => (a && b ? (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3 : 255);
+    // (and other points, each farther out by a part and turned a little round: another piece of the picture, which
+    //  must not pass. Turned alone they would fall on tiles of the same colour too often: these pictures are rings
+    //  of like tiles round the middle. The scrolls are all of one ink, and on ∗642 half a radian round stands the next: so
+    //  the first way of these by which the disc's own picture is another at two points in five.)
+    let other = null;
+    for (const [far, round] of [[1.6, 0.5], [1.3, 0.26], [1.45, 0.17], [1.2, 0.35]]) {
+      other = qs.map((q) => at(Math.acosh(q[2]) * far, Math.atan2(q[1], q[0]) + round));
+      const there = await inkAt(P, other);
+      if (there.filter((c, i) => off(c, want[i]) < 42).length < 0.6 * qs.length) break;
+    }
     for (const id of RADIAL) {
       await P.evaluate((id) => window.orbiflow.setChart(id), id);
       await rest(P).catch(() => {});
@@ -144,14 +155,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       await rest(P).catch(() => {});
       await waitFrames(P, 6);
       const got = await inkAt(P, qs);
-      // (and other points, each 1.6 times as far out and half a radian round: another piece of the picture, which
-      //  must not pass. Turned alone they would fall on tiles of the same colour too often: these pictures are rings
-      //  of like tiles round the middle.)
-      const turned = await inkAt(P, qs.map((q) => {
-        const rho = Math.acosh(q[2]) * 1.6, th = Math.atan2(q[1], q[0]) + 0.5;
-        return [Math.sinh(rho) * Math.cos(th), Math.sinh(rho) * Math.sin(th), Math.cosh(rho)];
-      }));
-      const off = (a, b) => (a && b ? (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3 : 255);
+      const turned = await inkAt(P, other);
       const same = got.filter((c, i) => off(c, want[i]) < 42).length / qs.length, wrong = turned.filter((c, i) => off(c, want[i]) < 42).length / qs.length;
       // (a thin strand's edge falls on other pixels in another view: the strands of Voronoi and the figures agree less than a filled picture)
       const least = print === 'chain' ? 0.6 : 0.8;
@@ -163,7 +167,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     await ctx.close();
   }
   ok(drawnBad.length === 0 && drawnTold.length === 4 * SHOWN.length,
-    'in each radial view the pattern\'s points stand at the radius its profile gives them, and the picture is the one Poincaré\'s disc has at the same points of the plane (not the one farther out and round): the Jets\' ink, the Pebbles, the Quotient\'s tiles and Voronoi',
+    'in each radial view the pattern\'s points stand at the radius its profile gives them, and the picture is the one Poincaré\'s disc has at the same points of the plane (not the one farther out and round): the Jets\' ink, the Pebbles, the Quotient\'s tiles, Voronoi, the Scrolls, the Clocks and the Weave',
     drawnBad.length ? drawnBad.join(' | ') : '(% of lit points alike / of other points: ' + drawnTold.join(', ') + ')');
 
   // 3. The hand: a drag slides the picture as if it held the middle, wherever it begins; a zoom ends at 8; the view's
