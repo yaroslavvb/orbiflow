@@ -59,10 +59,10 @@ section('his note of Tue 22 Dec 2026, 12:10, at ∗632 ("the Riemann sphere does
     ok(bad.length === 0, 'the mirrors of ∗632 over the Clocks: their light goes out to infinity without a ring of it and without a hole, and goes with them', bad.length ? bad.join('; ') : `(${all.join('; ')} of what they add on the whole)`);
   }
 
-  // -- and they are exposed where the print under them is, and sharp where it is sharp: Draw has no shutter on these two charts
+  // -- and they are exposed where the print under them is: over the Clocks they are laid on what has been through its shutter, and with Draw they go through the pane's in one picture with the lines (since Sun 27 Dec 2026: until then Draw had no shutter on these two charts, and stood sharp with its marks)
   {
     const bad = [], tell = [];
-    for (const chart of ['riemann', 'proj']) for (const [print, open] of [['clocks', true], ['draw', false]]) {
+    for (const chart of ['riemann', 'proj']) for (const print of ['clocks', 'draw']) {
       await to(page, `k=*632&chart=${chart}&print=${print}&dec=0&marks=1`);
       const r = await page.evaluate(async () => {
         const S = window.__step, D = window.orbiflow.disc, c = document.getElementById('c2'), b = c.getBoundingClientRect(); let blurred = 0;
@@ -70,9 +70,9 @@ section('his note of Tue 22 Dec 2026, 12:10, at ∗632 ("the Riemann sphere does
         const over = D.marksOver(); await S.frames(40); return { blurred, over };
       });
       tell.push(`${print}, ${chart}: ${r.blurred} of 8 frames exposed`);
-      if (!r.over || r.blurred !== (open ? 8 : 0)) bad.push(tell.at(-1) + (r.over ? '' : ', and no marks lay over it'));
+      if ((print === 'clocks' && !r.over) || r.blurred !== 8) bad.push(tell.at(-1) + (r.over ? '' : ', and no marks lay over it'));
     }
-    ok(bad.length === 0, 'the marks over a moving print are exposed where the print is, over the Clocks, and stand sharp where it does, over Draw', (bad.length ? bad : tell).join('; '));
+    ok(bad.length === 0, 'the marks over a moving print are exposed as the print is, over the Clocks and over Draw', (bad.length ? bad : tell).join('; '));
   }
 
   // -- a slider in the hand: a new surface at every step, and the picture is as full
