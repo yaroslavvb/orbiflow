@@ -5,7 +5,8 @@
 import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
-import { UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
+import { radialMost } from './radial-chart.js';
 import { ballOf, edgeAt } from './ball-near.js';
 import { strokeWithChart } from './pane-shutter.js';
 
@@ -193,6 +194,8 @@ export const gapHalf = (half, gap, pxE) => rimHalf(half, pxE) + half * gap + 0.6
 export function bandLeftOut(G, W, Rpx, n, half) {
   if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
   if (G.chartId === UHP_ID) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
+  // (a radial view: at the line's point nearest the middle, where the way across it runs along the radius, or a little farther out)
+  if (G.chartId === RADIAL_ID) return 2 * half * G.Rpx * radialMost(G.rk, G.ra, Math.asinh(Math.abs(n[2])), half) < BAND_MIN;
   return 2 * half * Rpx < BAND_MIN * ((G.chartId === KLEIN_ID ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
 }
 /** The same in the half-plane, of a normal turned as the picture is. */

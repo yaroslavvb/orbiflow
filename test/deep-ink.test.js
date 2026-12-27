@@ -13,8 +13,6 @@ import { createIncrementalTiler } from '../src/tiler.js';
 import { WEAVE } from '../src/flat-weave.js';
 import { bandOf, linesOf, weave } from '../src/weave.js';
 import { bindChartProgram, writeInstMat3 } from '../src/chain-gl-insts.js';
-import { drawWeaveLayer } from '../src/chain-gl-weaves.js';
-import { createKagomeCells } from '../src/kagome-geom.js';
 import { renderSceneContent } from '../src/chain-gl-layers.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import * as CHAIN from '../src/chain-gl-shaders.js';
@@ -25,6 +23,7 @@ import { DEVICES } from '../tools/lib/devices.mjs';
 import { carrier } from '../src/chart-carrier.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { shader } from './_glsl-card.js';
+import { beside, chartUniforms, cssOf, inkAt, listener, sent, stripOf, under } from './_weave-card.js';
 
 const rnd = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 const [W, H] = [900, 640];
@@ -36,19 +35,12 @@ function windowAt(chart, [x, y] = [0, 0], z = 16.5, [w, h] = [W, H]) {
   const { Rpx } = chartGeom(chart, w, h, 0.3, z), round = chart === 'disc' || chart === 'klein', plain = chartGeom(chart, w, h, 0.3, z, w, round ? -x * Rpx : 0, round ? y * Rpx : 0), { deep, T_enter } = enterDeepFromChart(plain, w, h, Math.log(z));
   return { plain, deep: chartGeom(chart, w, h, 0.3, z, w, 0, 0, deep), into: inv(T_enter), out: T_enter, at: `${chart} at ${z} times about ${x}, ${y} (camera ${deep.mode})`, mode: deep.mode };
 }
-/** A context that draws nothing and keeps what each uniform was told, by its name. */
-function listener() {
-  const u = {};
-  return { u, gl: new Proxy({}, { get: (_t, k) => (/^uniform\d/.test(String(k)) ? (n, ...v) => { u[n] = v.length === 1 ? v[0] : v; } : /^[A-Z\d_]+$/.test(String(k)) ? String(k) : () => {}) }), names: new Proxy({}, { get: (_t, k) => k }) };
-}
-const chartUniforms = (gl) => (p, G) => { gl.uniform1i(p.uChart, G.chartId); gl.uniform4f(p.uUhp, G.y0, G.S, G.cosA, G.sinA); bindDeepUniforms(gl, p, G); };
 /** What the chain's painter tells a program of a picture with the geometry G. */
 function told(G) {
   const { u, gl, names } = listener();
   bindChartProgram({ gl, setChartUniforms: chartUniforms(gl) }, { W: G.W, H: G.H, G, fboDpr: 1, sceneR: 0, chartRpx: G.Rpx, isEuclid: false, px: null }, { prog: 1, u: names });
   return u;
 }
-const cssOf = ([x, y], G) => [((x + 1) * G.W) / 2, ((1 - y) * G.H) / 2];
 /** The place of a copy as the painter writes it, by the names of its three columns. */
 const placed = (T, G) => { const b = new Float32Array(9); writeInstMat3(b, 0, T, G.chart === 'uhp' ? G : null); return { aT0: [...b.subarray(0, 3)], aT1: [...b.subarray(3, 6)], aT2: [...b.subarray(6, 9)] }; };
 /** Three places of the window, one after the other along a line of any way, as points of the plane. */
@@ -177,30 +169,8 @@ function lookedAt(sig, chart, place, [w, h], steps = [], z = 16.5) {
   const lines = linesOf(m, Wv, scene(m, 6.6, { cache: false, skipSegs: true }).tiles, 6.6).map((l) => ({ n: l.n, k: l.k, half: bandOf(Wv, l.k).half })).filter((l) => l.half > 0);
   return { deep, lines, G: chartGeom(chart, w, h, 0.3, Math.exp(Math.min(690, deep.logZ)), w, 0, 0, deep), at: `${sig}, ${chart}, ${w} by ${h}, at ${Math.exp(deep.logZ).toPrecision(3)} times (camera ${deep.mode}, the rim ${deep.h0Px.toFixed(0)} px off)` };
 }
-/** What the painter sends the card for these groups: each pass of the bands' program with its uniforms and its bands' numbers, and the polygons of the Kagome's cells, by their colour. */
-function sent(groups, G, { isWoven = false, dpr = 1 } = {}) {
-  const passes = [], polys = [], { u, gl: said, names } = listener();
-  let buf = new Float32Array(8), vtx = new Float32Array(9), held = [];
-  const gl = new Proxy(said, { get: (t, k) => (k === 'bufferSubData' ? (_w, _o, v) => { held = Float32Array.from(v); } : k === 'drawArraysInstanced' ? (_m, _f, _n, many) => passes.push({ u: { ...u }, bands: Array.from({ length: many }, (_, i) => held.slice(8 * i, 8 * i + 8)) }) : k === 'drawArrays' ? (_m, first, n) => polys.push({ ink: u.uColor.slice(0, 3).join(), at: held.slice(3 * first, 3 * (first + n)) }) : t[k]) });
-  const ctx = {
-    gl, weaveP: { prog: 1, u: names }, kagomePolyP: { prog: 2, u: names }, get weaveBuf() { return buf; }, ensureWeaveCap: (n) => { if (buf.length < 8 * n) buf = new Float32Array(8 * n); }, get kagomeVtxBuf() { return vtx; }, ensureKagomeCap: (n) => { if (vtx.length < n) vtx = new Float32Array(n); },
-    kagEnx: new Float64Array(400), kagEny: new Float64Array(400), kagCellPool: new Map(), kagCells: createKagomeCells(), setChartUniforms: chartUniforms(gl),
-  };
-  drawWeaveLayer(ctx, { weave: groups, woven: isWoven, gap: 0.5, isEuclid: false, G, W: G.W, H: G.H, scaleE: 1, sharpLinear: false, edgeRgb: [0, 0, 0], gCol: [0.5, 0.5, 0.5], hiCol: [1, 1, 1, 1], chartRpx: G.Rpx, fboDpr: dpr, sceneR: 0, isUhp: G.chart === 'uhp', isBand: G.chart === 'band', isKlein: G.chart === 'klein', isDisc: G.chart === 'disc' });
-  return { passes, polys };
-}
-const weaveVS = shader(CHAIN.WEAVE_VS), weaveFS = shader(CHAIN.WEAVE_FS);
-const CORNERS = Array.from({ length: 34 }, (_, i) => [-1 + (i >> 1) / 8, i & 1 ? 1 : -1]);
-/** Where the band's strip lies on the screen, by the shader's own text. */
-const stripOf = (u, b, G) => { weaveVS.set(u); weaveVS.set({ aBand: [...b.subarray(0, 4)], aSpan: [...b.subarray(4, 8)] }); return CORNERS.map((aStrip) => cssOf(weaveVS.run({ aStrip }).gl_Position, G)); };
-/** The band's ink at a place of the screen, by the pixel's own text, were it under the strip. */
-const inkAt = (u, b, x, y) => { weaveFS.set(u); return weaveFS.run({ vUv: [0, 0], vCssPos: [x, y], vN: [...b.subarray(0, 3)], vSh: Math.sinh(b[3] * u.uHalfMul + u.uHalfAdd), uColor: [1, 1, 1, 1] })?.o[3] ?? 0; };
 /** A band's own normal, of what the painter wrote (hyp-deep-zoom.js, writeDeepNormal). */
 const normalOf = ([x, y, z], { mode }) => (mode === 2 ? [x, y, z] : [x, (z - y) / 2, (z + y) / 2]);
-const inTriangle = (a, b, c, x, y) => { const s = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), A = s(a, b), B = s(b, c), C = s(c, a); return (A >= 0 && B >= 0 && C >= 0) || (A <= 0 && B <= 0 && C <= 0); };
-const under = (S, x, y) => { for (let i = 0; i + 2 < S.length; i++) if (inTriangle(S[i], S[i + 1], S[i + 2], x, y)) return true; return false; };
-/** How far the point p of the plane is from the line of a band. */
-const beside = (l, p) => Math.asinh(Math.abs((l.s ??= 1 / Math.sqrt(l.n[0] ** 2 + l.n[1] ** 2 - l.n[2] ** 2)) * (p[0] * l.n[0] + p[1] * l.n[1] - p[2] * l.n[2])));
 
 // (The strip's points were as long as the plane's are only in the chart's own projection, which lets a common factor go: the camera's does not, and laid them elsewhere. And its sixteen pieces went over the whole
 // line, of which such a window shows a stretch. On 238 in the disc no band was left. Until Fri 25 Dec 2026)
