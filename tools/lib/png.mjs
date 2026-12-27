@@ -21,19 +21,30 @@ function chunk(type, data) {
   return Buffer.concat([len, body, sum]);
 }
 
-/** The bytes of an 8-bit grey PNG of `w` by `h` pixels: `bytes` holds one byte a pixel, row by row. */
-export function encodeGreyPng(bytes, w, h) {
-  if (bytes.length !== w * h) throw new Error(`encodeGreyPng: ${bytes.length} bytes for ${w} x ${h} pixels`);
-  const raw = Buffer.alloc((w + 1) * h);   // each row after a byte that names its filter: 0, none
-  for (let y = 0; y < h; y++) raw.set(bytes.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
+/** The bytes of a PNG of `w` by `h` pixels, eight bits a sample, row by row: grey (one byte a pixel) or RGBA (four). */
+function encoded(bytes, w, h, channels) {
+  const side = w * channels, raw = Buffer.alloc((side + 1) * h);   // each row after a byte that names its filter: 0, none
+  for (let y = 0; y < h; y++) raw.set(bytes.subarray(y * side, (y + 1) * side), y * (side + 1) + 1);
   const head = Buffer.alloc(13);
   head.writeUInt32BE(w, 0);
   head.writeUInt32BE(h, 4);
   head[8] = 8;   // bits a sample
-  head[9] = 0;   // colour type: grey
+  head[9] = channels === 4 ? 6 : 0;   // colour type
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/** The bytes of an 8-bit grey PNG of `w` by `h` pixels: `bytes` holds one byte a pixel, row by row. */
+export function encodeGreyPng(bytes, w, h) {
+  if (bytes.length !== w * h) throw new Error(`encodeGreyPng: ${bytes.length} bytes for ${w} x ${h} pixels`);
+  return encoded(bytes, w, h, 1);
+}
+
+/** … and of a picture in colour: four bytes a pixel, RGBA. */
+export function encodeRgbaPng(bytes, w, h) {
+  if (bytes.length !== 4 * w * h) throw new Error(`encodeRgbaPng: ${bytes.length} bytes for ${w} x ${h} pixels`);
+  return encoded(bytes, w, h, 4);
 }
 
 // ---- Pure-Node PNG decoder & pixel comparator (zero external deps, 8-bit RGB/RGBA/Grayscale) ----
@@ -93,22 +104,19 @@ export function decodePng(buf) {
 
   const recon = new Uint8Array(height * stride);
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
-    const srcRow = y * (stride + 1) + 1;
-    const dstRow = y * stride;
-    const prevRow = (y - 1) * stride;
-    for (let x = 0; x < stride; x++) {
-      const v = raw[srcRow + x];
-      const a = x >= channels ? recon[dstRow + x - channels] : 0;
-      const b = y > 0 ? recon[prevRow + x] : 0;
-      const c = (x >= channels && y > 0) ? recon[prevRow + x - channels] : 0;
-      let out = v;
-      if (filter === 1) out = (v + a) & 0xff;
-      else if (filter === 2) out = (v + b) & 0xff;
-      else if (filter === 3) out = (v + ((a + b) >> 1)) & 0xff;
-      else if (filter === 4) out = (v + paethPredictor(a, b, c)) & 0xff;
-      else if (filter !== 0) throw new Error(`decodePng: unknown filter ${filter}`);
-      recon[dstRow + x] = out;
+    const filter = raw[y * (stride + 1)], src = y * (stride + 1) + 1, row = y * stride, up = row - stride;
+    if (filter > 4) throw new Error(`decodePng: unknown filter ${filter}`);
+    // (a loop for each: which filter a row has was asked at every byte, and that was half of a picture's time)
+    if (filter === 0 || (filter === 2 && !y)) recon.set(raw.subarray(src, src + stride), row);
+    else if (filter === 1) {
+      for (let x = 0; x < channels; x++) recon[row + x] = raw[src + x];
+      for (let x = channels; x < stride; x++) recon[row + x] = raw[src + x] + recon[row + x - channels];
+    } else if (filter === 2) for (let x = 0; x < stride; x++) recon[row + x] = raw[src + x] + recon[up + x];
+    else {
+      for (let x = 0; x < stride; x++) {
+        const a = x >= channels ? recon[row + x - channels] : 0, b = y > 0 ? recon[up + x] : 0;
+        recon[row + x] = raw[src + x] + (filter === 3 ? (a + b) >> 1 : paethPredictor(a, b, x >= channels && y > 0 ? recon[up + x - channels] : 0));
+      }
     }
   }
 
