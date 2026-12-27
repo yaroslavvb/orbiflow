@@ -239,9 +239,13 @@ vec3 ballRight(vec3 p) { return vec3(1.0, 0.0, -p.x / p.z); }
 vec3 ballUpward(vec3 p) { return vec3(0.0, 1.0, -p.y / p.z); }
 void ballSteps(vec3 e, float up, out vec2 dx, out vec2 dy) { vec3 p = ballUnit(e, up); dx = ballStep(e, ballRight(p)); dy = ballStep(e, ballUpward(p)); }
 `;
-/** For a painter that averages over a pixel of its own: how long that is on the plane, as wide as the area it takes in, and by the depth it spans at the ball's edge. (px: ballPlane's; a px of the canvas: uInvPxScale) */
+/**
+ * For a painter that averages over a pixel of its own: how long that is on the plane, as wide as the area it takes in, and by the depth it spans at the ball's edge. (px: ballPlane's; a px of the canvas: uInvPxScale)
+ * But a pixel that is hundreds of times as long as wide has whole cells in it one behind the other, and by its area it took some spots of them for all: a hundred thousand times in and more that is every pixel beside the edge, and the Jets and
+ * the Ripples stood there as a moire of dots. So one that is 500 times as long is as wide as that. (Up to 60 times none is 256 times as long.)
+ */
 export const BALL_PIXEL_GLSL = `
-float ballPixel(float up, float px) { float one = sqrt(uInvPxScale.x * uInvPxScale.y); return one * inversesqrt(max(up, sqrt(one * uBall1.x))) / px; }
+float ballPixel(float up, float px) { float one = sqrt(uInvPxScale.x * uInvPxScale.y), deep = 1.0 / max(up, sqrt(one * uBall1.x)); return one * mix(sqrt(deep), deep, smoothstep(256.0, 512.0, deep)) / px; }
 `;
 /**
  * For a shutter: where the spot at e (p: the same on the unit ball) is after the part t of a turn (turnPx). The sine and the cosine less one are by their series, to a millionth up to a turn of 1.5: a card's own
