@@ -189,7 +189,7 @@ export function createFidelityTracker({
   }
 
   let grade = 'sharp', empiricalBlurGrade = null, ppt = null, pptEma = null, worstPpt = null, curWorstPpt = null, simPpt = null;
-  let centerSimPpt = null;
+  let centerSimPpt = null, flowFits = false;
   let canvasUpscale = 1, hadValidPpt = false, simRes = 0, dyeRes = 0, drsScale = 1, canvasW = 0, canvasH = 0;
   let displayFilter = '', bloomLevels = 0, childActive = false, childSpan = 0, childBlend = 0, filamentSharpness = null;
   let source = '', ofMarks = false, readbacks = 0, lastScore = 0, maxScore = 0, maxDL = 0, maxDHF = 0, maxDFine = 0;
@@ -611,7 +611,10 @@ export function createFidelityTracker({
       && (simPpt === null || simPpt <= COARSE_FLOW_PX)
       && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * larger < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
-    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && grade !== 'blurry';
+    // (a ball of broad plumes on black ground has few steps of any size, and by that and by the cells of its flow 1 and 22 were blurry at 29 and at 30 of 30 looks, at 1.3 px to a texel of ink.
+    //  Where the flow fits its cells, the ink's own fineness is what there is to go by)
+    const ballFits = isSphereSrcNow && flowFits && physPpt !== null && physPpt <= SHARP_MAX;
+    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && !ballFits && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';
     const isLightSparseGround = (st.lumaMean >= 0.78 && st.whiteFrac >= 0.65)
       || (st.lumaMean >= 0.74 && st.whiteFrac >= 0.45 && st.flatFrac >= 0.75)
@@ -627,8 +630,10 @@ export function createFidelityTracker({
     // grade its center when both a coarse advection lattice there and
     // repeated low absolute detail support that comparison. A running
     // fluid sets "moving" even while the observer is at rest.
+    // (And not where the lattice carries all that is in the flow, as it did not in the picture that this was made for, 733 of Tue 15 Dec 2026 with its narrow
+    //  nozzles. Two broad plumes with sharp sides on black ground have as few steps as that had: 333* and ∞∞∞ were called blurry at 1.2 and 1.4 px to a texel)
     const softDisc = meta?.isHyperbolicDisc && srcName === 'fluid-h' && childActive && childBlend >= 0.9
-      && centerSimPpt > COARSE_FLOW_PX && !meta.zooming && !meta.sliding && !meta.blurActive
+      && !flowFits && centerSimPpt > COARSE_FLOW_PX && !meta.zooming && !meta.sliding && !meta.blurActive
       && !(meta.flowPx > 0.25) && !motionSoft
       && st.centerSharpness > 0 && st.centerSharpness * larger < 0.05
       && st.edgeSharpness >= 0.05 && st.centerBlurRatio < 2 / 3 && st.imgSharpness * larger < 0.34;
@@ -640,7 +645,7 @@ export function createFidelityTracker({
     const globalBlurry = st.meanEdge >= minMeanEdge && (st.imgSharpness < globalSharpnessThreshold || lowLap);
     const effUnrefinedPpt = Math.max(
       physPpt !== null ? physPpt : 0,
-      (!simRefined && simPpt !== null) ? simPpt : 0,
+      (!simRefined && !ballFits && simPpt !== null) ? simPpt : 0,
     );
     const crispAnalytical = (srcName === 'waves' || srcName === 'surface') && physPpt !== null && physPpt <= 1.05 && !physMismatch;
     const crispSmallPpt = crispAnalytical || (physPpt !== null && physPpt <= SHARP_MAX && st.centerBlurRatio >= 0.85 && !simMismatch && !physMismatch);
@@ -1086,7 +1091,7 @@ export function createFidelityTracker({
   }
 
   function sampleMetrics({
-    ppt: rawPpt = null, worstPpt: rawWorstPpt = null, simPpt: rawSimPpt = null, centerSimPpt: rawCenterSimPpt = null, canvasUpscale: rawUpscale = 1,
+    ppt: rawPpt = null, worstPpt: rawWorstPpt = null, simPpt: rawSimPpt = null, centerSimPpt: rawCenterSimPpt = null, flowFits: fits = false, canvasUpscale: rawUpscale = 1,
     source: src = '', simRes: sRes = 0, dyeRes: dRes = 0, drsScale: dScale = 1, canvasW: cW = 0, canvasH: cH = 0,
     displayFilter: dFilter = '', bloomLevels: bLevels = 0, childActive: cActive = false, childSpan: cSpan = 0,
     childBlend: cBlend = 0, filamentSharpness: filSharp = null,
@@ -1126,6 +1131,7 @@ export function createFidelityTracker({
     bloomLevels = Number.isFinite(bLevels) && bLevels >= 0 ? Math.round(bLevels) : 0;
     simPpt = positiveOr(rawSimPpt, null);
     centerSimPpt = positiveOr(rawCenterSimPpt, null);
+    flowFits = Boolean(fits);
     canvasUpscale = Number.isFinite(rawUpscale) && rawUpscale >= 1 ? rawUpscale : 1;
     childActive = Boolean(cActive);
     childSpan = Number.isFinite(cSpan) ? cSpan : 0; childBlend = Number.isFinite(cBlend) ? cBlend : 0;

@@ -250,8 +250,9 @@ export function createFluidHypZoomGL(
       half: win.half,
       dyeW: grid.dyeW,
       dyeH: grid.dyeH,
-      simW: grid.simW,
-      simH: grid.simH,
+      // (the grid that the ink goes by: the finer one, where the piece's flow is laid on that for a narrow nozzle)
+      simW: projectedSize || grid.simW,
+      simH: projectedSize || grid.simH,
       feather: win.feather,
     }),
     /** How many times further the window's next lay follows a stream back, and lists its copies (STREAM_INK.late). */
