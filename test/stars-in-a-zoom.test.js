@@ -41,7 +41,8 @@ function inkOf(sig, chart, device = 'desktop', gpuClass = undefined) {
 }
 
 test('where a zoom, on its way in and on its way home, or another chart takes the ink to another grid, the very picture in which it does has the stars, and so has the window over it', () => {
-  const CASES = [['3333', 'disc'], ['∗237', 'disc'], ['∗237', 'klein'], ['23∞', 'disc'], ['2223', 'band'], ['632', 'plane', 'desktop', 'desktop_igpu'], ['442', 'plane', 'desktop', 'desktop_igpu'], ['22∞', 'plane', 'desktop', 'desktop_igpu'], ['632', 'plane', 'phone']];
+  // (on the first class of desks 3333 in the disc and the band have the finer grid before any zoom, since Sun 27 Dec 2026: they are tried on a middling one)
+  const CASES = [['3333', 'disc', 'desktop', 'desktop_mid'], ['∗237', 'disc'], ['∗237', 'klein'], ['23∞', 'disc'], ['2223', 'band', 'desktop', 'desktop_mid'], ['632', 'plane', 'desktop', 'desktop_igpu'], ['442', 'plane', 'desktop', 'desktop_igpu'], ['22∞', 'plane', 'desktop', 'desktop_igpu'], ['632', 'plane', 'phone']];
   for (const [sig, chart, device, card] of CASES) {
     const J = inkOf(sig, chart, device, card);
     try {
