@@ -66,9 +66,9 @@ test('and so has everything that is laid on the pane\'s own canvas and on the st
     const called = new Set();
     for (const name of parts.in) {
       let body = bodyOf(file, name);
-      // (of the stage's frame the part that draws: what is asked and told round it paints nothing)
+      // (of the stage's frame the part that draws, and there its painters, by what they are called: it asks and sets other things too)
       if (file === 'gl3.js') { body = body.slice(body.indexOf('gpuFence.poll();') + 16, body.indexOf('gpuFence.push();')); assert.ok(body.length > 100, 'the drawing part of the stage\'s frame'); }
-      const calls = file === 'gl3.js' ? /(?<![.\w])([a-z]\w*)\(/g : /(?<![.\w])([A-Za-z]\w*)\((?=[^()]*\bctx\b)/g;
+      const calls = file === 'gl3.js' ? /(?<![.\w])((?:expose|paint|draw|lay|stroke|smear|render)\w*)\(/g : /(?<![.\w])([A-Za-z]\w*)\((?=[^()]*\bctx\b)/g;
       for (const m of body.matchAll(calls)) if (!WORDS.has(m[1])) called.add(m[1]);
     }
     assert.ok(called.size >= 4, `${file}: ${[...called].join(' ')}`);
