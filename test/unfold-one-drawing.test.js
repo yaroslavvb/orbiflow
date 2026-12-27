@@ -22,6 +22,7 @@ import { LINE_STRIDE } from '../src/vendor/zipper/render3d-lines.js';
 import { createStage3 } from '../src/gl3.js';
 import { createUnfoldSeamMeter } from '../src/unfold-seam-meter.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
+import { exposureSteps } from '../src/exposure.js';
 import { requestFrame, isFrameHandoverPending } from '../src/ahead.js';
 import { makeModel, parseSignature, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
@@ -319,6 +320,34 @@ test('the shutter takes a turn that is said to be one over a step of the same su
     // (what was said holds for one frame, and is not kept for the next)
     turned(null, 'move');
     assert.equal(turned(step), 'content');
+  } finally { restore(); }
+});
+
+test('a turn is exposed by the page\'s one rule: the first step after a rest over itself, the next with a soft end no longer than the one before it, and a slow one evenly', () => {
+  const { clock, restore } = pageClock();
+  try {
+    const { canvas } = countingCanvas(), R = createRenderer(canvas, {}), square = Float32Array.of(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0);
+    R.setSurface({ positions: square, indices: [0, 1, 2, 0, 2, 3] });
+    let angle = 0;
+    /** The next frame, the picture turned by so much about its middle: what the shutter says of it. */
+    const turn = (by, how = 'move') => { clock.tick(1000 / 60); angle += by; R.setView({ q: [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)], zoom: 1 }, how); R.render(); return R.blurInfo(); };
+    /** So many steps the rule asks for. */
+    const asked = (now, before) => exposureSteps(now.travel, 2, before, 600);
+    turn(0); clock.tick(400); R.render();
+    const first = turn(0.09), next = turn(0.09), slower = turn(0.03), faster = turn(0.09);
+    assert.ok(first.blurActive && first.travel > 24 && first.steps === 1, `the first, ${first.travel} px: ${first.steps}`);
+    assert.equal(next.steps, asked(next, first.travel), `the next, ${next.travel} px`);
+    assert.ok(next.steps > 1.9, `a soft end as long as the step: ${next.steps}`);
+    assert.equal(slower.steps, asked(slower, next.travel));
+    assert.equal(faster.steps, asked(faster, slower.travel), 'no further back than the picture came');
+    assert.ok(faster.steps < 1.5, `${faster.steps}`);
+    // a jump is no step to reach back along, nor is a rest
+    turn(1, 'cut');
+    assert.equal(turn(0.09).steps, 1);
+    clock.tick(400); R.render();
+    assert.equal(turn(0.09).steps, 1);
+    // (and by the page's own shutter: off, less than a frame, a frame, two)
+    for (const [frames, most] of [[0, 0], [0.5, 0.5], [1, 1], [2, 2]]) { R.setShutter(frames); turn(0.09); const { steps } = turn(0.09); assert.ok(steps <= most && steps > 0.9 * most - 1e-9, `${frames}: ${steps}`); }
   } finally { restore(); }
 });
 

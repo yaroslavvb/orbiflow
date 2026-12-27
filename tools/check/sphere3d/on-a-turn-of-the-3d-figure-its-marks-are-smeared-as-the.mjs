@@ -1,37 +1,21 @@
-import { section, ok, open, rest } from '../harness.mjs';
+import { section, ok } from '../harness.mjs';
+import { stepped } from '../helpers/stepped.mjs';
+import { movedPatch, movedSurface, offTheLight } from '../helpers/light-of-way.mjs';
 
 // ---- the marks on the 3D figure have the figure's shutter (his note of Sun 6 Dec 2026, 07:03)
+// Until Sun 27 Dec 2026 each was an element of the page stretched along its way, with hard ends, too long and a third as strong as it
+// ought to be; on a figure that stood half open it was sharp, and this section asked whether it was stretched. Now it asks what is seen: the page
+// beside the light of twenty sharp ones along the same way, at the places that the marks went over (at the phone's size, which is soon read). A mark that is an element at rest is in the
+// stage's picture while that moves (src/signs-gl.js), and back at its place in the next still.
 section('his note of Sun 6 Dec 2026, 07:03: on a turn of the 3D figure its marks are smeared as the figure is, not set down as sharp copies', async () => {
-  for (const [sig, extra] of [['2222', ''], ['237', '']]) {
-    const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 } }, 'k=' + sig + '&tab=surface' + extra, true, true);
-    await rest(R);
-    const r = await R.evaluate(() => {
-      const S = window.orbiflow.stage, A = { ...S.view }, B = { ...A, az: A.az + 0.5 }, tiny = { ...A, az: A.az + 0.0006 };
-      const els = () => [...document.getElementById('labels3').children].filter((e) => e.style.visibility !== 'hidden');
-      const at = () => els().map((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, o: +e.style.opacity, plain: !/scaleX/.test(e.style.transform), tr: e.style.transition }; });
-      S.expose(A); const a = at();
-      S.expose(B); const b = at(), sharpInfo = S.markInfo();
-      S.expose(B, A); const sm = at(), info = S.markInfo(), blur = S.blurInfo().blurActive;
-      S.expose(tiny, A); const slow = at(), slowInfo = S.markInfo();
-      S.expose(A); const back = at();
-      return { a, b, sm, info, sharpInfo, blur, slow, slowInfo, back };
-    });
-    const n = r.a.length, ways = r.a.map((p, i) => Math.hypot(r.b[i].x - p.x, r.b[i].y - p.y)), longest = Math.max(...ways);
-    const sharpOk = n >= 3 && r.b.length === n && r.b.every((m) => m.plain && m.w < 20 && m.h < 20) && r.sharpInfo.smeared === 0;
-    const backOk = r.back.length === n && r.back.every((m, i) => m.plain && m.tr === '' && Math.abs(m.x - r.a[i].x) < 0.6 && Math.abs(m.y - r.a[i].y) < 0.6 && Math.abs(m.o - r.a[i].o) < 0.01);
-    if (extra) {
-      ok(sharpOk && !r.blur && r.info.smeared === 0 && r.sm.every((m) => m.plain) && backOk, `${sig}, the shutter turned off in the address: no mark is smeared, as nothing of the figure is`, `(${n} marks)`);
-    } else {
-      // (a smeared mark: about the middle of its way, longer by the way along it, fainter by as much as it is longer)
-      const mid = r.sm.map((m, i) => Math.hypot(m.x - (r.a[i].x + r.b[i].x) / 2, m.y - (r.a[i].y + r.b[i].y) / 2));
-      const grown = r.sm.map((m, i) => Math.hypot(m.w, m.h) - Math.hypot(r.b[i].w, r.b[i].h));
-      const faint = r.sm.map((m, i) => m.o / r.b[i].o), want = ways.map((w) => Math.max(r.info.faintest, 1 / (1 + w / r.info.size)));
-      ok(sharpOk && r.blur && r.info.smeared === ways.filter((w) => w >= r.info.min).length && r.info.smeared >= 2 && longest > 20 && Math.abs(r.info.longest - longest) < 1.5
-        && r.sm.every((m, i) => (ways[i] < r.info.min + 0.5 ? ways[i] >= r.info.min || m.plain : !m.plain && mid[i] < 1.5 && grown[i] > 0.5 * ways[i] && grown[i] < 1.5 * ways[i] + 3 && Math.abs(faint[i] - want[i]) < 0.02)),
-        `${sig}: in the exposure of a fast turn every mark is drawn over the way it went while the shutter was open (about the way's middle, longer by the way, fainter by as much as it is longer); in a sharp frame it is as it was`,
-        `(${n} marks; ways ${ways.map((w) => w.toFixed(1)).join(', ')} px; off the middle by ${Math.max(...mid).toFixed(2)} px at the most; longer by ${grown.map((g) => g.toFixed(1)).join(', ')}; ${faint.map((f) => f.toFixed(2)).join(', ')} as strong)`);
-      ok(r.slowInfo.smeared === 0 && r.slow.every((m) => m.plain) && backOk, `${sig}: a mark that goes less than ${r.info.min} px is not smeared, and when the turn stops every mark is sharp where it was, as strong as it was`, `(${r.slowInfo.longest.toFixed(2)} px)`);
-    }
+  const seen = (P, all) => P.evaluate((all) => [...document.querySelectorAll(all)].filter((e) => getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, +getComputedStyle(e).opacity].map((v) => Math.round(100 * v) / 100).join(' '); }).sort().join('; '), all);
+  for (const [name, hash, px] of [['237', 'k=237&print=pebbles', 16], ['∗642', 'k=*642&print=pebbles&theme=light', 6], ['o3× half open', 'k=o3x&print=quotient&unf=0.25', 16], ['3333 with its names on, the scissors out', 'k=3333&print=pebbles&dec=1', 8], ['532 in Zip it up', 'k=532&print=pebbles&zip=99', 16]]) {
+    const { ctx, page: P } = await stepped(`${hash}&tab=surface`, 'pixel-10'), patch = /zip=/.test(hash), marks = patch ? '.zip-marks > *' : '#labels3 .fig-label';
+    const rest = await seen(P, marks), m = patch ? await movedPatch(P, px) : await movedSurface(P, 'drag', px), away = await seen(P, marks), r = await offTheLight(P, m);
+    await m.home();
+    const back = await seen(P, marks), says = `(${JSON.stringify(r)}; ${m.said.at(-1)})`;
+    ok(m.on && r.signs < 0.3 * r.sharpSigns && r.signs < 5, `${name}, ${px} px a frame: where the marks went the page is as the light of twenty sharp ones has it, to a few levels of 255`, says);
+    ok(rest && !away && back === rest, `${name}: meanwhile they are in the picture, and no element is over it; at rest they are elements again, where they stood`, `(${rest} | ${away} | ${back})`);
     await ctx.close();
   }
 }, 8);

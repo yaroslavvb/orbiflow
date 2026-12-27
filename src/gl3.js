@@ -50,6 +50,7 @@ import { SEAM } from './gl3-model.js';
 import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
+import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between } from './open-hand.js';
@@ -245,7 +246,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
   let prevPverts = null;
   let uploadTorus = null;
-  let blur = null, aliasProbe = null;
+  let blur = null, signs = null, aliasProbe = null;
   const NOOP_GPU = () => {};
   const gl3Finish = () => finishGl(gl);
   const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
@@ -294,17 +295,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
       uploadTorus ??= createTorusTile(gl, () => { tileDirty = true; request(); });   // (it comes back from a loss by itself)
       aliasProbe = createSurfaceAliasProbe(gl);
-      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS], (made, errors) => {
+      plainProgs = programs([[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, FS_BEAD], ...BLUR3_PROGRAM_SPECS, SIGN_PROGRAM], (made, errors) => {
         const err = errors[0] || errors[1] || errors[2];
         if (err) { S.ok = false; S.error = String(err.message || err); glFailed = true; return; }
         [ball, patch, bead] = made;
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
-        blur.attachPrograms(made.slice(3));
+        blur.attachPrograms(made.slice(3)); signs.give(made.at(-1));
       });
       printProg = programs([[GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT], [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT]], ([made, edge, plain, over]) => { lastPicture = over && createLastPicture(gl, over); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs([[VS_PATCH, patchFragment(false, true)]], ([made]) => { skinPatch = made; });
     },
-    () => { blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
+    () => { signs = createSigns(gl); blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
   ];
   // While they are being linked: what asks nothing.
   const toMesh = () => [
@@ -543,6 +544,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let cuff = 1, cuffFrom = 1, cuffTo = 1, cuffAt = -1;
   const FOV = 0.5;
   const names = createFigureNames(labelLayer, FOV);
+  // In a frame that is exposed the stage draws the names and marks itself, into every moment of it (signs-gl.js). signed: those of that frame (names.signs), null in a sharp one
+  let signed = null;
+  /** How the sheet that opens lies in the picture that the eye has, for the marks on it (names.look); null where none opens. lay: where not as it is now */
+  const sheetFor = (eye, lay = torusUnfold) => (printed() && lay?.shape.opens && (lay.t < 1 || lay.tile > 0) ? sheetOnScreen(lay, eye, rectW, rectH, openW) : null);
+  /** The signs over what has just been drawn for that eye. */
+  const paintSigns = (eye) => { if (signed) signs.paint(signed.list, signed.at(eye, sheetFor(eye)), rectW, rectH); };
+  /** And the ways that they went, times `much`, among the figure's: from where the one eye saw them to where the other does. small: for the picture of one moment */
+  const signWays = (from, to, small, much, lay) => {
+    if (signed) signs.ways(blur.prog, signed.list, signed.at(from, sheetFor(from, lay)), signed.at(to, sheetFor(to)), rectW, rectH, small ? [blur.mw / 2, blur.mh / 2] : [blur.w / 2, blur.h / 2], much);
+  };
   const mkCamSlot = () => ({
     VP: new Float32Array(16), P: new Float32Array(16),
     eye: new Float32Array(3), r: new Float32Array(3), u: new Float32Array(3), e: new Float32Array(3), f: new Float32Array(3), tg: new Float32Array(3),
@@ -802,7 +813,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // is kept on it too now, for as long as the hand is down (it used to draw at whatever refresh a move came on).
   // What is not smeared: a frame in which the figure's own shape changes (Cut, Join, the way of Unfold: drawn sharp, as
   // before), a view that is set and not turned (an address, Reset view, a key), and anything that goes less than
-  // SMEAR_MIN px. The names are not drawn here, and have the exposure's way from here (gl3-names.js).
+  // SMEAR_MIN px. The names and marks are elements of the page, and in an exposed frame the stage draws them with the figure (signs-gl.js).
   // A turn is one moment, as fine as the canvas, for as long as its smear can be read off that: as each point goes nearly straight (BENT:
   // to about 24 CSS px a picture on the laptop and 14 on a phone, whose figure is smaller and turns further for them) and there are reads for the
   // way (fineTaps). A faster one is several, drawn small (blur3.js says why), and stays small until it has slowed to 0.6 of that, so that a turn at about
@@ -1109,6 +1120,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    */
   const bothWays = (u, draw) => { for (const out of [-1, 1]) { gl.uniform1f(u.uOut, out); draw(); } };
   function drawHullScene(end, start, clear, scale, small, back = 0) {
+    figureWays(end, start, clear, scale, small, back);
+    signWays(start, end, small, scale);
+  }
+  function figureWays(end, start, clear, scale, small, back) {
     const u = blur.prog.u;
     if (printMotion) {
       // The camera-dependent alignment changes within each segment.
@@ -1153,7 +1168,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const moment = at((k + 0.5) / K, _camMoment);
           const segB = at((k + 1) / K, (k & 1) ? _camSeg1 : _camSeg0);
           if (K >= 4) exposureVP[k].set(moment.VP);
-          paint(moment, true, k === 0);
+          paint(moment, true, k === 0); paintSigns(moment);
           blur.resolve();
           if (parts === 2) {
             drawHullScene(moment, segA, true, 2, true);
@@ -1182,7 +1197,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         // (a figure that has moved by itself is drawn as it is now, and smeared behind that)
         const moment = posed ? cam : at((k + 0.5) / K, _camMoment);
         if (K >= 4) exposureVP[k].set(moment.VP);
-        paint(moment, small, k === 0);
+        paint(moment, small, k === 0); paintSigns(moment);
         if (small) blur.end(k, K); else blur.take();
       }
     } finally {
@@ -1474,13 +1489,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     try {
       for (let k = 0; k < K; k++) {
         torusUnfold = lying(steps * (1 - (k + 0.5) / K));
-        paint(cam, small, k === 0);
+        paint(cam, small, k === 0); paintSigns(cam);
         if (small) blur.end(k, K); else blur.take();
       }
     } finally { torusUnfold = now; }
     // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
     const way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid);
     blur.flat((x, y) => lastPicture.ways(way, 2 * x, 2 * y));
+    signWays(cam, cam, false, 1, lying(steps));
     blur.gather(K, small, K);
   }
   /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
@@ -1557,15 +1573,22 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const hadMesh = freshMesh(at, pace);
     if ((hadMesh || openedOn) && at > shapedAt) { shapedBefore = shapedAt; shapedAt = at; }
     openedOn = false;
+    const tTell0 = performance.now();
+    names.look(cam, rectW, rectH, sheetFor(cam));
+    names.tell(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade);
     const tDraw0 = performance.now();
     const { open, warming } = openShutter(at, pace, hadMesh, moving);
     slid = ref && ref.w === canvas.width && ref.h === canvas.height ? slidSince(ref.lay) : null;
     const slides = open || warming ? null : openOnSlide();
     gpuFence.poll();
+    signs.night = S.theme.ink[0] > 0.5;
+    signed = open || slides || warming ? names.signs() : null;
     if (warming) {
       // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
       seenFrom(cam);
+      signs.first();
       if (blur.small) expose({ ...shut, K: blur.many ? 2 : 1, small: true });
+      signed = null;
       expose(shut);
       warm = false;
     } else if (open) {
@@ -1583,12 +1606,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
-      // (a sheet that a hand slides was elsewhere as the shutter opened, or was seen from elsewhere, and the signs on it with it)
-      const onSheet = printed() && torusUnfold.shape.opens && (torusUnfold.t < 1 || torusUnfold.tile > 0), sheetAs = (lay, eye) => (onSheet && lay ? sheetOnScreen(lay, eye, rectW, rectH, openW) : null);
-      const opening = open ? eyeBack(shut.steps, _camStart) : null;
-      names.look(cam, rectW, rectH, opening?.VP ?? null, sheetAs(torusUnfold, cam), opening ? sheetAs(torusUnfold, opening) : sheetAs(slides?.lying(slides.steps), cam));
-      names.place(S.pose.named || S.pose, S.deco, radius, S.pose.named?.shade?.() ?? shade, moving || smeared);
-      S.times.labelMs = performance.now() - tLabel0;
+      // (their pictures for the stage are made while nothing moves)
+      if (smeared && signs.able) names.away(); else { signs.ready(names.signs().list); names.place(moving); }
+      S.times.labelMs = performance.now() - tLabel0 + tDraw0 - tTell0;
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);
     }

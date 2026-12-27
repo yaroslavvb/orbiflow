@@ -2,71 +2,83 @@
 // a frame is exposed and with how many moments, the moments drawn into layers and added up, and what is kept of the
 // frame on the canvas for the next. (Its numbers: render3d-shutter.js.)
 
+import { softEnd, exposureWeights } from '../../exposure.js';
+import { NO_WAY } from '../../blur3.js';
 import {
   EXPOSE_MOST, EXPOSE_LAYERS, EXPOSE_SAMPLES, EXPOSE_WARM_MS, CONTINUE_MS, WHEEL_MS, capFor, momentsFor, cameraBetween,
-  screenTravel, exposureJitter, shiftCamera, createExposureGuard, createMotionBudget,
+  screenTravel, exposureJitter, shiftCamera, createExposureGuard,
 } from './render3d-shutter.js';
-import { makeCamera } from './render3d-camera.js';
+import { makeCamera, qAngle } from './render3d-camera.js';
 import { warnOnce } from './render3d-messages.js';
 
+/** Where a camera stands, before it is told. */
+const noView = () => ({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1 });
+/** The view `to` made that of `from`. */
+function keepView(to, from) {
+  for (let i = 0; i < 4; i++) to.q[i] = from.q[i];
+  for (let i = 0; i < 3; i++) to.center[i] = from.center[i];
+  to.zl = from.zl; to.radius = from.radius;
+}
 /**
  * The frame on the canvas as it was drawn: its camera, the canvas's size, the content, when; since when neither has
  * changed; was it a step of the camera (moved), how long after the step before it (gapMs), was it exposed; its
- * proj * view (pv). None yet.
+ * proj * view (pv); the view of the frame before it, and how far its fastest point went from there (step, css px; 0:
+ * no motion brought it here). None yet.
  */
-export const noShot = () => ({ valid: false, q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, w: 0, h: 0, cw: 0, ch: 0, content: -1, swaps: -1, version: -1,
+export const noShot = () => ({ valid: false, ...noView(), was: noView(), step: 0, w: 0, h: 0, cw: 0, ch: 0, content: -1, swaps: -1, version: -1,
   at: -1e9, since: -1e9, moved: false, gapMs: 0, exposed: false, pv: new Float32Array(16) });
+/** A frame's exposure, as it is planned (planFrame says what is what). */
+const noPlan = () => ({ n: 0, travel: 0, steps: 0, soft: 0, reads: 1, gap: 0, capped: false, moved: false, why: 'first' });
 /** The shutter's state. */
 export const newExposure = (shutter) => ({
   on: shutter,                           // true | false | a number of frames | a function giving one of them
   ok: null,                              // can moments be drawn and added up on this context? (null: not tried yet)
-  float: false,                          // can it draw into half floats? (without: no more moments than the layers hold)
-  guard: createExposureGuard(), budget: createMotionBudget(),
+  float: false,                          // can it draw into half floats? (without: no more moments than the layers hold, and none is smeared into the next)
+  joins: true,                           // can it draw the ways that they are smeared along?
+  guard: createExposureGuard(),
   cut: false, move: false, own: false,   // what was said of the camera's change since the frame on the canvas
   moveAt: -1e9, wheelAt: -1e9,           // when a step of the camera was last drawn; when a wheel last turned over the canvas
-  plan: { n: 0, travel: 0, gap: 0, capped: false, moved: false, why: 'first' }, peek: { n: 0, travel: 0, gap: 0, capped: false, moved: false, why: 'first' },
-  info: { blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, why: 'first' },
-  at: { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1 }, M: makeCamera(),
-  pv0: new Float32Array(16),             // the view the exposure of the frame on the canvas began at
+  plan: noPlan(), peek: noPlan(), told: noPlan(),     // the exposure of the frame that is drawn, of one that is asked about, and of the one on the canvas
+  at: noView(), M: makeCamera(), then: makeCamera(),
   frame: new Float32Array(18),           // six points of the frame's sphere, for a scene with no surface
-  jitter: new Float32Array(2 * EXPOSE_MOST),
+  jitter: new Float32Array(2 * EXPOSE_MOST), weights: new Float32Array(EXPOSE_MOST), much: new Float32Array(EXPOSE_LAYERS),
   back: new Float32Array([1, 1, 1]),     // the ground the canvas is seen on, as 8 bits hold it
   arr: null, depth: null, layers: null,     // the moments' layers, their depth and stencil, one framebuffer per layer
-  sum: null, sumFbo: null,               // the sum of the groups of moments before the last (half floats)
+  sum: null, sumFbo: null,               // the sum of the groups of moments before the last, or of all (half floats)
+  ways: null, waysFbo: null, waysDepth: null, ww: 0, wh: 0,     // how far what is seen goes from one moment to the next, drawn half as large
   w: 0, h: 0, warm: false, warmNext: false, warmTimer: 0,
   lastAt: -1e9, lastN: 0,                // when the last exposed frame was drawn, and with how many moments
   draws: 0, smears: 0,
 });
 
 /** The shutter of one pane (createRenderer's record). */
-export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, opaqueSheet, drawScene, schedule, drawNow }) {
-  const { canvas, gl, style, surf, lineState, M, cam, expo, shot, input } = pane;
+export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow }) {
+  const { canvas, gl, style, surf, M, cam, expo, shot, input } = pane;
   const depthAndStencil = [gl.DEPTH_STENCIL_ATTACHMENT];
-  const shutterOn = () => {
+  /** The page's shutter in frames: 2, open for as long as its rule asks; 0, off. */
+  const shutter = () => {
     let v = expo.on;
     if (typeof v === 'function') { try { v = v(); } catch { v = true; } }
-    return !(v === false || (typeof v === 'number' && v <= 0));
+    return typeof v === 'number' ? v : v === false ? 0 : 2;
   };
+  const shutterOn = () => shutter() > 0;
 
   /** Can moments be drawn and added up here? (Not yet tried: yes.) */
   const canExpose = () => !!(pane.G && pane.G.addP && pane.G.outP) && expo.ok !== false;
 
   /** The most moments a frame may be drawn with now: the guard's cap, what the canvas's pixels allow, and what this context can add up. */
-  function mostMoments() {
-    const full = capFor(canvas.width * canvas.height);
-    // Extra poses are for the single-pass opaque surface only. A faded
-    // rim or hidden lines still need the full set of geometry passes.
-    const extra = surf.m && opaqueSheet() && !lineState.xray ? expo.budget.extra : 0;
-    return Math.min(expo.guard.most, full + extra, expo.float ? EXPOSE_MOST : EXPOSE_LAYERS);
-  }
+  const mostMoments = () => Math.min(expo.guard.most, capFor(canvas.width * canvas.height), expo.float ? EXPOSE_MOST : EXPOSE_LAYERS);
+  /** With how many moments the frame planned in P is exposed, and how far apart they stand. */
+  const count = (P) => Object.assign(P, momentsFor(P.steps * P.travel, mostMoments(), expo.float && expo.joins));
   /**
    * With how many moments the frame about to be drawn is exposed (P.n; 0: it is drawn sharp, and P.why says why), how
-   * far its fastest point goes (P.travel, css px) and how far apart its moments stand there (P.gap); P.moved: the
-   * camera is not where the frame on the canvas has it. Changes nothing (blurInfo() asks it too). Wants the matrices
+   * far its fastest point goes in it (P.travel, css px), over how many such steps the shutter is open (P.steps, of which the
+   * soft end is P.soft: the page's rule, exposure.js), and how far apart its moments stand there (P.gap, P.reads, P.capped: momentsFor);
+   * P.moved: the camera is not where the frame on the canvas has it. Changes nothing (blurInfo() asks it too). Wants the matrices
    * of the camera as it stands (updateMatrices).
    */
   function planFrame(now, P) {
-    P.n = 0; P.travel = 0; P.gap = 0; P.capped = false; P.moved = false; P.why = 'still';
+    P.n = P.travel = P.steps = P.soft = P.gap = 0; P.reads = 1; P.capped = P.moved = false; P.why = 'still';
     if (!shot.valid) { P.why = 'first'; return P; }
     if (shot.version === pane.camVersion) return P;
     P.moved = true;
@@ -90,28 +102,34 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
       travel = screenTravel(shot.pv, M.pv, f, 6, 1, pane.cssW, pane.cssH);
     }
     P.travel = travel;
-    if (!shutterOn()) { P.why = 'off'; return P; }
+    const frames = shutter(), open = Math.min(1, frames);        // (a shutter that is set to less than a frame is open for so much of the step)
+    if (!(open > 0)) { P.why = 'off'; return P; }
     if (!canExpose()) { P.why = 'none'; return P; }
-    const mf = momentsFor(travel, mostMoments());
-    if (!mf.n) { P.why = 'short'; return P; }
-    P.n = mf.n; P.gap = mf.gap; P.capped = mf.capped; P.why = '';
+    P.soft = softEnd(open * travel, frames, shot.step, Math.min(pane.cssW, pane.cssH));
+    P.steps = open * (1 + P.soft);
+    P.why = count(P).n ? '' : 'short';
     return P;
+  }
+  /**
+   * The view `x` steps ago, one of them being that from the frame on the canvas (shot) to the frame's own (cam): on the way
+   * between the two, and before that along the step that brought the picture to where the shot has it, as it came.
+   */
+  function stepsAgo(x, travel) {
+    if (x <= 1) return cameraBetween(shot, cam, 1 - x, expo.at);
+    return cameraBetween(shot.was, shot, 1 - ((x - 1) * travel) / shot.step, expo.at);
   }
   /** The frame just drawn is the frame on the canvas: what the next is exposed from, and what blurInfo() tells of. */
   function keepShot(now, plan, W, H) {
     const moments = plan.n, exposed = moments > 0, moved = plan.moved;
-    if (exposed) { expo.pv0.set(shot.pv); expo.lastAt = now; expo.lastN = moments; expo.smears++; }
+    if (exposed) { expo.lastAt = now; expo.lastN = moments; expo.smears++; }
     expo.draws++;
     if (moved || shot.content !== pane.content) shot.since = now;
     if (moved) { shot.gapMs = now - expo.moveAt < CONTINUE_MS ? Math.max(0, now - expo.moveAt) : 1000 / 60; expo.moveAt = now; }
     shot.valid = true;
-    shot.q[0] = cam.q[0]; shot.q[1] = cam.q[1]; shot.q[2] = cam.q[2]; shot.q[3] = cam.q[3];
-    shot.zl = cam.zl; shot.radius = cam.radius;
-    shot.center[0] = cam.center[0]; shot.center[1] = cam.center[1]; shot.center[2] = cam.center[2];
+    shot.step = plan.travel; keepView(shot.was, shot); keepView(shot, cam);
     shot.w = W; shot.h = H; shot.cw = pane.cssW; shot.ch = pane.cssH; shot.content = pane.content; shot.swaps = pane.swaps; shot.version = pane.camVersion;
     shot.at = now; shot.moved = moved; shot.exposed = exposed; shot.pv.set(M.pv);
-    const I = expo.info;
-    I.blurActive = exposed; I.moments = moments; I.travel = plan.travel; I.gap = exposed ? plan.gap : 0; I.capped = exposed && plan.capped; I.why = plan.why;
+    Object.assign(expo.told, plan);
     expo.cut = expo.move = expo.own = false;
     if (exposed) { pane.needsDraw = true; schedule(); }       // the still of this view follows it, unless the motion goes on (tick)
     else armWarm();
@@ -136,25 +154,23 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     for (let i = 0; i < 3; i++) expo.back[i] = Math.round(255 * Math.min(1, Math.max(0, +c[i] || 0))) / 255;
   }
   function dropExposure() {
-    if (expo.layers) for (const fbo of expo.layers) gl.deleteFramebuffer(fbo);
-    if (expo.sumFbo) gl.deleteFramebuffer(expo.sumFbo);
-    if (expo.arr) gl.deleteTexture(expo.arr);
-    if (expo.sum) gl.deleteTexture(expo.sum);
-    if (expo.depth) gl.deleteRenderbuffer(expo.depth);
-    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = null; expo.w = expo.h = 0; expo.warm = false;
+    for (const fbo of [...(expo.layers || []), expo.sumFbo, expo.waysFbo]) if (fbo) gl.deleteFramebuffer(fbo);
+    for (const t of [expo.arr, expo.sum, expo.ways]) if (t) gl.deleteTexture(t);
+    for (const r of [expo.depth, expo.waysDepth]) if (r) gl.deleteRenderbuffer(r);
+    expo.arr = expo.depth = expo.layers = expo.sum = expo.sumFbo = expo.ways = expo.waysFbo = expo.waysDepth = null; expo.w = expo.h = 0; expo.warm = false;
   }
   /**
    * The shutter's buffers for a canvas of W by H: EXPOSE_LAYERS layers for the moments (8 bits, as the canvas), their
-   * depth and stencil, and, where the context can draw into half floats, the sum of the groups before the last.
-   * false: they cannot be made here (every frame is then drawn sharp).
+   * depth and stencil, and, where the context can draw into half floats, the sum of them and the ways that they are smeared
+   * into one another along. false: they cannot be made here (every frame is then drawn sharp).
    */
   function ensureExposure(W, H) {
     if (!canExpose()) return false;
     if (expo.arr && expo.w === W && expo.h === H) return true;
     dropExposure();
     const made = () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost();
-    const flat = (target) => {
-      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const flat = (target, by = gl.NEAREST) => {
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, by); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, by);
       gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     };
     expo.arr = gl.createTexture();
@@ -177,15 +193,28 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, expo.depth);
       if (!made()) { ok = false; break; }
     }
-    if (ok && expo.float) {
-      expo.sum = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, expo.sum);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, W, H); flat(gl.TEXTURE_2D);
+    /** A picture of w by h pixels, and what draws into it. */
+    const drawnInto = (format, w, h, by) => {
+      const t = gl.createTexture(), f = gl.createFramebuffer();
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); flat(gl.TEXTURE_2D, by);
       gl.bindTexture(gl.TEXTURE_2D, null);
-      expo.sumFbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, expo.sumFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, expo.sum, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return [t, f];
+    };
+    if (ok && expo.float) {
+      [expo.sum, expo.sumFbo] = drawnInto(gl.RGBA16F, W, H, gl.LINEAR);
       if (!made()) { gl.deleteFramebuffer(expo.sumFbo); gl.deleteTexture(expo.sum); expo.sum = expo.sumFbo = null; expo.float = false; }
+    }
+    if (ok && expo.float) {
+      expo.ww = Math.ceil(W / 2); expo.wh = Math.ceil(H / 2);
+      [expo.ways, expo.waysFbo] = drawnInto(gl.RGBA8, expo.ww, expo.wh);
+      expo.waysDepth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, expo.waysDepth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, expo.ww, expo.wh);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, expo.waysDepth);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      expo.joins = made();
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
@@ -200,21 +229,43 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
   function bindExposure() {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, expo.arr);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, expo.sum || pane.G.blankTex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, expo.ways || pane.G.blankTex);
     gl.activeTexture(gl.TEXTURE0);
   }
   function unbindExposure() {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+    for (const unit of [gl.TEXTURE2, gl.TEXTURE3]) { gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, null); }
     gl.activeTexture(gl.TEXTURE0);
   }
-  /** One moment: the scene as the camera Mc sees it, over the ground, into a layer. */
+  /**
+   * How far what is seen at a place goes from one moment of the exposure to the next: the sheet, its lines and the signs drawn small
+   * along their whole way, a twentieth of a radian at a time, each side of the sheet that lags reaching back to where that piece of
+   * the way began (blur3.js, HULL_VS). So the ground is told of it too where they have only passed over it.
+   */
+  function drawWays({ n, steps, travel }) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, expo.waysFbo);
+    gl.viewport(0, 0, expo.ww, expo.wh);
+    gl.colorMask(true, true, true, true); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.clearColor(...NO_WAY); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const parts = Math.max(1, Math.min(n, Math.ceil((steps * qAngle(shot.q, cam.q)) / 0.05)));
+    let now = expo.M, then = expo.then;
+    matricesOf(cam, now);
+    for (let k = 1; k <= parts; k++, [now, then] = [then, now]) {
+      matricesOf(stepsAgo((steps * k) / parts, travel), then);
+      drawHull(now, then, parts / n);
+      pane.G.signs.ways(pane.G.wayP, pane.signs(), signsAt(then.pv), signsAt(now.pv), pane.cssW, pane.cssH, [canvas.width / 2, canvas.height / 2], parts / n);
+    }
+  }
+  /** One moment: the scene as the camera Mc sees it, over the ground, and the signs on it, into a layer. */
   function drawMoment(Mc, radius, layer) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, expo.layers[layer]);
     drawScene(Mc, radius, expo.back);
+    pane.G.signs.night = expo.back[0] < 0.5;
+    pane.G.signs.paint(pane.signs(), signsAt(Mc.pv), pane.cssW, pane.cssH);
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, depthAndStencil);   // (nothing of them is kept: no GPU need store them)
   }
-  /** The first `count` layers, each times `scale`, added to the sum (`first`: the sum begins with them). */
-  function addMoments(count, scale, first, W, H) {
+  /** The first `count` layers, each times what it weighs (expo.much), added to the sum (`first`: the sum begins with them). */
+  function addMoments(count, first, W, H) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, expo.sumFbo);
     gl.viewport(0, 0, W, H);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.colorMask(true, true, true, true);
@@ -222,19 +273,19 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     const { addP, triVao } = pane.G, u = addP.u;
     gl.useProgram(addP.prog);
-    gl.uniform1i(u.uSrc, 1); gl.uniform1i(u.uCount, count); gl.uniform1f(u.uScale, scale); gl.uniform3fv(u.uBack, expo.back);
+    gl.uniform1i(u.uSrc, 1); gl.uniform1i(u.uCount, count); gl.uniform1fv(u['uMuch[0]'], expo.much); gl.uniform3fv(u.uBack, expo.back);
     gl.bindVertexArray(triVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  /** The first `count` layers, each times `scale`, and the sum (of `summed` groups) with them, onto the canvas. */
-  function outMoments(count, summed, scale, W, H) {
+  /** The first `count` layers, each times what it weighs, and the sum (of `summed` groups) with them, onto the canvas; reads: more than one, and the sum is read along the ways. */
+  function outMoments(count, summed, reads, W, H) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
     const { outP, triVao } = pane.G, u = outP.u;
     gl.useProgram(outP.prog);
-    gl.uniform1i(u.uSrc, 1); gl.uniform1i(u.uSum, 2); gl.uniform1i(u.uCount, count); gl.uniform1i(u.uSummed, summed);
-    gl.uniform1f(u.uScale, scale); gl.uniform3fv(u.uBack, expo.back);
+    gl.uniform1i(u.uSrc, 1); gl.uniform1i(u.uSum, 2); gl.uniform1i(u.uWay, 3); gl.uniform1i(u.uCount, count); gl.uniform1i(u.uSummed, summed);
+    gl.uniform1fv(u['uMuch[0]'], expo.much); gl.uniform1i(u.uReads, reads); gl.uniform2f(u.uSmall, expo.ww / W, expo.wh / H); gl.uniform3fv(u.uBack, expo.back);
     gl.bindVertexArray(triVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -246,22 +297,25 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   /**
-   * The frame as a shutter open from the last frame's view (shot) to this one (cam) takes it: n moments, moment i at
-   * (i + 0.5) / n of the way, each drawn into a layer, the layers added up in linear light and put on the canvas.
+   * The frame as a shutter takes it that has been open for so many steps: n moments, evenly along the way from this view
+   * (cam) back through the last frame's (shot), each with its share of the light (exposure.js) and drawn into a layer, the
+   * layers added up in linear light and put on the canvas, each smeared into the next where they stand far apart.
    */
-  function exposeScene(n, W, H) {
+  function exposeScene(P, W, H) {
     if (!shot.exposed) readGround();         // (the page's ground, read as a motion begins)
-    const jit = exposureJitter(n, expo.jitter), scale = 1 / n, at = expo.at, Mc = expo.M;
+    const { n, steps, soft, travel, reads } = P, jit = exposureJitter(n, expo.jitter), weights = exposureWeights(n, soft, 1, expo.weights), Mc = expo.M;
+    if (reads > 1) drawWays(P);
     bindExposure();
     let layer = 0, summed = 0;
     for (let i = 0; i < n; i++) {
-      cameraBetween(shot, cam, (i + 0.5) / n, at);
+      const at = stepsAgo(((i + 0.5) / n) * steps, travel);
       matricesOf(at, Mc);
       shiftCamera(Mc, 2 * jit[2 * i] / W, 2 * jit[2 * i + 1] / H);
+      expo.much[layer] = weights[i];
       drawMoment(Mc, at.radius, layer);
-      if (++layer === EXPOSE_LAYERS && i < n - 1) { addMoments(layer, scale, summed === 0, W, H); summed++; layer = 0; }
+      if (++layer === EXPOSE_LAYERS ? i < n - 1 || reads > 1 : i === n - 1 && reads > 1) { addMoments(layer, summed === 0, W, H); summed++; layer = 0; }
     }
-    outMoments(layer, summed, scale, W, H);
+    outMoments(layer, summed, reads, W, H);
     afterExposure();
     expo.warm = true;
   }
@@ -273,27 +327,25 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
   function warmExposure(W, H) {
     if (expo.warm || !shutterOn() || !ensureExposure(W, H)) return;
     readGround();
+    if (expo.sum && expo.joins) drawWays({ n: 1, steps: 0, travel: 0 });
     bindExposure();
+    expo.much.fill(1 / EXPOSE_LAYERS);
     for (let layer = EXPOSE_LAYERS - 1; layer >= 0; layer--) drawMoment(M, cam.radius, layer);   // (every layer: a GPU makes each ready at its first use)
-    if (expo.sum) addMoments(EXPOSE_LAYERS, 1 / EXPOSE_LAYERS, true, W, H);
+    pane.G.signs.first();
+    if (expo.sum) addMoments(EXPOSE_LAYERS, true, W, H);
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
-    outMoments(EXPOSE_LAYERS, expo.sum ? 1 : 0, 1 / EXPOSE_LAYERS, W, H);
+    outMoments(EXPOSE_LAYERS, expo.sum ? 1 : 0, 1, W, H);
     gl.disable(gl.SCISSOR_TEST);
     afterExposure();
     expo.warm = true;
   }
   /**
-   * The picture: a still, drawn onto the canvas as ever; or, of a step of the camera, what a shutter that stood open
-   * from the last frame's view to this one would have taken, with P.n moments or as many as this context can add up
-   * (P says so then); P.n is 0 for a still.
+   * The picture: a still, drawn onto the canvas as ever; or, of a step of the camera, what the page's shutter would have
+   * taken of it, with P.n moments or as many as this context can add up (P says so then); P.n is 0 for a still.
    */
   function drawPlanned(P, W, H) {
-    if (P.n && !ensureExposure(W, H)) { P.n = 0; P.gap = 0; P.capped = false; P.why = 'none'; }
-    if (P.n > EXPOSE_LAYERS && !expo.sum) {              // (no sum on this context after all: as many as the layers hold)
-      const mf = momentsFor(P.travel, EXPOSE_LAYERS);
-      P.n = mf.n; P.gap = mf.gap; P.capped = mf.capped;
-    }
-    if (P.n) exposeScene(P.n, W, H);
+    if (P.n && !ensureExposure(W, H)) { P.n = 0; P.why = 'none'; }
+    if (P.n) exposeScene(count(P), W, H);                // (counted again: what this context can add up is known by now)
     else {
       if (expo.warmNext) { expo.warmNext = false; warmExposure(W, H); }             // (before the still: nothing of it is left on the canvas)
       drawScene(M, cam.radius, null);
@@ -314,17 +366,17 @@ export function createExposure(pane, { matricesOf, frameMatrices, isAnimating, o
     }, EXPOSE_WARM_MS);
   }
 
-  function setShutter(v) { expo.on = v; expo.guard.reset(); expo.budget.reset(); armWarm(); }
+  function setShutter(v) { expo.on = v; expo.guard.reset(); armWarm(); }
   /** The frame on the canvas, or, when the view has moved since, the frame about to be drawn (R.blurInfo, at the top of render3d.js). */
   function blurInfo() {
-    let I = expo.info;
+    let P = expo.told;
     if (shot.valid && shot.version !== pane.camVersion && pane.G && !pane.lost && !pane.inDraw) {   // the frame about to be drawn
       frameMatrices();
-      const P = planFrame(performance.now(), expo.peek);
-      I = { blurActive: P.n > 0, moments: P.n, travel: P.travel, gap: P.gap, capped: P.n > 0 && P.capped, why: P.why };
+      P = planFrame(performance.now(), expo.peek);
     }
-    return { ok: canExpose(), on: shutterOn(), blurActive: I.blurActive, moments: I.moments, travel: I.travel,
-      gap: I.gap, capped: I.capped, most: mostMoments(), why: I.why, warm: expo.warm, draws: expo.draws, smears: expo.smears };
+    const open = P.n > 0;
+    return { ok: canExpose(), on: shutterOn(), blurActive: open, moments: P.n, travel: P.travel, steps: open ? P.steps : 0, reads: P.reads,
+      gap: open ? P.gap : 0, capped: open && P.capped, most: mostMoments(), why: P.why, warm: expo.warm, draws: expo.draws, smears: expo.smears };
   }
 
   return { planFrame, keepShot, drawPlanned, setShutter, blurInfo };

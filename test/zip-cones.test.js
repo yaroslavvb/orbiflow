@@ -96,13 +96,12 @@ test('placeGuestMarks renders crystallographic order SVG paths, cusp dots, occlu
   const origDoc = globalThis.document;
   globalThis.document = { createElement: () => makeEl() };
   try {
-    const container = { appendChild(el) { children.push(el); } };
+    const container = { style: { visibility: '' }, appendChild(el) { children.push(el); } };
     const markEls = [];
-    let startAt = null;
+    let signs = null;
     const R = {
-      ok: true,
+      ok: true, exposed: false, setSigns(list) { signs = list; },
       project: (p) => [100 + p[0] * 10, 120 + p[1] * 10, true],
-      projectStart: (p) => (startAt ? [startAt(p)[0], startAt(p)[1], true] : null),
       hidden: (pts) => pts.map((p) => p[2] < 0),
     };
     const items = [
@@ -112,7 +111,7 @@ test('placeGuestMarks renders crystallographic order SVG paths, cusp dots, occlu
       { id: 'S', kind: 'cone', order: 12, color: '#cc79a7', p: [3, 0, 1], alpha: 1, xray: 0.3 },
       { id: 'C', kind: 'cusp', order: Infinity, color: '#d55e00', p: [4, 0, 1], alpha: 1, xray: 0.3 },
     ];
-    placeGuestMarks(container, markEls, items, { R, smearOf: () => null, cls: 'zip-mark', checkHidden: true, hideBehind: false });
+    placeGuestMarks(container, markEls, items, { R, cls: 'zip-mark', checkHidden: true, hideBehind: false });
     assert.equal(markEls.length, 5);
     assert.ok(markEls[0].innerHTML.includes(markPath(2, 6.2)), 'order 2 lens path');
     assert.ok(markEls[1].innerHTML.includes(markPath(3, 6.2)), 'order 3 triangle path');
@@ -122,21 +121,23 @@ test('placeGuestMarks renders crystallographic order SVG paths, cusp dots, occlu
     assert.equal(markEls[0].style.opacity, '', 'front mark is full opacity');
     assert.equal(markEls[1].style.opacity, '0.3', 'behind mark dims to xray 0.3 when hideBehind=false');
 
-    startAt = (p) => [100 + p[0] * 10 - 20, 120 + p[1] * 10, true];
-    const smeared = placeGuestMarks(container, markEls, items, {
-      R,
-      smearOf: (dx, dy) => (Math.hypot(dx, dy) > 1 ? { tf: ' scaleX(2)', opacity: 0.5 } : null),
-      cls: 'zip-mark',
-      checkHidden: true,
-      hideBehind: true,
-    });
-    assert.equal(smeared, 4, 'hidden mark excluded when hideBehind=true');
+    // (and the stage is told of each, for the frames that it exposes: what it looks like, where its point is, how much of it there is)
+    assert.deepEqual(signs.map((s) => [s.look.sym, s.look.ink, s.left, s.p]), items.map((m) => [m.kind === 'cusp' ? 'cusp' : m.order, m.color, m.id === 'Q' ? 0.3 : 1, m.p]));
+
+    // a frame that the stage exposed has them in the picture: the elements are put away, and stand where they stood in the next still
+    const was = markEls.map((el) => el.style.transform);
+    R.exposed = true;
+    assert.equal(placeGuestMarks(container, markEls, items, { R, cls: 'zip-mark', checkHidden: true, hideBehind: true }), 4, 'one behind the sheet is not drawn where that hides it');
+    assert.equal(container.style.visibility, 'hidden');
+    assert.equal(signs.length, 4);
+    assert.deepEqual(markEls.map((el) => el.style.transform), was);
+    R.exposed = false;
+    assert.equal(placeGuestMarks(container, markEls, items, { R, cls: 'zip-mark', checkHidden: true, hideBehind: true }), 0);
+    assert.equal(container.style.visibility, '');
     assert.equal(markEls[1].style.visibility, 'hidden');
-    assert.ok(markEls[0].style.transform.includes('scaleX(2)'));
-    assert.equal(markEls[0].style.opacity, '0.5');
 
     // Clearing items hides all pooled marks
-    placeGuestMarks(container, markEls, [], { R, smearOf: null, cls: 'zip-mark' });
+    placeGuestMarks(container, markEls, [], { R, cls: 'zip-mark' });
     assert.ok(markEls.every((el) => el.style.visibility === 'hidden'));
   } finally {
     globalThis.document = origDoc;

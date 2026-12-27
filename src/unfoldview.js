@@ -2,7 +2,6 @@
 
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
-import { smearOf } from './vendor/zipper/render3d-shutter.js';
 import { journeyLayout, journeyOf, journeyStops, stateOf, stopOf, nextTarget, segmentSeconds, ALL_OUT, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
@@ -297,7 +296,6 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const look = lookNow();
     marksSmeared = placeGuestMarks(els.labels, markEls, points, {
       R,
-      smearOf,
       cls: 'unf-mark',
       checkHidden: sheetIsSolid(scene),
       hideBehind: true,

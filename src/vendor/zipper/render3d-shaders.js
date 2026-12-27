@@ -2,6 +2,7 @@
 // depth, the lines, the markers, the shutter's two passes.
 
 import { EXPOSE_LAYERS } from './render3d-shutter.js';
+import { WAY_ROUND_GLSL } from '../../blur3.js';
 
 export const SURF_VS = `#version 300 es
 invariant gl_Position;
@@ -51,13 +52,13 @@ void main() {
 // The moments stand in the layers of uSrc, uCount of them, each drawn over the ground uBack with no cover of its own:
 // its colours are what the eye is shown (sRGB-coded), its alpha the scene's cover. They are added up in linear light,
 // less the ground's own light (a pixel the moments leave clear adds exactly nothing, so the ground stays the ground
-// to the last bit), and their covers, each times uScale = 1 / the number of moments of the whole exposure.
+// to the last bit), and their covers, each times uMuch: its share of the whole exposure's light.
 const EXPOSE_GLSL = `
 precision highp float;
 precision highp sampler2DArray;
 uniform highp sampler2DArray uSrc;
 uniform vec3 uBack;
-uniform float uScale;
+uniform float uMuch[${EXPOSE_LAYERS}];
 uniform int uCount;
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 vec3 toSrgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
@@ -68,9 +69,9 @@ vec4 gather(ivec2 p) {
     if (i >= uCount) break;
     vec4 t = texelFetch(uSrc, ivec3(p, i), 0);
     // Transparent clear pixels contain the background with zero coverage.
-    if (t.a > 0.0) s += vec4(toLin(t.rgb) - ground, t.a);
+    if (t.a > 0.0) s += uMuch[i] * vec4(toLin(t.rgb) - ground, t.a);
   }
-  return s * uScale;
+  return s;
 }`;
 // A group of moments into the sum (half floats, added: blend ONE, ONE), when an exposure has more than the layers hold.
 export const EXPOSE_ADD_FS = `#version 300 es
@@ -79,21 +80,46 @@ out vec4 o;
 void main() { o = gather(ivec2(gl_FragCoord.xy)); }`;
 // The last group, and the sum of those before it (uSummed > 0), put on the canvas: what the eye is to be shown (x),
 // as the premultiplied value and the cover that show it over the ground. The cover is the moments' mean cover where
-// that can show x, and more where it cannot.
+// that can show x, and more where it cannot. uReads > 1: the moments stand further apart than the eye lets pass, and
+// all of them are in the sum: it is read along what is seen there goes from one moment to the next, so each runs into the next.
 export const EXPOSE_OUT_FS = `#version 300 es
 ${EXPOSE_GLSL}
+${WAY_ROUND_GLSL}
 uniform highp sampler2D uSum;
-uniform int uSummed;
+uniform int uSummed, uReads;
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 s = gather(p);
-  if (uSummed > 0) s += texelFetch(uSum, p, 0);
+  vec2 way = uReads > 1 ? wayRound(gl_FragCoord.xy) : vec2(0.0);
+  if (dot(way, way) > 0.0025) {
+    vec4 t = vec4(0.0);
+    for (int i = 0; i < uReads; i++) t += texture(uSum, (gl_FragCoord.xy + ((float(i) + 0.5) / float(uReads) - 0.5) * way) / vec2(textureSize(uSum, 0)));
+    s += t / float(uReads);
+  } else if (uSummed > 0) s += texelFetch(uSum, p, 0);
   vec3 x = toSrgb(clamp(s.rgb + toLin(uBack), 0.0, 1.0));
   vec3 need = (x - uBack) / max(1.0 - uBack, vec3(1e-4));
   // (a cover that every moment had whole is whole: a sum of N parts of 1 / N can fall a hair short of 1)
   float a = clamp(max(s.a > 0.997 ? 1.0 : s.a, max(need.r, max(need.g, need.b))), 0.0, 1.0);
   o = vec4(clamp(x - (1.0 - a) * uBack, 0.0, a), a);
+}`;
+
+// How far the lines go, for the sum that is read along such ways (render3d-exposure.js, drawWays): each piece of a line from where the
+// camera uVPs saw it to where uVP does, all that it passes over between the two. What lies on the sheet goes as that does; an arrow
+// on an edge reaches out of it.
+export const LINE_WAY_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aCorner;   // x: 0 = end A, 1 = end B; y: -1 where it was, 1 where it is
+layout(location=2) in vec3 aA;
+layout(location=3) in vec3 aB;
+uniform mat4 uVP, uVPs;
+uniform vec2 uHalf;
+uniform float uStepScale;
+out vec2 vD;
+void main() {
+  vec4 end = vec4(mix(aA, aB, aCorner.x), 1.0), a = uVP * end, b = uVPs * end;
+  vD = (a.xy / a.w - b.xy / b.w) * uHalf * uStepScale;
+  gl_Position = aCorner.y > 0.0 ? a : b;
 }`;
 
 // Thin plastic: two-sided, soft light fixed to the camera, a small highlight, and an opacity that rises toward

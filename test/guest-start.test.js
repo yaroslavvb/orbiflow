@@ -66,7 +66,7 @@ function frames(t) {
 
 test('the renderer under Unfold and Zip begins all its programs at once, and asks the card nothing while it makes them', (t) => {
   const frame = frames(t), card = cardOf(), R = createRenderer(card.canvas, {});
-  assert.equal(card.calls('linkProgram'), 7);
+  assert.equal(card.calls('linkProgram'), 10, 'the scene\'s, the shutter\'s and the signs\'');
   assert.deepEqual(card.askedSince(), []);
   // (a frame that is asked for meanwhile waits for them, and asks the card for no more than whether they are done)
   for (let i = 0; i < 5; i++) { R.setMarkers([]); frame(); assert.equal(R.ready(), false); }
@@ -74,7 +74,7 @@ test('the renderer under Unfold and Zip begins all its programs at once, and ask
   card.made = true;
   assert.equal(R.ready(), true);
   R.render();
-  assert.deepEqual([R.ok, R.stats.frames, card.calls('linkProgram')], [true, 1, 7]);
+  assert.deepEqual([R.ok, R.stats.frames, card.calls('linkProgram')], [true, 1, 10]);
 });
 
 test('a caller that will not wait for the card has its picture at once, as before', (t) => {
@@ -108,14 +108,14 @@ test('a lost context begins them again', (t) => {
   assert.equal(R.ready(), true, 'nothing to wait for while there is no context');
   card.log.length = 0;
   for (const f of card.canvas.heard.webglcontextrestored) f({});
-  assert.deepEqual([card.calls('linkProgram'), R.ok, R.stats.frames], [7, true, 1]);
+  assert.deepEqual([card.calls('linkProgram'), R.ok, R.stats.frames], [10, true, 1]);
 });
 
 test('the program that lays the figure\'s print on the sheet is begun with its maker, and waited for by the first who needs it', (t) => {
   frames(t);
   // (as Unfold makes it: beside a renderer whose own programs the card still has in hand)
   const card = cardOf(), R = createRenderer(card.canvas, {}), bake = createSkinBake(card.gl, { aniso: R.aniso });
-  assert.equal(card.calls('linkProgram'), 8);
+  assert.equal(card.calls('linkProgram'), 11);
   assert.deepEqual([bake.ready(), card.askedSince()], [false, []]);
   card.made = true;
   assert.equal(bake.ready(), true);

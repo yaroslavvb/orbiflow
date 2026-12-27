@@ -2,8 +2,9 @@
 // that render3d-label-spots.js chose for it.
 
 import { smooth } from './geo/vec.js';
-import { DEG } from './render3d-camera.js';
+import { DEG, qAngle } from './render3d-camera.js';
 import { projectSegments } from './render3d-lines.js';
+import { signLook } from '../../signs-gl.js';
 import { LABEL_MARGIN, labelBox, makeLabelScratch, chooseLabelSpots } from './render3d-label-spots.js';
 
 const LABEL_GLIDE = 0.16;          // s: a label that changes its spot glides there round its marker
@@ -24,7 +25,7 @@ export function ensureLabelStyle() {
 }
 
 /** The labels of one pane (createRenderer's record). */
-export function createLabels(pane, { schedule, project }) {
+export function createLabels(pane, { schedule, project, inPicture }) {
   const { labelLayer, canvas, lineState, markState, M, cam } = pane;
   const labelEls = [];
   let layerDX = 0, layerDY = 0;            // from the layer's corner to the canvas's, css px
@@ -96,8 +97,7 @@ export function createLabels(pane, { schedule, project }) {
     const { items, marks } = lab;
     const nSegs = projectSegments(lineState.data, lineState.count, M.pv, pane.cssW, pane.cssH, lab.scratch);
     const c = project(cam.center), q = cam.q, p = lab.lastQ;
-    const dot = Math.min(1, Math.abs(q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3]));
-    const afresh = t0 - lab.lastTime > 250 || 2 * Math.acos(dot) > 20 * DEG, jump = 0.12 * Math.min(pane.cssW, pane.cssH);
+    const afresh = t0 - lab.lastTime > 250 || qAngle(q, p) > 20 * DEG, jump = 0.12 * Math.min(pane.cssW, pane.cssH);
     for (let i = 0; i < n; i++) {
       const it = items[i], el = it.el;
       it.prev = el._cand; it.wish = el._wish;
@@ -121,12 +121,14 @@ export function createLabels(pane, { schedule, project }) {
     lab.lastTime = t0;
     p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; p[3] = q[3];
   }
-  /** The labels of the frame just drawn, each at its spot. */
+  /** The labels of the frame just drawn, each at its spot. In one that was exposed they are in the picture itself, and the elements are put away. */
   function placeLabels() {
     if (!labelLayer) return;
-    const t0 = performance.now(), n = gatherLabels();
+    const t0 = performance.now(), n = gatherLabels(), away = inPicture() ? 'hidden' : '';
     if (n) { measureLabels(n); chooseSpots(n, t0); }
+    pane.letters = lab.items.slice(0, n).map(({ el, mark }) => (el._sign = { p: markState.list[mark].p, dx: 0, dy: 0, left: 1, look: signLook({ text: el._text, font: '600 13px', ink: '#1a1a1f', glow: '#fff', blurs: [5, 3, 2, 2] }) }));
     positionLabels(t0);
+    if ((n || labelLayer.style.visibility) && labelLayer.style.visibility !== away) labelLayer.style.visibility = away;
   }
   /** Where the canvas's corner lies on the layer of the labels. */
   function placeLayer() {
@@ -155,6 +157,7 @@ export function createLabels(pane, { schedule, project }) {
       const y = Math.max(LABEL_MARGIN, Math.min(pane.cssH - LABEL_MARGIN - el._lh, box[1]));
       const tf = `translate(${(x + layerDX).toFixed(1)}px,${(y + layerDY).toFixed(1)}px)`;
       if (el._tf !== tf) { el.style.transform = tf; el._tf = tf; }
+      if (el._sign) { el._sign.dx = x + el._lw / 2 - el._mx; el._sign.dy = y + el._lh / 2 - el._my; }
     }
     lab.gliding = gliding;
     if (gliding) schedule();

@@ -145,25 +145,30 @@
 // [folding] view of 532, and when I spin, I see significant ghosting, but it's not showing up in the telemetry").
 // Until then every frame was one sharp picture, so a turn of some tens of px a frame was a row of sharp copies.
 //   What is exposed. A frame in which nothing but the camera has moved since the frame before it (the view, the zoom,
-//     the frame eased or set), by a hand or by a motion that runs on, is the picture of a shutter that stood open
-//     from that frame's view to this one: the scene drawn at N moments on the way between the two views (the view
-//     slerped, the log of the zoom and the frame's centre taken in a line, the radius in proportion), moment i at
-//     (i + 0.5) / N of the way, each drawn by the passes of a still into a layer of its own (8 bits, one sample
+//     the frame eased or set), by a hand or by a motion that runs on, is the picture of a shutter that has been open for
+//     as long as the page's one rule says (exposure.js): over the step from that frame's view to this one, and, where that is
+//     long, with a soft end behind it along the step before, as that came. (Until Sun 27 Dec 2026 it was the even step at any
+//     speed: "I thought there was a shared way of doing motion blur, or why do I keep finding new cases?") The scene is drawn
+//     at N moments evenly along that way (the view slerped, the log of the zoom and the frame's centre taken in a line, the
+//     radius in proportion), each by the passes of a still into a layer of its own (8 bits, one sample
 //     a pixel: each moment is shifted by another fraction of a pixel, exposureJitter, so the moments together smooth
-//     an edge as the canvas's samples smooth a still's), and the layers added up in LINEAR light (not in the stored
-//     sRGB values: there a dark line smeared over a light ground comes out too dark), as the eye is shown them over
-//     the ground behind the canvas. Nothing is drawn ahead of this frame's view, nothing before the last one's: the
+//     an edge as the canvas's samples smooth a still's), and the layers added up, each with its share, in LINEAR light (not in
+//     the stored sRGB values: there a dark line smeared over a light ground comes out too dark), as the eye is shown them over
+//     the ground behind the canvas. Nothing is drawn ahead of this frame's view, and nothing before the picture came: the
 //     first frame after a rest is exposed over its own step and no further, and once the view has stood for longer
 //     than its frames came apart the still of it is drawn (tick: the second frame of the screen after the last step
 //     where the caller's frames and the renderer's own turn alternate, as measured on a stepped clock).
 //     Sheets that let the others show through (opacity under 1) are drawn, in every moment, in the order sorted for
 //     the frame's own view.
-//   How many moments. So many that two neighbours are no more than EXPOSE_GAP css px apart where the picture goes
-//     fastest (a sample of the surface's vertices is followed across the step), EXPOSE_MOST at the most, and no
-//     more than the initial pixel budget allows (EXPOSE_BUDGET, capFor: 16 on a canvas of 2.4 million pixels, where a
-//     moment cost 0.5 ms on an Apple M4). On a single-pass solid, measured GPU headroom may buy up to 8 more
-//     (createMotionBudget). When a cap binds the exposure is not made shorter: the moments stand
-//     further apart, and blurInfo() says so (capped, gap). The frames come first: when the frames after exposed
+//   How many moments. As many as there are layers (EXPOSE_LAYERS), whatever the speed. Where that leaves neighbours more than
+//     EXPOSE_GAP css px apart (a sample of the surface's vertices is followed across the step), each is smeared into the next
+//     along the way that what is seen goes there: the sheet's ways are drawn once more, half as large, and the sum of the
+//     moments is read along them (render3d-exposure.js, drawWays). More moments only for a way of some hundred px (EXPOSE_JOIN).
+//     (Until Sun 27 Dec 2026 none was smeared: a pane as large as the page had 16 moments, 2 to 6 px apart, which stood
+//     beside one another as fine copies. Against the light of 24 sharp pictures, 532 in Zip it up at 30 px a frame: 15.6 levels
+//     of 255 off then, 0.9 now, with half the moments.) Where a context cannot smear them, as many as the canvas's pixels allow
+//     (EXPOSE_BUDGET, capFor) or the layers hold, and blurInfo() says how far apart they stand (capped, gap).
+//     The frames come first: when the frames after exposed
 //     ones come late too often, the cap is lowered (createExposureGuard), never below EXPOSE_LEAST, and given back
 //     a step at a time when they keep their time. After a still the buffers and the GPU's pipelines are made ready
 //     (warmExposure), so the first frame of a motion waits for neither.
@@ -184,21 +189,22 @@
 //                         The page's pacer (pictureDue, src/loop.js); with none, every frame is
 //   R.setShutter(on)      true / false, a number (the page's shutter in frames: 0 is off) or a function giving one
 //                         of these, asked once a moving frame. Also createRenderer(canvas, { shutter }).
-//   R.blurInfo() -> { ok, on, blurActive, moments, travel, gap, capped, most, why, warm, draws, smears }
+//   R.blurInfo() -> { ok, on, blurActive, moments, travel, steps, reads, gap, capped, most, why, warm, draws, smears }
 //                         the frame on the canvas, or, when the view has moved since, the frame about to be drawn:
-//                         was it exposed, with how many moments, how far the fastest point went (css px), how far
-//                         apart its neighbouring moments are there (css px), did the cap bind; `why` a frame was
+//                         was it exposed, with how many moments, how far the fastest point went in its step (css px), over how
+//                         many such steps the shutter was open, how many reads fill the way from a moment to the next, how far
+//                         apart neighbours are there (css px), is that too far; `why` a frame was
 //                         not exposed ('still', 'first', 'size', 'content', 'cut', 'off', 'none', 'short');
 //                         most: the cap as it stands
 //   R.onDraw(cb)          cb() after every frame drawn, the renderer's own too (the still that follows a motion):
 //                         for marks a caller lays over the canvas
-//   R.projectStart(p)     as R.project, through the view the exposure of the frame on the canvas began at; null
-//                         when that frame was not exposed (for marks a caller lays over the canvas)
-//   Labels (labelLayer) are elements of the page and cannot be added up. NOT DONE: in an exposed frame a label is
-//     still set down sharp, at the frame's own view. A caller's own marks can be drawn over the way their points
-//     went (R.projectStart, R.onDraw and smearOf: the Unfold view's marks are, as the Surface's are in gl3.js).
-//   More than EXPOSE_LAYERS moments in a frame need a colour buffer of half floats for the sum of the groups before
-//     the last (EXT_color_buffer_float or EXT_color_buffer_half_float); without one a frame has EXPOSE_LAYERS at
+//   R.exposed, R.setSigns(list)      Labels (labelLayer) and a caller's marks are elements of the page, and no shutter takes an
+//                         element. In an exposed frame this renderer draws them itself, into every moment (signs-gl.js), and its labels are
+//                         put away. For a caller's: what they look like and where each stands, { p: a point of the scene, dx, dy: so
+//                         many css px from it, look, left }, told after every frame (onDraw); and was the frame on the canvas such a
+//                         one, so that the caller puts its elements away?
+//   Moments that are smeared into one another, or more than EXPOSE_LAYERS of them, need a colour buffer of half floats for
+//     their sum (EXT_color_buffer_float or EXT_color_buffer_half_float); without one a frame has EXPOSE_LAYERS at
 //     the most. Where the layers themselves cannot be made, every frame is sharp, as before, and blurInfo().ok is
 //     false.
 
@@ -206,7 +212,7 @@ import { SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY, GROUND, PRINT_FRONT, PRIN
 import { createGpuFrameMonitor } from '../../gpu-monitor.js';
 import { openCanvasBounds } from '../../open-space.js';
 import { viewFromAzEl, makeCamera } from './render3d-camera.js';
-import { EXPOSE_LATE_MS, capFor } from './render3d-shutter.js';
+import { EXPOSE_LATE_MS } from './render3d-shutter.js';
 import { hiddenBehind } from './render3d-mesh.js';
 import { MOST_CUTS } from './render3d-shaders.js';
 import { sayNoWebGL, createLostNote } from './render3d-messages.js';
@@ -231,7 +237,7 @@ function stubRenderer(labelLayer) {
     ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
     onDraw: nop, project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom }),
-    setView: nop, resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, projectStart: () => null,
+    setView: nop, resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, exposed: false, setSigns: nop,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
 }
@@ -292,15 +298,17 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     still: false,                          // reduced motion: while it applies
     lastAdvance: 0,                        // when the camera's animations were last advanced
     dashUnit: 0,                           // reference frame radius for default dashes (first / immediate setFrame)
+    letters: [], marks: [],                // its own labels and the marks that a caller lays over it, as the shutter draws them (signs-gl.js): { p, dx, dy, look, left }, so many css px from the point p
+    signs: () => [...pane.letters, ...pane.marks],
   };
 
-  const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project });
+  const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
     matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, resetView,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
-  const { begin, ready, toCard, opaqueSheet, drawScene } = createPasses(pane, { fast });
-  const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, opaqueSheet, drawScene, schedule, drawNow });
+  const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
+  const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
   const { setSurface, updatePositions, setCuts, setLines, setMarkers, setStyle } = createSetters(pane, { invalidate });
   const lostNote = createLostNote(canvas, labelLayer);
 
@@ -347,13 +355,13 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
       const W = canvas.width, H = canvas.height;
       gpu.beginFrame(W, H, performance.now(), plan.n > 0);
       drawPlanned(plan, W, H);
+      keepShot(t0, plan, W, H);
       placeLabels();
       stats.triangles = surf.m; stats.vertices = surf.n; stats.solid = !!(surf.m && surf.solid); stats.moments = plan.n;
       stats.sortMs = sortMs; stats.cpuMs = performance.now() - t0; stats.frames++;
-      keepShot(t0, plan, W, H);
     } finally {
       pane.inDraw = false;
-      expo.budget.record(stats.moments, capFor(canvas.width * canvas.height), gpu.endFrame());
+      gpu.endFrame();
     }
     // (after the frame, for what the page sets down beside it: its own marks, which follow the picture into a smear and out of it)
     for (const cb of drawn) { try { cb(); } catch (e) { console.error(e); } }
@@ -383,6 +391,12 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     updateMatrices();
     return projectWith(M.pv, p);
   }
+  /** Was the frame on the canvas exposed, and are the signs drawn in it? */
+  const inPicture = () => shot.exposed && !!pane.G?.signs.able;
+  /** Where the signs stand in the picture that the projection pv has, css px, [x, y] of each in turn; no number for one behind the eye. */
+  function signsAt(pv) {
+    return pane.signs().flatMap(({ p, dx, dy }) => { const q = projectWith(pv, p); return q[2] || q[0] || q[1] ? [q[0] + dx, q[1] + dy] : [NaN, NaN]; });
+  }
 
   // ---- size, and a context lost ----
   function resize() {
@@ -398,7 +412,6 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     lostNote.place();
     const b = openCanvasBounds(canvas, w, h);
     if (sized || w !== pane.cssW || h !== pane.cssH || ratio !== pane.dpr || Math.abs(b.openW - pane.openW) > 0.25) {
-      expo.budget.reset();
       pane.cssW = w; pane.cssH = h; pane.dpr = ratio; pane.openW = b.openW; pane.shiftX = b.shiftX;
       if (expo.ok === false) expo.ok = null;           // (the shutter's buffers may fit a canvas of another size)
       measureAgain();
@@ -411,7 +424,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   function onWheelSeen(e) { if (e.target === canvas) expo.wheelAt = performance.now(); }
   function onContextLost(e) {
     e.preventDefault();
-    pane.lost = true; pane.G = null; gpu.onContextLost(); expo.budget.reset();
+    pane.lost = true; pane.G = null; gpu.onContextLost();
     if (pane.rafId) { cancelAnimationFrame(pane.rafId); pane.rafId = 0; }
     hideLabels();
     lostNote.show();
@@ -466,7 +479,8 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     setShutter,
     setTurn(fn) { turn = typeof fn === 'function' ? fn : null; },
     blurInfo,
-    projectStart(p) { return shot.exposed ? projectWith(expo.pv0, p) : null; },
+    get exposed() { return inPicture(); },
+    setSigns(list) { pane.marks = list; },
     get reducedMotion() { return pane.still; },
   };
 }

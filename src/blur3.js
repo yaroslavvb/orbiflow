@@ -65,6 +65,28 @@ vec4 wayInk(vec2 d) {
 }`;
 const HULL_FS = `${GLSL_HEAD}in vec2 vD; out vec4 o;${WAY_GLSL}
 void main() { o = wayInk(vD); }`;
+/** The program that draws the ways of a figure's meshes, each point's from where the eye uVPs saw it to where uVP does. */
+export const WAYS_PROGRAM = [HULL_VS, HULL_FS];
+/** No way gone, as that ink: 32768 in each pair of bytes. */
+export const NO_WAY = [128 / 255, 0, 128 / 255, 0];
+/** The way at a pixel of the picture, from the small drawing of the ways (uSmall: so much smaller it is). */
+export const WAY_ROUND_GLSL = `uniform highp sampler2D uWay; uniform vec2 uSmall;
+vec2 wayAt(ivec2 p) {
+  vec4 t = texelFetch(uWay, p, 0);
+  vec2 u = floor(t.xz * 255.0 + 0.5) * 256.0 + floor(t.yw * 255.0 + 0.5);
+  return (u - 32768.0) * (${DMAX}.0 / 32767.0);
+}
+// The longest way among the four points of the small drawing round this pixel: so the figure's own soft edge, a
+// pixel beyond where its small drawing ends, is smeared with it.
+vec2 wayRound(vec2 px) {
+  ivec2 top = textureSize(uWay, 0) - 1, p0 = ivec2(floor(px * uSmall - 0.5));
+  vec2 d = vec2(0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 di = wayAt(clamp(p0 + ivec2(k & 1, k >> 1), ivec2(0), top));
+    if (dot(di, di) > dot(d, d)) d = di;
+  }
+  return d;
+}`;
 const FULL_VS = QUAD_VS;
 /**
  * What is added up is the light that is seen: that of a moment's picture as it lies over the page's ground. Behind the canvas is that ground, and the browser lays the canvas over it in the screen's own
@@ -89,28 +111,15 @@ ${SRGB_GLSL}
 ${SEEN}
 void main() { o = asCanvas(texture(uSrc, gl_FragCoord.xy * uInv)); }`;
 // uTap: what each read weighs, the latest first; uMuch: what they all weigh together.
-const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; uniform highp sampler2D uWay;
-uniform vec2 uInv; uniform vec2 uSmall; uniform vec2 uSpan; uniform int uTaps; uniform float uTap[${FINE_TAPS}]; uniform float uMuch; uniform int uLinear; uniform int uEncode;
+const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc;
+uniform vec2 uInv; uniform vec2 uSpan; uniform int uTaps; uniform float uTap[${FINE_TAPS}]; uniform float uMuch; uniform int uLinear; uniform int uEncode;
 out vec4 o;
 ${SRGB_GLSL}
 ${SEEN}
-vec2 wayAt(ivec2 p) {
-  vec4 t = texelFetch(uWay, p, 0);
-  vec2 u = floor(t.xz * 255.0 + 0.5) * 256.0 + floor(t.yw * 255.0 + 0.5);
-  return (u - 32768.0) * (${DMAX}.0 / 32767.0);
-}
+${WAY_ROUND_GLSL}
 void main() {
-  vec2 px = gl_FragCoord.xy;
-  // the longest way among the four points of the small drawing round this pixel: so the figure's own soft edge, a
-  // pixel beyond where its small drawing ends, is smeared with it
-  ivec2 top = textureSize(uWay, 0) - 1, p0 = ivec2(floor(px * uSmall - 0.5));
-  vec2 d = vec2(0.0); float best = 0.0;
-  for (int k = 0; k < 4; k++) {
-    vec2 di = wayAt(clamp(p0 + ivec2(k & 1, k >> 1), ivec2(0), top));
-    float l = dot(di, di);
-    if (l > best) { best = l; d = di; }
-  }
-  if (best < 0.0025) {
+  vec2 px = gl_FragCoord.xy, d = wayRound(px);
+  if (dot(d, d) < 0.0025) {
     vec4 t = texture(uSrc, px * uInv);
     // (what did not move in a picture of one moment is that picture, and goes through no light)
     if (uLinear == 0 && uEncode == 1) { o = t; return; }
@@ -259,7 +268,7 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  *   B.ground                the colour of what is behind the canvas on the page, three numbers of 0 to 1: the caller says it
  */
 export const BLUR3_PROGRAM_SPECS = [
-  [HULL_VS, HULL_FS],
+  WAYS_PROGRAM,
   [FULL_VS, GATHER_FS],
   [FULL_VS, ADD_FS],
   [FULL_VS, PRESENT_FS],
@@ -442,11 +451,11 @@ export function createBlur3(gl, compile, opts = {}) {
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
   };
-  /** The ways are drawn there next, and nothing is as yet: no way gone. (32768 in each pair of bytes) */
+  /** The ways are drawn there next, and nothing is as yet. */
   const noWays = (fbo, w, h) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, w, h);
-    gl.clearColor(128 / 255, 0, 128 / 255, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(...NO_WAY); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   };
   const hullInto = (fbo, w, h, halfX, halfY, cam, VPs, back, clear, stepScale) => {
     const u = B.prog.u;
