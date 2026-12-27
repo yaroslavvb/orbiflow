@@ -22,7 +22,7 @@ const WAYS = {
   ink: (ctx) => ({ into: ctx.dyeFmt, blend: OVER, before(made) { ctx.ink.seat(); bindInkBlock(ctx.gl, made); } }),
   // the sparks' layer, faded and drawn in
   fade: ({ dyeFmt }) => ({ into: dyeFmt, blend: ['ZERO', 'CONSTANT_COLOR'] }),
-  points: ({ gl, dyeFmt }) => ({ into: dyeFmt, blend: ['ONE', 'ONE'], max: gl.MAX !== undefined, points: true }),
+  points: ({ gl, dyeFmt }) => ({ into: dyeFmt, blend: ['ONE', 'ONE'], max: gl.MAX !== undefined }),
   // the places kept for a picture that stands; and with the cusps' beside them, on a piece that has any and while they are shown
   uv: ({ displayUvFmt }) => ({ into: displayUvFmt || undefined }),
   uvCusps: ({ displayUvCuspFmt }, piece) => ({ into: (piece?.cusps?.length && displayUvCuspFmt) || undefined }),

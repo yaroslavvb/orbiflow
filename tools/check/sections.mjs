@@ -327,6 +327,7 @@ export const FILES = [
   'ui/time-reversal-in-time-color.mjs',
   'ui/both-ways-of-time-stand-in-every-row.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
+  'fluid/under-a-zoom-a-star-is-whole-by-a-wall-and-no-nozzle-is-torn.mjs',
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
   'fluid/the-jets-fluid-and-its-film-meet-with-no-cut.mjs',
   'fluid/a-nozzle-that-runs-backwards-does-not-flicker.mjs',

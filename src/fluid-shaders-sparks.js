@@ -1,9 +1,9 @@
 // fluid-shaders-sparks.js — The shaders of the sparks and the specks (fluid-sparks-gl.js): a particle to a texel of a small state
-// texture, carried by the flow (SPARK_UPDATE_FS), drawn as a round point of light (SPARK_DRAW_VS, SPARK_DRAW_FS), and laid
-// over the ink (SPARK_LIT_FS).
+// texture, carried by the flow (SPARK_UPDATE_FS), drawn as a round point of light on both sides of a wall that it stands by
+// (SPARK_DRAW_VS, SPARK_DRAW_FS), and laid over the ink (SPARK_LIT_FS).
 
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL, worstWallGLSL, overWallXYGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL, E_SYM_MATS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
 
 // (how many texels the state has; the last four emitters are the brushes'; and how many of the texels are specks)
@@ -148,10 +148,18 @@ void main() {
   o = vec4(uv, age, 8.0 * ef + th);
 }`;
 
-// A particle as a point on the piece's picture: its size, its colour and how bright it is at its age.
-export const SPARK_DRAW_VS = GLSL_HDR + `
+// A particle as a square on the piece's picture: its size, its colour and how bright it is at its age. Its light is seen on
+// both sides of a wall that it stands by, and what lies over the wall is the piece again. So it is drawn once more where its
+// image over the wall stands. (Until Sat 26 Dec 2026 it was drawn where it stood alone. A star that came by a wall was cut
+// along it, with the stairs of the pixels for a side, and there is one by some wall at nearly every moment. His note of Sun
+// 20 Dec 2026, 12:03, of 3333 at 2.2 times: "while zoomed in, and there's still... some things look pixelated".)
+//   The squares of a draw: \`uMany\` particles from the place \`uFirst\` of the row on, once for each of their images (imageAt).
+export const SPARK_DRAW_VS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uState;
 uniform int uMode;
+uniform int uRes;
+uniform int uFirst;
+uniform int uMany;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
 uniform float uLife;
@@ -168,28 +176,69 @@ uniform float uSpeckRad;
 uniform float uSpeckHalo;
 uniform float uTime;
 uniform vec3 uRosette;
-uniform int uFrieze;
+` + E_SYM_MATS_GLSL + COLOR_TWIST_GLSL + `
 out vec4 vCol;
-out float vSize;
+out vec2 vAt;
 out float vInvRho;
 out float vWhole;
-` + HYP_MINKOWSKI_GLSL + `
-void emitParticle(float rho, vec2 xy, vec2 z, vec4 col) {
-  if (uMode == 0) rho *= 0.5 * max(0.2, 1.0 - dot(z, z));
-  rho = max(rho, 0.75 * uSigma);
-  vSize = max(1.0, 2.0 * rho / uSigma);
+` + HYP_MINKOWSKI_GLSL + overWallXYGLSL('overWallSpark') + `
+// The image i of a particle of the radius rho at uv, and its colour there; false where nothing of it reaches the piece. On
+// the hyperbolic plane 0 is the particle and i the image over the wall i - 1. On the plane every symmetry of the cell has four:
+// as the image lies in the cell, and once more past the side that it reaches over, the one way, the other way and both.
+bool imageAt(int i, float rho, inout vec2 uv, inout vec3 rgb) {
+  if (uMode == 0) {
+    if (i == 0) return true;
+    vec3 q = fromDisc(uvToZ(uv, uDomCenter, uDomHalf)), w = uWallW[i - 1].xyz;
+    // (how far the particle is from the wall: its sinh)
+    if ((q.z * w.z - q.x * w.x - q.y * w.y - q.z) * inversesqrt(2.0 * max(1e-6, w.z - 1.0)) > 1.1 * rho) return false;
+    uv = (toDisc(overWallSpark(q, i - 1)) - uDomCenter) / (2.0 * uDomHalf) + 0.5;
+    if (uColorSym != 0) rgb = inkTwist(rgb, int(uWallInv0[i - 1].w + 0.5));
+    return true;
+  }
+  int k = i / 4;
+  vec4 M = uSymM[k];
+  uv = vec2(M.x * uv.x + M.y * uv.y, M.z * uv.x + M.w * uv.y) + uSymT[k];
+  uv.x = fract(uv.x);
+  if (uFrieze == 0) uv.y = fract(uv.y);
+  float reach = rho / uSigma / float(uRes);
+  if ((i & 1) != 0) {
+    if (min(uv.x, 1.0 - uv.x) > reach) return false;
+    uv.x += uv.x < 0.5 ? 1.0 : -1.0;
+  }
+  if ((i & 2) != 0) {
+    if (uFrieze != 0 || min(uv.y, 1.0 - uv.y) > reach) return false;
+    uv.y += uv.y < 0.5 ? 1.0 : -1.0;
+  }
+  return true;
+}
+// How long a length of the surface is on the piece's picture at uv.
+float lengthAt(vec2 uv) {
+  if (uMode != 0) return 1.0;
+  vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
+  return 0.5 * max(0.2, 1.0 - dot(z, z));
+}
+void emitParticle(float rho, vec2 uv, vec4 col) {
+  vec3 rgb = col.rgb;
+  // (no smaller than the texels can show, and by that size it is asked whether it reaches over a wall)
+  rho = max(rho, 0.75 * uSigma / lengthAt(uv));
+  if (!imageAt(gl_VertexID / (6 * max(1, uMany)), rho, uv, rgb)) return;
+  rho = max(rho * lengthAt(uv), 0.75 * uSigma);
+  int c = gl_VertexID % 6;
+  // (the square's corner, in texels from its middle)
+  vAt = (vec2(c == 1 || c == 2 || c == 4 ? 1.0 : 0.0, c == 2 || c == 4 || c == 5 ? 1.0 : 0.0) - 0.5) * max(1.0, 2.0 * rho / uSigma);
   vInvRho = 1.0 / rho;
-  gl_PointSize = vSize;
-  gl_Position = vec4(xy * 2.0 - 1.0, 0.0, 1.0);
-  vCol = col;
+  gl_Position = vec4((uv + vAt / float(uRes)) * 2.0 - 1.0, 0.0, 1.0);
+  vCol = vec4(rgb, col.a);
 }
 void main() {
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
-  gl_PointSize = 1.0;
-  vCol = vec4(0.0); vSize = 1.0; vInvRho = 1.0;
-  vec4 s = texelFetch(uState, ivec2(gl_VertexID, 0), 0);
-  if (gl_VertexID >= uSpeckFrom) {
-    float k = float(gl_VertexID - uSpeckFrom);
+  vCol = vec4(0.0); vAt = vec2(0.0); vInvRho = 1.0;
+  int at = uFirst + gl_VertexID / 6 % max(1, uMany);
+  // (the sparks' part of the row is a ring)
+  if (uFirst < uSpeckFrom) at %= uSpeckFrom;
+  vec4 s = texelFetch(uState, ivec2(at, 0), 0);
+  if (at >= uSpeckFrom) {
+    float k = float(at - uSpeckFrom);
     float lifeK = uSpeckLife * (0.7 + 0.6 * fract(k * 0.6180339887));
     float b = clamp(uSpecks - k, 0.0, 1.0) * smoothstep(0.0, 1.2, s.z) * (1.0 - smoothstep(lifeK - 2.0, lifeK, s.z));
     vec2 zk = uMode == 1 ? vec2(0.0) : uvToZ(s.xy, uDomCenter, uDomHalf);
@@ -203,10 +252,10 @@ void main() {
     if (!(b > 0.0)) return;
     float r3k = fract(k * 0.5698402910);
     float glint = pow(0.5 + 0.5 * sin(uTime * (0.8 + 1.6 * r3k) + 6.2831853 * fract(k * 0.7548776662)), 10.0);
-    emitParticle(uSpeckRad * uScale * (0.8 + 0.4 * r3k), s.xy, zk, vec4(uSpeckTint.rgb, 1.0) * (b * (uSpeckHalo > 0.5 ? uGain * glint : mix(uSpeckTint.a, 1.0, glint))));
+    emitParticle(uSpeckRad * uScale * (0.8 + 0.4 * r3k), s.xy, vec4(uSpeckTint.rgb, 1.0) * (b * (uSpeckHalo > 0.5 ? uGain * glint : mix(uSpeckTint.a, 1.0, glint))));
     return;
   }
-  float slot = float(gl_VertexID), life = uLife * (0.55 + 0.9 * fract(slot * 0.6180339887));
+  float slot = float(at), life = uLife * (0.55 + 0.9 * fract(slot * 0.6180339887));
   vWhole = 0.3;
   if (s.z >= life) return;
   int e = int(mod(floor(s.w / 8.0), 64.0) + 0.5);
@@ -215,20 +264,19 @@ void main() {
   float a = s.z / life, r3 = fract(slot * 0.5698402910);
   float b = smoothstep(0.0, 0.04, a) * pow(1.0 - a, 1.25) * (0.78 + 0.22 * sin(31.0 * s.z + 40.0 * r3));
   float tone = (brush ? 0.38 : 0.55) * uGain * b;
-  emitParticle(uRad[e] * uScale * (brush ? 0.78 : 1.0) * (0.75 + 0.6 * r3), s.xy, uMode == 0 ? uvToZ(s.xy, uDomCenter, uDomHalf) : vec2(0.0), vec4(uTint[e].rgb, 1.0) * tone);
+  emitParticle(uRad[e] * uScale * (brush ? 0.78 : 1.0) * (0.75 + 0.6 * r3), s.xy, vec4(uTint[e].rgb, 1.0) * tone);
 }`;
 
 // The point itself, round on the surface, with a soft side.
 export const SPARK_DRAW_FS = GLSL_HDR + `
 uniform vec4 uTexel;
 in vec4 vCol;
-in float vSize;
+in vec2 vAt;
 in float vInvRho;
 in float vWhole;
 out vec4 o;
 void main() {
-  vec2 p = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y) * vSize;
-  vec2 d = vec2(uTexel.x * p.x + uTexel.z * p.y, uTexel.y * p.x + uTexel.w * p.y);
+  vec2 d = vec2(uTexel.x * vAt.x + uTexel.z * vAt.y, uTexel.y * vAt.x + uTexel.w * vAt.y);
   float w = 1.0 - smoothstep(vWhole, 1.0, length(d) * vInvRho);
   o = vCol * w;
 }`;

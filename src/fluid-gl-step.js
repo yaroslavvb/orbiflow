@@ -130,7 +130,7 @@ function readFrame(ctx, dt, stepOpts) {
   // A frame of the fluid longer than a fiftieth of a second (a screen that draws under sixty pictures a second),
   // in its first half. The window's dye then waits for the second half and is carried once, by the whole frame:
   // a stream's ink is laid once a frame, along the one way that its flow says the dye went since the last lay
-  // (zStreamNozzle), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
+  // (zStreamCopy), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
   // less than the ribbon's side is wide, and two short carries keep the older ink truer; at a thirtieth the piece
   // a lay drew ended beside the piece before it, a notch to a frame (STREAM_INK.late).
   S.longFirstHalf = S.velOnly && !ctx.multiscale && Number.isFinite(stepOpts.fullDt) && stepOpts.fullDt > LONG_FRAME_S;

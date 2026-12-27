@@ -244,9 +244,9 @@ test('a first draw goes into one pixel of a picture of its own, and leaves the c
 
   const u = { uCube: 'cube', uStack: 'stack', uDye: 'dye' }, types = { uCube: gl.SAMPLER_CUBE, uStack: gl.SAMPLER_2D_ARRAY, uDye: gl.SAMPLER_2D };
   const half = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT };
-  drawFirst(gl, 'corners', { prog: 'p', u, types }, { into: [half, half], blend: ['ONE', 'ONE'], max: true, points: true });
+  drawFirst(gl, 'corners', { prog: 'p', u, types }, { into: [half, half], blend: ['ONE', 'ONE'], max: true });
   const did = (name) => card.calls.filter(([n]) => n === name).map(([, ...a]) => a);
-  assert.deepEqual(did('drawArrays'), [[gl.POINTS, 0, 3]]);
+  assert.deepEqual(did('drawArrays'), [[gl.TRIANGLES, 0, 3]]);
   assert.deepEqual(did('scissor'), [[0, 0, 1, 1]]);
   assert.equal(did('drawBuffers')[0][0].length, 2, 'into both at once');
   assert.deepEqual(did('uniform1i'), [['cube', 1], ['stack', 2], ['cube', 0], ['stack', 0]], 'a cube and a stack are read from units of their own');

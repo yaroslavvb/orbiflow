@@ -14,7 +14,7 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 // colour that changes as a stair of bands. The page called the view sharp, at 0.88 device pixels to a sample of ink,
 // with nothing counted. Now a window paints the fluid that passed a nozzle whole, with a side a few texels wide at any
 // zoom, inside a line that keeps the light the soft spots gave a stream of that pace (STREAM_INK,
-// src/fluid-zoom-core.js).
+// src/stream-ink.js).
 //
 // Read from the fluid's own picture, with no interface over it, after seven seconds of a clock that this machine's
 // load does not move. Three measures (tools/lib/jet-bands.mjs):
@@ -25,7 +25,7 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 //     row of spots gave that side a scallop to a step; and of the laws tried on the way here, every one whose ribbon
 //     took its width from each texel's own pace gave it a tooth to a step, which the first two measures saw only in
 //     part.
-// The ink as it was (aaa09f9) and as it is, on the mini, by the same clock:
+// The ink as it was (aaa09f9) and as it is, on the mini, by the same clock, both on the fluid of that day:
 //   ribbed lines   his view on the laptop 85 → 0, in the frame 80 → 0, on the iPad 74 → 0; with no tune and no colours
 //                  25 → 0; ∗642 13 → 0; under Play 226 → 0; none before or after on the phones and the other charts;
 //   sides          12.6 to 32.9 levels a pixel on the tuned hyperbolic views → 49 to 68; with no tune 20.0 → 26.4;
@@ -34,11 +34,18 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 //                  this one);
 //   light          the picture's mean level is within +7 % of what it was in every view (his: 21.2 → 21.9).
 //
+// On Sat 26 Dec 2026 the fluid became plain Navier and Stokes, with no swirl added, and its streams run otherwise. With the
+// ink that asked for its line texel by texel, his view with the page's own Jets had its teeth back: 9 ribbed lines at the
+// moment read here, 35 a little before it. That evening each nozzle was given one line for all of its fluid ("One line" at
+// STREAM_INK), and there are none. The sides now: 47 to 62 levels a pixel with his tune, 31 with the page's own Jets, and 39
+// on ∗642, where the soft spots have 37 on this fluid. Not mended, and the same on the page before: 6 ribbed lines at his view
+// on the laptop at 30 pictures a second (SLOW).
+//
 // A flow's first seconds are in the class too. The first form of this ink asked the pace of each piece of fluid where
 // it passed the nozzle, however far out; the slow fluid of a jet's flank then stood inside a line of its own and took
 // ink as a second band, with a tooth to a step at its inner edge: 3 to 5 ribbed lines on ∗632 in the plane, two and
-// four seconds in, where the soft spots had none. The pace is asked no further out than STREAM_INK.far now, and there
-// are none (YOUNG).
+// four seconds in, where the soft spots had none. For a week the pace was asked no further out than 1.1 radii, and
+// there were none (YOUNG); since 26 Dec 2026 it is asked at the nozzle's middle alone.
 //
 // A screen that draws fewer than sixty pictures a second is in the class too (SLOW). The fluid goes at its own pace,
 // so a frame of it is longer there and ink is laid less often: at thirty pictures a second a lay has twice the way
@@ -74,7 +81,8 @@ const VIEWS = [
   ['his view, the Pixel 9', 'pixel-9', HIS, 'H', 40],                                       // 27.6 → 58.6
   // (the page's own Jets are slower than his tune's: broad streams, whose sides the flow makes as much as the ink)
   ['his view, the page\'s own Jets with no Time + Color', 'laptop', 'k=*238&p=k0-k1-k2&c=&chart=band&print=jets&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676', 'H', 24],   // 20.0 → 27.6
-  ['∗642 with Time + Color at 6×', 'laptop', 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1&print=jets&z=6', 'H', 40],   // 23.6 → 48.1
+  // (40 until the plain fluid of 26 Dec 2026, on which the soft spots are as steep here as the ribbon: a guard now)
+  ['∗642 with Time + Color at 6×', 'laptop', 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1&print=jets&z=6', 'H', 32],   // 23.6 → 48.1
   ['∗238 on the disc at 6×', 'laptop', TUNED('disc'), 'H', 40],                             // 32.9 → 59.6
   ['∗238 in Klein\'s disc at 6×', 'laptop', TUNED('klein'), 'H', 40],                       // 13.1 → 62.3
   ['∗238 in the half-plane at 6×', 'laptop', TUNED('uhp'), 'H', 40],                        // 17.1 → 50.6
@@ -158,7 +166,7 @@ section('his note of Sat 19 Dec 2026, 13:07 ("when I Zoom in … I see significa
   ok(hyperbolic.every((r) => r.ribbed <= RIBS_AT_REST), `at rest no stream of a hyperbolic surface shows the fluid's steps as a row of spots (${RIBS_AT_REST} ribbed lines of the picture at most)`,
     hyperbolic.map(say).join('; '));
   // (before: 12.6, 12.9, 18.5, 27.9, 27.6, 20.0, 23.6, 32.9, 13.1, 17.1 levels a pixel; the radial views were not read)
-  ok(hyperbolic.every((r) => r.steep >= r.floor), 'and its side is sharp: the steepest thousandth of the ink\'s sides rises 40 levels a device pixel or more with his tune, 24 with the page\'s own slower Jets',
+  ok(hyperbolic.every((r) => r.steep >= r.floor), 'and its side is sharp: the steepest thousandth of the ink\'s sides rises 40 levels a device pixel or more with his tune, 32 on ∗642 and 24 with the page\'s own slower Jets',
     hyperbolic.map((r) => `${say(r)} of ${r.floor}`).join('; '));
   // (before: it strayed 1.00 px, a scallop to each of the fluid's steps)
   const sided = rows.filter((r) => r.wobble);

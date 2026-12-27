@@ -152,6 +152,13 @@ export function createSparkSystem(deps) {
     stateFbo.swap();
   }
 
+  /** How many slots back from the next one the oldest spark that is alive stands: what lies further round the ring is dead, and is not drawn. */
+  function sparksBack(now) {
+    let n = SPARK_N;
+    while (n > 0 && !(death[(head - n + SPARK_N) % SPARK_N] > now)) n--;
+    return n;
+  }
+
   /** The layer opened, and what was drawn before in it faded: `keep`, the part that is left. */
   function fadeInk(keep) {
     const gl = deps.getGl(), res = deps.getDyeRes();
@@ -166,7 +173,7 @@ export function createSparkSystem(deps) {
     inkDirty = true;
   }
 
-  /** The points drawn into the layer: the living sparks (`alive`) with their halos, and the specks. */
+  /** The points drawn into the layer: the living sparks (`alive`) with their halos, and the specks; each with its images over the piece's walls (SPARK_DRAW_VS). */
   function drawPoints(alive) {
     const gl = deps.getGl(), d = deps.getDomain(), res = deps.getDyeRes(), { domHx, domHy } = deps.getDomBox(), p = progs.draw, u = p.u;
     // (a texel of the ink as two steps on the surface, and the shorter way across it, by which a point is no smaller)
@@ -181,20 +188,25 @@ export function createSparkSystem(deps) {
     gl.useProgram(p.prog);
     gl.uniform1i(u.uState, stateFbo.read.attach(0));
     deps.setDomainModeUniforms(u);
+    gl.uniform1i(u.uRes, res);
     gl.uniform1f(u.uLife, look.life);
     gl.uniform4f(u.uTexel, ta, tb, tc, td);
     gl.uniform1f(u.uSigma, sigma);
     gl.uniform4fv(u.uTint, births.tint);
     gl.uniform1fv(u.uRad, births.size);
     gl.uniform1i(u.uSpeckFrom, SPARK_N);
-    const drawPts = (off, n, scale, gain) => {
+    const images = d.kind === 'E' ? 4 * Math.min(12, Math.max(1, d.syms ? d.syms.length : 1)) : 1 + Math.min(MAX_FLUID_WALLS, d.walls ? d.walls.length : 0);
+    const drawPts = (first, n, scale, gain) => {
+      gl.uniform1i(u.uFirst, first);
+      gl.uniform1i(u.uMany, n);
       gl.uniform1f(u.uScale, scale);
       gl.uniform1f(u.uGain, gain);
-      gl.drawArrays(gl.POINTS, off, n);
+      gl.drawArrays(gl.TRIANGLES, 0, 6 * n * images);
     };
-    if (alive) {
-      if (look.halo > 0) drawPts(0, SPARK_N, 2.2 * look.size, look.halo);
-      drawPts(0, SPARK_N, look.size, 1);
+    const back = alive ? sparksBack(deps.getSimTime()) : 0, first = (head - back + SPARK_N) % SPARK_N;
+    if (back > 0) {
+      if (look.halo > 0) drawPts(first, back, 2.2 * look.size, look.halo);
+      drawPts(first, back, look.size, 1);
     }
     if (specks.n > 0) {
       gl.uniform1f(u.uSpecks, specks.want);

@@ -81,7 +81,7 @@ export function createFluidHypZoomGL(
   const frames = createFilmFrames(gl, dyeFmt);
   let anchorFbo = null;      // (the piece's ink in the window's frame, to which the window's is anchored)
   let projectedSize = 0;     // (the side of the picture that holds the piece's flow, where a step projected it finer than the grid)
-  let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamNozzle)
+  let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
 
   const rt = createZoomRuntime(gl, {
     ...making,

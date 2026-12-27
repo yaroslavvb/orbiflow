@@ -40,7 +40,7 @@ export function bindZoomShiftExtras(gl, u, st, {
   setUniform1fIf(gl, u.uTime, simTime);
 }
 
-/** What a stream's ink asks of a window (zStreamNozzle): the flow that last carried its dye, and for how long, `since` seconds. */
+/** What a stream's ink asks of a window (zStreamInk): the flow that last carried its dye, and for how long, `since` seconds. */
 export function bindStreamInk(gl, u, flow, unit, since) {
   if (u.uInkFlow == null) return;
   gl.uniform1i(u.uInkFlow, flow.attach(unit));
