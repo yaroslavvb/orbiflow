@@ -75,16 +75,20 @@ test('a picture that comes late shows the way and the time of two or three, and 
 /**
  * What the page draws and tells of stripes under a hand that goes ways[i] px in picture i: each picture is the mean of the way that its shutter was open for (src/exposure.js), and where a hand has just
  * stopped, of the last step still, for two pictures more and shorter each time (src/fluid-shutter.js). → { pictures, told }
+ *   lit   [wide, apart, light]: bright lines on a black ground in place of the stripes, in values as a screen stores them: smeared to ten times its width a line is a tenth as light, and a third as bright
  */
-function rubbed(ways, { stripes = [[0.026, 0.12], [0.052, 0.1], [0.08, 0.08]] } = {}) {
+function rubbed(ways, { stripes = [[0.026, 0.12], [0.052, 0.1], [0.08, 0.08]], lit = null } = {}) {
   const at = [0], shots = ways.map((way, i) => { if (i) at.push(at[i - 1] + way); return { way, open: 0, over: 0 }; }), soft = (x) => (Math.abs(x) > 1e-9 ? Math.sin(x) / x : 1);
   shots.forEach((s, i) => {
     const was = shots[i - 1];
     if (Math.abs(s.way) >= 0.5) { s.over = s.way; s.open = 1 + softEnd(Math.abs(s.way), 2, was && was.way * s.way > 0 ? Math.abs(was.way) : 0, 800); }
     else if (was && Math.abs(was.over) >= 4 && (was.held ?? 0) < 2) { s.held = (was.held ?? 0) + 1; s.over = was.over; s.open = (s.held === 1 ? 0.85 : 0.6 / 0.85) * was.open; }
   });
+  // (so much of the first x px the lines have)
+  const upTo = (x) => { const n = Math.floor(x / lit[1]); return n * lit[0] + Math.min(lit[0], x - n * lit[1]); };
   const pictures = film(ways.length, (i, u) => {
     const { over, open } = shots[i], end = Math.max(0, open - 1) * over, box = Math.min(1, open) * over;
+    if (lit) { const long = Math.max(12, Math.abs(open * over)), x = 1200 * u - at[i] + (open * over) / 2 - long / 2; return (0.01 + (lit[2] * (upTo(x + long) - upTo(x))) / long) ** (1 / 2.2); }
     return stripes.reduce((l, [k, a]) => l + a * soft((k * box) / 2) * soft((k * end) / 2) * Math.sin(k * (1200 * u - at[i] + (open * over) / 2)), 0.42);
   });
   const told = (i) => { const px = Math.abs(ways[i]); return { speedPx: Math.max(4, px), wayPx: px, flowPx: px, shiftUv: [ways[i] / 1200, 0], shuttering: shots[i].open > 0, exposed: shots[i].open }; };
@@ -114,6 +118,19 @@ test('a finger that stops a quick picture and holds it is no pop: it is exposed 
   // (and the light that comes with the finger, a seventh of white, is one, on a phone too, which looks at both of the two)
   const lit = pictures.map((p, i) => (i < 45 ? p : p.map((v, k) => (k % 4 ? v : Math.min(255, v + 35)))));
   counts(lit, [['luma-pop', 45]], 'the light comes with it', { told });
+  // (at a hundred px a picture the last of the two is smeared wide, though it stands as the sharp one after it does. A turn of Riemann's sphere under the Jets that stops dead was counted so, late on Sat 26 Dec 2026)
+  for (const px of [60, 100, 150]) for (const [name, stripes] of [['broad stripes', [[0.02, 0.4]]], ['finer ones', [[0.045, 0.4]]], ['of every breadth', undefined]]) {
+    const quick = rubbed([...Array(20).fill(0), ...Array(20).fill(px), ...Array(30).fill(0)], { stripes });
+    counts(quick.pictures, [], `${name}, at ${px} px a picture`, { told: quick.told });
+  }
+  // (and bright lines are darker at once as the smear goes: that is the shutter's, by how far it was open for and not by how far the picture went)
+  for (const px of [100, 150]) for (const lit of [[24, 150, 0.5], [24, 150, 1], [40, 300, 1]]) {
+    const quick = rubbed([...Array(20).fill(0), ...Array(20).fill(px), ...Array(30).fill(0)], { lit });
+    counts(quick.pictures, [], `lines of ${lit} at ${px} px a picture`, { told: quick.told });
+    // (and it is as strict as ever as soon as the pictures beside that one are through: five on they go out by a quarter)
+    const gone = quick.pictures.map((p, i) => (i < 47 ? p : p.map((v, k) => (k % 4 ? v : (3 * v) >> 2))));
+    assert.deepEqual(counted(gone, { told: quick.told }).map(([, i]) => i), [47], `lines of ${lit} that go out by a quarter soon after a stop from ${px} px a picture`);
+  }
 });
 
 test('a zoom that goes by steps, with pictures between them that stand, has no pop in it, and one step alone is one', () => {

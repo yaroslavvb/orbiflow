@@ -66,14 +66,14 @@ function wayOf({ shiftUv, rotRad, zoomRatio, aspect }, px) {
 /**
  * How a picture went, which came after `was`, and where it stands: an exposed one in the middle of the way that its shutter was open for, `exposed`
  * steps long (exposure.js), so `behind` its camera by half of that, and smeared by all of it (`smear`, px). A hand that has stopped holds on to
- * the exposure of its last step for two pictures (fluid-shutter.js).
+ * the exposure of its last step for two pictures (fluid-shutter.js): `heldPx`, how far that step went.
  */
 function goingOf(was, opts, now) {
   const step = stepOf(opts), way = wayOf(opts, now.wayPx), exposed = now.shuttering ? opts.exposed ?? 1 : 0, held = exposed > 0 && now.wayPx < 0.5;
   const over = held ? was.over : step, overPx = held ? was.overPx : way;
-  return { ...now, step, way, over, overPx, behind: over.map((x) => 0.5 * exposed * x), smear: overPx.map((x) => exposed * x) };
+  return { ...now, step, way, over, overPx, heldPx: held ? Math.hypot(...overPx) : 0, behind: over.map((x) => 0.5 * exposed * x), smear: overPx.map((x) => exposed * x) };
 }
-const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, shuttering: false, inkLaid: 0, t: 0, ...Object.fromEntries(['way', 'over', 'overPx', 'behind', 'smear'].map((k) => [k, [0, 0, 0, 0]])) };
+const STOOD = { speedPx: 0, flowPx: 0, wayPx: 0, heldPx: 0, shuttering: false, inkLaid: 0, t: 0, ...Object.fromEntries(['way', 'over', 'overPx', 'behind', 'smear'].map((k) => [k, [0, 0, 0, 0]])) };
 
 /**
  * By how much the picture before has to be taken on to stand where this one does (as stepOf). Until Sat 26 Dec 2026 it was by this one's step, as
@@ -88,13 +88,15 @@ const carriedBy = (was, now) => now.step.map((x, i) => x - now.behind[i] + was.b
  * picture that stands, 16 of the 22 pops of an evening on his phone were such catches (Thu 24 Dec 2026). `uneven`: no pair beside them is
  * their like, for one of them alone was exposed, or their ways or their smears are so far apart, as when a hand stops, or brakes by a third
  * within one picture. `inked`: ink of the pencil's came in between. (How far each went is `wayPx`. The pace that a flow is told with,
- * speedPx, runs out by and by: by that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.)
+ * speedPx, runs out by and by: by that one a finger that caught a slow run, of 12 to 20 px a picture, was a pop still, until Sat 26 Dec 2026.
+ * And the last picture that such a finger holds stands, as the sharp one after it does, but is smeared over a whole step: the two are told by the pace of that step.)
  * `ms`: how long after the one before the newer one came.
  */
 function pairOf(was, now) {
   const apart = Math.max(...['way', 'smear'].map((k) => Math.hypot(...now[k].map((x, i) => x - was[k][i])))), least = Math.min(...[was, now].map((x) => Math.max(x.wayPx, Math.hypot(...x.smear))));
   const inked = now.inkLaid !== was.inkLaid, uneven = inked || was.shuttering !== now.shuttering || apart > Math.max(20 - least, Math.min(24, least));
-  return { ...(uneven && was.wayPx > now.wayPx ? was : now), uneven, inked, ms: now.t - was.t };
+  const by = uneven && (was.wayPx > now.wayPx || was.heldPx > Math.max(now.wayPx, now.heldPx)) ? was : now;
+  return { ...by, ...(uneven && { speedPx: Math.max(by.speedPx, by.heldPx) }), uneven, inked, ms: now.t - was.t };
 }
 
 /** Create the WebGL2 PBO readback pipeline controller used by `createFidelityTracker`. */
@@ -384,7 +386,7 @@ export function createFidelityGL({
     taken++;
     // (picture: its number, where each is looked at)
     const own = {
-      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, inkLaid: goes.inkLaid,
+      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: Math.max(curSpeed, goes.heldPx), inkLaid: goes.inkLaid,
       causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
       looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
     };
