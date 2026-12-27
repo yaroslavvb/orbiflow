@@ -77,6 +77,7 @@
     "src/chain-gl-lines.js": "pane",
     "src/chain-gl-probe.js": "pane",
     "src/chain-gl-ribbons.js": "pane",
+    "src/chain-gl-rim.js": "pane",
     "src/chain-gl-shaders.js": "pane",
     "src/chain-gl-sheets.js": "pane",
     "src/chain-gl-weaves.js": "pane",
