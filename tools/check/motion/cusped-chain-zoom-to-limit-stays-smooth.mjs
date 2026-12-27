@@ -5,6 +5,8 @@ import { pick, contextOf } from '../../lib/devices.mjs';
 // "33∞∞ Chain drops when zooming in to the limit at infinity"
 // Quote: "I looked at 3-3, infinity-infinity, and, it's actually kinda smooth. The only jerk is when I hit the limits,
 // when I, like, try to zoom in onto the infinity, and it kind of drops there. Other than that, it's really smooth scrolling."
+// The limit was 32. Since Fri 18 Dec 2026 there is none ("I want to be able to zoom in infinitely"), and until Sun 27 Dec this
+// section still asked for a stop at 32. The wheel starts at 24 as it did, and goes through where the limit was.
 section('his note of Sun 13 Dec 2026, 12:55 (n-1213-125555): cusped and compact Chains stay culled and smooth when zooming in to the limit across disc, uhp, and klein', async () => {
   const err0 = errors.length;
   const phone = contextOf(pick('pixel-10')[0], { colorScheme: 'dark' });
@@ -38,7 +40,8 @@ section('his note of Sun 13 Dec 2026, 12:55 (n-1213-125555): cusped and compact 
         cv.dispatchEvent(ev);
         await new Promise((r) => requestAnimationFrame(r));
       }
-      await new Promise((r) => setTimeout(r, 80));
+      // (the zoom is eased, and goes on for half a second after the last notch)
+      for (let i = 0; i < 100 && (i < 2 || o.state().moving); i++) await new Promise((r) => setTimeout(r, 50));
 
       if (gl && d.renderPath() === 'chain-gl') {
         const origDAI = gl.drawArraysInstanced.bind(gl);
@@ -63,25 +66,26 @@ section('his note of Sun 13 Dec 2026, 12:55 (n-1213-125555): cusped and compact 
   const { ctx, page } = await openBare(phone, 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&eye=2.966_0.151_1_2.031');
   try {
     const cases = [
-      ['33ii disc (start z=24 -> 32)', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&eye=2.966_0.151_1_2.031&z=24'],
-      ['33ii klein (start z=24 -> 32)', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&chart=klein&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&z=24'],
-      ['33ii uhp (start z=24 -> 32)', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&chart=uhp&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&z=24'],
-      ['23i disc (z=24 -> 32)', 'k=23i&print=chain&marks=0&z=24'],
-      ['iii disc (z=24 -> 32)', 'k=iii&print=chain&marks=0&z=24'],
-      ['222i disc (z=24 -> 32)', 'k=222i&print=chain&marks=0&z=24'],
-      ['*23i disc (z=24 -> 32)', 'k=*23i&print=chain&marks=0&z=24'],
-      ['3333 disc (z=24 -> 32)', 'k=3333&print=chain&marks=0&z=24'],
+      ['33ii disc', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&eye=2.966_0.151_1_2.031&z=24'],
+      ['33ii klein', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&chart=klein&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&z=24'],
+      ['33ii uhp', 'k=33ii&p=01a.a23&c=3.07016_0_0&print=chain&chart=uhp&marks=0&v=1_0.0216456618_0.7919127208_0.7880327864&z=24'],
+      ['23i disc', 'k=23i&print=chain&marks=0&z=24'],
+      ['iii disc', 'k=iii&print=chain&marks=0&z=24'],
+      ['222i disc', 'k=222i&print=chain&marks=0&z=24'],
+      ['*23i disc', 'k=*23i&print=chain&marks=0&z=24'],
+      ['3333 disc', 'k=3333&print=chain&marks=0&z=24'],
     ];
-    const bad = [], notes = [];
+    // (16 notches of the wheel, each by the same share of the zoom as it stands: 9.39 times in all)
+    const bad = [], notes = [], END = 24 * Math.exp(16 * 0.14);
     for (const [label, hash] of cases) {
       const r = await zoomAndMeasure(page, hash, 16);
       notes.push(`${label}: z=${r.zoom} rp=${r.rp} inst=${r.instCount} max=${r.maxDrawMs}ms`);
-      if (r.zoom !== 32) bad.push(`${label}: zoom=${r.zoom} != 32`);
-      if (r.blurActive) bad.push(`${label}: blurActive stuck true at limit`);
+      if (Math.abs(r.zoom / END - 1) > 0.01) bad.push(`${label}: zoom=${r.zoom} != ${END.toFixed(1)}`);
+      if (r.blurActive) bad.push(`${label}: blurActive stuck true at rest`);
       if (r.maxDrawMs > 25) bad.push(`${label}: maxDrawMs=${r.maxDrawMs}ms > 25ms`);
-      if (r.rp === 'chain-gl' && r.instCount > 120) bad.push(`${label}: unculled instances=${r.instCount} > 120 at z=32`);
+      if (r.rp === 'chain-gl' && r.instCount > 120) bad.push(`${label}: unculled instances=${r.instCount} > 120`);
     }
-    ok(bad.length === 0, 'all cusped and compact Chains zoom cleanly to z=32 limit with culled instances, settled blur, and low CPU draw cost',
+    ok(bad.length === 0, 'all cusped and compact Chains zoom on from 24 times through 32, where the zoom once ended, by the same share at every notch of the wheel, with culled instances, settled blur, and low CPU draw cost',
       bad.length ? bad.join('; ') : notes.join(' | '));
     ok(errors.length === err0, 'no page or console errors during high-zoom Chain sweep', errors.slice(err0, err0 + 3).join(' | '));
   } finally {

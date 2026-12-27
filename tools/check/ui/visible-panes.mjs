@@ -1,5 +1,5 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
-import { base, errors, ok, openBare, rest, section, waitFrames } from '../harness.mjs';
+import { base, errors, ok, openBare, programsMade, rest, section, waitFrames } from '../harness.mjs';
 import { shapeOf } from '../helpers/cut-shape.mjs';
 import { linesAt, sidesOf } from '../helpers/open-seams.mjs';
 
@@ -208,11 +208,25 @@ section('Riemann pole coverage on Jets and Weave', async () => {
       // Let the visit collect successive 500 ms probes before sealing it.
       await page.waitForFunction(() => window.orbiflow.skipLog.list().some(e =>
         e.chart === 'riemann' && e.diagnostics?.riemannPole), null, { polling: 100, timeout: 8000 });
+      // No picture waits for a program since Wed 23 Dec 2026. Until the painter
+      // that folds the plane has its own, for a fifth of a second here, the
+      // Weave is so many bands and no more, and the first look may find those.
+      // What is asked of it is what is drawn from then on: put the looks of
+      // before away, and draw for as long as it takes to look twice again.
+      if (print === 'weave') {
+        await programsMade(page);
+        await page.evaluate(async () => {
+          const { skipLog: log, state, setZoom } = window.orbiflow, zoom = state().zoom, t0 = performance.now();
+          log.flush('marker');
+          window.__before = new Set(log.list());
+          for (let i = 0; performance.now() - t0 < 1400 || i < 60; i++) { setZoom(zoom * (1 + 1e-4 * (i % 2))); await new Promise(requestAnimationFrame); }
+        });
+      }
       const result = await page.evaluate(({ sig, print }) => {
         const { skipLog: log, disc } = window.orbiflow;
         if (log.getEndpoint()) throw new Error('Expected local telemetry only');
         log.flush('marker');
-        const readings = log.list().filter(e => e.chart === 'riemann' && e.sig.replace(/∗/g, '*') === sig &&
+        const readings = log.list().filter(e => !window.__before?.has(e) && e.chart === 'riemann' && e.sig.replace(/∗/g, '*') === sig &&
           e.print === print && ['pattern', 'both'].includes(e.diagnostics?.visiblePanes))
           .map(e => e.diagnostics.riemannPole).filter(Boolean);
         return { path: disc.renderPath(), readings };

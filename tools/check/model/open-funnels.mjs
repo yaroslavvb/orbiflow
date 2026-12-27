@@ -55,11 +55,23 @@ section('open funnels', async () => {
   ok(await F.evaluate(() => { const sc = window.orbiflow.scene(); return sc.funnels.length >= 2 && sc.funnels.every((l) => l.f === 2) && !sc.lines.some((l) => l.mirror); }) && bellOf && bellOf.lip > 1.5 * bellOf.neck, 'its cuffs are in the pattern, each with the funnel beyond it, and nothing is reflected in them; on the surface it is a neck that flares into a bell', bellOf ? `(its lip is ${(bellOf.lip / bellOf.neck).toFixed(2)} times as wide as its neck)` : '(no open end)');
   ok(!fs1.pane && fs1.print === 'chain' && (await inked(F, 'c2')) > 12, 'the chainmail of a surface with a funnel is drawn by the page itself, over the tint of the funnel', `(by its WebGL2 layer: ${!!fs1.chainGL})`);
   {
-    const at = await funnelAt(1.3), px = await pixel([at.x, at.y]);
-    ok(at.f === 2 && px[1] > px[0] + 6 && px[1] > 200 && px[0] > 150, 'beyond the cuff the disc is tinted in the funnel\'s colour, and the pattern does not go there', `(rgb ${px.join(' ')})`);
-    await F.mouse.click(at.x, at.y); await F.waitForFunction(() => window.orbiflow.state().sel.join() === 'c1'); await waitFrames(F, 2);
-    const px2 = await pixel([at.x, at.y]);
-    ok((await state(F)).sel.join() === 'c1' && (await F.locator('.feat[data-key="c1"]').getAttribute('aria-pressed')) === 'true' && px2[0] < px[0] - 6, 'a tap in the funnel chooses it: its chip is pressed and its tint deepens', `(rgb ${px2.join(' ')})`);
+    // (how much of the funnel's green lies over the ground at a place of it, and how far its colour is from being just that: by night, as the page opens since Fri 11 Dec 2026, on black, and by day. Until Sun 27 Dec this asked for the light ground's numbers alone)
+    const tintAt = async (at) => {
+      const px = await pixel([at.x, at.y]), ground = await F.evaluate(() => (document.documentElement.dataset.theme === 'light' ? [243, 250, 248] : [0, 0, 0]));
+      const way = [0, 158, 115].map((v, k) => v - ground[k]), much = px.reduce((t, v, k) => t + (v - ground[k]) * way[k], 0) / way.reduce((t, v) => t + v * v, 0);
+      return { px, much, off: Math.max(...px.map((v, k) => Math.abs(v - ground[k] - much * way[k]))) };
+    };
+    const seen = [];
+    for (const theme of ['light', 'dark']) {
+      await F.evaluate((t) => window.orbiflow.setTheme(t), theme); await rest(F);
+      const at = await funnelAt(1.3), bare = await tintAt(at);
+      await F.mouse.click(at.x, at.y); await F.waitForFunction(() => window.orbiflow.state().sel.join() === 'c1', null, { timeout: 5000 }).catch(() => null); await waitFrames(F, 2);
+      seen.push({ theme, f: at.f, bare, lit: await tintAt(at), sel: (await state(F)).sel.join(), pressed: await F.locator('.feat[data-key="c1"]').getAttribute('aria-pressed') });
+      if (theme === 'light') { await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2); }
+    }
+    const said = (what) => `(${seen.map((q) => `${q.theme}: rgb ${q[what].px.join(' ')}, ${(100 * q[what].much).toFixed(0)} % of the colour`).join('; ')})`;
+    ok(seen.every(({ f, bare }) => f === 2 && bare.much > 0.06 && bare.much < 0.25 && bare.off < 4), 'beyond the cuff the disc is tinted in the funnel\'s colour, and the pattern does not go there', said('bare'));
+    ok(seen.every(({ sel, pressed, bare, lit }) => sel === 'c1' && pressed === 'true' && lit.much > 1.4 * bare.much && lit.off < 4), 'a tap in the funnel chooses it: its chip is pressed and its tint deepens', said('lit'));
     await F.evaluate(() => window.orbiflow.choose(null)); await waitFrames(F, 2);
     bellOf = mouthOf(await stands(F), 'c1');
     const bell = bellOf && bellOf.on.length ? await onScreen(F, await nearestEye(F, bellOf.on)) : null;

@@ -5,7 +5,8 @@ section('his question (22*22 rings)', async () => {
   const HIS = 'k=22*22&p=01a.zyb.aAb&c=2.4_0_1_c0/2.4_0.25_0_a0&v=2_1.9263936323_0.8781385766_-2.2503148128&eye=-0.388_0.034_0.971';
   const { page: Q } = await open({ viewport: { width: 1280, height: 900 } }, HIS, true);
   await rest(Q);
-  const inks = (pg) => pg.evaluate(() => { const d = window.orbiflow.shot().data, cols = ['#0072B2', '#D55E00', '#009E73'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]), n = cols.map(() => 0); for (let i = 0; i < d.length; i += 4) cols.forEach((c, k) => { if (Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]) < 36) n[k]++; }); return n.map((x) => x / (d.length / 4)); });
+  const OWN = ['#0072B2', '#D55E00', '#009E73'];
+  const inks = (pg, of = OWN) => pg.evaluate((of) => { const d = window.orbiflow.shot().data, cols = of.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]), n = cols.map(() => 0); for (let i = 0; i < d.length; i += 4) cols.forEach((c, k) => { if (Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]) < 36) n[k]++; }); return n.map((x) => x / (d.length / 4)); }, of);
   const pct = (a) => `(${a.map((x) => (100 * x).toFixed(2)).join(' ')} % of the pane blue, orange, green)`;
   const rimsOf = (pg) => pg.evaluate(() => { window.orbiflow.shot(); return (window.orbiflow.collar() || []).map((c) => (c ? { open: !!c.open, reach: c.reach } : null)); });
   const qs = await state(Q), r0 = await rimsOf(Q), i0 = await inks(Q);
@@ -31,9 +32,11 @@ section('his question (22*22 rings)', async () => {
   });
   const rg = await ringed(Q);
   ok(rg.all === 8 && rg.good === 8, 'every copy of the two cone points near the middle has a ring in its colour round it', `(${rg.good} of ${rg.all}; the least has its colour in ${rg.least} of 24 directions)`);
-  const shares = {};
-  for (const k of ['pebbles', 'rings', 'ripples']) { await pickPrint(Q, k); await Q.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k); await waitFrames(Q, 2); shares[k] = await inks(Q); }
-  ok(shares.pebbles.every((x) => x > 0.02) && shares.rings.every((x) => x > 0.01) && shares.ripples.every((x) => x > 0.001), 'Pebbles, Rings and Ripples: three colours too', `(pebbles ${shares.pebbles.map((x) => (100 * x).toFixed(1)).join(' ')}, rings ${shares.rings.map((x) => (100 * x).toFixed(1)).join(' ')}, ripples ${shares.ripples.map((x) => (100 * x).toFixed(2)).join(' ')} %)`);
+  // (no two stones of the Pebbles that touch have one colour, since Tue 15 Dec 2026, his "use the coloring where no two adjacent pebbles share a color when possible" (Sun 13 Dec, 11:53): Q's touch their mirror images, and the crown's its own, so
+  // each has a second colour there; and since Fri 25 Dec, when the crown's went on to its mirrors, each of its two corners has a stone and a colour of its own. Until then there were the three, and here they were asked for alone)
+  const STONES = [...OWN, '#CC79A7', '#882E72', '#E69F00', '#56B4E9'], shares = {};
+  for (const [k, of] of [['pebbles', STONES], ['rings', OWN], ['ripples', OWN]]) { await pickPrint(Q, k); await Q.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k); await waitFrames(Q, 2); shares[k] = await inks(Q, of); }
+  ok(shares.pebbles.every((x) => x > 0.01) && shares.rings.every((x) => x > 0.01) && shares.ripples.every((x) => x > 0.001), 'Rings and Ripples: three colours too; and the Pebbles have them, a second one for Q\'s stones and for the crown\'s, which touch their mirror images, and one for each of its corners', `(pebbles ${shares.pebbles.map((x) => (100 * x).toFixed(1)).join(' ')}, rings ${shares.rings.map((x) => (100 * x).toFixed(1)).join(' ')}, ripples ${shares.ripples.map((x) => (100 * x).toFixed(2)).join(' ')} %)`);
   await pickPrint(Q, 'chain'); await Q.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving); await waitFrames(Q, 2);
   const sweep = (row, from, to, n) => Q.evaluate(([row, from, to, n]) => {
     const el = document.querySelectorAll('.card')[0].querySelectorAll('input[type=range]')[row], out = [], rings = [];
