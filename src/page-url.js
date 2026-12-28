@@ -64,8 +64,15 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function rememberWhose(words) {
     const now = { words, want: page.choice.printWant, chosen: page.choice.printExplicit, chart: page.choice.chartHis };
     if (JSON.stringify(now) === JSON.stringify(whose[0])) return;
-    whose = [now, ...whose.filter((x) => x?.words !== words)].slice(0, WHOSE_MOST);
+    whose = [{ ...now, aside: asideNow() }, ...whose.filter((x) => x?.words !== words)].slice(0, WHOSE_MOST);
     try { sessionStorage.setItem(WHOSE, JSON.stringify(whose)); } catch { /* as above */ }
+  }
+  /** The print that waits while Unfold is open (page-print.js, forUnfold), and in `words` the address as it is with that one up: what is set of a print stands in its own address alone, "Time + Color" too. */
+  function asideNow() {
+    const it = page.choice.printAside, { kind } = print;
+    if (!it) return undefined;
+    print.kind = it.kind;
+    try { return { ...it, words: fullAddress() }; } catch { return undefined; } finally { print.kind = kind; }
   }
   /** { want, chosen, chart }, as the tab remembers them of this address, or null. */
   function whoseIn(hash) {
@@ -131,7 +138,15 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }
-  function openLook(model, hash) { bar = inBar(); const look = lookOf(hash, model); look.whose = look.named ? whoseIn(hash) : null; parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
+  function openLook(model, hash) {
+    bar = inBar();
+    const said = lookOf(hash, model), its = said.named ? whoseIn(hash) : null, waits = its?.aside?.words;
+    // (what is set of the print that waits comes with it: only which print is on, and how the marks stand, is this address's own then)
+    const look = waits ? { ...lookOf(waits, model), print: said.print, unpainted: said.unpainted, marks: said.marks } : said;
+    look.whose = its;
+    parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) });
+    if (look.go && !parts.play.takeUp({})) address();
+  }
 
   return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
 }

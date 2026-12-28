@@ -44,7 +44,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.loop.invalidateMarkUnits();
     fluid.resetOnLoad(look?.wells ?? null); parts.scene.resetKagome(); parts.printMenu.closePrintMenu(false);
     // (Unfold is shut while its surface is still there. Shut afterwards it asked the new one for the old one's tile, and the load broke off half way)
-    if (parts.guests?.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (parts.guests?.unfNow()) { parts.print.fromUnfold(true); parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true })); }
   }
 
   /** Play's path, its pause and the place Reload goes to: an address's; else they stay while the surface is the same one. */
@@ -314,6 +314,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;
+    // (and the print that waited there while Unfold was open waits again)
+    { const it = parts.guests.unfNow() && look?.whose?.aside; page.choice.printAside = it ? { kind: it.kind, plain: it.plain } : null; }
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
     parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);
