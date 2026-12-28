@@ -833,8 +833,8 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
   film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
   screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
-  And a jet that blows ends in a hard rim in such a window (`src/stream-ink.js`), where one that catches is soft: of two mirrored plumes the one has a knob and the other a glow (seen on ∗∞∞ on Sun 27 Dec 2026 without a browser, where the window opens at
-  2.1 times; in the page, which has none at his 2.1 times, both are soft).
+  And a jet that blows ends in a hard rim in such a window (`src/stream-ink.js`), where one that catches is soft: of two mirrored plumes the one has a knob and the other a glow (seen on his ∗∞∞ of Sun 27 Dec 2026, 2.1 times zoomed, while
+  the print runs; in a stopped one the window stays shut, and both are soft).
 - **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
   the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
   Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.

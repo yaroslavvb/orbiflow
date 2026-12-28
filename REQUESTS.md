@@ -31294,3 +31294,108 @@ The nine parts above and the first half of the clearing-up of main's checks were
 **What it costs.** The band's sharper Jets take the card some 3 ms more a frame, a strip's on the iPad what a wallpaper's take there, and `ff` on the band and `∞∞` in two colors 11 to 14 parts in a hundred more. The page is 0.6 % longer.
 
 **Not tried**, for all of it: his laptop's own card, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Sun 27 Dec 2026, about 13:28, 14:48, 17:36 and 19:19, typed · The Jets that run backwards move as evenly as the others, by Orbiflow Mini's way; no line stands where the two inks meet; and the two sides of a mirror are one ink · Hub #586
+
+*"The following animation, reverse flow looks jittery -- [his link: `432`, Jets, Peirce, `tc=t2.r0.0`, `z=4.625`]. In other words it's not smooth as forward flow, you can see it around the 4-fold rotation center. Can you prototype various ways of solving for forwards+reverse tenet'like turbulence where both reverse and forward motions look fluid"*
+
+*"actually in the mini it looks fine [the same view in Orbiflow Mini], so find way to port mini implementation back into full"*
+
+*"here's another bad example -- [his link: `∗∞∞`, Jets, `tc=t2.r0.r0`, `z=2.087`], I can clearly see the boundary between forward and backward flows, it looks unnatural."* With a picture of it: a blue plume cut off along an upright line, on whose other side a green one begins.
+
+*"In particular, I want to make sure that the following runs smoothly -- [his link: `∗•`, Jets, `tc=c2.1_t2.r0`]. There's just a single mirror symmetry, so add some fidelity checks to see if the animation runs smoothly and it satisfies the time reversal equation across the mirror."*
+
+The second word took the place of the first: the lab with several ways side by side was begun and is paused on its branch, `claude/reverse-flow`. The third and the fourth are answered in the same change.
+
+**Class.** Every view of the Jets in which time turns round: wallpapers, strips, rosettes, the hyperbolic plane with its cusps and funnels, the balls; every chart, the zoom's three windows, both looks, both themes, with colours that shift beside it, and a pencil's strokes. Of what he sees in one: the ink that is going to be caught, where it meets the other, and whether it is the other's, run backwards.
+
+**Telemetry.** All on Chrome 159 on the M5 Max, GitHub Pages.
+
+- The first word: build `ce9de14`, picture 2460 × 1816, episodes 43188 to 43206 (13:31:09 to 13:32:55): `432`, Peirce, zoom 4.62, 60 frames a second, 1 to 5 skips each, no pop.
+- The third: the same build, picture 3434 × 1816, episode 43627 (ended 17:35:38): `∗∞∞` on the plane, zoom 2.09, 108 frames, 60 a second, no skip and no pop.
+- The fourth: build `bc0da65`, episodes 43719 to 43727 (19:17:52 to 19:19:56): `∗•` on the plane, picture 3434 × 1816, 60 frames a second, 1 skip in 7,500 frames, and 1 pop, which was his own press on two colors. The top line said "blurry", at 1.18 px to a texel. `node tools/repro-episode.mjs 43726` opens it.
+
+So nothing in the page had counted what he saw, and it had told of two things that were not so.
+
+**What it was.** Three things, all of the film by which half of the jets catch what the others blow.
+
+- *The jitter.* The film keeps a picture of the ink six times a second. A frame between two pictures had both, each carried along the flow of the jets that blow, the one fading into the other. But what moves the ink is the wind, which has the catching jets in it too. So for a sixth of a second a thread went a way of its own, and at the next picture it was put right, by a pixel or two. It is worst where jets of the two kinds stand side by side, as they do round the quarter turn of `432`. Every still was right, and the law held at every picture.
+- *The boundary.* Of the two inks at a place the stronger one was shown, and the one that was stronger round about had a start, so that old threads of the two would not cross like a cloth's. So there was a line wherever the two neighbourhoods were alike. The inks went over into each other on it within a few pixels, though the fluid went straight on. It went by jerks of its own besides. Since Sat 26 Dec the start was up to eight times as much as the inks themselves; Mini has it at two.
+- *The equation.* It says that one side of a mirror shows at each moment what the other showed at the mirrored one. On the live page it held. With the jitter mended by Mini's way alone it held less well: the film's ink then went its own way for as long as an ink lasts, and stayed sharper and brighter than the fluid's. The new check told of it an hour before this would have gone out.
+
+**Built.**
+
+- *One picture and a walk* (`src/fluid-walk-shaders.js`, after `mini/prints/jets/walk.js`). A frame is the one picture before it. Each place is walked back to it along the whole wind, in stretches of a 48th of a second whose ends stand still, and what the jets and the wells have laid meanwhile is laid on the way. The next picture is made by the same walk, so one follows from the other and nothing leaps.
+- *A tenth of each picture is the fluid's own ink* (`TOWARD`, `src/fluid-turn-shaders.js`), so the two sides stay one ink. More of it brings the film's beat back: with a fifth the two sides are 2.3 to 2.7 of 255 apart and not 3.3 to 3.8, and at the worst step the ink of `∗•` goes by .07 less evenly than the forward ink alone and not by .05.
+- *What the mouths lay* is told by the very functions that give the fluid its splats (`inkAt`, `src/jet-packets.js`; `src/fluid-mouths-gl.js`).
+- *A place that has left the piece comes home*, on a ball by the symmetry that brings it, on the hyperbolic plane by the table that the hand's film has.
+- *The two inks mix* (`TURN_MEET_GLSL`). One wind carries both, so they are two dyes in one fluid, and a place shows their mixture: the colours by the fourth power of their strengths, as much of it as there is of the stronger. Nothing but the two inks at the place itself decides. Where one is twice as strong as the other it has all of the place but a seventeenth, so the two are not seen one through the other, which was his word of Tue 22 Dec (*"they cannot occupy the same space"*). Mini still has the line, at a quarter of the weight, and was left as it is.
+- *Three passes of the card fewer a frame*, which had measured the neighbourhoods.
+- *Each picture knows how it was made*: under a hand on Trail, or with another number of wells, the frames between two old pictures go by the old numbers.
+- *As sharp right behind a picture as before the next one.* The card's own softer reading has a part in the ink that grows evenly from one picture to the next. What is fine in the ink so changes by 3 to 4 in a hundred on `442` and `∗•` as the film goes on to another picture, where it was 5 and 9, and by 8 on his `432`, for 10.
+- *The top line* calls a flat piece with few broad jets sharp where its ink is, as it has called the balls since this morning (`src/fidelity.js`), and a press on Time + Color is no pop (`src/page-time-color.js`).
+
+Five readers who had built none of it went over the change while it was made, on the engine without a browser and on the laptop's own class of card. What they found is mended, each with a test: past the rim of a rosette under fast jets the film's ink went on (14.7 of 255 on `6•`, now none); on a slow page the walk laid 60 spots a second where the fluid lays 30; under a pencil the faint side of a stroke leapt at every picture; a well that had gone two changes ago lost its ink in the older pictures; the wind was asked for four times in a stretch where once does. For 68 of the 153 faults that one of them planted no test had failed. Every one of these that shows is caught now.
+
+**The checks he asked for** (`tools/check/fluid/one-mirror-that-turns-time-round.mjs`). His view of `∗•` on the laptop, the iPad and the Pixel 10, and the equation on five pieces more. Three things are asked, off the page's own picture:
+
+1. *The equation, step by step.* What the mirror carries a place to shows what that place showed at the mirrored moment, in the other color. It is read as sharp as the screen has it, at twenty steps after each other, and the mirrored moment is looked for a few steps early and late as well. So a side that is off is told from one that is late, and from one that is late by turns, which is the jitter.
+2. *Evenly.* Small patches of the picture are followed from step to step, with the film's ink and without it.
+3. *No line of its own.* Where the picture changes from one place to the next, one of the two inks does so by itself.
+
+In the page, a round after the solve: how far the light of the two sides is apart, of 255, in the mean of the lit places (in brackets: beyond all that stands within 2 px of the partner). At the wrong moment it is 67 to 100.
+
+| The equation | The live page, `bc0da65` | Now |
+| --- | ---: | ---: |
+| His view of `∗•`, the laptop | 7.3 (2.0) | 7.7 (2.7) |
+| `∗•` with time alone, the iPad | 6.1 (1.1) | 5.6 (1.1) |
+| His view of `∗•`, the Pixel 10 | 6.6 (.9) | 5.1 (.6) |
+| `∗`, one mirror of the ball | 4.0 (1.3) | 3.2 (1.0) |
+| `∗∞∞`, a strip | 5.6 (.7) | 9.0 (1.8) |
+| `∗442`, the iPad | 5.3 (.6) | 5.1 (.6) |
+| `∗642` | 4.5 (.5) | 5.8 (.8) |
+| `432`, a quarter turn, on the globe | 12.3 (3.4) | 9.6 (1.7) |
+
+The equation is kept about as well as it was, and the jerks are gone: at the worst of the ten steps from one picture of the film to the next the ink of `∗•` went less evenly than the forward ink alone by .25 on the laptop, .22 on the iPad and .18 on the Pixel, and now by .05, .04 and .13. The live page fails the second of the three on all three screens. (The third says nothing of that page, which cannot show the film's ink by itself.)
+
+How evenly the ink moves, on eight views: how much a patch's step changes from one to the next, as a part of the step. The ink that is blown, alone, is the control.
+
+| | The page he reported | Now | The forward ink alone | At the worst step, beyond that: before and now |
+| --- | ---: | ---: | ---: | ---: |
+| His view of `432` | .30 | .10 | .12 | .36, .03 |
+| His view of `∗∞∞` | .10 | .08 | .07 | .14, .03 |
+| His view of `∗•` | .17 | .10 | .09 | .31, .05 |
+| `442` | .12 | .11 | .09 | .12, .06 |
+| `2222` | .10 | .10 | .09 | .06, .03 |
+| `∗642` | .20 | .20 | .23 | .04, .05 |
+| `∗5•`, a rosette | .20 | .14 | .13 | .25, .07 |
+| `23∞`, with a cusp | .16 | .11 | .09 | .33, .06 |
+
+Where the picture has an edge that neither of its two inks has, on so many of ten thousand places:
+
+| | The page he reported | Mini's rule in the full app | Now |
+| --- | ---: | ---: | ---: |
+| `∗∞∞` | 16.0 | 7.4 | 1.7 |
+| `∗•` | 20.5 | | 2.3 |
+| `442` | 19.8 | 11.7 | 6.5 |
+| `∗442` | 16.6 | 8.5 | 5.1 |
+| `2222` | 9.3 | 6.2 | 5.5 |
+| `∗642` | 9.9 | 6.9 | 3.3 |
+
+**How it was checked.**
+
+- *Unit tests*, in Node: the 95 files near the change, 1,347 tests, 1,342 pass. Four fail, and fail on clean main by the same words. (One more fails now and then on a loaded machine, on clean main three times of five and here two: *"where the card has no room for the film's own ink"*.)
+- *In Chrome on the mini*, on the source as it went out: the two new sections and the one of the solve, its bar and the film's memory, 24 of 24. The sixteen other sections of the reversal, on a commit before it whose ink is the same to the last digit: 48 of 48. The meter's sections, the smoke and the zoom's: 182 of 183, and the one, of the film's memory on the iPad, is among the 24. On the source of three hours before, the other thirty-two sections of the fluid: 363 of 364, and the one fails on main with the same numbers.
+- *The equation swept* without a browser over every ninth of the 368 reversals that the catalogue's surfaces have, 40 views of all kinds: 2.8 to 8.0 of 255 apart, and 43 to 72 at the wrong moment. On the 21 of them that were read on the page he reported as well, 5.5 in the mean then and 5.4 now, 8.0 at the most and 7.3. The film is whole in each, and the card had no failure.
+- *Two faults planted*: without the tenth of the fluid's ink the equation's check fails on all eight of its views. With the one ink cut off by the other, the check of lines tells of five of its eight views (his strip 14.7 for a limit of 2, his `432` 81 for 20). On `∗642`, `∗442` and the strip on the Pixel such a cut came to fewer than 8 places, and was not read against the limits that they have now.
+- *Stills* of his three views, `∗642` and `442` in Chrome at the laptop's, the iPad's and the Pixel 10's size, his `∗•` and `432` by day as well and in this Mac's own WebKit, looked at. His `∗•` and his strip also beside their own mirrored moments, laid over each other.
+
+By principle: 0, the class above, and not the balls and strips he named; 1, one walk for the three geometries, one place that says what a jet lays, and one rule for the picture and its three windows; 5, a link opens as it did; 6 and 9, nothing new in the panel; 7, a stopped print stands as it was; 8, the cost below; 10, three checks now see the beat, the line and the equation, and his three views are their first cases, but on his devices the page's own meter still sees none of them (`QUEUE.md`, item 37); 11, all three views wait for his look.
+
+**What it costs.** On an M4's card, before and now, the least time of a step of the fluid and of a frame: his `432` at the laptop's size 2.17 + 3.00 ms and 2.25 + 3.29; his `∗∞∞` 9.67 + 6.05 and 9.88 + 6.06; `∗642` 2.59 + 1.76 and 2.62 + 1.80; at the iPad's size `432` 2.55 + 1.63 and 2.55 + 1.59, `442` 2.90 + 1.89 and 3.22 + 2.56. So from nothing to 1 ms a picture. (Read before the tenth of the fluid's ink came in. That is one reading more six times a second, and on a ball one small picture.) The film takes as much memory as it did, or a little less: 158 MB for 166 on `∗•`, 132 for 137 on his `432`.
+
+**Known and left.** In the first round after a solve, six seconds, the two sides of a rosette or a strip are up to twice as far apart: the ink of before the solve is still fading. A jet that catches does not swallow the other ink that comes to it, as Mini's does. At 4.6 times zoomed some curls on `432` end in small teeth, in both inks: they are the flow's, and stand in the page of before too. Sparks go where chance sends them and keep no law. And in the finer window of a zoom, which opens on his `∗∞∞` at 2.1 times while the print runs, a jet that blows ends in a hard round rim, as it has since 19 Dec, where one that catches ends in a glow. All five are in `QUEUE.md`, item 37.
+
+**Not tried.** His devices: the M5's own card, the iPads, the phones. Safari itself. A finger or a pencil in hand. The whole suites: the change is the fluid's, and the sections above are those that reach it.
+
+**Waiting for his look** · the laptop in Chrome: [his view of `∗•`](https://yaroslavvb.github.io/orbiflow/#k=*.&print=jets&tc=c2.1_t2.r0&eye=2.723_-0.483_1_-3.112), at the mirror; [his view of `432`](https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625), round the 4-fold centre; and [his view of `∗∞∞`](https://yaroslavvb.github.io/orbiflow/#k=*∞∞&print=jets&tc=t2.r0.r0&v=0.2356915_0_0&z=2.087), at the mirrors. Then [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0) and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t2.r0.0.0).
