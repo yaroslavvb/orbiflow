@@ -320,6 +320,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
   function through(draw, standing) {
+    // (the pane may be another one by now, and has the px that are meant for it before anything is drawn there. Until Sun 27 Dec 2026 they were settled after: as the scissors were put away the Pattern was drawn 6600 px
+    // wide for one frame, more than a card gives, and the figure had its print torn in it)
+    if (fill()) onCellChange?.();
     const from = rule || !(shape ?? donut()) || !(owns() || laid?.way === 'fine') ? null : laid?.from || null;
     // (the list of what is printed was made for the view it is seen from: made anew as the picture goes over to this one, and back)
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
@@ -569,7 +572,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const ruled = !!id && !!ruleOf(model, printKind), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     if (hand && painted) hand = toldFor(hand);
+    const wasCut = !!shape?.figure;
     shape = cell && !(journey && isDonut()) ? own || printedNow(model, cell, hand) : null;
+    // (where the copies have colours by turns their repeat may lie another way round on the donut that the scissors open, with the waist round the tube: it goes over to that, and not at a stroke)
+    if (painted && shape?.figure?.isLent && !wasCut && !alike(model)) stage.keepLast?.();
     // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has a shape of its own under the scissors alone, body-torus.js: else the stage knows it by its cell)
     if (!shape && isPainted(id)) cell = null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;

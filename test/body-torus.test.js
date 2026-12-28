@@ -15,7 +15,8 @@ import { createFigureMesh } from '../src/gl3-figure.js';
 import { giveFigure, printedShape } from '../src/printed-shapes.js';
 import { SHAPES, TORUS_R, TORUS_r } from '../src/surface-shapes.js';
 import { MODEL_R, meshOf } from '../src/surface-mesh.js';
-import { axesOf } from '../src/turn.js';
+import { axesOf, viewOf } from '../src/turn.js';
+import { HOME_EYE } from '../src/round-plate.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { torusCell } from '../src/torus-print.js';
@@ -74,6 +75,19 @@ test('open, its two rims stand as far apart everywhere as a handle\'s, the cuffs
   f.stand(0); assert.deepEqual(Array.from(pos), Array.from(closed));
 });
 
+test('it is cut where the ring comes nearest to the home eye, and there the gap is bare from rim to rim', () => {
+  // ("I want the cut facing the camera", he said of The Twist of O, 28 Nov. Cut at the ring's side, one looks through the gap onto the inside of the tube, and past Twist .2 a bead is out of sight)
+  const { f, shape } = torus(), { cut } = f, { pos } = shape.mesh.at(1), { r, u, e } = axesOf(shape.start), eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)).e;
+  const deep = (i) => [0, 1, 2].reduce((s, k) => s + eye[k] * (r[k] * pos[3 * i] + u[k] * pos[3 * i + 1] + e[k] * pos[3 * i + 2]), 0), rowOf = (i) => Math.round(1e6 * cut.at[2 * i]), rows = new Map();
+  // (the tube's outermost line, on which every row has one point: how far round it is, and how near to the eye)
+  for (let i = 0; i < cut.n; i++) if (cut.at[2 * i + 1] === 0) rows.set(rowOf(i), deep(i));
+  const nearest = Math.max(...rows.values()), rims = [rows.get(0), rows.get(1e6)];
+  for (const d of rims) assert.ok(nearest - d < 0.03 * f.size, `a rim lies ${(nearest - d) / f.size} behind the nearest place of the ring`);
+  // (no part of either rim lies behind the other's end of the tube: the way from the eye to the middle of the gap meets nothing)
+  const mid = [0, 1, 2].map((k) => (cut.sides[0].rim.reduce((s, i) => s + pos[3 * i + k], 0) + cut.sides[1].rim.reduce((s, i) => s + pos[3 * i + k], 0)) / (2 * cut.sides[0].rim.length)), to = [r, u, e].map((a) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]);
+  assert.equal(f.hit(mid.map((v, k) => v + 9 * to[k]), to.map((v) => -v)), null, 'the eye sees through the gap');
+});
+
 test('the beads face each other over the gap at Twist 0, and stand off by the Twist, a turn of the tube to a turn; at any Length, however the pattern lies', () => {
   for (const how of MANY) for (const tw of [0, 0.001, 0.1, 0.25, 0.5, -0.1, -0.5]) {
     const { f } = torus({ ...how, tw }), [a, b] = f.twists(null).beads, says = `${JSON.stringify(how)} at ${tw}`;
@@ -115,10 +129,10 @@ test('under a slider the line and the beads alone are laid anew, and come last i
   assert.equal(mesh.again(deco(null), th, { printed }), null, 'nothing has changed');
   const from = mesh.again(deco(1), th, { printed });
   assert.ok(from && from.pn < without && mesh.pn > without, 'the line has come');
-  const many = mesh.pn, before = mesh.pverts.slice(0, 12 * many);
+  const many = mesh.pn, before = mesh.pverts.slice(0, 12 * many), { body, step, pos } = printed.mesh.at(1);
   setTw(m, 1, 0.3);
-  const next = show(), body = printed.mesh.at(1).body;
-  assert.ok(next.mesh.at(1).body === body && next.mesh.at(1).pos === printed.mesh.at(1).pos, 'the shape stays on the card as it is');
+  const next = show(), its = next.mesh.at(1);
+  assert.ok(its.body === body && its.step === step && its.pos === pos, 'the shape stays on the card as it is');
   assert.ok(mesh.again(deco(1), th, { printed: next }) && before.some((v, i) => i >= 12 * from.pn && Math.abs(v - mesh.pverts[i]) > 1e-3), 'the slider goes on, and the line goes along');
   assert.deepEqual(mesh.pverts.slice(0, hull.length), hull);
   assert.ok(many - from.pn < 1700, `a handful of points: ${many - from.pn}`);

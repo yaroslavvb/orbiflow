@@ -1,5 +1,6 @@
 import { section, ok, open, rest, waitFrames } from '../harness.mjs';
 import { lookAt, lookedApart } from '../helpers/cut-shape.mjs';
+import { filmStage } from '../helpers/film-stage.mjs';
 
 const DESK = { viewport: { width: 1440, height: 900 } };
 
@@ -26,6 +27,21 @@ section('the scissors put away leave the print of the Surface as wide as it was'
     await ctx.close();
   }
   ok(!far.length, 'the Chain on o33, 333∗ and 23f, the scissors on and off again: under two hundredths of the figure is another colour', `(${said.join(', ')})`);
+}, 3);
+
+// Found Sun 27 Dec 2026, on the live page: in the first picture after the scissors were put away the Pebbles stood torn on the donut and on oo, for one frame. The Pattern that the figure reads had been painted for the small pane, at
+// six px to a CSS px, and was drawn so once more in the large one, 6600 px wide, more than a card gives. (src/torus-print.js, through)
+section('as the scissors are put away no picture of the Surface has its print torn', async () => {
+  const said = [], torn = [];
+  for (const [sig, print] of [['o', 'pebbles'], ['o', 'kagome'], ['oo', 'pebbles']]) {
+    const { ctx, page } = await open({ viewport: { width: 1705, height: 1082 }, deviceScaleFactor: 2 }, `k=${sig}&tab=surface&print=${print}&marks=0&dec=1`, true, true);
+    await rest(page); await page.waitForTimeout(400);
+    const { other, pops } = await filmStage(page, 'off'), most = Math.max(...other);
+    said.push(`${sig} in the ${print}: ${(100 * most).toFixed(0)} % at the most in ${other.length} pictures, the first ${(100 * other[0]).toFixed(0)} %`);
+    if (!(other.length > 3 && most < 0.3 && !pops)) torn.push(`${sig} in the ${print}${pops ? `, ${pops} pops` : ''}`);
+    await ctx.close();
+  }
+  ok(!torn.length, 'the Pebbles on o and oo and the Kagome on o: no picture has three tenths of the figure in another color than the one before it', `(${torn.length ? `${torn.join(', ')}; ` : ''}${said.join('; ')})`);
 }, 3);
 
 // Until Thu 24 Dec 2026 the page said that nothing moved while the pieces of a cut were still going from each other, for the last 0.7 of 0.9 s: what waits for its rest, a check or a still, saw them on their way.
