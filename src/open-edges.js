@@ -195,11 +195,13 @@ export function createEdgePass(gl, { p, u }) {
     gl.uniformMatrix3fv(u.uPlace, false, camera);
     if (place) { gl.uniformMatrix4fv(u.uVP, false, place.VP); gl.uniform3fv(u.uEye, place.eye); gl.uniform3fv(u.uCentre, place.at); gl.uniformMatrix3fv(u.uAxes, false, place.axes); }
     // (the copies' lay their depth as well: an edge is drawn by the two that have it, and only the first is to be seen. Where the pieces of one line meet, that made beads
-    //  of the tile's own)
-    gl.depthMask(!place && copies);
+    //  of the tile's own. On a ball those lay it too: by the picture's depth the shutter is told which half of the ball a px shows (gl3.js, tellFar), and half of a border's width lies beside its sheet. Without it that half went through the
+    //  shutter as what is seen within does, and stood as a second line beside the first)
+    const own = !place && !copies && f.ball;
+    gl.depthMask(own || (!place && copies));
     // (and so did it of theirs: a piece ends in a px that it covers by half, and the next one, no nearer to the eye, was not drawn over that. Every line had a pale px at each of its joints, and in motion a dark thread from each. Since
     // Mon 28 Dec 2026 it is drawn over it, but for lines that are pale themselves, of which no px may be drawn twice: those of the disc, of a strip that runs out, and what comes with the end of the way)
-    if (full) gl.depthFunc(gl.LEQUAL);
+    if (full || own) gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.bindVertexArray(null); };

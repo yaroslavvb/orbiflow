@@ -90,3 +90,15 @@ test('the pieces of an opaque line are drawn over one another where they meet, a
     assert.ok(drawn > 0, `${name}: it has copies`); assert.equal(says, over ? 'LEQUAL' : 'LESS', name); assert.equal(log.filter(([k]) => k === 'depthFunc').at(-1)?.[1] ?? 'LESS', 'LESS', `${name}: and what is drawn next is as before`);
   }
 });
+
+test("on a ball the tile's own border lays its depth, as those of its copies do, for by that the shutter is told which half of the ball a px shows; and nowhere else", () => {
+  // (half of its width lies beside its sheet, on bare ground or over the far half. It was told as that, and in a drag at the ball's rim, where the two halves go two ways, it stood as a second line beside the first, 100 levels of 255 off:
+  // found by the shader's own lines, Mon 28 Dec 2026. test/slide-within.test.js has the half that the picture tells)
+  for (const [name, kind, chart, lays] of [['*532', 'S', null, true], ['33', 'S', null, true], ['442', 'E', null, false], ['*237', 'H', null, false]]) {
+    const S = openSheet(name, { tile: 0.4, chart, size: [1200, 800] }), log = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? String(k) : (...v) => { log.push([k, ...v]); return {}; }) }), { f } = pictureOn(S.told, kind, S.pane);
+    createEdgePass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }).onSheet({ f, w: 1200, h: 800, px: 2, bells: 1, theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] } }, S.told.shape, f.camera, { depth: -0.1 });
+    const drawn = log.findIndex(([k]) => /^draw/.test(k)), before = log.slice(0, drawn), last = (what) => before.filter(([k]) => k === what).at(-1)?.[1];
+    assert.ok(drawn > 0, `${name}: it has a border`); assert.equal(last('depthMask'), lays, name); assert.equal(last('depthFunc') ?? 'LESS', lays ? 'LEQUAL' : 'LESS', `${name}: and its pieces are drawn over one another where they meet`);
+    assert.deepEqual([log.filter(([k]) => k === 'depthMask').at(-1)[1], log.filter(([k]) => k === 'depthFunc').at(-1)?.[1] ?? 'LESS'], [true, 'LESS'], `${name}: what is drawn next is as before`);
+  }
+});

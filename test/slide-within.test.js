@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { glsl, square } from './_glsl-lines.js';
-import { FAR, GLOBE_GATHER } from '../src/globe-shutter.js';
+import { FAR, GLOBE_GATHER, createGlobeShutter } from '../src/globe-shutter.js';
 import { reachesFar } from '../src/open-wall.js';
 import { backTo } from '../src/printed-unfold.js';
 import { openSheet, pictureOn } from './_open-hand-helpers.js';
@@ -15,26 +15,29 @@ const [W, H] = [480, 360], TAPS = 64, about = ([x, y, z], a) => { const l = Math
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), out = (l) => (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055), GROUND = 0.08;
 
 /**
- * A ball in the middle of an exposure in which a hand turns it by `angle` about `axis`. A picture of it is a function of a place on the screen, px, up is up: { half: 1, the near one, -1, the far one, 0, bare ground, ink: 0 to 1 }.
+ * A ball in the middle of an exposure in which a hand turns it by `angle` about `axis`. A picture of it is a function of a place on the screen, px, up is up: { half: 1, the near one, -1, the far one, 0, bare ground, ink: 0 to 1, cover: of a
+ * soft px, how much of it is covered }. laid: is the page's ground under what is soft in front, as the stage has it?
  *   place(x, y, side, s)   where in that picture the shader has what is seen at (x, y) on that half when the part s of the exposure is still to come, -.5 to .5;  truly: where it is
  *   shows(x, y)            what the shader has a pixel show, 0 to 1;  light(x, y, under): what it shows by the light of 400 sharp ones, with the far sheet's ink told by under(x, y), where the near one lies over it too
  */
-function exposed(sig, tile, by, { axis, angle }, picture) {
+function exposed(sig, tile, by, { axis, angle }, picture, laid = true) {
   const S = openSheet(sig, { tile, size: [W, H], corner: [0, 0] }); S.parts.openHand.put({ by }); S.frames(2);
   const { told } = S, lies = (a) => pictureOn({ ...told, hand: { ...told.hand, by: mul(about(axis, a), told.hand.by) } }, 'S', S.pane), mid = lies(0), { back, now, then } = backTo(lies(angle / 2).f, mid.f), f = mid.f;
-  const src = Object.assign(([u, v]) => { const { half, ink } = picture(u * W, v * H); return half ? [ink, ink, ink, half > 0 ? 1 : FAR / 255] : [0, 0, 0, 0]; }, { size: [W, H] }), had = new Map(), size = [W, H].map((v) => Math.ceil(v / 16));
+  const src = Object.assign(([u, v]) => { const { half, ink, cover = 1 } = picture(u * W, v * H), under = half > 0 && laid ? 1 - cover : 0, c = ink * cover + under * GROUND; return half ? [c, c, c, half > 0 ? cover + under : (cover * FAR) / 255] : [0, 0, 0, 0]; }, { size: [W, H] }), had = new Map(), size = [W, H].map((v) => Math.ceil(v / 16));
   const block = (i, j) => { const [k, l] = [i, j].map((v, n) => Math.max(0, Math.min(size[n] - 1, v))), key = k + size[0] * l; if (!had.has(key)) had.set(key, run('inBlock', [16 * k, 16 * l])); return had.get(key); };
   // (a small picture is read between its pixels)
   const blocks = Object.assign(([u, v]) => { const x = u * size[0] - 0.5, y = v * size[1] - 0.5, [i, j] = [x, y].map(Math.floor), [p, q] = [x - i, y - j]; return [0, 1, 2].map((k) => (1 - q) * ((1 - p) * block(i, j)[k] + p * block(i + 1, j)[k]) + q * ((1 - p) * block(i, j + 1)[k] + p * block(i + 1, j + 1)[k])).concat(1); }, { size });
-  const said = { uSrc: src, uBlocks: blocks, uLooks: false, uMarks: false, uBack: square(back), uNow: now, uThen: then, uInv: [1 / W, 1 / H], uSpan: [-0.5, 0.5], uTaps: TAPS, uTap: Array(TAPS).fill(1 / TAPS), uMuch: 1, uLinear: 0, uEncode: 1, uGround: [GROUND, GROUND, GROUND], gl_FragCoord: [0, 0, 0, 1] }, run = glsl(GLOBE_GATHER, said);
+  const said = { uSrc: src, uBlocks: blocks, uDoes: 0, uMarks: false, uBack: square(back), uNow: now, uThen: then, uInv: [1 / W, 1 / H], uSpan: [-0.5, 0.5], uTaps: TAPS, uTap: Array(TAPS).fill(1 / TAPS), uMuch: 1, uLinear: 0, uEncode: 1, uGround: [GROUND, GROUND, GROUND], gl_FragCoord: [0, 0, 0, 1] }, run = glsl(GLOBE_GATHER, said);
   const truly = (x, y, side, s) => { const u = ((2 * x) / W - 1 - f.shift[0]) / f.x, v = ((2 * y) / H - 1 - f.shift[1]) / f.y, r = u * u + v * v; if (r >= 1) return null; const [p, q, z] = apply(about(axis, -s * angle), [u, v, side * Math.sqrt(1 - r)]); return [(1 + f.shift[0] + p * f.x) * (W / 2), (1 + f.shift[1] + q * f.y) * (H / 2), side * z]; };
   return {
     mid: [(1 + f.shift[0]) * (W / 2), (1 + f.shift[1]) * (H / 2)], r: (f.x * W) / 2, truly,
     place: (x, y, side, s) => run('placeAt', [x, y], run('goesOn', [(2 * x) / W - 1, (2 * y) / H - 1], side), s).map((v, i) => v * [W, H][i]),
     shows(x, y) { said.gl_FragCoord = [x, y, 0, 1]; const [ink, , , a] = run('main').o; return ink + (1 - a) * GROUND; },
-    light(x, y, under) { let sum = 0; for (let i = 0; i < 400; i++) { const s = (i + 0.5) / 400 - 0.5, a = truly(x, y, 1, s), b = truly(x, y, -1, s), near = a && a[2] > 0 && picture(a[0], a[1]), far = b && b[2] > 0 && under(b[0], b[1]); sum += lin(near?.half > 0 ? near.ink : far?.half ? far.ink : GROUND); } return out(sum / 400); },
+    light(x, y, under) { let sum = 0; for (let i = 0; i < 400; i++) { const s = (i + 0.5) / 400 - 0.5, a = truly(x, y, 1, s), b = truly(x, y, -1, s), near = a && a[2] > 0 && picture(a[0], a[1]), far = b && b[2] > 0 && under(b[0], b[1]); sum += lin(near?.half > 0 ? softly(near) : far?.half ? far.ink : GROUND); } return out(sum / 400); },
   };
 }
+/** What is seen of a soft px, over the page's ground. */
+const softly = ({ ink, cover = 1 }) => ink * cover + GROUND * (1 - cover);
 const FLIPPED = about([1, 0.2, 0], 2.6), TURNS = [{ axis: [1, 0, 0], angle: 0.3 }, { axis: [0.4, 0.3, 1], angle: 0.24 }, { axis: [0.2, -1, 0.7], angle: 0.34 }, { axis: [0, 0, 1], angle: 0.25 }], levels = (a, b) => 255 * Math.abs(a - b);
 const NOTHING = { half: 0, ink: 0 };
 /** Every family of balls. (test/open-ball.test.js) */
@@ -62,6 +65,20 @@ test('a pixel shows what comes by on the near half for as long as it is there, a
     for (let x = 190.5; x < 300; x += 3) { const y = Math.round(cy) + 30.5, got = shows(x, y), want = light(x, y, stripes), off = levels(got, want); moved = Math.max(moved, levels(want, near(x) ? 0.85 : stripes(x, y).ink)); if (off > most) [most, where] = [off, x]; }
     assert.ok(most < 9, `${what}, ${turn.axis}: ${most.toFixed(1)} levels off at ${where}`); assert.ok(moved > 40, `and the smear is a long one: ${moved.toFixed(0)}`);
   }
+});
+
+test('a thin line in front, which covers its px by half, goes as what is in front does, beside what is seen within as beside bare ground: for the page\'s ground is laid under it, by the picture\'s own depth', () => {
+  // (in a small picture of a moment there is no other line than such a one. It was taken for what is not in front, and went the other way in those blocks of 16 px that had something of the far half in them: pale rectangles stood by the rim of ×, and
+  // dashes over the edge of 3∗. Found in stills beside the truth, Mon 28 Dec 2026)
+  const turn = { axis: [0.2, -1, 0.7], angle: 0.24 }, line = (x) => x > 262 && x < 265, seen = (within) => (x, y) => (line(x) ? { half: 1, ink: 0.95, cover: 0.5 } : within(x, y));
+  const patch = (x, y) => (y < 214 && y > 208 ? { half: -1, ink: 0.08 } : NOTHING), off = (laid) => { const { shows, light } = exposed('*332', 0.7, FLIPPED, turn, seen(patch), laid); let most = 0; for (let x = 240.5; x < 292; x += 2) most = Math.max(most, levels(shows(x, 220.5), light(x, 220.5, patch))); return most; };
+  assert.ok(off(true) < 4, `${off(true).toFixed(1)} levels off`); assert.ok(off(false) > 12, `and without the ground it is ${off(false).toFixed(1)}: the test would see it`);
+  // and that it is laid: of all that stands before the middle of the picture's depth what is not covered is made the ground, and nothing else is touched
+  const log = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? String(k) : (...v) => { log.push([k, ...v]); return {}; }) }), shutter = createGlobeShutter(gl, { p: 'gather', u: new Proxy({}, { get: (_, k) => String(k) }) }); log.length = 0; shutter.fill([0.1, 0.2, 0.3]);
+  const drawn = log.findIndex(([k]) => k === 'drawArrays'), last = (what, l) => l.filter(([k]) => k === what).at(-1)?.slice(1), before = log.slice(0, drawn);
+  assert.deepEqual([last('blendFunc', before), last('depthFunc', before), last('depthMask', before), before.find(([k, u]) => k === 'uniform1i' && u === 'uDoes')?.[2], last('uniform3fv', before)], [['ONE_MINUS_DST_ALPHA', 'ONE'], ['GREATER'], [false], 2, ['uGround', [0.1, 0.2, 0.3]]]);
+  assert.deepEqual([last('depthFunc', log), last('depthMask', log), last('uniform1i', log)], [['LESS'], [true], ['uDoes', 0]], 'and what is drawn next is as before');
+  const run = glsl(GLOBE_GATHER, { uDoes: 2, uGround: [0.1, 0.2, 0.3], uMarks: false, gl_FragCoord: [0, 0, 0, 1] }); assert.deepEqual(run('main').o, [0.1, 0.2, 0.3, 1]);
 });
 
 test('where nothing comes by a pixel is what it was: bare ground, far from all that is open', () => {
