@@ -279,8 +279,9 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
    * opens, and bare is the shape he was looking at (page-body.js, ownInPlain): else the one that was cut stays.
    */
   function closes() {
-    const figure = figureOf(page.view.m), rests = () => print.unpainted && figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
-    if (!figure?.home || !isPainted(figure.id) || !rests()) return;
+    const figure = figureOf(page.view.m), wasBare = () => print.unpainted && isPainted(figure.id) && !!figure.home && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
+    const rests = () => figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && (figure.isLent || wasBare());
+    if (!figure || !rests()) return;
     if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
     afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }

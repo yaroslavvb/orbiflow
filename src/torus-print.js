@@ -2,6 +2,7 @@
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
 import { printedNow, recordWith } from './body-figure.js';
+import { alongWaist } from './body-torus.js';
 import { eyeLeft, printedUnfold } from './printed-unfold.js';
 import { figureOf, isDiscShape, printedShape } from './printed-shapes.js';
 import { PAINTED, isPainted, sheetKeyOf } from './skin-sheet.js';
@@ -90,7 +91,9 @@ export function stripCell(model, print) {
 function periodCell(model, print) {
   const fm = model.euclid ? modelOfEuclid(model.st) : modelOf(model.st);
   const [a, b] = planeSublatticeVectors(model, fm, print);
-  return a && b && !model.st.rosette ? cellOf(model, print, a, b) : null;
+  if (!(a && b) || model.st.rosette) return null;
+  // (the donut that the scissors have open is cut round its tube, and that is its waist: body-torus.js)
+  return cellOf(model, print, ...(figureOf(model)?.isLent ? alongWaist(fm, [a, b]) : [a, b]));
 }
 
 function cellOf(model, print, a, b) {
@@ -378,6 +381,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (∗∗ rolls out as it lies, and lay for the hand: shut and opened again it went to where it had been before that, and the Pattern leapt there at the end by as much. Found by a walk by lot, Fri 25 Dec 2026)
     if (had && !hand && shape && !cell?.disc) shape = printedNow(page.view.m, cell);
     journey = frame;
+    // (the donut that the scissors had open has closed by now, and rolls out by a way of its own, as it does without them: `donut`)
+    if (frame && isDonut()) shape = null;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);
     if (toWarm && !due && resting()) warm();
@@ -564,8 +569,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const ruled = !!id && !!ruleOf(model, printKind), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     if (hand && painted) hand = toldFor(hand);
-    shape = cell ? own || printedNow(model, cell, hand) : null;
-    // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has no shape of its own: the stage knows it by its cell)
+    shape = cell && !(journey && isDonut()) ? own || printedNow(model, cell, hand) : null;
+    // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has a shape of its own under the scissors alone, body-torus.js: else the stage knows it by its cell)
     if (!shape && isPainted(id)) cell = null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     near = askedAt = laid = worn = null; noParts();

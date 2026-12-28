@@ -7,7 +7,7 @@ import { createBodyFigure } from '../src/body-figure.js';
 import { density } from '../src/browser.js';
 import { whole } from '../src/in-steps.js';
 import { makeOpen } from '../src/open-unfold.js';
-import { giveFigure } from '../src/printed-shapes.js';
+import { figureOf, giveFigure } from '../src/printed-shapes.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';
@@ -217,6 +217,30 @@ test('the stage\'s last picture goes from the end of Unfold once, and is not tol
   whole(makeOpen(m));
   print.openingMade();
   assert.ok(print.lined && last().lines && last().shape.edges);
+});
+
+test('the donut that the scissors have open is told as the shape that is cut, and rolls out in Unfold as it does without them', () => {
+  // (his note of Sun 27 Dec 2026, 14:58: the flat torus is open at its waist under the scissors, body-torus.js. It is cut where that faces the eye, and rolls out from another place: torus-unfold.js)
+  const [it, other] = [atTheEnd('o'), atTheEnd('o')], both = (work) => [it, other].forEach(work), { m, page, print, last } = it;
+  assert.equal(last(), null, 'the stage has a donut of its own, and the cell is all that it is told');
+  giveFigure(m, createBodyFigure(m)); page.layout.decomposing = true;
+  print.reset('paint', 1); print.paint();
+  assert.ok(last().shape.figure === figureOf(m) && last().shape.id === 'torus' && last().cell);
+  page.layout.decomposing = false;
+  both(({ print: p }) => p.unfold({ t: 1, tile: 0 }));
+  assert.equal(last(), null, 'from the press of Unfold on it is the stage\'s own again');
+  for (const t of [0.9, 0.4, 0, 0.3]) {
+    both(({ print: p }) => { p.unfold({ t, tile: 0 }); p.paint(); });
+    const [a, b] = [last(), other.last()].map((x) => x.shape.mesh.at(t).pos);
+    assert.ok(a.length > 1000 && !last().shape.figure);
+    assert.deepEqual(a, b, `at ${t}`);
+  }
+  // (another print, on the way)
+  print.reset('paint', 1); assert.ok(last().shape && !last().shape.figure);
+  both(({ print: p }) => p.unfold(null));
+  assert.equal(other.last(), null);
+  page.layout.decomposing = true; print.reset('paint', 1);
+  assert.ok(last().shape.figure, 'and the scissors have it open again');
 });
 
 test('the lines of a print are as wide on the closed figure from the first picture on as they are when it opens', () => {

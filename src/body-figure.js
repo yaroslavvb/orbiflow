@@ -33,6 +33,7 @@ import { coarse, dashed } from './body-draw.js';
 import { sideOf } from './open-shape.js';
 import { createTwists, sharesOf, twistsAt } from './body-twist.js';
 import { isPillow, makingPillow, pillowWord } from './body-pillow.js';
+import { isTorus, makeTorus } from './body-torus.js';
 import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
@@ -56,7 +57,7 @@ export const recordWith = (record, other) => Object.defineProperties({}, { ...Ob
 let count = 0;
 const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** Everything of a model that the places of its points go by; a slide of the pattern is none of it. */
-export const wordOf = ({ st }) => (st.pair ? pillowWord({ st }) : `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`);
+export const wordOf = ({ st }) => (st.pair ? pillowWord({ st }) : !st.pants ? st.key : `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`);
 
 /** For each of the points `at` the number of the mesh's point nearest to it. */
 function nearestOf({ X, n }, at) {
@@ -76,14 +77,16 @@ function* withTwists(cut, pause) { cut.twists = createTwists(cut); yield* cut.tw
 
 export const createBodyFigure = (model) => atOnce(making(model, createRest()));
 export function* figureAhead(model) {
+  if (isTorus(model)) return makeTorus();
   if (!isPillow(model)) return yield* making(still(model), createRest());
   const st = { ...model.st };
   tcStandAgain(st, tcStanding(model.st));
   return yield* making({ ...model, st }, createRest());
 }
 function* making(model, pause) {
-  // (the one flat surface that a hand can cut)
+  // (the one flat surface that a hand can cut, and the one that has a waist from the first)
   if (isPillow(model)) return yield* makingPillow(model, pause);
+  if (isTorus(model)) return makeTorus();
   // (a pair of pants with nothing to cut on it, as 237 is: the page's own figure stays, and it is that shape. A plate, as ∗642 is, has corners to be named and tapped, and wears its print meanwhile)
   if (!Object.keys(model.st?.cuts ?? {}).length && !model.st?.mirrorDouble) return null;
   // (the page's own sheet first, in the steps it has: begun with the body, it was all made in the second of them, .1 to .8 s where nothing was made yet)
