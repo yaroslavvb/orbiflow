@@ -59,7 +59,7 @@ import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
-import { isInSight, wallOf } from './open-wall.js';
+import { isInSight, wallOf, clearOfPane } from './open-wall.js';
 import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -503,13 +503,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it
+   * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it, and on a ball
    */
   S.sheetSeen = (given) => {
     getRect();
     const f = liesSeen(), hand = f && torusUnfold.hand;
     // (what is clear of the pane: neither the panel stands there, nor the strip of keys)
-    const clear = (openW > 2 ? openW : rectW) / rectW, foot = torusUnfold?.foot || 0, wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { middle: [clear - 1, foot], half: [clear, 1 - foot], px: rectW / 2 }, given) : null;
+    const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { ...clearOfPane(rectW, openW, torusUnfold.foot), px: rectW / 2 }, given) : null;
     return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
   /** The last picture over the one that has just been painted. */

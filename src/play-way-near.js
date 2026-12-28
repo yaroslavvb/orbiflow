@@ -2,15 +2,18 @@
 // of the picture. Each comes with what the pattern itself says of it, so that no digit is lost on the way.
 //
 //   coneFeaturesOf(m)                    the points with an order, as the ways name them
+//   pointsIn(m, R, orderAt)              those of the picture, as far as R from its middle
 //   refineFrameToPatternLine(m, fr, …)   a line's frame, held to the pattern's own numbers
 //   itemOf(list, param), horoFeature(meta, param)   what the number in a way's id stands for (play-ways.js, meta)
 //   cachedGeodesicPeriod(m, F, kind)     how long a closed line is; 0 where it does not close
 //   pickMirrorLine, pickOrbitTarget, pickCutTarget   the mirror, the point, the cut
 //   mirrorNear(m), glideNear(m, item), cuspNear(m, f)   the picture's own, where the surface's group names no generator for the way
+//   horoStep(m, X)                       how far it is round a point at infinity until the pattern stands as it stood
 
 import { findLocalPatternLine, frameOfLine, findGeodesicPeriod, UPRIGHT } from './play-line.js';
 import { inSenseOf, lineAt } from './play-keep.js';
-import { inv, mcross, unitLn } from './hyp.js';
+import { apply, inv, mcross, mul, unitLn } from './hyp.js';
+import { tilesWithin } from './tile-walk.js';
 import { seamsMirror } from './tree.js';
 import { featuresOf, encode, cutsOf } from './model.js';
 import { scene } from './pattern.js';
@@ -34,6 +37,15 @@ export function coneFeaturesOf(m) {
     });
   }
   return items;
+}
+
+/** The points with an order that stand in the picture, as far as R from its middle: { p, order, id, f, k }. Those of one id are alike. orderAt(f): the order of the feature f (page-pick.js). */
+export function pointsIn(m, R, orderAt) {
+  const sc = scene(m, R, { cache: false, skipSegs: true }), out = [];
+  const add = (c, order, id) => { if (marked(order)) out.push({ p: c.p, order, id, f: c.f, k: c.k }); };
+  for (const c of sc.cones) if (!isPort(c)) add(c, orderAt(c.f), 'f' + c.f);
+  if (m.kind === 'H') for (const c of sc.corners) if (!c.ideal) add(c, m.st.corners[c.k], 'k' + c.k);
+  return out;
 }
 
 export function refineFrameToPatternLine(m, fr, kind, tol = 1e-3) {
@@ -81,6 +93,25 @@ export function mirrorNear(m) {
 
 /** The cusp nearest the middle of the picture, the feature f's or any (f null); null on a surface that has none. */
 export const cuspNear = (m, f) => (m.st.orders.includes(Infinity) ? copyNear(m, 6, (sc) => nearestOf(sc.ideal, (c) => (f === null || c.f === f ? c.X[2] : Infinity))) : null);
+
+/** How far a slide goes round the ideal point X until the pattern stands as it stood: the least step of the cusp there; 0 where none is found. */
+export function horoStep(m, X) {
+  if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !X || !(X[2] > 1e-9)) return 0;
+  const Mi = inv(m.st.view);
+  let best = Infinity;
+  for (const t of tilesWithin(m.geo, 4.5)) {
+    if (t.y !== m.st.root || t.par !== 0) continue;
+    const G = mul(t.M, Mi);
+    if (Math.abs(G[0] + G[4] + G[8] - 3) > 1e-4) continue;
+    const gx = apply(G, X);
+    const k = gx[2] / X[2];
+    if (!(k > 0.5 && k < 2)) continue;
+    if (Math.hypot(gx[0] - k * X[0], gx[1] - k * X[1]) > 1e-3 * (1 + Math.abs(gx[2]))) continue;
+    const s = Math.sqrt(Math.max(0, 2 * (G[8] - 1))) / X[2];
+    if (s > 0.05 && s < best) best = s;
+  }
+  return Number.isFinite(best) ? best : 0;
+}
 
 export function createWayPicks({ deps, view, weaves, getTcBase }) {
   const periodCache = new Map();

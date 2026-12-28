@@ -14,15 +14,17 @@
 //                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; how many sides the tile has, and how many of those are mirrors; whether the surface
 //                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp; and round: the numbers of the two points of every stretch of it, those among them.
 //                                 (Of a tile with funnels the lists tell which stretches lie past a waist: open-beyond.js, edgesPast.) Pure
-//   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
+//   createEdgePass(gl, program)   -> { onSheet, onCopies, outline, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
 import { det, mul } from './three-planes.js';
+import { rimInk } from './marks.js';
+import { parseHexRgb } from './gl-math.js';
 
-export const MIRROR = -1;
-/** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
-export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5 });
+export const MIRROR = -1, RIM = -2;
+/** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those; and a globe's outline, as the Pattern has it. */
+export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5, rim: 1.3 });
 /** The cut's line is all there when so much of the way is made. */
 const COMES = 0.05;
 /** The border of a copy that the page has to reckon comes up when that has come to rest: in so many steps, each so much of the way of the copies. */
@@ -46,7 +48,7 @@ export function edgesOf(border, seams, rim, near = null) {
 let look = null;
 /** Their colours, by the figure's own; its ink is light where the page is dark. The same object for as long as the theme stands. */
 function inksOf(theme) {
-  if (look?.ink !== theme.ink || look.red !== theme.mirror) { const { seams, mirror, copy } = pageLook(theme, theme.ink[0] > 0.5); look = { ink: theme.ink, red: theme.mirror, seams, mirror: theme.mirror || mirror, copy }; }
+  if (look?.ink !== theme.ink || look.red !== theme.mirror) { const dark = theme.ink[0] > 0.5, { seams, mirror, copy } = pageLook(theme, dark); look = { ink: theme.ink, red: theme.mirror, seams, mirror: theme.mirror || mirror, copy, rim: parseHexRgb(rimInk(dark)) }; }
   return look;
 }
 
@@ -140,6 +142,11 @@ void main() {
 }`;
 
 const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** The outline of the globe, as the border of a sheet that no hand turns: the round of places that lie level with its middle, in so many stretches. */
+const ROUND = 96, OUTLINE = {
+  uv: Float32Array.from({ length: 2 * ROUND }, (_, i) => (i % 2 ? Math.sin : Math.cos)((2 * Math.PI * (i >> 1)) / ROUND)),
+  edges: { opening: { ends: Uint32Array.from({ length: 2 * ROUND }, (_, i) => ((i + 1) >> 1) % ROUND), kind: new Int16Array(ROUND).fill(RIM) } },
+};
 /** A place of the flat picture as the lines have it: on a round surface, of the globe. */
 const placeAt = (ball, x, y) => { if (!ball) return [x, y, 0]; const r = x * x + y * y; return [(2 * x) / (1 + r), (2 * y) / (1 + r), (1 - r) / (1 + r)]; };
 /** How deep the sheet of copy i lies among the copies, for gl3-printed.js: each under the ones that came before it. */
@@ -168,7 +175,7 @@ export function createEdgePass(gl, { p, u }) {
   const held = { opening: null, inks: null, ends: null, at: null, flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0, lines: null, lineInks: null };
   let ends = new Float32Array(0);
 
-  const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
+  const inkOf = (look, kind, copy) => (kind === RIM ? [...look.rim, WIDE.rim] : kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
   /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; late: so much there is of those that come with the end. */
   function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, over = false, late = 1 }) {
     gl.useProgram(p);
@@ -284,6 +291,8 @@ export function createEdgePass(gl, { p, u }) {
   }
   return {
     onSheet, onCopies,
+    /** The globe's outline, `much` of it (0 to 1), behind what is open on its near half and before what is on the far one. */
+    outline: (frame, much) => onSheet(frame, OUTLINE, STILL, { left: much, depth: 1 }),
     /** How much of the cut's line there is, when the figure is t shut. */
     comes: (t) => Math.min(1, (1 - t) / COMES),
     /** The first draw of the one layout, and of the other (gl3.js, "what the stage is made of, and when"): nothing, in one place. */

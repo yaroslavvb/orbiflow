@@ -44,6 +44,8 @@ export {
 };
 
 defineFlag('fluid.fastShutter', true, { desc: 'Zero-array dual-point differential hyperbolic shutter with convexity fast path, incremental marching, bilinear shutter sampling, and adaptive tap scaling' });
+defineFlag('fluid.onePassShutter', true, { desc: 'A short way is exposed in one pass over the sharp picture, with a moment to each three quarters of a pixel, and not in two of the whole window' });
+defineFlag('fluid.roundsTogether', true, { desc: 'Two rounds of the pressure to a pass, but on a slanted lattice' });
 defineFlag('fluid.motionSurrogate', true, { desc: 'Decouple 60 Hz presentation from full PDE cost during fast motion and restore C2 smoothly at rest' });
 defineFlag('fluid.swipeSurrogate', true, { desc: 'Use half-cadence 2D PDE stepping and hold cusp/zoom child PDEs steady during fast swipes while presenting 60 Hz motion-blurred frames' });
 
@@ -226,7 +228,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   ctx.shownDye = () => ctx.sparks.shownDye(ctx.dyeFbo.read);
   ctx.burst = (splats = null) => burst(ctx, splats);
   if (ctx.perfHooks) ctx.bindPerf(ctx.perfHooks);
-  const { sparks } = ctx, onCard = () => ctx.ready && !ctx.lost;
+  // (onMoved: the page's meter draws on this card too, and says when it has had the viewport)
+  const { sparks } = ctx, onCard = () => ctx.ready && !ctx.lost, onMoved = () => ctx.setVp(0, 0);
 
   return {
     canvas: ctx.canvas,
@@ -278,7 +281,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ? { tex: ctx.dyeFbo.read.tex, domain: ctx.currentDomain, clock: ctx.holdClock, epoch: ctx.dyeEpoch } : null,
     /** How often the ink was begun anew: a card that took its context away gives it back empty. */
     getInkEpoch: () => ctx.dyeEpoch,
-    getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao } : null),
+    getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao, onMoved } : null),
     consumeTransitions: () => ctx.pendingTransitions.splice(0, ctx.pendingTransitions.length),
     // Read only after a successful render. A requested shutter can fail
     // the tap budget or geometry checks. Avoid copying stats on every draw.

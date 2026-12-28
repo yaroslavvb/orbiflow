@@ -155,47 +155,67 @@ void main() {
   o = vec4(uValue * texelFetch(uPressure, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 1.0);
 }`;
 
-// One more round of the pressure that answers the divergence.
+// One more round of the pressure that answers the divergence; or two of them (uRounds), of which the first is worked out at the texel and its neighbours by
+// the way. A pass costs the card a twentieth of a millisecond before anything is reckoned in it, on a grid of 160 a side nearly all that it costs, and 18 of the 58 passes
+// of a picture of the Jets were these (Sun 27 Dec 2026). The numbers are the same as in two passes, but for what a half float loses between them.
 export const PRESSURE_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
 uniform sampler2D uDivergence;
 uniform sampler2D uFoldSim;
 uniform int uMode;
 uniform int uRes;
+uniform int uFrieze;
 uniform int uFuseSync;
+uniform int uRounds;
 uniform float uPrevScale;
 uniform vec2 uDomHalf;
 uniform vec3 uGinv;
-out vec4 o;
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 uv = gl_FragCoord.xy / float(uRes);
-  float h = 1.0 / float(uRes);
-  if (uMode != 1 || uFuseSync != 0) {
-    vec4 f = texelFetch(uFoldSim, ij, 0);
-    if (dot(f.zw, f.zw) >= 0.25) {
-      o = vec4(uPrevScale * texture(uPressure, vec2(abs(f.x), f.y)).x, 0.0, 0.0, 1.0);
-      return;
-    }
-    if (uMode != 1 && f.x < -1.5) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  }` + nbr4GLSL('float', 'p', 'uPressure', '.x') + `
-  float div = texelFetch(uDivergence, ij, 0).x;
-  if (uMode == 1) {
-    float diag = 0.0;
-    if (abs(uGinv.y) > 1e-6) {
-      float pTR = texture(uPressure, uv + vec2(h, h)).x, pTL = texture(uPressure, uv + vec2(-h, h)).x;
-      float pBR = texture(uPressure, uv + vec2(h, -h)).x, pBL = texture(uPressure, uv + vec2(-h, -h)).x;
-      diag = 0.5 * uGinv.y * (pTR - pTL - pBR + pBL);
-    }
-    o = vec4((uPrevScale * (uGinv.x * (pR + pL) + uGinv.z * (pT + pB) + diag) - div) / max(1e-6, 2.0 * (uGinv.x + uGinv.z)), 0.0, 0.0, 1.0);
-    return;
-  }
+out vec4 o;` + SAMPLE_IDX_GLSL + `
+// (the table of the fold: a texel that is another's copy, whose place it says; and one that is no place of the piece at all)
+bool isCopy(vec4 f) { return (uMode != 1 || uFuseSync != 0) && dot(f.zw, f.zw) >= 0.25; }
+bool isNowhere(vec4 f) { return uMode != 1 && f.x < -1.5; }
+float copied(vec4 f) { return uPrevScale * textureLod(uPressure, vec2(abs(f.x), f.y), 0.0).x; }
+float was(ivec2 c) { return uPrevScale * texelFetch(uPressure, sampleIdx(c, uMode, uFrieze, uRes), 0).x; }
+// The round at a texel of the piece: \`corners\`, what the four aslant of it add on a lattice that is not square.
+float round1(ivec2 c, float pC, float pL, float pR, float pB, float pT, float corners) {
+  float div = texelFetch(uDivergence, c, 0).x;
+  if (uMode == 1) return (uGinv.x * (pR + pL) + uGinv.z * (pT + pB) + corners - div) / max(1e-6, 2.0 * (uGinv.x + uGinv.z));
   float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
   float sx = avgH / max(1e-4, uDomHalf.x), sy = avgH / max(1e-4, uDomHalf.y);
   float sx2 = sx * sx, sy2 = sy * sy;
-  float pC = uPrevScale * texelFetch(uPressure, ij, 0).x;
-  float p = (uPrevScale * (sx2 * (pL + pR) + sy2 * (pB + pT)) - div) / max(1e-6, 2.0 * (sx2 + sy2));
-  o = vec4(mix(pC, p, 0.85), 0.0, 0.0, 1.0);
+  float p = (sx2 * (pL + pR) + sy2 * (pB + pT) - div) / max(1e-6, 2.0 * (sx2 + sy2));
+  return mix(pC, p, 0.85);
+}
+float around(ivec2 c, float corners) {
+  return round1(c, was(c), was(c - ivec2(1, 0)), was(c + ivec2(1, 0)), was(c - ivec2(0, 1)), was(c + ivec2(0, 1)), corners);
+}
+// The pressure at a texel as the first of two rounds leaves it.
+float after(ivec2 at) {
+  ivec2 c = sampleIdx(at, uMode, uFrieze, uRes);
+  vec4 f = texelFetch(uFoldSim, c, 0);
+  return isCopy(f) ? copied(f) : isNowhere(f) ? 0.0 : around(c, 0.0);
+}
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec4 f = texelFetch(uFoldSim, ij, 0);
+  float p = 0.0;
+  if (isNowhere(f)) {
+  } else if (isCopy(f)) {
+    p = copied(f);
+    if (uRounds > 1) {
+      // (what its own place has after a round: it lies between four texels)
+      vec2 at = vec2(abs(f.x), f.y) * float(uRes) - 0.5, part = fract(at);
+      ivec2 c = ivec2(floor(at));
+      p = mix(mix(after(c), after(c + ivec2(1, 0)), part.x), mix(after(c + ivec2(0, 1)), after(c + ivec2(1, 1)), part.x), part.y);
+    }
+  } else if (uRounds > 1) {
+    p = round1(ij, after(ij), after(ij - ivec2(1, 0)), after(ij + ivec2(1, 0)), after(ij - ivec2(0, 1)), after(ij + ivec2(0, 1)), 0.0);
+  } else {
+    float corners = 0.0;
+    if (uMode == 1 && abs(uGinv.y) > 1e-6) corners = 0.5 * uGinv.y * (was(ij + ivec2(1, 1)) - was(ij + ivec2(-1, 1)) - was(ij + ivec2(1, -1)) + was(ij - ivec2(1, 1)));
+    p = around(ij, corners);
+  }
+  o = vec4(p, 0.0, 0.0, 1.0);
 }`;
 
 // The flow less the pressure's slope: it neither gathers nor parts now.
