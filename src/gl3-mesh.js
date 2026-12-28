@@ -227,6 +227,18 @@ export function sectorTable(n) {
 }
 for (const n of [8, 16, 20, 24, 28, 32, 40, 48]) sectorTable(n);
 
+/** A ball as thick as a line, where that ends (extrudeCurve leaves a tube open). It lies in the mesh, and is no call of its own to the card, as a bead is: a polyhedron has up to ninety. */
+export function roundOff(G, q, r, col, sides = 8) {
+  const rows = 5, { cs, sn } = sectorTable(sides), c4 = [col[0], col[1], col[2], 1];
+  G.room(rows * sides, (rows - 1) * sides * 6);
+  const base = G.pn();
+  for (let i = 0; i < rows; i++) {
+    const a = (Math.PI * i) / (rows - 1), s = Math.sin(a), z = -Math.cos(a);
+    for (let j = 0; j < sides; j++) { const u = [s * cs[j], s * sn[j], z]; G.put([q[0] + r * u[0], q[1] + r * u[1], q[2] + r * u[2]], u, c4, 0, 3); }
+  }
+  triGrid(G, base, rows, sides, false, true, true);
+}
+
 /** Extrude a sleek circular-section 3D tube of radius `r` along polyline `rawPts` (`closed`: loop). */
 export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) {
   // (r: one thickness, or one for every point of rawPts: a mirror thins along an open end. left: how much of it is

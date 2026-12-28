@@ -11,8 +11,9 @@ import { edgesOn, homeEye, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R
 import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ABOVE, ROOM } from '../src/gl3-model.js';
+import { roundOff } from '../src/gl3-mesh.js';
 import { TORUS } from '../src/torus-shape.js';
-import { SEAM, SEAM_BEAD } from '../src/drawing-lines.js';
+import { SEAM_BEAD } from '../src/drawing-lines.js';
 import { parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
 import { encode, makeModel } from '../src/model.js';
@@ -260,7 +261,19 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
   assert.equal(sheet.tri.length + sheet.fades.tri.length, meshOf(SHAPES.pseudosphere).tri.length);
   assert.deepEqual([lay('boy').G.ends, lay('ideal_octahedron').G.ends], [[], []], 'and nothing else is');
   // a line on flat faces is rounded off and has no bead: a star polyhedron has up to eighty of them, and looked made of matches
-  for (const [id, r] of [['roman', SEAM_BEAD], ['great_icosahedron', SEAM]]) { const { beads } = lay(id); assert.ok(beads.length && beads.every((b) => b.r === r), id); }
+  assert.ok(lay('roman').beads.every((b) => b.r === SEAM_BEAD));
+  assert.equal(lay('great_icosahedron').beads.length, 0);
+});
+
+test('a line that stops is rounded off, each place once: a ball as thick as the line, lit from outside, in the mesh', () => {
+  const G = { P: [], N: [], T: [], room() {}, pn: () => G.P.length, put(p, n) { G.P.push(p.slice()); G.N.push(n.slice()); }, tri(a, b, c) { G.T.push([a, b, c]); } }, q = [0.3, -0.2, 0.5], r = 0.0125;
+  roundOff(G, q, r, [0, 0, 0], 6);
+  for (const [i, p] of G.P.entries()) assert.ok(Math.abs(far(p, q) - r) < 1e-12 && Math.abs(far(p, q.map((c, k) => c + r * G.N[i][k]))) < 1e-12);
+  // (every triangle that is one runs counter-clockwise for who stands outside)
+  const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let whole = 0;
+  for (const [a, b, c] of G.T) { const n = cross(sub(G.P[b], G.P[a]), sub(G.P[c], G.P[a])), out = n.reduce((s, v, i) => s + v * (G.P[a][i] + G.P[b][i] + G.P[c][i] - 3 * q[i]), 0); if (Math.hypot(...n) > 1e-12) { whole++; assert.ok(out > 0); } }
+  assert.equal(whole, 6 * 6);
 });
 
 test('one rim, in part a mirror and in part cut off: a strip that runs on for ever both ways has a rail along either side, and a cord across either end', () => {
@@ -270,8 +283,8 @@ test('one rim, in part a mirror and in part cut off: a strip that runs on for ev
   assert.deepEqual([of(false).length, of(true).length, made.rims.some((r) => r.closed)], [2, 2, false]);
   for (const [cord, is] of [[false, 2], [true, 0.8]]) for (const r of of(cord)) assert.ok(Math.abs(long(r) - is * size) < 1e-4, `${long(r) / size} long`);
   // (what it is stands on the surface too: a surface with no mirror at all has cords all round)
-  const lay = (cords) => { const G = { n: 0, room() {}, pn: () => G.n, put() { G.n++; }, tri() {}, faint() {} }, beads = [], th = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63] }; emitModel(G, modelPose(strip.id, made, cords).pieces[0], {}, th, beads); return beads.length; };
-  assert.deepEqual([lay(false), lay(true)], [4, 0], 'a rail that stops is rounded off');
+  const red = [0, 1].map((k) => { const inks = new Set(), G = { n: 0, room() {}, pn: () => G.n, put(p, n, col, t, kind) { G.n++; if (kind === 3) inks.add(col.slice(0, 3).join()); }, tri() {}, faint() {} }; emitModel(G, modelPose(strip.id, made, !!k).pieces[0], {}, { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63] }, []); return inks.size; });
+  assert.deepEqual(red, [2, 1], 'the ink of a mirror, and that of a cord');
   // where nothing is left to see of the sheet there is no rim: a trumpet has one, at its mouth
   const horn = { ...strip, id: 'a trumpet', cut: null, charts: () => [{ name: 'horn', u: [0, 2 * Math.PI], v: [0, 1], n: [32, 20], wrapU: true, left: (u, v) => 1 - v, f: (u, v) => [(1.1 - v) * Math.cos(u), (1.1 - v) * Math.sin(u), 2 * v] }] };
   assert.equal(kindOf(meshOf(horn)).rims, 2);

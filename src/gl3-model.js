@@ -20,7 +20,7 @@
 import { movingShapes } from './printed-shapes.js';
 import { homeEye, meshOf } from './surface-mesh.js';
 import { TORUS } from './torus-shape.js';
-import { extrudeCurve, mirrorCol } from './gl3-mesh.js';
+import { extrudeCurve, mirrorCol, roundOff } from './gl3-mesh.js';
 import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
 
 /** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. And how far above the drawing's middle the eye looks, as a share of its reach: the page's key lies over the top of the stage, and hid the point of all that was tall. */
@@ -84,20 +84,21 @@ export function emitModel(G, p, deco, th, beads) {
   lay(made.tri);
   // (what fades is drawn over all the rest, as the figure's own cusps are: what stands behind it is on the picture by then, and shows through)
   if (made.fades) { G.faint(made.fades.at); lay(made.fades.tri); G.faint(null); }
-  const red = mirrorCol(th), cords = p.cords ?? made.ends;
-  if (!(cords && left)) for (const rim of made.rims) {
-    const runsOn = cords || rim.cord;
-    extrudeCurve(G, rim.points, rim.closed, runsOn ? CORD : RAIL, runsOn ? cordCol(th) : red, 8);
-    // (a mirror that stops where the drawing is cut off: rounded off there)
-    if (!rim.closed && !runsOn) for (const q of [rim.points[0], rim.points[rim.points.length - 1]]) beads.push({ c: q, r: RAIL, col: red });
+  // Lines of one kind, r thick. Where one stops it is rounded off, each place once (at a corner of the noperthedron six of them met as open pipes); or it has a bead there, a little thicker, that is drawn apart.
+  const draw = (lines, r, col, sides, bead = 0) => {
+    const ends = [];
+    for (const line of lines) {
+      extrudeCurve(G, line.points, line.closed, r, col, sides);
+      if (!line.closed) for (const q of [line.points[0], line.points[line.points.length - 1]]) if (!ends.some((e) => Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) < 1e-3)) ends.push(q);
+    }
+    for (const q of ends) if (bead) beads.push({ c: q, r: bead, col }); else roundOff(G, q, r, col, sides);
+  };
+  const red = mirrorCol(th), cords = p.cords ?? made.ends, runsOn = (rim) => cords || rim.cord;
+  if (!(cords && left)) {
+    draw(made.rims.filter((rim) => !runsOn(rim)), RAIL, red, 8);
+    draw(made.rims.filter(runsOn), CORD, cordCol(th), 8);
   }
-  for (const line of made.lines) extrudeCurve(G, line.points, line.closed, LINE, lineCol(th), 6);
-  // (a polyhedron's lines run from edge to edge, up to eighty of them: beads at their ends made matches of them, and they are only rounded off)
-  const ends = [], bead = made.flat ? SEAM : SEAM_BEAD;
-  for (const line of made.seams) {
-    extrudeCurve(G, line.points, line.closed, SEAM, red, 8);
-    if (line.closed) continue;
-    for (const q of [line.points[0], line.points[line.points.length - 1]]) if (!ends.some((e) => Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) < 1e-3)) ends.push(q);
-  }
-  for (const q of ends) beads.push({ c: q, r: bead, col: red });
+  draw(made.lines, LINE, lineCol(th), 6);
+  // (a bead at a pinch, or where three sheets meet. A polyhedron's lines run from edge to edge, up to eighty of them: beads made matches of them)
+  draw(made.seams, SEAM, red, 8, made.flat ? 0 : SEAM_BEAD);
 }
