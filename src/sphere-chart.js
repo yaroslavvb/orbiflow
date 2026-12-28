@@ -1082,5 +1082,7 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
   // the picture, `gl-error`; Sun 13 Dec 2026)
   const entry = { tex, prog, refs: 0 };
   lutCache.set(gl, entry);
+  // (it goes with its context, whoever still holds it: the same `gl` comes back and has none. The Jets in Peirce's square and in Lee's triangle were black from then on, until Mon 28 Dec 2026)
+  gl.canvas?.addEventListener?.('webglcontextlost', () => { if (lutCache.get(gl) === entry) lutCache.delete(gl); }, { once: true });
   return makeHandle(entry);
 }

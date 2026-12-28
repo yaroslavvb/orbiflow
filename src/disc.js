@@ -104,7 +104,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane drew, kept from draw to draw (src/pane-report.js, DREW): the readers below answer from it. */
   const drew = createDrew();
   let c2RimKey = '';
-  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
+  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; onAway?.(); });
   // The last picture: its zoom, where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
   // logarithm of the growth, and how far the middle went with it (setZoomAbout). A zoom that the page sets by itself is not in there: it is a leap.
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });

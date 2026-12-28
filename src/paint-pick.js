@@ -94,7 +94,7 @@ export const canPick = (gl) => !!gl && typeof gl.readPixels === 'function' && ty
 const readers = new WeakMap();
 function readerOf(gl) {
   let f = readers.get(gl);
-  if (!f) { f = gl.createFramebuffer(); if (f) readers.set(gl, f); }
+  if (!f) { f = gl.createFramebuffer(); if (f) { readers.set(gl, f); gl.canvas?.addEventListener?.('webglcontextlost', () => readers.delete(gl), { once: true }); } }
   return f || null;
 }
 
