@@ -146,18 +146,7 @@ const now = {
 };
 const SPARK_SLOTS = SPARK_EMITTERS - 4;
 
-/** The look, and under "Time + Color" the one period of all that the jets of `set` do. */
-function openLook(set) {
-  now.flashing = TUNE.flash > 0;
-  now.hot = now.flashing ? clamp(TUNE.hot, 0, 1) : 0;
-  now.dark = now.flashing && now.hot > 0 && TUNE.darkPlume > 0 ? clamp(TUNE.darkPlume, 0, 1) : 0;
-  // (a colouring or a timing is on: one period for everything, and each copy its own part of it behind: tcClock)
-  now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
-  now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
-}
-
 function openStep(set, t, dt, speed, turned) {
-  openLook(set);
   now.t = t;
   now.step = clamp(dt, 1 / 240, 1 / 20);
   now.speed = speed;
@@ -165,9 +154,15 @@ function openStep(set, t, dt, speed, turned) {
   now.kind = set.kind;
   now.every = Math.max(1, Math.round(TUNE.every));
   now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
+  now.flashing = TUNE.flash > 0;
+  now.hot = now.flashing ? clamp(TUNE.hot, 0, 1) : 0;
+  now.dark = now.flashing && now.hot > 0 && TUNE.darkPlume > 0 ? clamp(TUNE.darkPlume, 0, 1) : 0;
   const sparking = now.flashing && !(TUNE.sparkOff > 0);
   now.sparkRate = sparking ? Math.max(0, TUNE.sparks) : 0;
   now.sparkWell = sparking ? Math.max(0, TUNE.sparkWell) : 0;
+  // (a colouring or a timing is on: one period for everything, and each copy its own part of it behind: tcClock)
+  now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
+  now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
   now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
   // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
   now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
@@ -203,19 +198,6 @@ function shade(ink) {
   if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
   else if (now.hot > 0 && fl > 0) mixWhite(color, now.hot * fl * fl);
   return color;
-}
-
-/**
- * The ink that the jet j gives at the time t, by its colour at `from` and the one at `to` (all three of the jets' clock): [how far it has gone from the one to the other, 0 to 1, and
- * what it has beside that, of each of the three lights]. null where an even fade, `even` of the way, makes it of the two, within a thirtieth of white. (For a picture between
- * two that were kept: fluid-turn-mouths.js.)
- */
-export function inkBetween(set, j, t, from, to, even) {
-  openLook(set);
-  const [a, b, c] = [from, to, t].map((at) => { readBeat(j, at, j.tback); return shade(inkOfJet(j)); }), way = b.map((v, i) => v - a[i]), beside = (gone) => c.map((v, i) => v - a[i] - way[i] * gone);
-  if (beside(even).every((v) => Math.abs(v) < 1 / 30)) return null;
-  const far = way.reduce((s, v) => s + v * v, 0), gone = far > 0 ? clamp(way.reduce((s, v, i) => s + v * (c[i] - a[i]), 0) / far, 0, 1) : even;
-  return [gone, ...beside(gone)];
 }
 
 /** How far a jet or a well that has just appeared has come up (0 to 1). */

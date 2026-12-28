@@ -320,7 +320,6 @@
     "src/fluid-substeps.js": "fluid",
     "src/fluid-told.js": "fluid",
     "src/fluid-turn-gl.js": "fluid",
-    "src/fluid-turn-mouths.js": "fluid",
     "src/fluid-turn-shaders.js": "fluid",
     "src/fluid-turn-solve.js": "fluid",
     "src/fluid-ui.js": "fluid",

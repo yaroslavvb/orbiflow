@@ -102,7 +102,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     turnClockWas = loop.jetClock;
     loop.turnGain = st.ready ? Math.min(1, loop.turnGain + gone / TURN_SOLVE.ramp) : 0;
     if (solveLeft <= 0) flowed++;
-    fluidGL.setTurn({ on: true, films: loop.turnCatches, clock: loop.jetClock, gain: loop.turnGain, nozzle: loop.jetSet && loop.jetSet.radius > 0 ? loop.jetSet.radius : 0, jets: loop.jetSet });
+    fluidGL.setTurn({ on: true, films: loop.turnCatches, clock: loop.jetClock, gain: loop.turnGain, nozzle: loop.jetSet && loop.jetSet.radius > 0 ? loop.jetSet.radius : 0 });
   }
 
   return {
