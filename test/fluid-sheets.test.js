@@ -5,11 +5,11 @@
 // what is carried over from one piece to another; and the splats, which a texel asks by its sheet alone. (Which settings have a fluid so: tc-inks.test.js, closed surfaces, and tc-cusp.test.js, those with a cusp or a funnel.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, shift, settle } from '../src/model.js';
+import { cutsOf, doCut, makeModel, piecesOf, rangeOf, refresh, setLen, setTw, shift, settle } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
-import { mul, apply, inv, rot, tx, toDisc, fromDisc } from '../src/hyp.js';
+import { mul, apply, dist, inv, rot, tx, toDisc, fromDisc } from '../src/hyp.js';
 import { turnInk } from '../src/color-sym.js';
 import { sheetsOf, waysBetween, wayToSheet } from '../src/tc-inks.js';
 import { MOST_SHEETS, acrossOf, rowsOf, onSheet, offSheet, SHEETS_GLSL, SHEET_RANGE_GLSL, sheetRange } from '../src/fluid-sheets.js';
@@ -24,6 +24,8 @@ import '../src/fluid-gl.js';   // (the flags that the tiles go by)
 import { createFluidInk, INK_H_VS, INK_H_FS, INK_COPIES, INK_INKS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { installGrids } from '../src/fluid-gl-grids.js';
 import { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
+import '../src/fluid-loop.js';   // (and those that a rebuild goes by)
+import { createLoopDomain } from '../src/fluid-loop-domain.js';
 import { GLSL_HDR } from '../src/fluid-shaders-common.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { shader } from './_glsl-card.js';
@@ -239,6 +241,50 @@ function tableOf(d, side) {
     return [at[0], at[1], 0, d.colorSym ? (f.colorPerm[0] + d.colorSym.mode * f.colorPerm[1]) / 64 : 0];
   };
 }
+
+// The page itself hands the ink over (fluid-loop-domain.js): under a slider once in some ten pictures, by the place that the slider holds (slider-hold.js), and at a cut at once. Each of the two was built and held by itself, the one without
+// sheets and the other without a slider or a cut (read as the lanes were joined, Mon 28 Dec 2026).
+test('under a Length and a Twist, and through a cut, every place that stays where it was has the ink that it had, from the sheet that it was on', () => {
+  const none = () => false, all = () => true, stand = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : () => null) }), rnd = dice(37), held = [1.1, 0.7, Math.hypot(1, 1.1, 0.7)];
+  let slid = 0, cut = 0, away = 0; const sheets = new Set();
+  for (const [sig, law] of [['oo', 't3.1.0.0.0'], ['oo', 'c2.0.0.1.0_t3.1.0.0.0'], ['ooo', 't2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oof', 't3.1.0.0.0']]) {
+    const m = makeModel(sig); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    let given = null, queue = null; const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
+      deps: stand({ getModel: () => m, getPrintKind: () => 'jets' }), host: stand({ perf: stand(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: none }), loop, devLoop: {}, showEngine() {}, ui: stand({ isStale: none }), solve: stand(), strokeRound: stand(),
+      ask: { isWaves: none, isJetsOn: all, isClocksOverlay: none, usesFluidLayer: all, overlayEngaged: none, engineLive: all }, settings: stand({ buildSet: () => null }), fluidGL: stand({ setDomain(_, { remapWays }) { given = remapWays; } }),
+    });
+    dom.ensure();
+    // (it is slid until it stands on another sheet than the first)
+    for (let k = 0; k < 40 && !(k > 3 && picToDomMatrix(m, loop.fluidDomain).colorPerm[2]); k++) { const way = 6.28 * rnd(); shift(m, mul(rot(way), mul(tx(0.4 + 0.4 * rnd()), rot(-way)))); settle(m); picToDomMatrix(m, loop.fluidDomain); }
+    dom.ensure(true);
+    const next = () => { loop.stepFrame++; dom.ensure(true); const go = queue; queue = null; if (go?.()) queue = go; };
+    const shows = (d, P, x) => foldPoint(d, apply(P.M, x), 400, P.colorPerm);
+    /** The new piece that is up, over the last one, `was`, which lay in this very picture by Pa: at each of the places x. */
+    const isSame = (was, Pa, Pb, places, says) => {
+      const d = loop.fluidDomain; assert.ok(given && sheetsOf(d) === sheetsOf(was), says); sheets.add(sheetsOf(d));
+      for (const x of places) {
+        const a = shows(was, Pa, x), b = shows(d, Pb, x), way = given[b.colorPerm[2]], from = foldPoint(was, apply(way.M, b.q), 400, [0, 0, way.from]);
+        if (byWall(was, a.q) || byWall(d, b.q)) continue;
+        assert.ok(dist(from.q, a.q) < 1e-5 && from.colorPerm[2] === a.colorPerm[2], `${says}: ${x.map((v) => v.toFixed(2))} has the ink of ${from.q.map((v) => v.toFixed(3))} on the sheet ${from.colorPerm[2]}, and it lay at ${a.q.map((v) => v.toFixed(3))} on ${a.colorPerm[2]}`);
+      }
+      given = null; away += !!Pa.colorPerm[2];
+    };
+    for (const [set, c, v, by] of cutsOf(m).slice(0, 2).flatMap((c) => [[setLen, c.id, c.len, (rangeOf(m).hi - rangeOf(m).lo) / 100], [setTw, c.id, c.tw || 0, 0.01]])) {
+      for (let i = 1; i <= 24; i++) {
+        const was = loop.fluidDomain; set(m, c, v + 0.5 * i * by, true, held); const stood = dom.captureOldPicToDom(); refresh(m);
+        given = null; loop.stepFrame++; dom.ensure(true, stood); const go = queue; queue = null; if (go?.()) queue = go;
+        if (given) { isSame(was, picToDomMatrix(m, was, held), picToDomMatrix(m, loop.fluidDomain, held), [held], `${sig} ${law}, ${set === setLen ? 'a Length' : 'a Twist'} of ${c}`); slid++; }
+      }
+      settle(m); for (let i = 0; i < 14; i++) next();   // (till the piece is of the last shape)
+    }
+    const ends = piecesOf(m).map((p) => p.ends || []).find((e) => e.length > 3); if (!ends) continue;
+    const was = loop.fluidDomain, Pa = picToDomMatrix(m, was), stood = dom.captureOldPicToDom(); doCut(m, ends[0], ends[1]); refresh(m); given = null; dom.ensure(true, stood);
+    for (let i = 0; i < 14 && !given; i++) next();
+    if (given) { isSame(was, Pa, picToDomMatrix(m, loop.fluidDomain), Array.from({ length: 80 }, () => { const w = 6.28 * rnd(), r = 1.5 * Math.sqrt(rnd()); return [r * Math.cos(w), r * Math.sin(w), Math.hypot(1, r)]; }), `${sig} ${law}, a cut`); cut++; }
+  }
+  tcClear();
+  assert.ok(slid > 30 && cut > 1 && sheets.size > 2 && away > 4, `${slid} pieces under a slider, ${cut} at a cut, on ${[...sheets]} sheets, ${away} of them in a picture that stood on another sheet than the first`);
+});
 
 test('a texel has the ink of the spots that are near it on its own sheet, and near it over the walls, and no other: by its tile\'s list as by them all', () => {
   const plainInts = (t) => t.replace(/0xffffffffu/g, '-1').replace(/uvec4/g, 'ivec4').replace(/\buint\b/g, 'int').replace(/\b(\d+)u\b/g, '$1'), corner = shader(plainInts(INK_H_VS)), texel = shader(plainInts(INK_H_FS)), side = 256;
