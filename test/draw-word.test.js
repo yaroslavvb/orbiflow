@@ -125,10 +125,20 @@ test('a word that was cut off on its way opens with what stands whole in it, and
     seen.add(back.items.length);
   }
   assert.deepEqual([...seen], [0, 1, 2, 3]);
+  // (and one letter of it that was changed ends it there. A thing that is none of ours is taken for one in a sixtieth of the cases at the most: it has the right letter at its end by chance)
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', own = its.map((_, k) => drawnWord(packed('E', ...its.slice(0, k + 1))).slice(0, -1));
+  let changed = 0, wrong = 0;
+  for (let i = 1; i < word.length - 1; i++) for (const c of [LETTERS[(LETTERS.indexOf(word[i]) + 1) % 64], word[i].toLowerCase(), 'A', '_']) {
+    if (c === word[i]) continue;
+    const { items } = through('E', word.slice(0, i) + c + word.slice(i + 1)), whole = own.filter((w) => w.length <= i).length;
+    assert.deepEqual(items.slice(0, whole).map((x) => x.ink), ['c1', 'c2', 'c3'].slice(0, whole), `letter ${i} is ${c}`);
+    changed++; if (items.length !== whole) wrong++;
+  }
+  assert.ok(changed > 400 && wrong <= changed / 60, `${wrong} of ${changed}`);
   for (const none of ['', null, undefined, '2abc', 'A', ' 1', '{}']) assert.equal(through('E', none), null, String(none));
-  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_%.';
+  const SIGNS = LETTERS + '%.';
   for (let i = 0; i < 3000; i++) for (const kind of ['H', 'E', 'S']) {
-    const lot = '1' + Array.from({ length: Math.floor(120 * u()) }, () => (i % 9 ? LETTERS[Math.floor((i % 2 ? 66 : 64) * u())] : 'A')).join('');
+    const lot = '1' + Array.from({ length: Math.floor(120 * u()) }, () => (i % 9 ? SIGNS[Math.floor((i % 2 ? 66 : 64) * u())] : 'A')).join('');
     for (const it of through(kind, lot).items) { const nums = it.type === 'stroke' ? [...it.raw, it.w] : [...it.at, ...it.aim, it.speed, it.w]; assert.ok(nums.every(Number.isFinite), lot); }
   }
 });
