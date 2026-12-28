@@ -155,3 +155,17 @@ test('the marks stay as he has them, on or off, whichever way he turns them ther
   const [end, turned, shut] = await walk('k=3333&print=clocks&tab=surface', [KEY, rest(20), to(1), rest(40), says, key('g'), rest(20), says, KEY, rest(30), says]);
   assert.deepEqual([end.marks, turned.marks, shut.marks], [true, false, false]); assert.equal(shut.worn, 'clocks');
 });
+
+test('a flow that makes way keeps its ink out of sight, and goes on from there: once Unfold is shut, and where he takes it from the list meanwhile; another print has it begin anew', async () => {
+  const CLOCK = { act: 'run', js: `const s = o.state(); return JSON.stringify({ clock: o.jets()?.clock ?? null, runs: s.fluidActive, worn: s.surfacePrint });` }, pick = (kind) => run(`o.setPrint('${kind}')`);
+  for (const print of ['jets', 'fluid']) {
+    const [was, away, , back, on] = await walk(`k=3333&print=${print}&tab=surface`, [rest(60), CLOCK, KEY, rest(40), CLOCK, rest(40), CLOCK, KEY, rest(1), CLOCK, rest(20), CLOCK]);
+    assert.deepEqual([was.runs, away.runs, away.worn, back.runs, back.worn], [true, false, 'quotient', true, print], print);
+    if (print === 'fluid') continue;
+    assert.ok(was.clock > 0.5 && Math.abs(away.clock - was.clock) < 0.1, `it stands still meanwhile: ${was.clock} s, and ${away.clock}`);
+    assert.ok(back.clock >= away.clock && back.clock < away.clock + 0.2 && on.clock > back.clock + 0.1, `and goes on: from ${away.clock} to ${back.clock} and ${on.clock}`);
+  }
+  const [was, taken, , , again] = await walk('k=3333&print=jets&tab=surface', [rest(60), CLOCK, KEY, rest(20), pick('jets'), rest(2), CLOCK, pick('weave'), rest(4), CLOCK, KEY, rest(20), CLOCK, pick('jets'), rest(2), CLOCK]);
+  assert.ok(taken.clock >= was.clock && taken.worn === 'jets', `taken from the list: ${taken.clock} s, after ${was.clock}`);
+  assert.ok(again.clock < 0.2 && again.worn === 'jets', `after another print: ${again.clock} s`);
+});

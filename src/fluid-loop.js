@@ -444,18 +444,23 @@ export function createFluidLoop(deps) {
     deps.onArrive?.();
   }
 
-  function resetFluidState(afresh) {
+  /** What a frame leaves to the next one is over: the time of its step, its exposure, the zoom that it had. */
+  function forgetFrame() {
     step.noClock();
-    loop.hasOverlayInk = false;
-    paint.drop();
-    if (fluidGL.isActive()) fluidGL.clear();
-    domain.forget(afresh);
     shutter.forget();
     lastRenderedShut = false;
     clearTimeout(zoomSettleTimer);
     zoomSettleTimer = 0;
     lastSeenZoom = null;
     lastZoomAt = -1e9;
+  }
+  function resetFluidState(afresh) {
+    forgetFrame();
+    aside = null;
+    loop.hasOverlayInk = false;
+    paint.drop();
+    if (fluidGL.isActive()) fluidGL.clear();
+    domain.forget(afresh);
     settings.dropSet();
     loop.wavesHeld = false;
     loop.needsSeed = loop.brushPending = false;
@@ -517,10 +522,37 @@ export function createFluidLoop(deps) {
     return true;
   }
 
-  /** Another print is up (`wasFluid`: after a fluid one). Gives whether it is a fluid itself. */
-  function applyOnPrintChange(kind, wasFluid) {
+  /**
+   * A print that makes way for a while alone, as Unfold opens in the Quotient (page-print.js, forUnfold), keeps its ink out of sight, and goes on with it once it is up again. Begun anew the Jets take ten seconds to fill the
+   * surface, and some more to solve a reversal of time, and what the pencil has painted would be gone for good.
+   * aside: { print, waves, epoch }: which one it is, as this loop is told of it, and how often its ink had been begun by then (a card that took the context away since has none of it).
+   */
+  let aside = null;
+  const inkEpoch = () => fluidGL.getInkEpoch?.() ?? 0;
+  const hasWaited = (kind) => !!aside && aside.print === kind && aside.waves === isWaves() && aside.epoch === inkEpoch() && !!loop.fluidDomain;
+  function makeWay(print) {
+    aside = { print, waves: !!loop.jetSet?.waves, epoch: inkEpoch() };
+    paint.drop();
+    showEngine(false);
+    loop.fluidOverlayDirty = true;
+    ui.sync();
+  }
+  function goOn() {
+    aside = null;
+    forgetFrame();
+    if (isFluidPrint()) deps.onPaneOff?.();
+    showEngine(!!ensureFluidDomain(true));
+    settings.applyEngineTuning('goes-on');                                  // (the page may have gone from dark to light meanwhile)
+    loop.fluidOverlayDirty = loop.fluidNeedsRender = true;
+    ui.sync();
+  }
+
+  /** Another print is up (`wasFluid`: after a fluid one; `waits`: the one that goes, where it makes way for a while alone). Gives whether it is a fluid itself. */
+  function applyOnPrintChange(kind, wasFluid, waits = '') {
     const isFluid = engineDraws(kind);
     loop.awaited = false;
+    if (hasWaited(kind)) { goOn(); return isFluid; }
+    if (waits && loop.fluidDomain && (wasFluid || loop.hasOverlayInk)) { makeWay(waits); return false; }
     if (isFluid || kind === 'clocks') {
       if (!isFluid) leaveFluid(wasFluid);
       enterFluidMode(kind, true);
