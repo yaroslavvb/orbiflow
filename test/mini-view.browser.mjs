@@ -164,6 +164,7 @@ await probe(async (open) => {
   await page.mouse.wheel(0, -120);
   await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
   await page.click('#play', { button: 'right' });
+  await page.click('.stop[title="Pace 1"]');
   assert.equal(await page.inputValue('#pace'), '0');
   await page.locator('#pace').press('ArrowRight');
   assert.match(await page.evaluate(() => mini.link()), /rate=1\.01/);
@@ -315,7 +316,7 @@ await probe(async (open) => {
   const { width: across, height: down } = desk.viewportSize();
   const left = await desk.evaluate(() => document.querySelector('#dock').getBoundingClientRect().left);
   const center = [left / 2, down / 2];
-  // A disc stands beside the toolbar. Alone it has the window, and so has the half-plane.
+  // A disc stands beside the toolbar. Alone it has the window, and so has the band.
   const stands = (at) =>
     desk.waitForFunction(
       (at) => mini.frame().views[0].center.every((x, i) => Math.abs(x - at[i]) < 0.01),
@@ -327,7 +328,7 @@ await probe(async (open) => {
   await stands(middleOfAll);
   await desk.keyboard.press('Escape');
   await stands(center);
-  await desk.evaluate(() => mini.change({ chart: 'log' }));
+  await desk.evaluate(() => mini.change({ chart: 'band' }));
   await stands(middleOfAll);
   await desk.evaluate(() => mini.change({ chart: 'disc' }));
   await stands(center);

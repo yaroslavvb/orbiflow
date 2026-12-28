@@ -1,8 +1,7 @@
 // Pen, finger, pinch, turn, catch and handoff on every chart.
 //   node test/mini-input.browser.mjs [page.html]
 import assert from 'node:assert/strict';
-import { charts } from '../mini/charts.js';
-import { sampleFor } from '../mini/test/kit.js';
+import { sampleFor, shaped } from '../mini/test/kit.js';
 import { probe } from './mini-probe.mjs';
 
 function exercise({ sig, chart, pans, level, up }) {
@@ -29,7 +28,7 @@ function exercise({ sig, chart, pans, level, up }) {
     Object.defineProperty(event, 'timeStamp', { value: performance.now() });
     canvas.dispatchEvent(event);
   }
-  mini.change({ sig, chart, print: 'clocks', paused: true, playing: false, shutter: 0 });
+  mini.change({ sig, chart, print: 'clocks', paused: true, playing: false });
   const start = draw(2);
   check(start.view.chart === chart, 'wrong chart');
   function catchRun(label) {
@@ -100,7 +99,7 @@ await probe(async (open) => {
   const count = await page.locator('#dock h1 small').innerText();
   assert.match(count, /[0-9]+k lines$/);
   assert.ok((await page.title()).endsWith(count.trim()));
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { id, pans, level, along } = chart;
     // Take hold above the middle where a picture goes round that.
     const up = along && !level ? 0.54 : 0;
@@ -108,7 +107,7 @@ await probe(async (open) => {
   }
   console.log(
     'Mini paused input OK on',
-    charts.length,
+    shaped.length,
     'charts. Pen, finger, pinch, turn, catch and handoff.',
   );
 });
