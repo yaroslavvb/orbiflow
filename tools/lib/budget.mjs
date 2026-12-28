@@ -14,7 +14,7 @@ const ALSO = ['*642', '23i', 'fff', 'oo', 'o3x', '*442', '2222'];
 /** Assignments of Time + Color: his own (the page opens with it), two that turn time round, colours alone and times alone on a surface of each other kind. */
 const ASSIGNED = [['*642', 'c2.0.0.1_t2.0.0.1'], ['*642', 't2.r0.0.1'], ['*442', 't2.r0.r0.r0'], ['3333', 'c3.1.1.1'], ['632', 't2.1.0'], ['*532', 'c2.1.1.1'], ['22i', 't2.1.1']];
 const TAKES = ['jets', 'scrolls', 'clocks', 'draw'];
-/** Pictures that a hand has gone far into, which are drawn in another way: past 16 times on the hyperbolic plane and on a ball, a hundred times by the far point of Riemann's sphere. */
+/** Pictures that a hand has gone far into, which are drawn in another way: past 16 times on the hyperbolic plane, a hundred times by the far point of Riemann's sphere. (A ball stands at 8, as near as the page lets anybody come: the 20 is not reached.) */
 const FAR = [['3333', '20'], ['*532', '20'], ['*442', '100', '&chart=riemann']];
 /** Whose generators are lit, line by line, and in which print: turns, mirrors and glides, handles, a cusp's horocycle, a ball's, a strip's. */
 const LIT = [['*642', 'chain'], ['3333', 'clocks'], ['o3x', 'pebbles'], ['oo', 'weave'], ['23i', 'quotient'], ['*532', 'jets'], ['632', 'weave'], ['22i', 'scrolls']];
@@ -33,10 +33,10 @@ function shownIn(view, prints, has) {
  * Unfold and Zip it up), and beside it
  *   page     what the bare address opens
  *   more     every print on the surfaces that ask for other work;   far   and where a hand has gone far in
- *   marks    the marks shown over every chart
+ *   marks    the marks shown over every chart: news under the Jets alone, for of the other three prints that come here the page shows them anyway (marksDefault, src/page-ask.js), and the view is the grid's once more
  *   ways     each line of Play's list lit under the mouse while Play runs: the glide of *642 took 60 ms a frame for weeks, and nobody had looked (Mon 28 Dec 2026)
  *   cards    each card that the page can open, over the view that it opens in
- *   tc       Time + Color on the prints that take it
+ *   tc       Time + Color on the prints that take it (TAKES: by name, where the page has a word of its own for it, takesTc in src/print-kinds.js)
  * `lists`: the page's own (sharp-layers-lists.mjs), so that a print or a chart that comes to them is in the table the same day.
  */
 export function viewsOf(lists) {
@@ -78,6 +78,7 @@ export function nightOrder(views, night, n = 8) {
  * Given to a page after its clock, the counters and golden.mjs's answers, and before its own scripts. The hands of the net (netPage, sharp-layers.mjs) go by its window.__step.
  *   beats    the frames of a phase that are counted. 24: what comes round every second, third, fourth, sixth and eighth picture (the meter's looks, the finer window's filling) is in them as often as in any other 24
  *   setOut   the frames before them, in which a motion gets going (Play takes a third of a second for it). The hand goes half of all its frames one way and comes home in the others, so what comes after it is the same view
+ *            (not where the picture is as near as it goes: a zoom does not get in there, and comes out)
  */
 export function budgetPage({ beats = 24, setOut = { rest: 0, drag: 6, zoom: 6, play: 20 }, px = 24, touch = false } = {}) {
   // (a page that is timed has no counters in it, and says for each frame how long the card took for it)

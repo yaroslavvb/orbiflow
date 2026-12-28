@@ -24,7 +24,16 @@
 // one asks for more than nine in ten of its kind, the page shows a view no more, or an error was logged. 2: it could not run.
 //
 // What it does not see: how long a frame takes on his devices (the counts are what the page asks, and card and engine are Chrome's on this machine); what no call and no line shows, as a slower shader over the same pixels, or the browser
-// laying one pane over another; and what the page's worker does on a thread of its own (src/geo-worker-client.js).
+// laying one pane over another; and what the page's worker does on a thread of its own (src/geo-worker-client.js). Nor a card that is late: on this clock one that is 20 to 70 ms late loses no picture (five views, two builds).
+//
+// What some of its cells do not hold yet (a second reader, Mon 28 Dec 2026): some 540 of the 6,447. Until the hand is mended and those views are counted anew, their numbers say nothing of what their names say:
+//   lit, on a phone, drag and zoom           Play's list lies over the middle of the pane there, and the hand comes down on it: the picture stands, or goes on by itself
+//   unfold, on a phone, zoom (not its end)   the wheel goes beside the window, where the Pattern's own canvas waits meanwhile
+//   scissors, Play                           it does not start while they are on
+//   far, on a ball                           the page lets nobody come nearer than 8 times, whatever the address says
+//   far, on a ball and on Riemann's sphere   the zoom cannot go in, goes out, and does not come home: Play is counted at 3.5 and 43.5 times, on a phone at 0.9 and 11.8
+//   marks, of any print but the Jets         the grid's own view once more, for the page shows the marks there anyway
+// Nothing tells of such a cell by itself: a hand that moves nothing passes, and so would a view whose chart, tab or zoom the page answers otherwise (it is asked for its print alone; on that day all of the desktop's had the chart and the tab they say).
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
