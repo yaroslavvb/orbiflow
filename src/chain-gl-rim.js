@@ -4,7 +4,7 @@
 // them are let go (chain-gl-insts.js, setFadeZUniform). So its disc ended in a ring of bare ground, 7 px wide, where the folding painter has the pattern up to the rim: in a
 // zoom the ring came, or went, in the one picture in which the painters change, and the disc's outline with it (found Sun 27 Dec 2026, at 1.3 times on 222222 and 2 times on
 // 22222; of what he saw on Fri 11 Dec, 22:04: "the outline of the thing just appears and disappears"). The ground there has the print's own light now, by as much as is missing
-// of it; and the folding painter, whose atlas has less than that so far out, has the same in its last three pixels (domain-gl-shaders.js, uPrintMean). His word for the rim, of
+// of it; and the folding painter, whose atlas has less than that so far out, comes to the same in its last three pixels on the way to the zoom at which it gives way (domain-cell.js, rimSeen). His word for the rim, of
 // the Jets, Thu 17 Dec 2026, 09:55: "I want the rim to have the color of the location … at infinity".
 
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
