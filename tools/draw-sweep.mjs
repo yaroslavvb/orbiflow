@@ -50,6 +50,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { DEVICES, contextOf } from './lib/devices.mjs';
 import { loadPlaywright, resolveChromeBin, REPO_ROOT } from './lib/playwright.mjs';
+import { inkOfDrawing } from './check/helpers/drawing-seen.mjs';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('--')), rest = args.filter((a) => !a.startsWith('--'));
@@ -132,19 +133,10 @@ try {
       }
     };
     const line = (a, b, n = 18, wob = 0) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + wob * Math.sin(7 * t)]; });
-    const st = () => page.evaluate(() => {
+    const st = async () => ({ ink: await inkOfDrawing(page), ...await page.evaluate(() => {
       const o = window.orbiflow, d = o.draw(), u = d.ui || {}, cv = document.getElementById('drawing');
-      // (ink on the print's own canvas, where it is the one that shows: every 16th pixel of the middle half)
-      let ink = -1;
-      try {
-        if (cv && !cv.hidden && cv.width) {
-          const g = cv.getContext('2d'), w = cv.width, h = cv.height, x0 = Math.floor(w / 4), y0 = Math.floor(h / 4), px = g.getImageData(x0, y0, Math.floor(w / 2), Math.floor(h / 2)).data;
-          ink = 0;
-          for (let i = 3; i < px.length; i += 64) if (px[i] > 24) ink++;
-        }
-      } catch { ink = -2; }
-      return { on: !!d.on, copies: d.copies || 0, drawn: d.drawn || 0, ms: d.ms || 0, problem: d.problem || '', why: d.why || '', loop: !!d.loop, N: d.N || 1, shutter: d.shutter || '', items: u.items || 0, strokes: u.strokes || 0, wheels: u.wheels || 0, cannons: u.cannons || 0, gap: u.gap || 0, open: u.open || 0, closed: u.closed || 0, seams: u.seams || 0, never: u.never || 0, chip: u.chip || '', solve: !!u.solveShown, ink, hidden: !!(cv && cv.hidden) };
-    });
+      return { on: !!d.on, copies: d.copies || 0, drawn: d.drawn || 0, ms: d.ms || 0, problem: d.problem || '', why: d.why || '', loop: !!d.loop, N: d.N || 1, shutter: d.shutter || '', items: u.items || 0, strokes: u.strokes || 0, wheels: u.wheels || 0, cannons: u.cannons || 0, gap: u.gap || 0, open: u.open || 0, closed: u.closed || 0, seams: u.seams || 0, never: u.never || 0, chip: u.chip || '', solve: !!u.solveShown, hidden: !!(cv && cv.hidden) };
+    }) });
     const act = (what, arg) => page.evaluate(([w, a]) => window.orbiflow.drawDo(w, a), [what, arg]);
     // The chosen thing in the hand: `mid` and `end` are where the stroke that made it began and ended. Carried by
     // its middle, sized by its end, and each undone; the drawing is left as it was found. What failed goes to `want`.

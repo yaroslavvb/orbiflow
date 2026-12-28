@@ -253,6 +253,7 @@ export const FILES = [
   'draw/at-each-of-his-screens-the-bar-is-under-the-hand-it-covers.mjs',
   'draw/draw-many-strokes-are-laid-from-tiles-the-picture-is-the.mjs',
   'draw/a-moving-picture-of-the-drawing-is-laid-by-the-graphics-chip.mjs',
+  'draw/a-drawing-that-stands-with-many-moving-things-is-the-cards-too.mjs',
   'draw/draw-under-a-pencil-the-hand-that-holds-it-makes-no-mark-one.mjs',
   'draw/draw-keeps-what-was-on-the-screen-a-cannon-solve-closed-is.mjs',
   'draw/a-link-opens-the-drawing-that-was-made.mjs',

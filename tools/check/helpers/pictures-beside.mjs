@@ -1,4 +1,8 @@
-// How far apart two pictures of one place on the screen are: PNGs of one size, as page.screenshot gives them.
+// The Pattern as it stands on the screen, and how far apart two such pictures are: PNGs of one size.
+
+/** What lies over the picture and is no part of it: the keys, the card of the title with its numbers, and the bars. */
+const OVER = '#draw-bar, .win-bar, .ctrl-bar, #ctrl-bar, .app > .top, .fps-row, #shader-progress { visibility: hidden !important }';
+export const patternShot = (page) => page.locator('#stage2').screenshot({ scale: 'device', style: OVER });
 
 /**
  * { mean (of the largest difference of a pixel's three colours, of 255), over (the share of the pixels where that is more than 32), block (the same for the means of blocks of 8 by 8 pixels: the largest) }, as src/draw-beside.js says of the
@@ -16,6 +20,8 @@ export const picturesBeside = (page, a, b) => page.evaluate(async ([a, b]) => {
     for (let k = 0; k < 3; k++) s[j + k] += p[i + k] - q[i + k];
     colours.set(c, (colours.get(c) || 0) + 1);
   }
+  let ground = 0;
   for (const d of s) block = Math.max(block, Math.abs(d) / 64);
-  return { mean: sum / (w * h), over: over / (w * h), block, ink: 1 - Math.max(...colours.values()) / (w * h) };
+  for (const n of colours.values()) ground = Math.max(ground, n);
+  return { mean: sum / (w * h), over: over / (w * h), block, ink: 1 - ground / (w * h) };
 }, [a.toString('base64'), b.toString('base64')]);

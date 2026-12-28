@@ -1,6 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { EUCLID_FRIEZES } from '../../../src/euclid-rosette.js';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { inkOfDrawing } from '../helpers/drawing-seen.mjs';
 
 // ---- Draw's moving picture, laid by the graphics chip (Sun 13 Dec 2026) ----
 // A moving frame of Draw went by a 2D canvas: painted there, handed to the chip as a picture, and blurred. On his
@@ -105,18 +106,12 @@ section('Draw in motion (his note of Sat 12 Dec 2026, 19:51: "It should support 
     cut.length ? `(${cut.map((r) => `${r.sig} ${r.chart}, ${r.kind}: ${r.b.regions} copies, a block at most ${r.b.block.toFixed(1)}`).slice(0, 4).join('; ')})` : `no frame had such a copy (${rows.filter((r) => r.b && r.b.tiles).map((r) => `${r.sig} ${r.chart}, ${r.kind}`).join('; ')})`);
 
   // -- the motion, at each of his screens: Play, and a hand's drag, by the chip; then the sharp picture
-  const look = (P) => P.evaluate(() => {
-    const o = window.orbiflow, d = o.draw(), f = o.fidelity.get(), m = d.mesh || {}, cv = document.getElementById('drawing');
-    let ink = -1;
-    try {
-      const g = cv.getContext('2d'), w = cv.width, h = cv.height, px = g.getImageData(Math.floor(w / 4), Math.floor(h / 4), Math.floor(w / 2), Math.floor(h / 2)).data;
-      ink = 0;
-      for (let i = 3; i < px.length; i += 64) if (px[i] > 24) ink++;
-    } catch { ink = -2; }
+  const look = async (P) => ({ ink: await inkOfDrawing(P), ...await P.evaluate(() => {
+    const o = window.orbiflow, d = o.draw(), f = o.fidelity.get(), m = d.mesh || {};
     // (each pop the page keeps, and whether the two looks it compared both went through a shutter)
     const ev = (f.events || []).map((e) => ({ seq: e.seq, blurred: e.renderPathFrom === '2d-blur' && e.renderPathTo === '2d-blur' }));
-    return { shutter: d.shutter || '', baked: !!d.baked, on: !!m.on, why: m.why || '', chip: m.frames || 0, canvas: m.byCanvas || 0, makes: m.tileMakes || 0, warmed: !!m.warmed, tiles: !!m.tiles, tilesOn: !!(d.tiles && d.tiles.on), pops: typeof f.pops === 'number' ? f.pops : (f.pops && f.pops.count) || 0, seq: ev.length ? ev[ev.length - 1].seq : 0, ev, ink, moving: !!o.state().moving };
-  });
+    return { shutter: d.shutter || '', baked: !!d.baked, on: !!m.on, why: m.why || '', chip: m.frames || 0, canvas: m.byCanvas || 0, makes: m.tileMakes || 0, warmed: !!m.warmed, tiles: !!m.tiles, tilesOn: !!(d.tiles && d.tiles.on), pops: typeof f.pops === 'number' ? f.pops : (f.pops && f.pops.count) || 0, seq: ev.length ? ev[ev.length - 1].seq : 0, ev, moving: !!o.state().moving };
+  }) });
   // The pops of the hand-over to the sharp picture and of the picture at rest after it: those counted since `a` that
   // are not between two looks through a shutter (one the page no longer keeps is counted). After a release the globe
   // coasts for up to a second, and such a pop is the motion's own: a late frame's longer step, which a machine with
@@ -206,7 +201,7 @@ section('Draw in motion (his note of Sat 12 Dec 2026, 19:51: "It should support 
   ok(moved.length === 0 && runs >= 20 && byChip === runs && withTiles >= 9, 'at each of his screens, the laptop, the iPad and both phones, in their own windows and in Spacesheep\'s frame, Play at 16 times and a hand\'s drag of the picture go by the chip (but for a frame or two as the motion begins, which the pane does not blur): through the pane\'s shutter in Poincaré\'s disc and in the plane, through the print\'s own on the globe',
     moved.length ? moved.slice(0, 6).join('; ') : `(${runs} views at ${pickDevices('all').length} screens; ${withTiles} of them with the lines from tiles)`);
   ok(cold.length === 0, 'the chip\'s part is ready before the first moving frame: the shutter\'s own pictures of the tiles are made while the picture stands, and none in a frame of the motion', cold.slice(0, 6).join('; '));
-  ok(blunt.length === 0, 'and when the motion ends the sharp picture is back on the print\'s own canvas, with no copy popped', blunt.slice(0, 6).join('; '));
+  ok(blunt.length === 0, 'and when the motion ends the sharp picture is back, on the print\'s own canvas or on the card\'s, with no copy popped', blunt.slice(0, 6).join('; '));
   ok(told.length === 1, 'where the chip is not asked, the canvas lays the frame as before, through the same shutter, and the page says why', told.join('; '));
   ok(errors.length === err0, 'and nothing is logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 34);

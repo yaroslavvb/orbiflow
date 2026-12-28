@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { picturesBeside } from '../helpers/pictures-beside.mjs';
+import { patternShot, picturesBeside } from '../helpers/pictures-beside.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
 
 // ---- A link opens the drawing (principle 5: "Every piece of state is in the address, so a link reopens what he saw") ----
@@ -27,13 +27,16 @@ section('Draw in a link: a new browser that opens the address in the bar shows t
     await act(P, 'tool', 'hand');
   };
   /** The picture at one moment of the print's time. */
-  const still = async (P) => { await P.evaluate(() => window.orbiflow.waitShaders()); await P.evaluate(() => window.orbiflow.draw(0.37)); await waitFrames(P, 4); return P.locator('#stage2').screenshot({ scale: 'device', style: '#draw-bar, .win-bar, .ctrl-bar { visibility: hidden !important }' }); };
+  const still = async (P) => { await P.evaluate(() => window.orbiflow.waitShaders()); await P.evaluate(() => window.orbiflow.draw(0.37)); await waitFrames(P, 4); return patternShot(P); };
   const VIEWS = [
     ['∗642 in Poincaré\'s disc, moved', 'k=*642&marks=0', async (P) => { await act(P, 'tool', 'hand'); await drag(P, [-2, 1], [1, -1.5]); }], ['∗237 in Klein\'s, zoomed', 'k=*237&chart=klein&z=2.4&marks=0'], ['3333 with colours', 'k=3333&tc=c2.1.1.0&marks=0'], ['oo on the band', 'k=oo&chart=band&marks=0'], ['3333 after a cut', 'k=3333&marks=0', (P) => P.evaluate(() => { const o = window.orbiflow; o.setDecompose(true); o.choose(null); o.choose({ f: 0 }); o.choose({ f: 1 }); o.cut(); o.setDecompose(false); })],
     ['2222 in the plane', 'k=2222&marks=0'], ['∗442 with times', 'k=*442&tc=t2.1.0.0&marks=0&z=1.6'], ['632 in the projective chart', 'k=632&chart=proj&marks=0'], ['o on Riemann\'s sphere', 'k=o&chart=riemann&marks=0'], ['a frieze in its ring', 'k=22i&chart=ring&marks=0'], ['a rosette', 'k=*5.&marks=0'],
     ['∗532 on the globe', 'k=*532&marks=0'], ['332 in the stereographic chart', 'k=332&chart=stereo&marks=0'], ['532 on Peirce\'s square', 'k=532&chart=peirce&marks=0'],
   ];
   const apart = [], sizes = [], far = [];
+  // (A line is told on a grid of a twelfth of its width: its edge may stand 3 px of the screen's beside where it was, in a copy that the chart shows large, and on a globe its end a little farther along the limb. A thing that is
+  // missing, or stands half a block away, changes a block of 8 by 8 by half of all it can and more)
+  const HALF = 128;
   for (const [name, hash, before] of VIEWS) {
     const at = contextOf(name.startsWith('∗532') ? phone : laptop), { ctx, page: P } = await openBare(at, `${hash}&print=draw`);
     await up(P); await rest(P);
@@ -44,7 +47,7 @@ section('Draw in a link: a new browser that opens the address in the bar shows t
     await up(Q); await rest(Q); await Q.waitForTimeout(500);
     const theirs = await drawn(Q), b = await still(Q), d = await picturesBeside(Q, a, b);
     sizes.push(mine.bar.length); far.push([d.block, name]);
-    if (!(mine.ui.items === 5 && theirs.ui.items === 5 && theirs.ui.lent && theirs.bar === mine.bar && theirs.kept === '' && d.ink > 0.005 && d.block < 60 && d.mean < 2 && d.over < 0.02)) apart.push(`${name}: ${theirs.ui.items} things of ${mine.ui.items}, ${theirs.bar === mine.bar ? 'the same address again' : `the address ${mine.bar} became ${theirs.bar}`}, mean ${d.mean.toFixed(2)} of 255, ${(100 * d.over).toFixed(2)} % of the pixels apart, a block of 8 by 8 at most ${d.block.toFixed(0)}, ink ${(100 * d.ink).toFixed(1)} %`);
+    if (!(mine.ui.items === 5 && theirs.ui.items === 5 && theirs.ui.lent && theirs.bar === mine.bar && theirs.kept === '' && d.ink > 0.005 && d.block < HALF && d.mean < 2 && d.over < 0.02)) apart.push(`${name}: ${theirs.ui.items} things of ${mine.ui.items}, ${theirs.bar === mine.bar ? 'the same address again' : `the address ${mine.bar} became ${theirs.bar}`}, mean ${d.mean.toFixed(2)} of 255, ${(100 * d.over).toFixed(2)} % of the pixels apart, a block of 8 by 8 at most ${d.block.toFixed(0)}, ink ${(100 * d.ink).toFixed(1)} %`);
     await ctx.close(); await ctx2.close();
   }
   far.sort((x, y) => y[0] - x[0]);
