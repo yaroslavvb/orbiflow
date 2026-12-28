@@ -25,23 +25,22 @@ export const inkGLSL = `
   // A small sheet has the squares of both, spread twice. It comes from the same program, for two
   // of that size would take long to build.
   uniform sampler2D strong;
-  uniform int small;
+  uniform float show; // one for a picture, and zero for the sheets that others are made from
   vec4 spread(vec2 p) {
     vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
     return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
   }
   // What a picture has over the fluid. Sheets still hang in the air, and thin ink ends, or old
   // threads would lie about like a cloth.
-  uniform float show;
   vec4 finish(vec2 p, vec4 ink) {
     if (show == 0.) return ink;
     float shows = 1.;
-    vec4 hangs = lay(listAt(p),p,p,-1.,0.,seconds,0.,shows);
-    return hangs+shows*smoothstep(.05,.35,ink.a)*ink;
+    vec4 hangs = lay(listAt(p),p,p,-SLIT,0.,seconds,0.,shows);
+    return hangs+shows*smoothstep(.2,.6,ink.a)*ink;
   }
   vec4 meet(vec2 p) {
     vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
-    if (small == 1) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
+    if (show == 0.) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
     float lead = ink.a-other.a+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
@@ -110,10 +109,10 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       const walks = winds.around(now, now - kept.way, now + later.way);
       const inputs = { dye, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
       run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => {
-        meet(strong, { ...inputs, strong: spare, small: 1, show: 0 });
+        meet(strong, { ...inputs, strong: spare, show: 0 });
         spread(spare, { strong });
         spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, small: 0, show: 1 });
+        meet(dye, { ...inputs, strong, show: 1 });
       });
       return dye;
     },

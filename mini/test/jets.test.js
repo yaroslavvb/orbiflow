@@ -178,8 +178,8 @@ test('every picture gets one step of the fluid, and a paused launch runs for a w
       draw({ delta, paused });
       return (halves - before) / 2;
     };
-    // That takes 1.2 seconds of the pattern at once.
-    if (paused) assert.deepEqual([picture(0, true), picture(0, true)], [72, 0]);
+    // That takes three seconds of the pattern at once.
+    if (paused) assert.deepEqual([picture(0, true), picture(0, true)], [180, 0]);
     for (let i = 0; i < 3600; i++) assert.equal(picture(1 / 60), 1);
     // Another screen still runs the fluid at the same speed.
     const slower = range(720).map(() => picture(1 / 72));
@@ -265,7 +265,7 @@ function clockwork(hash) {
     const { kept, later, past, future, clocks = [0, 0] } = inputs;
     agree(at(kept) + PERIOD * clocks[0], seconds - total(past), 'the ink that is laid');
     if (later) agree(at(later) + seconds + total(future), PERIOD * clocks[1], 'the ink that is caught');
-    if (inputs.small === 0) times.push(seconds);
+    if (later && inputs.show) times.push(seconds);
     assert.ok(!hung.has(kept) && !hung.has(later), 'what hangs in the air flows on');
     hung[inputs.show ? 'add' : 'delete'](target);
     assert.ok(seconds < 0.17 || moment.has(kept), 'a walk leads to an empty sheet');
@@ -292,10 +292,13 @@ function clockwork(hash) {
 
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
   const [, rule] = walkGLSL.match(/ part = (.*);\n/);
-  const partOf = Function('left', 'size', 'ceil', 'return ' + rule);
+  const partOf = Function('left', 'size', 'return ' + rule.replace(/ceil|max/g, 'Math.$&'));
   for (const m of [1, 7, 8, 11]) {
-    for (const quarters of [1, 2, 3, 4]) {
-      const whole = (quarters * PERIOD) / (4 * stretchesOf(m));
+    const stretches = stretchesOf(m);
+    // A picture at 60 or 120 a second need not come at a quarter of a stretch.
+    for (const step of range(120 * PERIOD)) {
+      const now = ((step + 1) * stretches) / (120 * PERIOD);
+      const whole = ((now - Math.ceil(now) + 1) * PERIOD) / stretches;
       for (const [size, most] of [
         [whole, 1],
         [1 / 60, 2],
@@ -303,7 +306,7 @@ test('the steps of a walk end at the same parts of a stretch, however much of it
       ]) {
         let left = whole;
         for (let steps = 0; left > 1e-9; steps++) {
-          const part = partOf(left, size, Math.ceil);
+          const part = partOf(left, size);
           assert.ok(part > 0 && part < 1.2 * size && steps < most, `a step of ${part} s of ${left}`);
           left -= part;
           close(left / size, Math.round(left / size));

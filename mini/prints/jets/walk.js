@@ -39,7 +39,7 @@ const walk = (name, way, sheet, lengths) => `
         // The jets beside the way of the next 60th of a second.
         vec4 list = listAt(p-drift(v,p,way/120.));
         float size = swift(list,v) ? 1./240. : dot(far,far) > 1. ? 1./60. : left;
-        part = left-size*(ceil(left/size-.2)-1.);
+        part = left-size*max(0.,ceil(left/size-.2)-1.);
         vec2 middle = p-drift(v,p,.5*way*part);
         v = ${name}Wind(i,middle);
         vec2 from = p-drift(v,middle,way*part);
@@ -56,7 +56,7 @@ const walk = (name, way, sheet, lengths) => `
 
 export const walkGLSL = `
   uniform sampler2D ${names};
-  const float FADE = .33; // what the ink loses by the second
+  const float FADE = .25; // what the ink loses by the second
   // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
   // sixteen texels weigh next to nothing, so five looks do.
   vec4 sharp(sampler2D sheet, vec2 p) {
@@ -67,15 +67,15 @@ export const walkGLSL = `
       + m.x*(a.y*read(sheet,at+vec2(x.x,-1.)/n) + b.y*read(sheet,at+vec2(x.x,2.)/n));
     return clamp(ink/(1.-(a.x+b.x)*(a.y+b.y)),0.,1.);
   }
-  // Where the flow has pressed ink together several texels of the sheet come into one. Take
-  // the mean of three places along them there, or the edges would have stairs.
+  // Where the flow has pressed ink together several texels of the sheet come into one. Take the mean
+  // of as many looks, or a thread would break into dots. More than a dozen are a seam between pages.
   vec4 pressed(sampler2D sheet, vec2 p) {
     vec2 n = vec2(textureSize(sheet,0)), x = dFdx(p), y = dFdy(p);
     vec2 across = length(x*n) > length(y*n) ? x : y;
-    float texels = length(across*n);
-    vec4 ink = sharp(sheet,p);
-    if (texels < 1.2 || texels > 8.) return ink;
-    return (ink+sharp(sheet,p-across/3.)+sharp(sheet,p+across/3.))/3.;
+    float texels = length(across*n), looks = texels > 12. ? 1. : max(1.,ceil(texels-.2));
+    vec4 ink = vec4(0.);
+    for (float i = .5; i < looks; i++) ink += sharp(sheet,p+(i/looks-.5)*across)/looks;
+    return ink;
   }
   ${walk('laid', 1, 'kept', 'past')}
   ${walk('coming', -1, 'later', 'future')}`;

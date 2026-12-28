@@ -87,7 +87,7 @@ const texels = `
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
   }
-  // The place of p in the disc, and that of q from the same page on, beyond its edge too.
+  // The place of p in the disc, and that of a q near it, also where the way leaves the page of p.
   vec2 spotOf(vec2 p) { return fromPage(fract(p*side)); }
   vec2 spotFrom(vec2 p, vec2 q) { return spotOf(p)+(q-p)*side*span; }
   // How long a short way on the page is on the surface, and the sides of a texel in the disc.

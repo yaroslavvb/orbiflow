@@ -30,7 +30,10 @@ jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = tex
 function shader(names, given) {
   const functions = names.map((name) => {
     const [, args, body] = code.match(RegExp(`\\n  \\w+ ${name}\\((.*)\\) (\\{.*\\}|\\{[^]*?\\n  \\})\\n`));
-    const lines = body.replace(/\b(float|int|vec\d) (?=\w)/g, 'let ').replace(/\bshows\b/g, 'shows[0]');
+    const lines = body
+      .replace(/\b(float|int|vec\d) (?=\w)/g, 'let ')
+      .replace(/\bshows\b(?!\))/g, 'shows[0]')
+      .replace('let shows[0] =', 'const shows = [];\nshows[0] =');
     return `function ${name}(${args.replace(/(inout )?\w+ (?=\w)/g, '')}) ${lines}`;
   });
   const all = { ...language, ...given };
@@ -39,7 +42,7 @@ function shader(names, given) {
 
 test('a ribbon has all that crossed its line, each part since the moment when it did', () => {
   const [speed, soft, began] = [20, 0.04, 10]; // radii a second, a texel in radii, and a moment
-  const jet = { owners: [0], copies: [vector(0, 0.2, 1, 1)], phases: 1, divisions: 1, HALF: 1 };
+  const jet = { owners: [0], copies: [vector(0, 0.2, 1, 1)], phases: 1, HALF: 1, SLIT: 1.6 };
   const sheet = (_, __, time, across) => ({ rgb: vector(time, across, 1), a: 1 });
   const same = (p) => p;
   const places = { spotOf: same, spotFrom: (_, q) => q, wayTo: same, seen: same, grain: () => soft };
@@ -67,9 +70,9 @@ test('a ribbon has all that crossed its line, each part since the moment when it
           assert.ok(Math.abs(late) < soft / speed, `the ink at ${x} is ${late} s off`);
         }
         // In the air it goes from the slit to the line. What is higher is wider and darker, and lands later.
-        const here = vector(x - 1.6, y);
-        if (Math.abs(y) > 1 || here.x < soft - 1 || here.x > 1 + soft) continue;
-        const [later, aside, light, there] = whole(() => lay(list, here, here, -1, 0, began, 0, [1]));
+        const here = vector(x - 2.1, y);
+        if (Math.abs(y) > 1 || here.x < soft - 1.6 || here.x > 1 + soft) continue;
+        const [later, aside, light, there] = whole(() => lay(list, here, here, -1.6, 0, began, 0, [1]));
         assert.ok(Math.abs(there - 1) < 1e-9 && light <= 1, `a gap in the air at ${here.x}`);
         assert.ok(Math.abs(aside / light) <= Math.abs(y) + 1e-9, 'it opens upward');
         assert.ok(later / light > (way * began) / PERIOD + 0.5 - 1e-9, 'it lands later');
@@ -90,6 +93,40 @@ test('a ribbon has all that crossed its line, each part since the moment when it
     ].map((steps) => over(1, ...steps));
     assert.ok(once > 0.4 && once < 0.6 && Math.abs(twice - once) < 0.02, `a rim of ${once} and ${twice}`);
     assert.equal(over(0, [1.02, 1.06]), 0);
+  }
+});
+
+test('a place belongs to the nearest jet, in whatever order they stand in a list', () => {
+  const two = { owners: [0, 1], copies: Array(2).fill(vector(0, 0.2, 1, 1)), phases: 1, HALF: 1, SLIT: 1.6 };
+  const same = (p) => p;
+  const wayTo = (z, i) => vector(z.x, z.y - i); // the second one stands to the left
+  const { lay } = shader(['lay', 'timeOf'], {
+    ...{ ...two, wayTo, spotOf: same, spotFrom: same, seen: same, grain: () => 0.04 },
+    clockAt: () => vector(0.3, 1),
+    sheet: (_, i) => ({ rgb: vector(i), a: 1 }),
+  });
+  for (const y of [0.1, 0.4, 0.6, 0.9]) {
+    const here = vector(0, y);
+    for (const list of ['1200', '2100'].map((text) => [...text].map(Number)))
+      assert.equal(whole(() => lay(list, here, here, -1.6, 0, 10, 0, [1]))[0] > 0, y > 0.5);
+  }
+});
+
+test('what hangs in the air covers the ink of a picture, and is not in a sheet that is kept', () => {
+  const ink = (a) => Object.assign(vector(a / 2, a / 4, 0, a), { a });
+  for (const cover of [0, 0.3, 1]) {
+    // All sheets hang from the slit on, whatever way their time goes, and nothing flows meanwhile.
+    function lay(list, p, q, start, way, seconds, dt, shows) {
+      assert.deepEqual([p, start, way, seconds, dt, shows[0]], [q, -1.6, 0, 7, 0, 1]);
+      shows[0] -= cover;
+      return cover;
+    }
+    const given = { seconds: 7, SLIT: 1.6, listAt: () => [1, 0, 0, 0], lay };
+    const finish = (show, a) => whole(() => shader(['finish'], { ...given, show }).finish(0, ink(a)));
+    close(finish(0, 0.1), [0.05, 0.025, 0, 0.1]);
+    close(finish(1, 0.1), range(4).fill(cover), 'thin ink stays');
+    const thick = [0.4, 0.2, 0, 0.8].map((v) => cover + (1 - cover) * v);
+    close(finish(1, 0.8), thick);
   }
 });
 

@@ -3,8 +3,9 @@
 // Where time turns round, a view begins with a solve, which puts the flow and the ink on film.
 //
 // The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
-// reach a texel, push(p,v) gives the flow after their push, and lay(list,p,…) the ink that they lay.
-// One uniform, planes, is the number of pages of ink for each clock, one for all inks or one each.
+// reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
+// ink that they lay, and swift(list,v) says where a walk has to look closely. One uniform, planes,
+// is the number of pages of ink for each clock, one for all inks or one each.
 // The flow of the landing is solved already, and comes as an image.
 import { PERIOD, pictureHz } from '../../clock.js';
 import { atlas, clocksOf } from './atlas.js';
@@ -15,9 +16,9 @@ import { filmed, flowing, inkGLSL, inkSize } from './ink.js';
 import { pressureOf } from './pressure.js';
 import { reach, walkGLSL, windsOf } from './walk.js';
 
-// The steps of a launch that is paused, or a single injection on a cold grid would freeze a few
-// isolated dots. And those of a solve.
-const launch = 1.2 * pictureHz;
+// The steps of a launch that is paused, or the page would stand at the round heads with which the
+// streams begin. And those of a solve.
+const launch = 3 * pictureHz;
 const solve = periods.ink * PERIOD * pictureHz;
 
 export function fluid(gpu, scene, run, tc, source, image) {

@@ -51,7 +51,9 @@ const jetsGLSL = (jets, copies) => `
   float flash(float x) { return x < .07 ? smoothstep(0.,.07,x) : exp((.07-x)/.2); }
   float inked(float x) { return 1.-smoothstep(.479,.48,x)+smoothstep(.92,.921,x); }
 
-  const float HALF = 1.2; // of a slit, in radii
+  // How wide half of a slit is, and how far behind its jet it hangs, in radii. That hides the eddies
+  // behind a jet, and one beside a mirror hangs over it.
+  const float HALF = 1.2, SLIT = 1.6;
   // The way from a jet to a place of the disc, in its radii.
   vec2 wayTo(vec2 z, int i) {
     vec2 at = places[i].xy, m = vec2(1.,0.)+.25*curvature*times(bar(at),z);
@@ -91,7 +93,7 @@ const jetsGLSL = (jets, copies) => `
       int i = int(list[n])-1, id = owners[i];
       if (copies[i].z*clock.y < 0.) continue;
       float time = timeOf(copies[i],clock,seconds), x = progress(id,time);
-      float strength = smoothstep(0.,.8,seconds)*jets[id].y*(.76+1.05*flash(x)-.18*inked(x));
+      float strength = smoothstep(0.,.3,seconds)*jets[id].y*(.76+1.05*flash(x)-.18*inked(x));
       vec2 off = seen(wayTo(xy,i),i,time);
       v += dt*strength*exp(-off.x*off.x-pow(abs(off.y)/HALF,4.))*times(along(places[i].xy,xy),aheadOf(i,time));
     }

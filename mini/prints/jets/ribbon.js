@@ -17,12 +17,12 @@ export const ribbonGLSL = `
     // On the pages of the other inks it lays black, to cover them too.
     if (planes == 1) color = tonesOf(slots[id])*color;
     else if (shifted(slots[id],copies[i].x) != inkAt(p)) color = vec3(0.);
-    return inked(x)*vec4(color,1.);
+    return vec4(color,inked(x));
   }
 
   // The ink that the jets of one kind lay on what came from q to p in dt seconds, as far as it
   // shows, and how much still shows of what is below. It starts at the line where the sheets land, a
-  // radius ahead of a jet, or for what hangs in the air at the slit, a radius behind.
+  // radius ahead of a jet. What hangs in the air starts at the slit, and way 0 takes both kinds.
   vec4 lay(vec4 list, vec2 p, vec2 q, float start, float way, float seconds, float dt, inout float shows) {
     // A place belongs to the nearest jet. So a sheet and its image meet at the wall between them.
     vec2 clock = clockAt(p), here = spotOf(p);
@@ -46,12 +46,12 @@ export const ribbonGLSL = `
     // A sheet comes down upright and bends into the plane along a quarter of a circle. What is higher
     // is nearer to the eye, and so it looks wider. It has less light, for that comes from above, and
     // it lands later.
-    float up = clamp(.5-.5*a.x,0.,1.), across = mix(a.y,b.y,part)/HALF/(1.+.35*up);
+    float up = clamp((1.-a.x)/(1.+SLIT),0.,1.), across = mix(a.y,b.y,part)/HALF/(1.+.35*up);
     over *= 1.-smoothstep(1.-soft/HALF,1.+soft/HALF,abs(across));
     if (over <= 0.) return vec4(0.);
     vec4 ink = sheet(p,i,mix(now,then,part)+.025*up,across);
     // Two steps that share a crossing cover the same part of a texel at a rim, and not two parts.
-    float cover = over*ink.a, more = max(0.,cover+shows-1.);
+    float more = max(0.,over*ink.a+shows-1.);
     shows -= more;
-    return more/max(cover,1e-9)*over*vec4((.3+.7*sqrt(1.-up*up))*ink.rgb,ink.a);
+    return more*vec4((.3+.7*sqrt(1.-up*up))*ink.rgb,1.);
   }`;

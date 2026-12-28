@@ -1,6 +1,6 @@
 // Every feature of a surface carries jets. A jet starts beside its feature and blows
 // away from it, so a corner wears a flower and a cone a pinwheel. The numbers are those
-// of the full app, but for the pinwheels.
+// of the full app, but for the pinwheels and the corners.
 import { identity } from '../../copies.js';
 import { fold, homeOf } from '../../fold.js';
 import { TAU, clamp, compose, dot, flip, horo, minus, placeOf, rotation, sum, unit } from '../../math.js';
@@ -32,10 +32,10 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     const turn = (i % 2 ? 0.75 : 0.25) * wedge;
     return [jet(home, turn, apart(radius, wedge), 3.6 / order ** 2, { sway: 0.4, wander: 0.25 })];
   }
-  // Run along a mirror, so that a jet and its image are one sheet with a fold and share its push. A mirror
-  // that moves the clock or the inks would split it. Between two of those
-  // keep to the middle. On a sphere the four petals of a right angle would
-  // close into two, so spread them. The streams about a corner of high order are thinner.
+  // Run close along a mirror, so that a jet and its image are one sheet with a fold, however they sway,
+  // and share its push. A mirror that moves the clock or the inks would split it. Between two of those
+  // keep to the middle. On a sphere the four petals of a right angle would close into two, so spread
+  // them. The streams about a corner of high order are thinner.
   function corner({ home, order }) {
     const point = placeOf(home);
     const wedge = TAU / 2 / order;
@@ -48,10 +48,10 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     // second. Look along one from its normal, for it may never end.
     const look = ({ normal }, turn) => G.frame(point, sum(point, G.dual(normal)), turn);
     const mirror = beside === b ? compose(look(walls[b], right), flip(1, -1)) : look(walls[a], left);
-    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.16;
+    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.06;
     const sway = Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    return [jet(mirror, share * wedge, out, 0, { radius: r, sway, force: share < 0.2 ? 0.6 : 1 })];
+    return [jet(mirror, share * wedge, out, 0, { radius: r, sway, force: share < 0.2 ? 0.5 : 1 })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(compose(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
@@ -130,7 +130,7 @@ export function copiesOf(scene, tc, { frame, radius }) {
     for (const { inward } of copies.length < 60 ? walls : []) {
       const next = compose(inward, copy);
       if (walls.some((w) => dot(w.normal, placeOf(next)) > reach)) continue;
-      if (!copies.some((M) => G.dist(placeOf(M), placeOf(next)) < radius / 2)) copies.push(next);
+      if (!copies.some((M) => G.dist(placeOf(M), placeOf(next)) < radius / 10)) copies.push(next);
     }
   return copies.map((M) => {
     const at = project(placeOf(M));
