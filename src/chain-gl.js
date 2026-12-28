@@ -30,7 +30,6 @@ import {
 } from './chain-gl-shaders.js';
 import { besideZoom } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
-import { parseHexRgb, rgbToLin } from './gl-math.js';
 import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartWay, chartSlides, zoomGrowth } from './e-chart-motion.js';
 import { fromAnchor, placeAt, setBall } from './ball-near.js';
 import {
@@ -567,7 +566,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // The pictures before the one in hand, for the exposure of a flick (runPlannedBlur).
   const kept = createKeptPictures({
     gl: () => gl, begin: beginBlurPass, fit: (T, w, h) => sizeTarget(T, w, h, true),
-    programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => [() => drawFirst(gl, emptyVao, program, { into: kindOf('light') })]),
+    programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => ['light', 'canvas'].map((way) => () => {
+      const draw = () => drawFirst(gl, emptyVao, program, { into: kindOf(way) });
+      if (way === 'light' || !active) { draw(); return; }
+      laterDraws.push({ name: 'flowKept', way, draw });
+      soon('chain-gl.kept', () => firstDraw('flowKept'));
+    })),
   });
   const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH); };
 
@@ -647,14 +651,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // further back along the same map. The step's box is averaged once more over soft / taps1 of a step: a trapezoid,
   // a tent of two steps when soft is taps1, and still nothing ahead of the pose.
   //
-  // A flick over the hyperbolic plane is read from the two pictures before it too (chain-gl-kept.js; `seen`: what the picture shows): there the first
-  // pass lays its moments over the whole way, and the second fills the part of each, half of it to either side.
+  // A flick over the hyperbolic plane is averaged from the two pictures before it too (chain-gl-kept.js; `seen`: what the picture shows). There the first
+  // pass draws the picture out over the part of the way that one moment stands for, from its beginning on, and the last lays the moments of the whole.
   function runPlannedBlur(runPass, srcTex, dstFbo, dstW, dstH, tmp, baseArgs, plan) {
     const { G, gW, gH, srcFlipY, srcLinear, dstLinear, reprojPsu, srcRect, motion, seen } = baseArgs;
     const T = plan.span;
     const stepPart = motion && motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
-    const flick = seen && plan.passes === 2 && plan.stepPx >= FLICK_PX && motion.step > 1e-6 && !zLog && !reprojPsu && srcLinear && tmp.srgb;
+    const flick = seen && plan.passes === 2 && plan.stepPx >= FLICK_PX && motion.step > 1e-6 && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isReady();
     if (!flick) kept.forget();
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {
@@ -663,17 +667,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
       return { passes: 1, taps: plan.taps1, effective: plan.taps1, jitter: plan.jitter, span: T, moments: plan.taps1, steps: 1 };
     }
     if (flick) {
-      const picture = { ...seen, G, W: gW, H: gH }, way = kept.expose(tmp, srcTex, srcFlipY, picture, motion, plan);
-      kept.keep(srcTex, srcFlipY, picture, motion, plan, dstW, dstH);
-      if (way) {
-        const steps = way / T, part = way / KEPT_MOMENTS, most = isTouchDevice ? 24 : FLOW_MAX_TAPS;
-        const taps = Math.max(4, Math.min(most, Math.ceil(plan.stepPx * steps / KEPT_MOMENTS / TAP_PITCH_PX))), moments = KEPT_MOMENTS * taps;
-        runPass(tmp.tex, dstFbo, dstW, dstH, {
-          ...baseArgs, tau0: -part / 2, tau1: part / 2, z0: 0, z1: 0, zAll: 0, taps, phase: 0.5,
-          srcFlipY: 0, srcLinear: 1, dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
-        });
-        return { passes: 2, taps: Math.max(KEPT_MOMENTS, taps), effective: Math.floor(moments / steps), jitter: false, span: T, moments, steps };
-      }
+      const picture = { ...seen, G, W: gW, H: gH }, steps = plan.steps || 1, part = T * steps / KEPT_MOMENTS, most = isTouchDevice ? 24 : FLOW_MAX_TAPS;
+      const taps = Math.max(4, Math.min(most, Math.ceil(plan.stepPx * steps / KEPT_MOMENTS / TAP_PITCH_PX))), moments = KEPT_MOMENTS * taps;
+      runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
+        ...baseArgs, tau0: -part, tau1: 0, z0: 0, z1: 0, zAll: 0, taps, phase: 0.5,
+        srcFlipY, srcLinear, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+      });
+      kept.expose({ fbo: null, w: dstW, h: dstH }, tmp.tex, picture, motion, plan, baseArgs.dpr);
+      kept.keep(tmp.tex, picture, motion, plan, dstW, dstH);
+      return { passes: 2, taps: Math.max(KEPT_MOMENTS, taps), effective: Math.floor(moments / steps), jitter: false, span: T, moments, steps };
     }
     const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0), zAll = zLog * parts;
     runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
@@ -1406,7 +1408,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       // (the gated blur, asked for in the address alone, is the vendor's own two passes over `open`: given the step for it)
       const info = !useSlotBlur
         ? flowBlur.applyBlur({ kind: isEuclid ? 'E' : 'H', gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: chartRpx, dstW: wPx, dstH: hPx, motion: { ...blurMotion, open: exposureSpan(blurMotion) } })
-        : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel, seen: isEuclid ? null : shown(args.pictureKey, { sceneR, ground: rgbToLin(parseHexRgb(ground)) }) });
+        : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel, seen: isEuclid ? null : shown(args.pictureKey, { sceneR }) });
       if (useSlotBlur && !isEuclid && (G.chartId === DISC_ID || G.chartId === KLEIN_ID) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
       if (!useSlotBlur) noteRest();
       setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);

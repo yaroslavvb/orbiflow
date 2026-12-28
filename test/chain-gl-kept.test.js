@@ -9,7 +9,7 @@ import { fadeZ } from '../src/chain-gl-insts.js';
 import { chartGeomAt, projectInto, unproject } from '../src/chart.js';
 import { UHP_ID, BAND_ID } from '../src/chart-ids.js';
 import { psuToSO21Mat } from '../src/fidelity-math.js';
-import { apply3, mul3, smoothstep } from '../src/gl-math.js';
+import { apply3, linChanToSrgb, mul3, smoothstep, srgbChanToLin } from '../src/gl-math.js';
 import { genExp } from '../src/vendor/motion/motion-60hz.js';
 import { TAP_PITCH_PX } from '../src/exposure-spacing.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -37,7 +37,7 @@ function made() {
   };
   const kept = createKeptPictures({
     gl: () => gl, programs: { ask: () => [names], forget() {} },
-    begin(p, src, fbo, w, h, { gW, gH, srcFlipY }) { Object.assign(told, { uCssSize: [gW, gH], uDstInv: [1 / w, 1 / h], uSrcFlipY: srcFlipY, into: fbo }); return p.u; },
+    begin(p, src, fbo, w, h, { gW, gH }) { Object.assign(told, { uCssSize: [gW, gH], uDstInv: [1 / w, 1 / h], into: fbo }); return p.u; },
     fit: (T, w, h) => (T && T.w === w && T.h === h ? T : { tex: {}, fbo: {}, w, h, at: ++made }),
   });
   return { kept, told, draws, made: () => made };
@@ -54,12 +54,13 @@ const along = ({ X }, t) => psuToSO21Mat(genExp(X, t));
 
 /** Three frames of a flick whose last two steps are `before` and `now`; and what the pass of the third is told. */
 function third(G, before, now, { px = 100, pxBefore = px, steps = 2, more = {} } = {}) {
-  const it = made(), seen = { key: 'one', G, W: G.W, H: G.H, ...more }, w = 2 * G.W, h = 2 * G.H, to = { fbo: 'light', w, h };
+  const it = made(), seen = { key: 'one', G, W: G.W, H: G.H, ...more }, w = 2 * G.W, h = 2 * G.H, to = { fbo: null, w, h };
   it.kept.prepare(w, h);
-  it.kept.keep({}, 0, seen, before, planOf(pxBefore), w, h);
-  it.kept.keep({}, 0, seen, before, planOf(pxBefore), w, h);
-  const way = it.kept.expose(to, {}, 0, seen, now, planOf(px, steps));
-  return { ...it, way, told: { ...it.told } };
+  it.kept.keep({}, seen, before, planOf(pxBefore), w, h);
+  it.kept.keep({}, seen, before, planOf(pxBefore), w, h);
+  it.kept.expose(to, {}, seen, now, planOf(px, steps), 2);
+  // (what it writes is read here as the light that it is, and not as the canvas keeps it)
+  return { ...it, told: { ...it.told, uShown: 0 } };
 }
 
 /** How far inside of the rim a place of the chart is drawn, css px, as the pass counts it: -1 outside of the window. */
@@ -70,21 +71,20 @@ function insideOf(G, [x, y]) {
   return G.Rpx - Math.hypot(x - G.cx, y - G.cy);
 }
 
-test('each moment of a flick is read from the newest picture that has its place, at that place, on every chart', () => {
+test('each moment of a flick is read from the picture that has its place about as large as it was seen, at that place, on every chart', () => {
   // (a sampler that gives the place it is read at, and which picture it is; a moment by itself has all the light)
-  const picture = (which) => ([u, v]) => [u, v, which, 1];
+  const picture = (which) => ([u, v]) => [u, v, which / 2, 1];
   for (const [name, how] of CHARTS) {
     // (a view with a reach shows no more of the plane than that, and 250 px are five units of it and more: there the hand goes one and a fifth)
     const G = geomOf(how), px = /equi|log|area/.test(name) ? 1.2 * G.originScale : 250, pxBefore = 0.8 * px, before = motionOf(G, pxBefore, 0.4, 0.05), now = motionOf(G, px, -0.4, -0.1);
-    const steps = 1 + pxBefore / px, { told, way } = third(G, before, now, { px, pxBefore, steps }), sh = shader(KEPT_FS);
-    assert.ok(Math.abs(way - 1.8 * STEP) < 1e-12, `${name}: the exposure is as long as the plan says`);
+    const steps = 1 + pxBefore / px, { told } = third(G, before, now, { px, pxBefore, steps }), sh = shader(KEPT_FS);
     assert.equal(told.uPictures, 3);
     sh.set({ ...told, uSrc: picture(0), uOne: picture(1), uTwo: picture(2) });
     // where a place of this picture stood in the one before it, and in the one before that
     const home = along(now, -STEP), homes = [[1, 0, 0, 0, 1, 0, 0, 0, 1], home, mul3(along(before, -STEP), home)];
     const from = [0, 0, 0, 0], at = [0, 0, 0];
     for (let i = 0; i < KEPT_MOMENTS; i++) {
-      const t = (i + 0.5) / KEPT_MOMENTS * steps * STEP;
+      const t = (i + 1) / KEPT_MOMENTS * steps * STEP;
       // (past the step the way is that of the step before, at this one's pace: a hundred px in the time in which it went eighty)
       const S = t <= STEP ? along(now, t) : mul3(along(now, STEP), along(before, (t - STEP) * px / pxBefore));
       sh.set({ uLight: Array.from({ length: KEPT_MOMENTS }, (_, k) => (k === i ? 1 : 0)) });
@@ -92,19 +92,18 @@ test('each moment of a flick is read from the newest picture that has its place,
         const x = (gx + 0.5) / 11 * G.W, y = (gy + 0.5) / 9 * G.H, here = unproject(G, x, y);
         if (!here) continue;
         const places = homes.map((T) => { projectInto(G, apply3(T, apply3(S, here.p)), at); return [at[0], at[1]]; });
-        const enough = Math.min(8, insideOf(G, [x, y])) - 0.01, inside = places.map((p) => insideOf(G, p));
-        let k = inside.findIndex((d) => d >= enough);
-        if (k < 0) { k = inside.indexOf(Math.max(...inside)); if (!(inside[k] > 0)) k = -1; }
-        // (which of two it is, is a matter of rounding where a place stands on the border of what the first has)
-        if (inside.some((d) => Math.abs(d - enough) < 0.1 || Math.abs(d) < 0.1)) continue;
+        const inside = places.map((p) => insideOf(G, p)), off = inside.map((d) => (d > 0 ? Math.abs(Math.log2(d / insideOf(G, [x, y]))) : Infinity)), nearest = off.slice().sort((a, b) => a - b);
+        const k = off[0] < 0.4 ? 0 : nearest[0] < Infinity ? off.indexOf(nearest[0]) : -1;
+        // (which of two it is, is a matter of rounding where they have it alike, or where it stands on the border of what one of them has)
+        if (Math.abs(off[0] - 0.4) < 0.01 || (off[0] > 0.4 && nearest[1] - nearest[0] < 0.01) || inside.some((d) => Math.abs(d) < 0.1)) continue;
         const o = sh.run({ gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] }).o;
         from[k < 0 ? 3 : k]++;
         const [wx, wy] = k < 0 ? [x, y] : places[k], what = `${name}, moment ${i}, the pixel at ${x.toFixed(0)}, ${y.toFixed(0)}`;
-        assert.equal(o[2], Math.max(0, k), `${what}: read from picture ${o[2]}, wanted ${k} (${inside.map((d) => d.toFixed(1))} px inside)`);
+        assert.equal(2 * o[2], Math.max(0, k), `${what}: read from picture ${2 * o[2]}, wanted ${k} (${inside.map((d) => d.toFixed(1))} px inside)`);
         assert.ok(Math.hypot(o[0] * G.W - wx, (1 - o[1]) * G.H - wy) < 0.2, `${what}: read at ${(o[0] * G.W).toFixed(2)}, ${((1 - o[1]) * G.H).toFixed(2)}, wanted ${wx.toFixed(2)}, ${wy.toFixed(2)}`);
       }
     }
-    assert.ok(from[0] > 200 && from[1] > 5, `${name}: ${from} moments from the three pictures and from none`);
+    assert.ok(from[0] > 100 && from[1] > 5, `${name}: ${from} moments from the three pictures and from none`);
     assert.ok(from[3] < 0.03 * (from[0] + from[1] + from[2]), `${name}: ${from[3]} moments had no place in any`);
   }
 });
@@ -123,39 +122,42 @@ test('the light of the moments is the exposure\'s own, and what none of the pict
 });
 
 test('the dark ring by a disc\'s rim stays where it is in a flick, and is not drawn over the print', () => {
-  // A print laid tile by tile goes out into the ground over the last of its scene (chain-gl-insts.js, fadeZ): five pixels by the rim of a disc of 1000. All of this one is as light as 0.4, and the ground is 0.01.
-  const G = geomOf({ chart: 'disc', W: 1700, H: 1080 }), sceneR = 6, z = fadeZ(G, sceneR), ground = [0.01, 0.01, 0.01], print = 0.4;
-  const third3 = (s) => (1 + s) / Math.max(1e-6, 1 - s), out = (x, y) => smoothstep(z[0], z[1], third3(((x - G.cx) ** 2 + (y - G.cy) ** 2) / G.Rpx ** 2));
-  const light = (x, y) => print * (1 - out(x, y)) + ground[0] * out(x, y), picture = ([u, v]) => { const l = light(u * G.W, (1 - v) * G.H); return [l, l, l, 1]; };
-  const now = motionOf(G, 350), { told } = third(G, now, now, { px: 350, more: { sceneR, ground } });
-  const kept = shader(KEPT_FS), alone = shader(KEPT_FS);
-  kept.set({ ...told, uSrc: picture, uOne: picture, uTwo: picture });
-  // (as it was: one picture, and nothing known of its rim)
-  alone.set({ ...told, uPictures: 1, uFadeZ: [0, 0], uSrc: picture });
-  let worst = 0, was = 0, ring = 0;
-  for (let i = 0; i < 24; i++) for (const d of [1.5, 3, 5, 9, 20, 60, 200]) {
-    const a = 2 * Math.PI * i / 24, r = G.Rpx - d, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a), pixel = { gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] };
-    const off = Math.abs(kept.run(pixel).o[0] - light(x, y));
-    worst = Math.max(worst, off);
-    if (d < 9) ring = Math.max(ring, light(x, y));
-    was = Math.max(was, Math.abs(alone.run(pixel).o[0] - light(x, y)));
+  // A print laid tile by tile goes out into the ground over the last of its scene (chain-gl-insts.js, fadeZ): five pixels by the rim of a disc of 1000. All of this one
+  // is as light as 0.4 on a ground of 0.01, and on paper it is dark: 0.05, and the ground 0.9. The painter mixes the two as the screen keeps them, once for each of the
+  // layers that lie one over another there: with four of them as much is left of the ground as the fourth power says.
+  for (const [theme, print, bare] of [['dark', 0.4, 0.01], ['light', 0.05, 0.9]]) {
+    const G = geomOf({ chart: 'disc', W: 1700, H: 1080 }), sceneR = 6, z = fadeZ(G, sceneR), ground = linChanToSrgb(bare);
+    const cosh = (s) => (1 + s) / Math.max(1e-6, 1 - s), out = (x, y) => smoothstep(z[0], z[1], cosh(((x - G.cx) ** 2 + (y - G.cy) ** 2) / G.Rpx ** 2)) ** 4;
+    const light = (x, y) => srgbChanToLin(linChanToSrgb(print) * (1 - out(x, y)) + ground * out(x, y)), picture = ([u, v]) => { const l = light(u * G.W, (1 - v) * G.H); return [l, l, l, 1]; };
+    const now = motionOf(G, 350), { told } = third(G, now, now, { px: 350, more: { sceneR } });
+    const kept = shader(KEPT_FS), alone = shader(KEPT_FS);
+    kept.set({ ...told, uSrc: picture, uOne: picture, uTwo: picture });
+    // (as it was: one picture, and nothing known of its rim)
+    alone.set({ ...told, uPictures: 1, uFadeZ: [0, 0], uSrc: picture });
+    let worst = 0, was = 0, ring = 0;
+    for (let i = 0; i < 24; i++) for (const d of [1.5, 3, 5, 9, 20, 60, 200]) {
+      const a = 2 * Math.PI * i / 24, r = G.Rpx - d, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a), pixel = { gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] };
+      worst = Math.max(worst, Math.abs(kept.run(pixel).o[0] - light(x, y)));
+      was = Math.max(was, Math.abs(alone.run(pixel).o[0] - light(x, y)));
+      if (d < 9) ring = Math.max(ring, Math.abs(light(x, y) - print));
+    }
+    assert.ok(ring > 0.1 && was > 0.15, `${theme}: with its own picture alone the light is off by ${was.toFixed(3)}: this disc has the fault`);
+    assert.ok(worst < 0.1 * was, `${theme}: the light is off by ${worst.toFixed(4)} at the most, and was by ${was.toFixed(4)}`);
   }
-  assert.ok(ring > 0.1 && was > 0.15, `with its own picture alone the light is off by ${was.toFixed(3)}: this disc has the fault`);
-  assert.ok(worst < 0.04, `the light is off by ${worst.toFixed(3)} at the most`);
 });
 
 test('a picture is kept for the two that follow on it, and no other: rest, another print, another chart and another size let go of them', () => {
-  const G = geomOf({ chart: 'disc' }), W = G.W, H = G.H, it = made(), to = { fbo: 'light', w: 2 * W, h: 2 * H }, m = motionOf(G, 100), seen = { key: 'one', G, W, H };
+  const G = geomOf({ chart: 'disc' }), W = G.W, H = G.H, it = made(), to = { fbo: null, w: 2 * W, h: 2 * H }, m = motionOf(G, 100), seen = { key: 'one', G, W, H };
   it.kept.prepare(2 * W, 2 * H);
   assert.equal(it.made(), 2, 'room for two, made at rest');
-  const frame = (what = seen) => { const way = it.kept.expose(to, {}, 0, what, m, planOf(100)), of = way ? it.told.uPictures : 0; it.kept.keep({}, 0, what, m, planOf(100), 2 * W, 2 * H); return of; };
-  assert.deepEqual([frame(), frame(), frame(), frame()], [0, 2, 3, 3], 'the first frame has its own alone; then one more, and two');
-  assert.equal(it.draws.filter((d) => d.uPictures === 0 && d.into !== 'light').length, 4, 'each is kept once');
+  const frame = (what = seen) => { it.kept.expose(to, {}, what, m, planOf(100), 2); const of = it.told.uPictures; it.kept.keep({}, what, m, planOf(100), 2 * W, 2 * H); return of; };
+  assert.deepEqual([frame(), frame(), frame(), frame()], [1, 2, 3, 3], 'the first frame has its own alone; then one more, and two');
+  assert.equal(it.draws.filter((d) => d.uPictures === 0 && d.uShown === 0 && d.into).length, 4, 'each is kept once');
   it.kept.forget();
-  assert.deepEqual([frame(), frame()], [0, 2], 'after a rest it begins anew');
-  assert.deepEqual([frame({ ...seen, key: 'another' }), frame({ ...seen, key: 'another' })], [0, 2]);
+  assert.deepEqual([frame(), frame()], [1, 2], 'after a rest it begins anew');
+  assert.deepEqual([frame({ ...seen, key: 'another' }), frame({ ...seen, key: 'another' })], [1, 2]);
   const nearer = geomOf({ chart: 'disc', zoom: 1.01 });
-  assert.deepEqual([frame({ ...seen, G: nearer }), frame({ ...seen, G: nearer })], [0, 2]);
+  assert.deepEqual([frame({ ...seen, G: nearer }), frame({ ...seen, G: nearer })], [1, 2]);
   assert.equal(it.made(), 2, 'no moving frame made any');
 });
 
@@ -192,26 +194,23 @@ test('the pane reads the pictures before it in a flick over the hyperbolic plane
     frame(300);
     chain.noteSharpFrame();
     const before = textures;
-    const OWN = 'own own', KEPT = 'keep own own', READ = 'before keep own';
-    assert.equal(frame(300).ways, KEPT, 'the first frame of a flick has its own picture, and leaves it to the next');
-    const second = frame(300);
-    assert.equal(second.ways, READ);
-    assert.equal(second.passes[0].u.uPictures, 2);
-    const third = frame(300), last = third.passes[2].u, info = chain.blurInfo();
-    assert.equal(third.passes[0].u.uPictures, 3);
-    // (the last pass fills a sixteenth of the exposure, half of it to either side: with the middles of the sixteen that is all of it, and nothing ahead of the pose)
-    assert.ok(Math.abs(last.uLabSpan[0] + last.uLabSpan[1]) < 1e-12 && Math.abs(last.uLabSpan[1] - third.res.steps * STEP / KEPT_MOMENTS / 2) < 1e-12);
+    // (its picture drawn out over a part of the way; the moments of the whole, from that one and those before it; and it is kept)
+    const OWN = 'own own', FLICK = 'own before keep', of = ({ passes }) => passes[1].u.uPictures;
+    const first = frame(300), second = frame(300), third = frame(300), out = third.passes[0].u, info = chain.blurInfo();
+    assert.deepEqual([first, second, third].map((f) => [f.ways, of(f)]), [[FLICK, 1], [FLICK, 2], [FLICK, 3]]);
+    // (the first pass fills a sixteenth of the exposure, from where a moment begins toward now: with the beginnings of the sixteen that is all of it, and nothing ahead of the pose)
+    assert.ok(out.uLabSpan[1] === 0 && Math.abs(out.uLabSpan[0] + third.res.steps * STEP / KEPT_MOMENTS) < 1e-12);
     assert.equal(info.passes, 2);
     assert.ok(300 / info.effectiveTaps <= TAP_PITCH_PX && info.blurSteps > 1.9, `its moments stand ${(300 / info.effectiveTaps).toFixed(2)} px apart over ${info.blurSteps} steps`);
     assert.equal(frame(300, { motion: { zoomLog: 0.02 } }).ways, OWN, 'a zoom has another chart in every picture');
-    assert.equal(frame(300).ways, KEPT);
+    assert.equal(of(frame(300)), 1);
     assert.equal(frame(FLICK_PX - 1).ways, OWN, 'a slower one has its own');
-    assert.equal(frame(300).ways, KEPT);
+    assert.equal(of(frame(300)), 1);
     chain.noteSharpFrame();
-    assert.equal(frame(300).ways, KEPT, 'after a picture at rest it begins anew');
+    assert.equal(of(frame(300)), 1, 'after a picture at rest it begins anew');
     clock += 200;
-    assert.equal(frame(300).ways, KEPT, 'and after a pause');
-    assert.equal(frame(300, { key: 'another' }).ways, KEPT, 'and with another print');
+    assert.equal(of(frame(300)), 1, 'and after a pause');
+    assert.equal(of(frame(300, { key: 'another' })), 1, 'and with another print');
     assert.equal(frame(300, { key: '' }).ways, OWN, 'a picture that nobody named is not kept');
     assert.equal(frame(300, { more: { kind: 'E', chart: 'plane', scaleE: 200 } }).ways, OWN, 'nor is the flat plane\'s');
     assert.equal(textures, before, 'no moving frame made a picture');
