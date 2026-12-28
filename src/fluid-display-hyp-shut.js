@@ -38,6 +38,8 @@ const invO21Scratch = new Float64Array(9);
 
 // ---- the display's own pass
 
+/** From this zoom on the ink's relief goes by the ink beside each pixel (inkSlope, fluid-shaders-parts-h.js). */
+const RELIEF_FROM = 1.25;
 /** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
 export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps, box = null) {
   const { gl, currentDomain, DYE_RES } = ctx;
@@ -53,6 +55,8 @@ export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterV
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
+  // (five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near. A moving one is averaged)
+  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, filterVal === 0 && !ctx.dyeOnly && !frame.shut && frame.zoom > RELIEF_FROM ? 1.0 : 0.0);
   bindCuspDisplay(ctx, u, cusps);
 }
 

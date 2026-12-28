@@ -381,7 +381,12 @@ ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) pe
 
 // The same for a picture at rest, whose pixel shows one place: what the copy has that it lies in (inkIs, first of all; `lod`: at which of the ink's coarser copies it is
 // read, for where the copies are some pixels wide the colours of all of them are seen as one), then its ink with the stars that lie on it.
+//
+// inkSlope tells the relief its slopes by the ink two pixels to every side. A card's own difference is one for two pixels, and the shine goes by the eighteenth power of it: along a steep edge that made a row of bright teeth, two pixels each, as
+// along the arms of ∗642's star three times in by the rim (QUEUE.md, item 64; until Mon 28 Dec 2026). Where the ink is another layer's, or too coarse or too fine for a relief, it says nothing. (uReliefRead: is it asked for in this picture?
+// fluid-display-hyp-shut.js)
 export const INK_AT_REST_GLSL = `
+uniform float uReliefRead;
 ivec3 gInkHere = ivec3(0);
 float gInksAsOne = 0.0;
 void inkIs(ivec3 perm, float lod) {
@@ -399,6 +404,20 @@ vec4 inkAtRest(vec4 dye, vec2 uv) {
     gHypSparkCount = 1.0;
   }
   return vec4(inkHere(dye.rgb), dye.a);
+}
+float reliefAt(vec2 uv, float level) {
+  vec4 ink = textureLod(uDye, uv, level);
+  return reliefOf(uColorSym != 0 ? vec4(inkHere(ink.rgb), ink.a) : ink);
+}
+void inkSlope(vec2 uv, float mag, float lod) {
+  vec2 right = 2.0 * dFdx(uv), up = 2.0 * dFdy(uv);
+  // (asked of the picture, and not of each pixel, how steep it is there: behind such a question the compiler for the card on a Mac died of this program, and the page lost its contexts)
+  if (uReliefRead > 0.5 && uCuspCount == 0 && uHypChildParams.y <= 0.001) {
+    // (at the ink's coarser copy that the picture itself is read from; and not over a wall that takes the place elsewhere)
+    float level = uUseMip > 0.5 ? max(0.0, lod) : 0.0, step = max(length(right), length(up)) * float(uDyeRes);
+    float here = 2.0 * reliefAt(uv, level), r = reliefAt(uv + right, level), l = reliefAt(uv - right, level), u = reliefAt(uv + up, level), d = reliefAt(uv - up, level);
+    gSlope = vec4(0.25 * (r - l), 0.25 * (u - d), 0.25 * max(abs(r + l - here), abs(u + d - here)), step > 96.0 ? 0.0 : (1.0 - smoothstep(0.4, 0.6, mag)) * (1.0 - smoothstep(4.2, 6.2, lod)));
+  }
 }`;
 
 // The levels of the ink's coarser copies from which its light is averaged (uLinMip): from the first on the average is mixed in, from the

@@ -58,6 +58,7 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
       if (uColorSym != 0) dye = inkAtRest(dye, uvDom);
       dye = applyHypChild(dye, pos, mag);
     }
+    inkSlope(uvDom, mag, lod);
     float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
     float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
     vec4 outShaded = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvDom, lod, distRim, rimCov, cuspShare, uColorSym, 0);
@@ -343,6 +344,7 @@ void main() {` + rimSetupH(false, true) + `
   }
   gHypSparkUv = uvRec.xy;
   if (!farInk) dye = applyHypChild(dye, pos, mag);
+  inkSlope(uvRec.xy, mag, lod);
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
   float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
   o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvRec.xy, lod, distRim, rimCov, cuspShare, uColorSym, 0);

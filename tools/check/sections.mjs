@@ -373,6 +373,7 @@ export const FILES = [
   'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
   'pane/a-flick-is-the-mean-of-the-pictures-that-it-went-through.mjs',
   'pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs',
+  'pane/past-16-times-a-moving-picture-is-the-mean-of-its-way.mjs',
   'pane/alt-and-a-drag-takes-the-whole-picture-along-in-its-pane.mjs',
   'pane/a-print-with-a-canvas-of-its-own-is-exposed-in-every-motion.mjs',
   'pane/what-is-laid-over-a-moving-picture-goes-through-its-shutter.mjs',
