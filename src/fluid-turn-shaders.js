@@ -5,7 +5,7 @@
 import { GLSL_HEAD, QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, TURN_MEET_GLSL, CUBIC_GLSL } from './fluid-shaders-common.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
-import { TURN_PAGE_GLSL, TURNED_GLSL, TURN_NEAR_FS, TURN_HOME_FS, WALK_GLSL, STRETCH } from './fluid-walk-shaders.js';
+import { TURN_PAGE_GLSL, TURNED_GLSL, TURN_NEAR_FS, TURN_HOME_FS, WALK_GLSL, STRETCH, HALF_STEP } from './fluid-walk-shaders.js';
 import { GROUP_GLSL, buildFaceShader } from './fluid-sphere-cube.js';
 
 export { TURN_PAGE_GLSL };
@@ -116,15 +116,17 @@ vec4 readOnce(vec2 x) {
   vec4 q = was(s), r = was(vec2(t.x, s.y)), u = was(vec2(s.x, t.y)), v = was(t);
   return clamp(c, min(min(q, r), min(u, v)), max(max(q, r), max(u, v)));
 }
+// (what the fluid has, its ink or a hand's strokes, lies as it does at the step's end, and the picture is of half a step before that: fluid-turn-gl.js, EARLIER)
+vec4 ofFluid(vec2 uv) { return textureLod(uInk, home(carried(uv, ${HALF_STEP}, uv, windOf(uv, uWindAt[min(STRETCHES - 1, int(max(0.0, uDt / uStretch - 0.01)))]))), 0.0); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uSides, p; float bare;
-  if (uDt <= 0.0) { o = textureLod(uInk, uv, 0.0); return; }
+  if (uDt <= 0.0) { o = ofFluid(uv); return; }
   vec4 laid = walk(uv, uDt, uFade, 0, p, bare), old = readOnce(p);
   // (rows of readings there are none: the flow keeps the area of what it carries, and the two pictures have the same cells, but for the one at which a film goes over to coarser ones)
   int looks, rows; vec2 way, across; between(p, vec2(textureSize(uWas, 0)), way, across, looks, rows);
   for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += readOnce(p + float(k) * way) + readOnce(p - float(k) * way); }
   o = clamp(laid + bare * old / float(2 * looks + 1), vec4(0.0), vec4(1.0));
-  if (uDrawn == 1) o = drawnOver(o, textureLod(uInk, uv, 0.0));
+  if (uDrawn == 1) o = drawnOver(o, ofFluid(uv));
 }`;
 /**
  * A picture of the film's own ink as the ring keeps it: in eight bits, by its cube root, and so with its faint ends. It is rounded with a grain in it, another at each cell: without one a whole even patch of ink goes up or down by a level at once
@@ -158,7 +160,7 @@ uniform int uHueN;
 uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + DEC_GLSL + DRAWN_GLSL + `
 // A picture of the film has been read once more than the one before it, and is a little softer: a frame right behind a picture was less sharp than the one before it, whose walk is from the picture before that, four times a second. So the card's own reading,
-// which is softer than the cubic, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, LEAST_WAY.) How large that is at the end of the way goes by how large a texel of the
+// which is softer than the cubic, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, EARLIER.) How large that is at the end of the way goes by how large a texel of the
 // film is on the new picture, for the larger, the more of what a reading takes away is seen: read off 442, his strip and ∗• on the laptop, where they are .95, 1.25 and 1.5, it is right at .36, .6 and .8. (With .7 for all what is fine changed by 3 to 6 %)
 float softest(sampler2D pic) { return clamp(0.8 * uSides.x / float(textureSize(pic, 0).x) - 0.4, 0.0, 1.0); }
 // (the cubic is held within the four texels about the place, as TURN_GROW_FS holds its own: one that is free goes past the ink along an edge, and that bright rim had beads wherever the edge crosses the texels)

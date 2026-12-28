@@ -42,6 +42,8 @@ function lay(sig, text) {
   return { m, d, tc: d.tc, turn };
 }
 
+/** Half a step of the fluid. */
+const EARLIER = 1 / 120;
 /** A small generator of the same numbers every run. */
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -160,9 +162,9 @@ function readCube(face, res, x) {
 const SEEN = { need: null, own: null, stars: null, shine: 0 };
 /** The film's engine for the ball `d`, whose fluid is `fluid`, on such a card. `faces`: how many a pass of the flow and one of the ink write. */
 function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], sim = 32, ink = 64 } = {}) {
-  // (the film's pictures of the ink stand at the partners' places: tc-turn.js, "The page")
+  // (the film's pictures of the ink stand at the partners' places: tc-turn.js, "The page"; and each is of half a step before the end of the step that makes it: fluid-turn-gl.js, EARLIER)
   function inkNow() {
-    const t = clock, { B, half } = sg.page;
+    const t = clock - EARLIER, { B, half } = sg.page;
     return (at) => { let s = at.map((x, i) => (2 * x - 1) * half[i]); const k = Math.min(1, Math.sqrt(1.9999 / Math.max(1e-9, s[0] ** 2 + s[1] ** 2))); s = s.map((x) => k * x); const r2 = s[0] ** 2 + s[1] ** 2, q = Math.sqrt(2 - r2); return fluid.ink(apply3(turn.G, apply3(B, [s[0] * q, s[1] * q, 1 - r2])), t); };
   }
   const { gl, units, told, createFbo, blit, program } = paperCard(inkNow), K = d.group, p0 = norm3(d.p0), images = K.map((g) => apply3(g, p0));
@@ -221,8 +223,8 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], sim = 
 
 /** The steps from one picture of the film's ink to the next. (A period is a whole number of them.) */
 const APART = (60 * PERIOD) / TURN_SHOTS;
-/** When the film took the picture before the time s: at its first step, and at every so many after it. */
-const pictureBefore = (s, first = 1) => (first + APART * Math.floor((60 * s - first) / APART + 1e-6)) / 60;
+/** The moment of the film's picture before the time s: it is made at the film's first step, and at every so many after it, and is of half a step before the end of that. */
+const pictureBefore = (s, first = 1) => (first + APART * Math.floor((60 * (s + EARLIER) - first) / APART + 1e-6)) / 60 - EARLIER;
 /**
  * What the law asks of a place: what is caught there, which is what the fluid did at the partner's place at the mirrored moment, turned round; and its two inks, `blown`, what stood in the film's picture before now where the wind has it from, and
  * `film`, the ink that will be caught, which is the partner's at the mirrored moment, found in the same way. (Here no jet lays anything meanwhile.) `pace`: the chart's, by which the flow is told; `first`: the step at which the film began.
@@ -636,9 +638,9 @@ test('a step keeps the flow and the wind that it makes, and each fifteenth a pic
         assert.deepEqual(of(frame, 'layer').map(({ reads, told }) => [told.uTurned, reads.uIA, reads.uWinds]), [[0, 'film keep', 'film pageShot'], [1, 'film keep', 'film pageShot']], name + ': each layer is of one picture, and of the wind since');
         assert.deepEqual(names(frame).slice(0, 4), ['film layer', 'film layer', 'film ballShow3', 'film ballShow3'], name);
         assert.deepEqual(of(frame, 'ballShow').map(({ reads }) => [reads.uBlown, reads.uCaught, reads.uPartner]), Array(2).fill(['film layer', 'film layer', 'film pageHome']), name + ': the picture is of the two, and of no ink of the fluid\'s');
-        // (one frame in fifteen falls on a picture's own moment, and goes back to the picture before that: a plain copy would be sharper than the frames beside it)
+        // (a picture is of half a step before the end of the step that makes it, so none of the frames falls on its moment: that one would be a plain copy, and sharper than those beside it)
         // (under its window the ball takes every fourth step, and a picture comes with the first of them that is due)
-        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < (APART + 4) / 60 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
+        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 - 1e-6 && told.uT1[1] < (APART + 4) / 60 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }
