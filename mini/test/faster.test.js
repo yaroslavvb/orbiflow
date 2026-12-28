@@ -37,7 +37,7 @@ test('the fluid takes one step to a picture, of the same time', () => {
 test('ink is drawn anew for every picture, and for every other one while the picture moves fast', () => {
   for (const tc of ['', '&tc=t2.0.0.1', '&tc=t2.0.0.r0']) {
     let inks = 0;
-    const seen = (_, { small }, name) => (inks += !small && /^(laid|meet)/.test(name));
+    const seen = (_, { show }, name) => (inks += !!show && /laid|meet/.test(name));
     const { draw } = jets('k=*642' + tc, { seen });
     while (draw({ delta: 1 / 120, pixels: 900 }).solved < 1);
     for (const [step, share] of [

@@ -50,7 +50,7 @@ function uniformsOf(source) {
 // as our shaders use them.
 const language =
   'uniform const in out inout struct if else for return break continue discard true false ' +
-  'abs acos acosh asin asinh atan atanh clamp cos cosh cross dFdx dFdy distance dot exp floor fract ' +
+  'abs acos acosh asin asinh atan atanh ceil clamp cos cosh cross dFdx dFdy distance dot exp floor fract ' +
   'fwidth inversesqrt length log log2 max min mix mod normalize pow round sign sin sinh smoothstep ' +
   'sqrt step tanh texelFetch texture textureLod textureSize gl_FragCoord gl_Position gl_VertexID';
 function strangersIn(source) {

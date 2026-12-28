@@ -32332,3 +32332,74 @@ The parts above were built in thirteen lanes, side by side, and joined over a da
 The film and two rows of the table on Orbiflow follow the app when the ink of the reversed Jets changes (Hub #597).
 
 **Waiting for his look** · the laptop in Chrome: [the tutorial](https://yaroslavvb.github.io/orbiflow/reports/one-fluid/).
+
+## Mon 28 Dec 2026, about 09:18, typed · n-1228-091800-1 · Orbiflow Mini: a jet is a ribbon from a flat nozzle, and not a ball · Hub #598
+
+<!-- orbiflow-report visual 2026-12-28T09:18:00-08:00 43959 d93ca20 -->
+> I don't like this fuzzy ball appearance. I want something more physically realistic.
+
+*"For the orbiflow Mini can you rework jets to be more realistic, to have ribbon like instead of ball like appearance. Looking at [his link: `∗∞∞`, Jets, `tc=t2.r0.r0`, `v=0.5814556_0_0`, `z=1.548`] I see big balls, but instead I want to have a sense of maybe a ribbon nozzle from the third dimension being dropped. I don't like this fuzzy ball appearance. I want something more physically realistic."* With a picture of the round soft end of a blue stream.
+
+**Class.** How ink gets into the fluid, and what it looks like from there on. So every jet of Mini: all surfaces, colorings, charts and directions of time. The full app has the same round spots and keeps them (the question below).
+
+**Telemetry.** His link is of the full app: Chrome on the M5 Max, the Spacesheep page, build `d93ca20`, `∗∞∞` on the plane, zoom 1.55. In the same minutes he had Mini open on `∗∞∞` too, in the strip, zoom 2.42, build `2103fde8`.
+
+**What the balls were.** A jet painted a round soft spot on the fluid at its mouth, of ink or, for almost half of the time, of black, and the fluid carried off what it could. So every stream began in a blurred disc, and with time turned round it ended in one.
+
+**Built.** The ink now gets into the fluid as it would from a real nozzle.
+
+1. **A flat slit hangs over the fluid**, across each stream. A sheet of ink comes down from it, bends into the plane along a quarter of a circle and lands on a line. What flows over that line takes the ink along. So a ribbon begins with a straight edge as wide as the slit, and of every point in it one knows when it left the slit and how far from the middle.
+2. **It has a body.** The sheet is an arch between two rims and sways as it falls. A lamp stands beside it: one side is light, the other deep, a white gleam lies between, and fine lines run along it from the lip of the slit. What still hangs in the air looks wider the higher it is, for it is nearer to the eye.
+3. **It starts and ends.** For almost half of its round a jet has no ink and only pushes. Then the end of the sheet falls, and the ribbon goes off with a clean cut end. The next one begins with a sheet that comes down in nine or ten pictures.
+4. **Where time turns round** a jet lifts its ribbon off the fluid, back into its slit. What lay below shows again. Where two inks of opposite time come together, the stronger one has the place, and one that is too thin to be seen takes none.
+5. **Along a mirror a jet and its image are one wide sheet with a fold.** Their nozzles stand close to it and share the push.
+6. **Black around them.** Ink fades with its age, and what has become thin ends, so no web of old threads lies between the ribbons.
+
+Gone with the round spots: the glow round the ink, the lights in the middle of the flowers, and the ink that a jet swallowed as it caught.
+
+| | before | now |
+| --- | ---: | ---: |
+| Mean light of the picture, in percent of white: his view, the landing, `632`, `∗642`, `o` | 7.8, 3.3, 11.9, 2.1, 7.7 | 7.4, 2.4, 10.4, 2.6, 7.9 |
+| Milliseconds that the mini's graphics card takes for a picture of 2400 × 1520: his view, the landing, `632`, `o` at three times | 8.4, 5.1, 6.2, 9.2 | 9.3, 4.6, 5.5, 10.2 |
+| Pixels of a thousand off the exact exposure of a slow scroll, `∗642` | 1.9 to 2.0 | 1.8 to 2.0 |
+| Characters of the page | 319,000 | 311,000 |
+| Lines of Mini | 9,615 | 9,662 |
+
+**How it was checked.**
+
+- `npm test` in `mini/`: 200 of 200, four of them new. The shader's own text is run as JavaScript: a ribbon has all that crossed its line, each part since the moment when it did, without a gap or a double part where two steps of a walk meet. Beside the full app and the collector: 40 of 40. The Motion Blur Lab, which takes its fluid from Mini: 87 of 87.
+- In Chrome on the mini: the exposure in all six parts, the hand on 22 charts, the prints, the page, the light of the Jets on 13 surfaces, and reversed time on 15 views. A copy across a wall that turns time is off the film played backwards by 0.1 to 8.7 levels of 255, and off the film played forwards by 34 to 63.
+- In the mini's own WebKit, also as his iPad would ask for the page: the landing, his view and three more draw, move and say nothing. At the same step the picture of `∗442` is Chrome's to the last level.
+- The flow of 561 links, colorings, clocks and reversals among them, for six seconds or a whole solve: none runs wild, and the fastest place of all goes 2.7 radii of its jet in a step (`∗237` with half a period between its mirrors).
+- Nine readers in two rounds, six and then three who had not seen it: his eye, the mathematics, motion, cost, breadth, code and tests twice, and the page in two browsers. What they found and is mended: a jet without ink cut black pieces out of the ribbons of others; ribbons tore at their cut; lines had teeth, one for each step of the walk; the ribbon of a mirror corner was slit along its fold for a quarter of its time; an eddy of old ink swelled out from under a nozzle in his own view; thin threads broke into dots; the picture cost up to 58 % more.
+- All 167 surfaces of the catalog, drawn small and looked at.
+
+By principle:
+
+- 0 and 1. The list was all 167 surfaces of the catalog, and 561 links with colorings, clocks and reversals.
+- 2 and 6. The hand, Play and the pause are as they were. A page that opens paused shows three seconds of the flow, for the first streams have round heads.
+- 3. One instant for a picture, spread by the exposure as before.
+- 4. Looked at 1200 × 700 at two pixels a point, at a phone's size and at an iPad's.
+- 8. The other prints are what they were.
+- 9. No new control. [`mini/README.md`](mini/README.md), "The nozzle of a jet", says how it works, and `mini/prints/jets/ribbon.js` is the whole look in 57 lines.
+- 10. No meter changed.
+
+**Not tried.** His laptop, his iPads and his phones, and Safari on a screen, and so how smooth it is there. The times above are of the mini's card, with others at work on it. The app on his iPad has none of this until it is deployed: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
+
+**Known, and left.** Where two inks of opposite time meet, an old ribbon can still end in a notch or two. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
+
+**His to say.** Whether the full app should get the ribbons too. It has the round spots of ink that he complained of, and his link was one of the full app, but he asked for Mini.
+
+**Waiting for his look** · the laptop in Chrome: [his view in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+
+## Mon 28 Dec 2026, typed: a table of the orbifolds, one row each
+
+His words (typed to session `5a5b2e5c`): "Create a table of orbifolds on Spaceship based on what's supported in Spaceship. For each orbifold, I want a canonical view of the pattern. I want the zip proof view, and I want the surfaces that are supported as images. … Each entry is clickable and should take me to the orbiflow app. Figure out an appropriate measure of complexity and sort them in that way."
+
+**Read as:** a page on Spacesheep of what Orbiflow supports. **The class:** every catalogued orbifold and every view of it that was named.
+
+**Built:** `tools/orbifold-table.mjs` takes the pictures from the committed build and writes the page; published privately as `@yaroslavvb/orbifold-table`. 149 rows: Pattern (Pebbles; Scrolls for the rosettes, which have no Pebbles), the ZIP proof before the first zip, the Surface's own figure and its other drawings. Sorted by Conway's cost, ties by the number of features.
+
+**By principle:** 0: all 149 catalogue entries, the pictures looked at on contact sheets. 4: the page at 1280 and at 390 px wide, nothing off the side. The others are untouched: nothing in `src/`.
+
+**Not tried:** his devices; the links were not each pressed on the live app (each is the address its picture was taken at, less the theme). Surfaces the catalogue does not list are not in the table.

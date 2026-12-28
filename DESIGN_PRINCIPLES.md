@@ -824,11 +824,12 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **Ribbons in the full app too?** On Mon 28 Dec 2026 he asked for Orbiflow Mini: *"I see big balls, but instead I want to have a sense of maybe a ribbon nozzle from the third dimension being dropped"* (Hub #598; `REQUESTS.md`,
+  the entry of that day). His link was one of the full app, which has the same round soft spots. The ribbons are in Mini alone, for he named Mini. Shall the Jets of the full app get them, and if so in place of the spots?
 - **Three small ones of the release of Sun 27 Dec 2026** (Hub #576, #577 and #578; `REQUESTS.md`, the entries of Sat 26 Dec). (a) **A half-open figure under a hand that turns it past half a turn.** It comes to face the eye by the shorter way
   round, so there it leaps. It could follow the hand all the way and turn home as Unfold goes on. (b) **A double click on the Surface.** On the Pattern it brings the view home, and on Zip's patch a double tap does. On the Surface it does nothing. Shall
   it bring the figure home? (c) **Time + Color on the iPad, with the period in three.** ▶ and ◀ stand side by side now, and "3-fold rotation" goes on two lines beside its keys. The offsets could stand under the name in place of that, as they do with the period
   in four; the row is a line taller then.
-- **A softer picture sooner on the iPad, or a sharp one that stutters.** Found on Wed 23 Dec 2026 for his typed ask *"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches"* (Hub #544). Where the iPad loses one picture in five of the Jets, the page could draw them at 1594 by 1035 pixels in place of 2237 by 1453 for as long as that view is up. On the band this takes a picture from 15 to 9 ms and should end the stutter; on the disc it does little. At rest on the band his iPad lost 1,799 of 36,132 pictures at the level it keeps and 2 of 6,857 at the softer one. It would have happened about once a day in his use of 14 to 23 Dec. Against it stands his word of Mon 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the picture"*; for it, the same evening, *"soft while scrolling is still fine"*. Not built (`QUEUE.md`, item 42).
 - **A fast scroll that runs straight at a cusp.** Found on Thu 24 Dec 2026 while the Jets' black areas were mended (Hub #560). The full version keeps the middle of the picture at most two units deep in a cusp. A scroll that points at one stands still there while the fingers go on: on ∞∞∞ at his own pace this came within half a second in some of the scrolls that were tried. Orbiflow Mini goes on past it. Keep the stop, or go on as Mini does?
 - **Two Orbiflow windows at once.** On his M5 the window in front loses 24 pictures a minute while a second one draws beside it, and 6 alone. May a window that is in sight but not in front draw 30 pictures a second?
 - **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
@@ -917,16 +918,6 @@ stands and say so.
   tilted, how wide a ring is;
   (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
   Of the four, (a) is built in part; (b), (c) and (d) are not. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
-- **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
-  think it's basically because I selected the two things. So the behavior should be: after I select the two corners
-  and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps
-  eighteen seconds later chose them again, and they stood lit, with Cut gray, through the note. A tap points a
-  feature out in both pictures and in the row, since 29 Nov on a surface cut all the way too (*"gray out the ones
-  that aren't eligible for another cut"*; its check: "a tap on one still points it out, and the page says that
-  nothing is left to cut"). Should such a tap choose nothing instead, so that two points never stand chosen for a
-  cut that cannot be made? That takes the pointing out away on every surface with nothing to cut (∗642, 532, any
-  surface cut all the way). A guard that did it was written on 17 Dec and taken out the same day. Kept as it
-  stands. (`REQUESTS.md`, the entry of Thu 17 Dec, "After Cut nothing stays chosen".)
 - **The edges of a pattern whose tile reaches the rim.** 14 Dec 22:13, n-1214-221333, on 24∞ unfolded: *"currently,
   the edges are lost a little bit, so I want, like, after a couple of recursions, the edges are essentially
   invisible."* Built: where the tile reaches the rim, the copies' edges pale to nothing between 0.85 and 0.96 of the
@@ -1013,27 +1004,6 @@ stands and say so.
   offers both. Built: while the Unfold view or Zip it up stands in the Surface's box the plate has no dashes;
   with the view shut they are as before. Whether he wants them named instead, or gone from the Surface too
   while the scissors are off, he has not said. (`REQUESTS.md`, the entry of 23:02.)
-- **A stroke that comes round.** 11 Dec 23:07: *"if I have an animation with a time offset and I paint on it,
-  then the thing repeats exactly once. Is it possible to have … periodic animation? Like, how it continues
-  repeating."* Built: under an offset in time a stroke of the pencil and its copies are laid again every
-  period, for good; a change of the surface, a slider or the assignment lets them go, and past 2400 splats the
-  oldest strokes. Whether a stroke should fade over some periods, and whether a key should clear the strokes
-  (the round arrow, say), he has not said. (`REQUESTS.md`, the entry of 23:07.)
-- **The pencil's edge.** 11 Dec 23:05: *"the drawing turbulence are kind of diffuse. I want to have it behave
-  more like the jets … sharper edges"*. The pencil's size is his: *"make them, uh, thirty percent smaller"*
-  (6 Dec), *"way too thick"* (7 Dec), *"a tiny, tiny thing"* (8 Dec). An edge at that size is another profile of
-  ink in the engine's shaders, which is not written. The ink laid half as wide as the push has an edge, and is
-  half the size: that is an option of the address, `opt=pen.ink:0.5`, and the pencil is as it was. Which of
-  the two, or neither, he has not said. (`REQUESTS.md`, the entry of 23:05.)
-- **What a colouring does to a print that is not the Jets or the Clocks.** 11 Dec 20:41: *"Everything else should
-  have the color menu, which we use that interface to select among the cyclic colorings."* Each copy of the
-  surface's piece tinted in its colour under the print, or each figure of the print in its copy's colour? The
-  figures of those prints stand on the special places, and a figure there cannot be whole in one colour when the
-  symmetries of its place move the colours (his rule of 9 Dec for `∗238c`). The first would also answer the first
-  question of 18:22 above. (`REQUESTS.md`, the entry of 20:41.) For the Scrolls he has said it: 12 Dec 22:00, *"the
-  scrolls view should have the color offset editor, just like I have in Clockwork"*. Each scroll is whole in its
-  copy's colour, as a clock is. The other five wait.
-
 - **Where a frame's exposure begins to fade at both ends.** His words, Fri 11 Dec 2026: *"maybe I just need the
   trailing motion [blur] and not the leading. I want things to look smooth at 60 Hz no matter what the speed
   is."* Built that night: every shutter exposes one step, behind the picture. *His look, Sat 12 Dec 2026*
@@ -1134,6 +1104,17 @@ stands and say so.
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
+- A softer picture on the iPad: 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the
+  picture"*, against an iPad that lost one picture in five of the Jets at the size it kept. Asked on Wed 23 Dec 2026, and
+  answered on Fri 25 Dec, about 14:20: *"Regarding the question yes to all"*. An iPad may go softer when its graphics card
+  cannot keep up (`QUEUE.md`, item 42).
+- Two questions that he called irrelevant, in comments on his requests page, Mon 28 Dec 2026, 12:39. The pencil's edge (11 Dec
+  23:05, *"sharper edges"*): the pencil stays as it is, and `opt=pen.ink:0.5` stays an option of the address. And whether a
+  coloring tints the copies of every other print (11 Dec 20:41): the prints that have Time + Color keep it, and the others go without.
+- Two questions that were an agent's own, closed the same day at his ask to *"remove any that are irrelevant"*. A stroke of the
+  pencil under an offset in time (11 Dec 23:07) comes round every period, for good, and lets go at a change of the surface, a
+  slider or the assignment; on 12 Dec 16:16 he asked only that it keep going. And a tap on a feature once no cut is left (16
+  Dec 14:14) goes on pointing it out, on ∗642, 532 and every surface that is cut all the way.
 - Generators on a ball that spins: 11 Dec 15:55, n-1211-155507, of ∗432: *"When I'm spinning, sometimes we feel the
   generators turn off."* Asked on 15 Dec whether they had vanished or were to hide in a fast turn. 23 Dec 12:51,
   n-1223-125114, of ∗332 in the Clocks: *"when I'm rotating star 332 with the generators turned on, the generators
