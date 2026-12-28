@@ -19,7 +19,7 @@ import { transpose3, wrapPi } from './gl-math.js';
 import { I3, apply, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
-import { drawnBack } from './open-ball.js';
+import { asTurned } from './open-ball.js';
 
 // ---- where the picture ends --------------------------------------------------------------------------------------------
 // The tile lies in the pattern as some motion V of the disc has it: turned about the middle, and slid from there. His note of
@@ -262,7 +262,8 @@ export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0
   const q = disc ? 1 : target ** (1 - e) / grown, own = shape.camera(tile, target), left = hand && disc && !ball ? eyeLeft(shape, own) : null;
   const camera = left ? mul(left, mul(hand.by, shape.goes)) : hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
   // (a ball that a hand has turned draws back to its own size, all of it in the pane, as what lies open leaves that: open-ball.js. Where a hand has put its middle is told by the size that it has in front, and stays)
-  const front = nearer * grown, round = ball ? clearOf({ t, tile, foot }, width, height, openW) : clear, turned = ball && !full ? drawnBack({ front, own: round.size, nearer, made: tile, by: hand?.by ?? I3, aside: (side) => shape.aside(tile, camera, side) }) : null, size = hand && turned ? turned.size : front, back = hand && turned ? turned.back : 0;
+  const front = nearer * grown, round = ball ? clearOf({ t, tile, foot }, width, height, openW) : clear;
+  const turned = ball && !full ? asTurned({ front, own: round.size, nearer, made: tile, by: hand?.by ?? I3, aside: (side) => shape.aside(tile, camera, side) }) : null, { size, back } = hand && turned ? turned : { size: front, back: 0 };
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
   // (what stands in the window and not in the room beside the panel, a strip and the plain plane, has its place told in the window's measure)

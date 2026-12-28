@@ -7,7 +7,7 @@
 // whichever way it is turned, the way back is the way there, and as far out as the whole ball reaches nothing goes farther by it in a picture than the hand itself. (By a clock that comes after the turn the tile was gone first, for a sixth of a
 // second in the strongest of his swipes, and came back then: two motions. Tried under all seventeen of his of that Sunday)
 //
-//   drawnBack({ front, own, nearer, made, by, aside })   → { size, back, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1, and so much of its outline is shown;  own: 0 where it has no need to
+//   asTurned({ front, own, nearer, made, by, aside })   → { size, back, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1, and so much of its outline is shown;  own: 0 where it has no need to
 //        front      as large as it is where nobody has turned it, with his zoom;  own: as large as all of it has room for in the pane;  nearer: his zoom
 //        made       the share of the copies' way;  by: how the hand has turned it (open-hand.js);  aside(side): how far what is open lies from the pane's middle, an angle, 0 where that is on it (open-wall.js, asideOf). side: 1 in front, -1 on the far side
 //   heldAt(from, at, after, { r, own })   → { to, off, then }: where the place `from` of it has to turn to, for it to be at `at`, px from the ball's middle, once the ball has its new size;  off: how far beside that it is all the same, px;
@@ -22,7 +22,7 @@ const FILLED = Object.freeze([0.6, 0.7]);
 /** And with a zoom of his own so much farther than it lies is counted for how far what is open lies from the pane's middle: so more of it is in the pane than its nearest edge. */
 const FARTHER = 1.25;
 
-export function drawnBack({ front, own, nearer, made, by, aside }) {
+export function asTurned({ front, own, nearer, made, by, aside }) {
   if (!(front > own) || made >= FILLED[1]) return { size: front, back: 0, own: 0 };
   // (as a share of what there is between the two axes of the ellipse, squared and turned over)
   const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2;
