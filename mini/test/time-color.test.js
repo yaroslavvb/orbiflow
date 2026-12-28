@@ -131,7 +131,8 @@ test('each entry that the sheet offers can be pressed, stays as it was pressed a
         .slice(0, 2)) {
         let tc = assign(scene);
         // The editor as the sheet makes it for every press.
-        const editor = () => editors[half]({ a: tc, scene, size: tc[size] > 1 ? tc[size] : start, tell() {} });
+        const editor = () =>
+          editors[half]({ a: tc, scene, size: tc[size] > 1 ? tc[size] : start, tell() {} });
         const press = (edit) => (pressed++, (tc = assign(scene, edit(editor()))));
         assert.equal(press((e) => e.resize(start))[size], start, sig);
         for (const i of range(scene.generators.length)) {

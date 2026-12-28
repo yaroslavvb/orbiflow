@@ -124,7 +124,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 ## To try another way
 
-**The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js). Add `shutter=0` to a link to compare with sharp pictures.
+**The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js).
 
 **A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
@@ -228,7 +228,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `print`, `chart` | By id. A chart that the surface does not have gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
-| `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
+| `rate` | Pace, negative for the other way | `1` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 

@@ -193,13 +193,13 @@ test('a link of the full app opens at the same place, and Full leads back to it'
     const pose = eye.pose();
     // Such a link may spell a length, with five decimals.
     close(pose.matrix, standing(hash), hash, /&c=/.test(hash) ? 1e-5 : undefined);
-    const there = fullLink({ ...state, shutter: 35 }, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
+    const there = fullLink(state, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
     const { hash: link } = new URL(there);
     if (state.scene.G.hand(pose.matrix) > 0) {
       close(standing(link), pose.matrix, link);
       assert.match(link, /&v=.*&z=2&pan=0.1_0/);
     }
-    assert.doesNotMatch(link, /camera|shutter/);
+    assert.doesNotMatch(link, /camera/);
     eye.reset({ dir: state.path.id });
     assert.deepEqual(eye.pose().matrix, state.path.frame);
   }

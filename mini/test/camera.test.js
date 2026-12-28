@@ -222,7 +222,7 @@ test('the camera knows how fast a ring goes, however many periods close it', () 
 });
 
 test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
-  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4&shutter=0'));
+  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4'));
   for (let i = 0; i < 3600; i++) {
     eye.expose(0.05);
     assert.ok(eye.pose().matrix.every((x) => Math.abs(x) < 100));
@@ -244,19 +244,17 @@ test('the camera gives the pixels to a unit of length in the middle of each char
 test('an exposure is one step long, behind the picture, with soft ends on a long step', () => {
   const lens = shutter();
   const record = (at, pixels, dt = 1 / 60) => lens.record({ at, pixels, dt });
-  const at = (open = 1) => {
-    const { middle, pixels, passes } = lens.expose({ x: 99 }, open, 864);
+  const at = () => {
+    const { middle, pixels, passes } = lens.expose({ x: 99 }, 864);
     // The five places of the last pass, with their light beside that of the one in the middle.
     const [a, b, c, d] = passes(0.1).at(-1)?.from ?? [];
     const x = (a ? [a, b, middle, c, d] : [middle]).map((p) => p.x);
     const light = passes(0.1).at(-1)?.share.toSpliced(2, 0, 1) ?? [1];
     return { x, light, pixels, passes: passes(2).length };
   };
-  // At rest and with the shutter shut the view is sharp, where it stands.
+  // At rest the view is sharp, where it stands.
   assert.deepEqual(at(), { x: [99], light: [1], pixels: 0, passes: 0 });
   record((t) => ({ x: 10 * t }), 10);
-  assert.deepEqual(at(0).x, [99]);
-  close(at(0.5).x, [9.5, 8.5, 7.5, 6.5, 5.5]);
   // The first moving picture has its whole step, evenly, and no older pose.
   let shot = at();
   close([shot.x, shot.light, shot.pixels].flat(), [9, 7, 5, 3, 1, 1, 1, 1, 1, 1, 10]);
@@ -285,7 +283,7 @@ test('an exposure is one step long, behind the picture, with soft ends on a long
   ]) {
     record(() => ({}), 1.5 * long);
     record(() => ({}), 1.5 * long);
-    const { pixels } = lens.expose({}, 1, side);
+    const { pixels } = lens.expose({}, side);
     assert.ok(Math.abs(pixels - 1.5 * 1.5 * long) < 1e-9);
   }
   // The picture after a stop is sharp at once.
@@ -326,7 +324,7 @@ test('the passes spread a picture over the whole exposure, with the light of the
       for (let i = 0; i < 4; i++)
         lens.record({ at: (t) => ({ x: step * (i + t) }), pixels: step, dt: 1 / hz });
       const soft = Math.min(1, Math.max(0, step / 12 - 1));
-      const shot = lens.expose({}, 1, 864);
+      const shot = lens.expose({}, 864);
       close(shot.pixels, step * (1 + soft));
       close(shot.middle.x, 4 * step - shot.pixels / 2);
       const { passes, points } = lightOf(shot, 2);
@@ -353,7 +351,7 @@ test('the blur of a slow hand comes in softly', () => {
   const others = (pixels) => {
     const lens = shutter();
     lens.record({ at: (t) => ({ x: pixels * t }), pixels, dt: 1 / 60 });
-    const [pass] = lens.expose({}, 1, 864).passes(2);
+    const [pass] = lens.expose({}, 864).passes(2);
     return pass ? total(pass.share) / (1 + total(pass.share)) : 0;
   };
   const parts = range(41).map((i) => others(1.6 * 1.03 ** i));
@@ -367,7 +365,7 @@ test('the widest pass goes through the places where the view was, also on an arc
   const lens = shutter();
   const round = (time) => ({ x: Math.cos(time), y: Math.sin(time) });
   for (let i = 0; i < 4; i++) lens.record({ at: (t) => round(0.2 * (i + t)), pixels: 24, dt: 1 / 120 });
-  const { middle, passes } = lens.expose({}, 1, 864);
+  const { middle, passes } = lens.expose({}, 864);
   const widest = passes(2).at(-1);
   close([middle.x, middle.y], Object.values(round(0.6)));
   const times = [1, 2, 4, 5].map((i) => 0.8 - (0.4 * i) / 6);
@@ -385,7 +383,7 @@ test('the widest pass goes through the places where the view was, also on an arc
 test('at 120 pictures a second motion has half the blur that it has at 60', () => {
   const lens = shutter();
   const seen = () => {
-    const { pixels, passes } = lens.expose({}, 1, 864);
+    const { pixels, passes } = lens.expose({}, 864);
     return {
       x: passes(2)
         .at(-1)
@@ -490,14 +488,6 @@ test('the way of an exposure goes on over a wall', () => {
     }
     assert.ok(crossed > 3, `${hash} crossed ${crossed} walls`);
   }
-});
-
-test('with the shutter shut a moving picture is sharp', () => {
-  const { eye } = stand(load('#k=332&play=1&rate=4&shutter=0'), wide);
-  for (let i = 0; i < 9; i++) eye.expose(1 / 60);
-  const shot = eye.expose(1 / 60);
-  assert.ok(shot.step > 0);
-  assert.deepEqual(shot.smear(1), []);
 });
 
 test('a pass looks where the picture has what a pixel showed at another time', () => {

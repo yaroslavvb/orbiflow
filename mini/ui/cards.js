@@ -97,5 +97,9 @@ export function playCard(viewer) {
 export function placeList(viewer, choose) {
   const key = (place) =>
     chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
-  return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, ...viewer.state.scene.places.map(key));
+  return el(
+    'div.keys.options',
+    { role: 'group', ariaLabel: 'Centre' },
+    ...viewer.state.scene.places.map(key),
+  );
 }

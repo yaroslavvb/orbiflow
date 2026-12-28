@@ -46,7 +46,6 @@ export function update(old, patch) {
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
   next.rate = roundRate(next.rate);
-  next.shutter = next.shutter >= 0 && next.shutter <= 100 ? +next.shutter : 100;
   next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
   next.place = find(next.scene.places, next.placeId);
   next.print = find(prints, print);

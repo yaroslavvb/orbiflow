@@ -221,7 +221,7 @@ export function camera(canvas, state, changed) {
       changed(move.action);
       move = null;
     }
-    const { middle, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size));
+    const { middle, pixels, passes } = blur.expose(pose, Math.min(...size));
     // A pass takes light from other places of the way. There the model stood elsewhere behind
     // the lens. Where the lens itself was another, a lens as far off on the other side shows
     // what was seen there where it is now.

@@ -76,7 +76,12 @@ export function ui(viewer, recount) {
     onclick: () => pictureOnly(true),
   });
   const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
-  const view = menu('view', () => icon(state.chart.id), 'View', () => [chartMenu(viewer, choose)]);
+  const view = menu(
+    'view',
+    () => icon(state.chart.id),
+    'View',
+    () => [chartMenu(viewer, choose)],
+  );
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
     hidden: () => !state.print.animated || !openSizes(state.scene).length,
   });

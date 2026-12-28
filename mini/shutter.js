@@ -41,29 +41,28 @@ export function shutter(curve = trapezoid) {
     }
     return { pose: moves.at(-1).at(0), way };
   }
-  // An exposure from now back. The shutter can be open for a part of the time. The light goes
-  // through five places. It rises from nothing, falls back to it, and goes straight from one place
-  // to the next. An exposure that is hardly soft has the same light all the way, up to halfway to
-  // the next place.
+  // An exposure from now back. The light goes through five places. It rises from nothing, falls back
+  // to it, and goes straight from one place to the next. An exposure that is hardly soft has the same
+  // light all the way, up to halfway to the next place.
   //
   // Only the view in the middle is drawn, and the last of the passes that follow takes the other
   // places from that. Those before it spread the light around a place, each over five that are three
   // or five times as close, until they are `close` enough.
-  function expose(pose, open, side) {
+  function expose(pose, side) {
     const [now] = moves;
-    if (!open || !now?.pixels) return { middle: pose, pixels: 0, passes: () => [] };
+    if (!now?.pixels) return { middle: pose, pixels: 0, passes: () => [] };
     const { dt: step, pixels } = now;
     const before = lookBack(2 * step).way - pixels;
     const long = clamp(side, 346, 1080) / 72;
     const alike = Math.min(before / pixels, pixels / before);
     const soft = clamp(pixels / long - 1, 0, alike);
     const fades = soft > 0.07;
-    const steps = open * (1 + soft);
+    const steps = 1 + soft;
     const way = steps * pixels;
     const parts = fades ? 6 : 5;
     const [a, b, middle, c, d] = range(5).map((i) => {
       const x = ((i + (fades ? 1 : 0.5)) * steps) / parts;
-      return { ...lookBack(x * step).pose, light: curve(x / open, soft) };
+      return { ...lookBack(x * step).pose, light: curve(x, soft) };
     });
     function passes(close) {
       const list = [];

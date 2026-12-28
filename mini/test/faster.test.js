@@ -22,7 +22,7 @@ test('a screen of 120 Hz gets a picture at every refresh, and a slower one no fe
 test('the clock of a print goes on by one picture while the shutter is open', async () => {
   const { pictureOf } = await import('../viewer/picture.js');
   const { PERIOD } = await import('../clock.js');
-  const state = { print: {}, scene: {}, chart: {}, shutter: 100 };
+  const state = { print: {}, scene: {}, chart: {} };
   const open = (delta) => pictureOf(state, {}, { delta }).uniforms.open * PERIOD;
   for (const delta of [0, 1 / 60, 1 / 120]) assert.ok(Math.abs(open(delta) - delta) < 1e-12);
 });

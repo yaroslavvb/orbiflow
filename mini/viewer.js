@@ -52,7 +52,7 @@ export function viewer(canvas, display, changed) {
   // Open the address, or keep the last view and tell what was wrong. A first visit
   // tries the same surface without the finer settings, then the landing.
   function open() {
-    const requested = decode(location.hash, location.search);
+    const requested = decode(location.hash);
     complaint = '';
     try {
       adopt(requested);

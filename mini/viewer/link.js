@@ -3,7 +3,7 @@
 import { zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 100 };
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -28,11 +28,10 @@ function readCamera(text) {
 // The v of a link from the full app: some numbers, and f for a view from behind.
 const readView = (v) => v && { numbers: numbers(v.replace(/_f$/, '')), turned: v.endsWith('_f') };
 
-export function decode(hash, search = '') {
-  // The page's own query may set the shutter for a link that does not.
-  const link = { ...usual, shutter: read(search).shutter ?? usual.shutter, ...read(hash) };
+export function decode(hash) {
+  const link = { ...usual, ...read(hash) };
   // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
-  const { k, tc, chart, dir, rate, shutter, z, ball } = link;
+  const { k, tc, chart, dir, rate, z, ball } = link;
   const pan = numbers(link.pan);
   return {
     // A link names a surface, or opens the landing.
@@ -44,7 +43,6 @@ export function decode(hash, search = '') {
     paused: link.paused === '1',
     marks: link.marks === '1',
     rate,
-    shutter,
     v: readView(link.v),
     zoom: !ball && within(z, zoomRange) ? +z : undefined,
     pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
@@ -53,7 +51,7 @@ export function decode(hash, search = '') {
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, playing, paused, marks, rate, shutter } = state;
+  const { scene, print, chart, tc, dir, playing, paused, marks, rate } = state;
   const link = {
     k: scene.sig,
     print: print.id,
@@ -64,7 +62,6 @@ export function encode(state, pose) {
     paused: +paused,
     marks: +marks,
     rate,
-    shutter,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
   };
   const said = new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
@@ -80,10 +77,9 @@ const fullApp = ({ href, hostname, pathname }) =>
     : /spacesheep\./.test(hostname)
       ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
       : 'https://yaroslavvb.github.io/orbiflow/';
-// The same view there. It keeps the place as a saved view and has no shutter.
+// The same view there. It keeps the place as a saved view.
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
-  link.delete('shutter');
   const v = state.scene.viewOf?.(pose.matrix);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));

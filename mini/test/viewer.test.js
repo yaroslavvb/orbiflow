@@ -34,7 +34,7 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 
 test('every setting of a view survives its link', () => {
   const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
-  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4, shutter: 35 });
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);
@@ -45,7 +45,7 @@ test('every setting of a view survives its link', () => {
 });
 
 test('a camera and an assignment go round through the same link, and a usual value takes no room', () => {
-  const state = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
+  const state = load('#k=**&tc=t6.0.0.1&marks=1');
   const { eye } = stand(state);
   eye.turn([0.3, 0.2, 1], 1);
   eye.expose(1 / 60);
@@ -54,20 +54,18 @@ test('a camera and an assignment go round through the same link, and a usual val
   close(decode(link).pose.matrix, matrix, link);
   assert.equal(encode(load(link), decode(link).pose), link);
   assert.equal(load(link).tc.token, 't6.0.0.1');
-  assert.equal(encode(load('#k=o&rate=1&shutter=100&play=0')), '#k=o&print=jets&chart=plane');
+  assert.equal(encode(load('#k=o&rate=1&play=0')), '#k=o&print=jets&chart=plane');
   // Three thirds can be a hair less than one.
   const copy = decode(encode(state, { ...eye.pose(), copy: [1 - 2e-16, 0, 1, 1] })).pose.copy;
   assert.deepEqual(copy, [1, 0, 1, 1]);
   // What is out of range is not taken.
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
-  const { rate, shutter } = load('#k=o&rate=99&shutter=101');
-  assert.deepEqual([rate, shutter], [16, 100]);
+  assert.equal(load('#k=o&rate=99').rate, 16);
   // Nor is a place on a ball that the full app has turned, however deep it lies.
   const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
   assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);
-  const patched = update(load(''), { rate: -99, shutter: 101 });
-  assert.deepEqual([patched.rate, patched.shutter], [-16, 100]);
+  assert.equal(update(load(''), { rate: -99 }).rate, -16);
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {
@@ -83,12 +81,12 @@ test('a new surface forgets the path and the place of the last one, and keeps wh
 });
 
 test('the full app gets the same view, in its own words, wherever this page stands', () => {
-  const state = load('#k=*642&shutter=35');
+  const state = load('#k=*642');
   const pose = { ...stand(state).eye.pose(), zoom: 2, pan: [0.1, 0] };
   const at = (href) => fullLink(state, pose, new URL(href));
   const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
-  assert.doesNotMatch(github, /camera|shutter/);
+  assert.doesNotMatch(github, /camera/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });

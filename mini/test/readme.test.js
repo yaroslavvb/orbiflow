@@ -56,7 +56,7 @@ test('its shutter gives more light near the present', () => {
   const lens = shutter(Function('return ' + curve)());
   lens.record({ at: (t) => ({ t }), pixels: 9, dt: 1 / 60 });
   // Beside the light in the middle.
-  const [{ share }] = lens.expose({}, 1, 900).passes(2);
+  const [{ share }] = lens.expose({}, 900).passes(2);
   close(
     share,
     [0.9, 0.7, 0.3, 0.1].map((x) => x / 0.5),
@@ -72,11 +72,9 @@ test('its allowance picks as fine a flow as it says', () => {
 test('its table of links has every key that a link can have', () => {
   const rows = [...readme.matchAll(/^\| (`\w+`(?:, `\w+`)*) \|/gm)];
   const told = new Set(rows.flatMap(([, keys]) => keys.match(/\w+/g)));
-  const state = load(
-    '#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&shutter=35',
-  );
+  const state = load('#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4');
   const link = encode(update(state, { tc: 't3.1.1.1' }), stand(state).eye.pose());
   const keys = [...new URLSearchParams(link.slice(1)).keys()];
-  assert.equal(keys.length, 11);
+  assert.equal(keys.length, 10);
   for (const key of keys) assert.ok(told.has(key), key);
 });
