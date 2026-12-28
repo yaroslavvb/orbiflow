@@ -51,7 +51,7 @@ const LIB = {
   smoothstep: each((a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }),
   atan: each((y, x = 1) => Math.atan2(y, x)),
   fwidth: each(() => 0),                                   // (a cell alone does not know how much a number changes to the next)
-  ...Object.fromEntries(['abs', 'floor', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'log', 'sign'].map((name) => [name, each(Math[name])])),
+  ...Object.fromEntries(['abs', 'floor', 'ceil', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'asin', 'asinh', 'atanh', 'min', 'max', 'pow', 'exp', 'log', 'sign'].map((name) => [name, each(Math[name])])),
   texture: (s, at) => s.at(at), textureLod: (s, at, n) => s.at(at, n), texelFetch: (s, cell) => s.fetch(cell), textureSize: (s) => s.size,
 };
 

@@ -266,26 +266,25 @@ export function createFluidSphereZoomGL(
     ...baseMethods,
     shownTex,
     /**
-     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the film's layer and what goes
-     * with it, pictures of the ball's page (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layers`: the film's two inks and what goes
+     * with them, pictures of the ball's page (fluid-turn-gl.js, layers()), or null where none is shown; `warm`: a film may come, so the program
      * is begun. A place of the window comes home by the window's own table. Gives whether the picture was made.
      */
-    showFilm(layer, simTime = 0, warm = false) {
+    showFilm(layers, simTime = 0, warm = false) {
       film.off();
-      if (warm || layer) film.warm();
-      if (!layer?.page || !stands() || !(curHalfR > 0)) return false;
+      if (warm || layers) film.warm();
+      if (!layers?.page || !stands() || !(curHalfR > 0)) return false;
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
-        gl.uniform1f(u.uLayerRes, layer.res);
-        gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
-        gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
+        gl.uniform1i(u.uLayer, rt.bindTex(layers.caught, 1));
+        gl.uniformMatrix3fv(u.uPage, false, layers.page.cols);
+        gl.uniform2f(u.uHalf, layers.page.half[0], layers.page.half[1]);
         home.bind(u, 3, 4);
         gl.uniform1i(u.uUseFold, home.useFold());
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
-        gl.uniform2f(u.uMuch, ...layer.much);
+        gl.uniform2f(u.uMuch, layers.much[0], layers.much[1] * layers.gain);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
-        const [along, up] = layer.page.half.map((half) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layer.res));
+        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layers.sides[i]));
         gl.uniform4f(u.uGrid, along, 0, 0, up);
       });
     },

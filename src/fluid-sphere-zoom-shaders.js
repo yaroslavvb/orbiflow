@@ -4,7 +4,7 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, TURN_MEET_GLSL, STEEPEN_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, TURN_MEET_GLSL, STEEPEN_GLSL, CUBIC_GLSL } from './fluid-shaders-common.js';
 import { TURN_PAGE_GLSL } from './fluid-turn-shaders.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
@@ -389,17 +389,16 @@ uniform sampler2D uLayer;
 uniform ivec2 uSize;
 uniform float uWinHalf;
 uniform mat3 uBNow;
-uniform float uLayerRes;
 uniform vec2 uMuch;
 uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
-` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + SAMPLE_CRISP_S_GLSL + SAMPLE_SOFT_S_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
+` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + CUBIC_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
   vec2 uv = pageUv(pageAt(home));
   float by;
-  vec4 film = steepen(uLayer, uv, vec2(1.0 / uLayerRes), uGrid, sampleDyeSoftS(uLayer, uv, uLayerRes, 0.0), by);
-  if (by < 1.0) film = mix(sampleDyeCrispS(uLayer, uv, uLayerRes), film, by);
+  vec4 film = steepen(uLayer, uv, 1.0 / vec2(textureSize(uLayer, 0)), uGrid, textureLod(uLayer, uv, 0.0), by);
+  if (by < 1.0) film = mix(cubicAt(uLayer, uv), film, by);
   o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, uMuch);
 }`;
 

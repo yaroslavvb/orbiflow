@@ -1,6 +1,6 @@
 // fluid-mouths-gl.js — what the film's walk is told of the piece it is on ("Time + Color" with a time reversal; fluid-turn-gl.js, fluid-walk-shaders.js): where the mouths
-// stand of the jets and wells that lay ink, which of them are near each place, what each of them lays in each stretch of time, and how a place comes home once the
-// walk has left the piece.
+// stand of the jets and wells that lay ink, which of them are near each place, what each of them lays in each stretch of time, how a place comes home once the
+// walk has left the piece, and on the ball where the film has the ink that was blown at a place.
 //
 // The first two and the last are of the piece and its jets, and made once for them. What the mouths lay goes by the time alone (jet-packets.js, inkAt), so a picture of the film has a
 // table of its own for the stretches that come after it, and that is the same when the next picture is made and in every frame that is shown from the first.
@@ -60,14 +60,14 @@ export function mouthPlaces(set, domain, page = null, gone = []) {
 
 const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
 /** Whether two mouths are one, also where the jets have been laid anew, or are of another size (each picture of the film knows how wide they were then). */
-const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+const isSame = (a, b) => a.o === b.o || (a.well === b.well && !a.catches === !b.catches && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
 /** So many mouths that are no more are kept at the most, the last ones: a hand on a slider may lay the jets anew many times in a period. */
 const GONE = 32;
 
 /** `createFbo` as the engine's. */
 export function createMouths({ gl, createFbo }) {
   const sheets = new Map();                                              // (small tables of numbers, written from here: { tex, w, h } by name)
-  let set = null, key = '', of = null, live = 0, nearFbo = null, homeFbo = null, homes = 0, both = new Float32Array(0);
+  let set = null, key = '', of = null, live = 0, nearFbo = null, homeFbo = null, partnerFbo = null, homes = 0, both = new Float32Array(0);
 
   /** A table of w by h times four numbers, written whole: into the one there is, where it has that size. */
   function write(name, w, h, numbers) {
@@ -81,23 +81,26 @@ export function createMouths({ gl, createFbo }) {
   }
   const bind = (loc, name, unit) => { if (loc == null) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, sheets.get(name).tex); gl.uniform1i(loc, unit); };
   function letGo() {
-    freeTargets(gl, [nearFbo, homeFbo, ...sheets.values()]);
+    freeTargets(gl, [nearFbo, homeFbo, partnerFbo, ...sheets.values()]);
     forget();
   }
-  function forget() { sheets.clear(); nearFbo = homeFbo = of = null; key = ''; homes = 0; }
+  function forget() { sheets.clear(); nearFbo = homeFbo = partnerFbo = of = null; key = ''; homes = 0; }
 
-  /** The ball: which symmetry brings each place of the page home, by the program `home`. None is asked for where the page is the whole ball. */
-  function bakeHome(ctx, { prog, u }, page, res, setPiece) {
-    if (page.group.length < 2) return;
-    const { group, B, p0 } = page, Bi = transpose3(B), turns = new Float32Array(12 * group.length);
+  /**
+   * The ball, by the program `home`: which symmetry of the piece brings each place of the page home (none is asked for where the page is the whole ball), and which motion takes it to where the ring has the ink that is blown there. The ring's place d
+   * is that of G B d on the ball (tc-turn.js), so for the page's place d it is the one of Bᵀ g Gᵀ B d that lies in the piece, g any of the symmetries.
+   */
+  function bakeWays(ctx, { prog, u }, { group, B, G, p0 }, res, setPiece) {
+    const Bi = transpose3(B), n = group.length, turns = new Float32Array(24 * n);
     // (the one that moves nothing first, for its number says that a place is at home)
-    [...group].sort((a, b) => b[0] + b[4] + b[8] - a[0] - a[4] - a[8]).forEach((g, k) => { const m = mul3(Bi, mul3(g, B)); for (let r = 0; r < 3; r++) turns.set([m[3 * r], m[3 * r + 1], m[3 * r + 2], 0], 4 * (3 * k + r)); });
-    write('turns', 3, group.length, turns);
-    const { internal, format, type } = ctx.dyeFmt;
-    homeFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
-    gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, group.length); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
-    ctx.blit(homeFbo.fbo, res, res);
-    homes = 1;
+    const all = [...group].sort((a, b) => b[0] + b[4] + b[8] - a[0] - a[4] - a[8]);
+    [B, mul3(transpose3(G), B)].forEach((from, half) => all.forEach((g, k) => { const m = mul3(Bi, mul3(g, from)); for (let r = 0; r < 3; r++) turns.set([m[3 * r], m[3 * r + 1], m[3 * r + 2], 0], 4 * (3 * (half * n + k) + r)); }));
+    write('turns', 3, 2 * n, turns);
+    const { internal, format, type } = ctx.dyeFmt, table = () => createFbo(res, res, internal, format, type, gl.NEAREST);
+    if (n > 1) { homeFbo = table(); homes = 1; }
+    partnerFbo = table();
+    gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
+    [homeFbo, partnerFbo].forEach((f, half) => { if (f) { gl.uniform1i(u.uFrom, half * n); ctx.blit(f.fbo, res, res); } });
   }
 
   return {
@@ -119,7 +122,7 @@ export function createMouths({ gl, createFbo }) {
       nearFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
       gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uReach, of.reach); bind(u.uPlaces, 'places', 1);
       ctx.blit(nearFbo.fbo, res, res);
-      if (page) bakeHome(ctx, home, page, res, setPiece);
+      if (page) bakeWays(ctx, home, page, res, setPiece);
       const rowOf = of.mouths.map((m) => (was ? was.findIndex((w) => isSame(w, m)) : -1)), wide = 4 * STRETCHES;
       return { moved: was && ((table) => { const out = new Float32Array(wide * Math.max(1, rowOf.length)); rowOf.forEach((j, k) => { if (j >= 0) out.set(table.subarray(wide * j, wide * (j + 1)), wide * k); }); return out; }) };
     },
@@ -145,8 +148,10 @@ export function createMouths({ gl, createFbo }) {
       if (u.uTurns != null) bind(u.uTurns, homes ? 'turns' : 'places', unit + 4);
       return n;
     },
+    /** The ball's: by which motion a place of the page comes to the ring's place that has the ink blown there, for a program that shows it (fluid-turn-shaders.js, TURN_INKS_S_GLSL). On two units. */
+    tellPartner(u, unit) { gl.uniform1i(u.uPartner, partnerFbo.attach(unit)); bind(u.uTurns, 'turns', unit + 1); },
     drop: letGo,
     lost: forget,
-    bytes: () => (nearFbo ? 8 * nearFbo.w * nearFbo.h : 0) + (homeFbo ? 8 * homeFbo.w * homeFbo.h : 0) + [...sheets.values()].reduce((sum, { w, h }) => sum + 16 * w * h, 0),
+    bytes: () => [nearFbo, homeFbo, partnerFbo].reduce((sum, f) => sum + (f ? 8 * f.w * f.h : 0), 0) + [...sheets.values()].reduce((sum, { w, h }) => sum + 16 * w * h, 0),
   };
 }

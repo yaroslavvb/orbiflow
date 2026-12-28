@@ -88,8 +88,8 @@ const euclidChildEnterS = {
 };
 const euclidChildEnterOut = { canChildE: false, canStayChildE: false, wantChildE: false };
 
-/** The window's step in this frame, put at `at` where the picture asks for it. Gives whether it is shown. */
-export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
+/** The window's step in this frame, put at `at` where the picture asks for it (`never`: it does not, whatever the zoom). Gives whether it is shown. */
+export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, never = false) {
   const { W, H, zoom, Ge, euclidChartId, zooming, shut } = frame;
   const { camX, camY, wantSpan } = at;
   const { currentDomain, activeMovingTouch, simTime } = ctx;
@@ -103,7 +103,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   sEnterE.wantSpan = wantSpan; sEnterE.eMax = eMax; sEnterE.parentGridE = parentGridE; sEnterE.lowTierE = lowTierE;
   // (the plan asks it to know whether a window can be made while the picture moves: without asyncCompile none is)
   sEnterE.hasParallelCompile = ctx.hasParallelCompile || !ctx.asyncCompile;
-  const { canChildE, canStayChildE, wantChildE } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut);
+  const { canChildE, canStayChildE, wantChildE: wants } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut), wantChildE = wants && !never;
   const existingZoomGL = ctx.zoomGL;
   const zoomWasActive = !!(existingZoomGL && existingZoomGL.isActive());
   // (a window that is still to be made is asked for where it would open. As a zoom comes to rest the piece's own ink is made finer,
@@ -115,9 +115,9 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(
     ctx, frame, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,
-    asked || (!lowTierE && zoomWasActive && canStayChildE), true,
+    asked || (!lowTierE && !never && zoomWasActive && canStayChildE), true,
     lowTierE, frame.tierR, activePlayOrPaintE, shut, zooming, activeMovingTouch || !!frame.movingTouch,
-    !!(existingZoomGL || canChildE),
+    !!(existingZoomGL || canChildE) && !never,
   );
   if (eStep === 'deferred') {
     const zgCur = ctx.zoomGL;

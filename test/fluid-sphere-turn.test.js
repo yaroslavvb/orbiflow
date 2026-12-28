@@ -1,6 +1,6 @@
 // Time that runs backwards on the ball ("Time + Color" with a time reversal, the Jets; src/fluid-turn-gl.js, src/fluid-sphere-turn.js). His note of
 // Tue 22 Dec 2026, 20:23, on 432's Jets under an assignment that turns time round: "so it failed to solve it". And his ask of Fri 25 Dec 2026, that the
-// fluid be one for both directions of time, as Orbiflow Mini's is.
+// fluid be one for both directions of time, as Orbiflow Mini's is. And since Mon 28 Dec 2026 ("mini version looks a lot sharper") both inks on show are the film's.
 //
 // Two cards stand in here. On the first the passes' own shaders are run, text and all (_glsl.js), on a fluid that is given by a formula and
 // has the symmetry the ball's fluid has: the wind that is set at a place, and what is shown there, are set beside what the law asks; and the same
@@ -14,7 +14,7 @@ import { createMockGl, mountCanvas, uniformDeclsOf } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
-import { turnFor, turnHues, inkStrength, turnMeet, turnSolveSteps, turnInkSteps, turnTimes } from '../src/tc-turn.js';
+import { turnFor, turnHues, inkStrength, turnMeet, turnSolveSteps, turnInkSteps, turnTimes, TURN_SHOTS } from '../src/tc-turn.js';
 import { inkMouths, inkAt } from '../src/jet-packets.js';
 import { buildJets, jetPackets, jetRadius, JET_ENGINE, tcInk, tcRecolour } from '../src/jets.js';
 import { apply3, cross3, dot3, norm3, scale3, add3, sub3, transpose3 } from '../src/gl-math.js';
@@ -74,7 +74,7 @@ const translated = new Map();
  * pictures is the fluid's as it is drawn, `inkNow()`: of a place of the picture, 0 to 1 each way.)
  */
 function programOf(name, inkNow) {
-  if (name === 'grow') { const ink = inkNow(); return Object.assign(({ uRes }, at) => ({ o: ink(at.map((x) => x / uRes)) }), { uniforms: [] }); }
+  if (name === 'grow') { const ink = inkNow(); return Object.assign(({ uSides }, at) => ({ o: ink(at.map((x, i) => x / uSides[i])) }), { uniforms: [] }); }
   if (!translated.has(name)) translated.set(name, glsl(TURN_PROGRAMS[name][1]));
   return translated.get(name);
 }
@@ -101,7 +101,7 @@ function content(w, h, texel, { wraps = [false, false], bytes = false } = {}) {
 /** A card that works a texel out when it is asked for it, by the text of the program that drew it. told(): what the program in use would write now. `inkNow`: as programOf has it. */
 function paperCard(inkNow) {
   const units = [], made = [];
-  let prog = '', set = {}, unit = 0;
+  let prog = '', set = {}, unit = 0, onto = null;
   const gl = new Proxy({}, {
     get(_, k) {
       if (k === 'TEXTURE0') return 0;
@@ -111,6 +111,11 @@ function paperCard(inkNow) {
       if (k === 'activeTexture') return (n) => { unit = n; };
       if (k === 'bindTexture') return (_target, tex) => { units[unit] = tex; };
       if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { const [w, h] = k === 'texImage2D' ? [a[3], a[4]] : [a[4], a[5]], numbers = Float32Array.from(a[8]); units[unit].fetch = content(w, h, (i, j) => Array.from(numbers.slice(4 * (j * w + i), 4 * (j * w + i) + 4))).fetch; };
+      // (a stack of pictures: each of its layers is drawn into by a target of its own)
+      if (k === 'texParameteri') return (_target, what, how) => { if (units[unit]) units[unit][what] = how; };
+      if (k === 'texImage3D') return () => { const t = units[unit]; Object.assign(t, { layers: [], how: { wraps: [t.TEXTURE_WRAP_S, t.TEXTURE_WRAP_T].map((x) => x === 'REPEAT') }, at: ([u, v, n]) => t.layers[n].at([u, v]) }); made.push(t); };
+      if (k === 'bindFramebuffer') return (_target, f) => { onto = f; };
+      if (k === 'framebufferTextureLayer') return (_target, _at, tex, _level, n) => { onto.layer = [tex, n]; };
       return () => ({});
     },
   });
@@ -127,7 +132,10 @@ function paperCard(inkNow) {
   }
   return {
     gl, units, told, createFbo, made,
-    blit(target, w, h) { const { run, values } = told(); target.now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, target.how); },
+    blit(target, w, h) {
+      const { run, values } = told(), [stack, n] = target.layer || [], now = content(w, h, (i, j) => run(values, [i + 0.5, j + 0.5]).o, (stack || target).how);
+      if (stack) stack.layers[n] = now; else target.now = now;
+    },
     program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }),
   };
 }
@@ -143,8 +151,10 @@ function readCube(face, res, x) {
   return [0, 1, 2, 3].map((n) => at.reduce((sum, o, k) => sum + much[k] * o[n], 0));
 }
 
+/** What a frame asks of the film where the screen has no wish of its own: as many texels as the fluid's ink. */
+const SEEN = { need: null, own: null, stars: null, shine: 0 };
 /** The film's engine for the ball `d`, whose fluid is `fluid`, on such a card. `faces`: how many a pass of the flow and one of the ink write. */
-function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face = 256, sim = 32, ink = 64 } = {}) {
+function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], sim = 32, ink = 64 } = {}) {
   // (the film's pictures of the ink stand at the partners' places: tc-turn.js, "The page")
   function inkNow() {
     const t = clock, { B, half } = sg.page;
@@ -159,7 +169,7 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
   // (which copy brings a texel home, as the engine's table has it: the nearest of the piece's middles)
   const tableOf = (res) => (K.length > 1 ? { fetch: ([i, j, f]) => { const x = dirAt(f, i, j, res); let near = 0; images.forEach((q, k) => { if (dot3(q, x) > dot3(images[near], x)) near = k; }); return [near, 0, 0, 0]; } } : null);
   const sg = createSphereTurn(gl, ball, {
-    formats: { mrtWidth: () => flowW, dyeMrtWidth: () => inkW, scalarFmt: {}, vecFmt: {} }, setPassState() {}, finestInk: () => face,
+    formats: { mrtWidth: () => flowW, dyeMrtWidth: () => inkW, scalarFmt: {}, vecFmt: {} }, setPassState() {},
     folds: {
       bringsHome: true, simTable: () => tableOf(sim), dyeTable: () => tableOf(ink),
       bindState(u, foldUnit, groupUnit, res, bound) {
@@ -197,17 +207,19 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], face =
       film.ink(ctx, turn, d, true);
       return wind && wind.now;
     },
-    show: () => film.show(ctx, turn, d, null),
+    show: () => film.show(ctx, turn, d, SEEN),
     /** Some places of a cube of that side: the texel, and where it looks. */
     places(n, res, rnd) { return Array.from({ length: n }, () => { const at = [Math.floor(6 * rnd()), Math.floor(res * rnd()), Math.floor(res * rnd())]; return { at, x: norm3(cubeDirJS(at[0], (at[1] + 0.5) / res, (at[2] + 0.5) / res)) }; }); },
   };
 }
 
-/** When the film took the picture before the time s: at the first step, and at every tenth after it. (A period is a whole number of them.) */
-const pictureBefore = (s) => (1 + 10 * Math.floor((60 * s - 1) / 10 + 1e-6)) / 60;
+/** The steps from one picture of the film's ink to the next. (A period is a whole number of them.) */
+const APART = (60 * PERIOD) / TURN_SHOTS;
+/** When the film took the picture before the time s: at the first step, and at every so many after it. */
+const pictureBefore = (s) => (1 + APART * Math.floor((60 * s - 1) / APART + 1e-6)) / 60;
 /**
- * What the law asks of a place: what is caught there, which is what the fluid did at the partner's place at the mirrored moment, turned round; and the ink that will be caught, which is the partner's:
- * what stood in the picture before that moment where the wind has it from. (Here no jet lays anything meanwhile.) `pace`: the chart's, by which the flow is told.
+ * What the law asks of a place: what is caught there, which is what the fluid did at the partner's place at the mirrored moment, turned round; and its two inks, `blown`, what stood in the film's picture before now where the wind has it from, and
+ * `film`, the ink that will be caught, which is the partner's at the mirrored moment, found in the same way. (Here no jet lays anything meanwhile.) `pace`: the chart's, by which the flow is told.
  */
 function lawAt({ tc, turn }, fluid, pace = 1) {
   const tau = turn.at * turn.part, G = turn.G, Gt = transpose3(G);
@@ -220,7 +232,7 @@ function lawAt({ tc, turn }, fluid, pace = 1) {
   }
   return (x, t) => {
     const f = carried(apply3(G, x), tau - t), rgb = turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3);
-    return { film: [...rgb, f[3] || 1], caught: caught(x, t) };
+    return { blown: carried(x, t), film: [...rgb, f[3] || 1], caught: caught(x, t) };
   };
 }
 const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
@@ -228,8 +240,8 @@ const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 const WHOLE = Math.round(60 * 1.35 * PERIOD), SETTLED = Math.round(60 * 2.35 * PERIOD);
 const nameOf = (sig, text, s) => `${sig} ${text}, ${s.d.group.length} costless`;
 
-test('the ball shows the law: at every place the stronger of two inks, the fluid\'s own and its partner\'s at the mirrored moment, and at that moment the partner shows the same', () => {
-  const rnd = rng(3), of = { own: 0, caught: 0 };
+test('the ball shows the law: at every place the stronger of two inks, the film\'s of now and its partner\'s at the mirrored moment, and at that moment the partner shows the same', () => {
+  const rnd = rng(3), of = { blown: 0, caught: 0 };
   for (const [sig, text] of ROUND) {
     const s = lay(sig, text), name = nameOf(sig, text, s), fluid = fluidOf(s.d.group, s.turn.p ? tcInk(s.tc.n, 0).b : [0.2, 0.9, 0.45]), p = filmOnPaper(s, fluid, { sim: 96 });
     for (let k = 0; k < SETTLED; k++) p.step();
@@ -239,13 +251,13 @@ test('the ball shows the law: at every place the stronger of two inks, the fluid
     assert.equal(cube, p.ball.dyeTmpCube, name + ': the picture is on the scratch cube of the ink\'s step');
     let worst = 0;
     for (const { at, x } of p.places(12, 64, rnd)) {
-      const y = fluid.ink(x, t), { film } = law(x, t), want = turnMeet(y, film);
-      of[inkStrength(y) > inkStrength(film) ? 'own' : 'caught']++;
+      const { blown, film } = law(x, t), want = turnMeet(blown, film);
+      of[inkStrength(blown) > inkStrength(film) ? 'blown' : 'caught']++;
       worst = Math.max(worst, apart(cube.now.face(...at), want));
     }
     assert.ok(255 * worst < 2.5, `${name}: ${(255 * worst).toFixed(1)} of 255 off at the worst place`);
   }
-  assert.ok(of.own > 25 && of.caught > 25, `${of.own} places show the fluid's own, ${of.caught} what will be caught`);
+  assert.ok(of.blown > 25 && of.caught > 25, `${of.blown} places show what was blown, ${of.caught} what will be caught`);
   tcClear();
 });
 
@@ -291,7 +303,7 @@ test('between two pictures the ink goes as the wind goes, at the pace it had, th
     for (let k = 0; k < SETTLED; k++) p.step(chartAt(p.clock() + 1 / 60));
     let worst = 0, lit = 0;
     // (at every step from one picture of the film to the one after the next)
-    for (let k = 0; k < 11; k++) {
+    for (let k = 0; k <= APART; k++) {
       p.step(chartAt(p.clock() + 1 / 60));
       const cube = p.show(), now = p.clock();
       for (const { at: dot, x } of p.places(5, 64, rnd)) {
@@ -319,9 +331,9 @@ test('nozzles of another size are another page, and the film begins again on it'
   const cube = p.show(), law = lawAt(s, fluid, sphereChartPace('globe')), t = p.clock();
   let read = 0;
   for (const { at, x } of p.places(24, 64, rnd)) {
-    const y = fluid.ink(x, t), { film } = law(x, t);
+    const { blown, film } = law(x, t);
     read++;
-    const off = 255 * apart(cube.now.face(...at), turnMeet(y, film));
+    const off = 255 * apart(cube.now.face(...at), turnMeet(blown, film));
     assert.ok(off < 4, `${off.toFixed(1)} of 255 off`);
   }
   assert.ok(read > 8, `${read} places`);
@@ -351,17 +363,17 @@ function flatFluidOf(d, colour) {
   };
 }
 
-test('on a flat piece too: the wind has what the others catch, the partner\'s flow at the mirrored moment, turned and against itself, and a place shows the stronger of two inks, the film\'s brought by the wind', () => {
-  const rnd = rng(31), SIM = 96, N = 64, of = { own: 0, caught: 0 };
+test('on a flat piece too: the wind has what the others catch, the partner\'s flow at the mirrored moment, turned and against itself, and a place shows the stronger of two inks, both the film\'s and brought by the wind', () => {
+  const rnd = rng(31), SIM = 96, N = 64, of = { blown: 0, caught: 0 };
   for (const [sig, text] of [['*442', 't4.r1.0.r2'], ['o', 't2.r0.r1'], ['xx', 't2.r0.r1'], ['*333', 't3.r1.r2.r0'], ['*632', 't2.r0.r0.r0'], ['o', 'c4.1.0_t2.r0.0'], ['*∞∞', 't2.r0.0'], ['22∞', 't2.r0.0'], ['*4.', 't2.r0.r0'], ['6.', 't2.r0'], ['8.', 't2.r0']]) {
     let clock = 0;
     const { d, tc, turn } = lay(sig, text), name = `${sig} ${text}`, fluid = flatFluidOf(d, turn.p ? tcInk(tc.n, 0).b : [0.2, 0.9, 0.45]), { gl, createFbo, blit, program, made } = paperCard(() => { const t = clock; return (u) => fluid.ink(u, t); });
     const now = (of) => { const t = clock, at = (u) => [...of(u, t), 0, 1].slice(0, 4); return { at, fetch: ([i, j]) => at([(i + 0.5) / SIM, (j + 0.5) / SIM]) }; };
-    const live = (of) => ({ attach(n) { this.units[n] = now(of); return n; }, units: null }), half = (n) => createFbo(n, n, 'RGBA16F', 0, 0, 0, 'REPEAT');
+    const live = (of) => ({ attach(n) { this.units[n] = now(of); return n; }, units: null });
     const card = { vel: live(fluid.flow), ink: live(fluid.ink), pressure: live(() => [0]) };
-    const ctx = { SIM_RES: SIM, DYE_RES: N, dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, dyeFade: 1, farRefused: () => false, farAwaited: () => false, carrier: () => card.vel, velFbo: { read: card.vel }, pressureFbo: { read: card.pressure }, dyeFbo: { read: card.ink }, dyeTmpFbo: half(N), blit };
-    const film = createTurnGL({ gl, program, createFbo }), before = made.length;
-    for (const one of Object.values(card)) one.units = ctx.dyeTmpFbo.units;
+    const ctx = { SIM_RES: SIM, DYE_RES: N, dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, scalarFmt: { internal: 'R16F' }, dyeFade: 1, farRefused: () => false, farAwaited: () => false, carrier: () => card.vel, velFbo: { read: card.vel }, pressureFbo: { read: card.pressure }, dyeFbo: { read: card.ink }, blit };
+    const film = createTurnGL({ gl, program, createFbo }), { units } = createFbo(1, 1, 'RGBA16F'), before = made.length;
+    for (const one of Object.values(card)) one.units = units;
     film.setNozzle(jetRadius(d.tc.base));
     let wind = null;
     for (let k = 1; k <= SETTLED; k++) {
@@ -369,8 +381,8 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
       wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
     }
-    const shown = film.show(ctx, turn, d, card.ink), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
-    assert.ok(wind && shown === ctx.dyeTmpFbo && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
+    const shown = film.show(ctx, turn, d, { ...SEEN, own: card.ink }), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
+    assert.ok(wind && shown.w === N && shown === film.layers().shown && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
     // (what flows out along a strip comes in again at its other end, and nothing does so across it)
     // (the one table, of the jets that are near a place, is asked cell by cell for a place that has come round already)
     assert.ok(made.length > before && made.slice(before).filter(({ how }) => how.table).length === 1 && made.slice(before).every(({ how }) => how.table || (how.wraps[0] && how.wraps[1] === !d.frieze)), `${name}: how its pictures go round`);
@@ -396,9 +408,9 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
       };
       if (inside(u) < 0) corners++;
       if (Math.abs(inside(at)) > 2 / N) {
-        const y = fluid.ink(at, clock), f = inside(at) > 0 ? carried(partner(at), tau - clock) : [0, 0, 0, 0], seen = [...(turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]], lead = inkStrength(y) - inkStrength(seen);
+        const y = carried(at, clock), f = inside(at) > 0 ? carried(partner(at), tau - clock) : [0, 0, 0, 0], seen = [...(turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]], lead = inkStrength(y) - inkStrength(seen);
         if (Math.abs(lead) < 0.04 || edge) continue;
-        of[lead > 0 ? 'own' : 'caught']++;
+        of[lead > 0 ? 'blown' : 'caught']++;
         inkOff = Math.max(inkOff, apart(shown.now.fetch(dot), turnMeet(y, seen)));
       }
     }
@@ -406,7 +418,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     assert.ok(255 * inkOff < 3, `${name}: the picture is ${(255 * inkOff).toFixed(1)} of 255 off`);
     if (d.rosette && turn.flat.M.some((x) => Math.abs(x - Math.round(x)) > 0.01)) assert.ok(corners > 2, `${name}: ${corners} places in the corners`);
   }
-  assert.ok(of.own > 30 && of.caught > 60, `${of.own} places show the fluid's own ink, ${of.caught} what will be caught`);
+  assert.ok(of.blown > 30 && of.caught > 60, `${of.blown} places show what was blown, ${of.caught} what will be caught`);
   tcClear();
 });
 
@@ -592,10 +604,10 @@ test('a film goes with its reversal: offsets alone, no assignment and a flat sur
   } finally { e.restore(); }
 });
 
-/** A picture of the film's own ink: the fluid's is taken, of which it has a tenth, it is made, and kept in eight bits. */
-const OWN = ['film pageShot', 'film grow', 'film keep'];
+/** A picture of the film's own ink: it is made of the one before, and kept in eight bits. */
+const OWN = ['film grow', 'film keep'];
 
-test('a step keeps the flow and the wind that it makes, and each tenth a picture of the film\'s own ink; a frame makes the layer and the shown cube; nothing of these two is read by the fluid', () => {
+test('a step keeps the flow and the wind that it makes, and each fifteenth a picture of the film\'s own ink; a frame makes the two layers and the shown cube; nothing of these three is read by the fluid', () => {
   for (const [device, chart, zoom] of [[LAPTOP, 'globe', 1], [LAPTOP, 'stereo', 1], [LAPTOP, 'globe', 4], [TABLET, 'peirce', 1], [PHONE, 'globe', 1]]) {
     const e = engineOn(device), name = `${chart} at zoom ${zoom}, ${device.W} by ${device.H}`;
     try {
@@ -609,35 +621,36 @@ test('a step keeps the flow and the wind that it makes, and each tenth a picture
           const did = names(step), kept = did.length > 3;
           steps++; pictures += kept;
           assert.deepEqual(did, ['film pageShot', 'film ballWind6', 'film pageShot', ...(kept ? OWN : [])], name);
-          assert.deepEqual(of(step, 'pageShot').map(({ reads }) => reads.uSrc === 'film ballWind6'), [false, true, ...(kept ? [false] : [])], name + ': the wind is kept beside the flow, for the ink goes by it');
+          assert.deepEqual(of(step, 'pageShot').map(({ reads }) => reads.uSrc === 'film ballWind6'), [false, true], name + ': the wind is kept beside the flow, for the ink goes by it');
           if (kept) {
             const { reads } = of(step, 'grow')[0];
-            assert.deepEqual([reads.uInk, reads.uWas, reads.uVA, reads.uVB, reads.uNear, reads.uHome], ['film pageShot', 'film grow', 'film pageShot', 'film pageShot', 'film near', 'film pageHome'], name + ': of the picture before and the wind since, and of the fluid\'s ink');
+            assert.deepEqual([reads.uInk, reads.uWas, reads.uWinds, reads.uNear, reads.uHome], ['film grow', 'film grow', 'film pageShot', 'film near', 'film pageHome'], name + ': of the picture before and the wind since, and of nothing of the fluid\'s');
           }
         }
-        assert.deepEqual(of(frame, 'layer').map(({ reads }) => [reads.uIA, reads.uVA, reads.uVB]), [['film keep', 'film pageShot', 'film pageShot']], name + ': the layer is of one picture, and of the wind since');
-        assert.deepEqual(names(frame).slice(0, 3), ['film layer', 'film ballShow3', 'film ballShow3'], name);
-        // (one frame in ten falls on a picture's own moment, and goes back to the picture before that: a plain copy would be sharper than the frames beside it)
-        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < 1 / 6 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
+        assert.deepEqual(of(frame, 'layer').map(({ reads, told }) => [told.uTurned, reads.uIA, reads.uWinds]), [[0, 'film keep', 'film pageShot'], [1, 'film keep', 'film pageShot']], name + ': each layer is of one picture, and of the wind since');
+        assert.deepEqual(names(frame).slice(0, 4), ['film layer', 'film layer', 'film ballShow3', 'film ballShow3'], name);
+        assert.deepEqual(of(frame, 'ballShow').map(({ reads }) => [reads.uBlown, reads.uCaught, reads.uPartner]), Array(2).fill(['film layer', 'film layer', 'film pageHome']), name + ': the picture is of the two, and of no ink of the fluid\'s');
+        // (one frame in fifteen falls on a picture's own moment, and goes back to the picture before that: a plain copy would be sharper than the frames beside it)
+        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < APART / 60 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }
       assert.ok(steps >= 60, `${name}: ${steps} of 120 steps`);
-      assert.ok(Math.abs(pictures - 12) <= 1, `${name}: ${pictures} pictures of the ink in two seconds, six a second`);
+      assert.ok(Math.abs(pictures - 120 / APART) <= 1, `${name}: ${pictures} pictures of the ink in two seconds, four a second`);
       assert.equal(e.f.turnStats().misses, 0, name + ': no frame finds the ring without its moment');
     } finally { e.restore(); }
   }
 });
 
-test('the layer goes by the clock, also where the ball\'s steps are held back', () => {
-  // (a phone at the first level takes every second step. A layer made once a step would show the film at 30 pictures a second beside a fluid at 60)
+test('the layers go by the clock, also where the ball\'s steps are held back', () => {
+  // (a phone at the first level takes every second step. Layers made once a step would show the film at 30 pictures a second)
   const e = engineOn(PHONE);
   try {
     e.on.tier = 1;
     assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
     let steps = 0, layers = 0;
     for (let k = 0; k < 60; k++) { const { step, frame } = e.go(); clean([...step, ...frame], 'a phone at level 1'); steps += of(step, 'ballWind').length ? 1 : 0; layers += of(frame, 'layer').length; }
-    assert.deepEqual([steps, layers], [30, 60]);
+    assert.deepEqual([steps, layers], [30, 120]);
   } finally { e.restore(); }
 });
 
@@ -696,7 +709,7 @@ test('a card that writes one face at a time, or three, draws each face as often 
       return sum;
     } finally { e.restore(); }
   };
-  const six = { 'far ballSurplus': 6, 'far ballFar': 6, 'film pageShot': 2, 'film ballWind': 6, 'film layer': 1, 'film ballShow': 6 };
+  const six = { 'far ballSurplus': 6, 'far ballFar': 6, 'film pageShot': 2, 'film ballWind': 6, 'film layer': 2, 'film ballShow': 6 };
   for (const most of [8, 4, 1]) assert.deepEqual(count(most), six, `${most} to a pass`);
 });
 

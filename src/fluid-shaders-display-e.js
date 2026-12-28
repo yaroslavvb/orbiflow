@@ -21,7 +21,7 @@ uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform float uDark;
 uniform vec2 uDomCenter;
-uniform int uDyeRes;
+uniform int uDyeRes;        // (the ink's texels a side, in the charts that are not the plane itself)
 uniform float uScaleE;
 uniform vec4 uVi0;
 uniform vec4 uVi1;
@@ -244,8 +244,8 @@ const E_RIEMANN_MOMENTS_GLSL = `        int used = 0;
 // (the plane itself: a wallpaper, or a rosette, whose moments go round with it)
 const E_WALLPAPER_GLSL = `  if (uFrieze == 0) {
     vec2 uv0 = vec2(uScreenToUvX.x * gl_FragCoord.x + uScreenToUvX.y * gl_FragCoord.y + uScreenToUvX.z, uScreenToUvY.x * gl_FragCoord.x + uScreenToUvY.y * gl_FragCoord.y + uScreenToUvY.z);
-    float magE = (taps <= 1 && uFilter == 0) ? viewMagFromUv(uv0, float(uDyeRes)) : 0.0;
-    float pptE = (taps <= 1 && uFilter == 0) ? viewPptFromUv(uv0, float(uDyeRes)) : 0.0;
+    float magE = (taps <= 1 && uFilter == 0) ? viewMagFromUv2(uv0, uDyeSides) : 0.0;
+    float pptE = (taps <= 1 && uFilter == 0) ? viewPptFromUv2(uv0, uDyeSides) : 0.0;
     if (taps > 1) {
       vec2 xmP = xmOf(uVi0p, uVi1p, wpW);
       vec2 uvP = vec2(uScreenToUvXp.x * gl_FragCoord.x + uScreenToUvXp.y * gl_FragCoord.y + uScreenToUvXp.z, uScreenToUvYp.x * gl_FragCoord.x + uScreenToUvYp.y * gl_FragCoord.y + uScreenToUvYp.z);
@@ -294,8 +294,8 @@ const E_STRIP_GLSL = `  if (!applyFriezeRimE(abs(xm.y), uScaleE, true, false, ri
     dye /= float(taps);
   } else {
     vec2 uvRaw = vec2(uInv.x * xm.x + uInv.y * xm.y, clamp(uInv.z * xm.x + uInv.w * xm.y + 0.5, 0.001, 0.999));
-    magF = uFilter == 0 ? viewMagFromUv(uvRaw, float(uDyeRes)) : 0.0;
-    float pptF = uFilter == 0 ? viewPptFromUv(uvRaw, float(uDyeRes)) : 0.0;
+    magF = uFilter == 0 ? viewMagFromUv2(uvRaw, uDyeSides) : 0.0;
+    float pptF = uFilter == 0 ? viewPptFromUv2(uvRaw, uDyeSides) : 0.0;
     dye = sampleUvAndChildE(uvRaw, xm, 1, uFilter, magF, pptF, uSimTime, true);
   }
   o = maybeLinearOut(shadeFluid(dye, uDark, rimCov, rimSoft, 1.0, 1.0, magF), uDstLinear);`;
@@ -303,6 +303,7 @@ const E_STRIP_GLSL = `  if (!applyFriezeRimE(abs(xm.y), uScaleE, true, false, ri
 // The flat picture, at rest or as the mean of up to eight moments: a wallpaper, a strip or a rosette (the first branch: in
 // the charts that are not the plane itself).
 export const DISPLAY_E_FS = GLSL_HDR + E_CHART_UNIFORMS_GLSL + `uniform int uFilter;
+uniform vec2 uDyeSides;      // (how many texels the picture of the ink has along the piece, and up: with a film in it they are not alike, fluid-turn-gl.js)
 uniform vec3 uScreenToUvX;
 uniform vec3 uScreenToUvY;
 uniform vec3 uScreenToUvXp;
@@ -323,8 +324,8 @@ out vec4 o;
 ` + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + E_CHART_SCREEN_GLSL + LIN_MIP_HELPER_GLSL
   + sampleWindowInkGLSL('sampleDyeChild', 'float mag', '0.28') + `// A rosette is one square of the plane and no more: is this point of the lattice's own measure beyond it?
 ${EUCLID_FOLD_SEAM_GLSL}
-vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float mag, float ppt, float simTime, vec2 symUv, float seamFade) {
-  float eps = 0.5 / res;
+vec4 sampleDyeE(sampler2D tex, vec2 uv, vec2 res, int frieze, int filt, float mag, float ppt, float simTime, vec2 symUv, float seamFade) {
+  float eps = 0.5 / res.y;
   bool useMip = uUseMip > 0.5 && uEuclidChart == 2 && ppt > 0.0 && ppt < 0.78;
   if (filt == 1 || (useMip && ppt <= 0.42)) {
     vec2 tc = frieze != 0 ? vec2(uv.x, clamp(uv.y, eps, 1.0 - eps)) : uv;
@@ -353,7 +354,7 @@ vec4 sampleUvAndChildE(vec2 uvRaw, vec2 xmPos, int frieze, int filt, float mag, 
   bool doSym = frieze == 0 ? (uSkipSymFold == 0) : (ppt > 1.35 || uSkipSymFold == 0);
   vec2 symUv = doSym ? foldSymEWithSeam(uvl, frieze, sf) : uvl;
   vec2 baseUv = uSkipSymFold != 0 ? uvl : symUv;
-  vec4 tc = sampleDyeE(uDye, baseUv, float(uDyeRes), frieze, filt, mag, ppt, simTime, symUv, sf);
+  vec4 tc = sampleDyeE(uDye, baseUv, uDyeSides, frieze, filt, mag, ppt, simTime, symUv, sf);
   return (applyChild && uChildRect.w > 0.001 && uChildDyeRes > 1.0) ? applyChildDyeE(tc, xmPos, mag) : tc;
 }
 vec4 evalDyeAtXm(vec2 xmPos, int frieze, int filt, float mag, float ppt, float simTime, bool applyChild) {
@@ -366,7 +367,7 @@ vec4 evalTapE(vec2 xmJ, int frieze, int filt) {
 vec4 sampleTapE(vec2 uvl, int frieze, int filt, vec2 xmJ) {
   float sf;
   vec2 su = uSkipSymFold != 0 ? uvl : foldSymEWithSeam(uvl, frieze, sf);
-  vec4 tc = sampleDyeE(uDye, su, float(uDyeRes), frieze, filt, 0.0, 0.0, 0.0, su, 0.0);
+  vec4 tc = sampleDyeE(uDye, su, uDyeSides, frieze, filt, 0.0, 0.0, 0.0, su, 0.0);
   return uChildRect.w > 0.001 ? applyChildDyeE(tc, xmJ, 0.0) : tc;
 }
 void main() {

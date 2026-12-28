@@ -172,6 +172,7 @@ export function drawFlatDisplay(ctx, frame, F, by, tapsVal, openVal, turnArg, ds
   bindLinMipUniforms(gl, u, linMipObjE, DYE_RES, 4);
   ctx.setDomainModeUniforms(u, skipSymFold);
   gl.uniform1i(u.uDyeRes, DYE_RES);
+  gl.uniform2f(u.uDyeSides, shownDyeObjE.w, shownDyeObjE.h);
   gl.uniform2f(u.uInvPxScale, invPxX, invPxY);
   gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);

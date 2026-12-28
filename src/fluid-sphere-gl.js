@@ -261,7 +261,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     /** The far part of the pressure on the ball (fluid-gl-far.js). */
     far,
     /** Time that runs backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
-    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, finestInk: picture.finestDyeRes }),
+    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState }),
     /** The ink given the side that a picture in the chart `Gs`, of that width, at that level wants: ahead of render(), for a film is laid over it before the scene is opened. */
     fitInk(Gs, wPx, tier) {
       if (!programs.isReady() || !ball.domain) return;

@@ -271,15 +271,15 @@ export function createFluidHypZoomGL(
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
     coarseInk: grain.coarse,
     /**
-     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
-     * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
-     * begun. The layer is a picture of the piece: it is brought into the window's frame at
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layers`: the
+     * engine's (fluid-turn-gl.js, layers()), or null where none is shown; `warm`: a film may come, so the program is
+     * begun. The one of the ink that is going to be caught is a picture of the piece: it is brought into the window's frame at
      * every call, as the piece's ink is for the anchor (plainly: it is not sharpened). Gives whether the picture was made.
      */
-    showFilm(layer, simTime = 0, warm = false) {
+    showFilm(layers, simTime = 0, warm = false) {
       film.off();
-      if (warm || layer) film.warm();
-      if (!layer || !stands() || !(win.halfR > 0) || !progs.shiftInitP) return false;
+      if (warm || layers) film.warm();
+      if (!layers || !stands() || !(win.halfR > 0) || !progs.shiftInitP) return false;
       const { dye } = rt.getFbos(), { dyeW, dyeH } = grid;
       if (!dye) return false;
       // (the layer is of the piece's fineness, and the window shows a part of the piece: twice the anchor's grid holds it)
@@ -287,12 +287,12 @@ export function createFluidHypZoomGL(
       rt.setPassState();
       // (this picture is no part of the window's step: what the step wrote last stays what it wrote last)
       const last = rt.getLastFbo();
-      fillWindow(frame.layer(), layer.layer, frame.side(), frame.side(), false, layer.layer.w, fromPiece(), simTime, true, dye.read, 0);
+      fillWindow(frame.layer(), layers.caught, frame.side(), frame.side(), false, layers.sides[0], fromPiece(), simTime, true, dye.read, 0);
       rt.setLastFbo(last);
       return film.show(dye.read, dyeW, dyeH, (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(frame.layer(), 1));
-        gl.uniform2f(u.uMuch, ...layer.much);
-        const cell = walls.texelOf(layer.res) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
+        gl.uniform2f(u.uMuch, layers.much[0], layers.much[1] * layers.gain);
+        const cell = walls.texelOf(layers.sides[0]) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
         gl.uniform2f(u.uCell, x, y);
         gl.uniform4f(u.uGrid, 1 / (x * dyeW), 0, 0, 1 / (y * dyeH));
       });

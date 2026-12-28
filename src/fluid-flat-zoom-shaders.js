@@ -3,7 +3,7 @@
 // step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles, and the picture of a film run backwards.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_MEET_GLSL, STEEPEN_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, TURN_MEET_GLSL, STEEPEN_GLSL, CUBIC_GLSL } from './fluid-shaders-common.js';
 import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -185,7 +185,7 @@ ${FINE_EDDIES_GLSL}
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
 // that is going to be caught is the film's. The window shows the two mixed, as the piece does (TURN_MEET_GLSL). The film's layer
-// is a picture of the piece, read where the window's place lies on it.
+// is a picture of the piece, read where the window's place lies on it. (Until the film is soft there is no window: fluid-display-flat.js, FILM_SOFT_PX)
 export const ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
@@ -193,20 +193,19 @@ uniform ivec2 uSize;
 uniform vec2 uOrigin;
 uniform float uSpan;
 uniform vec4 uInv;
-uniform float uParentRes;
 uniform int uDomainType;
 uniform vec2 uRosette;
 uniform vec2 uMuch;
 uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
-` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
+` + ZOOM_DOMAIN_GLSL + CUBIC_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
 void main() {
   vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
   vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
   vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
   float by;
-  vec4 film = steepen(uLayer, pUv, vec2(1.0 / uParentRes), uGrid, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.0), by);
-  if (by < 1.0) film = mix(sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), film, by);
+  vec4 film = steepen(uLayer, pUv, 1.0 / vec2(textureSize(uLayer, 0)), uGrid, textureLod(uLayer, pUv, 0.0), by);
+  if (by < 1.0) film = mix(cubicAt(uLayer, pUv), film, by);
   vec4 shown = meet(ink, film, uMuch);
   o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;

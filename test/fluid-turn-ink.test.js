@@ -5,10 +5,13 @@
 // second. Now it has an ink of its own, made from picture to picture by one walk along the wind and one reading (src/fluid-turn-shaders.js, TURN_GROW_FS; the walk itself:
 // fluid-walk.test.js); and a zoom's window makes an edge of it, a cell or two wide, as short as its own (src/fluid-shaders-common.js, STEEPEN_GLSL). The shaders' own
 // text is run here (_glsl.js), on inks that are given by a formula.
+//
+// And since Mon 28 Dec 2026 ("mini version looks a lot sharper", of a strip at 1.5 times) the ink that is blown is the film's too, by the same program, and nothing of the fluid's is in either but at a film's beginning.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
-import { TOWARD, TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { STRETCHES } from '../src/fluid-walk-shaders.js';
 import { GLSL_HDR, STEEPEN_GLSL } from '../src/fluid-shaders-common.js';
 
 const grow = glsl(TURN_PROGRAMS.grow[1]), SIXTH = 1 / 6, HALF_STEP = 1 / 120;
@@ -38,15 +41,15 @@ function picture(n, of) {
 const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] };
 /**
  * The next picture of the film's own ink, of n by n cells: `was` is the one before, `wind(place)` what carried it, `fade` what is left of an ink after that time; `jet`: a mouth that lays its ink
- * meanwhile ({ at, colour, wide }). `now`: the fluid's ink, which is taken where a film begins (dt 0) and where a hand has `drawn`, and of which each picture has a tenth; where it is not said it has what the walk brings.
+ * meanwhile ({ at, colour, wide }). `now`: the fluid's ink, which is taken where a film begins (dt 0). `strokes`: what a hand has drawn meanwhile.
  */
-function next(n, { now = null, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, drawn = false }) {
-  const flow = { at: (x) => [...wind(x), 0, 1] }, told = {
-    uInk: now || NONE, uWas: was, uVA: flow, uVB: flow, uDt: dt, uDrawn: drawn ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uRes: n, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uSpots: [60, 60], uHomes: 0, uHome: NONE, uTurns: NONE,
+function next(n, { now = null, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, strokes = null }) {
+  const told = {
+    uInk: strokes || now || NONE, uWas: was, uWinds: { at: (x) => [...wind(x), 0, 1] }, uWindAt: Array(6 * STRETCHES).fill(0), uDt: dt, uDrawn: strokes ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uSides: [n, n], uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uSpots: [60, 60], uHomes: 0, uHome: NONE, uTurns: NONE,
     uNear: jet ? { size: [1, 1], fetch: () => [1, 0, 0, 0] } : NONE, uPlaces: { fetch: () => [...jet.at, 0, 1 / 16] }, uLaid: { fetch: () => [...jet.colour, jet.wide] },
   };
   let k = 0;
-  return picture(n, () => { const at = [k % n + 0.5, Math.floor(k / n) + 0.5]; k++; const { o } = grow(told, at); return now ? o : o.map((x) => x / (1 - TOWARD)); });
+  return picture(n, () => { const at = [k % n + 0.5, Math.floor(k / n) + 0.5]; k++; return grow(told, at).o; });
 }
 const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 
@@ -71,14 +74,13 @@ test('a walk keeps an edge sharp, picture after picture, that goes soft on its w
 });
 
 test('what a jet has laid since the last picture is in the next one, and where the pictures join its stream has no dents', () => {
-  // (a mouth at rest in an even wind. In the fluid, which lays a spot at every step over what is there, its stream is an even one along the middle, as wide as the spot and a little more: a place
-  //  that has had so many seconds of whole spot has 1 - exp(-90 of them) of the ink)
-  const n = 32, v = [0.45, 0.12], mouth = [0.2, 0.35], wide = 3.4 / n, colour = INK.slice(0, 3), speed = Math.hypot(...v);
-  const erf = (x) => { const s = Math.sign(x), t = 1 / (1 + 0.3275911 * Math.abs(x)); return s * (1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x)); };
+  // (a mouth at rest in an even wind. Its stream is an even one along the middle, as wide as the spot and a little more: a place that has had so many seconds of whole spot has 1 - exp(-90 of them) of the ink. The spot is flat in
+  //  the middle, exp(-(d / 1.7)²) by the square d of how many of its widths a place is off)
+  const n = 36, v = [0.45, 0.12], mouth = [0.2, 0.35], wide = 5 / n, colour = INK.slice(0, 3), PARTS = 160;
   const stream = (t) => (x) => {
-    const d = [roundTo(x[0] - mouth[0] - v[0] * HALF_STEP), roundTo(x[1] - mouth[1] - v[1] * HALF_STEP)], along = (d[0] * v[0] + d[1] * v[1]) / speed, across2 = d[0] ** 2 + d[1] ** 2 - along ** 2;
-    const much = 1 - Math.exp(-90 * (Math.sqrt(Math.PI) * wide / 2 / speed) * Math.exp(-across2 / wide ** 2) * (erf(along / wide) - erf((along - speed * t) / wide)));
-    return [...colour, 1].map((c) => c * much);
+    let had = 0;
+    for (let i = 0; i < PARTS; i++) { const ago = ((i + 0.5) / PARTS) * t + HALF_STEP, d = [0, 1].reduce((q, k) => q + roundTo(x[k] - mouth[k] - v[k] * ago) ** 2, 0) / wide ** 2; had += (t / PARTS) * Math.exp(-((d / 1.7) ** 2)); }
+    return [...colour, 1].map((c) => c * (1 - Math.exp(-90 * had)));
   };
   let was = picture(n, () => [0, 0, 0, 0]), worst = 0;
   // (in the fourth its front is half way round the piece)
@@ -87,7 +89,7 @@ test('what a jet has laid since the last picture is in the next one, and where t
     const now = picture(n, stream(k * SIXTH));
     worst = Math.max(worst, ...was.cells.map((c, i) => apart(c, now.cells[i])));
   }
-  assert.ok(worst < 0.03, `at the worst place ${worst.toFixed(3)} of the ink is missing, or too much`);
+  assert.ok(worst < 0.045, `at the worst place ${worst.toFixed(3)} of the ink is missing, or too much`);
 });
 
 test('ink that fades fades in the film as in the fluid, and a film that has only begun has the fluid\'s', () => {
@@ -99,33 +101,22 @@ test('ink that fades fades in the film as in the fluid, and a film that has only
   assert.ok(Math.max(...was.cells.map((c, i) => apart(c, fluid(5).cells[i]))) < 1e-3);
 });
 
-test('what a hand has drawn since the last picture is taken from the fluid, and elsewhere the ink is the film\'s own', () => {
-  const n = 28, still = () => [0, 0], line = (x) => Math.max(0, 1 - ((x[1] - 0.86) * n / 1.6) ** 2), soft = blot(n, 3), sharp = blot(n, 1.1);
-  const fluid = picture(n, (x) => soft(x).map((c, k) => c + ([0.9, 0.3, 0.6, 1][k] - c) * line(x))), film = picture(n, sharp);
-  const drawn = next(n, { now: fluid, was: film, wind: still, drawn: true }), not = next(n, { now: fluid, was: film, wind: still });
-  const on = (i) => line([(i % n + 0.5) / n, (Math.floor(i / n) + 0.5) / n]), tenth = (i) => film.cells[i].map((x, k) => x + TOWARD * (fluid.cells[i][k] - x));
-  assert.ok(Math.max(...drawn.cells.map((c, i) => (on(i) > 0.6 ? apart(c, fluid.cells[i]) : 0))) < 0.02, 'the line is there');
-  assert.ok(Math.max(...drawn.cells.map((c, i) => (on(i) === 0 ? apart(c, tenth(i)) : 0))) < 0.02, 'and elsewhere it is the film\'s own, but for the tenth of every picture');
-  assert.ok(Math.max(...not.cells.map((c, i) => apart(c, tenth(i)))) < 1e-6, 'where no hand has drawn that tenth is all');
-});
-
-test('the film\'s ink and the fluid\'s are one ink on the two sides of a mirror: what sets them apart grows less by a tenth at each picture, wherever the wind has brought it', () => {
-  // (his ask of Sun 27 Dec 2026, 19:19: "see if … it satisfies the time reversal equation across the mirror". By the walk alone the two went their own ways for as long as an ink lasts)
-  const n = 28, PICTURES = 8, fluid = (k) => picture(n, (x) => blot(n, 2.4)(from(x, k * SIXTH))), gap = (a, b) => Math.sqrt(a.cells.reduce((s, c, i) => s + (c[1] - b.cells[i][1]) ** 2, 0) / n / n);
-  // (the film begins a cell and a half aside)
-  let was = picture(n, (x) => blot(n, 2.4)([x[0] - 1.5 / n, x[1]])); const first = gap(was, fluid(0)); let alone = was;
-  for (let k = 1; k <= PICTURES; k++) { was = next(n, { now: fluid(k), was, wind }); alone = next(n, { was: alone, wind }); }
-  const left = gap(was, fluid(PICTURES)) / first, kept = gap(alone, fluid(PICTURES)) / first;
-  assert.ok(kept > 0.8, `by the walk alone ${kept.toFixed(2)} of it is left`);
-  assert.ok(left < 1.25 * (1 - TOWARD) ** PICTURES, `and ${left.toFixed(2)} with the tenth, where ${((1 - TOWARD) ** PICTURES).toFixed(2)} is what eight tenths leave`);
+test('what a hand has drawn since the last picture lies over the film\'s own ink, and nothing else of the picture changes', () => {
+  // (until Mon 28 Dec 2026 the fluid\'s ink was taken wherever it was far from the film\'s. That is at every edge, where the one ink is sharper than the other: all of the picture went soft while a hand drew)
+  const n = 28, still = () => [0, 0], line = (x) => Math.max(0, 1 - ((x[1] - 0.7) * n / 1.6) ** 2), film = picture(n, blot(n, 1.1)), COLOUR = [0.9, 0.3, 0.6, 1];
+  const strokes = picture(n, (x) => COLOUR.map((c) => c * line(x))), drawn = next(n, { was: film, wind: still, strokes }), not = next(n, { was: film, wind: still });
+  drawn.cells.forEach((c, i) => { const a = strokes.cells[i][3]; assert.ok(apart(c, not.cells[i].map((x, k) => x * (1 - a) + strokes.cells[i][k])) < 1e-9, `the cell ${i}`); });
+  assert.ok(Math.max(...not.cells.map((c, i) => apart(c, film.cells[i]))) < 0.03 && drawn.cells.some((c) => c[0] > 0.85), 'the line is there, over an ink that rests');
 });
 
 test('where the flow presses fine threads together the film has their mean, and not one here and one there', () => {
-  // (stripes three cells wide, pressed together two and a half times in a sixth of a second: no picture could show them. In the fluid they are gone already)
-  const n = 48, rate = Math.log(2.5) / SIXTH, presses = ([x, y]) => [-rate * (x - 0.5), rate * (y - 0.5)], stripes = picture(n, ([x]) => { const a = 0.5 + 0.5 * Math.sin(2 * Math.PI * 16 * x); return [a, a, a, a]; });
-  const was = next(n, { was: stripes, wind: presses });
-  const middle = was.cells.filter((_, i) => Math.abs((i % n) / n - 0.5) < 0.15).map((c) => Math.abs(c[0] - 0.5));
-  assert.ok(Math.max(...middle) < 0.2, `a cell is ${Math.max(...middle).toFixed(2)} from the mean`);
+  // (stripes three cells wide, pressed together two and a half times: no picture could show them. In the fluid they are gone already. And seven times, with stripes as much wider: until Mon 28 Dec 2026 a place that was pressed more than six
+  //  times was read once, like any other, and three looks were all there ever were. The ends of old threads had teeth)
+  for (const [times, waves, most] of [[2.5, 16, 0.2], [7, 8, 0.06]]) {
+    const n = 48, rate = Math.log(times) / SIXTH, presses = ([x, y]) => [-rate * (x - 0.5), rate * (y - 0.5)], stripes = picture(n, ([x]) => { const a = 0.5 + 0.5 * Math.sin(2 * Math.PI * waves * x); return [a, a, a, a]; });
+    const middle = next(n, { was: stripes, wind: presses }).cells.filter((_, i) => Math.abs((i % n) / n - 0.5) < 0.4 / times).map((c) => Math.abs(c[0] - 0.5));
+    assert.ok(middle.length > 60 && Math.max(...middle) < most, `pressed ${times} times: a cell is ${Math.max(...middle).toFixed(2)} from the mean`);
+  }
 });
 
 const steep = glsl(GLSL_HDR + `

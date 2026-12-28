@@ -92,8 +92,8 @@ function createFlatCell(gl) {
       const i = Math.round(inv[0] * x + inv[1] * y), j = Math.round(inv[2] * x + inv[3] * y);
       return [i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]];
     },
-    /** How many of its cells a pixel of the window goes, `per` as many as a step of one in the plane is long on a side of one. */
-    bindGrid(u, per) { gl.uniform4f(u.uGrid, per * inv[0], per * inv[1], per * inv[2], per * inv[3]); },
+    /** How many cells of a picture of it, `sides` = [along, up], a pixel of the window goes that is `per` long on the plane. */
+    bindGrid(u, [along, up], per) { gl.uniform4f(u.uGrid, along * per * inv[0], along * per * inv[1], up * per * inv[2], up * per * inv[3]); },
   };
 }
 
@@ -251,22 +251,22 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     wouldOpen: (domain, wantSpan, parentRes) => gainOf(domain, parentRes, snapZoomWindow(0, 0, wantSpan, SIM_RES).span) >= ENTER_GAIN,
 
     /**
-     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
-     * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layers`: the
+     * engine's (fluid-turn-gl.js, layers()), or null where none is shown; `warm`: a film may come, so the program is
      * begun. Gives whether the picture was made.
      */
-    showFilm(layer, simTime = 0, warm = false) {
+    showFilm(layers, simTime = 0, warm = false) {
       film.off();
-      if (warm || layer) film.warm();
-      if (!layer || !stands() || !(span > 0)) return false;
+      if (warm || layers) film.warm();
+      if (!layers || !stands() || !(span > 0)) return false;
       const { dye } = rt.getFbos(), size = rt.getDyeSize();
       if (!dye) return false;
       return film.show(dye.read, size[0], size[1], (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
+        gl.uniform1i(u.uLayer, rt.bindTex(layers.caught, 1));
         bindWindow(u);
-        cell.bindForInk(u, layer.res);
-        gl.uniform2f(u.uMuch, ...layer.much);
-        cell.bindGrid(u, layer.res * span / DYE_RES);
+        cell.bind(u);
+        gl.uniform2f(u.uMuch, layers.much[0], layers.much[1] * layers.gain);
+        cell.bindGrid(u, layers.sides, span / DYE_RES);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

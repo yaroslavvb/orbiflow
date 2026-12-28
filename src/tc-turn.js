@@ -27,14 +27,22 @@ import { squareTo } from './tc-group.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
-/** How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). */
-export const TURN_SHOTS = 36;
+/**
+ * How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). In the same room fewer pictures are finer ones, and an ink is read that much less often from one to the next: with 24
+ * for 36, until Mon 28 Dec 2026, there is a sixth more in it of what is fine on the screen. With 18 there is no more than with 24.
+ */
+export const TURN_SHOTS = 24;
+/**
+ * And so many pictures of the flow and of the wind to one of the ink. Between two of them the wind goes in a straight line from the one to the other, and at each the ink's pace changes by what that is off, which grows with the square of the time between: with one to an ink the plumes went by jerks, four times a
+ * second. They are small, and a walk reads as many places of them however many there are.
+ */
+export const TURN_FLOWS = 3;
 /** How much lag the film takes to change over where its time comes round (seconds of the film). */
 export const TURN_FADE = 0.4;
 /** How far past the newest picture the film may be read: the ink goes on with the wind (seconds). */
 export const TURN_AHEAD = 0.06;
 
-/** The time between two kept pictures (seconds), and how many places the ring has. */
+/** The time between two kept pictures of the ink (seconds), and how many of these the ring has room for. */
 export const turnEvery = (period) => period / TURN_SHOTS;
 export const turnSlots = (period) => TURN_SHOTS + Math.ceil(TURN_FADE / turnEvery(period)) + 3;
 /** How much film must be kept before a copy can be shown backwards at every moment (seconds). */
