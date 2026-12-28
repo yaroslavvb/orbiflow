@@ -312,7 +312,7 @@ export function installFrame(ctx) {
     drawn.bloomActive = false; drawn.bloomPassRef = null;
     drawn.shockActive = false; drawn.shockPassRef = null;
     drawn.shockPlan = null; drawn.shockVelFn = null; drawn.box = null;
-    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== (frame.chart === 'uhp')) {
+    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.madeWith > 768) !== (frame.chart === 'uhp')) {
       ctx.ensureHypZoomGL();
     }
     if (frame.kindNow === 'E') renderEuclideanBranch(ctx, frame, drawn);

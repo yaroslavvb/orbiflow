@@ -244,6 +244,8 @@ export function createFluidHypZoomGL(
     ...baseMethods,
     get simRes() { return projectedSize || Math.max(grid.simW, grid.simH); },
     get dyeRes() { return grid.dyeRes; },
+    /** The side of the ink that it was made with, a square's with as many texels: its longer side, dyeRes, goes by the shape of the picture too. */
+    madeWith: BASE_DYE_RES,
     pressureIters: PRESSURE_ITERS,
     isSplatReady: splats.ready,
     halfR: () => win.halfR,
