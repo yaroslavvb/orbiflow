@@ -49,7 +49,7 @@ const REACH = 6, MANY = 400;
 const FAST = 1.1;
 /** This far beside a point one copy of the pattern lies and no other: it is asked for its time. */
 const BESIDE = 0.004;
-/** So much faster or slower than its own pace, at the most, a slide goes until it is in step: by the third place, at whatever moment it set out. (By a seventh of it his view of 27 Dec was in step at the fifth.) */
+/** So much faster or slower than its own pace, at the most, a slide goes until it is in step: at the second place, whatever moment it set out at; and where a way takes half a period, as in his view of 27 Dec, at the third, or at the worst the fifth. */
 const PULL = 1 / 3;
 /** ms in which it goes over to another pace. */
 const EASE = 700;
@@ -194,9 +194,9 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   function aim(q, L, end, rate) {
     const { now } = deps.getTact?.() ?? {};
     if (Number.isFinite(now)) L.now = now;
-    const own = L.now + (end - q.done) / (rate * pace(L)) + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0);
+    const own = L.now + (end - q.done) / (rate * pace(L)) + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0), isMet = meets(L, rate, now);
     // (of its blooms the one that it is in step with the sooner: going slower it gains more on a leg than going faster)
-    Object.assign(L, { end, rate, isSet: false, due: meets(L, rate, now) ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : own });
+    Object.assign(L, { end, rate, isMet, isSet: false, due: isMet ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : own });
   }
 
   /**
@@ -215,11 +215,11 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const part = share(), own = rate * pace(L) * part, left = part < 1 ? NaN : L.due - L.now;
     L.now += dt / 1000;
     if (L.isSet && part === 1) return q.v;
-    // (as it sets out it gathers its own pace; and in the last moments of a leg the way and the time that are left are too short to tell one by)
-    if (q.rise < PLAY_RISE_MS) return own;
+    // (where it meets nothing it gathers its own pace as it sets out; and in the last moments of a leg the way and the time that are left are too short to tell one by)
+    if (q.rise < PLAY_RISE_MS && !L.isMet) return own;
     if (left > 0 && left < EASE / 1000) return q.v;
     const met = (L.end - q.done) / left, to = left > 0 ? clamp(met, own * (1 - PULL), own * (1 + PULL)) : own, near = Math.abs(to / q.v - 1) < 1e-4;
-    L.isSet = near && to === met;
+    L.isSet = near && to === met && !(q.rise < PLAY_RISE_MS);
     return near ? (L.isSet ? to : q.v) : q.v + (to - q.v) * Math.min(1, dt / EASE);
   }
 
