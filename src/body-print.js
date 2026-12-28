@@ -22,8 +22,8 @@ import { skinStart } from './skin-print.js';
 function runsOf({ triTile }, { from, count }, lies) {
   const runs = [];
   for (let j = from; j < from + count; j++) {
-    const last = runs.at(-1), M = lies(triTile[j]);
-    if (last && last.M.every((v, i) => v === M[i])) last.count++; else runs.push({ from: j, count: 1, M });
+    const last = runs.at(-1);
+    if (last && (triTile[j] === triTile[j - 1] || lies(triTile[j]).every((v, i) => v === last.M[i]))) last.count++; else runs.push({ from: j, count: 1, M: lies(triTile[j]) });
   }
   return runs;
 }
