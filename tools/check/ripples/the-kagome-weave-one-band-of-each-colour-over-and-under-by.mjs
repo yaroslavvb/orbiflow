@@ -110,10 +110,13 @@ section('the Kagome weave: one band of each colour, over and under by the colour
     // Left out: points within a pixel and a half of the edge of a band, an edge or a gap; points near a cone point's
     // mark; points of a colour none of the bands' (a mark, a name); and points whose colours, all that come within 1.3
     // times a gap's width, stand in a ring, where no order is right.
+    // (the ground and a band's edge as the page has them now. It opens dark since Fri 11 Dec 2026, 14:46 ("Make this in dark mode by default", Mon 7 Dec, 21:16), on black since his note of Fri 18 Dec. Until Sun 27 Dec these three
+    // readers took the light page's: the first passed over all the ground as no colour it knew, the second found no bare ground anywhere, and to the third the whole ground was wrong)
+    const looks = (pg) => pg.evaluate(() => (document.documentElement.dataset.theme === 'light' ? ['#f3faf8', '#1d1d24'] : ['#000000', '#0c1211']));
     const lattice = async (h) => {
       await L.evaluate(() => { const d = window.orbiflow.disc; if (!d.__orig) { d.__orig = d.draw; d.draw = function (o) { window.__lastDraw = o; return d.__orig.apply(this, arguments); }; } });
       await go(h);
-      return L.evaluate(() => {
+      return L.evaluate((LOOK) => {
         const d = window.orbiflow.disc, o = window.__lastDraw, STEP = 6, M = 1.5;
         if (!o || !o.weave) return { err: 'no draw' };
         const cv = document.getElementById('c2'), gl = document.querySelector('#stage2 canvas.chain-gl');
@@ -132,7 +135,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
         const ax = (zx[0] - z0[0]) / 40, ay = (zy[1] - z0[1]) / 40, cxx = mx - z0[0] / ax, cyy = my - z0[1] / ay, Rs = Math.abs(1 / ax);
         const G = o.weave.filter((g) => !g.on), over = (i, j) => (i < j ? G[i].over.includes(j) : !G[j].over.includes(i));
         const hex = (s) => [1, 3, 5].map((t) => parseInt(s.slice(t, t + 2), 16)), mix = (a, b, t) => a.map((x, k) => Math.round(x * (1 - t) + b[k] * t));
-        const GROUND = hex('#f3faf8'), EDGE = hex('#1d1d24'), GAP = o.gap || 0.5, md = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2];
+        const [GROUND, EDGE] = LOOK.map(hex), GAP = o.gap || 0.5, md = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2];
         const B = [];
         G.forEach((g, gi) => g.lines.forEach((l) => {
           if (!(l.half > 0)) return;
@@ -180,7 +183,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
           else { wrong++; where = where || `(${sx.toFixed(0)}, ${sy.toFixed(0)}) shows ${best.what}, want ${wname}`; }
         }
         return { right, wrong, ring, where };
-      });
+      }, await looks(L));
     };
     let lbad = '', lsum = '';
     for (const h of ['k=3333&print=kagome', 'k=2345&print=kagome', 'k=33333&print=kagome', 'k=44444&print=kagome', 'k=555555&print=kagome', 'k=234567&print=kagome', 'k=222222&print=kagome', 'k=2222&print=kagome']) {
@@ -196,7 +199,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
     const cuffStrip = async (h) => {
       await L.evaluate(() => { const d = window.orbiflow.disc; if (!d.__orig) { d.__orig = d.draw; d.draw = function (o) { window.__lastDraw = o; return d.__orig.apply(this, arguments); }; } });
       await go(h);
-      return L.evaluate(() => {
+      return L.evaluate((LOOK) => {
         const d = window.orbiflow.disc, o = window.__lastDraw, sc = window.orbiflow.scene(), STEP = 3, M = 1.5;
         if (!o || !o.weave || o.kind !== 'H') return { err: 'no draw' };
         const cv = document.getElementById('c2'), gl = document.querySelector('#stage2 canvas.chain-gl');
@@ -217,7 +220,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
         for (const g of o.weave) for (const l of g.lines) if (l.half > 0 && l.n) lines.push({ half: l.half, n: unit(l.n) });
         const cuffs = [];
         for (const f of sc.funnels || []) { const n = unit(f.n), band = lines.find((w) => Math.abs(Math.abs(md(w.n, n)) - 1) < 1e-6); if (band) cuffs.push({ n, band }); }
-        const GROUND = [0xf3, 0xfa, 0xf8];
+        const [GROUND] = LOOK.map((h) => [1, 3, 5].map((t) => parseInt(h.slice(t, t + 2), 16)));
         let tint = 0, bare = 0, where = '';
         for (let sy = STEP / 2; sy < rect.height; sy += STEP) for (let sx = STEP / 2; sx < rect.width; sx += STEP) {
           const z = [(sx - cxx) * ax, (sy - cyy) * ay], r2 = z[0] * z[0] + z[1] * z[1];
@@ -235,7 +238,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
           }
         }
         return { tint, bare, where };
-      });
+      }, await looks(L));
     };
     let cbad = '', csum = '', ctot = 0;
     for (const h of ['k=of&print=kagome', 'k=fff&print=kagome', 'k=2ff&print=kagome', 'k=333f&print=kagome']) {
@@ -263,7 +266,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
         if (card) { const el = card.querySelectorAll('input[type=range]')[1]; el.value = '0.3'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); await still(); }
       });
       await rest(Fp);
-      const fine = await Fp.evaluate(() => {
+      const fine = await Fp.evaluate((LOOK) => {
         const d = window.orbiflow.disc, o = window.__lastDraw, STEP = 2, M = 0.75, CR = 30;
         if (!o || !o.weave || o.kind !== 'H' || !document.querySelector('.card input[type=range]')) return { err: 'not the half-plane after a cut' };
         const cv = document.getElementById('c2'), gl = document.querySelector('#stage2 canvas.chain-gl');
@@ -277,7 +280,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
         const rect = cv.getBoundingClientRect(), dpr = cv.width / rect.width, im = tx.getImageData(0, 0, tmp.width, tmp.height).data;
         const G = o.weave.filter((g) => !g.on), over = (i, j) => (i < j ? G[i].over.includes(j) : !G[j].over.includes(i));
         const hex = (h) => [1, 3, 5].map((t) => parseInt(h.slice(t, t + 2), 16)), mix = (a, b, t) => a.map((x, k) => Math.round(x * (1 - t) + b[k] * t));
-        const GROUND = hex('#f3faf8'), EDGE = hex('#1d1d24'), GAP = o.gap || 0.5, md = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2];
+        const [GROUND, EDGE] = LOOK.map(hex), GAP = o.gap || 0.5, md = (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2];
         const B = [];
         G.forEach((g, gi) => g.lines.forEach((l) => { if (l.half > 0) B.push({ gi, half: l.half, n: l.n.map((x) => x / Math.sqrt(md(l.n, l.n))) }); }));
         const cols = G.map((g) => hex(g.color)), rims = cols.map((c) => mix(c, EDGE, 0.62)), dc = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]);
@@ -315,7 +318,7 @@ section('the Kagome weave: one band of each colour, over and under by the colour
           if (dc(c, want) < 40) right++; else { wrong++; where = where || `(${px}, ${py}) shows rgb(${c.join(', ')}), want ${wname}`; }
         }
         return { right, wrong, where };
-      });
+      }, await looks(Fp));
       await fc.close();
       ok(!fine.err && !fine.wrong && fine.right > 20000, 'Kagome in the half-plane, 222222 after a cut and a Twist of 0.3: at every other pixel but those within three quarters of a pixel of an edge, the colour that should lie on top does (where two coats over one band crossed on it, one showed across the other as a hairline)', fine.err || (fine.wrong ? `${fine.wrong} of ${fine.right + fine.wrong} pixels wrong, first at ${fine.where}` : `(${fine.right} right)`));
     }

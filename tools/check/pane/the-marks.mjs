@@ -5,32 +5,66 @@ section('the marks', async () => {
   const phone = { viewport: { width: 448, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const { ctx: xc, page: P } = await open(phone, 'k=2345', true, true);
   await rest(P);
-  const marks = () => P.evaluate(() => window.orbiflow.marks());
-  const inkAt = (b) => P.evaluate((b) => { const c = document.getElementById('c2'), k = c.width / c.clientWidth, h = Math.ceil(2.1 * b.r * k), x0 = Math.round(b.x * k) - h, y0 = Math.round(b.y * k) - h, d = c.getContext('2d').getImageData(x0, y0, 2 * h + 1, 2 * h + 1).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && d[i] + d[i + 1] + d[i + 2] < 300) n++; return n / (k * k); }, b);
-  const areaOf = (n, r) => (n === 2 ? (4 / 3) * 1.25 * r * 0.95 * r * 0.5 * 2 : (n / 2) * (r * (n === 3 ? 1.25 : 1.08)) ** 2 * Math.sin((2 * Math.PI) / n));
-  let m = await marks();
-  ok([2, 3, 4, 5].every((n) => m.n[n] >= 1 && m.big[n]) && Object.keys(m.n).length === 4, 'the pattern of 2345 marks its four cone points as crystallographers do: lenses, triangles, squares and pentagons', `(${[2, 3, 4, 5].map((n) => (m.n[n] || 0) + ' of order ' + n).join(', ')}; ${m.dots} too small for a shape, as dots)`);
-  { const got = [];
-    for (const n of [2, 3, 4, 5]) { const b = m.big[n]; got.push(`${n}: ${(await inkAt(b)).toFixed(0)} of ${areaOf(n, b.r).toFixed(0)}`); }
-    const fine = got.every((t) => { const [a, b] = t.split(': ')[1].split(' of ').map(Number); return a > 0.8 * b && a < 1.25 * b; });
-    const faint = await P.evaluate((b) => { const c = document.getElementById('c2'), k = c.width / c.clientWidth; return c.getContext('2d').getImageData(Math.round(b.x * k), Math.round(b.y * k), 1, 1).data[3] / 255; }, m.big[4]);
-    ok(fine && [2, 3, 4, 5].every((n) => m.big[n].r <= 5.01), 'each is drawn in its own shape: the ink of the largest of each is that shape\'s area, and none is more than 5 px in radius', `(${got.join('; ')} px²)`);
-    ok(faint > 0.4 && faint < 0.6, 'and they are quiet: at half strength', `(${faint.toFixed(2)} of the ink)`);
+  /**
+   * The marks of the cone points in the picture, the largest first: what goes from it, at each copy in sight, as the marks are hidden. (The painter that folds the disc has the chainmail at rest, lays the marks itself and lists none: until
+   * Sun 27 Dec 2026 this section counted the list, which was empty, and looked for their ink on #c2, where a WebGL painter had left none since before Fri 11 Dec.)
+   *   of     the point's order
+   *   n      how many corners its mark has (a lens 2), by the symmetry of its ink: a shape that comes to itself by an n-th of a turn has no moment of a lower order
+   *   ink    px² of it, and `area` those of such a shape at its size: 5 px in the middle of the picture, and as much smaller as the chart shows the place
+   *   faint  how strong the ink is in its middle
+   */
+  const marked = async () => {
+    await P.evaluate(() => { const sh = window.orbiflow.shot(); window.__on = sh.data.slice(); window.__w = sh.w; window.orbiflow.setMarks(false); }); await rest(P);
+    await P.evaluate(() => { window.__off = window.orbiflow.shot().data.slice(); window.orbiflow.setMarks(true); }); await rest(P);
+    return P.evaluate(() => {
+      const fn = window.orbiflow, { orders } = fn.model().st, A = window.__on, B = window.__off, W = window.__w, H = A.length / 4 / W, k = W / document.getElementById('stage2').getBoundingClientRect().width, R = 9 * k;
+      const INK = document.documentElement.dataset.theme === 'light' ? 34 : 232, share = (X, Y) => { const i = 4 * (Y * W + X); return Math.abs(A[i] - B[i]) / Math.abs(INK - B[i]); }, out = [];
+      for (const q of fn.scene().cones) {
+        const at = q.port || q.corner ? null : fn.disc.toScreen(q.p);
+        if (!at) continue;
+        const x = at[0] * k, y = at[1] * k, ink = [];
+        if (x < R || y < R || x > W - R || y > H - R) continue;
+        for (let Y = Math.floor(y - R); Y <= y + R; Y++) for (let X = Math.floor(x - R); X <= x + R; X++) { const u = X + 0.5 - x, v = Y + 0.5 - y, w = share(X, Y); if (w > 0.02 && Math.hypot(u, v) < R) ink.push([u, v, w]); }
+        const of = orders[q.f], faint = share(Math.floor(x), Math.floor(y)), sum = ink.reduce((s, e) => s + e[2], 0), mx = ink.reduce((s, e) => s + e[2] * e[0], 0) / sum, my = ink.reduce((s, e) => s + e[2] * e[1], 0) / sum;
+        const moment = (n) => { let c = 0, s = 0, t = 0; for (const [u, v, w] of ink) { const r = w * Math.hypot(u - mx, v - my) ** n, a = n * Math.atan2(v - my, u - mx); c += r * Math.cos(a); s += r * Math.sin(a); t += r; } return Math.hypot(c, s) / t; };
+        const r = q.p.length > 2 ? 10 / (1 + q.p[2]) : 5, area = r * r * (of === 2 ? (4 / 3) * 1.25 * 0.95 : (of / 2) * (of === 3 ? 1.25 : 1.08) ** 2 * Math.sin((2 * Math.PI) / of));
+        out.push({ of, n: [2, 3, 4, 5].find((n) => moment(n) > 0.15) || 0, ink: sum / faint / (k * k), area, r, faint });
+      }
+      // (a smaller one is a few pixels, and no shape can be told of it)
+      return out.filter((m) => m.area > 4.5).sort((a, b) => b.area - a.area);
+    });
+  };
+  /** How many of each order there are, and with how many corners each. */
+  const said = (all) => [...new Set(all.map((m) => m.of))].sort().map((of) => { const l = all.filter((m) => m.of === of); return `${l.length} of order ${of} with ${[...new Set(l.map((m) => m.n))].join(' and ')} corners`; }).join(', ');
+  const go = async (k, sig = k) => { await P.evaluate((k) => { location.hash = 'k=' + k; }, k); await P.waitForFunction((sig) => window.orbiflow.state().sig === sig, sig); await rest(P); };
+  let m = await marked();
+  ok([2, 3, 4, 5].every((n) => m.some((x) => x.of === n)) && m.every((x) => x.n === x.of), 'the pattern of 2345 marks its four cone points as crystallographers do: lenses, triangles, squares and pentagons', `(${said(m)})`);
+  await P.evaluate(() => window.orbiflow.setTheme('light')); await rest(P);
+  { const first = (all) => [2, 3, 4, 5].map((n) => all.find((x) => x.of === n)).filter(Boolean), both = [first(m), first(await marked())];
+    ok(both.every((l) => l.length === 4 && l.every((x) => x.ink > 0.8 * x.area && x.ink < 1.25 * x.area)), 'each is drawn in its own shape: the ink of the largest of each is that shape\'s area, and none is more than 5 px in radius', both.map((l, i) => `(by ${i ? 'day' : 'night'} ${l.map((x) => `${x.of}: ${x.ink.toFixed(0)} of ${x.area.toFixed(0)}`).join('; ')} px²)`).join(' '));
+    ok(both.every((l) => l.length === 4 && l.every((x) => x.faint > 0.4 && x.faint < 0.6)), 'and they are quiet: at half strength', both.map((l, i) => `(by ${i ? 'day' : 'night'} ${l.map((x) => x.faint.toFixed(2)).join(' ')} of the ink)`).join(' '));
   }
-  await P.evaluate(() => { location.hash = 'k=3333'; }); await P.waitForFunction(() => window.orbiflow.state().sig === '3333'); await rest(P);
-  m = await marks();
-  ok(m.n[3] >= 8 && Object.keys(m.n).length === 1 && m.big[3].r > 3.5, 'on 3333 every mark is a triangle', `(${m.n[3]} triangles, the largest ${m.big[3].r.toFixed(1)} px)`);
-  await P.evaluate(() => { location.hash = 'k=33*23'; }); await P.waitForFunction(() => window.orbiflow.state().sig === '33*23'); await rest(P);
-  m = await marks();
-  ok(m.n[3] >= 2 && m.n[2] >= 1, 'a mirror\'s corners have their marks too (33∗23: a lens at the corner of order 2, triangles at the cone points and the corner of order 3)', `(${m.n[2] || 0} lenses, ${m.n[3] || 0} triangles)`);
-  await P.evaluate(() => { location.hash = 'k=2222'; }); await P.waitForFunction(() => window.orbiflow.state().sig === '2222'); await rest(P);
-  m = await marks();
-  ok(m.n[2] >= 4 && Object.keys(m.n).length === 1, 'the flat 2222 has a lens at every cone point', `(${m.n[2] || 0} lenses)`);
-  await P.evaluate(() => { location.hash = 'k=23i'; }); await P.waitForFunction(() => window.orbiflow.state().sig === '23∞'); await rest(P);
-  m = await marks();
-  ok(m.n[2] >= 1 && m.n[3] >= 1 && Object.keys(m.n).length === 2, 'a cusp has no such mark: 23∞ has lenses and triangles only', `(${Object.keys(m.n).join(' ')})`);
+  await P.evaluate(() => window.orbiflow.setTheme('dark'));
+  await go('3333');
+  m = await marked();
+  ok(m.length >= 8 && m.every((x) => x.of === 3 && x.n === 3) && m[0].r > 3.5, 'on 3333 every mark is a triangle', `(${said(m)}, the largest ${m[0]?.r.toFixed(1)} px)`);
+  // (the corners of a polygon stand in the middle of its picture. Those of 33∗23, which this asked for until Sun 27 Dec 2026, are far out, and since his note of Thu 17 Dec, 12:06, "as everything around it shrinks, the generator size should
+  // also shrink", their marks are dots there. This picture is the other painter's, which lists what it lays: the mirrors' lines run through a corner's mark, and its ink is not told from theirs)
+  for (const [sig, corners, points] of [['*2223', [2, 3], []], ['3*22', [2], [3]]]) {
+    await go(sig);
+    m = await P.evaluate(() => window.orbiflow.marks());
+    ok([...corners, ...points].every((n) => m.n[n] >= 1 && m.big[n].corner === corners.includes(n)) && Object.keys(m.n).length === corners.length + points.length, `a mirror's corners have their marks too (${sig.replace('*', '∗')}: ${points.length ? 'lenses at the corners of order 2, triangles at the cone points' : 'lenses at the corners of order 2, triangles at those of order 3'})`, `(${m.n[2] || 0} lenses, ${m.n[3] || 0} triangles)`);
+  }
+  await go('2222');
+  m = await marked();
+  ok(m.length >= 4 && m.every((x) => x.n === 2), 'the flat 2222 has a lens at every cone point', `(${said(m)})`);
+  await go('23i', '23∞');
+  m = await marked();
+  ok([2, 3].every((n) => m.some((x) => x.of === n)) && m.every((x) => x.n === x.of), 'a cusp has no such mark: 23∞ has lenses and triangles only', `(${said(m)})`);
   await P.evaluate(() => { location.hash = 'k=2345'; }); await P.waitForFunction(() => window.orbiflow.state().sig === '2345'); await rest(P);
   await mainTab(P, 'surface'); await rest(P);
+  // (they come with the figure's first picture, which may be a moment after the tab's)
+  await P.waitForFunction(() => document.querySelectorAll('#labels3 .fig-label').length >= 4, null, { timeout: 8000 }).catch(() => null);
   let g = await P.evaluate(() => [...document.querySelectorAll('#labels3 .fig-label')].map((el) => { const p = el.querySelector('svg.fig-mark path'); return { text: el.textContent, d: p ? p.getAttribute('d') : '' }; }));
   { const corners = g.map((x) => (/Q/.test(x.d) ? 2 : (x.d.match(/L/g) || []).length + 1)).sort().join('');
     ok(g.length === 4 && corners === '2345' && g.every((x) => x.text === ''), 'on the surface a mark stands at every cone point\'s tip: a lens, a triangle, a square and a pentagon, and no name', `(${corners})`);

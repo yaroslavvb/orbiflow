@@ -8,6 +8,9 @@ import { kagomeOf, kagomeStaticStatus, kagomeStatus, overOf, crossOf, pileOf, CY
 import { makeModel, parseSignature, decode, featuresOf, setTw, setLen, refresh, doCut, preview, pan } from '../src/model.js';
 import { mdot, mcross } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
+import { chartGeom } from '../src/chart.js';
+import { createKagomeCells } from '../src/kagome-geom.js';
+import { drawWeaveLayer } from '../src/chain-gl-weaves.js';
 import { rng } from './support.js';
 
 const model = (sig) => (/=/.test(sig) ? decode(sig) : makeModel(parseSignature(sig)));
@@ -470,5 +473,32 @@ test('SCG-Kagome: nF = 0 memo fix (***, xxx, *3333, *3*) and kagomeStaticStatus 
     assert.equal(st.ok, false, `${sig}: 0-crossing surface reports ok=false`);
     assert.equal(st.reason, 'no-crossings', `${sig}: reason=no-crossings (${JSON.stringify(st)})`);
     assert.equal(st.crossings, 0, `${sig}: crossings=0`);
+  }
+});
+
+// (A cell bends as its band does, and is hollow on one side. Until Sun 27 Dec 2026 all of its triangles met in its first corner, and those along a hollow side lay outside it, with a hard edge: half of the cells here, and in the window by up to 2 px in the disc, 4 in the band and 7 in the half-plane)
+test('the card fills each cell of the Kagome with itself and nothing beside it, in the four charts: its triangles have the area of its outline', () => {
+  const nothing = () => {}, gl = new Proxy({}, { get: () => nothing }), prog = { prog: 1, u: {} }, [W, H] = [1427, 963];
+  for (const chart of ['disc', 'uhp', 'klein', 'band']) for (const sig of ['3333', '222222']) {
+    const cells = createKagomeCells(), off = [];
+    let n = 0;
+    const lay = (...told) => {
+      const emit = told.pop();
+      return cells.lay(...told, (layer, at, corners) => {
+        const was = layer.len, twice = (p) => Math.abs(p.reduce((a, [x, y], i) => a + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0)), its = Array.from({ length: corners }, (_, i) => [at[2 * i], at[2 * i + 1]]);
+        emit(layer, at, corners);
+        if (layer.len === was) return;
+        // (the triangles that are all ink come first, x, y and how much of it a corner; the soft edge after them)
+        let filled = 0;
+        for (let t = was; t < was + 9 * (corners - 2); t += 9) { const v = layer.buf.subarray(t, t + 9); assert.ok(v[2] === 1 && v[5] === 1 && v[8] === 1); filled += twice([[v[0], v[1]], [v[3], v[4]], [v[6], v[7]]]); }
+        n++; if (filled - twice(its) > 0.2 + 1e-4 * filled) off.push((filled - twice(its)) / 2);
+      });
+    };
+    drawWeaveLayer(
+      { gl, weaveP: prog, kagomePolyP: prog, weaveBuf: new Float32Array(1e5), ensureWeaveCap: nothing, kagomeVtxBuf: new Float32Array(2e6), ensureKagomeCap: nothing, kagEnx: new Float64Array(400), kagEny: new Float64Array(400), kagCellPool: new Map(), kagCells: { lay }, setChartUniforms: nothing },
+      { weave: kagome(model(sig)).groups, woven: true, gap: 0.5, isEuclid: false, G: chartGeom(chart, W, H, 0, 1), W, H, scaleE: 1, finer: 1, sharpLinear: false, edgeRgb: [0, 0, 0], gCol: [0, 0, 0], hiCol: [1, 1, 1, 1], fboDpr: 2, sceneR: 0, [{ disc: 'isDisc', uhp: 'isUhp', klein: 'isKlein', band: 'isBand' }[chart]]: true },
+    );
+    assert.ok(n > 60, `${sig}, ${chart}: ${n} cells`);
+    assert.deepEqual(off.map((a) => a.toFixed(1)), [], `${sig}, ${chart}: of ${n} cells ${off.length} cover more than themselves, by so many px²`);
   }
 });

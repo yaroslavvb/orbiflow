@@ -79,8 +79,9 @@ export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
     const { cones, lines, segs } = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, { ...marks, lit });
     marks = { cones, lines, segs };
   }
+  // (with a colour symmetry what is in the atlas is turned through the inks from copy to copy, and the ground is none: the shader lays it under. Until Sun 27 Dec 2026 it was in it, and by day two tones of it took turns round the middle of ∗238c)
   return {
-    ...cell, kind: 'H', Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
+    ...cell, kind: 'H', drawGround: !domain.colorSym, Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
     commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
     drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
   };

@@ -163,8 +163,10 @@ export function partOf(lines, k, pts, nF, wit = []) {
  * A band's number among the ways of dividing nF features with two or more on each side (so four features have
  * three, in the order PQ|RS, PR|QS, PS|QR); -1 for a band that divides nothing, -2 for one that leaves fewer than
  * two features on a side (it carves off a handle or a mirror, with one feature or with none).
+ *   ring   they are the corners of a polygon of mirrors, in order round it, and a band parts them in two runs. From six on, where there are more ways than colours, only those are counted: of the 25 ways of
+ *          six corners the nine that a band can have, each a colour of its own
  */
-export function rankOf(part, nF) {
+export function rankOf(part, nF, ring = false) {
   if (!part || !part.sep) return -1;
   const m = part.mask, side = Math.min(bits(m), nF - bits(m));
   if (side < 2) return -2;
@@ -172,8 +174,8 @@ export function rankOf(part, nF) {
   // takes has few features)
   if (nF > 16) return m % PARTS.length;
   let rank = 0;
-  const full = (1 << nF) - 1;
-  for (let x = full - 1; x > m; x -= 2) { const b = bits(x); if (Math.min(b, nF - b) >= 2) rank++; }
+  const full = (1 << nF) - 1, runs = ring && nF > 5, isRun = (x) => { const y = x / (x & -x); return !(y & (y + 1)); };
+  for (let x = full - 1; x > m; x -= 2) { const b = bits(x); if (Math.min(b, nF - b) >= 2 && (!runs || isRun(x))) rank++; }
   return rank;
 }
 /**
@@ -182,8 +184,8 @@ export function rankOf(part, nF) {
  * (colors: the features' colours, by number). No feature on a side: ALONE. A band that divides nothing: PLAIN.
  */
 export const ALONE = '#009E73';
-export function colorOf(part, nF, colors = PARTS) {
-  const r = rankOf(part, nF);
+export function colorOf(part, nF, colors = PARTS, ring = false) {
+  const r = rankOf(part, nF, ring);
   if (r === -1) return PLAIN;
   if (r >= 0) return PARTS[r % PARTS.length];
   const m = part.mask, full = (1 << nF) - 1;
@@ -245,11 +247,11 @@ function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
     // (a polygon of mirrors: a side between two right angles has the colour of what it parts, opts.side)
     const part = partOf(lines, k, pts, nF, opts.wit || []);
     if (!part || (opts.sure && !opts.sure(part))) return PLAIN;            // (no corner in sight yet: asked again at the next picture)
-    return keep(part.on && opts.side(part.on) ? colorOf(part, nF, opts.colors) : PLAIN);
+    return keep(part.on && opts.side(part.on) ? colorOf(part, nF, opts.colors, true) : PLAIN);
   }
   if (famOf(c) > 0) return keep(THROUGH[(famOf(c) - 1) % THROUGH.length]);
   if (opts.plain && opts.plain(c)) return keep(PLAIN);
-  const part = partOf(lines, k, pts, nF, opts.wit || []), color = colorOf(part, nF, opts.colors);
+  const part = partOf(lines, k, pts, nF, opts.wit || []), color = colorOf(part, nF, opts.colors, !!opts.side);
   if (opts.sure) return part && opts.sure(part) ? keep(color) : color;
   return part || (nF < 1 && !(opts.wit && opts.wit.length)) ? keep(color) : color;      // (nothing to tell by yet: asked again at the next picture)
 }

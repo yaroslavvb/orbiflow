@@ -116,6 +116,23 @@ function drawPlainWeaveLayer(ctx, frame) {
   }
 }
 
+/**
+ * A cell of the Kagome is filled by rungs, from the one of its long sides to the other: out from the corner s of its n they go to s + 1, s - 1, s + 2, s - 2, ..., each with the two before it (rungAt: the k-th of them).
+ * A cell bends as its band does, and is hollow on one side. Until Sun 27 Dec 2026 all of its triangles had its first corner in common, and those along a hollow side lay outside it, with no soft edge: where a band passed over another one of
+ * its edges was ragged and straight, at the size of the laptop up to 2 px off in the disc, 4 in the band and 7 in the half-plane.
+ */
+const rungAt = (s, k, n) => (s + (k & 1 ? (k + 1) >> 1 : n - (k >> 1))) % n;
+/** Do the rungs from the corner s all lie within the polygon in buf, whose corners go round by `sign`? None of the triangles is turned over then (a twentieth of a square pixel is let go). */
+function rungsLie(buf, n, s, sign) {
+  let a = 2 * s, b = 2 * rungAt(s, 1, n);
+  for (let k = 2; k < n; k++) {
+    const c = 2 * rungAt(s, k, n), turn = (buf[b] - buf[a]) * (buf[c + 1] - buf[a + 1]) - (buf[b + 1] - buf[a + 1]) * (buf[c] - buf[a]);
+    if ((k & 1 ? -sign : sign) * turn < -0.05) return false;
+    a = b; b = c;
+  }
+  return true;
+}
+
 function drawKagomeWeaveLayer(ctx, frame) {
   const {
     weave, isEuclid, gap, scaleE, finer, funnels, G, W, H,
@@ -189,13 +206,9 @@ function drawKagomeWeaveLayer(ctx, frame) {
       dst.buf = grown;
     }
     const out = dst.buf;
-    let w = dst.len;
-    const x0 = buf[0], y0 = buf[1];
-    for (let i = 1; i < nPts - 1; i++) {
-      out[w++] = x0; out[w++] = y0; out[w++] = 1;
-      out[w++] = buf[2 * i]; out[w++] = buf[2 * i + 1]; out[w++] = 1;
-      out[w++] = buf[2 * (i + 1)]; out[w++] = buf[2 * (i + 1) + 1]; out[w++] = 1;
-    }
+    let w = dst.len, from = 0;
+    while (from < nPts && !rungsLie(buf, nPts, from, outSign)) from++;
+    for (let k = 2; k < nPts; k++) for (let j = k - 2; j <= k; j++) { const i = rungAt(from, j, nPts); out[w++] = buf[2 * i]; out[w++] = buf[2 * i + 1]; out[w++] = 1; }
     for (let i = 0; i < nPts; i++) {
       const j = i + 1 === nPts ? 0 : i + 1;
       const dx = buf[2 * j] - buf[2 * i], dy = buf[2 * j + 1] - buf[2 * i + 1], l = Math.hypot(dx, dy);
