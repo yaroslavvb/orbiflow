@@ -4,6 +4,7 @@
 //                                             of the picture that is shown (null: the film is as fine as it may be)
 //   filmDev(ctx)                              the `dev` of all of these, from the engine's record: the device's view (device-profile.js), `level`, that of the quality at which the last frame was drawn (0: the best), and
 //                                             `vast`, whether its card is one of the few that have much more room and time than what is strong already
+//   filmAlways(dev, long, slots, ink, kind)   the same on a card that has the room for a film that is as fine as it can ever be shown, whatever the view
 //   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
 //   shownSides(dev, { need, ink, film, near, was, ball })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
 //                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`); `ball`: the piece is one of the ball's
@@ -20,7 +21,7 @@ export const filmDev = (ctx) => ({ ...ctx.dev, level: ctx.lastRenderTier || 0, v
 /** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). One of Apple's largest shares 36 GB at the least: there his strip has a texel to a pixel at one and a half times, and an edge of it is 3.9 px wide for 4.3 with half as much. */
 const roomOf = (dev) => (dev.vast ? 420e6 : strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
 /**
- * But on a strong desk a picture of the film has no more than so many times the texels of the fluid's own ink: that grid is what the card is known to bear. (More memory on a phone is a lost context. For some hours of Mon 28 Dec 2026 its film was three and four times as
+ * And everywhere but on a strong desk a picture of the film has at the most so many times the texels of the fluid's own ink: that grid is what the card is known to bear. (More memory on a phone is a lost context. For some hours of Mon 28 Dec 2026 its film was three and four times as
  * large as before)
  */
 const OF_INK = 1.4;
@@ -42,6 +43,16 @@ export function filmSides(dev, [along, up], slots, ink, shown = null) {
   const most = Math.min(roomOf(dev) / (4 * Math.max(1, slots)), strong(dev) ? Infinity : OF_INK * ink * ink), seen = shown ? OVER * Math.min(shown[0] / along, shown[1] / up) : Infinity;
   const a = Math.min(Math.sqrt(most / (along * up)), MOST_FILM / Math.max(along, up), seen);
   return [along, up].map((x) => Math.max(LEAST, 16 * Math.floor((a * x) / 16)));
+}
+
+/**
+ * On one of the largest cards the film does not go by the view: from its first picture on it is as fine as it can ever be shown on such a piece (`kind`), however near. A film that goes by the view is soft after a zoom in, for its pictures are of the ones that were there: for a period where the
+ * print runs, and where it stands for as long as that. That is how he looks at a print, stopped and near: 442 stopped at 1 and shown at 2 had edges 8.6 px wide on his laptop, and 6.2 where it had been near from the beginning; his strip, stopped at 1 and shown at 1.55, 4.4 for 3.4. Every other
+ * card keeps that, for this has its price: at a zoom of 1 a walk reads nine places of the film for one, a tenth of a frame, and each picture of it has up to four times the texels.
+ */
+export function filmAlways(dev, long, slots, ink, kind) {
+  const film = filmSides(dev, long, slots, ink), nearest = kind === 'H' ? [1, 1] : long;                 // (a hyperbolic piece is shown on a square picture)
+  return filmSides(dev, long, slots, ink, shownSides(dev, { need: nearest.map((x) => 1e6 * x), ink, film, near: kind === 'E', ball: kind === 'S' }));
 }
 
 /** The longer side of the picture that is shown goes by these steps. */

@@ -209,7 +209,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const isPlane = euclidChartId === PLANE_ID, px = scaleE * curDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
   const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain);
   const zoomGL = ctx.zoomGL;
-  // (a film is shown on a picture with a texel to a pixel of the plane; in a chart of it that has as many as the ink)
+  // (in the plane a film asks for a picture with a texel to a pixel of the screen; in the other charts for one with as many as the ink has. What the card has the time for is plan-film.js's)
   const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));

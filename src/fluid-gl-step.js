@@ -342,8 +342,8 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   ctx.blitPiece(targetFbo, ctx.DYE_RES);
 }
 
-/** The ink, and what a hand has drawn that the film does not have yet. */
-function advectDye(ctx) { carryDye(ctx); onStrokes(ctx, false, () => carryDye(ctx)); }
+/** The ink, and what a hand has drawn that the film does not have yet; but not where the print stands (fluid-gl-film.js, turnStands). */
+function advectDye(ctx) { carryDye(ctx); if (!ctx.turnStands?.()) onStrokes(ctx, false, () => carryDye(ctx)); }
 /** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
 function carryDye(ctx) {
   const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;

@@ -102,10 +102,13 @@ export function installFilm(ctx) {
       ctx.sparks.layAgain();
     },
     /** The three for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
-    ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps), strokes: (begins) => ctx.turnStrokes(begins) },
+    ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps), strokes: (begins) => ctx.turnStrokes(begins), stands: () => ctx.turnStands() },
     /** Whether the ball's step works for a film: one is wanted, and this card is not known to be without the room for it. */
     ballFilmed() { const d = ctx.currentDomain, t = turnOn ? turnFor(d) : null; return !!t && !turnGL?.isStuck(ctx, t, d); },
-    /** Whether the step that comes is one on a print that stands (the jets' clock is where it was at the last): such a step is taken for a hand alone, and no other may follow it. */
+    /**
+     * Whether the step that comes is one on a print that stands (the jets' clock is where it was at the last): such a step is taken for a hand alone, and no other may follow it. What the hand draws is not carried then, for every plume stands: a line lies where it was drawn, and flows from there when the
+     * print goes on. (For some hours of Mon 28 Dec 2026 the line alone flowed: it had curled into an S by the time it was drawn)
+     */
     turnStands: () => turnStands,
     /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
     turnMade: () => !!turnGL?.made(),
@@ -115,14 +118,14 @@ export function installFilm(ctx) {
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */
     shownSide: () => turnPicture?.w || ctx.texSide(ctx.DYE_RES),
     /**
-     * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as the film's pictures have, or as the picture that is shown has, where that has fewer. 0: no film is wanted, or this card is known to have none (its own ink is on show then, and has a zoom's window as anywhere). (Known before there is a film: a zoom's window asks.)
+     * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as this frame's two inks have, whose pictures may be older than a zoom (layers(), `cells`). Before the frame's picture is made, which a zoom's window asks: as many as the film may have at the most. 0: no film is wanted, or this card is known to have none (its own ink is on show then, and has a zoom's window as anywhere).
      * Until Mon 28 Dec 2026 the page's meter was told the fluid's own grid for it, and called a strip sharp whose film had a texel to 2.4 pixels.
      */
     filmGrain(long) {
       const t = turnOn ? turnFor(ctx.currentDomain) : null, grain = ([w, h]) => Math.min(w / long[0], h / long[1]);
       if (!t || turnGL?.isStuck(ctx, t, ctx.currentDomain)) return 0;
       const film = grain(filmSides(filmDev(ctx), long, turnSlots(t.period), ctx.DYE_RES));
-      return turnPicture?.w ? Math.min(film, grain([turnPicture.w, turnPicture.h])) : film;
+      return turnPicture?.w ? grain(turnGL.layers().cells) : film;
     },
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),
     // (a film may come to be shown on this piece: a zoom window begins the program by which its ink meets it)

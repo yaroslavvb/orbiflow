@@ -5,7 +5,7 @@
 // texels were made for a shown one of 512 by 512, and a phone's film was three and four times as large as before. And a frame walks to the film at every place of that picture, twice: with one of 1280 by 1280 for 442 an iPad's card took two fifths longer for a frame.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmDev, filmSides, filmFlowMost, shownSides, windowSide } from '../src/plan-film.js';
+import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from '../src/plan-film.js';
 import { inkPitchH } from '../src/fluid-ppt.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
@@ -61,6 +61,12 @@ test('his laptop\'s card is known by its name, as every one of the largest of Ap
   assert.deepEqual(filmDev({ dev, glRenderer: '', lastRenderTier: 2 }), { ...dev, level: 2, vast: false });
   // (and there alone, at the best level, a ball's window has a finer picture of the film than its ink is)
   assert.deepEqual(Object.values(DEVICES).map(({ dev: d }) => [0, 1].map((level) => windowSide({ ...d, level }))), [[2560, 0], ...Array(6).fill([0, 0])]);
+});
+
+test('on his laptop the film is as fine from its first picture as it is ever shown on such a piece, so that a print which he stops and goes near to is sharp', () => {
+  const { dev, ink } = DEVICES['his laptop'], always = Object.fromEntries(Object.entries(PIECES).map(([piece, [kind, long]]) => [piece, filmAlways(dev, long, turnSlots(6), ink[kind], kind)]));
+  assert.deepEqual(always, { strip: [1360, 2048], 442: [1888, 1888], '∗632': [1168, 2048], '∗642': [1632, 1408], '23∞': [1328, 1616], ball: [1296, 1040] });
+  for (const [piece, film] of Object.entries(always)) for (let zoom = 0.3; zoom < 9; zoom *= 1.3) assert.ok(plan('his laptop', piece, { zoom }).film.every((n, i) => n <= film[i]), `${piece} at ${zoom.toFixed(1)}`);
 });
 
 test('the film is within the room of its class, on all but a strong desk with no more texels than the fluid\'s own ink and two fifths, and a texel of it is as long as it is wide on the surface', () => {

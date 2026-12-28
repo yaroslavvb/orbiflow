@@ -232,7 +232,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     setPassState();
     try { work(); } finally { ball.dyeCube = all; }
   }
-  function carryInks() { carryInk(); onStrokes(false, carryInk); }
+  function carryInks() { carryInk(); if (!now.film?.stands?.()) onStrokes(false, carryInk); }
 
   /** The seep and the symmetry of the ink in passes of their own, where they are not fused into the others (fluid.fusePasses off). */
   function finishInk() {

@@ -39,14 +39,14 @@ const colourOf = (k) => [0.5, 0.25 + k / 1024, 0.125], dabOf = (r, g, b) => (r =
 
 /** Which dabs every picture on the card holds; and the passes since the last take(), each { tag, src, told, reads (the pictures that it reads, by its samplers), into, lays (the dabs that it lays, if it lays ink), others (it lays other ink too) }. */
 function dabsOn(gl, draws) {
-  const holds = new Map(), of = (tex) => holds.get(tex) || new Set(), wrap = (name, more) => { const was = gl[name]; gl[name] = (...a) => { const r = was?.(...a); more(...a); return r; }; };
+  const cubes = new Set(), holds = new Map(), of = (tex) => holds.get(tex) || new Set(), wrap = (name, more) => { const was = gl[name]; gl[name] = (...a) => { const r = was?.(...a); more(...a); return r; }; };
   let onto = null, blends = false, block = null, prog = null, passes = [];
   // (a cube is drawn into face by face: it is made anew with the first)
   const first = () => !onto?.face || onto.face === gl.TEXTURE_CUBE_MAP_POSITIVE_X;
   // (every name of a list of uniforms, `uniform vec3 uT1, uT2;` too)
   wrap('shaderSource', (s) => { s.names = uniformNamesOf(s.src); });
   wrap('attachShader', (p, s) => { if (s.type === gl.FRAGMENT_SHADER) p.fs = s.src; }); wrap('useProgram', (p) => { prog = p; });
-  wrap('bindFramebuffer', (_t, f) => { onto = f; }); wrap('framebufferTexture2D', (_t, _a, target, tex) => { if (onto) { onto.of = tex; onto.face = target === gl.TEXTURE_2D ? 0 : target; } });
+  wrap('bindFramebuffer', (_t, f) => { onto = f; }); wrap('framebufferTexture2D', (_t, _a, target, tex) => { if (onto) { onto.of = tex; onto.face = target === gl.TEXTURE_2D ? 0 : target; } if (target !== gl.TEXTURE_2D) cubes.add(tex); });
   wrap('enable', (k) => { if (k === gl.BLEND) blends = true; }); wrap('disable', (k) => { if (k === gl.BLEND) blends = false; });
   wrap('bufferSubData', (_t, _o, data) => { block = data; }); wrap('clear', () => { if (onto?.of && first()) holds.set(onto.of, new Set()); });
   function laid(src, u) {
@@ -63,7 +63,7 @@ function dabsOn(gl, draws) {
     passes.push({ tag, src, told: u, reads, into, lays: lays && lays.filter((k) => k >= 0), others: !!lays && lays.some((k) => k < 0) });
     draws.length = 0;
   });
-  return { of: (tex) => [...of(tex)].sort((a, b) => a - b), take() { const all = passes; passes = []; return all; } };
+  return { of: (tex) => [...of(tex)].sort((a, b) => a - b), isCube: (tex) => cubes.has(tex), take() { const all = passes; passes = []; return all; } };
 }
 
 /** The engine with the Jets of a piece, led as the page's loop leads it (fluid-step.js, fluid-turn-solve.js): the jets of the copies that run backwards lay nothing, and on a stopped print a step is taken for a hand alone. */
@@ -124,6 +124,8 @@ function open(piece, device = LAPTOP, { refuses = null } = {}) {
 }
 /** The dabs in the ink that was blown as this frame shows it, or null where it shows the picture that there was. */
 function shownIn(e, frame) {
+  // (a layer is a picture of the film's page: a flat sampler that is handed the ball's cube reads whatever stands there, or black)
+  for (const { tag, told, reads } of frame) if (tag === 'film layer' && told.uDrawn) assert.ok(!e.card.isCube(reads.uIB), 'the hand\'s cube is brought to the page before a layer has it');
   // (and none twice: what lies on the hand's own picture is not laid over a picture of the film that has it)
   for (const { tag, told, reads } of frame) if (tag === 'film layer' && told.uDrawn === 2) { const has = e.card.of(reads.uIA), twice = e.card.of(reads.uIB).filter((k) => has.includes(k)); assert.deepEqual(twice, [], `the dabs ${twice} are laid over a picture that has them`); }
   const show = frame.find((x) => /^film (show|ballShow)/.test(x.tag)); return show ? e.card.of(show.reads.uBlown) : null;
@@ -159,8 +161,10 @@ test('a hand that draws on a stopped print is seen in every frame, and so is a t
         // (some of it is drawn while the print runs still, and some of that is in the film)
         // (a tap is no hand that moves, for which a ball is stepped in every frame: under a window, or on a phone at a lower level, every second step of it is put off to the next. On a print that stands there may be none)
         for (let k = 0; k < 2; k++) {
-          e.dab(); if (k) e.paints = false; e.stand();
+          e.dab(); if (k) e.paints = false; const step = e.stand();
           assert.deepEqual(shownIn(e, e.frame()), upTo(e.dabs), `${name}: stopped at the step ${stop}, the dab ${k}`);
+          // (every plume stands, and so does the line. It alone flowed for some hours of that day, and had curled into an S by the time it was drawn)
+          assert.equal(new Set(carriesIn(step).map((x) => x.of)).size, 1, `${name}: the line lies where it was drawn, and the fluid's own ink alone is carried`);
         }
         assert.ok(!e.frame().some((x) => x.tag === 'film layer'), `${name}: and a frame with no step before it makes no layer`);
         e.dab(); e.step();
@@ -254,11 +258,12 @@ test('the strokes of a film that is gone are gone with it: the same one begun ag
   for (const [how, change] of [['begun again', (e) => { e.films = false; e.step(); e.films = true; }], ['a clock that goes back', (e) => { e.clock -= 1; }]]) {
     const e = open(['442', 't2.r0.0', 'plane']).solve();
     try {
-      e.dab(); e.step(); e.frame(); change(e);
+      const hand = []; for (let k = 0; k < 4; k++) { e.dab(); hand.push(...handsIn(e.step()).map((x) => x.into)); e.frame(); }
+      assert.ok(new Set(hand).size === 2, 'the two halves of the hand\'s picture'); change(e);
       // (the new film has the fluid's own ink, and all that was drawn is in that. It is on show once it is a period long)
       let grown = 0, layers = 0;
       for (let k = 0; k < 8 * 60; k++) {
-        for (const { told } of e.step().filter((x) => x.tag === 'film grow')) { grown++; assert.equal(told.uDrawn, 0, `${how}: nothing is laid over its picture ${grown}`); }
+        for (const { told, reads } of e.step().filter((x) => x.tag === 'film grow')) { grown++; assert.equal(told.uDrawn, 0, `${how}: nothing is laid over its picture ${grown}`); if (!(told.uDt > 0)) assert.ok(!hand.includes(reads.uInk), `${how}: it begins with all the ink there is, and not with the strokes alone`); }
         for (const { told } of e.frame().filter((x) => x.tag === 'film layer')) { layers++; assert.equal(told.uDrawn, 0, `${how}: nor over what is shown of it`); }
       }
       assert.ok(grown > 20 && layers > 60, `${how}: ${grown} pictures, ${layers} layers`);
@@ -344,4 +349,31 @@ test('under its window a ball is shown at a texel to a pixel where the card has 
       assert.deepEqual(seen(), { made: undefined, laid: [1280, false] }, `${name}: without a film`);
     } finally { e.end(); }
   }
+});
+
+test('the engine makes a film as fine as the view that the display tells it, and the display is told how fine what it shows is: near, on a disc, before any frame, after another piece, and stopped', () => {
+  // (the hand-overs between the two: a reader of Mon 28 Dec 2026 planted six faults in them, and no test said so. One of them took his own view from 1066 by 1600 texels to 682 by 1024)
+  const M4 = { ...LAPTOP, name: 'Apple M4' }, TABLET = { W: 1376, H: 894, dpr: 2, coarse: true, name: 'Apple GPU' }, sizes = (e) => { const { inkSides, shownSides } = e.f.turnStats(); return [inkSides, shownSides].map((x) => x.join(' by ')); };
+  const STRIP = ['*∞∞', 't2.r0.r0', 'plane', 1.548], with_ = (piece, device, look) => { const e = open(piece, device); try { look(e); } finally { e.end(); } };
+  const kept = (e) => { const at = new Set(); for (let k = 0; k < 400; k++) { e.step(); for (const { tag, reads } of e.frame()) if (tag === 'film layer') at.add(reads.uIA.w); } return [...at]; };
+  with_(STRIP, LAPTOP, (e) => { assert.deepEqual(sizes(e.solve()), ['1360 by 2048', '1366 by 2048']); assert.deepEqual(kept(e), [1360], 'every picture of it'); });
+  with_(STRIP, M4, (e) => { assert.deepEqual(sizes(e.solve()), ['1072 by 1616', '1066 by 1600'], 'near: the film is the only bound'); assert.deepEqual(kept(e), [1072]); });
+  // (a still is made in one go: all its steps, and then the one frame)
+  with_(STRIP, M4, (e) => { e.films = true; for (let k = 0; k < turnSolveSteps(6) + 60; k++) e.step(); e.frame(); assert.deepEqual(sizes(e), ['1088 by 1632', '1066 by 1600'], 'a still made before any frame has asked: as fine as the class allows'); });
+  with_(['*642', 't2.r0.0.0', 'disc'], TABLET, (e) => {
+    e.solve(); e.step(); const { into } = (e.last = e.frame()).find((x) => x.tag === 'film show'), told = e.last.filter((x) => x.told.uDyeRes !== undefined && Object.values(x.reads).includes(into)).map((x) => x.told.uDyeRes);
+    const side = e.f.turnStats().shownSides[0]; assert.ok(e.f.stats().dyeRes !== side && told.length > 0 && told.every((n) => n === side), `the disc is told ${told} of a picture of ${sizes(e)[1]}, and the fluid's ink has ${e.f.stats().dyeRes}`);
+  });
+  // (a phone's film has a texel to 2.3 pixels here: no window. Without the ink's grid the bound was no number, and one opened)
+  with_(['442', 't2.r0.0', 'plane', 1.3], PHONE, (e) => { e.solve(); for (let k = 0; k < 90; k++) { e.step(); e.frame(); } assert.ok(!e.f.getFidelityMetrics().childActive, 'no window over a film that is fine enough'); });
+  // (a film that is gone asks for nothing any more: the clock begins again with a surface, and until it had passed the old one a film near before stayed as large under a small picture)
+  with_(['442', 't2.r0.0', 'plane', 2], M4, (e) => {
+    e.solve(); assert.deepEqual(sizes(e), ['1296 by 1296', '1280 by 1280']); for (let k = 0; k < 900; k++) e.step();
+    Object.assign(e, { clock: 0, gain: 0 }); e.put(['2222', 't2.r0.0.0', 'plane']); e.step(); e.frame(); e.solve(); for (let k = 0; k < 60; k++) { e.step(); e.frame(); }
+    const { inkSides, shownSides } = e.f.turnStats(); assert.ok(inkSides.every((n, i) => n <= 1.03 * shownSides[i]), `${sizes(e)}`);
+  });
+  // (stopped at 1 and shown at 2: his card has a film for that. Another has not, and the meter is told of the film that is there)
+  const near = (e) => { e.solve(); e.zoom = 2; for (let k = 0; k < 5; k++) e.frame(); return e.f.getFidelityMetrics().worstPpt; }, from = (e) => { e.zoom = 2; e.solve(); for (let k = 0; k < 5; k++) e.frame(); return e.f.getFidelityMetrics().worstPpt; };
+  const FLAT = ['442', 't2.r0.0', 'plane'], ppt = {}; for (const [who, device] of [['his', LAPTOP], ['another', M4]]) for (const [how, look] of [['zoomed', near], ['near', from]]) with_(FLAT, device, (e) => { ppt[`${who}, ${how}`] = look(e); });
+  assert.ok(Math.abs(ppt['his, zoomed'] - ppt['his, near']) < 1e-9 && ppt['another, zoomed'] > 1.5 * ppt['another, near'], JSON.stringify(ppt));
 });

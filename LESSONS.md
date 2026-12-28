@@ -1226,7 +1226,13 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   Ask such a law of the picture itself, and in time as well as in place: the moment at which the two sides fit best, step by step, tells a side that is late from one that is off, and its coming and going is the jitter
   (`tools/check/helpers/turn-mirror.mjs`).
 - **Two ways to reckon one thing drift apart, each of them right.** The fluid moves its ink from cell to cell, the film by one walk. Neither is wrong, and after some seconds a plume stood elsewhere in each. A small part of the one in the other at every
-  picture holds them together; how small is read off both sides, for a large part brings its own beat (a tenth, `TOWARD`, `src/fluid-turn-shaders.js`).
+  picture holds them together; how small is read off both sides, for a large part brings its own beat. (It was a tenth. Since Mon 28 Dec 2026 both inks on show are the film's, and there is nothing to hold together.)
+- **What a texel stands for is a place with a size** (Mon 28 Dec 2026). A place of the reversed Jets was read once in a picture that was finer than its own, or that the flow had pressed together. On the balls that gave teeth, dots and spray, and each time
+  something else was blamed first: the relief, the steps of the walk, the wind. The mean over all that the place stands for took them away, along the squeeze and across it, in the layer, the cube and the window alike (`between`, `src/fluid-walk-shaders.js`).
+- **A picture is as fine as the coarsest one that it goes through** (Mon 28 Dec 2026). On his ball at 4.6 times the film's layers could have had a texel to 1.7 pixels, and every edge would have kept its steps: the window's own picture had one to 2.8. Follow a picture to the screen, and ask each
+  one on the way how many pixels its texel takes.
+- **Two dear things in one frame: move one of them before you cut it in pieces** (Mon 28 Dec 2026). The frame that made a picture of the film was also the one with the longest walk, for a frame at a picture's own moment was sent back to the picture before. Pictures that stand half a step earlier
+  made that frame the shortest walk of all: no strips, no queue, no new state (`EARLIER`, `src/fluid-turn-gl.js`).
 - **Look at the partner at the mirrored moment before a flaw of the film is looked for in the film.** At 4.6 times zoomed a curl of the backward ink on `432` ended in teeth. Another reading of the ink, two smoother readings of the wind and four times as many
   steps of the walk all gave the same teeth, for the ink that is blown has them too, softer, at the mirrored moment: they are the flow's (Sun 27 Dec 2026). The law says where to look, and it is one still.
 - **A stand-in for the page has the page's own numbers, all of them.** The engine without a browser had the ink seep under the look `fill`, where the page takes the seeping off as soon as time turns round. The film
