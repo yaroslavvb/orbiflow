@@ -267,7 +267,8 @@ test('the pencil is as he approved it; the address can ask for a narrower ink, i
     // whatever the address and a tool asked of the Jets' pencil
     pen.loop.jetsTune({ pen: { ink: 0.6, reach: 1.25, push: 0.75 } });
     setFlags({ 'pen.ink': TRY });
-    pen.state.print = 'fluid'; pen.loop.applyOnPrintChange(); pen.loop.setMode('draw');
+    // (told by its name, as the page tells it, print-apply.js. No name is no print of the fluid's: since Wed 16 Dec 2026 the loop then puts its engine and its piece away, and there is nothing to lay a stroke on)
+    pen.state.print = 'fluid'; pen.loop.applyOnPrintChange('fluid', true); pen.loop.setMode('draw');
     is(pen.stroke(7), { radiusScale: 1, forceScale: 1 }, 1, 'the Fluid print');
     is(pen.stroke(8, true), { radiusScale: 1, forceScale: pen.fastPush }, pen.fastPush, 'the Fluid print, a fast stroke');
     assert.equal(pen.loop.painted().inkRadius, pen.loop.painted().radius, 'the Fluid print\'s ink is as wide as its push');

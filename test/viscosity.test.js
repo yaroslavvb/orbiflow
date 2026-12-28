@@ -74,7 +74,7 @@ test('both looks of the Jets, the engine as it starts, the slider and the addres
     j.loop.applyOnLoad();
     assert.ok(j.told.length >= 1 && j.told.every((t) => t.viscosity === JETS_VISCOSITY), 'the fluid is told it from the first');
     for (const print of ['jets', 'fluid']) {
-      j.state.print = print; j.loop.applyOnPrintChange();
+      j.state.print = print; j.loop.applyOnPrintChange(print, true);
       for (const not of [undefined, NaN, 'x', null, Infinity]) {
         j.loop.setViscosity(0.3);
         j.told.length = 0;

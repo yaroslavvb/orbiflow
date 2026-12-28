@@ -18,11 +18,14 @@ import { JET_INKS, JET_ENGINE } from '../src/jets.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PRINTS, enginePrint, isFlow, jetsLike } from '../src/print-kinds.js';
 import { build } from '../src/figure-layout.js';
+import { chartGeom } from '../src/chart.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { createWavesGL } from '../src/waves-gl.js';
 import { overWallXYGLSL } from '../src/fluid-shaders-common.js';
 import { resetFlags, setFlags } from '../src/flags.js';
-import { createProxyMockGl } from './_gl-mock.js';
+import { apply, inv, mul, rot, tx } from '../src/hyp.js';
+import { createProxyMockGl, mountCanvas } from './_gl-mock.js';
+import { shader } from './_glsl-card.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,19 +34,20 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 /**
  * The fluid's loop on a page that draws nothing, the Jets' print up, its programme the page's `getProgramme` (passed
  * as it is: a function, or anything else). `told`, `stepped` and `splats` count what the fluid's engine was given;
- * `stage` is the stage's dataset as the loop writes it.
+ * `stage` is the stage's dataset as the loop writes it. (The pane says how the disc lies in it, as the page's own does: without that the
+ * Ripples' renderer draws nothing, since Sat 12 Dec 2026, and since Wed 16 Dec the loop says so, and asks for the frame again.)
  */
 function ripplesLoop(sig, getProgramme, more = {}) {
   const gl = createProxyMockGl();
   const canvas = () => ({ style: {}, width: 0, height: 0, setAttribute() {}, getAttribute() {}, addEventListener() {}, getContext: (kind) => (kind === 'webgl2' ? gl : null) });
   const before = globalThis.document;
   globalThis.document = { createElement: () => canvas() };
-  const state = { print: 'jets', m: makeModel(parseSignature(sig)) }, stage = {};
+  const state = { print: 'jets', m: makeModel(parseSignature(sig)), geom: chartGeom('disc', 800, 600) }, stage = {};
   const loop = createFluidLoop({
     canvas: { parentElement: { insertBefore() {} }, setAttribute() {} }, stage2: { dataset: stage }, getProgramme,
     getModel: () => state.m, getPrintKind: () => state.print, getChartKind: () => 'disc', getUhpAngle: () => 0,
     isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: () => {},
-    getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop: () => {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }), toPoint: () => null }),
+    getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop: () => {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200, geom: state.geom }), toPoint: () => null }),
     ...more,
   });
   const n = { told: 0, stepped: 0, splats: 0 }, f = loop.gl;
@@ -436,6 +440,12 @@ test('a new set under a slider goes on from the old one\'s part of the loop', ()
   assert.equal(carryWaves(null, setOf('237').set).t, 0);
 });
 
+/** Frames until what stood before a print has gone: it stands until the print that was put on has a picture, since Wed 23 Dec 2026 (fluid-loop.js, arrive). */
+function pictured(loop) {
+  for (let i = 0; i < 400 && loop.isAwaited(); i++) loop.stepAndRender(1 / 60);
+  assert.equal(loop.isAwaited(), false, 'the print that was put on has a picture');
+}
+
 // (the fluid's loop, driven: it runs the Ripples as a programme of the Jets, with a renderer of its own)
 function ripplesInTheLoop() {
   const programme = { now: 'waves' }, tuneWas = { ...WAVE_TUNE }, engineWas = { ...JET_ENGINE };
@@ -455,10 +465,14 @@ function ripplesInTheLoop() {
     assert.ok(loop.isWaves() && ripples().gl.active === true && loop.gl.isActive() === false, 'the Ripples: their renderer is up, the fluid\'s is not');
     loop.syncUI();
     assert.equal(stage.programme, 'waves', 'the stage says the programme');
-    // its clock goes on, and nothing is laid in the fluid
+    // its clock waits for the frame in which its program is made, and goes on from there; and nothing is laid in the fluid
     const c0 = loop.jetsState().clock, t0 = ripples().t, was = { ...n };
+    assert.ok(loop.stepAndRender(1 / 60) === true && loop.jetsState().clock === c0 && ripples().t === t0, 'the first frame of the Ripples');
     assert.equal(loop.jetsStep(6, 0.05), 6, 'the Ripples are stepped');
-    for (let i = 0; i < 3; i++) assert.equal(loop.stepAndRender(1 / 60), true, 'a frame of the Ripples');
+    r.state.geom = null;
+    assert.ok(loop.stepAndRender(0) === false && loop.getNeedsRender(), 'a frame that their renderer cannot draw is told as none, and asked for again');
+    r.state.geom = chartGeom('disc', 800, 600);
+    for (let i = 0; i < 3; i++) assert.ok(loop.stepAndRender(1 / 60) === true && !loop.getNeedsRender(), 'a frame of the Ripples');
     const ran = 6 * 0.05 + 3 / 60, set = ripples();
     assert.ok(Math.abs(loop.jetsState().clock - c0 - ran) < 1e-9, `the clock goes on (${loop.jetsState().clock - c0})`);
     assert.ok(Math.abs((((set.t - t0 - ran) % set.loop) + set.loop + set.loop / 2) % set.loop - set.loop / 2) < 1e-9, `and the set's time with it (${set.t} from ${t0})`);
@@ -518,7 +532,9 @@ function ripplesInTheLoop() {
     // jets as they were (each one's life so far)
     programme.now = 'jets';
     r.state.m = makeModel(parseSignature('3333'));
-    loop.applyOnPrintChange(); loop.ensureDomain(true); loop.syncUI();
+    loop.applyOnPrintChange('jets', true); loop.ensureDomain(true); loop.syncUI();
+    assert.deepEqual([ripples().gl.active, stage.programme], loop.isAwaited() ? [true, 'waves'] : [false, 'jets'], 'the Ripples stand until the Jets have a picture');
+    pictured(loop);
     assert.ok(!loop.isWaves() && loop.gl.isActive() === true && ripples().gl.active === false, 'the Jets: the fluid\'s engine is up, the Ripples\' renderer is not');
     assert.equal(stage.programme, 'jets');
     n.told = 0; n.stepped = 0;
@@ -528,7 +544,7 @@ function ripplesInTheLoop() {
     loop.jetsTune({ engine: { viscosity: 0.4 } });
     assert.ok(n.told >= 1, 'and tuned');
     for (const j of loop.jetsState().jets) assert.equal(j.live, lives.get(j.name), `the jet ${j.name} goes on as it was`);
-    r.state.print = 'fluid'; loop.applyOnPrintChange(); loop.syncUI();
+    r.state.print = 'fluid'; loop.applyOnPrintChange('fluid', true); loop.syncUI();
     assert.equal(stage.programme, '', 'another print: no programme');
   } finally {
     Object.assign(WAVE_TUNE, tuneWas);
@@ -548,13 +564,13 @@ function ripplesInTheLoop() {
     o.loop.applyOnLoad();
     neither('another print at load');
     o.state.print = 'jets';
-    o.loop.applyOnPrintChange('jets', false);
+    o.loop.applyOnPrintChange('jets', false); pictured(o.loop);
     assert.ok(o.loop.gl.isActive() === true && o.loop.apiSlice().waves().gl.active === false, 'the Jets: the fluid\'s engine is up');
     o.state.print = 'chain';
     o.loop.applyOnPrintChange('chain', true);
     neither('the Jets left for another print');
     page.programme = 'waves'; o.state.print = 'jets';
-    o.loop.applyOnPrintChange('jets', false);
+    o.loop.applyOnPrintChange('jets', false); pictured(o.loop);
     assert.ok(o.loop.gl.isActive() === false && o.loop.apiSlice().waves().gl.active === true, 'the Ripples: their renderer is up');
     page.programme = 'jets'; o.state.print = 'chain';
     o.loop.applyOnPrintChange('chain', true);
@@ -661,12 +677,15 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
 
   // Blur shaders must mask by base.a, preserve alpha, and compute UHP with uhp.y (not uUhp.y)
   // (the three are built from one skeleton: so it is the built shaders that are read, each as the card is given it)
+  const still = { uShutTex: () => [9 / 255, 17 / 255, 40 / 255, 1], uOpen: 1, uTaps: 9, uSize: [800, 600], uInvPxScale: [1, 1], uCenter: [400, 300], uRpx: 280, uUhp: [500, 200, 1, 0], uScaleE: 120, uSphereScale: 280,
+    uPrevVi0: [1, 0, 0, 0], uPrevVi1: [0, 1, 0, 0], uPrevFromNow: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
   for (const [kind, { blur }] of Object.entries(builtShaders())) {
     assert.equal((blur.match(/if \(base\.a <= 0\.002\) discard;/g) || []).length, 1, `all 3 blur shaders discard transparent background pixels (${kind})`);
     assert.equal((blur.match(/o = vec4\(acc \* base\.a, base\.a\);/g) || []).length, 1, `all 3 blur shaders preserve disc/globe alpha (${kind})`);
+    // (one pair goes into light and out of it since Thu 24 Dec 2026, d82d3f70: with the plain power that this test then asked for by its text, dark water went from 9 of 255 to 16 as a hand began to move it)
+    shader(blur).run({ ...still, gl_FragCoord: [430.5, 320.5, 0, 1] }).o.forEach((v, i) => near(v, still.uShutTex()[i], 1e-4, `${kind}: a ground of one tone comes out of the shutter as it went in`));
   }
   assert.doesNotMatch(gl, /2\.0 \* uUhp\.y/, 'UHP blur shader uses uhp.y instead of uUhp.y');
-  assert.ok(gl.includes('shutTmpFbo') && gl.includes('linToSrgb(accLin / wSum)'), 'waves-gl uses 2-pass linear-light tent shutter blur');
   assert.ok(WAVE_TUNE.level.S <= 0.11, `spherical ripple wavelength is fine (${WAVE_TUNE.level.S})`);
   for (const sig of ['*432', '532', '2*2']) {
     const { set } = setOf(sig);
@@ -691,15 +710,36 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
       assert.ok(at[0] > 0 && at[at.length - 1] < T + 0.5 * T / n1 + 1e-9, `n1=${n1}: nothing ahead of the picture, and the lag is half a pitch of the first pass`);
     }
   }
-  assert.ok(gl.includes('mul3(inv3(Q, scratchA), P, scratchB);') && gl.includes('mul3(Vb, toColMajor3(V, scratchA), mat);') &&
-    gl.includes('iv0 * Vb[2] + iv1 * Vb[5] + iDx') && gl.includes('iv3 * Vb[2] + iv4 * Vb[5] + iDy'),
-    'the taps walk the step from before to now (behind the picture), on all three geometries');
-  assert.doesNotMatch(gl, /mul3\(inv3\(P, scratchA\), Q, scratchB\)/, 'no tap takes what is still to come');
   assert.ok(gl.includes('stageProgramSpec') && gl.includes('shutPool') && gl.includes('shutTmpPool'), 'prewarms blur shaders and pools FBOs');
   assert.ok(gl.includes('blurInfo:') && gl.includes('shutTaps:') && gl.includes('fboPasses:') && gl.includes('compiles:'), 'reports shutter and compile telemetry');
   assert.ok((gl.match(/uSphereChart == 3/g) || []).length >= 3 && (gl.match(/uSphereChart == 4/g) || []).length >= 3, 'waves-gl FS_S and BLUR_S handle projdisc (3) and lambert (4)');
   assert.ok(gl.includes('vec3 pa = ps.z < 0.0 ? -ps : ps;'), 'waves-gl BLUR_S uses antipodal wrap for projective disc');
   assert.ok(gl.includes('Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S'), 'waves-gl travelPx uses 0.5 * Rpx origin scale for projdisc & lambert');
+});
+
+test('the taps walk the step from before to now, behind the picture, on all three geometries: what stood at a place a frame ago is looked for where it stands now', () => {
+  // (it was read in the renderer's text until Sun 27 Dec 2026. Until Sat 12 Dec the step was told the other way round, and the smear lay a frame ahead of the picture)
+  const W = 800, H = 600, flat = (a, x, y) => [Math.cos(a), -Math.sin(a), x, Math.sin(a), Math.cos(a), y, 0, 0, 1], turned = (a, b) => mul([Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], rot(b));
+  /** The place of the picture that shows a point of the surface, in a pose. (On the planes the pose takes the picture to the surface, on the ball the surface to the picture.) */
+  const seen = { H: (M, p) => apply(inv(M), p), E: (V, [x, y]) => { const u = x - V[2], v = y - V[5]; return [V[0] * u + V[3] * v, V[1] * u + V[4] * v, 1]; }, S: apply };
+  for (const [sig, name, then, now, point, view] of [
+    ['3333', 'M', mul(rot(0.3), tx(0.4)), mul(rot(0.34), tx(0.46)), [0.3, -0.2, Math.hypot(1, 0.3, 0.2)], { chart: 'disc', geom: chartGeom('disc', W, H) }],
+    ['442', 'Vi', flat(0.2, 0.5, -0.3), flat(0.26, 0.58, -0.35), [0.7, 0.4, 1], { chart: 'plane', cx: 400, cy: 300, Rpx: 280, scaleE: 120 }],
+    ['532', 'view', turned(0.4, 0.1), turned(0.47, 0.15), [0.48, 0.6, 0.64], { chart: 'globe', sphereGeom: { chartId: 0, cx: 400, cy: 300, Rpx: 280, S: 280, ox: 0, oy: 0 } }],
+  ]) {
+    const { m, d, set } = setOf(sig), gl = createProxyMockGl(), told = {}, { overlayCanvas, restore } = mountCanvas(gl);
+    gl.uniformMatrix3fv = (at, _turned, v) => { told[at?.name] = Array.from(v); };
+    gl.uniform4f = (at, ...v) => { told[at?.name] = v; };
+    try {
+      const w = createWavesGL(overlayCanvas);
+      w.setVisible(true);
+      assert.equal(w.render({ W, H, dpr: 1, dark: true, set, domain: d, picToDom: { kind: m.kind, [name]: now }, view, tier: 0, shut: { open: 1, exposed: 1, taps: 16, before: { [name]: then } } }), true, sig);
+    } finally { restore(); }
+    // (a matrix goes to the card by its columns)
+    const by = told.uPrevFromNow, step = m.kind === 'E' ? [...told.uPrevVi0.slice(0, 3), ...told.uPrevVi1.slice(0, 3), 0, 0, 1] : [0, 1, 2].flatMap((r) => [by[r], by[r + 3], by[r + 6]]);
+    const found = apply(step, seen[m.kind](then, point)), stands = seen[m.kind](now, point);
+    found.forEach((v, i) => near(v, stands[i], 1e-6, `${sig}: where it stands now, ${'xyz'[i]}`));
+  }
 });
 
 // The step over a wall of the hyperbolic ground is the fluid's own text (fluid-shaders-common.js overWallXYGLSL), in
