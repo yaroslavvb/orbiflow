@@ -24,39 +24,34 @@ export const ribbonGLSL = `
   // shows, and how much still shows of what is below. It starts at the line where the sheets land, a
   // radius ahead of a jet, or for what hangs in the air at the slit, a radius behind.
   vec4 lay(vec4 list, vec2 p, vec2 q, float start, float way, float seconds, float dt, inout float shows) {
-    vec2 clock = clockAt(p), here = spotOf(p), there = spotFrom(p,q);
-    vec4 laid = vec4(0.);
-    float nearest = 1e9, cover = 0.;
+    // A place belongs to the nearest jet. So a sheet and its image meet at the wall between them.
+    vec2 clock = clockAt(p), here = spotOf(p);
+    float nearest = 99.;
+    int i = -1;
     for (int n = 0; n < 4 && list[n] > 0.; n++) {
-      int i = int(list[n])-1;
-      if (way*copies[i].z*clock.y < 0.) continue;
-      vec2 a = wayTo(here,i), b = wayTo(there,i);
-      float far = length(a)+length(b), went = distance(a,b), soft = grain(p,i);
-      // A place belongs to the nearest jet. So a sheet and its image meet at the wall between them.
-      if (far > nearest) continue;
+      int j = int(list[n])-1;
+      float far = length(wayTo(here,j));
+      if (way*copies[j].z*clock.y < 0. || far > nearest) continue;
       nearest = far;
-      cover = 0.;
-      // Most places are far from the line. What goes back over it takes no ink.
-      a = seen(a,i,timeOf(copies[i],clock,seconds));
-      if (a.x < start-soft || a.x > 1.1+3.*soft+went) continue;
-      b = seen(b,i,timeOf(copies[i],clock,seconds-way*dt));
-      if (a.x < b.x) continue;
-      // What is beyond the line now and was not three texels beyond it before has crossed it. So two
-      // steps have some in common, and no gap is between them. When it crossed, and how far across.
-      float over = smoothstep(start-soft,start+soft,a.x)*(1.-smoothstep(1.+soft,1.+3.*soft,b.x));
-      float part = clamp((a.x-1.)/max(a.x-b.x,1e-6),0.,1.5);
-      // A sheet comes down upright and bends into the plane along a quarter of a circle. What is higher
-      // is nearer to the eye, and so it looks wider. It has less light, for that comes from above, and
-      // it lands later.
-      float up = clamp(.5-.5*a.x,0.,1.), across = mix(a.y,b.y,part)/HALF/(1.+.35*up);
-      over *= 1.-smoothstep(1.-soft/HALF,1.+soft/HALF,abs(across));
-      if (over <= 0.) continue;
-      vec4 ink = sheet(p,i,timeOf(copies[i],clock,seconds-way*part*dt)+.025*up,across);
-      laid = over*vec4((.3+.7*sqrt(1.-up*up))*ink.rgb,ink.a);
-      cover = over*ink.a;
+      i = j;
     }
+    if (i < 0) return vec4(0.);
+    float soft = grain(p,i), now = timeOf(copies[i],clock,seconds), then = now-dt/PERIOD;
+    vec2 a = seen(wayTo(here,i),i,now), b = seen(wayTo(spotFrom(p,q),i),i,then);
+    if (a.x < b.x) return vec4(0.); // What goes back over the line takes none.
+    // What is beyond the line now and was not three texels beyond it before has crossed it. So two
+    // steps have some in common, and no gap is between them. When it crossed, and how far across.
+    float over = smoothstep(start-soft,start+soft,a.x)*(1.-smoothstep(1.+soft,1.+3.*soft,b.x));
+    float part = clamp((a.x-1.)/max(a.x-b.x,1e-6),0.,1.5);
+    // A sheet comes down upright and bends into the plane along a quarter of a circle. What is higher
+    // is nearer to the eye, and so it looks wider. It has less light, for that comes from above, and
+    // it lands later.
+    float up = clamp(.5-.5*a.x,0.,1.), across = mix(a.y,b.y,part)/HALF/(1.+.35*up);
+    over *= 1.-smoothstep(1.-soft/HALF,1.+soft/HALF,abs(across));
+    if (over <= 0.) return vec4(0.);
+    vec4 ink = sheet(p,i,mix(now,then,part)+.025*up,across);
     // Two steps that share a crossing cover the same part of a texel at a rim, and not two parts.
-    float more = max(0.,cover+shows-1.);
+    float cover = over*ink.a, more = max(0.,cover+shows-1.);
     shows -= more;
-    return laid*more/max(cover,1e-9);
+    return more/max(cover,1e-9)*over*vec4((.3+.7*sqrt(1.-up*up))*ink.rgb,ink.a);
   }`;

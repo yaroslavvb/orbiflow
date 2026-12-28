@@ -24,7 +24,7 @@ const language = {
   smoothstep: (a, b, x) => ((t) => t * t * (3 - 2 * t))(clamp((x - a) / (b - a), 0, 1)),
 };
 let code;
-jets('#k=*642', { made: (name, text) => name.startsWith('aloft') && (code = text) });
+jets('#k=*642', { made: (name, text) => name.startsWith('finish') && (code = text) });
 // Some functions of the shader, with all that they call and read. What still shows is a list of one,
 // for lay() changes it.
 function shader(names, given) {

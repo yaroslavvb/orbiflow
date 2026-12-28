@@ -267,7 +267,7 @@ function clockwork(hash) {
     if (later) agree(at(later) + seconds + total(future), PERIOD * clocks[1], 'the ink that is caught');
     if (inputs.small === 0) times.push(seconds);
     assert.ok(!hung.has(kept) && !hung.has(later), 'what hangs in the air flows on');
-    hung[inputs.air ? 'add' : 'delete'](target);
+    hung[inputs.show ? 'add' : 'delete'](target);
     assert.ok(seconds < 0.17 || moment.has(kept), 'a walk leads to an empty sheet');
     for (const [way, lengths] of [[-1, past], ...(later ? [[1, future]] : [])]) {
       let end = seconds;
@@ -339,8 +339,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
       hash,
     );
     const passes = Object.keys(count).filter((name) => count[name] > before[name]);
-    assert.deepEqual(passes.sort(), ['aloft(p,meet(p))', 'blown(p)+caught(p)', 'spread(p)']);
-    assert.equal(count['aloft(p,meet(p))'] - before['aloft(p,meet(p))'], 3000);
+    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'finish(p,meet(p))', 'spread(p)']);
+    assert.equal(count['finish(p,meet(p))'] - before['finish(p,meet(p))'], 3000);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
     assert.equal(live(), fields - 2, 'the sheets of the flowing ink go when it is on film');
@@ -362,7 +362,11 @@ test('a flow with a clock comes round after three periods, and is not solved any
     for (let i = 0; i < 1000; i++) assert.equal(draw().solved, 1);
     assert.equal(count['freed(p)'], solved);
     const kept = Math.floor(2090 / Math.floor((5 * 360) / stretchesOf(tc.m)));
-    assert.equal(count['aloft(p,laid(p,0.))'], 2090 + kept, 'a pass for each picture and each kept sheet');
+    assert.equal(
+      count['finish(p,past[0]>0. ? laid(p,0.) : read(kept,p))'],
+      2090 + kept,
+      'a pass for each picture and each kept sheet',
+    );
   }
 });
 
