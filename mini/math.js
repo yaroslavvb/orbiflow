@@ -127,6 +127,16 @@ function space(kind, k, sine = (d) => d, cosine = () => 1) {
       const other = [(u * x + v * y) / (2 * size), (u * y - v * x) / (2 * size)];
       return beyond ? [...other, ...one] : [...one, ...other];
     },
+    // Its matrix again, from these numbers and its hand.
+    matrixOf([u, v, x, y], hand) {
+      const aa = u * u - v * v;
+      const bb = k * (x * x - y * y);
+      return [
+        ...[aa - bb, 2 * hand * (-k * x * y - u * v), 2 * (u * x - v * y)],
+        ...[2 * (u * v - k * x * y), hand * (aa + bb), 2 * (u * y + v * x)],
+        ...[-2 * k * (u * x + v * y), -2 * k * hand * (u * y - v * x), u * u + v * v - k * x * x - k * y * y],
+      ];
+    },
 
     // Move the north pole to p without adding any rotation there.
     lift([x, y, z]) {

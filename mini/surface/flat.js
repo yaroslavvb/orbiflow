@@ -1,8 +1,8 @@
-// The seventeen flat groups, with cells of area 2. Each gives its generating
-// motions, an observer off every axis so that no stabilizer hides a side, the
-// opening view and the named points.
-import { I3, compose, flip, mul, rotation, spaces } from '../math.js';
-import { mirrored } from './tiles.js';
+// The flat groups: seventeen that fill the plane, with cells of area 2, and seven friezes. Each
+// gives its generating motions, an observer off every axis so that no stabilizer hides a side,
+// the opening view and the named points.
+import { I3, TAU, compose, flip, mul, rotation, spaces } from '../math.js';
+import { column, mirrored } from './tiles.js';
 import { featureIn, triangular } from './triangle.js';
 
 const { E } = spaces;
@@ -45,7 +45,27 @@ const [cone, corner] = ['cone', 'corner'].map((kind) => (x, y) => feature(kind, 
 const around = (kind, x, y) => [kind(0, 0), kind(x, 0), kind(x, y), kind(0, y)];
 const between = { opening: shift(1, 0.5) };
 const squares = { tiles: square(0.5) };
+
+// A frieze fills a strip two units high, with a period of two. An infinite order is an end of it,
+// where it goes on for ever. We cut it there, at a rim. That is no motion of the group, but the
+// fluid and the stones take it for a mirror. Quotient has columns, light and deep in turn.
+const endless = { figure: 'strip', rims: [level(1), level(-1)], tiles: column(E, I3, 0.5) };
+const strip = (y, steps, features, middle = 0.5) =>
+  row([0.542, y], steps, features, { ...endless, opening: shift(middle, 0) });
+// An end stands at its rim once for every unit of that, to blow from there. Its frame looks along
+// the rim, with the strip to the left, and that of an upright mirror looks up.
+const above = (x) => ({ kind: 'end', frame: turn(x / 2, 0.5) });
+const below = (x) => ({ kind: 'end', frame: shift(x, -1) });
+const beside = (x, y) => ({ kind: 'mirror', frame: mul(shift(x, y), rotation(TAU / 4)) });
+
 const groups = {
+  ii: strip(0, [shift(2, 0)], [above(0), below(0), above(1), below(1)], 0),
+  ix: strip(-0.578, [glide(1, 0), shift(2, 0)], [cross(0, 0), below(0), below(1)], 0),
+  'i*': strip(-0.5, [level(0), shift(2, 0)], [mirror(0, 0), below(0), below(1)], 0),
+  '*ii': strip(0, [upright(0), upright(1)], [beside(0, 0), above(0.5), below(0.5)]),
+  i22: strip(-0.578, [turn(0, 0), turn(1, 0)], [cone(0, 0), cone(1, 0), below(0), below(1)]),
+  '2*i': strip(-0.5, [upright(0), upright(1), turn(0.5, 0)], [cone(0.5, 0), beside(1, -0.4), below(0.5)]),
+  '*i22': strip(-0.578, [level(0), upright(0), upright(1)], [corner(0, 0), corner(1, 0), below(0.5)]),
   o: row([0.137 * wide, 0.289 * high], [shift(wide, 0), shift(0, high)], [free(0, 0)], {
     opening: I3,
     tiles: half(wide / 2),
@@ -96,8 +116,8 @@ function viewOf(pose) {
   return { numbers: [m[2], m[5], Math.atan2(m[3], m[0])], turned: E.hand(m) < 0 };
 }
 
-export function wallpaper({ sig }) {
+export function flat({ sig }) {
   // 236 and *263 are other spellings of 632 and *632.
-  const key = sig.replace(/\d+/g, (run) => [...run].sort().reverse().join(''));
+  const key = sig.replace(/[\di]+/g, (run) => [...run].sort().reverse().join(''));
   return { opening: shift(0.5, 0.5), tiles: half(0.5), ...groups[key], savedView, viewOf };
 }

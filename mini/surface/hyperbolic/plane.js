@@ -11,18 +11,13 @@ export function product(m, n) {
   const [p, q] = [m, n].map(H.hand);
   const [a, b, c, d] = H.spinor(m);
   const [e, f, g, h] = H.spinor(n);
-  const u = a * e + c * g + p * (d * h - b * f);
-  const v = b * e + d * g + p * (a * f - c * h);
-  const x = a * g + c * e + p * (d * f - b * h);
-  const y = b * g + d * e + p * (a * h - c * f);
-  const k = p * q;
-  const aa = u * u - v * v;
-  const bb = x * x - y * y;
-  return [
-    ...[aa + bb, 2 * k * (x * y - u * v), 2 * (u * x - v * y)],
-    ...[2 * (u * v + x * y), k * (aa - bb), 2 * (u * y + v * x)],
-    ...[2 * (u * x + v * y), 2 * k * (u * y - v * x), u * u + v * v + x * x + y * y],
+  const spinor = [
+    a * e + c * g + p * (d * h - b * f),
+    b * e + d * g + p * (a * f - c * h),
+    a * g + c * e + p * (d * f - b * h),
+    b * g + d * e + p * (a * h - c * f),
   ];
+  return H.matrixOf(spinor, p * q);
 }
 
 // With coordinates far from the origin, normalizing by z²−x²−y²

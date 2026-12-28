@@ -6,7 +6,7 @@ import './book.css';
 import { bags, symbolsOf, tabs } from '../catalog.js';
 import { total } from '../math.js';
 import { typeset } from '../names.js';
-import { el, oneOf } from './elements.js';
+import { el, oneOf, option } from './elements.js';
 import { icon } from './icons.js';
 import { sign } from './signs.js';
 
@@ -27,51 +27,50 @@ export function book({ state }, choose, dismiss) {
     onclick: ({ target }) => target === dialog && pressed === dialog && dialog.close(),
   });
 
-  const tint = (hue) => ({ style: '--hue:' + hue });
+  const tint = (hue, more = '') => ({ style: `--hue:${hue};${more}` });
+  // A key that turns to another page, if there is one.
+  const lead = (to, label = to.name) => ({ label, disabled: !to, onclick: () => turn(to) });
   function surfaceKey(sig, hue) {
     if (sig === '-') return el('i');
-    const key = el('button', typeset(sig), hue ? tint(hue) : {}, {
-      'data-sig': sig,
-      ariaPressed: sig === state.scene.sig,
-      onclick: () => choose({ sig }, () => dialog.close()),
-    });
-    key.style.setProperty('--width', widthOf(typeset(sig)));
-    return key;
+    const text = typeset(sig);
+    const open = (sig) => choose({ sig }, () => dialog.close());
+    return option('sig', sig, sig === state.scene.sig, open, text, tint(hue, '--width:' + widthOf(text)));
   }
   // One tray after another goes a little further round the wheel of hues.
-  function tray(own) {
-    const { trays } = page;
-    const hue = own.hue ?? page.hue + (42 * trays.indexOf(own)) / (trays.length - 1);
+  function tray(own, i, { length }) {
+    const hue = own.hue ?? page.hue + (42 * i) / (length - 1);
     const mark = own.sign ? [el('span.sign', sign(own.sign, 27))] : [];
-    const keys = own.lines.split(/[ /]/).map((sig) => surfaceKey(sig));
-    const node = el('div.tray', { role: 'group', ariaLabel: own.name }, tint(hue), ...mark, ...keys);
-    node.style.setProperty('--columns', own.lines.split('/')[0].split(' ').length);
-    return node;
+    const keys = own.lines.split(/[ /]/).map((sig) => surfaceKey(sig, hue));
+    const look = tint(hue, '--columns:' + own.lines.split('/')[0].split(' ').length);
+    return el('div.tray', { role: 'group', ariaLabel: own.name }, look, ...mark, ...keys);
   }
   function bag(kind) {
     const { name, hue, few, families } = kind;
     const keys = few.split(' ').map((sig, i) => surfaceKey(sig, hue + 14 * families[i]));
-    keys.splice(4, 0, el('button.sign', sign(kind.sign, 29), { label: name, onclick: () => turn(kind) }));
+    keys.splice(4, 0, el('button.sign', sign(kind.sign, 29), lead(kind)));
     const here = symbolsOf(kind).includes(state.scene.sig);
     return el(here ? 'div.bag.here' : 'div.bag', { role: 'group', ariaLabel: name }, tint(hue), ...keys);
   }
 
-  const step = (selector, name, label, to) =>
-    el(selector, icon(name), { label, disabled: !to, onclick: () => turn(to) });
-  function tab(kind) {
-    const lead = { label: kind.name, onclick: () => turn(kind) };
-    return el('button', sign(kind.sign, 26), oneOf('tab', kind === page), lead, tint(kind.hue));
-  }
+  const tab = (kind) =>
+    el('button', sign(kind.sign, 26), oneOf('tab', kind === page), lead(kind), tint(kind.hue));
   function headOf(at) {
     const shut = el('button', icon('down'), { label: 'Close', onclick: () => dialog.close() });
     if (page === bags) return [el('i'), shut];
     if (at < 0) return [el('i'), el('div.row', { role: 'tablist' }, ...tabs.map(tab)), shut];
     return [
-      step('button', 'left', 'The kind before', bags[at - 1]),
-      step('button.sign', 'up', 'All kinds', bags),
-      step('button', 'right', 'The next kind', bags[at + 1]),
+      el('button', icon('left'), lead(bags[at - 1], 'The kind before')),
+      el('button.sign', icon('up'), lead(bags, 'All kinds')),
+      el('button', icon('right'), lead(bags[at + 1], 'The next kind')),
     ];
   }
+  // The keys are as large as the room lets them be.
+  function fit() {
+    let side = 69;
+    do board.style.setProperty('--side', --side + 'px');
+    while (side > 44 && board.scrollHeight > board.clientHeight);
+  }
+  window.addEventListener('resize', fit);
   // The keyboard goes along to the new page.
   function turn(to, keyboard = !!dialog.querySelector(':focus')) {
     page = to;
@@ -79,10 +78,7 @@ export function book({ state }, choose, dismiss) {
     head.replaceChildren(...headOf(bags.indexOf(page)));
     board.classList.toggle('bags', page === bags);
     board.replaceChildren(...(page === bags ? bags.map(bag) : page.trays.map(tray)));
-    // The keys are as large as the room lets them be.
-    let side = 69;
-    do board.style.setProperty('--side', --side + 'px');
-    while (side > 44 && board.scrollHeight > board.clientHeight);
+    fit();
     const front = dialog.querySelector('[aria-selected=true], [aria-pressed=true]');
     if (keyboard) (front ?? board.querySelector('button')).focus();
   }
@@ -92,11 +88,5 @@ export function book({ state }, choose, dismiss) {
     dialog.showModal();
     turn(to, keyboard);
   }
-  // Another size is another arrangement, at once.
-  window.addEventListener('resize', () => {
-    if (!dialog.open) return;
-    turn(page);
-    for (const entrance of board.getAnimations({ subtree: true })) entrance.finish();
-  });
   return { dialog, open };
 }

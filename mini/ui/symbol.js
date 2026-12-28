@@ -10,7 +10,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
   let late;
   const field = el('input#symbol.grow', {
     ariaLabel: 'Orbifold signature',
-    title: 'Cones 2–99 or i, mirrors s or *, handles o, crosscaps x, funnels f',
+    title: 'Cones 2–99 or i, mirrors s or *, handles o, crosscaps x, funnels f, a dot last for a rosette',
     placeholder: '23i, s642, oo',
     enterKeyHint: 'go',
     autocapitalize: 'none',

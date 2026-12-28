@@ -34,6 +34,8 @@ import { TUNE } from './jet-look.js';
 
 /** So many places a surface has at most, those near the middle of the fluid's piece first; and one that no slider moves. */
 export const MAX_BETWEEN = 48, MAX_RIGID = 8;
+/** Whether a jet is one of these, by its kind. */
+export const isBetween = ({ kind }) => kind === 'cut' || kind === 'middle' || kind === 'flare';
 /** A place that has a nozzle has this much of one at the least: a thinner stream is lost on the flow's grid. */
 const LEAST = 0.2;
 

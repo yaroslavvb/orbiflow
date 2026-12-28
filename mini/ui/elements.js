@@ -30,8 +30,9 @@ export function el(selector, ...parts) {
   return node;
 }
 
-// Bring a panel up to date, a parent before its children.
+// Bring a panel up to date if there is one, a parent before its children.
 export function refresh(node) {
+  if (!node) return;
   node.live?.forEach((read) => read());
   for (const child of node.children) refresh(child);
 }
@@ -44,6 +45,10 @@ export const lit = (preview, generator) => ({
   onfocusin: ({ target }) => target.matches(':focus-visible') && preview(generator),
   onfocusout: () => preview(-1),
 });
+
+// A key that stands for a choice by its id, and is lit while that is the one.
+export const option = (kind, id, on, choose, ...parts) =>
+  el('button', ...parts, { ['data-' + kind]: id, ariaPressed: on, onclick: () => choose(id) });
 
 // One of some keys of which one is always chosen. Tab reaches that one, and the arrows the others.
 export const oneOf = (role, on) => ({

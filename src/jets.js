@@ -12,7 +12,7 @@ import { slotsFor } from './color-sym.js';
 import { copiesOn, isAlone, onPiece, inksRound } from './tc-inks.js';
 import { TC_MAX_JETS } from './tc-kernel.js';
 import { JET_INKS } from './ink-palette.js';
-import { MAX_BETWEEN } from './jet-between.js';
+import { MAX_BETWEEN, isBetween } from './jet-between.js';
 import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
 import { tcNozzles, timedJets } from './jet-copies.js';
@@ -41,6 +41,7 @@ export function buildJets(model, domain, sc = null) {
 
   const jets = layJets(domain, nozzles, most.jets);
   evenSpeeds(domain, jets);
+  if (domain.kind === 'H') keepNear(domain, jets);
   const own = inkJets(jets, tc);
   nameJets(jets, tc);
   const wells = layWells(domain, nozzles, most.wells);
@@ -153,6 +154,17 @@ function evenSpeeds(domain, jets) {
       const norm = clamp(Math.pow(refProd / prod, exp), 0.28, j.up ? 1.0 : 1.85);
       if (Math.abs(norm - 1) >= 1e-3) j.gain *= norm;
     }
+  }
+}
+
+/**
+ * Of the jets between the features the copies whose push comes to the piece, and no more. A large piece was handed twelve of each of its sixty jets, and lays eighty in a pass over its grid. As far as a push is felt, and more, are five
+ * radii of its nozzle, or five cells of the grid where it stands if these are wider. (How far a copy is beyond a wall is told by the image `w` of the piece's middle, for the wall stands half way to that.)
+ */
+function keepNear(domain, jets) {
+  for (const j of jets) if (isBetween(j)) {
+    const far = Math.sinh(5 * Math.max(j.radius, cellAt(domain, toDisc(j.q))));
+    j.copies = j.copies.filter(({ q }) => domain.walls.every(({ w }) => q[2] * (1 - w[2]) + q[0] * w[0] + q[1] * w[1] <= far * Math.sqrt(2 * (w[2] - 1))));
   }
 }
 

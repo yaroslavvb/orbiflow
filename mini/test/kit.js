@@ -24,10 +24,13 @@ export const screens = [
   { width: 443, height: 771 },
   { width: 448, height: 875 },
 ];
-export const example = { H: '*642', E: 'o', S: '*532' };
+export const example = { H: '*642', E: 'o', S: '*532', strip: '22i', rosette: '5.' };
 // The equal-area disc is for balls without a symmetry to the opposite point.
 export const sampleFor = ({ kind, opposite }) => (opposite === false ? '332' : example[kind]);
 export const load = (hash) => update({}, decode(hash));
+
+// A rosette has the group and the cell of a ball that has a second pole.
+export const ballOf = (sig) => sig.replace(/^(\*?)(\d*)\.$/, (_, star, n) => star + n + n || '1');
 
 // Numbers and lists of them agree when they differ by a small part of their size.
 export const same = (a, b, error = 1e-8) =>
@@ -192,7 +195,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       };
     },
   };
-  const { advance } = print.create(gpu, scene, run, tc);
+  const advance = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
   const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
     const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });

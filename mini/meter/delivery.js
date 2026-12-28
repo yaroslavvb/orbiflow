@@ -75,6 +75,5 @@ export function destination(env) {
     /* blocked storage keeps an ephemeral id */
   }
   env.addEventListener('hashchange', check);
-  const { send, flush } = transport(env, () => allowed);
-  return { page, flush, send: (entry) => check() && send(entry) };
+  return { page, ...transport(env, check) };
 }

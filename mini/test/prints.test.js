@@ -62,7 +62,8 @@ test('Quotient paints a surface and not its cell, so its pieces go on across eve
       const { hue, side } = pieceAt(scene, frame);
       return [hue, side];
     };
-    for (const { inward, outward } of walls) {
+    for (const { inward, outward, what } of walls) {
+      if (what.type === 'rim') continue; // there is nothing beyond
       // Places near the wall, off every line of symmetry, and where the fold takes them.
       const foot = G.lift(G.mix(center, apply(outward, center), 0.55));
       for (const angle of [0.3, 1.7, 2.9, 4.6]) {
@@ -95,7 +96,18 @@ test('Quotient has a hue for each pair of pants, and flags from the middle of ea
 });
 
 test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one', () => {
-  const typed = ['99', '*2.3.99', '33333333', 'o*333', 'xxxx', '2f*554', 'o4i*222x', '2*77777777'];
+  const typed = [
+    '99',
+    '*2.3.99',
+    '33333333',
+    'o*333',
+    'xxxx',
+    '2f*554',
+    'o4i*222x',
+    '2*77777777',
+    '.11.',
+    '.20.',
+  ];
   for (const sig of [...catalog, ...typed]) {
     const scene = surface(sig);
     const { G, center, walls, features } = scene;
@@ -110,6 +122,7 @@ test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one',
     // The two sides of a wall show one stone, or both the ground.
     let places = 0;
     let cut = 0;
+    let jump = 0;
     for (const { outward, normal } of walls) {
       const foot = G.frame(G.mix(center, apply(outward, center), 0.5), center);
       for (let s = -4; s < 4; s += 0.1) {
@@ -118,9 +131,12 @@ test('Pebbles has a stone on every cone, corner and cusp, and no wall cuts one',
         const [a, b] = [0, Math.PI].map((way) => at(mul(place, G.slide(1e-6, way))));
         places++;
         if (a.gap > 0 !== b.gap > 0 || (a.gap > 0 && a.ink !== b.ink)) cut++;
+        // Nor does an outline jump there.
+        if (Math.min(Math.abs(a.gap), Math.abs(b.gap)) < 0.1) jump = Math.max(jump, Math.abs(a.gap - b.gap));
       }
     }
     assert.ok(cut <= 0.02 * places, `${sig}: the walls cut stones at ${cut} of ${places} places`);
+    assert.ok(jump < 0.08, `${sig}: an outline jumps by ${jump} inradii at a wall`);
   }
 });
 

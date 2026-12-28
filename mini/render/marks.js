@@ -22,7 +22,7 @@ export default {
     cuspCount: cusps.length,
     cellRadius: radius,
   }),
-  glsl: ({ marks: { points, lines, cusps } }) => `
+  glsl: ({ figure, marks: { points, lines, cusps } }) => `
     uniform vec4 points[${2 * room(points.length, 8)}], lines[${2 * room(lines.length, 8)}];
     uniform vec3 cusps[${room(cusps.length, 4)}];
     uniform int pointCount, lineCount, cuspCount;
@@ -82,7 +82,7 @@ export default {
       for (int i = 0; i < pointCount; i++) {
         vec4 along = points[2*i], across = points[2*i+1];
         float lit = isLit(along.w), wide = size*(1.+.5*lit);
-        if (show == 0 && lit == 0.) continue;
+        if (show == 0 && lit == 0.${figure === 'rosette' ? ' || s.p.z < 0.' : ''}) continue; // not at its end
         float d = outside(vec2(dot(along.xyz,s.p),dot(across.xyz,s.p))/pixel,across.w,wide);
         if (d < near.x) near = vec4(d,wide,seen,lit);
       }

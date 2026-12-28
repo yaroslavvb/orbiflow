@@ -5,7 +5,7 @@
 //   roto          both, a glide around the equator of its center
 //   limit         an ideal point, called at
 // An axis is a covector, like the normal of a wall, and vanishes on its line.
-import { I3, ORIGIN, TAU, apply, cross, dot, minus, near, rows, sum, times, unit } from './math.js';
+import { ORIGIN, TAU, apply, dot, near, sum, times, unit } from './math.js';
 
 // A rotation through 2πa/b has order b, even when a > 1.
 function orderOf(angle) {
@@ -15,43 +15,32 @@ function orderOf(angle) {
   }
 }
 
-// An eigenvector is orthogonal to two independent rows of M - λI. All
-// rows vanish for the antipodal map, where any pole will do.
-function pole(M, lambda) {
-  const [p, q, r] = rows(minus(M, times(lambda, I3)));
-  const [v] = [cross(p, q), cross(q, r), cross(r, p)].sort((a, b) => dot(b, b) - dot(a, a));
-  if (dot(v, v) < 1e-24) return ORIGIN;
-  return v[2] < 0 ? times(-1, v) : v;
-}
-
-// The linear part of a flat reflection turns the plane by twice the angle
-// of its axis. A slide has parallel axes. Take the one through the origin.
-function flatAxis([a, , x, c, , y], flip) {
-  const angle = flip ? Math.atan2(c, a) / 2 : Math.atan2(y, x);
-  const u = Math.cos(angle);
-  const v = Math.sin(angle);
-  return { axis: [-v, u, (x * v - y * u) / 2], length: Math.abs(x * u + y * v) };
-}
-
+// The four numbers of a motion tell what stays, in all three spaces alike. Those of a turn of the sphere
+// are a quaternion, with its axis and the cosine of half its angle. Elsewhere that axis is a center, an
+// ideal point or a line. A motion that turns the space over has a line, and the sine of half its step.
 export function describeIso(G, M) {
+  const { curvature } = G;
   const flip = G.hand(M) < 0;
-  const fixed = pole(M, flip ? -1 : 1);
-  // The trace gives the cosine of a turn, or the hyperbolic cosine of a step.
-  const cosine = (M[0] + M[4] + M[8] + (flip ? 1 : -1)) / 2;
+  const [p, q, r, s] = G.spinor(M);
+  const [cosine, sine] = [p, r].map(Math.abs);
+  const fixed = flip ? [-q, p, -s] : [-s, r, q];
   // Only on a sphere can a motion that flips also turn.
-  if (cosine < 1 - 1e-7 && (G.curvature > 0 || !flip)) {
-    const center = G.norm(fixed);
-    const angle = (M[3] < M[1] ? -1 : 1) * Math.acos(Math.max(-1, cosine));
+  if (flip ? curvature > 0 && sine > 2e-4 : cosine < 1 - 2e-8) {
+    // The antipodal map has no axis of its own.
+    const [x, y, z] = near(fixed, [0, 0, 0]) ? ORIGIN : fixed;
+    const center = G.norm(z < 0 ? [-x, -y, -z] : [x, y, z]);
+    const half = flip ? Math.asin(Math.min(1, sine)) : Math.acos(cosine);
+    const angle = M[3] < M[1] ? -2 * half : 2 * half;
     const n = orderOf(angle);
     return flip
       ? { type: 'roto', flip, center, angle, order: n % 2 ? 2 * n : n, axis: center }
       : { type: 'turn', flip, center, angle, order: n };
   }
-  const still = cosine < 1 + 1e-7;
-  if (G.curvature && still && !flip) return { type: 'limit', flip, at: unit(fixed, fixed[2]) };
-  const { axis, length } = G.curvature
-    ? { axis: G.dual(G.norm(fixed)), length: still ? 0 : Math.acosh(cosine) }
-    : flatAxis(M, flip);
+  if (curvature && !flip && cosine < 1 + 2e-8) return { type: 'limit', flip, at: unit(fixed, fixed[2]) };
+  const size = Math.sqrt(Math.abs(G.form(fixed, fixed)));
+  const axis = unit(flip ? fixed : G.dual(fixed), size);
+  const step = flip ? sine : curvature ? Math.sqrt(cosine ** 2 - 1) : size;
+  const length = 2 * (curvature ? Math.asinh(step) : step);
   if (length < 1e-7) return { type: 'mirror', flip, order: 2, axis };
   return { type: flip ? 'glide' : 'slide', flip, axis, length };
 }
@@ -66,8 +55,7 @@ const hosts = {
 };
 export function keeps({ matrix, what: { type, axis } }, { kind, point }) {
   if (hosts[type] && !hosts[type].includes(kind)) return false;
-  // Ask a mirror itself. Its axis loses precision when it is far away.
-  return axis && type !== 'mirror' ? Math.abs(dot(axis, point)) < 1e-5 : near(apply(matrix, point), point);
+  return axis ? Math.abs(dot(axis, point)) < 1e-5 : near(apply(matrix, point), point);
 }
 
 // Stand on the axis where it is nearest to the center of the cell, and look along it.

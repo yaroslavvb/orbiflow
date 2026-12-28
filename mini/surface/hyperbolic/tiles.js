@@ -1,26 +1,17 @@
 // The pairs of pants as Quotient paints them, each in a hue of its own. Flags go from the
 // middle of a sheet to its corners and to the middles of its sides.
 import { apply, compose, mul, range, transpose } from '../../math.js';
-import { mirrored, rays, reflecting } from '../tiles.js';
+import { column, mirrored, rays } from '../tiles.js';
 import { H, dual, inverse } from './plane.js';
 
 // Color the graph of the pieces greedily, preferring the least-used colors.
-function coloring(pieces) {
-  const hues = [];
-  const uses = (hue) => hues.filter((h) => h === hue).length;
-  for (const { ends } of pieces) {
-    const taken = ends.map((e) => hues[e.bridge?.piece.id]);
+function color(pieces) {
+  const uses = (hue) => pieces.filter((p) => p.hue === hue).length;
+  for (const piece of pieces) {
+    const taken = piece.ends.map((e) => e.bridge?.piece.hue);
     const free = range(6).filter((h) => !taken.includes(h));
-    hues.push(free.sort((a, b) => uses(a) - uses(b))[0]);
+    piece.hue = free.sort((a, b) => uses(a) - uses(b))[0];
   }
-  return hues;
-}
-
-// What lies on one side of a waist, between two lines across it. It goes on without an end.
-export function strip(frame, width) {
-  const end = [Math.cosh(width), 0, -Math.sinh(width)];
-  const sides = [[0, -1, 0], [-1, 0, 0], end].map((line) => reflecting(H, line));
-  return { entry: inverse(frame), list: [{ hue: 0, sides, rays: [] }] };
 }
 
 export function tilesOf(pieces, base) {
@@ -29,11 +20,11 @@ export function tilesOf(pieces, base) {
   // waist of a funnel has no area.
   if (pieces.length === 1) {
     const corners = ends.map((e) => apply(base.map, e.tip ?? e.vertices[0]));
-    if (flat) return strip(H.frame(corners[0], corners[1]), H.dist(corners[0], corners[1]));
+    if (flat) return column(H, H.frame(corners[0], corners[1]), H.dist(corners[0], corners[1]));
     const orders = ends.map((e) => e.order);
     if (!ends.some((e) => e.cut)) return mirrored(H, corners, orders);
   }
-  const hues = coloring(pieces);
+  color(pieces);
   // Across a twisted cut the back of a piece has other neighbors than its front.
   const hands = pieces.some((p) => p.ends.some((e) => e.cut?.twist)) ? [1, -1] : [1];
   const order = [base.piece, ...pieces.filter((p) => p !== base.piece)];
@@ -55,7 +46,7 @@ export function tilesOf(pieces, base) {
     const middles = corners.map(({ last }, i) => H.mix(last, corners[(i + 1) % corners.length].first, 0.5));
     const places = corners.map((c) => c.at);
     const flags = piece.flat ? [] : rays(inverse(pose(piece)), middles, places);
-    return { hue: hues[piece.id], sides, rays: flags };
+    return { hue: piece.hue, sides, rays: flags };
   }
   return {
     entry: inverse(mul(base.map, pose(base.piece))),

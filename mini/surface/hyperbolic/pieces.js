@@ -67,14 +67,13 @@ function cap(e, incoming, outgoing) {
 
 // Two half-turns squeeze a flat piece onto a segment. A twin closes a
 // collar with the reflection of its neck. The core lies outside all collars.
-function pieceOf(triple, id) {
+function pieceOf(triple) {
   const measured = triple.map(measure);
   const seams = normals(measured);
   const ends = measured.map((e, i) => cap(e, seams[(i + 1) % 3], seams[(i + 2) % 3]));
   const vertices = ends.flatMap((e) => e.vertices);
   const twin = ends[1].side === 't';
   const self = {
-    id,
     ends,
     seams,
     sides: [...seams, ...ends.flatMap((e) => (e.cut ? [e.outside] : []))],

@@ -70,11 +70,12 @@ export function follower(count = 2) {
     left,
     clear,
     rests: () => !pixels(left()),
-    // Take a further way, and tell how much of it all the picture shows after so many ms. A
-    // stage lets two thirds of its way go in the time `slow`.
-    step(way, ms, slow) {
+    // It takes any further way, and tells how much of it all the picture shows after so many ms.
+    // A stage lets two thirds of its way go in the time `slow`.
+    take: (way) => (stages = stages.with(0, sum(stages[0], way))),
+    step(ms, slow) {
       const part = -Math.expm1(-ms / slow);
-      let shown = way;
+      let shown = none;
       stages = stages.map((kept) => {
         const waiting = sum(kept, shown);
         shown = times(part, waiting);

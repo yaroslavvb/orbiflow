@@ -1,7 +1,7 @@
 // The two controls of the cards, a slider and a dial.
 import { bearingOf, clamp, degrees, mod, range, shortest } from '../math.js';
 import { el } from './elements.js';
-import { draw } from './icons.js';
+import { dot, draw } from './icons.js';
 
 // One mouse notch, or enough accumulated trackpad travel, moves one step. A
 // side-to-side slide moves in the direction of the thumb.
@@ -63,7 +63,7 @@ export function slider(id, read, update, stops = []) {
   const keys = stops.map(([at, text]) =>
     el('button.stop', text, {
       label: () => `${scale.name} ${text}`,
-      hidden: () => at < scale.min,
+      hidden: () => at < scale.min || at > scale.max,
       style: () => `--at:${(at - scale.min) / (scale.max - scale.min)}`,
       ariaPressed: () => Math.abs(at - scale.value) < 0.005,
       onclick: () => update(at),
@@ -74,18 +74,18 @@ export function slider(id, read, update, stops = []) {
   return row;
 }
 
-// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, small
-// arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The
-// knob has the marks of a clock and begins at the top.
+// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, a larger one for a way,
+// small arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The knob has
+// the marks of a clock and begins at the top.
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
-const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
 const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
-export function compass({ angle, inherited, ticks }) {
-  const aimed = inherited || angle == null ? undefined : degrees(angle);
+export function compass({ angle, inherited, lit, ticks, ways }) {
   const dots = ticks.map((tick) => {
-    const [color, r] = tick === aimed ? ['var(--accent)', 4.6] : ['inherit', 2.4];
+    const isWay = ways.includes(tick);
+    const color = tick === lit ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
+    const r = tick === lit ? 4.6 : isWay ? 3.2 : 1.8;
     const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
-    return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
+    return turned(tick, `<g color="${color}">${dot(40, 0, r)}${outside}</g>`);
   });
   const look = inherited ? 'stroke="currentColor" stroke-dasharray="1 6"' : 'stroke="var(--accent)"';
   const arrow = angle == null ? 'M0-22A22 22 0 1 0 19 11M23.5 3.5 19 11 12 8' : 'M-22 0H26M17-6l9 6-9 6';
@@ -93,32 +93,31 @@ export function compass({ angle, inherited, ticks }) {
 }
 export function knob({ angle }) {
   const marks = range(12).map((i) => turned(30 * i, `<path d="M${i % 3 ? 35 : 32} 0H38"/>`));
-  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${spot(6.5)}</g>`;
+  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${dot(40, 0, 6.5)}</g>`;
   return rim + marks.join('') + turned(angle + 90, hand);
 }
 
-// One circular control, to pick a bearing or, when relative, to turn by the angle that the
-// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks of a
-// bearing. move() gets the new angle and the step that led there.
+// One circular control, to pick the bearing of a tick or, when relative, to turn by the angle that the
+// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks. move() gets the
+// new angle and the step that led there.
 export function dial(id, title, face, read, move, relative = false) {
-  let value, drag;
+  let value, drag, drawn;
   function live() {
     const shown = read();
     // Keep sub-degree turns during a drag. Only what is said of it rounds.
     value = mod(shown.angle ?? 0, 360);
     ring.ariaValueNow = degrees(value);
     ring.ariaValueText = shown.angle == null ? 'None' : degrees(value) + '°';
-    ring.replaceChildren(draw(face(shown), 112, 112));
+    const body = face(shown);
+    if (body !== drawn) ring.replaceChildren(draw((drawn = body), 112, 112));
   }
+  // The tick with the least of some number.
+  const least = (of) => read().ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
   function nudge(step) {
     if (!step) return;
-    move(value + step, step);
+    const ahead = (tick) => mod(Math.sign(step) * (tick - degrees(value)) - 0.5, 360);
+    move(relative ? value + step : least(ahead), step);
     live();
-  }
-  function snap(angle) {
-    const gap = (tick) => Math.abs(shortest(angle - tick));
-    const tick = read().ticks.reduce((a, b) => (gap(b) <= gap(a) ? b : a));
-    return gap(tick) <= 4 ? tick : angle;
   }
   function follow(e) {
     const r = ring.getBoundingClientRect();
@@ -126,7 +125,7 @@ export function dial(id, title, face, read, move, relative = false) {
     const y = r.top + r.height / 2 - e.clientY;
     const angle = Math.hypot(x, y) < 6 ? null : bearingOf([x, y]);
     if (angle != null) {
-      if (!relative) move(snap(angle));
+      if (!relative) move(least((tick) => Math.abs(shortest(angle - tick))));
       else if (drag.angle != null) nudge(shortest(angle - drag.angle));
     }
     drag.angle = angle;
@@ -136,7 +135,7 @@ export function dial(id, title, face, read, move, relative = false) {
     live,
     role: 'slider',
     tabIndex: 0,
-    ariaLabel: title,
+    label: title,
     ariaValueMin: 0,
     ariaValueMax: 359,
     onpointerdown(e) {
