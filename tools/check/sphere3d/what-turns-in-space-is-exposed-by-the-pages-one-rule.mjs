@@ -18,6 +18,8 @@ section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion
     ['∗×', 'pixel-10', 'k=*x&print=quotient&theme=light', [['drag', 12]]],
     ['o2 in one colour', 'pixel-10', 'k=o2&coat=plane', [['scroll', 5]]],
     ['o3× half open', 'pixel-10', 'k=o3x&print=quotient&unf=0.25', [['drag', 20]]],
+    // (with the scissors on: the rims, the beads and what is seen through the gap go with the rest. Slowly: the number of a cut goes round it as the eye does, and in a quick turn it stands beside its place on every surface)
+    ['o cut at its waist', 'pixel-10', 'k=o&e=1.41421_0.2&print=quotient&dec=1', [['drag', 6]]],
     // (nearly open it faces the eye, and a turn hardly moves it: it was drawn as one that goes as far as if it were shut, small and soft)
     ['ooo nearly open', 'pixel-10', 'k=ooo&print=pebbles&unf=0.4', [['drag', 60]]],
     // (a sheet has an edge, and by the normals alone nobody said which way the tips of it had gone: they stood in the smear as sharp shards, Sun 27 Dec 2026)
