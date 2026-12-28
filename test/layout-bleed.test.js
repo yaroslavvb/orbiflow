@@ -22,7 +22,12 @@ test('the layout is on unless the address says opt=layout.bleed:0, by one class 
   assert.ok(/defineFlag\('layout\.bleed', true,/.test(JS), 'on where nothing is said');
   assert.ok(JS.includes("document.documentElement.classList.toggle('bleed', !!flag('layout.bleed'))"), 'one class on the root says it is on');
   assert.ok(JS.includes('onFlagsChange(syncBleed)'), 'and follows the option when it changes');
-  assert.equal(JS.split("'bleed'").length - 1, 1, 'nothing else in the page reads or sets the class');
+  // (whose text names the class, in all of src/. Two files do beside the layout's own: the Jets of the comparison report, in its frame, take it off for good, for that page has its controls
+  // elsewhere (page-boot.js, his ask of Wed 16 Dec 2026: "When I select jets, add extra controls"); and the part of the picture that the card leaves free is measured while it is on (open-space.js))
+  const named = fs.readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => [f, read(f).split("'bleed'").length - 1]).filter(([, times]) => times);
+  assert.deepEqual(named, [['open-space.js', 1], ['page-boot.js', 1], ['page-layout.js', 1]], 'nothing else in the page reads or sets the class');
+  const boot = read('page-boot.js');
+  assert.ok(/const isJetLab = \(\) => framed && [^;]*get\('jetlab'\) === '1';\n {2}function mountJetLab\(\) \{\n {4}rootEl\.classList\.remove\('bleed'\);/.test(boot) && boot.includes('if (isJetLab()) mountJetLab();'), 'and it is taken off in that report\'s frame alone, where its address asks for that');
   assert.ok(/<html [^>]*class="bleed"/.test(HTML), 'the template has the class, so that no other layout shows first');
 });
 
