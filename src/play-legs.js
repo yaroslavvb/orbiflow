@@ -219,13 +219,13 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   /** At this speed the print comes to each place as it is in bloom there: it does not where the flowers open by halves and Play goes twice as fast, nor while it stands. */
   const meets = (L, rate, now) => Number.isFinite(now + L.bloom) && L.list.every(({ time }) => { const n = (time / rate - time) / L.every; return Math.abs(n - Math.round(n)) < 1e-6; });
 
-  /** It is on the leg that ends at `end` of its way, and is to be there at `due`, by the print's clock: at a time at which that is in bloom there, or where it cannot be in step when it would come there by itself. */
+  /** It is on the leg that ends at `end` of its way, and is to be there at `due`, by the print's clock: at a time at which that is in bloom there; NaN where it cannot be in step, and goes at its own pace. */
   function aim(q, L, end, rate) {
     const { now } = deps.getTact?.() ?? {};
     if (Number.isFinite(now)) L.now = now;
     const own = L.now + (end - q.done) / (rate * pace(L)) + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0), isMet = meets(L, rate, now);
     // (of its blooms the one that it is in step with the sooner: going slower it gains more on a leg than going faster)
-    Object.assign(L, { end, rate, isMet, isSet: false, due: isMet ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : own });
+    Object.assign(L, { end, rate, isMet, isSet: false, due: isMet ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : NaN });
   }
 
   /**

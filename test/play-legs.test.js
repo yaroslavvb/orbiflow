@@ -299,6 +299,8 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   rig.put('t2.r1.0.0'); secs(1);
   assert.ok(Math.abs(own() - step / 6) < 1e-6 && Number.isNaN(rig.ctrl.getPlay().legs.bloom), 'a mirror that turns time round');
   secs(20); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3, `${rig.ctrl.getPlay().v / own()} of its own pace`);
+  // (at four and eight times a way takes less than a second: there the new pace came by and by, in ten seconds and more)
+  for (const rate of [2, 4, 8]) { rig.put(''); rig.ctrl.setPath({ rate, dir: 300 }, true); secs(1); rig.put(HIS_TIME); secs(3); assert.ok(Math.abs(rig.ctrl.getPlay().v / (rate * own()) - 1) < 0.02, `at ${rate}, three seconds after his halves are put on: ${rig.ctrl.getPlay().v} for ${rate * own()}`); }
   rig.put(''); secs(1); rig.ctrl.setPath({ rate: 2, dir: 300 }, true);
   secs(1); assert.ok(Math.abs(rig.ctrl.getPlay().v / (2 * own()) - 1) < 0.34, 'twice as fast at once');
   rig.ctrl.setPath({ rate: 1, dir: 300 }, true); secs(1);
