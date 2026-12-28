@@ -50,6 +50,8 @@ const VEL_RES_MAX = 256;
 const FLOW_AHEAD = 0.1;
 /** The list of the mouths near a place, and on the ball the table by which a place comes home, have so many cells a side. */
 const NEAR_RES = 192;
+/** The ink of a moment is found by a walk of so many seconds at the least: a frame at a picture's own moment goes to the picture before it, as the frame ahead of it did. */
+const LEAST_WAY = 1e-5;
 /** No jets: a film whose walk lays nothing on its way. */
 const NO_JETS = Object.freeze({ jets: [], wells: [] });
 /** The kinds of piece, as the programs know them (uMode). */
@@ -211,9 +213,9 @@ function createRing({ gl, createFbo, forgotten }) {
     /** What the film has at the mirrored moment of the clock's: the pictures round it, or null where the ring does not hold them yet (`withInk`: the ink of the earlier). `ahead`: how far past the newest it may be asked. */
     at(turn, clock, ahead, withInk = false) {
       const t = turnTimes(clock, turn.at * turn.part, turn.period), has = (b) => b && vel[b.a] && vel[b.b] && (!withInk || (inked[b.a] && laid[b.a]));
-      const b1 = turnBracket(times, newest, count, t.at, ahead);
+      const least = withInk ? LEAST_WAY : 0, b1 = turnBracket(times, newest, count, t.at - least, ahead);
       if (!has(b1)) return null;
-      const b2 = t.w2 > 0 ? turnBracket(times, newest, count, t.at2, ahead) : null;
+      const b2 = t.w2 > 0 ? turnBracket(times, newest, count, t.at2 - least, ahead) : null;
       if (t.w2 > 0 && !has(b2)) return null;
       return { b1, b2, w2: b2 ? t.w2 : 0 };
     },

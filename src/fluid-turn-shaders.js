@@ -167,11 +167,16 @@ uniform int uHueN;
 uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + `
 vec4 dec(vec4 c) { c = max(c, vec4(0.0)); return c * c * c; }
+// The cubic draws a fine thread a little finer still, and the farther the walk has come from the picture, the more: a frame right behind a picture was a twelfth less sharp than the one before it, whose walk
+// is from the picture before that, six times a second. So the card's own reading, which is softer, has a part in it that grows with the way: of what is fine in the picture 0.9 % came and went on 442 then, where it had been 2.2. (And no frame is a
+// plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, LEAST_WAY.)
+vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(cubicAt(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
 vec4 film(sampler2D pic, sampler2D a, sampler2D b, vec2 x, vec3 t, int row) {
   vec2 p; float bare; vec4 laid = walk(a, b, x, t.x, t.y, t.z, row, p, bare);
   vec2 way = between(p, float(textureSize(pic, 0).x));
-  vec4 old = dec(cubicAt(pic, p));
-  if (way != vec2(0.0)) old = (old + dec(cubicAt(pic, p + way)) + dec(cubicAt(pic, p - way))) / 3.0;
+  float soft = 0.4 * sqrt(clamp(t.y / t.x, 0.0, 1.0));
+  vec4 old = seen(pic, p, soft);
+  if (way != vec2(0.0)) old = (old + seen(pic, p + way, soft) + seen(pic, p - way, soft)) / 3.0;
   return laid + bare * old;
 }
 // (a stroke is in the next picture and not in the one before: that one, carried back, comes in by degrees wherever the two differ. They are one walk's where nobody has drawn. With a bound as high as TURN_GROW_FS has

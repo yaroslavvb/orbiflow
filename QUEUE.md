@@ -847,6 +847,9 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
   differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). In the film's walk it is a line (`lay`, `src/fluid-walk-shaders.js`), but both inks have to have it, and for the fluid's own
   it would be a splat that weakens ink, which the engine has none of.
+- **Some curls end in small teeth, in both inks.** On his `432` of Sun 27 Dec 2026, 4.6 times zoomed, the pale curl that a jet by the 4-fold centre draws some 2.5 s after its flash
+  has a ragged side for a second or two, steps of 10 to 20 px on the laptop. The ink that is blown has it, and at the mirrored moment the ink that is caught, a little sharper; the page of before has it too. It is not how the film
+  reads its ink or its wind, nor in how many steps it walks (tried: four times as many, and two smoother readings of the wind). Not looked for: what in the ball's flow draws it, and whether `432` with no reversal has it.
 - **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
   before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
 - **His devices.** The iPads, the phones and Safari were not tried.
