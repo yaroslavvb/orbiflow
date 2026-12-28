@@ -115,11 +115,13 @@ function* making(model, pause) {
    * until he cuts the shape, sets another assignment, or puts the scissors away where it goes with them. A link of now always says on which copy the shape lies.
    *
    * law: the assignment that it was laid by, by its number. By another one it is laid anew: with the scissors on, 222∞ and ∗22∗ stood in other colours under a second one than without them.
+   *
+   * by: what tells the copies apart as it lies now (worthBy), or null: for the places of its points, and for the scrolls that it works out for itself (body-print.js, own).
    */
   const sheet = printedUnfold(home)?.mesh.at(1).places ?? base.P, point = nearestOf({ X: sheet, n: sheet.length / 3 }, [[0.01, 0.02, 1]])[0], has = (now, worth, h) => worth(apply(h, placeOn(body, now, point)));
   const hasBare = (now, worth) => { const { view, mesh } = printedUnfold(now), { places } = mesh.at(1); return worth(apply(mul(inv(now.st.view), view), places.slice(3 * point, 3 * point + 3))); };
   const isBare = (now) => !!printedUnfold(now) && ownShape(now) === homeShape(now);
-  let lies = '', due = { bare: isBare }, inPatches = false, law = 0;
+  let lies = '', due = { bare: isBare }, inPatches = false, law = 0, by = null;
   /** Which figure this is, and the how manieth body of it: an opening is made for one of them. */
   const name = ++count;
   let bodies = 0, lift = null;
@@ -143,7 +145,8 @@ function* making(model, pause) {
     const worth = worthBy(plan, asItStands(now));
     if (worth && law !== plan.uid) { if (law) { due ??= { bare: isBare }; inPatches = false; } law = plan.uid; }
     if (worth && due) lieAsDue(now, plan, worth);
-    const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n), worth: inPatches ? null : worth });
+    by = inPatches ? null : worth;
+    const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n), worth: by });
     if (worth) lies = valKey(plan.vals[has(now, worth, h)]);
     toHome = h; parts = null; loopFor = '';
     let told = null;
@@ -178,7 +181,7 @@ function* making(model, pause) {
     const shape = {
       id, kappa: 1, side: (cut.side ??= sideOf(round ? {} : worn, cut.X, cut.tri)), mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
       partsOf(rule) {
-        if (parts?.rule !== rule) { const d = dressed(cut, now, rule); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
+        if (parts?.rule !== rule) { const d = dressed(cut, now, rule, null, by); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
         return parts.made;
       },
     };

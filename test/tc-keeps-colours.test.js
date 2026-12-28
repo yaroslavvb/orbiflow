@@ -19,7 +19,9 @@ import { pieceFrames } from '../src/print-canvas.js';
 import { tcCopyWord, tcGroup, tcLocate, tcRows, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { tcClear, tcGet, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { offsetsOpen, offsetsWith, valKey } from '../src/tc-group.js';
-import { apply, mul } from '../src/hyp.js';
+import { apply, mul, unitPt } from '../src/hyp.js';
+import { scrollsOn } from '../src/skin-scrolls.js';
+import { skinPrint } from '../src/skin-print.js';
 import { REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { linkOf, openedAt, PLACES, pageOf } from './_tc-page.js';
 import { shader } from './_glsl-card.js';
@@ -347,6 +349,38 @@ test('the closed figure has the colours and the times that it has without the sc
     same(shownOn(link, link.figure), `by its link ${words}`); assert.ok(link.said.fig, `${says}: which says on which copy it lies`); assert.equal(link.figure.copyWord(), link.said.fig, `${says}: and says the same again`);
   }
   assert.equal(cuts, 6);
+});
+
+/** The scrolls, which the shape works out for itself, hexagon by hexagon (skin-scrolls.js): in how many of its triangles, of one in five, they are another copy's than those of a picture of the pattern would be there. */
+function otherScrolls(it, figure) {
+  const { m } = it, shape = figure.record(m), base = it.piece(), { tc } = it.planOn(base), toPiece = mul(pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM, m.st.view), seen = shownOn(it, figure, 5);
+  const { made: { tri, places, parts }, starts } = scrollsOn({ set: { kind: 'H', tc }, toPiece }, shape, skinPrint(m, 'quotient', { dark: true }));
+  let other = 0;
+  parts.forEach(({ first, count, from }, k) => {
+    const { M, kind } = starts[k];
+    for (let j = 15 * Math.ceil(first / 15); j < first + count; j += 15) {
+      const mid = unitPt([0, 1, 2].map((c) => [0, 1, 2].reduce((sum, e) => sum + places[3 * (from + tri[j + e]) + c], 0)));
+      if (valKey(tc.vals[tc.mul[kind * tc.N + tcLocate(tc, apply(M, mid)).vi]]) !== seen[j / 15].has) other++;
+    }
+  });
+  return { other, of: seen.length };
+}
+
+test('the scrolls that the shape works out for itself are those of the copies that its picture would be read off, with the scissors on, after a cut and a slider, and in the patches of a link of before', (t) => {
+  // (two pieces of work of Sun 27 Dec 2026 that knew nothing of each other: the scrolls were laid by the nearest copy of each hexagon, whatever colours that has, and the shape by the copies that have its own. In the Scrolls and the Clocks alone 3333 had
+  // its patch of another colour still as the scissors were pressed)
+  let patched = 0;
+  for (const [sig, law, ends] of [['3333', 'c3.0.1.2', [{ f: 0 }, { f: 2 }]], ['22222', 'c2.1.0.0.0', [{ f: 0 }, { f: 3 }]], ['222∞', 'c2.1.0.0', [{ f: 0 }, { f: 2 }]], ['*22*', 'c2.0.0.0.1', null], ['oo', 'c2.1.0.0.0', [{ c: 1, s: 0 }, { c: 2, s: 0 }]]]) {
+    const it = pageOf(t, sig, law, false, true), { m } = it; it.wear('scrolls'); it.figure = createBodyFigure(m);
+    const same = (what) => { const { other, of } = otherScrolls(it, it.figure); assert.ok(other <= 0.005 * of, `${sig} under ${law}, ${what}: ${other} of ${of} places have another copy's scroll`); };
+    same('with the scissors on');
+    if (ends) {
+      it.cutRound(...ends); same('after a cut');
+      const c = cutsOf(m).at(-1); for (let k = 1; k <= 4; k++) { setLen(m, c.id, c.len * (1 + 0.09 * k), true); refresh(m); it.look(); } setLen(m, c.id, 1.36 * c.len); it.look(); same('and a slider');
+    }
+    it.figure.lieOn(''); same('by a link that says nothing of it'); if (!it.figure.copyWord()) patched++;
+  }
+  assert.ok(patched > 1, `${patched} in patches`);
 });
 
 test('and so it has them under another assignment that he sets while the scissors are on', (t) => {
