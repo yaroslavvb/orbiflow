@@ -132,7 +132,7 @@ for (const chart of SPHERE_CHARTS.filter(sheetOf)) test(`${chart}: a band that g
     const off = (m) => part * weaveCoats(weave(m).bands[0], print === 'kagome', bandRadius(G.RpxBase)).body, at = sheetScreen(G, knot);
     const r = compared('*532', print, chart, screen, zoom, { turned: (m) => goingBy(m, knot, off(m), heading), ...(at ? { box: [at[0] - 54, at[1] - 54, 108, 108] } : {}) });
     if (process.env.TOLD) t.diagnostic(`knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
-    assert.ok(r.card > 0.05 && r.other < 0.008, `${chart}, knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
+    assert.ok(r.card > 0.05 && r.other < 0.004, `${chart}, knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
   }
 });
 

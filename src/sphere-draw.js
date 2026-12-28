@@ -16,7 +16,7 @@ import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, outlines
 import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { strokeWithChart } from './pane-shutter.js';
-import { add3, apply3, combine3, cross3, det3, norm3, sub3, transpose3, clamp01 } from './gl-math.js';
+import { add3, apply3, combine3, cross3, det3, len3, norm3, sub3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
 import { GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -804,8 +804,11 @@ function sidesOf(sheet, { us, vs, s2, n, kind }, half) {
   for (let i = 0; i < n; i++) {
     const a = wayAt(i - 1), b = wayAt(i), a1 = (a + 1) % n, b1 = (b + 1) % n, Z = [us[i], vs[i]], from = [left.us.length, right.us.length];
     if (onKnot(sheet.name, s2[i], 18 * half * half)) {                                        // (six times as far as that, or less)
-      const across = norm3(cross3(s2[i], add3(sub3(s2[a1], s2[a]), sub3(s2[b1], s2[b]))));
-      stepByKnot(sheet, left, Z, combine3(c, s2[i], s, across)); stepByKnot(sheet, right, Z, combine3(c, s2[i], -s, across));
+      const step = (p, along, at) => { const across = norm3(cross3(p, along)); stepByKnot(sheet, left, at, combine3(c, p, s, across)); stepByKnot(sheet, right, at, combine3(c, p, -s, across)); };
+      // (from the place before in steps of a quarter of its half width, or both sides are cornered there: the sheet's scale changes as fast as they go by the knot)
+      const way = i ? sub3(s2[i], s2[i - 1]) : [0, 0, 0], many = Math.min(16, Math.ceil((4 * len3(way)) / half));
+      for (let j = 1, at = i ? [us[i - 1], vs[i - 1]] : Z; j < many; j++) { const p = norm3(combine3(1, s2[i - 1], j / many, way)); at = sheetNear(sheet.name, at, p, true); step(p, way, at); }
+      step(s2[i], add3(sub3(s2[a1], s2[a]), sub3(s2[b1], s2[b])), Z);
     } else {
       const du = us[a1] - us[a] + us[b1] - us[b], dv = vs[a1] - vs[a] + vs[b1] - vs[b], w = (half * sheet.scaleAt(s2[i])) / (Math.hypot(du, dv) || 1);
       left.us.push(Z[0] - w * dv); left.vs.push(Z[1] + w * du); right.us.push(Z[0] + w * dv); right.vs.push(Z[1] - w * du);
