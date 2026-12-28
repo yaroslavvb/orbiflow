@@ -130,6 +130,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   `plan-pane.js`). Never one that opens a WebGL context of its own where the browser has no room for all of them (`hasRoomForAll`, `rooms.js`): Chrome on Android keeps eight.
 - **A painter with a canvas and a WebGL context of its own** opens it by `openContext` (`rooms.js`), under a name that stands in that file's list, and says when its picture is in sight and how it lets go of what was made on it. Nobody else in `src/`
   opens one (`test/rooms.test.js`).
+- **What is kept on a 2D canvas from one picture to the next** goes with the browser's graphics process, as every context does: a phone ends that for a page that was put away. Such a canvas is handed to `whenEmptied`
+  (`print-canvas.js`), and what stood on it is painted anew (`test/emptied.test.js`).
 - **Anything that lies on a picture that moves** (a canvas, a label, a line over a print) goes through the picture's own
   exposure, and has its row in `moving-layers.js`, which says through which (`test/moving-layers.test.js`).
   `tools/sharp-layers.mjs` reads the picture itself, and shows what rides sharp over it.
