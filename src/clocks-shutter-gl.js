@@ -376,6 +376,7 @@ export const COPY_LIFT_BY_NIGHT = 1.3;
  *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
  *     in the first picture of a sphere that turned they held it 65 ms, and up to 290. Where the ball lies on a sheet (`chart`) the
  *     program for its turn there comes after them
+ *   isRefused()     there is no card to draw it, or that has refused it: nothing is coming
  *   turnsOnSheet()  whether that one is there
  *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, grown, sheet, taps, soft })   true if the picture was drawn
  *     (`sheet`: { chart, pan }, the sheet that the ball is turned on, by its number, and how far that has been slid. `past`: how far ink
@@ -401,7 +402,7 @@ export function createClocksShutter(under, ready = null) {
     context: () => gl, specs: [[QUAD_VS, SHEET_FRAG, { label: 'clocks-shutter-sheet' }]],
     furnish: ([P]) => { onSheet = P; const draw = () => { gl.useProgram(P.prog); gl.uniform1i(P.u.uSharp, 0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.viewport(0, 0, 2, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); }; return [draw, intoPicture(draw, true)]; },
   });
-  const canDraw = () => !!made.ask(ready);
+  const canDraw = () => !!made.ask(ready), isRefused = () => made.ask(ready) === false;
   const turnsOnSheet = () => canDraw() && !!gl.createVertexArray && !!madeForSheets.ask(ready);
   const prepare = (mesh = null, chart = '') => { layer = mesh || layer; if (isSheetChart(chart)) { isForSheet = true; turnsOnSheet(); } return canDraw() && (!mesh || mesh(gl, ready) !== null); };
   function open() {
@@ -700,7 +701,7 @@ export function createClocksShutter(under, ready = null) {
     gl.flush?.();
     return true;
   }
-  return { prepare, turnsOnSheet, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  return { prepare, isRefused, turnsOnSheet, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }
 
 /**

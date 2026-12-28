@@ -19,7 +19,7 @@ import { pick } from '../tools/lib/devices.mjs';
 import { DOMAIN_MAX_WALLS, DOMAIN_H_VS, DOMAIN_H_FS, DOMAIN_E_VS, DOMAIN_E_FS, BAND_MOST, CUFF_MOST } from '../src/domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, SWOLLEN, bakedSwell, buildDomainBakeKey, litBandsOf, packDomainWalls, computeEuclidBakeMetrics, canRenderDomainGL, computeHypBakeZoom, FAR_TEXELS, farTexels } from '../src/domain-bake.js';
 import { foldStepsForDomain, createDomainGLPass } from '../src/domain-gl.js';
-import { atlasStretch, fieldBandsOf, fieldLinesOf, bandLaw, marksLook } from '../src/domain-cell.js';
+import { atlasStretch, bearsTo, fieldBandsOf, fieldLinesOf, bandLaw, marksLook, worn } from '../src/domain-cell.js';
 import { computeHypSampleAndJacobian, computeEuclidSampleAndJacobian } from './support/domain-gl-reference.js';
 
 function relDiff2(a, b) {
@@ -839,7 +839,7 @@ test('the half-plane\'s marks and mirrors are laid over the folded picture befor
   assert.deepEqual([did.filter((x) => x !== 'bake'), disc.drewCones], [['shutter'], true]);
   // (zoomed in the disc's would come out as much too wide as it is zoomed, and Klein's twice that: there they are laid over the picture like the half-plane's, before the shutter, the stronger the farther they have gone
   // over from the atlas's. Hub #570, 25 Dec 2026)
-  const domain = buildFluidDomain(m), strong = (chart, zoom) => marksLook(bakedSwell(chart, zoom), atlasStretch(chartGeom(chart, 900, 700, 0, zoom).Rpx, 2, 2048, computeHypBakeZoom(domain), domain)).laid, seen = [];
+  const domain = buildFluidDomain(m), strong = (chart, zoom) => marksLook(bakedSwell(chart, zoom), worn(atlasStretch(chartGeom(chart, 900, 700, 0, zoom).Rpx, 2, 2048, computeHypBakeZoom(domain), domain), zoom)).laid, seen = [];
   for (const [chart, zooms] of [['disc', [1, 1.02, 1.1, 1.2, 1.3, 1.5, 3]], ['klein', [0.5, 0.59, 0.65, 0.72, 0.79, 1, 2]]]) for (const zoom of zooms) {
     const got = draw({ motion, chart, zoom }), want = strong(chart, zoom), at = `${chart} at ${zoom} times`; seen.push(want);
     assert.deepEqual([did.filter((x) => x !== 'bake').map((x) => (x.lay ? [x.lay, x.strong] : x)), got.drewCones, got.drewSegs], [want > 0 ? [['sharp', want], 'shutter'] : ['shutter'], true, true], at);
@@ -1022,12 +1022,17 @@ test('the thin lines\' field: beside the half-plane\'s atlas, which then goes wi
 // His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears". On the
 // disc the folding painter gives way to the other at a zoom of each surface's own, and the bands changed their width there
 // in one frame. They go from the one width to the other on the way (bandLaw).
-test('bandLaw carries the bands\' width from one painter\'s to the other\'s, at every pane: nothing at zoom 1 and below, all of it where the other takes over, and no step between', () => {
-  for (const { id, viewport: v, dpr } of pick('ipad-chrome,laptop,pixel-10,laptop-frame-wide')) for (const [bakeZoom, what] of [[1, 'the largest domains'], [1.5, '3333'], [4.5, '237']]) for (const chart of ['disc', 'klein']) {
-    const pane = v.width > 900 ? v.width / 2 : v.width, at = (zoom) => { const G = chartGeom(chart, pane, v.height, 0, zoom); return { zoom, ...G, law: bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom, dpr: Math.min(2, dpr), bakeSize: 2048, bakeZoom, atlasRpx: 300 }) }; };
-    const over = (1024 * bakeZoom) / (0.94 * at(1).Rpx * Math.min(2, dpr)), where = `${id}, ${what}, ${chart} (the painters change at ${over.toFixed(2)})`;
+// And where the other painter took over within three hundredths of zoom 1 they had no way to go by, and changed in one picture still: 222222 at his laptop's size, from 1.02 times on, by 21 % of white in 2,100 cells of 8 px (Mon 28 Dec 2026).
+test('bandLaw carries the bands\' width from one painter\'s to the other\'s, at every pane: nothing at zoom 1 and below, all of it where the other takes over, which is at 1.2 times at the soonest, and no step between', () => {
+  const soon = [], genus2 = buildFluidDomain(makeModel(parseSignature('222222')));
+  for (const { id, viewport: v, dpr } of pick('ipad-chrome,laptop,pixel-10,laptop-frame-wide')) for (const pane of new Set([v.width > 900 ? v.width / 2 : v.width, v.width])) for (const [bakeZoom, what, domain = null] of [[1, 'the largest domains'], [computeHypBakeZoom(genus2), '222222', genus2], [1.5, '3333'], [4.5, '237']]) for (const chart of ['disc', 'klein']) {
+    const at = (zoom) => { const G = chartGeom(chart, pane, v.height, 0, zoom); return { zoom, ...G, law: bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom, dpr: Math.min(2, dpr), bakeSize: 2048, bakeZoom, atlasRpx: 300, domain }) }; };
+    const one = atlasStretch(at(1).Rpx, Math.min(2, dpr), 2048, bakeZoom, domain), over = bearsTo(one) / one, where = `${id}, ${pane} px wide, ${what}, ${chart} (the painters change at ${over.toFixed(2)})`;
+    if (one >= 1) { assert.equal(over * one, 1, where); continue; }                                // (the other painter has it at zoom 1 already)
+    assert.ok(over >= 1.2 - 1e-9 && over * one <= 1.2, where); if (one > 1 / 1.2) soon.push(one);
+    assert.ok(worn(one, 1) < 1 && Math.abs(worn(one * over, over) - 1) < 1e-9 && worn(one * over * 1.01, over * 1.01) > 1, `${where}: the other painter takes over there`);
     assert.equal(at(1).law, null, `${where}: zoom 1`); assert.equal(at(0.5).law, null, `${where}: zoom 0.5`);
-    assert.deepEqual(at(over).law.slice(0, 2), [1, 1], `${where}: there`);
+    assert.deepEqual(at(over * (1 + 1e-9)).law.slice(0, 2), [1, 1], `${where}: there`);
     let was = [0, 0], first = null;
     for (let z = 0.7 * Math.min(1, over); z < over; z *= 1.01) {
       const law = at(z).law; if (!law) { assert.equal(first, null, `${where}: the field goes again at ${z}`); continue; }
@@ -1037,9 +1042,9 @@ test('bandLaw carries the bands\' width from one painter\'s to the other\'s, at 
     }
     assert.ok(first && over / first > 1.15, `${where}: from ${first}`);
   }
+  assert.ok(soon.length > 2 && soon.some((one) => one > 0.97), `where the atlas is as good as worn at zoom 1: ${soon}`);
   const G = chartGeom('uhp', 688, 894, 0, 2.5);
   assert.deepEqual(bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: 2.5, dpr: 2, bakeSize: 2048, bakeZoom: 1, atlasRpx: 300 }), [1, 1, 2.5, 300], 'the half-plane has the still picture\'s width at every zoom');
-  assert.equal(bandLaw({ chartId: 0, Rpx: 530, zoom: 1, dpr: 2, bakeSize: 2048, bakeZoom: 1, atlasRpx: 530 }), null, 'a pane whose painters change just above zoom 1 leaves no way to go: it keeps its step');
 });
 
 // (What the other painter has by its rim was in the last three pixels of the folded picture at every zoom, for an evening on Sun 27 Dec 2026: a plain ring round every disc of stones or bands as it opened. And with a colour symmetry the folding

@@ -323,6 +323,7 @@ void main() {
     vec4 l = texture(uLineInk, uv) * (clamp(0.5 + (0.5 * max(0.5, wide) - off * k) * uDpr, 0.0, 1.0) * ink * (isFlatRim ? smoothstep(3.0, 9.0, k) : smoothstep(1.5, 3.0, k)));
     c = uLines == 1 ? c + l * (1.0 - c.a) : l + c * (1.0 - l.a);
   }
+  vec4 waists = vec4(0.0);   // the lines at the funnels' waists, over nothing
   if (uBands > 0 || uCuffs > 0) {
     // (where many copies lie in a pixel the atlas has the mean of them, which no distance can tell: in the half-plane,
     // whose atlas has the bands at their whole width, from where the thinnest is under a pixel; on the disc, whose
@@ -333,10 +334,16 @@ void main() {
     vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy, pos), over = b + min(1.0, uBandOver) * c * (1.0 - b.a);
     for (int i = 0; i < uCuffs; i++) {
       // (half of it is 0.8 px of the atlas, chain-gl-shaders.js, FUNNEL_CUFF_FS; and as the bands go over to the other painter's width so does it, to 0.8 px of the picture. One of less than a pixel keeps that, and pales.
-      // Beside the bands the picture has it from the atlas; but a finer part's atlas has none, nor one that is without its bands, and there it is laid all along. px: how many a unit has across it)
-      float px = 1.0 / max(1e-9, length(vec2(lorentz(vx, uCuff[i]), lorentz(vy, uCuff[i])))), off = abs(lorentz(q, uCuff[i])) * px, wide = mix(0.8 * px * (1.0 + q.z) / uBandLaw.w, 0.8, uBandLaw.x);
-      over = mix(over, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, min(1.0, 2.0 * wide * uDpr)) * (uBandLaw.x > 0.0 && uBandOver < 1.5 ? b.a : 1.0));
+      // Beside the bands the picture has it from the atlas; but a finer part's atlas has none, nor one that is without its bands, and there it is laid all along, and let go toward the rim as the other painter lets it go. s: the sinh
+      // of how far it lies, px: how many px a unit has across it here. By s and its slope alone no place lies farther from it than one unit, and by the rim, where that is a px, all is ink: a ring round the whole disc. On Klein's
+      // chart it stays so, for the other painter has the six levels of a wide end's tint there, each as wide as a line, in the last px)
+      float s = lorentz(q, uCuff[i]);
+      vec2 slope = vec2(lorentz(vx, uCuff[i]), lorentz(vy, uCuff[i]));
+      float px = sqrt(1.0 + s * s) / max(1e-9, length(slope)), off = uChart == 2 && uDeepAxis.z < 0.5 ? abs(s) / max(1e-9, length(slope)) : asinh(abs(s)) * px;
+      float wide = mix(0.8 * px * (1.0 + q.z) / uBandLaw.w, 0.8, uBandLaw.x), ink = uBandOver > 1.5 ? (uFadeZ.y > uFadeZ.x ? 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, qPic.z) : 1.0) : uBandLaw.x > 0.0 ? b.a : 1.0;
+      waists = mix(waists, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, min(1.0, 2.0 * wide * uDpr)) * ink);
     }
+    if (uBandOver < 1.5) { over = waists + over * (1.0 - waists.a); waists = vec4(0.0); }
     c = mix(c, over, uBandLaw.y * seen);
   }
   if (uMarked > 0.0) c = mix(c, textureGrad(uMarkedTex, uv, ddx, ddy), uMarked);
@@ -347,6 +354,9 @@ void main() {
     if (uPrintMean.a > 0.0 || uPast.w > 0.5) has *= smoothstep(1.5, 3.0, kPic);   // (in the last pixels the atlas has less light than the print; and there the other one lays no band at all)
     c = mix(uPrintMean, c, mix(1.0, has, uBandLaw.x));
   }
+  // (over all of that where they are in no atlas, for the other painter lays them so: on Klein's chart they stand by the rim where no band is left)
+  waists *= 1.0 - uMarked;
+  c = waists + c * (1.0 - waists.a);
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;
   if (uColorSym != 0 && c.a > 1e-4 && !(perm.x == 0 && perm.y == 1)) {
     // (a colour symmetry, color-sym.js: the triangle this pixel lies in shows the slot k of the three inks in the

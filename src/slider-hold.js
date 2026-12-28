@@ -10,7 +10,7 @@
 //
 // (A flat surface is stretched evenly by its sliders, and the place in the middle itself stays: flat.js, reshapeFlat.)
 
-import { ORIGIN, apply, dist, frameAt, inv, mcross, mul, mulAll, neg, tidy, toOrigin, tx } from './hyp.js';
+import { I3, ORIGIN, apply, dist, frameAt, inv, matDiff, mcross, mul, mulAll, neg, tidy, toOrigin, tx } from './hyp.js';
 import { beyondSides } from './tile-locate.js';
 
 /** So near a place of a side counts as in the middle, the square of the distance. */
@@ -76,3 +76,5 @@ export function toldFrom(held, now, stood) {
 }
 /** How the picture has gone since a slider last moved it; null: it has not. */
 export const goneSince = ({ view, step, now }) => (now === view ? null : mulAll(now, ...(step ? [inv(step)] : []), inv(view)));
+/** Has something else than a slider moved the picture since, or put the view there by other means than the hold knows of? (To what the numbers of a view high up in a cusp leave of it: a way of a fifth of a px is none) */
+export const hasGone = (held, view) => held.now !== view || !(matDiff(goneSince(held) ?? I3, I3) < 1e-3);

@@ -119,6 +119,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
       preserve: !!(preserve && loop.hasOverlayInk),
       remapM: remap?.M ?? null,
       remapInk: remap?.ink ?? null,
+      over: remap,
       burst: false,
       chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
     });

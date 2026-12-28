@@ -14,7 +14,7 @@ import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
 import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
-import { goTo, toldFrom, turnHold } from './slider-hold.js';
+import { goTo, hasGone, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
@@ -406,7 +406,8 @@ export function holdStill(m, at) {
   const { st } = m, was = st._held, goesOn = !!was && dist(was.at, at) < 1e-6;
   if (m.kind !== 'H' || st.elementary || (goesOn && was.view === st.view)) return;
   if (isGeoStale(m)) refresh(m);
-  if (goesOn && restand(m, was.view, was.root, 1e-5)) { st._held = { ...was, view: st.view, now: st.view, step: null, stood: null }; return; }
+  // (asked of the hold first, for to find that no tile is the one of before takes a walk over four thousand: 5 to 13 ms at the first step after a hand had moved the picture, on a fast machine. Found Mon 28 Dec 2026)
+  if (goesOn && !hasGone(was, st.view) && restand(m, was.view, was.root, 1e-5)) { st._held = { ...was, view: st.view, now: st.view, step: null, stood: null }; return; }
   if (hold(st, at).beyond > 1e-9) { settle(m, at); hold(st, at); }
 }
 /** The page itself has turned the picture by S about that place, as it lays the band's line level (page-charts.js): what is held goes round with it. */

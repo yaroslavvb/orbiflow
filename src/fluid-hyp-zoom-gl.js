@@ -330,6 +330,8 @@ export function createFluidHypZoomGL(
     },
 
     syncWindow: (domain, opts = {}) => sync.frame(domain, opts),
+    /** Another piece takes the ink over: the window goes with it (fluid-hyp-zoom-sync.js). */
+    goesOver: (domain, over) => sync.goesOver(domain, over),
 
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,
