@@ -17,7 +17,7 @@ export default function mount(node, { reduced }) {
   function set() {
     st.set({ mirrors: lines, jets: lines, rings: tint === 'jet' ? WHITE : null, inks: tint === 'jet' ? byJet : INKS, fade: 0.27, life: 5.6, lift: 0.62 });
     line.say(tint === 'kind' ? 'The same film: orange was blown, blue will be caught.'
-      : lines ? 'The dotted lines are the mirrors. The colors tell the three jets apart, and not blown ink from caught: only the arrows at the mouths do that.'
+      : lines ? 'The dotted lines are the mirrors. The colors tell the three jets apart, not blown from caught. The arrows do that: one that leads out of its ring blows, one that leads into it catches.'
         : 'Three jets blow and three catch, each pair in one color. Nothing tells you which ink is which, and no line tells you where a tile ends.');
   }
   set();

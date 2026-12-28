@@ -34,9 +34,9 @@ export default function mount(node, { reduced }) {
   const line = readout(node), meter = readout(node, 'num');
   function pick(way) {
     const { scene, say, look } = WAYS[way];
-    line.say(say); meter.say(' '); st.set({ dim: 0.35 });
+    line.say(say); meter.say(' ');
     films.ask(scene, (f) => {
-      film = f; st.set({ dim: 1, ...LOOK, ...look });
+      film = f; st.set({ ...LOOK, ...look });
       const off = way === 'apart' ? 0 : miss(f);
       meter.say(off < 1e-4 ? 'The symmetry: kept. Flipped and run backward it is the same film.' : `The symmetry: lost. Flipped and run backward it is another film, ${Math.round(100 * off)} % of the way to having nothing in common.`);
       node.dataset.miss = off.toFixed(4);

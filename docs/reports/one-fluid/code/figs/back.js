@@ -40,6 +40,6 @@ export default function mount(node, { reduced }) {
   slider.addEventListener('input', () => { playing = false; at = +slider.value; show(); });
   /** The run with the two one-way rules, or without them. */
   function load(way) { line.say('Solving…'); wanted = way; backward(scene, Math.round(FROM * scene.N / scene.T), way === 'bare').then((d) => { if (wanted !== way) return; data = d; at = Math.min(at, last()); show(); node.dataset.ready = '1'; }); }
-  load('with');
+  load('with'); show();
   return { pick: load, to: (t) => { playing = false; at = Math.round((FROM - t) / data.dt); show(); return data.off[at]; }, start() { live = true; before = 0; wake(); }, stop() { live = false; cancelAnimationFrame(id); id = 0; }, still() { playing = false; show(); } };
 }

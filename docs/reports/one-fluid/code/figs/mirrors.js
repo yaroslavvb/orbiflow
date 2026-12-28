@@ -27,7 +27,7 @@ export default function mount(node, { reduced }) {
   function across(t, x) { let s = 0; const v = [0, 0], n = 40; for (let j = 0; j < n; j++) { flowAt(film, 'wind', x, ((j + 0.5) / n - 0.5) * film.h, t, v); s += Math.abs(v[0]); } return s / n; }
   function say(t) { if (film && !films.waiting) meter.say(`Speed across the lines now: ${across(t, 0).toFixed(2)} at the first, ${across(t, 1).toFixed(2)} at the second (tile widths a second).`); }
   // (until the new film is there the old one stands dimmed, and nothing is said of its lines)
-  function pick(v) { kind = v; line.say(SAYS[kind]); meter.say(' '); st.set({ dim: 0.35 }); films.ask(SCENES[kind], (f) => { film = f; st.set({ dim: 1, much: kind === 'plain' ? [1, 0] : [1, 1] }); }); }
+  function pick(v) { kind = v; line.say(SAYS[kind]); meter.say(' '); films.ask(SCENES[kind], (f) => { film = f; st.set({ much: kind === 'plain' ? [1, 0] : [1, 1] }); }); }
   pick(kind);
   return { clock: c, pick, start: c.start, stop: c.stop, still: c.still, theme: bar.theme };
 }

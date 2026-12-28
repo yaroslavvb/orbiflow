@@ -5,7 +5,7 @@ import { stage, clock, timeBar, asker, mouth, ORANGE, BLUE } from '../stage.js';
 
 const HOME = { x: -0.5, y: -0.2, angle: 0.5, friction: FRICTION }, RIGHT = Math.PI / 2;
 const SAYS = {
-  both: { plain: 'Orange came out of the jet on the left. Blue will go into the jet on the right. Drag the orange jet to move it, or its arrow to aim it.', flow: 'The wind: the one flow there is. All ink moves with it.',
+  both: { sameWind: 'Flipped and run backward, it is the same wind again, arrow for arrow.', plain: 'Orange came out of the jet on the left. Blue will go into the jet on the right. Drag the orange jet to move it, or its arrow to aim it.', flow: 'The wind: the one flow there is. All ink moves with it.',
     flip: 'Flipped alone, it is another film: now the puff leaves the jet on the right.', back: 'Backward alone, it is another film: now the jet on the left catches.',
     whole: 'Flipped and run backward, it is the same film again: only the two colors have changed places. That is the whole symmetry.' },
   blown: { plain: 'The ink that was blown. It is laid at the jet, and fades.', flow: 'The half of the wind that the blowing jet has made. This half is computed.',
@@ -18,8 +18,8 @@ const SAYS = {
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), degrees = (a) => Math.round(a * 180 / Math.PI);
 export default function mount(node, { reduced }) {
   const box = node.appendChild(document.createElement('div')); box.className = 'stage-box';
-  let film = null, part = 'both', what = 'ink', flip = false, scene = small(), jet = { ...HOME }, grip = null, later = 0;
-  const st = stage(box, { label: 'A strip of fluid. An orange puff leaves the jet on the left and drifts past a blue one, which gathers and goes into the jet on the right. The arrow keys move the jet.', hand, takes: (x, y) => !!heldAt(x, y, 34) });
+  let film = null, part = 'both', what = 'ink', flip = false, scene = small(), jet = { ...HOME }, was = jet, grip = null, later = 0;
+  const st = stage(box, { label: 'A strip of fluid. An orange puff leaves the jet on the left and drifts past a blue one, which gathers and goes into the jet on the right. The arrow keys move the jet.', hand, takes: (x, y) => !!film && !!heldAt(x, y, 34) });
   st.set({ names: true });
   const c = clock({ T: scene.T, paint: st.draw, reduced, at: reduced ? 1 : 0.35 }), bar = timeBar(node, c, () => film), films = asker(node, box, st, c), controls = row(node);
   chips(controls, { label: 'Show', value: part, items: [{ value: 'both', text: 'Both halves' }, { value: 'blown', text: 'Blown' }, { value: 'caught', text: 'Caught' }], onChange: (v) => { part = v; set(); } });
@@ -41,9 +41,10 @@ export default function mount(node, { reduced }) {
   function hand(kind, x, y, e) {
     const on = kind === 'over' || kind === 'down' ? heldAt(x, y, e.pointerType === 'touch' ? 34 : 24) : grip;
     if (kind === 'over') { st.canvas.style.cursor = on ? 'grab' : ''; return; }
-    if (kind === 'down') { grip = on; if (grip) st.canvas.style.cursor = 'grabbing'; return; }
+    if (kind === 'down') { grip = on; was = { ...jet }; if (grip) st.canvas.style.cursor = 'grabbing'; return; }
     if (kind === 'key') { place(jet.x + 0.05 * x, jet.y + 0.05 * y); again(400); return; }
     if (!grip) return;
+    if (kind === 'lost') { jet = was; grip = null; aim.set(degrees(jet.angle)); st.soon(); return; }          // (another finger, or the system: nothing was meant)
     if (kind === 'drag') { if (grip === 'move') place(x, y); else { jet.angle = hold(Math.atan2(y - jet.y, x - jet.x), -RIGHT, RIGHT); aim.set(degrees(jet.angle)); } st.soon(); } else { grip = null; st.canvas.style.cursor = ''; again(0); }
   }
   /** The scene as it is now is solved, a little after the last change of it. */
@@ -61,7 +62,7 @@ export default function mount(node, { reduced }) {
     say();
   }
   function say() {
-    const back = c.dir < 0, words = SAYS[part][flip && back ? 'whole' : flip ? 'flip' : back ? 'back' : what === 'flow' ? 'flow' : 'plain'], left = film?.rounds.at(-1), n = film?.rounds.length;
+    const back = c.dir < 0, words = SAYS[part][flip && back ? (what === 'flow' && part === 'both' ? 'sameWind' : 'whole') : flip ? 'flip' : back ? 'back' : what === 'flow' ? 'flow' : 'plain'], left = film?.rounds.at(-1), n = film?.rounds.length;
     line.say(words + (!film || films.waiting || !scene.until ? '' : left < scene.until ? ` (Solved in ${n} rounds.)`
       : ` (After ${n} rounds the recording still changes by ${Math.round(100 * left)} % a round${jet.friction < 1 ? ': with so little friction the fluid does not forget, and may never repeat' : ''}.)`));
   }

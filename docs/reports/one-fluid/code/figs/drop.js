@@ -77,6 +77,6 @@ export default function mount(node, { reduced }) {
     const [mx, my] = to(-drop.x, drop.y); g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(mx, my, 8, 0, 7); g.stroke(); g.setLineDash([]);
     dot(drop.x, drop.y, born && end ? '#d7c0c8' : born ? ORANGE : end ? BLUE : '#444', 8);
   } });
-  films.ask(scene, (f) => { film = f; put(drop.x, drop.y, c.get()); });
+  films.ask(scene, (f) => { film = f; c.set(PLACES.blown[2]); put(...PLACES.blown); });
   return { clock: c, put: (x, y, t) => { c.set(t); put(x, y, t); }, start: c.start, stop: c.stop, still: c.still, theme: bar.theme };
 }

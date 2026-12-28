@@ -24,7 +24,7 @@ const mean = (a, b, k) => a + (b - a) * k, soft = (x) => { x = Math.max(0, Math.
 export default function mount(node, { reduced }) {
   const grid = node.appendChild(el('div', { class: 'step-grid' })), left = grid.appendChild(el('div')), box = left.appendChild(el('div', { class: 'stage-box' })), right = grid.appendChild(el('div', { class: 'step-side' }));
   const st = stage(box, { label: 'The strip while one step of the program is worked out' }), scene = small(), N = scene.N, map = document.createElement('canvas');
-  st.set({ still: true });
+  st.set({ still: true }); map.addEventListener('contextrestored', () => { if (parts) paintMap(); });
   let film = null, parts = null, rule = 0, begun = 0, id = 0, live = false, wanted = -1;
 
   // the moment: a hand on the bar chooses it, and Play walks through the rules
@@ -45,7 +45,7 @@ export default function mount(node, { reduced }) {
   }
   function onward() { if (rule < 7) go(rule + 1); else { go(0); c.set(c.t + c.T / N); } }
   function go(i) {
-    const { name, text, idle, code: said } = RULES[i], rests = idle && parts && !parts.push.some((v) => v);
+    const { name, text, idle, code: said } = RULES[i], rests = idle && parts && (i ? !parts.parting.some((v) => Math.abs(v) > 2) : !parts.push.some((v) => v));
     rule = i; begun = performance.now(); buttons.forEach((b, k) => b.setAttribute('aria-current', k === i ? 'step' : 'false'));
     const now = `<b>${i + 1}. ${name}.</b> ${rests ? idle : text}`; if (what.dataset.now !== now) { what.dataset.now = now; what.innerHTML = now; code.replaceChildren(el('code', {}, said)); }
     wake();

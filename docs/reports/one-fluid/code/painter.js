@@ -6,8 +6,8 @@
 //
 // One card's context serves all figures of the page, for a phone gives a page only a few: each picture is painted here and copied to the figure's own canvas.
 //
-// The walk is long, and a slow card that is held for a second by one picture is taken away from the page, and from everything else on the screen. So the painter first finds out what a pixel
-// costs (priceOf). While a figure moves, its picture is as fine as the card can do in a few milliseconds. One that stands still is made fine afterwards, a strip at a time (refine).
+// The walk is long, and four of five of its strides end in black. So the picture is painted very small first, and a pixel is walked only where that one has ink round about.
+// And a slow card that is held for a second by one picture is taken away from the page, and from everything else on the screen. So the painter finds out what a pixel costs (priceOf). While a figure moves, its picture is as fine as the card can do in a few milliseconds. One that stands still is made fine afterwards, a strip at a time (refine).
 
 const VS = `#version 300 es
 out vec2 uv;
@@ -27,6 +27,7 @@ uniform float steps, dt, period, tau, now; // steps in a period; now, in seconds
 uniform int count; uniform vec3 jets[${JETS_MOST}];   // where each stands, and how wide it is
 uniform sampler2D laid;                    // what each lays through its loop, two rows for each, blown and then caught: the ink's colour and how much of it; how wide
 uniform float life, fade; uniform vec2 much; uniform float lift;
+uniform sampler2D before; uniform vec4 small;                             // the very small picture: how much of its frame is in use, and a pixel of it (0: this is that one)
 
 vec4 row(int j, float t, float k) { return textureLod(laid, vec2(t/period, (2.*float(j) + k + .5)/float(4*${JETS_MOST})), 0.); }
 vec2 wind(sampler2DArray film, vec2 p, float n) { return textureLod(film, vec3(p/size + .5, mod(n, steps)), 0.).xy; }
@@ -62,7 +63,9 @@ float most(vec3 c) { return max(c.r, max(c.g, c.b)); }
 vec3 meet(vec3 a, vec3 b) { vec2 s = vec2(most(a), most(b)), k = s/max(1e-6, max(s.x, s.y)), w = k*k*k; return (w.x*a + w.y*b)/max(1e-6, dot(w, k)); }
 void main() {
   vec2 p = view.xy + (2.*uv - 1.)*view.zw;
-  if (abs(p.y) > .5*size.y) { colour = vec4(0., 0., 0., 1.); return; }
+  bool bare = abs(p.y) > .5*size.y;
+  if (!bare && small.z > 0.) { bare = true; for (int k = 0; k < 9 && bare; k++) bare = most(textureLod(before, clamp(uv*small.xy + vec2(k % 3 - 1, k / 3 - 1)*small.zw, .5*small.zw, small.xy - .5*small.zw), 0.).rgb) < .01; }
+  if (bare) { colour = vec4(0., 0., 0., 1.); return; }
   vec3 a = much.x > 0. ? much.x*walk(blowing, p, 1.) : vec3(0.), b = much.y > 0. ? much.y*walk(catching, p, -1.) : vec3(0.);
   colour = vec4(pow(clamp(meet(a, b), 0., 1.), vec3(lift)), 1.);
 }`;
@@ -160,20 +163,26 @@ export function painter() {
 
   one.gl = gl; one.canvas = canvas;
   /**
-   * The ink of a film at the moment t (seconds), w by h pixels, into a frame; of it the rows from `from` to `to`. `view`: [middle x, y, half width, half height].
+   * The ink of a film at the moment t (seconds), w by h pixels, into the frame of that name; of it the rows from `from` to `to` (the first strip comes first). `view`: [middle x, y, half width, half height].
    * `much`: how much is shown of the blown ink and of the caught. `carriers`: which part of the film carries each. `inks(j, way)`: the two tones of a jet's ink.
    */
-  function ink(frame, { film, t, view, w, h, much = [1, 1], carriers = ['wind', 'wind'], inks = INKS, life = 3.2, fade = 0.5, lift = 0.64, inked = null }, from = 0, to = h) {
+  function ink(name, what, from = 0, to = what.h) {
+    const { film, t, view, w, h, much = [1, 1], carriers = ['wind', 'wind'], inks = INKS, life = 3.2, fade = 0.5, lift = 0.64, inked = null } = what, W = 128, H = Math.max(8, Math.round(128 * view[3] / view[2]));
     const { of } = shader, { scene, N, T } = film, first = picture(film, carriers[0]), other = picture(film, carriers[1]), jets = inked || scene.jets, n = Math.min(JETS_MOST, jets.length), J = new Float32Array(3 * JETS_MOST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.f); gl.viewport(0, 0, w, h); gl.useProgram(shader.p); gl.bindVertexArray(vao);
+    const frame = frameOf(name, w, h), before = frameOf(`${name}, small`, W, H);
+    gl.useProgram(shader.p); gl.bindVertexArray(vao); gl.disable(gl.SCISSOR_TEST);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, first); gl.uniform1i(of.blowing, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, other); gl.uniform1i(of.catching, 1);
     gl.activeTexture(gl.TEXTURE3); gl.uniform1i(of.laid, 3); table(jets, T, inks);
     jets.slice(0, n).forEach(({ x, y, r }, j) => J.set([x, y, r], 3 * j));
     gl.uniform4f(of.view, ...view); gl.uniform2f(of.size, film.w, film.h); gl.uniform1i(of.count, n); gl.uniform3fv(of.jets, J);
     gl.uniform1f(of.steps, N); gl.uniform1f(of.dt, T / N); gl.uniform1f(of.period, T); gl.uniform1f(of.tau, scene.tau); gl.uniform1f(of.now, ((t % T) + T) % T);
-    gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.lift, lift); gl.uniform2f(of.much, ...much);
+    gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.lift, lift); gl.uniform2f(of.much, ...much); gl.uniform1i(of.before, 4);
+    if (from === 0) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform4f(of.small, 0, 0, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, before.f); gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, before.t); gl.uniform4f(of.small, W / before.w, H / before.h, 1 / before.w, 1 / before.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.f); gl.viewport(0, 0, w, h);
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from, w, to - from); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+    return frame;
   }
   /** The frame's lower left w by h pixels, their stairs evened, into the same corner of `canvas`. */
   function show(frame, w, h) {
@@ -190,7 +199,7 @@ export function painter() {
   function priceOf(what) {
     const had = prices.get(what.film), now = performance.now();
     if (had && (had.price < 5e-6 || now - had.at < 700)) return had.price;
-    const timed = (w, h) => { const t0 = performance.now(); ink(frameOf('now', w, h), { ...what, w, h }); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t0; };
+    const timed = (w, h) => { const t0 = performance.now(); ink('now', { ...what, w, h }); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t0; };
     timed(8, 8);                                                    // (a first picture also builds the program)
     const idle = timed(8, 8); let w = 64, h = Math.max(8, Math.round(64 * what.view[3] / what.view[2])), ms = timed(w, h) - idle;
     while (ms < 4 && w < 1500) { w *= 2; h *= 2; ms = timed(w, h) - idle; }
@@ -205,8 +214,8 @@ export function painter() {
    */
   one.paint = (what, moving = 0, least = 0.16) => {
     if (gl.isContextLost()) return null;
-    const ms = priceOf(what) * what.w * what.h, most = Math.min(1, Math.max(0.16, Math.sqrt(24 / ms))), k = moving ? Math.min(most, Math.max(least, moving * Math.min(1, Math.sqrt(10 / ms)))) : most, w = Math.max(8, Math.round(what.w * k)), h = Math.max(8, Math.round(what.h * k)), frame = frameOf('now', w, h);
-    ink(frame, { ...what, w, h }); show(frame, w, h);
+    const ms = priceOf(what) * what.w * what.h, most = Math.min(1, Math.max(0.16, Math.sqrt(24 / ms))), k = moving ? Math.min(most, Math.max(ms * least * least < 14 ? least : 0.16, moving * Math.min(1, Math.sqrt(10 / ms)))) : most, w = Math.max(8, Math.round(what.w * k)), h = Math.max(8, Math.round(what.h * k));
+    show(ink('now', { ...what, w, h }), w, h);
     return [w, h, k > 0.99];
   };
   /** The same as finely as the screen has it, a strip at every picture of the screen, some ten milliseconds each; then `done([w, h, true])`, with the picture in `canvas`. One for each `who`. */
@@ -216,8 +225,8 @@ export function painter() {
     working = 0;
     const next = jobs.entries().next().value;
     if (!next || gl.isContextLost()) { jobs.clear(); return; }
-    const [who, job] = next, { what } = job, { w, h } = what, rows = Math.max(1, Math.floor(10 / (priceOf(what) * w))), to = Math.min(h, job.row + rows), frame = frameOf('fine', w, h);
-    ink(frame, what, job.row, to); gl.flush(); job.row = to;
+    const [who, job] = next, { what } = job, { w, h } = what, rows = Math.max(1, Math.floor(10 / (priceOf(what) * w))), to = Math.min(h, job.row + rows), frame = ink('fine', what, job.row, to);
+    gl.flush(); job.row = to;
     if (to === h) { jobs.delete(who); show(frame, w, h); job.done([w, h, true]); }
     if (jobs.size) working = requestAnimationFrame(work);
   }
