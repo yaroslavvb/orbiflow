@@ -220,6 +220,22 @@ test('where the times are too large for the grid the colours are shown without t
   assert.ok(shown === refused && shown >= 8, `${shown} of ${refused}`);
 });
 
+test('where the surface\'s own piece is too large in colours the page says that, and not that so many copies are', () => {
+  // (short waists between cusps: without colours each cusp has a picture of its own beside the piece's, and in colours the piece itself must hold them)
+  const m = makeModel('iiii'), id = Object.keys(m.st.cuts)[0];
+  let said = 0;
+  for (const len of [0.6, 0.7, 0.8]) {
+    setLen(m, id, len); tcClear();
+    const base = buildFluidDomain(m), col = offsetsOf(base, 2)[0];
+    tcSet({ sig: tcSigOf(m), set: 0, n: 2, generic: false, col, perms: [], m: 1, time: [] });
+    if (buildFluidDomain(m).tc) continue;
+    assert.match(tcInfo().problem, /^In colors the surface's own piece (is too large for the fluid|did not close|has more than \d+ walls)\.$/, `${len}`);
+    said++;
+  }
+  tcClear();
+  assert.ok(said >= 1, 'one of them is refused');
+});
+
 /** Each jet of a piece: its feature, its place and a point a little ahead of it, its colour on the piece and its time. */
 const standing = (d, m) => buildJets(m, d).jets.map((j) => {
   const { e1, e2 } = tangentBasis(toDisc(j.q)), on = [0, 1].map((i) => Math.cosh(0.25) * j.q[i] + Math.sinh(0.25) * (j.ahead[0] * e1[i] + j.ahead[1] * e2[i]));
