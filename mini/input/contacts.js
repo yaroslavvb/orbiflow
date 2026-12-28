@@ -49,10 +49,14 @@ export function contacts(canvas, emit) {
     at = minus(whole(place), soft.left()).slice(0, 2);
     next = coast = about = null;
   }
-  // Take hold with the fingers that are down, once the last grip has come to its end.
-  function begin() {
+  // Take hold with the fingers that are down. The picture still goes all the way of the last grip,
+  // unless it begins `anew`.
+  function begin(anew) {
     const [a, b] = path.read();
-    soft.step(wayOf(a, b), 0, slow);
+    if (anew) {
+      soft.clear();
+      lifted = -Infinity;
+    } else soft.take(wayOf(a, b));
     path.start(heard, grip());
     hold(grip());
   }
@@ -64,7 +68,7 @@ export function contacts(canvas, emit) {
   function down(e) {
     if (e.button > 0) return;
     // A press takes over from the two that a trackpad made up, see wheel.js.
-    if (e.pointerId >= 0 && points.has(-1)) stop();
+    if (points.has(-1)) stop();
     // A third finger does not count, and none does beside a pen.
     if (points.size > 1 && e.pointerType !== 'pen') return;
     const others = fingers();
@@ -76,8 +80,7 @@ export function contacts(canvas, emit) {
     }
     if (others[0]?.type === 'pen') return;
     // The first one stops the picture. It may be a tap.
-    if (!others.length) halt();
-    begin();
+    begin(!others.length);
     // Another delay would make a picture leap that is still on its way.
     if (soft.rests()) slow = steady();
     taps = holds;
@@ -100,7 +103,6 @@ export function contacts(canvas, emit) {
   // When they stood it takes hold at once.
   function end(e) {
     const point = points.get(e.pointerId);
-    if (!point) return;
     const counts = fingers().includes(point);
     points.delete(e.pointerId);
     heard = e.timeStamp;
@@ -133,27 +135,20 @@ export function contacts(canvas, emit) {
       hold(from);
     }
     const { way: further, rest } = glide(coast, ms - took);
-    const way = sum(wayOf(from, to), further);
+    soft.take(sum(wayOf(from, to), further));
     coast = rest;
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
-    const shown = soft.step(way, ms, slow);
+    const shown = soft.step(ms, slow);
     if (pixels(shown)) emit({ at, about, way: about ? [0, 0, ...shown.slice(2)] : shown, holds, runs });
     if (!runs) at = sum(at, shown.slice(0, 2));
     return points.size > 0 || !!coast || !soft.rests();
   }
 
-  // Forget what the picture has still to go.
-  function halt() {
-    path.read();
-    soft.clear();
-    lifted = -Infinity;
-  }
   // Those that are down take hold again. A page that is hidden does not hear them lift.
   function stop(hidden) {
     for (const id of points.keys()) if (hidden || id < 0) points.delete(id);
-    halt();
-    begin();
+    begin(true);
   }
   path.start(0, none);
   stop();

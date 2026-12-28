@@ -29,9 +29,8 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
-  // A sheet of the flow has a page for each clock, and one of the ink may have one for each ink too.
-  const [side] = sideOf(1);
-  const shape = sideOf(planes);
+  const [side] = sideOf(1); // the pages of the flow in a row
+  const shape = sideOf(planes); // those of the ink, and the rows
   const simRes = run('grid', { scene, side }, flowSize);
   const flowSheet = sheetsOf(1, simRes / side);
   const inkSheet = planes > 1 ? sheetsOf(planes, simRes / side) : flowSheet;
@@ -43,7 +42,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const momentOf = (step) => (step * period) / (pictureHz * PERIOD); // whole numbers stay whole
   const lasts = Math.floor(reach / momentOf(1));
 
-  const film = phases > 1 ? filmOf(clocks, flowSheet) : null;
+  const film = phases > 1 ? filmOf(clocks, period, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
   const follow = (pixels, present) => run('sheet', { scene, side: shape[0], pixels, present }, inkSize);
   let size = follow(0, 0); // of the ink on show
@@ -51,7 +50,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const ink = turned ? filmed({ ...context, film, shape, pause: momentOf(lasts) }) : flowing(context, size);
   let march;
   if (image) develop(film, pass, gpu.load(image));
-  else march = solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, stretch });
+  else march = solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
   // The jets near a texel never change.
   constants.lists = flowSheet();
   pass('nearby(uv)')(constants.lists);
@@ -68,28 +67,26 @@ export function fluid(gpu, scene, run, tc, source, image) {
   let dye; // the sheet on show
   let shown = -1; // and its step
   let owed;
-  return {
-    advance({ delta, step: way = 0, view: { paused }, scale }) {
-      // The pattern stands still during a solve. Its flow takes most of the time, and once that is
-      // known the ink of the last periods follows at once.
-      if (turned && steps < solve) owed = film.known() ? solve - steps : 20;
-      else owed = (owed ?? (paused ? launch : 0)) + delta * pictureHz;
-      // The ink on show follows the view, but not under the bar of a solve. Nor does ink that flows
-      // while the page is paused, for the sheet that it is kept on gains nothing from the zoom.
-      const present = size;
-      if (turned ? film.known() : !paused) size = follow(scale * Math.max(...scene.span), present);
-      const count = Math.round(owed);
-      owed -= count;
-      for (let i = 0; i < count; i++) step();
-      // At 120 steps a second every other one is enough while the picture moves.
-      const anew = size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
-      if (anew) {
-        dye = ink.show(momentOf(steps), size);
-        gpu.mipmap(dye);
-        shown = steps;
-      }
-      const solved = turned ? Math.min(1, steps / solve) : 1;
-      return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew };
-    },
+  return function advance({ delta, step: way = 0, view: { paused }, scale }) {
+    // The pattern stands still during a solve. Its flow takes most of the time, and once that is
+    // known the ink of the last periods follows at once.
+    if (turned && steps < solve) owed = film.known() ? solve - steps : 20;
+    else owed = (owed ?? (paused ? launch : 0)) + delta * pictureHz;
+    // The ink on show follows the view, but not under the bar of a solve. Nor does ink that flows
+    // while the page is paused, for the sheet that it is kept on gains nothing from the zoom.
+    const present = size;
+    if (turned ? film.known() : !paused) size = follow(scale * Math.max(...scene.span), present);
+    const count = Math.round(owed);
+    owed -= count;
+    for (let i = 0; i < count; i++) step();
+    // At 120 steps a second every other one is enough while the picture moves.
+    const anew = size !== present || steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
+    if (anew) {
+      dye = ink.show(momentOf(steps), size);
+      gpu.mipmap(dye);
+      shown = steps;
+    }
+    const solved = turned ? Math.min(1, steps / solve) : 1;
+    return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew };
   };
 }

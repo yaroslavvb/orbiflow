@@ -21,7 +21,7 @@ const turnOf = (G, view, other) => mul(G.inverse(other.matrix), view.matrix);
 // of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
 // go over all of the map.
 const spots = [0.1, 0.3, 0.5, 0.7, 0.9];
-function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
+function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, height]) {
   const { center, radius } = view;
   const [cx, cy] = center;
   const back = turnOf(G, view, old);
@@ -41,6 +41,8 @@ function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
   }
   const ys = across(cy, height, [0, 2], [0, -2]);
   const all = across(cx, width, [-2, 0], [2, 0]).flatMap((x) => ys.flatMap((y) => way([x, y])));
+  // A thin ring can lie between them all.
+  if (middle) all.push(...[way([cx + radius * middle[0], cy - radius * middle[1]])].flat());
   const usual = all.sort((a, b) => a - b)[all.length >> 1];
   const ways = all.filter((far) => far <= 10 * usual);
   return ways[Math.floor(0.88 * ways.length)] ?? 0;
@@ -87,6 +89,8 @@ export function camera(canvas, state, changed) {
   // Another chart keeps the same point in the middle. The last one may have panned far
   // away, where it repeats and this one has nothing.
   function refit(last) {
+    // No hand could bring the point of a rosette back to the middle of its plane.
+    if (last && state.scene.figure === 'rosette') return reset({ zoom: pose.zoom });
     move = null;
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
@@ -95,9 +99,9 @@ export function camera(canvas, state, changed) {
       pose = fold(state.scene, state.tc, { ...carry(pose, middle), pan: [0, 0] });
       followed = null;
     }
-    // With a nearer zoom limit a panned disc could end up entirely off-screen.
+    // With a nearer zoom limit a panned disc could end up off-screen, and nothing moves a level chart back.
     const zoom = zoomFor(last ? (pose.zoom * startOf(state.chart)) / startOf(last) : pose.zoom);
-    const pan = pose.pan.map((x) => (x * zoom) / pose.zoom);
+    const pan = last && state.chart.level ? [0, 0] : pose.pan.map((x) => (x * zoom) / pose.zoom);
     pose = { ...pose, zoom, pan: panFor(pan, zoom) };
     blur.clear();
   }
@@ -140,7 +144,7 @@ export function camera(canvas, state, changed) {
   }
   const transform = (at, action) => edit((p, t) => carry(p, at(t)), action);
   function turn(point, angle) {
-    transform((t) => state.scene.G.rotate(point, t * angle), 'turn');
+    transform(state.chart.turn?.(angle) ?? ((t) => state.scene.G.rotate(point, t * angle)), 'turn');
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {

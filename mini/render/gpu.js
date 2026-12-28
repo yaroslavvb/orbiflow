@@ -1,5 +1,5 @@
-// An owner of textures and buffers, which releases them together. The display has one
-// and so does the memory of a print. A field can go earlier, when another takes its place.
+// An owner of textures and buffers, which releases them together. Each view has one, for the
+// memory of its print. A field can go earlier, when another takes its place.
 //
 // A program stays with the page, under its text, for the next view that has the same. A
 // card can take a tenth of a second to build one.
@@ -139,7 +139,7 @@ export function gpu(canvas, programs = {}) {
     return (...how) => (waiting ? waiting.push(() => draw(...how)) : draw(...how));
   }
   function build() {
-    waiting?.forEach((act) => act());
+    waiting.forEach((act) => act());
     waiting = null;
   }
   const dispose = () => owned.forEach((release) => release());

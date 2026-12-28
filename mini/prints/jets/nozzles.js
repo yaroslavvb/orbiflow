@@ -8,7 +8,7 @@ import { TAU, clamp, compose, dot, flip, horo, minus, placeOf, rotation, sum, un
 // Whether a wall moves the inks or the clock.
 const moves = ([shift, delay, way]) => shift || delay || way < 0;
 
-function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
+function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
   const left = TAU / 4;
   const right = -left;
   const back = TAU / 2;
@@ -40,9 +40,8 @@ function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
     const point = placeOf(home);
     const wedge = TAU / 2 / order;
     const r = radius * clamp(3.2 / order, 0.45, 1);
-    const [a, b] = ['from', 'to'].map((end) =>
-      walls.findIndex((w) => w.what.type === 'mirror' && w[end] && G.dist(w[end], point) < 1e-3),
-    );
+    const vertex = vertices.find((v) => G.dist(v, point) < 1e-3);
+    const [a, b] = ['from', 'to'].map((end) => walls.findIndex((w) => w[end] === vertex));
     const beside = [a, b].find((wall) => !moves(tc.shifts[wall]));
     const alone = beside == null;
     // The cell lies to the left of the first mirror and to the right of the
@@ -80,8 +79,9 @@ function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
     jet(along(home, length / 4), left, 0.5 * radius),
     jet(along(home, length / 4), right, 1.2 * radius, -0.3),
   ];
-  // From the end of a strip the stream goes in over the rim.
-  const end = ({ home }) => [jet(home, left, 2.2 * radius, 0.3)];
+  // From the end of a strip the stream goes in over the rim, and from that of a rosette off a ring.
+  const end = ({ home, ring, tilt }) =>
+    ring?.map((angle) => jet(home, angle, 1, back + tilt)) ?? [jet(home, left, 2.2 * radius, 0.3)];
   // A bare surface has no point to blow from.
   function free({ home }) {
     const out = kind === 'S' ? [0.6, 1.5, 0.6, 1.5] : [0.6, 0.6];
@@ -106,7 +106,7 @@ export function nozzles(scene, tc) {
   const radius = {
     H: cost === 2 ? 0.1 : clamp(0.056 * Math.sqrt(area / jetsOf(scene, tc, 0).length), 0.012, 0.13),
     E: 0.056,
-    S: Math.min(0.052 * Math.sqrt(area), 0.092),
+    S: Math.min(0.052 * Math.sqrt(scene.area), 0.092),
   }[kind];
   const pace = { H: Math.min(1.85, (0.0477 / radius) ** 0.82), E: 1, S: Math.sqrt(0.0337 / radius) }[kind];
   const speed = 28 * radius * pace;

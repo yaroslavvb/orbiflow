@@ -5,7 +5,7 @@ import { charts, tune } from '../charts.js';
 import { PERIOD, roundRate } from '../clock.js';
 import { identity } from '../copies.js';
 import { fold } from '../fold.js';
-import { TAU, mul, placeOf, range } from '../math.js';
+import { ORIGIN, TAU, mul, placeOf, range } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -15,7 +15,7 @@ const find = (list, id) => list.find((item) => item.id === id);
 // A new surface brings its own choices. Any path or place chosen on the
 // last one is forgotten.
 function offers(scene) {
-  const kind = scene.rims ? 'strip' : scene.kind;
+  const kind = scene.figure ?? scene.kind;
   const own = charts.filter((c) => c.kind === kind && [undefined, scene.opposite].includes(c.opposite));
   return { scene, dir: null, placeId: null, charts: own };
 }
@@ -33,17 +33,17 @@ function periodsOf(scene, tc) {
 // as along the path that Play takes unasked, where that one leads anywhere.
 function bearing(scene, degrees) {
   const { G, radius } = scene;
-  const [start, end] = [0, 1e-3].map((t) => placeOf(pathOf({ scene }).motion(t)));
-  const speed = 1e3 * G.dist(start, end) || (4 * radius) / PERIOD;
+  const speed = 1e3 * G.dist(ORIGIN, placeOf(pathOf({ scene }).motion(1e-3))) || (4 * radius) / PERIOD;
   return { bearing: degrees, motion: (seconds) => G.slide(speed * seconds, (degrees * TAU) / 360) };
 }
 // A mirror triangle opens on a corner. Its glide moves through the pattern
-// even when the first orbit would just turn about the center. A strip goes to the right.
+// even when the first orbit would just turn about the center.
 function pathOf({ scene, dir }) {
   const { paths } = scene;
-  if (dir == null) return find(paths, 'glide') ?? find(paths, 'cw') ?? paths[0];
-  const aims = !scene.rims && /^\d{1,3}$/.test(dir) && dir < 360;
-  return find(paths, dir) ?? (aims ? bearing(scene, +dir) : null);
+  if (dir == null) return find(paths, 'glide') ?? paths[0];
+  // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
+  if (scene.figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
+  return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
 }
 
 // What an assignment does at each wall, whichever generators describe it.
@@ -65,10 +65,10 @@ export function update(old, patch) {
   next.place = find(next.scene.places, next.placeId);
   // The two discs that hold a ball stand in for each other. The full app calls a strip a plane.
   const twin = { projdisc: 'lambert', lambert: 'projdisc', plane: 'strip' }[chart];
-  next.chart =
-    find(next.charts, chart) ?? find(next.charts, twin) ?? (fresh && !patch.chart && next.charts[0]);
+  next.chart = find(next.charts, chart) ?? find(next.charts, twin) ?? (!patch.chart && next.charts[0]);
   next.print = find(prints, print);
   if (!next.path) throw Error('No such trajectory on this surface.');
+  if (next.dir) next.dir = next.path.id ?? next.dir;
   if (!next.chart) throw Error('View unavailable on this geometry.');
   if (!next.print) throw Error('Unknown pattern.');
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');

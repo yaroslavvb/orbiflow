@@ -53,7 +53,7 @@ export const flowGLSL = `
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its
 // nozzle in less than a 60th of a second. In the middle of each stretch a film gets a shot of it.
-export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, stretch }) {
+export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt }) {
   const blow = pass('vec3(push(p,moved(p)+fall(p)),pressure(p))');
   const [press, free, sift, gather] = ['press(p)', 'freed(p)', 'surplusOf(p)', 'farOf(p)'].map(pass);
   const carry = pass('wind(p)');
@@ -74,8 +74,7 @@ export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, str
   return function march(quarter) {
     const here = Math.floor(quarter / 4); // the stretch that goes on
     const part = quarter % 4;
-    const moment = { seconds: young(((quarter + 1) * stretch) / 4), dt: stretch / 4 };
-    const inputs = { velocity, spare, far, ...moment, ...film?.mirrorOf(here) };
+    const inputs = { velocity, spare, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
     run('blow', { scene, pass, ...inputs }, ({ spare, ...inputs }) => blow(spare, inputs));
     [velocity, spare] = [spare, velocity];
     run('pressure', { scene, pass, velocity, spare, surplus, far }, relax);

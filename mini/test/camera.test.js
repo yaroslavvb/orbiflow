@@ -74,6 +74,23 @@ test('a plane and the balls it goes on show the pattern as near as the other did
   }
 });
 
+test('a band and a strip start at their own height, wherever the last chart had gone', () => {
+  for (const [sig, from, to] of [
+    ['*642', 'disc', 'band'],
+    ['22i', 'ring', 'strip'],
+  ]) {
+    const state = load(`#k=${sig}&chart=${from}&paused=1`);
+    const { eye } = stand(state);
+    eye.zoom(3, [800, 60]);
+    eye.expose(1 / 60);
+    assert.ok(eye.pose().pan[1] > 0.5, from);
+    const last = state.chart;
+    Object.assign(state, update(state, { chart: to }));
+    eye.refit(last);
+    assert.deepEqual(eye.pose().pan, [0, 0], to);
+  }
+});
+
 test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
   const beside = 362;
   for (const { id, kind, opposite, round } of charts) {
@@ -127,27 +144,62 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
     }
 });
 
-test('a strip goes to the right or to the left and stays level, whatever wall it crosses', () => {
+test('the picture of a strip goes to the left or to the right and stays level, whatever wall it crosses', () => {
   for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'])
-    for (const [dir, way] of [
-      ['cw', 1],
-      ['ccw', -1],
+    for (const [dir, name, way] of [
+      ['ccw', 'Left', -1],
+      ['cw', 'Right', 1],
     ]) {
-      const { eye } = stand(load(`#k=${sig}&dir=${dir}&play=1`));
-      assert.equal(Math.abs(eye.bearing()), way > 0 ? 0 : 180, sig);
+      const state = load(`#k=${sig}&dir=${dir}&play=1`);
+      const { eye } = stand(state);
+      assert.equal(state.path.name, name);
+      for (const { frame } of state.scene.places) close([frame[1], frame[3], frame[5]], [0, 0, 0], sig);
       for (let i = 0; i < 300; i++) {
         const before = eye.pose().matrix;
         const { step } = eye.expose(1 / 60);
         const { matrix } = eye.pose();
         close([matrix[1], matrix[3], matrix[5]], [0, 0, 0], sig);
-        // It goes one way on the screen, at a period in six seconds once it has its pace.
+        // A period in six seconds, once it has its pace.
         if (i > 30) close(step, (eye.view().radius * 2) / 2.35 / 360, sig, 1e-2);
-        const [, , x] = mul(inv(before), matrix);
-        if (Math.abs(matrix[0] - before[0]) < 1e-9 && Math.abs(x) < 0.1) assert.ok(x * way > 0, sig);
+        // Where the middle of the last picture stands now, unless the view came home over a wall.
+        const [, , x] = mul(inv(matrix), before);
+        if (Math.abs(x) < 0.1) assert.ok(x * way > 0, sig + ' ' + name);
       }
     }
-  assert.throws(() => load('#k=22i&dir=90'), /No such trajectory/);
-  assert.equal(load('#k=22i').path.id, 'cw');
+  // Unasked it goes to the left. The full app has other names for the ways, too, and the link then has ours.
+  assert.equal(load('#k=i*&dir=mirror').dir, 'cw');
+  const nameOf = (more) => load('#k=i*' + more).path.name;
+  assert.deepEqual(['', '&dir=100', '&dir=180'].map(nameOf), ['Left', 'Left', 'Left']);
+  assert.deepEqual(['&dir=0', '&dir=300', '&dir=mirror'].map(nameOf), ['Right', 'Right', 'Right']);
+});
+
+test('a rosette turns to the left or to the right about its point', () => {
+  for (const sig of ['.', '*.', '2.', '*5.', '8.'])
+    for (const [dir, way] of [
+      ['ccw', 1],
+      ['cw', -1],
+    ]) {
+      const state = load(`#k=${sig}&dir=${dir}&play=1`);
+      const { eye, step } = stand(state);
+      step(60);
+      const { matrix } = eye.pose();
+      step(60);
+      // Two radians in six seconds.
+      const turned = mul(inv(eye.pose().matrix), matrix);
+      close([Math.atan2(turned[3], turned[0]), turned[8]], [way / 3, 1], sig, 0.01);
+    }
+});
+
+test('the camera knows how fast a ring goes, however many periods close it', () => {
+  for (const tc of ['', 'c5.1_t12.1', 'c7.1_t9.1']) {
+    const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
+    const { eye, step } = stand(state);
+    // On the middle line, where a period takes six seconds.
+    const [k] = state.chart.uniforms.setting;
+    const way = (0.54 * eye.view().radius * 2) / k / 360;
+    const shot = step(40);
+    assert.ok(shot.step > 0.99 * way && shot.step < 1.6 * way, `${tc}: ${shot.step} for ${way}`);
+  }
 });
 
 test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
@@ -349,7 +401,7 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       [4, [0, 0]],
     ]) {
       const state = load(
-        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332', strip: 'ii' }[kind]}&chart=${id}&play=1&rate=2`,
+        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332', strip: 'ii', rosette: '5.' }[kind]}&chart=${id}&play=1&rate=2`,
       );
       // Without walls the pose stays in one tile.
       state.scene = { ...state.scene, walls: [] };

@@ -54,8 +54,10 @@ test('a notch of a mouse zooms by 15 %, as Chrome, Firefox and Windows tell of i
     ['Firefox', { deltaMode: 1, deltaY: 3, wheelDeltaY: -120 }, -1],
   ])
     close(deed([event]).zoom, 0.14 * notches, name, 1e-4);
+  // As in the full app fingers that go down or to the right turn the picture clockwise.
   for (const event of [notch, { deltaX: -4.000244140625, wheelDeltaX: 120 }])
-    close(Math.abs(deed([event], { more: { shiftKey: true } }).turned), Math.PI / 12, 'with Shift');
+    close(deed([event], { more: { shiftKey: true } }).turned, -Math.PI / 12, 'with Shift');
+  close(deed([{ deltaY: -52 }], { more: { shiftKey: true } }).turned, -Math.PI / 10, 'with Shift');
 });
 
 test('notches that come one by one make an even zoom', () => {
@@ -86,8 +88,11 @@ test('a key that comes down while a slide runs out is not about it, and a pinch 
   close(deed([...slide.map((p) => finger(p)), ...Array(8).fill(pinch)]).zoom, 0.2, 'a pinch');
 });
 
-// Where a hand is on the picture. The middle of a ring is a hole.
-const middleOf = ({ middle: [x, y] = [0, 0] }, eye) => [x * eye.view().radius, -y * eye.view().radius];
+// Where a hand is on the picture. The middle of a ring is a hole, and a rosette goes round its own.
+function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }, eye) {
+  const { radius } = eye.view();
+  return [middle[0] * radius, -middle[1] * radius];
+}
 
 test('wheel and trackpad actions stay distinct across all projections', () => {
   for (const chart of charts) {
@@ -125,8 +130,8 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
   for (const chart of charts) {
-    const { id, kind, pans } = chart;
-    if (pans) continue;
+    const { id, kind, pans, along } = chart;
+    if (pans || (along && kind === 'rosette')) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
     // that of the hand alone, over all walls.
     function way(deltaX, deltaY) {

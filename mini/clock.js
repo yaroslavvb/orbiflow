@@ -16,6 +16,5 @@ export const young = (seconds) => (seconds < age ? seconds : age + (seconds % ag
 
 // Links keep two decimals of a pace, negative when it plays backwards. A
 // third is then restored exactly, to stay in step with the other paces.
-export const roundRate = (n) =>
-  (isFinite(n) && Math.sign(n) * clamp(Math.round(100 * Math.abs(n)) / 100, 0.25, 16)) || 1;
+export const roundRate = (n) => Math.sign(n) * clamp(Math.round(100 * Math.abs(n)) / 100, 0.25, 16) || 1;
 export const exactRate = (n) => (Math.abs(n) === 0.33 ? Math.sign(n) / 3 : n);

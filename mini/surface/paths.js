@@ -7,12 +7,13 @@ import { axisFrame, describeIso } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
 
 export function pathsOf(scene) {
-  const { kind, sig, G, center, generators, opening, places, radius, rims, walls, world } = scene;
-  // A strip only goes along, by the names that the full app has for that.
-  if (rims)
+  const { kind, sig, figure, G, center, generators, opening, places, radius, walls, world } = scene;
+  // A strip only goes along, and a rosette round. The picture goes to the left, and the view against it.
+  const go = { strip: G.slide, rosette: (x) => rotation(-x) }[figure];
+  if (go)
     return ['Left', 'Right'].map((name, i) => {
-      const motion = (seconds) => G.slide(((i ? 2 : -2) * seconds) / PERIOD);
-      return { id: i ? 'cw' : 'ccw', name, frame: opening, bearing: i ? 0 : 180, motion };
+      const motion = (seconds) => go(((i ? -2 : 2) * seconds) / PERIOD);
+      return { id: i ? 'cw' : 'ccw', name, frame: opening, bearing: 180 * i, motion };
     });
   const list = [];
   // A path goes so far in one period of the clock.

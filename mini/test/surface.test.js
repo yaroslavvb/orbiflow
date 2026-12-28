@@ -21,7 +21,7 @@ import {
 } from '../math.js';
 import { typeset } from '../names.js';
 import { surface } from '../surface.js';
-import { close } from './kit.js';
+import { ballOf, close } from './kit.js';
 
 test('each catalog entry supplies a coherent cell, inward maps and named generators', () => {
   assert.equal(new Set(catalog).size, catalog.length);
@@ -76,8 +76,21 @@ test('typed notation goes through the parser, including groups outside the menu'
   // No order is 1 or 0, so 12 is one of them. Alone it stands after a dot, or in brackets.
   for (const text of ['12x', '(12)x', '.12x']) assert.equal(surface(text).sig, '.12x', text);
   assert.deepEqual(['.12x', '2*.10', 'i.10'].map(typeset), ['(12)×', '2∗(10)', '∞,10']);
-  for (const text of ['', 'invalid', '23', '*238c', '2.3.100']) assert.throws(() => surface(text));
-  for (const text of ['.', '*.', '5.', '∗7•']) assert.throws(() => surface(text), /Rosettes/);
+  for (const text of ['', 'invalid', '23', '*238c', '2.3.100', '22,', '22.*', '2..2'])
+    assert.throws(() => surface(text), undefined, text);
+  // A dot at the end makes a rosette of one order at most.
+  for (const [text, sig] of Object.entries({
+    '•': '.',
+    '∗•': '*.',
+    '5·': '5.',
+    '∗7•': '*7.',
+    '(12)•': '.12.',
+  })) {
+    assert.deepEqual([surface(text).sig, surface(text).figure], [sig, 'rosette']);
+    assert.equal(surface(typeset(sig)).sig, sig);
+  }
+  for (const text of ['22.', '2.3.', 'o.', 'x•', 'i.', '**.', '100.'])
+    assert.throws(() => surface(text), undefined, text);
   // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
   for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞', '2i2', '*i22'])
     assert.equal(surface(text).rims.length, 2, text);
@@ -90,7 +103,8 @@ test('typed notation goes through the parser, including groups outside the menu'
 test('every cell has the area that its symbol predicts', () => {
   const closed = catalog.filter((sig) => !/[f_]/.test(sig));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
-    const { G, cost, rims, walls, vertices } = surface(sig);
+    const { G, rims, walls, vertices } = surface(sig);
+    const { cost } = surface(ballOf(sig));
     const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
     const turns = ring.map(({ normal, to }, i) => {
       const next = ring[(i + 1) % ring.length].normal;
@@ -128,10 +142,11 @@ test('wall words recover the actual outward maps in the whole catalog', () => {
 test('a view that is saved for the full app comes back as it was', () => {
   for (const sig of catalog) {
     const scene = surface(sig);
-    const { G, world, viewOf, savedView } = scene;
+    const { G, world, viewOf, savedView, figure } = scene;
     for (const i of range(12)) {
       const place = [world, G.lift(G.polar(0.26 * i, 2.4 * i)), rotation(i), flip(1, i % 2 ? 1 : -1)];
-      const pose = compose(...place);
+      // A rosette only turns.
+      const pose = figure === 'rosette' ? rotation(i) : compose(...place);
       const v = viewOf(pose);
       if (v) close(homeOf(scene, savedView(v.numbers, v.turned)), homeOf(scene, pose), `${sig} ${i}`, 1e-5);
       else assert.ok(G.hand(pose) < 0 && scene.walls.every((w) => !w.what.flip), sig);
@@ -171,7 +186,7 @@ test('the page of a surface holds its whole cell, funnels and lunes included', (
       .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')
       .filter((z) => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
     // A sphere without walls has no far side here.
-    if (sig === '1') assert.ok(outside.length < 150);
+    if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
     else assert.equal(outside.length, 0, sig);
   }
 });

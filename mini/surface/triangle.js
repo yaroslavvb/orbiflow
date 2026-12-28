@@ -6,12 +6,9 @@ export const featureIn = (G) => (kind, point, order) => ({ kind, order, frame: G
 
 // The mirrors in the sides of a triangle, or the rotations about its corners.
 export function triangular(G, corners, orders, mirrors) {
-  const [a, b, c] = corners;
   const feature = featureIn(G);
   return {
-    steps: mirrors
-      ? [G.mirror(a, b), G.mirror(a, c), G.mirror(b, c)]
-      : corners.map((p, i) => G.turn(p, orders[i])),
+    steps: corners.map((p, i) => (mirrors ? G.mirror(p, corners[(i + 1) % 3]) : G.turn(p, orders[i]))),
     features: corners.map((p, i) => feature(mirrors ? 'corner' : 'cone', p, orders[i])),
     tiles: mirrored(G, corners, orders),
   };

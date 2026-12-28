@@ -52,7 +52,8 @@ const halves = {
 // remark when the value has no solution.
 function chips(label, act, values, current, look, gen) {
   const keys = values.map((value) => {
-    const data = { 'data-act': act, 'data-gen': gen, 'data-val': value };
+    const id = ['tc', act, gen, value].join('-');
+    const data = { id, 'data-act': act, 'data-gen': gen, 'data-val': value };
     return el('button', oneOf('radio', value === current), data, ...look(value));
   });
   return el('div.keys', { role: 'radiogroup', ariaLabel: label }, ...keys);
@@ -75,7 +76,7 @@ function direction({ a, editor }, name, i) {
   const way = back ? 'backward' : 'forward';
   const turns = editor.turns(i);
   return el(
-    'button.tc-dir',
+    `button#tc-dir-${i}.tc-dir`,
     { role: 'switch', ariaChecked: back, ariaDisabled: !turns, 'data-act': 'dir', 'data-gen': i },
     { title: `${name}: time runs ${way}s`, ariaLabel: 'Time reversal of ' + name },
     remark(!turns && `No time reversal for ${name} on this surface`),
@@ -202,12 +203,8 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     }
     const focused = chip === document.activeElement;
     render();
-    if (chip.isConnected || !focused) return;
-    // The chip was made again. Its successor takes the focus.
-    const next = [...root.querySelectorAll('[data-act]')].find(
-      ({ dataset: d }) => d.act === act && d.gen === gen && d.val === val,
-    );
-    next?.focus({ preventScroll: true });
+    // The chip was made again. The one that has its id now takes the focus.
+    if (focused) document.getElementById(chip.id)?.focus({ preventScroll: true });
   }
   render();
   return root;

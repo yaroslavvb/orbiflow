@@ -3,17 +3,16 @@
 // and the ink of now is found by a walk back to it. Where time turns round, the ink that is going to
 // be caught is found by a walk ahead.
 import { clamp, mod, range } from '../../math.js';
-import { most, touch } from './atlas.js';
+import { touch } from './atlas.js';
 import { reach } from './walk.js';
 
-// The sheet of ink follows the view, with a texel to a pixel, across a page and up, each up to a
-// limit. It gives way to a coarser one only when that is enough by a margin. Its size counts the
-// texels along the longer side.
+// The sheet of ink follows the view, with a texel to a pixel, across a page and up. It gives way to a
+// coarser one only when that is enough by a margin. Its size counts the texels along the longer side.
+// How many a sheet can have at most is up to atlas.js.
 const sizes = [640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096, 5120];
-export function inkSize({ scene: { span }, side, pixels, present }) {
+export function inkSize({ side, pixels, present }) {
   const least = side > 1 ? 1024 : 640;
-  const limit = Math.min((most * Math.max(...span)) / Math.min(...span), sizes.at(-1));
-  const fit = (texels) => sizes.find((size) => size >= clamp(texels, least, limit));
+  const fit = (texels) => sizes.find((size) => size >= Math.max(texels, least)) ?? sizes.at(-1);
   return clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
 }
 

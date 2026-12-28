@@ -38,7 +38,9 @@ function stonesOf(scene) {
     const copies = [{ p, cusp, hand: 1, inks: [ink, ink] }];
     for (const { p, hand } of copies)
       for (const { inward, what } of walls) {
-        const copy = { ...copies[0], p: apply(inward, p), hand: what.flip ? -hand : hand };
+        // Nobody sees what lies beyond a rim. There a stone keeps its ink.
+        const turned = what.flip && what.type !== 'rim';
+        const copy = { ...copies[0], p: apply(inward, p), hand: turned ? -hand : hand };
         const known = (c) => near(c.p, copy.p, 1e-5 * Math.max(1, copy.p[2]));
         const close = gap(G, copy, center) < far + (open ? 4 : 2.5);
         if (close && copies.length < 250 && !copies.some(known)) copies.push(copy);
@@ -60,17 +62,17 @@ function stonesOf(scene) {
   const lined = features.some((f) => !f.order);
   const least = lined ? Math.max(4, features.length) : 0;
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
-  // It can lie on a mirror, but a rim would cut it.
+  // It can lie on a mirror, but a rim would cut it, and a cone has one already.
+  const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5;
   const own = inner.map((p) => {
-    const away = walls.map((w) => G.dist(p, apply(w.inward, p)));
-    const counts = away.filter((d, i) => d > 1e-5 || walls[i].what.type === 'rim');
-    return Math.min(9, ...counts.map((d) => 0.75 * d));
+    const away = walls.filter((w) => !onMirror(w, p)).map((w) => G.dist(p, apply(w.inward, p)));
+    return Math.min(9, ...away.map((d) => 0.75 * d));
   });
   while (kinds.length < least || widest() > most) {
     const room = own.map((d, i) => Math.sqrt(depths[i] * Math.min(d, depths[i])));
     const best = Math.max(...room);
-    const p = inner[room.findIndex((d) => d > best - 1e-6)];
-    lay(free(p, 2 * best), p);
+    const i = room.findIndex((d) => d > best - 1e-6);
+    lay(free(inner[i], 2 * depths[i]), inner[i]);
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
   // place each time that is far from every stone, as long as there are inks.
@@ -85,14 +87,13 @@ function stonesOf(scene) {
   // A stone that meets its own reflection has another ink there, unless it lies on the mirror.
   const across = 2 * widest();
   const stones = kinds.flat();
-  const mirrored = ({ p }) =>
-    walls.some((w) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5);
+  const mirrored = ({ p }) => walls.some((w) => onMirror(w, p));
   for (const copies of kinds) {
     const [{ p, cusp, inks }] = copies;
     const between = (q, d) => stones.filter((s) => gap(G, s, G.mix(p, q, 0.5)) < d / 2 + 1e-4).length > 2;
     const meets = (q, d = G.dist(p, q)) => d < across && !between(q, d);
     if (cusp || copies.some(mirrored) || !copies.some((c) => c.hand < 0 && meets(c.p))) continue;
-    const pair = [inks[0], free(p, across)];
+    const pair = [inks[0], free(p, 1.05 * across)];
     for (const copy of copies) copy.inks = copy.hand > 0 ? pair : pair.toReversed();
   }
 

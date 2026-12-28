@@ -1,5 +1,5 @@
 // The points and cuts of a surface that the camera can go to.
-import { ORIGIN, TIP, apply, dot, flip, mul } from '../math.js';
+import { ORIGIN, TIP, apply, dot, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
@@ -45,8 +45,9 @@ export function placesOf(scene) {
       const [id, label] = idAndLabel(f);
       const point = inside(apply(home, order === Infinity ? TIP : ORIGIN), scene.walls);
       // Only a cone and a corner have an order. See one from inside the cell. Flipping the heading
-      // rather than the normal keeps a cusp on the right of its horocycle.
-      const frame = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
+      // rather than the normal keeps a cusp on the right of its horocycle. A strip stays level.
+      const seen = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
+      const frame = scene.figure ? G.slide(placeOf(f.frame)[0]) : seen;
       const generator = generators.findLastIndex(
         (g) => !(order && g.what.type === 'mirror') && keeps(g, { kind, point }),
       );

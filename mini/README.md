@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of eighteen charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of 22 charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it. The [Motion Blur Lab](../blur-lab/README.md) takes its fluid and its surfaces from here, and its own tests in the repository, `node --test blur-lab/test/*.test.js`, say whether they still fit.
 
@@ -42,8 +42,8 @@ These objects go from module to module.
 | Object | What it holds | Made in |
 | --- | --- | --- |
 | `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths, marks and tiles, and the shader code that folds a point into the cell | [surface.js](surface.js) |
-| wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is | [cell.js](surface/cell.js) |
-| feature | A cone, corner, mirror, crosscap, port or funnel. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
+| wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is, or that it is the rim of a strip | [cell.js](surface/cell.js) |
+| feature | A cone, corner, mirror, crosscap, port or funnel, or the end of a strip or a rosette. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
 | generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
@@ -73,7 +73,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says how they push and what they lay, [flow.js](prints/jets/flow.js), [pressure.js](prints/jets/pressure.js) and [far.js](prints/jets/far.js) move the fluid, [walk.js](prints/jets/walk.js) finds the ink in it, [ink.js](prints/jets/ink.js) keeps that, [film.js](prints/jets/film.js) lets time run backwards, [atlas.js](prints/jets/atlas.js) has the pages and [fluid.js](prints/jets/fluid.js) joins them |
 | Links, and what a bare address opens | [link.js](viewer/link.js), [landing.js](landing.js) |
-| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [menus.js](ui/menus.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
+| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
 | What is measured and reported | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js) and [delivery.js](meter/delivery.js) for the report |
 
 ## To add one
@@ -156,6 +156,12 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So a line is as thin at any zoom. The mark of a point is light with a dark line around it, which shows on every ink. It is as large at any zoom in the middle of a chart, and shrinks with the pattern from there on.
 
+**The strip of a frieze.** In a symbol that costs two an infinite order is an end, where the surface goes on for ever. We cut it there, at a rim one unit from the middle of its strip. The rims are walls of the cell, and the fluid, the stones and the fold take them for mirrors. But they are no motions of the group, so no generator, relation or color knows of them. The strip lies level at all times. So its two charts draw it up to its rims, as others draw a disc. The ring closes eight periods of it, or as many as the inks and the clock need to meet.
+
+**The plane of a rosette.** The dot in 5• says that the pattern goes round one point and never repeats, out to infinity. A plane without its far points is a ball without one, seen from there. So 5• has the cell and the group of the ball 55, and its flat plane is the stereographic picture of that ball, where the second pole is infinitely far. No light comes from that pole and nobody can go there. It is an end, whose jets blow in off a ring around the flower.
+
+**What goes only two ways.** A strip slides and a rosette turns, and neither does anything else. A scene of one says so in its `figure`, which picks its charts and gives Play a way to the left and one to the right. Such a chart tells how far a drag goes `along`, and its `slide` follows from that.
+
 **The pieces in Quotient.** This print paints the surface and not its cell, so a piece goes on across every wall. A hyperbolic surface is sewn from pairs of pants, and each of them is two hexagons back to back. A shader starts in the hexagon that holds the middle of the cell and crosses one side after another, until it stands in the one of its pixel. Up a cusp hundreds can lie between, and it leaps over them at once. The hexagon has a hue, and rays from its middle that part light from deep. On a surface without cuts the pieces are the triangles of a bigger group.
 
 **The stones in Pebbles.** Every cone, corner and cusp is the middle of a stone, and so are a few places more on a surface that has lines, or on a bare ball. A stone ends where its middle is three quarters as far as the others. Their distances go into one smooth mean, so a corner between two neighbors is round. A shader measures to a list of stones, those in the cell and all around it that can shape an outline there.
@@ -223,4 +229,4 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 
 ## What is left out
 
-Rosettes, the seven friezes, cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. Of the full app’s Jets the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

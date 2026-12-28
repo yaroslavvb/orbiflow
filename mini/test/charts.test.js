@@ -5,7 +5,7 @@ import { charts, chartGLSL, tune } from '../charts.js';
 import { close } from './kit.js';
 
 test('a chart is invertible on its visible interior and defines both shader functions', () => {
-  assert.equal(new Set(charts.map((c) => c.id)).size, charts.length);
+  assert.equal(new Set(charts.map((c) => c.id + (c.kind === 'rosette'))).size, charts.length);
   for (const chart of charts) {
     assert.doesNotMatch(chartGLSL(chart), /undefined/);
     const places = [

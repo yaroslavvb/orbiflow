@@ -45,6 +45,10 @@ export const lit = (preview, generator) => ({
   onfocusout: () => preview(-1),
 });
 
+// A key that stands for a choice by its id, and is lit while that is the one.
+export const option = (kind, id, on, choose, ...parts) =>
+  el('button', ...parts, { ['data-' + kind]: id, ariaPressed: on, onclick: () => choose(id) });
+
 // One of some keys of which one is always chosen. Tab reaches that one, and the arrows the others.
 export const oneOf = (role, on) => ({
   role,

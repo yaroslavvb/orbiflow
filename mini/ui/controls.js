@@ -63,7 +63,7 @@ export function slider(id, read, update, stops = []) {
   const keys = stops.map(([at, text]) =>
     el('button.stop', text, {
       label: () => `${scale.name} ${text}`,
-      hidden: () => at < scale.min,
+      hidden: () => at < scale.min || at > scale.max,
       style: () => `--at:${(at - scale.min) / (scale.max - scale.min)}`,
       ariaPressed: () => Math.abs(at - scale.value) < 0.005,
       onclick: () => update(at),

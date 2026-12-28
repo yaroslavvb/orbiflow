@@ -78,12 +78,17 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
+  /* Four in a row, or two on a phone. */
   .bags {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(118px, 168px);
     gap: 12px;
+    height: 100%;
     padding: 12px 14px 16px;
+    @media (max-width: 567px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   :is(.tray, .bag) {
@@ -135,14 +140,7 @@
       padding-top: 28px;
     }
   }
-  /* Four in a row, or two on a phone. */
   .bag {
-    width: calc(25% - 9px);
-    height: clamp(118px, 50% - 6px, 168px);
-    @media (max-width: 567px) {
-      width: calc(50% - 6px);
-      height: clamp(118px, 25% - 9px, 168px);
-    }
     grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
     gap: 4px;
     container-type: inline-size;

@@ -1,7 +1,7 @@
 // The mouse wheel, the trackpad and, in Safari, its pinch and twist. A trackpad sends its
 // own momentum, so follow its trail. The picture comes after all of this softly, as it
 // does after a finger, and so it does after what a card asks for.
-import { clamp, minus, sum } from '../math.js';
+import { clamp, minus, sum, times } from '../math.js';
 import { locate, reducedMotion } from './contacts.js';
 import { glide, throwOf, wayOf } from './release.js';
 import { follower, none, pixels, trail } from './trail.js';
@@ -25,11 +25,9 @@ export function wheel(canvas, emit, touch, midpoint) {
   const slide = trail();
   const soft = follower();
   const even = follower(3); // for the notches of a mouse, which come one by one
-  let asked, spun, pivot, pinch, coast, slideEnd, quietEnd;
-  const left = () => [asked, spun, soft.left(), even.left()].reduce(sum);
-  const ask = (turn, zoom) => (asked = sum(asked, [0, 0, turn, zoom]));
+  let pivot, pinch, coast, slideEnd, quietEnd;
+  const left = () => sum(soft.left(), even.left());
   function stop() {
-    asked = spun = none;
     soft.clear();
     even.clear();
     slide.start(0, none);
@@ -53,8 +51,7 @@ export function wheel(canvas, emit, touch, midpoint) {
     if (touch.held() || t < quietEnd) return;
     touch.stop();
     const unit = [1, 16, canvas.clientHeight][e.deltaMode];
-    const x = e.deltaX * unit;
-    const y = e.deltaY * unit;
+    const [x, y] = times(unit, [e.deltaX, e.deltaY]);
     if (!x && !y) return;
     coast = null;
     // A pinch comes with Ctrl, in small steps that each count as a notch.
@@ -68,9 +65,9 @@ export function wheel(canvas, emit, touch, midpoint) {
     slideEnd = zooms || turns ? 0 : t + 120;
     pivot = locate(canvas, e);
     if (steps && !sliding && !pinched)
-      spun = sum(spun, turns ? [0, 0, (-steps * Math.PI) / 12, 0] : [0, 0, 0, 0.14 * steps]);
-    else if (turns) ask((y || x) * turnPerPixel, 0);
-    else if (zooms) ask(0, clamp(-(y || x) * (e.ctrlKey ? 0.01 : 0.002), -0.7, 0.7));
+      even.take(turns ? [0, 0, (steps * Math.PI) / 12, 0] : [0, 0, 0, 0.14 * steps]);
+    else if (turns) soft.take([0, 0, -(y || x) * turnPerPixel, 0]);
+    else if (zooms) soft.take([0, 0, 0, clamp(-(y || x) * (e.ctrlKey ? 0.01 : 0.002), -0.7, 0.7)]);
     else {
       // The fingers went the way of the first event in the time before it.
       const { place } = slide.marks().at(-1);
@@ -133,16 +130,16 @@ export function wheel(canvas, emit, touch, midpoint) {
     const ms = 1000 * dt;
     const [from, to, took] = slide.read(now);
     const further = glide(coast, ms - took);
-    const way = [asked, wayOf(from, to), further.way].reduce(sum);
+    soft.take(sum(wayOf(from, to), further.way));
+    coast = further.rest;
     const slow = reducedMotion() ? 0 : 1;
-    const shown = sum(soft.step(way, ms, 24 * slow), even.step(spun, ms, 52 * slow));
-    [asked, spun, coast] = [none, none, further.rest];
+    const shown = sum(soft.step(ms, 24 * slow), even.step(ms, 52 * slow));
     if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true, source: 'wheel' });
     return !!coast || !soft.rests() || !even.rests();
   }
   function askInMiddle(turn, zoom) {
     pivot = midpoint();
-    ask(turn, zoom);
+    soft.take([0, 0, turn, zoom]);
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });

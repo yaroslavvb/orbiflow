@@ -22,7 +22,7 @@ function readCamera(text) {
   const valid =
     within(zoom, zoomRange) &&
     [x, y, ...matrix, delay].every((v) => Math.abs(v) <= 1e4) &&
-    Math.abs(shift) < 1 &&
+    Math.abs(shift) <= 1 && // a hair less than one is written as one
     signs.length === 2 &&
     signs.every((v) => Math.abs(v) === 1);
   return valid ? { zoom, pan: [x, y], matrix, copy } : undefined;
@@ -90,8 +90,6 @@ const fullApp = ({ href, hostname, pathname }) =>
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
   link.delete('shutter');
-  // A full app of before 25 Dec 2026 lists the slides of an exact square the other way round.
-  if (state.scene.sig === 'o') link.set('e', '1.41421_0');
   const v = state.scene.viewOf?.(pose.matrix);
   if (v) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));

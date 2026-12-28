@@ -5,8 +5,9 @@ import { featuresOf, views } from './hyperbolic/frames.js';
 import { basepoint, descend, dirichlet, loops } from './hyperbolic/group.js';
 import { assemble, placements } from './hyperbolic/pieces.js';
 import { planFor } from './hyperbolic/plan.js';
-import { slide } from './hyperbolic/plane.js';
-import { strip, tilesOf } from './hyperbolic/tiles.js';
+import { H, slide } from './hyperbolic/plane.js';
+import { tilesOf } from './hyperbolic/tiles.js';
+import { column } from './tiles.js';
 
 // An open tube has no pair of pants. Treat it as one piece, glued to itself by motions
 // along its axis. With a single funnel stand off the axis to avoid fixed points.
@@ -20,7 +21,7 @@ function tube(sig) {
   piece[1] = ways[sig].map((step) => ({ piece, hand: 1, map: step }));
   const back = mul(map, rotation(TAU / 2));
   const features = kinds[sig].map((kind, i) => ({ kind, length, frame: i ? back : map }));
-  const tiles = strip(map, sig === 'fx' ? length / 4 : length / 2); // a glide goes half as far
+  const tiles = column(H, map, sig === 'fx' ? length / 4 : length / 2); // a glide goes half as far
   return { pieces: [piece], base: { piece, hand: 1, map }, features, tiles };
 }
 

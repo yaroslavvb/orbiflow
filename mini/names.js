@@ -6,9 +6,11 @@ import { keeps } from './motions.js';
 // A symbol as it is set. The field reads it back.
 const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
 export const typeset = (sig) =>
-  sig === 'o'
-    ? '○'
-    : sig.replace(/(?<![\di])\.(\d+)/g, '($1)').replace(/[*xi._]/g, (letter) => signs[letter]);
+  sig
+    .replace(/^o$/, '○')
+    .replace(/\.$/, '•')
+    .replace(/(?<![\di])\.(\d+)/g, '($1)')
+    .replace(/[*xi._]/g, (letter) => signs[letter]);
 
 // One word for each kind of motion, that of the full app, wherever a motion is named.
 const kinds = {
@@ -45,10 +47,12 @@ export const motionTitle = ({ type, center, order }) =>
 
 // Name the motions of any generating set after the places they keep.
 export function namesOf({ places, rims }, generators) {
-  const corners = places.filter((p) => p.kind === 'corner');
+  const [corners, mirrors] = ['corner', 'mirror'].map((kind) => places.filter((p) => p.kind === kind));
   function nameOf(generator) {
     const { type } = generator.what;
     let hits = places.filter((p) => keeps(generator, p));
+    // A mirror without a place is another side of the only one, as in *ii.
+    if (!hits.length && type === 'mirror' && mirrors.length === 1) hits = mirrors;
     if (!hits.length) return motionName(type);
     const [place] = hits;
     // The two ports of a handle keep one slide, so leave their sign out of its name.

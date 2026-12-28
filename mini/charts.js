@@ -1,6 +1,6 @@
 // A chart maps the picture, in view radii with y pointing up, to the model. It has
 //   id, name   for links, for the list and for its icon in ui/icons.js
-//   kind       the geometry that it shows, S, E or H, or the strip of a frieze up to its rims
+//   kind       the geometry that it shows, S, E or H, or the strip of a frieze up to its rims, or a rosette
 //   toModel    the map, and glsl, the same as the body of a function of z in a shader
 //   fromModel  the way back, or null for a point out of sight, to tell how far a
 //              picture goes, and backGLSL, the same as the body of a function of p in a
@@ -10,6 +10,8 @@
 //   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b. It can keep a depth
+//   turn       its own motion of the model for a turn of the picture about its middle
+//   along      how far a drag from a to b goes along the only way that there is
 //   pans       a drag that moves the picture and leaves the model alone
 //   tall       how far up and down it pans
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
@@ -24,7 +26,7 @@
 // A surface opens in the first chart of its geometry.
 import * as lee from './charts/lee.js';
 import * as peirce from './charts/peirce.js';
-import { apply, clamp, compose, cross, horo, mix, mul, spaces, times, transpose } from './math.js';
+import { apply, clamp, compose, horo, mix, mul, rotation, spaces, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without limits of its own.
 export const zoomRange = [0.18, 128];
@@ -117,11 +119,12 @@ export function tune(chart, { cost }, asked) {
   return { ...chart, ...at(value), setting: { ...setting, own, value, chosen } };
 }
 
-// A strip lies level, whatever the hand does, and a hand can take hold of it from anywhere.
-const strip = { kind: 'strip', level: true, inset: -Infinity };
-const sideways = (way) => (t) => spaces.E.slide(t * way);
-// So many periods of it closed to a ring, whose middle line has a radius of 0.54. The hand turns
-// it by as much of its way as goes round the middle.
+// A strip only goes along, and a rosette round. A hand can take hold of either from anywhere, and takes it so
+// far to the right, or clockwise, when it goes from a to b.
+const oneWay = (kind, along, go) => ({ kind, along, slide: (a, b) => (t) => go(-t * along(a, b)) });
+// The angle that it goes about the middle, and less where it passes that.
+const round = ([x, y], [u, v]) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, 1 / 16));
+// So many periods of a strip closed to a ring, whose middle line has a radius of 0.54.
 function ring(periods) {
   const k = periods / Math.PI; // units of the strip to a radian
   const [outer, inner] = [1, -1].map((y) => 0.54 * Math.exp(y / k));
@@ -130,7 +133,8 @@ function ring(periods) {
     edge: (z) => Math.min(outer - length(z), length(z) - inner),
     toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
     fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
-    slide: (a, b) => sideways((k * cross([...a, 0], [...b, 0])[2]) / Math.max(length(a) * length(b), 1 / 16)),
+    ...oneWay('strip', (a, b) => k * round(a, b), spaces.E.slide),
+    turn: (angle) => (t) => spaces.E.slide(-t * k * angle),
   };
 }
 
@@ -170,8 +174,8 @@ export const charts = [
       const from = stand.depth;
       const p = apply(up(from), banded(a, 0.955));
       const q = banded(b, 0.955);
-      const wide = Math.hypot(1, q[0]);
-      const to = Math.asinh(p[1] / wide) - Math.asinh(q[1] / wide);
+      const off = Math.hypot(1, q[0]);
+      const to = Math.asinh(p[1] / off) - Math.asinh(q[1] / off);
       stand.depth = clamp(to, -8, 8); // further off numbers fail, so another line has to do
       const foot = ([x, , t]) => Math.atanh(x / t);
       const run = foot(p) - foot(apply(up(to), q));
@@ -264,20 +268,20 @@ export const charts = [
   {
     id: 'strip',
     name: 'Flat strip',
-    ...strip,
+    ...oneWay('strip', ([x], [u]) => wide * (u - x), spaces.E.slide),
+    level: true,
     edge: ([, y]) => 1 / wide - Math.abs(y),
     edgeGLSL: `${1 / wide}-abs(z.y)`,
     toModel: ([x, y]) => [wide * x, wide * y, 1],
     fromModel: ([x, y]) => [x / wide, y / wide],
-    slide: ([x], [u]) => sideways(wide * (x - u)),
     glsl: `return vec3(${wide}*z,1.);`,
     backGLSL: `return p.xy/${wide};`,
   },
   {
     id: 'ring',
     name: 'Conformal ring',
-    ...strip,
     ...discEdge,
+    zoom: [0.35, 3.2], // any closer the window can lie in the hole
     middle: [0, 0.54],
     at: ring,
     ...ring(8),
@@ -288,16 +292,19 @@ export const charts = [
       return setting.x*vec3(fwidth(a) > fwidth(b)+.1 ? b : a,log(length(z)/.54),setting.y);`,
     backGLSL: 'vec2 a = p.xy*setting.y; return .54*exp(a.y)*vec2(sin(a.x),cos(a.x));',
   },
+  // The plane of a rosette, whose far points are the south pole of a ball.
+  {
+    id: 'plane',
+    name: 'Flat plane',
+    ...stereographic,
+    ...infinite,
+    ...oneWay('rosette', round, (x) => rotation(-x)),
+    turn: (angle) => (t) => rotation(t * angle),
+  },
+  { id: 'riemann', name: 'Riemann sphere', ...globe, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },
   { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
-  {
-    id: 'peirce',
-    name: 'Peirce quincuncial',
-    kind: 'S',
-    pans: true,
-    ...infinite,
-    ...peirce,
-  },
+  { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: true, ...infinite, ...peirce },
   {
     id: 'mercator',
     name: 'Mercator',
@@ -342,18 +349,11 @@ export const charts = [
     glsl: 'float r = min(1.,dot(z,z)); return vec3(2.*sqrt(1.-r)*z,1.-2.*r);',
     backGLSL: 'return p.xy/sqrt(max(1e-7,2.+2.*p.z));',
   },
-  {
-    id: 'lee',
-    name: 'Lee tetrahedral',
-    kind: 'S',
-    aside: true,
-    pans: true,
-    ...infinite,
-    ...lee,
-  },
+  { id: 'lee', name: 'Lee tetrahedral', kind: 'S', aside: true, pans: true, ...infinite, ...lee },
 ];
 
-export const chartGLSL = ({ edgeGLSL, glsl, backGLSL }) => `
+export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL }) => `
+  const vec3 border = vec3(${kind === 'strip' ? '0.' : '.32,.38,.37'}); // a strip has no line at its rims
   uniform vec2 setting; // the number of the chart, and the scale of its law there
   // A card can lose the asinh of a large negative number.
   float arsinh(float x) { return sign(x)*asinh(abs(x)); }

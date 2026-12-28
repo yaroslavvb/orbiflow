@@ -11,14 +11,9 @@ import { update } from './viewer/state.js';
 // The display gets every new state. Call changed when the controls have to catch up.
 export function viewer(canvas, display, changed) {
   const state = {};
-  const eye = camera(canvas, state, happened);
+  let action = ''; // the last thing that happened, for the next picture to tell
+  const eye = camera(canvas, state, (what) => (action = what));
   const hand = input(canvas, state, eye, { reset, aim });
-
-  // The last thing that happened is the action of the next picture.
-  let action = '';
-  function happened(event) {
-    action = event;
-  }
   const link = () => encode(state, eye.pose());
 
   // The address follows once the view has come to rest, after a hand as after a slider. The
@@ -52,7 +47,7 @@ export function viewer(canvas, display, changed) {
       eye.reset({ frame: matrix, zoom, pan });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
-    happened(Object.keys(patch)[0]);
+    action = Object.keys(patch)[0];
   }
   // Open the address, or keep the last view and tell what was wrong. A first visit
   // tries the same surface without the finer settings, then the landing.
@@ -87,9 +82,10 @@ export function viewer(canvas, display, changed) {
     change({ dir, placeId: null });
     if (state.path.bearing == null) reset(dir && eye.pose().zoom);
   }
-  // A flick aims Play, unless that only turns the picture.
+  // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {
-    if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6) follow(String(degrees(angle)));
+    if (state.scene.figure) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
+    else if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6) follow(String(degrees(angle)));
   }
   function lookAt(placeId) {
     change({ placeId });

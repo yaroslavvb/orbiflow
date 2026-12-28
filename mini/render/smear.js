@@ -6,7 +6,7 @@
 // next takes that of five such means, further apart, and so on. See shutter.js.
 export default `
   uniform sampler2D light;
-  uniform vec3 lens, lenses[4]; // center and radius of the view, and mirrored for each other place, see camera.js
+  uniform vec3 lenses[4];       // the lens of each other place, mirrored, see camera.js
   uniform mat3 turns[4];        // from the model as it was seen there to the model here
   uniform int places;           // how many of the four are given
   uniform float share[4];       // the light of each, beside that of this one
@@ -17,7 +17,7 @@ export default `
     return vec3(spot.x,1.-spot.y,chartEdge(z));
   }
   void main() {
-    vec2 here = through(lens);
+    vec2 here = through();
     float rim = chartEdge(here);
     // Round a disc or a ball it is black, without a look. That is half of a wide screen.
     if (rim < -.05) { result = vec4(0.,0.,0.,1.); return; }

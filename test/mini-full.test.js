@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
 import { CHARTS_MORE, CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
-import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { decode as readModel, featuresOf } from '../src/model.js';
+import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
@@ -35,25 +36,27 @@ import {
   unprojectEuclid,
 } from '../src/euclid-chart.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
-import { tcGens } from '../src/tc-kernel.js';
-import { TC_PERIOD, tcImages } from '../src/tc-store.js';
+import { tcGens, tcLocate, tcPlan } from '../src/tc-kernel.js';
+import { TC_PERIOD, tcClear, tcFresh, tcImages, tcParse, tcSet } from '../src/tc-store.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
 import { bags, catalog, tabs } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
+import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { ORIGIN, apply, compose, dot, inv, matDiff, mod, placeOf, sum, total } from '../mini/math.js';
+import { I3, ORIGIN, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 import { surface } from '../mini/surface.js';
 import { parseSignature } from '../mini/surface/signature.js';
-import { assign } from '../mini/time-color.js';
+import { assign, openSizes } from '../mini/time-color.js';
 import { decode, encode, fullLink } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
 import {
   close,
+  dice,
   github,
   jets,
   load,
@@ -70,6 +73,8 @@ import { trayFault } from './support/tray-says.js';
 
 // The same surface as the full app reads it.
 const reference = (sig, metric) => readModel(new URLSearchParams({ k: sig, ...metric }));
+// A rosette has a flat plane in the full app and that of a ball here. It has a test of its own.
+const [rosettes, others] = [true, false].map((is) => catalog.filter((sig) => sig.endsWith('.') === is));
 // Where the camera of a link stands in the full app, seen from Mini's own cell.
 function standing(hash) {
   const model = readModel(hash),
@@ -85,9 +90,8 @@ test('the two apps have the same screens, period and symbols', () => {
   assert.equal(PERIOD, TC_PERIOD);
   assert.deepEqual([SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY], [40, 'orbiflow.skipLog.disabled']);
   for (const sig of catalog) {
-    const parsed = fullSignature(sig);
-    assert.ok(!parsed.rosette, sig);
-    assert.equal(!!parsed.frieze, !!surface(sig).rims, sig);
+    const { frieze, rosette } = fullSignature(sig);
+    assert.equal(surface(sig).figure, frieze ? 'strip' : rosette ? 'rosette' : undefined, sig);
   }
   for (const { key, sig } of Object.values(FRIEZE_INFO))
     for (const text of [key, sig]) assert.equal(surface(text).sig, key);
@@ -96,11 +100,12 @@ test('the two apps have the same screens, period and symbols', () => {
 
 test('both apps write the name of a finite orbifold alike, and read it', () => {
   const families = ['NN', '*NN', 'N*', 'Nx', '22N', '*22N', '2*N'];
-  const names = families.flatMap((name) => [2, 5, 9, 10, 57, 99].map((n) => name.replaceAll('N', `(${n})`)));
+  const names = families.flatMap((name) => [2, 5, 9, 10, 23, 57, 99].map((n) => name.replaceAll('N', `(${n})`)));
   for (const text of [...names, '1', '*', 'x', '332', '3*2', '*332', '432', '*432', '532', '*532']) {
-    const { sig, kind } = parseSignature(text);
-    assert.deepEqual([kind, sig], ['S', sigTokenOf(fullSignature(text))], text);
-    assert.equal(parseSignature(sig).sig, sig);
+    const parsed = parseSignature(text);
+    assert.deepEqual([parsed.kind, parsed.sig], ['S', sigTokenOf(fullSignature(text))], text);
+    // 23∗ is another surface than (23)∗.
+    assert.deepEqual(parseSignature(parsed.sig), parsed, text);
   }
 });
 
@@ -121,8 +126,8 @@ test('what a tray of Mini is called is true of every surface that lies on it', (
     'The modular surface and the ideal triangle', 'Closed surfaces, a punctured torus and a pillow']);
 });
 
-// The full app has rosettes and a colored triangle group more. What it says of the others
-// stands here in Mini's symbols, a dash where a place stays free.
+// The full app has a colored triangle group more. What it says of the others stands here in Mini's
+// symbols, a dash where a place stays free.
 test('the catalog has the bags, the trays and the tabs of the full app', () => {
   function read(text) {
     try {
@@ -143,11 +148,9 @@ test('the catalog has the bags, the trays and the tabs of the full app', () => {
         .replace(/( -)+$/, ''),
     );
   const mine = ({ lines }) => lines.split('/').map((line) => line.replace(/( -)+$/, ''));
-  const kinds = cats.filter(({ id }) => id !== 'rosettes');
-  assert.equal(kinds.length, bags.length);
-  for (const kind of kinds) {
-    const { hue } = LOOKS[kind.id];
-    const bag = bags.find((b) => b.hue === hue);
+  assert.deepEqual(cats.map((kind) => LOOKS[kind.id].hue), bags.map((bag) => bag.hue));
+  for (const [i, kind] of cats.entries()) {
+    const bag = bags[i];
     const few = peekOf(kind);
     const own = bag.few.split(' ').flatMap((sig, i) => (sig === '-' ? [] : [sig + bag.families[i]]));
     assert.deepEqual(few.map(({ entry, k }) => symbol(entry) + Math.min(3, k)), own);
@@ -170,7 +173,7 @@ test('the catalog has the bags, the trays and the tabs of the full app', () => {
 });
 
 test('a link of the full app opens at the same place, and Full leads back to it', () => {
-  const flatAndSpherical = catalog.filter((sig) => surface(sig).kind !== 'H');
+  const flatAndSpherical = others.filter((sig) => surface(sig).kind !== 'H');
   for (const hash of [
     ...flatAndSpherical.map((sig) => '#k=' + sig),
     '#k=*642&chart=log',
@@ -304,8 +307,8 @@ test('every radial chart maps the screen as the full app does', (t) => {
 });
 
 test('saved assignments keep the same ordered generators wherever the old list was unambiguous', () => {
-  // (and three typed balls, whose mirrors stand equally far)
-  for (const sig of [...catalog, '*88', '*22(10)', '*22(34)']) {
+  // (and some typed balls, whose mirrors or half turns stand equally far)
+  for (const sig of [...others, '*88', '*22(10)', '*22(34)', '22(10)', '22(13)', '22(46)']) {
     const scene = surface(sig);
     const domain = scrollLayoutDomain(reference(sig));
     const previous = tcGens(domain);
@@ -325,6 +328,122 @@ test('saved assignments keep the same ordered generators wherever the old list w
       assert.ok(matDiff(g.matrix, previous[i].M) < hair * scale, sig + ' ' + g.name);
     }
   }
+});
+
+test('a cone or a corner of a ball or of a plane has the name and the place in a link that it has in the full app', () => {
+  const balls = ['22(12)', '*22(12)', '(12)(12)', '*(12)(12)', '233', '*323', '342', '*253'];
+  for (const sig of [...others.filter((sig) => surface(sig).kind !== 'H'), ...balls]) {
+    const { G, sig: k, places, walls } = surface(sig);
+    const model = reference(k);
+    const cell = { G, walls };
+    const names = featuresOf(model);
+    const { Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
+    const into = Vi ?? inv(view);
+    const cones = patternOf(model, 4, { cache: false }).cones.filter((c) => !c.port);
+    for (const { id, label, order, point } of places.filter((p) => p.order)) {
+      const at = (c) => placeOf(homeOf(cell, G.lift(G.norm(apply(into, c.p)))));
+      const here = cones.filter((c) => matDiff(at(c), point) < 1e-4).map((c) => names[c.f].key);
+      assert.ok(here.includes(id), `${sig}: ${label} of order ${order} is ${id}, and ${here} in the full app`);
+    }
+  }
+});
+
+test('an assignment gives every feature the ink and the clock that it has in the full app', () => {
+  const roll = dice(5);
+  const some = (k, n) => range(k).map(() => Math.floor(n * roll()));
+  for (const sig of others.filter((sig) => surface(sig).kind !== 'H')) {
+    const scene = surface(sig);
+    const { G, center, features, generators, walls } = scene;
+    const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : {});
+    // The cells around that of the middle.
+    const tiles = [I3];
+    for (const tile of tiles.length < 12 ? tiles : [])
+      for (const { outward, what } of walls) {
+        const next = mul(tile, outward);
+        if (what.type !== 'rim' && tiles.length < 12 && !tiles.some((t) => matDiff(t, next) < 1e-6)) tiles.push(next);
+      }
+    let asked = 0;
+    for (let i = 0; i < 200 && asked < 5; i++) {
+      const [n, m, k] = [1 + Math.floor(4 * roll()), 1 + Math.floor(6 * roll()), generators.length];
+      let tc;
+      try {
+        tc = assign(scene, { n, m, col: some(k, n), time: some(k, m), rev: some(k, m > 1 ? 2 : 1) });
+      } catch {
+        continue;
+      }
+      if (!tc.shifts.some(([shift, delay, way]) => shift || delay || way < 0)) continue;
+      asked++;
+      tcClear();
+      tcSet({ ...tcFresh(), ...tcParse(tc.token), sig: tcSigOf(model) });
+      const { tc: plan } = tcPlan(baseFluidDomain(model), tcSigOf(model), null, true);
+      for (const tile of tiles)
+        for (const { home } of features) {
+          // A hair from the feature toward the middle of its cell, where only one copy is.
+          const p = apply(tile, G.mix(placeOf(home), center, 0.02));
+          const [ink, delay, way] = fold(scene, tc, { matrix: G.lift(p), copy: identity }).copy;
+          const value = plan.vals[tcLocate(plan, p).vi];
+          const off = [ink - value.p[0] / n, delay - valTime(value, m, 0)].map((x) => x - Math.round(x));
+          close([...off, way], [0, 0, valDir(value)], `${sig} ${tc.token}`, 1e-6);
+        }
+    }
+    // The turns of an icosahedron, for one, allow no assignment.
+    assert.ok(asked || !openSizes(scene.group.basis).length, sig);
+  }
+  tcClear();
+});
+
+test('a rosette has the names, the group, the inks and the view of the full app', () => {
+  const roll = dice(11);
+  const some = (k, n) => range(k).map(() => Math.floor(n * roll()));
+  // The full app has its point at (3.2, 3.2) of a plane.
+  const middle = [3.2, 3.2, 1];
+  const linear = (m) => [m[0], m[1], m[3], m[4]];
+  for (const sig of [...rosettes, '9.', '.12.', '*.10.']) {
+    const scene = surface(sig);
+    const { G, generators, places } = scene;
+    const model = reference(sig);
+    const domain = scrollLayoutDomain(model);
+    assert.deepEqual(places.map((p) => p.id), featuresOf(model).filter((f) => f.kind !== 'end').map((f) => f.key), sig);
+    assert.deepEqual(range(generators.length), tcGens(domain).map((_, i) => i), sig);
+    for (const [i, { M }] of tcGens(domain).entries()) {
+      close(linear(generators[i].matrix), linear(M), `${sig} ${i}`);
+      close(apply(M, middle), middle, sig);
+    }
+    let asked = 0;
+    for (let i = 0; generators.length && i < 200 && asked < 6; i++) {
+      const [n, m, k] = [1 + Math.floor(5 * roll()), 1 + Math.floor(6 * roll()), generators.length];
+      let tc;
+      try {
+        tc = assign(scene, { n, m, col: some(k, n), time: some(k, m), rev: some(k, m > 1 ? 2 : 1) });
+      } catch {
+        continue;
+      }
+      tcClear();
+      tcSet({ ...tcFresh(), ...tcParse(tc.token), sig: tcSigOf(model) });
+      const plan = tcPlan(domain, tcSigOf(model), null, true)?.tc;
+      if (!plan) continue; // nothing is assigned
+      asked++;
+      for (let angle = 0.03; angle < 6.28; angle += 0.17) {
+        const [x, y] = [Math.cos(angle), Math.sin(angle)];
+        const frame = { matrix: G.lift(G.polar(1, angle)), copy: identity };
+        const [ink, delay, way] = fold(scene, tc, frame).copy;
+        const value = plan.vals[tcLocate(plan, [3.2 + x, 3.2 + y, 1]).vi];
+        const off = [ink - value.p[0] / n, delay - valTime(value, m, 0)].map((x) => x - Math.round(x));
+        close([...off, way], [0, 0, valDir(value)], `${sig} ${tc.token} ${angle}`, 1e-6);
+      }
+    }
+    // Turned by a hand, it stands as far round in the full app, with its point in the middle.
+    const state = load('#k=' + sig);
+    const { eye, step } = stand(state);
+    eye.turn(ORIGIN, 0.7);
+    step();
+    const { view } = readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
+    close(apply(view, middle), ORIGIN, sig);
+    close(linear(view), linear(inv(eye.pose().matrix)), sig);
+    const back = decode(encode(state, eye.pose()));
+    close(back.pose.matrix, eye.pose().matrix, sig);
+  }
+  tcClear();
 });
 
 test('walls agree with the original group metric, on every kind of surface', () => {
@@ -449,7 +568,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
     for (const hex of [light, deep])
       assert.ok(quotient.glsl.includes(`vec3(${hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255)})`));
   // The strips along a waist end in the full app where its other prints do, and here at the rim.
-  for (const sig of catalog.filter((sig) => !['ff', '22f'].includes(sig))) {
+  for (const sig of others.filter((sig) => !['ff', '22f'].includes(sig))) {
     const scene = surface(sig);
     const { G } = scene;
     const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : {});

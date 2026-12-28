@@ -17,7 +17,6 @@ function relink(what, rows, before, size, tell, i, value) {
   if (after.some((v, j) => j !== i && v !== before[j])) tell(`Linked ${what} updated.`);
   return after;
 }
-const zeros = (a) => a.time.map(() => 0);
 // Both halves offer the entries that fit a generator, and close a size in which
 // none but zero fits any of them.
 const offers = ({ gens }, rows, size) => ({
@@ -29,7 +28,7 @@ function inks({ a, basis, size, tell }) {
   const rows = rowsOf(basis);
   return {
     ...offers(basis, rows, size),
-    clear: () => ({ ...a, n: 1, col: zeros(a) }),
+    clear: () => ({ ...a, n: 1, col: null }),
     resize: (n) => ({ ...a, n, col: redivide(a.col, a.n, n) ?? a.col }),
     put: (i, value) => ({ ...a, n: size, col: relink('offsets', rows, a.col, size, tell, i, value) }),
   };
@@ -40,7 +39,7 @@ function clock({ a, basis, size, tell }) {
   const unsigned = rowsOf(basis);
   return {
     ...offers(basis, rows, size),
-    clear: () => ({ ...a, m: 1, time: zeros(a), rev: zeros(a) }),
+    clear: () => ({ ...a, m: 1, time: null, rev: null }),
     resize(m) {
       const time = redivide(a.time, a.m, m);
       if (!time) throw Error('No solution with these delays. Clear Time first.');

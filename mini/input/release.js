@@ -50,9 +50,7 @@ export function throwOf(path, t, pen) {
     const from = marks.findIndex((mark) => last - mark.t <= ms);
     return marks.slice(Math.min(from, marks.length - 2));
   }
-  function speedOf([first]) {
-    return times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
-  }
+  const speedOf = ([first]) => times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
   const stroke = lately(90);
   const usual = speedOf(stroke);
   const rest = t - last;

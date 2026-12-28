@@ -9,28 +9,22 @@ import { letterName, reverse, substitute } from '../words.js';
 // The same preference order is used for names and links in every geometry.
 // A mirror sorts before a turn, a higher order before a lower one, and a
 // short translation before a long one. The observer breaks the remaining
-// ties. Two mirrors through the pole of a sphere are equally far away, so
-// compare their slopes. Links to *223 and *22(10) list them in reverse.
+// ties, for it never stands midway between two mirrors or two turns.
 const ranks = ['mirror', 'roto', 'turn', 'limit', 'glide', 'slide', 'rim'];
-function preference(corners) {
-  const reversed = ['3,2,2', '10,2,2'].includes(String(corners.toSorted((a, b) => b - a)));
-  return (a, b) => {
-    const [x, y] = [a.what, b.what];
-    const length = (x.length ?? 0) - (y.length ?? 0);
-    const distance = a.distance - b.distance;
-    const slope = (reversed ? -1 : 1) * (a.normal[0] - b.normal[0]);
-    return (
-      ranks.indexOf(x.type) - ranks.indexOf(y.type) ||
-      (y.order ?? 0) - (x.order ?? 0) ||
-      (Math.abs(length) > 1e-7 && length) ||
-      (x.type === 'mirror' && Math.abs(distance) < 1e-9 ? slope : distance)
-    );
-  };
+function preference(a, b) {
+  const [x, y] = [a.what, b.what];
+  const length = (x.length ?? 0) - (y.length ?? 0);
+  return (
+    ranks.indexOf(x.type) - ranks.indexOf(y.type) ||
+    (y.order ?? 0) - (x.order ?? 0) ||
+    (Math.abs(length) > 1e-7 && length) ||
+    a.distance - b.distance
+  );
 }
 
 // The mate of a side is the one that leads back. Name one of the two, turning
 // counterclockwise or moving to the right, and give both a signed letter.
-function sidesOf(walls, corners) {
+function sidesOf(walls) {
   const sides = walls.map((w, wall) => ({ ...w, wall }));
   const named = [];
   for (const a of sides) {
@@ -43,7 +37,7 @@ function sidesOf(walls, corners) {
     const [x, y] = minus(a.normal, b.normal);
     named.push((a.what.angle ?? (Math.abs(x) > 1e-9 ? x : y)) < 0 ? b : a);
   }
-  named.sort(preference(corners)).forEach((side, i) => {
+  named.sort(preference).forEach((side, i) => {
     side.mate.letter = -i - 1;
     side.letter = i + 1;
   });
@@ -123,8 +117,8 @@ function eliminate(gens, relations, wallWords, keep) {
   return { gens, relations, wallWords };
 }
 
-export function presentation({ G, walls }, { sig, corners }) {
-  const { sides, named } = sidesOf(walls, corners);
+export function presentation({ G, walls }, { sig }) {
+  const { sides, named } = sidesOf(walls);
   // The rims of a strip come last. They are no motions of the group, so what speaks of them goes.
   const own = named.filter((side) => side.what.type !== 'rim');
   const isOwn = (letter) => Math.abs(letter) <= own.length;

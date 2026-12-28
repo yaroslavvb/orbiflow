@@ -1,13 +1,31 @@
-// What stands in the cards of the held keys: the pace and direction of Play, and the
-// settings of the view. And the places that Centre can return to. A card is made when it
-// opens. What can change while it is open is a function.
+// What stands under the toolbar, but for Time + Color: two menus, the places that Centre can return
+// to, and the cards of the held keys, with the pace and direction of Play and the settings of the
+// view. All are made when they open. What can change while one is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
 import { bearingOf, degrees } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
+import { prints } from '../prints.js';
 import { compass, dial, knob, slider } from './controls.js';
-import { el, lit, refresh } from './elements.js';
+import { el, lit, option, refresh } from './elements.js';
 import { icon, nameTag } from './icons.js';
+import { hold } from './panels.js';
+
+export function printMenu({ state }, choose) {
+  const pick = (print) => choose({ print });
+  const key = ({ id, name }) => option('print', id, id === state.print.id, pick, name);
+  return el('div.keys', ...prints.map(key));
+}
+// The usual charts and the one in front. The card has them all.
+export function chartMenu({ state }, choose, adjust) {
+  const { charts, chart: front } = state;
+  const pick = (chart, then) => choose({ chart }, then);
+  function key({ id, name }) {
+    const parts = [icon(id), name, { title: 'Hold for settings' }];
+    return hold(option('chart', id, id === front.id, pick, ...parts), () => pick(id, adjust));
+  }
+  return el('div.keys', ...charts.filter(({ id, aside }) => !aside || id === front.id).map(key));
+}
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
 // lights up with it, and a press on the one that is chosen lets it go.
@@ -64,19 +82,21 @@ function pathList(viewer) {
   const { state, go } = viewer;
   const { scene } = state;
   const names = namesOf(scene, scene.generators);
-  const nameOf = ({ place, generator, id, name }) =>
-    place
-      ? placeName(place)
-      : (names[generator] ?? (id === 'glide' ? motionName(id) : { parts: [{ text: name }] }));
+  // The two ways of what goes round are those of a clock.
+  const wordOf = ({ id, name }) => (state.chart.turn ? id.toUpperCase() : name);
+  const nameOf = (p) =>
+    p.place
+      ? placeName(p.place)
+      : (names[p.generator] ?? (p.id === 'glide' ? motionName(p.id) : { parts: [{ text: wordOf(p) }] }));
   const choose = (id) => go(id ?? (state.playing ? null : state.dir));
   const keys = scene.paths
     .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: p.name, 'data-way': p.id }));
+    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: wordOf(p), 'data-way': p.id }));
   return el('div.keys.options', ...keys);
 }
 export function playCard(viewer) {
   const text = 'Choose a way to go, and Play starts. Press a motion again to let it go.';
-  const dial = viewer.state.scene.rims ? [] : [directionDial(viewer)]; // a strip goes along only
+  const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim.line', ...dial, pathList(viewer));
@@ -100,8 +120,9 @@ function zoomRow({ state, hand }) {
   function read() {
     const { zoom } = hand.goal();
     const value = +Math.log2(zoom).toFixed(6);
-    const min = Math.min(Math.log2(state.chart.zoom?.[0] ?? 0.35), Math.floor(value));
-    const max = Math.max(3, Math.ceil(value));
+    const [least, most] = (state.chart.zoom ?? [0.35, 128]).map(Math.log2);
+    const min = Math.min(least, Math.floor(value));
+    const max = Math.min(most, Math.max(3, Math.ceil(value)));
     return { name: 'Zoom', min, max, step: 0.01, value, text: zoomText(zoom), near: 0.072 };
   }
   function update(x) {
@@ -133,15 +154,10 @@ function turnDial({ hand }) {
   return dial('turn', 'Turn', knob, read, turn, true);
 }
 function chartList({ state, change }) {
-  const keys = state.charts.map(({ id, name }) =>
-    el('button', icon(id, 22), {
-      label: name,
-      'data-view': id,
-      ariaPressed: () => state.chart.id === id,
-      onclick: () => change({ chart: id }),
-    }),
-  );
-  return el('div#charts.keys', { ariaLabel: 'Projection' }, ...keys);
+  const show = (chart) => change({ chart });
+  const key = ({ id, name }) =>
+    option('view', id, () => id === state.chart.id, show, icon(id, 22), { label: name });
+  return el('div#charts.keys', { ariaLabel: 'Projection' }, ...state.charts.map(key));
 }
 export function viewCard(viewer) {
   const { state, lookAt } = viewer;

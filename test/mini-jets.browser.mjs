@@ -1,5 +1,5 @@
 // The ink across a mirror that shifts it and its clock, and the light of cells that are
-// open at a funnel, thin at a cusp or without a wall.
+// open at a funnel, thin at a cusp, cut at the rim of a strip or without a wall.
 //   node test/mini-jets.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
@@ -89,7 +89,7 @@ await probe(async (open) => {
   assert.equal(stats.error, 0);
   assert.ok(stats.peak > 130, 'expected a bright blue plume on both sides');
   assert.ok(stats.p95 < 8 && stats.max < 24, 'the mirror breaks the plume');
-  for (const sig of ['iff', 'iif', 'of', '2f*', 'ff', 'iii', '33', '1']) {
+  for (const sig of ['iff', 'iif', 'of', '2f*', 'ff', 'iii', '33', '1', 'ii', '2*i', '.', '2.', '*8.']) {
     const page = await open('#k=' + sig + '&print=jets'),
       share = await page.evaluate(lit, { seconds: 4, hz });
     await page.close();

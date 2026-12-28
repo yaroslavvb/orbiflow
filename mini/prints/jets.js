@@ -56,7 +56,7 @@ const jetsGLSL = (jets, copies) => `
   float waking(float seconds) { return smoothstep(0.,.8,seconds); }
 
   // The copies of jets that reach a texel of the flow, by number from 1. Beyond 2.7 radii
-  // nothing is seen of one, and no more than four are ever so near.
+  // nothing is seen of one, and no more than four are so near, up to an order of 35.
   vec4 nearby(vec2 p) {
     vec4 list = vec4(0.);
     for (int i = 0; i < copyCount; i++) {

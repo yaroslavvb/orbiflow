@@ -5,7 +5,7 @@ import { charts } from '../mini/charts.js';
 import { sampleFor } from '../mini/test/kit.js';
 import { probe } from './mini-probe.mjs';
 
-function exercise({ sig, chart, pans }) {
+function exercise({ sig, chart, pans, level, up }) {
   const canvas = document.querySelector('canvas'),
     rect = canvas.getBoundingClientRect();
   const check = (ok, label) => {
@@ -14,7 +14,7 @@ function exercise({ sig, chart, pans }) {
   const camera = () => new URLSearchParams(mini.link().slice(1)).get('camera').split('_');
   const matrix = () => camera().slice(3, 12).join();
   const position = pans ? () => camera().slice(1, 3).join() : matrix;
-  function send(type, pointerId, x = 0, y = 0, pointerType = 'touch') {
+  function send(type, pointerId, x = 0, y = 0, pointerType = 'touch', above = up) {
     const event = new PointerEvent('pointer' + type, {
       pointerId,
       pointerType,
@@ -22,7 +22,7 @@ function exercise({ sig, chart, pans }) {
       bubbles: true,
       cancelable: true,
       clientX: rect.left + rect.width / 2 + x,
-      clientY: rect.top + rect.height / 2 + y,
+      clientY: rect.top + rect.height / 2 - above * mini.frame().views[0].radius + y,
       button: type === 'move' ? -1 : 0,
       buttons: type === 'up' ? 0 : 1,
     });
@@ -54,23 +54,24 @@ function exercise({ sig, chart, pans }) {
     catchRun(kind);
   }
 
-  // Optical zoom leaves the matrix alone. The band must stay level.
-  const turns = chart !== 'band';
+  // Optical zoom leaves the matrix alone. A band and a strip must stay level. A ring turns when it
+  // has its middle between the fingers.
+  const turns = !level;
   const before = matrix();
   for (let i = 0; i <= 5; i++) {
     const type = i ? 'move' : 'down',
       x = 60 + 3 * i,
       y = 4 * i;
-    send(type, 1, -x, -y);
-    send(type, 2, x, y);
+    send(type, 1, -x, -y, 'touch', 0);
+    send(type, 2, x, y, 'touch', 0);
     draw();
   }
   const held = matrix(),
     zoom = mini.frame().view.zoom;
   check(zoom > start.view.zoom * 1.2 && (held !== before) === turns, 'pinch or turn mismatch');
-  send('up', 2, 75, 20);
+  send('up', 2, 75, 20, 'touch', 0);
   draw();
-  send('up', 1, -75, -20);
+  send('up', 1, -75, -20, 'touch', 0);
   check(draw(5).view.zoom > zoom && (matrix() !== held) === turns, 'pinch or turn mismatch at lift');
   catchRun('pair');
 
@@ -99,7 +100,12 @@ await probe(async (open) => {
   const count = await page.locator('#dock h1 small').innerText();
   assert.match(count, /[0-9]+k lines$/);
   assert.ok((await page.title()).endsWith(count.trim()));
-  for (const chart of charts) await page.evaluate(exercise, { sig: sampleFor(chart), chart: chart.id, pans: chart.pans });
+  for (const chart of charts) {
+    const { id, pans, level, along } = chart;
+    // Take hold above the middle where a picture goes round that.
+    const up = along && !level ? 0.54 : 0;
+    await page.evaluate(exercise, { sig: sampleFor(chart), chart: id, pans, level, up });
+  }
   console.log(
     'Mini paused input OK on',
     charts.length,

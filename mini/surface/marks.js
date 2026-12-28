@@ -3,7 +3,7 @@
 // the number of its generator, or 0. A place has two coordinates in the frame of a mark, one
 // along its line or its first corner, and one across.
 import { homeOf } from '../fold.js';
-import { TAU, mul, near, rows, sum, times, unit } from '../math.js';
+import { ORIGIN, TAU, mul, near, rows, sum, times, unit } from '../math.js';
 import { axisFrame } from '../motions.js';
 
 // A wall has the number of its generator, also where it is a copy of one, as in the word
@@ -66,7 +66,7 @@ function cuspsOf({ vertices, generators }) {
 }
 
 export function marksOf(scene) {
-  const { G, sig, center, walls, vertices, generators, features } = scene;
+  const { G, sig, center, walls, vertices, generators, features, rims } = scene;
   const numbers = numbersOf(scene);
   const lines = walls.flatMap(({ what, normal }, i) =>
     what.type === 'mirror' ? [{ along: [0, 0, 0], across: normal, every: 0, number: numbers[i] }] : [],
@@ -83,8 +83,9 @@ export function marksOf(scene) {
     const { type, angle, length = Math.abs(angle), flip } = generator.what;
     if (!['slide', 'glide', 'roto'].includes(type)) return;
     // Every parallel to the axis of a flat slide is another axis. Take the sides of a torus,
-    // and halfway between the mirrors of **.
-    const from = G.curvature || flip ? [center] : sig === 'o' ? vertices : [G.middle(vertices)];
+    // halfway between the mirrors of ** and the middle line of a strip.
+    const from =
+      G.curvature || flip ? [center] : sig === 'o' ? vertices : [rims ? ORIGIN : G.middle(vertices)];
     for (const center of from) draw(axisFrame({ G, center }, generator), length, i + 1, flip);
   });
   for (const { kind, frame, length } of features)

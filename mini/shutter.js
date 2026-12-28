@@ -32,20 +32,15 @@ export function shutter(curve = trapezoid) {
     moves = moves.map(({ at, ...move }) => ({ ...move, at: (t) => home(at(t)) }));
   }
   // Where the view was so many seconds ago, or so many pixels, and how far it came since.
-  function poseAt(ago, unit = 'dt') {
+  function lookBack(ago, unit = 'dt') {
+    let way = 0;
     for (const move of moves) {
-      if (ago < move[unit]) return move.at(1 - ago / move[unit]);
+      const part = ago / move[unit];
+      if (part < 1) return { pose: move.at(1 - part), way: way + part * move.pixels };
+      way += move.pixels;
       ago -= move[unit];
     }
-    return moves.at(-1).at(0);
-  }
-  function waySince(ago) {
-    let way = 0;
-    for (const { pixels, dt } of moves) {
-      way += pixels * clamp(ago / dt, 0, 1);
-      ago -= dt;
-    }
-    return way;
+    return { pose: moves.at(-1).at(0), way };
   }
   // An exposure from now back. The shutter can be open for a part of the time. The light goes
   // through five places. It rises from nothing, falls back to it, and goes straight from one place
@@ -59,10 +54,10 @@ export function shutter(curve = trapezoid) {
     const [now] = moves;
     if (!open || !now?.pixels) return { middle: pose, pixels: 0, passes: () => [] };
     const step = Math.max(1 / 60, now.dt);
-    const pixels = waySince(step);
-    const before = waySince(2 * step) - pixels;
+    const pixels = lookBack(step).way;
+    const before = lookBack(2 * step).way - pixels;
     const long = clamp(side, 346, 1080) / 72;
-    const alike = before ? Math.min(before / pixels, pixels / before) : 0;
+    const alike = Math.min(before / pixels, pixels / before);
     const soft = clamp(pixels / long - 1, 0, alike);
     const fades = soft > 0.07;
     const steps = open * (1 + soft);
@@ -70,7 +65,7 @@ export function shutter(curve = trapezoid) {
     const parts = fades ? 6 : 5;
     const [a, b, middle, c, d] = range(5).map((i) => {
       const x = ((i + (fades ? 1 : 0.5)) * steps) / parts;
-      return { ...poseAt(x * step), light: curve(x / open, soft) };
+      return { ...lookBack(x * step).pose, light: curve(x / open, soft) };
     });
     function passes(close) {
       const list = [];
@@ -83,8 +78,8 @@ export function shutter(curve = trapezoid) {
       const share = fades ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
       for (let apart = way / parts; apart > close;) {
         apart /= fades ? 3 : 5;
-        const from = [poseAt(way / 2 - 2 * apart, 'pixels')];
-        list.unshift({ to: poseAt(way / 2, 'pixels'), from, share });
+        const from = [lookBack(way / 2 - 2 * apart, 'pixels').pose];
+        list.unshift({ to: lookBack(way / 2, 'pixels').pose, from, share });
       }
       return list;
     }

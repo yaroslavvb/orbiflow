@@ -39,6 +39,7 @@ export function surface(text) {
     kind,
     sig,
     cost,
+    area: Math.abs(area),
     // Features are numbered, and also seen from the cell.
     features: features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) })),
     inradius: Math.min(...distances), // to the nearest wall

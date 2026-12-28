@@ -7,14 +7,12 @@
 // that catch do to the fluid now, the others do at a mirrored moment, turned round. The
 // flow that is solved and filmed is that of the jets that blow. The flow of both carries
 // it, and the half of the others comes from the film of the last tick.
-//
-// The film of the landing comes with the page, see landing.js.
 import { PERIOD } from '../../clock.js';
 import { mod, range } from '../../math.js';
 
-// A film can come as an image, with fewer shots than it has, one above the other. A shot has the two
-// numbers of a flow side by side. Each is the root of its share of the fastest one, for most of a flow
-// is slow.
+// The film of the landing comes as an image, see landing.js, with fewer shots than a film has, one above
+// the other. A shot has the two numbers of a flow side by side. Each is the root of its share of the
+// fastest one, for most of a flow is slow.
 export const image = { shots: 30, fastest: 1.2 };
 
 export const filmGLSL = (turned) => `
@@ -45,9 +43,8 @@ export const stretchesOf = (m) => m * Math.round((30 * PERIOD) / m);
 // then all but a few percent of the ink is from the closed film.
 export const periods = { flow: 3, ink: 5 };
 
-// Which shot has the flow of which moment. All moments here are in stretches.
-export function filmOf({ m, turned, first, divisions }, sheet) {
-  const period = stretchesOf(m);
+// Which shot has the flow of which moment. All moments here are in stretches, and so is the period.
+export function filmOf({ m, turned, first, divisions }, period, sheet) {
   const tick = period / divisions;
   const mirror = (period / m) * first; // the sum of two mirrored moments, but for whole ticks
   const end = periods.flow * period;
@@ -59,9 +56,7 @@ export function filmOf({ m, turned, first, divisions }, sheet) {
   const ahead = (ticks) => mod(ticks / divisions, 1);
   const sum = (ahead) => mod(first / m - ahead, 1);
   // The last shot of a stretch, and the last one of the mirrored stretch, if there is any.
-  function shotOf(i) {
-    return { shot: film[mod(i, tick)], ahead: ahead(Math.ceil((i - taken) / tick)) };
-  }
+  const shotOf = (i) => ({ shot: film[mod(i, tick)], ahead: ahead(Math.ceil((i - taken) / tick)) });
   function mirrorOf(i) {
     if (!turned) return {};
     const { shot, ahead } = shotOf(mirror - 1 - i);
