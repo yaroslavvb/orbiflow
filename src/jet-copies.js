@@ -151,16 +151,15 @@ export function tellNozzles(tc, nozzles, most = Infinity) {
 /**
  * The nozzles of the surface's own piece, each laid once in every copy of it ("Time + Color"): whole sets of copies
  * only, as many nozzles as the budget has room for. Each copy knows its value (`tcv`), the nozzle it is a copy of
- * (`src`, by which it has its beat: its place in the list, or the number that is a place's own, jet-between.js), and
- * the colour number and the part of the period its nozzle has at home (`tcc`, `tct`; `tcr`: its round
+ * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`; `tcr`: its round
  * runs backwards there, which a nozzle that has stood in a copy that turned time round may do). `mid`: from the
  * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain-kernel.js).
  */
 export function tcNozzles(tc, nozzles, mid, budget) {
   const most = Math.max(1, Math.floor(budget / tc.N));
-  return tellNozzles(tc, nozzles, most).slice(0, most).flatMap(({ nz, moves, its }, i) => moves.map((mv) => {
+  return tellNozzles(tc, nozzles, most).slice(0, most).flatMap(({ nz, moves, its }, src) => moves.map((mv) => {
     const M = mid ? mul(mid, mv.M) : mv.M;
-    return { ...nz, J: mul(M, nz.J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src: nz.index ?? i, tcc: its.c, tct: its.t, tcr: its.r };
+    return { ...nz, J: mul(M, nz.J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc: its.c, tct: its.t, tcr: its.r };
   }));
 }
 

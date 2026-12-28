@@ -109,7 +109,7 @@ export function openedAt(t, words) {
 
 /** The jets of the piece `d` that stand within R of the picture's middle: [{ key, id, p, a, c, t, b }]. key: which nozzle, by its feature or its number among those between the features, and id: such a one's own name (jet-between.js); p: its place in the picture, and a: a point a little ahead of it, the way it blows; c, t, b: its colour now, its part of the period, and does its round run backwards; n: the number that it has its beat by. */
 export function jetsNear(m, d, R = 1.6) {
-  const { jets } = buildJets(m, d), out = [], put = (j, p, a) => out.push({ key: `${j.kind}:${j.fi}:${j.part || 0}:${j.sub || 0}`, id: j.id, p, a, c: j.tccNow ?? -1, t: j.tph ?? 0, b: !!j.tback, n: j.src ?? j.index });
+  const { jets } = buildJets(m, d), out = [], put = (j, p, a) => out.push({ key: `${j.kind}:${j.fi}:${j.part || 0}:${j.sub || 0}`, id: j.id, p, a, c: j.tccNow ?? -1, t: j.tph ?? 0, b: !!j.tback, n: j.beatBy ?? j.index });
   if (d.kind === 'E') {
     const V = m.st.view;
     for (const j of jets) for (const { M, t, A } of d.syms) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) {

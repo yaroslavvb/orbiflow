@@ -10,6 +10,7 @@ import { tcEachWord } from '../src/jet-copies.js';
 import { tcEachAsked, tcGroup, tcLocate, tcRows } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet, tcSetLiveTest } from '../src/tc-store.js';
 import { apply3, offsetsOpen, offsetsWith } from '../src/tc-group.js';
+import { copiesOn } from '../src/tc-inks.js';
 import { lookOf } from '../src/page-address.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { matDiff, mul, rot, tx } from '../src/hyp.js';
@@ -52,7 +53,9 @@ test('a jet that a cut puts between the features has the colour and the time tha
   let anew = 0, stay = 0, said = 0;
   for (const [sig, law] of [['oo', 'c2.1.0.0.0'], ['oo', 'c2.1.0.0.0_t2.0.1.0.0'], ['o33', offsetIn('o33', 3)], ['4444', offsetIn('4444', 2)], ['234567', offsetIn('234567', 2)], ['ffff', offsetIn('ffff', 2)], ['ooo', offsetIn('ooo', 2)]]) for (const pair of cuttable(makeModel(sig)).slice(1, 4)) {
     const it = inJets(t, sig, law), says = `${sig} under ${law}, cut about ${JSON.stringify(pair)}`, was = it.jets(3), st = it.m.st; it.cutRound(...pair); if (it.m.st === st) { it.end(); continue; }
-    const now = it.jets(1.8), link = linkOf(it);
+    const now = it.jets(1.8), link = linkOf(it), d = it.fluid.getDomain(), of = new Map(); for (const { src } of buildJets(it.m, d).jets) of.set(src, (of.get(src) || 0) + 1);
+    // (each nozzle once in every copy: else the page says that some could not be placed, fluid-settings.js, scheduleStatus)
+    assert.deepEqual([...new Set(of.values())], [copiesOn(d)], says);
     for (const j of now) {
       if (!j.id) continue;
       const round = was.map((o) => ({ o, far: way(o.p, j.p) })), least = Math.min(...round.map(({ far }) => far)), own = round.find(({ o, far }) => o.id === j.id && far < 1e-3); if (own) stay++; else anew++;

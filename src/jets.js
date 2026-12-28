@@ -110,8 +110,8 @@ function pushesAt(z, t, l) {
   return { ahead: [mdot(t, tb.e1), mdot(t, tb.e2)], left: [mdot(l, tb.e1), mdot(l, tb.e2)] };
 }
 
-/** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). */
-const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
+/** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). `beatBy`: the number that a jet has its beat by (jet-packets.js): which nozzle it is of, or the number that is a place's own, whatever others there are (jet-between.js). */
+const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, beatBy: nz.index ?? nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
 
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
