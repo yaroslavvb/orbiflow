@@ -14,7 +14,7 @@ import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
-import { bindCommonDisplayHUniforms, drawHypPicture } from './fluid-display-hyp-shut.js';
+import { bindCommonDisplayHUniforms, drawHypPicture, prepareDeepSlide } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { sheetsOf } from './tc-inks.js';
@@ -96,6 +96,7 @@ function mipHypDye(ctx, frame, F) {
 function paintHypPicture(ctx, frame, F) {
   const { wPx, hPx, useBilinear, shut } = frame;
   const { gl, uvCache } = ctx;
+  prepareDeepSlide(ctx, frame);
   try {
     if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;

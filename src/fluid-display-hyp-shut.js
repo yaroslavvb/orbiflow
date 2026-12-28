@@ -471,6 +471,14 @@ function exposeHypOnce(ctx, frame, F, f) {
   if (shut) tellStray(ctx, F, 0);
 }
 
+/**
+ * So deep that no chart can tell a slide to the passes (by the rim from some 4,500 times on: deepAsChart), every slide is exposed by the display itself. Its program is made as the picture comes to stand there. Asked for by
+ * the hand that slides, it came 0.7 s into the drag: until then the streams stood sharp beside one another, and then everything stood for a third of a second (15,000 times, on the tests' card, Mon 28 Dec 2026).
+ */
+export function prepareDeepSlide(ctx, { shut, useFastShutter, G, W, H }) {
+  if (G.deep && !shut && useFastShutter && !ctx.programs?.['moments.H'] && !deepAsChart(G, W, H)) ctx.momentsProgram('H', 'flowFluidHP');
+}
+
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
 export function drawHypPicture(ctx, frame, F) {
   const { shut, useFastShutter } = frame, f = hypFlow, seen = flowFrameOf(frame, F.M);

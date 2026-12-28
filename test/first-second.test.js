@@ -59,6 +59,12 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
   for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl'), `${names[i]}: the marks have their painter`);
 });
 
+// (Mon 28 Dec 2026: at 15,000 times by the rim no chart can tell a slide to the shutter's passes, and the display exposes it, in a program of its own. The first hand asked for it: 40 sharp pictures, and then a stand of 333 ms in the middle of the drag)
+test('where the Jets are seen so deep that the display itself exposes a slide, its program is made while the picture stands; and nowhere else', async () => {
+  const views = ['&lz=9.6&dr=0.97&da=0.6', '&lz=3.2&dr=0.9', ''], runs = await Promise.all(views.map((view) => opened('--seconds', '2', '--device', 'laptop', '--links', 'beside', '--address', `#k=3333&print=jets${view}`)));
+  assert.deepEqual(runs.map(([{ told, errors }]) => [errors, told.filter((x) => x.what === 'link' && x.by.includes('prepareDeepSlide')).length]), [[[], 1], [[], 0], [[], 0]]);
+});
+
 // (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
 test('nor as another surface is chosen under the running Jets', async () => {
   const ways = [['#k=*642&print=jets', '#k=23i&print=jets'], ['#k=632&print=jets', '#k=3333&print=jets']], runs = await Promise.all(ways.map(([from, to]) => opened('--seconds', '3', '--address', from, '--go', `${to}@800`)));
