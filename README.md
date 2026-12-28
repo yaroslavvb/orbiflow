@@ -63,7 +63,7 @@ orbiflow/
 │   ├── notes-telemetry.mjs   # His spoken notes for the page, each with the telemetry episodes around it
 │   ├── telemetry-hosts.mjs   # After a publish: does the live page report as Orbiflow from both hosts?
 │   ├── jerk-daily/           # The state of jerk, daily: Play at 4x each night, his devices scored each morning
-│   └── perf/                 # Desktop, Safari, iOS, Android, stepped-cost & fleet benchmarks
+│   └── perf/                 # Desktop, Safari, iOS, Android, stepped-cost & fleet benchmarks; budget.mjs: what a frame of every view asks for, held to data/budgets.json
 ├── collector/                # The telemetry collector (Cloudflare Worker + D1) the page reports to
 ├── tenet/                    # Jets that run both ways in time: engine, stage, app, tutorial and tests of its own
 ├── blur-lab/                 # Motion Blur Lab: shutters side by side on live Jets, with tests of its own
@@ -98,6 +98,10 @@ npm test
 
 # End-to-end browser verification suite (supports --filter <substr>, --list, --jobs <n>, --url <url>)
 npm run check
+
+# What a frame of a view asks of the browser, held to its budget; and another build beside this one, view by view
+npm run budget
+node tools/perf/budget.mjs --against <commit>
 
 # Check the standalone timeline at every screen size and open each hash in the local app
 node tools/check-historical-surfaces.mjs

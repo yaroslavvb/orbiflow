@@ -119,7 +119,8 @@ The largest engine, some hundred and forty files, from the page down to the card
 
 - **A print**: its row in `print-kinds.js`; its line in the list of `page.template.html`; its painter as a row of the
   pane's registry (`pane-painters.js`) or an engine of its own; and which of them draws it when, in `plan-pattern.js`
-  and `plan-pane.js`.
+  and `plan-pane.js`. `node tools/perf/budget.mjs --class all --only '/<print>$'` has it in every chart from then on, and
+  with `--set '<why>'` its budgets.
 - **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
   asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
 - **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
@@ -152,6 +153,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | `disc.js` and the painters | `node tools/pane-tape.mjs --base <commit>` |
 | the fluid, the Clocks | `node tools/plan-tape.mjs --base <commit>` |
 | the meters | `node tools/meter-tape.mjs --record <dir>`, and `--replay <dir>` on the changed tree |
+| what a frame costs | `node tools/perf/budget.mjs --against <commit>`: calls, pixels, bytes and lines of script of each view, on both builds, and which function asked |
 | the whole picture | `node tools/golden-frames.mjs --against <commit> --class desktop` (a refactor's proof, not a feature's) |
 
 The campaign that moved the decisions into the plan, with its reasons:

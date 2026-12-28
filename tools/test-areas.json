@@ -813,7 +813,8 @@
     ".githooks/**",
     ".github/**",
     ".gitignore",
-    "tools/check-split.mjs"
+    "tools/check-split.mjs",
+    "data/budgets.json"
   ],
   "also": {
     "sec:f4ed38e7d389": ["motion"],
