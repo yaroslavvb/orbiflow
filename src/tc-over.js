@@ -709,8 +709,10 @@ export function createTcOverlay(deps) {
   }
   /** What the hundreds of copies `c` that a picture in motion has in the view v are laid by (lit-copies.js, layLines). */
   function manyOf({ grp: { kind }, grp, mp, disc, W, H }, c, ink = null) {
-    const { fig } = shown, far = kind === 'H' ? mp.reach + 1.5 : mp.reach, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, far, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
-    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows: goesAlong(fig), ink };
+    const { fig } = shown, arrows = goesAlong(fig), far = kind === 'H' ? mp.reach + 1.5 : mp.reach;
+    // (as far as its arrowheads are looked for. On the soft disc, whose rim is the plane's infinity, those go farther out than the lines do at rest)
+    const long = arrows && kind === 'H' ? 2 * far : far, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, long, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
+    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows, ink };
   }
   function lookAgain() {
     if (shown) shown.looking = false;

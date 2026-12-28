@@ -33,6 +33,8 @@ const LEAN_PX = 0.35, BEYOND = 0.1;
 const APART_PX = [8, 16];
 export const partOfHead = (near, least) => smoothstep(0.75 * least, 1.25 * least, near);
 const apartFor = (far) => lerp(APART_PX[0], APART_PX[1], smoothstep(3, 10, far));
+/** Of a list with more places for arrowheads than this fewer are drawn, and they stand as much farther apart: there are thirty thousand of them where the logarithmic chart shows a whole disc full of lines. */
+const MANY_HEADS = 4000;
 /** How much larger a copy may have become by the time that its list is made anew; and from so far on, px, a place goes fast. */
 const GROWS = 1.5, FAST_PX = 12;
 
@@ -100,8 +102,8 @@ export function createLitCopies() {
     if (!list.walls.length) list.lines.forEach((l, i) => add(l, 'line', curveOf.line(l, list.lineDirs[i]), list.lineDirs[i], l.gap));
     for (const h of list.horos) add(h, 'horo', curveOf.horo(h));
     for (const w of list.ways) add(w, 'way', curveOf.way(w));
-    const n = unit.length;
-    return { list, period, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), p: new Float64Array(3 * n), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
+    const n = unit.length, crowd = Math.max(1, Math.sqrt(lines.reduce((sum, t) => sum + (t.heads ? t.heads.length / 5 : 0), 0) / MANY_HEADS));
+    return { list, period, crowd, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), p: new Float64Array(3 * n), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
   }
   /** What is found once for a list, found: in the page's slack, where the copies are looked for anew there (tc-over.js, lookAgain); else by the first picture that has the list. `how`: layLines. */
   function ready(how) {
@@ -139,8 +141,16 @@ export function createLitCopies() {
    * → how many there are: { lines, ways, horos, arrows }
    */
   function layLines(ctx, shutter, how) {
-    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo };
-    const inside = (u, v) => u >= 0 && u <= W && v >= 0 && v <= H, pad = 20 + Math.min(400, shutter.stepPx * shutter.steps);
+    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo };
+    const pad = 20 + Math.min(400, shutter.stepPx * shutter.steps);
+    /** How much of the way from the place before k to it is in the picture, px. (Both may be beside it: a straight line is told by its two ends.) */
+    const lengthIn = (k) => {
+      const a = x[k - 1], b = y[k - 1], u = x[k] - a, v = y[k] - b;
+      let from = 0, to = 1;
+      if (u) { const s = -a / u, t = (W - a) / u; from = Math.max(from, Math.min(s, t)); to = Math.min(to, Math.max(s, t)); } else if (a < 0 || a > W) return 0;
+      if (v) { const s = -b / v, t = (H - b) / v; from = Math.max(from, Math.min(s, t)); to = Math.min(to, Math.max(s, t)); } else if (b < 0 || b > H) return 0;
+      return to > from ? (to - from) * Math.sqrt(u * u + v * v) : 0;
+    };
     /** Is the place k beside the picture, farther than anything is smeared? And may anything of the way from the place before to it be in the picture? */
     const beside = (k) => x[k] < -pad || x[k] > W + pad || y[k] < -pad || y[k] > H + pad;
     const touches = (k) => { const a = x[k - 1], b = x[k], c = y[k - 1], d = y[k]; return !((a < -pad && b < -pad) || (a > W + pad && b > W + pad) || (c < -pad && d < -pad) || (c > H + pad && d > H + pad)); };
@@ -154,7 +164,7 @@ export function createLitCopies() {
     const lengthTo = (k) => { const a = x[k] - x[k - 1], b = y[k] - y[k - 1]; return Math.sqrt(a * a + b * b); }, pxAt = (k) => (k > 0 && unit[k] > 0 ? lengthTo(k) / unit[k] : Infinity);
     /** The place k of the copy t is told. Where its heads crowd the line is as much wider as they are who are not drawn; how far apart they stand there goes by the shorter of the two parts beside it. */
     const tell = (t, k, far) => {
-      const gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = gap < 2 * COPY.head ? 1 - gap / apartFor(far) : 0;
+      const gap = t.heads ? period * Math.min(pxAt(k), k + 1 < t.to ? pxAt(k + 1) : Infinity) : Infinity, less = 1 - gap / (crowd * apartFor(far));
       if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(COPY.width / 2, rowWidth(gap, COPY.head) * less + (COPY.width / 2) * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * COPY.head) / gap)));
       else MANY.vertex(x[k], y[k], dx[k], dy[k]);
     };
@@ -163,7 +173,7 @@ export function createLitCopies() {
     MANY.begin({ width: COPY.width, edge: COPY.edge, dash: dashed ? COPY.dash : null, stands: 0, alone: true, W, H });
     for (const t of lines) {
       let size = 0, long = 0;
-      for (let k = t.from + 1; k < t.to; k++) if (unit[k] > 0 && (inside(x[k], y[k]) || inside(x[k - 1], y[k - 1]))) { const l = lengthTo(k); long += l; size = Math.max(size, l / unit[k]); }
+      for (let k = t.from + 1; k < t.to; k++) { const l = unit[k] > 0 ? lengthIn(k) : 0; if (l > 0) { long += l; size = Math.max(size, pxAt(k)); } }
       if (!(long > 0)) continue;
       const px = t.sort === 'horo' ? long / 3 : t.sort === 'way' ? long : t.sort === 'wall' ? (size > 0 ? step * t.grows * size : Math.min(13, long)) : (kind === 'E' ? t.gap || 1e9 : step) * t.grows * size, alpha = copyAlpha(px, 4, 13);
       if (!(alpha > 0.02)) continue;
@@ -191,10 +201,12 @@ export function createLitCopies() {
       for (let i = 0, a = t.heads || []; i < a.length; i += 5) {
         // (it lies as the part of the line does that it is on)
         const turn = a[i + 3] < 0 ? -1 : 1, j = turn * a[i + 3], ux = x[j] - x[j - 1], uy = y[j] - y[j - 1], l = Math.sqrt(ux * ux + uy * uy);
-        if (!(l > 1e-9 && touches(j))) continue;
+        const gap = (l / unit[j]) * a[i + 4];
+        // (too near its neighbours even where it stands: not looked at any further, and that are most of them)
+        if (!(l > 1e-9 && gap > 0.75 * crowd * APART_PX[0] && touches(j))) continue;
         put(kind, G, to, a, i);
         if (!near(s[0], s[1])) continue;
-        const far = shutter.straightBack(q, s[0], s[1], back), part = partOfHead((l / unit[j]) * a[i + 4], apartFor(far));
+        const far = shutter.straightBack(q, s[0], s[1], back), part = partOfHead(gap, crowd * apartFor(far));
         if (part > 0.1) headAt(s[0], s[1], (turn * ux) / l, (turn * uy) / l, part * COPY.head, back[0], back[1], strong);
       }
       if (t.sort !== 'horo' && t.sort !== 'way') continue;

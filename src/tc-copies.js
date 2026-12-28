@@ -399,6 +399,8 @@ export function horoCurve(horo, C = null) {
 export const wayCurve = ([a, b]) => ({ f: (t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], ts: [0, 0.5, 1] });
 
 const DEEP = 9, FLAT = 0.35, NEAR = 5;
+/** So often a curve that is begun with few places is halved at the most: a part between two of those may be most of a curve about a point at infinity. */
+const DEEP_OF_FEW = 20;
 /**
  * The curve on the canvas: { rows: [[[x, y]…]…], long, size }. The rows are cut where the chart does not show the
  * curve or tears it apart; between two places the curve is followed until it is straight to a third of a pixel.
@@ -410,7 +412,7 @@ const DEEP = 9, FLAT = 0.35, NEAR = 5;
  * two ends, and it lies as far beside itself. Each of its rows has `per`: how many px a unit of the curve's length takes from the place before to each of its places.
  */
 export function traceCurve({ f, ts, few, far }, at, W, H, out = 40, lean = 0) {
-  const rows = [], flat = lean || FLAT, unit = far || ((a, b) => b - a), first = (lean && few) || ts, part = first === ts ? Infinity : 0.75 * Math.abs(unit(ts[0], ts[1]));
+  const rows = [], flat = lean || FLAT, deep = lean ? DEEP_OF_FEW : DEEP, unit = far || ((a, b) => b - a), first = (lean && few) || ts, part = first === ts ? Infinity : 0.75 * Math.abs(unit(ts[0], ts[1]));
   let row = null, long = 0, size = 0;
   const off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
     || (a[1] < -out && b[1] < -out && m[1] < -out) || (a[1] > H + out && b[1] > H + out && m[1] > H + out);
@@ -427,7 +429,7 @@ export function traceCurve({ f, ts, few, far }, at, W, H, out = 40, lean = 0) {
   const seg = (ta, a, tb, b, d) => {
     if (!a && !b) { row = null; return; }
     const gap = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : Infinity;
-    if (d >= DEEP) { if (gap < 12) step(a, b, ta, tb); else row = null; return; }
+    if (d >= deep) { if (gap < 12) step(a, b, ta, tb); else row = null; return; }
     // (two places of it that near are joined as they are: of the many small copies towards a rim that is half of the reckoning)
     if (gap < NEAR && inside(a) && inside(b)) { step(a, b, ta, tb); return; }
     const tm = (ta + tb) / 2, m = at(f(tm));
