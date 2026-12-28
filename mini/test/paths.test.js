@@ -11,9 +11,10 @@ import { along, close, same } from './kit.js';
 
 test('each generator has a path that runs through it once in a period', () => {
   for (const sig of catalog) {
-    const { generators, paths, walls } = surface(sig);
+    const { generators, paths, rims, walls } = surface(sig);
     assert.equal(new Set(paths.map((p) => p.id)).size, paths.length);
-    for (const [i, { name, what, matrix }] of generators.entries()) {
+    // A strip has two ways to go, whatever its generators are.
+    for (const [i, { name, what, matrix }] of (rims ? [] : generators).entries()) {
       const path = paths.find((p) => p.generator === i);
       assert.ok(path, sig + ' ' + name);
       if (!what.flip) close(along(path, PERIOD), matrix, sig + ' ' + name, 1e-6);
@@ -66,6 +67,10 @@ test('a motion is named after the places that it keeps, and no two have one name
     ['o', 'o o′', 'translation'],
     ['**', '∗₂ ∗₁ Translation', 'mirror'],
     ['oo', 'o₁ o₂ Translation 1 Translation 2', 'translation'],
+    ['ii', 'Translation', 'translation'],
+    ['ix', '×', 'glide reflection'],
+    ['*ii', 'Mirror 1 Mirror 2', 'mirror'],
+    ['*22i', '∗ ∗′ ∗2₁–∗2₂', 'mirror'],
   ]) {
     const scene = surface(sig);
     const names = namesOf(scene, scene.generators).map((name) => name.label);

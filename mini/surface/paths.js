@@ -7,7 +7,13 @@ import { axisFrame, describeIso } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
 
 export function pathsOf(scene) {
-  const { kind, sig, G, center, generators, places, radius, walls, world } = scene;
+  const { kind, sig, G, center, generators, opening, places, radius, rims, walls, world } = scene;
+  // A strip only goes along, by the names that the full app has for that.
+  if (rims)
+    return ['Left', 'Right'].map((name, i) => {
+      const motion = (seconds) => G.slide(((i ? 2 : -2) * seconds) / PERIOD);
+      return { id: i ? 'cw' : 'ccw', name, frame: opening, bearing: i ? 0 : 180, motion };
+    });
   const list = [];
   // A path goes so far in one period of the clock.
   function add(id, name, frame, step, distance, generator, place) {

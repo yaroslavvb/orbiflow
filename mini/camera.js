@@ -228,7 +228,8 @@ export function camera(canvas, state, changed) {
       };
     }
     // How long a thousandth of the radius is in the middle of the chart.
-    const near = G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
+    const [x, y] = chart.middle ?? [0, 0];
+    const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
       views: [view(middle)],
       step,

@@ -45,13 +45,16 @@ test('each catalog entry supplies a coherent cell, inward maps and named generat
 test('the tabs show famous surfaces of one geometry each, and a bag shows eight of its own', () => {
   for (const [i, kind] of ['E', 'S', 'H'].entries())
     for (const sig of symbolsOf(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
-  const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
+  const flat = catalog.filter((sig) => surface(sig).kind === 'E');
+  const [wallpapers, friezes] = [false, true].map((strip) =>
+    flat.filter((sig) => !surface(sig).rims !== strip),
+  );
   assert.deepEqual(symbolsOf(tabs[0]).sort(), wallpapers.sort());
-  assert.equal(wallpapers.length, 17);
+  assert.deepEqual([wallpapers.length, friezes.length], [17, 7]);
   for (const bag of bags) {
     const few = bag.few.split(' ');
     assert.deepEqual([few.length, bag.families.length], [8, 8], bag.name);
-    for (const sig of few) assert.ok(symbolsOf(bag).includes(sig), sig);
+    for (const sig of few) assert.ok(sig === '-' || symbolsOf(bag).includes(sig), sig);
   }
   // The first line of a tray says how many columns it has.
   for (const { lines } of [...bags, ...tabs].flatMap(({ trays }) => trays)) {
@@ -70,20 +73,24 @@ test('typed notation goes through the parser, including groups outside the menu'
   assert.equal(surface('∗∞∞∞').sig, '*iii');
   assert.equal(surface('2,3,11').sig, '2.3.11');
   assert.equal(surface('○').sig, 'o');
+  // No order is 1 or 0, so 12 is one of them. Alone it stands after a dot, or in brackets.
+  for (const text of ['12x', '(12)x', '.12x']) assert.equal(surface(text).sig, '.12x', text);
+  assert.deepEqual(['.12x', '2*.10', 'i.10'].map(typeset), ['(12)×', '2∗(10)', '∞,10']);
   for (const text of ['', 'invalid', '23', '*238c', '2.3.100']) assert.throws(() => surface(text));
   for (const text of ['.', '*.', '5.', '∗7•']) assert.throws(() => surface(text), /Rosettes/);
   // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
-  for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞'])
-    assert.throws(() => surface(text), /Friezes/);
+  for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞', '2i2', '*i22'])
+    assert.equal(surface(text).rims.length, 2, text);
   for (const text of ['*iii', '*23i', '23i']) assert.equal(surface(text).kind, 'H', text);
 });
 
 // Gauss and Bonnet give the area of a cell from how its outline turns, and Conway's
-// cost gives it from the symbol. A flat cell has area 2.
+// cost gives it from the symbol. A flat cell has area 2. A period of a strip has area 4, and holds
+// as many cells as there are ways to turn it.
 test('every cell has the area that its symbol predicts', () => {
   const closed = catalog.filter((sig) => !/[f_]/.test(sig));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
-    const { G, cost, walls, vertices } = surface(sig);
+    const { G, cost, rims, walls, vertices } = surface(sig);
     const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
     const turns = ring.map(({ normal, to }, i) => {
       const next = ring[(i + 1) % ring.length].normal;
@@ -92,7 +99,8 @@ test('every cell has the area that its symbol predicts', () => {
     const curved = (walls.length ? TAU : 2 * TAU) - total(turns);
     assert.ok(Math.abs(curved - TAU * (2 - cost)) < 1e-6, sig);
     const flat = total(vertices.map((p, i) => cross(p, vertices[(i + 1) % vertices.length])[2])) / 2;
-    assert.ok(G.curvature || Math.abs(flat - 2) < 1e-6, sig);
+    const area = !rims ? 2 : sig === 'ii' ? 4 : ['2*i', '*22i'].includes(sig) ? 1 : 2;
+    assert.ok(G.curvature || Math.abs(flat - area) < 1e-6, sig);
   }
 });
 
@@ -100,6 +108,10 @@ test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
     const { G, group, walls, generators } = surface(sig);
     for (const [i, wall] of walls.entries()) {
+      if (wall.what.type === 'rim') {
+        assert.deepEqual(group.wallWords[i], [], sig);
+        continue;
+      }
       const matrix = group.wallWords[i].reduce((m, letter) => {
         const { matrix } = generators[Math.abs(letter) - 1];
         return mul(m, letter < 0 ? G.inverse(matrix) : matrix);

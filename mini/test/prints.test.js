@@ -62,7 +62,8 @@ test('Quotient paints a surface and not its cell, so its pieces go on across eve
       const { hue, side } = pieceAt(scene, frame);
       return [hue, side];
     };
-    for (const { inward, outward } of walls) {
+    for (const { inward, outward, what } of walls) {
+      if (what.type === 'rim') continue; // there is nothing beyond
       // Places near the wall, off every line of symmetry, and where the fold takes them.
       const foot = G.lift(G.mix(center, apply(outward, center), 0.55));
       for (const angle of [0.3, 1.7, 2.9, 4.6]) {

@@ -11,7 +11,7 @@ import { letterName, reverse, substitute } from '../words.js';
 // short translation before a long one. The observer breaks the remaining
 // ties. Two mirrors through the pole of a sphere are equally far away, so
 // compare their slopes. Links to *223 and *22(10) list them in reverse.
-const ranks = ['mirror', 'roto', 'turn', 'limit', 'glide', 'slide'];
+const ranks = ['mirror', 'roto', 'turn', 'limit', 'glide', 'slide', 'rim'];
 function preference(corners) {
   const reversed = ['3,2,2', '10,2,2'].includes(String(corners.toSorted((a, b) => b - a)));
   return (a, b) => {
@@ -125,10 +125,13 @@ function eliminate(gens, relations, wallWords, keep) {
 
 export function presentation({ G, walls }, { sig, corners }) {
   const { sides, named } = sidesOf(walls, corners);
-  const all = relationsOf(sides, named);
-  const words = sides.map((side) => [side.letter]);
-  const keep = /^o+$/.test(sig) ? cuffs(named, all) : [];
-  const { gens, relations, wallWords } = eliminate(named, all, words, keep);
+  // The rims of a strip come last. They are no motions of the group, so what speaks of them goes.
+  const own = named.filter((side) => side.what.type !== 'rim');
+  const isOwn = (letter) => Math.abs(letter) <= own.length;
+  const all = relationsOf(sides, named).filter((word) => word.every(isOwn));
+  const words = sides.map((side) => [side.letter].filter(isOwn));
+  const keep = /^o+$/.test(sig) ? cuffs(own, all) : [];
+  const { gens, relations, wallWords } = eliminate(own, all, words, keep);
   const generators = gens.map(({ wall, outward, what }, i) => ({
     name: letterName(i),
     word: [i + 1],

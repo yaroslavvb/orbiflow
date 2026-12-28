@@ -59,7 +59,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | To change | Start here |
 | --- | --- |
-| Symbols and their cells | [signature.js](surface/signature.js), then the table of a geometry: [sphere.js](surface/sphere.js), [wallpaper.js](surface/wallpaper.js) or, for the cuts of a hyperbolic surface, [plan.js](surface/hyperbolic/plan.js) |
+| Symbols and their cells | [signature.js](surface/signature.js), then the table of a geometry: [sphere.js](surface/sphere.js), [flat.js](surface/flat.js) or, for the cuts of a hyperbolic surface, [plan.js](surface/hyperbolic/plan.js) |
 | Metrics and isometries | [math.js](math.js), and [motions.js](motions.js) to recognize one |
 | The fold into the cell | [fold.js](fold.js) for the camera and the shaders, [shader.js](surface/shader.js) for the rest of what a shader knows of a surface |
 | Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |

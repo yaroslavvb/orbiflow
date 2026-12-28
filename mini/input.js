@@ -46,7 +46,7 @@ export function input(canvas, state, eye, { reset, aim }) {
   let over; // whether the hand has been over the picture since it came down
   function gesture({ at, about, way, holds, runs, source = holds ? 'drag' : 'pinch' }) {
     const { G } = state.scene;
-    const { toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
+    const { toModel, edge, slide, pans, centered, level, round, inset = 0.002 } = state.chart;
     const { center, radius, zoom: scale } = eye.view();
     const [dx, dy, angle, zoom] = way;
     const by = [dx / radius, -dy / radius];
@@ -86,7 +86,7 @@ export function input(canvas, state, eye, { reset, aim }) {
         const doublings = level || (held && !runs) ? 0 : 5;
         // What was let go near the rim or beyond it runs on a little further in, and beside
         // the picture all goes by the middle.
-        const near = runs && source !== 'wheel' ? upTo([0, 0], place, 0.1) : place;
+        const near = runs && source !== 'wheel' && inset > 0 ? upTo([0, 0], place, 0.1) : place;
         const a = held && (over || !runs) ? near : [0, 0];
         const b = sum(a, times(0.5 ** doublings, by));
         // Over the rim a finger holds the last point that it had, and takes it up again where
@@ -110,7 +110,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     // A ball stays in the middle of the screen, and a band at its height. There the model
     // slides back under the fingers. Play has every picture by its middle.
     if (zoom) {
-      const stays = level || (G.curvature > 0 && !pans);
+      const stays = (level && !round) || (G.curvature > 0 && !pans);
       eye.zoom(Math.exp(zoom), stays || (state.playing && !pans) ? center : still);
       const then = times(radius / eye.view().radius, [x, y]);
       if (stays && !state.playing && allowed([x, y]) && allowed(then)) move([x, y], then);

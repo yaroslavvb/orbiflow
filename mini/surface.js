@@ -4,6 +4,7 @@
 import { homeOf } from './fold.js';
 import { TAU, near, spaces, times, total } from './math.js';
 import { cellOf } from './surface/cell.js';
+import { flat } from './surface/flat.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { marksOf } from './surface/marks.js';
 import { pathsOf } from './surface/paths.js';
@@ -12,18 +13,17 @@ import { presentation } from './surface/presentation.js';
 import { shaderOf } from './surface/shader.js';
 import { parseSignature, tooLarge } from './surface/signature.js';
 import { sphere } from './surface/sphere.js';
-import { wallpaper } from './surface/wallpaper.js';
 
 // Each geometry returns its named features, the tiles of Quotient, the opening view and a reader
 // and a writer of saved views. It gives either the faces of the cell, each as the motion over it
-// to a neighbor, or some steps that generate the group.
-const compilers = { S: sphere, E: wallpaper, H: hyperbolic };
+// to a neighbor, or some steps that generate the group. A strip has its rims beside them.
+const compilers = { S: sphere, E: flat, H: hyperbolic };
 export function surface(text) {
   const signature = parseSignature(text);
   const { sig, kind, cost } = signature;
   const G = spaces[kind];
   const { center, steps, faces, features, ...rest } = compilers[kind](signature);
-  const cell = cellOf(G, { center, steps, faces });
+  const cell = cellOf(G, { center, steps, faces, rims: rest.rims });
   const { walls, vertices, world } = cell;
   // By Gauss and Bonnet the angles of a closed cell tell its area, and so does the cost. Far out in a
   // very large cell the numbers fail, and then the two differ.

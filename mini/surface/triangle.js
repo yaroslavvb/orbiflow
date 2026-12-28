@@ -1,4 +1,4 @@
-// The groups of a triangle and the features of a surface, for the tables of sphere.js and wallpaper.js.
+// The groups of a triangle and the features of a surface, for the tables of sphere.js and flat.js.
 import { mirrored } from './tiles.js';
 
 // A feature is seen from a frame at its point.

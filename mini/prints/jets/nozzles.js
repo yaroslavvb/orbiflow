@@ -80,13 +80,15 @@ function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
     jet(along(home, length / 4), left, 0.5 * radius),
     jet(along(home, length / 4), right, 1.2 * radius, -0.3),
   ];
+  // From the end of a strip the stream goes in over the rim.
+  const end = ({ home }) => [jet(home, left, 2.2 * radius, 0.3)];
   // A bare surface has no point to blow from.
   function free({ home }) {
     const out = kind === 'S' ? [0.6, 1.5, 0.6, 1.5] : [0.6, 0.6];
     return out.map((d, own) => jet(home, 0.4 + (own * TAU) / out.length, d, 1.75, { own }));
   }
 
-  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, halfFunnel, free };
+  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, halfFunnel, end, free };
   const ideal = { cone: cusp, corner: idealCorner };
   return features.flatMap((feature, i) => {
     const rule = (feature.order === Infinity ? ideal : rules)[feature.kind];

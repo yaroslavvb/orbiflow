@@ -112,7 +112,7 @@ test("Mercator's map keeps its equator on the screen", () => {
 });
 
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {
-  for (const sig of Object.values(example))
+  for (const sig of [example.S, example.E, example.H])
     for (const dir of [0, 45, 90, 180, 315]) {
       const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
       const { eye } = stand(state);
@@ -125,6 +125,29 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
       assert.ok(d > 0);
       close([step[2] / d, step[5] / d], [Math.cos(angle), Math.sin(angle)], sig);
     }
+});
+
+test('a strip goes to the right or to the left and stays level, whatever wall it crosses', () => {
+  for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'])
+    for (const [dir, way] of [
+      ['cw', 1],
+      ['ccw', -1],
+    ]) {
+      const { eye } = stand(load(`#k=${sig}&dir=${dir}&play=1`));
+      assert.equal(Math.abs(eye.bearing()), way > 0 ? 0 : 180, sig);
+      for (let i = 0; i < 300; i++) {
+        const before = eye.pose().matrix;
+        const { step } = eye.expose(1 / 60);
+        const { matrix } = eye.pose();
+        close([matrix[1], matrix[3], matrix[5]], [0, 0, 0], sig);
+        // It goes one way on the screen, at a period in six seconds once it has its pace.
+        if (i > 30) close(step, (eye.view().radius * 2) / 2.35 / 360, sig, 1e-2);
+        const [, , x] = mul(inv(before), matrix);
+        if (Math.abs(matrix[0] - before[0]) < 1e-9 && Math.abs(x) < 0.1) assert.ok(x * way > 0, sig);
+      }
+    }
+  assert.throws(() => load('#k=22i&dir=90'), /No such trajectory/);
+  assert.equal(load('#k=22i').path.id, 'cw');
 });
 
 test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
@@ -326,7 +349,7 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       [4, [0, 0]],
     ]) {
       const state = load(
-        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332' }[kind]}&chart=${id}&play=1&rate=2`,
+        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332', strip: 'ii' }[kind]}&chart=${id}&play=1&rate=2`,
       );
       // Without walls the pose stays in one tile.
       state.scene = { ...state.scene, walls: [] };

@@ -24,7 +24,7 @@ export const screens = [
   { width: 443, height: 771 },
   { width: 448, height: 875 },
 ];
-export const example = { H: '*642', E: 'o', S: '*532' };
+export const example = { H: '*642', E: 'o', S: '*532', strip: '22i' };
 // The equal-area disc is for balls without a symmetry to the opposite point.
 export const sampleFor = ({ kind, opposite }) => (opposite === false ? '332' : example[kind]);
 export const load = (hash) => update({}, decode(hash));

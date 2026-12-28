@@ -75,10 +75,11 @@ function pathList(viewer) {
   return el('div.keys.options', ...keys);
 }
 export function playCard(viewer) {
-  const text = 'Aim the dial or choose a motion, and Play starts. Press the motion again to let it go.';
+  const text = 'Choose a way to go, and Play starts. Press a motion again to let it go.';
+  const dial = viewer.state.scene.rims ? [] : [directionDial(viewer)]; // a strip goes along only
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
-  const aim = el('div.aim.line', directionDial(viewer), pathList(viewer));
+  const aim = el('div.aim.line', ...dial, pathList(viewer));
   return [help, note, el('div#play-card.card', paceRow(viewer), aim)];
 }
 

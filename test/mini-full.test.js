@@ -16,7 +16,7 @@ import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
-import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature } from '../src/signature.js';
+import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature, sigTokenOf } from '../src/signature.js';
 import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
 import {
   PEIRCE_K,
@@ -28,6 +28,7 @@ import {
   unprojectSphere,
 } from '../src/sphere-chart.js';
 import {
+  EUCLID_FRIEZE_CHARTS,
   EUCLID_WALLPAPER_CHARTS,
   euclidChartGeom,
   projectEuclid,
@@ -47,6 +48,7 @@ import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 import { surface } from '../mini/surface.js';
+import { parseSignature } from '../mini/surface/signature.js';
 import { assign } from '../mini/time-color.js';
 import { decode, encode, fullLink } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
@@ -84,11 +86,22 @@ test('the two apps have the same screens, period and symbols', () => {
   assert.deepEqual([SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY], [40, 'orbiflow.skipLog.disabled']);
   for (const sig of catalog) {
     const parsed = fullSignature(sig);
-    assert.ok(!parsed.rosette && !parsed.frieze, sig);
+    assert.ok(!parsed.rosette, sig);
+    assert.equal(!!parsed.frieze, !!surface(sig).rims, sig);
   }
   for (const { key, sig } of Object.values(FRIEZE_INFO))
-    for (const text of [key, sig]) assert.throws(() => surface(text), /Friezes/);
+    for (const text of [key, sig]) assert.equal(surface(text).sig, key);
   for (const sig of Object.keys(WALLPAPER_INFO)) assert.equal(surface(sig).kind, 'E', sig);
+});
+
+test('both apps write the name of a finite orbifold alike, and read it', () => {
+  const families = ['NN', '*NN', 'N*', 'Nx', '22N', '*22N', '2*N'];
+  const names = families.flatMap((name) => [2, 5, 9, 10, 57, 99].map((n) => name.replaceAll('N', `(${n})`)));
+  for (const text of [...names, '1', '*', 'x', '332', '3*2', '*332', '432', '*432', '532', '*532']) {
+    const { sig, kind } = parseSignature(text);
+    assert.deepEqual([kind, sig], ['S', sigTokenOf(fullSignature(text))], text);
+    assert.equal(parseSignature(sig).sig, sig);
+  }
 });
 
 test('what a tray of Mini is called is true of every surface that lies on it', () => {
@@ -108,8 +121,8 @@ test('what a tray of Mini is called is true of every surface that lies on it', (
     'The modular surface and the ideal triangle', 'Closed surfaces, a punctured torus and a pillow']);
 });
 
-// The full app has a rosette, a frieze and a colored triangle group more. What it says of
-// the others stands here in Mini's symbols, a dash where a place stays free.
+// The full app has rosettes and a colored triangle group more. What it says of the others
+// stands here in Mini's symbols, a dash where a place stays free.
 test('the catalog has the bags, the trays and the tabs of the full app', () => {
   function read(text) {
     try {
@@ -130,14 +143,14 @@ test('the catalog has the bags, the trays and the tabs of the full app', () => {
         .replace(/( -)+$/, ''),
     );
   const mine = ({ lines }) => lines.split('/').map((line) => line.replace(/( -)+$/, ''));
-  const kinds = cats.filter(({ id }) => id !== 'rosettes' && id !== 'friezes');
+  const kinds = cats.filter(({ id }) => id !== 'rosettes');
   assert.equal(kinds.length, bags.length);
   for (const kind of kinds) {
     const { hue } = LOOKS[kind.id];
     const bag = bags.find((b) => b.hue === hue);
     const few = peekOf(kind);
-    assert.equal(few.map(({ entry }) => symbol(entry)).join(' '), bag.few);
-    assert.equal(few.map(({ k }) => Math.min(3, k)).join(''), bag.families);
+    const own = bag.few.split(' ').flatMap((sig, i) => (sig === '-' ? [] : [sig + bag.families[i]]));
+    assert.deepEqual(few.map(({ entry, k }) => symbol(entry) + Math.min(3, k)), own);
     assert.deepEqual(
       bag.trays.map(mine),
       traysOf(kind).map((tray) =>
@@ -207,6 +220,9 @@ test('the perspectives, their order and what the menu shows of them are those of
   // Only Mini has the upper half-plane in its card at all times.
   assert.deepEqual(ids('*642', true), [...CHARTS_OFFERED, ...CHARTS_MORE, 'uhp']);
   assert.deepEqual(ids('*442', true), EUCLID_WALLPAPER_CHARTS);
+  // It calls the strip of a frieze a plane, and so may a link.
+  assert.deepEqual(ids('*ii', true), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
+  assert.equal(load('#k=*ii&chart=plane').chart.id, 'strip');
   for (const [sig, kind] of [
     ['332', 'noncentro'],
     ['*532', 'centro'],
@@ -238,6 +254,25 @@ test('the maps of a ball and the two balls of a plane are those of the full app'
       const [u, v] = write(G, full);
       close(chart.toModel([(u - G.cx) / unit, (G.cy - v) / unit]), p, id, 1e-6);
       close(chart.toModel(chart.fromModel(p)), p, id, 1e-6);
+    }
+  }
+});
+
+test('the two charts of a strip are those of the full app, whatever the colors make of the ring', () => {
+  for (const [tc, id, shown, copies] of [
+    ['', 'strip', 'plane', 8],
+    ['', 'ring', 'ring', 8],
+    ['&tc=c3.1', 'ring', 'ring', 9],
+    ['&tc=c5.1_t4.1', 'ring', 'ring', 20],
+  ]) {
+    const { chart } = load(`#k=ii&chart=${id}${tc}`);
+    const G = euclidChartGeom(shown, 1000, 1000, { subtype: 'frieze', ringCopies: copies });
+    for (const [x, y] of [-0.7, -0.4, 0.1, 0.5].flatMap((x) => [-0.6, -0.3, 0.2, 0.4].map((y) => [x, y]))) {
+      if (chart.edge([x, y]) < 0) continue;
+      const p = chart.toModel([x, y]);
+      close(p, unprojectEuclid(G, G.cx + x * G.Rpx, G.cy - y * G.Rpx).p, id, 1e-6);
+      const [u, v] = projectEuclid(G, p);
+      close(chart.fromModel(p), [(u - G.cx) / G.Rpx, (G.cy - v) / G.Rpx], id, 1e-6);
     }
   }
 });
@@ -429,6 +464,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
       const u = (i + 0.5) / count;
       const far = { S: Math.acos(1 - 2 * u), E: 5 * Math.sqrt(u), H: 2 * Math.atanh(0.9 * Math.sqrt(u)) };
       const place = G.polar(far[G.kind], 2.399963 * i);
+      if (scene.rims) place[1] /= 5; // into the strip
       const { hue, side } = pieceAt(scene, homeOf(scene, compose(camera, G.lift(place))));
       const color = skinInk(rule, apply(inv(model.st.view), place));
       const [light, deep] = hue == null ? [[], []] : tones[hue];

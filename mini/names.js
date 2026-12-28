@@ -5,7 +5,10 @@ import { keeps } from './motions.js';
 
 // A symbol as it is set. The field reads it back.
 const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
-export const typeset = (sig) => (sig === 'o' ? '○' : sig.replace(/[*xi._]/g, (letter) => signs[letter]));
+export const typeset = (sig) =>
+  sig === 'o'
+    ? '○'
+    : sig.replace(/(?<![\di])\.(\d+)/g, '($1)').replace(/[*xi._]/g, (letter) => signs[letter]);
 
 // One word for each kind of motion, that of the full app, wherever a motion is named.
 const kinds = {
@@ -41,7 +44,7 @@ export const motionTitle = ({ type, center, order }) =>
   type === 'roto' && order === 2 ? 'point reflection' : (center ? order + '-fold ' : '') + kinds[type];
 
 // Name the motions of any generating set after the places they keep.
-export function namesOf({ places }, generators) {
+export function namesOf({ places, rims }, generators) {
   const corners = places.filter((p) => p.kind === 'corner');
   function nameOf(generator) {
     const { type } = generator.what;
@@ -51,9 +54,10 @@ export function namesOf({ places }, generators) {
     // The two ports of a handle keep one slide, so leave their sign out of its name.
     if (type !== 'mirror') return placeName({ ...place, label: place.label.replace(/[⁺⁻]/, '') });
     // A mirror is named after the corners at its ends. The cell can cut it short, and
-    // then only one is found. If there are just two the other is known. Else it is ∗.
+    // then only one is found. If there are just two the other is known. Else it is ∗, as for one that
+    // runs to the rim of a strip.
     if (hits.length === 1 && place.kind === 'corner')
-      hits = corners.length === 2 ? corners : [{ ...place, label: '∗' }];
+      hits = corners.length === 2 && !rims ? corners : [{ ...place, label: '∗' }];
     const [a, b] = hits;
     const icon = { shape: type, colors: hits.slice(0, 2).map((p) => p.color) };
     return named(b ? [word(a), { text: '–' }, word(b)] : [word(a)], icon);

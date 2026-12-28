@@ -39,7 +39,7 @@ export function placesOf(scene) {
     return ['c' + cuts + end, symbols[kind]];
   }
   const places = features
-    .filter((f) => f.kind !== 'free')
+    .filter((f) => !['free', 'end'].includes(f.kind))
     .map((f) => {
       const { kind, order, number, home } = f;
       const [id, label] = idAndLabel(f);

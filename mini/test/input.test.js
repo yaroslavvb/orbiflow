@@ -86,12 +86,15 @@ test('a key that comes down while a slide runs out is not about it, and a pinch 
   close(deed([...slide.map((p) => finger(p)), ...Array(8).fill(pinch)]).zoom, 0.2, 'a pinch');
 });
 
+// Where a hand is on the picture. The middle of a ring is a hole.
+const middleOf = ({ middle: [x, y] = [0, 0] }, eye) => [x * eye.view().radius, -y * eye.view().radius];
+
 test('wheel and trackpad actions stay distinct across all projections', () => {
   for (const chart of charts) {
     const { id } = chart;
     const { eye, step, send } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
     const start = eye.pose();
-    send('wheel', { deltaX: 12, deltaY: 3 });
+    send('wheel', { deltaX: 12, deltaY: 3, at: middleOf(chart, eye) });
     step(1);
     assert.notDeepEqual(eye.pose(), start, id);
     close(eye.pose().zoom, start.zoom);
@@ -103,7 +106,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     send('wheel', { deltaY: 20, shiftKey: true });
     step(45);
     close(eye.pose().zoom, zoomed.zoom);
-    if (id === 'band') assert.deepEqual(eye.pose(), zoomed);
+    if (chart.level) assert.deepEqual(eye.pose(), zoomed);
     else assert.notDeepEqual(eye.pose().matrix, zoomed.matrix, id);
     // Two fingers on a trackpad part and turn, as Safari tells of them, and then rest.
     const { turned } = eye.view();
@@ -116,7 +119,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     send('gestureend', { scale: 2, rotation: 10 });
     step(45);
     close(eye.pose().zoom, 2 * zoomed.zoom);
-    if (id !== 'band') close(eye.view().turned - turned, (-10 * Math.PI) / 180, id);
+    if (!chart.level) close(eye.view().turned - turned, (-10 * Math.PI) / 180, id);
   }
 });
 
@@ -131,12 +134,12 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
       const { eye, step, send } = stand(state);
       const { G } = state.scene;
       const before = eye.pose().course;
-      send('wheel', { deltaX, deltaY });
+      send('wheel', { deltaX, deltaY, at: middleOf(chart, eye) });
       step(8);
       return G.dist(ORIGIN, placeOf(mul(G.inverse(before), eye.pose().course)));
     }
     close(way(162, 2) / way(40.5, 0.5), 4, id, 0.02);
-    close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);
+    if (kind !== 'strip') close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);
   }
 });
 

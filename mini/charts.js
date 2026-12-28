@@ -1,6 +1,6 @@
 // A chart maps the picture, in view radii with y pointing up, to the model. It has
 //   id, name   for links, for the list and for its icon in ui/icons.js
-//   kind       the geometry that it shows, S, E or H
+//   kind       the geometry that it shows, S, E or H, or the strip of a frieze up to its rims
 //   toModel    the map, and glsl, the same as the body of a function of z in a shader
 //   fromModel  the way back, or null for a point out of sight, to tell how far a
 //              picture goes, and backGLSL, the same as the body of a function of p in a
@@ -20,10 +20,11 @@
 //   setting    a number of its own, whose name is its key in a link. See tune below
 //   aside      no place in the menu, only in the card
 //   opposite   surfaces only with, or only without, a symmetry to the opposite point
+//   middle     a place to tell its scale by, where that is not its center
 // A surface opens in the first chart of its geometry.
 import * as lee from './charts/lee.js';
 import * as peirce from './charts/peirce.js';
-import { apply, clamp, compose, horo, mix, mul, times, transpose } from './math.js';
+import { apply, clamp, compose, cross, horo, mix, mul, spaces, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without limits of its own.
 export const zoomRange = [0.18, 128];
@@ -37,7 +38,7 @@ const infinite = { edge: () => 1, edgeGLSL: '1.' };
 const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
 const tilt = [1, 0, 0, 0, c, s, 0, -s, c];
 const tiltGLSL = `mat3(${transpose(tilt)})`;
-const radian = 2.35; // of the ball, to a view radius in Mercator's map
+const wide = 2.35; // radians of the ball in Mercator's map, or units of a strip, to a view radius
 const stereographic = {
   kind: 'S',
   toModel([x, y]) {
@@ -116,11 +117,28 @@ export function tune(chart, { cost }, asked) {
   return { ...chart, ...at(value), setting: { ...setting, own, value, chosen } };
 }
 
+// A strip lies level, whatever the hand does, and a hand can take hold of it from anywhere.
+const strip = { kind: 'strip', level: true, inset: -Infinity };
+const sideways = (way) => (t) => spaces.E.slide(t * way);
+// So many periods of it closed to a ring, whose middle line has a radius of 0.54. The hand turns
+// it by as much of its way as goes round the middle.
+function ring(periods) {
+  const k = periods / Math.PI; // units of the strip to a radian
+  const [outer, inner] = [1, -1].map((y) => 0.54 * Math.exp(y / k));
+  return {
+    uniforms: { setting: [k, 1 / k] },
+    edge: (z) => Math.min(outer - length(z), length(z) - inner),
+    toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
+    fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
+    slide: (a, b) => sideways((k * cross([...a, 0], [...b, 0])[2]) / Math.max(length(a) * length(b), 1 / 16)),
+  };
+}
+
 // Translations of the hyperbolic plane across and up the picture.
 const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
 const up = (d) => [1, 0, 0, 0, Math.cosh(d), Math.sinh(d), 0, Math.sinh(d), Math.cosh(d)];
 
-function strip([x, y], most) {
+function banded([x, y], most) {
   const u = quarter * x;
   const v = quarter * clamp(y, -most, most);
   return [Math.sinh(u) / Math.cos(v), Math.tan(v), Math.cosh(u) / Math.cos(v)];
@@ -140,7 +158,7 @@ export const charts = [
     zoom: [1, 128],
     edge: ([, y]) => 1 - Math.abs(y),
     edgeGLSL: '1.-abs(z.y)',
-    toModel: (z) => strip(z, 0.9999),
+    toModel: (z) => banded(z, 0.9999),
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;
       return vec3(sinh(a.x),sin(a.y),cosh(a.x))/max(.0001,cos(a.y));`,
@@ -150,8 +168,8 @@ export const charts = [
     // the line, and up or down from it. By the edge a small step would be a very long way.
     slide(a, b, stand) {
       const from = stand.depth;
-      const p = apply(up(from), strip(a, 0.955));
-      const q = strip(b, 0.955);
+      const p = apply(up(from), banded(a, 0.955));
+      const q = banded(b, 0.955);
       const wide = Math.hypot(1, q[0]);
       const to = Math.asinh(p[1] / wide) - Math.asinh(q[1] / wide);
       stand.depth = clamp(to, -8, 8); // further off numbers fail, so another line has to do
@@ -243,6 +261,33 @@ export const charts = [
       vec3 seen = ${tiltGLSL}*vec3(k*u,k-1.);
       return seen.z > 0. ? seen.xy : vec2(2.);`,
   },
+  {
+    id: 'strip',
+    name: 'Flat strip',
+    ...strip,
+    edge: ([, y]) => 1 / wide - Math.abs(y),
+    edgeGLSL: `${1 / wide}-abs(z.y)`,
+    toModel: ([x, y]) => [wide * x, wide * y, 1],
+    fromModel: ([x, y]) => [x / wide, y / wide],
+    slide: ([x], [u]) => sideways(wide * (x - u)),
+    glsl: `return vec3(${wide}*z,1.);`,
+    backGLSL: `return p.xy/${wide};`,
+  },
+  {
+    id: 'ring',
+    name: 'Conformal ring',
+    ...strip,
+    ...discEdge,
+    middle: [0, 0.54],
+    at: ring,
+    ...ring(8),
+    edgeGLSL: 'min(.54*exp(setting.y)-length(z),length(z)-.54*exp(-setting.y))',
+    // The angle leaps at the bottom, and the slopes of the picture with it. There take the one that
+    // leaps at the top.
+    glsl: `float a = atan(z.x,z.y), b = atan(-z.x,-z.y)+PI;
+      return setting.x*vec3(fwidth(a) > fwidth(b)+.1 ? b : a,log(length(z)/.54),setting.y);`,
+    backGLSL: 'vec2 a = p.xy*setting.y; return .54*exp(a.y)*vec2(sin(a.x),cos(a.x));',
+  },
   { id: 'globe', name: '3D globe', ...globe },
   { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
   {
@@ -261,16 +306,16 @@ export const charts = [
     tall: 0.94,
     ...infinite,
     toModel([x, y]) {
-      const c = 1 / Math.cosh(radian * y);
-      return [Math.sin(radian * x) * c, Math.tanh(radian * y), Math.cos(radian * x) * c];
+      const c = 1 / Math.cosh(wide * y);
+      return [Math.sin(wide * x) * c, Math.tanh(wide * y), Math.cos(wide * x) * c];
     },
     fromModel: ([x, y, t]) =>
-      times(1 / radian, [Math.atan2(x, t), Math.asinh(y / Math.max(1e-9, Math.hypot(x, t)))]),
-    glsl: `vec2 a = z*${radian};
+      times(1 / wide, [Math.atan2(x, t), Math.asinh(y / Math.max(1e-9, Math.hypot(x, t)))]),
+    glsl: `vec2 a = z*${wide};
       return vec3(sin(a.x),sinh(clamp(a.y,-30.,30.)),cos(a.x))/cosh(clamp(a.y,-30.,30.));`,
     backGLSL: `float x = atan(p.x,p.z);
-      x += TAU*floor((z.x*${radian}-x)/TAU+.5);
-      return vec2(x,arsinh(p.y/max(1e-9,length(p.xz))))/${radian};`,
+      x += TAU*floor((z.x*${wide}-x)/TAU+.5);
+      return vec2(x,arsinh(p.y/max(1e-9,length(p.xz))))/${wide};`,
   },
   // A symmetry that takes each point to the opposite one makes half of a ball enough.
   {
