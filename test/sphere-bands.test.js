@@ -8,13 +8,14 @@ import { pick } from '../tools/lib/devices.mjs';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
-import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere } from '../src/sphere-chart.js';
+import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere, sheetOf, sheetScreen } from '../src/sphere-chart.js';
+import { bandRadius, weaveCoats } from '../src/sphere-bands.js';
 import { makeModel, parseSignature, applyView } from '../src/model.js';
 import { sceneSphere } from '../src/sphere.js';
 import { collars } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { weave } from '../src/weave.js';
-import { I3, apply3, dot3, transpose3 } from '../src/gl-math.js';
+import { I3, apply3, dot3, transpose3, cross3, norm3, sub3, combine3 } from '../src/gl-math.js';
 
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9'], GROUND = '#000000', EDGE = '#070b0b';
 
@@ -63,10 +64,11 @@ const PRINTS = {
   chain: (m) => ({ collar: collars(m) }), rings: (m) => ({ collar: printOf(m, null, 'rings') }), ripples: (m) => ({ collar: printOf(m, null, 'ripples') }), pebbles: (m) => ({ collar: printOf(m, null, 'pebbles') }),
   weave: (m) => ({ sphereWeave: weave(m) }), kagome: (m) => ({ sphereWeave: weave(m), woven: true }),
 };
-/** What each of the two paints of that ball in that chart, as a question: (x, y) => the ink there, null beside the ball. */
-function painted(sig, print, chart, { width: W, height: H }, zoom) {
+/** What each of the two paints of that ball in that chart, as a question: (x, y) => the ink there, null beside the ball. turned: how the ball stands, of its model. */
+function painted(sig, print, chart, { width: W, height: H }, zoom, turned = null) {
   const m = makeModel(parseSignature(sig)), page = swapGlobals({ Path2D: Path, document: { createElement: keeping }, window: { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) } });
   assert.ok(applyView(m, '-0.2385222_0.906087_-0.0706005_0.3422413'));
+  if (turned) m.st.view = turned(m);
   try {
     const viewS = m.st.view, G = sphereChartGeom(chart, W, H, null, zoom), scene = sceneSphere(m.st), canon = sceneSphere({ ...m.st, view: I3 });
     const o = { kind: 'S', dark: true, ground: GROUND, edge: EDGE, colors: COLORS, collar: [], names: null, marks: false, sel: { cones: new Set() }, zoom, scene, sphereView: viewS, ...PRINTS[print](m) };
@@ -85,12 +87,12 @@ function painted(sig, print, chart, { width: W, height: H }, zoom) {
     return { byCard, byCanvas: (x, y) => (unprojectSphere(G, x, y) ? inkAt(canvas.laid, x, y) : null) };
   } finally { page.restore(); }
 }
-/** Over a net of places: how much of the picture each of the two inks, and at how many of the places that either inks the other has no such ink within a px. */
-function compared(sig, print, chart, { viewport: size }, zoom = 1) {
-  const { byCard, byCanvas } = painted(sig, print, chart, size, zoom), NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+/** Over a net of places, of the whole picture or of `box` of it: how much of them each of the two inks, and at how many of those that either inks the other has no such ink within a px. */
+function compared(sig, print, chart, { viewport: size }, zoom = 1, { turned = null, box = [0, 0, size.width, size.height] } = {}) {
+  const { byCard, byCanvas } = painted(sig, print, chart, size, zoom, turned), NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
   let n = 0, card = 0, canvas = 0, other = 0;
   for (let j = 0; j < 36; j++) for (let i = 0; i < 36; i++) {
-    const x = ((i + 0.5) / 36) * size.width, y = ((j + 0.5) / 36) * size.height, a = byCard(x, y);
+    const x = box[0] + ((i + 0.5) / 36) * box[2], y = box[1] + ((j + 0.5) / 36) * box[3], a = x > 0 && x < size.width && y > 0 && y < size.height ? byCard(x, y) : null;
     if (a === null) continue;
     const b = byCanvas(x, y);
     n++; card += a !== ''; canvas += b !== '';
@@ -108,6 +110,26 @@ for (const chart of SPHERE_CHARTS) test(`${chart}: the canvas lays the bands of 
       if (sig === '33' && zoom > 1) continue;                                          // (so near by there is hardly a band in sight)
       assert.ok(r.card > 0.005 && r.other < 0.045 && Math.abs(r.canvas - r.card) < 0.06 * r.card + 0.004, `${chart}, ${sig} ${print} on ${screen.id} at zoom ${zoom}: ${told(r)}`);
     }
+  }
+});
+
+/** The ball turned so that the middle of the weave's first band goes by that point of it, `off` (radians) to its side, on that heading. */
+function goingBy(m, knot, off, heading) {
+  const frame = (a, b) => { const c = norm3(combine3(1, b, -dot3(a, b), a)); return [a, c, cross3(a, c)]; };
+  const { pts: [q, next] } = weave(m).bands[0], along = norm3(sub3(next, q)), [, e, f] = frame(knot, Math.abs(knot[0]) < 0.5 ? [1, 0, 0] : [0, 1, 0]);
+  const from = frame(combine3(Math.cos(off), q, Math.sin(off), norm3(cross3(q, along))), along), to = frame(knot, combine3(Math.cos(heading), e, Math.sin(heading), f));
+  return Array.from({ length: 9 }, (_, i) => from.reduce((sum, a, k) => sum + to[k][Math.floor(i / 3)] * a[i % 3], 0));
+}
+// A strand's copies on the two sides of a knot meet in a line through it. Until Sun 27 Dec 2026 each ended a step before that line, and the ground was seen between them;
+// on Mercator's strip a band that has a pole of the ball under it ended in the air, where the pole's whole end of the strip is that band's.
+for (const chart of SPHERE_CHARTS.filter(sheetOf)) test(`${chart}: a band that goes over a knot of the sheet covers it, on either side of the knot and on every heading`, (t) => {
+  // (the ends of Mercator's strip come into the picture from afar)
+  const screen = SCREENS[1], { width: W, height: H } = screen.viewport, zoom = sheetOf(chart).half ? 1 : 0.3, G = sphereChartGeom(chart, W, H, null, zoom);
+  for (const [k, knot] of sheetOf(chart).knots.entries()) for (const [print, part, heading] of [['weave', -0.7, 0.3], ['weave', 0.4, 1.9], ['kagome', 0.4, 0.3]]) {
+    const off = (m) => part * weaveCoats(weave(m).bands[0], print === 'kagome', bandRadius(G.RpxBase)).body, at = sheetScreen(G, knot);
+    const r = compared('*532', print, chart, screen, zoom, { turned: (m) => goingBy(m, knot, off(m), heading), ...(at ? { box: [at[0] - 54, at[1] - 54, 108, 108] } : {}) });
+    if (process.env.TOLD) t.diagnostic(`knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
+    assert.ok(r.card > 0.05 && r.other < 0.008, `${chart}, knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
   }
 });
 

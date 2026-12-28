@@ -4,6 +4,7 @@
 // mirrors, antipodal glides, crystallographic marks, ring badges, and feature pills.
 
 import { PEIRCE_TILE, PEIRCE_PERIOD, sheetOf, sheetCopies, sheetLift, sheetNear, onKnot, projectSphereInto, markAngleSphere } from './sphere-chart.js';
+import { MERC_END } from './sphere-sheet.js';
 import {
   markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
@@ -393,26 +394,19 @@ function traceScratch(path, n) {
   path.closePath();
 }
 
-/** The band between two lines of n places each, its sides, as they stand in the scratch (rbL, rbR). */
-function traceSides(path, n, closed) {
-  if (closed) {
-    path.moveTo(rbLx[0], rbLy[0]);
-    for (let i = 1; i < n; i++) path.lineTo(rbLx[i], rbLy[i]);
-    path.closePath();
-    path.moveTo(rbRx[n - 1], rbRy[n - 1]);
-    for (let i = n - 2; i >= 0; i--) path.lineTo(rbRx[i], rbRy[i]);
-    path.closePath();
-  } else {
-    path.moveTo(rbLx[0], rbLy[0]);
-    for (let i = 1; i < n; i++) path.lineTo(rbLx[i], rbLy[i]);
-    for (let i = n - 1; i >= 0; i--) path.lineTo(rbRx[i], rbRy[i]);
-    path.closePath();
-  }
+/** The band between two lines, its sides, of nL and nR places, as they stand in the scratch (rbL, rbR). */
+function traceSides(path, nL, nR, closed) {
+  path.moveTo(rbLx[0], rbLy[0]);
+  for (let i = 1; i < nL; i++) path.lineTo(rbLx[i], rbLy[i]);
+  if (closed) { path.closePath(); path.moveTo(rbRx[nR - 1], rbRy[nR - 1]); }
+  for (let i = nR - (closed ? 2 : 1); i >= 0; i--) path.lineTo(rbRx[i], rbRy[i]);
+  path.closePath();
 }
 
+/** What of a strand is in sight on such a chart, by steps of 3.6 degrees and less: at twice as many the sides of a wide band lay up to 2 px inside their arc by the edge of the stereographic picture. */
 function clipStereoRuns(pts, M, closed, zCut) {
   if (!pts || pts.length < 2) return [];
-  return clipS2Runs(refineS2(pts, M, closed, 0.992), closed, zCut);
+  return clipS2Runs(refineS2(pts, M, closed, 0.998), closed, zCut);
 }
 
 function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = false, stats = null, zCutOverride = undefined) {
@@ -539,7 +533,7 @@ export function layCoats(runs, G, coats, paths) {
       if (!paths[coat] || !(coats[coat] > 0)) continue;
       const c = Math.cos(coats[coat]), s = Math.sin(coats[coat]);
       for (let i = 0; i < n; i++) { side(pts[i], across[i], c, s, rbLx, rbLy, i); side(pts[i], across[i], c, -s, rbRx, rbRy, i); }
-      traceSides(paths[coat], n, closed);
+      traceSides(paths[coat], n, n, closed);
     }
     drew = true;
   }
@@ -776,28 +770,45 @@ function precomputeLifted(sheet, pts, M, closed, wantFill, flip = false, half = 
 }
 
 /**
- * The two sides of a lifted strand, each so far from it (`half` an angle), on the sheet: { lines: [us, vs, us, vs], reach }, how far from it at the most. As far as the sheet's scale has
- * it there, square to the strand. By a knot that scale grows without bound, within the strand's own width too: there each stands where the sheet has that point of the ball.
+ * The next place of a strand's side by a knot: p of the ball, near the strand's own place Z. Where the knot lies between the two, the side goes over there from the one place that the sheet has for such a point to
+ * the other. The strand's copies on both sides of the knot meet in the line between them, so each goes a step past it, and nothing is seen through there. (By an end of Mercator's strip the band has all of it, out to the end.)
+ */
+function stepByKnot(sheet, side, Z, p) {
+  const at = sheetNear(sheet.name, Z, p, true), k = side.us.length - 1, put = (u, v) => { side.us.push(u); side.vs.push(v); };
+  if (side.was) {
+    const on = sheetNear(sheet.name, [side.us[k], side.vs[k]], p, true);
+    if (Math.hypot(on[0] - at[0], on[1] - at[1]) > 1e-6) {
+      const back = sheetNear(sheet.name, at, side.was, true);
+      put(on[0], on[1]);
+      if (!sheet.half) for (const u of [on[0], back[0]]) put(u, Math.sign(at[1]) * MERC_END);
+      put(back[0], back[1]);
+    }
+  }
+  put(at[0], at[1]); side.was = p;
+}
+
+/**
+ * The two sides of a lifted strand, each so far from it (`half` an angle), on the sheet: { left, right, reach }, how far from it at the most. As far as the sheet's scale has
+ * it there, square to the strand. By a knot that scale grows without bound, within the strand's own width too: there each stands where the sheet has that point of the ball (`was`).
  */
 function sidesOf(sheet, { us, vs, s2, n, kind }, half) {
-  const lines = [0, 1, 2, 3].map(() => new Float64Array(n)), last = n - 1, c = Math.cos(half), s = Math.sin(half);
+  const left = { us: [], vs: [], was: null }, right = { us: [], vs: [], was: null }, last = n - 1, c = Math.cos(half), s = Math.sin(half);
   // (the way from a place to the next one: of a line that is shut or comes back a period on, there is one behind its first and after its last)
   const wayAt = (i) => (kind === 'closed' ? (i + n) % n : kind === 'wave' ? (i < 0 ? last - 1 : i % last) : Math.max(0, Math.min(last - 1, i)));
   let reach = 0;
   for (let i = 0; i < n; i++) {
-    const a = wayAt(i - 1), b = wayAt(i), a1 = (a + 1) % n, b1 = (b + 1) % n, Z = [us[i], vs[i]];
-    let left, right;
+    const a = wayAt(i - 1), b = wayAt(i), a1 = (a + 1) % n, b1 = (b + 1) % n, Z = [us[i], vs[i]], from = [left.us.length, right.us.length];
     if (onKnot(sheet.name, s2[i], 18 * half * half)) {                                        // (six times as far as that, or less)
       const across = norm3(cross3(s2[i], add3(sub3(s2[a1], s2[a]), sub3(s2[b1], s2[b]))));
-      left = sheetNear(sheet.name, Z, combine3(c, s2[i], s, across), true); right = sheetNear(sheet.name, Z, combine3(c, s2[i], -s, across), true);
+      stepByKnot(sheet, left, Z, combine3(c, s2[i], s, across)); stepByKnot(sheet, right, Z, combine3(c, s2[i], -s, across));
     } else {
       const du = us[a1] - us[a] + us[b1] - us[b], dv = vs[a1] - vs[a] + vs[b1] - vs[b], w = (half * sheet.scaleAt(s2[i])) / (Math.hypot(du, dv) || 1);
-      left = [Z[0] - w * dv, Z[1] + w * du]; right = [Z[0] + w * dv, Z[1] - w * du];
+      left.us.push(Z[0] - w * dv); left.vs.push(Z[1] + w * du); right.us.push(Z[0] + w * dv); right.vs.push(Z[1] - w * du);
+      left.was = right.was = null;
     }
-    lines[0][i] = left[0]; lines[1][i] = left[1]; lines[2][i] = right[0]; lines[3][i] = right[1];
-    reach = Math.max(reach, Math.hypot(left[0] - Z[0], left[1] - Z[1]), Math.hypot(right[0] - Z[0], right[1] - Z[1]));
+    [left, right].forEach((side, j) => { for (let k = from[j]; k < side.us.length; k++) reach = Math.max(reach, Math.hypot(side.us[k] - Z[0], side.vs[k] - Z[1])); });
   }
-  return { lines, reach };
+  return { left, right, reach };
 }
 
 function buildPeirceCache(sheet, o, viewS, isFluid, marksOff, rpxBase = 200) {
@@ -953,16 +964,16 @@ function placeOnTile(us, vs, n, tile, G, xs, ys) {
 
 /** The coats of a lifted strand, over the tiles. Was any laid? */
 function stampCoats(lifted, tiles, G, coats, paths) {
-  const { n, kind, evenOnly, bbox } = lifted;
+  const { kind, evenOnly, bbox } = lifted;
   let drew = false;
-  ensureScratch(n);
   for (const coat of Object.keys(paths)) {
     if (!paths[coat] || !(coats[coat] > 0)) continue;
-    const { lines: [lu, lv, ru, rv], reach } = (lifted.sides[coat] ??= sidesOf(sheetOf(G.chartId), lifted, coats[coat]));
+    const { left, right, reach } = (lifted.sides[coat] ??= sidesOf(sheetOf(G.chartId), lifted, coats[coat])), nL = left.us.length, nR = right.us.length;
+    ensureScratch(Math.max(nL, nR));
     for (const tile of tiles) {
       if ((evenOnly && !tile.even) || !tileBBoxVisible(bbox, tile, G, G.S * reach + 2)) continue;
-      placeOnTile(lu, lv, n, tile, G, rbLx, rbLy); placeOnTile(ru, rv, n, tile, G, rbRx, rbRy);
-      traceSides(paths[coat], n, kind === 'closed');
+      placeOnTile(left.us, left.vs, nL, tile, G, rbLx, rbLy); placeOnTile(right.us, right.vs, nR, tile, G, rbRx, rbRy);
+      traceSides(paths[coat], nL, nR, kind === 'closed');
       drew = true;
     }
   }
