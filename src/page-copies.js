@@ -192,6 +192,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         () => disc.prepareAhead(),
         copies,
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
+        ...(kind === 'S' ? [] : [() => !isForPress() && disc.prepareBall()]),   // (one of them at a time, and not under a picture that moves)
         () => !isForPress() && disc.firstDraw(),                                // (one at a time: as long as it says that there may be more)
       ];
     }

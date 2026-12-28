@@ -618,9 +618,10 @@ test('the painter that folds makes the program of the plane that is up, and the 
     assert.equal(pass.isReady(first), false);
     await shaderCompile.whenIdle();
     assert.deepEqual([made, pass.isReady(first), asked], [[first], true, 1]);
-    assert.deepEqual([pass.prepareOther(), pass.prepareOther()], [true, false], 'the other one is begun once');
+    // (it came at a rest some nine seconds into a visit, and the page's progress bar with it, which nobody had to wait for)
+    assert.deepEqual([pass.prepare(first), pass.prepare(), shaderCompile.getState().quiet, pass.prepare(other), pass.prepare()], [false, true, true, false, false], 'the other one is begun once, and quietly');
     await shaderCompile.whenIdle();
-    assert.deepEqual([made, pass.isReady(other), pass.prepareOther()], [[first, other], true, false]);
+    assert.deepEqual([made, pass.isReady(other), pass.prepare(), pass.prepare(other)], [[first, other], true, false, false]);
   }
 });
 

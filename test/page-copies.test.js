@@ -10,7 +10,7 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false }, nothing = new Proxy({}, { get: () => () => null });
   const keys = Object.fromEntries(['print-pick', 'views-key'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
   let made = 0;
@@ -21,6 +21,7 @@ function page(t) {
   for (const way of ['afterPicture', 'soon']) t.mock.method(loop, way, (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
   const disc = { kind: 'S', sphereChart: 'globe', draw() {}, mayComeAhead: () => is.quick, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), firstDrawForPress: ({ moves, whole }) => begun.includes('pane') && is.forPress > 0 && !!begun.push((moves ? 'move' : 'rest') + (whole ? 'all' : '') + is.forPress--), hasFirstDraws: () => is.left > 0,
+    prepareBall: () => is.ball > 0 && !!begun.push('ball' + is.ball--),
     hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
@@ -62,6 +63,16 @@ test('then the first draws that another print or chart would wait for, one at a 
   assert.deepEqual(p.to(8500), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
   p.is.left = 1; p.disc.sphereChart = 'lee'; p.draw();
   assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
+});
+
+// (Mon 28 Dec 2026: they were made at the first rest of any surface, and fell under an Unfold; then with no surface but a ball, and a finger on one that had just been pressed met them all)
+test('the first draws of a ball as it moves are made while the page rests on another surface, before the rest of what the pane\'s painter has to make, and none under a picture that moves', (t) => {
+  const p = page(t);
+  Object.assign(p.disc, { kind: 'H', chart: 'disc' });
+  Object.assign(p.is, { ball: 2, left: 1 }); p.draw();
+  assert.deepEqual(p.to(3000), ['pane globe ball2 ball1 draw1', 0]);
+  Object.assign(p.is, { ball: 1, left: 0, moves: true, list: 'prints' }); p.disc.chart = 'klein';
+  assert.equal(p.runTo(6000), 'pane globe ball2 ball1 draw1 pane globe', 'though a press is near');
 });
 
 // (*642's Quotient, whose context was taken away while the page was put away: the Chain chosen seven seconds after it was back stood for 687 ms
