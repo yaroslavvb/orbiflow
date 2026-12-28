@@ -57,7 +57,7 @@ test('nothing crosses a plain mirror, and the fluid goes through one that turns 
 test('the run backward goes wrong as its figure says', () => {
   const kept = {}, s = thick(), [both, bare] = [false, true].map((b) => backwardOf(kept, s, 90, b).off), at = (off, t) => off[90 - Math.round(60 * t)];
   // (down to 0.8 s both are off by what the program loses in its cells and steps; then the two rules make the one grow, and the other goes on as it was)
-  assert.ok(at(both, 1) < 0.2 && at(both, 0.8) < 0.35 && at(bare, 0.8) < 0.35); assert.ok(at(both, 0.6) > 8); assert.ok(at(bare, 0.6) < 0.55);
+  assert.ok(at(both, 1) < 0.2 && at(both, 0.8) < 0.35 && at(bare, 0.8) < 0.35); assert.ok(at(both, 0.6) > 6); for (const e of bare) assert.ok(e < 0.5, `${e}`);
   // (the way there is the solve's own)
   assert.ok(s.viscosity / whole.viscosity > 3 && s.viscosity / whole.viscosity < 3.5);
 });

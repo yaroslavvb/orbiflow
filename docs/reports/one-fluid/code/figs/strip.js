@@ -65,7 +65,7 @@ export default function mount(node, { reduced }) {
   st.set({ over(g, to, w, h, t, s) {
     if (!film || (film.scene === scene && !grip && isSame())) return;
     for (const way of [1, -1]) {
-      const [px, py] = to(way * jet.x, jet.y), r = Math.max(6, 0.056 * s) + 3, ux = (flip ? -1 : 1) * Math.cos(jet.angle), uy = (way > 0 ? -1 : 1) * Math.sin(jet.angle), k0 = way > 0 ? r + 3 : -(r + 25), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 22 * ux, y1 = y0 + 22 * uy;
+      const turn = c.dir, out = way * turn > 0, [px, py] = to(way * jet.x, jet.y), r = Math.max(6, 0.056 * s) + 3, ux = turn * (flip ? -1 : 1) * Math.cos(jet.angle), uy = turn * (way > 0 ? -1 : 1) * Math.sin(jet.angle), k0 = out ? r + 3 : -(r + 25), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 22 * ux, y1 = y0 + 22 * uy;
       g.strokeStyle = way > 0 ? ORANGE : BLUE; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.arc(px, py, r, 0, 7); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - 8 * (ux + 0.7 * uy), y1 - 8 * (uy - 0.7 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - 8 * (ux - 0.7 * uy), y1 - 8 * (uy + 0.7 * ux)); g.stroke();
     }
   } });

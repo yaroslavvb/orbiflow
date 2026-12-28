@@ -39,7 +39,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
       const px = (i + 0.5) * w / n + shift, py = (j + 0.5) * h / m, x = view[0] + sign * (2 * px / w - 1) * a, y = view[1] - (2 * py / h - 1) * b;
       if (Math.abs(y) > 0.5 * film.h) continue;
-      flow(x, y, v);
+      flow(x, y, v); if (o.back) { v[0] = -v[0]; v[1] = -v[1]; }                 // (run backward, all goes the other way)
       if (turn) { const C = Math.cos(turn), S = Math.sin(turn), u = v[0]; v[0] = C * u - S * v[1]; v[1] = S * u + C * v[1]; }
       // (short arrows for slow places: the length goes with the root of the speed, or most of the picture would be dots)
       const speed = Math.hypot(v[0], v[1]), l = Math.min(1.25 * gap, 0.95 * gap * Math.sqrt(speed / 0.8));

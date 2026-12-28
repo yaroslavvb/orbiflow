@@ -27,7 +27,7 @@ export default function mount(node, { reduced }) {
     });
     const t = (from - i) * dt, e = off[i];
     slider.max = last(); slider.value = i; play.textContent = playing ? '❚❚' : '▶\uFE0E'; play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    line.say(`Back to ${t.toFixed(1)} s. ${i === 0 ? 'Both begin with the same flow.' : `The run is ${e < 9.95 ? `${Math.round(100 * e)} % off` : `${Math.round(e)} times too strong`}.`}${t < 0.26 ? ' At this moment nothing has been blown yet: the fluid should have come to rest.' : ''}`);
+    line.say(`Back to ${t.toFixed(1)} s. ${i === 0 ? 'Both begin with the same flow.' : `The run is ${e < 1.995 ? `${Math.round(100 * e)} % off` : `${e < 100 ? Math.round(e) : 'more than a hundred'} times as strong as the puff ever was`}.`}${t < 0.26 ? ' At this moment nothing has been blown yet: the fluid should have come to rest.' : ''}`);
   }
   function tick(now) {
     id = 0; if (!live) return;

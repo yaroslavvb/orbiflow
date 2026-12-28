@@ -48,7 +48,7 @@
 <p><b>Yes, the fluid is shared.</b> At every point there is one velocity, the <span class="wind">wind</span>, and everything there moves with it. The program makes the wind out of two halves, and each of them fills the whole strip:</p>
 <div class="eq">\[ \text{wind} \;=\; \text{blown} \;+\; \text{caught} \]</div>
 <ul>
-  <li><span class="blown">Blown</span> is the motion that the blowing jets have caused. The program computes it with the Navier–Stokes equations and a little friction, forward in time.</li>
+  <li><span class="blown">Blown</span> is the motion that the blowing jets have caused. The program computes it with the Navier–Stokes equations and a plain friction, forward in time.</li>
   <li><span class="caught">Caught</span> is the motion that the catching jets will stop. The program never computes it. It reads it from its own recording of the blown half, at the mirrored place and the <b>mirrored moment</b>, and turns every arrow round. (If now is 1 s after the loop begins, the mirrored moment is 1 s before it ends.)</li>
 </ul>
 <p><b>So the rules never change</b>, not from tile to tile and not from moment to moment, and nothing is ever run backward. A jet is of one kind, a place is not. The forward rules act on the blown half, everywhere and all the time. The caught half is only read and added. Which rule comes when: <a href="#step">one step, rule by rule</a>.</p>
@@ -75,7 +75,7 @@
 <h2 id="rules">Five rules, two of them one-way</h2>
 <p>These are the equations that the program solves for the blown half \(b\), carried by the wind \(w\):</p>
 <div class="eq">\[ \begin{aligned} \frac{\partial b}{\partial t} \;=\;\; & \underbrace{-(w\cdot\nabla)\,b}_{\text{carry}} \;\underbrace{-\,\nabla p}_{\text{no squeezing}} \;\underbrace{+\,f}_{\text{push}} \\[4pt] & \underbrace{+\,\nu\,\nabla^2 b}_{\text{spread}} \;\underbrace{-\,\lambda\, b}_{\text{rub}}\,, \qquad\quad \nabla\cdot b = 0 \end{aligned} \]</div>
-<p>Two things differ from the textbook. What carries the flow is the wind \(w\), and not \(b\) itself. And the last term is added: a plain friction, which slows every motion at the same rate. The loop needs it: with too little friction the flow never repeats (try the slider above). The pressure \(p\) is whatever it has to be so that as much flows into every place as out of it. That is what “incompressible” means, and it is why a push at one jet moves the whole strip at once.</p>
+<p>Two things differ from the textbook. What carries the flow is the wind \(w\), and not \(b\) itself. And the last term is added: a plain friction, which slows every motion at the same rate. The loop needs it: with too little of it the flow does not settle (try the slider above). The pressure \(p\) is whatever it has to be so that as much flows into every place as out of it. That is what “incompressible” means, and it is why a push at one jet moves the whole strip at once.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Rule</th><th>Forward</th><th>Seen in reverse</th><th>One-way?</th></tr></thead>
   <tbody>
@@ -166,7 +166,7 @@
   <dt>Does it cost twice as much?</dt>
   <dd>No. One flow is solved and one ink is carried. The other half of both is read. What it costs is memory, for the recording.</dd>
   <dt>What if a mirror has a delay, as in <code>r1</code>?</dt>
-  <dd>Then the two clocks add up to that delay and not to zero: the mirrored moment is \(\tau-t\). If both mirrors have it, everything else stays. If only one has it, what stands two tiles on is late by the delay. With half a loop of delay the strip then closes after four tiles, and not after two.</dd>
+  <dd>Then the two clocks add up to that delay and not to zero: the mirrored moment is \(\tau-t\). If both mirrors have it, everything else stays. If only one has it, what stands two tiles on is late by the delay. With half a loop of delay, as in <code>tc=t2.r0.r1</code>, the strip then closes after four tiles and not after two.</dd>
 </dl>
 
 <h2 id="code">The whole program</h2>

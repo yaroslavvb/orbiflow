@@ -10,7 +10,7 @@
   <tbody>
     <tr><td>Cells of the flow</td><td>128 × 80</td><td>448 × 448 on a strong laptop, half as many a side on an iPad, 128 on a phone</td><td><a href="@SRC@plan-fluid.js"><code>plan-fluid.js</code></a></td></tr>
     <tr><td>No squeezing</td><td>solved exactly, as waves</td><td>10 rounds between neighboring cells, then a far part for what is left: a coarse sheet, summed over a circle about each place</td><td><a href="@SRC@fluid-far-gl.js"><code>fluid-far-gl.js</code></a></td></tr>
-    <tr><td>The recording</td><td>every step, as fine as the flow</td><td>36 pictures in a period of 6 s, of 256 × 256 cells; between two of them it takes a mean</td><td><a href="@SRC@fluid-turn-gl.js"><code>fluid-turn-gl.js</code></a></td></tr>
+    <tr><td>The recording</td><td>every step, as fine as the flow</td><td>36 pictures in a period of 6 s, of 256 × 256 cells at the most; between two of them it takes a mean</td><td><a href="@SRC@fluid-turn-gl.js"><code>fluid-turn-gl.js</code></a></td></tr>
     <tr><td>The mirrored moment</td><td>its own place in the loop</td><td>the last one there has been, \((2t-\tau)\bmod T\) ago</td><td><a href="@SRC@tc-turn.js"><code>tc-turn.js</code></a></td></tr>
     <tr><td>The solve</td><td>6 rounds</td><td>half a period in which all jets blow, so that there is something to see; 3 periods of the flow alone; 2 with its ink</td><td><a href="@SRC@fluid-turn-solve.js"><code>fluid-turn-solve.js</code></a></td></tr>
     <tr><td>Afterwards</td><td>the loop is closed and played</td><td>it goes on solving, and each period is written over the last</td><td><a href="@SRC@fluid-gl-step.js"><code>fluid-gl-step.js</code></a></td></tr>
