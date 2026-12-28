@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One fluid, two directions of time</title>
+<meta name="description" content="How the Jets of ∗∞∞ run forward and backward in one incompressible Navier–Stokes fluid: which rules act on what, and when. With a small fluid that is solved live in the page and can be taken apart, rule by rule.">
+<meta name="spacesheep:math" content="off">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M15 9a7 7 0 0 0 0 14z' fill='%235ab4ff'/%3E%3Cpath d='M17 9a7 7 0 0 1 0 14z' fill='%23ff8a3c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<!-- style -->
+</head>
+<body>
+<main>
+
+<p class="masthead"><a href="https://yaroslavvb.github.io/orbiflow/">Orbiflow</a> · <span>reports</span> · <span>one fluid</span></p>
+<p class="eyebrow">Tutorial</p>
+<h1>One fluid, two directions of time</h1>
+<p class="byline">Written for Yaroslav Bulatov on Mon 28 Dec 2026, from Orbiflow’s code at <a href="https://github.com/yaroslavvb/orbiflow/tree/@COMMIT@"><code>@COMMIT@</code></a>.</p>
+
+<p class="lede">In the Jets of ∗∞∞ below, half of the jets blow. The other half do the reverse: ink gathers from all over the strip, draws together into a plume and flies into the jet. Both kinds share one fluid. This page shows how that is done, and which rule acts on what.</p>
+
+<figure class="fig" id="animation">
+  <div class="fig-mount" data-fig="clip"></div>
+  <figcaption>Your view of ∗∞∞, one loop of 6 s, drawn by Orbiflow’s own engine. It has two mirrors to a tile, and both turn time round (<code>tc=t2.r0.r0</code>). Press <b>Flipped and run backward</b>: it is another film file, and you cannot tell. <a href="https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2Aii&amp;print=jets&amp;tc=t2.r0.r0&amp;v=0.5814556_0_0&amp;z=1.548">Open it live in Orbiflow</a>.</figcaption>
+</figure>
+
+<nav class="toc-line" aria-label="Contents">
+  <ol>
+    <li><a href="#answer">The short answer</a></li>
+    <li><a href="#small">The smallest example</a></li>
+    <li><a href="#tiles">Why you see no tiles</a></li>
+    <li><a href="#rules">Five rules, two with an arrow</a></li>
+    <li><a href="#backward">Why not run it backward</a></li>
+    <li><a href="#trick">The trick</a></li>
+    <li><a href="#step">One step, rule by rule</a></li>
+    <li><a href="#solve">Where the recording comes from</a></li>
+    <li><a href="#ink">The ink</a></li>
+    <li><a href="#without">Leave a rule out</a></li>
+    <li><a href="#orbiflow">Back to Orbiflow</a></li>
+    <li><a href="#questions">Questions</a></li>
+    <li><a href="#code">The whole program</a></li>
+  </ol>
+</nav>
+
+<h2 id="answer">The short answer</h2>
+<div class="card">
+<p><b>Yes, the fluid is shared.</b> At every point there is one velocity, the <span class="wind">wind</span>, and everything there moves with it. The program makes the wind out of two halves:</p>
+<div class="eq">\[ \text{wind} \;=\; \text{blown} \;+\; \text{caught} \]</div>
+<ul>
+  <li><span class="blown">Blown</span> is the motion that the blowing jets have caused. The program computes it with the ordinary Navier–Stokes equations, forward in time, over the whole strip.</li>
+  <li><span class="caught">Caught</span> is the motion that the catching jets will stop. The program never computes it. It takes its own recording of the blown half, at the mirrored place and the mirrored moment, and turns every arrow round.</li>
+</ul>
+<p><b>So the rules never change</b>, not from tile to tile and not from moment to moment, and nothing is ever run backward. The forward rules act on the blown half, everywhere and all the time. The two halves meet in one place only: their sum.</p>
+</div>
+
+<h2 id="small">The smallest example</h2>
+<p>One jet, and one mirror that turns time round. The strip closes on itself: what leaves on the right comes in on the left, so there is a second mirror where it closes. The jet on the left blows a puff once in every 3 s. The jet on the right is its mirror image, and catches one.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="strip"></div>
+  <figcaption>A real Navier–Stokes fluid that your browser has just solved. Under it is one period: the jet blows in the orange stretch and catches in the blue one. The black hand is now, and the white one is the <b>mirrored moment</b>, as long before the end of the loop as now is after its beginning. The hands meet at 0 and at 1.5 s.</figcaption>
+</figure>
+<p>Try three things. Show the two halves one at a time. Stop at 1.5 s, where the strip is its own mirror image. Then turn on both switches: flipped <i>and</i> run backward, the film is the same film.</p>
+
+<h2 id="tiles">Why you see no tiles</h2>
+<p>That is the whole symmetry. It ties what you see here now to what is over there at the mirrored moment:</p>
+<div class="eq">\[ \text{picture}(-x,\,y,\,-t) \;=\; \text{picture}(x,\,y,\,t) \]</div>
+<p>A plain mirror ties two places at the <i>same</i> moment. On the line itself the speed across must then equal its own opposite, so it is zero. The line is a wall for the fluid, and you see where the tile ends. A mirror that turns time round ties two <i>different</i> moments: the speed across the line now equals the speed across it at the mirrored moment. Nothing has to stop there, and the strip streams through all its mirrors.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="mirrors"></div>
+  <figcaption>The same jet with plain mirrors (solid lines), with one of each, and with two that turn time round (dotted). Your first link was “one of each”, and the second, without visible tiles, “both turn time”. The symmetry is in the film and not in the frame: only at 0 and at half time does a single frame show it.</figcaption>
+</figure>
+
+<h2 id="rules">Five rules, two with an arrow</h2>
+<p>These are the equations that the program solves for the blown half \(b\), carried by the wind \(w\):</p>
+<div class="eq">\[ \begin{aligned} \frac{\partial b}{\partial t} \;=\;\; & \underbrace{-(w\cdot\nabla)\,b}_{\text{carry}} \;\underbrace{-\,\nabla p}_{\text{no squeezing}} \;\underbrace{+\,f}_{\text{push}} \\[4pt] & \underbrace{+\,\nu\,\nabla^2 b}_{\text{spread}} \;\underbrace{-\,\lambda\, b}_{\text{rub}}\,, \qquad\quad \nabla\cdot b = 0 \end{aligned} \]</div>
+<p>They are the textbook ones but for one letter: what carries the flow is the wind \(w\), and not \(b\) itself. The pressure \(p\) is whatever it has to be so that as much flows into every place as out of it. That is what “incompressible” means, and it is why a push at one jet moves the whole strip at once.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Rule</th><th>Forward</th><th>Seen in reverse</th><th>Has an arrow?</th></tr></thead>
+  <tbody>
+    <tr><td><b>Carry</b></td><td>moves everything along with the wind</td><td>moves it back along the same path</td><td>no</td></tr>
+    <tr><td><b>No squeezing</b></td><td>as much flows in as out</td><td>as much flows in as out</td><td>no</td></tr>
+    <tr><td><b>Push</b></td><td>starts the stream that leaves the jet</td><td>stops the stream that arrives</td><td>no</td></tr>
+    <tr><td><b>Spread</b> (viscosity)</td><td>evens the speeds out</td><td>sharpens them</td><td><b>yes</b></td></tr>
+    <tr><td><b>Rub</b> (friction)</td><td>slows the fluid down</td><td>speeds it up</td><td><b>yes</b></td></tr>
+  </tbody>
+</table></div>
+<p>The three of the first line do not care which way time runs. The two of the second line do, and they are the whole difference between a jet that blows and one that catches.</p>
+
+<h2 id="backward">Why not run it backward</h2>
+<p>The two rules with an arrow forget. Run forward, they make every error smaller. Run backward, they make every error larger, and the finest ones fastest. So a computer cannot undo a real fluid, however carefully it tries.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="back"></div>
+  <figcaption>How fast the blown half moves, from 1.5 s back to 0.2 s. On the left the recording is played in reverse. On the right the program undoes its rules one by one, starting from the same flow and with the right wind given to it. The puff should shrink back into the jet.</figcaption>
+</figure>
+
+<h2 id="trick">The trick: the mirror has already done it</h2>
+<p>The backward half need not be computed, for the forward half contains it. Record the blown flow. Look at the recording in the mirror, play it in reverse, and turn every arrow round:</p>
+<div class="eq">\[ \begin{gathered} c(x,\,y,\,t) \;=\; -R\;b(-x,\,y,\,-t) \\ w \;=\; b + c \end{gathered} \]</div>
+<p>\(R\) mirrors an arrow left for right. What equation does \(c\) obey? Count minus signs. Playing in reverse gives one to \(\partial/\partial t\), and turning the arrows round gives one to every velocity. The left side has one of each, so they cancel. Carrying has two velocities in it, and theirs cancel too. The pressure and the push have none. Spreading and friction have one velocity each, and that minus stays:</p>
+<div class="eq">\[ \begin{aligned} \frac{\partial c}{\partial t} \;=\;\; & -(w\cdot\nabla)\,c \;-\;\nabla p' \;+\; f' \\[4pt] & \;\boxed{-}\;\nu\,\nabla^2 c \;\boxed{+}\;\lambda\, c\,, \qquad\quad \nabla\cdot c = 0 \end{aligned} \]</div>
+<p>These are the backward rules: the same wind, no squeezing, the same kind of push, and the two rules with an arrow turned round. Nobody had to solve them. If the recording obeys the forward rules, its mirror image obeys the backward ones, exactly.</p>
+<details>
+<summary>The same count, line by line</summary>
+<div class="fold">
+<p>Write \(y=Rx\) for the mirrored place and \(s=-t\) for the mirrored moment. From the definition, \(b(y,s)=-R\,c(x,t)\). The wind is its own image, \(w(y,s)=-R\,w(x,t)\), because each half is the image of the other. And \(\partial_s=-\partial_t\), \(\nabla_y=R\,\nabla_x\). Put these into the equation for \(b\) at \((y,s)\):</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Term at the mirrored place and moment</th><th>becomes, here and now</th></tr></thead>
+  <tbody>
+    <tr><td>\(\partial_s b\)</td><td>\((-\partial_t)(-R\,c)=R\,\partial_t c\)</td></tr>
+    <tr><td>\(-(w\cdot\nabla_y)\,b\)</td><td>\(-\big((-R\,w)\cdot R\nabla\big)(-R\,c)=-R\,(w\cdot\nabla)\,c\)</td></tr>
+    <tr><td>\(-\nabla_y p\)</td><td>\(-R\,\nabla p'\)</td></tr>
+    <tr><td>\(+f\)</td><td>\(+R\,f'\), with \(f'(x,t)=R\,f(Rx,-t)\): the push of the image, not reversed</td></tr>
+    <tr><td>\(+\nu\nabla^2 b\)</td><td>\(-R\,\nu\nabla^2 c\)</td></tr>
+    <tr><td>\(-\lambda b\)</td><td>\(+R\,\lambda\,c\)</td></tr>
+  </tbody>
+</table></div>
+<p>Multiply by \(R\), and the equation above stands there. The pressure of the image is \(p'(x,t)=p(Rx,-t)\).</p>
+</div>
+</details>
+
+<h2 id="step">One step, rule by rule</h2>
+<p>Here is everything the program does in one step of 1/60 s, in its order. Watch which half each rule touches. The caught half appears in one line, where the recording is read, and disappears again two lines later.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="step"></div>
+  <figcaption>The stripe beside each rule says what it acts on: orange the blown half, blue the caught half, black the wind. Press Play to walk through the rules, or choose another moment on the bar. The arrows are drawn longer for slow places than they should be, or you would not see them.</figcaption>
+</figure>
+
+<h2 id="solve">Where the recording comes from</h2>
+<p>There is a catch. Half of the time the mirrored moment lies ahead: at 1 s the program needs what the blown flow does at 2 s. It has not computed that yet. But the film is a loop, so it reads what the flow did there <i>one period ago</i>, and writes the new one over it. The first time round the recording is empty. Then each round answers the one before, and friction makes both halves forget how they began, until nothing changes any more.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="rounds"></div>
+  <figcaption>The solve of the small strip. Its bar in Orbiflow says “Solving the time reversal”. The mirror law holds after every round, for the caught half is made by it. What the rounds bring about is that the recording is right: that the flow it was made from is the flow it leads to.</figcaption>
+</figure>
+
+<h2 id="ink">The ink: two questions for every drop</h2>
+<p>A drop of fluid does nothing but follow the wind. Its color answers two questions. <b class="blown">Has it come out of a jet, and how long ago?</b> Ink is laid at the mouth of a blowing jet and then fades. <b class="caught">Will it go into a jet, and how soon?</b> Ink that will be caught does the reverse: it comes up out of nothing and is brightest just before it goes in.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="drop"></div>
+  <figcaption>Drag the drop, or press one of the four. The solid line is the drop’s own way: where the wind has brought it from, and where it will take it. The dashed drop is its partner in the mirror, which goes the same way in the other direction at the mirrored moment.</figcaption>
+</figure>
+<p>No program can look into the future of a drop. It need not, for the mirror has the answer again: the ink that will be caught <i>here</i> is the ink that was blown <i>there</i>, in the recording. And where a drop answers yes twice, the place shows a mixture of both inks, by far the most of the stronger one. That is the drop which is nearer in time to its own jet.</p>
+
+<h2 id="without">Leave a rule out</h2>
+<p>What each rule is for shows best when it is missing.</p>
+<figure class="fig">
+  <div class="fig-mount" data-fig="rules"></div>
+  <figcaption>The same jet five times. Only the first keeps both the symmetry and one fluid. Each change is solved anew when you press it.</figcaption>
+</figure>
+
+<!-- orbiflow -->
+
+<h2 id="questions">Questions that come up</h2>
+<dl class="qa">
+  <dt>Do some tiles follow the forward rules and others the backward ones?</dt>
+  <dd>No. Both halves of the wind are there at every point of the strip. A jet is of one kind, a place is not. (Until Fri 25 Dec 2026 it was so: the film was laid over the backward tiles, with a seam along the mirrors.)</dd>
+  <dt>Does the blown ink feel the jets that catch?</dt>
+  <dd>Yes, and the other way round. All ink goes with the whole wind. Press “Each its own wind” above to see it without that.</dd>
+  <dt>Is the wind itself a solution of Navier–Stokes?</dt>
+  <dd>Add the two equations. Friction then acts on \(b-c\), the difference of the halves, and not on their sum: what it takes from the one it gives to the other. A fluid without friction would not know the difference, and its wind would be one ordinary ideal flow with all six jets pushing.</dd>
+  <dt>Why does the plume arrive as a narrow stream, and not from all sides as into a drain?</dt>
+  <dd>Because it is a stream that was blown, seen in reverse. A pump that sucks does draw from all sides: that is “A pump on the right” above.</dd>
+  <dt>Does it cost twice as much?</dt>
+  <dd>No. One flow is solved and one ink is carried. The other half of both is read. What it costs is memory, for the recording.</dd>
+  <dt>What if a mirror has a delay, as in <code>r1</code>?</dt>
+  <dd>Then the two clocks add up to that delay and not to zero: the mirrored moment is \(\tau-t\). Everything else stays.</dd>
+</dl>
+
+<h2 id="code">The whole program</h2>
+<p>This is the step that the figures above run, as it stands in the page’s own source. The rest is what each name does: <a href="https://github.com/yaroslavvb/orbiflow/blob/main/docs/reports/one-fluid/code/engine.js"><code>engine.js</code></a>, some @LINES@ lines.</p>
+<pre class="listing"><code><!-- code:step --></code></pre>
+<p class="small">The page and its figures are in <a href="https://github.com/yaroslavvb/orbiflow/tree/main/docs/reports/one-fluid/code"><code>docs/reports/one-fluid/code</code></a>. The two tutorials before this one: <a href="https://yaroslavvb.github.io/orbiflow/reports/time-reversal/">How to run time backwards in a symmetric animation</a>, which has the law for every group and the older way with a seam, and <a href="https://yaroslavvb.github.io/orbiflow/tenet/">Tenet</a>, where forward and backward jets meet without any symmetry.</p>
+
+</main>
+<!-- figures -->
+</body>
+</html>
