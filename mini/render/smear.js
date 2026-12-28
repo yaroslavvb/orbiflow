@@ -10,6 +10,8 @@ export default `
   uniform mat3 turns[4];        // from the model as it was seen there to the model here
   uniform int places;           // how many of the four are given
   uniform float share[4];       // the light of each, beside that of this one
+  // The last pass develops the light, so whatever is to lie over the whole picture belongs there.
+  vec4 develop(vec3 light) { return vec4(more == 1 ? light : colorOf(light),1.); }
   // Where the picture has what a pixel showed at another place, and how far that is from the
   // edge of the chart.
   vec3 spotAt(vec2 here, vec3 point, mat3 turn, vec3 there) {
