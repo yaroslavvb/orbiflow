@@ -317,8 +317,8 @@ test('between two pictures the ink goes as the wind goes, at the pace it had, th
         if (Math.abs(film[3] - y[3]) > 0.3) worst = Math.max(worst, Math.min(apart(got, y), apart(got, film)));
       }
     }
-    // (a twelfth of a radian behind is 90 of 255)
-    assert.ok(lit > 3 && 255 * worst < 3, `${sig} ${text}: ${(255 * worst).toFixed(1)} of 255 off at the worst place and time (${lit} on a spot of the film)`);
+    // (a twelfth of a radian behind is 90 of 255. A texel of this cube, 64 to a face, shows the mean over it)
+    assert.ok(lit > 3 && 255 * worst < 4.5, `${sig} ${text}: ${(255 * worst).toFixed(1)} of 255 off at the worst place and time (${lit} on a spot of the film)`);
   }
   tcClear();
 });
@@ -805,7 +805,7 @@ test('on every kind of piece the film is told of the jets that blow and how ofte
 test('a nozzle that blows has on the ball the ink that it lays, one that catches the ink of its partner, and no other place has any: the mouths stand on the film\'s page where it shows them', () => {
   const dry = { ink: () => [0, 0, 0, 0], flow: () => [0, 0, 0] }, rnd = rng(12), smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
   for (const [sig, text] of [['432', 'c2.1.0_t2.r0.0'], ['*532', 't2.r0.r0.r0'], ['22', 't2.r0']]) {
-    const s = lay(sig, text), { d, turn } = s, set = buildJets(s.m, d), mouths = inkMouths(set), images = mouths.map(({ o }) => d.group.map((g) => apply3(g, o.copies[0].p))), p = filmOnPaper(s, dry), name = nameOf(sig, text, s);
+    const s = lay(sig, text), { d, turn } = s, set = buildJets(s.m, d), mouths = inkMouths(set), images = mouths.map(({ o }) => d.group.map((g) => apply3(g, o.copies[0].p))), p = filmOnPaper(s, dry, { ink: 512 }), name = nameOf(sig, text, s);
     p.film.setJets(set);
     for (let k = 0; k < WHOLE; k++) p.step();
     const cube = p.show(), now = p.clock(), { at } = turnTimes(now, turn.at * turn.part, PERIOD), one = new Float32Array(4);
@@ -820,12 +820,11 @@ test('a nozzle that blows has on the ball the ink that it lays, one that catches
       return ink;
     };
     let blown = 0, caught = 0, none = 0;
-    for (const { at: dot, x } of p.places(4000, 64, rnd)) {
+    for (const { at: dot, x } of p.places(4000, 512, rnd)) {
       const own = lain(x, now), f = lain(apply3(turn.G, x), at), want = turnMeet(own, [...(turn.p ? tcRecolour(s.tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]]);
       if (want[3] <= 0.2) { if (none++ >= 16) continue; } else if ((own[3] > f[3] ? blown++ : caught++) >= 12) continue;
       const got = cube.now.face(...dot);
-      // (a texel of this cube, 64 to a face, is as wide as a third of a mouth, and shows the mean over it: at a mouth's side that is a tenth off)
-      assert.ok(apart(got, want) < 0.17 && apart(got.map((c) => c / Math.max(0.05, got[3])), want.map((c) => c / Math.max(0.05, want[3]))) < (want[3] > 0.2 ? 0.05 : 9), `${name}: ${got.map((c) => c.toFixed(2))} at ${x.map((c) => c.toFixed(2))}, where the mouths have laid ${want.map((c) => c.toFixed(2))}`);
+      assert.ok(apart(got, want) < 0.06, `${name}: ${got.map((c) => c.toFixed(2))} at ${x.map((c) => c.toFixed(2))}, where the mouths have laid ${want.map((c) => c.toFixed(2))}`);
     }
     assert.ok(blown > 5 && caught > 5 && none > 10, `${name}: ${blown} places by a mouth that blows, ${caught} by one that catches, ${none} without ink`);
   }

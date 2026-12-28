@@ -88,9 +88,9 @@ void main() {
 const DRAWN_GLSL = `
 vec4 drawnOver(vec4 ink, vec4 strokes) { return ink * (1.0 - strokes.a) + strokes; }`;
 /**
- * The film's own ink (fluid-turn-gl.js, growInk): each place of the next picture is walked back along the wind to the picture before, a sixth of a second, and read there
+ * The film's own ink (fluid-turn-gl.js, growInk): each place of the next picture is walked back along the wind to the picture before, a quarter of a second, and read there
  * once; what the mouths have laid meanwhile is laid on the way. The fluid's ink goes from cell to cell at every step, and each time a little of its finest detail is lost:
- * after some seconds its edges are five or six cells wide, and its threads are gone. Here ten steps are one reading, and what the flow has drawn out fine stays fine.
+ * after some seconds its edges are five or six cells wide, and its threads are gone. Here fifteen steps are one reading, and what the flow has drawn out fine stays fine.
  * Nothing of the fluid's ink is in it but where a film begins. (For a day, until Mon 28 Dec 2026, a tenth of each picture was the fluid's: the one side of a mirror showed the fluid's ink and the other the film's, and
  * a film that went its own way for as long as an ink lasts was twice as far from its partner. Now both sides show the film's.)
  *
@@ -157,10 +157,10 @@ uniform int uDrawn;
 uniform int uHueN;
 uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + DEC_GLSL + DRAWN_GLSL + `
-// The cubic draws a fine thread a little finer still, and the farther the walk has come from the picture, the more: a frame right behind a picture was a twelfth less sharp than the one before it, whose walk
-// is from the picture before that, six times a second. So the card's own reading, which is softer, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js,
-// LEAST_WAY.) What is fine in the ink so changes by 3 % on 442 and by 4 on ∗• as the film goes from one of its pictures to another, where it was 5 and 9 in the film before this one.
-const float SOFT = 0.65;
+// A picture of the film has been read once more than the one before it, and is a little softer: a frame right behind a picture was less sharp than the one before it, whose walk is from the picture before that, four times a second. So the card's own reading,
+// which is softer than the cubic, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, LEAST_WAY.) How large that is at the end of the way goes by how large a texel of the
+// film is on the new picture, for the larger, the more of what a reading takes away is seen: read off 442, his strip and ∗• on the laptop, where they are .95, 1.25 and 1.5, it is right at .36, .6 and .8. (With .7 for all what is fine changed by 3 to 6 %)
+float softest(sampler2D pic) { return clamp(0.8 * uSides.x / float(textureSize(pic, 0).x) - 0.4, 0.0, 1.0); }
 // (the cubic is held within the four texels about the place, as TURN_GROW_FS holds its own: one that is free goes past the ink along an edge, and that bright rim had beads wherever the edge crosses the texels)
 vec4 held(sampler2D pic, vec2 p) {
   vec2 n = vec2(textureSize(pic, 0)), i = floor(p * n - 0.5); vec4 a = textureLod(pic, (i + 0.5) / n, 0.0), b = textureLod(pic, (i + vec2(1.5, 0.5)) / n, 0.0), c = textureLod(pic, (i + vec2(0.5, 1.5)) / n, 0.0), d = textureLod(pic, (i + 1.5) / n, 0.0);
@@ -169,7 +169,7 @@ vec4 held(sampler2D pic, vec2 p) {
 vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(held(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
 vec4 film(sampler2D pic, vec2 x, vec3 t, int row) {
   vec2 p; float bare; vec4 laid = walk(x, t.y, t.z, row, p, bare);
-  float soft = SOFT * clamp(t.y / (${STRETCH}.0 * uStretch), 0.0, 1.0);
+  float soft = softest(pic) * clamp(t.y / (${STRETCH}.0 * uStretch), 0.0, 1.0);
   vec4 old = seen(pic, p, soft);
   int looks, rows; vec2 way, across; between(p, vec2(textureSize(pic, 0)), way, across, looks, rows);
   if (looks > 0) for (int j = 0; j <= 2 * ROWS; j++) {
@@ -225,9 +225,9 @@ void main() {
 }`;
 
 /**
- * What a place shows of the two layers: their mixture (meet), with the sparks and the specks on the ink that was blown. While the film comes in after a solve that takes the place of the fluid's own picture by degrees (uGain).
+ * The picture of a flat or a hyperbolic piece that is shown, as large as its two layers: at each place their mixture (meet), with the sparks and the specks on the ink that was blown. While the film comes in after a solve that takes the place of the fluid's own
+ * picture by degrees (uGain).
  */
-/** The picture of a flat or a hyperbolic piece that is shown, as large as its two layers. */
 const TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uBlown, uCaught;
 uniform sampler2D uOwn;                  // (the fluid's own ink, as it is shown where there is no film)

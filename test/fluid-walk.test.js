@@ -304,7 +304,7 @@ test('the walk lays as many spots a second as the engine has laid, each half of 
   }
 });
 
-test('the walk in time: the wind of a stretch is that of its middle, a late frame is walked all the way, and what each stretch lays has its own colour, fades since, lies under what came later, and stands half a step down the wind', () => {
+test('the walk in time: the wind of a stretch is that of its middle, a late frame is walked all the way, and what each stretch lays has the colour of its time, fades since, lies under what came later, and stands half a step down the wind', () => {
   const run = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform float uSince, uFade; out vec4 o; out vec4 end;' + WALK_GLSL + `
 void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, uFade, 0, p, bare); o = ink; end = vec4(p, bare, 1.0); }`), whole = 1 / 6, at = [0.52, 0.47], even = (v) => ({ at: () => [...v, 0, 1] });
   // (a wind that is the same everywhere and another at the next picture: from where it brings a place in t seconds is a sum. A frame may ask a little past the newest picture: there the wind stays as it was)
@@ -313,12 +313,16 @@ void main() { vec2 p; float bare; vec4 ink = walk(uAt, uSince, uFade, 0, p, bare
     const t = n / 48, k = Math.min(t, whole), { end } = run({ ...BARE, ...blows([even(A), even(B)], whole), uAt: at, uSince: t, uFade: 1 }, [0.5, 0.5]);
     assert.ok(far(end.slice(0, 2), at.map((x, i) => x - A[i] * k - (B[i] - A[i]) * k * k / (2 * whole) - B[i] * (t - k))) < 1e-9, `${n} stretches: it ends at ${end.slice(0, 2)}`);
   }
-  // (a well that lays another colour in each stretch, on ink that rests: a frame six and a half stretches after the picture)
+  // (a well whose colour goes on evenly, on ink that rests: a frame six and a half stretches after the picture. The half has the colour of its own middle, a quarter of a stretch before that of the whole one)
   const colour = (i) => [0.1 * i, 1 - 0.1 * i, 0.5], since = 6.5 / 48, fade = 0.2, mouth = { ...BARE, uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...at, 0, 1 / 16]) };
   const { o, end } = run({ ...mouth, ...blows([STILL, STILL]), uAt: at, uSince: since, uFade: fade, uLaid: table(STRETCHES, 1, (i) => [...colour(i), -0.1]) }, [0.5, 0.5]), want = [0, 0, 0, 0];
   let bare = 1, age = 0;
-  for (let i = 6; i >= 0; i--) { const part = i === 6 ? 0.5 / 48 : 1 / 48, much = bare * (1 - Math.exp(-8.4 * part)) * fade ** (age + part / 2); [...colour(i), 1].forEach((c, j) => { want[j] += much * c; }); bare *= Math.exp(-8.4 * part); age += part; }
+  for (let i = 6; i >= 0; i--) { const part = i === 6 ? 0.5 / 48 : 1 / 48, much = bare * (1 - Math.exp(-8.4 * part)) * fade ** (age + part / 2); [...colour(i === 6 ? 5.75 : i), 1].forEach((c, j) => { want[j] += much * c; }); bare *= Math.exp(-8.4 * part); age += part; }
   assert.ok(far(o, want) < 1e-9 && Math.abs(end[2] - bare * fade ** since) < 1e-9, `${o} and ${end[2]} left bare, for ${want} and ${bare * fade ** since}`);
+  // (and a mouth that a wind blows over: from place to place down the plume its colour goes on by as much as the time goes, with no step from one stretch to the next. It was a stair, whose steps were rings about a mouth that was zoomed into)
+  const blow = [0.6, 0], down = Array.from({ length: 41 }, (_, k) => { const [r, , , a] = run({ ...mouth, ...blows([even(blow), even(blow)]), uAt: [at[0] + 0.05 + 0.0008 * k, at[1]], uSince: 8 / 48, uFade: 1, uLaid: table(STRETCHES, 1, (i) => [0.1 * i, 0, 0, 0.02]) }, [0.5, 0.5]).o; return r / a; });
+  const steps = down.slice(1).map((x, k) => down[k] - x), each = 0.1 * 48 * 0.0008 / 0.6;
+  assert.ok(steps.every((x) => x > 0.4 * each && x < 1.9 * each), `the colour goes by ${steps.map((x) => (x / each).toFixed(2)).join(' ')} of what the time does`);
   // (the engine lays a spot at the beginning of a step and carries it by the wind of the whole step: its middle is a hundred-and-twentieth of a second down the wind from the mouth)
   const v = [0.6, 0.25], beside = (t) => run({ ...mouth, ...blows([even(v), even(v)]), uAt: at.map((x, i) => x + v[i] * (1 / 120 + t)), uSince: 1e-4, uFade: 1, uLaid: table(STRETCHES, 1, () => [1, 1, 1, 0.1]) }, [0.5, 0.5]).o[3];
   assert.ok(Math.abs(beside(0.16) / beside(-0.16) - 1) < 5e-3 && beside(0) > 1.2 * beside(0.16), `the spot's two sides have ${beside(0.16)} and ${beside(-0.16)}, its middle ${beside(0)}`);
@@ -529,7 +533,7 @@ test('the farther a walk has come from a picture, the more of the card\'s own re
     return Array.from({ length: 10 }, (_, k) => layer({ ...BARE, ...blows([wind, wind]), uTurned: 0, uSides: [N, N], uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT1: [since, since, 1], uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uIA: kept, uIA2: NONE, uIB: NONE }, [k + 15.5, 20.5]).o[0]);
   };
   for (const steps of [1, 4, 10]) {
-    const soft = 0.65 * (steps / 60 / whole), got = seen(steps / 60);
+    const soft = 0.4 * (steps / 60 / whole), got = seen(steps / 60);
     got.forEach((x, k) => {
       const i = k + 14, four = [-1, 0, 1, 2].map((d) => Math.cbrt(wave(i + d))), w = cubic(0.5), [low, high] = [four[1], four[2]].sort((a, b) => a - b), fine = Math.min(high, Math.max(low, four.reduce((s, c, j) => s + w[j] * c, 0))) ** 3, plain = ((four[1] + four[2]) / 2) ** 3;
       assert.ok(Math.abs(x - (fine + soft * (plain - fine))) < 2e-3, `${steps} steps from the picture, cell ${i}: ${x.toFixed(4)}, and ${(fine + soft * (plain - fine)).toFixed(4)} of ${fine.toFixed(4)} and ${plain.toFixed(4)}`);

@@ -13,7 +13,7 @@
 //   uPlaces   where the mouths stand of the jets that blow, every copy that reaches the piece: on a flat piece (u, v), on the hyperbolic plane a point of the hyperboloid, on the
 //             ball a direction in the page's own frame; and which source it is, with how many copies stand there in sixteenths behind that number
 //   uNear     for each texel the copies near it, by number from 1, the nearest first, four at the most
-//   uLaid     what each source lays in each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source
+//   uLaid     what each source lays in the middle of each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source
 //   uHome     where a place comes home once the walk has left the piece: on the hyperbolic plane the hand's own table (fluid-hold-shaders.js, HOLD_LUT_H_FS), on the ball the number of the
 //             symmetry that brings it (uTurns has those); a flat piece begins again past its sides
 
@@ -129,7 +129,7 @@ uniform int uHomes;                      // (0: a place is never taken home)
 uniform int uOpen;                       // (1: a rosette's square, past which there is nothing)
 uniform float uStretch;                  // (seconds)
 uniform vec2 uSpots;                     // (how many spots a second the engine laid after that picture, one in each step of the jets: 60, and 30 on a page that gets no more frames; and the same of the film a period before)
-uniform float uLeast;                    // (no spot is narrower than about a cell of the fluid's ink: so wide it is where the surface is as large as its grid)
+uniform float uLeast;                    // (no spot is narrower than about a cell of the film's pictures: so wide it is where the surface is as large as its grid)
 const int STRETCHES = ${STRETCHES};
 uniform highp sampler2DArray uWinds;     // (the winds that the film has kept)
 uniform vec3 uWindAt[2 * STRETCHES];     // (for each stretch after the picture, the two of them round its middle, and how far that is from the one to the other; then the same of the film a period before)
@@ -153,12 +153,14 @@ float thinned(vec2 m, float part) {
   return each < 1.0 ? pow(each, 60.0 * part) : 1.0;
 }
 // What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now; \`spots\`: how many a second.
-void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4 ink, inout float bare) {
+// The place has come from \`a\` to \`b\` in that time, which are the moments when.x and when.y (counted in stretches from the picture on): it has the colour that a mouth had when it was the nearest to that. (With one colour to a stretch a fresh plume had a stair of
+// rings, 9 pixels apart at four times)
+void lay(vec2 m, vec2 a, vec2 b, vec2 when, int i, int row, float spots, float part, float left, inout vec4 ink, inout float bare) {
   ivec2 n = textureSize(uNear, 0); vec2 at = m;
   if (uMode == 1) at = vec2(fract(m.x), uFrieze == 0 ? fract(m.y) : m.y);
   vec4 near = texelFetch(uNear, clamp(ivec2(floor(at * vec2(n))), ivec2(0), n - 1), 0);
   if (near.x < 0.5) return;
-  vec3 q = lifted(m); float least = uLeast * (uMode == 0 ? lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf) : 1.0);
+  vec3 q = lifted(m), qa = lifted(a), qb = lifted(b); float way2 = 2.0 * max(1e-12, uMode == 1 ? apart2(vec3(b - a, 0.0), vec3(0.0)) : apart2(qa, qb)), least = uLeast * (uMode == 0 ? lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf) : 1.0);
   vec4 of = vec4(-1.0), w = vec4(0.0); mat4 lays = mat4(0.0);
   for (int k = 0; k < 4; k++) {
     int j = int(near[k] + 0.5) - 1; if (j < 0) break;
@@ -167,6 +169,10 @@ void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4
     if (abs(l.a) <= 0.0) continue;
     float r = max(abs(l.a), least), d = apart2(q, place.xyz) / (r * r);
     // (a jet's mouth is even over its middle and ends within a third of its width, as Mini's: both inks have it, so the engine's own spots need not be matched, whose ends are twice as wide)
+    // (the nearest that the way from a to b comes to the mouth, and the colours in the middles of the two stretches about that moment)
+    float moment = clamp(mix(when.x, when.y, clamp(0.5 + (apart2(qa, place.xyz) - apart2(qb, place.xyz)) / way2, 0.0, 1.0)) - 0.5, 0.0, float(STRETCHES - 1)); int before = int(moment);
+    vec4 one = texelFetch(uLaid, ivec2(before, row + int(source)), 0), next = texelFetch(uLaid, ivec2(min(STRETCHES - 1, before + 1), row + int(source)), 0);
+    l.rgb = one.a == 0.0 ? next.rgb : next.a == 0.0 ? one.rgb : mix(one.rgb, next.rgb, moment - float(before));
     of[k] = source; lays[k] = l; w[k] = 16.0 * (place.w - source) * (l.a > 0.0 ? (d < 8.0 ? exp(-d * d / 2.89) : 0.0) : d < 1.0 ? 1.0 - smoothstep(0.42, 1.0, d) : 0.0);
   }
   // (the copies of one mouth count together, and for no more than a spot and a fifth: a jet and its image in a mirror are one plume)
@@ -196,9 +202,11 @@ vec4 walk(vec2 x, float since, float fade, int row, out vec2 p, out float bare) 
     if (asks) v = windOf(p, at);
     vec2 m = carried(p, -0.5 * part, p, v), q;
     v = windOf(m, at);
+    q = carried(p, -part, m, v);
     // (a spot is laid at the beginning of a step, and the wind of the whole step carries it: HALF_STEP)
-    lay(carried(m, -0.5 / spots, m, v), i, row, spots, part, left * pow(fade, 0.5 * part), ink, bare);
-    q = carried(p, -part, m, v); p = home(q); asks = p != q;
+    vec2 aside = carried(m, -0.5 / spots, m, v) - m; float from = float(i);
+    lay(m + aside, p + aside, q + aside, vec2(from + part / uStretch, from), i, row, spots, part, left * pow(fade, 0.5 * part), ink, bare);
+    p = home(q); asks = p != q;
     left *= pow(fade, part) * thinned(m, part);
   }
   bare *= left;

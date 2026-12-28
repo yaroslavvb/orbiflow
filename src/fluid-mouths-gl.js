@@ -126,7 +126,7 @@ export function createMouths({ gl, createFbo }) {
       const rowOf = of.mouths.map((m) => (was ? was.findIndex((w) => isSame(w, m)) : -1)), wide = 4 * STRETCHES;
       return { moved: was && ((table) => { const out = new Float32Array(wide * Math.max(1, rowOf.length)); rowOf.forEach((j, k) => { if (j >= 0) out.set(table.subarray(wide * j, wide * (j + 1)), wide * k); }); return out; }) };
     },
-    /** What each source lays in the stretches that come after the time t (seconds), `every` of them long together eight: a table for lay(), into `out` where that is as large. */
+    /** What each source lays in the stretches that come after the time t (seconds), `every` as long as STRETCH of them: a table for lay(), into `out` where that is as large. */
     laidAfter(t, every, out = null) {
       const wide = 4 * STRETCHES, size = wide * Math.max(1, of.mouths.length), table = out && out.length === size ? out : new Float32Array(size), lay = of.mouths.slice(0, live);
       for (let i = 0; i < STRETCHES; i++) inkAt(set, lay, t + ((i + 0.5) * every) / STRETCH + HALF_STEP, table, 4 * i, wide);

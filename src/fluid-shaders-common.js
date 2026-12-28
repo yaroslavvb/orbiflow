@@ -31,8 +31,8 @@ layout(std140) uniform WallBlock {
 };`;
 
 /**
- * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, the fluid's own, which the jets that blow have laid, and the
- * film's, which is going to be caught (both: colour times amount, and the amount). One wind carries both, so they are two dyes in one fluid: a place shows their mixture,
+ * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, both the film's, the one that the jets that blow have laid and the
+ * one that is going to be caught (each: colour times amount, and the amount). One wind carries both, so they are two dyes in one fluid: a place shows their mixture,
  * as much of it as there is of the stronger. In the mixture the stronger counts for far more than its share, by the fourth power, for the two are not to be seen one through the other: ink fades with its
  * age, and the one that is nearer in time to its own jet has nearly all of the place. A black one has no claim to it, for it counts by its light where it has little.
  *
@@ -96,7 +96,14 @@ uniform vec2 uMuch;                      // (how much is shown of the one, and o
 uniform float uGain;                     // (how much of the film there is yet)
 uniform vec2 uCell;                      // (how large a cell of the film is on such a layer)
 uniform vec4 uGrid;                      // (how many of them a pixel of the window goes: steepen)
-vec4 filmInk(sampler2D t, vec2 u) { float by; vec4 c = steepen(t, u, uCell, uGrid, textureLod(t, u, 0.0), by); return by < 1.0 ? mix(cubicAt(t, u), c, by) : c; }
+vec4 filmInk(sampler2D t, vec2 u) {
+  // (where a pixel of the window has more than one of the film's cells it is the mean of four places of it, a quarter of its width from its middle; not where the next pixel has come home another way)
+  vec2 x = dFdx(u), y = dFdy(u); float wide = sqrt(max(dot(x / uCell, x / uCell), dot(y / uCell, y / uCell))), many = wide < 30.0 ? smoothstep(1.0, 1.5, wide) : 0.0;
+  float by; vec4 c = steepen(t, u, uCell, uGrid, textureLod(t, u, 0.0), by); if (by < 1.0) c = mix(cubicAt(t, u), c, by);
+  if (many <= 0.0) return c;
+  vec2 a = 0.25 * (x + y), b = 0.25 * (x - y);
+  return mix(c, 0.25 * (textureLod(t, u + a, 0.0) + textureLod(t, u - a, 0.0) + textureLod(t, u + b, 0.0) + textureLod(t, u - b, 0.0)), many);
+}
 vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { return mix(own, meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch), uGain); }
 `;
 

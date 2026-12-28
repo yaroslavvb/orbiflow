@@ -130,8 +130,8 @@ export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0
 /** How strong an ink [r, g, b, a] is where two meet: as much as there is of it, and a dark one by its light. */
 export const inkStrength = ([r, g, b, a]) => Math.min(a, 2 * Math.max(r, g, b)) + 1e-3 * a;
 /**
- * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there): their mixture. The shader's rule (fluid-shaders-common.js, meet), said
- * here for what it must keep: with nothing of the film the fluid's own; the same picture when the two change places; and nothing but the two inks at the place itself decides.
+ * What a place shows of the two inks y and f (what was blown, and what is going to be caught, by the share `g` of it that is there): their mixture. The shader's rule (fluid-shaders-common.js, meet), said
+ * here for what it must keep: with nothing of the one the other as it is; the same picture when the two change places; and nothing but the two inks at the place itself decides.
  */
 export function turnMeet(y, f, g = 1) {
   const film = f.map((x) => g * x), s = [inkStrength(y), inkStrength(film)], most = Math.max(1e-6, ...s), [a, b] = s.map((x) => x / most), p = a ** 3, q = b ** 3, all = Math.max(1e-6, p * a + q * b);

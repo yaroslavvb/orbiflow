@@ -164,7 +164,7 @@ export function installFilm(ctx) {
     /**
      * What the film is doing: { on (the piece asks for it and the engine can), ready (a period of it is kept), covered,
      * need, kept, slots, gain, wind, bytes, problem, touch }. `touch`: the film is sized for a device under a finger
-     * (fluid-turn-gl.js, turnInkRes); the loop gives its solve that device's pace by the same word, and asks no
+     * (plan-film.js, filmSides); the loop gives its solve that device's pace by the same word, and asks no
      * device of its own.
      */
     turnStats() {
