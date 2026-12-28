@@ -93,7 +93,8 @@ export function drawStoneDiscs(ctx, frame, fillStrands, f, colLin, cullPxMin) {
 }
 
 /** The disc of the tiles round a cusp begins on the horocycle so long (1: that of the cusp's X, hyp-pieces.js, cuspsOf): whatever lies in no tile's outline lies up some cusp from there (pants.js, CUSP_TRIM). A smaller one than so, px, its radius, is left out. */
-const TILES_LONG = 0.5, LEAST_PX = 1;
+export const TILES_LONG = 0.5;
+const LEAST_PX = 1;
 
 /** The turns as they were told, by the cusp of the one sheet: { b, turn }, b that of the other. */
 const turns = new WeakMap();
@@ -181,14 +182,14 @@ function endOf({ strips, lines }, edgeRgb) {
   const [{ ink }] = lines, rgb = parseHexRgb(ink.hex), line = ink.kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb;
   return mean.map((v, c) => v + (line[c] - v) / 6);
 }
-/** Calls visit(X, rgb) once for every cusp that a tile of the print `collar` runs into, X its null vector in the picture. copies: of each kind of tile where it stands, [{ T }] (disc.js, copiesByTile). */
+/** Calls visit(X, rgb, many) once for every cusp that a tile of the print `collar` runs into, X its null vector in the picture, many: how many strips, or lines between them, lie side by side in half a turn of it. copies: of each kind of tile where it stands, [{ T }] (disc.js, copiesByTile). */
 export function eachCuspEnd(collar, copies, edgeRgb, visit) {
   const back = collar.byPar | 0, sheets = Array.from(collar, (e) => (e && e.cusps && e.cusps.length ? sheetOf(e) : null)), told = new Set();
   sheets.forEach((sheet, k) => sheet && sheet.cusps.forEach(({ X }, i) => {
-    const turn = turnOf(sheet, (back && sheets[(k + back) % (2 * back)]) || sheet, i), rgb = turn && endOf(turn, edgeRgb);
+    const turn = turnOf(sheet, (back && sheets[(k + back) % (2 * back)]) || sheet, i), rgb = turn && endOf(turn, edgeRgb), many = turn && Math.max(2, turn.strips.length, turn.lines.length) / 2;
     for (const { T } of (turn && copies[k]) || []) {
       const at = apply(T, X), key = `${Math.round((2e5 * at[0]) / at[2])} ${Math.round((2e5 * at[1]) / at[2])}`;
-      if (!told.has(key)) { told.add(key); visit(at, rgb); }
+      if (!told.has(key)) { told.add(key); visit(at, rgb, many); }
     }
   }));
 }
