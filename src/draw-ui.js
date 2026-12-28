@@ -123,7 +123,9 @@ export function createDrawUi(deps) {
 
   // ---- a drawing is changed ----------------------------------------------------------------------------------
   /** His own from here on, be it the one that the surface came with or a link's. */
-  const mine = () => { if (ui.cur) ui.cur.starter = ui.cur.lent = false; };
+  const mine = () => { if (ui.cur) { ui.cur.starter = ui.cur.lent = false; ui.cur.loan = null; } };
+  /** But no step back or forward makes a link's his, where he has changed nothing: his own is the step before it, and stays in the store. (Found Mon 28 Dec 2026, before it was live: Undo and then Redo put the link's in its place there) */
+  const stepped = () => { const { cur } = ui; if (cur.loan) cur.lent = cur.items === cur.loan; else mine(); };
   /** What the address says of the drawing is to be said anew (draw-keep.js, word). */
   const retell = () => { if (deps.retell) deps.retell(); };
   /** The drawing has changed: the picture, the store, the bar. */
@@ -142,8 +144,8 @@ export function createDrawUi(deps) {
   /** `next` in the place of the thing of this id: one step of undo. */
   function putInPlace(id, next, what) { mine(); replaceItem(ui.cur, id, next); changed(what); }
   const afterHistory = () => { if (ui.pickedId && !ui.cur.items.some((x) => x.id === ui.pickedId)) pick(null); };
-  const doUndo = () => { if (ui.cur && !ui.solving && undo(ui.cur)) { mine(); afterHistory(); changed('undo'); } };
-  const doRedo = () => { if (ui.cur && !ui.solving && redo(ui.cur)) { mine(); afterHistory(); changed('redo'); } };
+  const doUndo = () => { if (ui.cur && !ui.solving && undo(ui.cur)) { stepped(); afterHistory(); changed('undo'); } };
+  const doRedo = () => { if (ui.cur && !ui.solving && redo(ui.cur)) { stepped(); afterHistory(); changed('redo'); } };
   const doClear = () => { if (ui.cur && !ui.solving && clearDrawing(ui.cur)) { mine(); pick(null); changed('clear'); } };
 
   parts.acts = { pick, pickedItem, optOf, setOpt, keepChosen, setTool, setInk, mine, retell, changed, showPicked, addMade, putInPlace, undo: doUndo, redo: doRedo, clear: doClear };

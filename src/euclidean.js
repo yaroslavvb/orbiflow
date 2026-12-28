@@ -181,12 +181,12 @@ export const num = (v) => String(Math.round(v * 1e5) / 1e5);
  */
 export const numOf = (text, opens) => (text === num(opens) ? opens : Number(text));
 
-/** size: how a number of it is written (model.js, encode). */
+/** size(x, opens): how a number of it is written, where the surface opens with that one (model.js, encode). */
 export function encodeEuclid(st, size = num) {
   const meta = metaOf(st.key);
   if (!meta || meta.dim === 0) return '';
-  if (meta.hasTwist) return `&e=${size(st.len)}_${size(st.tw)}`;
-  return `&e=${size(st.len)}`;
+  if (meta.hasTwist) return `&e=${size(st.len, meta.len0)}_${size(st.tw, 0)}`;
+  return `&e=${size(st.len, meta.len0)}`;
 }
 
 export function decodeEuclid(st, q) {

@@ -3,8 +3,9 @@
 //   drawnWord(packed)    the word for a drawing as the browser's store has it (draw-model.js, packDrawing)
 //   drawnFrom(word, kind)   such a drawing read back, on a surface of this kind, for unpackDrawing; null for no word of ours
 //
-// The word is a row of whole numbers written as bits, six to a letter, the letters those that an address leaves as they are. Each thing begins at a letter and stands by itself, in the order they were made: the last word of an address
-// may be cut off on its way, and what comes before the cut is read.
+// The word is a row of whole numbers written as bits, six to a letter, the letters those that an address leaves as they are. Each thing begins at a letter and stands by itself, in the order they were made, and ends with a letter that
+// goes by its others (sealOf): the last word of an address may be cut off on its way, or changed, and what comes before that is read. (One letter changed, and the rest was read as other things: a pulse that grows by 50 units a
+// period, and the page stood still)
 //
 // A line is told on a grid of its own, a twelfth of its width: no point of it lies farther off than that, half a pixel for the pen as it opens, whatever the zoom that it was drawn at. From its first point on each is told by the
 // step to it. A cannon is told to a part in 10⁹, for one that Solve has closed is to be closed when it is read.
@@ -24,6 +25,7 @@ const VERSION = '1', LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
 /** The word's last letter, too little to be a thing: a chat takes a `_` or a `-` at the end of an address for the end of its sentence. */
 const END = '0';
 const TYPES = ['s', 'w', 'c', 'p'], TAU = 2 * Math.PI;
+const sealOf = (text) => { let sum = 1; for (const c of text) sum = (5 * sum + LETTERS.indexOf(c)) % 64; return LETTERS[sum]; };
 /** A pace in turns a period is told in these parts: a quarter of a turn, as the bar has it, and a spoke of up to twelve, as Solve has it, are whole numbers of them. */
 const PACE = 27720;
 /** How fine a cannon's place is told, and its heading, its pace and its life. */
@@ -38,7 +40,7 @@ function writer() {
     put, whole, signed: (v, k) => whole(folded(v), k),
     // (a length: its power of two, and `bits` of what is left)
     real: (x, bits) => { const e = Math.floor(Math.log2(x)); put(Math.max(0, Math.round((e + 19 + x / 2 ** e) * 2 ** bits)), bits + 6); },
-    done: () => { while (n) put(0, 1); return text; },
+    done: () => { while (n) put(0, 1); return text + sealOf(text); },
   };
 }
 const folded = (v) => (v < 0 ? -2 * v - 1 : 2 * v);
@@ -146,10 +148,10 @@ export function drawnFrom(word, kind) {
   if (typeof word !== 'string' || word[0] !== VERSION) return null;
   const items = [];
   for (let at = VERSION.length; at < word.length;) {
-    const R = reader(word, at), it = readThing(kind, R);
-    if (R.over()) break;
-    told.set(it, { read: word.slice(at, R.at()) });
-    items.push(it); at = R.at();
+    const R = reader(word, at), it = readThing(kind, R), end = R.at();
+    if (R.over() || word[end] !== sealOf(word.slice(at, end))) break;
+    told.set(it, { read: word.slice(at, end + 1) });
+    items.push(it); at = end + 1;
   }
   return { v: 1, kind, items };
 }

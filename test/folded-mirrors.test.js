@@ -5,10 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
+import { fadeZ } from '../src/chain-gl-insts.js';
 import { listedOf } from '../src/chain-gl-rim.js';
 import { chartGeom, project } from '../src/chart.js';
 import { computeHypBakeZoom, packDomainWalls, SWOLLEN } from '../src/domain-bake.js';
 import { discCell, packCuffs } from '../src/domain-cell.js';
+import { LINE_FIELD_FS } from '../src/chain-gl-shaders.js';
 import { BAND_FIELD_SIZE, DOMAIN_H_FS, DOMAIN_MAX_WALLS } from '../src/domain-gl-shaders.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { toColMajor3 } from '../src/gl-math.js';
@@ -128,9 +130,9 @@ test('a mirror up a cusp is laid twice where the surface is one side of a mirror
 // them changed at once, by 1 to 7 px, until Sun 27 Dec 2026.)
 test('the thin lines of a print of figures, where the shader lays them, are first as wide as the atlas has them and at last as the other painter does, by the way across them on Klein\'s chart too', () => {
   const sh = shader(DOMAIN_H_FS), RIB2 = 0.028, MOST = 1.5, d = [Math.cos(0.7), Math.sin(0.7)], n = [-d[1], d[0]], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), seen = { disc: 0, klein: 0 };
-  // (one line in the piece, a diameter of the atlas's disc: the place so far along it and so far off, and the way to it from a place of the atlas)
+  // (one line in the piece, a diameter of the atlas's disc: the place so far along it and so far off, and the way to it from a place of the atlas with its own way, whose y goes down)
   const place = (s, off) => [0, 1].map((i) => Math.cosh(off) * Math.sinh(s) * d[i] + Math.sinh(off) * n[i]).concat(Math.cosh(off) * Math.cosh(s));
-  const uLineWay = (at, _lod, isPlace) => { const [u, v] = isPlace ? at.map((i) => (i + 0.5) / BAND_FIELD_SIZE) : at, a = (2 * u - 1) * n[0] + (2 * v - 1) * n[1]; return [-a * n[0], -a * n[1], 0, 1]; };
+  const uLineWay = (at, _lod, isPlace) => { const [u, v] = isPlace ? at.map((i) => (i + 0.5) / BAND_FIELD_SIZE) : at, a = (2 * u - 1) * n[0] + (2 * v - 1) * n[1]; return [-a * n[0], a * n[1], d[0], -d[1]]; };
   for (const [sig, chart, zoom] of [['3333', 'disc', 1.8], ['*642', 'disc', 3.6], ['3333', 'klein', 1.1], ['*642', 'klein', 1.3]]) for (const law of [0.004, 0.5, 1]) {
     const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), M = picToDomMatrix(m, dom).M, R1 = chartGeom(chart, W, H, 0, 1).Rpx, room = Math.acosh(packDomainWalls(dom).inradiusCosh);
     const { G, told } = inked(m, { chart, zoom, more: { uMirror: [0, 0, 0, 0], uLines: 2, uLineWay, uLineInk: () => [1, 1, 1, 1], uLineLaw: [RIB2, MOST * zoom], uBandLaw: [law, 1, zoom, R1] } });
@@ -151,6 +153,41 @@ test('the thin lines of a print of figures, where the shader lays them, are firs
     }
   }
   assert.ok(seen.disc > 30 && seen.klein > 8, JSON.stringify(seen));
+});
+
+// (The way to a line was read between the field's texels. Where the outlines of the pieces come together, twelve of them on 222222, it turns round from texel to texel, and there was a ragged star, some 10 px wide, at every cone point of the figures' pictures:
+// found Mon 28 Dec 2026, before it was out)
+test('where thin lines come together, and between two that run side by side, each is whole and there is nothing between them', () => {
+  const sh = shader(DOMAIN_H_FS), m = makeModel(parseSignature('222222')), R1 = chartGeom('disc', W, H, 0, 1).Rpx, zoom = 1.2, WIDE = 1.4, seen = { on: 0, off: 0 };
+  // (six lines through a place and six beside them, straight in the atlas's disc: [a place on it, its way])
+  const lines = Array.from({ length: 12 }, (_, i) => { const a = (Math.PI * Math.floor(i / 2)) / 6 + 0.13, w = [Math.cos(a), Math.sin(a)], aside = i % 2 ? 0.02 : 0; return [[0.05 - aside * w[1], 0.03 + aside * w[0]], w]; });
+  const nearest = (x, y) => lines.map(([p, w]) => { const s = (x - p[0]) * w[0] + (y - p[1]) * w[1], to = [p[0] + s * w[0] - x, p[1] + s * w[1] - y]; return [...to, ...w]; }).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0];
+  const uLineWay = ([i, j]) => { const [x, y, a, b] = nearest(...[i, j].map((v) => (2 * (v + 0.5)) / BAND_FIELD_SIZE - 1)); return [x, -y, a, -b]; };
+  const { G, told } = inked(m, { zoom, more: { uMirror: [0, 0, 0, 0], uPicToDom: [1, 0, 0, 0, 1, 0, 0, 0, 1], uWallCount: 0, uLines: 2, uLineWay, uLineInk: () => [1, 1, 1, 1], uLineLaw: [1e-6, WIDE], uBandLaw: [1, 1, zoom, R1] } });
+  sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) }); let worst = 0, wrong = 0;
+  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+    const x = G.cx + 0.05 * G.Rpx + i / dpr, y = G.cy - 0.03 * G.Rpx - j / dpr, [a, b] = nearest((x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx), off = Math.hypot(a, b) * G.Rpx;
+    // (0.8 px wide, a fifth of its ink, and an edge of one of the screen's px)
+    const want = Math.min(1, Math.max(0, 0.5 + (0.4 - off) * dpr)) * 0.25, got = sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] }).o[0]; worst = Math.max(worst, Math.abs(got - want)); if (Math.abs(got - want) > 0.05) wrong++; if (want > 0.2) seen.on++; if (!want) seen.off++;
+  }
+  assert.ok(wrong <= 12 && worst < 0.2 && seen.on > 200 && seen.off > 2000, `${wrong} pixels are wrong about the place where they meet, by ${worst.toFixed(3)} of an ink of 0.25 in the worst; ${JSON.stringify(seen)}`);
+});
+
+test('into the field of the inks goes the ink of each line that lies on the nearest one, and of one copy once', () => {
+  const sh = shader(LINE_FIELD_FS), NEAR = 0.0008;
+  /** A place of the field after both passes over these pieces, [from, to, the line's number, its copy]: the way to the nearest, and whose inks were laid there. */
+  const laid = (at, pieces) => {
+    let way = [9, 9, 9, 9], depth = 1; const on = [], draw = (uInk) => pieces.map(([vA, vB, uTurn, vCopy]) => { sh.set({ uInk, uNear: NEAR, uTurn, uWay: () => way }); return sh.run({ vAt: at, vA, vB, vCopy, gl_FragCoord: [0.5, 0.5, 0, 1] }); });
+    for (const got of draw([0, 0, 0, 0])) if (got && got.gl_FragDepth < depth) { depth = got.gl_FragDepth; way = got.o; }
+    depth = 1; draw([0.1, 0.1, 0.1, 0.4]).forEach((got, i) => { if (got && got.gl_FragDepth < depth) { depth = got.gl_FragDepth; on.push(i); } });
+    return { way, on };
+  };
+  const line = (y, turn, copy = 0) => [[-0.1, y], [0.1, y], turn, copy], far = laid([0.02, 0.001], [line(0.004, 0), line(-0.004, 1)]);
+  assert.deepEqual([far.on, far.way.map((v) => +v.toFixed(5))], [[0], [0, 0.003, 1, 0]], 'the nearer of two');
+  assert.equal(laid([0.02, 0], [line(0.004, 0), line(-0.004, 1)]).on.length, 1, 'half way between them the one of them that is kept, and not both');
+  assert.deepEqual([laid([0.02, 0.001], [line(0.004, 0), line(0.004 + 1e-6, 1)]).on, laid([0.02, 0.001], [line(0.004, 0, 0), line(0.004, 0, 1)]).on], [[0, 1], [0, 1]], 'two neighbours\' outlines along the edge that they share, and those of two copies of one');
+  // (a bend: on its outer side both pieces have the corner for the nearest place, and both strips come over it)
+  assert.deepEqual(laid([0.003, 0.003], [[[-0.1, 0], [0, 0], 0, 0], [[0, 0], [0, -0.1], 0, 0]]).on, [0], 'and a bend\'s own two pieces lay it once');
 });
 
 // (Until Sun 27 Dec 2026 the chart's measure was taken where the pixel stands, and not on the way to the band. Near the rim it halves within a band's width: by that rule's formulas a side lay 4.6 px off its line, and the other 2.6, where the other
@@ -229,6 +266,28 @@ test('beside a funnel\'s tint, from an atlas that has neither, the bands go over
     }
   }
   assert.ok(seen.thinner > 8 && seen.waists > 40, JSON.stringify(seen));
+});
+
+// (By the line's own form and its slope no place is farther from it than a unit of the plane, and a unit has a px or two there: until Mon 28 Dec 2026 the whole rim of `of` had a ring of the waist's ink in the Pebbles, from two thirds of the
+// zoom on at which the painters change, and it went in the one picture in which they do. On Klein's chart the other painter has such a ring, the levels of the wide ends' tints: there it stays, and stood under what is let go of the bands)
+test('by the rim of the disc no waist\'s line lies where the waist is far, and those there are go out as the other painter\'s; on Klein\'s chart the last px has their ink, and nothing else', () => {
+  const sh = shader(DOMAIN_H_FS); let far = 0, gone = 0, ring = 0, bare = 0;
+  for (const [sig, chart, zoom] of [['of', 'disc', 1.1], ['23f', 'disc', 1.3], ['22f', 'disc', 1.2], ['fff', 'disc', 1.4], ['of', 'klein', 1.1], ['23f', 'klein', 1.2]]) {
+    const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { M } = picToDomMatrix(m, dom), { funnels } = discCell({ kind: 'H', model: m, W, H, dpr, chart: 'disc', marks: false, collar: [], zoom: 1, Rpx: 329 }, dom, 2048, true, computeHypBakeZoom(dom));
+    const cuffs = packCuffs({ funnels, colors: Array(9).fill('#ffffff'), ground: '#000000' }, true), three = (l) => Array.from({ length: cuffs.n }, (_, i) => Array.from(l.slice(3 * i, 3 * i + 3)));
+    // (the atlas black, and only the lines white: what a pixel has is their share of it. The page's list goes six units out; and on Klein's chart all that is laid by bands is let go by the rim)
+    const isKlein = chart === 'klein', { G, told } = inked(m, { chart, zoom, more: { uMirror: [0, 0, 0, 0], uField: () => [9, 9, 9, 9], uBandOver: 2, uBandLaw: [1, 1, zoom, 329], uCuffs: cuffs.n, uCuff: three(cuffs.way), uCuffInk: three(cuffs.ink), uFadeZ: fadeZ(chartGeom(chart, W, H, 0, zoom), 6), uPast: [1, 0, Math.cosh(6), isKlein ? 1 : 0], uGoes: isKlein ? 1 : 0 } });
+    sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) });
+    for (let a = 0.013; a < 6.28; a += 0.043) for (const from of isKlein ? [0.25, 4, 7] : [0.4, 0.9, 1.3, 1.7, 5, 7]) {
+      const r = G.Rpx - from, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a); if (!(x > 1 && y > 1 && x < W - 1 && y < H - 1)) continue;
+      const u = r / G.Rpx, z = isKlein ? 1 / Math.sqrt(1 - u * u) : (1 + u * u) / (1 - u * u), h = Math.sqrt(z * z - 1), { q } = foldPoint(dom, apply(M, [h * Math.cos(a), -h * Math.sin(a), z])), isFar = Math.min(...three(cuffs.way).map((l) => Math.abs(mdot(q, l)))) > 1.5;
+      const got = sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] })?.o[0] ?? 0, told_ = `${sig} on ${chart}, ${from} px from the rim at ${x.toFixed(0)}, ${y.toFixed(0)}: ${got.toFixed(2)} of its ink`;
+      if (isKlein && from < 1) { ring++; assert.ok(got > 0.9, told_); }
+      else if (from < 2) { gone++; assert.ok(got < 0.01, told_); }
+      else if (isFar) { if (isKlein) bare++; else far++; assert.ok(got < 0.01, `${told_}, and none is near`); }
+    }
+  }
+  assert.ok(gone > 700 && far > 100 && ring > 150 && bare > 50, `on the disc ${gone} places by the rim and ${far} far from every waist, on Klein's chart ${ring} and ${bare}`);
 });
 
 // The folding has 56 steps, and beside a cusp each brings a pixel nearer by one mirror. Pixels farther to its side were left with no line: two black lobes stood at every cusp by the rim, and broken arcs in them.

@@ -7,15 +7,18 @@ import { patternUnder } from './_pattern-hand.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { cutsOf, deepestCusp, doCut, makeModel, pan, parseSignature, rangeOf, refresh, setLen, setTw, settle, shift, turnHeld } from '../src/model.js';
-import { geometry } from '../src/tree.js';
+import { closedLines, geometry } from '../src/tree.js';
 import { locate, tileHere } from '../src/tile-locate.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
+import { TileSet } from '../src/tile-set.js';
 import { cuttablePieces } from '../src/pants-cuts.js';
 import { CHARTS, CHARTS_MORE, CHARTS_OFFERED, chartZoomMax, project, scaleAt, unproject } from '../src/chart.js';
 import { EUCLID_WALLPAPER_CHARTS, euclidScaleAt, projectEuclid, unprojectEuclid } from '../src/euclid-chart.js';
 import { modelOf } from '../src/flat.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { levelLineIs } from '../src/band-line.js';
+import { bandPlayLine, levelLineIs } from '../src/band-line.js';
+import { build } from '../src/figure-layout.js';
+import { createPageAsk } from '../src/page-ask.js';
 import { buildFluidDomain, picToDomMatrix, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
 import '../src/fluid-loop.js';                                // (the flags that a rebuild goes by)
@@ -107,6 +110,21 @@ test('the sliders taken back bring back the very picture, in any order, let go o
   assert.ok(walks > 150, `${walks} walks`);
 });
 
+test('a slider that is taken up again after a hand has slid the picture asks for the tiles near by alone', () => {
+  // (the page looked for the picture as the slider had left it through four thousand tiles and found none: 5 to 13 ms in the first step, where one takes a hundredth of that. Found Mon 28 Dec 2026)
+  const R = rng(3), { add } = TileSet.prototype; let n = 0;
+  for (const sig of HYP) {
+    const m = makeModel(parseSignature(sig)); if (m.st.elementary) continue;
+    const [[set, id, v, step]] = slidersOf(m);
+    set(m, id, v + step); slideBy(m, R); refresh(m);
+    let asked = 0; TileSet.prototype.add = function (...a) { asked++; return add.apply(this, a); };
+    try { set(m, id, v + 2 * step); } finally { TileSet.prototype.add = add; }
+    assert.ok(asked < 600, `${sig}: ${asked} tiles`);
+    n++;
+  }
+  assert.ok(n > 60, `${n} surfaces`);
+});
+
 // ---- the page's own sliders (page-cuts.js), in every chart, near and far
 
 const CHARTS_H = [...new Set([...CHARTS, ...CHARTS_OFFERED, ...CHARTS_MORE])];
@@ -177,6 +195,29 @@ test('on the page: on the band the line that the picture stands by lies level un
   assert.ok(n > 60, `${n} sliders`);
 });
 
+test('on the page: a surface that a hand cuts on the band stands there by the loop that it was opened on, and that lies level under the cut\'s sliders too, though it is no cut\'s line', () => {
+  // (a Length of 1 more had the picture of 3333 lean by 14 degrees and a quarter of a Twist by 45, and Play along the strip did not come round after 44 of 120 sliders. Found Mon 28 Dec 2026)
+  let loops = 0, n = 0;
+  for (const sig of ['3333', '22222', '2i3i', 'o33', 'xx22']) for (const [i, k] of [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3]]) {
+    const S = patternUnder(sig, { chart: 'band', slides: true }), { m, page, parts: { charts } } = S, ends = cuttablePieces(m.st)[0];
+    if (!ends[k]) continue;
+    doCut(m, ends[i], ends[k]); page.figure.L = build(createPageAsk(page, { fluidHasPiece: no }).viewOf());
+    /** How far the nearest closed line lies off the place where the page has the one that the picture stands by. */
+    const leans = () => { const d = charts.bandNow(), want = [0, Math.cosh(d), -Math.sinh(d)]; return Math.min(...closedLines(geometry(m.st), 7).flatMap(({ n }) => [1, -1].map((s) => Math.max(...want.map((v, j) => Math.abs(s * n[j] - v)))))); };
+    const says = `${sig}, cut round ${i} and ${k}`, was = tileIn(m.st, ORIGIN), line = levelLineIs(m, ORIGIN, Math.PI / 2, -charts.bandNow());
+    assert.ok(line && leans() < 1e-6, `${says}: it stands by a line`);
+    loops += !!line.round;
+    for (const [what, id, v] of S.sliders()) {
+      S.slide(what, id, v + 0.06, true); assert.ok(bandPlayLine(m).len > 0, `${says}, ${what} of ${id}: Play goes along its line, and comes round`);
+      S.slide(what, id, v + (what === 'tw' ? 0.25 : 1), true); assert.ok(!page.view.bandLost && leans() < 1e-6, `${says}, ${what} of ${id}: its line is ${leans().toFixed(3)} off level`);
+      S.slide(what, id, v, true);
+      assert.ok(!was || went(m.st, was, ORIGIN).most < 1e-7, `${says}, ${what} of ${id}: taken back`);
+      n++;
+    }
+  }
+  assert.ok(loops > 9 && n > 40, `${loops} stood by a loop, ${n} sliders`);
+});
+
 /** Riemann's sphere with the plane's far side in front, and a place there beside its infinity, which is at 600, 335.8: the nearer to that, the farther one can go in. (The plane, and the sphere elsewhere, end at 8 times) */
 const FAR_SIDE = [1, 0, 0, 0, Math.cos(2.97), -Math.sin(2.97), 0, Math.sin(2.97), Math.cos(2.97)], farOut = (zoom) => [600 + 700 / Math.sqrt(zoom), 335.8 + 380 / Math.sqrt(zoom)];
 
@@ -238,21 +279,22 @@ function speckOff(sig, { way, tc = '', at, twist }) {
   const m = makeModel(parseSignature(sig)), R = rng(12); if (!cutsOf(m).length) doCut(m, { f: 0 }, { f: 1 });
   tcClear(); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
   for (let i = 0; i < 2; i++) slideBy(m, R);
-  let queue = null, pieces = 0, speck = null;
+  let queue = null, pieces = 0, speck = null, piece = null, came = null, laid = null;
   const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
     deps: quiet({ getModel: () => m, getPrintKind: () => 'jets' }), host: quiet({ perf: quiet(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: no }), loop, devLoop: {}, showEngine() {}, ui: quiet({ isStale: no }),
     ask: { isWaves: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
-    fluidGL: quiet({ setDomain(_, { remapM }) { pieces++; if (speck) speck = apply(inv(remapM), speck); } }),
+    fluidGL: quiet({ setDomain(_, { remapM }) { pieces++; if (speck) came = { piece, remapM }; } }),
   });
   dom.ensure();
   if (tc && !loop.fluidDomain.tc) return null;
   const [set, id, v, by] = slidersOf(m).find(([set]) => set === (twist ? setTw : setLen)), place = pt(...at), there = () => (m.st.elementary ? { M: m.st.view } : locate(geometry(m.st), place)), was = there();
   let here = twist ? [0, 1, 2, 3, 4, 5].map((a) => apply(turnAbout(place, a), apply(slide(ORIGIN, place), pt(0.12, 0.05)))).find((p) => matDiff(locate(geometry(m.st), p).M, was.M) < 1e-6) : place, most = 0, stays = true;
   // (stays: under Play the middle comes to another tile by and by, which the slider holds then)
-  const lies = () => apply(picToDomMatrix(m, loop.fluidDomain).M, here), goes = (S) => { shift(m, S); here = apply(S, here); was.M = mul(S, was.M); };
-  speck = lies();
-  // (the speck is told by the copy that the picture shows it on, for that one goes over into the next piece)
-  const picture = () => { loop.stepFrame++; const p = lies(), off = apartIn(loop.fluidDomain, p, speck); if (off < 1e-6) speck = p; stays &&= way !== 'play' || !twist || matDiff(there().M, was.M) < 1e-5; if (stays) most = Math.max(most, off); const f = queue; queue = null; if (f?.()) queue = f; };
+  const lies = () => apply(picToDomMatrix(m, loop.fluidDomain).M, here), goes = (S) => { shift(m, S); here = apply(S, here); laid &&= apply(S, laid); was.M = mul(S, was.M); };
+  speck = lies(); piece = loop.fluidDomain;
+  // (a new piece has at each of its places the ink that the last one had where that place lay, folded into it as the card folds it. Over a wall of the piece that tears it; what stood in the middle of the pane as the two were laid on one
+  // another, `laid`, is not to be torn, and is asked for)
+  const picture = () => { loop.stepFrame++; const p = lies(), mid = (d) => apply(picToDomMatrix(m, d).M, laid), off = came ? apartIn(came.piece, apply(came.remapM, foldPoint(loop.fluidDomain, mid(loop.fluidDomain)).q), mid(came.piece)) : apartIn(loop.fluidDomain, p, speck); if (came || off < 1e-6) speck = p; came = null; piece = loop.fluidDomain; stays &&= way !== 'play' || !twist || matDiff(there().M, was.M) < 1e-5; if (stays) most = Math.max(most, off); const f = queue; queue = null; if (f?.()) { queue = f; laid = place; } };
   for (let i = 1; i <= 24; i++) {
     if (way === 'play') { goes(slide(ORIGIN, pt(0.008, 0.005))); settle(m); }
     set(m, id, v + 0.5 * i * by * (twist ? 2 : 1), true, place);
@@ -267,8 +309,9 @@ function speckOff(sig, { way, tc = '', at, twist }) {
   return most;
 }
 test('a speck of ink stays on its place of the pattern while its piece is made anew under a slider: alone, under Play, on the band, which turns the picture, and as the slider is let go of in a picture that is zoomed in', () => {
-  // (each new piece took the ink as it had lain nine pictures before: under Play it fell back by 0.27 of the plane's unit in 24 pictures, and on the band it was not turned with its line. And let go of it lay up to 0.4 aside until the
-  // next piece came, for the page has the picture told from the tile at its own middle then, and not the pane's. Found Sun 27 Dec 2026)
+  // (let go of it lay up to 0.44 of the plane's unit aside until the next piece came, for the page has the picture told from the tile at its own middle then, and not the pane's; and 0.1 to 1.0 as a hand slid the picture at once. Each new
+  // piece took the ink as it had lain nine pictures before, so on the band it was not turned with its line. Found Sun 27 Dec 2026. Play rests on the page while the scissors are on, and the sliders are there under them alone: here it
+  // stands for whoever else may move the picture under a slider)
   tcSetRetryMs(0);
   let n = 0; const at = [1.1, 0.7];
   for (const twist of [true, false]) for (const tc of ['', 'c2.1.0.0']) for (const way of ['alone', 'play', 'band', 'let', 'hand']) for (const sig of twist ? ['oo', 'xxx', '3333', 'x*23', '22xx'] : ['oo', 'xxx', '3333', 'x*23', '***', 'ff']) {
@@ -282,7 +325,8 @@ test('a speck of ink stays on its place of the pattern while its piece is made a
   assert.ok(n > 50, `${n} runs`);
 });
 test('and it goes on with the picture as Play does after the slider\'s last step, as Play tries its way on the surface itself and takes it back, and as a step that led too deep into a cusp is taken back', () => {
-  // (Play puts the picture on its line anew as it goes, and by that the slider's hold no longer knew it: till the next piece came, a picture or two, the ink stood aside by up to 0.1. Found Sun 27 Dec 2026)
+  // (Play stands for whoever moves the picture, as above. These are the ways in which the page puts its view, and by each of them the slider's hold had lost the picture: till the next piece came the ink stood aside by up to 0.12. A step into a cusp is
+  // taken back under a hand too. Found Sun 27 Dec 2026)
   let n = 0, short = 0;
   for (const [sig, chart] of [['oo', 'disc'], ['ooi', 'disc'], ['o3i', 'soft'], ['x*23', 'band'], ['2i3i', 'klein'], ['oi', 'uhp'], ['3333', 'disc']]) {
     const model = makeModel(parseSignature(sig)); if (!cutsOf(model).length) doCut(model, { f: 0 }, { f: 1 });

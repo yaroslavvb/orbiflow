@@ -13,9 +13,9 @@ import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
 
 /**
- * Picture-to-domain transport matrix (bounded near the domain origin even after large panning).
+ * Picture-to-domain transport matrix (bounded near the domain origin even after large panning). at: which place of the picture lies in the piece by it, and not in a copy; without a word its middle.
  */
-export function picToDomMatrix(model, domain) {
+export function picToDomMatrix(model, domain, at = ORIGIN) {
   if (domain.kind === 'S') {
     return {
       kind: 'S',
@@ -44,7 +44,7 @@ export function picToDomMatrix(model, domain) {
   // (∗238c keeps the colours of its tile with its state. Under an assignment tcViewInto has gone to the copy already, whose colours are told from the piece's own: tc-inks.js)
   let colorPerm = domain.colorSym ? ((!domain.tc && model.st && model.st.colorPerm) || inkHome(domain.colorSym)).slice() : null;
   for (let s = 0; s < 64; s++) {
-    const bestWall = bestFoldWall(walls, T[2], T[5], T[8]);
+    const bestWall = bestFoldWall(walls, ...(at === ORIGIN ? [T[2], T[5], T[8]] : apply(T, at)));
     if (!bestWall) break;
     T = tidy(mul(bestWall.gInv, T));
     if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);
@@ -56,8 +56,8 @@ export function picToDomMatrix(model, domain) {
 /**
  * Where the pair of pants that the piece stands on is in the picture: { M, and `on`, by whose word the copy is told that this one is on (tc-kernel.js, tcStanding) }. Under a slider the piece may be of the shape of a moment ago, for up
  * to ten pictures (slider-pace.js). It lies as that shape would then, by the slider's own hold: so the ink in the middle stays there with all the rest, and need not be brought back each time that a new piece is made. (Until Sun 27 Dec
- * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as Play or a hand takes the picture along meanwhile, and as the slider is let go of: the page has the picture told from the tile at
- * its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
+ * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as a hand takes the picture along meanwhile, or the page turns it on the band, and as the slider is let go of: the page has the
+ * picture told from the tile at its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
  */
 function pantsIn(st, geo, { geo: its, domPants, len }) {
   if (len !== undefined) { const now = st.cuts[1].len; return { M: len === now ? geo.M[domPants] : tubeAt(st, st.heldAt ?? ORIGIN, len, now), on: st }; }

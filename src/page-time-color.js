@@ -19,7 +19,7 @@ import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
 import { tcApplies, tcGroup, tcTakeUp } from './tc-kernel.js';
-import { tellJets } from './jets.js';
+import { tellJets, tellJetsOnce } from './jets.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 import { groundUnder } from './plan-pane.js';
@@ -106,7 +106,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     const uid = tcUid();
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
-      try { plan = tcPlanOn(model, base, waits); } catch { /* no plan, and tcInfo says why */ }
+      try { plan = tcPlanOn(model, base, waits); if (plan) tellJetsOnce(model, plan.tc); } catch { /* no plan, and tcInfo says why */ }
       const problem = !plan && tcAddressText(model)
         ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
       const previous = clocksPlanMemo.problem;

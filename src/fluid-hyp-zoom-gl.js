@@ -296,6 +296,8 @@ export function createFluidHypZoomGL(
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
+    /** That picture is its own ink from now on. */
+    filmIntoInk: () => film.intoInk(),
     trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
@@ -328,6 +330,8 @@ export function createFluidHypZoomGL(
     },
 
     syncWindow: (domain, opts = {}) => sync.frame(domain, opts),
+    /** Another piece takes the ink over: the window goes with it (fluid-hyp-zoom-sync.js). */
+    goesOver: (domain, over) => sync.goesOver(domain, over),
 
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,

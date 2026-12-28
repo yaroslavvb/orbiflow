@@ -11,12 +11,12 @@ import { createProxyMockGl } from './_gl-mock.js';
 import { lay } from './_draw-helpers.js';
 
 /** A page in which 2222 stands in Draw, with these things. `beat()` is a frame of the browser's; `ink`: what was painted on the print's own canvas since it was last asked, and `told`, what the cards were told. */
-function page(t, items) {
+function page(t, items, { hasCard = true } = {}) {
   const cards = [], calls = [], timeline = { currentTime: 1000 };
   let asked = [], painted = 0, rev = 1, drawn = items, tc = null;
   const silent = (count) => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'fill' || k === 'stroke' ? () => { painted += count; } : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
   const canvasOf = (own = 0) => {
-    const mock = createProxyMockGl(), d2 = silent(own), cv = { width: 0, height: 0, hidden: false, style: {}, setAttribute() {}, addEventListener() {}, remove() {}, getContext: (kind) => (kind === '2d' ? d2 : (cards.includes(cv) || cards.push(cv), cv.gl)) };
+    const mock = createProxyMockGl(), d2 = silent(own), cv = { width: 0, height: 0, hidden: false, style: {}, setAttribute() {}, addEventListener() {}, remove() {}, getContext: (kind) => (kind === '2d' ? d2 : !hasCard ? null : (cards.includes(cv) || cards.push(cv), cv.gl)) };
     cv.gl = new Proxy(mock, { get: (o, k) => (k === 'canvas' ? cv : typeof o[k] === 'function' && k !== 'isContextLost' ? (...a) => { calls.push([k, ...a.map((v) => (ArrayBuffer.isView(v) ? v.slice() : v))]); return o[k](...a); } : o[k]) });
     return cv;
   };
@@ -103,4 +103,14 @@ test('a few things are the canvas\'s, and no context is opened for them; from ma
   assert.ok(lays() > 4000, `${lays()}`); P.beat(); P.beat(); assert.equal(P.view.state().mesh.atRest, true);
   P.now(few); P.beat(); P.beat(); assert.equal(P.view.state().mesh.atRest, false); assert.ok(P.ink() > 0);
   P.now(things); P.beat(); P.beat(); assert.equal(P.view.state().mesh.atRest, false, `${lays()} of them, from below`);
+});
+
+test('a page that opens on more than the canvas can lay has what moves in the middle of the picture until the card\'s part is made, and then all of it; and where no card is to come the canvas has all of it', async (t) => {
+  const pulses = Array.from({ length: 6 }, (_, i) => makeElement('E', 'pulse', [0.1 * i, 0.2, 1], [1, 0, 0], { ink: 'c2', w: 0.02, n: 12, speed: 0.9, life: 2 })), lays = (P) => P.view.state().balls + P.view.state().prims;
+  const Q = page(t, pulses, { hasCard: false }); Q.beat(); await shaderCompile.whenIdle(); Q.beat(); const all = lays(Q); assert.ok(Q.ink() > 0 && all > 3000); Q.view.setOn(false);
+  const P = page(t, pulses); P.beat();
+  assert.ok(lays(P) < 0.5 * all && lays(P) > 0.05 * all && P.ink() > 0, `${lays(P)} of ${all}`);
+  await shaderCompile.whenIdle(); P.beat(); await shaderCompile.whenIdle(); P.beat();
+  assert.equal(P.view.state().mesh.atRest, true); assert.ok(lays(P) > 0.9 * all, `${lays(P)} of ${all}`);
+  P.ink(); P.beat(); assert.deepEqual([P.view.state().mesh.atRest, P.ink()], [true, 0]);
 });
