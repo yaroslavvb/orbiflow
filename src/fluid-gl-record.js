@@ -64,7 +64,8 @@ export function createFluidRecord(overlayCanvas, opts) {
     inkGL: null, inkFailed: false,
 
     // ---- the pictures (fluid-gl-grids.js)
-    SIM_RES: BASE_SIM_RES, DYE_RES: DYE_RES_FLAT,
+    // (how fine the piece itself is, in cells a side: its flow and its ink. Where it has sheets, fluid-sheets.js, that is a square of a picture, of which there are `across` in a row and `down` in a column that have any)
+    SIM_RES: BASE_SIM_RES, DYE_RES: DYE_RES_FLAT, across: 1, down: 1,
     resources2DReady: false, fbosClean2D: false,
     velFbo: undefined, windFbo: null, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
     dyeFbo: undefined, dyeTmpFbo: undefined, foldDyeFbo: undefined,

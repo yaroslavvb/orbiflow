@@ -5,19 +5,19 @@ import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
 
-const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1], SAME_PLACE = SAME_INK;
 
-/** Begin a pass over a grid of `res` cells: the program, its grid and (unless told not to) the piece. Gives its uniforms. */
+/** Begin a pass over a picture in which the piece has `res` cells a side: the program, its grid and (unless told not to) the piece. Gives its uniforms. */
 export function prep2D(ctx, p, res, setMode = true) {
   ctx.gl.useProgram(p.prog);
-  ctx.gl.uniform1i(p.u.uRes, res);
+  ctx.gl.uniform1i(p.u.uRes, ctx.texSide(res));
   if (setMode) ctx.setDomainModeUniforms(p.u);
   return p.u;
 }
 
 /** End a pass over a field that is read while it is written. */
 export function blitSwap(ctx, dfbo, res) {
-  ctx.blit(dfbo.write.fbo, res, res);
+  ctx.blitPiece(dfbo.write.fbo, res);
   dfbo.swap();
 }
 
@@ -43,15 +43,15 @@ export function bakeFold(ctx, domain, { sim = true, dye = true } = {}) {
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   if (u.uInradiusCosh != null) gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
   if (sim) {
-    gl.uniform1i(u.uRes, ctx.SIM_RES);
+    gl.uniform1i(u.uRes, ctx.texSide(ctx.SIM_RES));
     gl.uniform1i(u.uIsVel, 1);
-    ctx.blit(ctx.foldSimFbo.fbo, ctx.SIM_RES, ctx.SIM_RES);
+    ctx.blitPiece(ctx.foldSimFbo.fbo, ctx.SIM_RES);
   }
   if (dye) {
-    gl.uniform1i(u.uRes, ctx.DYE_RES);
+    gl.uniform1i(u.uRes, ctx.texSide(ctx.DYE_RES));
     gl.uniform1i(u.uIsVel, 0);
     if (u.uInkBeside != null) gl.uniform1f(u.uInkBeside, ctx.foldDyeFmt === ctx.lutFmt ? 0 : 4);
-    ctx.blit(ctx.foldDyeFbo.fbo, ctx.DYE_RES, ctx.DYE_RES);
+    ctx.blitPiece(ctx.foldDyeFbo.fbo, ctx.DYE_RES);
   }
 }
 
@@ -76,26 +76,41 @@ function carryField(ctx, u, field, res, isVel) {
   blitSwap(ctx, field, res);
 }
 
-/** `remapM`: from the new piece's frame to the old one's; `remapInk`: from the old one's colours to the new one's, where walls carry any (tc-inks.js, inkBetween). */
-export function runRemap(ctx, oldDomain, newDomain, remapM, remapInk = null) {
-  const { gl } = ctx, { prog, u } = ctx.ensureRemapP();
+/**
+ * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
+ * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut).
+ */
+export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
+  const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), { vel, dye, fold, across } = before || { vel: ctx.velFbo.read, dye: ctx.dyeFbo.read, fold: ctx.foldDyeFbo, across: ctx.across };
   const oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
   gl.useProgram(prog);
   if (u.uMode != null) gl.uniform1i(u.uMode, 0);
   gl.uniform1i(u.uWallCount, wallCountOf(oldDomain));
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   if (u.uOldInradiusCosh != null) gl.uniform1f(u.uOldInradiusCosh, ctx.inradiusCosh);
-  if (u.uOldFoldDye != null) gl.uniform1i(u.uOldFoldDye, ctx.foldDyeFbo.attach(1));
+  if (u.uOldFoldDye != null) gl.uniform1i(u.uOldFoldDye, fold.attach(1));
   gl.uniform2f(u.uNewDomCenter, newBox.cx, newBox.cy);
   gl.uniform2f(u.uNewDomHalf, newBox.hx, newBox.hy);
   gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
-  gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
-  gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(remapM || [1, 0, 0, 0, 1, 0, 0, 0, 1], ctx.mat3Scratch));
+  gl.uniform2f(u.uOldDomHalf, across * oldBox.hx, across * oldBox.hy);
   bindInks(gl, u, oldDomain.colorSym || null, null);
-  if (u.uInkAfter != null) gl.uniformMatrix3fv(u.uInkAfter, false, remapInk || SAME_INK);
-
-  carryField(ctx, u, ctx.velFbo, ctx.SIM_RES, 1);
-  carryField(ctx, u, ctx.dyeFbo, ctx.DYE_RES, 0);
+  const carry = (field, was, res, isVel) => {
+    gl.uniform1i(u.uSrc, was.attach(0));
+    gl.uniform1i(u.uRes, was.w);
+    gl.uniform1i(u.uIsVel, isVel);
+    ways.forEach(({ M, ink, from }, s) => {
+      gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(M || SAME_PLACE, ctx.mat3Scratch));
+      if (u.uInkAfter != null) gl.uniformMatrix3fv(u.uInkAfter, false, ink || SAME_INK);
+      if (u.uOldSheet != null) gl.uniform1i(u.uOldSheet, from || 0);
+      const x = (s % ctx.across) * res, y = Math.floor(s / ctx.across) * res;
+      if (u.uNewSquare != null) gl.uniform3f(u.uNewSquare, x, y, res);
+      if (ways.length > 1) ctx.blitSquare(field.write.fbo, x, y, res, !s);
+      else ctx.blitPiece(field.write.fbo, res);
+    });
+    field.swap();
+  };
+  carry(ctx.velFbo, vel, ctx.SIM_RES, 1);
+  carry(ctx.dyeFbo, dye, ctx.DYE_RES, 0);
 }
 
 export function runRemapE(ctx, remap) {
@@ -135,6 +150,6 @@ export function runSyncDye(ctx, from = ctx.dyeFbo.read, to = null) {
   ctx.gl.uniform1i(u.uDye, from.attach(0));
   ctx.gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(1));
   ctx.gl.uniform1i(u.uMode, ctx.modeOfDomain(ctx.currentDomain));
-  if (to) ctx.blit(to.fbo, ctx.DYE_RES, ctx.DYE_RES);
+  if (to) ctx.blitPiece(to.fbo, ctx.DYE_RES);
   else blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
 }

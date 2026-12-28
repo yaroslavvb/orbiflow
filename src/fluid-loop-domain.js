@@ -6,7 +6,7 @@ import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatr
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
-import { inkBetween } from './tc-inks.js';
+import { waysBetween } from './tc-inks.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
@@ -38,11 +38,12 @@ const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && sh
  * Length of 22222 with each new piece, once in nine pictures and as the slider was let go of.
  */
 const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.elementary ? st.heldAt : held && held.now === st.view && shapeOfKey(a.key) !== shapeOfKey(b.key) ? held.at : undefined; };
-// (how the ink goes over from the one to the other: from the new piece's frame to the old one's, and from the old one's colours to the new one's)
+// (how the ink goes over from the one to the other: `M`, from the new piece's frame to the old one's, and `ways`, the same with the colours and for every sheet of the new one, tc-inks.js, waysBetween; `from` and `to`, the ways from the
+// picture into either, by which the window of finer ink goes over)
 const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
   if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
   const np = newPic || (m ? picToDomMatrix(m, nextDom, laidAt(m, prevDom, nextDom)) : null);
-  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ink: inkBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
+  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ways: waysBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
 };
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
@@ -117,7 +118,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         jetGrid: jetVelocityGrid(next, loop.jetSet),
         preserve,
         remapM: remap?.M ?? null,
-        remapInk: remap?.ink ?? null,
+        remapWays: remap?.ways ?? null,
         over: remap,
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
@@ -306,7 +307,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       lastSeenDomainKey = nextKey;
       // (the offsets are said for the piece that the print stands on, and the pencil's ink over the Clocks lies on another one since a Cut. Until Sat 26 Dec 2026 the two said them anew in turn, twice in every picture, and the
       // address was never written while that ink was there)
-      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc, loop.fluidDomain.lacks);
+      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc);
       return loop.fluidDomain;
     }
 

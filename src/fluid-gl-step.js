@@ -240,7 +240,7 @@ function solveFlow(ctx, stepOpts, tuning) {
   if (tuning.curl > 0) {
     u = prep2D(ctx, ctx.curlP, SIM_RES);
     gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-    ctx.blit(curlFbo.fbo, SIM_RES, SIM_RES);
+    ctx.blitPiece(curlFbo.fbo, SIM_RES);
   }
 
   u = prep2D(ctx, ctx.vorticityP, SIM_RES);
@@ -258,7 +258,7 @@ function solveFlow(ctx, stepOpts, tuning) {
 
   u = prep2D(ctx, ctx.divP, SIM_RES);
   gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-  ctx.blit(divFbo.fbo, SIM_RES, SIM_RES);
+  ctx.blitPiece(divFbo.fbo, SIM_RES);
 
   if (!fuse) {
     u = prep2D(ctx, ctx.ensureClearP(), SIM_RES, false);
@@ -319,7 +319,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   if (dyeHatTex) gl.uniform1i(u.uDyeHat, dyeHatTex.attach(2));
   if (foldUnit >= 0) bindFuseFold(gl, u, 'uFoldDye', ctx.foldDyeFbo, foldUnit, fuse);
   else if (u.uFuseSync != null) gl.uniform1i(u.uFuseSync, fuse ? 1 : 0);
-  gl.uniform1i(u.uRes, ctx.DYE_RES);
+  gl.uniform1i(u.uRes, ctx.texSide(ctx.DYE_RES));
   ctx.setDomainModeUniforms(u);
   gl.uniform1f(u.uDt, dt);
   gl.uniform1f(u.uDissip, dissip);
@@ -328,7 +328,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
     gl.uniform1f(u.uSeepCap, ctx.seepCap);
     gl.uniform1i(u.uSeepReach, reachScaled);
   }
-  ctx.blit(targetFbo, ctx.DYE_RES, ctx.DYE_RES);
+  ctx.blitPiece(targetFbo, ctx.DYE_RES);
 }
 
 /** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */

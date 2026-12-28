@@ -8,6 +8,7 @@ import { stepFluidFrame } from '../src/fluid-gl-step.js';
 import * as legacy from './legacy/plan-fluid-step.mjs';
 import { DEVICE_ROWS } from '../src/device-profile.js';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
+import { ONE_SQUARE } from './_fluid-card.js';
 
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-step.js), each by its id,
 // with the reason. Each is an oddity of the old lines too, and the lever's `odd` says so.
@@ -268,7 +269,7 @@ test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with
     modeOfDomain: () => 0,
     setPassState() {},
     setDomainModeUniforms() {},
-    blit() {},
+    blit() {}, ...ONE_SQUARE,
     gl: { useProgram() {}, uniform1i() {}, uniform1f() {}, activeTexture() {}, bindTexture() {} },
     velFbo: mkDbl(), dyeFbo: mkDbl(), pressureFbo: mkDbl(),
     divFbo: { attach: () => 0, fbo: {} }, curlFbo: { attach: () => 0, fbo: {} },

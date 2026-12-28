@@ -404,7 +404,7 @@ export function installPrograms(ctx) {
   /** The grids and the sparks' pictures. (The shutter's are made in the first frames, which know the picture's size: finishTwoDRender.) */
   function finish2D(skipSparks) {
     ctx.makeGrids();
-    if (!skipSparks) ctx.sparks.initFbos(ctx.DYE_RES, ctx.dyeFmt);
+    if (!skipSparks) ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt);
     ctx.resources2DReady = true;
   }
 

@@ -5,6 +5,7 @@
 import {
   GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL, E_SYM_MATS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
+import { SHEETS_GLSL } from './fluid-sheets.js';
 
 // (how many texels the state has; the last four emitters are the brushes'; and how many of the texels are specks)
 export const SPARK_N = 512;
@@ -53,9 +54,11 @@ bool advectSparkUv(inout vec2 uv, vec2 vel, float rimLim) {
     else if (uv.y < 0.04 || uv.y > 0.96) return false;
   } else {
     float lC = lamH(uv, uDomCenter, uDomHalf);
-    uv += (uDt / (2.0 * uDomHalf * lC)) * vel;
-    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
-    if (uv.x < 0.003 || uv.x > 0.997 || uv.y < 0.003 || uv.y > 0.997 || dot(z, z) > rimLim) return false;
+    vec2 to = uv + (uDt / (2.0 * uDomHalf * lC)) * vel, at = inSquareOf(uv, to);
+    if (at.x < 0.003 || at.x > 0.997 || at.y < 0.003 || at.y > 0.997) return false;
+    vec2 z = uvToZ(to, uDomCenter, uDomHalf);
+    if (dot(z, z) > rimLim) return false;
+    uv = to;
   }
   return true;
 }
@@ -82,7 +85,7 @@ void speck(float k, vec4 s) {
       if (uFrieze != 0) uv.y = 0.12 + 0.76 * h.y;
       if (uRosette.x > 0.0 && length(uv - 0.5) >= uRosette.y) bad = true;
     } else {
-      uv = 0.02 + 0.96 * h;
+      uv = onSheet(0.02 + 0.96 * h, uSheets == 0 ? 0 : int(k) % uSheets);
       vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
       if (dot(z, z) > (uHasFunnel == 1 ? 0.84 : 0.9)) bad = true;
       else if (uHasFunnel != 0 && length(texture(uVelocity, uv).xy) < 0.04) bad = true;
@@ -100,13 +103,15 @@ void speck(float k, vec4 s) {
     vec2 back = f.xy;
     if (uMode == 0 && uWallCount > 0) {
       vec3 q = fromDisc(uvToZ(uv, uDomCenter, uDomHalf));
+      ivec3 on = ivec3(0, 0, sheetAt(uv));
       for (int step = 0; step < 48; step++) {
         int best = worstWallSpark(q);
         if (best < 0) break;
         q = overWallSpark(q, best);
+        if (uSheets != 0) on = crossInk(on, int(uWallInv0[best].w + 0.5));
       }
-      vec2 u2 = (toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5;
-      if (u2.x > 0.0 && u2.x < 1.0 && u2.y > 0.0 && u2.y < 1.0) back = u2;
+      vec2 u2 = atOf(toDisc(q), uDomCenter, uDomHalf);
+      if (u2.x > 0.0 && u2.x < 1.0 && u2.y > 0.0 && u2.y < 1.0) back = onSheet(u2, on.z);
     }
     uv = back;
   }
@@ -188,6 +193,7 @@ out vec4 vCol;
 out vec2 vAt;
 out float vInvRho;
 out float vWhole;
+flat out int vOn;                        // (the sheet it is on: fluid-sheets.js)
 ` + HYP_MINKOWSKI_GLSL + overWallXYGLSL('overWallSpark') + `
 // The image i of a particle of the radius rho at uv, and its colour there; false where nothing of it reaches the piece. On
 // the hyperbolic plane 0 is the particle and i the image over the wall i - 1. On the plane every symmetry of the cell has four:
@@ -195,12 +201,14 @@ out float vWhole;
 bool imageAt(int i, float rho, inout vec2 uv, inout vec3 rgb) {
   if (uMode == 0) {
     if (i == 0) return true;
+    int by = int(uWallInv0[i - 1].w + 0.5);
     vec3 q = fromDisc(uvToZ(uv, uDomCenter, uDomHalf)), w = uWallW[i - 1].xyz;
     // (how far the particle is from the wall: its sinh)
     if ((q.z * w.z - q.x * w.x - q.y * w.y - q.z) * inversesqrt(2.0 * max(1e-6, w.z - 1.0)) > 1.1 * rho) return false;
-    uv = (toDisc(overWallSpark(q, i - 1)) - uDomCenter) / (2.0 * uDomHalf) + 0.5;
-    // (it stands where the wall's own way back takes it, and has the colours of that place: a third of the wheel on over the wall is a third back there)
-    if (uColorSym != 0) rgb = inkTurned(rgb, inkBack(inkOfCode(int(uWallInv0[i - 1].w + 0.5))));
+    // (it stands where the wall's own way back takes it, and has the colours of that place: a third of the wheel on over the wall is a third back there. And so it is seen from the sheet that is as many on as the wall leads)
+    if (uSheets != 0) vOn = crossInk(ivec3(0, 0, vOn), by).z;
+    uv = onSheet(atOf(toDisc(overWallSpark(q, i - 1)), uDomCenter, uDomHalf), vOn);
+    if (uColorSym != 0) rgb = inkTurned(rgb, inkBack(inkOfCode(uSheets == 0 ? by : inkCode(crossInk(inkHome(), by)))));
     return true;
   }
   int k = i / 4;
@@ -227,6 +235,7 @@ float lengthAt(vec2 uv) {
 }
 void emitParticle(float rho, vec2 uv, vec4 col) {
   vec3 rgb = col.rgb;
+  vOn = uMode == 0 ? sheetAt(uv) : 0;
   // (no smaller than the texels can show, and by that size it is asked whether it reaches over a wall)
   rho = max(rho, 0.75 * uSigma / lengthAt(uv));
   if (!imageAt(gl_VertexID / (6 * max(1, uMany)), rho, uv, rgb)) return;
@@ -240,7 +249,7 @@ void emitParticle(float rho, vec2 uv, vec4 col) {
 }
 void main() {
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
-  vCol = vec4(0.0); vAt = vec2(0.0); vInvRho = 1.0;
+  vCol = vec4(0.0); vAt = vec2(0.0); vInvRho = 1.0; vOn = 0;
   int at = uFirst + gl_VertexID / 6 % max(1, uMany);
   // (the sparks' part of the row is a ring)
   if (uFirst < uSpeckFrom) at %= uSpeckFrom;
@@ -279,12 +288,15 @@ void main() {
 // The point itself, round on the surface, with a soft side.
 export const SPARK_DRAW_FS = GLSL_HDR + `
 uniform vec4 uTexel;
+uniform int uRes;
 in vec4 vCol;
 in vec2 vAt;
 in float vInvRho;
 in float vWhole;
-out vec4 o;
+flat in int vOn;
+out vec4 o;` + SHEETS_GLSL + `
 void main() {
+  if (uSheets != 0 && sheetAt(gl_FragCoord.xy / float(uRes)) != vOn) discard;
   vec2 d = vec2(uTexel.x * vAt.x + uTexel.z * vAt.y, uTexel.y * vAt.x + uTexel.w * vAt.y);
   float w = 1.0 - smoothstep(vWhole, 1.0, length(d) * vInvRho);
   o = vCol * w;

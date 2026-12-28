@@ -19,6 +19,7 @@ import { apply, fromOrigin, inv, mul, tx } from '../src/hyp.js';
 import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { psuToSO21 } from '../src/vendor/psu.js';
 import { shader } from './_glsl-card.js';
+import { ONE_SQUARE } from './_fluid-card.js';
 
 /** A matrix of nine as the card has it, by its columns. */
 const columns = (m) => [0, 1, 2].map((c) => [m[c], m[3 + c], m[6 + c]]);
@@ -32,7 +33,7 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
   let steps = 0, asked = 0; const poses = [];
   const window = { isActive: () => true, halfR: () => 1, blendWeight: () => 1, shownTex: () => attach, dyeRes: 512, step: () => { steps++; return true; }, needsStep: () => false, lastWrittenFbo: () => null, clear() {} };
   const ctx = {
-    gl: card(), dev: { gpuClass: 'desktop_high' }, hypZoomGL: window, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, displayHFastP: { prog: null, u: { uPicToDom: 'pose' } }, hasParallelCompile: false, flowFluidHP: { prog: null, u: {} }, ensureFlowFluidHP: () => (flow ? ctx.flowFluidHP : null), momentsProgram: () => { asked++; return ctx.displayHFastP; },
+    gl: card(), dev: { gpuClass: 'desktop_high' }, hypZoomGL: window, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, ...ONE_SQUARE, displayHFastP: { prog: null, u: { uPicToDom: 'pose' } }, hasParallelCompile: false, flowFluidHP: { prog: null, u: {} }, ensureFlowFluidHP: () => (flow ? ctx.flowFluidHP : null), momentsProgram: () => { asked++; return ctx.displayHFastP; },
     ensureShutFbos: () => true, shutSharpFbo: { ...attach, fbo: 1 }, shutTmpFbo: { ...attach, fbo: 2 }, flowTapsBuf: new Float32Array(96), flowLightBuf: new Float32Array(24), syncViewport() {}, domainSeq: 1, lastHypFlow: {}, multiscale: false, simTime: 0,
     readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, skippedHypChildDt: 0, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
   };
@@ -127,7 +128,7 @@ test('past 16 times the fine window reaches as near to the rim as at 16, in the 
 function askedOf(chart, G, z, mode, W, H) {
   let asked = null;
   const window = { isReady: () => true, pollReady: () => true, isActive: () => true, winInfo: () => ({ mode }), syncWindow: (_, opts) => { asked = opts; return true; } };
-  const ctx = { dev: deviceView(), hypZoomGL: window, ensureHypZoomGL: () => window, currentDomain: { kind: 'H', key: '3333', walls: [] }, DYE_RES: 1024, MAX_FOLD_STEPS: 8, simTime: 0, lastStepDt: 1 / 60, renderCount: 9, jetRadius: 0.02, pendingTransitions: [], setVp() {}, carrier: () => null, dyeFbo: { read: null } };
+  const ctx = { dev: deviceView(), hypZoomGL: window, ensureHypZoomGL: () => window, currentDomain: { kind: 'H', key: '3333', walls: [] }, DYE_RES: 1024, ...ONE_SQUARE, MAX_FOLD_STEPS: 8, simTime: 0, lastStepDt: 1 / 60, renderCount: 9, jetRadius: 0.02, pendingTransitions: [], setVp() {}, carrier: () => null, dyeFbo: { read: null } };
   syncHyperbolicChild(ctx, { devNow: ctx.dev, W, H, chart, uhpAngle: 0, zoom: z, G, curDpr: 1, tierR: 0, zooming: false, shut: false, args: {} }, I3, false);
   return asked;
 }

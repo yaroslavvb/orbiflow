@@ -17,7 +17,7 @@ import { apply3, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js'
 import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
 import { shapeOfKey } from './fluid-domain-key.js';
-import { colorAtHome, copiesOn } from './tc-inks.js';
+import { colorAtHome, copiesOn, sheetsOf } from './tc-inks.js';
 
 /** How far the frame J is from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. (`most`: more than that is no answer) */
 function farFrom(kind, F, J, s, most) {
@@ -206,6 +206,8 @@ function wellSamePlace(domain, a, b) {
     return syms.some((s) => euclidSymDist(domain, a.uv, b.uv, s) < tol);
   }
   const at = K === 'H' ? 'q' : 'p', pa = a.copies[0]?.[at], pb = b.copies[0]?.[at];
+  // (on sheets a cone point is one place of each of those that a turn about it leads through, and a site has all of these: a.copies)
+  if (sheetsOf(domain)) return a.copies.some((c) => c.s === b.copies[0].s && gapOf(K, c.q, pb) < tol);
   return !!(pa && pb && gapOf(K, pa, pb) < tol);
 }
 

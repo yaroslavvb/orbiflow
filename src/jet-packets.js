@@ -5,6 +5,7 @@ import { TAU } from './hyp.js';
 import { clamp, mix3 } from './gl-math.js';
 import { JET_INKS } from './ink-palette.js';
 import { MAX_JETS, TUNE } from './jet-look.js';
+import { toldOf } from './fluid-domain-copies.js';
 
 /** The ink a jet or a well is drawn in: its own of JET_INKS, or under a colour symmetry the ink of its slot (buildJets). */
 export const inkOfJet = (jet) => jet.hue || JET_INKS[jet.ink % JET_INKS.length];
@@ -179,8 +180,8 @@ function openMoment(set, t, dt, speed, turned) {
   now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
   now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
   now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
-  // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
-  now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
+  // Sparks have a fixed pool independent of dye. Never light only part of an orbit: a source has as many jets as the piece has copies (tc-inks.js, copiesOn), which with colours over the walls are fewer than there are kinds of copy.
+  now.jetSparkSlots = SPARK_SLOTS - SPARK_SLOTS % (set.tc?.coverage?.copies || 1);
 }
 function openStep(set, t, dt, speed, turned) {
   openMoment(set, t, dt, speed, turned);
@@ -259,9 +260,7 @@ function jetPacket(j, ji) {
     const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
     for (let ci = 0; ci < nc; ci++) {
       const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
-      copies[ci] = isH
-        ? (c.c !== undefined ? { q: c.q, v: [vx, vy], c: c.c } : { q: c.q, v: [vx, vy] })
-        : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
+      copies[ci] = isH ? toldOf(c, { q: c.q, v: [vx, vy] }) : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
     }
     // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
     pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };

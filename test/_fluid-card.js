@@ -5,6 +5,9 @@
 import { createFluidGL } from '../src/fluid-gl.js';
 import { factsOf, wholeText } from './_gl-mock.js';
 
+/** What the engine's record says of the pictures of a piece that has no sheets (src/fluid-gl-grids.js), for a test that hands one part of the engine a record of its own making. */
+export const ONE_SQUARE = Object.freeze({ across: 1, down: 1, texSide: (res) => res, usedRows: (res) => res, blitPiece(fbo, res) { this.blit(fbo, res, res); } });
+
 /** A WebGL2 that keeps, for every draw, the program and the values its uniforms held; the texture that each unit had, { id, w }, and the one that was drawn into (null: the canvas). */
 export function recordingGL({ halfFloats = true } = {}) {
   let id = 1, prog = null, clip = false, lastType = null, unit = 0, target = null;

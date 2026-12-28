@@ -42,6 +42,7 @@ import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl, watchPasses, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
+import { ONE_SQUARE } from './_fluid-card.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 
@@ -5178,7 +5179,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       createFbo: (w) => { holdAllocs++; return { fbo: { w }, tex: {}, attach: () => 0 }; },
     });
     const velFbo = { read: { attach: () => 0 }, write: { fbo: {} }, swap: () => {} };
-    const ctx160 = { SIM_RES: 160, velFmt: { internal: 1, format: 2, type: 3 }, lutFmt: { internal: 1, format: 2, type: 3 }, velFbo, inradiusCosh: 1.2, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), blit: () => {} };
+    const ctx160 = { ...ONE_SQUARE, SIM_RES: 160, velFmt: { internal: 1, format: 2, type: 3 }, lutFmt: { internal: 1, format: 2, type: 3 }, velFbo, inradiusCosh: 1.2, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), blit: () => {} };
     const ctx192 = { ...ctx160, SIM_RES: 192 };
     const hE = { kind: 'E', key: 'k1', part: 2, list: [{ parts: 1, M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] }] };
     hold.setClock(0); hold.step(ctx160, 1 / 60, hE);

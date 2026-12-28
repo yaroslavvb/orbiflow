@@ -7,7 +7,7 @@ import { tcImages, tcGet } from '../src/tc-store.js';
 import { buildJets } from '../src/jets.js';
 import { tcLocate } from '../src/tc-kernel.js';
 import { offsetsFit } from '../src/tc-group.js';
-import { copiesOn, timesOf } from '../src/tc-inks.js';
+import { copiesOn, timesOf, noTimesOf, sheetsOf } from '../src/tc-inks.js';
 import { crossInk, inkOfCode, turnInkBack, wheelCode } from '../src/color-sym.js';
 import { mul, apply, horo, toDisc } from '../src/hyp.js';
 
@@ -24,9 +24,9 @@ export const framesOf = (d) => {
 };
 /**
  * The plan by which the piece has its copies: where the grid does not hold those of a colouring, its walls carry the colours (src/tc-inks.js, since Sun 27 Dec 2026)
- * and there is a copy for each time.
+ * and there is a copy for each time; and one alone where each time has a sheet of its own (src/fluid-sheets.js, since Mon 28 Dec).
  */
-export const onItOf = (d) => (d.times ? timesOf(d.tc) : d.tc);
+export const onItOf = (d) => (sheetsOf(d) ? noTimesOf(d.tc) : d.times ? timesOf(d.tc) : d.tc);
 /** The permutation of the colours of a copy [turned by, flipped] of a piece whose walls carry them. */
 export const permOfPlace = (n, [k, flip]) => Array.from({ length: n }, (_, c) => (((flip ? k - c : c + k) % n) + n) % n);
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -149,7 +149,9 @@ const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / (1 + a[2]), part 
 // (two places in the piece are one place of the surface also where they lie on its edge, one across a wall or a corner from the other)
 const same = (d, a, b, deep = 2) => apart(a, b) < 1e-5 || (deep > 0 && d.walls.some((w) => { const z = a[2] * w.w[2] - a[0] * w.w[0] - a[1] * w.w[1]; return z < a[2] * (1 + 1e-6) && same(d, apply(w.gInv, a), b, deep - 1); }));
 // (and what the copy has that a place lies in, on a piece whose walls carry the colours, by each way to where the jet stands: over an edge too)
-const waysTo = (d, a, b, perm, deep = 2) => (apart(a, b) < 1e-5 ? [perm] : deep > 0 ? d.walls.filter(({ w }) => a[2] * w[2] - a[0] * w[0] - a[1] * w[1] < a[2] * (1 + 1e-6)).flatMap((w) => waysTo(d, apply(w.gInv, a), b, crossInk(d.colorSym, perm, w.colorSwap), deep - 1)) : []);
+const waysTo = (d, a, b, perm, near = 1e-5, deep = 2) => (apart(a, b) < near ? [perm] : deep > 0 ? d.walls.filter(({ w }) => a[2] * w[2] - a[0] * w[0] - a[1] * w[1] < a[2] * (1 + 0.1 * near)).flatMap((w) => waysTo(d, apply(w.gInv, a), b, crossInk(d.colorSym, perm, w.colorSwap), near, deep - 1)) : []);
+/** (the walls of a surface of many handles are long products, and a place that comes home by one way and by another is a thousandth off) */
+const NEAR = 2e-3;
 
 /**
  * The jets, the law that the hand holds the fluid to, the copies of a pencil's stroke and the picture on the piece `d` of the surface `m`, whose own is `base`, under n colours (where that is more
@@ -200,5 +202,60 @@ export function checkLaw({ m, base, d, gens, n, q, label, rnd }) {
     assert.ok(same(base, a, b), `${label}: the picture shows the surface where it was`);
   }
   assert.ok(S === I || Math.abs(d.C0[8] - mul(S, base.C0)[8]) < 1e-9, `${label}: the piece's own frame`);
+  return plan.length;
+}
+
+/** What the piece `d` of the surface `base` must be besides (checkPiece) that has a sheet for each time (src/fluid-sheets.js): its walls lead from sheet to sheet, by as many as the way over them costs, and from colour to colour. */
+export function checkSheets(base, d, label, rnd, places = 12) {
+  const { tc } = d, N = sheetsOf(d), step = tc.m / N, { Si } = framesOf(d);
+  assert.ok(N > 1 && copiesOn(d) === N && N === new Set(tc.vals.map((v) => v.t)).size, `${label}: a sheet for each of its times (${N})`);
+  const at = (q) => tcLocate(tc, apply(Si, q)).vi;
+  for (let k = 0; k < places; k++) {
+    const r = 3 * rnd(), a = 2 * Math.PI * rnd(), s = Math.floor(N * rnd()), x = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)], f = foldPoint(d, x, 400, [0, 0, s]);
+    // (what brings the place home, by the group itself)
+    const way = tc.vals[tc.mul[at(x) * tc.N + tc.inv[at(f.q)]]];
+    assert.equal(f.colorPerm[2], (s + way.t / step) % N, `${label}: the sheet that a place is on, by what it costs to bring it home`);
+    assert.deepEqual(permOfPlace(tc.n, f.colorPerm), way.p, `${label}: and its colours`);
+  }
+}
+
+/**
+ * The jets, the hand's law and the pencil on such a piece `d` of the surface `m`, whose own is `base` and whose generators are `gens`. A generator takes a jet that is on a sheet onto one of the same nozzle, so many sheets on as it costs steps, and there it
+ * is shown in the colour that the generator gives. How many copies of splats were looked at.
+ */
+export function checkSheetLaw({ m, base, d, gens, label }) {
+  const { tc } = d, { n } = tc, N = sheetsOf(d), step = tc.m / N, { into, Si } = framesOf(d), images = tcImages(tcGet(), gens.length), { jets } = buildJets(m, d), plain = buildJets(m, base).jets;
+  assert.ok(jets.length >= N && jets.length % N === 0, `${label}: as many on every sheet (${jets.length} jets, ${N} sheets)`);
+  gens.forEach((g, i) => {
+    const M = mul(into(g.M), Si), { p, t } = images[i];
+    // (one of oooo's generators is no longer exact: it brings the surface's own nozzles home a hundredth off)
+    if (plain.some((j) => { const q = foldPoint(base, apply(g.M, j.q), 400).q; return !plain.some((o) => o.src === j.src && same(base, q, o.q)); })) return;
+    for (const j of jets) {
+      const f = foldPoint(d, apply(M, j.q), 400, [0, 0, j.inkAt[2]]);
+      // (each jet of the same nozzle that the place is one with, by the ways over an edge that it may lie on)
+      const hits = jets.filter((o) => o.src === j.src).flatMap((o) => waysTo(d, f.q, o.q, f.colorPerm, NEAR).filter((perm) => perm[2] === o.inkAt[2]).map((perm) => ({ o, perm })));
+      assert.ok(hits.length > 0, `${label}: ${g.name} takes the jet ${j.name} onto one of its nozzle`);
+      for (const { o, perm } of hits) {
+        assert.ok(part((o.tph || 0) - (j.tph || 0) - t / tc.m) < 1e-9, `${label}: ${g.name} sets the jet ${j.name} back by its part of the period`);
+        if (n > 1) assert.equal(permOfPlace(n, perm)[o.tccNow], p[j.tccNow], `${label}: and gives it its colour`);
+      }
+    }
+  });
+  // the hand: it draws a place towards the same place on the sheet before, one step of the times ago
+  assert.deepEqual(tc.hold.list.map(({ G, parts, on }) => [G, parts, on]), [[I, step, N - 1]], `${label}: the hand's one law`);
+  for (const j of jets) assert.ok(jets.some((o) => o.src === j.src && part((j.tph || 0) - (o.tph || 0) - 1 / N) < 1e-9 && waysTo(d, j.q, o.q, [0, 0, (j.inkAt[2] + N - 1) % N], NEAR).some((perm) => perm[2] === o.inkAt[2])), `${label}: which is the jets' own`);
+  // the pencil: a stroke is laid at its own place on every other sheet, so many steps later, in the ink it has at home
+  const sp = strokeSplats(m, d, { p: onH([0.05, 0.02]) }, { p: onH([0.17, 0.09]) }, [0.9, 0.5, 0.1], { targetPx: 0, zoom: 1 }), plan = strokeEchoes(d, sp);
+  assert.ok(sp.length >= 1 && plan.length === (N - 1) * sp.length, `${label}: a copy of each splat on every other sheet (${plan.length} of ${sp.length})`);
+  for (const e of plan) {
+    const k = Math.round((e.wait / tc.period) * N), of = sp.find((x) => x.src === e.s.src);
+    assert.ok(of && Math.abs(e.wait - (k / N) * tc.period) < 1e-9 && tc.vals[e.kind].t === step * e.s.symPerm[2], `${label}: after a whole number of steps`);
+    assert.deepEqual(e.s.copies.map((c) => [c.q, c.s]), of.copies.map((c) => [c.q, (c.s + k) % N]), `${label}: at the stroke's own place, ${k} sheets on`);
+    assert.deepEqual([e.s.color, e.s.symPerm], [of.color, [of.symPerm[0], of.symPerm[1], (of.symPerm[2] + k) % N]], `${label}: in the stroke's ink`);
+  }
+  // (and wherever a splat's copies lie, each is on the sheet from which the splat is seen there)
+  for (const c of [...jets, ...sp.map((x) => ({ q: x.src.q, inkAt: x.symPerm, copies: x.copies }))].flatMap((j) => j.copies.map((k) => ({ ...k, of: j })))) {
+    assert.ok(waysTo(d, foldPoint(d, c.q, 400).q, c.of.q, foldPoint(d, c.q, 400, [0, 0, c.s]).colorPerm, NEAR).some((perm) => perm[2] === c.of.inkAt[2]), `${label}: a copy of a splat on the sheet ${c.s}`);
+  }
   return plan.length;
 }

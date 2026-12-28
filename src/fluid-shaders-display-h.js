@@ -6,7 +6,7 @@ import { GLSL_HDR, TAP_PHASE_GLSL, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL, COLOR_SYM_
 import {
   CUSP_DISPLAY_UNIFORMS_GLSL, BEST_CUSP_SEARCH_GLSL, CUSP_DISPLAY_GLSL, SAMPLE_CLAMPED_GLSL, SCREEN_TO_QPIC_GLSL,
   FOLD_H_DISPLAY_GLSL, foldHomeGLSL, HYP_CHILD_UNIFORMS_GLSL, HYP_CHILD_SAMPLE_GLSL, H_SCREEN_UNIFORMS_GLSL, COLOR_SYM_H_GLSL,
-  SAMPLE_TAP_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL, INK_AT_REST_GLSL,
+  SAMPLE_TAP_H_GLSL, DOM_UV_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL, INK_AT_REST_GLSL,
 } from './fluid-shaders-parts-h.js';
 import { SHADE_FLUID_H_GLSL } from './fluid-shaders-shade.js';
 
@@ -40,14 +40,11 @@ const blendTapH = (qExpr, permExpr) =>
 
 const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + INK_AT_REST_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
 
-// Where a point q that is home lies in the piece's pictures; a funnel's ends beyond them.
-const DOM_UV_OF_Q = 'uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf)';
-
 // The picture at rest: one place to a pixel.
 const makeDisplayHRestGlsl = (linearOut = false) => `
     ivec3 permRest = ivec3(uColorPerm0 + 0.5);
     vec3 q = foldHypQColor(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh, permRest);
-    vec2 uvDom = ${DOM_UV_OF_Q};
+    vec2 uvDom = domUvOf(q, permRest);
     float mag = uFilter == 0 ? viewMagFromUv(uvDom, float(uDyeRes)) : 0.0;
     float ppt = uFilter == 0 ? viewPptFromUv(uvDom, float(uDyeRes)) : 0.0;
     float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvDom, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
@@ -66,7 +63,7 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     return;`;
 
 // A moment's place brought home, and with it the colours.
-const hypFoldTapGLSL = (qVar, permVar) => foldHomeGLSL('      ', qVar, [`${qVar} = overWallFast(${qVar}, best);`, `if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);`]);
+const hypFoldTapGLSL = (qVar, permVar) => foldHomeGLSL('      ', qVar, [`${qVar} = overWallFast(${qVar}, best);`, `if (wallsTell()) ${permVar} = stepColorPerm(${permVar}, best);`]);
 
 // Trace the centre as well as the radius. This keeps the same point
 // under the fingers in each sample, including the rim visibility test.
@@ -133,7 +130,7 @@ ${foldHomeGLSL('      ', 'q', ['way[wayLen++] = best;', 'q = overWallFast(q, bes
         for (int k = 0; k < 48; k++) {
           if (k >= wayLen) break;
           qTap = overWallFast(qTap, way[k]);
-          if (uColorSym != 0) permTap = stepColorPerm(permTap, way[k]);
+          if (wallsTell()) permTap = stepColorPerm(permTap, way[k]);
         }
       }
 ` + hypFoldTapGLSL('qTap', 'permTap') + `
@@ -159,7 +156,7 @@ const FOLD_BOTH_ENDS_GLSL = `    if (uZoomLogDelta == 0.0) {
       qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
       // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
       int foldSteps = 0;
-${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'foldSteps++;'])}
+${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (wallsTell()) permFast = stepColorPerm(permFast, best);', 'foldSteps++;'])}
       if (foldSteps >= uMaxFoldSteps) {
         tapMode = 4;
       } else {
@@ -200,7 +197,7 @@ const QUICK_MOMENT_GLSL = `      if (tapMode == 0) {
         float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
         vec3 v = mix(q, qp, frac);
         q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-${foldHomeGLSL('        ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'subUsed++;'], { used: 'subUsed' })}
+${foldHomeGLSL('        ', 'q', ['stepPairWall(q, qp, best);', 'if (wallsTell()) permFast = stepColorPerm(permFast, best);', 'subUsed++;'], { used: 'subUsed' })}
         qTap = q;
         permTap = permFast;
       }`;
@@ -276,11 +273,11 @@ uniform int uHasFunnel;
 uniform vec3 uColorPerm0;
 ` + COLOR_SYM_UNIFORMS_GLSL + `
 out vec4 o;
-` + HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + `
+` + HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + DOM_UV_H_GLSL + `
 void main() {` + rimSetupH(false, false) + `
   ivec3 perm = ivec3(0);
   vec3 q = foldHypQColor(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh, perm);
-  vec2 uvDom = ${DOM_UV_OF_Q};
+  vec2 uvDom = domUvOf(q, perm);
   float cuspPacked = -1.0;
   float cuspS = 0.0;
   if (uCuspCount > 0) {` + BEST_CUSP_SEARCH_GLSL + `
@@ -339,7 +336,7 @@ void main() {` + rimSetupH(false, true) + `
     }
   } else {
     dye = sampleDyeClampedLod(uDye, uvRec.xy, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip);
-    if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, uvRec.xy); }
+    if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, offSheet(uvRec.xy)); }
     if (uColorSym != 0) dye = inkAtRest(dye, uvRec.xy);
   }
   gHypSparkUv = uvRec.xy;

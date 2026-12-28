@@ -2,7 +2,7 @@
 // Crossing wall i multiplies perm on the right by its swap (SYM_PERMS 0..5); twistRgb maps slot mixtures via M P_p M^-1.
 // And the inks of a colouring of "Time + Color" that the walls carry over (tc-inks.js): they stand round a wheel, which a wall turns.
 
-import { det3, inv3 as glInv3 } from './gl-math.js';
+import { I3, det3, inv3 as glInv3 } from './gl-math.js';
 import { applyColorSwap } from './tree.js';
 import { tcInk } from './ink-palette.js';
 
@@ -188,8 +188,8 @@ export function cornerSlots(domain) {
 // tones are those but for 0.03, which is hardly seen. The second, which the page turns to another hue, azure to cyan and vermilion to orange, a wheel can only draw towards white, and they are 0.08 off.
 // The farthest of all is the amber of six, an olive here (0.15).
 //
-// Which map the copy of a place has is told by three numbers, as it is with the slots: [turned by, flipped, 0] of a wheel, [the ink that each slot shows] there;
-// and by one number in a table or beside a wall (inkCode). `sym` is a piece's colorSym: its mode is 1 with the slots, and n on a wheel of n.
+// Which map the copy of a place has is told by three numbers, as it is with the slots: [turned by, flipped, the sheet] of a wheel, [the ink that each slot shows] there;
+// and by one number in a table or beside a wall (inkCode, wallCode). `sym` is a piece's colorSym: its mode is 1 with the slots, and n on a wheel of n.
 
 /** The wheels: g, the part of white in the first tone; h and s, that in the second, and how far it is out beside the first; P's two columns. */
 const WHEELS = {
@@ -200,13 +200,23 @@ const WHEELS = {
   7: { g: 0.4937, h: 0.6934, s: 0.6709, p: [-0.4001, -0.0131, 0.4139], q: [0.3304, -0.3412, 0.1547] },
   8: { g: 0.5207, h: 0.7043, s: 0.7010, p: [-0.2913, -0.0725, 0.4647], q: [0.3692, -0.3091, -0.0081] },
 };
-const isWheel = (sym) => !!sym && sym.mode > 1;
+const isWheel = (sym) => !!sym && (sym.mode ?? 1) !== 1;
+/** How many inks a wheel has. (With offsets in time alone it is one of a single ink, that nothing turns: it counts the sheets, and its mode is 0, for the walls change no colour.) */
+const inksOn = (sym) => sym.mode || 1;
 const wheels = new Map();
 
 /** The wheel of n colours, as a piece's colorSym: { mode: n, name, inks, basis }, its basis white and P (of two colours: white, half of the way from the one to the other, and their mean). */
 export function wheelOf(n) {
-  if (!wheels.has(n)) wheels.set(n, n === 2 ? wheelOfTwo() : wheelOfMany(n));
+  if (!wheels.has(n)) wheels.set(n, n === 1 ? { mode: 0, name: 'wheel', inks: [], basis: { M: I3.slice(), Minv: I3.slice() } } : n === 2 ? wheelOfTwo() : wheelOfMany(n));
   return wheels.get(n);
+}
+/**
+ * The same for a piece whose pictures have so many `sheets`, one for each time (fluid-sheets.js): a wall of it leads from sheet to sheet as well, and which of them a place is on is the third of the numbers that its copy is told by.
+ */
+export function wheelOnSheets(n, sheets) {
+  const key = `${n}/${sheets}`;
+  if (!wheels.has(key)) wheels.set(key, { ...wheelOf(n), sheets });
+  return wheels.get(key);
 }
 const wheelFrom = (n, p, q, tones) => ({
   mode: n, name: 'wheel',
@@ -241,13 +251,15 @@ export const inkHome = (sym) => (isWheel(sym) ? [0, 0, 0] : [0, 1, 2]);
 /** Those of the copy behind a wall whose number is `swap`, for a place that stands in the copy `perm`. */
 export function crossInk(sym, perm, swap) {
   if (!isWheel(sym)) return applyColorSwap(perm, swap);
-  const n = sym.mode, k = (swap || 0) % n, flip = (swap || 0) >= n ? 1 : 0;
-  return [(perm[0] + (perm[1] ? n - k : k)) % n, perm[1] ^ flip, 0];
+  const n = inksOn(sym), by = swap || 0, k = by % n, flip = Math.floor(by / n) % 2;
+  return [(perm[0] + (perm[1] ? n - k : k)) % n, perm[1] ^ flip, sym.sheets ? (perm[2] + Math.floor(by / (2 * n))) % sym.sheets : 0];
 }
-/** How many such copies there can be, the number of one, and the one of a number. */
-export const inkCodes = (sym) => (isWheel(sym) ? 2 * sym.mode : SYM_PERMS.length);
-export const inkCode = (sym, perm) => (isWheel(sym) ? perm[0] + sym.mode * perm[1] : permCode(perm));
-export const inkOfCode = (sym, code) => (isWheel(sym) ? [code % sym.mode, Math.floor(code / sym.mode), 0] : permOf(code));
+/** The number of a wall that does `code` to the colours, a map of the wheel (wheelCode), and leads so many sheets on. */
+export const wallCode = (sym, code, sheets = 0) => code + 2 * inksOn(sym) * sheets;
+/** How many such copies there can be by their colours, the number of one, and the one of a number. */
+export const inkCodes = (sym) => (isWheel(sym) ? 2 * inksOn(sym) : SYM_PERMS.length);
+export const inkCode = (sym, perm) => (isWheel(sym) ? perm[0] + inksOn(sym) * perm[1] : permCode(perm));
+export const inkOfCode = (sym, code) => (isWheel(sym) ? [code % inksOn(sym), Math.floor(code / inksOn(sym)), 0] : permOf(code));
 /** The colour `rgb` of the piece itself as the copy `perm` shows it. */
 export function turnInk(sym, rgb, perm) {
   if (!isWheel(sym)) return twistRgb(rgb, perm, sym.basis);
@@ -256,7 +268,7 @@ export function turnInk(sym, rgb, perm) {
   return [0, 1, 2].map((i) => M[i] * w + M[3 + i] * (c * y - s * z) + M[6 + i] * (s * y + c * z));
 }
 /** The colour that the copy `perm` shows as `rgb`: turnInk undone. */
-export const turnInkBack = (sym, rgb, perm) => (isWheel(sym) ? turnInk(sym, rgb, perm && (perm[1] ? perm : [(sym.mode - perm[0]) % sym.mode, 0, 0])) : untwistRgb(rgb, perm, sym.basis));
+export const turnInkBack = (sym, rgb, perm) => (isWheel(sym) ? turnInk(sym, rgb, perm && (perm[1] ? perm : [(inksOn(sym) - perm[0]) % inksOn(sym), 0, 0])) : untwistRgb(rgb, perm, sym.basis));
 
 /** A colour as the page's painters take one: #rrggbb. */
 export const hexOfRgb = (c) => '#' + [0, 1, 2].map((k) => Math.round(255 * Math.max(0, Math.min(1, c[k]))).toString(16).padStart(2, '0')).join('');

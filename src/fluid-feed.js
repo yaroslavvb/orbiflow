@@ -7,7 +7,8 @@ import { easeJets, jetPackets, jetRadius, TUNE as JET_TUNE } from './jets.js';
 import { stepWaves } from './waves.js';
 import { fromDisc, inv, apply, dist } from './hyp.js';
 import { specksOn, sparkOff } from './plan-fluid-loop.js';
-import { copiesOn } from './tc-inks.js';
+import { copiesOn, sheetsOf, wayToSheet } from './tc-inks.js';
+import { offSheet } from './fluid-sheets.js';
 
 const NOOP_GPU = () => {};
 const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jet-look.js, TUNE.hot)
@@ -45,9 +46,10 @@ export function speckCount(domain, perArea = JET_TUNE.specks) {
 function placesOnH(m, d, at, prev) {
   const P = picToDomMatrix(m, d);
   if (!(P && P.M)) return null;
-  const Pi = inv(P.M), c = d.domCenter || [0, 0], r = d.rBox || 0.96, h = d.domHalf || [r, r];
-  const qs = at.map((a) => fromDisc(c[0] + (2 * a[0] - 1) * h[0], c[1] + (2 * a[1] - 1) * h[1]));
-  const pic = qs.map((q0) => { const q = apply(Pi, q0), k = 1 / (1 + q[2]); return [q[0] * k, q[1] * k]; });
+  const Pi = inv(P.M), c = d.domCenter || [0, 0], r = d.rBox || 0.96, h = d.domHalf || [r, r], sheets = sheetsOf(d);
+  const on = at.map((a) => (sheets ? offSheet(sheets, a[0], a[1]) : a));                // (and the sheet that it is on)
+  const qs = on.map((a) => fromDisc(c[0] + (2 * a[0] - 1) * h[0], c[1] + (2 * a[1] - 1) * h[1]));
+  const pic = qs.map((q0, i) => { const q = apply(Pi, sheets ? apply(wayToSheet(d, P, on[i][2]).g, q0) : q0), k = 1 / (1 + q[2]); return [q[0] * k, q[1] * k]; });
   if (!(prev && Array.isArray(prev.pic))) return { pic, seat: null, off: null };
   const across = (g, q) => { const n0 = g[0] * q[0] + g[1] * q[1] + g[2] * q[2], n1 = g[3] * q[0] + g[4] * q[1] + g[5] * q[2]; return [n0, n1, Math.hypot(1, n0, n1)]; };
   const off = qs.map((q0, k) => {

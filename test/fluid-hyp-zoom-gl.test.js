@@ -33,6 +33,7 @@ import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { inkOverGLSL, fluidDarkMode } from '../src/fluid-shaders-common.js';
 import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
+import { saidOnce } from './_glsl-card.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('HYP_ZOOM_SHADERS are valid GLSL ES 3.00, balanced, and keep fragment uniforms well below 180 vec4s', () => {
@@ -599,8 +600,8 @@ test('all zoom GLSL shaders have zero duplicate uniform or main()-scope declarat
     ['ZOOM_SPLAT_SHADERS', ZOOM_SPLAT_SHADERS],
   ];
   for (const [bName, obj] of bundles) {
-    for (const [sName, src] of Object.entries(obj)) {
-      const tag = `${bName}.${sName}`;
+    for (const [sName, text] of Object.entries(obj)) {
+      const tag = `${bName}.${sName}`, src = saidOnce(text);   // (what two of its pieces bring along the card reads once: fluid-sheets.js)
       // 1. Uniform uniqueness
       const uniforms = new Set();
       for (const m of src.matchAll(/\buniform\s+[A-Za-z0-9_]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*;/g)) {

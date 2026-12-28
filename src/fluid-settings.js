@@ -27,7 +27,6 @@ import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
  */
 export function lawSaid(domain, partial = '') {
   const { tc } = domain;
-  if (domain.lacks) return domain.lacks;
   if (tc.holdProblem) return tc.holdProblem;
   if (tc.turns) {
     // (first the sources that are not all placed: they do not keep the reversal either)
@@ -118,7 +117,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
       jetGrid: null,
       preserve: !!(preserve && loop.hasOverlayInk),
       remapM: remap?.M ?? null,
-      remapInk: remap?.ink ?? null,
+      remapWays: remap?.ways ?? null,
       over: remap,
       burst: false,
       chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,

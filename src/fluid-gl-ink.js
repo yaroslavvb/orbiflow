@@ -24,6 +24,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { turnInk, inkCodes, inkOfCode } from './color-sym.js';
 import { packInkWas } from './fluid-zoom-core.js';
+import { SHEET_RANGE_GLSL, sheetRange } from './fluid-sheets.js';
 
 defineFlag('fluid.inkTiles', true, {
   desc: 'Lay the ink of a step in one draw over the tiles it falls on, instead of passes over the whole picture',
@@ -98,18 +99,22 @@ const hypDistance = `
       float d2 = 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
       if (d2 > reach2) continue;`;
 
-/** Which of a tile's copies a texel asks (vAll 1: every one there is), and the ink of one after another, in the order of the queue. */
-const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, stream = null }) => `
+/**
+ * Which of a tile's copies a texel asks (vAll 1: every one there is), and the ink of one after another, in the order of the queue. `sheet`: the one that the texel's place is on, on a hyperbolic piece whose copies are packed sheet by sheet
+ * (SHEET_RANGE_GLSL, fluid-sheets.js).
+ */
+const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, sheet = '0', stream = null }) => `
   vec4 cur = vec4(0.0);
   {
+    ivec2 mine = ${hyperbolic ? `ofSheet(${sheet}, uInkCount)` : 'ivec2(0, uInkCount)'};
     int ink = -1;
     float wSum = 0.0, r2Inv = 1.0;
     bool hard = false;${stream ? `\n    bool swept = false;\n    ${stream.vars}` : ''}${hyperbolic ? hypReach(stream && stream.late) : ''}
     int most = vAll == 1 ? ${INK_COPIES} : ${INK_LIST};
     for (int n = 0; n < ${INK_COPIES}; n++) {
       if (n >= most) break;
-      int i = vAll == 1 ? n : int((vList[n >> 2] >> uint(8 * (n & 3))) & 255u);
-      if (i >= uInkCount) break;
+      int i = vAll == 1 ? mine.x + n : int((vList[n >> 2] >> uint(8 * (n & 3))) & 255u);
+      if (i >= mine.y) break;${hyperbolic ? '\n      if (i < mine.x) continue;' : ''}
       vec4 at = uInkAt[i];${hyperbolic ? hypDistance : ''}
       int of = int(at.w + 0.5);
       if (of != ink) {
@@ -141,15 +146,16 @@ out vec4 o;
 // piece. When that circle is whole inside the piece every texel comes home by the same element, and the copies near
 // the circle are all there is. When it lies over a wall the texels of its two sides come home to two places, and the
 // tile takes every copy, as the passes did.
-const H_NEAR_GLSL = `
+const H_NEAR_GLSL = SHEET_RANGE_GLSL + `
 float spread(vec2 a, vec2 b) { vec2 d = a - b; return 2.0 * dot(d, d) / max(1e-9, (1.0 - dot(a, a)) * (1.0 - dot(b, b))); }
 vec2 inDisc(vec2 z) { float r2 = dot(z, z); return r2 >= 0.996 ? z * (inversesqrt(r2) * sqrt(0.996)) : z; }
-void nameNearH(vec3 q, float circle, float minR) {
+void nameNearH(vec3 q, float circle, float minR, int sheet) {
   float sinhC = sqrt(circle * (circle + 2.0));
+  ivec2 mine = ofSheet(sheet, uInkCount);
   int ink = -1;
   float reach = 0.0;
-  for (int i = 0; i < ${INK_COPIES}; i++) {
-    if (i >= uInkCount) break;
+  for (int i = mine.x; i < ${INK_COPIES}; i++) {
+    if (i >= mine.y) break;
     vec4 at = uInkAt[i];
     int of = int(at.w + 0.5);
     if (of != ink) {
@@ -177,10 +183,12 @@ void main() {
   float circle = 0.0;
   for (int k = 0; k < 4; k++) {
     vec2 far = vec2((k & 1) == 0 ? lo.x - 1.5 : hi.x + 1.5, (k & 2) == 0 ? lo.y - 1.5 : hi.y + 1.5) / res;
-    circle = max(circle, spread(z, inDisc(uvToZ(far, uDomCenter, uDomHalf))));
+    // (reckoned from the middle: past the side of a sheet's square, fluid-sheets.js, begins another)
+    circle = max(circle, spread(z, inDisc(uvToZ(uv, uDomCenter, uDomHalf) + 2.0 * (far - uv) * uDomHalf)));
   }
   vec4 f = foldDye(texelFetch(uFoldDye, ivec2(mid), 0));
-  vec3 q = fromDisc(uvToZ(f.z > 0.5 ? uv : f.xy, uDomCenter, uDomHalf));
+  vec2 home = f.z > 0.5 ? uv : f.xy;
+  vec3 q = fromDisc(uvToZ(home, uDomCenter, uDomHalf));
   float sinhC = sqrt(circle * (circle + 2.0)), inside = 1e6;
   for (int i = 0; i < 48; i++) {
     if (i >= uWallCount) break;
@@ -190,14 +198,14 @@ void main() {
   bool overWall = inside <= sinhC * 1.02 + 1e-4;
   // (the grid's own cell is the least radius a spot has, and it is largest at the side of the circle away from the middle)
   float lam = 1.0 + q.z * (1.0 + circle) + sqrt(max(0.0, q.z * q.z - 1.0)) * sinhC;
-  if (!overWall) nameNearH(q, circle, 0.85 * ((uDomHalf.x + uDomHalf.y) / res) * min(lam, 133.4));
+  if (!overWall) nameNearH(q, circle, 0.85 * ((uDomHalf.x + uDomHalf.y) / res) * min(lam, 133.4), sheetAt(home));
   placeCorner(lo, hi, overWall);
 }`;
 
 export const INK_H_FS = INK_FS_HEAD + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
+uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec4 f = foldDye(texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0));
@@ -207,7 +215,7 @@ void main() {
   if (!(dot(z, z) < 0.996)) { o = vec4(0.0); return; }
   float minR = 0.85 * ((uDomHalf.x + uDomHalf.y) / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
   vec3 q = fromDisc(z);` + inkLoopGLSL({
-  hyperbolic: true,
+  hyperbolic: true, sheet: 'sheetAt(uvDom)',
   lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          '),
 }) + `
   if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
@@ -283,11 +291,13 @@ export function createFluidInk(gl) {
   const pack = { n: 0, kind: '', copies: 0, listed: 0, inks: 0 };
 
   const chunkAt = (i) => {
-    while (chunks.length <= i) chunks.push({ buf: new Float32Array(INK_FLOATS), copies: 0, inks: 0 });
+    while (chunks.length <= i) chunks.push({ buf: new Float32Array(INK_FLOATS), copies: 0, inks: 0, range: sheetRange() });
     return chunks[i];
   };
-  let cur = null;
-  const openChunk = () => { cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; };
+  // (`sheet`: the one of the `sheets` whose copies are packed, on a piece that has any: fluid-sheets.js)
+  let cur = null, sheet = 0, sheets = 1;
+  const endSheet = () => { if (cur) cur.range.end(sheet, cur.copies); };
+  const openChunk = () => { endSheet(); cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; cur.range.begin(sheet); };
   const closeEmpty = () => { if (cur && !cur.copies) pack.n--; cur = null; };
   function openInk(need, r, g, b, gain, radius, stream, was) {
     if (!cur || cur.inks >= INK_INKS || cur.copies + need > INK_COPIES) openChunk();
@@ -324,10 +334,10 @@ export function createFluidInk(gl) {
      */
     pack(queue, domain, { cusps = null, least = 0, late = 1 } = {}) {
       pack.n = 0; pack.copies = 0; pack.listed = 0; pack.inks = 0; pack.kind = domain ? domain.kind : '';
-      cur = null; onCard = -1;
+      cur = null; sheet = 0; sheets = domain?.colorSym?.sheets || 1; onCard = -1;
       if (!domain || !queue || !queue.length) return 0;
       if (domain.kind === 'E') packE(queue, domain);
-      else if (domain.kind === 'H') packH(queue, domain, cusps, least, late);
+      else if (domain.kind === 'H') for (; sheet < sheets; sheet++) { packH(queue, domain, cusps, least, late); endSheet(); }
       closeEmpty();
       for (let i = 0; i < pack.n; i++) { pack.copies += chunks[i].copies; pack.inks += chunks[i].inks; }
       return pack.n;
@@ -335,6 +345,11 @@ export function createFluidInk(gl) {
 
     count: () => pack.n,
     copiesOf: (i) => (i < pack.n ? chunks[i].copies : 0),
+    /** Tell the program how many copies the i-th draw has, and which of them are on which sheet, where there are sheets. */
+    tellCopies(u, i) {
+      gl.uniform1i(u.uInkCount, chunks[i].copies);
+      if (sheets > 1 && u.uSheetFrom != null) gl.uniform1iv(u.uSheetFrom, chunks[i].range.from);
+    },
 
     /** Give the card the numbers of the i-th draw (once, for whichever picture is laid first). */
     upload(i) {
@@ -381,7 +396,7 @@ export function createFluidInk(gl) {
       if (!n) continue;
       const radius = pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14;
       if (cusps && isPureCuspWell(pkt, cusps, n, radius)) continue;
-      pack.listed += n;
+      if (!sheet) pack.listed += n;
       const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly, pkt.stream ? late : 1);
       const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
       // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
@@ -389,7 +404,7 @@ export function createFluidInk(gl) {
         keepH.length = 0;
         for (let i = 0; i < n; i++) {
           const c = copies[i];
-          if (sym && Math.max(0, Math.min(codes - 1, Math.round(c.c || 0))) !== code) continue;
+          if ((c.s || 0) !== sheet || (sym && Math.max(0, Math.min(codes - 1, Math.round(c.c || 0))) !== code)) continue;
           if (!nearPiece(domain.walls, c.q, reach)) continue;
           keepH.push(c);
         }
@@ -428,7 +443,7 @@ export function nearPiece(walls, q, reach) {
   return true;
 }
 
-/** Draw the tiles of a picture of `w` by `h` texels into `fbo`, over what is there. The program and its uniforms are set. */
+/** Draw the tiles of a picture of `w` texels in a row into `fbo`, those of its first `h` rows, over what is there. The program and its uniforms are set. */
 export function drawInkTiles(gl, fbo, w, h = w) {
   const across = Math.ceil(w / INK_TILE);
   const down = Math.ceil(h / INK_TILE);
@@ -504,7 +519,7 @@ export function createZoomInk(gl, { tiles, passes }) {
       gl.viewport(0, 0, w, h);
       for (let i = 0; i < n; i++) {
         ink.upload(i);
-        gl.uniform1i(p.u.uInkCount, ink.copiesOf(i));
+        ink.tellCopies(p.u, i);
         drawInkTiles(gl, fbo, w, h);
         rt.noteDraw(fbo);
       }

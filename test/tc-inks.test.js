@@ -7,19 +7,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, setLen, setTw, rangeOf, shift, settle } from '../src/model.js';
-import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, tangentBasis, strokeSplats, strokeEchoes } from '../src/fluid-domain.js';
-import { lawSaid } from '../src/fluid-settings.js';
-import { inkedDomainH } from '../src/fluid-domain-kernel.js';
+import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, tangentBasis } from '../src/fluid-domain.js';
+import { inkedDomainH, sheetedDomainH } from '../src/fluid-domain-kernel.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
-import { tcGens, tcRows, tcLocate, tcPlan, tcTakeUp, tcViewInto } from '../src/tc-kernel.js';
+import { tcGens, tcRows, tcLocate, tcPlan, tcViewInto } from '../src/tc-kernel.js';
 import { offsetsOpen, offsetsWith, offsetsFit } from '../src/tc-group.js';
 import { buildJets, tcInk } from '../src/jets.js';
 import { mul, apply, inv, rot, toDisc, tx } from '../src/hyp.js';
 import { wheelOf, wheelCode, inkHome, crossInk, inkCode, inkCodes, inkOfCode, turnInk, turnInkBack, SYM_INKS, inkBasis } from '../src/color-sym.js';
-import { copiesOn, inkBetween } from '../src/tc-inks.js';
+import { copiesOn, sheetsOf, inkBetween } from '../src/tc-inks.js';
 import { GLSL_HDR, COLOR_TWIST_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { shader } from './_glsl-card.js';
-import { dice, permOfPlace, checkPiece, checkLaw, fitting } from './_tc-piece.js';
+import { dice, permOfPlace, checkPiece, checkLaw, checkSheets, checkSheetLaw, fitting } from './_tc-piece.js';
 import { precoded } from '../tools/jets-list.mjs';
 
 tcSetRetryMs(0);
@@ -181,57 +180,79 @@ test('where the grid holds the copies too, the piece whose walls carry the colou
   assert.ok(pieces > 150 && jets > 1500, `${pieces} pieces, ${jets} jets`);
 });
 
-test('a closed surface under parts of the period, alone or with colours: a piece round a middle of its own, or a copy for each time with the colours over its walls, and all that is laid on it by the law', () => {
-  const rnd = dice(31), had = { mid: 0, times: 0 }, on = new Set();
+test('a closed surface under parts of the period, alone or with colours: copies side by side, round a middle of its own or with the colours over the walls, where the grid holds them, and else a sheet for each time; and all that is laid on it by the law', () => {
+  const rnd = dice(31), had = { mid: 0, times: 0, sheets: 0 }, on = new Set();
   let laid = 0;
   for (const { sig, m, base } of closedOnes(false)) {
     const gens = tcGens(base, 0), rows = tcRows(base, 0), k = gens.length;
-    // (seven handles and four have sixteen generators and more, and of theirs no part of the period fits the grid)
-    for (const [n, q] of k > 8 ? [] : [[1, 2], [1, 3], [2, 2], [3, 2], [2, 3]]) {
+    // (seven handles and four have sixteen generators and more)
+    for (const [n, q] of k > 8 ? [[1, 2], [2, 3]] : [[1, 2], [1, 3], [2, 2], [3, 2], [2, 3], [1, 5]]) {
       const time = fitting(rows, k, q, 1).pop(), col = n > 1 ? fitting(rows, k, n, 3).pop() : [];
       if (!time || !col) continue;
       tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
       const d = buildFluidDomain(m), label = `${sig} c${n}.${col.join('.')} t${q}.${time.join('.')}`;
-      if (!d.tc || d.lacks || (!d.mid && !d.times)) continue;
-      on.add(sig); if (d.mid) had.mid++; if (d.times) had.times++;
+      assert.ok(d.tc && !tcInfo().problem, `${label}: ${tcInfo().problem}`);
+      if (!d.mid && !d.times) continue;
+      on.add(sig);
       checkPiece(base, d, label, rnd);
+      if (sheetsOf(d)) {
+        had.sheets++;
+        checkSheets(base, d, label, rnd);
+        laid += checkSheetLaw({ m, base, d, gens, label });
+        continue;
+      }
+      if (d.mid) had.mid++; if (d.times) had.times++;
       laid += checkLaw({ m, base, d, gens, n, q, label, rnd });
     }
   }
   tcClear();
-  assert.ok(had.mid >= 8 && had.times >= 25 && on.size >= 15 && laid > 40, `${had.mid} pieces with a middle of their own, ${had.times} with the colours over their walls, on ${on.size} surfaces; ${laid} copies of splats`);
+  assert.ok(had.mid >= 25 && had.times >= 25 && had.sheets >= 28 && on.size >= 18 && laid > 350, `${JSON.stringify(had)}, on ${on.size} surfaces; ${laid} copies of splats`);
 });
 
-test('where the times are too large for the grid the colours are shown without them, and the page says so; times alone are refused', () => {
-  const rnd = dice(3);
-  let shown = 0, refused = 0;
-  for (const { sig, m, base } of closedOnes(false)) {
-    const col = offsetsOf(base, 2)[0], time = offsetsOf(base, 3).at(-1) || offsetsOf(base, 4).at(-1);
-    if (!col || !time) continue;
-    const q = offsetsOf(base, 3).length ? 3 : 4, put = (n) => { tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col: n > 1 ? col : [], perms: [], m: q, time }); return buildFluidDomain(m); };
-    if (put(1).tc) continue;
-    refused++;
-    assert.match(tcInfo().problem, /^The piece of surface that \d+ copies make is too large for the fluid\.$/, sig);
-    const d = put(2), label = `${sig} c2.${col.join('.')} t${q}.${time.join('.')}`, copies = new Set(d.tc.vals.map((v) => v.t)).size;
-    assert.equal(d.lacks, `The colors are shown without the times. The piece of surface that ${copies} copies make is too large for the fluid.`, label);
-    assert.ok(tcInfo().problem === d.lacks && lawSaid(d) === d.lacks && copiesOn(d) === 1, label);
-    // (the loop takes the piece up again with every picture, and says it still: fluid-loop-domain.js)
-    tcTakeUp(d.tc, d.lacks); assert.equal(tcInfo().problem, d.lacks, label);
-    // each place of the picture in the colour that the assignment gives it, and every jet at one time; a stroke is laid once
-    const { tc } = d, P = picToDomMatrix(m, d), raw = tcViewInto(tc, picToPieceRaw(m, base), m.st), at = (x) => tcLocate(tc, x).vi;
-    for (let i = 0; i < 8; i++) { const x = onH(2.4 * rnd(), 6.28 * rnd()), f = foldPoint(d, apply(P.M, x), 400, P.colorPerm); assert.deepEqual(permOfPlace(2, f.colorPerm), tc.vals[at(apply(raw, x))].p.map((_, c, p) => p[(c + tc.vals[at(f.q)].p[0]) % 2]), label); }
-    assert.ok(buildJets(m, d).jets.every((j) => j.tph === 0), label);
-    assert.equal(strokeEchoes(d, strokeSplats(m, d, { p: onH(0.05, 1) }, { p: onH(0.2, 0.4) }, [0.9, 0.5, 0.1], { targetPx: 0, zoom: 1 })).length, 0, label);
-    shown++;
+test('every offset in time that the card has on a closed surface has a fluid: 2, 3, 4, 5, 6 and 8 parts, of one generator or of all, and with a Length at either end', () => {
+  // (until Mon 28 Dec 2026 329 of 883 were refused as they open, all of ooo's, of oooo's and of seven handles', and 24 of the 30 on oo: "The piece of the surface that two copies make is too large for the fluid")
+  const rnd = dice(3), had = { all: 0, sheets: 0 }, on = new Set();
+  let most = 0;
+  for (const { sig, shape, m, base } of closedOnes()) for (const q of shape === 'as it opens' ? [2, 3, 4, 5, 6, 8] : [2]) for (const time of shape === 'as it opens' ? offsetsOf(base, q) : offsetsOf(base, q).slice(-1)) {
+    tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n: 1, generic: false, col: [], perms: [], m: q, time });
+    const d = buildFluidDomain(m), label = `${sig}, ${shape}, t${q}.${time.join('.')}`;
+    assert.ok(d.tc && !tcInfo().problem, `${label}: ${tcInfo().problem}`);
+    had.all++;
+    if (!sheetsOf(d)) continue;
+    had.sheets++; on.add(sig); most = Math.max(most, sheetsOf(d));
+    checkSheets(base, d, label, rnd, 3);
   }
-  // more kinds of copy than a fluid has room for, 64 and 32: on oo eight times are too large and the colours are shown, on ∞∞∞ the four copies for the times fit
-  for (const [sig, law, copies, lacks] of [['oo', 'c8.1.0.0.0_t8.0.1.0.0', 1, true], ['iii', 'c8.1.0_t4.0.1', 4, false]]) {
+  // more kinds of copy than a fluid has room for, 64 and 32: they share the sheets of eight times on oo, and on ∞∞∞ the four copies for the times fit side by side
+  for (const [sig, law, copies, sheets] of [['oo', 'c8.1.0.0.0_t8.0.1.0.0', 8, 8], ['iii', 'c8.1.0_t4.0.1', 4, 0]]) {
     const m = makeModel(sig); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
     const d = buildFluidDomain(m);
-    assert.ok(d.tc && d.tc.N > 24 && copiesOn(d) === copies && !!d.lacks === lacks, `${sig} ${law}: ${d.tc?.N} kinds, ${copiesOn(d)} copies, "${tcInfo().problem}"`);
+    assert.ok(d.tc && d.tc.N > 24 && copiesOn(d) === copies && sheetsOf(d) === sheets && !tcInfo().problem, `${sig} ${law}: ${d.tc?.N} kinds, ${copiesOn(d)} copies, ${sheetsOf(d)} sheets, "${tcInfo().problem}"`);
   }
   tcClear();
-  assert.ok(shown === refused && shown >= 8, `${shown} of ${refused}`);
+  assert.ok(had.all > 1000 && had.sheets > 380 && on.size >= 17 && most === 8, `${had.all} settings, ${had.sheets} of them on sheets, on ${on.size} surfaces, ${most} at the most`);
+});
+
+test('where the grid holds the copies too, the film on sheets has the same jets at the same places of the picture, each at the same time and in the same colour', () => {
+  let pieces = 0, jets = 0;
+  for (const { sig, m, base } of closedOnes(false)) for (const [n, q] of [[1, 2], [1, 3], [2, 2]]) for (const time of offsetsOf(base, q)) {
+    const col = n > 1 ? offsetsOf(base, n)[0] : [];
+    if (!col) continue;
+    tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
+    const many = buildFluidDomain(m), label = `${sig} c${n}.${col.join('.')} t${q}.${time.join('.')}`;
+    if (!many.tc || many.times) continue;
+    const one = sheetedDomainH(base, tcPlan(base, tcSigOf(m), null).tc), A = buildJets(m, many), B = buildJets(m, one), toOne = many.midInv || [1, 0, 0, 0, 1, 0, 0, 0, 1], perCopy = many.tc.N / copiesOn(one);
+    assert.equal(A.jets.length, perCopy * B.jets.length, `${label}: as many`);
+    for (const j of A.jets) {
+      const f = foldPoint(one, apply(toOne, j.q), 400), hit = B.jets.find((o) => o.src === j.src && o.inkAt[2] === f.colorPerm[2] && Math.hypot(o.q[0] - f.q[0], o.q[1] - f.q[1]) < 1e-4 * (1 + f.q[2]));
+      if (!hit) continue;                                                       // (one that stands on the piece's edge may be had on the other side of it)
+      assert.ok(Math.abs(((j.tph - hit.tph + 1.5) % 1) - 0.5) < 1e-9, `${label}: the jet ${j.name} at its time`);
+      if (n > 1) assert.equal(permOfPlace(n, f.colorPerm)[hit.tccNow], j.tccNow, `${label}: and in its colour`);
+      jets++;
+    }
+    pieces++;
+  }
+  tcClear();
+  assert.ok(pieces > 60 && jets > 800, `${pieces} pieces, ${jets} jets`);
 });
 
 test('where the surface\'s own piece is too large in colours the page says that, and not that so many copies are', () => {
@@ -253,51 +274,53 @@ test('where the surface\'s own piece is too large in colours the page says that,
 /** Each jet of a piece: its source, its place and a point a little ahead of it, its colour on the piece and its time; and how much of a nozzle it is where it is one between the features (jet-between.js), which come and go by degrees. */
 const standing = (d, m) => buildJets(m, d).jets.map((j, _, [first]) => {
   const { e1, e2 } = tangentBasis(toDisc(j.q)), on = [0, 1].map((i) => Math.cosh(0.25) * j.q[i] + Math.sinh(0.25) * (j.ahead[0] * e1[i] + j.ahead[1] * e2[i]));
-  return { src: j.src, o: j.q, a: [...on, Math.hypot(1, ...on)], c: j.tccNow, t: j.tph || 0, share: ['cut', 'middle', 'flare'].includes(j.kind) ? j.base / first.base : 1 };
+  return { src: j.src, o: j.q, a: [...on, Math.hypot(1, ...on)], c: j.tccNow, t: j.tph || 0, on: sheetsOf(d) && j.inkAt[2], share: ['cut', 'middle', 'flare'].includes(j.kind) ? j.base / first.base : 1 };
 });
-/** How near a jet of `old`, on the piece d, stands to the pair x and x2 of its frame, which lie in the copy `perm`: with that colour in the picture and that time, and with another. */
+/** How near a jet of `old`, on the piece d, stands to the pair x and x2 of its frame, which lie in the copy `perm`: with that colour in the picture and that time, and with another. (Where the piece has sheets the place is on one of them.) */
 function nearest(d, old, x, x2, perm, jet, n) {
   const f = foldPoint(d, x, 400, perm), gap = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1])), out = { same: Infinity, other: Infinity };
   for (const { M, at } of [{ M: f.M, at: f.colorPerm }, ...d.walls.map((w) => ({ M: mul(w.gInv, f.M), at: d.colorSym && crossInk(d.colorSym, f.colorPerm, w.colorSwap) }))]) {
     const y = apply(M, x), y2 = apply(M, x2);
-    for (const o of old) if (o.src === jet.src) {
-      const what = (at ? permOfPlace(n, at)[o.c] : o.c) === jet.c && Math.abs(o.t - jet.t) < 1e-9 ? 'same' : 'other';
+    for (const o of old) if (o.src === jet.src && (!sheetsOf(d) || o.on === at[2])) {
+      const what = (at && n > 1 ? permOfPlace(n, at)[o.c] : o.c) === jet.c && Math.abs(o.t - jet.t) < 1e-9 ? 'same' : 'other';
       out[what] = Math.min(out[what], gap(y, o.o) + gap(y2, o.a));
     }
   }
   return out;
 }
 
-test('under a slider no jet changes its colour or its time in the picture: not where the copies grow too large and the walls take the colours, nor where the piece takes another middle', () => {
-  // (each with the least offsets that fit, in n colours and q parts of the period)
-  for (const [sig, n, q, from, to, twist, steps, first] of [['2223', 2, 1, 1.1, 4.5, 0.9, 160, 'copies'], ['oo', 2, 1, 1.2, 2.8, 0, 90, 'copies'], ['oo', 1, 2, 1.6, 2.8, 0, 90, 'middle'], ['o33', 3, 2, 1.4, 2.6, 0, 60, 'inked'], ['o33', 1, 3, 1.6, 2.6, 0, 60, 'middle']]) {
-    const m = makeModel(sig), id = Object.keys(m.st.cuts)[0], kinds = new Set(), middles = new Set(), at = (s) => { setLen(m, id, from + ((to - from) * s) / steps); if (twist) setTw(m, id, (twist * s) / steps); };
+test('under a slider no jet changes its colour or its time in the picture: not where the copies grow too large and the walls take the colours, nor where the piece takes another middle, nor where each time gets a sheet of its own', () => {
+  // (each with the least offsets that fit, in n colours and q parts of the period; and what the piece is, from the one end of the slider to the other)
+  for (const [sig, n, q, from, to, twist, steps, ...kinds] of [
+    ['2223', 2, 1, 1.1, 4.5, 0.9, 160, 'copies', 'inked'], ['oo', 2, 1, 1.2, 2.8, 0, 90, 'copies', 'inked'], ['oo', 1, 2, 1.6, 4, 0, 70, 'copies', 'sheets'], ['o33', 3, 2, 1.4, 2.6, 0, 60, 'inked'], ['o33', 1, 3, 1.6, 2.6, 0, 40, 'copies'],
+    ['oo', 1, 3, 1.2, 2.8, 0.7, 40, 'sheets'], ['ooo', 2, 2, 1.4, 2.4, 0, 16, 'sheets'],
+  ]) {
+    const m = makeModel(sig), id = Object.keys(m.st.cuts)[0], had = new Set(), middles = new Set(), at = (s) => { setLen(m, id, from + ((to - from) * s) / steps); if (twist) setTw(m, id, (twist * s) / steps); };
     at(0); tcClear();
-    const base = buildFluidDomain(m), col = n > 1 ? offsetsOf(base, n)[0] : [], time = q > 1 ? offsetsOf(base, q)[0] : [], law = `c${n}.${col.join('.')} t${q}.${time.join('.')}`;
-    tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
-    let d0 = buildFluidDomain(m), old = standing(d0, m), made = 0;
-    assert.ok(d0.tc, `${sig} ${law}: ${tcInfo().problem}`);
+    const base = buildFluidDomain(m), col = n > 1 ? offsetsOf(base, n)[0] : [], time = q > 1 ? offsetsOf(base, q)[0] : [], law = `c${n}.${col.join('.')} t${q}.${time.join('.')}`, put = () => { tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time }); };
+    const kindOf = (d) => (sheetsOf(d) ? 'sheets' : d.times ? 'inked' : 'copies');
+    put();
+    let d0 = buildFluidDomain(m), old = standing(d0, m);
     for (let s = 1; s <= steps; s++) {
       at(s);
       const P0 = picToDomMatrix(m, d0), d = buildFluidDomain(m), P = picToDomMatrix(m, d), here = standing(d, m), back = mul(P0.M, inv(P.M));
-      if (!d.tc) break;                                                         // (times may be refused farther on)
+      assert.ok(d.tc, `${sig} ${law}, step ${s}: ${tcInfo().problem}`);
       for (const jet of here) {
         if (!old.some((o) => o.src === jet.src)) { assert.ok(jet.share < 0.5, `${sig} ${law}, step ${s}: the jet ${jet.src} is there from one step to the next, ${jet.share.toFixed(2)} of a nozzle`); continue; }
-        const got = nearest(d0, old, apply(back, jet.o), apply(back, jet.a), P0.colorPerm, { ...jet, c: P.colorPerm ? permOfPlace(n, P.colorPerm)[jet.c] : jet.c }, n);
+        if (sheetsOf(d) && jet.on !== P.colorPerm[2]) continue;                  // (the picture stands on one of the sheets, and has the jets of the others in other copies)
+        const got = nearest(d0, old, apply(back, jet.o), apply(back, jet.a), P0.colorPerm, { ...jet, c: P.colorPerm && n > 1 ? permOfPlace(n, P.colorPerm)[jet.c] : jet.c }, n);
         assert.ok(got.same < 1.2 && got.same < got.other, `${sig} ${law}, step ${s}: a jet of the feature ${jet.src} (${got.same.toFixed(3)} from one with its colour and time, ${got.other.toFixed(3)} from another)`);
       }
-      kinds.add(d.times ? 'inked' : 'copies'); if (d.mid) middles.add(d.mid.map((x) => x.toFixed(3)).join());
-      d0 = d; old = here; made++;
+      had.add(kindOf(d)); if (d.mid) middles.add(d.mid.map((x) => x.toFixed(3)).join());
+      d0 = d; old = here;
     }
-    assert.ok(made >= steps / 2, `${sig} ${law}: ${made} of ${steps} steps`);
-    if (first === 'copies') {
-      assert.deepEqual([...kinds], ['copies', 'inked'], `${sig} ${law}: the copies, and then the walls`);
-      // (and there they stay as the slider comes back: the two are not alike in their fineness. Put on anew it is on the copies)
-      at(0); assert.ok(buildFluidDomain(m).times, `${sig} ${law}: back again the walls carry them still`);
-      tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time }); assert.ok(!buildFluidDomain(m).times, `${sig} ${law}: put on anew`);
+    assert.deepEqual([...had], kinds, `${sig} ${law}: ${kinds.join(', and then ')}`);
+    if (kinds.length > 1) {
+      // (and there it stays as the slider comes back: the two are not alike in their fineness. Put on anew it is what it was)
+      at(0); assert.equal(kindOf(buildFluidDomain(m)), kinds[1], `${sig} ${law}: back again it is the same still`);
+      put(); assert.equal(kindOf(buildFluidDomain(m)), kinds[0], `${sig} ${law}: put on anew`);
     }
-    if (first === 'inked') assert.deepEqual([...kinds], ['inked'], `${sig} ${law}: the walls all the while`);
-    if (first === 'middle') assert.ok(middles.size >= 1, `${sig} ${law}: a middle of its own (${middles.size} of them)`);
+    if (q > 1 && kinds[0] === 'copies') assert.ok(middles.size >= 1, `${sig} ${law}: a middle of its own (${middles.size} of them)`);
   }
   tcClear();
 });

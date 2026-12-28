@@ -1,6 +1,7 @@
 // fluid-shaders-common.js — Shared GLSL ES 3.00 building blocks for fluid simulation, display, sphere, cusp, and zoom shaders.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
+import { SHEETS_GLSL } from './fluid-sheets.js';
 import { withFacts } from './gl-utils.js';
 /**
  * The text of a program that is drawn with at one scale, the only one that the page has (fluid-quality.js, MULTISCALE_DEFAULT): without the fine eddies that an enlarged picture and a window have at two. Its noise
@@ -76,10 +77,10 @@ vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
 
 /**
  * Poincaré's disc and the hyperboloid (fromDisc, toDisc; e1Vec and e2Vec: the disc's two directions at a place), the box of
- * the disc that the piece's pictures show (uvToZ, zToUv), and how long the disc's unit is there (lamH). The zoom window has
- * its own of these (HYP_COMMON_GLSL, fluid-hyp-zoom-shaders.js), and they keep a place off the rim by other bounds.
+ * the disc that the piece's pictures show (uvToZ, zToUv; atOf: a place of it as one of the box, 0 to 1 either way and more beyond it), and how long the disc's unit is there (lamH). Where the pictures have sheets (fluid-sheets.js) the box lies in
+ * each of their squares, and zToUv is told which. The zoom window has its own of these (HYP_COMMON_GLSL, fluid-hyp-zoom-shaders.js), and they keep a place off the rim by other bounds.
  */
-export const HYP_MINKOWSKI_GLSL = `
+export const HYP_MINKOWSKI_GLSL = SHEETS_GLSL + `
 vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);
   float k = 1.0 / max(1e-5, 1.0 - r2);
@@ -102,10 +103,13 @@ float mdot(vec3 a, vec3 b) {
   return a.x * b.x + a.y * b.y - a.z * b.z;
 }
 vec2 uvToZ(vec2 uv, vec2 domCenter, vec2 domHalf) {
-  return domCenter + (uv * 2.0 - 1.0) * domHalf;
+  return domCenter + (offSheet(uv) * 2.0 - 1.0) * (domHalf / float(sheetsAcross()));
 }
-vec2 zToUv(vec2 z, vec2 domCenter, vec2 domHalf) {
-  return clamp((z - domCenter) / (2.0 * domHalf) + 0.5, 0.001, 0.999);
+vec2 atOf(vec2 z, vec2 domCenter, vec2 domHalf) {
+  return (z - domCenter) * float(sheetsAcross()) / (2.0 * domHalf) + 0.5;
+}
+vec2 zToUv(vec2 z, vec2 domCenter, vec2 domHalf, int sheet) {
+  return onSheet(clamp(atOf(z, domCenter, domHalf), 0.001, 0.999), sheet);
 }
 float lamH(vec2 uv, vec2 domCenter, vec2 domHalf) {
   vec2 z = uvToZ(uv, domCenter, domHalf);
@@ -400,19 +404,21 @@ float rosetteInk(vec2 uv) {
  * A colour symmetry (color-sym.js), what the passes and the pictures ask of it. uColorSym: 0 where a piece has none, 1 where its three inks stand in slots that the
  * walls permute, n where the inks of a colouring stand round a wheel of n that they turn; uInk and uInkInv: its inks, or the wheel's white and two directions, and back.
  * What the copy of a place has is three numbers (inkHome, crossInk) and in a table one (inkCode), as color-sym.js has them, and inkBack is that of the way back; inkTurned is an ink of the piece
- * itself in the colours of such a copy, and inkFar what is seen of it where so many copies fall on a pixel that their colours are one.
+ * itself in the colours of such a copy, and inkFar what is seen of it where so many copies fall on a pixel that their colours are one. Off the slots the third of the numbers is the sheet that the place is on (fluid-sheets.js), counted from the one that it began on.
+ * wallsTell: whether a wall does anything of this at all.
  */
 export const COLOR_SYM_UNIFORMS_GLSL = `
 uniform int uColorSym;
 uniform mat3 uInk;
 uniform mat3 uInkInv;
 `;
-export const COLOR_TURN_GLSL = `
-ivec3 inkHome() { return uColorSym > 1 ? ivec3(0) : ivec3(0, 1, 2); }
+export const COLOR_TURN_GLSL = SHEETS_GLSL + `
+bool wallsTell() { return uColorSym != 0 || uSheets != 0; }
+ivec3 inkHome() { return uColorSym == 1 ? ivec3(0, 1, 2) : ivec3(0); }
 ivec3 crossInk(ivec3 perm, int sw) {
-  if (uColorSym > 1) {
-    int k = sw % uColorSym;
-    return ivec3((perm.x + (perm.y == 0 ? k : uColorSym - k)) % uColorSym, perm.y ^ (sw / uColorSym), 0);
+  if (uColorSym != 1) {
+    int n = max(1, uColorSym), k = sw % n;
+    return ivec3((perm.x + (perm.y == 0 ? k : n - k)) % n, perm.y ^ ((sw / n) % 2), uSheets == 0 ? 0 : (perm.z + sw / (2 * n)) % uSheets);
   }
   if (sw == 1) return perm.yxz;
   if (sw == 2) return perm.xzy;
