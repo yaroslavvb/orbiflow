@@ -24,18 +24,19 @@ const p2 = (x) => (100 * x).toFixed(2) + ' %';
 
 /**
  * The beat on some views, [what, device, address], the print stopped (the solve is asked for at once: left to the page's frames it takes a
- * minute and more on a busy machine). `most`: the share of the places in copies that run forwards that may beat, by the fluid's own motion.
+ * minute and more on a busy machine).
  */
-async function beatOn(views, words, most = () => 0.003) {
+async function beatOn(views, words) {
   const err0 = errors.length, bad = [], said = [];
   for (const [what, id, hash] of views) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
     const r = await solvedAtOnce(page) ? await filmBeat(page) : null;
-    const line = r ? `${what}, ${dev.name}: backwards ${p2(r.back.over)} of ${r.back.n} places beat by more than 10 of 255 (the strongest thousandth ${r.back.top.toFixed(1)}), forwards ${p2(r.forth.over)} of ${r.forth.n} (${r.forth.top.toFixed(1)})` : `${what}, ${dev.name}: no film to read`;
+    const line = r ? `${what}, ${dev.name}: backwards ${p2(r.back.over)} of ${r.back.n} places beat by more than 10 of 255 (${p2(r.back.beside)} in the rhythms beside the film's; the strongest thousandth ${r.back.top.toFixed(1)}), forwards ${p2(r.forth.over)} of ${r.forth.n} (${p2(r.forth.beside)}; ${r.forth.top.toFixed(1)})` : `${what}, ${dev.name}: no film to read`;
     said.push(line);
-    // (measured on the build before: 0.4 to 4.5 % of the places, and as much as 0.8 % in the copies that run forwards,
-    // which show the film under their own ink beside a wall. What is left on 23∞, 0.2 % both ways, is its fast ink)
-    if (!(r && r.back.n > 5000 && r.forth.n > 5000 && r.back.over <= r.forth.over + 0.002 && r.back.over <= 0.003 && r.forth.over <= most(hash))) bad.push(line);
+    // (measured on the build before that mend: 0.4 to 4.5 % of the places, and as much as 0.8 % in the copies that run forwards,
+    // which show the film under their own ink beside a wall. Thin ink that goes by fast swings in every rhythm: 432 in its stereographic window, whose ink is sharper since
+    // Sun 27 Dec 2026, has 1.4 % both ways in the film's, and as many in those beside it)
+    if (!(r && r.back.n > 5000 && r.forth.n > 5000 && r.back.over <= r.forth.over + 0.002 && r.back.over <= r.back.beside + 0.002 && r.forth.over <= r.forth.beside + 0.002)) bad.push(line);
     await ctx.close();
   }
   ok(bad.length === 0, `the stopped Jets stepped through a period: the light of the copies that run backwards does not come and go with the pictures of their film, any more than that of the copies that run forwards; ${words}`,
@@ -56,7 +57,6 @@ section('his word of Tue 22 Dec 2026 ("yes, bring the fix into the main app"): t
   ['hyperbolic mirrors, ∗642, a zoom\'s hyperbolic window', 'pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2&z=4'],
 ], 'in ten views, at his laptop\'s, his iPad\'s and his phone\'s size, of the piece alone and in a zoom\'s window'), 60);
 
-// (a ball's fluid has eddies faster than the plane's: three places in a thousand of its forward copies beat by themselves at the laptop's size)
 const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';
 section('his word of Tue 22 Dec 2026 ("yes, bring the fix into the main app"), on the ball of his note of that evening, 20:23, and on a strip: the nozzles of 432, ∗532 and ∗∞∞ that run backwards do not flicker in the rhythm of their film', () => beatOn([
   ['his 432 on the globe', 'laptop', HIS_432],
@@ -64,4 +64,4 @@ section('his word of Tue 22 Dec 2026 ("yes, bring the fix into the main app"), o
   ['his 432', 'pixel-10', HIS_432],
   ['∗532', 'laptop', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
   ['a strip, ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0'],
-], 'on 432 at two screens\' sizes and in its window, on ∗532 and on ∗∞∞', (hash) => (/k=\*∞∞/.test(hash) ? 0.003 : 0.006)), 60);
+], 'on 432 at two screens\' sizes and in its window, on ∗532 and on ∗∞∞'), 60);
