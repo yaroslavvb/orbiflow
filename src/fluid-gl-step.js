@@ -11,15 +11,9 @@ import { withClass } from './device-profile.js';
 import * as plan from './plan-fluid-step.js';
 import { prep2D, blitSwap, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 import { applySplatPacket, applySplatBatch } from './fluid-gl-splats.js';
-import { stepHeldChild, stepHypWindow, stepFlatWindow } from './fluid-gl-child-step.js';
+import { stepHeldChild, stepHypWindow, stepFlatWindow, laySplatsInWindow, windowParts } from './fluid-gl-child-step.js';
+import { sixtiethsOf } from './stream-ink.js';
 import { stepSphereFrame } from './fluid-gl-sphere-step.js';
-
-/**
- * A frame of the fluid longer than this, in seconds, carries a window's dye once (readFrame, longFirstHalf).
- * Not at a sixtieth: there the window carried once left 3 and 4 ribbed lines in two of fourteen zoomed views, where
- * two carries leave none (Sat 19 Dec 2026).
- */
-export const LONG_FRAME_S = 1 / 50;
 
 /**
  * The step's record: what the frame says of the step, what its levers read (src/plan-fluid-step.js) and what they give.
@@ -44,6 +38,7 @@ const S = {
   sparksOk: false, hypMustStep: false, highWallH: false, hypIters: 0,
   // ... its time and its passes: seconds of the whole grid, and of the window; 0 the hyperbolic plane, 1 a flat piece
   dt2D: 0, childDt: 0, mode: 0, velOnly: false, longFirstHalf: false, fuse: true, batchSplat: true,
+  parts: 1, packets: null,                               // (in how many parts the window takes the frame, and the step's packets for each: stream-ink.js)
   // ... and the cusps that step (cuspsOn), each at its own pace
   cuspsOn: false, cuspPacing: null, anyCuspZoomed: false, cuspDeferUnderHyp: false, multiCuspIters: 0, cuspAdvect: undefined,
   // ---- the sphere (fluid-gl-sphere-step.js)
@@ -127,13 +122,13 @@ function readFrame(ctx, dt, stepOpts) {
   if (stepOpts && Number.isFinite(stepOpts.pressureSubstepScale)) S.pressureIters = Math.max(4, Math.ceil(S.pressureIters * stepOpts.pressureSubstepScale));
 
   S.velOnly = !!(stepOpts && stepOpts.velOnlySubstep);
-  // A frame of the fluid longer than a fiftieth of a second (a screen that draws under sixty pictures a second),
-  // in its first half. The window's dye then waits for the second half and is carried once, by the whole frame:
-  // a stream's ink is laid once a frame, along the one way that its flow says the dye went since the last lay
-  // (zStreamCopy), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
-  // less than the ribbon's side is wide, and two short carries keep the older ink truer; at a thirtieth the piece
-  // a lay drew ended beside the piece before it, a notch to a frame (STREAM_INK.late).
-  S.longFirstHalf = S.velOnly && !ctx.multiscale && Number.isFinite(stepOpts.fullDt) && stepOpts.fullDt > LONG_FRAME_S;
+  // A window takes a long frame in parts of its own (windowParts), and all of it after the last of the fluid's steps, by the flow as it is then: a lay follows the one
+  // way that its flow says the dye went since the lay before (zStreamCopy), and two flows between two lays are a way of two legs. (At sixty pictures a second the
+  // window goes with each step: the two ways differ there by less than the ribbon's side is wide.)
+  S.longFirstHalf = S.velOnly && !ctx.multiscale && sixtiethsOf(stepOpts.fullDt) > 1;
+  // (by the frame's own time: what the grid has to make up for after a step that it sat out is no long frame, and comes in fast motion, on the weaker cards)
+  S.parts = windowParts(ctx, S, stepOpts?.frameDt ?? dt, stepOpts?.velOnlySubstep === false ? 2 : 1);
+  S.packets = S.parts > 1 ? ctx.splatQueue.slice() : ctx.splatQueue;
   S.batchSplat = !!flag('fluid.batchSplat');
   S.fuse = !!flag('fluid.fusePasses');
 }
@@ -223,16 +218,7 @@ function laySplats(ctx) {
     // The child borrows parent velocity in one-scale mode. A velocity-only
     // substep then needs no splat at all. Both steps still advect the dye.
     const child = S.mode === 0 ? ctx.hypZoomGL : ctx.zoomGL;
-    if (child && child.isActive() && (!velOnly || ctx.multiscale)) {
-      child.applySplatBatch(splatQueue, {
-        cusps: S.mode === 0 && cuspGL && cuspGL.count() > 0 && Array.isArray(ctx.currentDomain.cusps) ? ctx.currentDomain.cusps : null,
-        dyeOnly,
-        velOnly,
-        ink: S.batchSplat && ctx.inkLaid ? ctx.ink : null,
-      });
-      // The child sets gl.viewport directly, outside the parent blit cache.
-      ctx.setVp(0, 0);
-    }
+    if (child && child.isActive() && (!velOnly || ctx.multiscale)) laySplatsInWindow(ctx, child, S);
     splatQueue.length = 0;
     ctx.wake(18);
   } finally {
@@ -475,7 +461,7 @@ function stepInParts(ctx, dt, stepOpts, nSub) {
     ? { pressureIters: Math.min(stepOpts.pressureIters, Math.max(4, Math.ceil(stepOpts.pressureIters * 0.6))) }
     : { pressureSubstepScale: 0.6 };
   const velocityOpts = { ...stepOpts, ...iters, velOnlySubstep: true, fullDt: dt };
-  const finalOpts = { ...stepOpts, ...iters, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt };
+  const finalOpts = { ...stepOpts, ...iters, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt, frameDt: dt };
   let ok = false;
   for (let sub = 0; sub < nSub; sub++) {
     ctx.simTime += subDt;

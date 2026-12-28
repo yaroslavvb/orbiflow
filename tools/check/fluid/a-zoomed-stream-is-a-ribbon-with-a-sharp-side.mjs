@@ -38,8 +38,8 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 // ink that asked for its line texel by texel, his view with the page's own Jets had its teeth back: 9 ribbed lines at the
 // moment read here, 35 a little before it. That evening each nozzle was given one line for all of its fluid ("One line" at
 // STREAM_INK), and there are none. The sides now: 47 to 62 levels a pixel with his tune, 31 with the page's own Jets, and 39
-// on ∗642, where the soft spots have 37 on this fluid. Not mended, and the same on the page before: 6 ribbed lines at his view
-// on the laptop at 30 pictures a second (SLOW).
+// on ∗642, where the soft spots have 37 on this fluid. (At 30 pictures a second his view on the laptop had its teeth back too,
+// 14 ribbed lines at the worst of the moments read: mended on Sun 27 Dec, see SLOW.)
 //
 // A flow's first seconds are in the class too. The first form of this ink asked the pace of each piece of fluid where
 // it passed the nozzle, however far out; the slow fluid of a jet's flank then stood inside a line of its own and took
@@ -47,17 +47,18 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 // four seconds in, where the soft spots had none. For a week the pace was asked no further out than 1.1 radii, and
 // there were none (YOUNG); since 26 Dec 2026 it is asked at the nozzle's middle alone.
 //
-// A screen that draws fewer than sixty pictures a second is in the class too (SLOW). The fluid goes at its own pace,
-// so a frame of it is longer there and ink is laid less often: at thirty pictures a second a lay has twice the way
-// to bridge. The first form of this ink followed the fluid back as far as a sixtieth of a second takes it, and
-// carried the window's dye twice between two lays: the ribbon had a notch or a bead to a frame (12 ribbed lines at
-// his view on the laptop at 30 pictures a second, 8 at 25; 13 on the iPad at 25; teeth on a phone that the count of
-// lines did not see), where the soft spots had 49, 11 and 0. Now a late lay follows the fluid as far as it went, and
-// a long frame carries the window once (STREAM_INK.late, LONG_FRAME_S): none, on a clock whose frames are equally
-// long, which is what is read here. Found in this Mac's own WebKit, which draws his view at about 25 pictures a second
-// off the screen, in frames of a thirtieth and a twentieth of a second by turns. There, and on a steady clock of 20
-// pictures a second, the ribbon still swells and breaks into shards downstream: not mended, and no check here holds
-// it (QUEUE.md).
+// A screen that draws fewer than sixty pictures a second is in the class too (SLOW): a phone that saves its battery, and an
+// iPad's page in another's frame before the first touch, draw thirty. The fluid goes at its own pace, so a frame of it is
+// longer there. The first form of this ink was laid once a frame and followed the fluid back as far as a sixtieth of a
+// second takes it: the ribbon had a notch or a bead to a frame (12 ribbed lines at his view on the laptop at 30 pictures a
+// second, 13 on the iPad at 25; teeth on a phone that the count of lines did not see), where the soft spots had 49, 11 and
+// 0. Then a late lay followed the fluid as far as it went, and a long frame carried the window once: none, until the plain
+// fluid of Sat 26 Dec 2026, in which so long a carry of the dye leaves a tooth: a comb along every stream. Since Sun 27 Dec
+// a window takes a long frame as the sixtieths that it is made of, with as many carries to each as at sixty pictures a
+// second and the ink laid again before each ("Long frames" at STREAM_INK): none, at 45, 30 and 20 a second and where the
+// frames are of uneven length.
+// The teeth come and go with the flow: of nineteen moments of his view at 30 pictures a second, a third of a second apart,
+// the page before had 14 and 9 ribbed lines at two and 3 at two more. So a slow screen is read at several moments.
 //
 // The class is swept: his view at each of his screens; with and without Time + Color; another surface; each view of
 // the hyperbolic plane that has a window (the band, the two discs, the half-plane and the four radial views); the
@@ -96,16 +97,17 @@ const VIEWS = [
   ['∗532 on the sphere at 7×', 'laptop', 'k=*532&print=jets&z=7', 'S', 15],                 // 21.5, the soft spot's
 ];
 const PLAY = ['his view under Play', 'laptop', HIS + '&play=1', 'H', 40];                   // 13.5 → 49.3
-// A slow screen: the frames it has run, and how long each is in milliseconds. The ribbed lines of the soft spots, of
-// this ink's first form and of now are beside each.
+// A slow screen: the frames after which it is read (several times where there is a list), and how long each frame is in
+// milliseconds (by turns where there is a list). (A page counts 25 pictures a second as thirty: the same pictures.)
+const from = (first, last, step) => Array.from({ length: Math.round((last - first) / step) + 1 }, (_, i) => first + i * step);
 const SLOW = [
-  ['his view on the laptop at 45 pictures a second', 'laptop', HIS, 'H', 40, null, 240, 1000 / 45],     // 34, 0, 0
-  ['his view on the laptop at 30 pictures a second', 'laptop', HIS, 'H', 40, null, 210, 1000 / 30],     // 49, 12, 0
-  ['his view on the laptop at 25 pictures a second', 'laptop', HIS, 'H', 40, null, 180, 40],            // 11, 8, 0
-  ['his view on the iPad at 30 pictures a second', 'ipad-chrome', HIS, 'H', 40, null, 210, 1000 / 30],  // 17, 0, 0
-  ['his view on the iPad at 25 pictures a second', 'ipad-chrome', HIS, 'H', 40, null, 180, 40],         // 0, 13, 0
-  ['his view on the Pixel 10 at 30 pictures a second', 'pixel-10', HIS, 'H', 40, null, 210, 1000 / 30], // 0, 0, 0
-  ['∗238 on the disc at 30 pictures a second', 'laptop', TUNED('disc'), 'H', 40, null, 210, 1000 / 30], // 90, 0, 0
+  ['his view on the laptop at 45 pictures a second', 'laptop', HIS, 'H', 40, null, 240, 1000 / 45],
+  ['his view on the laptop at 30 pictures a second', 'laptop', HIS, 'H', 40, null, from(120, 230, 10), 1000 / 30],
+  ['his view on the laptop at 20 pictures a second', 'laptop', HIS, 'H', 40, null, from(100, 140, 10), 50],
+  ['his view on the laptop in frames of a thirtieth and a twentieth of a second by turns', 'laptop', HIS, 'H', 40, null, from(120, 160, 10), [1000 / 30, 50]],
+  ['his view on the iPad at 30 pictures a second', 'ipad-chrome', HIS, 'H', 40, null, from(170, 210, 10), 1000 / 30],
+  ['his view on the Pixel 10 at 30 pictures a second', 'pixel-10', HIS, 'H', 40, null, from(170, 210, 10), 1000 / 30],
+  ['∗238 on the disc at 30 pictures a second', 'laptop', TUNED('disc'), 'H', 40, null, from(170, 210, 10), 1000 / 30],
 ];
 // A flow two and four seconds old (the last number: how many frames it has run). Soft spots: 0 ribbed lines in each;
 // the ink that asked a flank's pace where it passed: 3, 3, 3 and 5.
@@ -136,16 +138,31 @@ const upright = (g) => {
 const look = async ([name, device, hash, kind, floor, side, frames = FRAMES, ms = 1000 / 60]) => {
   const { ctx, page } = await steppedAt(pick(device)[0], hash, '');
   try {
-    // (a slower screen: every frame of the page's clock is this much later than the last, from the first one on)
-    await page.evaluate((each) => { window.__step.ms = each; }, ms);
+    // (a slower screen: every frame of the page's clock is so much later than the last, from the first one on)
+    await page.evaluate((each) => {
+      const S = window.__step, one = S.frame; let n = 0;
+      S.ms = each[0];
+      if (each.length > 1) S.frame = (...a) => { S.ms = each[n++ % each.length]; return one(...a); };
+    }, [ms].flat());
     let ready = false;
     for (let i = 0; i < 60 && !ready; i++) ready = await page.evaluate(async () => { await window.__step.frames(10); const f = window.orbiflow?.fluid?.(); return !!(f && f.ready); });
-    for (let done = 0; done < frames; done += 60) await page.evaluate((n) => window.__step.frames(n), Math.min(60, frames - done));
-    const window_ = await page.evaluate(() => { const f = window.orbiflow.fluid() || {}; return f.hypZoomActive ? 'H' : f.zoomActive ? 'E' : f.sphereZoomActive ? 'S' : '-'; });
-    const g = await pictureOf(page);
-    if (!g) return { name, kind, floor, ready, window: window_, lit: 0, ribbed: Infinity, steep: 0, wobble: side ? { found: 0, rms: NaN } : null };
-    const picture = upright(g), ribs = measureJetRibs(picture), sides = measureInkSides(picture);
-    return { name, kind, floor, ready, window: window_, lit: sides.lit, ribbed: ribs.ribbed, trains: ribs.trains, steep: sides.steep, wobble: side ? measureSideWobble(picture, side) : null };
+    // (read at each of its moments: the most ribbed lines, and the middle one of the sides, for they come and go with the jets' puffs: 32 to 66 at sixty pictures a
+    // second too, over seventeen moments of his view on the laptop, 48 in the middle)
+    const r = { name, kind, floor, ready, window: '-', lit: Infinity, ribbed: 0, trains: 0, steep: 0, wobble: side ? { found: 0, rms: NaN } : null, moments: [frames].flat().length }, steep = [];
+    let done = 0;
+    for (const at of [frames].flat()) {
+      for (; done < at; done += 60) await page.evaluate((n) => window.__step.frames(n), Math.min(60, at - done));
+      done = at;
+      r.window = await page.evaluate(() => { const f = window.orbiflow.fluid() || {}; return f.hypZoomActive ? 'H' : f.zoomActive ? 'E' : f.sphereZoomActive ? 'S' : '-'; });
+      const g = await pictureOf(page);
+      done++;
+      if (!g) return { ...r, lit: 0, ribbed: Infinity, steep: 0 };
+      const picture = upright(g), ribs = measureJetRibs(picture), sides = measureInkSides(picture);
+      r.lit = Math.min(r.lit, sides.lit); r.ribbed = Math.max(r.ribbed, ribs.ribbed); r.trains = Math.max(r.trains, ribs.trains); steep.push(sides.steep);
+      if (side) r.wobble = measureSideWobble(picture, side);
+    }
+    r.steep = steep.sort((a, b) => a - b)[steep.length >> 1];
+    return r;
   } finally { await ctx.close(); }
 };
 
@@ -180,8 +197,8 @@ section('his note of Sat 19 Dec 2026, 13:07 ("when I Zoom in … I see significa
   // (the first form of this ink: 3, 3, 3 and 5 ribbed lines, the teeth of a second band outside the ribbon)
   ok(young.every((r) => r.ribbed <= RIBS_YOUNG), `in a flow's first seconds a jet has one outline: no band outside its ribbon with a tooth to a step (${RIBS_YOUNG} ribbed line of the picture at most)`,
     young.map((r) => `${r.name}: ${r.ribbed} ribbed`).join('; '));
-  // (the first form of this ink: 0, 12, 8, 0, 13, 0 and 0 ribbed lines, in this order; the soft spots 34, 49, 11, 17, 0, 0 and 90)
-  ok(slow.every((r) => r.ribbed <= RIBS_AT_REST && r.steep >= r.floor), `on a screen that draws 45, 30 or 25 pictures a second a lay bridges the longer way the fluid went: ${RIBS_AT_REST} ribbed lines at most, and a side as sharp`,
-    slow.map(say).join('; '));
+  // (with one lay and one carry a frame, as until Sun 27 Dec 2026: 14 ribbed lines on the laptop at 30 pictures a second, at the worst of its moments)
+  ok(slow.every((r) => r.ribbed <= RIBS_AT_REST && r.steep >= r.floor), `on a screen that draws 45, 30 or 20 pictures a second, or that draws them at uneven times, a stream is a ribbon as at sixty: ${RIBS_AT_REST} ribbed lines at most at any moment, and a side as sharp`,
+    slow.map((r) => `${say(r)}, ${r.moments > 1 ? `the worst and the middle one of ${r.moments} moments` : 'at one moment'}`).join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 24);

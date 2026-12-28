@@ -49,15 +49,8 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  *     between the two lays in sixtieths of a second, between the first of these and the second. The fluid goes at
  *     its own pace whatever the screen's rate is, so where thirty pictures a second are drawn a lay has twice the
  *     way to bridge. Held to a sixtieth's reach, each lay's piece ended short of the piece before it, and the
- *     ribbon was a row of beads again. In such a frame the window's dye is also carried once and not twice
- *     (LONG_FRAME_S, fluid-gl-step.js): two carries between two lays go a way of two legs where the lay asks one,
- *     and the new piece stood beside the one before it, a notch to a frame. Counted at his view on a clock of 30
- *     frames a second: 49 ribbed lines by the soft spots on the laptop and 17 on the iPad; 12 and 0 by this ink
- *     without the two rules (8 on the laptop and 13 on the iPad at 25); none with them at 45, 30 and 25, on the
- *     laptop, the iPad and a phone, on a clock whose frames are equally long. Not mended: at 20 the ribbon still
- *     breaks into shards downstream (5 ribbed lines; 6 before), and where frames come at uneven times (a thirtieth
- *     and a twentieth of a second by turns, as this Mac's WebKit draws his view off the screen) it swells at each
- *     long frame and breaks the same way.
+ *     ribbon was a row of beads again. (A late lay is rare since Sun 27 Dec 2026, when a window began to take a long frame
+ *     in parts, "Long frames" below: after a window sat a step out, and in a frame of a fiftieth of a second.)
  *   pace: the stream's pace is read between these for the line, in spot radii a sixtieth of a second: under the first
  *     the line would lie outside what a tile lists, and over the second it would close on the nozzle's middle.
  *   still: a nozzle whose stream is slower than the first of these stands in fluid at rest and lays the window's own soft
@@ -91,6 +84,13 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * and on 23∞ (with no window at all 104, 110 and 108); at two moments 101 and 100 on 632 and 442 at 3×, 100 on 732 at
  * 7.1×, 103 and 104 on ∗642 and ∗732, and 115 on ∗238 at 9.2×, whose fast streams the plain fluid had thinned (there 150
  * with no window).
+ * Long frames. A screen that draws thirty pictures a second has twice the way in a frame, for the lay and for the carry of the
+ * dye after it. With one of each a frame the streams of his view had a comb along their sides in the plain fluid of 26 Dec
+ * 2026: 3 to 14 ribbed lines at four of nineteen moments of six seconds, and none at sixty. A lay to each sixtieth of the
+ * frame was not enough (10, 32 and 9 at three moments), nor did it help that the lay read the flow as the carry does, or
+ * that the dye was carried plainly (worse, 43): it is the length of a carry that leaves a tooth. At sixty the dye of narrow
+ * jets like his goes in two carries, one with each of the fluid's steps. As many to each sixtieth of a long frame leave none
+ * at any of the nineteen (Sun 27 Dec 2026: windowParts, fluid-gl-child-step.js).
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
  *   - a line by the piece's rate of 1.5 (blendInkIntoCurGLSL): twice as wide as the streak a window drew, with half
  *     as much light again;
@@ -133,6 +133,19 @@ export function streamInkGap(sinceInk) {
 /** How many times further a lay follows the fluid's way back, and a tile lists a stream's copy, `gap` seconds after the lay before (STREAM_INK.late). */
 export function streamInkLate(gap) {
   return Math.max(STREAM_INK.late[0], Math.min(STREAM_INK.late[1], 60 * (Number.isFinite(gap) ? gap : 0)));
+}
+
+/** How many sixtieths of a second a frame so long is made of, as a window takes it (windowParts, fluid-gl-child-step.js): one down to 48 pictures a second, two down to 27, and three below. */
+export const sixtiethsOf = (frame) => Math.max(1, Math.min(3, Math.ceil(60 * (Number.isFinite(frame) ? frame : 0) - 0.25)));
+
+/**
+ * A frame's packets as the k-th of its n parts lays them, k from 1: each stream's in the colour that its ink has at the end of that part, and with the one that it had at
+ * its beginning. A soft spot (a well's, a pencil's) is laid once a frame, with the first.
+ */
+export function packetsAt(queue, k, n) {
+  if (n <= 1) return queue;
+  const then = ({ color, colorWas }, part) => color.map((c, i) => colorWas[i] + (c - colorWas[i]) * part);
+  return queue.flatMap((pkt) => (!pkt?.stream ? (k === 1 ? [pkt] : []) : [pkt.colorWas ? { ...pkt, color: then(pkt, k / n), colorWas: then(pkt, (k - 1) / n) } : pkt]));
 }
 
 /** Shared splat dye ink blend GLSL helper (used across E^2, H^2, and S^2 splat shaders). */
