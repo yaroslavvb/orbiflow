@@ -66,13 +66,14 @@ const eightBits = (gl, createFbo, [w, h], wrap) => createFbo(w, h, gl.RGBA8, gl.
 
 /**
  * `n` pictures of one size in one texture, each a layer of it, for a program that asks now for the one and now for the other. The target of a layer is made when it is first drawn into. (`bytes` of the card's memory, at once.)
+ * Throws where the card has no room for it. WebGL says nothing of that by itself: it makes a texture of nothing, and a film of the flow in that is dots of ink at the mouths and black between them. So the first layer is asked.
  */
 function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
   const T = gl.TEXTURE_2D_ARRAY, tex = gl.createTexture(), fbos = [], [s, t] = Array.isArray(wrap) ? wrap : [wrap, wrap];
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, tex);
   for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, filter || gl.LINEAR], [gl.TEXTURE_MAG_FILTER, filter || gl.LINEAR], [gl.TEXTURE_WRAP_S, s], [gl.TEXTURE_WRAP_T, t]]) gl.texParameteri(T, k, x);
   gl.texImage3D(T, 0, internal, side, side, n, 0, format, type, null);
-  return {
+  const layers = {
     side, bytes: 4 * side * side * n,
     attach(unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, tex); return unit; },
     /** The layer k as a target, { fbo, w, h }. */
@@ -85,6 +86,9 @@ function createLayers(gl, { internal, format, type, filter }, side, n, wrap) {
     },
     free() { try { for (const f of fbos) if (f) gl.deleteFramebuffer(f); gl.deleteTexture(tex); } catch { /* a lost context */ } },
   };
+  layers.target(0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { layers.free(); throw new Error('no room for a stack'); }
+  return layers;
 }
 
 /**

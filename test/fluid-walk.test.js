@@ -413,6 +413,7 @@ function account({ d, turn }) {
     if (k === 'texImage3D') return () => { units[unit].is = []; };
     if (k === 'framebufferTextureLayer') return (_t, _a, tex, _l, n) => { drawsInto.layer = [tex.is, n]; };
     if (k === 'bindFramebuffer') return (_t, f) => { drawsInto = f || {}; };
+    if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
     return () => ({});
   } });
   const createFbo = (w, h) => { const f = { w, h, attach(n) { units[n] = f; return n; } }; return Object.assign(f, { fbo: f }); }, fluid = (of) => ({ read: Object.defineProperty(createFbo(64, 64), 'is', { get: () => stamp(of) }) });

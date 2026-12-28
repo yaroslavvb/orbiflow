@@ -597,6 +597,7 @@ function filmOnPaper(d, { sim = 128, dye = 512, dev = deviceView({}, 'desktop_hi
     get(_, k) {
       if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
       if (k === 'useProgram') return (p) => { prog = p; set = {}; };
+      if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
       if (/^uniform/.test(k)) return (at, ...v) => { set[at] = v.length === 1 ? v[0] : v; };
       if (k === 'deleteTexture') return (tex) => { for (const f of alive) if (f.tex === tex) alive.delete(f); };
       return () => ({});

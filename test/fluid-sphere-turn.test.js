@@ -440,10 +440,10 @@ const TABLET = { W: 1376, H: 894, dpr: 2, coarse: true, name: 'Apple GPU' }, PHO
 
 /**
  * The account of a card. most: the pictures a pass may write. floats: it draws into half floats. room: the bytes it has, past which it
- * gives no picture. refuses: a program that it will not link. take(): the draws since the last time, each { tag, faces (how many pictures
+ * gives no picture (`silent`: and does not throw, as no browser does. What was asked for is there and cannot be drawn into). refuses: a program that it will not link. take(): the draws since the last time, each { tag, faces (how many pictures
  * it writes), size, reads (what drew last into each picture that it reads, by the sampler), into }.
  */
-function createCard({ name, most = 8, floats = true, room = Infinity, refuses = '' }) {
+function createCard({ name, most = 8, floats = true, room = Infinity, silent = false, refuses = '' }) {
   const sizes = new Map(), bound = [], told = new Map(), drewLast = new Map(), draws = [], card = { room };
   let unit = 0, onto = null, prog = null, view = [0, 0];
   const { gl } = createMockGl({
@@ -456,7 +456,7 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
         const tex = (bound[unit] || {})[targetOf(target)], own = sizes.get(tex) || { parts: {} };
         own.parts[at] = texel.get(internal) * w * h * layers; own.internal = internal; own.size = `${w} by ${h}`;
         sizes.set(tex, own);
-        if (card.bytes() > card.room) { sizes.delete(tex); throw new Error('no room'); }
+        if (card.bytes() > card.room) { if (silent) { own.parts = {}; own.none = true; return; } sizes.delete(tex); throw new Error('no room'); }
       };
       return {
         SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, FRAMEBUFFER_UNSUPPORTED: 0x8cdd,
@@ -472,7 +472,7 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
         deleteTexture(tex) { sizes.delete(tex); },
         createFramebuffer: () => ({ at: [], n: 1 }), bindFramebuffer(_t, f) { onto = f; }, drawBuffers(list) { onto.n = list.length; },
         framebufferTexture2D(_t, at, _target, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; }, framebufferTextureLayer(_t, at, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; },
-        checkFramebufferStatus: () => (!floats && onto?.at[0] && isFloat.has(sizes.get(onto.at[0]).internal) ? 0x8cdd : g.FRAMEBUFFER_COMPLETE),
+        checkFramebufferStatus: () => ((!floats && onto?.at[0] && isFloat.has(sizes.get(onto.at[0]).internal)) || sizes.get(onto?.at[0])?.none ? 0x8cdd : g.FRAMEBUFFER_COMPLETE),
         viewport(_x, _y, w, h) { view = `${w} by ${h}`; },
         drawArrays() {
           const own = onto ? onto.at.slice(0, onto.n) : [], { tag, samplers } = prog, at = told.get(prog) || {};
@@ -750,6 +750,21 @@ test('a card that cannot fold, has no room or will not have a program is told of
     e.card.room = Infinity;
     assert.ok(e.lay('432', 't2.r0.0').solve().ready, 'another assignment');
   } finally { e.restore(); }
+});
+
+test('a card that gives no room and does not say so, as no browser does, is asked: there is no film then, the page is told why, and the Jets go on', () => {
+  for (const [sig, plain] of [['432', 'c2.1.0'], ['442', 'c2.1.1']]) {
+    const e = engineOn(PHONE, { silent: true });
+    try {
+      // (what the fluid takes without a film, and hardly more is left when one is asked for)
+      e.lay(sig, plain); for (let k = 0; k < 20; k++) e.go();
+      e.lay(sig, 't2.r0.0'); e.card.room = e.card.bytes() + 1e5;
+      for (let k = 0; k < 40; k++) e.go();
+      const { stuck, problem, ready } = e.f.turnStats();
+      assert.deepEqual({ stuck, problem, ready }, { stuck: true, problem: 'This device has no room to run the fluid backwards.', ready: false }, sig);
+      assert.ok(e.go().step.length > 5, `${sig}: the fluid is stepped`);
+    } finally { e.restore(); }
+  }
 });
 
 test('a program that the card refuses the ball is no loss to a wallpaper that comes straight after it: its own are waited for', () => {
