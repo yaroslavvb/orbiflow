@@ -75,7 +75,8 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   await xc.close();
 
   // reduced motion: nothing moves by itself, a press goes there at once, and it shuts at once
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface&coat=plane', true, true));
+  // (in the Quotient, which a press has it open in: unfold-opens-in-the-quotient.mjs)
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface&print=quotient', true, true));
   await rest(P); await take(P, 'shut');
   await P.click('#unf-open'); await isUp(P); await P.waitForTimeout(900);
   let u = await us();
