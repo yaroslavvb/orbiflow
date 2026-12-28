@@ -25064,6 +25064,8 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=22f&print=quotient&chart=disc and https://yaroslavvb.github.io/orbiflow/#k=x&print=quotient&chart=globe (M5/desktop).
 
 ### Sat 19 Dec 2026, 12:59 (`n-1219-125937`) — Shift-drag rotates and snaps to symmetry angles
+
+(Its stops, at fixed angles, were replaced on Sun 27 Dec 2026 by the ones at which the pattern stands upright: the entry of that day, `n-1219-125937`.)
 - **His words**: *"If I do shift-drag, it should rotate the circle, and it should snap to points of interest. So if there are points of symmetry, it should automatically snap to them."*
 - **Class**: Pointer rotation gesture across rotatable H/E/S charts (`src/pattern-gestures.js`).
 - **Built (`9b95e64e`)**: Added Shift+mouse-drag rotation about `(getCx(), getCy())` using `turnOn(mid, delta)` with `snapTurnAngle` (`0/45/60/90/120/135/180/225/240/270/300/315°`, `±4.5°`, winding-preserving) and optional injectable `getSnapAngles()` hook. Excludes `band`, `lockY` friezes, `ring` (`chartId === 3`), `kind === 'B'`, and active painting; preserves Shift-click tap; no fling on release. Live Chromium Shift-drag on `∗23∞` snapped `43°` to exact `-45.000°`.
