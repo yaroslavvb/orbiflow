@@ -310,6 +310,21 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
 });
 
+test('on every sheet of every ball a dot goes: from center to center, and by the pixels where the way leads by none, as on the globe', () => {
+  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went)
+  let legs = 0, plain = 0;
+  for (const sig of [...precoded(), '1', '*', 'x', '33', '2x', '3x', '2*', '*33']) for (const chart of ['peirce', 'mercator', 'lee']) for (const text of ['', 'time']) {
+    let rig = createPlayRig(sig, { chart }); if (rig.m.kind !== 'S') continue;
+    if (text) { const time = timesOf(rig.m)[0]; if (!time) continue; rig = withTime(sig, time, { chart }); }
+    for (const dir of rig.ctrl.pathTicks()) {
+      const q = go(rig, dir), what = `${sig} ${text} on ${chart}, ${dir}`;
+      if (q.legs.list) legs++; else { assert.ok(Math.abs(q.v * rig.paintView().sphereGeom.S - PLAY.PX_PER_SEC) < 1e-6, `${what}: ${q.v * rig.paintView().sphereGeom.S} px a second`); plain++; }
+      rig.run(3); rig.ctrl.stopPlay();
+    }
+  }
+  assert.ok(legs > 200 && plain > 40, `${legs} with legs, ${plain} by the pixels`);
+});
+
 test('a swipe turns the plane off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
   for (const [sig, dir] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30]]) {

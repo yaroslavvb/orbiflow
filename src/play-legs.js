@@ -151,7 +151,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const points = pointsBy(m, line, G), over = markOf(points.filter(({ off }) => Math.abs(off) < NEAR)), near = over || markOf(points), whole = roundOf(m, line, over);
     // (on a hyperbolic way it is the one behind the middle, so that none of its places is farther from here than the way is long)
     const mark = m.kind === 'H' && near?.at > SAME ? { ...near, at: near.at - line.len } : near;
-    return { mark, on: [...(mark ? likesOf(line, points, mark, whole.d) : []), { ...whole, p: mark?.p }] };
+    // (past the middle of the ball two of a kind go as far beside it as each other by chance too: those that it is turned past count for nothing there)
+    return { mark, on: [...(over || (mark && m.kind !== 'S') ? likesOf(line, points, mark, whole.d) : []), { ...whole, p: mark?.p }] };
   }
 
   /**
@@ -196,9 +197,9 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const m = deps.page.view.m, G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
     if (!m || m.kind === 'B' || onBall() || !(line.len > 0) || (line.pan && !G)) return null;
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
-    // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line)
+    // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point)
     const isNamed = typeof state.path.dir === 'string', goesRound = (m.kind === 'S' && !line.pan) || line.spin;
-    if (goesRound && on[0].d > (isNamed ? TURN : TURN / 2) - SAME) return null;
+    if (goesRound ? on[0].d > (isNamed ? TURN : TURN / 2) - SAME : line.pan && !mark) return null;
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, stops = [{ d: 0, p: mark?.p }, ...on];
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
