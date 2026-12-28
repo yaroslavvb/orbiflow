@@ -18,7 +18,7 @@ import { tcLocate } from './tc-kernel.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
-import { marked, turnTails, arrowHeadPath, arrowHeadHalves, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
+import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, arrowStep } from './marks.js';
 import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { nowMs, density } from './browser.js';
@@ -28,7 +28,7 @@ import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, fl
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { openShutter } from './lit-exposure.js';
-import { createLitCopies, copyAlpha, eighth, COPY, MANY_COPIES } from './lit-copies.js';
+import { createLitCopies, copyAlpha, eighth, lineAt, arrowPeriod, anchorOf, apartOn, partOfHead, COPY, MANY_LINES, MANY_MARKS } from './lit-copies.js';
 import { listedRound, riemannLineRadius, projectEuclid } from './euclid-chart.js';
 import { project } from './chart.js';
 import { layDisc } from './paint-2d.js';
@@ -384,8 +384,10 @@ function fromPicture(kind, m, d, P) {
   return invIso(kind, kind === 'E' ? m.st.view : P.view);
 }
 
-/** A line's point at the length s from its point p, with the unit direction d there (the plane, the hyperbolic plane). */
-const lineAt = (kind, p, d, s) => (kind === 'E' ? pointAlong('E', p, d, s) : onH(pointAlong('H', p, d, s)));
+/** Of the arrowheads that crowd towards a rim a line by itself has those in a moving picture that stand so far apart, px. */
+const CLOSE_PX = 2;
+/** What goes along a line has arrowheads on it. */
+const goesAlong = (fig) => fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
 
 /**
  * A dashed line's row, begun so that a dash begins where it passes the middle of the window: a moving picture has more of the line beyond the window than one
@@ -398,20 +400,17 @@ function dashRow(row, W, H, lap) {
   const cut = foot % lap, i = long.findIndex((x) => x > cut), t = i > 0 ? (cut - long[i - 1]) / (long[i] - long[i - 1]) : 0;
   return i > 0 && cut > 0 ? [[0, 1].map((k) => row[i - 1][k] + t * (row[i][k] - row[i - 1][k])), ...row.slice(i)] : row;
 }
-/** So many arrowheads go through the shutter in a picture, about. */
-const MOST_HEADS = 320;
-
 /** Arrowheads of one strength, a dark edge under them. */
 function drawHeads(ctx, ink, list, alpha, size, edge) {
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
   if (typeof Path2D === 'function') {
     const p = new Path2D();
-    for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
+    for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size * (pl.part || 1));
     ctx.stroke(p); ctx.fill(p);
   } else {
     ctx.beginPath();
-    for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
+    for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size * (pl.part || 1));
     ctx.stroke(); ctx.fill();
   }
 }
@@ -478,7 +477,7 @@ export function createTcOverlay(deps) {
   if (!canvas || typeof canvas.getContext !== 'function') return { show() {}, hide() {}, frame() {}, isOn: () => false, carry: () => null, omitFilter: () => null, drew: () => null, state: () => ({ on: false }) };
   const ctx = canvas.getContext('2d');
   let shown = null, last = null, t0 = 0, drawnKey = '', omitCache = null;
-  const { layLines, marksIn, layMarks } = createLitCopies();
+  const litCopies = createLitCopies();
   let stood = new Map();                 // (where each thing of the last picture stood: wentPx)
   let way = null, seat = { G: null, t: -Infinity, stepPx: 0 };   // (the motion of the page's last picture; and how its chart stood, when, and how far it had gone)
   let walk = { grp: null, key: '', most: 0, list: [] };   // (the copies of the piece in the view: the same ones for every generator)
@@ -708,11 +707,20 @@ export function createTcOverlay(deps) {
     const o = at.length && [0, 1].map((k) => at.reduce((sum, x) => sum + x[k], 0) / at.length);
     return o && { o, reach: 1.25 * Math.max(...at.map((x) => Math.hypot(x[0] - o[0], x[1] - o[1]))) };
   }
+  /** What the hundreds of copies `c` that a picture in motion has in the view v are laid by (lit-copies.js, layLines). */
+  function manyOf({ grp: { kind }, grp, mp, disc, W, H }, c, ink = null) {
+    const { fig } = shown, far = kind === 'H' ? mp.reach + 1.5 : mp.reach, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, far, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
+    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows: goesAlong(fig), ink };
+  }
   function lookAgain() {
     if (shown) shown.looking = false;
     if (!shown || !shown.copies) return;
     const v = viewNow();
-    if (v.mp) { shown.again = true; copiesFor(v); drawnKey = ''; deps.again?.(); }
+    if (!v.mp) return;
+    shown.again = true;
+    const c = copiesFor(v);
+    if (shown.many) litCopies.ready(manyOf(v, c));
+    drawnKey = ''; deps.again?.();
   }
   /** A point of the hyperbolic plane one unit from x (any way). */
   const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]); return lineAt('H', p, l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], 1); };
@@ -787,51 +795,30 @@ export function createTcOverlay(deps) {
       if (!dir || (kind !== 'E' && kind !== 'H')) return null;
       // (the heads stand at whole periods from the point c0 of the line, whose direction there is u; sMid: where along it
       // the middle of the picture is; sgn: which way the generator goes)
-      let c0 = dir[0], u, period, sMid, span, sgn = 1;
-      if (kind === 'E') {
-        const eG = geomOf(disc, 'euclidGeom'), z = Math.max(1e-6, disc.zoom || 1);
-        period = euclidArrowSpec((eG && eG.scaleE ? eG.scaleE : 100) / z, spacingPx).periodE;
-        const dx0 = dir[1][0] - c0[0], dy0 = dir[1][1] - c0[1], l0 = Math.hypot(dx0, dy0) || 1;
-        u = [dx0 / l0, dy0 / l0];
-        sMid = (mp.mid[0] - c0[0]) * u[0] + (mp.mid[1] - c0[1]) * u[1]; span = reachE * 1.4;
-      } else {
-        period = hypArrowSpec(hypBasePx(geomOf(disc, 'hypGeom')), 0, spacingPx).periodH;
-        const q0 = onH(dir[0]), q1 = onH(dir[1]), foot = footH(l, q0);
-        c0 = foot.c0; u = foot.d;
-        sgn = mink(q1, u) < mink(q0, u) ? -1 : 1;
-        sMid = Math.asinh(mink(mp.mid, u)); span = mp.reach + 1.5;
-      }
+      const period = arrowPeriod(kind, geomOf(disc, GEOM[kind]), disc.zoom, spacingPx), { from: c0, u, sgn, mid: sMid } = anchorOf(kind, l, dir, mp.mid), span = kind === 'E' ? 1.4 * reachE : mp.reach + 1.5;
       const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
-      const stepK = arrowStep(k1 - k0 + 1, 96);
-      for (let k = Math.ceil(k0 / stepK) * stepK; k <= k1; k += stepK) {
-        const s = k * period, q = lineAt(kind, c0, u, s), p = at(q);
-        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
+      const put = (k, p, q, part = 1) => {
+        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) return;
         // (which way the line goes there, by two points beside it: on the plane they are measured from q)
-        const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : s, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
-        if (!pA || !pB) continue;
+        const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : k * period, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
+        if (!pA || !pB) return;
         const vx = sgn * (pB[0] - pA[0]), vy = sgn * (pB[1] - pA[1]), vl = Math.hypot(vx, vy);
-        if (vl > 1e-6) out.push({ v: p, x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
-      }
+        if (vl > 1e-6) out.push({ v: p, x: p[0], y: p[1], ux: vx / vl, uy: vy / vl, part });
+      };
+      // (in a picture in motion those alone that stand apart, each the smaller the nearer it has its neighbours: lit-copies.js. There are few such lines, and so nearly all of their heads)
+      if (shutter) { apartOn((k) => lineAt(kind, c0, u, k * period), at, k0, k1, CLOSE_PX, W, H, (k, p, q, by, near) => { const part = partOfHead(near, CLOSE_PX); if (part > 0.1) put(k, p, q, part); }); return out; }
+      const stepK = arrowStep(k1 - k0 + 1, 96);
+      for (let k = Math.ceil(k0 / stepK) * stepK; k <= k1; k += stepK) { const q = lineAt(kind, c0, u, k * period); put(k, at(q), q); }
       return out;
     };
-    /**
-     * Arrowheads, `lists` = [{ list, alpha }…], a dark edge under them. Those of a moving picture go through the shutter all together. Where they crowd,
-     * towards a rim, one of those that stand in one place of their own size does, and of a larger one where there are still too many: at rest they are a row of
-     * teeth there, and in motion one light.
-     */
+    /** Arrowheads, `lists` = [{ list, alpha }…], a dark edge under them. Those of a moving picture go through the shutter all together. */
     const heads = (lists, size, edge) => {
       ctx.lineJoin = 'round';
       const drawn = lists.filter(({ list, alpha }) => list && list.length && eighth(alpha) > 0);
       for (const { list } of drawn) arrows += list.length;
       let still = drawn;
       if (shutter) {
-        let all = drawn.flatMap(({ list, alpha }) => list.map((h) => [h, eighth(alpha)]));
-        for (let cell = size; cell < 9 * size; cell *= 1.5) {
-          const taken = new Set();
-          all = all.filter(([h]) => { const place = Math.round(h.x / cell) + 9999 * Math.round(h.y / cell), first = !taken.has(place); if (first) taken.add(place); return first; });
-          if (all.length < MOST_HEADS) break;
-        }
-        const stood = shutter.shapes(ctx, all.map(([h, alpha]) => ({ h, v: h.v || [h.x, h.y], alpha, polys: () => arrowHeadHalves(h.x, h.y, h.ux, h.uy, size) })), { edge, core: ink.image, halo: ink.halo });
+        const stood = shutter.manyHeads(ctx, drawn.flatMap(({ list, alpha }) => list.map((h) => ({ ...h, h, v: h.v || [h.x, h.y], size: size * (h.part || 1), alpha: eighth(alpha) }))), { edge, core: ink.image, halo: ink.halo });
         still = [...new Set(stood.map((t) => t.alpha))].map((alpha) => ({ list: stood.filter((t) => t.alpha === alpha).map((t) => t.h), alpha }));
       }
       for (const { list, alpha } of still) drawHeads(ctx, ink, list, eighth(alpha), size, edge);
@@ -945,7 +932,7 @@ export function createTcOverlay(deps) {
     const marks = (list, edge) => {
       for (const k of list) placeOf(k.of).at.push([k.x, k.y]);
       const pieces = (k) => [...sphereMarkPieces(n, k.x, k.y, sizeOf(k), k.axes), ...k.tails];
-      const inks = { edge, core: ink.image, halo: ink.halo }, stand = !shutter ? list : peirceG && list.length > MANY_COPIES ? shutter.manyMarks(ctx, list.map((k) => ({ ...k, alpha: eighth(k.alpha), k })), { ...inks, order: n, size: sizeOf({ R: 1 }) }).map((t) => t.k)
+      const inks = { edge, core: ink.image, halo: ink.halo }, stand = !shutter ? list : peirceG && list.length > MANY_MARKS ? shutter.manyMarks(ctx, list.map((k) => ({ ...k, alpha: eighth(k.alpha), k })), { ...inks, order: n, size: sizeOf({ R: 1 }) }).map((t) => t.k)
         : shutter.shapes(ctx, list.map((k) => ({ k, v: k.v, alpha: eighth(k.alpha), polys: () => pieces(k) })), inks).map((t) => t.k);
       for (const k of stand) sharp.add(k.of);
       if (stand.length) paintMarks(ctx, stand, edge);
@@ -959,11 +946,11 @@ export function createTcOverlay(deps) {
 
     // -- the copies, under the generator itself
     const set = walkOf(grp), tally = { lines: 0, marks: 0, ways: 0, horos: 0 };
-    const wantArrows = fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
+    const wantArrows = goesAlong(fig);
     if (set.walls.length) {
       const c = copiesFor(v, rest && !motion), sets = [], arrowSets = [];
       // (of a picture in motion hundreds of them are laid by a painter of their own; not of one that goes less than a hair, unless the one before went too)
-      const goes = shutter && kind !== 'S' && !mp.globe && (shutter.stepPx * shutter.steps >= shutter.goes || (now - seat.t <= 60 && seat.stepPx > 0)), many = goes && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_COPIES;
+      const goes = shutter && kind !== 'S' && !mp.globe && (shutter.stepPx * shutter.steps >= shutter.goes || (now - seat.t <= 60 && seat.stepPx > 0)), many = shown.many = goes && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
       const add = (of, t, px, what, oriented = false) => {
         const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {
@@ -983,8 +970,7 @@ export function createTcOverlay(deps) {
       };
       const anchoredCopyArrows = [];
       if (many) {
-        const far = kind === 'H' ? mp.reach + 1.5 : reachE, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, far, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
-        const laid = layLines(ctx, shutter, { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: set.step, stepPx: c.px, dashed: fig.dashed, arrows: wantArrows, ink });
+        const laid = litCopies.layLines(ctx, shutter, manyOf(v, c, ink));
         for (const k of ['lines', 'ways', 'horos']) tally[k] += laid[k];
         arrows += laid.arrows;
       } else if (fig.wall) {
@@ -1016,8 +1002,8 @@ export function createTcOverlay(deps) {
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
       const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px));
       // (of the hundreds that there are in a picture in motion those few are looked at that it shows)
-      const of = goes && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && marksIn(shutter, of);
-      if (seen && seen.length > MANY_COPIES) { layMarks(ctx, shutter, seen, of); tally.marks = seen.length; }
+      const of = goes && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
+      if (seen && seen.length > MANY_MARKS) { litCopies.layMarks(ctx, shutter, seen, of); tally.marks = seen.length; placeOf(c).at = seen.map((t) => [t.x, t.y]); }
       else for (const k of seen ? seen.map((t) => c.marks[t.i]) : c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
         if (!s && !peirceG) continue;

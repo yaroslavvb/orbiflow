@@ -51,6 +51,8 @@ const BEFORE = 24;
 /** A line is laid straight from one of its places to the next: no further than this beside itself, px, and further where there are MANY of them; and no longer than
  *  REACH_PX, for its way is not the same everywhere. */
 const BEND_PX = 0.15, BEND_OF_MANY_PX = 0.35, MANY = 40, REACH_PX = 64;
+/** From so many rows on lines are many. */
+const MANY_ROWS = 16;
 
 /** How much a row of points bends at its k-th, in turns of a radian a px, towards its left where that is positive (0 where it has no two neighbours). */
 function bendAt(row, k) {
@@ -406,9 +408,9 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
     return part * far;
   }
   /** What is told of hundreds of things (smear-many.js) painted in these inks; `how`: more of what lay() takes. */
-  function layMany(ctx, { core, halo = null, dash = null, width = 1, ground: under = ground, edgeOn = under, ...how }) {
+  function layMany(ctx, { core, halo = null, ground: under = ground, edgeOn = under, ...how }) {
     const ink = inkOf(core), rim = halo && inkOf(halo), between = rim ? lerp(under, (rim.rgb[0] + rim.rgb[1] + rim.rgb[2]) / 3, rim.own) : under;
-    laid = HUNDREDS.lay(ctx, { core: ink, halo: rim, dash, ground: under, edgeOn, soft, dpr, paler: dash && ((alpha) => forShare(ink, between, alpha, (dash[0] + 2 * PEN_REACH * width) / (dash[0] + dash[1]))), ...how }) || laid;
+    laid = HUNDREDS.lay(ctx, { core: ink, halo: rim, ground: under, edgeOn, soft, dpr, paler: (alpha, share) => forShare(ink, between, alpha, share), ...how }) || laid;
   }
   /** Marks by the hundred on a chart that keeps angles, as `shapes` has small things: `list` = [{ v, x, y, R, axes, sense, alpha }…] of one `order`, `size`: smear-many.js, mark (`core`). Those that did not move are given back. */
   function manyMarks(ctx, list, { order, size, edge, ...look }) {
@@ -418,27 +420,44 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
     layMany(ctx, { ...look, most: 5, rimmed: 0.6, heads: false });
     return still;
   }
-  /** Lines by the hundred, as `lines` has them: each went straight, and the dashes of one that goes far are one line, so much the paler. */
-  function manyLines(ctx, sets, { width, edge, dash = null, stands = STANDS_PX, ...look }) {
+  /** Arrowheads by the hundred, [{ x, y, ux, uy, size, v, alpha }…]: smear-many.js, head. Those that did not move are given back. */
+  function manyHeads(ctx, list, { edge, ...look }) {
     const still = [];
-    HUNDREDS.begin({ width, edge, dash, stands, W: G.W, H: G.H });
+    HUNDREDS.begin({ width: 1, edge, W: G.W, H: G.H });
+    for (const t of list) { const d = wayOnLine(t.v, null, straight); if (d && Math.hypot(d[0], d[1]) >= goes) HUNDREDS.head(t.x, t.y, t.ux, t.uy, t.size, d[0], d[1], t.alpha); else still.push(t); }
+    layMany(ctx, look);
+    return still;
+  }
+  /** Lines as `lines` has them, by smear-many.js: each went straight, and the dashes of one that goes far are one line, so much the paler. `most`: those that go less far than so much, px. The rest is given back. */
+  function manyLines(ctx, sets, { width, edge, dash = null, stands = STANDS_PX, most, ...look }) {
+    const rest = [];
+    HUNDREDS.begin({ width, edge, dash, stands, most, W: G.W, H: G.H });
     for (const set of sets) {
       const kept = [];
-      for (const row of set.rows) for (const at of row.length > 1 ? stretches(row, BEND_OF_MANY_PX) : []) {
-        at.forEach((v, k) => { const d = wayOnLine(v, at[k ? k - 1 : 1], straight); HUNDREDS.vertex(v[0], v[1], d ? d[0] : 0, d ? d[1] : 0); });
-        if (!HUNDREDS.end(set.alpha)) kept.push(at);
+      for (const row of set.rows) {
+        const parts = row.length > 1 ? stretches(row, most ? BEND_PX : BEND_OF_MANY_PX) : [];
+        // (the dashes of a row that is given back are counted from its beginning: it is as it was)
+        if (most && parts.length !== 1) { kept.push(row); continue; }
+        for (const at of parts) {
+          at.forEach((v, k) => { const d = wayOnLine(v, at[k ? k - 1 : 1], straight); HUNDREDS.vertex(v[0], v[1], d ? d[0] : 0, d ? d[1] : 0); });
+          if (!HUNDREDS.end(set.alpha)) kept.push(parts.length > 1 ? at : row);
+        }
       }
-      if (kept.length) still.push({ ...set, rows: kept, part: kept.length < set.rows.length });
+      if (kept.length) rest.push({ ...set, rows: kept, part: kept.length < set.rows.length });
     }
-    layMany(ctx, { ...look, dash, width });
-    return still;
+    layMany(ctx, look);
+    return rest;
   }
   /**
    * Lines: `sets` = [{ rows, alpha }…], rows of vertices; { width, edge, dash, core, halo }: how wide the line is and its dark edge (both sides
    * together), and in what colours. `fromStart`: the painter counts the dashes from the line's beginning wherever that is; `from`: lengthBefore. Their ends are as the canvas has them. The rows that stand (`stands`: lineOf) are given back, as sets (`part`: others of the set moved).
    */
   function lines(ctx, sets, { width, edge, dash = null, fromStart = false, from = null, stands = STANDS_PX, ...look }) {
-    if (sets.reduce((n, t) => n + t.rows.length, 0) >= MANY && !(dash && fromStart)) return manyLines(ctx, sets, { width, edge, dash, stands, ...look });
+    if (!(dash && fromStart)) {
+      if (sets.reduce((n, t) => n + t.rows.length, 0) >= MANY_ROWS) return manyLines(ctx, sets, { width, edge, dash, stands, ...look });
+      // (a line that goes slowly has its dashes from the pen, however few there are: each by itself they were a thousand outlines for seven lines of 4∗2)
+      if (dash) sets = manyLines(ctx, sets, { width, edge, dash, stands, most: HUNDREDS.PEN_PX, ...look });
+    }
     const still = [], things = [];
     for (const set of sets) {
       const kept = [];
@@ -450,7 +469,7 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
         if (!moved.some(Boolean)) { kept.push(row); continue; }
         moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; things.push(t); } else kept.push(parts[i]); });
       }
-      if (kept.length) still.push({ ...set, rows: kept, part: kept.length < set.rows.length });
+      if (kept.length) still.push({ ...set, rows: kept, part: set.part || kept.length < set.rows.length });
     }
     // (where there are too many dashes to draw them one by one, those of the lines that go far are one line, so much the paler. And so are those that run along their own line by most of a dash and a gap: there
     // one comes where the other was, and there is as much of them everywhere)
@@ -477,5 +496,5 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
   }
   /** How a thing came that goes with no point of the picture, over the step: place(G, M) says where it stands on the chart G once the points have gone by M (null: they stand). */
   const back = (place) => { const a = place(was, first), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
-  return { kind, G, was, stepPx, soft, steps, goes, oneBack, straightBack, shapes, specks, lines, layMany, manyMarks, stroke, back, laid: () => laid };
+  return { kind, G, was, stepPx, soft, steps, goes, oneBack, straightBack, shapes, specks, lines, layMany, manyMarks, manyHeads, stroke, back, laid: () => laid };
 }

@@ -3,7 +3,7 @@
 //
 // The same average of light as smear.js paints, made for a millisecond of the page's thread. Until Mon 28 Dec 2026 each of them went through smear.js by itself, as some hundred objects and at five heights and more: the lit glide of ∗642
 // took 60 ms a picture and had 190,000 corners, most of them those of its dashes. Two things are otherwise here.
-//   - What goes no further than SLOW_PX still looks as it does at rest. The pen draws it, as it does then, where it stood in the middle of its way: once for each height of its smear, as wide as it covered beside itself for so long. All that
+//   - A line that goes no farther than PEN_PX still looks much as it does at rest. The pen draws it, as it does then, where it stood in the middle of its way: once for each height of its smear, as wide as it covered beside itself for so long. All that
 //     are as strong and go about as far are one path, which is told to the canvas once, and the pen makes the dashes.
 //   - What goes farther is outlines, at no more heights than an eye tells apart: a line that goes twenty times as far as it is wide is so faint that two or three do. One that goes farther everywhere than it and its dark edge are wide has both in one ink.
 //
@@ -16,12 +16,13 @@ import { clamp, lerp } from './gl-math.js';
 import { arrowHeadPath, arrowHeadHalves, turnTails } from './marks.js';
 import { sphereMarkPieces } from './sphere-marks.js';
 
-/** For how much of the time a line's dark edge is there at the least where it is laid beside it; and in one ink with the line it is there for no more than UNDER_MOST. */
-const EDGE_FROM = 0.3, UNDER_MOST = 0.35;
+/** The heights of a sort of things have about so many corners in all; and in one ink with a small thing its dark edge is there for no more than UNDER_MOST of the time. */
+const CORNERS = 6000, UNDER_MOST = 0.35;
 /** A line that is exposed over less than STANDS_PX across itself stands; one that leaves its own curve by no more than ITSELF_PX goes along itself; one shorter than SHORT_PX that goes about as far everywhere is laid so. (As lit-exposure.js has them.) */
 const STANDS_PX = 0.35, ITSELF_PX = 0.7, SHORT_PX = 60;
-/** For the pen those go alike that go as far to FAR_STEP px and whose dashes go as far along them to RUN_STEP; or that are wider than the line, by as much to WIDE_STEP, and go as far to WIDE_FAR. */
-const FAR_STEP = 0.6, RUN_STEP = 1.5, WIDE_STEP = 1, WIDE_FAR = 2.4;
+/** What goes no farther than PEN_PX is the pen's. For it those go alike that go as far to FAR_STEP px, one that goes farther than ROUND_PX to twice as much, and whose dashes go as far along them to RUN_STEP; or that are wider than the line, by as much to WIDE_STEP, and go as far to WIDE_FAR. */
+export const PEN_PX = 8;
+const FAR_STEP = 0.6, ROUND_PX = 3, RUN_STEP = 1.5, WIDE_STEP = 1, WIDE_FAR = 2.4;
 
 /** How long (x, y) is. (Math.hypot, which minds numbers too large to be squared, takes ten times as long.) */
 const longOf = (x, y) => Math.sqrt(x * x + y * y);
@@ -33,9 +34,11 @@ const grown = (S) => { for (const k of Object.keys(S)) { const a = new Float64Ar
 const BRIGHT = 0, FAINT = 1, FAINTER = 2, SMALL = 3;
 
 let look = null, m = 0, n = 0, things = [], pens = new Map(), small = new Map();
-/** The lines of a look: how wide they are, their dark edge (both sides together) and how large the picture is, px; `dash`: [a dash, a gap], px, or null. One that goes less than `stands` px is drawn as at rest: by whoever tells it (end), or with 0 by the pen here. */
-export function begin({ width, edge = 0, dash = null, stands = STANDS_PX, W, H }) {
-  look = { width, edge, lap: dash ? dash[0] + dash[1] : 0, share: dash ? (dash[0] + 2 * PEN_REACH * width) / (dash[0] + dash[1]) : 1, stands, W, H, long: 0 }; m = 0; n = 0; things = []; pens = new Map(); small = new Map();
+/**
+ * The lines of a look: how wide they are, their dark edge (both sides together) and how large the picture is, px; `dash`: [a dash, a gap], px, or null. One that goes less than `stands` px or as far as `most` is for whoever tells it (end); with 0 what stands is the pen's here. `alone`: nothing else is on the canvas yet (strokes).
+ */
+export function begin({ width, edge = 0, dash = null, stands = STANDS_PX, most = Infinity, alone = false, W, H }) {
+  look = { width, edge, dash, lap: dash ? dash[0] + dash[1] : 0, share: dash ? (dash[0] + 2 * PEN_REACH * width) / (dash[0] + dash[1]) : 1, stands, most, alone, W, H, long: 0 }; m = 0; n = 0; things = []; pens = new Map(); small = new Map();
 }
 /** A vertex of the line: where it is, its way back while the shutter was open, and how far the line reaches to either side of it, px. */
 export function vertex(x, y, dx, dy, h = look.width / 2) {
@@ -82,19 +85,19 @@ function goes() {
   look.long = long;
   return Math.max(most, slip);
 }
-/** The line is told: `alpha`, how strong it is. false: it stands, and is to be drawn as at rest. */
+/** The line is told: `alpha`, how strong it is. false: it stands, or goes farther than is asked for, and is not painted here. */
 export function end(alpha) {
-  const far = m > 1 ? goes() : -1;
-  if (far >= look.stands) { if (far < SLOW_PX) byPen(alpha); else byPlaces(alpha, far); }
+  const far = m > 1 ? goes() : -1, mine = far >= look.stands && far < look.most;
+  if (mine) { if (far < PEN_PX) byPen(alpha); else byPlaces(alpha, far); }
   m = 0;
-  return far >= look.stands;
+  return mine;
 }
 
 // ---- what goes slowly
 
 /** The pen's path for what is so strong, goes so far, is so much wider than the line and has dashes that go so far along it. */
 function penOf(paths, alpha, far, more = 0, run = 0) {
-  const w = Math.round(more / WIDE_STEP), by = w ? WIDE_FAR : FAR_STEP, f = Math.round(far / by), r = w ? 0 : Math.round(run / RUN_STEP), key = 65536 * Math.round(64 * alpha) + 1024 * r + 32 * f + w;
+  const w = Math.round(more / WIDE_STEP), by = w ? WIDE_FAR : far > ROUND_PX ? 2 * FAR_STEP : FAR_STEP, f = Math.round(far / by), r = w ? 0 : Math.round(run / RUN_STEP), key = 65536 * Math.round(64 * alpha) + 1024 * r + 32 * (far > ROUND_PX ? 16 + f : f) + w;
   let p = paths.get(key);
   if (!p) paths.set(key, (p = { path: new Path2D(), alpha, far: f * by, by, more: w * WIDE_STEP, run: r * RUN_STEP }));
   return p;
@@ -112,15 +115,15 @@ function footAt(ax, ay) {
 }
 /** The line goes into the paths of those that are like it. A dashed one goes from one path to another where a dash begins; and one that is wider than its look has no dashes. */
 function byPen(alpha) {
-  const { x, y, dx, dy, h, go, along } = V, last = m - 1, { width, lap, W, H } = look;
+  const { x, y, dx, dy, h, go, along } = V, last = m - 1, { width, lap, alone, W, H } = look;
   let ax = x[0] + dx[0] / 2, ay = y[0] + dy[0] / 2, run = 0, p = null;
   // (at rest a dash begins where a line passes the middle of the window that begins beyond it: tc-over.js, dashRow)
   if (lap && !(ax > 0 && ax < W && ay > 0 && ay < H)) run = -(footAt(ax, ay) % lap);
   for (let k = 1; k <= last; k++) {
     let bx = x[k] + dx[k] / 2, by = y[k] + dy[k] / 2, l = longOf(bx - ax, by - ay) || 1e-9;
     const far = Math.abs(go[k - 1] + go[k]) / 2, more = h[k - 1] + h[k] - width, runs = lap ? Math.abs(along[k - 1] + along[k]) / 2 : 0;
-    // (a round pen reaches beyond the two ends of an undashed one)
-    const over = lap ? 0 : (PEN_REACH * width) / l;
+    // (where the pen has no round ends it reaches beyond the two ends by as much as there is in them: strokes)
+    const over = lap || alone ? 0 : (PEN_REACH * width) / l;
     if (over && k === 1) { ax -= over * (bx - ax); ay -= over * (by - ay); }
     if (over && k === last) { bx += over * (bx - ax); by += over * (by - ay); }
     if (run < 0) { if (run + l <= 0) { run += l; ax = bx; ay = by; continue; } const t = -run / l; ax += t * (bx - ax); ay += t * (by - ay); l += run; run = 0; }
@@ -133,23 +136,28 @@ function byPen(alpha) {
   }
 }
 /**
- * Strokes along the paths of `list`, in one ink, at each height of their smears as wide as what they are of covered beside itself for so long (smear.js, putPlace). `under`: the ink that lies under it all along, where it does.
- * `alone`: nothing else is on the canvas yet. At rest all copies of one strength are one path, and where two of them cross they are as light as either. Here they are several paths: so each takes away what the others have laid where it lies, the paler and wider ones first. (Without that a yellow dot came up
- * at every corner of the mirrors as the picture began to move.)
+ * Strokes along the paths of `list`, in one ink, at each height of their smears as wide as what they are of covered beside itself for so long (smear.js, putPlace). `under`: the ink that lies under it all along, where it does; `dashed`: the pen makes dashes.
+ *
+ * At rest all copies of one strength are one path, and where two of them cross they are as light as either. Here they are several paths. So, where nothing else is on the canvas yet (`alone`, begin), each takes away what the others have laid where it lies, the paler and wider ones first; without that a yellow dot came up at every corner
+ * of the mirrors as the picture began to move. Elsewhere a line has no round ends, for one path would lie on the next where they meet.
  */
-function strokes(ctx, list, width, dash, { rgb, own, ground, soft, dpr }, under, alone) {
-  const cap = ctx.lineCap, long = dash ? dash[0] + 2 * PEN_REACH * width : 0, lap = dash ? dash[0] + dash[1] : 0;
-  ctx.lineCap = 'butt';
+function strokes(ctx, list, width, dashed, { rgb, own, ground, soft, dpr }, under = null) {
+  const cap = ctx.lineCap, { dash, lap, alone } = look;
   for (const { path, alpha, far, more, run } of list) {
-    const wide = width + more, q = partOf(wide / 2, far), top = covered(soft, wide / Math.max(1e-9, far)), dark = under && { ...under, own: under.own * alpha, part: 1e9, most: 1 };
+    // (one that goes farther than a dash is wide has no round ends: they would be as long as the gap)
+    const round = far <= ROUND_PX && (dashed || alone);
+    ctx.lineCap = round ? 'round' : 'butt';
+    const wide = width + more, q = partOf(wide / 2, far), top = covered(soft, wide / Math.max(1e-9, far));
+    // (the edge is there for as long as the line is, and as long as it takes to go by on either side)
+    const all = wide + look.edge, dark = under && { ...under, own: under.own * alpha, by: `${far}|${wide}`, dark: (share) => Math.min(1, all / far, share + look.edge / (2 * far)) };
     const heights = heightsOf(rgb, own * alpha, ground, Math.min(4, (more ? 2 : 1) + Math.ceil(Math.max(far, run))), top, top > 0.99 ? [1] : [], dark);
     let first = alone;
     for (const { e, f, style } of heights) {
       // (what is wider than the line is a row of arrowheads that crowd: it has less and less in it towards its sides)
       const height = heightAt(soft, e), w = (more ? 1.35 - 0.7 * e : 1) * wide + 2 * far * reachAt(height, q) - (2 * heights.hair / dpr) * Math.max(0, 1 - 0.5 * dpr * far);
       if (!(f > 0 && w > 0 && (1 - height.from ** 2) * wide >= height.from ** 2 * far)) continue;
-      // (a dash is as much longer or shorter as it covered along the line for so long)
-      if (dash) { const l = more ? lap : long + 2 * run * reachAt(height, partOf(long / 2, run)); ctx.setLineDash(l < lap ? [l, lap - l] : []); ctx.lineDashOffset = (l - dash[0]) / 2; }
+      // (a dash with its ends is as much longer or shorter as it covered along the line for so long, whatever the pen's width)
+      if (dashed) { const l = Math.max(0.1, dash[0] + (round ? width - w : 2 * PEN_REACH * width) + 2 * run * reachAt(height, partOf((dash[0] + width) / 2, run))); ctx.setLineDash(more || l >= lap ? [] : [l, lap - l]); ctx.lineDashOffset = (l - dash[0]) / 2; }
       ctx.lineWidth = w;
       if (first) { ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1; ctx.stroke(path); ctx.globalCompositeOperation = 'source-over'; first = false; }
       ctx.strokeStyle = style; ctx.globalAlpha = f; ctx.stroke(path);
@@ -160,6 +168,18 @@ function strokes(ctx, list, width, dash, { rgb, own, ground, soft, dpr }, under,
 
 // ---- what goes far
 
+/** At a height the smear of a line that goes faster and faster grows wider, and then narrower until it ends. So it has a place wherever it goes so many times as far as it is wide. */
+const FARS = [0.7, 1.4, 2.5, 4.5, 8, 14, 24], BACK = FARS.slice().reverse();
+/** The place a part t of the way from the vertex a to the next, that goes so far. */
+function placeOn(a, t, g) {
+  const { x, y, dx, dy, h, tx, ty } = V, b = a + 1, s = 1 - t;
+  place(s * x[a] + t * x[b], s * y[a] + t * y[b], -(s * ty[a] + t * ty[b]), s * tx[a] + t * tx[b], g, s * h[a] + t * h[b], s * dx[a] + t * dx[b], s * dy[a] + t * dy[b]);
+}
+/** Those places between the vertex a and the next where the line goes from g to `to`, px, neither of them back. */
+function placesOn(a, g, to) {
+  const { go } = V, side = g + to < 0 ? -1 : 1, on = Math.abs(to) > Math.abs(g), least = 1.3 * Math.min(Math.abs(g), Math.abs(to)), most = Math.max(Math.abs(g), Math.abs(to)) / 1.3;
+  for (const many of on ? FARS : BACK) { const far = many * look.width; if (far > least && far < most) placeOn(a, (side * far - go[a]) / (go[a + 1] - go[a]), side * far); }
+}
 function byPlaces(alpha, far) {
   const { x, y, dx, dy, h, tx, ty, least, go } = V, from = n, { width, edge, share } = look;
   let low = Infinity, high = 0;
@@ -168,12 +188,15 @@ function byPlaces(alpha, far) {
   for (let k = 0; k < m; k++) { low = Math.min(low, Math.abs(go[k])); high = Math.max(high, Math.abs(go[k])); }
   const even = look.long < SHORT_PX && low > 0.4 * high ? (low + high) / 2 : 0;
   for (let k = 0; k < m; k++) {
+    const a = k - 1;
     // (where it goes the other way from: a place that stands, or on a bent line one that goes the least, both ways)
-    if (k && go[k - 1] * go[k] < 0) {
-      const t = go[k - 1] / (go[k - 1] - go[k]), s = 1 - t, by = lerp(least[k - 1], least[k], t), side = go[k - 1] < 0 ? -1 : 1;
-      for (const g of by > ITSELF_PX ? [side * by, -side * by] : [0]) place(s * x[k - 1] + t * x[k], s * y[k - 1] + t * y[k], -(s * ty[k - 1] + t * ty[k]), s * tx[k - 1] + t * tx[k], g, s * h[k - 1] + t * h[k], s * dx[k - 1] + t * dx[k], s * dy[k - 1] + t * dy[k]);
-      low = Math.min(low, by > ITSELF_PX ? by : 0);
-    }
+    if (k && go[a] * go[k] < 0) {
+      const t = go[a] / (go[a] - go[k]), by = lerp(least[a], least[k], t), side = go[a] < 0 ? -1 : 1, goes = by > ITSELF_PX ? by : 0;
+      placesOn(a, go[a], side * goes);
+      placeOn(a, t, side * goes); if (goes) placeOn(a, t, -side * goes);
+      placesOn(a, -side * goes, go[k]);
+      low = Math.min(low, goes);
+    } else if (k && !even) placesOn(a, go[a], go[k]);
     place(x[k], y[k], -ty[k], tx[k], even ? (go[k] < 0 ? -even : even) : go[k], h[k], dx[k], dy[k]);
   }
   const wide = width + edge, sort = low < 1.5 * wide ? BRIGHT : low < 5 * wide ? FAINT : FAINTER;
@@ -278,46 +301,45 @@ function outlines(ctx, list, dark, height, hair, dpr) {
 /** So many heights show a thing that is there for a share `top` of the time as smoothly as an eye tells apart. */
 const heightsFor = ({ rgb, ground }, own, top) => { const [r, g, b, a] = laidFor(rgb, own, ground, top); return 1 + Math.ceil(24 * Math.max(...[r, g, b].map((c) => Math.abs(c - a * ground)))); };
 /**
- * The things `list`, or their dark edges, in the ink { rgb, own }, those of one strength after another: at as many heights as show what is there, from `least` to `most`. `under`: with the dark that goes with them in the same ink (heightsOf). An edge by itself is laid where it is there for EDGE_FROM of the time and more: there one
- * sees it beside the line.
+ * The things `list`, or their dark edges, in the ink { rgb, own }, those of one strength after another: at as many heights as show what is there, from `least` to `most`, and fewer where there are thousands of places. `under`: with the dark that goes with them in the same ink (heightsOf).
  */
 function fills(ctx, list, dark, least, most, ink, under = null) {
   const { rgb, own, ground, soft, dpr } = ink, by = new Map();
   for (const t of list) { const all = by.get(t.alpha); if (all) all.push(t); else by.set(t.alpha, [t]); }
+  const few = CORNERS / (2 * list.reduce((sum, t) => sum + t.to - t.from, 1)), low = Math.max(2, few < 2 ? least - 1 : least), high = Math.max(low, Math.min(most, Math.round(few)));
   for (const [alpha, all] of by) {
     const top = all.reduce((a, t) => Math.max(a, covered(soft, dark ? t.wide * (1 + look.edge / look.width) : t.wide)), 0);
     if (!(top > 0)) continue;
-    const heights = heightsOf(rgb, own * alpha, ground, clamp(heightsFor(ink, own * alpha, top), least, most), top, top > 0.99 ? [1] : [], under && { ...under, own: under.own * alpha });
+    const heights = heightsOf(rgb, own * alpha, ground, clamp(heightsFor(ink, own * alpha, top), low, high), top, top > 0.99 ? [1] : [], under && { ...under, own: under.own * alpha });
     for (const { e, f, style } of heights) {
       if (!(f > 0 && e <= 0.995)) continue;
       ctx.beginPath();
-      if (outlines(ctx, all, dark, heightAt(soft, dark ? Math.max(e, EDGE_FROM) : e), heights.hair, dpr)) { ctx.fillStyle = style; ctx.globalAlpha = f; ctx.fill(); }
+      if (outlines(ctx, all, dark, heightAt(soft, e), heights.hair, dpr)) { ctx.fillStyle = style; ctx.globalAlpha = f; ctx.fill(); }
     }
   }
   ctx.globalAlpha = 1;
 }
 
 /**
- * All that was told, painted: `core` and `halo`, { rgb, own }, the ink and that of the dark edge (or null); `dash`: [a dash, a gap], px; `ground`: how light it is under them, `edgeOn`: and under the edges; `paler(alpha)`: how strong a dashed
- * line is that is laid as one; `alone`: strokes; `most`: at how many heights a small thing is laid at the most, `rimmed`: for how much longer than itself the dark edge of a fast one is there, and `heads`: they are arrowheads. → was there anything?
+ * All that was told, painted: `core` and `halo`, { rgb, own }, the ink and that of the dark edge (or null); `ground`: how light it is under them, `edgeOn`: and under the edges; `paler(alpha, share)`: how strong a line is that is there for a share of the way, as a dashed one that is laid as one; `most`: at how many heights a small thing
+ * is laid at the most, `rimmed`: for how much longer than itself the dark edge of a fast one is there, and `heads`: they are arrowheads. → was there anything?
  */
-export function lay(ctx, { core, halo = null, dash = null, ground, edgeOn = ground, soft, dpr, paler = null, alone = false, most = 3, rimmed = 0, heads = true }) {
+export function lay(ctx, { core, halo = null, ground, edgeOn = ground, soft, dpr, paler, most = 3, rimmed = 0, heads = true }) {
   const ink = { ...core, ground, soft, dpr }, rim = halo && look.edge > 0 && (edgeOn > 0.1 || Math.max(...halo.rgb) > 0.1) ? { ...halo, ground: edgeOn, soft, dpr } : null, sorts = [[], [], [], []], rims = [...small.values()];
   // (the pen's: the palest first, and of those the ones that go farthest)
   const slow = [...pens.values()].sort((a, b) => a.alpha - b.alpha || b.far - a.far);
-  for (const t of things) { if (paler && t.sort !== SMALL) t.alpha = paler(t.alpha); sorts[t.sort].push(t); }
-  // (there are more heights where there are fewer places, and fewer where there are thousands)
-  const more = n < 700 ? 3 : n > 3000 ? -1 : 0, under = rim && { ...rim, part: look.edge / look.width, most: UNDER_MOST };
-  if (rim && slow.length) strokes(ctx, slow, look.width + look.edge, null, rim, null, alone);
-  if (slow.length) strokes(ctx, slow, look.width, dash, ink, alone ? rim : null, alone);
-  if (rim) { fills(ctx, sorts[BRIGHT], true, 2, 3 + more, rim); if (rims.length) strokes(ctx, rims, look.edge, null, rim, null, false); }
-  fills(ctx, sorts[FAINTER], false, 2, 3 + more, ink, under);
-  fills(ctx, sorts[FAINT], false, 2, 5 + 2 * more, ink, under);
-  fills(ctx, sorts[BRIGHT], false, 5, 8 + 2 * more, ink, under);
+  for (const t of things) { if (look.share < 1 && t.sort !== SMALL) t.alpha = paler(t.alpha, look.share); sorts[t.sort].push(t); }
+  const under = rim && { ...rim, by: 'line', dark: (share) => Math.min(1, share * (1 + look.edge / look.width)) };
+  if (rim) strokes(ctx, slow, look.width + look.edge, false, rim);
+  strokes(ctx, slow, look.width, !!look.dash, ink, look.alone ? rim : null);
+  if (rim) { fills(ctx, sorts[BRIGHT], true, 3, 8, rim); strokes(ctx, rims, look.edge, false, rim); }
+  fills(ctx, sorts[FAINTER], false, 2, 6, ink, under);
+  fills(ctx, sorts[FAINT], false, 3, 8, ink, under);
+  fills(ctx, sorts[BRIGHT], false, 5, 10, ink);
   if (heads) for (const p of rims) filled(ctx, p, ink);
   const [fast, slowly] = [true, false].map((is) => sorts[SMALL].filter((t) => t.far >= SLOW_PX === is));
   fills(ctx, slowly, false, 2, Math.min(4, most), ink);
-  fills(ctx, fast, false, 2, most + Math.min(0, more), ink, rimmed && rim ? { ...rim, part: rimmed, most: UNDER_MOST } : null);
+  fills(ctx, fast, false, 2, most, ink, rimmed && rim ? { ...rim, by: 'small', dark: (share) => Math.min(UNDER_MOST, rimmed * share) } : null);
   return things.length + slow.length + rims.length > 0;
 }
 /** The arrowheads of the pen: a line round them for what they covered for a small part of the time, and themselves. */

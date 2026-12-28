@@ -157,10 +157,10 @@ const looks = new Map();
  * than the one before. (What is laid at the same speeds has the same ones picture after picture: they are kept.) `hair`: by how much wider than one edge all of theirs are where they lie one on another, pixels.
  * `stands`: how long the colour would be there at its full strength to show as much as each of its strengths does where a thing never leaves a place. Each has a height of its own, in place of the one nearest to it: a slow thing has one, two or
  * three heights, and by those alone a paler one was as strong as the strongest or half of itself. (A name that grew paler towards the rim under a slow drag did so in four steps: found before the release of Sun 27 Dec 2026.)
- * `under`: another ink that is laid first wherever this one is, { rgb, own, ground, part, most }, for `part` times as long, but no longer than `most`: a line that goes farther than it is wide has its dark edge so.
+ * `under`: another ink that is laid first wherever this one is, { rgb, own, ground, dark, by }, as the dark edge of a line that goes farther than it is wide: `dark(share)` says for how long it is there, under this one too, where this one is for a share of the time, and `by` what tells it from others.
  */
 export function heightsOf(rgb, own, ground, n, top, stands, under = null) {
-  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}|${stands}${under ? `|${under.rgb}|${under.own}|${under.ground}|${under.part}|${under.most}` : ''}`;
+  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}|${stands}${under ? `|${under.rgb}|${under.own}|${under.ground}|${under.by}` : ''}`;
   let all = looks.get(key);
   if (all) return all;
   // (by their numbers: the m-th shows a share (m / n) ** 1.6 of the longest, and is where a thing was for longer than half-way from the one below it)
@@ -169,7 +169,8 @@ export function heightsOf(rgb, own, ground, n, top, stands, under = null) {
   all = [];
   for (const m of at) {
     const share = most * (m / n) ** 1.6, is = laidFor(rgb, own, ground, share);
-    if (under) laidFor(under.rgb, under.own, under.ground, Math.min(under.most, under.part * share)).forEach((x, i) => { is[i] += (1 - is[3]) * x; });
+    // (so much of it as, with what this one lets through, makes up its time)
+    if (under) laidFor(under.rgb, under.own, under.ground, clamp((under.dark(share) - own * share) / (1 - own * share || 1), 0, 1)).forEach((x, i) => { is[i] += (1 - is[3]) * x; });
     const f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
     all.push({ e: most * (Math.max(0.1 * m, Math.min(was + 0.5, (was + m) / 2)) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
     over = is; was = m;

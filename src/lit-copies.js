@@ -25,12 +25,14 @@ export const copyAlpha = (px, a, b) => COPY.alpha * smoothstep(a, b, px);
 /** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
 export const eighth = (alpha) => Math.ceil(8 * alpha) / 8;
 
-/** More copies than this are many. */
-export const MANY_COPIES = 40;
+/** More copies of a line than this are many, and more marks. */
+export const MANY_LINES = 12, MANY_MARKS = 40;
 /** A copy is told so near to its curve, px; and followed so far beyond the picture, in parts of it, for a list of them stays while the picture goes on. */
-const LEAN_PX = 0.3, BEYOND = 0.2;
-/** Arrowheads that are drawn stand so far apart, px, slow ones and fast ones. */
-const APART_PX = [8, 16], apartFor = (far) => lerp(APART_PX[0], APART_PX[1], smoothstep(3, 10, far));
+const LEAN_PX = 0.35, BEYOND = 0.1;
+/** Arrowheads that are drawn stand so far apart, px, slow ones and fast ones; one that has its neighbours nearer is the smaller, and at last gone. */
+const APART_PX = [8, 16];
+export const partOfHead = (near, least) => smoothstep(0.75 * least, 1.25 * least, near);
+const apartFor = (far) => lerp(APART_PX[0], APART_PX[1], smoothstep(3, 10, far));
 /** How much larger a copy may have become by the time that its list is made anew; and from so far on, px, a place goes fast. */
 const GROWS = 1.5, FAST_PX = 12;
 
@@ -51,16 +53,40 @@ export function anchorOf(kind, l, dir, mid) {
   const p = onH(dir[0]), { c0: from, d: u } = footH(l, p);
   return { from, u, sgn: mink(onH(dir[1]), u) < mink(p, u) ? -1 : 1, mid: Math.asinh(mink(mid, u)) };
 }
-const pointOn = (kind, p, u, s) => (kind === 'E' ? pointAlong('E', p, u, s) : onH(pointAlong('H', p, u, s)));
+/** A line's point at the length s from its point p, with the unit direction u there (the plane, the hyperbolic plane). */
+export const lineAt = (kind, p, u, s) => (kind === 'E' ? pointAlong('E', p, u, s) : onH(pointAlong('H', p, u, s)));
+
+/**
+ * Of the places k0 … k1 along a line those that stand `least` px or more from their neighbours: of places that crowd every other one, every fourth and so on. tell(k, where it is on the canvas, its point, how many places from it the nearest is of those that are as many apart, how far that is, px). `point(k)`: a place's point of the model,
+ * `at` puts that on the canvas. The coarsest are looked at first, and between two of them only where there is room.
+ */
+export function apartOn(point, at, k0, k1, least, W, H, tell) {
+  let step = 1;
+  while (k1 - k0 > 6 * step) step *= 2;
+  const placed = (k) => { const q = point(k), p = at(q); return p && { k, q, p }; }, gapOf = (a, b) => (a && b ? Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) : Infinity);
+  const beside = (a, b, by) => { const [x, y] = a.p, [v, w] = b.p; return (x < -by && v < -by) || (x > W + by && v > W + by) || (y < -by && w < -by) || (y > H + by && w > H + by); };
+  const keep = (c, by, near) => { if (c && c.k >= k0 && c.k <= k1) tell(c.k, c.p, c.q, by, near); };
+  const between = (a, b, step) => {
+    const gap = gapOf(a, b);
+    if (step < 2 || gap < 1.5 * least || (gap < Infinity && beside(a, b, 60 + gap / 2))) return;
+    const c = placed(((a ? a.k : b.k - step) + (b ? b.k : a.k + step)) / 2);
+    keep(c, step / 2, Math.min(gapOf(a, c), gapOf(c, b)));
+    if (a || c) between(a, c, step / 2);
+    if (c || b) between(c, b, step / 2);
+  };
+  const all = [];
+  for (let k = Math.floor(k0 / step) * step; k < k1 + step; k += step) all.push(placed(k));
+  all.forEach((c, i) => { keep(c, step, Math.min(gapOf(all[i - 1], c), gapOf(c, all[i + 1]))); if (i && (c || all[i - 1])) between(all[i - 1], c, step); });
+}
 
 export function createLitCopies() {
   let kept = null, turns = null;
   /**
    * The copies of the list as they are told while it stays: `lines` = [{ from, to, grows, gap, sort, heads }…], from which place on to which of `at` (three numbers each, points of the model), `unit`: how long the line is from the place before to each (0: a row begins there), `grows`: how much larger than its longest
-   * part says it counts as; `heads`: six numbers each, its point of the model, the place that it stands before, with a minus where it points back, how far that is, as a part of the way there from the place before, and how far it is from the nearest that is drawn when it is.
+   * part says it counts as; `heads`: five numbers each, its point of the model, the place that it stands before, with a minus where it points back, and how far it is from the nearest that is drawn when it is.
    */
-  function gather(list, { kind, at, curveOf, headsOf, W, H, stepPx }) {
-    const places = [], unit = [], lines = [], out = 20 + Math.max(BEYOND * Math.hypot(W, H), 0.4 * Math.min(4000, stepPx));
+  function gather({ list, kind, G, zoom, W, H, at, curveOf, mid, reach, stepPx, arrows }) {
+    const places = [], unit = [], lines = [], out = 20 + Math.max(BEYOND * Math.hypot(W, H), 0.4 * Math.min(4000, stepPx)), period = arrows ? arrowPeriod(kind, G, zoom, COPY.spacing) : 0;
     const told = (x) => { const s = at(x); if (s) s[3] = x; return s; };
     const add = (of, sort, curve, dir = null, gap = 0) => {
       const t = curve && traceCurve(curve, told, W, H, out, LEAN_PX);
@@ -68,44 +94,34 @@ export function createLitCopies() {
       const from = unit.length;
       let most = 0;
       for (const row of t.rows) row.forEach((v, k) => { places.push(v[3][0], v[3][1], v[3][2] ?? 1); const l = k ? Math.hypot(v[0] - row[k - 1][0], v[1] - row[k - 1][1]) : 0; unit.push(k ? Math.max(1e-12, l / row.per[k]) : 0); if (k) most = Math.max(most, row.per[k]); });
-      lines.push({ from, to: unit.length, sort, gap, grows: most > 0 && t.size > 0 ? t.size / most : 1, heads: dir ? headsOf(of, dir, places, unit, from) : null });
+      lines.push({ from, to: unit.length, sort, gap, grows: most > 0 && t.size > 0 ? t.size / most : 1, heads: dir && arrows ? headsOn({ kind, at, mid, reach, period, W, H }, of, dir, places, unit, from) : null });
     };
     for (const w of list.walls) add(w, 'wall', curveOf.wall(w));
     if (!list.walls.length) list.lines.forEach((l, i) => add(l, 'line', curveOf.line(l, list.lineDirs[i]), list.lineDirs[i], l.gap));
     for (const h of list.horos) add(h, 'horo', curveOf.horo(h));
     for (const w of list.ways) add(w, 'way', curveOf.way(w));
     const n = unit.length;
-    return { list, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
+    return { list, period, lines, n, at: Float64Array.from(places), unit: Float64Array.from(unit), p: new Float64Array(3 * n), x: new Float64Array(n), y: new Float64Array(n), dx: new Float64Array(n), dy: new Float64Array(n) };
+  }
+  /** What is found once for a list, found: in the page's slack, where the copies are looked for anew there (tc-over.js, lookAgain); else by the first picture that has the list. `how`: layLines. */
+  function ready(how) {
+    if (!kept || kept.list !== how.list || kept.period !== (how.arrows ? arrowPeriod(how.kind, how.G, how.zoom, COPY.spacing) : 0)) kept = gather(how);
+    return kept;
   }
 
-  /** Where on the line l, that goes the way `dir` and is told by `places` from the one `first` on, arrowheads may stand while the list stays. The coarsest places are looked at first, and between two of them only where there is room. */
+  /** Where on the line l, that goes the way `dir` and is told by `places` from the one `first` on, arrowheads may stand while the list stays. */
   function headsOn({ kind, at, mid, reach, period, W, H }, l, dir, places, unit, first) {
-    const { from, u, sgn, mid: m } = anchorOf(kind, l, dir, mid), k0 = Math.ceil((m - reach) / period), k1 = Math.floor((m + reach) / period), out = [], apart = (1.5 * APART_PX[0]) / GROWS;
+    const { from, u, sgn, mid: m } = anchorOf(kind, l, dir, mid), out = [], kept = [];
     // (how far along the line each of its places is, by which it goes on or back)
     const along = Array.from({ length: unit.length - first }, (_, i) => { const j = 3 * (first + i), p = [places[j], places[j + 1], places[j + 2]]; return kind === 'E' ? (p[0] - from[0]) * u[0] + (p[1] - from[1]) * u[1] : Math.asinh(mink(p, u)); }), way = along[along.length - 1] < along[0] ? -1 : 1;
-    let step = 1;
-    while (k1 - k0 > 6 * step) step *= 2;
-    const placed = (k) => { const q = pointOn(kind, from, u, k * period), p = at(q); return p && { k, q, p }; }, gapOf = (a, b) => (a && b ? Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) : Infinity), kept = [];
-    const beside = (a, b, by) => { const [x, y] = a.p, [v, w] = b.p; return (x < -by && v < -by) || (x > W + by && v > W + by) || (y < -by && w < -by) || (y > H + by && w > H + by); };
-    /** (its neighbours stand `by` places from it) */
-    const keep = (c, by) => { if (c && c.k >= k0 && c.k <= k1) kept.push({ s: c.k * period, q: c.q, by: by * period }); };
-    const between = (a, b, step) => {
-      const gap = gapOf(a, b);
-      if (step < 2 || gap < apart || (gap < Infinity && beside(a, b, 60 + gap / 2))) return;
-      const c = placed(((a ? a.k : b.k - step) + (b ? b.k : a.k + step)) / 2);
-      keep(c, step / 2);
-      if (a || c) between(a, c, step / 2);
-      if (c || b) between(c, b, step / 2);
-    };
-    let last = null;
-    for (let k = Math.floor(k0 / step) * step; k < k1 + step; k += step) { const c = placed(k); keep(c, step); if (last || c) between(last, c, step); last = c; }
+    apartOn((k) => lineAt(kind, from, u, k * period), at, Math.ceil((m - reach) / period), Math.floor((m + reach) / period), APART_PX[0] / GROWS, W, H, (k, p, q, by) => kept.push({ s: k * period, q, by: by * period }));
     kept.sort((a, b) => way * (a.s - b.s));
     let i = 1;
     for (const { s, q, by } of kept) {
       while (i < along.length && way * along[i] < way * s) i++;
       if (i === along.length) break;
       // (on the hyperbolic plane its neighbours are the nearer the farther out they are)
-      if (unit[first + i] > 0 && way * along[i - 1] <= way * s) out.push(q[0], q[1], q[2] ?? 1, sgn * way * (first + i), (s - along[i - 1]) / (along[i] - along[i - 1]), kind === 'H' ? 1 - Math.exp(-by) : by);
+      if (unit[first + i] > 0 && way * along[i - 1] <= way * s) out.push(q[0], q[1], q[2] ?? 1, sgn * way * (first + i), kind === 'H' ? 1 - Math.exp(-by) : by);
     }
     return out;
   }
@@ -118,14 +134,12 @@ export function createLitCopies() {
     (kind === 'H' ? projectInto : projectEuclidInto)(G, q, s);
   }
   /**
-   * The copies `list` (tc-copies.js, figureCopies) of a picture that went through `shutter` (lit-exposure.js), painted on ctx, on which there is nothing yet. `kind`, `G`, `W`, `H`: the picture; `to`: the matrix that takes a point of the generators' frame to the picture's, and `at` such a point to the canvas; `curveOf`: { wall, line, horo, way }, a copy as a curve;
-   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `ink`: { image, halo }.
+   * The copies of a picture that went through `shutter` (lit-exposure.js), painted on ctx, on which there is nothing yet. `how`: { `list`: them (tc-copies.js, figureCopies); `kind`, `G`, `W`, `H`: the picture; `to`: the matrix that takes a point of the generators' frame to the picture's, and `at` such a point to the canvas; `curveOf`: { wall, line, horo, way }, a copy as a curve;
+   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `ink`: { image, halo } }.
    * → how many there are: { lines, ways, horos, arrows }
    */
-  function layLines(ctx, shutter, { list, kind, G, zoom, W, H, to, at, curveOf, mid, reach, step, stepPx, dashed, arrows, ink }) {
-    const period = arrows ? arrowPeriod(kind, G, zoom, COPY.spacing) : 0;
-    if (!kept || kept.list !== list || kept.period !== period) kept = Object.assign(gather(list, { kind, at, curveOf, W, H, stepPx, headsOf: (...line) => (arrows ? headsOn({ kind, at, mid, reach, period, W, H }, ...line) : null) }), { period });
-    const { lines, n, at: P, unit, x, y, dx, dy } = kept, tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo };
+  function layLines(ctx, shutter, how) {
+    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo };
     const inside = (u, v) => u >= 0 && u <= W && v >= 0 && v <= H, pad = 20 + Math.min(400, shutter.stepPx * shutter.steps);
     /** Is the place k beside the picture, farther than anything is smeared? And may anything of the way from the place before to it be in the picture? */
     const beside = (k) => x[k] < -pad || x[k] > W + pad || y[k] < -pad || y[k] > H + pad;
@@ -136,7 +150,7 @@ export function createLitCopies() {
       MANY.vertex(lerp(x[i], x[j], t), lerp(y[i], y[j], t), lerp(dx[i], dx[j], t), lerp(dy[i], dy[j], t));
     };
     /** How far the place k went, px; its way back is in dx and dy. */
-    const wayOf = (k) => { put(kind, G, to, P, 3 * k); const far = shutter.straightBack(q, x[k], y[k], back); dx[k] = back[0]; dy[k] = back[1]; return far; };
+    const wayOf = (k) => { q[0] = p[3 * k]; q[1] = p[3 * k + 1]; q[2] = p[3 * k + 2]; const far = shutter.straightBack(q, x[k], y[k], back); dx[k] = back[0]; dy[k] = back[1]; return far; };
     const lengthTo = (k) => { const a = x[k] - x[k - 1], b = y[k] - y[k - 1]; return Math.sqrt(a * a + b * b); }, pxAt = (k) => (k > 0 && unit[k] > 0 ? lengthTo(k) / unit[k] : Infinity);
     /** The place k of the copy t is told. Where its heads crowd the line is as much wider as they are who are not drawn; how far apart they stand there goes by the shorter of the two parts beside it. */
     const tell = (t, k, far) => {
@@ -144,9 +158,9 @@ export function createLitCopies() {
       if (less > 0) MANY.vertex(x[k], y[k], dx[k], dy[k], Math.max(COPY.width / 2, rowWidth(gap, COPY.head) * less + (COPY.width / 2) * Math.max(0, (dashed ? 0.65 : 1) - (0.78 * COPY.head) / gap)));
       else MANY.vertex(x[k], y[k], dx[k], dy[k]);
     };
-    for (let k = 0; k < n; k++) { put(kind, G, to, P, 3 * k); x[k] = s[0]; y[k] = s[1]; }
+    for (let k = 0; k < n; k++) { put(kind, G, to, P, 3 * k); x[k] = s[0]; y[k] = s[1]; p[3 * k] = q[0]; p[3 * k + 1] = q[1]; p[3 * k + 2] = q[2]; }
 
-    MANY.begin({ width: COPY.width, edge: COPY.edge, dash: dashed ? COPY.dash : null, stands: 0, W, H });
+    MANY.begin({ width: COPY.width, edge: COPY.edge, dash: dashed ? COPY.dash : null, stands: 0, alone: true, W, H });
     for (const t of lines) {
       let size = 0, long = 0;
       for (let k = t.from + 1; k < t.to; k++) if (unit[k] > 0 && (inside(x[k], y[k]) || inside(x[k - 1], y[k - 1]))) { const l = lengthTo(k); long += l; size = Math.max(size, l / unit[k]); }
@@ -154,39 +168,43 @@ export function createLitCopies() {
       const px = t.sort === 'horo' ? long / 3 : t.sort === 'way' ? long : t.sort === 'wall' ? (size > 0 ? step * t.grows * size : Math.min(13, long)) : (kind === 'E' ? t.gap || 1e9 : step) * t.grows * size, alpha = copyAlpha(px, 4, 13);
       if (!(alpha > 0.02)) continue;
       const strong = eighth(alpha);
-      let open = false, skipped = true;
+      let open = false, skip = false;
       for (let k = t.from + 1; k < t.to; k++) {
         // (what lies beside the picture and is not smeared into it is no part of the line: it ends there)
         if (!(unit[k] > 0 && touches(k))) { if (open) MANY.end(strong); open = false; continue; }
-        const before = !open && wayOf(k - 1) >= 0, far = wayOf(k), out = beside(k);
-        if (before) { if (beside(k - 1)) cut(k - 1, k); else tell(t, k - 1, Math.sqrt(dx[k - 1] ** 2 + dy[k - 1] ** 2)); open = skipped = true; }
-        if (out) { cut(k, k - 1); MANY.end(strong); open = false; continue; }
-        // (nor is every other place of one that goes far: beside its smear nobody sees what it lies off its curve)
-        if (far > FAST_PX && !skipped && k + 1 < t.to && unit[k + 1] > 0 && !beside(k + 1)) skipped = true; else { tell(t, k, far); skipped = false; }
+        if (!open) { const far = wayOf(k - 1); if (beside(k - 1)) { wayOf(k); cut(k - 1, k); } else tell(t, k - 1, far); open = true; skip = false; }
+        if (beside(k)) { wayOf(k); cut(k, k - 1); MANY.end(strong); open = false; continue; }
+        // (every other place of a line that goes far is passed over: beside its smear nobody sees what it lies off its curve)
+        if (skip && k + 1 < t.to && unit[k + 1] > 0 && !beside(k + 1)) { skip = false; continue; }
+        const far = wayOf(k);
+        tell(t, k, far); skip = far > FAST_PX;
       }
       if (open) MANY.end(strong);
       seen.push([t, strong]); tally[t.sort === 'horo' ? 'horos' : t.sort === 'way' ? 'ways' : 'lines']++;
     }
-    shutter.layMany(ctx, { ...look, width: COPY.width, dash: dashed ? COPY.dash : null, alone: true });
+    shutter.layMany(ctx, look);
     if (!arrows) return tally;
 
     MANY.begin({ width: 1, edge: COPY.headEdge, W, H });
     const near = (u, v) => u > -16 && u < W + 16 && v > -16 && v < H + 16, headAt = (u, v, ux, uy, size, bx, by, alpha) => { MANY.head(u, v, ux, uy, size, bx, by, alpha); tally.arrows++; };
     for (const [t, strong] of seen) {
-      for (let i = 0, a = t.heads || []; i < a.length; i += 6) {
-        // (it lies as the part of the line does that it is on, and came as the line did there)
-        const turn = a[i + 3] < 0 ? -1 : 1, j = turn * a[i + 3], f = a[i + 4], ux = x[j] - x[j - 1], uy = y[j] - y[j - 1], l = Math.sqrt(ux * ux + uy * uy);
+      for (let i = 0, a = t.heads || []; i < a.length; i += 5) {
+        // (it lies as the part of the line does that it is on)
+        const turn = a[i + 3] < 0 ? -1 : 1, j = turn * a[i + 3], ux = x[j] - x[j - 1], uy = y[j] - y[j - 1], l = Math.sqrt(ux * ux + uy * uy);
         if (!(l > 1e-9 && touches(j))) continue;
-        const bx = dx[j - 1] + f * (dx[j] - dx[j - 1]), by = dy[j - 1] + f * (dy[j] - dy[j - 1]), part = smoothstep(0.75, 1.25, ((l / unit[j]) * a[i + 5]) / apartFor(Math.sqrt(bx * bx + by * by)));
-        if (!(part > 0.1)) continue;
         put(kind, G, to, a, i);
-        if (near(s[0], s[1])) headAt(s[0], s[1], (turn * ux) / l, (turn * uy) / l, part * COPY.head, bx, by, strong);
+        if (!near(s[0], s[1])) continue;
+        const far = shutter.straightBack(q, s[0], s[1], back), part = partOfHead((l / unit[j]) * a[i + 4], apartFor(far));
+        if (part > 0.1) headAt(s[0], s[1], (turn * ux) / l, (turn * uy) / l, part * COPY.head, back[0], back[1], strong);
       }
       if (t.sort !== 'horo' && t.sort !== 'way') continue;
       // (a curve about a point at infinity and a step of the plane have their heads where they are at rest, by how long they are on the canvas)
       for (let from = t.from, k = from + 1; k <= t.to; k++) if (k === t.to || !unit[k]) {
         const row = Array.from({ length: k - from }, (_, i) => [x[from + i], y[from + i]]);
-        for (const h of polylineArrowPlacements(row, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 })) { const i = from + h.seg, j = i + 1; if (near(h.x, h.y)) headAt(h.x, h.y, h.ux, h.uy, COPY.head, dx[i] + h.t * (dx[j] - dx[i]), dy[i] + h.t * (dy[j] - dy[i]), strong); }
+        for (const h of polylineArrowPlacements(row, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 })) if (near(h.x, h.y)) {
+          const i = from + h.seg, j = i + 1;
+          wayOf(i); wayOf(j); headAt(h.x, h.y, h.ux, h.uy, COPY.head, lerp(dx[i], dx[j], h.t), lerp(dy[i], dy[j], h.t), strong);
+        }
         from = k;
       }
     }
@@ -219,5 +237,5 @@ export function createLitCopies() {
     }
     shutter.layMany(ctx, { core: ink.image, halo: ink.halo, most: 5, rimmed: 0.6, heads: false });
   }
-  return { layLines, marksIn, layMarks };
+  return { ready, layLines, marksIn, layMarks };
 }
