@@ -26,12 +26,12 @@ const columns = (m) => [0, 1, 2].map((c) => [m[c], m[3 + c], m[6 + c]]);
 const card = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => null)) });
 const attach = { attach: () => 0 };
 
-/** The display and its fine window in a slide at `zoom` times: each frame is exposed over `taps` moments and goes at the pace `mAlphaR`, and, where the shutter has its passes, `flow`, by `px` px; or it is drawn sharp, `shut` false. Gives what a frame shows of the window, how often the window's flow stood still, the last frame's `passes`, and the `poses` that its pictures were drawn at. */
+/** The display and its fine window in a slide at `zoom` times: each frame is exposed over `taps` moments and goes at the pace `mAlphaR`, and, where the shutter has its passes, `flow`, by `px` px; or it is drawn sharp, `shut` false. Gives what a frame shows of the window, how often the window's flow stood still, the last frame's `passes`, the `poses` that its pictures were drawn at, and the `asked`: how often the display was asked for that takes several moments itself. */
 function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = true }) {
-  let steps = 0; const poses = [];
+  let steps = 0, asked = 0; const poses = [];
   const window = { isActive: () => true, halfR: () => 1, blendWeight: () => 1, shownTex: () => attach, dyeRes: 512, step: () => { steps++; return true; }, needsStep: () => false, lastWrittenFbo: () => null, clear() {} };
   const ctx = {
-    gl: card(), dev: { gpuClass: 'desktop_high' }, hypZoomGL: window, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, displayHFastP: { prog: null, u: { uPicToDom: 'pose' } }, hasParallelCompile: false, flowFluidHP: { prog: null, u: {} }, ensureFlowFluidHP: () => (flow ? ctx.flowFluidHP : null),
+    gl: card(), dev: { gpuClass: 'desktop_high' }, hypZoomGL: window, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, displayHFastP: { prog: null, u: { uPicToDom: 'pose' } }, hasParallelCompile: false, flowFluidHP: { prog: null, u: {} }, ensureFlowFluidHP: () => (flow ? ctx.flowFluidHP : null), momentsProgram: () => { asked++; return ctx.displayHFastP; },
     ensureShutFbos: () => true, shutSharpFbo: { ...attach, fbo: 1 }, shutTmpFbo: { ...attach, fbo: 2 }, flowTapsBuf: new Float32Array(96), flowLightBuf: new Float32Array(24), syncViewport() {}, domainSeq: 1, lastHypFlow: {}, multiscale: false, simTime: 0,
     readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, skippedHypChildDt: 0, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
   };
@@ -45,14 +45,15 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
     stepHypWindow(ctx, null, { devNow, childDt: 1 / 60, tierNow: 0, mAlpha: mAlphaR, playOrPaint: false, velOnly: false, cuspsOn: false, cuspCount: 0, forceStep: false, dyeOnly: false, kIters: 10, childIters: 10, parts: 1 });
     drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
   }
-  return { shown, stood: frames - steps, passes: ctx.lastFlowTaps, poses };
+  return { shown, stood: frames - steps, passes: ctx.lastFlowTaps, poses, asked };
 }
 
 // A slide there is exposed in one pass, moment by moment. From six moments on, or at the pace of a flick, that pass faded the window out, and what is not shown stood still: as the run slowed the window came back with the ink of
 // a quarter of a second before, the picture went back, and it leapt to the right place with the next zoom (3333's Jets at 62 times, 45 of 255 of its light in one frame).
 test('past 16 times a slide, however fast, keeps the fine window whole in the picture, and its flow goes on', () => {
   for (const [taps, mAlphaR] of [[8, 1], [7, 0.6], [6, 0.2], [4, 1]]) {
-    const { shown, stood } = slide({ deep: true, taps, mAlphaR });
+    const { shown, stood, asked, passes } = slide({ deep: true, taps, mAlphaR, px: 40 });
+    assert.deepEqual([asked, passes.n1], [20, taps], 'it takes the moments itself');
     assert.deepEqual([Math.min(...shown), stood], [1, 0], `${taps} moments at the pace ${mAlphaR}: ${shown.map((x) => x.toFixed(2)).join(' ')} of the window, which stood still in ${stood} frames`);
   }
 });
@@ -148,6 +149,13 @@ test('past 16 times a slide is exposed in the shutter\'s passes over the one sha
   const { shown, stood, passes, poses } = slide({ deep: true, taps: 8, mAlphaR: 1, flow: true, px: 40 });
   assert.deepEqual(poses, Array(20).fill(I3), 'the sharp picture is drawn at another moment, whose pose is one of the chart\'s frame');
   assert.ok(passes.passes >= 2 && passes.effective >= 20 && !passes.jitter && Math.abs(passes.tentTravel - 40) < 2, JSON.stringify(passes)); assert.deepEqual([Math.min(...shown), stood], [1, 0]);
+});
+
+test('a step of less than a pixel can show is drawn sharp, without the passes and without the display that takes the moments itself', () => {
+  for (const flow of [true, false]) for (const [px, isSeen] of [[0, false], [0.1, false], [1, true]]) {
+    const { asked, passes } = slide({ deep: true, taps: 8, mAlphaR: 0, flow, px });
+    assert.deepEqual([asked > 0, passes.effective > 1], [isSeen && !flow, isSeen], `${px} px, ${flow ? 'with' : 'without'} the passes: ${JSON.stringify(passes)}`);
+  }
 });
 
 test('a picture that is drawn sharp keeps the fine window whole, at whatever pace the hand goes', () => {

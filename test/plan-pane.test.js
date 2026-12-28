@@ -487,6 +487,18 @@ test('strandsShutter: the flat plane has a shutter of its own and the disc one, 
   assert.deepEqual([plan_.strandsShutter('E', 'plane'), plan_.strandsShutter('')], ['flowPlaneFast', ''], 'and a picture that has nothing of it none');
 });
 
+// (src/chain-gl-programs.js makes them one at a time while the page rests. The Jets draw none of these, and what stands there is a surface all the same)
+test('likelyNext: what the picture at hand is drawn with, and moves through, comes first; then the short list of its plane, the marks and the other charts', () => {
+  const from = (told) => [...new Set(plan_.likelyNext(told))];
+  assert.deepEqual(from({ on: 'H', kind: 'H', chart: 'uhp', names: new Set(['ground', 'cone']) }).slice(0, 6), ['ground', 'cone', 'flowChart', 'meshCopy', 'gather', 'weave']);
+  assert.deepEqual(from({ on: 'E' }), ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon', 'cone', 'line', 'meshCopy', 'gather', 'flowPlaneFast']);
+  assert.ok(from({ on: 'H' }).indexOf('sheetFill') < from({ on: 'H' }).indexOf('flowDiscFast') && !from({ on: 'H' }).includes('flowPlaneFast'));
+  // (and what is linked where a press may be near: what the prints of the short list are drawn with, at rest and as they move)
+  assert.deepEqual(plan_.linkedForPress('H', 'klein'), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);
+  for (const [kind, chart] of [['H', 'disc'], ['H', 'band'], ['E', 'plane']]) assert.ok(plan_.linkedForPress(kind, chart).every((name) => from({ on: kind }).includes(name)));
+  assert.deepEqual(plan_.linkedForPress('S', 'globe'), []);
+});
+
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {
   const read = new Set();
   const watch = (v) => new Proxy(v, { get(t, k) { read.add(k); return t[k]; }, set() { throw new Error('the plan wrote a fact'); } });

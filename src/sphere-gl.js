@@ -1740,10 +1740,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   function warmPipelines({ lowTier = false, isPhone = false, onBall = false } = {}) {
     if (!shadersReady || disposed || !restP) return false;
-    warmMotion(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone));
-    // (and the flat charts', where a ball is up: until they are there the canvas's painter draws the sheet, with other widths,
-    // and the first press on Mercator's strip showed one picture and then the other)
-    if (onBall) { flat.ask(); sheets.ask(); }
+    if (onBall) {
+      // (on another surface the programs are linked and no more: these draws are a ball's as it moves, and fell under an Unfold there, Mon 28 Dec 2026)
+      warmMotion(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone));
+      // (and the flat charts': until they are there the canvas's painter draws the sheet, with other widths,
+      // and the first press on Mercator's strip showed one picture and then the other)
+      flat.ask(); sheets.ask();
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);

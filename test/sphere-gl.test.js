@@ -1052,7 +1052,7 @@ test('sphere-gl: the projective (3) and equal-area (4) discs are drawn as discs 
 test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targets with zero mid-zoom allocations and no per-frame rebake under Play', () => {
   const tape = createTape({ keep: true });
   const gl = createTapeGL({ tape });
-  let createdTex = 0, createdFbo = 0, createdRb = 0, createdBuf = 0, createdProg = 0, drawZoomCalls = 0;
+  let createdTex = 0, createdFbo = 0, createdRb = 0, createdBuf = 0, createdProg = 0, drawZoomCalls = 0, drawn = 0;
   const count = (name, fn) => {
     const orig = gl[name];
     gl[name] = function (...a) { fn(a); return orig.apply(this, a); };
@@ -1062,12 +1062,13 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
   count('createRenderbuffer', () => { createdRb++; });
   count('createBuffer', () => { createdBuf++; });
   count('linkProgram', () => { createdProg++; });
+  count('drawArrays', () => { drawn++; });
 
   const pass = createSphereCubemapPass(gl, gl.createVertexArray());
   assert.equal(createdProg, 4, 'rest, pass1, pass2, zoomPatch compiled up front');
   // Pre-warm pipelines while idle before switching onto sphere, and the flat charts' programs once a ball is up
   assert.equal(pass.warmPipelines({ ...LAPTOP }), true);
-  assert.equal(createdProg, 4, 'a flat chart of the ball is two presses away from another surface');
+  assert.deepEqual([createdProg, drawn], [4, 0], 'a flat chart of the ball is two presses away from another surface, and so is a hand that turns it');
   assert.equal(pass.warmPipelines({ ...LAPTOP, onBall: true }), true);
   assert.equal(createdProg, 10, 'adds the flat charts\' two and Peirce\'s table, the two sheets\' and Lee\'s, at idle');
 

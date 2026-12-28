@@ -212,7 +212,7 @@ const cssPx = (px, dpr) => Math.max(1, Math.round(px / Math.max(1, dpr)));
  */
 export function createKeptPictures({ gl: context, begin, fit, programs }) {
   // The last picture as it was drawn, with its step; the two of that step, drawn out along it; room for the two of this step; for what the moments come to, and for what is under way; and how many pictures of this flick there were.
-  let last = null, ended = null, before = null, begun = null, drawn = null, laid = null, have = 0;
+  let last = null, ended = null, before = null, begun = null, drawn = null, laid = null, have = 0, asked = false;
   const ways = { go: new Float32Array(8 * KEPT_MOMENTS), light: new Float32Array(KEPT_MOMENTS) };
   const program = () => (programs.ask() || [])[0] || null;
   const nameOf = ({ key, G, W, H }, w, h) => [key, W, H, w, h, G.chartId, G.cx, G.cy, G.Rpx, G.S, G.y0, G.uhpAngle, G.rk, G.ra].join('|');
@@ -282,8 +282,10 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
     /** What comes next does not follow on the pictures that are kept: it rests, or is drawn otherwise. */
     forget() { have = 0; },
     /** At rest, on a screen of w x h: the program begun and room made, for a frame that moves makes nothing. */
-    prepare(w, h, dpr) { programs.ask(); fitAll(w, h, dpr); },
+    prepare(w, h, dpr) { asked = true; programs.ask(); fitAll(w, h, dpr); },
+    /** Is that program on its way? */
+    isComing: () => asked && programs.ask() === null,
     /** The context is gone, and all that stood on it. */
-    lost() { last = ended = before = begun = drawn = laid = null; have = 0; programs.forget(); },
+    lost() { last = ended = before = begun = drawn = laid = null; have = 0; asked = false; programs.forget(); },
   };
 }

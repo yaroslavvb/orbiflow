@@ -24,15 +24,15 @@ function element(own = {}) {
 async function opened(at, whole = false, picture = () => null, nearer = 1) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']);
   const page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm } });
-  const next = element(), scrub = element(), range = element({ min: 0, max: 1, value: 0 }), figure = element(), seen = [];
+  const next = element(), scrub = element(), range = element({ min: 0, max: 1, value: 0 }), figure = element(), seen = [], told = [];
   const view = createUnfoldView({ root: element({ append() {} }), canvas: element(), nav: element(), next, scrub, range, under: [figure] }, {
-    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, picture, nearer: () => nearer, unroll: (j) => { if (j) seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); } },
+    host: { torus: () => 'quotient', own: () => ({ ready: true, copies: 3, more: 1, whole, told: { geo: 'h' } }), makeOwn: () => false, canUnroll: () => true, picture, nearer: () => nearer, unroll: (j) => { if (j) { seen.push(j.t > 0 ? 1 - j.t : 1 + j.tile); told.push(j); } } },
   });
   const beat = async () => { clock.frame(); while (isFrameHandoverPending()) await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); };
   assert.equal(view.open('h:3.3.3.3', { at }), true);
   await beat();
   const until = async (is, most = 400) => { let n = 0; while (!is() && n < most) { await beat(); n++; } return n; };
-  return { view, next, scrub, range, figure, seen, beat, until, close() { view.close({ now: true }); clock.uninstall(); page.restore(); } };
+  return { view, next, scrub, range, figure, seen, told, beat, until, close() { view.close({ now: true }); clock.uninstall(); page.restore(); } };
 }
 
 for (const whole of [false, true]) test(`from every place of the way the shape folds up, in little more than a second, and is shut as it stands closed${whole ? ' (one that is its own tile)' : ''}`, async () => {
@@ -69,6 +69,18 @@ test('on the closed shape, and at a second press, they come at once', async () =
     for (let i = 0; i < 90; i++) await v.beat();
     assert.equal(done, 101, 'and the first press brings nothing any more');
   } finally { v.close(); u.close(); }
+});
+
+test('at the tile the page is told whether the way goes on at once: there nothing is to be painted for what comes after it', async () => {
+  for (const whole of [false, true]) {
+    const u = await opened(0, whole);
+    try {
+      u.view.play('pattern');
+      await u.until(() => u.view.pos() >= 1, 900);
+      const at = u.told.filter((j) => j.t === 0 && j.tile === 0).map((j) => j.passes);
+      assert.ok(u.view.pos() >= 1 && at.length > 0 && at.every((is) => is === whole), `${whole ? 'its own tile' : 'cut'}: ${at}`);
+    } finally { u.close(); }
+  }
 });
 
 test('in a play the shape turns back from where it is', async () => {

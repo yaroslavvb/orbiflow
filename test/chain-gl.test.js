@@ -13,6 +13,8 @@ import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
+import * as STRANDS from '../src/chain-gl-shaders.js';
+import * as SHEETS from '../src/chain-gl-sheets.js';
 
 function makeChainMock() {
   let currentProg = null;
@@ -767,16 +769,21 @@ test('the first picture that wants the painter opens no context and links nothin
 
 // The same ask. Some 24 of its programs were drawn with for the first time in one step, 1.0 to 1.25 s of the card on an M5 that had never
 // seen them: nothing of any page was shown meanwhile, and the page stood for all of it in the next question that anybody asked.
-/** A painter on a card that never saw its programs, by a clock that goes on as it is asked: `turns`, what was drawn for the first time between two fences, and the ms of it, as on an M5. */
+const NAME_OF = new Map(Object.entries({ ...STRANDS, ...SHEETS }).filter(([name]) => name.endsWith('_FS')).map(([name, text]) => [text, name.slice(0, -3).toLowerCase()]));
+/** A painter on a card that never saw its programs, by a clock that goes on as it is asked: `turns`, what was drawn for the first time between two fences, and the ms of it, as on an M5; `links`, the programs it was given, by name.
+ * Its canvas is a test's own, whose context is there at once; or, with `onWanted`, one of the page, which opens it after the pane has told of its picture. */
 function onColdCard(t, opts = {}) {
-  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), listeners = {}, watch = watchFirstDraws(gl), turns = [], length = new Map();
-  const page = swapGlobals({ document: { createElement: () => canvas } }), clock = performance.now.bind(performance);
+  const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2'), listeners = {}, watch = watchFirstDraws(gl), turns = [], links = [], length = new Map();
+  let text = '';
+  const page = swapGlobals({ document: { createElement: () => canvas }, ...(opts.onWanted && { HTMLCanvasElement: class {}, WebGL2RenderingContext: class {} }) }), clock = performance.now.bind(performance);
   let ahead = 0;
   t.after(page.restore);
+  if (opts.onWanted) Object.setPrototypeOf(overlayCanvas, HTMLCanvasElement.prototype);
   t.mock.method(performance, 'now', () => clock() + ahead);
   canvas.addEventListener = (event, cb) => { listeners[event] = cb; };
-  gl.shaderSource = (_, text) => { if (!/gl_Position/.test(text)) length.latest = text.length; };
-  gl.attachShader = (program) => { length.set(program, length.latest); };
+  gl.shaderSource = (_, it) => { if (!/gl_Position/.test(it)) text = it; };
+  gl.attachShader = (program) => { length.set(program, text.length); };
+  gl.linkProgram = () => { links.push(NAME_OF.get(text) ?? 'copy'); };
   const next = () => {
     const drew = watch.take(), ms = drew.reduce((sum, { prog }) => sum + 0.008 * length.get(prog), 0);
     if (drew.length) turns.push({ drew, ms });
@@ -786,9 +793,10 @@ function onColdCard(t, opts = {}) {
     SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3, deleteSync() {},
     fenceSync: () => ({ at: performance.now() + next() }), clientWaitSync: (fence) => { if (performance.now() >= fence.at) return 3; ahead += 20; return 2; },
   });
-  return { gl, turns, next, listeners, chain: createChainGL(overlayCanvas, { asyncCompile: true, ...opts }) };
+  return { gl, turns, next, links, listeners, chain: createChainGL(overlayCanvas, { asyncCompile: true, ...opts }) };
 }
 const QUOTIENT = { kind: 'H', chart: 'disc', cones: [{}], lines: [{}] };
+const BY_TILE = { kind: 'H', chart: 'disc', cones: [{}], collar: Object.assign([[{}]], { byTile: true }) }, WEAVE = { kind: 'H', chart: 'disc', weave: [{}], woven: [{}] };
 const isMade = async (chain) => {
   const { shaderCompile } = await import('../src/shader-compile.js');
   for (let i = 0; i < 8 && !chain.isInitialized(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
@@ -917,7 +925,7 @@ test('for a press that is near only what a print at rest waits for is drawn with
   assert.deepEqual(taken(), [], 'they need none of it');
   const forPress = async (how) => { for (const until = Date.now() + 3000; chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc', ...how })) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); return taken(); };
   assert.deepEqual(await forPress(), Array(5).fill('canvas'), 'the ground, the Weave\'s two and the Quotient\'s two');
-  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], Array(3).fill('light')], 'no more; and with the long list open the picture of one piece, for the painter that folds it');
+  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], ['canvas', 'canvas', 'light', 'light', 'light']], 'no more; and with the long list open its bands and its figures, on the canvas and in the picture of one piece, for the painter that folds it');
   // (the Quotient is pressed)
   chain.foresee({ kind: 'H', chart: 'disc', collar: Object.assign([[{}]], { byTile: true }) });
   chain.setVisible(true);
@@ -925,6 +933,23 @@ test('for a press that is near only what a print at rest waits for is drawn with
   const made = []; for (const until = Date.now() + 3000; made.length < 6 && Date.now() < until;) { await new Promise((r) => setTimeout(r, 5)); made.push(...taken()); }
   assert.deepEqual(made, ['shown', 'shown', 'shown', 'light', 'light', 'light'], 'its three programs into a picture that moves, its shutter and the two copies: what that one draws on the canvas waits for the next picture');
   assert.ok(chain.hasFirstDraws(), 'and the rest is for a page that rests');
+});
+
+// (Mon 28 Dec 2026: with the list open the marks' two programs and the shutter were linked by the press itself, and the canvas's painter had the picture for 0.15 s more)
+test('where a press may be near the card links all that a print of the short list is drawn with, and draws with no more than one at rest is; beside a print that runs by itself one program to a step, and draws with none', async (t) => {
+  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { theLinks } = await import('../src/card-programs.js');
+  t.mock.method(theLinks, 'mayBeAhead', () => true);
+  const { links, turns, next, chain } = onColdCard(t, { onWanted() {} }), asked = [firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc') }], most = [];
+  chain.foresee({ kind: '', on: 'H', alone: true });
+  chain.open();
+  await isMade(chain);
+  for (const until = Date.now() + 5000; chain.firstDraw(asked[0], { ...asked[1], isAside: true }) && Date.now() < until;) { const n = links.length; await new Promise((r) => setTimeout(r, 4)); most.push(links.length - n); }
+  next();
+  assert.deepEqual(links, ['ground', 'weave', 'kagome_poly', 'sheet_fill', 'sheet_line', 'cone', 'line', 'flow_disc_fast', 'copy', 'copy']);
+  assert.deepEqual([Math.max(...most), turns.length], [1, 0], 'one to a step, and nothing is drawn with');
+  for (const until = Date.now() + 5000; chain.firstDraw(...asked) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4));
+  next();
+  assert.deepEqual([links.length, turns.flatMap(({ drew }) => drew).map(({ into }) => into)], [10, Array(5).fill('canvas')]);
 });
 
 // (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
@@ -943,6 +968,18 @@ test('what only the folding painter needs is not made under a hand that moves th
   assert.deepEqual([light() - before, line.isHeld()], [3, false], 'its ground, its cones and its lines, into its atlas');
 });
 
+test('what is held under a hand holds no picture: one that a press brings waits for its own first draws and for no more', async (t) => {
+  const { gl, chain } = onColdCard(t, { onWanted() {}, isUnderHand: () => true }), { turnsOf } = await import('../src/first-draw.js');
+  chain.foresee({ kind: 'H', chart: 'disc', alone: true, cones: [{}] });                 // (the marks over another painter's print: they are not drawn on this canvas)
+  chain.open();
+  await isMade(chain);
+  turnsOf(gl).add({ last: true, weight: 1, draw() {} });
+  chain.foresee({ kind: 'H', chart: 'disc', cones: [{}] });
+  assert.equal(chain.isReady(), false);
+  for (let i = 0; i < 400 && !chain.isReady(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([chain.isReady(), turnsOf(gl).isHeld()], [true, true]);
+});
+
 // (Riemann's sphere, *632: ten first draws of 869 ms with programs that its picture is not drawn with, and the one that it is came after them)
 test('in a chart of the whole flat plane the folding painter has the picture first: what it draws with is made at once, under a hand too, and the strands\' own for the canvas while the page rests', async (t) => {
   const { gl, turns, next, chain } = onColdCard(t, { isUnderHand: () => true });
@@ -953,6 +990,37 @@ test('in a chart of the whole flat plane the folding painter has the picture fir
   assert.ok(chain.isReady());
   assert.deepEqual(turns.flatMap(({ drew }) => drew).map(({ into }) => into), Array(5).fill(String(gl.SRGB8_ALPHA8)), 'its ground, cones and open lines in the atlas, and the two copies');
   assert.deepEqual([chain.willFold('E'), chain.willFold('H')], ['first', '']);
+});
+
+test('and where a press brings that chart it waits for the folding painter\'s atlas alone: what the picture moves by comes after it, and until then it moves sharp', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js'), { gl, turns, next, chain } = onColdCard(t, { onWanted() {} }), flat = { kind: 'E', chart: 'plane', cones: [{}], lines: [{ open: true }] };
+  chain.foresee(flat);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  next(); turns.length = 0;
+  chain.foresee({ ...flat, chart: 'riemann', folds: 'first' });
+  assert.equal(chain.isReady(), false);
+  for (let i = 0; i < 400 && !chain.isReady(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  next();
+  assert.deepEqual([chain.isReady(), turns.flatMap(({ drew }) => drew).map(({ into }) => into)], [true, Array(3).fill(String(gl.SRGB8_ALPHA8))], 'its ground, cones and open lines');
+});
+
+// (Mon 28 Dec 2026: Unfold set out without it, and it fell into the way)
+test('what follows on a picture that stands is told of until it is made: the program of its flick, and the first draw with that onto the canvas, which goes under one picture more', async (t) => {
+  let asked = 0;
+  const { shaderCompile } = await import('../src/shader-compile.js'), { chain } = onColdCard(t, { onWanted() {}, onReady: () => { asked++; } });
+  chain.foresee(BY_TILE);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  chain.prepare2DTargets(900, 700, 900, 700, 1);
+  assert.deepEqual([chain.isComing(), chain.isFollowed()], [false, false], 'its picture is up, and nobody has asked for more');
+  asked = 0;
+  chain.prepareShutter('H', 'disc');
+  assert.deepEqual([chain.isComing(), chain.isFollowed()], [false, true]);
+  for (let i = 0; i < 400 && chain.isFollowed(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  assert.deepEqual([chain.isFollowed(), asked], [false, 1], 'the page is asked for the picture that its first draw goes under');
 });
 
 test('a context that is lost in the middle of them has no more, and all of them again when it is given back', async (t) => {
@@ -972,6 +1040,169 @@ test('a context that is lost in the middle of them has no more, and all of them 
   assert.equal(chain.hasFirstDraws(), true, 'and those for a page that rests are to be made again too (page-copies.js, lookAhead)');
   for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4));
   assert.equal(chain.hasFirstDraws(), false, 'until all of them are made');
+});
+
+test('a card that refuses one of them has no painter, whether that is found with the first picture or while the page rests: the canvas\'s own has every picture, and nobody waits for more', async (t) => {
+  for (const [name, isFirst] of [['line', true], ['cusp_fill', false]]) {
+    await t.test(name, async (t) => {
+      const { gl, links, chain } = onColdCard(t, { onWanted() {} }), refused = new Set(), link = gl.linkProgram, ask = gl.getProgramParameter;
+      gl.linkProgram = (program) => { link(program); if (links.at(-1) === name) refused.add(program); };
+      gl.getProgramParameter = (program, what) => (what === gl.LINK_STATUS && refused.has(program) ? false : ask.call(gl, program, what));
+      chain.foresee(QUOTIENT);
+      chain.open();
+      await isMade(chain);
+      assert.deepEqual([chain.isReady(), chain.isComing(), refused.size], isFirst ? [false, false, 1] : [true, false, 0], 'with the first picture');
+      if (isFirst) return;
+      for (const until = performance.now() + 60000; !refused.size && chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 2));
+      await new Promise((r) => setTimeout(r, 20));
+      assert.deepEqual([refused.size, chain.isReady(), chain.isComing()], [1, false, false], 'while the page rests');
+    });
+  }
+});
+
+// (Mon 28 Dec 2026. 3333's Quotient, as a visit opens on it, is drawn with seven programs and stood behind all nineteen, 300,000 signs of text; the Jets and a ball, which are drawn with none, behind the same: QUEUE.md, item 50)
+test('the card makes what the picture at hand is drawn with, and that picture waits for no more; the others while the page rests, one at a time, first those that a hand is likely to ask for', async (t) => {
+  const drawnWith = async (told) => { const it = onColdCard(t, { onWanted() {} }); it.chain.foresee(told); it.chain.open(); await isMade(it.chain); assert.ok(it.chain.isReady(), JSON.stringify(told)); return it; };
+  const { gl, links, turns, next, chain } = await drawnWith(BY_TILE), shutterOf = { disc: 'flow_disc_fast', uhp: 'flow_chart', klein: 'flow_chart', plane: 'flow_plane_fast' };
+  assert.deepEqual(links.slice().sort(), ['cone', 'copy', 'copy', 'flow_disc_fast', 'ground', 'sheet_fill', 'sheet_line']);
+  for (const [kind, chart] of [['H', 'disc'], ['H', 'uhp'], ['H', 'klein'], ['E', 'plane']]) {
+    assert.deepEqual((await drawnWith({ ...WEAVE, kind, chart })).links.sort(), ['copy', 'copy', shutterOf[chart], 'ground', 'kagome_poly', 'weave'], `the Weave on ${kind} ${chart}`);
+  }
+  for (const nothing of [{ kind: '', on: 'S' }, { kind: '', on: 'H', alone: true }]) assert.deepEqual((await drawnWith(nothing)).links, [], 'a ball, and the Jets with no mark over them');
+
+  chain.setVisible(true);
+  next(); turns.length = 0;
+  const had = links.length, most = [];
+  let first = null;                                                                    // (what was linked by the time that the other charts' shutter was drawn with)
+  for (const until = performance.now() + 60000; chain.firstDraw() && performance.now() < until;) {
+    const n = links.length;
+    await new Promise((r) => setTimeout(r, 2));
+    most.push(links.length - n);
+    next();
+    if (!first && turns.some(({ drew }) => drew.some(({ into }) => into === String(gl.SRGB8_ALPHA8)))) first = links.slice(had);
+  }
+  assert.ok(Math.max(...most) <= 1, 'one between two turns');
+  assert.deepEqual(first, ['weave', 'kagome_poly', 'line', 'flow_chart', 'ribbon', 'kagome_poly'], 'what a list of prints or of charts can bring (the figures\' fragments are the Kagome\'s); a cusp\'s and a funnel\'s come behind what those are drawn with');
+  assert.deepEqual(links.slice(had, had + 4), ['weave', 'kagome_poly', 'line', 'flow_chart'], 'another print of the short list, the marks, and what another chart goes through');
+  assert.deepEqual([links.length, chain.firstDraw()], [19, false], 'and in the end all of them are there');
+});
+
+// (Mon 28 Dec 2026: by need alone the Weave, 0.9 s after the first picture of 3333's Quotient, had the canvas's painter for 0.4 s, until its programs were linked)
+test('on a card that links beside its line what a quick press may bring is linked as soon as the first picture stands, each by itself, and drawn with by nobody; not beside the Jets, and not on one that links in its line', async (t) => {
+  const { theLinks } = await import('../src/card-programs.js'), { shaderCompile } = await import('../src/shader-compile.js'), more = ['flow_chart', 'kagome_poly', 'line', 'weave'];
+  let isBeside = true;
+  t.mock.method(theLinks, 'isBeside', () => isBeside);
+  for (const [told, beside, after] of [[BY_TILE, true, more], [BY_TILE, false, []], [{ kind: '', on: 'H', alone: true }, true, []]]) {
+    isBeside = beside;
+    const { links, turns, next, chain } = onColdCard(t, { onWanted() {} });
+    chain.foresee(told);
+    chain.open();
+    await isMade(chain);
+    next();
+    const had = told.kind ? 7 : 0, drew = turns.length;
+    assert.ok(chain.isReady());
+    for (let i = 0; i < 12; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+    next();
+    assert.deepEqual([links.slice(had).sort(), turns.length], [after, drew], `${JSON.stringify(told.kind)}, ${beside ? 'beside' : 'in'} its line`);
+    if (!after.length) continue;
+    chain.foresee(WEAVE);
+    assert.deepEqual([links.length, chain.isReady()], [had + after.length, false], 'and the Weave, pressed, has its first draws to come and no more');
+  }
+});
+
+// (what a press brought within a second of the last one, or under Play, had its programs and their first draws inside its picture: 0.6 s for the Weave with Riemann's sphere)
+test('a print that a press brings waits for what it is drawn with at rest, and the canvas\'s own painter has it until then; it moves sharp until what it needs as it moves is there, and the one before it is there at once', async (t) => {
+  let asked = 0;
+  const { shaderCompile } = await import('../src/shader-compile.js'), { links, chain } = onColdCard(t, { onWanted() {}, onReady: () => { asked++; } });
+  const there = async (is) => { for (let i = 0; i < 400 && !is(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); } return is(); };
+  chain.foresee(BY_TILE);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  assert.deepEqual([chain.isReady(), chain.isComing(), chain.canShut(false)], [true, false, true]);
+  links.length = asked = 0;
+  chain.foresee(WEAVE);
+  assert.deepEqual([chain.isReady(), chain.isComing()], [false, true], 'pressed');
+  assert.ok(await there(() => chain.isReady()));
+  assert.deepEqual([links.slice().sort(), asked, chain.canShut(false)], [['kagome_poly', 'weave'], 1, false], 'the page is asked for its picture once more, and that one does not go through the shutter yet');
+  chain.prepareShutter('H', 'disc');
+  assert.ok(await there(() => chain.canShut(false)), 'made between its pictures');
+  chain.foresee(BY_TILE);
+  assert.deepEqual([chain.isReady(), links.length], [true, 2]);
+  chain.foresee({ ...BY_TILE, chart: 'klein' });
+  assert.deepEqual([chain.isReady(), chain.canShut(false)], [true, false], 'another chart is drawn with the same at rest: it has a shutter of its own');
+});
+
+// (Mon 28 Dec 2026, on a card that had not met them. The first rest of a picture asked for its shutter, and nobody else did: under Play there is no rest, and Klein's chart and the Weave, pressed there, went on sharp for as long as it played, 0 of 360
+// pictures in six seconds through the shutter where all had been from the third of a second on; and what a finger took at once was sharp for the whole of that drag)
+test('a picture that moves and lacks its shutter asks for it and has it between the pictures that follow, though the page does not rest: under Play, under a hand, and where the painter that folds has it', async (t) => {
+  const VORONOI = { kind: 'H', chart: 'klein', cones: [{}], collar: [[{ strands: 2 }]], folds: 'after' };
+  for (const [name, hand, told, folded] of [
+    ['a chart, under Play', false, { ...BY_TILE, chart: 'klein' }], ['and under a hand', true, { ...BY_TILE, chart: 'klein' }], ['a print, under Play', false, WEAVE], ['and under a hand', true, WEAVE],
+    ['a print that is folded, under Play', false, VORONOI, true], ['and under a hand', true, VORONOI, true],
+  ]) {
+    await t.test(`${told.chart}: ${name}`, async (t) => {
+      let isUnderHand = false;
+      const { gl, turns, next, chain } = onColdCard(t, { onWanted() {}, isUnderHand: () => isUnderHand }), wait = () => new Promise((r) => setTimeout(r, 5)), paint = () => {
+        assert.ok(chain.render({
+          W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: told.chart, ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+          colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [], lines: [], sceneR: 4, drsTier: 0, motion: { kind: 'H', X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true, taps: 12 },
+        }));
+        return chain.blurInfo().blurActive;
+      }, isShut = () => (folded ? chain.canShut(false) : paint());
+      chain.foresee(BY_TILE);
+      chain.open();
+      await isMade(chain);
+      chain.setVisible(true);
+      isUnderHand = hand;
+      chain.foresee(told);
+      for (let i = 0; i < 400 && !chain.isReady(); i++) await wait();
+      next(); turns.length = 0;
+      assert.equal(isShut(), false, 'as it is pressed it is drawn sharp, and holds nothing');
+      let n = 1;
+      while (n < 400 && !isShut()) { n++; await wait(); }
+      assert.ok(n < 400, 'and a few pictures later it goes through the shutter');
+      next();
+      const drew = turns.flatMap(({ drew }) => drew).map(({ into }) => into).filter((into) => into !== 'canvas'), isLight = (into) => into === String(gl.SRGB8_ALPHA8);
+      // (the shutter of its chart; the Weave's two as they are painted in a picture that moves; and the bands of a print that is folded, for that painter's picture of one piece, which waits for the hand)
+      assert.deepEqual([drew.filter(isLight).length, drew.filter((into) => !isLight(into)).length], told === WEAVE ? [0, 2] : [folded && !hand ? 2 : 1, 0], 'for what that one needs, and no more');
+    });
+  }
+});
+
+// (Mon 28 Dec 2026: Klein's chart 0.4 s after the first picture of 3333's Quotient had the canvas's painter for 0.8 to 1.5 s, until the shutter of that chart was there too)
+test('a chart or a print that is chosen before the first picture stood waits for what it is drawn with at rest, and what it lacks is begun at once, beside what is on its way', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  for (const [name, next, lacks] of [['another chart', { ...BY_TILE, chart: 'klein' }, []], ['another print', WEAVE, ['weave', 'kagome_poly']]]) {
+    const { links, chain } = onColdCard(t, { onWanted() {} });
+    chain.foresee(BY_TILE);
+    chain.open();
+    await new Promise((r) => setTimeout(r, 1));
+    chain.foresee(next);
+    assert.equal(chain.isReady(), false, name);
+    for (let i = 0; i < 400 && !chain.isReady(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+    assert.deepEqual([chain.isReady(), links.slice(7).sort()], [true, lacks.slice().sort()], `${name}: with the seven of the picture that it opened with`);
+    assert.equal(chain.canShut(false), false, `${name} moves sharp until what it needs for that is there`);
+  }
+});
+
+test('a picture that comes to draw with a program of which nobody had told comes to nothing: the canvas has the pane, the program is made, and the next picture is whole', async (t) => {
+  let asked = 0;
+  const { gl, links, chain } = onColdCard(t, { onWanted() {}, onReady: () => { asked++; } }), paint = (cones) => chain.render({
+    W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+    colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones, lines: [], sceneR: 4, motion: null, drsTier: 0,
+  });
+  chain.foresee({ kind: 'H', chart: 'disc' });
+  chain.open();
+  await isMade(chain);
+  assert.deepEqual([paint([]), links.includes('cone')], [true, false]);
+  asked = 0;
+  let bound = 0;
+  gl.bindVertexArray = (vao) => { bound = vao; };
+  assert.deepEqual([paint([{ f: 0, p: [0, 0, 1] }]), chain.isReady(), chain.isComing(), bound], [false, false, true, null], 'and nothing of the picture is left bound');
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  for (let i = 0; i < 400 && !chain.isReady(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  assert.deepEqual([paint([{ f: 0, p: [0, 0, 1] }]), links.filter((name) => name === 'cone').length, asked], [true, 1, 1]);
 });
 
 test('where the pictures leave no turn between them the pane opens its context in a turn of its own', async (t) => {

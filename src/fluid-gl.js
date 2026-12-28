@@ -171,7 +171,7 @@ function setTuning(ctx, t = null) {
   ctx.seepReach = Math.round(num(t?.seepReach, TUNING.seepReach, 1, 8));
   const was = ctx.multiscale;
   ctx.multiscale = bool(t?.multiscale, ctx.multiscale, TUNING.multiscale);
-  if (ctx.multiscale !== was && ctx.dropZooms) ctx.dropZooms();
+  if (ctx.multiscale !== was && ctx.dropZooms) { ctx.dropZooms(); ctx.dropScaled(); }
   ctx.dyeOnly = bool(t?.dyeOnly, ctx.dyeOnly, false);
   ctx.farOn = bool(t?.far, false, false);
   const out = tuningOf(ctx);

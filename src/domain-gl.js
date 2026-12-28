@@ -22,6 +22,7 @@ import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, discCell, atlasStretch, worn, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -89,11 +90,14 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
 
   let lost = false;
-  let ready = false;
   let disposed = false;
-  let compileJob = null;
+  // A program for each kind of plane, made when a picture of that kind first asks for it, and the other one when the page rests. (Until Mon 28 Dec 2026 both were made for either.)
   let progH = null;
   let progE = null;
+  const jobs = new Map(), SPECS = { H: [DOMAIN_H_VS, DOMAIN_H_FS], E: [DOMAIN_E_VS, DOMAIN_E_FS] };
+  const isMade = (kind) => !!(kind === 'E' ? progE : kind === 'H' ? progH : null);
+  /** Can it draw a picture of that kind (of any, without one)? The first to ask has the program made. */
+  const isReady = (kind = progE ? 'E' : 'H') => !lost && !disposed && (isMade(kind) || (begin(kind), isMade(kind)));
   let wallUbo = null;
   let wallDomain = null;
   let wallCountCached = 0;
@@ -123,11 +127,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   let psoWarmedH = false;
   let psoWarmedE = false;
 
-  const compile = (vsSrc, fsSrc) => {
-    totalCompiles += 1;
-    return compileProgramWithUniforms(gl, vsSrc, fsSrc, { wall: true, label: 'domain-gl' });
-  };
-
   const deleteBakeEntry = (entry) => {
     if (!entry) return;
     try {
@@ -145,15 +144,15 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   /**
    * The first draws with a program of this painter's: onto the canvas as long as nothing is shown there, and into the picture in light that
-   * the shutter reads. Where the picture at hand is one it takes over they are made before it does, and behind those that a picture waits
-   * for, if the strands are on the screen until then, painted one by one. Else the painter of the strands has them, for a page that rests
-   * (chain-gl.js, firstDraw). (Its first picture made both, and those of its atlas besides.)
+   * the shutter reads. Where the picture at hand is one it takes over they are made before it does, and if the strands are on the screen until
+   * then, painted one by one, the second behind those that a picture waits for: the first can be made only as long as nothing stands on that canvas, and
+   * held the picture in which this painter took over. Else the painter of the strands has them, for a page that rests (chain-gl-programs.js, firstDraw).
    */
   function firstDrawsOf(kind, made) {
     if (!chainGL || !chainGL.willFold) return [];
-    const [vs, fs] = kind === 'H' ? [DOMAIN_H_VS, DOMAIN_H_FS] : [DOMAIN_E_VS, DOMAIN_E_FS], turn = chainGL.willFold(kind);
+    const [vs, fs] = SPECS[kind], turn = chainGL.willFold(kind);
     const draws = ['canvas', 'light'].map((way) => ({
-      name: 'fold' + kind, way, key: nameOfTexts(vs, fs) + way, weight: vs.length + fs.length, last: turn !== 'first',
+      name: 'fold' + kind, way, key: nameOfTexts(vs, fs) + way, weight: vs.length + fs.length, last: turn !== 'first' && way !== 'canvas',
       draw() {
         if (lost || disposed || (way === 'canvas' && chainGL.isActive())) return false;
         gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
@@ -165,8 +164,48 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return [];
   }
 
+  function put(kind, program) {
+    if (kind === 'H') progH = program; else progE = program;
+    totalCompiles += 1;
+  }
+  /** That kind's program is begun, where it is still to be. One that the card would not have is not asked for again. */
+  function begin(kind) {
+    if (!SPECS[kind] || jobs.has(kind) || isMade(kind) || lost || disposed) return;
+    const [vs, fs] = SPECS[kind];
+    if (!asyncCompile) {
+      jobs.set(kind, null);
+      try { put(kind, compileProgramWithUniforms(gl, vs, fs, { wall: true, label: 'domain-gl' })); } catch { /* the other painter has these pictures */ }
+      return;
+    }
+    jobs.set(kind, shaderCompile.compileBatchAsync(gl, [[vs, fs, { wall: true, label: 'domain-gl' }]], {
+      label: 'Compiling folding shaders',
+      priority: 1,
+      patient: true,                                       // (another painter has the picture until it is there)
+      isCancelled: () => lost || disposed,
+      firstDraws: (_, made) => firstDrawsOf(kind, made),
+      onDone([program]) {
+        jobs.set(kind, null);
+        if (lost || disposed) return;
+        put(kind, program);
+        // (what the card draws into is asked here, and not by the first bake in a frame: it answers only when it is
+        // through with all it was told, and held one up to 150 ms. Where it is at another painter's programs, once it is through with those)
+        canRenderSrgbFbo();
+        const askTheRest = () => { if (cardIsBusy()) setTimeout(askTheRest, 50); else if (!lost && !disposed) canRenderField(); };
+        askTheRest();
+        if (onShadersReady) onShadersReady();
+      },
+      onError: () => jobs.set(kind, null),
+      onCancel: () => jobs.set(kind, null),
+    }));
+  }
+  function forgetPrograms() {
+    for (const job of jobs.values()) job?.cancel();
+    jobs.clear();
+    progH = progE = null;
+  }
+
   const init = () => {
-    if (compileJob) { compileJob.cancel(); compileJob = null; }
+    forgetPrograms();
     try {
       maxTexSize = limitsOf(gl).side;
       anisoExt = slantExtOf(gl);
@@ -180,56 +219,15 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       fieldFbo = null;
       bare = null;
       slid = null;
-      if (asyncCompile) {
-        ready = false;
-        progH = null;
-        progE = null;
-        compileJob = shaderCompile.compileBatchAsync(gl, [
-          [DOMAIN_H_VS, DOMAIN_H_FS, { wall: true, label: 'domain-gl' }],
-          [DOMAIN_E_VS, DOMAIN_E_FS, { wall: true, label: 'domain-gl' }],
-        ], {
-          label: 'Compiling folding shaders',
-          priority: 1,
-          patient: true,                                     // (another painter has the picture until they are there)
-          isCancelled: () => lost || disposed,
-          firstDraws: (idx, made) => firstDrawsOf(idx ? 'E' : 'H', made),
-          onDone([pH, pE]) {
-            compileJob = null;
-            if (lost || disposed) return;
-            progH = pH;
-            progE = pE;
-            totalCompiles += 2;
-            // (what the card draws into is asked here, and not by the first bake in a frame: it answers only when it is
-            // through with all it was told, and held one up to 150 ms. Where it is at another painter's programs, once it is through with those)
-            canRenderSrgbFbo();
-            const askTheRest = () => { if (cardIsBusy()) setTimeout(askTheRest, 50); else if (!lost && !disposed) canRenderField(); };
-            askTheRest();
-            ready = true;
-            if (onShadersReady) onShadersReady();
-          },
-          onError() {
-            compileJob = null;
-            ready = false;
-          },
-          onCancel() {
-            compileJob = null;
-          },
-        });
-      } else {
-        progH = compile(DOMAIN_H_VS, DOMAIN_H_FS);
-        progE = compile(DOMAIN_E_VS, DOMAIN_E_FS);
-        ready = true;
-      }
-    } catch {
-      ready = false;
-    }
+      // (that of the plane that is up, though its print is none that is folded: another chart, or another print, is. But on a card that links in its line, where the picture at hand would wait for it)
+      for (const kind of ['H', 'E']) if (!asyncCompile || !chainGL?.willFold || chainGL.willFold(kind) || (chainGL.isOn?.(kind) && theLinks.isBeside())) begin(kind);
+    } catch { /* a card that refuses what it is to draw from has no painter that folds */ }
   };
 
   if (gl.canvas && typeof gl.canvas.addEventListener === 'function') {
     gl.canvas.addEventListener('webglcontextlost', () => {
       lost = true;
-      ready = false;
-      if (compileJob) { compileJob.cancel(); compileJob = null; }
+      forgetPrograms();
       cache.clear();
     });
     gl.canvas.addEventListener('webglcontextrestored', () => {
@@ -376,7 +374,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    */
   const goesOver = (opts, domain, widths) => !!widths && widths[0] > 0 && !straightRim(opts.chart) && !!(fieldLinesOf(opts) || (domain.hasFunnel && fieldBandsOf({ ...opts, cones: null }, true))) && canRenderField() && !fieldsToCome();
   const awaitsField = (opts, domain) => mayField(opts, domain) && fieldsToCome();
-  const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind !== 'H' || !awaitsField(opts, domain));
+  const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind === 'S' || (isReady(opts.kind) && (opts.kind !== 'H' || !awaitsField(opts, domain))));
 
   /**
    * The bands of the half-plane's moving picture, as a field of distances over the domain, four features to a texture.
@@ -609,8 +607,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   function canRender(opts) {
-    if (!ready || lost) return false;
-    return canDraw(opts, opts ? resolveDomain(opts) : null);
+    return !lost && canDraw(opts, opts ? resolveDomain(opts) : null);
   }
 
   function isCrisp(opts) {
@@ -635,7 +632,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   /** Whether marks are laid over the picture, and so are to be in the list that it is handed. */
-  const laysMarks = (opts) => { const domain = opts && ready && !lost ? resolveDomain(opts) : null, where = domain && marksOf(opts, domain); return !!where && where.laid > 0; };
+  const laysMarks = (opts) => { const domain = opts && !lost && isMade(opts.kind) ? resolveDomain(opts) : null, where = domain && marksOf(opts, domain); return !!where && where.laid > 0; };
 
   /** Whether the cell is so large that its picture is too coarse at its ends already at zoom 1, in any chart. */
   function isCoarse(opts) {
@@ -869,6 +866,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   function shutterTravel(opts, G, Ge, echart, scaleE) {
     const { motion, W, H } = opts;
     if (!(motion && motion.open > 0 && (!motion.gate || motion.gate <= 0) && chainGL && typeof chainGL.applyBlurToFbo === 'function')) return 0;
+    if (chainGL.canShut && !opts.marksAlone && !chainGL.canShut(!!echart)) return 0;        // (sharp until the shutter's programs are there)
     const zoomT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
     let t0;
     if (Ge) {
@@ -902,14 +900,14 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   function render(opts) {
-    if (!ready || lost) return fail('not-ready');
     if (!flag('domain.gl')) return fail('flag-off');
     if (!opts || !opts.W || !opts.H) return fail('invalid-size');
 
+    if (lost) return fail('not-ready');
     if (opts.kind === 'S') return renderGlobe(opts);
 
     const domain = resolveDomain(opts);
-    if (!canDraw(opts, domain)) return fail('cannot-render');
+    if (!canDraw(opts, domain)) return fail(isMade(opts.kind) ? 'cannot-render' : 'not-ready');
 
     // (`onTop`: the marks alone, laid on a print that chain-gl's shutter has just put on the canvas in this same frame, and has told of: disc.js, blurRound)
     const picToDom = resolvePicToDom(opts, domain), alone = !!opts.marksAlone, onTop = alone && !!opts.onTop;
@@ -1177,7 +1175,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   function warm(opts) {
-    if (!ready || lost || !flag('domain.gl') || !opts) return false;
+    if (lost || !flag('domain.gl') || !opts || opts.kind === 'S') return false;
     const domain = resolveDomain(opts);
     if (!canDraw(opts, domain)) return false;
     const bakeSize = resolvedBakeSize(opts);
@@ -1193,7 +1191,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
 
   return {
-    isReady: () => ready && !lost,
+    isReady,
+    /** The program of the other kind of plane, for a page that rests: true where it is begun now. */
+    prepareOther() { const other = ['H', 'E'].find((kind) => !isMade(kind) && !jobs.has(kind)); if (other) begin(other); return !!other; },
     canRender,
     isCrisp, widerAt,
     isCoarse, laysMarks,
@@ -1203,13 +1203,12 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     getMetrics: () => ({ totalCompiles, totalFboAllocs, wallUploads }),
     destroy() {
       disposed = true;
-      ready = false;
-      if (compileJob) { compileJob.cancel(); compileJob = null; }
+      const programs = [progH, progE];
+      forgetPrograms();
       cache.clear();
       domainMemo.clear();
       try {
-        if (progH && progH.prog) gl.deleteProgram(progH.prog);
-        if (progE && progE.prog) gl.deleteProgram(progE.prog);
+        for (const program of programs) if (program && program.prog) gl.deleteProgram(program.prog);
         if (wallUbo) gl.deleteBuffer(wallUbo);
         if (fieldFbo) gl.deleteFramebuffer(fieldFbo);
         if (bare) gl.deleteTexture(bare.tex);

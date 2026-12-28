@@ -182,15 +182,29 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
 }
 /** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
 const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
-/** The first draws of the others, which the folding painter has, and its picture of one piece. */
-const FOLDED = ['canvas', 'light'], PIECE = ['ground', 'ribbon', 'comma'];
+/** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
+const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
+/** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. */
+export const linkedForPress = (kind, chart) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES] : []);
+/**
+ * The strands' programs (chain-gl-programs.js) in the order in which a hand is likely to ask for them where a picture stands: what that one needs as it moves; another print of the short list; the marks, and
+ * another chart. (The rest, behind these, are what a print of the long list, another surface or a cusp brings.) on: the kind of surface, whoever draws it; kind, chart, names: the picture, where this painter does.
+ */
+export function likelyNext({ on = 'H', kind = '', chart = '', names = [] }) {
+  const plane = on === 'E' ? 'E' : 'H';
+  return [...names, ...[strandsShutter(kind, chart)].filter(Boolean), ...(kind ? COPIES : []), ...LISTED[plane], ...MARKS, ...COPIES, ...SHUTTERS[plane]];
+}
+/** The first draws of the others, which the folding painter has. */
+const FOLDED = ['canvas', 'light'];
+/** What the prints of the long list are drawn with: the folding painter's picture of one piece. */
+export const PIECE = ['ground', 'ribbon', 'comma'];
 /**
  * The first draws that a print's first picture waits for, whichever of the list a press brings: on the canvas for a pattern that stands, or as Play moves it (`moves`); `whole`: the long list is open. (Each holds the card for 20 to
  * 200 ms, so no more is made ahead under a picture that moves. What a print that stands needs as a hand takes it is made while it stands: chain-gl.js, prepareShutter.)
  */
 export function firstOfPress({ kind, chart, moves = false, whole = false }) {
-  const names = LISTED[kind];
-  if (!names) return [];
+  if (!LISTED[kind]) return [];
+  const names = [...new Set([...LISTED[kind], ...(whole ? PIECE : [])])];     // (the strands have a print of the long list until the painter that folds it is there)
   return [...(moves ? moversOf({ kind, chart, names }) : names.map((name) => `${name} canvas`)), ...(whole ? [`fold${kind} ${FOLDED[+moves]}`, ...PIECE.map((name) => `${name} light`)] : [])];
 }
 

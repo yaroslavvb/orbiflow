@@ -1,7 +1,9 @@
 // _fluid-card.js — the fluid's own engine (src/fluid-gl.js) in plain Node, on a card that draws nothing and keeps what it is told: of every draw the
 // program's text and the values of its uniforms. So a test asks what the card is handed (test/fluid-soft-end.test.js), and may run that text with those
 // very values (test/ball-fluid.test.js, with _glsl-card.js); and which picture each draw read and wrote (test/stars-in-a-zoom.test.js: `units`, `into`).
+// (A uniform that is written into a text, src/gl-utils.js withFacts, stands among the values as what it is there, and the text is told whole.)
 import { createFluidGL } from '../src/fluid-gl.js';
+import { factsOf, wholeText } from './_gl-mock.js';
 
 /** A WebGL2 that keeps, for every draw, the program and the values its uniforms held; the texture that each unit had, { id, w }, and the one that was drawn into (null: the canvas). */
 export function recordingGL({ halfFloats = true } = {}) {
@@ -14,10 +16,10 @@ export function recordingGL({ halfFloats = true } = {}) {
   };
   const draws = [], enums = new Map();
   const base = {
-    createProgram: () => ({ id: id++, names: [], src: '', values: {} }),
+    createProgram: () => ({ id: id++, names: [], src: '', facts: {}, values: {} }),
     createShader: (type) => ({ id: id++, type }),
-    shaderSource: (s, src) => { s.src = src; s.names = [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(\w+)(?:\[\w+\])?\s*;/g)].map((m) => m[1]); },
-    attachShader: (p, s) => { p.names.push(...(s.names || [])); p.src += s.src || ''; },
+    shaderSource: (s, src) => { s.src = wholeText(src); s.facts = factsOf(src); s.names = [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(\w+)(?:\[\w+\])?\s*;/g)].map((m) => m[1]); },
+    attachShader: (p, s) => { p.names.push(...(s.names || [])); p.src += s.src || ''; Object.assign(p.facts, s.facts); },
     linkProgram: (p) => { p.names = [...new Set(p.names)]; },
     getShaderParameter: () => true, getShaderInfoLog: () => '', getProgramInfoLog: () => '',
     getProgramParameter: (p, k) => (k === real.ACTIVE_UNIFORMS ? p.names.length : true),
@@ -32,7 +34,7 @@ export function recordingGL({ halfFloats = true } = {}) {
     getParameter: (k) => (k === real.MAX_DRAW_BUFFERS || k === real.MAX_COLOR_ATTACHMENTS ? 0 : 8192), isContextLost: () => false,
     useProgram: (p) => { prog = p; },
     enable: (k) => { if (k === real.SCISSOR_TEST) clip = true; }, disable: (k) => { if (k === real.SCISSOR_TEST) clip = false; },
-    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.values }, units: units.slice(), into: target ? target.tex : null }); },
+    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.facts, ...prog.values }, units: units.slice(), into: target ? target.tex : null }); },
   };
   for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
   const gl = new Proxy(base, {

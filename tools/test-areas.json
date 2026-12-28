@@ -80,6 +80,7 @@
     "src/chain-gl-layers.js": "pane",
     "src/chain-gl-lines.js": "pane",
     "src/chain-gl-probe.js": "pane",
+    "src/chain-gl-programs.js": "pane",
     "src/chain-gl-ribbons.js": "pane",
     "src/chain-gl-rim.js": "pane",
     "src/chain-gl-shaders.js": "pane",

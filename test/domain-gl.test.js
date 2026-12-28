@@ -605,6 +605,25 @@ test('createDomainGLPass bakes once, hits LRU cache across pan/charts, blurs wit
   assert.equal(gl._stats().deletedBufs.length, 1);
 });
 
+// (Mon 28 Dec 2026. Both were made for either, 40,000 signs of text, before a picture was folded)
+test('the painter that folds makes the program of the plane that is up, and the other one when a picture asks for it or the page rests', async () => {
+  resetFlags();
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  for (const [first, other] of [['H', 'E'], ['E', 'H']]) {
+    const gl = createMockGL(), texts = new Map([[DOMAIN_H_FS, 'H'], [DOMAIN_E_FS, 'E']]), made = [], { shaderSource } = gl;
+    gl.shaderSource = (shader, text) => { if (texts.has(text)) made.push(texts.get(text)); shaderSource(shader, text); };
+    let asked = 0;
+    const chain = { isReady: () => true, isActive: () => false, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true, keepForRest() {}, willFold: (kind) => (kind === first ? 'after' : '') };
+    const pass = createDomainGLPass(gl, { id: 4 }, chain, { asyncCompile: true, onReady: () => { asked++; } });
+    assert.equal(pass.isReady(first), false);
+    await shaderCompile.whenIdle();
+    assert.deepEqual([made, pass.isReady(first), asked], [[first], true, 1]);
+    assert.deepEqual([pass.prepareOther(), pass.prepareOther()], [true, false], 'the other one is begun once');
+    await shaderCompile.whenIdle();
+    assert.deepEqual([made, pass.isReady(other), pass.prepareOther()], [[first, other], true, false]);
+  }
+});
+
 // (Thu 24 Dec 2026: the chain's vertex array was kept by value, and after a loss of their context every picture of the pebbles or the drops had a refused call)
 test('once the context was lost and is back, nothing is bound that was made before', () => {
   resetFlags();

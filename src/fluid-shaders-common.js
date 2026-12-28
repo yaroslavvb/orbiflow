@@ -1,6 +1,12 @@
 // fluid-shaders-common.js — Shared GLSL ES 3.00 building blocks for fluid simulation, display, sphere, cusp, and zoom shaders.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
+import { withFacts } from './gl-utils.js';
+/**
+ * The text of a program that is drawn with at one scale, the only one that the page has (fluid-quality.js, MULTISCALE_DEFAULT): without the fine eddies that an enlarged picture and a window have at two. Its noise
+ * was half of what the card built for the display of the hyperbolic plane, at the first draw of every visit, and nobody saw it.
+ */
+export const atOneScale = (text) => withFacts(text, { uMsCascade: '0.0', uCascadeAmp: '0.0' });
 /** How many times the way v goes from the place p of a disc, in its radii, until it comes to the rim: less than none where p is past that already. A zoom about a point, and a slide of the whole picture, bring places in over the rim behind them. */
 export const RIM_AHEAD_GLSL = `
 float rimAhead(vec2 p, vec2 v) {

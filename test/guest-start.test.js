@@ -273,6 +273,21 @@ test('nothing is painted for it under an Unfold that plays, nor in a frame that 
   assert.equal(w.painted.length, 6);
 });
 
+// (Mon 28 Dec 2026, ∗642 opened out of the Jets: the program of a flick follows on the first picture of the Quotient, and came when the way had set out. The picture that it wants was painted as that passed the tile, in the middle of the motion)
+test('a picture that is asked for on the way is painted while the tile rests, and not where the way goes on from it at once', (t) => {
+  for (const [hash, passes, more] of [['k=x', false, 1], ['k=*642', true, 0]]) {
+    const w = pageOf(t, hash);
+    w.go(4000);
+    const { length } = w.painted;
+    w.busy = true; w.print.unfold({ t: 0.5, tile: 0, passes });
+    w.print.painterCame(); w.go(1000);
+    assert.equal(w.painted.length, length, `${hash}: none on the way`);
+    w.print.unfold({ t: 0, tile: 0, passes }); w.go(100);
+    assert.equal(w.painted.length, length + more, `${hash}: at the tile`);
+    t.mock.reset(); t.mock.timers.reset();
+  }
+});
+
 test('programs that the warming began, and that come when it is over, have a picture painted with them at the next rest', (t) => {
   // (page-disc.js: the painter says that they are there, and a frame is asked for, which the loop leaves out where the print is a rule)
   const come = (w) => { w.print.painterCame(); w.asked = true; };

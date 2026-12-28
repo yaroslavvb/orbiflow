@@ -26,6 +26,7 @@ import { setFlags, resetFlags } from '../src/flags.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
+import { wholeText } from './_gl-mock.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -348,7 +349,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     attachShader: (p, s) => {
       if (s.uniforms) p.uniforms.push(...s.uniforms);
       const src = shaderSrc.get(s) || '';
-      if (src === HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS) progTag.set(p, 'HYP_ZOOM_SHIFT_INIT_FS');
+      if (wholeText(src) === HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS) progTag.set(p, 'HYP_ZOOM_SHIFT_INIT_FS');
       else if (src.includes('uDyeHat') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_MACCORMACK_DYE_FS');
       else if (src.includes('uAnchorParent') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_ADVECT_DYE_FS');
       else if (src.includes('hSymCurlFast') && src.includes('uParentVel')) progTag.set(p, 'HYP_ZOOM_VORTICITY_CASCADE_FS');

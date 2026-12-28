@@ -14,6 +14,7 @@ import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
 import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
+import { FLOW_PLANE_FAST_FS } from '../src/chain-gl-shaders.js';
 import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
 import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
@@ -26,7 +27,7 @@ import { resetFlags } from '../src/flags.js';
 import { setKnobs } from '../src/knobs.js';
 import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
-import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { createMockGl, mountCanvas, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
@@ -69,7 +70,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
   const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, { FLOW_PLANE_FAST_FS }],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -216,6 +217,41 @@ for (const khr of [true, false]) {
     }
   });
 }
+
+// (Mon 28 Dec 2026, QUEUE.md, item 50. A first draw takes as long as what the card has to build for it. Of the 1.6 s of the four programs that a visit opens with on the hyperbolic plane, on an M4 that had never
+// seen them, one second went into the moments of an exposure that another program makes, the eddies of a second scale that the page does not have, and a way to read light of which the card has no need)
+test('the display\'s programs are given to the card without what no picture of the page asks of them, and none that takes several moments in its one pass is made', async () => {
+  const display = new Set(['DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'DISPLAY_E_FS'].map((name) => FLUID_SHADERS[name])), eddies = /uniform float (uMsCascade|uCascadeAmp);/, given = [];
+  for (const [sig, chart, opts] of PICTURES) {
+    const v = visit(), name = `${sig} in ${chart} ${opts?.tc || ''}`, { shaderSource } = v.gl;
+    given.length = 0;
+    v.gl.shaderSource = (shader, text) => { given.push(text); shaderSource(shader, text); };
+    try {
+      await v.open(sig, chart, { ...opts, load: true });
+      v.frames(6); v.frames(12, { move: true, playing: true }); v.frames(12, { move: true }); v.frames(40);
+      v.frames(12, { zoom: 6, move: true }); v.frames(12);
+      const shown = given.filter((text) => display.has(wholeText(text)));
+      assert.ok(given.length > 20, name);
+      assert.deepEqual(given.filter((text) => eddies.test(text)).map((text) => text.length), [], `${name}: none has the eddies`);
+      assert.deepEqual(shown.filter((text) => !/const int uTaps = 0;/.test(text)).length, 0, `${name}: the display shows one place to a pixel`);
+      assert.ok(given.every((text) => !/uniform float uSrcLinear;/.test(text) || !text.includes('uTapsMat')), `${name}: and the shutter's passes read light as the card keeps it`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a step that no passes of a shutter can take, for the card refuses their program, is exposed by the display all the same; until that is there it is drawn sharp, and at no moment two programs are begun for it', async () => {
+  for (const [sig, chart, refuses] of [['2222', 'proj', /^chart shut/], ['632', 'plane', /FLOW_PLANE_FAST_FS/]]) {
+    const v = visit({ refuses }), name = `${sig} in ${chart}`, moments = () => v.loop.stats().flowTaps?.effective;
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      const seen = [], most = [];
+      for (let i = 0; i < 24; i++) { const [{ begun }] = v.frames(1, { move: true }); seen.push(moments()); most.push(begun); }
+      assert.ok(seen[0] === 1 && seen.at(-1) > 1 && seen.every((n, i) => !i || n >= seen[i - 1]), `${name}: ${seen}`);
+      assert.ok(Math.max(...most) <= 1, `${name}: ${most}`);
+    } finally { v.restore(); }
+  }
+});
 
 test('the first step of the Jets has the far part of the pressure: its programs are made with those of the first picture', async () => {
   // (made later, the flow would run without it for some steps, and it would come in by degrees after them)

@@ -10,7 +10,7 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, forPress: 0, names: 0, list: '', fluid: false, quick: true }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false }, nothing = new Proxy({}, { get: () => () => null });
   const keys = Object.fromEntries(['print-pick', 'views-key'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
   let made = 0;
@@ -21,9 +21,10 @@ function page(t) {
   for (const way of ['afterPicture', 'soon']) t.mock.method(loop, way, (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
   const disc = { kind: 'S', sphereChart: 'globe', draw() {}, mayComeAhead: () => is.quick, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), firstDrawForPress: ({ moves, whole }) => begun.includes('pane') && is.forPress > 0 && !!begun.push((moves ? 'move' : 'rest') + (whole ? 'all' : '') + is.forPress--), hasFirstDraws: () => is.left > 0,
+    hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
-  Object.assign(parts, { printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
+  Object.assign(parts, { play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
   const copies = createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
@@ -113,6 +114,27 @@ test('the views\' list has it begun for a print of the pane\'s, and not for a fl
     assert.deepEqual([p.copies.isNear('prints'), p.copies.isNear('views')], [list === 'prints', list === 'views' || list === 'card']);
     t.mock.restoreAll();
   }
+});
+
+// (a print that runs by itself is no hand: Mon 28 Dec 2026. What a press can bring stood still under it until one was near, and a quick one found nothing linked)
+test('beside a print that runs by itself what holds no picture of it goes on, a step at a time, once nothing has been made and nobody has touched the page for a while', (t) => {
+  const p = page(t);
+  Object.assign(p.is, { moves: true, fluid: true, beside: 3, making: true });
+  assert.equal(p.runTo(2000), '', 'the page is at its own programs');
+  p.is.making = false;
+  assert.equal(p.runTo(4000), '', 'and has just been through with them');
+  assert.match(p.runTo(6500), /^beside3 beside2/);
+  p.is.hand = true;
+  const had = p.runTo(6600);
+  assert.equal(p.runTo(9000), had, 'none under a hand');
+  p.is.hand = false;
+  assert.equal(p.runTo(12000), 'beside3 beside2 beside1');
+  p.is.beside = 1;
+  assert.equal(p.runTo(20000), 'beside3 beside2 beside1', 'and it is through with them');
+  p.disc.sphereChart = 'lee'; p.is.play = true;
+  assert.equal(p.runTo(30000), 'beside3 beside2 beside1', 'nor under Play');
+  p.is.play = false;
+  assert.equal(p.runTo(40000), 'beside3 beside2 beside1 beside1', 'another view may ask for others');
 });
 
 // (their first scroll under the Jets or the Clocks, where no rest comes, stood for the 23 to 49 ms of it: Sun 27 Dec 2026)

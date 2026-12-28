@@ -190,6 +190,12 @@ export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '', beforeLink = null)
 }
 
 /**
+ * A shader's text with some of its uniforms written in, as what they are in every picture that it is drawn with: `facts`, { name: value }. The card's compiler leaves out all that this rules out, and
+ * a first draw takes as long as what is left. Whoever draws with the program tells it of them as before: a uniform that is not there is told to nobody.
+ */
+export const withFacts = (text, facts) => Object.entries(facts).reduce((t, [name, value]) => t.replace(new RegExp(`\\buniform (\\w+) ${name};`), (_, type) => `const ${type} ${name} = ${value};`), text);
+
+/**
  * Stage a [vsSrc, fsSrc, uboOpts] program spec for parallel shader compilation. ({ st }, a spec that was staged before, is what it was staged as.)
  */
 export function stageProgramSpec(gl, spec) {

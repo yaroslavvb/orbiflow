@@ -247,9 +247,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // while, and each only if it does then. (Until Wed 23 Dec 2026 it drew for 700 ms, and asked the figure alone whether it stood
   // still: under an Unfold that played, at 44 ms a picture, his phone lost 60 pictures in two seconds)
   // Where the key was pressed before that they are drawn while the tile rests on its way, and nothing moves then either. A surface
-  // that is its own tile has no such rest, and sets out when they are drawn: warms.
+  // that is its own tile has no such rest, and sets out when they are drawn: warms. (Its way passes the tile, and one that a program had asked for since was drawn there: Mon 28 Dec 2026)
   let warmed = '', toWarm = 0, due = false, timer = 0, lastFrame = 0, heldTill = 0;
-  const isHeld = () => nowMs() < heldTill, resting = () => journey?.t === 0 && journey.tile === 0 && !disc.hasHand?.() && !disc.moving?.(), still = () => isHeld() || resting() || !busy();
+  const isHeld = () => nowMs() < heldTill, resting = () => journey?.t === 0 && journey.tile === 0 && !journey.passes && !disc.hasHand?.() && !disc.moving?.(), still = () => isHeld() || resting() || !busy();
   const warmIn = () => { timer = setTimeout(warm, REST); timer.unref?.(); };
   function warmLater() {
     lastFrame = nowMs();

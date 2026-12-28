@@ -4,7 +4,7 @@
 // fluid-sphere-zoom-shaders.js's.
 
 import { defineFlag, flag } from './flags.js';
-import { fluidDarkMode } from './fluid-shaders-common.js';
+import { atOneScale, fluidDarkMode } from './fluid-shaders-common.js';
 import { sphereChartGeom } from './sphere-chart.js';
 import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 import { toColMajor3, transpose3 } from './gl-math.js';
@@ -116,7 +116,7 @@ export function createFluidSphereZoomGL(
     label: 'fluid-sphere-zoom-gl',
     coreFsList: [
       { name: 'bakeP', into: 'dye', fs: SPHERE_ZOOM_BAKE_FOLD_FS }, ...zoomPasses(SPHERE_ZOOM_PASSES, multiscale),
-      { name: 'compositeP', into: 'over', fs: SPHERE_ZOOM_COMPOSITE_FS },
+      { name: 'compositeP', into: 'over', fs: multiscale ? SPHERE_ZOOM_COMPOSITE_FS : atOneScale(SPHERE_ZOOM_COMPOSITE_FS) },
     ],
     getSplatFsList: () => splats,
     simRes: SIM_RES, dyeRes: DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
