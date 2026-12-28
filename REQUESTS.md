@@ -32403,3 +32403,9 @@ His words (typed to session `5a5b2e5c`): "Create a table of orbifolds on Spacesh
 **By principle:** 0: all 149 catalogue entries, the pictures looked at on contact sheets. 4: the page at 1280 and at 390 px wide, nothing off the side. The others are untouched: nothing in `src/`.
 
 **Not tried:** his devices; the links were not each pressed on the live app (each is the address its picture was taken at, less the theme). Surfaces the catalogue does not list are not in the table.
+
+## Mon 28 Dec 2026, typed: no rosettes in the orbifold table
+
+His words (typed to session `5a5b2e5c`): "Remove Rosettes from there."
+
+**Built:** `tools/orbifold-table.mjs` leaves out the 16 rosettes of the catalogue; 133 rows, published to the same private space. Friezes stay. No change to the app.

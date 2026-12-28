@@ -38,6 +38,7 @@ const featureCount = (s) => (s.handles || 0) + (s.cross || 0) + (s.orders?.lengt
 function entries() {
   const seen = new Set(), list = [];
   for (const e of FAMOUS.entries) {
+    if (e.cat === 'rosettes') continue;   // (his word, Mon 28 Dec 2026: "Remove Rosettes from there.")
     const s = parseSignature(e.ascii);
     if (!s || s.error) { console.error(`left out, not read: ${e.id} ${e.ascii}`); continue; }
     const token = sigTokenOf(s);
@@ -52,7 +53,7 @@ function entries() {
   return list.sort((a, b) => a.value - b.value || a.features - b.features || a.token.localeCompare(b.token));
 }
 
-const hashOf = (e, extra = '') => `k=${encodeURIComponent(e.token).replace(/%2A/g, '*').replace(/%2C/g, ',')}&print=${e.cat === 'rosettes' ? 'scrolls' : 'pebbles'}${extra}`;   // (a rosette has no Pebbles)
+const hashOf = (e, extra = '') => `k=${encodeURIComponent(e.token).replace(/%2A/g, '*').replace(/%2C/g, ',')}&print=pebbles${extra}`;
 
 /** Takes the view at `hash`: waits for it to stand still, hides everything but its canvases, and writes a webp. */
 async function take(page, origin, hash, file) {
@@ -142,7 +143,7 @@ function build(list) {
   const tile = (e, shot, extra, label) => (!shot || !shot.img
     ? `<span class="tile none">${shot?.none === 'no zips' ? 'no zips' : 'no picture'}</span>`
     : `<a class="tile" target="_blank" rel="noopener" href="${esc(APP + '#' + hashOf(e, extra))}"><img src="${shot.img}" loading="lazy" width="420" height="369" alt="${esc(`${e.sig}: ${label}`)}"><span>${esc(label)}</span></a>`);
-  const groups = [['Cost under $2: sphere, and rosettes of the plane', (e) => e.value < 2], ['Cost $2 exactly: flat patterns', (e) => e.value === 2], ['Cost over $2: hyperbolic', (e) => e.value > 2]];
+  const groups = [['Cost under $2: spherical', (e) => e.value < 2], ['Cost $2 exactly: flat patterns', (e) => e.value === 2], ['Cost over $2: hyperbolic', (e) => e.value > 2]];
   let rank = 0;
   // (a drawing that is the page's own figure over again, as the torus of o is, stands once)
   const sameAs = (a, b) => !!a?.img && !!b?.img && fs.readFileSync(path.join(out, a.img)).equals(fs.readFileSync(path.join(out, b.img)));
@@ -169,7 +170,7 @@ a.tile:hover img,a.tile:focus-visible img{border-color:#1649c4;box-shadow:0 0 0 
 @media(max-width:820px){.head{display:none}.row{grid-template-columns:1fr 1fr}.who{grid-column:1/-1;flex-direction:row;gap:10px;align-items:baseline;flex-wrap:wrap}.surf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.tile{width:auto}.none{height:auto;aspect-ratio:420/369}}
 </style></head><body>
 <h1>Orbifolds in Orbiflow</h1>
-<p>${list.length} orbifolds from the <a href="${APP}">Orbiflow</a> catalogue, simplest first by Conway’s cost, the price the app writes beside each name (2 − χ; a rosette pays for its turns and mirrors only): under $2 the pattern lies on a sphere or has a point it keeps, at $2 on the flat plane, over $2 on the hyperbolic plane. Equal costs go by the number of features in the name. Every picture opens that view.</p>
+<p>${list.length} orbifolds from the <a href="${APP}">Orbiflow</a> catalogue, simplest first by Conway’s cost, the price the app writes beside each name, 2 − χ: under $2 the pattern lies on a sphere, at $2 on the flat plane, over $2 on the hyperbolic plane. Equal costs go by the number of features in the name. Every picture opens that view.</p>
 <div class="head"><span>Orbifold</span><span>Pattern</span><span>Zip proof</span><span>Surfaces</span></div>
 ${body}
 </body></html>
