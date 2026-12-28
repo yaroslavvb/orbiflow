@@ -8,10 +8,10 @@ import { axisFrame } from '../motions.js';
 
 // A wall has the number of its generator, also where it is a copy of one, as in the word
 // b a b⁻¹.
-function numbersOf({ generators, group }) {
+function numbersOf({ generators, wallWords }) {
   const undoes = (a, b) => a === -b || (a === b && generators[Math.abs(a) - 1].what.order === 2);
   const core = (word) => (word.length > 2 && undoes(word[0], word.at(-1)) ? core(word.slice(1, -1)) : word);
-  return group.wallWords.map(core).map(([letter, ...rest]) => (rest.length ? 0 : Math.abs(letter)));
+  return wallWords.map(core).map(([letter, ...rest]) => (rest.length ? 0 : Math.abs(letter)));
 }
 
 // A line as often as it runs through the cell, or so near by that its glow does. Go along

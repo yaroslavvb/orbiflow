@@ -35,9 +35,6 @@ function pathOf({ scene, dir }) {
   return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
 }
 
-// What an assignment does at each wall, whichever generators describe it.
-const effect = ({ n, m, shifts }) => String([n, m, shifts]);
-
 export function update(old, patch) {
   // Where the camera is to stand is no part of the state.
   const { sig, tc, print, chart, pose, zoom, pan, v, ...settings } = {
@@ -57,9 +54,6 @@ export function update(old, patch) {
   if (next.dir) next.dir = next.path.id ?? next.dir;
   if (!next.print) throw Error('Unknown pattern.');
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');
-  // Another generating set can say the same at every wall. The camera and the
-  // fluid start again with a new list of shifts, so keep the old one.
-  if (!fresh && effect(next.tc) === effect(old.tc)) next.tc.shifts = old.tc.shifts;
   // One that this surface does not have gives way to the first.
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };

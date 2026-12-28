@@ -380,7 +380,7 @@ test('an assignment gives every feature the ink and the clock that it has in the
         }
     }
     // The turns of an icosahedron, for one, allow no assignment.
-    assert.ok(asked || !openSizes(scene.group.basis).length, sig);
+    assert.ok(asked || !openSizes(scene).length, sig);
   }
   tcClear();
 });

@@ -127,13 +127,13 @@ test('every cell has the area that its symbol predicts', () => {
 
 test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
-    const { G, group, walls, generators } = surface(sig);
+    const { G, walls, generators, wallWords } = surface(sig);
     for (const [i, wall] of walls.entries()) {
       if (wall.what.type === 'rim') {
-        assert.deepEqual(group.wallWords[i], [], sig);
+        assert.deepEqual(wallWords[i], [], sig);
         continue;
       }
-      const matrix = group.wallWords[i].reduce((m, letter) => {
+      const matrix = wallWords[i].reduce((m, letter) => {
         const { matrix } = generators[Math.abs(letter) - 1];
         return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
       }, I3);
@@ -165,8 +165,8 @@ test('a view that is saved for the full app comes back as it was', () => {
 test('names open with a cell of the right size or say what is wrong with them', () => {
   // A corner at infinity beside another boundary, and corners of three boundaries.
   for (const sig of ['o69*i', '*2i*2ii', 'i*9*9i', 'i2i2744oi', 'o*4i576', '*2*3*4']) {
-    const { places, walls, group } = surface(sig);
-    assert.ok(walls.length > 5 && group.basis.relations.length > 5, sig);
+    const { places, walls, relations } = surface(sig);
+    assert.ok(walls.length > 5 && relations.length > 5, sig);
     assert.equal(new Set(places.map((p) => p.id)).size, places.length, sig);
   }
   for (const [sig, words] of [

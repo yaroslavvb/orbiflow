@@ -35,7 +35,7 @@ export function surface(text) {
   const scene = {
     ...rest,
     ...cell,
-    ...presentation(cell, signature), // the generators and the group
+    ...presentation(cell, signature), // the generators, the relations between them and a word for each wall
     kind,
     sig,
     cost,

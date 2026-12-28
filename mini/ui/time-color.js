@@ -5,7 +5,7 @@ import './time-color.css';
 import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
-import { editors, inBasis, openSizes } from '../time-color.js';
+import { editors, openSizes } from '../time-color.js';
 import { el, lit, oneOf } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
@@ -85,22 +85,20 @@ function direction({ a, editor }, name, i) {
 }
 
 export function timeColorSheet({ state, change, preview, follow }, close) {
-  const { sets } = state.scene.group;
-  const names = sets.map((s) => namesOf(state.scene, s.gens));
+  const { scene } = state;
+  const names = namesOf(scene);
   // A half starts in the first size that shows something.
-  const open = openSizes(sets[0]);
+  const open = openSizes(scene);
   const first = { color: open[0] <= 8 ? open[0] : 2, time: open[0] };
   let tab = 'color';
 
-  // The assignment in the chosen generating set, the half of it under the open tab,
-  // the size that the next edit gives that half, and what edits it.
+  // The assignment, the half of it under the open tab, the size that the next edit gives
+  // that half, and what edits it.
   function read(tell) {
-    const { set } = state.tc;
-    const basis = sets[set];
-    const a = inBasis(state.tc, basis.gens, set);
+    const a = state.tc;
     const half = halves[tab];
     const size = a[half.size] > 1 ? a[half.size] : first[tab];
-    return { a, basis, half, size, editor: editors[tab]({ a, basis, size, tell }) };
+    return { a, half, size, editor: editors[tab]({ a, scene, size, tell }) };
   }
 
   const tabs = el('div.tc-tabs.grow', { role: 'tablist', ariaLabel: 'Color or time' });
@@ -124,27 +122,19 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const values = range(13).filter((n) => offered.includes(n));
     return row(half.sizeLabel, 'size', values, size, (n) => [n, remark(editor.closed(n) && half.none)]);
   }
-  function bases() {
-    const look = (set) => [
-      { label: names[set].map((name) => name.label).join(', ') },
-      ...names[set].map((name) => featureIcon(name.icon)),
-    ];
-    return row('Generators', 'set', range(sets.length), state.tc.set, look);
-  }
   // A generator lights up its wall and leads to its axis. Then come its
   // reversal and its entry. One that keeps no place is called by what it is, so
   // it has its icon alone, and its number after the word.
-  function generator(draft, { what, word }, i) {
-    const name = names[state.tc.set][i];
+  function generator(draft, { what }, i) {
+    const name = names[i];
     const own = name.icon.colors.length > 0;
     const kind = motionTitle(what) + (name.number ?? '');
     const title = own ? name.label + ': ' + kind : kind;
     const tag = own ? nameTag(name) : featureIcon(name.icon);
-    const index = word.length === 1 ? word[0] - 1 : -1;
-    const path = state.scene.paths.find((p) => p.generator === index);
+    const path = scene.paths.find((p) => p.generator === i);
     return el(
       'div.tc-gen.row',
-      lit(preview, index),
+      lit(preview, i),
       path
         ? el('button.tc-name', tag, { title, onclick: () => follow(path.id) })
         : el('span', tag, { title }),
@@ -156,7 +146,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
 
   function render() {
     const draft = read();
-    const { a, basis, half } = draft;
+    const { a, half } = draft;
     const key = ([id, { title, touched }]) =>
       el('button#tc-tab-' + id, title, touched(a) ? el('i.tc-dot') : '', oneOf('tab', id === tab), {
         'aria-controls': 'tc-panel',
@@ -165,11 +155,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
       });
     tabs.replaceChildren(...Object.entries(halves).map(key));
     panel.setAttribute('aria-labelledby', 'tc-tab-' + tab);
-    panel.replaceChildren(
-      sizes(draft),
-      ...(sets.length > 1 ? [bases()] : []),
-      ...basis.gens.map((gen, i) => generator(draft, gen, i)),
-    );
+    panel.replaceChildren(sizes(draft), ...scene.generators.map((g, i) => generator(draft, g, i)));
     clear.title = half.clear;
     clear.disabled = a[half.size] === 1;
   }
@@ -181,7 +167,6 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
       tab = value;
     },
     none: (editor) => editor.clear(),
-    set: (_, value) => inBasis(state.tc, sets[value].gens, +value),
     size: (editor, value) => editor.resize(+value),
     entry: (editor, value, i) => editor.put(i, +value),
     dir: (editor, _, i) => editor.turn(i),

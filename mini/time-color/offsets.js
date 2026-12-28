@@ -6,10 +6,10 @@ import { action } from './actions.js';
 // The coefficient of a generator is the offset that the relation gives
 // when that generator alone moves the clock by one tick. Count on a clock
 // of lcm(1, …, 12) ticks, so that the rows serve every period.
-export function rowsOf({ gens, relations }, rev) {
-  const zeros = gens.map(() => 0);
+export function rowsOf({ generators, relations }, rev) {
+  const zeros = generators.map(() => 0);
   const clock = { n: 1, m: 27720, col: zeros, rev: rev ?? zeros };
-  const columns = gens.map((_, i) => action({ ...clock, time: zeros.with(i, 1) }));
+  const columns = generators.map((_, i) => action({ ...clock, time: zeros.with(i, 1) }));
   return relations.map((word) => columns.map((act) => act(word).time)).filter((row) => row.some(Boolean));
 }
 

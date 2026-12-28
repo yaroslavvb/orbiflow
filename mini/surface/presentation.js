@@ -2,7 +2,6 @@
 // its sides, walk the cycles of vertices, then substitute away the letters which are
 // products of simpler motions.
 import { TAU, matDiff, minus, mod } from '../math.js';
-import { smallerBasis } from './basis.js';
 import { tooLarge } from './signature.js';
 import { letterName, reverse, substitute } from '../words.js';
 
@@ -119,7 +118,7 @@ function eliminate(gens, relations, wallWords, keep) {
   return { gens, relations, wallWords };
 }
 
-export function presentation({ G, walls }, { sig }) {
+export function presentation({ walls }, { sig }) {
   const { sides, named } = sidesOf(walls);
   // The rims of a strip come last. They are no motions of the group, so what speaks of them goes.
   const own = named.filter((side) => side.what.type !== 'rim');
@@ -130,21 +129,9 @@ export function presentation({ G, walls }, { sig }) {
   const { gens, relations, wallWords } = eliminate(own, all, words, keep);
   const generators = gens.map(({ wall, outward, what }, i) => ({
     name: letterName(i),
-    word: [i + 1],
     wall,
     matrix: outward,
     what,
   }));
-  const basis = { gens: generators, standard: generators.map((g) => g.word), relations };
-  // The search for a smaller set can take longer than all the rest. Wait until
-  // a link or the sheet of Time + Color asks for one.
-  let sets;
-  const group = {
-    basis,
-    wallWords,
-    get sets() {
-      return (sets ??= [basis, smallerBasis(G, basis)].filter(Boolean));
-    },
-  };
-  return { generators, group };
+  return { generators, relations, wallWords };
 }

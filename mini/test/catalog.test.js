@@ -32,16 +32,13 @@ function spell(word) {
 
 function describe(sig) {
   const scene = surface(sig);
-  const { kind, cost, walls, inradius, radius, span, opening, features, generators, group, places, paths } =
-    scene;
-  const [basis, smaller] = group.sets;
-  // A generator with what it is called and does, and in a smaller set its word.
-  const motions = (gens) =>
-    namesOf(scene, gens).map(({ label }, i) => {
-      const { name, what, word } = gens[i];
-      const spelled = gens === generators ? name : `${name}=${spell(word)}`;
-      return [spelled, label, motionTitle(what), what.length && short(what.length)].filter(Boolean).join(' ');
-    });
+  const { kind, cost, walls, inradius, radius, span, opening, features } = scene;
+  const { generators, relations, places, paths } = scene;
+  // A generator with what it is called and does.
+  const motions = namesOf(scene).map(({ label }, i) => {
+    const { name, what } = generators[i];
+    return [name, label, motionTitle(what), what.length && short(what.length)].filter(Boolean).join(' ');
+  });
   const nameOf = ({ generator }) => generators[generator]?.name;
   const [x, y] = placeOf(opening);
   const parts = {
@@ -52,9 +49,8 @@ function describe(sig) {
     ),
     opening: [x, y, azimuth([opening[0], opening[3]])].map(short),
     features: features.map((f) => [f.kind, f.order, f.length && short(f.length)].filter(Boolean).join(' ')),
-    generators: motions(generators),
-    relations: basis.relations.map(spell),
-    'smaller set': smaller ? motions(smaller.gens) : [],
+    generators: motions,
+    relations: relations.map(spell),
     places: places.map((p) => [p.id, p.label, nameOf(p)].filter(Boolean).join(' ')),
     // How much a second of the path changes a view tells its axis and its pace.
     paths: paths.map((p) => [p.id, nameOf(p), short(matDiff(along(p, 1), I3))].filter(Boolean).join(' ')),

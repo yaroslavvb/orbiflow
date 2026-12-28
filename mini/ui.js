@@ -78,7 +78,7 @@ export function ui(viewer, recount) {
   const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
   const view = menu('view', () => icon(state.chart.id), 'View', () => [chartMenu(viewer, choose)]);
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
-    hidden: () => !state.print.animated || !openSizes(state.scene.group.basis).length,
+    hidden: () => !state.print.animated || !openSizes(state.scene).length,
   });
 
   // What a key keeps behind it.

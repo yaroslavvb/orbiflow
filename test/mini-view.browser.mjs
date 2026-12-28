@@ -210,9 +210,9 @@ await probe(async (open) => {
   await page.reload();
   await page.waitForFunction(() => window.mini?.frame()?.id > 8);
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
-  await page.evaluate(() => mini.change({ sig: '*2223', tc: 'g1_c2.0.1.1_t2.1.1.0' }));
+  await page.evaluate(() => mini.change({ sig: '*2223', tc: 'c2.1.0.1.0_t2.0.1.0.1' }));
   await page.click('#tc');
-  assert.equal(await page.locator('[data-act=entry][aria-checked=true]').count(), 3);
+  assert.equal(await page.locator('[data-act=entry][aria-checked=true]').count(), 4);
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('#notice'), '');
   // The generators are thin out to the rim. With them only a few pixels differ.

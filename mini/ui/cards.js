@@ -70,7 +70,7 @@ function directionDial({ state, eye, go }) {
 function pathList(viewer) {
   const { state, go } = viewer;
   const { scene } = state;
-  const names = namesOf(scene, scene.generators);
+  const names = namesOf(scene);
   // The two ways of what goes round are those of a clock.
   const wordOf = ({ id, name }) => (scene.figure && !state.chart.level ? id.toUpperCase() : name);
   const nameOf = (p) =>
